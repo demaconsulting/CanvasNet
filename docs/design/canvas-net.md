@@ -538,10 +538,13 @@ The system exposes the following public API to external consumers:
 
 ## Dependencies
 
-CanvasNet has one runtime NuGet dependency: `System.Numerics.Tensors`, used by the `Surface`
+CanvasNet has one runtime OTS dependency: `System.Numerics.Tensors`, used by the `Surface`
 unit's vectorized bulk pixel operations (`PremultiplyAlpha`, `UnpremultiplyAlpha`,
-`CompositeOver`) for their `TensorPrimitives`-based numeric work — see *Surface Unit Design*
-(`canvas/surface.md`) for details. Every other member of `Surface`, and all of `BmpCodec`,
+`CompositeOver`, and resampling) and by the `PathFiller` unit's `ScanlineRasterizer` (multiplying a coverage row
+by a dense clip row) for their `TensorPrimitives`-based numeric work — see *Surface Unit Design*
+(`canvas/surface.md`), *PathFiller Unit Design* (`drawing/path-filler.md`), and
+*System.Numerics.Tensors OTS Integration Design* (`ots/system-numerics-tensors.md`) for details. Every other member
+of `Surface`, and all of `BmpCodec`,
 `PngCodec`, `TiffCodec`, `JpegCodec`, `GifCodec`, and `Jpeg2000Codec`, are implemented exclusively against the
 .NET Base Class
 Library (`Surface`'s remaining use of `Span<T>` and `MemoryMarshal` are BCL APIs available
@@ -554,8 +557,8 @@ subsystem introduces zero new runtime NuGet dependencies: it is implemented enti
 `System.Numerics.Vector2` and `System.Numerics.Matrix3x2`, which are in-box BCL types available
 natively on every target framework this library supports (net8.0, net9.0, net10.0, net11.0) — no custom
 point/vector wrapper types were introduced; this includes `CornerRoundEffect`, which is
-implemented entirely in terms of `Geometry.Path`/`PathBuilder`. The `Drawing` subsystem likewise introduces zero new
-runtime NuGet dependencies: `PathFiller`, `FillRule`, `EdgeFlattener`, `ScanlineRasterizer`, `PathStroker`, `LineCap`,
+implemented entirely in terms of `Geometry.Path`/`PathBuilder`. The `Drawing` subsystem likewise introduces no further
+runtime NuGet dependency: `PathFiller`, `FillRule`, `EdgeFlattener`, `ScanlineRasterizer`, `PathStroker`, `LineCap`,
 `LineJoin`, `StrokeStyle`, `StrokePathFlattener`, `DashSplitter`, `StrokeOutliner`, `GradientPaint`'s types, and
 `TilePaint` are implemented entirely against `System.Numerics.Vector2`, in-box `List<T>`/ array types, and the existing
 `Geometry` and `Canvas` subsystem APIs (`Path`, `PathBuilder`, `BezierFlattening`, `SvgArcConverter`,
@@ -566,22 +569,8 @@ against `System.IO`, in-box array/list types, and the existing `Geometry` subsys
 with no dependency on `Canvas`, `Drawing`, or `Codecs` (`SystemFontCatalog`'s host-font-directory enumeration uses only
 `System.IO`/`System.Environment` BCL APIs, with no platform-specific NuGet package). The `Positions` subsystem likewise
 introduces zero new runtime NuGet dependencies: it uses only in-box BCL types (`System.Text.Json.Utf8JsonReader` to read
-a quoted selector string, `System.Globalization`, and LINQ). The following OTS items are used
-for building and verifying this system (not consumed at runtime); see *OTS Integration Design* (`docs/design/ots.md`)
-and each item's dedicated design document for
-details:
-
-- **BuildMark** — generates build-notes documentation; see *BuildMark Design*
-- **FileAssert** — validates generated documents against acceptance criteria; see
-  *FileAssert Design*
-- **Pandoc** — converts Markdown documentation to HTML; see *Pandoc Design*
-- **ReqStream** — enforces requirements-to-test traceability; see *ReqStream Design*
-- **ReviewMark** — enforces file review coverage and currency; see *ReviewMark Design*
-- **SarifMark** — converts CodeQL SARIF results to markdown; see *SarifMark Design*
-- **SonarMark** — generates SonarCloud quality reports; see *SonarMark Design*
-- **VersionMark** — captures and publishes tool-version information; see *VersionMark Design*
-- **WeasyPrint** — converts HTML documentation to PDF; see *WeasyPrint Design*
-- **xUnit** — executes unit and integration tests; see *xUnit Design*
+a quoted selector string, `System.Globalization`, and LINQ). The OTS tools that build and verify the repository
+are not runtime dependencies: they are parts of the Toolchain — see *OTS Integration Design* (`docs/design/ots.md`).
 
 ## Risk Control Measures
 

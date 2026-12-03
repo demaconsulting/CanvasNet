@@ -22,6 +22,9 @@ package CanvasNetViewer {
         part imaging : Imaging;
         part help : Help;
 
+        // Runtime OTS shipped with the package
+        part helpCards : OtsDependencies::HelpCards;
+
         dependency usesImageSources from CanvasNetViewerSystem to CanvasNet_ImageSourcesSubsystem::ImageSources;
         dependency usesPositions from CanvasNetViewerSystem to CanvasNet_PositionsSubsystem::Positions;
         dependency usesSvg from CanvasNetViewerSystem to CanvasNetSvg::CanvasNetSvgSystem;

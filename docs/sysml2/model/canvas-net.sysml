@@ -41,5 +41,8 @@ package CanvasNet {
         part packaging : Packaging;
         part imageSources : ImageSources;
         part positions : Positions;
+
+        // Runtime OTS shipped with the package
+        part systemNumericsTensors : OtsDependencies::SystemNumericsTensors;
     }
 }

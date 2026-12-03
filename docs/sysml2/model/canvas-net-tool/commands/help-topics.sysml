@@ -29,4 +29,7 @@ package CanvasNetTool_HelpTopics {
 
         dependency usesCanvasNetHelp from HelpTopics to CanvasNetHelp;
     }
+
+    // Layers the tool cards over the library cards and renders them with the help-card library
+    dependency HelpTopics to OtsDependencies::HelpCards;
 }

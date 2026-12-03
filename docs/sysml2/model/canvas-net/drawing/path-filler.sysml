@@ -23,4 +23,7 @@ package CanvasNet_PathFiller {
             requirementFiles = ("docs/reqstream/canvas-net/drawing/path-filler.yaml");
         }
     }
+
+    // Multiplies a coverage row by a dense clip row with TensorPrimitives
+    dependency PathFiller to OtsDependencies::SystemNumericsTensors;
 }

@@ -19,4 +19,7 @@ package CanvasNetTool_CommandRegistry {
             requirementFiles = ("docs/reqstream/canvas-net-tool/commands/command-registry.yaml");
         }
     }
+
+    // Serves the help command (tree, search, and rendering) from the help-card catalog
+    dependency CommandRegistry to OtsDependencies::HelpCards;
 }

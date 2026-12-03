@@ -36,18 +36,21 @@ sections:
           - CanvasNet-OTS-VersionMark-Lint
 
       - id: Quality-StaticAnalysis
-        title: The repository shall rely on SarifMark and SonarMark to enforce static-analysis quality gates.
+        title: >-
+          The repository shall rely on SonarScanner, SarifMark and SonarMark to analyze the code and enforce
+          static-analysis quality gates.
         tags: [quality]
         justification: |
-          Code quality assurance depends on SarifMark's SARIF-based enforcement and
-          SonarMark's SonarCloud integration. This grouping requirement links those
-          OTS requirements to the quality root so they participate in orphan
-          detection without being falsely reported as disconnected from library
-          functionality.
+          Code quality assurance depends on SonarScanner's submission of the analysis to SonarCloud,
+          SarifMark's SARIF-based enforcement, and SonarMark's SonarCloud integration. This
+          grouping requirement links those OTS requirements to the quality root so they
+          participate in orphan detection without being falsely reported as disconnected
+          from library functionality.
         children:
           - CanvasNet-OTS-SarifMark
           - CanvasNet-OTS-SarifMark-Enforcement
           - CanvasNet-OTS-SonarMark
+          - CanvasNet-OTS-SonarScanner-Analysis
 
       - id: Quality-PeerReview
         title: The repository shall rely on ReviewMark to enforce peer-review tracking and reporting.
@@ -107,30 +110,18 @@ sections:
           - CanvasNet-OTS-SysML2Tools-Lint
           - CanvasNet-OTS-SysML2Tools-Render
 
-      - id: Quality-RuntimeDependencies
-        title: The repository shall rely on System.Numerics.Tensors to provide vectorized numeric primitives.
+      - id: Quality-Linting
+        title: The repository shall lint its YAML, Markdown, and spelling on every CI run.
         tags: [quality]
         justification: |
-          Unlike every other OTS item in this document (build-time and quality-pipeline
-          tooling), System.Numerics.Tensors is CanvasNet's one shipped runtime NuGet
-          dependency, used by the Surface unit's vectorized bulk pixel operations. This
-          grouping requirement links its OTS requirement to the quality root, following the
-          same pattern used for every other OTS item, so it participates in orphan detection
-          without being falsely reported as disconnected from library functionality.
+          Lint outcomes (well-formed YAML, consistent Markdown, and correct spelling) keep the
+          configuration and the compliance documents trustworthy for maintainers and reviewers,
+          not for library callers. CI only lints and fails on findings; repairing them is a local
+          fix.ps1 step. This grouping requirement links the lint and auto-fix tools' OTS
+          requirements to the quality root so they participate in orphan detection.
         children:
-          - CanvasNet-OTS-SystemNumericsTensors
-
-      - id: Quality-ToolRuntimeDependency
-        title: >-
-          The repository shall rely on DemaConsulting.TestResults to write the CanvasNet tool's
-          self-validation results.
-        tags: [quality]
-        justification: |
-          The CanvasNet tool's --validate mode records and serializes its self-validation results
-          with DemaConsulting.TestResults, a runtime NuGet dependency of the tool package (not of
-          the library packages). This grouping requirement links its OTS requirement to the quality
-          root, following the same pattern used for every other OTS item, so it participates in
-          orphan detection without being falsely reported as disconnected from library
-          functionality.
-        children:
-          - CanvasNet-OTS-TestResults
+          - CanvasNet-OTS-YamlLint-Lint
+          - CanvasNet-OTS-YamlLint-Fix
+          - CanvasNet-OTS-LintMark-Lint
+          - CanvasNet-OTS-LintMark-Fix
+          - CanvasNet-OTS-TextLint-SpellCheck

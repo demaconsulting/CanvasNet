@@ -41,6 +41,10 @@ package CanvasNetTool {
         part commands : Commands;
         part pandocFilter : PandocFilter;
 
+        // Runtime OTS shipped with the tool package
+        part helpCards : OtsDependencies::HelpCards;
+        part testResults : OtsDependencies::TestResults;
+
         dependency usesCanvas from CanvasNetToolSystem to CanvasNet_CanvasSubsystem::Canvas;
         dependency usesCodecs from CanvasNetToolSystem to CanvasNet_CodecsSubsystem::Codecs;
         dependency usesFonts from CanvasNetToolSystem to CanvasNet_FontsSubsystem::Fonts;

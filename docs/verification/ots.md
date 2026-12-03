@@ -5,42 +5,42 @@ repository.
 
 ## Overview
 
-Every OTS item used to build and verify this repository is verified through a combination of
-self-validation CLI flags (where the tool provides a `--validate` or equivalent self-test mode)
-and pipeline-evidence-based verification (where a passing CI pipeline run, having produced and
-validated the expected output at each stage, constitutes proof that the tool executed correctly).
-Each item's individual verification document (`docs/verification/ots/{ots-name}.md`) records the
-detailed approach and named test scenarios.
+Each OTS item is verified according to its category:
 
-## OTS Items
+- **Runtime OTS items** ship with the packages and have no CLI to self-validate, so they are verified indirectly
+  by the unit and integration tests of the units that use them.
+- **OTS tools** never ship and are verified by the evidence they produce in CI: their own self-validation results
+  (where the tool supports `--validate`), FileAssert assertions on the documents or files they produce, or, for a
+  test framework such as xUnit, the test run itself.
 
-CanvasNet's OTS items fall into two categories: build-time/quality-pipeline tools and the
-runtime library dependencies shipped in the compiled NuGet packages (`System.Numerics.Tensors` with the core
-package, `DemaConsulting.HelpCards` with the Viewer and tool packages, and `DemaConsulting.TestResults` with the tool
-package);
-verification approach differs slightly for the runtime dependencies since they have no CLI to self-validate
-(see their individual verification documents for detail).
+Each item's individual verification document records the detailed approach and named test scenarios.
 
-### Build-Time and Quality-Pipeline Tools
-
-| OTS Item | Verification Approach |
-| --- | --- |
-| BuildMark | Self-validation CLI suite plus pipeline evidence via build-notes document |
-| FileAssert | Self-validation CLI suite plus transitive evidence from document assertions |
-| Pandoc | Pipeline evidence: FileAssert assertions on each generated HTML document |
-| ReqStream | Self-validation CLI suite plus pipeline evidence via --enforce traceability |
-| ReviewMark | Self-validation CLI suite plus pipeline evidence via review plan/report |
-| SarifMark | Self-validation CLI suite plus pipeline evidence via SARIF markdown report |
-| SonarMark | Self-validation CLI suite plus pipeline evidence via SonarCloud report |
-| SysML2Tools | Self-validation CLI suite plus pipeline evidence via lint and rendered SVGs |
-| VersionMark | Self-validation CLI suite plus pipeline evidence via version data |
-| WeasyPrint | Pipeline evidence: FileAssert assertions on each generated PDF document |
-| xUnit | Self-validation via discovery, execution, and TRX reporting of tests |
-
-### Runtime OTS Dependency
+## Runtime OTS Items
 
 | OTS Item | Verification Approach |
 | --- | --- |
 | System.Numerics.Tensors | Indirect evidence via `Surface` unit tests of every `TensorPrimitives` method used |
 | DemaConsulting.TestResults | Indirect evidence via tests that run the self-validation and check the results files |
 | DemaConsulting.HelpCards | Indirect evidence via tests that build, render, and validate the real help cards |
+
+## OTS Tools
+
+The verification evidence of the OTS tools is in `ots/tools/`:
+
+| OTS Tool | Verification Approach |
+| --- | --- |
+| BuildMark | Self-validation CLI suite plus pipeline evidence via build-notes document |
+| FileAssert | Self-validation CLI suite plus transitive evidence from document assertions |
+| LintMark | Self-validation CLI suite plus the lint gate of `lint.ps1 -All` |
+| Pandoc | Pipeline evidence: FileAssert assertions on each generated HTML document |
+| ReqStream | Self-validation CLI suite plus pipeline evidence via --enforce traceability |
+| ReviewMark | Self-validation CLI suite plus pipeline evidence via review plan/report |
+| SarifMark | Self-validation CLI suite plus pipeline evidence via SARIF markdown report |
+| SonarMark | Self-validation CLI suite plus pipeline evidence via SonarCloud report |
+| SonarScanner | Pipeline evidence: FileAssert assertion on the submitted analysis task file |
+| SysML2Tools | Self-validation CLI suite plus pipeline evidence via lint and rendered SVGs |
+| TextLint | Self-validation CLI suite plus the lint gate of `lint.ps1 -All` |
+| VersionMark | Self-validation CLI suite plus pipeline evidence via version data |
+| WeasyPrint | Pipeline evidence: FileAssert assertions on each generated PDF document |
+| xUnit | Self-validation via discovery, execution, and TRX reporting of tests |
+| YamlLint | Self-validation CLI suite plus the lint gate of `lint.ps1 -All` |

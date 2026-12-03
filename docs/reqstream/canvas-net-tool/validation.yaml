@@ -40,6 +40,8 @@ sections:
         justification: |
           TRX format is compatible with MSTest and ReqStream requirements traceability tools; JUnit
           XML is compatible with many CI tools (Jenkins, GitHub Actions, GitLab CI).
+        children:
+          - CanvasNet-OTS-TestResults
         tests:
           - Validation_Run_WithTrxResultsFile_WritesTrxFile
           - Validation_Run_WithXmlResultsFile_WritesXmlFile
@@ -215,6 +217,8 @@ sections:
           tool is present and that its examples render through the SVG, OpenSCAD, Vega-Lite, Mermaid, PlantUML, and
           MathML renderers bundled with the tool; its name is a contract with the qualification evidence. It is a smoke
           test: the detailed coverage is in the unit and subsystem tests, and the self-validation suite is kept small.
+        children:
+          - CanvasNet-OTS-HelpCards-Load
         tests:
           - Validation_Run_HelpExamplesSelfTest_PassesAndIsRecorded
           - CanvasNetTool_HelpExamples

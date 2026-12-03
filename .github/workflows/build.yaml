@@ -43,6 +43,7 @@ jobs:
         run: >
           dotnet tool restore
 
+
       # === CAPTURE TOOL VERSIONS ===
       # This section captures the versions of all tools used in the build process.
       # Downstream projects: Add any additional tools to capture here.
@@ -73,6 +74,18 @@ jobs:
           dotnet yamllint
           --validate
           --results artifacts/yamllint-self-validation.trx
+
+      - name: Run TextLint self-validation
+        run: >
+          dotnet textlint
+          --validate
+          --results artifacts/textlint-self-validation.trx
+
+      - name: Run LintMark self-validation
+        run: >
+          dotnet lintmark
+          --validate
+          --results artifacts/lintmark-self-validation.trx
 
       # === RUN QUALITY CHECKS ===
       # This section runs the linting and quality checks for the project.
@@ -248,6 +261,15 @@ jobs:
           dotnet dotnet-sonarscanner
           end
           /d:sonar.token="${{ secrets.SONAR_TOKEN }}"
+
+      # SonarScanner has no self-validation: FileAssert checks that the 'end' step wrote the
+      # report-task file with the identifier of the analysis task it submitted to SonarCloud.
+      - name: Assert SonarScanner analysis with FileAssert
+        if: matrix.coverage
+        run: >
+          dotnet fileassert
+          --results artifacts/fileassert-sonarscanner-${{ matrix.os }}.trx
+          sonarscanner
 
       # Packages are written to a single flat folder rather than each project's
       # bin/Release. actions/upload-artifact roots its archive at the common ancestor of
