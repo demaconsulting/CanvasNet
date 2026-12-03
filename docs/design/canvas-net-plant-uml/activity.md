@@ -48,7 +48,7 @@ the empty bands, and places the drawing at the margins (an `ActivityGeometry`); 
 placed shapes into scene items; and `ScenePage.Decorate` adds the page texts with the spacing of an activity diagram.
 PlantUML lays activity diagrams of the new syntax out without Graphviz, with its "ftile" composition: a list is a
 column of tiles joined by arrows, an if, a loop, a fork, or a split is a tile made of the tiles of its branches, and the
-whole drawing is then compressed. The layout ports that composition from the MIT-licensed sources of PlantUML
-1.2026.10 (`activitydiagram3/ftile/**`, `klimt/compress/*`, `klimt/drawing/LimitFinder`) and was checked against the
-pictures the jar draws for the original fixtures (see
+whole drawing is then compressed. The layout ports that composition from the MIT-licensed sources of the PlantUML
+release recorded in the third-party notice (`activitydiagram3/ftile/**`, `klimt/compress/*`,
+`klimt/drawing/LimitFinder`) and was checked against the pictures the jar draws for the original fixtures (see
 `test/DemaConsulting.CanvasNet.PlantUml.Tests/Fixtures/reference/README.md`).

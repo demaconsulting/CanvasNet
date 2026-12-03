@@ -112,7 +112,7 @@ documented above as machine-dependent is not a failure.
   of three `stroke` symbols (a short line) painted with the stroke colors `#4c78a8`, `#f58518`, and `#e45756` and the
   legend default width 1.5 (a trail is filled by default but is drawn with a stroke in its legend, as Vega-Lite does),
   and an area, an arc, or a text mark gives three filled circles of the size 100 in the same colors, through the chain
-  of parser, scales, legend plan, and builder. The gradient legend is pinned to the labels of Vega 6.4 by
+  of parser, scales, legend plan, and builder. The gradient legend is pinned to the labels of Vega by
   `LegendBuilderTests.LegendBuilder_Gradient_LabelsMatchVegaForALengthOf160And200` (the two ends 0 and 5 for a length of
   160, the five labels 1 to 5 for 200).
 - **Legends Fail Closed With A Location**:

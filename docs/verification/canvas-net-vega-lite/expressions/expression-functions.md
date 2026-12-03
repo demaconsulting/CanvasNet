@@ -134,7 +134,7 @@ null context is an `ArgumentNullException`, and `abs(-3)` called directly gives 
 `ExpressionFunctionsDistributionTests.ExpressionFunctionsDistribution_Sampling_IsNotInTheTable`,
 `ExpressionFunctionsDistributionTests.ExpressionFunctionsDistribution_Repeated_ResultsAreIdentical`
 
-The oracle is `vega-statistics` 2.0.0 itself (the package that Vega 6.4 uses): the numbers of the theory were produced
+The oracle is `vega-statistics` itself (the package that Vega uses): the numbers of the theory were produced
 by running the reference code once in Node.js and are compared at a relative tolerance of 1e-12 (the host's `exp` and
 `log` can differ from V8's in the last bits; zero, the infinities, and NaN are compared exactly). The calls cover the
 defaults (mean 0, deviation 1, the interval from 0 to 1), other parameters, both tails of the cumulative normal (the far
@@ -617,7 +617,7 @@ contains `invalid format: nonsense` and whose location is the expression's point
 
 **Tests**: `ExpressionFunctionsNumberTests.ExpressionFunctionsNumber_Format_NullIsTheTextNullWithoutReadingTheSpecifier`
 
-Asserts, as Vega 6.4.0's `format.js` tests `value === null` before it compiles the specifier, that `format(null)` and
+Asserts, as Vega's `format.js` tests `value === null` before it compiles the specifier, that `format(null)` and
 `format(null, 'nonsense')` are the text `null` (also through the evaluator), that a specifier of 640 characters against
 a budget of 3 steps still gives `null` and charges no step, that `,d` and `c` still give `null`, and, so the check is
 not vacuous, that `format(1)` and `format(1, 'nonsense')` still fail with `invalid format: undefined` and

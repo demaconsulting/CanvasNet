@@ -1182,7 +1182,7 @@ Each area, what is supported, and what is reported (with its identifier) outside
   - Supported: `bar`, `rect`, `point`, `circle`, `square`, `rule`, `tick`, `line`, `area`, `trail`, `text`, `arc`,
     `image` (a mark given as a string or as a definition object with `type`; the `image` through the host's image
     resolver: the `url` channel or property, the position, `width`, `height`, `align`, `baseline`, `aspect`, `smooth`,
-    and `opacity` of Vega-Lite 6.5 and Vega's image mark); the composite marks `boxplot` (the Tukey form with an
+    and `opacity` of Vega-Lite and Vega's image mark); the composite marks `boxplot` (the Tukey form with an
     `extent` that is a multiple of the interquartile range, or `min-max`; the parts `box`, `median`, `rule`, `ticks`,
     and `outliers`), `errorbar`, and `errorband` (the `extent` `stderr`, `stdev`, `ci`, or `iqr`, the `center` `mean` or
     `median`, the parts `rule`, `ticks`, `band`, and `borders`; from raw observations, a pre-aggregated range, or error
@@ -2675,7 +2675,7 @@ The following decisions differ from, or are stricter than, the Vega-Lite referen
     holds for a non-binned `timeUnit` of a channel that groups the rows of a boxplot, errorbar, or errorband: it becomes
     a `timeUnit` transform plus a derived field (prepended to the transforms of the top-level view), its default title
     is that of a time unit, and the format type is `time` for a channel that is not temporal. **Phase 14** applies the
-    rest as Vega-Lite 6.5 does. A facet field (the `facet` operator and the `row`, `column`, and `facet` channels of a
+    rest as Vega-Lite does. A facet field (the `facet` operator and the `row`, `column`, and `facet` channels of a
     unit view; `compile/facet.ts`, `compile/data/facet.ts`, `compile/data/parse.ts`) names its field with `vgField`,
     where a `bin` wins over an `aggregate`, which wins over a time unit: a `bin` is computed by the `bin` of the
     encoding (6 bins by default for `row` and `column`, 10 for `facet`: `autoMaxBins`), the cell is the start of the bin
@@ -2699,7 +2699,7 @@ The following decisions differ from, or are stricter than, the Vega-Lite referen
     `vl-facet-sort` is retired. Two consequences of Vega-Lite's own rules are deliberate: a rule whose `x` is data that
     is binned already (`bin: "binned"` with its end) is a point at the middle of the bin and not a range
     (`compile/mark/init.ts` ignores the binned channel in the orient of a rule), which is what makes the whiskers of a
-    box plot over a bin vertical; and the box of a box plot over a bin spans the whole bin here, where Vega-Lite 6.5
+    box plot over a bin vertical; and the box of a box plot over a bin spans the whole bin here, where Vega-Lite
     draws it from the middle of the bin to its end (`rangePosition` of the bar with the size of the box reads the middle
     of the binned `x`; reproducing a bar that starts in the middle of its bin was not attempted).
 92. **Static axis properties (Phase 13, `AxisBuilder`)**: `tickBand` of `"extent"` puts the ticks and grid at the end of
@@ -2729,7 +2729,7 @@ The following decisions differ from, or are stricter than, the Vega-Lite referen
 95. **Distribution functions are pure; sampling is not in the table (Phase 14,
     `ExpressionFunctions.Distributions.cs`)**: the nine functions `densityNormal`, `cumulativeNormal`, `quantileNormal`,
     `densityLogNormal`, `cumulativeLogNormal`, `quantileLogNormal`, `densityUniform`, `cumulativeUniform`, and
-    `quantileUniform` are ports of `normal.js`, `lognormal.js`, and `uniform.js` of `vega-statistics` 2.0.0 (the table
+    `quantileUniform` are ports of `normal.js`, `lognormal.js`, and `uniform.js` of `vega-statistics` (the table
     grows from 104 to 113 functions): the cumulative normal is West's (2009) approximation shared with the kernel
     density (`KernelDensity.NormalCdf`) and the normal quantile uses the inverse error function of Giles in the form of
     Apache Commons Math that Vega ports. The JavaScript defaults and coercions are reproduced (`mean || 0`,
@@ -2740,7 +2740,7 @@ The following decisions differ from, or are stricter than, the Vega-Lite referen
     `random` is the unseeded `Math.random`, so a sampling function would make a picture differ from one call to the next
     (the determinism contract of *Determinism And Immutability*); a call is reported as `vl-expr-function-random`
     (`-samplenormal`, ...) and evaluates to null, like `now`. The numbers of the unit tests are those of
-    `vega-statistics` 2.0.0 itself (relative tolerance 1e-12); the notices are in `third-party/README.md`.
+    `vega-statistics` itself (relative tolerance 1e-12); the notices are in `third-party/README.md`.
 96. **`legend.clipHeight` is a port of the symbol legend of Vega (Phase 14, `LegendBuilder.Symbols.cs`)**: a
     `clipHeight` (of the legend or `config.legend`) greater than 0 on a **symbol** legend puts the symbol and the label
     of each entry at half of `clipHeight` instead of half of the entry size, makes the box of the entry group the label
@@ -2748,11 +2748,11 @@ The following decisions differ from, or are stricter than, the Vega-Lite referen
     role `legend-symbol-clip`) at the origin of its entry with a clip rectangle as wide as the widest entry of its
     column and as high as the bottom edge of the entry; the label is not clipped. The port follows
     `legend-symbol-groups.js` of `vega-parser`, `group.js` and `boundClip.js` of `vega-scenegraph`, and
-    `legendEntryLayout` of `vega-view-transforms` (`layout/legend.js`) and was verified against the output of Vega 6.4
+    `legendEntryLayout` of `vega-view-transforms` (`layout/legend.js`) and was verified against the output of Vega
     (the pitch of the entries, the positions, and the clip rectangles). A **gradient legend ignores** `clipHeight`, as
     Vega does (Vega-Lite passes 20 for a gradient, which Vega never reads). `vl-guide-legend-clipheight` is retired.
 97. **Continuous offsets of a bar or area are drawn as ranges (Phase 14, `ScaleResolver.Offsets.cs`,
-    `MarkBuilder.Offsets.cs`, `AxisBuilder`)**: Vega-Lite 6.5.0's ranged offset (`isRangedOffset` of `compile/unit.ts`,
+    `MarkBuilder.Offsets.cs`, `AxisBuilder`)**: Vega-Lite's ranged offset (`isRangedOffset` of `compile/unit.ts`,
     `rangePosition`, `area.ts`, and `zero()`, `getOffsetRange`, `defaultBandPosition`, and `labelsPositionSpec` of the
     scale and axis compilers). A `bar` or `area` whose `x` or `y` is a nominal or ordinal field or datum (a band scale
     with the nested paddings 0.2 and 0.2) without `x2` or `y2` and whose `xOffset` or `yOffset` is an unbinned
@@ -2768,8 +2768,8 @@ The following decisions differ from, or are stricter than, the Vega-Lite referen
     `vl-offset-ranged` is **narrowed**, not retired, to exactly `UnsupportedContinuous`; `vl-offset-position` is
     unchanged (a ranged offset without a position channel is not drawn: Vega-Lite spans the bars from the top of the
     view and from half of the height then, a layout this renderer does not reproduce). The numbers of the tests are
-    those of the Vega 6.4 output of Vega-Lite 6.5.0.
-98. **`config.scale.invalid` is read (Phase 14, `MarkBuilder.ApplyShowInvalid`)**: Vega-Lite 6.5.0's `invalid.ts`,
+    those of the Vega output of the studied Vega-Lite version.
+98. **`config.scale.invalid` is read (Phase 14, `MarkBuilder.ApplyShowInvalid`)**: Vega-Lite's `invalid.ts`,
     `compile/invalid/ScaleInvalidDataMode.ts`, and `compile/mark/encode/invalid.ts` map a scale channel to
     `"zero-or-min"` or `{"value": ...}`. A channel with an entry (a continuous-domain scale, field-bound, not stacked)
     is in the `show` mode whatever the `invalid` mode of the mark is: its rows with a null, NaN, or non-finite value are

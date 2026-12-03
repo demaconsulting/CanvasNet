@@ -492,7 +492,7 @@ sections:
               - id: CanvasNetVegaLite-Marks-MarkBuilder-ScaleInvalid
                 title: >-
                   The MarkBuilder unit shall read the config.scale.invalid entry of a channel that has a field
-                  and a scale with a continuous domain and is not stacked (Vega-Lite 6.5.0 invalid.ts) as the
+                  and a scale with a continuous domain and is not stacked (Vega-Lite invalid.ts) as the
                   show mode of that channel whatever the invalid mode of the mark is - its rows with a null,
                   NaN, or non-finite value neither filtered nor breaking a path - placing them, for the
                   entry zero-or-min, where the scale maps zero when its domain holds zero (never on a time
@@ -728,7 +728,7 @@ sections:
                 title: >-
                   The MarkBuilder unit shall draw a bar or an area whose position is a nominal or ordinal field
                   or datum without a secondary channel and whose xOffset or yOffset is an unbinned quantitative
-                  field or numeric datum (Vega-Lite 6.5.0's ranged offset) as a range inside the band of the
+                  field or numeric datum (Vega-Lite's ranged offset) as a range inside the band of the
                   position, from the zero of the offset scale (a linear scale of the bandwidth of the band, with
                   zero in its domain) to the offset value: a bar as the rectangle between them, a negative value
                   hanging on the other side of the baseline, and an area with its y and y2 (or x and x2) at them

@@ -767,7 +767,7 @@ asserts the same chain from a specification text.
 `MarkBuilderScaleInvalidTests.MarkBuilder_Build_ScaleInvalidKeepsAPathUnbroken`,
 `MarkBuilderScaleInvalidTests.MarkBuilder_Build_UnreadableScaleInvalidEntriesAreIgnored`
 
-The expected numbers are those of Vega 6.4 with Vega-Lite 6.5.0 for the same specifications (the SVG of
+The expected numbers are those of the studied Vega and Vega-Lite versions for the same specifications (the SVG of
 `vega.View.toSVG`), read once and written out in the tests; the data rectangle is 200 by 100. The scatter plot has four
 rows over `a`, `b`, and `c` (the color, the size, and the opacity read `c`), with a null `c` in the second row and a
 null `a` in the third. With `config.scale.invalid` of
@@ -840,7 +840,7 @@ configuration value that is not an object), while the `"transparent"` of the mar
 The
 pin test asserts that a line with `"point": true` over the sizes 1, 3, 6, and 9 has the overlay symbols 1.333, 2, 3, and
 4 (the
-range of the stroke widths over the domain 0 to 9 read as the area, as in Vega 6.4), with the stroke width 2 and the
+range of the stroke widths over the domain 0 to 9 read as the area, as in Vega), with the stroke width 2 and the
 opacity 1.
 
 ##### The Order Channel Sorts The Drawing
@@ -1062,17 +1062,17 @@ bars have the heights 20, 40, 60, 80, and 100 and start at the baseline, at x = 
 `MarkBuilderRangedOffsetTests.MarkBuilder_Build_PointMarksAreNotRanged`,
 `MarkBuilderRangedOffsetTests.MarkBuilder_Build_ASecondaryChannelIsNotARangedOffset`
 
-The expected numbers are those of Vega 6.4 with Vega-Lite 6.5.0 for the same specifications (the paths and rectangles of
-`vega.View.toSVG`), read once and written out in the tests; the data rectangle is 150 by 100. The first chart has three
-quarters of one team (`x` ordinal, `y` nominal with one category) and a quantitative `yOffset` of 12, -9, and 4: the
-band of `y` starts at 16.667 and is 66.667 high, the offset scale maps the domain -9 to 12 (zero is included) to 66.667
-down to 0, so the baseline is at 38.095 inside the band, and the bars are 45 wide at x = 2.5, 52.5, and 102.5 with the y
-and height (16.667, 38.095) for the value 12 (from the top of the band to the baseline), (54.762, 28.571) for -9 (from
-the baseline to the bottom of the band, hanging on the other side), and (42.063, 12.698) for 4 (from the value to the
-baseline). The second chart has two teams over three quarters with a quantitative `xOffset`: the bars of the team A
-start at the baseline x = 37.013 and run to the value (31.169 wide for 12, 10.390 wide for 4, and, for -9, from 13.636
-to the baseline, 23.377 wide) and those of B start at 105.195 (7.792, 18.182, and 20.779 wide for 3, 7, and 8), 30 high
-at y = 1.667, 35, and 68.333. The area of the first chart is the path
+The expected numbers are those of the studied Vega and Vega-Lite versions for the same specifications (the paths and
+rectangles of `vega.View.toSVG`), read once and written out in the tests; the data rectangle is 150 by 100. The first
+chart has three quarters of one team (`x` ordinal, `y` nominal with one category) and a quantitative `yOffset` of 12,
+-9, and 4: the band of `y` starts at 16.667 and is 66.667 high, the offset scale maps the domain -9 to 12 (zero is
+included) to 66.667 down to 0, so the baseline is at 38.095 inside the band, and the bars are 45 wide at x = 2.5, 52.5,
+and 102.5 with the y and height (16.667, 38.095) for the value 12 (from the top of the band to the baseline), (54.762,
+28.571) for -9 (from the baseline to the bottom of the band, hanging on the other side), and (42.063, 12.698) for 4
+(from the value to the baseline). The second chart has two teams over three quarters with a quantitative `xOffset`: the
+bars of the team A start at the baseline x = 37.013 and run to the value (31.169 wide for 12, 10.390 wide for 4, and,
+for -9, from 13.636 to the baseline, 23.377 wide) and those of B start at 105.195 (7.792, 18.182, and 20.779 wide for 3,
+7, and 8), 30 high at y = 1.667, 35, and 68.333. The area of the first chart is the path
 `M25,16.667 L75,83.333 L125,42.063 L125,54.762 L75,54.762 L25,54.762 Z`: the top edge follows the offset values along
 the points of `x`, and the lower edge is the baseline inside the band (the measure axis of the area is `y` because of
 the ranged `yOffset`). A point mark with the same encoding is not ranged: it has one symbol per row at distinct y inside

@@ -2211,7 +2211,7 @@ Y-Flip*, *Table Structure, Cell Attributes, and Verbatim Fill/Border/Text Reuse*
 sections above); and the public, slide-level rendering API that walks a slide's full shape tree in document order and
 paints every supported node kind onto a destination `Surface`, with full public-API argument validation and a DPI
 convenience overload (Phase 1f: see the *Full Slide Rendering (Phase 1f) Test Scenarios* section above). With Phase 1f,
-the planned PPTX 1.0 feature set is complete. A slide's own `<p:bg>` background fill is covered by
+the planned initial PPTX feature set is complete. A slide's own `<p:bg>` background fill is covered by
 *CanvasNetPptx-PptxDocument-SlideBackgroundFill* above instead, and master/layout decorative shape rendering is covered
 by *CanvasNetPptx-PptxDocument-MasterLayoutShapeRendering* above instead. Not yet covered: picture effects/shadows,
 nested tables, table auto-sizing to fit overflowing cell content (each row's resolved height is taken verbatim from its

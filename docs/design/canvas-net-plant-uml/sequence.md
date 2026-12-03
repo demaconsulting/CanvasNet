@@ -45,6 +45,7 @@ and the root namespace's `PlantUmlLimits`, `PlantUmlLocation`, `PlantUmlDiagnost
 `SequenceModel` once, when the document is opened. Each measure or render call asks the model for a scene:
 `SequenceLayout.Run` measures the texts and solves the columns and the rows into a `SequenceGeometry`,
 `SequenceRenderer.Render` draws the geometry as scene items, and `ScenePage.Decorate` adds the page texts. The layout
-follows PlantUML 1.2026.10, whose sequence diagrams are always laid out by its "teoz" engine: the constants were
-derived from its MIT-licensed sources (`sequencediagram/teoz/*`, `skin/rose/*`) and checked against the pictures it
-draws for the original fixtures (see `test/DemaConsulting.CanvasNet.PlantUml.Tests/Fixtures/reference/README.md`).
+follows the PlantUML release recorded in the third-party notice, whose sequence diagrams are always laid out by its
+"teoz" engine: the constants were derived from its MIT-licensed sources (`sequencediagram/teoz/*`, `skin/rose/*`) and
+checked against the pictures it draws for the original fixtures (see
+`test/DemaConsulting.CanvasNet.PlantUml.Tests/Fixtures/reference/README.md`).

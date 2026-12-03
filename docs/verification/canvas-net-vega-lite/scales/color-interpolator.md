@@ -98,7 +98,7 @@ recognized, `cubehelix-short` and null are not).
 `ColorInterpolatorCubehelixTests.ColorInterpolator_Cubehelix_OpacityGammaAndExtrapolationFollowD3`,
 `ColorInterpolatorCubehelixTests.ColorInterpolator_Cubehelix_BlackToWhiteIsGreyAndColorsRoundTrip`
 
-The expected colors are the output of d3-interpolate 3.0.1 and d3-color 3.1.1 (the versions of vega 6.4) for the colors
+The expected colors are the output of d3-interpolate and d3-color (the versions that Vega uses) for the colors
 named in each test, written as whole channels, and each channel may differ by one (the last-bit differences of
 `Math.Pow`, `Math.Sin`, and `Math.Cos`). Red to blue samples `#ff0000` to `#0000ff` at 0, 0.25, 0.5, 0.75, and 1: with
 gamma 1 the colors are (255, 0, 0), (255, 0, 94), **(238, 0, 209)** (`#ee00d1`, the midpoint), (125, 0, 255), and (0, 0,

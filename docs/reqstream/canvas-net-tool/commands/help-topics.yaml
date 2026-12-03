@@ -226,7 +226,7 @@ sections:
           the picture rendered at the size of its box is on the node, and the commands that render the picture at the
           size of its box with a labeled grid and read a pixel with inspect pixel on the source at that size, which
           reads the same pixel as the picture rendered alone; and in the positions selectors card the quoting of a
-          selector for bash, PowerShell 7.3 or later, and cmd, which reaches the tool as the selector itself.
+          selector for bash, PowerShell, and cmd, which reaches the tool as the selector itself.
         justification: |
           An agent follows the commands of a card literally; a command that is checked by running it lands the callout
           on the feature and survives the shell.

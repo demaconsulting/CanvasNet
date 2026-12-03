@@ -1011,19 +1011,19 @@ is not bundled falls back to it, and the bundled Noto fonts draw the characters 
 surfaces, not the bytes of two PNG files, because the PNG encoder of .NET 9 and later writes a different stream for the
 same pixels.
 
-The layout is checked against Mermaid itself: a set of reference diagrams is drawn by Mermaid 11.17.2 (with the same
-Liberation Sans font) and every node, edge, and subgraph of the CanvasNet layout matches within a hundredth of a pixel,
-as does every participant, message, note, activation, block, and box of a sequence diagram (text boxes within two
-hundredths), every class box with its compartments, relation, cardinality, namespace, and note of a class diagram
-drawn with HTML labels, every state, transition, composite state, concurrent region, and note of a state diagram, and
-every entity with its rows and cells, relationship, and subgraph of an entity relationship diagram, with HTML or SVG
-labels, every slice, percentage label, legend entry, and title of a pie chart, every bar, task text, section row
-and title, axis tick, excluded day, and today line of a gantt chart (drawn with `Now` set to the clock of the
-reference renderer, `tools/visual-diff/`), every block, label, bit number, and title of a packet diagram, and every
-branch line and label, arrow, commit, commit id, tag, and title of a git graph (drawn with the commit ids that Mermaid
-generates from the same fixed sequence). A mindmap is laid out bit for bit as Mermaid lays it out when it is given
-Mermaid's node sizes, and its drawing is checked against Mermaid's in the same way (see *Mindmaps: layout* below).
-The known differences from Mermaid are:
+The layout is checked against Mermaid itself: a set of reference diagrams is drawn by the Mermaid version pinned in the
+repository's `package.json` (with the same Liberation Sans font) and every node, edge, and subgraph of the CanvasNet
+layout matches within a hundredth of a pixel, as does every participant, message, note, activation, block, and box of a
+sequence diagram (text boxes within two hundredths), every class box with its compartments, relation, cardinality,
+namespace, and note of a class diagram drawn with HTML labels, every state, transition, composite state, concurrent
+region, and note of a state diagram, and every entity with its rows and cells, relationship, and subgraph of an entity
+relationship diagram, with HTML or SVG labels, every slice, percentage label, legend entry, and title of a pie chart,
+every bar, task text, section row and title, axis tick, excluded day, and today line of a gantt chart (drawn with `Now`
+set to the clock of the reference renderer, `tools/visual-diff/`), every block, label, bit number, and title of a packet
+diagram, and every branch line and label, arrow, commit, commit id, tag, and title of a git graph (drawn with the commit
+ids that Mermaid generates from the same fixed sequence). A mindmap is laid out bit for bit as Mermaid lays it out when
+it is given Mermaid's node sizes, and its drawing is checked against Mermaid's in the same way (see *Mindmaps: layout*
+below). The known differences from Mermaid are:
 
 - **Fonts.** Mermaid uses the fonts of the browser, so its pictures differ from these where Trebuchet MS is installed.
   Against Mermaid drawn with Liberation Sans the text widths agree to a fraction of a pixel.
@@ -1183,7 +1183,8 @@ The known differences from Mermaid are:
   have no Mermaid equivalent; a gantt chart's date passes, excluded days, and ticks, a mindmap's layout steps, a
   packet diagram's blocks, row parts, and texts, and a git graph's commits, arrows, lanes, and texts are charged to
   `MaxLayoutWork`.
-- **Version.** The target is Mermaid 11.17.2; later Mermaid versions are not followed automatically.
+- **Version.** The target is the Mermaid version pinned in the repository's `package.json`; later Mermaid versions are
+  not followed automatically.
 
 ### Mermaid Third-Party Attribution
 

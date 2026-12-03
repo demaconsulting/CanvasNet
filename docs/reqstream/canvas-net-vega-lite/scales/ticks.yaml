@@ -5,10 +5,10 @@
 # namespace DemaConsulting.CanvasNet.VegaLite.Scales): the C# port of the d3-array ticks, tickStep, and
 # tickIncrement algorithms and the d3-scale linear nice algorithm, and (in Ticks.Time.cs) the d3-time and d3-scale
 # time ticks and time nice algorithms over the TimeCalendar unit, with the Vega-Lite default tick count and
-# the Vega tick-count reduction. The port is an own implementation of the algorithms of d3-array 3.2.4, d3-time
-# 3.1.0, and d3-scale 4.0.2 (ISC license); the attribution is in src/DemaConsulting.CanvasNet.VegaLite/third-party/ and
-# the expected values in the tests are derived by hand, not copied from the d3 tests. See
-# docs/verification/canvas-net-vega-lite/scales/ticks.md for the test-evidence mapping.
+# the Vega tick-count reduction. The port is an own implementation of the algorithms of d3-array, d3-time, and
+# d3-scale (ISC license); the attribution, with the versions studied, is in
+# src/DemaConsulting.CanvasNet.VegaLite/third-party/ and the expected values in the tests are derived by hand, not
+# copied from the d3 tests. See docs/verification/canvas-net-vega-lite/scales/ticks.md for the test-evidence mapping.
 
 sections:
   - title: CanvasNetVegaLite Requirements

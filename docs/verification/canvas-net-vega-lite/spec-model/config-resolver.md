@@ -55,7 +55,7 @@ name constitutes a failure.
 
 Asserts the pinned defaults listed above (top-level, view, title, axis, marks, scales, the `tableau10` category range,
 the `blues` ordinal scheme, and the eight default symbol shapes), the constants that live in code rather than in the
-configuration (the reduced default opacity of 0.7, the default stroke width of 1, and the version `6.5.0` of the
+configuration (the reduced default opacity of 0.7, the default stroke width of 1, and the version of the
 Vega-Lite defaults that were studied), and that the specification's configuration overrides exactly what it names, at
 any depth (a view width of 400 while the height stays 300), and keeps every other default, including a user style that
 merges into the default style of the same name property by property; and that a schema of version 5, version 6, or

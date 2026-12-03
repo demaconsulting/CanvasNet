@@ -1,11 +1,11 @@
 ---
 # DemaConsulting.HelpCards OTS Software Requirements
 #
-# Requirements for the DemaConsulting.HelpCards runtime library functionality, pinned at 0.1.0-beta.4. The library
-# reads, composes, validates, filters, links, searches, and renders the help cards of the Viewer library
-# (CanvasNetHelp) and of the canvasnet tool (HelpTopics), and runs the tool's help command (HelpCli). It is verified
-# indirectly: the CanvasNet tests that build, validate, filter, and render the real cards and run the help command are
-# the evidence that the library behaves as these requirements state.
+# Requirements for the DemaConsulting.HelpCards runtime library functionality, at the version pinned in the project
+# file. The library reads, composes, validates, filters, links, searches, and renders the help cards of the Viewer
+# library (CanvasNetHelp) and of the canvasnet tool (HelpTopics), and runs the tool's help command (HelpCli). It is
+# verified indirectly: the CanvasNet tests that build, validate, filter, and render the real cards and run the help
+# command are the evidence that the library behaves as these requirements state.
 
 sections:
   - title: OTS Software Requirements

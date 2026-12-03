@@ -3,10 +3,10 @@
 #### Verification Approach
 
 `PandocAst` is verified with unit tests in `PandocAstTests.cs` (xUnit). The tests call the static methods directly on
-real Pandoc JSON: a sample document written by `pandoc -t json` (Pandoc 3.12.1) with a title that holds an image, a
+real Pandoc JSON: a sample document written by `pandoc -t json` with a title that holds an image, a
 figure whose image has an image in its description, a pipe table with relative column widths, non-ASCII text, and a
 mermaid code block, and small documents built with the `PandocDoc` helper of `FilterTestSupport.cs`. Nothing is stubbed;
-the expected visit order is the order a probe of Pandoc 3.12.1 printed for the same document.
+the expected visit order is the order a probe of Pandoc printed for the same document.
 
 #### Test Environment
 
@@ -17,8 +17,8 @@ N/A - standard test environment. The tests read and write only in memory.
 - All unit tests pass with zero failures.
 - Images are found in Pandoc's visit order, and an unchanged document is written back byte for byte.
 - A document nested 300 levels deep is read, walked, and written.
-- API 1.23 and later 1.x versions are accepted; an older or another major version, input that is not JSON, and a
-  malformed image are `corrupt-input`.
+- The supported minimum API version and later 1.x versions are accepted; an older or another major version, input that
+  is not JSON, and a malformed image are `corrupt-input`.
 - The built elements, the caption placeholder, the warnings, and a rewritten image have the exact JSON Pandoc reads.
 - An image in a sentence, a heading, a link in a sentence, quotation marks, or beside another image is in running text;
   an image alone in a figure, a paragraph, a heading, a table cell, a list item, or another image's description, also
@@ -37,8 +37,8 @@ a byte order mark, including the table's column widths and the non-ASCII text.
 the document is written back unchanged.
 
 **PandocAst_Parse_ApiVersion_AcceptsPandoc3Only** (a theory over four versions): `1,23,1,2` and `1,24` are accepted;
-`1,22,1` and `2,0` are `corrupt-input` whose message contains `(Pandoc 2.19)` and whose hint is
-`This filter needs Pandoc 3 or later.`
+`1,22,1` and `2,0` are `corrupt-input` whose message names the Pandoc version given and whose hint names the
+supported minimum Pandoc.
 
 **PandocAst_ReadAndParse_MalformedInput_ThrowsCorruptInput**: the text `not json` and an image whose target is not a
 pair of strings are both `corrupt-input`, the second with the message `The document has a malformed Image element.`
@@ -53,13 +53,13 @@ attributes, a non-ASCII description, and a title to `gen/a.png` with one kept at
 attributes.
 
 **PandocAst_IsInRunningText_PandocDocument_TellsInlineFromDisplay**: on a document written by `pandoc -t json`
-(Pandoc 3.14) of nine paragraphs, the images of `Area ![s](s.mml) of a circle.`, `See [![l](l.mml)](https://x) here.`,
+of nine paragraphs, the images of `Area ![s](s.mml) of a circle.`, `See [![l](l.mml)](https://x) here.`,
 `# Head ![h](h.mml)`, `![t1](t1.mml) ![t2](t2.mml)` (both), and `"![q](q.mml)"` (a `Quoted`) are in running text; the
 images of `![f](f.mml)` (a `Figure`), `![](p.mml)` (a `Para` of the image alone), `*![e](e.mml)*` (alone in an `Emph`),
 and `[![k](k.mml)](https://x)` (alone in a `Link`) are not.
 
 **PandocAst_IsInRunningText_PandocDocument_LoneImageInHeadingCellDescriptionOrListItemIsOnItsOwn**: on a document
-written by `pandoc -t json` (API 1.23.1.2), the images of `# ![h2](h2.mml)` (alone in a `Header`), `![c](c.mml)` (alone
+written by `pandoc -t json`, the images of `# ![h2](h2.mml)` (alone in a `Header`), `![c](c.mml)` (alone
 in the `Plain` of a table cell), `in.mml` of `See ![![in](in.mml)](o.mml) here.` (alone in the description of another
 `Image`), and `- ![](li.mml)` (alone in the `Plain` of a list item) are on their own; the image of `x ![d](d.mml)`
 (beside text in a table cell) and `o.mml` (in a sentence) are in running text.

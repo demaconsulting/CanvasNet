@@ -22,7 +22,7 @@ sections:
               - id: CanvasNetVegaLite-Data-TimeFormat-Format
                 title: >-
                   The TimeFormat unit shall format an instant with a d3-time-format specifier - all
-                  directives of d3-time-format 4.1.0 (the weekday and month names, the date, time, and
+                  directives of d3-time-format (the weekday and month names, the date, time, and
                   week-number directives of the Sunday, Monday, and ISO 8601 weeks with the week-based
                   year, the 12-hour clock with midnight and noon, the day of the year, the quarter, the
                   fraction of a second, the epoch seconds and milliseconds, the offset of the zone as

@@ -574,7 +574,7 @@ sections:
                 title: >-
                   The FeatureCatalog unit shall not report an entry of the config.scale.invalid of the
                   specification that is the text zero-or-min or an object whose value is a number or a text (the
-                  forms of Vega-Lite 6.5.0's invalid.ts, which the mark builder draws), and shall report every
+                  forms of Vega-Lite's invalid.ts, which the mark builder draws), and shall report every
                   other entry (null, a boolean, or a list as the value, or an entry of another
                   shape; an expression reference is reported by vl-expr-ref at its value instead) once with
                   vl-scale-invalid-value

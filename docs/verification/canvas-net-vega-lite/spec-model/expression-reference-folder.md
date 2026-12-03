@@ -98,7 +98,7 @@ of the `config` are sites, the named color ranges are not, and a configuration o
 `ExpressionReferenceFolderTests.ExpressionReferenceSites_Find_ASelectionOfANestedViewHasNoExpressionSite`
 
 Asserts that an inline data row with an `expr` key, a predicate, a transform, and a parameter definition are not
-walked, so none of them is a site. Asserts also that a selection holds no site, because Vega-Lite's schema (6.5.0) gives
+walked, so none of them is a site. Asserts also that a selection holds no site, because Vega-Lite's schema gives
 its brush `mark` (`BrushConfig`), events, projection, and initial value plain values only: a reference in
 `config.selection`, in the `select` or the value of a selection parameter, in an entry of the legacy `selection`, and in
 a selection of a nested view is not listed, not compiled, and left in place by the folder (the same tree, no warning).
@@ -121,7 +121,7 @@ of a condition are not static while the scale and the guides of its field are (t
 **Tests**: `ExpressionReferenceFolderTests.ExpressionReferenceFolder_Fold_FoldsTheEntriesOfAScaleRange`
 
 Asserts that an expression reference that is an entry of a scale `range` array is folded (numbers and texts), as are
-`rangeMax` as a whole; the Vega-Lite 6.5.0 schema gives the whole `range` no expression reference, so none is a site.
+`rangeMax` as a whole; the Vega-Lite schema gives the whole `range` no expression reference, so none is a site.
 
 ##### Reference That Reads The Datum Stays
 

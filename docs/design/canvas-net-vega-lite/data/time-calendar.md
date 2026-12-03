@@ -151,7 +151,7 @@ days whose day of the month is a multiple of `k`; it exists for the UTC calendar
   the axis uses it as the minimum tick step. It is null when the smallest part is the day of the week or the unit has
   no parts. `DurationMilliseconds(TimeCalendar)` measures it in a calendar (the parameterless form delegates with UTC),
   and, like `ReferenceSpan(TimeCalendar)`, in the calendar given for every unit, a **UTC unit** such as `utcquarter`
-  included, because Vega-Lite's `durationExpr` builds its dates without `utc` (vega-lite 6.5.0 `src/timeunit.ts`;
+  included, because Vega-Lite's `durationExpr` builds its dates without `utc` (vega-lite `src/timeunit.ts`;
   `dateTimeToExpr` in `src/datetime.ts` emits `utc(...)` only for a date with the `utc` flag), unlike `Floor` and `End`,
   whose `fieldExpr` prefixes `utc` (the scale of a UTC unit already has the UTC calendar, which is deviation (c) of
   *MarkBuilder Design*),

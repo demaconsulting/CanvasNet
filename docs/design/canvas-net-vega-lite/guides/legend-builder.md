@@ -148,7 +148,7 @@ Scene roles: `legend` (group) containing `legend-entry` (group) and `legend-titl
   entry (`bounds.y2 - y`); the label is not clipped. A `clipHeight` of 0 or less is ignored. The wrapping group is
   charged to the item budget with the symbol and the label (three items for each entry). The port follows vega-parser
   `legend-symbol-groups.js`, vega-scenegraph `group.js` and `boundClip.js`, and `legendEntryLayout` of
-  vega-view-transforms `layout/legend.js`, and the pitch, positions, and clip rectangles agree with Vega 6.4. The symbol
+  vega-view-transforms `layout/legend.js`, and the pitch, positions, and clip rectangles agree with Vega. The symbol
   look combines the scales of the members (fill, stroke, shape, size, stroke width, dash, opacity) with the fixed paints
   of the mark and the base paints of the legend configuration, as described in the requirements. Entry boxes are the
   union of the symbol box (the shape box grown by two stroke widths for a stroked symbol, Vega's miter allowance) and
@@ -167,7 +167,7 @@ Scene roles: `legend` (group) containing `legend-entry` (group) and `legend-titl
   symbol is the default of a legend symbol, **1.5**, because Vega-Lite's legend encoding does not read the width of
   Vega's line style; a `strokeWidth` that the mark definition gives wins. **The size legend of a trail** scales the
   **stroke width** of its symbols and keeps the symbol size at `symbolSize` (100 by default): `LookOf` follows
-  `compile/legend/parse.ts` `getLegendDefWithScale` of vega-lite@6.5.0 (`mark === 'trail'`: `size` becomes
+  `compile/legend/parse.ts` `getLegendDefWithScale` of vega-lite (`mark === 'trail'`: `size` becomes
   `strokeWidth`, the color becomes the stroke), so the symbol column is `max(ceil(sqrt(size) + strokeWidth), fontSize)`
   wide and a thick trail has a thick symbol; the scale wins over `symbolStrokeWidth` and a stroke width of the mark. The
   size legend of a line, a point, or a text mark is still the symbol size. Text and arc marks have filled circles of the

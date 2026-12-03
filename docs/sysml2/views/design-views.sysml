@@ -5,7 +5,7 @@
 // expose their targets by qualified name instead. Per SysML2Tools syntax, 'expose' is only valid
 // inside a named 'view' usage (not a 'view def' definition), and it - not
 // 'render' - is what scopes the rendered diagram content. Every view is typed by a
-// standard view definition (sysml2tools 0.3.0-beta.3+): an untyped view has its notation
+// standard view definition of sysml2tools: an untyped view has its notation
 // inferred from its name, so a name ending in 'SequenceView' or 'StateView' (such as
 // 'MermaidSequenceView' and 'MermaidStateView') was drawn as a behavior diagram and rendered
 // empty for a structural part def.

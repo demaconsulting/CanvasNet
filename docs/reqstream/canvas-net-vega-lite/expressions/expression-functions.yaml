@@ -330,7 +330,7 @@ sections:
                   The ExpressionFunctions unit shall provide the nine probability distribution functions of
                   Vega's expression language - densityNormal, cumulativeNormal, quantileNormal,
                   densityLogNormal, cumulativeLogNormal, quantileLogNormal, densityUniform, cumulativeUniform,
-                  and quantileUniform - with the results of vega-statistics 2.0.0 (the cumulative normal of
+                  and quantileUniform - with the results of vega-statistics (the cumulative normal of
                   West's 2009 approximation, the normal quantile of the inverse error function of Giles in the
                   Apache Commons Math form that Vega ports, a quantile of a probability outside 0 to 1 being
                   NaN), with the JavaScript defaults and coercions of that code (a falsy mean or minimum is 0,

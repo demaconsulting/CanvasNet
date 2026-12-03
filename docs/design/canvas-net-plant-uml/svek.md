@@ -77,10 +77,10 @@ flowchart LR
     renderer --> scene[Scene]
 ```
 
-The engine ports values and rules of the MIT-licensed PlantUML 1.2026.10 (`svek/`, `svek/extremity/`,
-`decoration/LinkDecor`, `decoration/LinkStyle`, `decoration/symbol/USymbol*`, `svek/image/EntityImageNote`,
-`svek/image/Opale`, `classdiagram/command/CommandLinkClass`, `descdiagram/command/CommandLinkElement`, and the Smetana
-pipeline's `CucaDiagramFileMakerSmetana` for the cluster margins and label sizes); the curve helper and the layout
-post-processing are written for this engine. The jar draws the graph diagrams with Graphviz or its Smetana port; this
-engine places them with dagre, so the shapes, texts, and decorations of the elements follow PlantUML while their
-positions differ (see *Known Differences* of the system design).
+The engine ports values and rules of the MIT-licensed PlantUML release recorded in the subsystem's third-party notice
+(`svek/`, `svek/extremity/`, `decoration/LinkDecor`, `decoration/LinkStyle`, `decoration/symbol/USymbol*`,
+`svek/image/EntityImageNote`, `svek/image/Opale`, `classdiagram/command/CommandLinkClass`,
+`descdiagram/command/CommandLinkElement`, and the Smetana pipeline's `CucaDiagramFileMakerSmetana` for the cluster
+margins and label sizes); the curve helper and the layout post-processing are written for this engine. The jar draws the
+graph diagrams with Graphviz or its Smetana port; this engine places them with dagre, so the shapes, texts, and
+decorations of the elements follow PlantUML while their positions differ (see *Known Differences* of the system design).

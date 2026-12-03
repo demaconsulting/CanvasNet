@@ -4,7 +4,7 @@
 
 `PictureCache` is verified with xUnit unit tests in `PictureCacheTests.cs`
 (`test/DemaConsulting.CanvasNet.Tool.Tests/PandocFilter/`). The tests call the internal static members directly.
-The key is checked against golden values computed by the Lua filter's own composition in Pandoc 3.12.1 (`pandoc.sha1`
+The key is checked against golden values computed by the Lua filter's own composition in Pandoc (`pandoc.sha1`
 of the fields and parts joined with `\n\0\n`, with `canvasnet.lua 17`), so they prove the C# key is the Lua key; the
 test's remarks also record the version 16 keys of the same inputs and that a run of the version 16 Lua filter and of
 the `pandoc-filter` command built with the key version set to 16 wrote identical cache names. Nothing is stubbed: the

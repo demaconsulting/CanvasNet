@@ -147,7 +147,7 @@ without a placeholder or with a placeholder twice: `InvalidOperationException` w
 - **PictureCache** - `Delete` removes the partial file after a failed write.
 - **PictureAttributes** - `BlockClasses`, `DrawBlockClasses`, and `PictureSuffixes`, the tables `Generate` writes into
   the fast path.
-- **Pandoc 3 Lua API** (shim) - `pandoc.pipe`, `pandoc.read`, `pandoc.write`, `pandoc.json.decode`, `pandoc.utils`,
+- **Pandoc Lua API** (shim) - `pandoc.pipe`, `pandoc.read`, `pandoc.write`, `pandoc.json.decode`, `pandoc.utils`,
   `pandoc.log`, and the globals `PANDOC_SCRIPT_FILE`, `FORMAT`, `PANDOC_VERSION`, `PANDOC_STATE`, and
   `PANDOC_WRITER_OPTIONS`.
 - **PandocFilterCommand** (shim) - the `pandoc-filter` command the shim starts; its output contract (the

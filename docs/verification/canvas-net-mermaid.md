@@ -733,19 +733,19 @@ Asserts located `mermaid-limit-exceeded` errors for too many edges and too deep 
 `InvalidDataException` for too long text, refusal of a YAML alias bomb, a label limit that can be raised, a complete
 graph of 30 nodes that renders with the default work budget and fails with a small one, long chains and many subgraphs
 that render, and only documented exceptions from the seeded mutation fuzzer; and, for a hostile corpus of inputs found
-by review, that the two diagrams on which Mermaid 11.17.2 fails (a subgraph used as a node of another subgraph, a
-self-loop on a subgraph) fail with a located `mermaid-render-failed` at line 9, and that font sizes that are zero or
-infinite in single precision (in `style`, `classDef`, `linkStyle`, an HTML label, and the theme's `fontSize`) and dash
-patterns beyond single precision render a picture; and that 32 flowchart subgraphs chained by id (`subgraph Si` listing
-`S(i+1)`, declared in order or in reverse, so a subgraph is re-used inside one declared after it) render while 40 fail
-when measured with `mermaid-limit-exceeded` and the message `subgraphs are nested deeper than 32 levels`, located at
-`subgraph S33` (line 101 in order, line 20 in reverse), also when the root `S0` is collapsed and hides the whole chain
-from the layout (line 101, while 32 render). For sequence diagrams, asserts that 33 nested blocks fail at open with a
-located `mermaid-limit-exceeded` while 32 render, that 2,001 participants fail at the extra participant (line 2,002),
-that 1,000 boxes of one participant each fail at the next box (line 3,002), that a participant metadata alias of 9,000
-`1e20` numbers (about 45,000 characters, 197,999 once converted) fails with `MaxLabelLength` at its line, and that a
-message longer than the label limit fails at its line; that wrapped messages and notes of one 4,000-character word
-(Mermaid's hyphenation, quadratic in the word) render within the default layout work and fail with
+by review, that the two diagrams on which the targeted Mermaid version fails (a subgraph used as a node of another
+subgraph, a self-loop on a subgraph) fail with a located `mermaid-render-failed` at line 9, and that font sizes that are
+zero or infinite in single precision (in `style`, `classDef`, `linkStyle`, an HTML label, and the theme's `fontSize`)
+and dash patterns beyond single precision render a picture; and that 32 flowchart subgraphs chained by id (`subgraph Si`
+listing `S(i+1)`, declared in order or in reverse, so a subgraph is re-used inside one declared after it) render while
+40 fail when measured with `mermaid-limit-exceeded` and the message `subgraphs are nested deeper than 32 levels`,
+located at `subgraph S33` (line 101 in order, line 20 in reverse), also when the root `S0` is collapsed and hides the
+whole chain from the layout (line 101, while 32 render). For sequence diagrams, asserts that 33 nested blocks fail at
+open with a located `mermaid-limit-exceeded` while 32 render, that 2,001 participants fail at the extra participant
+(line 2,002), that 1,000 boxes of one participant each fail at the next box (line 3,002), that a participant metadata
+alias of 9,000 `1e20` numbers (about 45,000 characters, 197,999 once converted) fails with `MaxLabelLength` at its line,
+and that a message longer than the label limit fails at its line; that wrapped messages and notes of one 4,000-character
+word (Mermaid's hyphenation, quadratic in the word) render within the default layout work and fail with
 `mermaid-limit-exceeded` under a small one; that 300 nested activations render, fail with the limit at the diagram
 keyword under a small budget, and stop on a canceled token; that 200 messages under a work limit of 2,000 fail with
 `mermaid-limit-exceeded` naming `MaxLayoutWork`; and that a seeded mutation fuzzer over the sequence fixtures (eight

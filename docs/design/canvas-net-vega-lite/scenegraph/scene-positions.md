@@ -42,7 +42,7 @@ reported separately as `ViewName`.
 them by name.
 
 **Data.** A mark also reports `SceneMarkContext.Data(row)` (the data fields of its row, at most 32, sorted by name,
-built by the `MarkBuilder` unit) and the shared `ChannelNames`: the Vega-Lite 6.5 encoding channels (`x`, `y`,
+built by the `MarkBuilder` unit) and the shared `ChannelNames`: the Vega-Lite encoding channels (`x`, `y`,
 `x2`, `y2`, `xOffset`, `yOffset`, the error, geographic, and polar channels, `color`, `fill`, `stroke`, the
 opacity and stroke channels, `size`, `angle`, `shape`, `text`, `tooltip`, `href`, `url`, `description`,
 `key`, `detail`, `order`, `time`, `row`, `column`, and `facet`), one internal static `FrozenSet`. A selector

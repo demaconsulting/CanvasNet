@@ -21,13 +21,13 @@ the `DemaConsulting.CanvasNet.Viewer` package already include it:
 dotnet add package DemaConsulting.CanvasNet.PlantUml
 ```
 
-A sequence diagram is laid out as PlantUML 1.2026.10 lays it out with its teoz engine, and an activity diagram as
-PlantUML lays out the new activity syntax with its tile ("ftile") composition, so the participants, messages, actions,
-decisions, and lanes land where PlantUML puts them. Neither needs Graphviz, in PlantUML or here. PlantUML lays out
-class, object, state, use case, component, and deployment diagrams with Graphviz; this package lays them out with the
-dagre layered layout of the shared `DemaConsulting.CanvasNet.Layout` package instead, so the boxes, members, packages,
-states, actors, use cases, components, nodes, notes, and arrows have PlantUML's shapes and look, but they are placed
-differently (see *Fonts, Determinism, and Known Differences*). A
+A sequence diagram is laid out as the supported PlantUML release lays it out with its teoz engine, and an activity
+diagram as PlantUML lays out the new activity syntax with its tile ("ftile") composition, so the participants, messages,
+actions, decisions, and lanes land where PlantUML puts them. Neither needs Graphviz, in PlantUML or here. PlantUML lays
+out class, object, state, use case, component, and deployment diagrams with Graphviz; this package lays them out with
+the dagre layered layout of the shared `DemaConsulting.CanvasNet.Layout` package instead, so the boxes, members,
+packages, states, actors, use cases, components, nodes, notes, and arrows have PlantUML's shapes and look, but they are
+placed differently (see *Fonts, Determinism, and Known Differences*). A
 document is **immutable and thread-safe**: it is read and validated once and can then be measured and rendered any
 number of times, from several threads at once, each call giving the same result for the same options.
 
@@ -230,10 +230,10 @@ teoz, so `!pragma teoz true` changes nothing), and `!theme` is described under *
 
 ### Skin Parameters and the Default Look
 
-A diagram is drawn with PlantUML's modern default look (the `plantuml.skin` of PlantUML 1.2026.10, not the old yellow
-"rose" look): a white background, light purple participants (`#E2E2F0`) with a dark border (`#181818`), light gray
-actions (`#F1F1F1`), pale yellow notes (`#FEFFDD`), dark lines and arrows, dashed life lines, and the sans-serif font
-at PlantUML's sizes (participants 14 pixels, messages 13, activity texts 12, titles 14 bold).
+A diagram is drawn with PlantUML's modern default look (the `plantuml.skin` of the supported PlantUML release, not the
+old yellow "rose" look): a white background, light purple participants (`#E2E2F0`) with a dark border (`#181818`), light
+gray actions (`#F1F1F1`), pale yellow notes (`#FEFFDD`), dark lines and arrows, dashed life lines, and the sans-serif
+font at PlantUML's sizes (participants 14 pixels, messages 13, activity texts 12, titles 14 bold).
 
 `skinparam` changes that look, one setting per line (`skinparam arrowColor #2F6DB3`) or in a block
 (`skinparam participant { BackgroundColor #DDEEFF }`, one setting per line inside the braces; blocks may nest), in every
@@ -553,8 +553,8 @@ is measured and drawn with the bundled fonts only: PlantUML's default `SansSerif
 characters these lack, with the warning `plantuml-text-missing-glyph`.
 
 The layout is checked against PlantUML itself: a set of original reference diagrams is drawn by the MIT distribution of
-PlantUML 1.2026.10 (`tools/visual-diff/update-plantuml-goldens.ps1` draws them again; it is never run by the build),
-and the size of each picture, the place of every text, and the boxes of the participants, messages, life lines,
+PlantUML (`tools/visual-diff/update-plantuml-goldens.ps1` names the release and draws them again; it is never run by the
+build), and the size of each picture, the place of every text, and the boxes of the participants, messages, life lines,
 actions, circles, diamonds, and hexagons agree with PlantUML's SVG within 1.5 pixels (the size within 3%). For class,
 object, state, use case, component, and deployment diagrams, which PlantUML lays out with Graphviz (the reference
 pictures use its built-in Smetana port), the shapes are checked instead of the places: the same classes, states,
@@ -636,12 +636,13 @@ relationship, transition, and link. The known differences from PlantUML are:
 - **Errors.** For invalid text PlantUML draws an error picture; this package throws a located
   `PlantUmlSyntaxException`.
 - **Interaction.** The picture is static and has no links.
-- **Version.** The target is PlantUML 1.2026.10; later PlantUML versions are not followed automatically.
+- **Version.** The target is the PlantUML release named in the library's third-party notice; later PlantUML versions are
+  not followed automatically.
 
 ### PlantUML Third-Party Attribution
 
 `DemaConsulting.CanvasNet.PlantUml` is **derived with attribution** from **PlantUML** (MIT, Copyright (C) 2009-2024
-Arnaud Roques), read from its MIT-licensed distribution `net.sourceforge.plantuml:plantuml-mit` 1.2026.10. To draw
+Arnaud Roques), read from its MIT-licensed distribution `net.sourceforge.plantuml:plantuml-mit`. To draw
 diagrams the way PlantUML draws them, the values of its default look (`skin/plantuml.skin`: colors, fonts, sizes, line
 widths, corners, and paddings), the framing and the supported preprocessor directives, the order of its diagram
 detection, the sequence statements and the geometry of its teoz engine and its element shapes, the statements of the new

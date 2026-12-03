@@ -62,13 +62,13 @@ flowchart LR
     render --> page[ScenePage.Decorate]
 ```
 
-The subsystem ports values and rules of the MIT-licensed PlantUML 1.2026.10 (`statediagram/StateDiagram`,
-`statediagram/command/CommandCreateState`, `CommandLinkState*`, `CommandAddField`, `CommandConcurrentState`,
-`CommandCreatePackageState`, `CommandEndState`, `svek/image/EntityImageState`, `EntityImageState2`,
-`EntityImageStateEmptyDescription`, `EntityImageCircleStart`, `EntityImageCircleEnd`, `EntityImageBranch`,
-`EntityImageSynchroBar`, `EntityImagePseudoState`, `EntityImageDeepHistory`, `svek/Cluster` with `RoundedContainer`,
-and the default skin); the reader and the drawing code are written for this subsystem. The ids of the elements are the
-qualified names PlantUML gives them (`.start.`, `Active.Online`, `Active..start.Active`, `Running.CONC1`), so that a
-drawing can be compared with PlantUML's picture element by element. The shapes follow PlantUML; the positions follow the
-dagre layout of the Svek engine, and a composite state is always drawn with the header of PlantUML's autonomous
-composite (see *Known Differences* of the system design).
+The subsystem ports values and rules of the MIT-licensed PlantUML release recorded in the subsystem's third-party notice
+(`statediagram/StateDiagram`, `statediagram/command/CommandCreateState`, `CommandLinkState*`, `CommandAddField`,
+`CommandConcurrentState`, `CommandCreatePackageState`, `CommandEndState`, `svek/image/EntityImageState`,
+`EntityImageState2`, `EntityImageStateEmptyDescription`, `EntityImageCircleStart`, `EntityImageCircleEnd`,
+`EntityImageBranch`, `EntityImageSynchroBar`, `EntityImagePseudoState`, `EntityImageDeepHistory`, `svek/Cluster` with
+`RoundedContainer`, and the default skin); the reader and the drawing code are written for this subsystem. The ids of
+the elements are the qualified names PlantUML gives them (`.start.`, `Active.Online`, `Active..start.Active`,
+`Running.CONC1`), so that a drawing can be compared with PlantUML's picture element by element. The shapes follow
+PlantUML; the positions follow the dagre layout of the Svek engine, and a composite state is always drawn with the
+header of PlantUML's autonomous composite (see *Known Differences* of the system design).

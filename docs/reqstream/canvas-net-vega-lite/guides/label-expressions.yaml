@@ -3,7 +3,7 @@
 #
 # These requirements describe the design-level behavior of the LabelExpressions unit of the Guides subsystem (internal
 # namespace DemaConsulting.CanvasNet.VegaLite.Guides): the labelExpr of an axis, a legend, and a facet header, with
-# the semantics of Vega-Lite 6.5 and Vega 6.4 - the datum that the expression reads, the way its result becomes the
+# the semantics of Vega-Lite and Vega - the datum that the expression reads, the way its result becomes the
 # text of the label, the resolution of the expression of a guide, and the limits of the call that the evaluation
 # obeys. The axis, legend, and header builders use the unit to replace the text of their labels before the labels
 # are measured, laid out, and thinned. It uses the expression engine of the Expressions subsystem. Each "tests"
