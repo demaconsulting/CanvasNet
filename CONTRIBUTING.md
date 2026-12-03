@@ -81,6 +81,23 @@ We follow a standard GitHub workflow for contributions:
    dotnet test --configuration Release
    ```
 
+The build, the tests, the linters, and every CI job need only the .NET SDK and the local tools of
+`.config/dotnet-tools.json`; no Python, Node.js, or npm.
+
+### Maintainer Tools (Not Used by CI)
+
+A few developer scripts regenerate reference data and documentation pictures by hand. CI never runs them, and nothing
+else in the repository depends on them:
+
+- **Reference oracles (Node.js 20 or later and npm)**: `package.json` pins `mermaid` and `@mermaid-js/mermaid-cli`
+  (with its headless Chrome) for the scripts in `tools/visual-diff/`, which draw the reference pictures and generate the
+  Mermaid test vectors and layout goldens and the MathML reference layouts that the tests compare against, and which
+  compare CanvasNet with Vega-Lite and Mermaid visually. Run `npm install` in the repository root once before using
+  them; see `tools/README.md` and `tools/visual-diff/README.md`.
+- **Documentation picture inputs (Python 3)**: `docs/images/hero/make-drawing.py` (standard library only) and
+  `docs/images/showcase/make-slide.py` (needs `python-pptx`) regenerate the Visio and PowerPoint inputs of the README
+  pictures; see `docs/images/README.md`.
+
 ## Coding Standards
 
 ### General Guidelines
