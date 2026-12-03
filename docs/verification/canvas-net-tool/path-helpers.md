@@ -3,8 +3,9 @@
 ### Verification Approach
 
 `PathHelpers` is verified with unit tests in `PathHelpersTests.cs`. Because it depends only on .NET BCL path
-operations and performs no file-system I/O, no mocking or test doubles are required; the tests pass controlled
-path strings and assert on the returned path or the thrown exception.
+operations, no mocking or test doubles are required: the tests of `SafePathCombine` pass controlled path strings and
+assert on the returned path or the thrown exception, and the tests of `CreateParentDirectory` work in a temporary
+folder and assert on the folders it creates.
 
 ### Test Environment
 
@@ -16,6 +17,8 @@ N/A - standard test environment. The Windows-specific absolute-path case runs on
 - Valid relative paths are combined exactly as `Path.Combine` would.
 - Every path that resolves outside the base directory, and every rooted path, is rejected.
 - Null inputs are rejected with `ArgumentNullException`.
+- `CreateParentDirectory` creates every missing folder of an output path, leaves an existing folder as it is, and
+  reports a folder that cannot be created and a blank path.
 
 ### Test Scenarios
 
@@ -37,3 +40,15 @@ paths are rejected.
 
 **PathHelpers_SafePathCombine_NullBasePath_ThrowsArgumentNullException** and
 **PathHelpers_SafePathCombine_NullRelativePath_ThrowsArgumentNullException**: null inputs throw.
+
+**PathHelpers_CreateParentDirectory_MissingFolders_CreatesThem**: an output path two missing folder levels deep gets
+both folders, and the file itself is not created.
+
+**PathHelpers_CreateParentDirectory_ExistingFolder_LeavesItAsItIs**: an existing folder and the file in it are
+unchanged.
+
+**PathHelpers_CreateParentDirectory_ParentIsAFile_ThrowsIOException**: an output path whose folder is an existing file
+throws an `IOException`.
+
+**PathHelpers_CreateParentDirectory_BlankPath_ThrowsArgumentException**: an empty or blank path throws
+`ArgumentException`.

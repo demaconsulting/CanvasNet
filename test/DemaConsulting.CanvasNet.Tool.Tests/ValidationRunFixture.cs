@@ -11,7 +11,8 @@ namespace DemaConsulting.CanvasNet.Tool.Tests;
 ///     because it covers writing the results file while console output is suppressed. The run starts the first time a
 ///     test reads it, so a filtered test run that selects none of those tests never pays for it. Standard output is
 ///     captured while it runs, which is safe because every user of this fixture is in the "Sequential" collection.
-///     The results file is deleted when the fixture is disposed.
+///     The results file is written into a folder that does not exist before the run, so the run also shows that the
+///     folder of the results file is created; that folder is deleted when the fixture is disposed.
 /// </remarks>
 public sealed class ValidationRunFixture : IDisposable
 {
@@ -25,12 +26,18 @@ public sealed class ValidationRunFixture : IDisposable
     /// </summary>
     public ValidationRunFixture()
     {
-        ResultsFile = Path.Combine(Path.GetTempPath(), $"canvasnet_validation_test_{Guid.NewGuid()}.trx");
+        ResultsFolder = Path.Combine(Path.GetTempPath(), $"canvasnet_validation_test_{Guid.NewGuid()}");
+        ResultsFile = Path.Combine(ResultsFolder, "results", "validation.trx");
         _run = new Lazy<(int ExitCode, string StdOut)>(Run);
     }
 
     /// <summary>
-    ///     Gets the path of the TRX results file that the run writes.
+    ///     Gets the folder that holds the results file; it does not exist until the run creates it.
+    /// </summary>
+    public string ResultsFolder { get; }
+
+    /// <summary>
+    ///     Gets the path of the TRX results file that the run writes, in a sub folder of <see cref="ResultsFolder"/>.
     /// </summary>
     public string ResultsFile { get; }
 
@@ -45,13 +52,13 @@ public sealed class ValidationRunFixture : IDisposable
     public string StdOut => _run.Value.StdOut;
 
     /// <summary>
-    ///     Deletes the results file of the run, if it was written.
+    ///     Deletes the folder of the results file of the run, if it was created.
     /// </summary>
     public void Dispose()
     {
-        if (File.Exists(ResultsFile))
+        if (Directory.Exists(ResultsFolder))
         {
-            File.Delete(ResultsFile);
+            Directory.Delete(ResultsFolder, recursive: true);
         }
     }
 

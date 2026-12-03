@@ -167,6 +167,15 @@ code is 0.
 **CanvasNetTool_LogFlag_Provided_WritesOutputToFile**: `--log <path>`; the log file is created, contains the
 banner, and the same text appears on the console.
 
+**CanvasNetTool_LogFlag_MissingFolder_CreatesFolderAndWritesLog**: `--log` with a path two missing folder levels deep;
+exit code 0, and the log file is written into the created folders.
+
+**CanvasNetTool_LogFlag_FolderCannotBeCreated_ReportsError**: `--log` with a path whose folder is an existing file;
+exit code 1, `Error: Failed to open log file` with a single `Error:` prefix, and no stack trace.
+
+**CanvasNetTool_LogFlag_FollowedByOption_ReportsMissingValue**: `--log --silent`; exit code 1 and
+`Error: --log requires a filename argument`, without a parameter name.
+
 **CanvasNetTool_UnknownArgument_Provided_ReturnsError**: an unknown option (`--unknown`) before any command;
 the exit code is non-zero and the output contains an error naming the option.
 

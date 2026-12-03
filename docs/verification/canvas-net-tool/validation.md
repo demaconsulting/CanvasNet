@@ -95,3 +95,13 @@ that names the contractual self-tests, so suppressed console output does not sup
 
 **Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile**: a `.json` results path sets exit code 1 and
 writes nothing.
+
+**Validation_Run_ResultsInMissingFolder_CreatesFolderAndWritesFile**: the shared run writes its TRX results file into a
+folder that did not exist before the run.
+
+**Validation_Run_HeaderTable_EveryLineHasTheSameWidth**: the header, the separator, and the five rows of the information
+table of the shared run all have the same length.
+
+**Validation_Run_ResultsFolderIsAFile_ReportsErrorAndExitCodeOne**: `Program.Run` with `--validate --silent --log` and a
+results file whose folder is an existing file sets exit code 1, logs `Error: Failed to write results file:` with a
+single `Error:` prefix, and writes no results file.

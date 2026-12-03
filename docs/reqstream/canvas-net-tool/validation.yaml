@@ -26,12 +26,13 @@ sections:
       - id: CanvasNetTool-Validation-Header
         title: >-
           The Validation class shall print a header table of tool and environment information at
-          the heading depth requested.
+          the heading depth requested, with every line of the table the same width.
         justification: |
           Qualification evidence must identify the tool version and the environment it ran in, and
           must embed at the right level in a larger report.
         tests:
           - Validation_Run_WithDepth_UsesHeadingDepth
+          - Validation_Run_HeaderTable_EveryLineHasTheSameWidth
 
       - id: CanvasNetTool-Validation-ResultsOutput
         title: >-
@@ -46,6 +47,16 @@ sections:
           - Validation_Run_WithTrxResultsFile_WritesTrxFile
           - Validation_Run_WithXmlResultsFile_WritesXmlFile
 
+      - id: CanvasNetTool-Validation-ResultsFolder
+        title: >-
+          The Validation class shall create the missing folders of the results file before writing it, and shall
+          report an error, setting exit code 1, when a folder cannot be created.
+        justification: |
+          CI pipelines direct the results into a folder that a later step collects; a folder that cannot be created
+          must surface as an error, not as a crash that loses the run's evidence.
+        tests:
+          - Validation_Run_ResultsInMissingFolder_CreatesFolderAndWritesFile
+          - Validation_Run_ResultsFolderIsAFile_ReportsErrorAndExitCodeOne
       - id: CanvasNetTool-Validation-InvalidExtension
         title: >-
           The Validation class shall report an error, set exit code 1, and write no file when the

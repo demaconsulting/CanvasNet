@@ -379,6 +379,75 @@ public class ValidationTests : IClassFixture<ValidationRunFixture>
     }
 
     /// <summary>
+    ///     Test that Run creates the missing folder of the results file and writes the file into it.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_ResultsInMissingFolder_CreatesFolderAndWritesFile()
+    {
+        // Arrange: (none - the fixture's results file is in a folder that did not exist before the run)
+
+        // Act: run the self-validation (the shared run, started on first use)
+        var exitCode = _run.ExitCode;
+
+        // Assert: the run passed and the results file was written into the created folder
+        Assert.Equal(0, exitCode);
+        Assert.True(File.Exists(_run.ResultsFile));
+        Assert.Contains("<TestRun", File.ReadAllText(_run.ResultsFile));
+    }
+
+    /// <summary>
+    ///     Test that every line of the information table of the header has the same width.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_HeaderTable_EveryLineHasTheSameWidth()
+    {
+        // Arrange: (none - the fixture's context is not silent so the header reaches standard output)
+
+        // Act: take the table lines of the shared run's header
+        var table = _run.StdOut
+            .Split('\n')
+            .Select(line => line.TrimEnd('\r'))
+            .SkipWhile(line => !line.StartsWith("| Information", StringComparison.Ordinal))
+            .TakeWhile(line => line.StartsWith('|'))
+            .ToList();
+
+        // Assert: the header, the separator, and the five rows all have the length of the header line
+        Assert.Equal(7, table.Count);
+        Assert.All(table, line => Assert.Equal(table[0].Length, line.Length));
+        Assert.Contains(table, line => line.StartsWith("| Time Stamp ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that a results file whose folder cannot be created is reported as an error with exit code 1 when the
+    ///     tool runs the self-validation.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_ResultsFolderIsAFile_ReportsErrorAndExitCodeOne()
+    {
+        // Arrange: a results path whose folder is an existing file, and a log that receives the silent output
+        using var directory = new TempDirectory();
+        var blocker = directory.Combine("blocker");
+        File.WriteAllText(blocker, "a file, not a folder");
+        var resultsFile = Path.Combine(blocker, "validation.trx");
+        var log = directory.Combine("validation.log");
+
+        // Act: run the tool's self-validation through the program
+        int exitCode;
+        using (var context = Context.Create(["--validate", "--silent", "--log", log, "--results", resultsFile]))
+        {
+            Program.Run(context);
+            exitCode = context.ExitCode;
+        }
+
+        // Assert: exit code 1, the error is logged once with a single Error prefix, and no results file was written
+        Assert.Equal(1, exitCode);
+        var logged = File.ReadAllText(log);
+        Assert.Contains("Error: Failed to write results file:", logged);
+        Assert.DoesNotContain("Error: Error:", logged);
+        Assert.False(File.Exists(resultsFile));
+    }
+
+    /// <summary>
     ///     Test that Run rejects a null context.
     /// </summary>
     [Fact]

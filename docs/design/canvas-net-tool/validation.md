@@ -41,9 +41,10 @@ recorded as a `TestResult` with
 - *Postconditions*: a summary has been printed; if `context.ResultsFile` was set, a results file has been
   written or an error has been recorded for an unsupported extension.
 
-Prints the header (a markdown heading at `context.HeadingDepth` and a table of tool version, machine name, OS,
-runtime, and time stamp), constructs a `TestResults` object named "CanvasNet Tool Self-Validation", runs the
-self-tests, prints the totals (using `WriteError` for the failed count when any test failed), and calls
+Prints the header (a markdown heading at `context.HeadingDepth` and a table of tool version, machine name, OS, runtime,
+and time stamp, whose header, separator, and rows are padded to the same name and value widths: at least 19 and 50
+characters, or the longest name and value), constructs a `TestResults` object named "CanvasNet Tool Self-Validation",
+runs the self-tests, prints the totals (using `WriteError` for the failed count when any test failed), and calls
 `WriteResultsFile` if `context.ResultsFile` is set.
 
 **RunVersionTest** and **RunHelpTest**: each creates a `TemporaryDirectory`, builds a log path with
@@ -184,11 +185,12 @@ directory and deletes it on `Dispose`, ignoring cleanup errors.
 ### Error Handling
 
 `Run` throws `ArgumentNullException` if `context` is null. Each self-test wraps its body in a broad
-`catch (Exception)` - justified because this is a test framework in which any failure, including an unexpected
-one, must be recorded as a failed test so the remaining tests still run and the evidence is complete.
-`WriteResultsFile` catches file-write exceptions and reports them through `context.WriteError`. An unsupported
-results extension is a user error: `WriteError` is called ("Unsupported results file format") and the exit code
-becomes 1.
+`catch (Exception)` - justified because this is a test framework in which any failure, including an unexpected one, must
+be recorded as a failed test so the remaining tests still run and the evidence is complete. `WriteResultsFile` creates
+the missing folders of the results file (`PathHelpers.CreateParentDirectory`) and writes it; it catches the exceptions
+of both and reports them through `context.WriteError` (`Error: Failed to write results file:` `{message}`), so the exit
+code becomes 1. An unsupported results extension is a user error: `WriteError` is called ("Unsupported results file
+format") and the exit code becomes 1.
 
 ### Dependencies
 

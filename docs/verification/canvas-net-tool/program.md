@@ -102,7 +102,7 @@ empty and the log holds the text report followed by the JSON failure document.
 **Program_Execute_LogUnexpectedException_CapturesReportAndRethrows**: the `Unexpected error:` line is in the log as
 well as on standard error, and the exception still escapes.
 
-**Program_Execute_LogCannotBeOpened_ReportsOnConsole**: a log file in a folder that does not exist makes the failure
+**Program_Execute_LogCannotBeOpened_ReportsOnConsole**: a log file whose folder is an existing file makes the failure
 (`Error: Failed to open log file ...`) go to standard error, because no context exists; the command does not run;
 exit code 1.
 
@@ -112,3 +112,18 @@ still escapes, is reported on standard error, and no document is written.
 **Program_Execute_ThresholdFailedWithJson_WritesFailureDocumentWithResultFieldsAndReturnsOne**: a command that throws
 `threshold-failed` with `ResultFields` and `--json`: exit code 1, standard output is the single failure document with
 the error object followed by the result field, and standard error has the text report.
+
+**Program_Execute_LogInMissingFolder_CreatesFolderAndLogs**: a log file in a folder that does not exist is written after
+the folder is created; the command runs and the exit code is 0.
+
+**Program_Execute_LogFollowedByGlobalOption_ReportsMissingValue**: `--log --silent` is reported on standard error as
+`Error: --log requires a filename argument` (no parameter name), the command does not run, and the exit code is 1.
+
+**Program_Execute_FileOrDataFailure_ReportsErrorAndReturnsOne**: a command that throws an `IOException`, a
+`FileNotFoundException`, an `UnauthorizedAccessException`, a `FileReferenceException`, a `FormatException`, an
+`InvalidDataException`, or a `JsonException` is reported through the entry point as the single line
+`Error: {message}` on standard error, with nothing on standard output and exit code 1.
+
+**Program_IsExpectedError_UserCorrectableFailure_ReturnsTrue** and **Program_IsExpectedError_Defect_ReturnsFalse**: the
+argument, operation, file, and data failures are classified as expected; `NotSupportedException`,
+`NullReferenceException`, and `KeyNotFoundException` are not.

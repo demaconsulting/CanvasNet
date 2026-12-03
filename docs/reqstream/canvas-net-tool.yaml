@@ -200,9 +200,11 @@ sections:
         children:
           - CanvasNetTool-Program-ExitCode
           - CanvasNetTool-Context-ArgumentErrors
+          - CanvasNetTool-Context-OptionValues
           - CanvasNetTool-Context-ExitCode
         tests:
           - CanvasNetTool_UnknownArgument_Provided_ReturnsError
+          - CanvasNetTool_LogFlag_FollowedByOption_ReportsMissingValue
           - CanvasNetTool_UnknownCommand_Provided_ReturnsConciseUsageError
           - CanvasNetTool_ExpectedFailure_CommandThrowsToolException_ReportsConciseError
           - CanvasNetTool_Compare_Errors_AreReportedAsExpectedErrors
@@ -220,6 +222,7 @@ sections:
           error so that standard output stays reserved for results that callers pipe or parse.
         children:
           - CanvasNetTool-Program-ExpectedErrors
+          - CanvasNetTool-Program-FileAndDataErrors
           - CanvasNetTool-Program-ErrorChannels
           - CanvasNetTool-Context-OutputChannels
         tests:
@@ -227,6 +230,25 @@ sections:
           - CanvasNetTool_UnknownCommand_Provided_ReturnsConciseUsageError
           - CanvasNetTool_ExpectedFailure_CommandThrowsToolException_ReportsConciseError
 
+      - id: CanvasNetTool-System-OutputFolder
+        title: >-
+          The tool shall create the missing folders of the log file, the results file, and the output file of the
+          pandoc-filter command before writing them, and shall report an error with exit code 1 when a folder cannot
+          be created.
+        tags: [system]
+        justification: |
+          Users and CI pipelines commonly direct output into a folder that a later step collects, such as
+          `artifacts/logs/`. Creating the folder is the conventional behavior of command-line tools; failing with an
+          unhandled exception would lose the run's evidence. The image outputs of the commands are written by the
+          Viewer library, which creates their folders the same way.
+        children:
+          - CanvasNetTool-PathHelpers-OutputFolder
+          - CanvasNetTool-Context-LogFolder
+          - CanvasNetTool-Validation-ResultsFolder
+          - CanvasNetTool-Commands-PandocFilterCommand-OutputFolder
+        tests:
+          - CanvasNetTool_LogFlag_MissingFolder_CreatesFolderAndWritesLog
+          - CanvasNetTool_LogFlag_FolderCannotBeCreated_ReportsError
       - id: CanvasNetTool-System-UnexpectedErrorRethrow
         title: >-
           The tool shall report an unexpected error on standard error and then re-throw it, so

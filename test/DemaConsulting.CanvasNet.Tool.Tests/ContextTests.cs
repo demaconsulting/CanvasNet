@@ -427,12 +427,69 @@ public class ContextTests
     [Fact]
     public void Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException()
     {
-        // Arrange: a log path whose directory does not exist, so the file cannot be opened
-        var logFile = Path.Combine(Path.GetTempPath(), $"missing_{Guid.NewGuid()}", "x.log");
+        // Arrange: a log path whose folder is an existing file, so the folder cannot be created
+        using var directory = new TempDirectory();
+        var blocker = directory.Combine("blocker");
+        File.WriteAllText(blocker, "a file, not a folder");
+        var logFile = Path.Combine(blocker, "x.log");
 
         // Act / Assert: the failure is reported as an expected operation failure that names the file
         var exception = Assert.Throws<InvalidOperationException>(() => Context.Create(["--log", logFile]));
         Assert.Contains("Failed to open log file", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that Create with a log file in a folder that does not exist creates the folder and the log file.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_MissingFolder_CreatesFolderAndLogFile()
+    {
+        // Arrange: a log path two missing folder levels below an existing folder
+        using var directory = new TempDirectory();
+        var logFile = directory.Combine("logs", "today", "tool.log");
+
+        // Act: create a context with --log and write a line
+        using (var context = Context.Create(["--silent", "--log", logFile]))
+        {
+            context.WriteLine("log test message");
+        }
+
+        // Assert: the folders were created and the log file holds the line
+        Assert.Contains("log test message", File.ReadAllText(logFile));
+    }
+
+    /// <summary>
+    ///     Test that an option that takes a value does not take another global option of the tool as that value.
+    /// </summary>
+    /// <param name="option">The option that takes a value.</param>
+    /// <param name="next">The global option given in place of the value.</param>
+    /// <param name="message">The expected message.</param>
+    [Theory]
+    [InlineData("--log", "--silent", "--log requires a filename argument")]
+    [InlineData("--results", "--json", "--results requires a results filename argument")]
+    [InlineData("--result", "-v", "--result requires a results filename argument")]
+    [InlineData("--depth", "--help", "--depth requires a heading depth argument")]
+    public void Context_Create_ValueOptionFollowedByGlobalOption_ThrowsArgumentException(string option, string next, string message)
+    {
+        // Arrange / Act: the value of the option is another global option of the tool
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create([option, next]));
+
+        // Assert: the value is reported as missing, without a parameter name appended to the message
+        Assert.Equal(message, exception.Message);
+        Assert.Null(exception.ParamName);
+    }
+
+    /// <summary>
+    ///     Test that a value that starts with a dash but is not an option of the tool is still accepted.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ResultsValueStartingWithDash_IsAccepted()
+    {
+        // Arrange / Act: a results file name that starts with a dash (no file is opened when the context is created)
+        using var context = Context.Create(["--results", "-run.trx"]);
+
+        // Assert: the name is the value of the option
+        Assert.Equal("-run.trx", context.ResultsFile);
     }
 
     /// <summary>

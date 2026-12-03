@@ -111,6 +111,19 @@ The template's `Program` runs one demo action. CanvasNetTool differs in these re
 - **Error report format.** An expected failure is reported as `Error: {code}: {message}` (plus an optional
   `Hint:` line) when it is a `ViewerException` (the tool's `ToolException` or one of the library), and as the template's
   `Error: {message}` otherwise.
+- **Errors, `--silent`, and `--log`.** Errors in the global options (an unknown option before the command name, a
+  missing or invalid option value) and a log file that cannot be opened are found before the `Context` exists, so they
+  are always printed on standard error and never logged. Every later error goes through the `Context`, so `--silent`
+  hides it and `--log` records it. The exit code is 1 either way.
+- **Expected failures.** `Program.IsExpectedError` lists the exception types that are reported as an expected failure:
+  `ArgumentException` and `InvalidOperationException` (which include `ViewerException` and `ToolException`), the file
+  failures `IOException`, `UnauthorizedAccessException`, and `FileReferenceException`, and the data failures
+  `FormatException`, `InvalidDataException`, and `JsonException`. The tool uses no network, so no HTTP exception is
+  listed.
+- **Output folders.** The tool creates the missing folders of every output file it writes itself (the log file, the
+  results file, and the output file of `pandoc-filter`) with `PathHelpers.CreateParentDirectory`; a folder that cannot
+  be created is an expected failure. The image outputs of the commands are written by the Viewer library, which creates
+  their folders the same way.
 - **JSON results.** The global `--json` option makes a command write its result as one JSON document on
   standard output (the template has no machine-readable output). With `--json` (and without `--silent`) an
   expected failure is additionally written to standard output as a failure document in the same envelope, so
@@ -155,9 +168,11 @@ Each interface, with its direction and format, and its constraints:
   created (a malformed global option, or a log file that cannot be opened), when the report is always written.
 - **Log file** (Outbound; Text file): Written when `--log <file>` is given, with every line written to standard output
   or standard error whether or not `--silent` is set, including the report of an expected or unexpected failure;
-  truncated at open; failure to open is an expected failure.
-- **Results file** (Outbound; TRX (`.trx`) or JUnit XML (`.xml`)): Written by `--validate --results <file>`; any other
-  extension is an error and no file is written.
+  truncated at open; its missing folders are created first; failure to create a folder or to open the file is an
+  expected failure.
+- **Results file** (Outbound; TRX (`.trx`) or JUnit XML (`.xml`)): Written by `--validate --results <file>`, after its
+  missing folders are created; any other extension, or a folder that cannot be created, is an error and no file is
+  written.
 - **Pandoc filter** (Inbound and outbound; Pandoc JSON document (UTF-8) on standard input and standard output):
   `pandoc-filter` is run by the Lua shim `docs/filters/canvasnet.lua` (protocol 1) with `--protocol`, `--filter-path`,
   `--format`, `--pandoc-version`, `--resource-path`, `--pandoc-output`, and `--embed-resources`; the document is read
@@ -298,7 +313,7 @@ remove.
 1. The host starts the process; `Program.Main` calls `Program.Execute` with the arguments and the default
    command registry.
 2. `Execute` calls `Context.Create(args)`, which parses the global options and captures the command name and
-   arguments, and opens the log file when `--log` was given. An `ArgumentException` or
+   arguments, and opens the log file when `--log` was given (creating its missing folders). An `ArgumentException` or
    `InvalidOperationException` here is an expected failure.
 3. `Program.Run(context, registry)` performs the first matching action: version query (prints the bare
    version); help (the banner unless `--json` was given, then the index, or the help of the named command or topic);
@@ -310,11 +325,12 @@ remove.
    given), and reports an expected failure by throwing `ToolException` (or by letting the `ViewerException` of a library
    call escape, which the registry wraps in a `ToolException` with the same code, message, and hint); the registry
    records the command name on it.
-5. `Execute` catches `ArgumentException` and `InvalidOperationException` (including `ViewerException` and
-   `ToolException`), writes the concise report through the `Context` (so `--silent` suppresses it and `--log` records
-   it; to standard error only when no context could be created) and, when `--json` was given without `--silent`, the
-   failure document to standard output, and returns 1. Any other exception is written as an unexpected error and
-   re-thrown. On normal completion `Execute` returns the context's exit code.
+5. `Execute` catches the expected failures of `Program.IsExpectedError` (`ArgumentException`,
+   `InvalidOperationException` including `ViewerException` and `ToolException`, and the file and data failures), writes
+   the concise report through the `Context` (so `--silent` suppresses it and `--log` records it; to standard error only
+   when no context could be created) and, when `--json` was given without `--silent`, the failure document to standard
+   output, and returns 1. Any other exception is written as an unexpected error and re-thrown. On normal completion
+   `Execute` returns the context's exit code.
 
 For the Pandoc filter, Pandoc runs the Lua shim `docs/filters/canvasnet.lua`, which starts the tool once with
 `pandoc-filter` and the document on standard input; `PandocFilterCommand` checks the protocol, builds the settings of

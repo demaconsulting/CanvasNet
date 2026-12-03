@@ -51,12 +51,18 @@ failure. A value is never changed once released; new values may be added.
 - *Postconditions*: the `Context` (if one was created) is disposed, after any error was reported through it.
 
 Creates a `Context` using `Context.Create(args)`, remembers the command name, calls `Run(context, registry)`, and
-returns `context.ExitCode`. Catches `ArgumentException` and `InvalidOperationException` (which includes
+returns `context.ExitCode`. Catches every exception for which `IsExpectedError` is true (which includes
 `ToolException`), reports them through `ReportExpected` (passing the context, if one exists, the raw arguments, and
 the command name, if one was seen), and returns 1. Catches any other `Exception`, writes
 `Unexpected error: {message}` through the context (standard error when there is none), and re-throws so the runtime
 can record it. The context is held in a variable and disposed in a `finally` block rather than by a `using`
 declaration, so that it is still open - and the `--log` file still receives the report - when the `catch` blocks run.
+
+**IsExpectedError(exception)** (`internal static`): The one list of expected-failure types. Returns `true` for
+`ArgumentException` and `InvalidOperationException` (and so `ViewerException` and `ToolException`), the file failures
+`IOException` (with its subclasses), `UnauthorizedAccessException`, and `FileReferenceException`, and the data failures
+`FormatException`, `InvalidDataException`, and `JsonException`; `false` for anything else. A new parser exception is
+added here, in one place. Stateless and thread-safe.
 
 **Run**: Dispatches execution based on the parsed flags. The overload `Run(Context)` uses the default
 registry; `Run(Context, CommandRegistry)` is the implementation.
@@ -91,13 +97,13 @@ unexpected exception is a defect, written as `Unexpected error:` and re-thrown, 
 
 ### Error Handling
 
-`Execute` is the only place that handles exceptions. Expected failures (`ArgumentException`,
-`InvalidOperationException`, `ToolException`) become a concise message and exit code 1. Any other exception is
-treated as a defect: it is written as `Unexpected error: {message}` and re-thrown so the runtime records it.
-Library and I/O exceptions that mean bad or unsupported user input are mapped to `ViewerException` by the units
-that read the input (the `SourceLoader` of the Viewer library, and the tool's commands), using an explicit list of
-types; a blanket catch is deliberately not used, so that real
-defects stay visible. `Run`, `PrintBanner`, and `ReportExpected` do not catch exceptions.
+`Execute` is the only place that handles exceptions. Expected failures (the types of `IsExpectedError`: argument and
+operation failures including `ToolException`, and file and data failures) become a concise message and exit code 1. Any
+other exception is treated as a defect: it is written as `Unexpected error: {message}` and re-thrown so the runtime
+records it. Library and I/O exceptions that mean bad or unsupported user input are mapped to `ViewerException` by the
+units that read the input (the `SourceLoader` of the Viewer library, and the tool's commands), using an explicit list of
+types; a blanket catch is deliberately not used, so that real defects stay visible. `Run`, `PrintBanner`, and
+`ReportExpected` do not catch exceptions.
 
 ### Dependencies
 

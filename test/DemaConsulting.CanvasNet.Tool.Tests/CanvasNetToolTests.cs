@@ -238,6 +238,62 @@ public partial class CanvasNetToolTests
     }
 
     /// <summary>
+    ///     Test that a log file in a folder that does not exist is written after the tool creates the folder.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_LogFlag_MissingFolder_CreatesFolderAndWritesLog()
+    {
+        // Arrange: a log path two missing folder levels below a temporary folder
+        using var directory = new TempDirectory();
+        var logFile = directory.Combine("logs", "run", "tool.log");
+
+        // Act: run the tool with the log flag
+        var exitCode = Runner.Run(out _, "dotnet", _dllPath, "--log", logFile);
+
+        // Assert: success, and the log file was written into the created folders
+        Assert.Equal(0, exitCode);
+        Assert.Contains("CanvasNet Tool version", File.ReadAllText(logFile));
+    }
+
+    /// <summary>
+    ///     Test that a log file whose folder cannot be created is reported as an error with exit code 1.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_LogFlag_FolderCannotBeCreated_ReportsError()
+    {
+        // Arrange: a log path whose folder is an existing file
+        using var directory = new TempDirectory();
+        var blocker = directory.Combine("blocker");
+        File.WriteAllText(blocker, "a file, not a folder");
+
+        // Act: run the tool with the log flag
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--log", Path.Combine(blocker, "tool.log"));
+
+        // Assert: exit code 1 and one Error line, without a stack trace
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: Failed to open log file", output);
+        Assert.DoesNotContain("Error: Error:", output);
+        Assert.DoesNotContain("   at ", output);
+    }
+
+    /// <summary>
+    ///     Test that a log flag followed by another option of the tool is reported as a missing file name.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_LogFlag_FollowedByOption_ReportsMissingValue()
+    {
+        // Arrange: (none - constructor initializes _dllPath)
+
+        // Act: run the tool with --log followed by --silent instead of a file name
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--log", "--silent");
+
+        // Assert: exit code 1 and the plain message, without a parameter name
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: --log requires a filename argument", output);
+        Assert.DoesNotContain("(Parameter", output);
+    }
+
+    /// <summary>
     ///     Test that validate with --results flag generates a JUnit XML file.
     /// </summary>
     [Fact]

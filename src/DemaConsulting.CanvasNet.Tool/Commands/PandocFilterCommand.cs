@@ -224,6 +224,8 @@ internal sealed class PandocFilterCommand : ICommand
 
         try
         {
+            // Create the folder of the output file when it does not exist, then write the file
+            PathHelpers.CreateParentDirectory(file);
             File.WriteAllBytes(file, bytes);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
