@@ -12,4 +12,7 @@ package CanvasNetTool_Context {
             requirementFiles = ("docs/reqstream/canvas-net-tool/context.yaml");
         }
     }
+
+    // Creates the missing folders of the log file before opening it
+    dependency Context to CanvasNetTool_PathHelpers::PathHelpers;
 }

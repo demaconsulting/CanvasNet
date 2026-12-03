@@ -134,9 +134,8 @@ Shared Package. Beyond `CanvasNet`, `VsdxDocument` uses only the .NET base class
 (`XDocument`/`XElement`, for VisioML parsing) namespace (the ZIP container is read through the core
 `OpcPackage`), available on every one of
 `CanvasNetVsdx`'s target frameworks with no new runtime NuGet dependency. `CanvasNetVsdx`
-introduces no new OTS Software Item beyond those already used to build and verify the `CanvasNet`
-system (BuildMark, FileAssert, Pandoc, ReqStream, ReviewMark, SarifMark, SonarMark, VersionMark,
-WeasyPrint, xUnit) — see *OTS Integration Design* (`docs/design/ots.md`).
+has no runtime OTS dependency; the OTS tools that build and verify the
+repository are parts of the Toolchain — see *OTS Integration Design* (`docs/design/ots.md`).
 
 `CanvasNetVsdx` must never reference `CanvasNetPptx`, `CanvasNetPdf`, or `CanvasNetCharts`. A
 future, explicitly out-of-scope dependency on `CanvasNetSvg` (to rasterize an embedded SVG foreign

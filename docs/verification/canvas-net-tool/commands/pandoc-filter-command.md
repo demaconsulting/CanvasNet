@@ -53,3 +53,10 @@ by a model that does not exist, fails with exit code 1; standard error has the l
 
 **PandocFilterCommand_Help_ListsOptionsAndTheCard**: `help pandoc-filter` exits with code 0, names every option of the
 table, and points to `canvasnet help pandoc`.
+
+**PandocFilterCommand_Run_OutputInMissingFolder_CreatesFolderAndWritesTheDocument**: an output file two missing folder
+levels deep is written after its folders are created.
+
+**PandocFilterCommand_Run_OutputFolderIsAFile_IsOutputWriteFailed**: an output file whose folder is an existing file is
+reported as `Error: output-write-failed: The output file '...' cannot be written: ...` with a single `Error:`
+prefix, exit code 1, and no output file.

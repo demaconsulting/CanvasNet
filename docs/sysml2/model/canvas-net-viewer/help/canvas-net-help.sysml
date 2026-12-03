@@ -28,4 +28,7 @@ package CanvasNetViewer_CanvasNetHelp {
         }
         comment /* src/DemaConsulting.CanvasNet.Viewer/Help/Cards/: the embedded library cards, their example files, and _source.md */
     }
+
+    // Loads, filters, and renders the embedded library cards with the help-card library
+    dependency CanvasNetHelp to OtsDependencies::HelpCards;
 }

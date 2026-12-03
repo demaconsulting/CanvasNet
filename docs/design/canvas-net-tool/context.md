@@ -42,12 +42,14 @@ or its value, in the original order. Tokens that look like options but are not g
 - *Postconditions*: the properties reflect the parsed command line; the log file is open if `--log` was given.
 
 A private `ArgumentParser` walks the tokens once. A global option is recognized in any position and consumes its
-value when it takes one (`--log`, `--results`, `--result`, `--depth`); the flags are `-v`/`--version`,
+value when it takes one (`--log`, `--results`, `--result`, `--depth`), unless the next token is itself one of the global
+options (`KnownOptions`), which is reported as a missing value so that, for example, `--log --silent` never creates a
+file named `--silent`; any other value, even one that starts with a dash, is accepted. The flags are `-v`/`--version`,
 `-?`/`-h`/`--help`, `--silent`, `--validate`, and `--json`. Any other token goes to
 `AcceptCommandToken`: after the command name has been seen it is appended to the command arguments; before it,
 a token that starts with a dash (and is longer than one character) is rejected with an `ArgumentException`
 ("Unsupported argument '{token}'"), and any other token becomes the command name. After parsing, `OpenLogFile`
-opens the log file with auto-flush.
+creates the missing folders of the log file (`PathHelpers.CreateParentDirectory`) and opens it with auto-flush.
 
 **WriteLine**: Writes a message to standard output (unless silent) and to the log file (if open).
 
@@ -79,16 +81,18 @@ of them sets the error state.
 
 ### Error Handling
 
-`Create` throws `ArgumentNullException` for a null argument array, and `ArgumentException` for an unknown option
-before the command name, a missing option value, or an out-of-range or non-integer `--depth`; the messages are
-concise and carry no parameter-name suffix. It throws `InvalidOperationException` ("Failed to open log file
-'{path}': {detail}") when the log file cannot be opened. These exceptions propagate to `Program.Execute`, which
-reports them as expected failures. `WriteLine`, `WriteWarning`, `WriteDiagnostics`, and `WriteError` do not throw
-(except `WriteDiagnostics` for a null argument). `Dispose` is idempotent.
+`Create` throws `ArgumentNullException` for a null argument array, and `ArgumentException` for an unknown option before
+the command name, a missing option value (including a value that is another global option), or an out-of-range or
+non-integer `--depth`; the messages are concise and carry no parameter-name suffix. It throws
+`InvalidOperationException` ("Failed to open log file '{path}': {detail}") when the folder of the log file cannot be
+created or the file cannot be opened. These exceptions propagate to `Program.Execute`, which reports them as expected
+failures. `WriteLine`, `WriteWarning`, `WriteDiagnostics`, and `WriteError` do not throw (except `WriteDiagnostics` for
+a null argument). `Dispose` is idempotent.
 
 ### Dependencies
 
-- **.NET BCL** - `Console`, `StreamWriter`, and `Path` are the only dependencies. `WriteDiagnostics` takes the
+- **PathHelpers** - `CreateParentDirectory` creates the missing folders of the log file.
+- **.NET BCL** - `Console`, `StreamWriter`, and `Path` are the only other dependencies. `WriteDiagnostics` takes the
   `ImageDiagnostic` record of the imaging subsystem as data; no other tool unit is used.
 
 ### Callers

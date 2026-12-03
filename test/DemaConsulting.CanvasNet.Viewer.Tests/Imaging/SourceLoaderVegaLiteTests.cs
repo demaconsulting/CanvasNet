@@ -9,6 +9,8 @@ namespace DemaConsulting.CanvasNet.Viewer.Tests.Imaging;
 ///     Unit tests for the Vega-Lite source of the SourceLoader class: detection by suffix and schema, probing a chart,
 ///     drawing it, the diagnostics, strict mode, and the mapping of the library's failures.
 /// </summary>
+/// <remarks>A test reads the current directory, so the class is in the Sequential collection.</remarks>
+[Collection("Sequential")]
 public class SourceLoaderVegaLiteTests
 {
     /// <summary>

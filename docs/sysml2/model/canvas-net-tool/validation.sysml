@@ -12,4 +12,11 @@ package CanvasNetTool_Validation {
             requirementFiles = ("docs/reqstream/canvas-net-tool/validation.yaml");
         }
     }
+
+    // Records and serializes the self-test results, and reads the help catalog for the help examples self-test
+    dependency Validation to OtsDependencies::TestResults;
+    dependency Validation to OtsDependencies::HelpCards;
+
+    // Builds the paths of its temporary files and creates the missing folders of the results file
+    dependency Validation to CanvasNetTool_PathHelpers::PathHelpers;
 }

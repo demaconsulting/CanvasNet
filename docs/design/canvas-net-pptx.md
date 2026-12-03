@@ -194,9 +194,8 @@ This is an ordinary, same-repository, system-to-system dependency: both `CanvasN
 `CanvasNetPptx` are produced by this repository, so it is neither an OTS Software Item (not a
 third-party/external-program dependency) nor a Shared Package (that category is scoped to a
 package produced by a *different* repository within the same program). `CanvasNetPptx`
-introduces no new OTS Software Item beyond those already used to build and verify the
-`CanvasNet` system (BuildMark, FileAssert, Pandoc, ReqStream, ReviewMark, SarifMark, SonarMark,
-VersionMark, WeasyPrint, xUnit) — see *OTS Integration Design* (`docs/design/ots.md`).
+has no runtime OTS dependency; the OTS tools that build and verify the
+repository are parts of the Toolchain — see *OTS Integration Design* (`docs/design/ots.md`).
 
 **Image sources.** The package also ships `PptxImageSource`, an implementation of the core `ImageSources` subsystem's
 `IImageSource` for `.pptx` files (the first slide), so that a document can link to a presentation through the shared

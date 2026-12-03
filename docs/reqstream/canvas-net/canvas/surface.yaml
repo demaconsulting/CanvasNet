@@ -249,6 +249,8 @@ sections:
                   Premultiplied alpha is required for numerically correct alpha compositing (avoiding
                   color fringing) and is a prerequisite building block for CompositeOver; callers must be
                   able to convert an in-memory surface between the two representations.
+                children:
+                  - CanvasNet-OTS-SystemNumericsTensors
                 tests:
                   - Surface_PremultiplyAlpha_VariousValues_ComputesExpectedPixels
                   - Surface_PremultiplyThenUnpremultiplyAlpha_PartialAlpha_RoundTripsWithinTolerance
@@ -264,6 +266,8 @@ sections:
                   back to the straight-alpha representation expected by codecs; the fully transparent
                   case has no recoverable color information, so a documented, deterministic result
                   (zeroed RGB) is required rather than leaving it undefined.
+                children:
+                  - CanvasNet-OTS-SystemNumericsTensors
                 tests:
                   - Surface_UnpremultiplyAlpha_VariousValues_ComputesExpectedPixels
                   - Surface_UnpremultiplyAlpha_AlphaZero_ResultIsZeroRgb
@@ -279,6 +283,8 @@ sections:
                   Alpha compositing of one surface over another is a fundamental raster-graphics
                   operation (for example, layering a semi-transparent overlay onto a background) that
                   callers need without hand-rolling the per-pixel math themselves.
+                children:
+                  - CanvasNet-OTS-SystemNumericsTensors
                 tests:
                   - Surface_CompositeOverSurface_OpaqueForeground_ReplacesBackground
                   - Surface_CompositeOverSurface_TransparentForeground_LeavesBackgroundUnchanged
@@ -315,6 +321,8 @@ sections:
                   Tinting or overlaying a surface with a single constant color (for example a semi-
                   transparent color wash) is a common operation that should not require callers to
                   allocate a full same-size surface filled with that color.
+                children:
+                  - CanvasNet-OTS-SystemNumericsTensors
                 tests:
                   - Surface_CompositeOverColor_OpaqueColor_ReplacesBackground
                   - Surface_CompositeOverColor_TransparentColor_LeavesBackgroundUnchanged
@@ -504,6 +512,8 @@ sections:
                 justification: |
                   A separable, weight-table based resampler with a reduction-scaled support gives
                   predictable quality at every ratio and, outside Nearest, never drops one-pixel lines.
+                children:
+                  - CanvasNet-OTS-SystemNumericsTensors
                 tests:
                   - Resize_Nearest_Upscale_ReplicatesPixels
                   - Resize_Bilinear_Upscale_InterpolatesLinearly

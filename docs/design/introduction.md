@@ -488,24 +488,29 @@ software items, specifically:
   tool, and
   has no plug-in mechanism of its own — see *CanvasNetViewer System Design* (`canvas-net-viewer.md`)
 
-The following OTS items are also covered:
+The following OTS items are also covered (see *OTS Integration Design* (`ots.md`)):
 
-- **BuildMark** — build-notes documentation tool
-- **FileAssert** — document assertion tool
-- **Pandoc** — Markdown-to-HTML conversion tool
-- **ReqStream** — requirements traceability tool
-- **ReviewMark** — file review enforcement tool
-- **SarifMark** — SARIF report conversion tool
-- **SonarMark** — SonarCloud quality report tool
-- **SysML2Tools** — architecture model lint and diagram rendering tool
-- **System.Numerics.Tensors** — vectorized bulk pixel-arithmetic runtime library
-- **DemaConsulting.TestResults** — self-validation result recording and TRX/JUnit serialization library of the
-  tool package
-- **DemaConsulting.HelpCards** — help-card library of the Viewer and tool packages (loading, validation, views,
-  rendering, and the tool's help command)
-- **VersionMark** — tool-version documentation tool
-- **WeasyPrint** — HTML-to-PDF conversion tool
-- **xUnit** — unit-testing framework
+- Runtime OTS items, shipped with the packages:
+  - **System.Numerics.Tensors** — vectorized bulk pixel-arithmetic runtime library
+  - **DemaConsulting.TestResults** — self-validation result recording and TRX/JUnit serialization library of the
+    tool package
+  - **DemaConsulting.HelpCards** — help-card library of the Viewer and tool packages
+- OTS tools, parts of the Toolchain (never shipped):
+  - **BuildMark** — build-notes documentation tool
+  - **FileAssert** — document assertion tool
+  - **LintMark** — Markdown lint and auto-fix tool
+  - **Pandoc** — Markdown-to-HTML conversion tool
+  - **ReqStream** — requirements traceability tool
+  - **ReviewMark** — file review enforcement tool
+  - **SarifMark** — SARIF report conversion tool
+  - **SonarMark** — SonarCloud quality report tool
+  - **SonarScanner** — SonarCloud static analysis scanner
+  - **SysML2Tools** — architecture model lint and diagram rendering tool
+  - **TextLint** — spell-checking tool
+  - **VersionMark** — tool-version documentation tool
+  - **WeasyPrint** — HTML-to-PDF conversion tool
+  - **xUnit** — unit-testing framework
+  - **YamlLint** — YAML lint and auto-fix tool
 
 Version applicability: This design applies to all versions of CanvasNet.
 
@@ -2131,6 +2136,9 @@ Each software item has corresponding artifacts in parallel directory trees:
 - Source code: `src/{System}/.../{Item}.cs` (PascalCase for C#)
 - Tests: `test/{System}.Tests/.../{Item}Tests.cs` (PascalCase for C#)
 - SysML2 model: `docs/sysml2/model/{system}/.../{item}.sysml` (kebab-case)
+- OTS items: `docs/reqstream/ots/`, `docs/design/ots/`, and `docs/verification/ots/` for runtime OTS (modeled in
+  `docs/sysml2/model/ots.sysml`), and their `ots/tools/` subfolders for OTS tools (modeled in
+  `docs/sysml2/model/tools.sysml`)
 - Review-sets: defined in `.reviewmark.yaml`
 
 For the `CanvasNetVegaLite` system the parallel paths are, for example for the `ViewLayout` unit in the `Layout`

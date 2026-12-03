@@ -629,9 +629,11 @@ public class ProgramTests
     [Fact]
     public void Program_Execute_LogCannotBeOpened_ReportsOnConsole()
     {
-        // Arrange: a log path in a folder that does not exist
+        // Arrange: a log path whose folder is an existing file, so neither the folder nor the file can be created
         using var directory = new TempDirectory();
-        var log = Path.Combine(directory.Path, "missing", "tool.log");
+        var blocker = directory.Combine("blocker");
+        File.WriteAllText(blocker, "a file, not a folder");
+        var log = Path.Combine(blocker, "tool.log");
         var registry = new CommandRegistry();
         registry.Register(new TestCommand("ok"));
 
@@ -643,6 +645,130 @@ public class ProgramTests
         Assert.Equal(string.Empty, stdOut);
         Assert.StartsWith("Error: Failed to open log file", stdErr, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    ///     Test that a log file in a folder that does not exist is written after the folder is created.
+    /// </summary>
+    [Fact]
+    public void Program_Execute_LogInMissingFolder_CreatesFolderAndLogs()
+    {
+        // Arrange: a log path in a folder that does not exist, and a command that writes a line
+        using var directory = new TempDirectory();
+        var log = directory.Combine("missing", "tool.log");
+        var registry = new CommandRegistry();
+        registry.Register(new TestCommand("say", (context, _) => context.WriteLine("hello")));
+
+        // Act: execute with --log
+        var (exitCode, _, stdErr) = ToolHost.Invoke(registry, "say", "--log", log);
+
+        // Assert: success, and the folder and the log file were created
+        Assert.Equal(0, exitCode);
+        Assert.Equal(string.Empty, stdErr);
+        Assert.Contains("hello", File.ReadAllText(log));
+    }
+
+    /// <summary>
+    ///     Test that an option that takes a value, followed by another global option of the tool, is reported as a
+    ///     missing value instead of creating a file named after the option.
+    /// </summary>
+    [Fact]
+    public void Program_Execute_LogFollowedByGlobalOption_ReportsMissingValue()
+    {
+        // Arrange: a command that would run if the command line were accepted
+        var registry = new CommandRegistry();
+        var command = new TestCommand("ok");
+        registry.Register(command);
+
+        // Act: --log is followed by --silent instead of a file name
+        var (exitCode, stdOut, stdErr) = ToolHost.Invoke(registry, "ok", "--log", "--silent");
+
+        // Assert: exit code 1, the plain argument message (no parameter name), and the command did not run
+        Assert.Equal(1, exitCode);
+        Assert.Equal(string.Empty, stdOut);
+        Assert.Equal($"Error: --log requires a filename argument{Environment.NewLine}", stdErr);
+        Assert.Null(command.ReceivedArguments);
+    }
+
+    /// <summary>
+    ///     Test that a file or data failure that reaches Execute is reported as one Error line with exit code 1, not as a
+    ///     crash.
+    /// </summary>
+    /// <param name="kind">The failure to throw from the command.</param>
+    [Theory]
+    [InlineData("io")]
+    [InlineData("file-not-found")]
+    [InlineData("unauthorized")]
+    [InlineData("file-reference")]
+    [InlineData("format")]
+    [InlineData("invalid-data")]
+    [InlineData("json")]
+    public void Program_Execute_FileOrDataFailure_ReportsErrorAndReturnsOne(string kind)
+    {
+        // Arrange: a command that fails with the given file or data exception
+        var failure = CreateFailure(kind);
+        var registry = new CommandRegistry();
+        registry.Register(new TestCommand("fail", (_, _) => throw failure));
+
+        // Act: execute the command
+        var (exitCode, stdOut, stdErr) = ToolHost.Invoke(registry, "fail");
+
+        // Assert: exit code 1 and a single Error line with the message, without a stack trace
+        Assert.Equal(1, exitCode);
+        Assert.Equal(string.Empty, stdOut);
+        Assert.Equal($"Error: {failure.Message}{Environment.NewLine}", stdErr);
+    }
+
+    /// <summary>
+    ///     Test that IsExpectedError classifies argument, operation, file, and data failures as expected.
+    /// </summary>
+    /// <param name="kind">The failure to classify.</param>
+    [Theory]
+    [InlineData("argument")]
+    [InlineData("operation")]
+    [InlineData("io")]
+    [InlineData("file-not-found")]
+    [InlineData("unauthorized")]
+    [InlineData("file-reference")]
+    [InlineData("format")]
+    [InlineData("invalid-data")]
+    [InlineData("json")]
+    public void Program_IsExpectedError_UserCorrectableFailure_ReturnsTrue(string kind)
+    {
+        // Arrange / Act / Assert: the failure is expected
+        Assert.True(Program.IsExpectedError(CreateFailure(kind)));
+    }
+
+    /// <summary>
+    ///     Test that IsExpectedError leaves defects to the unexpected-error path.
+    /// </summary>
+    [Fact]
+    public void Program_IsExpectedError_Defect_ReturnsFalse()
+    {
+        // Arrange / Act / Assert: defects are not expected failures
+        Assert.False(Program.IsExpectedError(new NotSupportedException("defect")));
+        Assert.False(Program.IsExpectedError(new NullReferenceException("defect")));
+        Assert.False(Program.IsExpectedError(new KeyNotFoundException("defect")));
+    }
+
+    /// <summary>
+    ///     Creates a failure of the given kind, for the expected-error tests.
+    /// </summary>
+    /// <param name="kind">The kind of failure.</param>
+    /// <returns>The exception.</returns>
+    private static Exception CreateFailure(string kind) => kind switch
+    {
+        "argument" => new ArgumentException("bad argument"),
+        "operation" => new InvalidOperationException("bad operation"),
+        "io" => new IOException("the disk is full"),
+        "file-not-found" => new FileNotFoundException("the file is gone"),
+        "unauthorized" => new UnauthorizedAccessException("access is denied"),
+        "file-reference" => new DemaConsulting.CanvasNet.Files.FileReferenceException(
+            DemaConsulting.CanvasNet.Files.FileReferenceFailureKind.NetworkPath, "//server/share/x.png"),
+        "format" => new FormatException("the number is malformed"),
+        "invalid-data" => new InvalidDataException("the data is corrupt"),
+        "json" => new System.Text.Json.JsonException("the JSON is malformed"),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown failure kind.")
+    };
 
     /// <summary>
     ///     Test that an unexpected exception produces no JSON document, even with --json.

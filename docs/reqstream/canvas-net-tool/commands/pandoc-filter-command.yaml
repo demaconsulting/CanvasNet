@@ -70,3 +70,14 @@ sections:
         tests:
           - PandocFilterCommand_Run_MissingSource_IsTheFilterErrorAndWritesNothing
           - PandocFilterCommand_Run_FailureAfterAWarning_WritesTheWarningToStandardError
+
+      - id: CanvasNetTool-Commands-PandocFilterCommand-OutputFolder
+        title: >-
+          The pandoc-filter command shall create the missing folders of the file of the output option before writing
+          it, and shall report output-write-failed when a folder cannot be created.
+        justification: |
+          A build may direct the filtered document into a folder that does not exist yet; a folder that cannot be
+          created is an expected error with the stable code, not a crash.
+        tests:
+          - PandocFilterCommand_Run_OutputInMissingFolder_CreatesFolderAndWritesTheDocument
+          - PandocFilterCommand_Run_OutputFolderIsAFile_IsOutputWriteFailed

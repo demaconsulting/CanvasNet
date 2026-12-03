@@ -229,16 +229,13 @@ glyph). The dependency on `Fonts.TrueTypeFont` is new as of Phase 4, and the dep
 `Fonts.SystemFontCatalog` is new as of Phase 6: Phases 1-3 implemented no text/font operator and
 introduced no such dependency.
 
-This is an ordinary, same-repository, system-to-system dependency: both `CanvasNet` and
-`CanvasNetPdf` are produced by this repository, so it is neither an OTS Software Item (not a
-third-party/external-program dependency) nor a Shared Package (that category is scoped to a
-package produced by a *different* repository within the same program). Beyond `CanvasNet`,
-`PdfDocument` uses only the .NET base class library's `System.IO.Compression.DeflateStream`
-(decompressing `FlateDecode`-filtered object streams), available on every one of CanvasNetPdf's
-target frameworks with no new runtime NuGet dependency. `CanvasNetPdf` introduces no new OTS
-Software Item beyond those already used to build and verify the `CanvasNet` system (BuildMark,
-FileAssert, Pandoc, ReqStream, ReviewMark, SarifMark, SonarMark, VersionMark, WeasyPrint, xUnit)
-— see *OTS Integration Design* (`docs/design/ots.md`).
+This is an ordinary, same-repository, system-to-system dependency: both `CanvasNet` and `CanvasNetPdf` are produced by
+this repository, so it is neither an OTS Software Item (not a third-party/external-program dependency) nor a Shared
+Package (that category is scoped to a package produced by a *different* repository within the same program). Beyond
+`CanvasNet`, `PdfDocument` uses only the .NET base class library's `System.IO.Compression.DeflateStream` (decompressing
+`FlateDecode`-filtered object streams), available on every one of CanvasNetPdf's target frameworks with no new runtime
+NuGet dependency. `CanvasNetPdf` has no runtime OTS dependency; the OTS tools that build and verify the repository are
+parts of the Toolchain — see *OTS Integration Design* (`docs/design/ots.md`).
 
 **Image sources.** The package also ships `PdfImageSource`, an implementation of the core `ImageSources` subsystem's
 `IImageSource` for `.pdf` files (the first page), so that a document can link to a PDF file through the shared

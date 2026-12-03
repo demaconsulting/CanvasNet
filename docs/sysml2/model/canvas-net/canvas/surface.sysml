@@ -24,4 +24,7 @@ package CanvasNet_Surface {
             requirementFiles = ("docs/reqstream/canvas-net/canvas/surface.yaml");
         }
     }
+
+    // Vectorizes the bulk pixel arithmetic (alpha conversion, compositing, resampling) with TensorPrimitives
+    dependency Surface to OtsDependencies::SystemNumericsTensors;
 }

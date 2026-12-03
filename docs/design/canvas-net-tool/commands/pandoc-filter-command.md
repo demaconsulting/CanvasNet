@@ -37,18 +37,19 @@ escape.
 **ReadInput(file)**: the bytes of the file, or all of standard input read as raw bytes from
 `Console.OpenStandardInput()`, never through the console's text encoding, which would corrupt non-ASCII text.
 
-**WriteOutput(context, file, bytes)**: writes the bytes to the file, or as raw bytes to `Console.OpenStandardOutput()`
+**WriteOutput(context, file, bytes)**: writes the bytes to the file, after creating its missing folders with
+`PathHelpers.CreateParentDirectory`, or as raw bytes to `Console.OpenStandardOutput()`
 unless `--silent` is given. Nothing is written unless the run succeeded.
 
 #### Error Handling
 
 `ToolException` with `usage-error` for the command line (a positional argument, no `--protocol`, a protocol that is not
 a whole number, a protocol outside the range the tool speaks, no `--filter-path`, a `--jobs` outside 1 to 64),
-`input-not-found` and `input-unreadable` for the input file, and `output-write-failed` for the output file or the shim.
-The failures of the engine escape unchanged: `pandoc-filter-error` for a mistake in a picture, `corrupt-input` for a
-document that is not Pandoc's JSON, and the code of the tool for a drawing that fails. The registry reports them as
-expected errors with exit code 1, with `Error: ...` on standard error and, with `--json`, the JSON failure document on
-standard output, which the shim turns into the error of the build.
+`input-not-found` and `input-unreadable` for the input file, and `output-write-failed` for the output file (including a
+folder of it that cannot be created) or the shim. The failures of the engine escape unchanged: `pandoc-filter-error` for
+a mistake in a picture, `corrupt-input` for a document that is not Pandoc's JSON, and the code of the tool for a drawing
+that fails. The registry reports them as expected errors with exit code 1, with `Error: ...` on standard error and, with
+`--json`, the JSON failure document on standard output, which the shim turns into the error of the build.
 
 #### Dependencies
 

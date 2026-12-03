@@ -160,16 +160,13 @@ own "Phase 2 Follow-Up: SVG-Only Picture Blip Rendering" (the opposite direction
 already depends on `CanvasNetCharts` and the core `CanvasNet` system — never the other way around;
 see `docs/design/canvas-net-pptx.md`'s own Dependencies section for that integration's details.
 
-This is an ordinary, same-repository, system-to-system dependency: both `CanvasNet` and
-`CanvasNetSvg` are produced by this repository, so it is neither an OTS Software Item (not a
-third-party/external-program dependency) nor a Shared Package (that category is scoped to a
-package produced by a *different* repository within the same program). Beyond `CanvasNet`,
-`SvgCodec` uses only the .NET base class library's `System.Xml.Linq` (`XDocument`/`XElement`) and
-`System.Numerics` (`Matrix3x2`/`Vector2`) namespaces, available on every one of CanvasNetSvg's
-target frameworks with no new runtime NuGet dependency. `CanvasNetSvg` introduces no new OTS
-Software Item beyond those already used to build and verify the `CanvasNet` system (BuildMark,
-FileAssert, Pandoc, ReqStream, ReviewMark, SarifMark, SonarMark, VersionMark, WeasyPrint, xUnit)
-— see *OTS Integration Design* (`docs/design/ots.md`).
+This is an ordinary, same-repository, system-to-system dependency: both `CanvasNet` and `CanvasNetSvg` are produced by
+this repository, so it is neither an OTS Software Item (not a third-party/external-program dependency) nor a Shared
+Package (that category is scoped to a package produced by a *different* repository within the same program). Beyond
+`CanvasNet`, `SvgCodec` uses only the .NET base class library's `System.Xml.Linq` (`XDocument`/`XElement`) and
+`System.Numerics` (`Matrix3x2`/`Vector2`) namespaces, available on every one of CanvasNetSvg's target frameworks with no
+new runtime NuGet dependency. `CanvasNetSvg` has no runtime OTS dependency; the OTS tools that build and verify the
+repository are parts of the Toolchain — see *OTS Integration Design* (`docs/design/ots.md`).
 
 **Image sources.** The package takes the core `ImageSources` subsystem's `IImageResolver` in
 `SvgLoadOptions.ImageResolver` and ships `SvgImageSource`, an `IImageSource` for `.svg` files (see *ImageSources

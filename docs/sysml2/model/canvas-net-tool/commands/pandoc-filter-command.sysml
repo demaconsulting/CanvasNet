@@ -12,4 +12,7 @@ package CanvasNetTool_PandocFilterCommand {
             requirementFiles = ("docs/reqstream/canvas-net-tool/commands/pandoc-filter-command.yaml");
         }
     }
+
+    // Creates the missing folders of the output file before writing it
+    dependency PandocFilterCommand to CanvasNetTool_PathHelpers::PathHelpers;
 }

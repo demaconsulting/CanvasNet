@@ -68,6 +68,17 @@ sections:
           - Context_Create_DepthFlag_ExceedsMaxValue_ThrowsArgumentException
           - Context_Create_NullArguments_ThrowsArgumentNullException
 
+      - id: CanvasNetTool-Context-OptionValues
+        title: >-
+          The Context class shall report a global option that takes a value and is followed by another global option
+          of the tool as a missing value, and shall accept any other value, including one that starts with a dash.
+        justification: |
+          A forgotten file name must not turn the next option into a file name (--log --silent would otherwise create
+          a file named --silent and drop the flag), while a file name that starts with a dash stays usable. The
+          message is the plain text of the error, without a parameter name.
+        tests:
+          - Context_Create_ValueOptionFollowedByGlobalOption_ThrowsArgumentException
+          - Context_Create_ResultsValueStartingWithDash_IsAccepted
       - id: CanvasNetTool-Context-OutputChannels
         title: >-
           The Context class shall write normal output to standard output and error messages to
@@ -132,6 +143,13 @@ sections:
         tests:
           - Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException
 
+      - id: CanvasNetTool-Context-LogFolder
+        title: The Context class shall create the missing folders of the log file before opening it.
+        justification: |
+          Users and CI pipelines commonly direct the log into a folder that a later step collects, such as
+          `artifacts/logs/`; creating the folder is the conventional behavior of command-line tools.
+        tests:
+          - Context_Create_LogFlag_MissingFolder_CreatesFolderAndLogFile
       - id: CanvasNetTool-Context-Results
         title: The Context class shall capture the validation results file path from the results flag.
         justification: |

@@ -5,52 +5,57 @@ repository.
 
 ## Overview
 
-CanvasNet has one shipped runtime NuGet package dependency of the core package, `System.Numerics.Tensors` (used by the
-`Canvas.Surface` unit's vectorized bulk pixel operations — see *Surface Unit Design* (`canvas-net/canvas/surface.md`)
-for details), and otherwise implements every unit of the format packages exclusively against the .NET Base Class
-Library. The Viewer package depends on `DemaConsulting.HelpCards` (the help cards of the `Help` subsystem — see
-*CanvasNetHelp Unit Design* (`canvas-net-viewer/help/canvas-net-help.md`)). The separate CanvasNet tool package has two
-runtime dependencies of its own, `DemaConsulting.TestResults` (used by the tool's self-validation — see *Validation Unit
-Design* (`canvas-net-tool/validation.md`)) and `DemaConsulting.HelpCards` (the help cards and the help command — see
-*HelpTopics Unit Design* (`canvas-net-tool/commands/help-topics.md`)). The remaining OTS items listed below are a
-separate category: they are build-time and quality-pipeline tools, not runtime library dependencies of the shipped
-package. Each OTS item provides one stage of the documentation, requirements-traceability, testing, and
-quality-reporting pipeline invoked by `build.ps1`, `lint.ps1`, and the `.github/workflows/build.yaml` CI workflow. None
-of these tools are linked into, or shipped with, the compiled NuGet package.
+CanvasNet's OTS items fall into two categories:
 
-## OTS Items
+- **Runtime OTS items** are linked into, and shipped with, the CanvasNet packages. They are parts of the systems
+  that ship them in `docs/sysml2/model/ots.sysml`, and each unit that uses one declares a dependency on it.
+- **OTS tools** build, test, and document the repository but never ship. They are parts of the `Toolchain` in
+  `docs/sysml2/model/tools.sysml`, and their documents are in `ots/tools/`.
 
-CanvasNet's OTS items fall into two categories: build-time/quality-pipeline tools (used to build,
-document, and verify the repository, but never shipped) and the runtime library dependencies that
-are shipped in the compiled NuGet packages: `System.Numerics.Tensors` as a transitive dependency of the
-core package, `DemaConsulting.HelpCards` as a dependency of the Viewer package, and `DemaConsulting.TestResults` and
-`DemaConsulting.HelpCards`, whose assemblies are bundled inside the tool package.
+Apart from the runtime OTS items below, every unit of the packages is implemented against the .NET Base Class
+Library only.
 
-### Build-Time and Quality-Pipeline Tools
+## Runtime OTS Items
 
-| OTS Item | Purpose |
+| OTS Item | Shipped With | Used By |
+| --- | --- | --- |
+| System.Numerics.Tensors | Core package (bundled in the tool) | Surface and PathFiller (bulk pixel arithmetic) |
+| DemaConsulting.HelpCards | Viewer and tool packages | CanvasNetHelp, HelpTopics, CommandRegistry, Validation |
+| DemaConsulting.TestResults | Tool package | Validation (TRX and JUnit results) |
+
+Each runtime item's design document (`docs/design/ots/{ots-name}.md`) records its Purpose, Features Used, and
+Integration Pattern; its requirements and verification evidence are in `docs/reqstream/ots/{ots-name}.yaml` and
+`docs/verification/ots/{ots-name}.md`.
+
+## OTS Tools
+
+Each OTS tool provides one stage of the documentation, requirements-traceability, testing, linting, and
+quality-reporting pipeline invoked by `build.ps1`, `lint.ps1`, `fix.ps1`, and the `.github/workflows/build.yaml`
+CI workflow. None of them is linked into, or shipped with, the compiled packages.
+
+![OTS Tools](ToolchainView.svg)
+
+| OTS Tool | Purpose |
 | --- | --- |
 | BuildMark | Generates build-notes documentation from GitHub Actions metadata |
 | FileAssert | Validates generated documents (HTML/PDF) against acceptance criteria |
+| LintMark | Lints and auto-fixes the Markdown files |
 | Pandoc | Converts Markdown documentation to HTML |
 | ReqStream | Enforces requirements-to-test traceability |
 | ReviewMark | Enforces file review coverage and currency |
 | SarifMark | Converts CodeQL SARIF results into a markdown report |
 | SonarMark | Generates a SonarCloud quality report |
+| SonarScanner | Submits the static analysis and coverage of the build to SonarCloud |
 | SysML2Tools | Validates the SysML2 architecture model and renders its views to SVG |
+| TextLint | Spell-checks the documentation, configuration, and source files |
 | VersionMark | Captures and publishes tool-version information |
 | WeasyPrint | Converts HTML documentation to PDF |
 | xUnit | Discovers and executes unit and integration tests |
+| YamlLint | Lints and auto-fixes the YAML files |
 
-### Runtime OTS Dependency
+The repository's own `canvasnet` tool, which the Pandoc filter (`docs/filters/canvasnet.lua`) runs to draw the
+diagrams of the documents, is the product itself, built and installed from this repository's package; it is not
+an OTS tool.
 
-| OTS Item | Purpose |
-| --- | --- |
-| System.Numerics.Tensors | Vectorized numerics for the `Surface` bulk pixel operations; shipped transitively |
-| DemaConsulting.TestResults | Self-validation result recording and TRX/JUnit output in the tool package |
-| DemaConsulting.HelpCards | Help cards of the Viewer and tool: loading, validation, rendering, help command |
-
-Each item's individual design document (`docs/design/ots/{ots-name}.md`) records its Purpose,
-Features Used, and Integration Pattern. Each item's requirements and verification evidence are
-recorded in `docs/reqstream/ots/{ots-name}.yaml` and `docs/verification/ots/{ots-name}.md`
-respectively.
+Each tool's design document is `docs/design/ots/tools/{tool-name}.md`; its requirements and verification evidence
+are in `docs/reqstream/ots/tools/{tool-name}.yaml` and `docs/verification/ots/tools/{tool-name}.md`.

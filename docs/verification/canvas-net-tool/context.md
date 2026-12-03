@@ -79,8 +79,8 @@ the message `Unsupported argument '--unknown'`.
 
 **Context_Create_NullArguments_ThrowsArgumentNullException**: a null argument array throws.
 
-**Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException**: a log file in a missing directory throws
-`InvalidOperationException` naming the file.
+**Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException**: a log file whose folder is an existing file
+throws `InvalidOperationException` naming the file.
 
 **Context_WriteLine_NotSilent_WritesToConsole** and **Context_WriteLine_Silent_DoesNotWriteToConsole**: output
 goes to standard output only, and nothing is written when silent.
@@ -123,3 +123,13 @@ of 20, exactly 20 of each are written, followed by `... and 5 more echo lines (u
 suppressed.
 
 **Context_WriteError_WritesToLogFile**: a silent context's error still reaches the log file.
+
+**Context_Create_LogFlag_MissingFolder_CreatesFolderAndLogFile**: a log file two missing folder levels deep is written
+after its folders are created.
+
+**Context_Create_ValueOptionFollowedByGlobalOption_ThrowsArgumentException**: `--log`, `--results`, `--result`, and
+`--depth` followed by another global option (`--silent`, `--json`, `-v`, `--help`) throw an `ArgumentException`
+whose message reports the missing value and that has no parameter name.
+
+**Context_Create_ResultsValueStartingWithDash_IsAccepted**: a results file name that starts with a dash and is not an
+option of the tool is accepted as the value.

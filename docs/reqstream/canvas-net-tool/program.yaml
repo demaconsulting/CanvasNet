@@ -109,6 +109,19 @@ sections:
           - Program_Execute_InvalidOperationException_ReportsMessageOnly
           - Program_Execute_ArgumentException_ReportsMessageOnly
 
+      - id: CanvasNetTool-Program-FileAndDataErrors
+        title: >-
+          The Program class shall report a file or data failure that reaches it (an IOException, an
+          UnauthorizedAccessException, a FileReferenceException, a FormatException, an InvalidDataException, or a
+          JsonException) as a single Error line on standard error and return exit code 1.
+        justification: |
+          These failures come from what the user supplied (files and data), so a one-line message serves the user
+          better than a stack trace and a runtime crash code. The list lives in one predicate, IsExpectedError, so a
+          new parser exception is added in one place; every other exception is still an unexpected error.
+        tests:
+          - Program_Execute_FileOrDataFailure_ReportsErrorAndReturnsOne
+          - Program_IsExpectedError_UserCorrectableFailure_ReturnsTrue
+          - Program_IsExpectedError_Defect_ReturnsFalse
       - id: CanvasNetTool-Program-UnexpectedRethrow
         title: >-
           The Program class shall write any other exception to standard error as an unexpected

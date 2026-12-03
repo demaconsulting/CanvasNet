@@ -372,4 +372,10 @@ package CanvasNetDesignViews {
     view PackagingView : InterconnectionView {
         expose Packaging::**;
     }
+
+    // The OTS tools that build, test, and document the repository (none of them ships).
+    view ToolchainView : InterconnectionView {
+        expose OtsTools::Toolchain;
+        filter not (@SysML::Documentation);
+    }
 }

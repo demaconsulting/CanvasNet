@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Text.Json;
+using DemaConsulting.CanvasNet.Files;
 using DemaConsulting.CanvasNet.Tool.Commands;
 using DemaConsulting.CanvasNet.Viewer;
 
@@ -53,9 +55,9 @@ internal static class Program
     /// <returns>Exit code: 0 for success, 1 for failure.</returns>
     /// <exception cref="Exception">Thrown when an unexpected error occurs; re-thrown after writing to stderr.</exception>
     /// <remarks>
-    ///     <see cref="ArgumentException"/> and <see cref="InvalidOperationException"/> (which includes
-    ///     <see cref="ToolException"/>) are treated as expected errors: a concise message is written to
-    ///     stderr and exit code 1 is returned without a stack trace; when the command line contains
+    ///     Expected failures (see <see cref="IsExpectedError"/>, which includes <see cref="ToolException"/>) are
+    ///     reported as a concise message on stderr and exit code 1 is returned without a stack trace; when the command
+    ///     line contains
     ///     <c>--json</c> and not <c>--silent</c> the failure is also written to stdout as a JSON document.
     ///     The report goes through the <see cref="Context"/> (so <c>--silent</c> and <c>--log</c> apply) whenever one
     ///     exists, and to the console only when none could be created.
@@ -80,15 +82,9 @@ internal static class Program
             // Return the exit code from the context
             return context.ExitCode;
         }
-        catch (ArgumentException ex)
+        catch (Exception ex) when (IsExpectedError(ex))
         {
-            // Print expected argument exceptions and return error code
-            ReportExpected(context, args, commandName, ex);
-            return 1;
-        }
-        catch (InvalidOperationException ex)
-        {
-            // Print expected operation exceptions (including ToolException) and return error code
+            // Print expected failures (bad arguments, ToolException, file or data problems) and return error code
             ReportExpected(context, args, commandName, ex);
             return 1;
         }
@@ -104,6 +100,32 @@ internal static class Program
             context?.Dispose();
         }
     }
+
+    /// <summary>
+    ///     Determines whether an exception is an expected failure that is reported as a plain error.
+    /// </summary>
+    /// <param name="ex">The exception that reached <see cref="Execute"/>. Must not be null.</param>
+    /// <returns>
+    ///     <see langword="true"/> for argument and operation errors (including <see cref="ToolException"/> and every
+    ///     <see cref="ViewerException"/>), file-system errors (<see cref="IOException"/> and its subclasses,
+    ///     <see cref="UnauthorizedAccessException"/>, and a refused file reference, <see cref="FileReferenceException"/>),
+    ///     and bad-data errors (<see cref="FormatException"/>, <see cref="InvalidDataException"/>, and
+    ///     <see cref="JsonException"/> of the JSON the tool parses); otherwise <see langword="false"/>.
+    /// </returns>
+    /// <remarks>
+    ///     These failures come from what the user supplied (arguments, files, data), so a one-line <c>Error:</c>
+    ///     message and exit code 1 serve the user better than a stack trace and a runtime crash code. The tool uses no
+    ///     network, so no HTTP exception is listed. Stateless and thread-safe.
+    /// </remarks>
+    internal static bool IsExpectedError(Exception ex) =>
+        ex is ArgumentException
+            or InvalidOperationException
+            or IOException
+            or UnauthorizedAccessException
+            or FileReferenceException
+            or FormatException
+            or InvalidDataException
+            or JsonException;
 
     /// <summary>
     ///     Runs the program logic based on the provided context.

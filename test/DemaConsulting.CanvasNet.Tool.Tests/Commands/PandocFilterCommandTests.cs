@@ -115,6 +115,57 @@ public class PandocFilterCommandTests
     }
 
     /// <summary>
+    ///     Test that the output file is written into a folder that does not exist yet, after the folder is created.
+    /// </summary>
+    [Fact]
+    public void PandocFilterCommand_Run_OutputInMissingFolder_CreatesFolderAndWritesTheDocument()
+    {
+        // Arrange: a document without pictures, and an output path two missing folder levels deep
+        using var directory = new TempDirectory();
+        var input = directory.Combine("doc.json");
+        var output = directory.Combine("out", "json", "doc.json");
+        File.WriteAllBytes(input, PandocDoc.Document(PandocDoc.Para("""{"t":"Str","c":"Text"}""")));
+
+        // Act
+        var (code, stdOut, stdErr) = ToolHost.Invoke(
+            "pandoc-filter", "--protocol", "1", "--filter-path", directory.Combine("filters", "canvasnet.lua"), "--format", "html5",
+            "--resource-path", directory.Path, "--jobs", "1", "--input", input, "--output", output);
+
+        // Assert: success, and the document was written into the created folder
+        Assert.Equal(0, code);
+        Assert.Equal(string.Empty, stdOut);
+        Assert.Equal(string.Empty, stdErr);
+        Assert.Contains("Text", Encoding.UTF8.GetString(File.ReadAllBytes(output)));
+    }
+
+    /// <summary>
+    ///     Test that an output file whose folder cannot be created is the output-write-failed error with exit code 1.
+    /// </summary>
+    [Fact]
+    public void PandocFilterCommand_Run_OutputFolderIsAFile_IsOutputWriteFailed()
+    {
+        // Arrange: a document without pictures, and an output path whose folder is an existing file
+        using var directory = new TempDirectory();
+        var input = directory.Combine("doc.json");
+        var blocker = directory.Combine("blocker");
+        File.WriteAllText(blocker, "a file, not a folder");
+        var output = Path.Combine(blocker, "doc.json");
+        File.WriteAllBytes(input, PandocDoc.Document(PandocDoc.Para("""{"t":"Str","c":"Text"}""")));
+
+        // Act
+        var (code, stdOut, stdErr) = ToolHost.Invoke(
+            "pandoc-filter", "--protocol", "1", "--filter-path", directory.Combine("filters", "canvasnet.lua"), "--format", "html5",
+            "--resource-path", directory.Path, "--jobs", "1", "--input", input, "--output", output);
+
+        // Assert: exit code 1 and one Error line with the stable code, and no output file
+        Assert.Equal(1, code);
+        Assert.Equal(string.Empty, stdOut);
+        Assert.StartsWith($"Error: output-write-failed: The output file '{output}' cannot be written:", stdErr, StringComparison.Ordinal);
+        Assert.DoesNotContain("Error: Error:", stdErr, StringComparison.Ordinal);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
     ///     Test that a failure of the filter is the JSON failure document with the filter's code and message, and that no
     ///     output is written.
     /// </summary>

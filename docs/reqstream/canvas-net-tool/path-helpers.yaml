@@ -30,3 +30,16 @@ sections:
           - PathHelpers_SafePathCombine_DotDotThatStaysUnderBase_CombinesCorrectly
           - PathHelpers_SafePathCombine_NullBasePath_ThrowsArgumentNullException
           - PathHelpers_SafePathCombine_NullRelativePath_ThrowsArgumentNullException
+
+      - id: CanvasNetTool-PathHelpers-OutputFolder
+        title: >-
+          The PathHelpers class shall create the missing folders of an output file path, and report a failure when a
+          folder cannot be created or the path names no file.
+        justification: |
+          Every output file the tool writes itself needs the same folder handling, so PathHelpers provides it once;
+          a folder that cannot be created must surface as an exception the caller reports as an expected error.
+        tests:
+          - PathHelpers_CreateParentDirectory_MissingFolders_CreatesThem
+          - PathHelpers_CreateParentDirectory_ExistingFolder_LeavesItAsItIs
+          - PathHelpers_CreateParentDirectory_ParentIsAFile_ThrowsIOException
+          - PathHelpers_CreateParentDirectory_BlankPath_ThrowsArgumentException
