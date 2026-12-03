@@ -12,6 +12,8 @@ namespace DemaConsulting.CanvasNet.Tests.Files;
 ///     (<see cref="FileReferenceResolverRaceTests"/>). Open failures are provoked through the internal open seams, so no
 ///     test needs a file permission or a lock.
 /// </summary>
+/// <remarks>Some tests resolve paths against the current directory, so the class is in the Sequential collection.</remarks>
+[Collection("Sequential")]
 public class FileReferenceResolverTests
 {
     /// <summary>Gets the cancellation token of the running test.</summary>

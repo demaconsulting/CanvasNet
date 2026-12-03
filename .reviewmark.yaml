@@ -921,6 +921,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet/Files/FileReferenceException.cs"  # unit source (failure)
       - "src/DemaConsulting.CanvasNet/Files/FileReferenceFailureKind.cs"  # unit source (failure kinds)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceResolverTests.cs"      # unit tests
+      - "test/DemaConsulting.CanvasNet.Tests/SequentialCollection.cs"  # sequential test collection
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceResolverLinkTests.cs"  # unit tests (real links)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceResolverRaceTests.cs"  # unit tests (race-free check)
       - "test/DemaConsulting.CanvasNet.Tests/Files/FileReferenceExceptionTests.cs"     # unit tests (exception)
@@ -1822,6 +1823,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Viewer/Imaging/InputReference.cs"  # unit source (an input path with a fragment)
       - "src/DemaConsulting.CanvasNet.Viewer/Imaging/InputSelection.cs"  # unit source (what the fragment chose)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/SourceLoader*Tests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/SequentialCollection.cs"  # sequential test collection
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/Fixtures/mermaid/**"  # original Mermaid fixtures
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/Fixtures/plantuml/**"  # original PlantUML fixtures
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/Fixtures/mathml/**"    # original MathML fixtures
