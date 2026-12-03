@@ -11,11 +11,11 @@ sections:
     requirements:
       - id: CanvasNetTool-PandocFilter-PandocAst-ApiVersion
         title: >-
-          The PandocAst unit shall read a Pandoc JSON document of API version 1.23 (Pandoc 3) or a later 1.x version,
-          and shall refuse an older API version or another major version as the error corrupt-input whose message
-          names the Pandoc version when it is known and whose hint says that the filter needs Pandoc 3 or later.
+          The PandocAst unit shall read a Pandoc JSON document of the supported minimum API version or a later 1.x
+          version, and shall refuse an older API version or another major version as the error corrupt-input whose
+          message names the Pandoc version when it is known and whose hint names the supported minimum Pandoc.
         justification: |
-          The filter relies on the Figure element that API 1.23 added; a document of an older Pandoc must stop the
+          The filter relies on the Figure element of the Pandoc API; a document of an older Pandoc must stop the
           build with a message that tells the author which Pandoc to install, and a newer minor version stays usable
           because the shapes of the touched elements are checked one by one.
         tests:

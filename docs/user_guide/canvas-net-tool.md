@@ -728,7 +728,7 @@ repeatable and the later value of a name wins. The value is read as follows: a *
 starts with
 `{`, `[`, or `"` - a JSON array or object is how a **selection** parameter takes its initial state, exactly as in the
 specification (`--param brush={"x":[2,6]}` for an interval selection; quote it for your shell, for example
-`--param 'brush={"x":[2,6]}'` in bash, zsh, and PowerShell 7). The value replaces the
+`--param 'brush={"x":[2,6]}'` in bash, zsh, and PowerShell). The value replaces the
 whole definition of the parameter (its `value` and its `expr`). A name the specification does not declare is a
 `vega-lite-error`
 that names it and lists the declared ones, a value that starts like JSON and is not valid JSON is a `usage-error`, and
@@ -1107,8 +1107,8 @@ selectors are accepted, each at most 256 characters with at most 16 predicates; 
 Quote a selector that has `*`, `?`, `"`, a space, or `&`:
 
 - bash and zsh: single quotes, `'node:"my*odd id"'`.
-- PowerShell 7.3 or later: single quotes, as in bash. Windows PowerShell 5.1 drops the inner double quotes, so use
-  7.3 or later.
+- PowerShell: single quotes, as in bash. Windows PowerShell 5.1 drops the inner double quotes, so use PowerShell
+  (`pwsh`) instead.
 - cmd: no single quotes; double quotes with `\"` inside, `"node:\"my*odd id\""`.
 
 `canvasnet help positions` explains the selectors (`help positions selectors`), the kinds, ids, and attach points of
@@ -2576,7 +2576,8 @@ The Pandoc filter draws models, charts, diagrams, equations, and document pages 
 so a Markdown file can refer to the source of a picture instead of a rendered copy. It has two parts: a short Lua shim,
 `docs/filters/canvasnet.lua`, which each documentation repository keeps, and the `pandoc-filter` command of the tool,
 which does all the work. Pin the tool, let it write the shim, and add the shim to the Pandoc defaults file of each
-document (it needs Pandoc 3 and no other library):
+document (it needs no other library; install the latest Pandoc, and the filter reports an error if Pandoc is too
+old):
 
 ```bash
 dotnet new tool-manifest
@@ -2876,8 +2877,8 @@ Before the `pandoc-filter` command, `docs/filters/canvasnet.lua` was the whole f
 with a newer tool, because `render` and `flatten` are unchanged, but it gets no more fixes. To move a documentation
 repository to the shim:
 
-1. Update `demaconsulting.canvasnet.tool` in `.config/dotnet-tools.json` to a release that has the `pandoc-filter`
-   command (0.2.0-beta.11 or later).
+1. Update `demaconsulting.canvasnet.tool` in `.config/dotnet-tools.json` to the latest release; the shim reports
+   an error if the tool is too old.
 2. Run `dotnet tool restore`, then `dotnet canvasnet pandoc-filter --write-shim docs/filters/canvasnet.lua`, which
    replaces the old filter with the shim.
 3. Optionally delete `docs/generated/canvasnet/`: the pictures are named by a new key version, so the old files are

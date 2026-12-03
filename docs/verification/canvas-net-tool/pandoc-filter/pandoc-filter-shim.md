@@ -61,7 +61,7 @@ The end-to-end script needs Pandoc from the repository's tool manifest (`dotnet 
 
 - All unit tests pass with zero failures.
 - The shim is the source template with the engine's tables filled in and is the repository filter, speaks protocol 1,
-  and names DemaConsulting.CanvasNet.Tool 0.2.0-beta.11 or later.
+  and names the minimum DemaConsulting.CanvasNet.Tool release it needs.
 - The shim's fast path lists exactly the code-block classes, the classes drawn only with `draw`, and the picture
   suffixes the engine draws, checks the class `draw`, and a template with a placeholder missing or repeated is refused;
   the pandoc help card names every listed class and `draw`.
@@ -73,7 +73,7 @@ The end-to-end script needs Pandoc from the repository's tool manifest (`dotnet 
 
 **PandocFilterShim_Bytes_AreTheSourceFileAndSpeakTheProtocol**: the source template holds the three placeholders, the
 bytes equal `Generate` of the template (line endings aside), contain `local PROTOCOL = "1"` and
-`DemaConsulting.CanvasNet.Tool 0.2.0-beta.11 or later`, and `Protocol` lies between `MinProtocol` and `MaxProtocol`.
+the minimum DemaConsulting.CanvasNet.Tool release, and `Protocol` lies between `MinProtocol` and `MaxProtocol`.
 
 **PandocFilterShim_Bytes_ListWhatTheEngineDraws**: the shim holds
 `local CLASSES = { "mermaid", "plantuml", "mathml", "vega-lite", "vegalite" }`,

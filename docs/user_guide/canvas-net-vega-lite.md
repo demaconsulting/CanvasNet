@@ -523,7 +523,7 @@ What is supported, by area:
 - **Other transforms**: **None**: every transform of Vega-Lite (`regression`, `loess`, `density`, `quantile`, and
   `extent` since Phase 13) is computed.
 
-**Field types without a `type`.** The `type` of a field definition is optional, as in Vega-Lite 5 and later. A
+**Field types without a `type`.** The `type` of a field definition is optional, as in Vega-Lite. A
 definition
 without one gets the type Vega-Lite infers (its `defaultType`), the same in every stage that reads it (scales, legends,
 axes, labels, stacks, bins, time parsing, composite marks); a missing type is valid, is never a warning or an
@@ -2288,9 +2288,8 @@ A `utc` time unit, a `utc` scale, `utc:` parse format, a date-time object with `
 instant in every zone, and a `DateTime` or `DateTimeOffset` of a caller dataset is the same instant too.
 
 - **Zone ids.** `TimeZoneInfo.FindSystemTimeZoneById` finds a zone by the id of the platform: IANA ids
-  (`"America/New_York"`) on Linux and macOS, and Windows ids (`"Eastern Standard Time"`) on Windows. .NET 6 and later
-  can
-  also convert between the two kinds when ICU is available (an IANA id on Windows, a Windows id on Linux and macOS), and
+  (`"America/New_York"`) on Linux and macOS, and Windows ids (`"Eastern Standard Time"`) on Windows. .NET can also
+  convert between the two kinds when ICU is available (an IANA id on Windows, a Windows id on Linux and macOS), and
   without ICU only the native kind works; the call throws a `TimeZoneNotFoundException` for an id it does not know.
 - **Reproducibility.** The rules of a system zone come from the **operating system database** (the Windows registry or
   the IANA time zone database files), and the historical rules of the two databases differ (the years before the
@@ -4310,7 +4309,7 @@ using var inZone = alarms.Render(new VegaLiteRenderOptions { TimeZone = building
 PngCodec.Save(inZone, "alarms-building.png");
 
 // 3. A zone of the system is found by its id, which is not the same on every platform: IANA ids such as
-//    "America/New_York" on Linux and macOS, Windows ids such as "Eastern Standard Time" on Windows (.NET 6 and later can
+//    "America/New_York" on Linux and macOS, Windows ids such as "Eastern Standard Time" on Windows (.NET can
 //    convert between them when ICU is available). The rules come from the operating system, so an old date can differ
 //    between machines; use CreateCustomTimeZone, as above, when the picture must be exactly reproducible
 try

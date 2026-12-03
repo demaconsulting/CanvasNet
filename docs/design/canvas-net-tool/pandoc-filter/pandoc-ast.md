@@ -33,7 +33,7 @@ written.
 - `WarningsKey` = `canvasnet-warnings`: the reserved metadata key the warnings of a run are returned in.
 - `MarkdownClass` = `canvasnet-markdown` and `MarkdownAttribute` = `markdown`: the class of the placeholder `Span` the
   shim replaces with a caption parsed as Markdown, and the attribute that holds the caption.
-- `MinApiMinor` = 23 (private): the oldest Pandoc API read, 1.23 (Pandoc 3, which added `Figure`).
+- `MinApiMinor` (private): the minor version of the supported minimum Pandoc API (the first with `Figure`).
 
 The writer options are compact output, `MaxDepth`, and `JavaScriptEncoder.UnsafeRelaxedJsonEscaping`, so non-ASCII text
 is written unescaped.
@@ -42,8 +42,8 @@ is written unescaped.
 
 **Parse(utf8, pandocVersion)**: skips a leading UTF-8 byte order mark and parses the JSON with `MaxDepth`. The root
 must be an object with a `blocks` array and a `meta` object, and `pandoc-api-version` must be an array of at least two
-integers whose major is 1 and whose minor is 23 or later (a newer minor is accepted because the touched shapes are
-checked). Returns the root object.
+integers whose major is 1 and whose minor is at least `MinApiMinor` (a newer minor is accepted because the touched
+shapes are checked). Returns the root object.
 
 **Write(document)**: writes the tree with the writer options into a buffer and returns it as UTF-8 JSON without a byte
 order mark. An unmodified element is written with the same content (a number keeps its text), so a document Pandoc
@@ -92,11 +92,11 @@ Every failure is a `ToolException` with the code `corrupt-input` (`ErrorCodes.Co
 - Input that is not JSON: `The input is not a Pandoc JSON document: <parser message>`.
 - A root without `blocks` and `meta`: `The input is not a Pandoc JSON document: it has no blocks and meta.`
 - A missing or non-integer API version: `The input is not a Pandoc JSON document: it has no pandoc-api-version.`
-- These three have the hint `The pandoc-filter command reads the document Pandoc writes with 'pandoc -t json' (Pandoc 3
-  or later).`
-- An unsupported API version: `The document has Pandoc API version <version> (Pandoc <pandocVersion>); the pandoc-filter
-  command reads version 1.23 or a later 1.x.` (the Pandoc part only when the version is known), with the hint
-  `This filter needs Pandoc 3 or later.`
+- These three have a hint that the `pandoc-filter` command reads the document Pandoc writes with `pandoc -t json` and
+  that names the supported minimum Pandoc.
+- An unsupported API version: a message that names the API version of the document, the Pandoc version when it is
+  known, and the API versions the command reads (the supported minimum or a later 1.x), with a hint that names the
+  supported minimum Pandoc.
 - An `Image` or `CodeBlock` of another shape: `The document has a malformed Image element.` (or `CodeBlock`), with the
   same hint as the first three.
 

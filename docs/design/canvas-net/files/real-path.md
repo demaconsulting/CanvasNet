@@ -174,8 +174,8 @@ Per system:
   the caller's buffer, and nothing is freed. Paths are compared in Unicode composed form. **Identity**: `vst_dev`
   (32 bits at offset 24, the first field of `vinfo_stat`) and `vst_ino` (64 bits at offset 32, after `vst_mode` and
   `vst_nlink`) from `proc_pidfdinfo` for both descriptors; the path is opened with `O_NOFOLLOW_ANY` (0x20000000,
-  macOS 11 and later) alone, so a link at any component, the last one included, fails with `ELOOP` (unknown,
-  unconfirmed). `O_NOFOLLOW` (0x100) is not added: the kernel refuses the two flags together with `EINVAL`
+  which every macOS that .NET supports has) alone, so a link at any component, the last one included, fails with `ELOOP`
+  (unknown, unconfirmed). `O_NOFOLLOW` (0x100) is not added: the kernel refuses the two flags together with `EINVAL`
   (`vn_open_auth`), which would leave every spelling unconfirmed. `OpenNonBlocking` passes `O_NOFOLLOW` alone instead
   when asked to refuse only a link at the last component (`IsSameEntry`).
 - **Other systems**: `File.OpenHandle` (blocking) and unknown facts; a restrictive policy then fails closed.

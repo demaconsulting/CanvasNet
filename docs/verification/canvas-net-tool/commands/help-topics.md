@@ -235,7 +235,7 @@ elevation 20 and is identical to the plate rendered with `--azimuth 45 --elevati
 `plate.scad#def.$vpr=[70,0,45]` renders under `--strict` without a diagnostic.
 
 **HelpTopics_PositionsSelectors_ShellQuoting_ReachesTheToolIntact** (`HelpTopicsTests.CommandLine.cs`): the quoted
-forms of the `## Quoting` section of `positions selectors` for bash, PowerShell 7.3 or later, and cmd, split as each
+forms of the `## Quoting` section of `positions selectors` for bash, PowerShell, and cmd, split as each
 shell splits a command line, are the selector `node:"my*odd id"`, which the tool names exactly in its warning that it
 matched nothing.
 

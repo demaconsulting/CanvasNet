@@ -111,7 +111,7 @@ nothing left once trimmed (only `;` and white space) is not written on its own. 
   makes every picture a block with a margin (as the DEMA template does); both are the HTML defaults of an image, so they
   are harmless elsewhere. `vertical-align` lowers the picture by its depth, so its baseline sits on the text's.
 - **Author first in the cascade.** The filter's declarations come before the author's in one `style`, so any author
-  declaration (`vertical-align`, `display`) wins by order. Pandoc 3.0 and later append the width of the attribute to
+  declaration (`vertical-align`, `display`) wins by order. Pandoc appends the width of the attribute to
   that `style` (`consolidateStyles`), giving one attribute.
 
 **BuildSvg(name, attributes)**: reads only `scale` (checked as above), one `--scale=` option per `scale` attribute in

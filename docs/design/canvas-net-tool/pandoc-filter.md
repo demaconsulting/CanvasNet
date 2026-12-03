@@ -41,7 +41,7 @@ The command that runs the subsystem, `PandocFilterCommand`, is a unit of the `Co
 the bytes of a Pandoc JSON document and returns the bytes of the transformed document (UTF-8 without a byte order
 mark), with the warnings in the metadata list `canvasnet-warnings`; a caption of a code block is a placeholder
 `Span` of class `canvasnet-markdown` whose attribute `markdown` the shim parses. A failure is a `ToolException`:
-`pandoc-filter-error` for a mistake in a picture, `corrupt-input` for a document that is not Pandoc 3's JSON,
+`pandoc-filter-error` for a mistake in a picture, `corrupt-input` for a document that is not Pandoc's JSON,
 `file-access-denied` for a picture a restrictive mode denies, and the code of the tool for a drawing that fails;
 `WarningsBeforeFailure` then holds the warnings of the pictures before it.
 
