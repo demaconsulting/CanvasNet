@@ -205,10 +205,10 @@ and of the preprocessor, duplicated and swapped lines, flipped characters) with 
 
 For every original sequence fixture (participants of every kind, arrows, activations, returns, numbering, notes,
 groups, boxes, dividers, delays, spaces, page texts, and skin parameters), compares the layout with the SVG that
-PlantUML 1.2026.10 draws for it (`Fixtures/reference/sequence`): the picture size within 3 %, and the anchor of every
-text, the boxes of the participant heads and tails, the life lines, and the message lines within 1.5 pixels; asserts
-that every fixture has a golden; renders every fixture in strict mode with no report at its measured size; and asserts
-the title, node, edge, and subgraph counts of the page fixture.
+the referenced PlantUML release draws for it (`Fixtures/reference/sequence`): the picture size within 3 %, and the
+anchor of every text, the boxes of the participant heads and tails, the life lines, and the message lines within 1.5
+pixels; asserts that every fixture has a golden; renders every fixture in strict mode with no report at its measured
+size; and asserts the title, node, edge, and subgraph counts of the page fixture.
 
 **Tests**: `PlantUmlSequenceIntegrationTests.CanvasNetPlantUml_Sequence_ThickArrowsAndLargeLabels_LabelsClearTheArrows`
 
@@ -226,10 +226,10 @@ each grown by half its stroke width.
 For every original activity fixture (actions of one or several lines, ifs with elseif and else, nested ifs, while and
 repeat loops with backward actions, forks, merges, splits, swimlanes, branches that change swimlane, notes, partitions,
 arrows with labels and styles, kill and detach, connectors, page texts, and skin parameters), compares the layout with
-the SVG that PlantUML 1.2026.10 draws for it (`Fixtures/reference/activity`): the picture size within 3 %, and the
-anchor of every line of text, the action boxes, the circles, and the diamonds and hexagons within 1.5 pixels; asserts
-that every fixture has a golden; renders every fixture in strict mode with no report at its measured size; and asserts
-the title, node, edge, and subgraph counts of the page and partition fixtures.
+the SVG that the referenced PlantUML release draws for it (`Fixtures/reference/activity`): the picture size within 3 %,
+and the anchor of every line of text, the action boxes, the circles, and the diamonds and hexagons within 1.5 pixels;
+asserts that every fixture has a golden; renders every fixture in strict mode with no report at its measured size; and
+asserts the title, node, edge, and subgraph counts of the page and partition fixtures.
 
 ### CanvasNetPlantUml-Class: Class And Object Diagrams Are Drawn With PlantUML's Shapes
 
@@ -245,12 +245,12 @@ the title, node, edge, and subgraph counts of the page and partition fixtures.
 For every original class and object fixture (every class kind, stereotypes, generics, members with every visibility
 and modifier, separators with titles, relationships of every drawn decoration, style, length, and direction, end
 labels and labels, packages and namespaces with their symbols, notes of every form, hide and show, page texts, the
-direction, skin parameters, objects, and maps), compares the picture with the SVG that PlantUML 1.2026.10 draws for it
-with its Smetana layout (`Fixtures/reference/class` and `Fixtures/reference/object`), positions aside: the same
-entities, clusters, and notes; every entity box of the same size within 1.5 pixels or 3 %, with the same fill and line
-colors, texts at the same offsets inside the box, spots, icons, and separators; every cluster title at the same offset
-from its outline; every link matched by its ends with the same line style, decorations congruent with PlantUML's, and
-labels; asserts that every fixture has a golden; renders every fixture in strict mode with no report at its measured
+direction, skin parameters, objects, and maps), compares the picture with the SVG that the referenced PlantUML release
+draws for it with its Smetana layout (`Fixtures/reference/class` and `Fixtures/reference/object`), positions aside: the
+same entities, clusters, and notes; every entity box of the same size within 1.5 pixels or 3 %, with the same fill and
+line colors, texts at the same offsets inside the box, spots, icons, and separators; every cluster title at the same
+offset from its outline; every link matched by its ends with the same line style, decorations congruent with PlantUML's,
+and labels; asserts that every fixture has a golden; renders every fixture in strict mode with no report at its measured
 size; asserts the title, node, edge, and subgraph counts of class and object diagrams; and asserts that an object
 diagram draws its objects without spots and its map as a table.
 
@@ -266,7 +266,7 @@ diagram draws its objects without spots and its map as a table.
 For every original state fixture (states declared in every form, descriptions with rules, composite states, concurrent
 regions stacked and side by side, the start, end, choice, fork, join, and junction pseudo-states, histories, notes of
 every form, `hide empty description`, the direction, arrows of every length, direction, and style, colors, and page
-texts), compares the picture with the SVG that PlantUML 1.2026.10 draws for it with its Smetana layout
+texts), compares the picture with the SVG that the referenced PlantUML release draws for it with its Smetana layout
 (`Fixtures/reference/state`), positions aside: the same states, pseudo-states, composite states, and notes (by
 PlantUML's qualified ids; histories, forks, joins, and the states of `hide empty description`, which PlantUML draws
 without a group, excepted); every state box of the same size within 1.5 pixels or 3 %, with the same fill and line
@@ -297,15 +297,15 @@ label is at least 3 pixels from every drawn transition line and arrowhead and at
 For every original component fixture (components declared in every form, interfaces with the sockets of required and
 provided interfaces, names only written in links, containers of every container symbol nested, links of every style,
 decoration, label, and hint, notes of every form, stereotypes and colors, the leaf symbols left to right, page texts,
-and skin parameters), compares the picture with the SVG that PlantUML 1.2026.10 draws for it with its Smetana layout
-(`Fixtures/reference/component`), positions aside: the same elements, containers, and notes (by PlantUML's qualified
-ids); every element with the same number of shapes, the same outline size within 1.5 pixels or 3 %, the same fill,
-line color, and line width, and every text at the same offset from its outline; every container title and stereotype
-at the same offset from its outline; one drawn link per PlantUML link, matched by its ends, with the same line style,
-decorations congruent with PlantUML's, and labels; asserts that every fixture has a golden; renders every fixture in
-strict mode with no report at its measured size; asserts the title, node, edge, and subgraph counts of the basic,
-containers, notes, and page fixtures; and asserts that a short name from outside its container links its element and
-that a name only written in a link is an interface circle.
+and skin parameters), compares the picture with the SVG that the referenced PlantUML release draws for it with its
+Smetana layout (`Fixtures/reference/component`), positions aside: the same elements, containers, and notes (by
+PlantUML's qualified ids); every element with the same number of shapes, the same outline size within 1.5 pixels or 3 %,
+the same fill, line color, and line width, and every text at the same offset from its outline; every container title and
+stereotype at the same offset from its outline; one drawn link per PlantUML link, matched by its ends, with the same
+line style, decorations congruent with PlantUML's, and labels; asserts that every fixture has a golden; renders every
+fixture in strict mode with no report at its measured size; asserts the title, node, edge, and subgraph counts of the
+basic, containers, notes, and page fixtures; and asserts that a short name from outside its container links its element
+and that a name only written in a link is an interface circle.
 
 ### CanvasNetPlantUml-UseCase: Use Case Diagrams Are Drawn With PlantUML's Shapes
 
@@ -320,10 +320,10 @@ that a name only written in a link is an interface circle.
 For every original use case fixture (actors and use cases declared in every form and their business forms, multi-line
 names, boundaries of rectangles and packages nested, colors, links with `<<include>>` and `<<extend>>` labels and
 generalizations, names only written in links, stereotypes, notes of every form, left to right, page texts, and the actor
-and use case skin parameters), compares the picture with the SVG that PlantUML 1.2026.10 draws for it with its Smetana
-layout (`Fixtures/reference/usecase`), positions aside, as for the component fixtures: every actor (its head the
-outline) and use case (its ellipse) with the same number of shapes, size, colors, and text offsets, every boundary title
-at the same offset, and every link with the same style, decorations, and labels; asserts that every fixture has a
+and use case skin parameters), compares the picture with the SVG that the referenced PlantUML release draws for it with
+its Smetana layout (`Fixtures/reference/usecase`), positions aside, as for the component fixtures: every actor (its head
+the outline) and use case (its ellipse) with the same number of shapes, size, colors, and text offsets, every boundary
+title at the same offset, and every link with the same style, decorations, and labels; asserts that every fixture has a
 golden; renders every fixture in strict mode with no report at its measured size; asserts the title, node, edge, and
 subgraph counts of the basic, boundary, notes, and page fixtures; and asserts that a name only written in a link is an
 actor drawn as a stick figure and that a use case in a boundary is linked by its short name.
@@ -341,15 +341,15 @@ actor drawn as a stick figure and that a use case in a boundary is linked by its
 For every original deployment fixture (nodes, artifacts, databases, and clouds; every leaf symbol; artifact, storage,
 file, queue, stack, hexagon, and node containers nested with stereotypes; links between nested elements with labels,
 styles, and a direction hint; boundary, control, and entity symbols; notes; colors and the artifact and queue skin
-parameters; left to right with a title), compares the picture with the SVG that PlantUML 1.2026.10 draws for it with
-its Smetana layout (`Fixtures/reference/deployment`), positions aside, as for the component fixtures: every element
-with the same number of shapes, size, colors, and text offsets (a boundary, control, entity, and person by its circle,
-a stack by its box without an outline; a label, which has no outline, and a hexagon, whose outline the Smetana layout
-leaves out and CanvasNet draws, by the offsets of their texts from each other), every container title and stereotype at
-the same offset, and every link with the same style, decorations, and labels; asserts that every fixture has a golden;
-renders every fixture in strict mode with no report at its measured size; asserts the title, node, edge, and subgraph
-counts of the nodes, containers, notes, and left-to-right fixtures; and asserts that every symbol of the symbols
-fixture has its own outline but the label, with no report, and that a circle is drawn as an interface circle.
+parameters; left to right with a title), compares the picture with the SVG that the referenced PlantUML release draws
+for it with its Smetana layout (`Fixtures/reference/deployment`), positions aside, as for the component fixtures: every
+element with the same number of shapes, size, colors, and text offsets (a boundary, control, entity, and person by its
+circle, a stack by its box without an outline; a label, which has no outline, and a hexagon, whose outline the Smetana
+layout leaves out and CanvasNet draws, by the offsets of their texts from each other), every container title and
+stereotype at the same offset, and every link with the same style, decorations, and labels; asserts that every fixture
+has a golden; renders every fixture in strict mode with no report at its measured size; asserts the title, node, edge,
+and subgraph counts of the nodes, containers, notes, and left-to-right fixtures; and asserts that every symbol of the
+symbols fixture has its own outline but the label, with no report, and that a circle is drawn as an interface circle.
 
 ### CanvasNetPlantUml-Render: Measuring Reports What Rendering Reports
 

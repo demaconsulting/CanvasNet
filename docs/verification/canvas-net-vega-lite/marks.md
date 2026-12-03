@@ -234,7 +234,7 @@ the unit verification document passes without error or unexpected exception.
   — a channel that `config.scale.invalid` names (`"zero-or-min"`, or a number or text `value` as the output of the
   channel) draws its rows without a value whatever the `invalid` mode of the mark is (four rows where two were drawn,
   the line unbroken through the baseline), and a bar or an area with an unbinned quantitative offset over a nominal
-  position spans inside the band from the zero of the offset scale to the value (the numbers are those of Vega 6.4),
+  position spans inside the band from the zero of the offset scale to the value (the numbers are those of Vega),
   with the pixels of the bars and of the area on the two sides of the baseline.
 - **Arcs And Labels Drawn Through The Whole Pipeline**:
   `VegaLiteArcTextIntegrationTests.CanvasNetVegaLite_SystemIntegration_Arcs_PieAndDonutCoverTheirWedges`,

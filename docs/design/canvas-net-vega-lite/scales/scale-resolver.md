@@ -344,7 +344,7 @@ answer for a tree that is one chart. The container sizes are not known to the re
   `weekday`, a binned or `maxbins` unit of a temporal parent, a `rect` mark with a temporal parent) stays
   `NoDiscreteParent` (`vl-offset-position`).
 
-  **Continuous offsets (ranged offsets, Phase 14).** Vega-Lite 6.5.0 draws a `bar` or `area` whose `xOffset` or
+  **Continuous offsets (ranged offsets, Phase 14).** Vega-Lite draws a `bar` or `area` whose `xOffset` or
   `yOffset` is an unbinned quantitative field or numeric datum, over a nominal or ordinal position without a secondary
   channel (`isRangedOffset` of `compile/unit.ts`; `rangePosition`, `area.ts`), as a range inside the band of the
   position: from the zero of the offset scale to the offset value. `DecideOffset` returns `Ranged` exactly for that

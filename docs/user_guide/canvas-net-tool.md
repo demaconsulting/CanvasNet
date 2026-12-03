@@ -923,10 +923,11 @@ canvasnet help mermaid --example gantt > plan.mmd
 #### PlantUML Diagrams
 
 A PlantUML diagram (`.puml`, `.plantuml`, or `.pu`) is drawn as a still image with PlantUML's own layout and its
-default look, at the size of the SVG that PlantUML 1.2026.10 would make for it (`info` reports it; a `scale` statement
-of the diagram multiplies it), or at the size the size options ask for, exactly as a Mermaid diagram. A diagram has one
-page, and the model and chart options given with it are a `usage-error`. No Java, no Graphviz, and no network are used:
-the `DemaConsulting.CanvasNet.PlantUml` library that the tool bundles reimplements the layouts in .NET.
+default look, at the size of the SVG that the supported PlantUML release would make for it (`info` reports it; a
+`scale` statement of the diagram multiplies it), or at the size the size options ask for, exactly as a Mermaid diagram.
+A diagram has one page, and the model and chart options given with it are a `usage-error`. No Java, no Graphviz, and
+no network are used: the `DemaConsulting.CanvasNet.PlantUml` library that the tool bundles reimplements the layouts
+in .NET.
 
 This version draws **sequence diagrams** (laid out like PlantUML's teoz engine: the eight participant kinds, every
 arrow, activations, notes, groups, boxes, dividers, delays, `autonumber`, and the page texts) and **activity

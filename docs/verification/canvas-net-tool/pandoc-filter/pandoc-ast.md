@@ -3,10 +3,10 @@
 #### Verification Approach
 
 `PandocAst` is verified with unit tests in `PandocAstTests.cs` (xUnit). The tests call the static methods directly on
-real Pandoc JSON: a sample document written by `pandoc -t json` (Pandoc 3.12.1) with a title that holds an image, a
+real Pandoc JSON: a sample document written by `pandoc -t json` with a title that holds an image, a
 figure whose image has an image in its description, a pipe table with relative column widths, non-ASCII text, and a
 mermaid code block, and small documents built with the `PandocDoc` helper of `FilterTestSupport.cs`. Nothing is stubbed;
-the expected visit order is the order a probe of Pandoc 3.12.1 printed for the same document.
+the expected visit order is the order a probe of Pandoc printed for the same document.
 
 #### Test Environment
 
@@ -53,13 +53,13 @@ attributes, a non-ASCII description, and a title to `gen/a.png` with one kept at
 attributes.
 
 **PandocAst_IsInRunningText_PandocDocument_TellsInlineFromDisplay**: on a document written by `pandoc -t json`
-(Pandoc 3.14) of nine paragraphs, the images of `Area ![s](s.mml) of a circle.`, `See [![l](l.mml)](https://x) here.`,
+of nine paragraphs, the images of `Area ![s](s.mml) of a circle.`, `See [![l](l.mml)](https://x) here.`,
 `# Head ![h](h.mml)`, `![t1](t1.mml) ![t2](t2.mml)` (both), and `"![q](q.mml)"` (a `Quoted`) are in running text; the
 images of `![f](f.mml)` (a `Figure`), `![](p.mml)` (a `Para` of the image alone), `*![e](e.mml)*` (alone in an `Emph`),
 and `[![k](k.mml)](https://x)` (alone in a `Link`) are not.
 
 **PandocAst_IsInRunningText_PandocDocument_LoneImageInHeadingCellDescriptionOrListItemIsOnItsOwn**: on a document
-written by `pandoc -t json` (API 1.23.1.2), the images of `# ![h2](h2.mml)` (alone in a `Header`), `![c](c.mml)` (alone
+written by `pandoc -t json`, the images of `# ![h2](h2.mml)` (alone in a `Header`), `![c](c.mml)` (alone
 in the `Plain` of a table cell), `in.mml` of `See ![![in](in.mml)](o.mml) here.` (alone in the description of another
 `Image`), and `- ![](li.mml)` (alone in the `Plain` of a list item) are on their own; the image of `x ![d](d.mml)`
 (beside text in a table cell) and `o.mml` (in a sentence) are in running text.

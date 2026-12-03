@@ -137,7 +137,7 @@ sections:
             title: >-
               The Guides subsystem shall replace the text of the labels of an axis and of a legend (symbols, gradient,
               and discrete gradient, with the ellipsis entry) with the result of the labelExpr of the guide, or else
-              of the axis configuration for an axis, as Vega-Lite 6.5 does (the legend configuration has no
+              of the axis configuration for an axis, as Vega-Lite does (the legend configuration has no
               labelExpr), evaluating it with the datum of Vega (value, label, index,
               tickIndex, perc, and perc2 as the guide has them) and the limits and parameters of the call, before
               the labels are measured, laid out, and thinned for overlap, so that a replaced label decides the

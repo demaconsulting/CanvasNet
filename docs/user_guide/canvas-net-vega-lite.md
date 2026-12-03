@@ -1924,7 +1924,7 @@ center. The unit `month` without a year puts every date into the leap year 2012,
 
 **Ranged offsets (Phase 14).** A `bar` or an `area` whose `x` (or `y`) is a **nominal or ordinal** field and whose
 `xOffset` (or `yOffset`) is an **unbinned quantitative** field or number datum, with no `x2` (or `y2`), spans **from the
-zero of the offset scale to the offset value inside the band** of its position, as Vega-Lite 6.5 draws it (its "ranged
+zero of the offset scale to the offset value inside the band** of its position, as Vega-Lite draws it (its "ranged
 offset"). The offset scale is a linear scale that always includes zero (the other offset scales never do) over the
 bandwidth of the position scale (a `yOffset` runs upward), so every mark of a band shares the baseline, a negative value
 hangs on the other side of it, and a bar keeps the full width (or height) of its other band. The step stays on the
@@ -2090,7 +2090,7 @@ extent and years with a round step for a longer one. A `maxbins` above `MaxScale
 located error.
 
 *Binned units.* The `binned*` units (`binnedyearmonth`, ...) and `{"unit": "yearmonth", "binned": true}` say that the
-data **is already floored** to the unit, as Vega-Lite 6.5 reads them (`binned: true` needs a `unit`: `{"maxbins": 4,
+data **is already floored** to the unit, as Vega-Lite reads them (`binned: true` needs a `unit`: `{"maxbins": 4,
 "binned": true}` is a `VegaLiteSpecException`). In an encoding the field is read **as it is** (no start field is added
 and the title is the field alone) and a mark that spans its unit (a `bar` or `rect`, or any mark with a band position)
 gets only the **end**, one step of the smallest part after the value as it is (so a value that is not the start of its
@@ -2621,7 +2621,7 @@ Example 37 draws these marks.
 
 ### Vega-Lite Image Marks
 
-The `image` mark draws a **picture** at each row, as Vega-Lite 6.5 compiles it and Vega's image mark draws it. The
+The `image` mark draws a **picture** at each row, as Vega-Lite compiles it and Vega's image mark draws it. The
 library does not read the picture itself: it hands the link to the `ImageResolver` of `VegaLiteRenderOptions` (a core
 `IImageResolver`) and draws what the resolver returns. **Without a resolver nothing is drawn** and the mark is reported
 once as `vl-mark-image` (strict mode fails); the library never opens a file or a network resource for a link, so a
@@ -2906,7 +2906,7 @@ marks (as `rule` marks for a one-dimensional band).
   `extractTransformsFromEncoding` does: the start and end of the bin group the rows, the channel reads the start as
   binned data (with the end as `x2` or `y2`) and is titled `field (binned)`; an `aggregate` there is a measure of the
   aggregate that the channel reads; a `timeUnit` (the `maxbins` form included) is a `timeUnit` transform. A **known
-  difference**: Vega-Lite 6.5 draws the box of a `boxplot` over a binned `x` from the **middle** of the bin to its end
+  difference**: Vega-Lite draws the box of a `boxplot` over a binned `x` from the **middle** of the bin to its end
   (the box takes the bin midpoint as its position and the bin end as its second end); this package draws the box
   across the
   whole bin. The whiskers, the median, and the outliers are at the middle of the bin as in Vega-Lite.

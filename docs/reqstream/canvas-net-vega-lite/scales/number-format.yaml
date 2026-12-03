@@ -4,7 +4,7 @@
 # These requirements describe the design-level behavior of the NumberFormat unit of the Scales subsystem
 # (internal namespace DemaConsulting.CanvasNet.VegaLite.Scales): the C# port of the numeric subset of d3-format
 # (specifier parsing, number formatting, SI prefixes, and the tick-format precision rules). The port is an own
-# implementation of the algorithms of d3-format 3.1.2 (ISC license) with the en-US locale; the attribution is
+# implementation of the algorithms of d3-format (ISC license) with the en-US locale; the attribution is
 # in src/DemaConsulting.CanvasNet.VegaLite/third-party/ and the expected values in the tests are derived by
 # hand. The format function of the expression language (ExpressionFunctions.Number.cs) is a consumer of the unit.
 # See docs/verification/canvas-net-vega-lite/scales/number-format.md for the test-evidence mapping.
@@ -87,7 +87,7 @@ sections:
               - id: CanvasNetVegaLite-Scales-NumberFormat-ZeroSpan
                 title: >-
                   The NumberFormat unit shall give a tick format of a domain without span no derived precision (the
-                  tick step is zero, so the precision is not a number, as in d3-format 3.1.2), so that a specifier
+                  tick step is zero, so the precision is not a number, as in d3-format), so that a specifier
                   without a precision keeps the default of six decimals and a specifier with a precision is
                   unaffected.
                 justification: |

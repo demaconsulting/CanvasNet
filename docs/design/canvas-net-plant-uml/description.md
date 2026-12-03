@@ -68,16 +68,17 @@ flowchart LR
     render --> page[ScenePage.Decorate]
 ```
 
-The subsystem ports values and rules of the MIT-licensed PlantUML 1.2026.10 (`descdiagram/DescriptionDiagram`,
-`descdiagram/command/CommandCreateElementFull`, `CommandCreateElementMultilines`, `CommandPackageWithUSymbol`,
-`CommandLinkElement`, `svek/image/EntityImageDescription`, `decoration/symbol/USymbolComponent2`, `USymbolInterface`,
-`USymbolNode`, `USymbolRectangle`, `USymbolFolder`, `USymbolFrame`, `USymbolCloud`, `USymbolDatabase`, `USymbolCard`,
-`USymbolActor`, `USymbolActorBusiness`, `USymbolUsecase`, `USymbolArtifact`, `USymbolStorage`, `USymbolFile`,
-`USymbolQueue`, `USymbolStack`, `USymbolHexagon`, `USymbolPerson`, `USymbolSimpleAbstract` with `svek/Boundary`,
-`Control`, and `EntityDomain`, `USymbolCollections`, `USymbolLabel`, `USymbols`, `skin/ActorStickMan`,
-`klimt/shape/TextBlockInEllipse`, `svek/image/Footprint`, `ContainingEllipse`, `RotatedEllipse`,
-`svek/CircleInterface2`, and the `componentDiagram` and `usecase` styles of the default skin); the reader and the
-drawing code are written for this subsystem. The ids of the elements are the qualified names PlantUML gives them
-(`Server.DB`), so that a drawing can be compared with PlantUML's picture element by element. The shapes follow PlantUML;
-the positions follow the dagre layout of the Svek engine (see *Known Differences* of the system design). The action, the
-process, and archimate elements, which have no drawing of their own, are drawn as rectangles and reported.
+The subsystem ports values and rules of the MIT-licensed PlantUML release recorded in the subsystem's third-party notice
+(`descdiagram/DescriptionDiagram`, `descdiagram/command/CommandCreateElementFull`, `CommandCreateElementMultilines`,
+`CommandPackageWithUSymbol`, `CommandLinkElement`, `svek/image/EntityImageDescription`,
+`decoration/symbol/USymbolComponent2`, `USymbolInterface`, `USymbolNode`, `USymbolRectangle`, `USymbolFolder`,
+`USymbolFrame`, `USymbolCloud`, `USymbolDatabase`, `USymbolCard`, `USymbolActor`, `USymbolActorBusiness`,
+`USymbolUsecase`, `USymbolArtifact`, `USymbolStorage`, `USymbolFile`, `USymbolQueue`, `USymbolStack`, `USymbolHexagon`,
+`USymbolPerson`, `USymbolSimpleAbstract` with `svek/Boundary`, `Control`, and `EntityDomain`, `USymbolCollections`,
+`USymbolLabel`, `USymbols`, `skin/ActorStickMan`, `klimt/shape/TextBlockInEllipse`, `svek/image/Footprint`,
+`ContainingEllipse`, `RotatedEllipse`, `svek/CircleInterface2`, and the `componentDiagram` and `usecase` styles of the
+default skin); the reader and the drawing code are written for this subsystem. The ids of the elements are the qualified
+names PlantUML gives them (`Server.DB`), so that a drawing can be compared with PlantUML's picture element by element.
+The shapes follow PlantUML; the positions follow the dagre layout of the Svek engine (see *Known Differences* of the
+system design). The action, the process, and archimate elements, which have no drawing of their own, are drawn as
+rectangles and reported.

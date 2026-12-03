@@ -144,6 +144,6 @@ zeros (`.3f` gives `2.000`), and an invalid specifier throws `FormatException`.
 
 **Tests**: `NumberFormatTests.NumberFormat_TickFormat_ZeroSpanDomainKeepsTheDefaultPrecision`
 
-Asserts that a domain without span (5 to 5, 0 to 0) derives no precision (the tick step is zero and d3-format 3.1.2
+Asserts that a domain without span (5 to 5, 0 to 0) derives no precision (the tick step is zero and d3-format
 has no
 exponent for zero), so `,f` gives `5.000000` and `0.000000` while `,d` gives `5` and `.1f` gives `5.0`.

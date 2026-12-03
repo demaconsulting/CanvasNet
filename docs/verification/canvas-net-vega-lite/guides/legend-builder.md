@@ -164,7 +164,7 @@ Assert the order and positions of four entries in two columns and of three entri
 `LegendBuilderTests.LegendBuilder_Discrete_ThresholdScaleIsWidenedByOneClassAtEachEnd`
 
 Assert the bars, the stops, the labels and their alignment, the lengths, and the bands derived above, and, as a pin of
-the parity with Vega 6.4 for the color values 0.2, 1.7, 3.3, and 5.41, that a length of 160 gives the two labels 0 and
+the parity with Vega for the color values 0.2, 1.7, 3.3, and 5.41, that a length of 160 gives the two labels 0 and
 5 at 160 and 0, and a length of 200 the five labels 1 to 5 at the heights 200 times (1 minus (v minus 0.2) over 5.21).
 
 ##### Titles And Box
@@ -226,9 +226,9 @@ the catalog (see the FeatureCatalog unit verification design).
 `LegendBuilderClipHeightTests.LegendBuilder_ClipHeight_ZeroIsIgnoredAndTheConfigurationApplies`
 
 The vertical numbers (the pitch of the entries, the positions of the symbols and labels, the heights of the clip
-rectangles) are those of Vega 6.4 with Vega-Lite 6.5.0 for the same specifications (the translations of the entry
-groups, the positions of the symbols, and the `clipPath` rectangles of the SVG of `vega.View.toSVG`), read once and
-written out in the tests; the widths depend on the measured text (Vega's headless estimate differs from the bundled
+rectangles) are those of the studied Vega and Vega-Lite versions for the same specifications (the translations of the
+entry groups, the positions of the symbols, and the `clipPath` rectangles of the SVG of `vega.View.toSVG`), read once
+and written out in the tests; the widths depend on the measured text (Vega's headless estimate differs from the bundled
 font), so the tests work them out from the measured labels. Three nominal values (the labels `x`, `yy`, and `zzz`) on a
 point mark are the subject. Without `clipHeight` there is no clipping group, the symbols are direct children of the
 entry group at 6, 24, and 42 (the pitch of 18 above), and the roles are `legend-symbol` and `legend-label` in turn. With
@@ -476,5 +476,5 @@ reads the field `d` of the channel definition, as Vega-Lite does) dims all three
 (a number of milliseconds) holds the entry of a discrete legend over a parsed date field (second of three days: 0.35,
 0.7, 0.35, the labels 0.35, 1, 0.35), while the third day of a symbol legend of a temporal color, whose five ticks are
 dates, is held by none of them (all dimmed); and that a legend binding without a projected field is reported and dims
-nothing. The expectations of the three date and time unit cases were cross-checked against Vega-Lite 6.5.0 run as a
+nothing. The expectations of the three date and time unit cases were cross-checked against Vega-Lite run as a
 research oracle (not copied).

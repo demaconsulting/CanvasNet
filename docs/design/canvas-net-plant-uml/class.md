@@ -62,10 +62,10 @@ flowchart LR
     render --> page[ScenePage.Decorate]
 ```
 
-The subsystem ports values and rules of the MIT-licensed PlantUML 1.2026.10 (`classdiagram/ClassDiagramFactory`,
-`classdiagram/command/CommandCreateClass*`, `CommandLinkClass`, `CommandAddMethod`, `CommandHideShow*`,
-`CommandNamespace*`, `CommandPackage*`, `objectdiagram/command/CommandCreateEntityObject*`, `CommandCreateMap`,
-`svek/image/EntityImageClass`, `EntityImageClassHeader`, `EntityImageObject`, `EntityImageMap`,
+The subsystem ports values and rules of the MIT-licensed PlantUML release recorded in the subsystem's third-party notice
+(`classdiagram/ClassDiagramFactory`, `classdiagram/command/CommandCreateClass*`, `CommandLinkClass`, `CommandAddMethod`,
+`CommandHideShow*`, `CommandNamespace*`, `CommandPackage*`, `objectdiagram/command/CommandCreateEntityObject*`,
+`CommandCreateMap`, `svek/image/EntityImageClass`, `EntityImageClassHeader`, `EntityImageObject`, `EntityImageMap`,
 `cucadiagram/BodyEnhanced*`, `MethodsOrFieldsArea`, `skin/VisibilityModifier`, `CircledCharacter`, and the default
 skin); the reader and the drawing code are written for this subsystem. The boxes, texts, icons, and separators follow
 PlantUML; the positions follow the dagre layout of the Svek engine (see *Known Differences* of the system design).

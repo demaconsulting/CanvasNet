@@ -201,7 +201,7 @@ position of a row is the **start of its band** and the offset scale places the m
   with an offset (`StackRules`) stacks inside each group of the offset, so stacked bars are grouped by the offset.
 - The pixel `xOffset` and `yOffset` **properties of the mark** (not the channels) are still not drawn.
 
-**Ranged offsets** (Phase 14; Vega-Lite 6.5.0 `isRangedOffset`, `rangePosition`, and `mark/area.ts`). When
+**Ranged offsets** (Phase 14; Vega-Lite `isRangedOffset`, `rangePosition`, and `mark/area.ts`). When
 `ScaleResolver.HasRangedOffset` holds for a position (a `bar` or `area` whose nominal or ordinal position has no
 secondary channel and whose `xOffset` or `yOffset` is an unbinned quantitative field or numeric datum), `AttachOffsets`
 creates the `ChannelOffset` with `Ranged` true. The offset scale is linear with `zero: true`, so its zero is inside the
@@ -437,7 +437,7 @@ null or false, or one without fields, keeps the order of the data. The step budg
   before the `SceneArc` is created; a row that draws nothing costs no item. The painter builds the outline from the
   parameters of the arc (see *ArcGeometry*).
 
-**Image mark** (`MarkBuilder.Images.cs`; Vega-Lite 6.5 `compile/mark/image.ts`, `encode/position-rect.ts` and
+**Image mark** (`MarkBuilder.Images.cs`; Vega-Lite `compile/mark/image.ts`, `encode/position-rect.ts` and
 `position-range.ts`, `encode/text.ts` (for `url`), Vega's `vega-runtime/src/util.js` `adjustSpatial` for the `x2`, `xc`,
 and `width` channels, and `vega-scenegraph/src/marks/image.js`). One `SceneImage` (role `mark-image`) per row that has a
 link, a placement on both axes, and a valid paint (the opacity). Vega-Lite compiles the mark as
@@ -536,7 +536,7 @@ reports the exhausted evaluation steps, and the text limits name `VegaLiteLimits
    value that is not a number, so a row with a null on `x` or `y` is drawn at the position of zero (a bar has no height
    there), a null `size` gets the size of zero, and a null color or opacity channel gets the color or the opacity of
    the first domain value; the text channels do not read the fallback. A stacked row of a null is drawn at its position
-   in the stack (**deviation**). **`config.scale.invalid` (Phase 14)** is Vega-Lite 6.5.0's `invalid.ts`,
+   in the stack (**deviation**). **`config.scale.invalid` (Phase 14)** is Vega-Lite's `invalid.ts`,
    `compile/invalid/ScaleInvalidDataMode.ts`, and `compile/mark/encode/invalid.ts`: it maps a scale channel to
    `"zero-or-min"` or `{"value": ...}`. `ApplyShowInvalid` reads the entry of each channel from the resolved
    configuration (`scale.invalid.<channel>`) and a channel that has an entry (a field, a continuous domain, not stacked)

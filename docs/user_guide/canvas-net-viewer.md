@@ -1397,7 +1397,7 @@ ship inside the package and are checked against the code by its tests, so they d
 the same cards that `canvasnet help` prints; the command-line tool adds its flags and commands to them.
 
 The cards are read, composed, filtered, searched, and rendered by the
-[DemaConsulting.HelpCards](https://github.com/demaconsulting/HelpCards) package (version `0.1.0-beta.4`), which the
+[DemaConsulting.HelpCards](https://github.com/demaconsulting/HelpCards) package, which the
 Viewer package depends on. `CanvasNetHelp` says which cards there are and what their limits are; the catalog and the
 card types are those of HelpCards.
 

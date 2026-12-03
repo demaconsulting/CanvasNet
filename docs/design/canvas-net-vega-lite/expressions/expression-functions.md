@@ -87,7 +87,7 @@ an optional argument that is null counts as not supplied. The 113 functions are:
 - **Number formatting (1)**: `format(value, specifier)`, Vega's number format (see *Number formatting* below).
 - **Distributions (9)**: `densityNormal`, `cumulativeNormal`, `quantileNormal`, `densityLogNormal`,
   `cumulativeLogNormal`, `quantileLogNormal`, `densityUniform`, `cumulativeUniform`, and `quantileUniform`, the
-  functions of `vega-statistics` 2.0.0 (see *Distribution Functions* below).
+  functions of `vega-statistics` (see *Distribution Functions* below).
 
 **Date and time rules.** A date value is an instant in whole milliseconds since the Unix epoch (`DataValue.FromDate`),
 valid in the years 1 to 9999 (`TimeCalendar.IsValid`); where JavaScript gives an `Invalid Date` a function gives null
@@ -139,7 +139,7 @@ for a date result and NaN for a number result, and it never throws for a bad val
 **Number formatting.** `format(value, specifier)` is Vega's `format`: d3-format with the en-US locale through the
 `NumberFormat` unit of the `Scales` subsystem (the minus sign is U+2212 and the thousands separator a comma, whatever
 the host culture). A null value gives the text `null` and the specifier is not read, charged, or compiled for it (Vega
-6.4.0 `vega-functions/src/functions/format.js` tests `value === null` before `locale[method](spec)`), so `format(null)`
+`vega-functions/src/functions/format.js` tests `value === null` before `locale[method](spec)`), so `format(null)`
 and `format(null, 'nonsense')` are `null`; an invalid or missing specifier is an error for any other value. Any other
 value is read as JavaScript's unary plus reads it (the text `'12'` is 12, `true` is 1, a date is its milliseconds, a
 one-element array such as `[5]` is 5, and a missing value, an unreadable text, and an object are NaN, which formats as
@@ -153,7 +153,7 @@ budget and a result longer than `MaxStringLength` is a runtime error. The specia
 of an infinity is the infinity sign U+221E, and `f` of 1e21 is `1e+21` (as JavaScript's `toFixed`).
 
 **Distribution Functions.** `ExpressionFunctions.Distributions.cs` ports `normal.js`, `lognormal.js`, and `uniform.js`
-of `vega-statistics` 2.0.0 (Vega 6.4) operation by operation, so the results are those of the reference up to the
+of `vega-statistics` operation by operation, so the results are those of the reference up to the
 host's `exp` and `log`. The cumulative normal is West's (2009) approximation, shared with the kernel density
 (`KernelDensity.NormalCdf`); the normal quantile uses the inverse error function of Giles in the double-precision form
 of Apache Commons Math that Vega ports (infinite at plus and minus one); `densityNormal` and `densityLogNormal` use
@@ -167,7 +167,7 @@ parsed); the comparisons of the uniform functions and of `quantileNormal` are Ja
 texts compare as texts, a comparison with NaN is false); and a text mean of `quantileNormal`, or a text minimum of
 `quantileUniform`, gives the concatenation of JavaScript's `+` (bounded by `MaxStringLength`). Each call is a constant
 amount of work. `densityLogNormal` of a value of 0 or less is 0 (a NaN value is not). The oracle of the unit tests is
-`vega-statistics` 2.0.0 itself (relative tolerance 1e-12), plus the closed forms and the numerical integral of the
+`vega-statistics` itself (relative tolerance 1e-12), plus the closed forms and the numerical integral of the
 density; the notices of Vega and Apache Commons Math are in `third-party/README.md`.
 
 **`ExpressionFunctionContext`** is the per-evaluation state: the step counter and budget (`MaxEvaluationSteps`), the

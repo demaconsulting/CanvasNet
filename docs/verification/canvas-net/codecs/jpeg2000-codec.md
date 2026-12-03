@@ -17,8 +17,8 @@ provenance) are decoded and compared for exact equality with the source PNG deco
 PngCodec. The fixtures cover reversible 5/3 with RCT, all five progression orders, three quality
 layers, reduced decomposition levels, gray, alpha, 16-bit samples and a raw codestream, with each
 fixture's COD/SIZ marker bytes asserted so the intended feature is proven present; a truncated
-(lossy) fixture is checked by PSNR. ImageMagick 7.1.2 cannot produce tiles, precincts or the 9/7
-wavelet, so those remain covered by the test-only encoder. No mocking is required; the unit's
+(lossy) fixture is checked by PSNR. The ImageMagick release used for the fixtures cannot produce tiles, precincts or the
+9/7 wavelet, so those remain covered by the test-only encoder. No mocking is required; the unit's
 dependencies (`Surface`, `ImageInfo`) are
 in-house types.
 

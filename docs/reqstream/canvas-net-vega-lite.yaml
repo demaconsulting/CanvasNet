@@ -2148,7 +2148,7 @@ sections:
       - id: CanvasNetVegaLite-LabelExpressions
         title: >-
           The library shall replace the text of the labels of an axis, a legend, and a facet header with the result
-          of the labelExpr of the guide (or, for an axis and a header, of the configuration) as Vega-Lite 6.5 does,
+          of the labelExpr of the guide (or, for an axis and a header, of the configuration) as Vega-Lite does,
           evaluating it with the datum of Vega (value and label, and the index, tickIndex, perc, and perc2 that the
           guide has) and the parameters of the specification, with the expression functions of the language
           (including the number format function format and the time format functions), before the labels are
@@ -2183,7 +2183,7 @@ sections:
 
       - id: CanvasNetVegaLite-OffsetChannels
         title: >-
-          The library shall draw the xOffset and yOffset channels as Vega-Lite 6.5 does - grouped bars and offset
+          The library shall draw the xOffset and yOffset channels as Vega-Lite does - grouped bars and offset
           points, lines, text, rules, and ticks, the marks of a subgroup side by side in the band of their group
           (the position a band scale with the nested paddings, the offset a band or point scale inside its
           bandwidth, or a continuous scale for a strip), with a step width or height that applies to the offset
@@ -2245,7 +2245,7 @@ sections:
 
       - id: CanvasNetVegaLite-ImageMark
         title: >-
-          The library shall draw the image mark of Vega-Lite 6.5 through the optional ImageResolver of the render
+          The library shall draw the image mark of Vega-Lite through the optional ImageResolver of the render
           options - a picture for each row at the position, size, aspect, anchor, and opacity that Vega-Lite and Vega
           give it (a raster at its own size, a model, an SVG file, a PDF page, or another chart at the size of its
           box), asked for while the chart is drawn and never while it is measured, once for each link and size

@@ -6,9 +6,9 @@ This document describes the unit-level verification strategy for the `SequenceLa
 #### Verification Approach
 
 The unit is verified by laying out models parsed from small original diagram bodies (the Syntax, Styling, and Scenegraph
-subsystems used as is) and asserting the placed geometry against the values PlantUML 1.2026.10 gives (the whole-diagram
-comparison with PlantUML is the system test `CanvasNetPlantUml_Sequence_ReferenceLayout_MatchesPlantUml`). No mocking is
-required. Unit tests reside in `Sequence/SequenceLayoutTests.cs`.
+subsystems used as is) and asserting the placed geometry against the values the referenced PlantUML release gives (the
+whole-diagram comparison with PlantUML is the system test `CanvasNetPlantUml_Sequence_ReferenceLayout_MatchesPlantUml`).
+No mocking is required. Unit tests reside in `Sequence/SequenceLayoutTests.cs`.
 
 #### Test Environment
 

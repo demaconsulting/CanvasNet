@@ -1382,7 +1382,7 @@ above). The same policy applies to a `<p:pic>` missing its own `<p:blipFill>`.
 
 #### Deferred to a Later Phase (Phase 1f)
 
-With this phase, the planned PPTX 1.0 feature set is complete. The following remain
+With this phase, the planned initial PPTX feature set is complete. The following remain
 unimplemented, carried forward unchanged from Phase 1d/1e's own deferred-items lists (see above):
 ~~a slide's own `<p:bg>` background fill (no parsing support exists anywhere in this codebase),~~
 (closed by the *Phase 2 Follow-Up: Slide/Layout/Master Background Fill* section below - the single

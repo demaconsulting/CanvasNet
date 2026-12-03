@@ -341,7 +341,7 @@ channel is the existing `vl-encoding-bin`. Both new identifiers are never reused
 **`config.scale.invalid` identifier (Phase 14).** `VisitConfigScaleInvalid` visits the `config.scale.invalid` object of
 the specification's own configuration (the root `config`; the entries of `VegaLiteRenderOptions.Config` are not visited:
 a documented deviation) and reports **`vl-scale-invalid-value`** (unsupported feature, area `scale`) once for each entry
-that the renderer cannot read, at the entry: the entries that Vega-Lite 6.5.0's `invalid.ts` allows are `"zero-or-min"`
+that the renderer cannot read, at the entry: the entries that Vega-Lite's `invalid.ts` allows are `"zero-or-min"`
 and `{"value": ...}`, which `MarkBuilder` draws (a number or a text `value`), and the unreadable ones are `null`, a
 boolean, or a list as the `value`, and an entry of another shape (an expression reference as the `value` is skipped
 here: the generic `vl-expr-ref` check of the configuration reports it at the value, so it is not reported twice). The
@@ -575,7 +575,7 @@ unsupported constructs. A reference whose value no property can hold is reported
 - `VisitSelectionReferences(declaration)` (called by `VisitSelection` for every parameter with a `select` and every
   entry of the legacy `selection`) reports as `vl-expr-ref` every `{"expr": ...}` inside the declaration - the `select`
   options (`mark`, `on`, `clear`, `fields`, `encodings`, `translate`, `zoom`), the initial `value` or `init`, and
-  `bind` - at its own pointer, found with an explicit stack. Vega-Lite's schema (6.5.0: `BrushConfig`,
+  `bind` - at its own pointer, found with an explicit stack. Vega-Lite's schema (`BrushConfig`,
   `PointSelectionConfig`, `IntervalSelectionConfig` and their `WithoutType` forms, `SelectionInit`) allows no
   `ExprRef` anywhere in a selection, so none is a static site: it is not compiled, folded, or evaluated, and the
   message says so. The same message is the one of a reference below `config.selection` (found by the scan above,

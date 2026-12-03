@@ -843,7 +843,7 @@ Asserts that an offset whose position is quantitative, missing, or a temporal fi
 channel, `bin`, and mark and rejects a null channel: a temporal position with the unit `year`, `month`, `yearmonthdate`,
 `hours`, or `{unit: month, step: 2}` is `TimeUnitParent` for a nominal offset (`bar`, `point`, or `tick`), and for a
 quantitative offset of a `point`; an unbinned quantitative offset of a `bar` or `area` over a nominal position without a
-secondary channel is `Ranged` (Vega-Lite 6.5.0's `isRangedOffset`; also with an `aggregate` on the offset and over a
+secondary channel is `Ranged` (Vega-Lite's `isRangedOffset`; also with an `aggregate` on the offset and over a
 nominal position with a `month` unit), while a quantitative offset of a `bar` over a temporal position with a `month`
 unit, a temporal offset, a `bin: true` offset, and an offset of a position with an `x2` channel are
 `UnsupportedContinuous` (`vl-offset-ranged`); a temporal position with the unit `day`, with `maxbins`, with

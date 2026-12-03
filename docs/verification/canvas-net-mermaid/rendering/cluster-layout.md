@@ -75,10 +75,10 @@ keeps its label.
 
 **Tests**: `ClusterLayoutTests.ClusterLayout_Render_LinkStillAtSubgraph_FailsLocatedAtTheLink`
 
-Asserts, for the two diagrams on which Mermaid 11.17.2's render fails in dagre's `longestPath` (a subgraph also used
-as a node of another subgraph with a link from a nested subgraph, and a self-loop on a subgraph next to a link into an
-enclosing subgraph), a `MermaidRenderException` with the code `mermaid-render-failed` on the line of the link
-(line 9), whose message names the link and which has a hint.
+Asserts, for the two diagrams on which the render of the targeted Mermaid version fails in dagre's `longestPath` (a
+subgraph also used as a node of another subgraph with a link from a nested subgraph, and a self-loop on a subgraph next
+to a link into an enclosing subgraph), a `MermaidRenderException` with the code `mermaid-render-failed` on the line of
+the link (line 9), whose message names the link and which has a hint.
 
 ##### CanvasNetMermaid-Rendering-ClusterLayout-SelfLoops: A Self-Loop Is One Compact Loop
 

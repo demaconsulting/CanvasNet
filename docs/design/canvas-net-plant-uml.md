@@ -227,10 +227,10 @@ of this repository, so the two diagram languages are bounded alike.
   not drawn can, in rare ambiguous cases, be named differently. A text that both a sequence and a class diagram could
   read (`A --> B`) is a sequence diagram, as in PlantUML; a class diagram that mixes in an actor, a use case, or a
   component is refused with the `allowmixing` hint, and `allowmixing` itself is reported, not applied.
-- **Sequence engine** - PlantUML 1.2026.10 lays every sequence diagram out with its "teoz" engine (the older "puma"
-  engine is gone), so CanvasNet follows teoz and `!pragma teoz` is only reported as ignored. The size, texts,
-  participants, life lines, and message lines of the reference fixtures agree with PlantUML's SVG within 1.5 pixels;
-  PlantUML's PNG export is one pixel narrower and lower than its SVG, and CanvasNet's natural size is the SVG's.
+- **Sequence engine** - The PlantUML release CanvasNet follows lays every sequence diagram out with its "teoz" engine
+  (the older "puma" engine is gone), so CanvasNet follows teoz and `!pragma teoz` is only reported as ignored. The size,
+  texts, participants, life lines, and message lines of the reference fixtures agree with PlantUML's SVG within 1.5
+  pixels; PlantUML's PNG export is one pixel narrower and lower than its SVG, and CanvasNet's natural size is the SVG's.
 - **Sequence statements** - `ref over`, `newpage`, `create` and the `**` shorthand (the participant is drawn at the
   top), `mainframe`, `autoactivate`, messages to or from the border (`[->`, `->]`, `?->`), parallel messages (`&`),
   stereotypes and links of participants, `hide` and `show` other than the foot box, `scale` forms other than a number
@@ -238,7 +238,7 @@ of this repository, so the two diagram languages are bounded alike.
   `plantuml-statement-unsupported` and not drawn. The header color glued to a group keyword (`alt#Gold`), the line
   style of a color (`#red;line:blue`), and the colors of activation outlines are not drawn; nested boxes are refused.
   The arrow thickness skin parameter widens the lines but not the heads.
-- **Activity engine** - PlantUML 1.2026.10 lays activity diagrams of the new syntax out with its "ftile" composition
+- **Activity engine** - That PlantUML release lays activity diagrams of the new syntax out with its "ftile" composition
   and needs no Graphviz for them; CanvasNet ports that composition, so the size, texts, action boxes, circles, and
   diamonds of the reference fixtures agree with PlantUML's SVG within 1.5 pixels (the swimlane pictures are up to 3
   pixels narrower than PlantUML's, within the 3 % size tolerance).
