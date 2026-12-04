@@ -209,22 +209,47 @@ jobs:
           /d:sonar.scanner.scanAll=false
 
       - name: Build
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet build
           --no-restore
           --configuration Release
-          --property:Version=${{ inputs.version }}
+          --property:Version="$VERSION"
 
       # The TRX file names ({os}_{assembly}_{framework}_{arch}.trx) carry the operating system and the
       # framework that the ReqStream source filters (windows@, ubuntu@, macos@, net8.0@, ...) match, so
       # keep that pattern in every test step.
+      #
+      # The net10.0 tests keep each runner's default shell (PowerShell on Windows, bash elsewhere), because
+      # the shell the tests run under can change their behavior (file ACLs and paths). The version reaches the
+      # script through the environment, which each shell reads in its own way, so the step is split by runner.
       - name: Test net10.0 (full suite${{ matrix.coverage && ', coverage' || '' }})
+        if: runner.os == 'Windows'
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet test
           --no-build
           --configuration Release
           --framework net10.0
-          --property:Version=${{ inputs.version }}
+          "--property:Version=$env:VERSION"
+          ${{ matrix.coverage && '--coverlet --coverlet-output-format opencover' || '' }}
+          --report-trx
+          --report-trx-filename "${{ matrix.os }}_{asm}_{tfm}_{arch}.trx"
+          --results-directory artifacts
+
+      - name: Test net10.0 (full suite${{ matrix.coverage && ', coverage' || '' }})
+        if: runner.os != 'Windows'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: >
+          dotnet test
+          --no-build
+          --configuration Release
+          --framework net10.0
+          --property:Version="$VERSION"
           ${{ matrix.coverage && '--coverlet --coverlet-output-format opencover' || '' }}
           --report-trx
           --report-trx-filename "${{ matrix.os }}_{asm}_{tfm}_{arch}.trx"
@@ -285,6 +310,9 @@ jobs:
       # https://github.com/microsoft/sbom-tool/issues/946). The timeout is a safety net.
       - name: Create Library Package
         timeout-minutes: 10
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet pack
           --no-build
@@ -293,7 +321,7 @@ jobs:
           --output packages
           -maxcpucount:1
           --property:SbomGenerationVerbosity=Warning
-          --property:PackageVersion=${{ inputs.version }}
+          --property:PackageVersion="$VERSION"
 
       # === UPLOAD ARTIFACTS ===
       # This section uploads all generated artifacts for use by downstream jobs.
@@ -364,11 +392,14 @@ jobs:
       # Downstream projects: Add any additional analysis steps here.
 
       - name: Build
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet build
           --no-restore
           --configuration Release
-          --property:Version=${{ inputs.version }}
+          --property:Version="$VERSION"
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4.39.5
@@ -531,13 +562,34 @@ jobs:
           }
           Write-Host "✓ Tool package declares no dependencies and bundles its libraries for every framework"
 
+      # The temporary NuGet configuration clears every other source (the repository nuget.config,
+      # nuget.org and every other configured feed), so the install can only use the package this run built.
+      # NuGet needs Windows paths in mixed form (D:/a/...), so on Windows the paths are converted with cygpath.
+      # textlint:ignore configfile (the 'dotnet tool install' option name)
       - name: Install tool from package
         shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          echo "Installing package version ${{ inputs.version }} from: packages/"
+          PACKAGES="${GITHUB_WORKSPACE}/packages"
+          NUGET_CONFIG="${RUNNER_TEMP}/canvasnet-nuget.config"
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            PACKAGES="$(cygpath -m "${PACKAGES}")"
+            NUGET_CONFIG="$(cygpath -m "${NUGET_CONFIG}")"
+          fi
+          cat > "${NUGET_CONFIG}" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="canvasnet-artifact" value="${PACKAGES}" />
+            </packageSources>
+          </configuration>
+          EOF
+          echo "Installing package version ${VERSION} from: ${PACKAGES} (only source)"
           dotnet tool install --global \
-            --add-source packages \
-            --version ${{ inputs.version }} \
+            --configfile "${NUGET_CONFIG}" \
+            --version "${VERSION}" \
             DemaConsulting.CanvasNet.Tool
 
       # === CAPTURE TOOL VERSIONS ===
@@ -756,13 +808,32 @@ jobs:
       # A local install writes the tool into this job's copy of .config/dotnet-tools.json (nothing is
       # committed), which is where "dotnet canvasnet" looks; a global install would not be found by that
       # command. It must come after "Restore Tools" and before the first Pandoc step.
+      # The temporary NuGet configuration clears every other source (the repository nuget.config,
+      # nuget.org and every other configured feed), so the install can only use the package this run built.
+      # NuGet needs Windows paths in mixed form (D:/a/...), so they are converted with cygpath.
+      # textlint:ignore configfile (the 'dotnet tool install' option name)
       - name: Install CanvasNet tool for the Pandoc filter
-        run: >
-          dotnet tool install
-          --local
-          --add-source packages
-          --version ${{ inputs.version }}
-          DemaConsulting.CanvasNet.Tool
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          PACKAGES="$(cygpath -m "${GITHUB_WORKSPACE}/packages")"
+          NUGET_CONFIG="$(cygpath -m "${RUNNER_TEMP}/canvasnet-nuget.config")"
+          cat > "${NUGET_CONFIG}" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="canvasnet-artifact" value="${PACKAGES}" />
+            </packageSources>
+          </configuration>
+          EOF
+          echo "Installing package version ${VERSION} from: ${PACKAGES} (only source)"
+          dotnet tool install \
+            --local \
+            --configfile "${NUGET_CONFIG}" \
+            --version "${VERSION}" \
+            DemaConsulting.CanvasNet.Tool
 
       # === CAPTURE TOOL VERSIONS ===
       # This section captures the versions of all tools used in the build process.
@@ -828,10 +899,11 @@ jobs:
       - name: Generate Build Notes with BuildMark
         shell: bash
         env:
+          VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: >
           dotnet buildmark
-          --build-version ${{ inputs.version }}
+          --build-version "$VERSION"
           --report docs/build_notes/generated/build_notes.md
           --depth 1
 
@@ -856,11 +928,13 @@ jobs:
           cat docs/build_notes/generated/versions.md
 
       - name: Generate Build Notes HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/build_notes/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/build_notes/generated/build_notes.html
 
@@ -921,12 +995,13 @@ jobs:
       - name: Generate SonarCloud Quality Report
         shell: bash
         env:
+          BRANCH: ${{ github.ref_name }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: >
           dotnet sonarmark
           --server https://sonarcloud.io
           --project-key demaconsulting_CanvasNet
-          --branch ${{ github.ref_name }}
+          --branch "$BRANCH"
           --token "$SONAR_TOKEN"
           --report docs/code_quality/generated/sonar-quality.md
           --depth 1
@@ -938,11 +1013,13 @@ jobs:
           cat docs/code_quality/generated/sonar-quality.md
 
       - name: Generate Code Quality HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/code_quality/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/code_quality/generated/quality.html
 
@@ -999,11 +1076,13 @@ jobs:
           cat docs/code_review_report/generated/report.md
 
       - name: Generate Review Plan HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/code_review_plan/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/code_review_plan/generated/plan.html
 
@@ -1015,11 +1094,13 @@ jobs:
           "docs/generated/CanvasNet Review Plan.pdf"
 
       - name: Generate Review Report HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/code_review_report/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/code_review_report/generated/report.html
 
@@ -1061,11 +1142,13 @@ jobs:
           'docs/sysml2/views/design-views.sysml'
 
       - name: Generate Design HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/design/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/design/generated/design.html
 
@@ -1092,11 +1175,13 @@ jobs:
         run: mkdir -p docs/verification/generated
 
       - name: Generate Verification HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/verification/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/verification/generated/verification.html
 
@@ -1123,11 +1208,13 @@ jobs:
         run: mkdir -p docs/user_guide/generated
 
       - name: Generate User Guide HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/user_guide/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/user_guide/generated/user_guide.html
 
@@ -1187,11 +1274,13 @@ jobs:
           --enforce
 
       - name: Generate Requirements HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/requirements_doc/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/requirements_doc/generated/requirements.html
 
@@ -1203,11 +1292,13 @@ jobs:
           "docs/generated/CanvasNet Requirements.pdf"
 
       - name: Generate Trace Matrix HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/requirements_report/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/requirements_report/generated/trace_matrix.html
 
