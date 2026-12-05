@@ -111,16 +111,17 @@ its usage, summary, options with value placeholders, and the global options.
 **CommandRegistry_RenderHelp_UnknownCommand_ThrowsUsageError**: help for an unknown subject is a usage error.
 
 **CommandRegistry_RenderHelp_Topic_ReturnsTopicHelp** and **CommandRegistry_RenderHelp_TopicAlias_EqualsCanonical**: a
-topic name gives its root card (`# SVG drawings (.svg)`, the `## Cards` list with `canvasnet help svg embedding`, and
-`## See also`) and not a command help; an alias, in any case, gives the same text and the same JSON document as the
+topic name gives its root card (`# SVG drawings (.svg)`, the `## Subtopics` list with `canvasnet help svg embedding`,
+and `## See also`) and not a command help; an alias, in any case, gives the same text and the same JSON document as the
 canonical name.
 
 **CommandRegistry_Run_HelpCardPath_PrintsTheCard**: `help mermaid gantt`, `help MMD gantt`, and `help mermaid/gantt`
 print the same card text, `--json` gives its card document, and `RenderHelp` with the path gives the same text.
 
 **CommandRegistry_Run_HelpUnknownCard_ListsChildren**: `help mermaid giant` exits with 1, writes nothing on standard
-output and the two lines `Error: usage-error: Unknown help card 'giant' under 'mermaid'.` and
-`Hint: Did you mean 'gantt'? Cards under 'mermaid': flowchart, ...` on standard error; with `--json` it writes the same
+output and the four lines `Error: usage-error: Unknown help card 'giant' under 'mermaid'.`,
+`Hint: Did you mean 'gantt'?`, `List them with 'canvasnet help mermaid'.`, and
+`Search with 'canvasnet help --search "mermaid giant"'.` on standard error; with `--json` it writes the same
 lines and the failure document with exactly the keys `schemaVersion` (2), `ok` (false), `command` (`help`), and
 `error` (with exactly `code` `usage-error`, `message`, and `hint`); and `RenderHelp` throws the same usage error with
 the command `help`.
@@ -132,11 +133,11 @@ the command `help`.
 
 **CommandRegistry_RenderHelp_Topics_ListsEveryCard** and **CommandRegistry_RenderHelp_TopLevel_ListsHelpTopics**: the
 subject `topics` (in any case) gives the tree of every card as text (with the command of every card) and as JSON (the
-envelope, the kind `topics`, and entries with `id`, `aliases`, `tags`, `summary`, and `command`), which differs from
-the index and names `canvasnet help mermaid gantt settings`. The index shows the usage line of `help` with its card
-path and help options, the `Help options:` section, the `Help topics:` list with the command of every root, the
-pointers to `canvasnet help topics`, `canvasnet help style`, and `canvasnet help composition`, and the footer of
-HelpCards.
+envelope, the kind `topics`, and entries with `id`, `aliases`, `tags`, `summary`, and `command`), which differs from the
+index and names `canvasnet help mermaid gantt settings`. The index shows the usage line of `help` with its card path and
+help options, the `Help options:` section, the `Help topics (canvasnet help <topic>):` list with the name of every root,
+the pointers to `canvasnet help topics`, `canvasnet help style`, and `canvasnet help composition`, and the `Options:`
+line of HelpCards.
 
 **CommandRegistry_RenderHelp_Json_Command_HasOptions** and
 **CommandRegistry_RenderHelp_Json_Index_ListsCommandsAndTopics**: the JSON help of a command (asked for by alias) has
@@ -169,8 +170,8 @@ which has the `--examples` command of every card below it that has examples and 
 says that the card has no examples of its own, and its JSON document has empty `examples` and `cards`.
 
 **CommandRegistry_Run_HelpExampleUnknown_ThrowsUsageErrorWithNames**: an unknown example name is a usage error that
-names the card and the example (`The help card 'svg' has no example 'nothing'.`) and lists the valid example names in
-the hint.
+names the card and the example (`The help card 'svg' has no example 'nothing'.`) and whose hint gives the command
+`canvasnet help svg --examples`.
 
 **CommandRegistry_RenderHelp_WrongHelpOptions_AreUsageErrors**: `--example` or `--examples` on a command or on `topics`,
 either without a subject, both together, an unknown card (`svg extra`), an unknown option (`--bogus`), an empty value

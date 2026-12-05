@@ -130,8 +130,9 @@ sections:
           it, shall print the source text of an example exactly as it ships, or the command line of a command example,
           shall print every example of a card in full (its name, kind, description, and content in a code fence of its
           language) followed by the cards below it that have examples, each with the command that prints them, shall
-          report an unknown example name as a usage error listing the names of the examples, and shall ship command
-          lines (in examples and in the code blocks of a card) that use known commands, options, and help cards.
+          report an unknown example name as a usage error whose hint gives the command that lists the examples, and
+          shall ship command lines (in examples and in the code blocks of a card) that use known commands, options, and
+          help cards.
         justification: |
           A tiny example that is known to work is the fastest way to start with a format; an example that is printed
           alone can be saved to a file and used as it is, and a command line that is verified cannot mislead.

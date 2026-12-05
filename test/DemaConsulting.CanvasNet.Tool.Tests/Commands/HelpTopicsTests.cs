@@ -460,19 +460,20 @@ public partial class HelpTopicsTests
         var first = registry.RenderHelp(card.Path.Split(' '));
         var second = registry.RenderHelp(card.Path.Split(' '));
 
-        // Assert: identical, without escape sequences, carriage returns, or a trailing newline, and the body as written
+        // Assert: identical, without escape sequences, carriage returns, or a trailing newline, and the whole body
+        // (HelpCards wraps the paragraphs again at the output width, so the lines are compared joined)
         Assert.Equal(first, second);
         Assert.DoesNotContain('\u001b', first);
         Assert.DoesNotContain('\r', first);
         Assert.False(first.EndsWith('\n'));
         Assert.StartsWith($"# {card.Title}\n", first);
-        Assert.Contains($"\n{card.CommandBody}\n", first + "\n");
+        Assert.Contains($"\n{HelpCardText.Flatten(card.CommandBody)}\n", HelpCardText.Flatten(first) + "\n");
 
         // Assert: the footer lists the children, the See also links with their summaries, and the examples
         var flat = HelpCardText.Flatten(first);
         Assert.All(HelpView.ChildrenOf(card), child => Assert.Contains($"- {child.Command} {child.Summary}", flat));
         Assert.All(card.SeeAlso.Select(HelpView.Get), target => Assert.Contains($"- {target.Command} {target.Summary}", flat));
-        Assert.All(card.Examples, example => Assert.Contains($"- {example.Name} [{example.Kind}]", first));
+        Assert.All(card.Examples, example => Assert.Matches($@"(?m)^- {Regex.Escape(example.Name)}( \([^)\n]+\))?:", first));
         if (card.Examples.Count > 0)
         {
             Assert.Contains($"{card.Command} --examples", flat);
@@ -535,8 +536,8 @@ public partial class HelpTopicsTests
     }
 
     /// <summary>
-    ///     Test that an unknown example name is a usage error that lists the example names of the card's tree, as text
-    ///     and as the JSON failure document with exit code 1.
+    ///     Test that an unknown example name is a usage error whose hint gives the command that lists the examples of the
+    ///     card's tree, as text and as the JSON failure document with exit code 1.
     /// </summary>
     [Fact]
     public void HelpTopics_RenderExample_UnknownName_ThrowsUsageErrorListingNames()
@@ -548,10 +549,10 @@ public partial class HelpTopicsTests
         var exception = Assert.Throws<ToolException>(() => registry.RenderHelp(["scad", "--example", "nothing"]));
         var run = registry.ExecuteHelp(["scad", "--example", "nothing"], json: true);
 
-        // Assert: the error names the card and the example and lists the valid names; JSON fails the same way
+        // Assert: the error names the card and the example and points at its examples; JSON fails the same way
         Assert.Equal(ErrorCodes.UsageError, exception.Code);
         Assert.Equal("The help card 'scad' has no example 'nothing'.", exception.Message);
-        Assert.Contains("plate", exception.Hint);
+        Assert.Contains("canvasnet help scad --examples", exception.Hint);
         Assert.Equal("help", exception.Command);
         Assert.Equal(1, run.ExitCode);
         using var document = JsonDocument.Parse(run.Output);
@@ -592,8 +593,8 @@ public partial class HelpTopicsTests
     }
 
     /// <summary>
-    ///     Test that <c>--examples</c> prints each of a card's own examples in full: a heading with the name and kind, the
-    ///     description, and the exact content in a code fence of its language.
+    ///     Test that <c>--examples</c> prints each of a card's own examples in full: a heading with the name (and the file
+    ///     name of a file example), the description, and the exact content in a code fence of its language.
     /// </summary>
     /// <param name="id">The card identifier.</param>
     [Theory]
@@ -614,7 +615,7 @@ public partial class HelpTopicsTests
         var flat = HelpCardText.Flatten(text);
         foreach (var example in card.Examples)
         {
-            Assert.Contains($"## {example.Name} [{example.Kind}]", text);
+            Assert.Matches($@"(?m)^## {Regex.Escape(example.Name)}( \([^)\n]+\))?$", text);
             Assert.Contains(example.Description, flat);
             Assert.Contains($"{example.Language}\n{example.Content}\n```", text);
         }
@@ -640,13 +641,13 @@ public partial class HelpTopicsTests
 
         // Assert: mermaid points at every card below with examples and prints none of them
         Assert.Contains("has no examples of its own.", mermaidText);
-        Assert.Contains("\n## Cards below with examples\n", mermaidText);
+        Assert.Contains("\n## Subtopics with examples\n", mermaidText);
         var below = HelpView.CardsBelowWithExamples(mermaid).ToList();
         Assert.NotEmpty(below);
         Assert.All(below, c =>
         {
             Assert.Contains($"- {c.Command} --examples\n", mermaidText);
-            Assert.All(c.Examples, e => Assert.DoesNotContain($"## {e.Name} [", mermaidText));
+            Assert.All(c.Examples, e => Assert.DoesNotMatch($@"(?m)^## {Regex.Escape(e.Name)}( \(|$)", mermaidText));
         });
         Assert.DoesNotContain("```", mermaidText);
 
@@ -654,7 +655,7 @@ public partial class HelpTopicsTests
         Assert.All(HelpView.Get("json").Examples, e => Assert.Contains(e.Content, jsonText));
         Assert.Contains("- canvasnet help json help --examples\n", jsonText);
         Assert.True(
-            jsonText.IndexOf("--example <name>", StringComparison.Ordinal) < jsonText.IndexOf("## Cards below with examples", StringComparison.Ordinal),
+            jsonText.IndexOf("--example <name>", StringComparison.Ordinal) < jsonText.IndexOf("## Subtopics with examples", StringComparison.Ordinal),
             "The cards below are listed after the card's own examples.");
     }
 
