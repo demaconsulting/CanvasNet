@@ -468,12 +468,13 @@ public partial class HelpTopicsTests
         Assert.False(first.EndsWith('\n'));
         Assert.StartsWith($"# {card.Title}\n", first);
         Assert.Contains($"\n{HelpCardText.Flatten(card.CommandBody)}\n", HelpCardText.Flatten(first) + "\n");
+        Assert.All(HelpCardText.CodeBlocks(card.CommandBody), block => Assert.Contains($"\n{block}\n", first + "\n"));
 
         // Assert: the footer lists the children, the See also links with their summaries, and the examples
         var flat = HelpCardText.Flatten(first);
         Assert.All(HelpView.ChildrenOf(card), child => Assert.Contains($"- {child.Command} {child.Summary}", flat));
         Assert.All(card.SeeAlso.Select(HelpView.Get), target => Assert.Contains($"- {target.Command} {target.Summary}", flat));
-        Assert.All(card.Examples, example => Assert.Matches($@"(?m)^- {Regex.Escape(example.Name)}( \([^)\n]+\))?:", first));
+        Assert.All(card.Examples, example => Assert.Matches($@"(?m)^- {Regex.Escape(example.Name + FileSuffix(example))}:", first));
         if (card.Examples.Count > 0)
         {
             Assert.Contains($"{card.Command} --examples", flat);
@@ -615,7 +616,7 @@ public partial class HelpTopicsTests
         var flat = HelpCardText.Flatten(text);
         foreach (var example in card.Examples)
         {
-            Assert.Matches($@"(?m)^## {Regex.Escape(example.Name)}( \([^)\n]+\))?$", text);
+            Assert.Matches($@"(?m)^## {Regex.Escape(example.Name + FileSuffix(example))}$", text);
             Assert.Contains(example.Description, flat);
             Assert.Contains($"{example.Language}\n{example.Content}\n```", text);
         }
@@ -795,6 +796,17 @@ public partial class HelpTopicsTests
                 yield return line;
             }
         }
+    }
+
+    /// <summary>
+    ///     Gets the suffix that follows the name of an example in the text of a card: its file name in parentheses for a
+    ///     file example, nothing for an example without a file.
+    /// </summary>
+    /// <param name="example">The example.</param>
+    /// <returns>The suffix, with its leading space, or an empty string.</returns>
+    private static string FileSuffix(HelpExample example)
+    {
+        return string.IsNullOrEmpty(example.FileName) ? string.Empty : $" ({example.FileName})";
     }
 
     /// <summary>

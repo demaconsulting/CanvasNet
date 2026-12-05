@@ -28,6 +28,38 @@ internal static class HelpCardText
     /// <param name="text">The Markdown text.</param>
     /// <returns>The text with each line break inside a block replaced by a space.</returns>
     public static string Flatten(string text) => LineBreak.Replace(text, " ");
+    /// <summary>
+    ///     Gets the fenced code blocks of a Markdown text, each from its opening to its closing fence line.
+    /// </summary>
+    /// <param name="text">The Markdown text.</param>
+    /// <returns>The blocks with their fence lines and line feeds, in order.</returns>
+    public static IReadOnlyList<string> CodeBlocks(string text)
+    {
+        var blocks = new List<string>();
+        List<string>? current = null;
+        foreach (var line in text.Split('\n'))
+        {
+            var fence = line.TrimStart().StartsWith("```", StringComparison.Ordinal);
+            if (current == null)
+            {
+                if (fence)
+                {
+                    current = [line];
+                }
+
+                continue;
+            }
+
+            current.Add(line);
+            if (fence)
+            {
+                blocks.Add(string.Join('\n', current));
+                current = null;
+            }
+        }
+
+        return blocks;
+    }
 
     /// <summary>
     ///     Gets the flattened text of a card and of every card below it: the bodies, the example descriptions, and the

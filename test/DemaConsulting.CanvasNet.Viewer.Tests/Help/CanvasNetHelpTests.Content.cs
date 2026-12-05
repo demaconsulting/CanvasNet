@@ -300,6 +300,7 @@ public partial class CanvasNetHelpTests
         Assert.False(first.EndsWith('\n'));
         Assert.StartsWith($"# {card.Title}\n", first);
         Assert.Contains($"\n{HelpCardText.Flatten(card.Body)}\n", HelpCardText.Flatten(first) + "\n");
+        Assert.All(HelpCardText.CodeBlocks(card.Body), block => Assert.Contains($"\n{block}\n", first + "\n"));
 
         // Assert: lines are at most 80 columns, 120 inside a fenced code block or for a code span alone on its line
         // (HelpCards does not break a code span when it wraps a paragraph)

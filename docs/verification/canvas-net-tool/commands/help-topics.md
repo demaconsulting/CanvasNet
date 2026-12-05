@@ -164,9 +164,10 @@ of the error code constants, and the terms of its `## Command line` section are 
 **HelpTopics_RenderText_IsDeterministicPlainAndComplete**: a theory over every card, printed with
 `CommandRegistry.RenderHelp`: two printings are identical; the text has no escape character, no carriage return, and no
 trailing newline; it starts with `# <title>` and contains the body with its links as commands (compared with the line
-breaks of each paragraph joined, because HelpCards wraps the body again). It lists each card below it and each See also
-target as `- <command> <summary>`, every example as `- <name>` (with its file name in parentheses for a file example),
-and the `--examples` and `--example <name>` pointers when the card has examples.
+breaks of each paragraph joined, because HelpCards wraps the body again, and every fenced code block unchanged). It
+lists each card below it and each See also target as `- <command> <summary>`, every example as `- <name>` (with its file
+name in parentheses for a file example), and the `--examples` and `--example <name>` pointers when the card has
+examples.
 
 **HelpTopics_RenderJson_HasTheDocumentedShape**: a theory over every card: the document is one line, ASCII only, starts
 with the keys `schemaVersion` (2), `ok`, `command` (`help`), and `kind` (`card`), and has the keys `id`, `aliases`,
