@@ -234,6 +234,7 @@ internal sealed partial class CommandRegistry
         // Run the helper with writers of this run, recording the error of a JSON failure and a defective catalog
         var jsonRequested = IsJsonRequested(words);
         HelpCliError? jsonError = null;
+        string? jsonHint = null;
         var catalogFailed = false;
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         using var error = new StringWriter(CultureInfo.InvariantCulture);
@@ -268,10 +269,11 @@ internal sealed partial class CommandRegistry
             JsonError = (writer, failure) =>
             {
                 // HelpCards gives some argument errors no hint; the tool gives every mistake one, as it always did
-                jsonError = failure.Hint != null || failure.Code == "catalog-error"
-                    ? failure
-                    : failure with { Hint = HelpOptionsHint };
-                HelpTopics.WriteError(writer, jsonError);
+                jsonError = failure;
+                jsonHint = failure.Hint != null || failure.Code == "catalog-error"
+                    ? failure.Hint
+                    : HelpOptionsHint;
+                HelpTopics.WriteError(writer, failure, jsonHint);
             },
             ExitCodes = new HelpCliExitCodes { UsageError = 1, InternalError = 1 }
         });
@@ -300,7 +302,7 @@ internal sealed partial class CommandRegistry
         string? hint;
         if (jsonError != null)
         {
-            (code, message, hint) = (HelpTopics.ErrorCode(jsonError.Code), jsonError.Message, jsonError.Hint);
+            (code, message, hint) = (HelpTopics.ErrorCode(jsonError.Code), jsonError.Message, jsonHint);
         }
         else
         {

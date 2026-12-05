@@ -34,7 +34,8 @@ in-memory card texts.
 
 **HelpSubsystem_DefaultCatalog_EveryCardResolvesByItsPathAndRenders**: for every card of `CanvasNetHelp.Catalog`, `Find`
 with the identifier written with spaces and in upper case returns the same instance; `Render` starts with `# <title>`
-and a line feed, contains the `Body`, and has no `{{`; and the JSON rendering parses with the card's `id` and `tags`.
+and a line feed, contains the `Body` (with the line breaks of each paragraph joined, because HelpCards wraps it
+again), and has no `{{`; and the JSON rendering parses with the card's `id` and `tags`.
 
 **HelpSubsystem_FilteredView_HidesExcludedCardsFromTreeLookupAndLinks**: the view `Filter(null, [file-access,
 hosting])` of the library is not empty, has no card with either tag, does not find `files` or `svg/options`, and finds

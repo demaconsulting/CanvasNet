@@ -58,7 +58,7 @@
     <!-- DemaConsulting.HelpCards reads, composes, and renders the help cards, and runs the help command. The direct
          reference is required, not only the one that comes through the Viewer: its build targets, which embed the
          tool's help cards, apply only to a project that references the package itself. -->
-    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.0-beta.4" />
+    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.0-beta.6" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->

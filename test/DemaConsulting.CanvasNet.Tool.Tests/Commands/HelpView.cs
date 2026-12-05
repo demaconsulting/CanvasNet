@@ -74,7 +74,19 @@ internal static class HelpView
     /// </summary>
     /// <param name="card">The card.</param>
     /// <returns>The text.</returns>
-    public static string RenderText(HelpCard card) => HelpTopics.Catalog.Render(card, HelpTopics.RenderOptions(HelpFormat.Text));
+    /// <remarks>The help command leaves out the tags line of a card, so the rendering does too.</remarks>
+    public static string RenderText(HelpCard card)
+    {
+        var options = HelpTopics.RenderOptions(HelpFormat.Text);
+        return HelpTopics.Catalog.Render(card, new HelpRenderOptions
+        {
+            Format = options.Format,
+            LinkStyle = options.LinkStyle,
+            CommandTemplate = options.CommandTemplate,
+            JsonEnvelope = options.JsonEnvelope,
+            IncludeTags = false
+        });
+    }
 
     /// <summary>
     ///     Renders a card as the help command prints it as JSON.

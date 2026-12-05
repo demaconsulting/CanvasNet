@@ -75,9 +75,10 @@ owner is visible), the library text links, the text, the JSON, and the index nam
 **CanvasNetHelp_DefaultFiltered_VisibleCardBelowAHiddenRoot_IsARootFoundByItsPath**: in a `design` view `mermaid` is
 hidden and `mermaid/style` is a root, without a parent in the view, found by its path and through the alias `mmd`.
 **CanvasNetHelp_Default_RenderTextAndJson_AreDeterministicPlainAndComplete** (a theory over every library card): the
-text is the same twice, plain, starts with the title, contains the body, keeps its lines at 80 columns (120 in a fence),
-and lists the children, related cards, and examples; the JSON is one line with the card's data. **Structure of the
-library content.** **CanvasNetHelp_Default_EveryCardLoads_WithTitleSummaryAndBody**,
+text is the same twice, plain, starts with the title, contains the body (with the line breaks of each paragraph joined),
+keeps its lines at 80 columns (120 in a fence or for a code span alone on its line, which HelpCards does not break), and
+lists the children, related cards, and examples; the JSON is one line with the card's data. **Structure of the library
+content.** **CanvasNetHelp_Default_EveryCardLoads_WithTitleSummaryAndBody**,
 **CanvasNetHelp_Default_Find_EveryLibraryAlias_ResolvesIgnoringCase**,
 **CanvasNetHelp_Default_Tree_ChildrenAndSeeAlsoResolve**, **CanvasNetHelp_Default_Resources_AreExactlyTheLibraryCards**,
 **CanvasNetHelp_Default_Children_AreTheCardFilesOfTheFolder**, and

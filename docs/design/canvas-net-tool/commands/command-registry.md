@@ -101,8 +101,8 @@ its own `HelpCli` from `HelpCliOptions`:
   name (`FindRequestedCardId`: the path words of the run, read as HelpCards reads them, resolved with
   `HelpTopics.Catalog.Find`), keeping their order (`WriteWithId`), because HelpCli writes the card that holds the
   example; `example.card` still names that card.
-- `JsonError`: records the `HelpCliError` and writes `HelpTopics.WriteError`. A failure without a hint that is not a
-  `catalog-error` (some argument errors of HelpCards) is given `HelpOptionsHint` first:
+- `JsonError`: records the `HelpCliError` and its hint and writes `HelpTopics.WriteError`. A failure without a hint that
+  is not a `catalog-error` (some argument errors of HelpCards) is given `HelpOptionsHint` first:
   `Run 'canvasnet help' for the help options, or 'canvasnet help topics' to list the help cards.`
 - `ExitCodes`: `UsageError` and `InternalError` 1.
 
