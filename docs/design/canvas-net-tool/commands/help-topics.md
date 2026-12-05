@@ -103,10 +103,11 @@ every failure document of the tool), the tool's own fields (`extra`, the index f
 fields HelpCards writes for the kind. The documents are one line of ASCII; HelpCards' own pass over the result to make
 it ASCII finds nothing to change.
 
-**WriteError(writer, error)** and **ErrorCode(helpCode)**: write the error object of the tool, `error` with `code`,
-`message`, and `hint` when there is one; the codes `usage-error`, `not-found`, and `ambiguous` of HelpCards become
-`usage-error`, and `catalog-error` (a defective catalog, which a tested build never has) becomes `operation-failed`. The
-candidates of HelpCards are left out, because the hint names them.
+**WriteError(writer, error, hint)** and **ErrorCode(helpCode)**: write the error object of the tool, `error` with
+`code`, `message`, and the given `hint` when there is one; the codes `usage-error`, `not-found`, and `ambiguous` of
+HelpCards become `usage-error`, and `catalog-error` (a defective catalog, which a tested build never has) becomes
+`operation-failed`. The candidates of HelpCards are left out, because the hint names them or gives the command that
+lists them.
 
 **RenderTopics(json)**: the `topics` subject: `Catalog.RenderIndex` over the whole tree, as text after an intro line
 (one line per card, indented by depth, with the command that prints it and its wrapped summary), or as the index

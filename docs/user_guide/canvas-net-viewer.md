@@ -1495,14 +1495,14 @@ foreach (var card in CanvasNetHelp.Catalog.Filter([HelpTags.Svg]).Cards)
 }
 ```
 
-`HelpAgentTools.Create` (namespace `DemaConsulting.HelpCards.Integration`) makes one tool that lets an agent read a
-view. Register its `Name`, its `Description` (what the cards cover and how to call the tool), and its `ParametersSchema`
-(a JSON schema with the optional `topic`, `example`, `query`, `source`, `tag`, and `maxResults`) with your agent
+`HelpAgentTool.Create` (namespace `DemaConsulting.HelpCards.Integration`) makes one tool that lets an agent read a view.
+Register its `Name`, its `Description` (what the cards cover and how to call the tool), and its `ParametersSchema` (a
+JSON schema with the optional `topic`, `example`, `query`, `source`, `tag`, `maxResults`, and `offset`) with your agent
 framework, and answer each call with `Invoke` and the JSON arguments of the call. The agent gets plain text: the index
 of the view when it sends no arguments, a card in Markdown with its examples in full for `topic`, one example for
 `example`, the best cards for `query`, and a message that says what to send instead when nothing matches. An answer
-longer than `MaxOutputChars` (16,000 by default) is cut and says so. The tool answers from the view only, so the agent
-never reads a card that the view hides.
+longer than `MaxOutputChars` (16,000 by default) is served in parts, each but the last ending with the call (its
+`offset`) that gives the next. The tool answers from the view only, so the agent never reads a card that the view hides.
 
 <!-- compile -->
 
@@ -1511,7 +1511,7 @@ using DemaConsulting.CanvasNet.Viewer.Help;
 using DemaConsulting.HelpCards.Integration;
 
 // One tool over the SVG cards, without what the host controls or which files it may read
-var tool = HelpAgentTools.Create(
+var tool = HelpAgentTool.Create(
     CanvasNetHelp.Catalog.Filter([HelpTags.Svg], [HelpTags.Hosting, HelpTags.FileAccess]),
     new HelpAgentToolOptions { Name = "canvas_help" });
 
@@ -1572,7 +1572,7 @@ unchanged.
 | `Extend(assembly, prefix, tokens)` | A host source that imports `CanvasNetHelp.Source`, as shown above |
 | `HelpCard.Markdown` | `HelpCard.Body`; the other members are unchanged |
 | `HelpExample`, `HelpLink` | The types of the same names in `DemaConsulting.HelpCards.Catalog` |
-| (none) | `Search`, `Suggest`, `FilterSource`, and `HelpAgentTools.Create` |
+| (none) | `Search`, `Suggest`, `FilterSource`, and `HelpAgentTool.Create` |
 
 The new members of a card are `LocalId`, `SourceName`, `Culture`, and `Extensions`; an example adds `SourceName`,
 `ExitCode`, and `Expect`, and a link `Title`, `Text`, and `SourceName`.
