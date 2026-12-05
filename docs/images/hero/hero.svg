@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:cn="https://demaconsulting.com/canvasnet" width="1600" height="640" viewBox="0 0 1600 640">
   <!-- The README hero banner. Every picture in it is a live file of this folder that CanvasNet draws while it
        draws this page: a Mermaid diagram, a PlantUML diagram, an OpenSCAD model, a Vega-Lite chart, an SVG
-       file, a PDF page, a PowerPoint slide, and a Visio page flow into the canvasnet engine, and come out as a
-       composed figure, a comparison, a montage, and a Pandoc document. -->
+       file, a MathML equation, a PDF page, a PowerPoint slide, and a Visio page flow into the canvasnet engine,
+       and come out as a composed figure, a comparison, a montage, and a Pandoc document. -->
   <defs>
     <style>
       .word { font: bold 92px sans-serif; fill: #ffffff; }
@@ -88,6 +88,9 @@
     <marker id="headViolet" viewBox="0 0 10 10" refX="2.5" refY="5" markerWidth="4" markerHeight="4" orient="auto">
       <path d="M0,0 L10,5 L0,10 L2.5,5 z" fill="#a78bfa"/>
     </marker>
+    <marker id="headOrange" viewBox="0 0 10 10" refX="2.5" refY="5" markerWidth="4" markerHeight="4" orient="auto">
+      <path d="M0,0 L10,5 L0,10 L2.5,5 z" fill="#fb923c"/>
+    </marker>
     <marker id="headBlue" viewBox="0 0 10 10" refX="2.5" refY="5" markerWidth="4" markerHeight="4" orient="auto">
       <path d="M0,0 L10,5 L0,10 L2.5,5 z" fill="#60a5fa"/>
     </marker>
@@ -96,7 +99,7 @@
     </marker>
 
     <clipPath id="svgPanel">
-      <rect x="1208" y="48" width="84" height="112" rx="10"/>
+      <rect x="1168" y="48" width="74" height="112" rx="10"/>
     </clipPath>
     <clipPath id="leftHalf">
       <rect x="897" y="398" width="102" height="152"/>
@@ -123,7 +126,7 @@
   <text class="tag brandText" x="56" y="316">Crisp pictures out.</text>
   <text class="body" x="58" y="362">One pure .NET engine draws SVG, PDF,</text>
   <text class="body" x="58" y="394">PowerPoint, Visio, OpenSCAD, Vega-Lite,</text>
-  <text class="body" x="58" y="426">Mermaid and PlantUML.</text>
+  <text class="body" x="58" y="426">Mermaid, PlantUML and MathML.</text>
   <text class="body" x="58" y="458">Built for people and AI agents.</text>
   <rect x="56" y="482" width="452" height="54" rx="12" fill="#0a1022" fill-opacity="0.8" stroke="#a78bfa" stroke-opacity="0.45" stroke-width="1.5"/>
   <text class="cmd prompt" x="78" y="517">$</text>
@@ -133,68 +136,76 @@
 
   <!-- Input cards -->
   <g>
-    <rect class="card" x="580" y="40" width="140" height="160" rx="16"/>
-    <rect x="603" y="40" width="94" height="3" rx="1.5" fill="#f472b6"/>
-    <rect class="panel" x="588" y="48" width="124" height="112" rx="10"/>
-    <image href="flow.mmd" x="590" y="50" width="120" height="108"/>
-    <text class="label" x="650" y="190">Mermaid</text>
+    <rect class="card" x="580" y="40" width="130" height="160" rx="16"/>
+    <rect x="601" y="40" width="88" height="3" rx="1.5" fill="#f472b6"/>
+    <rect class="panel" x="588" y="48" width="114" height="112" rx="10"/>
+    <image href="flow.mmd" x="590" y="50" width="110" height="108"/>
+    <text class="label" x="645" y="190">Mermaid</text>
 
-    <rect class="card" x="730" y="40" width="140" height="160" rx="16"/>
-    <rect x="753" y="40" width="94" height="3" rx="1.5" fill="#a3e635"/>
-    <rect class="panel" x="738" y="48" width="124" height="112" rx="10"/>
-    <image href="sequence.puml" x="742" y="54" width="116" height="100"/>
-    <text class="label" x="800" y="190">PlantUML</text>
+    <rect class="card" x="720" y="40" width="130" height="160" rx="16"/>
+    <rect x="741" y="40" width="88" height="3" rx="1.5" fill="#a3e635"/>
+    <rect class="panel" x="728" y="48" width="114" height="112" rx="10"/>
+    <image href="sequence.puml" x="732" y="54" width="106" height="100"/>
+    <text class="label" x="785" y="190">PlantUML</text>
 
-    <rect class="card" x="880" y="40" width="160" height="160" rx="16"/>
-    <rect x="907" y="40" width="106" height="3" rx="1.5" fill="#fbbf24"/>
-    <rect class="panel" x="888" y="48" width="144" height="112" rx="10"/>
-    <image href="bearing.scad" x="888" y="48" width="144" height="112"/>
-    <text class="label" x="960" y="190">OpenSCAD</text>
+    <rect class="card" x="860" y="40" width="150" height="160" rx="16"/>
+    <rect x="885" y="40" width="100" height="3" rx="1.5" fill="#fbbf24"/>
+    <rect class="panel" x="868" y="48" width="134" height="112" rx="10"/>
+    <image href="bearing.scad" x="868" y="48" width="134" height="112"/>
+    <text class="label" x="935" y="190">OpenSCAD</text>
 
-    <rect class="card" x="1050" y="40" width="140" height="160" rx="16"/>
-    <rect x="1073" y="40" width="94" height="3" rx="1.5" fill="#22d3ee"/>
-    <rect class="panel" x="1058" y="48" width="124" height="112" rx="10"/>
-    <image href="chart.vl.json" x="1060" y="52" width="120" height="104"/>
-    <text class="label" x="1120" y="190">Vega-Lite</text>
+    <rect class="card" x="1020" y="40" width="130" height="160" rx="16"/>
+    <rect x="1041" y="40" width="88" height="3" rx="1.5" fill="#22d3ee"/>
+    <rect class="panel" x="1028" y="48" width="114" height="112" rx="10"/>
+    <image href="chart.vl.json" x="1030" y="52" width="110" height="104"/>
+    <text class="label" x="1085" y="190">Vega-Lite</text>
 
-    <rect class="card" x="1200" y="40" width="100" height="160" rx="16"/>
-    <rect x="1217" y="40" width="66" height="3" rx="1.5" fill="#a78bfa"/>
-    <rect class="panel" x="1208" y="48" width="84" height="112" rx="10"/>
-    <image href="vector.svg" x="1208" y="48" width="84" height="112" preserveAspectRatio="xMidYMid slice" clip-path="url(#svgPanel)"/>
-    <text class="label" x="1250" y="190">SVG</text>
+    <rect class="card" x="1160" y="40" width="90" height="160" rx="16"/>
+    <rect x="1175" y="40" width="60" height="3" rx="1.5" fill="#a78bfa"/>
+    <rect class="panel" x="1168" y="48" width="74" height="112" rx="10"/>
+    <image href="vector.svg" x="1168" y="48" width="74" height="112" preserveAspectRatio="xMidYMid slice" clip-path="url(#svgPanel)"/>
+    <text class="label" x="1205" y="190">SVG</text>
 
-    <rect class="card" x="1310" y="40" width="250" height="160" rx="16"/>
-    <rect x="1355" y="40" width="160" height="3" rx="1.5" fill="#60a5fa"/>
-    <rect class="panel" x="1318" y="48" width="234" height="112" rx="10"/>
-    <g transform="rotate(-9 1368 104)">
-      <rect class="page" x="1332" y="68" width="72" height="72"/>
-      <image href="mesh-shading.pdf" x="1332" y="68" width="72" height="72"/>
+    <rect class="card" x="1260" y="40" width="130" height="160" rx="16"/>
+    <rect x="1281" y="40" width="88" height="3" rx="1.5" fill="#fb923c"/>
+    <rect class="panel" x="1268" y="48" width="114" height="112" rx="10"/>
+    <image href="equation.mml" x="1274" y="66" width="102" height="76"/>
+    <text class="label" x="1325" y="190">MathML</text>
+
+    <rect class="card" x="1400" y="40" width="160" height="160" rx="16"/>
+    <rect x="1427" y="40" width="106" height="3" rx="1.5" fill="#60a5fa"/>
+    <rect class="panel" x="1408" y="48" width="144" height="112" rx="10"/>
+    <g transform="rotate(-9 1436 104)">
+      <rect class="page" x="1412" y="80" width="48" height="48"/>
+      <image href="mesh-shading.pdf" x="1412" y="80" width="48" height="48"/>
     </g>
-    <g transform="rotate(8 1502 104)">
-      <rect class="page" x="1464" y="76" width="76" height="57"/>
-      <image href="slide.pptx" x="1464" y="76" width="76" height="57"/>
+    <g transform="rotate(8 1522 104)">
+      <rect class="page" x="1496" y="85" width="52" height="39"/>
+      <image href="slide.pptx" x="1496" y="85" width="52" height="39"/>
     </g>
-    <rect class="page" x="1388" y="70" width="96" height="64"/>
-    <image href="drawing.vsdx" x="1388" y="70" width="96" height="64"/>
-    <text class="label" x="1435" y="190">PDF · PPTX · VSDX</text>
+    <rect class="page" x="1442" y="77" width="76" height="51"/>
+    <image href="drawing.vsdx" x="1442" y="77" width="76" height="51"/>
+    <text class="label" x="1480" y="190">PDF · Office</text>
   </g>
 
   <!-- Flows into the engine -->
   <g class="flow">
-    <path d="M650,206 C650,236 920,226 920,253" stroke="#f472b6" marker-end="url(#headPink)"/>
-    <path d="M800,206 C800,236 980,226 980,253" stroke="#a3e635" marker-end="url(#headLime)"/>
-    <path d="M960,206 C960,236 1040,226 1040,253" stroke="#fbbf24" marker-end="url(#headAmber)"/>
-    <path d="M1120,206 C1120,236 1100,226 1100,253" stroke="#22d3ee" marker-end="url(#headCyan)"/>
-    <path d="M1250,206 C1250,236 1160,226 1160,253" stroke="#a78bfa" marker-end="url(#headViolet)"/>
-    <path d="M1435,206 C1435,236 1220,226 1220,253" stroke="#60a5fa" marker-end="url(#headBlue)"/>
+    <path d="M645,206 C645,236 920,226 920,253" stroke="#f472b6" marker-end="url(#headPink)"/>
+    <path d="M785,206 C785,236 970,226 970,253" stroke="#a3e635" marker-end="url(#headLime)"/>
+    <path d="M935,206 C935,236 1020,226 1020,253" stroke="#fbbf24" marker-end="url(#headAmber)"/>
+    <path d="M1085,206 C1085,236 1070,226 1070,253" stroke="#22d3ee" marker-end="url(#headCyan)"/>
+    <path d="M1205,206 C1205,236 1120,226 1120,253" stroke="#a78bfa" marker-end="url(#headViolet)"/>
+    <path d="M1325,206 C1325,236 1170,226 1170,253" stroke="#fb923c" marker-end="url(#headOrange)"/>
+    <path d="M1480,206 C1480,236 1220,226 1220,253" stroke="#60a5fa" marker-end="url(#headBlue)"/>
   </g>
   <g stroke="#0a1022" stroke-width="2">
-    <circle cx="650" cy="206" r="5" fill="#f472b6"/>
-    <circle cx="800" cy="206" r="5" fill="#a3e635"/>
-    <circle cx="960" cy="206" r="5" fill="#fbbf24"/>
-    <circle cx="1120" cy="206" r="5" fill="#22d3ee"/>
-    <circle cx="1250" cy="206" r="5" fill="#a78bfa"/>
-    <circle cx="1435" cy="206" r="5" fill="#60a5fa"/>
+    <circle cx="645" cy="206" r="5" fill="#f472b6"/>
+    <circle cx="785" cy="206" r="5" fill="#a3e635"/>
+    <circle cx="935" cy="206" r="5" fill="#fbbf24"/>
+    <circle cx="1085" cy="206" r="5" fill="#22d3ee"/>
+    <circle cx="1205" cy="206" r="5" fill="#a78bfa"/>
+    <circle cx="1325" cy="206" r="5" fill="#fb923c"/>
+    <circle cx="1480" cy="206" r="5" fill="#60a5fa"/>
   </g>
   <!-- The engine -->
   <rect x="860" y="262" width="420" height="64" rx="32" fill="url(#brand)" opacity="0.55" filter="url(#blur)"/>

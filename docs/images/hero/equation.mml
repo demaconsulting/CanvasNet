@@ -1,0 +1,17 @@
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block" mathcolor="#f1f5f9"
+      alttext="the sum over n from 1 to infinity of 1 over n squared equals pi squared over 6">
+  <munderover>
+    <mo>&sum;</mo>
+    <mrow><mi>n</mi><mo>=</mo><mn>1</mn></mrow>
+    <mi>&infin;</mi>
+  </munderover>
+  <mfrac>
+    <mn>1</mn>
+    <msup><mi>n</mi><mn>2</mn></msup>
+  </mfrac>
+  <mo>=</mo>
+  <mfrac>
+    <msup><mi>&pi;</mi><mn>2</mn></msup>
+    <mn>6</mn>
+  </mfrac>
+</math>
