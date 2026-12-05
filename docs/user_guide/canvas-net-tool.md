@@ -2104,8 +2104,8 @@ canvasnet help --search gantt      # the cards about a word, best first
 canvasnet help --tag mathml         # the cards that have a tag
 ```
 
-A card is plain text in Markdown form: its title, its summary, a `Tags:` line, and its body as written, followed by a
-generated footer. The footer lists the cards below it (`## Cards`), its examples (`## Examples`), and related cards
+A card is plain text in Markdown form: its title, its summary, and its body, wrapped at the output width, followed by a
+generated footer. The footer lists the cards below it (`## Subtopics`), its examples (`## Examples`), and related cards
 (`## See also`). Every entry of the footer is the exact command that prints the card, with that card's summary, so a
 reader follows a link by running it; a link in the body to an example reads as the full command that prints it,
 `canvasnet help <card> --example <name>`, naming the card that holds the example. For example, `help mermaid gantt`
@@ -2158,21 +2158,21 @@ canvasnet render plate.scad --view top --size 400x400 -o plate-top.png --json
   styled diagram and chart).
 - `--examples` on a card without examples, of its own or below it, says so and lists nothing.
 - `--search <text>` lists the cards whose title, summary, aliases, tags, or example names match the words, best first,
-  each with the command that prints it (it does not search the bodies). `--tag <tag>` (repeatable) lists the cards
-  that have any of the tags, `--all` lists every card in the index instead of the topics, and `--source <name>`
-  (`canvasnet-viewer` for the cards about the formats, `canvasnet-tool` for the tool's) limits the index, a search, or
-  a tag list to one source.
+  each with the command that prints it (it also searches the headings and the text of the cards). `--tag <tag>`
+  (repeatable) lists the cards that have any of the tags, `--all` lists every card in the index instead of the topics,
+  and `--source <name>` (`canvasnet-viewer` for the cards about the formats, `canvasnet-tool` for the tool's) limits the
+  index, a search, or a tag list to one source.
 - `--format text`, `markdown`, or `json` (in any case) chooses the output (`json` is the same as `--json`, also for
   failures), and `--width <columns>` (20 to 500, or `auto`) wraps the generated text at another width than 78.
 - `--json` writes any help output as one JSON document, without a banner or color codes (see *Help Documents*).
 - An unknown subject is a `usage-error` that names the closest subject (`Did you mean 'scad'?`) when there is one and
-  lists the valid subjects. An unknown card below a card is a `usage-error` that names the closest card and lists the
-  cards at that level (`Unknown help card 'giant' under 'mermaid'.`). `--example` and `--examples` need a card (a
-  command, `topics`, or `help` has none: `'render' has no examples; only help cards do.`), an unknown example name
-  lists the names, and an unknown option, an option without its value, and two of `--example`, `--examples`, and
-  `--search` together are usage errors. Every mistake exits with 1 and prints `Error: usage-error: ...` and
-  `Hint: ...` on standard error (with `--json` or `--format json`, the `hint` of the failure document). A mistake for
-  which HelpCards has no hint of its own gets
+  lists the valid subjects. An unknown card below a card is a `usage-error` that names the closest card and gives the
+  commands that list and search the cards at that level (`Unknown help card 'giant' under 'mermaid'.`). `--example` and
+  `--examples` need a card (a command, `topics`, or `help` has none: `'render' has no examples; only help cards do.`),
+  the hint of an unknown example name gives the command that lists the examples, and an unknown option, an option
+  without its value, and two of `--example`, `--examples`, and `--search` together are usage errors. Every mistake exits
+  with 1 and prints `Error: usage-error: ...` and `Hint: ...` on standard error (with `--json` or `--format json`, the
+  `hint` of the failure document). A mistake for which HelpCards has no hint of its own gets
   `Hint: Run 'canvasnet help' for the help options, or 'canvasnet help topics' to list the help cards.`
 - A leading `help` is ignored: `canvasnet help help mermaid` prints the `mermaid` card.
 - A topic name used as a command (`canvasnet scad`) is an unknown command whose hint says that it is a help topic and
@@ -2185,9 +2185,9 @@ and the JSON contract (the envelope, the `kind` of each document, the keys a rea
 code 1) are the same; these things differ from earlier versions:
 
 - The `json` and `pandoc` topics are listed after `files`, in the index, in `help topics`, and in the JSON documents.
-- `canvasnet help` lists the help topics as the commands that print them, after a `Help options:` section, and ends with
-  `Run 'canvasnet help' for topics and examples.`; the aliases of the topics are no longer listed there.
-- A card shows a `Tags:` line, and a link to an example reads as the full command that names the card that holds the
+- `canvasnet help` lists the help topics by name under `Help topics (canvasnet help <topic>):`, after a `Help options:`
+  section, and ends with an `Options:` line; the aliases of the topics are no longer listed there.
+- A link to an example reads as the full command that names the card that holds the
   example. `help topics` lists every card as its command, indented by depth.
 - The JSON documents have more keys (see *Added keys*), and the keys of a `card` document and of the entries of the
   `topics` document are written in another order (`title` and `summary` before `aliases` and `tags`).

@@ -103,10 +103,10 @@ sections:
           with the help options, how to read a card, the topics subject, and the style and composition topics, shall
           report an unknown subject as a usage-error ToolException that suggests the closest subject within an edit
           distance of two, when there is one, and lists the valid subjects, shall report an unknown card below a card
-          as a usage error that suggests the closest card and lists the cards at that level, and a word after a
-          command, help, or topics as a usage error, shall report an example option without a card, with a command
-          (saying that only help cards have examples), or with an unknown name, and an unknown or conflicting help
-          option, as a usage error, shall accept the value
+          as a usage error that suggests the closest card and gives the commands that list and search the cards at that
+          level, and a word after a command, help, or topics as a usage error, shall report an example option without
+          a card, with a command (saying that only help cards have examples), or with an unknown name, and an unknown
+          or conflicting help option, as a usage error, shall accept the value
           of a help option after a space or an equals sign (--example=name), and shall tell, for a topic name typed as
           a command, that it is a help topic.
         justification: |

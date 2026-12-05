@@ -63,7 +63,7 @@ they delete.
   code block), no reserved or top-level heading, closed fences that name their language, every command example a
   `canvasnet` command line without shell expansion, and no warning.
 - A path resolves by names and aliases at every level, ignoring case and with `/`; an unknown card below a card is a
-  usage error that suggests the closest card and lists the cards at that level.
+  usage error that suggests the closest card and gives the commands that list and search the cards at that level.
 - No text contains an unresolved `{{token}}`, and the tool's token is the live schema version.
 - The tree of every format topic has filled `Supported`, `Unsupported`, `Options`, `Diagnostics`, and
   `Known differences` sections and at least two examples.
@@ -72,11 +72,11 @@ they delete.
   card lists exactly the error codes.
 - The flatten and file access bullets are the items of the tool user guide, in order.
 - The commands of the command-line sections do what the cards say when they are run.
-- The text of a card is deterministic and plain, starts with its title, prints the body as written, and lists the cards
-  below it, its See also links with their commands and summaries, and its examples.
+- The text of a card is deterministic and plain, starts with its title, prints the body (wrapped again at the output
+  width), and lists the cards below it, its See also links with their commands and summaries, and its examples.
 - The JSON of a card has the envelope first and every documented key, `tags` included, on one line and in ASCII.
 - An example is returned exactly as embedded, from its card and from its root, and an unknown example name is a usage
-  error that lists the names.
+  error whose hint gives the command that lists the examples.
 
 #### Test Scenarios
 
@@ -163,9 +163,11 @@ of the error code constants, and the terms of its `## Command line` section are 
 
 **HelpTopics_RenderText_IsDeterministicPlainAndComplete**: a theory over every card, printed with
 `CommandRegistry.RenderHelp`: two printings are identical; the text has no escape character, no carriage return, and no
-trailing newline; it starts with `# <title>` and contains the body with its links as commands. It lists each card below
-it and each See also target as `- <command> <summary>`, every example as `- <name> [<kind>]`, and the `--examples` and
-`--example <name>` pointers when the card has examples.
+trailing newline; it starts with `# <title>` and contains the body with its links as commands (compared with the line
+breaks of each paragraph joined, because HelpCards wraps the body again, and every fenced code block unchanged). It
+lists each card below it and each See also target as `- <command> <summary>`, every example as `- <name>` (with its file
+name in parentheses for a file example), and the `--examples` and `--example <name>` pointers when the card has
+examples.
 
 **HelpTopics_RenderJson_HasTheDocumentedShape**: a theory over every card: the document is one line, ASCII only, starts
 with the keys `schemaVersion` (2), `ok`, `command` (`help`), and `kind` (`card`), and has the keys `id`, `aliases`,
@@ -173,9 +175,9 @@ with the keys `schemaVersion` (2), `ok`, `command` (`help`), and `kind` (`card`)
 of their targets, and the examples their content.
 
 **HelpTopics_RenderExample_UnknownName_ThrowsUsageErrorListingNames**: `help scad --example nothing` is a
-`ToolException` with code `usage-error`, the message `The help card 'scad' has no example 'nothing'.`, a hint that lists
-the example names, and the command `help`; with `--json` the run exits with 1 and the failure document has the same
-message.
+`ToolException` with code `usage-error`, the message `The help card 'scad' has no example 'nothing'.`, a hint that gives
+the command `canvasnet help scad --examples`, and the command `help`; with `--json` the run exits with 1 and the failure
+document has the same message.
 
 **HelpTopics_RenderExample_Source_ReturnsExactEmbeddedContent**: `help scad --example PLATE` prints exactly the embedded
 resource `scad/plate.scad`, from the root and from `scad language`, and the JSON of one example has the content, the
@@ -183,9 +185,9 @@ file name, and the card `scad/language`.
 
 **HelpTopics_RenderExamples_CardWithExamples_PrintsEachExampleInFull**: a theory over every card that has examples of
 its own: `--examples` prints text without a carriage return or a trailing newline that starts with
-`# <title>: examples`; each example has the heading `## <name> [<kind>]`, its description, and its exact content in a
-code fence of its language; the `--example <name>` pointer follows; and the text does not say that the card has no
-examples of its own.
+`# <title>: examples`; each example has the heading `## <name>` (with its file name in parentheses for a file example),
+its description, and its exact content in a code fence of its language; the `--example <name>` pointer follows; and the
+text does not say that the card has no examples of its own.
 
 **HelpTopics_RenderExamples_IndexCard_ListsCardsBelowWithExamples**: the text of `mermaid --examples`, which has no
 examples of its own, says so and lists `- <command> --examples` for every card below it that has examples, and prints
@@ -215,9 +217,9 @@ cards (`mermaid gantt`, `MMD GANTT`, `mermaid/gantt/settings`, `mmd graph`, `vl 
 `openscad camera`, and `json help`); an unknown root resolves to nothing; and the path of every card resolves to it.
 
 **HelpTopics_Resolve_UnknownChild_ThrowsUsageErrorListingChildren**: `help mermaid giant` is the usage error
-`Unknown help card 'giant' under 'mermaid'.` whose hint suggests `gantt`, lists the Mermaid cards, and points to
-`canvasnet help mermaid`; a word below `mermaid gantt settings` says that `mermaid/gantt/settings` has no cards below
-it.
+`Unknown help card 'giant' under 'mermaid'.` whose hint suggests `gantt` and points to `canvasnet help mermaid` and to
+`canvasnet help --search "mermaid giant"`; a word below `mermaid gantt settings` says that `mermaid/gantt/settings` has
+no subtopics.
 
 **HelpTopics_RenderTopics_ListsEveryCard**: the text of the tree has a line for every card, depth first, with its
 command indented by depth, and no line over 80 columns; the JSON document (`kind` `topics`) lists every card with its

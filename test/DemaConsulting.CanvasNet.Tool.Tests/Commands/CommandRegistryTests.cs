@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Tool.Commands;
 
@@ -652,7 +653,7 @@ public class CommandRegistryTests
         // Assert: it is the root card, not a command help
         Assert.Equal(HelpView.RenderText(HelpView.Get("svg")), help);
         Assert.StartsWith("# SVG drawings (.svg)", help);
-        Assert.Contains("## Cards", help);
+        Assert.Contains("## Subtopics", help);
         Assert.Contains("- canvasnet help svg embedding", help);
         Assert.Contains("## See also", help);
     }
@@ -682,9 +683,9 @@ public class CommandRegistryTests
     }
 
     /// <summary>
-    ///     Test that an unknown word below a card is a usage error that lists the cards at that level: on standard error
-    ///     as <c>Error: usage-error:</c> and <c>Hint:</c> lines with exit code 1, and with <c>--json</c> also as the
-    ///     failure document of the tool on standard output.
+    ///     Test that an unknown word below a card is a usage error that suggests the closest card and gives the commands
+    ///     that list and search the cards: on standard error as <c>Error: usage-error:</c> and <c>Hint:</c> lines with
+    ///     exit code 1, and with <c>--json</c> also as the failure document of the tool on standard output.
     /// </summary>
     [Fact]
     public void CommandRegistry_Run_HelpUnknownCard_ListsChildren()
@@ -696,13 +697,16 @@ public class CommandRegistryTests
         var (textOut, textErr, textExit) = RunHelpFailed(registry, false, "mermaid", "giant");
         var (jsonOut, jsonErr, jsonExit) = RunHelpFailed(registry, true, "mermaid", "giant");
 
-        // Assert: the error lines suggest the card and list the cards under mermaid, and the exit code is 1
+        // Assert: the error lines suggest the card and give the commands that list and search the cards under
+        // mermaid, and the exit code is 1
         Assert.Equal(1, textExit);
         Assert.Empty(textOut);
         var lines = textErr.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n');
         Assert.Equal("Error: usage-error: Unknown help card 'giant' under 'mermaid'.", lines[0]);
-        Assert.StartsWith("Hint: Did you mean 'gantt'? Cards under 'mermaid': flowchart,", lines[1]);
-        Assert.Equal(2, lines.Length);
+        Assert.Equal("Hint: Did you mean 'gantt'?", lines[1]);
+        Assert.Equal("List them with 'canvasnet help mermaid'.", lines[2]);
+        Assert.Equal("Search with 'canvasnet help --search \"mermaid giant\"'.", lines[3]);
+        Assert.Equal(4, lines.Length);
 
         // Assert: the JSON failure document has the tool's shape: no kind, and the error object
         Assert.Equal(1, jsonExit);
@@ -717,7 +721,7 @@ public class CommandRegistryTests
         Assert.Equal(["code", "message", "hint"], error.EnumerateObject().Select(p => p.Name));
         Assert.Equal(ErrorCodes.UsageError, error.GetProperty("code").GetString());
         Assert.Equal("Unknown help card 'giant' under 'mermaid'.", error.GetProperty("message").GetString());
-        Assert.Equal(lines[1]["Hint: ".Length..], error.GetProperty("hint").GetString());
+        Assert.Equal(string.Join('\n', lines[1]["Hint: ".Length..], lines[2], lines[3]), error.GetProperty("hint").GetString());
 
         // Assert: the convenience method throws the same error
         var exception = Assert.Throws<ToolException>(() => registry.RenderHelp(["mermaid", "giant"]));
@@ -804,7 +808,7 @@ public class CommandRegistryTests
 
     /// <summary>
     ///     Test that the top-level help lists the usage, the commands, the options, the help options, and the help topics
-    ///     with the command that prints each, and how to read a card.
+    ///     under the command that prints one, how to read a card, and the options line of HelpCards.
     /// </summary>
     [Fact]
     public void CommandRegistry_RenderHelp_TopLevel_ListsHelpTopics()
@@ -821,12 +825,12 @@ public class CommandRegistryTests
         Assert.Contains("\nHelp options:\n", help);
         Assert.Contains("--example <name>", help);
         Assert.Contains("--search <text>", help);
-        Assert.Contains("\nHelp topics:\n", help);
-        Assert.All(HelpTopics.TopicNames, name => Assert.Contains($"canvasnet help {name} ", help));
+        Assert.Contains("\nHelp topics (canvasnet help <topic>):\n", help);
+        Assert.All(HelpTopics.TopicNames, name => Assert.Matches($@"(?m)^{Regex.Escape(name)} ", help));
         Assert.Contains("'canvasnet help topics' to list every help card", flat);
         Assert.Contains("'canvasnet help style'", flat);
         Assert.Contains("'canvasnet help composition'", flat);
-        Assert.EndsWith("Run 'canvasnet help' for topics and examples.", help);
+        Assert.Contains("\nOptions: --search <words>,", help);
     }
 
     /// <summary>
@@ -1049,7 +1053,7 @@ public class CommandRegistryTests
     }
 
     /// <summary>
-    ///     Test that an unknown example name is a usage error that lists the valid names.
+    ///     Test that an unknown example name is a usage error whose hint gives the command that lists the examples.
     /// </summary>
     [Fact]
     public void CommandRegistry_Run_HelpExampleUnknown_ThrowsUsageErrorWithNames()
@@ -1060,10 +1064,10 @@ public class CommandRegistryTests
         // Act: ask for an example that does not exist
         var exception = Assert.Throws<ToolException>(() => registry.RenderHelp(["svg", "--example", "nothing"]));
 
-        // Assert: a usage error naming the topic, the example, and the valid examples
+        // Assert: a usage error naming the topic and the example, pointing at the examples of the card
         Assert.Equal(ErrorCodes.UsageError, exception.Code);
         Assert.Equal("The help card 'svg' has no example 'nothing'.", exception.Message);
-        Assert.Contains("shapes", exception.Hint);
+        Assert.Contains("canvasnet help svg --examples", exception.Hint);
     }
 
     /// <summary>

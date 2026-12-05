@@ -181,8 +181,8 @@ public partial class HelpTopicsTests
     }
 
     /// <summary>
-    ///     Test that an unknown word below a card is a usage error that suggests the closest name and lists the cards at
-    ///     that level, and that a word below a card without children says so.
+    ///     Test that an unknown word below a card is a usage error that suggests the closest name and gives the commands
+    ///     that list and search the cards, and that a word below a card without children says so.
     /// </summary>
     [Fact]
     public void HelpTopics_Resolve_UnknownChild_ThrowsUsageErrorListingChildren()
@@ -194,14 +194,15 @@ public partial class HelpTopicsTests
         var typo = Assert.Throws<ToolException>(() => registry.RenderHelp(["mermaid", "giant"]));
         var leaf = Assert.Throws<ToolException>(() => registry.RenderHelp(["mermaid", "gantt", "settings", "more"]));
 
-        // Assert: the typo is named, the closest card suggested, and the cards listed
+        // Assert: the typo is named, the closest card suggested, and the commands to list and search the cards given
         Assert.Equal(ErrorCodes.UsageError, typo.Code);
         Assert.Equal("Unknown help card 'giant' under 'mermaid'.", typo.Message);
-        Assert.StartsWith("Did you mean 'gantt'? Cards under 'mermaid': flowchart, sequence,", typo.Hint);
-        Assert.Contains("Run 'canvasnet help mermaid' for their summaries.", typo.Hint);
+        Assert.StartsWith("Did you mean 'gantt'?\n", typo.Hint);
+        Assert.Contains("'canvasnet help mermaid'", typo.Hint);
+        Assert.Contains("'canvasnet help --search \"mermaid giant\"'", typo.Hint);
         Assert.Equal("help", typo.Command);
         Assert.Equal("Unknown help card 'more' under 'mermaid/gantt/settings'.", leaf.Message);
-        Assert.StartsWith("'mermaid/gantt/settings' has no cards below it.", leaf.Hint);
+        Assert.StartsWith("'mermaid/gantt/settings' has no subtopics.", leaf.Hint);
     }
     /// <summary>
     ///     Test that the tree lists every card, depth first, with the command that prints it and its summary, as text and as JSON.

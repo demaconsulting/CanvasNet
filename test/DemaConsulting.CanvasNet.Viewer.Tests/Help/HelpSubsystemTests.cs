@@ -42,7 +42,8 @@ public class HelpSubsystemTests
 
             var text = catalog.Render(card);
             Assert.StartsWith($"# {card.Title}\n", text, StringComparison.Ordinal);
-            Assert.Contains(card.Body, text, StringComparison.Ordinal);
+            Assert.Contains(HelpCardText.Flatten(card.Body), HelpCardText.Flatten(text), StringComparison.Ordinal);
+            Assert.All(HelpCardText.CodeBlocks(card.Body), block => Assert.Contains(block, text, StringComparison.Ordinal));
             Assert.DoesNotContain("{{", text, StringComparison.Ordinal);
 
             using var json = JsonDocument.Parse(catalog.Render(card, new HelpRenderOptions { Format = HelpFormat.Json }));

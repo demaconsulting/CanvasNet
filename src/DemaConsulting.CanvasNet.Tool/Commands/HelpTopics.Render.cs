@@ -104,12 +104,14 @@ internal static partial class HelpTopics
     /// </summary>
     /// <param name="writer">The writer, positioned inside the open document object. Must not be null.</param>
     /// <param name="error">The error of HelpCards. Must not be null.</param>
+    /// <param name="hint">The hint to write, or null for none (the caller may replace the hint of HelpCards).</param>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
     /// <remarks>
     ///     The codes of HelpCards are mapped to the tool's (see <see cref="ErrorCode"/>); the candidates of a
-    ///     <c>not-found</c> or <c>ambiguous</c> error are left out, because the hint already names them.
+    ///     <c>not-found</c> or <c>ambiguous</c> error are left out, because the hint names them or gives the command
+    ///     that lists them.
     /// </remarks>
-    public static void WriteError(Utf8JsonWriter writer, HelpCliError error)
+    public static void WriteError(Utf8JsonWriter writer, HelpCliError error, string? hint)
     {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(error);
@@ -117,9 +119,9 @@ internal static partial class HelpTopics
         writer.WriteStartObject("error");
         writer.WriteString("code", ErrorCode(error.Code));
         writer.WriteString("message", error.Message);
-        if (error.Hint != null)
+        if (hint != null)
         {
-            writer.WriteString("hint", error.Hint);
+            writer.WriteString("hint", hint);
         }
 
         writer.WriteEndObject();
