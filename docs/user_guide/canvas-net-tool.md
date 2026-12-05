@@ -2919,6 +2919,68 @@ as pictures it can compare with a reference. A few conventions make this reliabl
   into a gate (`ok`, `error.code` `threshold-failed`), and the metrics are in the document whether it passed or not.
 - The tool replaces an existing output file by default; use new names (or `--no-clobber`) to keep earlier attempts.
 
+### Quick Start for AI Agents
+
+Give an agent eyes on documents and models by turning them into pictures it can inspect, and let it compare its own
+drawings with a reference:
+
+```bash
+# 0. Learn formats, supported features, style, and tiny examples from the tool itself
+canvasnet help topics
+canvasnet help style
+canvasnet help composition
+
+# 1. Learn what the file is (pages and sizes) - parse the one JSON line on standard output
+canvasnet info report.pdf --all-pages --json
+
+# 2. Render a page to look at, then write an SVG redraw and render it at the same size to compare
+canvasnet render report.pdf --page 2 --dpi 150 -o ref.png --json
+canvasnet render redraw.svg --size 1250x1750 -o redraw.png --json
+
+# 3. Zoom into the same detail of both pictures
+canvasnet render ref.png --crop 200x120+100+80 --resize 1000x600 -o ref-detail.png
+
+# 3b. Compare the redraw with the reference (the SVG is drawn at the reference size) and see where they differ
+canvasnet compare ref.png redraw.svg --resize-to a --grid 4x4 --side-by-side cmp.png --threshold ssim=0.9 --json
+
+# 3c. Review every slide of a deck in one picture
+canvasnet montage deck.pptx --all-pages --labels -o overview.png --json
+
+# 4. A napkin photo: clean it up (shrink, stretch contrast, level, crop to the drawing; the JSON result reports the angle)
+canvasnet render napkin.jpg --fit 2048x2048 --auto-levels --deskew --trim -o sketch.png --json
+
+# 4b. Read coordinates off the picture with a grid, probe a pixel, and see the dominant colors
+canvasnet render sketch.png --grid 100 -o sketch-grid.png
+canvasnet inspect pixel sketch.png 412,230 --radius 2 --json
+canvasnet inspect colors sketch.png --count 5 --json
+
+# 4c. Draw named views of the OpenSCAD model written from the sketch
+canvasnet render bracket.scad --view front -o front.png --json
+canvasnet render bracket.scad --view top -D width=55 -o top.png --json
+
+# 4d. Draw a Vega-Lite chart; anything the library cannot draw yet is listed in the diagnostics
+canvasnet info sales.vl.json --json
+canvasnet render sales.vl.json --scale 2 -o sales.png --json
+
+# 4e. Draw a Mermaid diagram (flowchart, sequence, gantt, mindmap, packet, git graph, ...) in the dark theme
+canvasnet info flow.mmd --json
+canvasnet render flow.mmd --theme dark --scale 2 -o flow.png --json
+
+# 4f. Draw a PlantUML sequence, activity, class, object, state, use case, component, or deployment diagram
+#     (local !include files only, never the network)
+canvasnet info seq.puml --json
+canvasnet render seq.puml --scale 2 -o seq.png --json
+
+# 4g. Draw a MathML equation sharply for print (canvasnet help mathml pitfalls lists the markup that looks wrong)
+canvasnet info quadratic.mml --json
+canvasnet render quadratic.mml --scale 3 --strict -o quadratic.png --json
+```
+
+Check `ok` in each JSON document and branch on `error.code` on a failure (`usage-error`, `input-not-found`,
+`corrupt-input`, `unsupported-feature`, `page-out-of-range`, `scad-error`, `vega-lite-error`, `mermaid-error`,
+`plantuml-error`, `mathml-error`, `size-mismatch`, `threshold-failed`, and so on); read `diagnostics` even on
+success, because they list what the renderer left out (see *Error Codes* and *JSON Output*).
+
 ### Recipe: Redraw a PDF Page as an SVG
 
 1. Learn the pages and their sizes:
