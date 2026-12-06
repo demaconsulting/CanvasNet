@@ -70,7 +70,7 @@ public class VegaLiteConditionalMarksIntegrationTests
     public void CanvasNetVegaLite_SystemIntegration_ConditionalMarks_CirclesTakeTheValuesOfTheirConditions()
     {
         // Arrange: strict mode would throw for any unsupported feature; a warning would be collected
-        var document = VegaLiteDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "conditional-marks.vl.json"));
+        var document = VegaLiteDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "conditional-marks.vl.json"));
         var warnings = new List<string>();
         var options = new VegaLiteRenderOptions { ThrowOnUnsupportedFeature = true, WarningHandler = w => warnings.Add(w.Message) };
         var scene = document.BuildScene(options, Ct);
@@ -196,7 +196,7 @@ public class VegaLiteConditionalMarksIntegrationTests
     public async Task CanvasNetVegaLite_SystemIntegration_ConditionalMarks_LimitsCancellationAndDeterminismApply()
     {
         // Arrange
-        var document = VegaLiteDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "conditional-marks.vl.json"));
+        var document = VegaLiteDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "conditional-marks.vl.json"));
         var count = document.BuildScene(new VegaLiteRenderOptions(), Ct).CountItems();
         using var canceled = new CancellationTokenSource();
         await canceled.CancelAsync();

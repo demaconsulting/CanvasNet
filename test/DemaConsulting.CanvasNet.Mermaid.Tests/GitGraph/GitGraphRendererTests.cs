@@ -96,7 +96,7 @@ public sealed class GitGraphRendererTests
     public void GitGraphRenderer_Draw_ReroutedArrows_FindMermaidsLanes()
     {
         // Act
-        var scene = Layout(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gitgraph", "04-rerouting.mmd")));
+        var scene = Layout(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "gitgraph", "04-rerouting.mmd")));
         var rerouted = Items<ScenePath>(scene, "git-arrow").Where(path => path.Segments.Any(s => s.Kind == SceneSegmentKind.ArcTo && s.X1 < 15)).ToList();
 
         // Assert

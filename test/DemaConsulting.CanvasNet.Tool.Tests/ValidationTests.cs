@@ -301,7 +301,7 @@ public class ValidationTests : IClassFixture<ValidationRunFixture>
     public void Validation_Run_WithTrxResultsFile_WritesTrxFile()
     {
         // Arrange: a temporary TRX path
-        var resultsFile = Path.Combine(Path.GetTempPath(), $"canvasnet_validation_test_{Guid.NewGuid()}.trx");
+        var resultsFile = Path.Join(Path.GetTempPath(), $"canvasnet_validation_test_{Guid.NewGuid()}.trx");
 
         try
         {
@@ -332,7 +332,7 @@ public class ValidationTests : IClassFixture<ValidationRunFixture>
     public void Validation_Run_WithXmlResultsFile_WritesXmlFile()
     {
         // Arrange: a temporary XML path
-        var resultsFile = Path.Combine(Path.GetTempPath(), $"canvasnet_validation_test_{Guid.NewGuid()}.xml");
+        var resultsFile = Path.Join(Path.GetTempPath(), $"canvasnet_validation_test_{Guid.NewGuid()}.xml");
 
         try
         {
@@ -359,7 +359,7 @@ public class ValidationTests : IClassFixture<ValidationRunFixture>
     public void Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile()
     {
         // Arrange: a results path with an unsupported extension
-        var resultsFile = Path.Combine(Path.GetTempPath(), $"canvasnet_validation_test_{Guid.NewGuid()}.json");
+        var resultsFile = Path.Join(Path.GetTempPath(), $"canvasnet_validation_test_{Guid.NewGuid()}.json");
 
         try
         {
@@ -428,7 +428,7 @@ public class ValidationTests : IClassFixture<ValidationRunFixture>
         using var directory = new TempDirectory();
         var blocker = directory.Combine("blocker");
         File.WriteAllText(blocker, "a file, not a folder");
-        var resultsFile = Path.Combine(blocker, "validation.trx");
+        var resultsFile = Path.Join(blocker, "validation.trx");
         var log = directory.Combine("validation.log");
 
         // Act: run the tool's self-validation through the program

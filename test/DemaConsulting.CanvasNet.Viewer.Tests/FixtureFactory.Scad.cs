@@ -28,7 +28,7 @@ internal static partial class FixtureFactory
     /// <returns>The full path of the file.</returns>
     public static string WriteText(string directory, string name, string content)
     {
-        var path = Path.Combine(directory, name.Replace('/', Path.DirectorySeparatorChar));
+        var path = Path.Join(directory, name.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content);
         return path;

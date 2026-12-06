@@ -232,7 +232,7 @@ internal static class UpstreamVectors
     /// <returns>The JSON object.</returns>
     internal static JsonObject Load(string name)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "upstream-vectors", name);
+        var path = Path.Join(AppContext.BaseDirectory, "Fixtures", "upstream-vectors", name);
         return JsonNode.Parse(File.ReadAllText(path))!.AsObject();
     }
 }

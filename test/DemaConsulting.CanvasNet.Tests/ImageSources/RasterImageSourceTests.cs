@@ -89,7 +89,7 @@ public class RasterImageSourceTests
     public void RasterImageSource_Render_GifAndJpeg2000Fixtures_AreDecoded(string fixture, string format)
     {
         // Arrange
-        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, fixture));
+        var bytes = File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, fixture));
 
         // Act
         var result = new RasterImageSource().Render(Request("x.bin", bytes));
@@ -175,7 +175,7 @@ public class RasterImageSourceTests
         byte[] bytes;
         if (fixture.Contains('/', StringComparison.Ordinal))
         {
-            bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, fixture));
+            bytes = File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, fixture));
         }
         else
         {

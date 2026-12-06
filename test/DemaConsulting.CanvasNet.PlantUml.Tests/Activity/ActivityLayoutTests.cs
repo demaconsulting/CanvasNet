@@ -153,7 +153,7 @@ public class ActivityLayoutTests
     public void PlantUmlActivityLayout_Fixtures_FitInTheirSize()
     {
         // Arrange
-        var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "activity"), "*.puml");
+        var files = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "activity"), "*.puml");
 
         // Act
         var geometries = files.Select(f => ActivityLayout.Run((ActivityModel)PlantUmlDocument.Parse(File.ReadAllText(f)).Diagram!, ActivityTestHelpers.Context())).ToList();

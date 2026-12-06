@@ -20,7 +20,7 @@ public sealed class GanttTests
     public static TheoryData<string> Fixtures()
     {
         var data = new TheoryData<string>();
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gantt"), "*.mmd").Order(StringComparer.Ordinal))
+        foreach (var file in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "gantt"), "*.mmd").Order(StringComparer.Ordinal))
         {
             data.Add(Path.GetFileNameWithoutExtension(file));
         }
@@ -38,7 +38,7 @@ public sealed class GanttTests
     public void CanvasNetMermaid_Gantt_Fixture_ParsesAndLaysOutConsistently(string name)
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gantt", name + ".mmd"));
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "gantt", name + ".mmd"));
         var document = MermaidDocument.Parse(text);
 
         // Act

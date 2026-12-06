@@ -105,7 +105,7 @@ public class FilterPathsTests
     public void FilterPaths_LocalDataFile_RelativeAbsoluteAndRemote_ResolveLikeTheTool()
     {
         // Arrange: a folder
-        var folder = FilterPaths.Collapse(Path.Combine(Path.GetTempPath(), "spec"));
+        var folder = FilterPaths.Collapse(Path.Join(Path.GetTempPath(), "spec"));
         var expected = (string name) => FilterPaths.Join([folder, .. name.Split('/')]);
 
         // Act / Assert
@@ -125,7 +125,7 @@ public class FilterPathsTests
     public void FilterPaths_IsSameOrUnder_ComparesWholeSegments()
     {
         // Arrange: a folder
-        var folder = FilterPaths.Collapse(Path.Combine(Path.GetTempPath(), "docs"));
+        var folder = FilterPaths.Collapse(Path.Join(Path.GetTempPath(), "docs"));
 
         // Act / Assert
         Assert.True(FilterPaths.IsSameOrUnder(folder, folder + FilterPaths.Separator));
@@ -152,7 +152,7 @@ public class FilterPathsTests
         var missing = FilterPaths.LocateSource("none.mmd", folders);
 
         // Assert
-        Assert.Equal(FilterPaths.Absolute(Path.Combine("b", "my flow.mmd"), directory.Path), decoded);
+        Assert.Equal(FilterPaths.Absolute(Path.Join("b", "my flow.mmd"), directory.Path), decoded);
         Assert.Null(missing);
     }
 

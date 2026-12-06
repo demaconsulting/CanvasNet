@@ -328,7 +328,7 @@ public class CanvasNetViewerFragmentTests
     {
         // Arrange: the quadratic formula (display="block") and a copy that says display="inline"
         using var folder = new ViewerTestFolder();
-        var block = File.ReadAllText(FixtureFactory.FixturePath(Path.Combine("mathml", "quadratic.mml")));
+        var block = File.ReadAllText(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")));
         folder.WriteText("eq.mml", block);
         folder.WriteText("eq-inline.mml", block.Replace("display=\"block\"", "display=\"inline\"", StringComparison.Ordinal));
 

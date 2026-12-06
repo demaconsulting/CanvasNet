@@ -26,7 +26,7 @@ public class ErTests
     /// <summary>
     ///     Gets the folder of the ER fixtures.
     /// </summary>
-    private static string FixtureFolder => Path.Combine(AppContext.BaseDirectory, "Fixtures", "er");
+    private static string FixtureFolder => Path.Join(AppContext.BaseDirectory, "Fixtures", "er");
 
     /// <summary>
     ///     Validates that every original ER fixture parses into layout data whose edges join its nodes, whose parents are
@@ -38,7 +38,7 @@ public class ErTests
     public void Er_Parse_Fixture_GivesConsistentLayoutData(string name)
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(FixtureFolder, name));
+        var text = File.ReadAllText(Path.Join(FixtureFolder, name));
 
         // Act
         var model = ErFacts.Parse(text, name);
@@ -126,7 +126,7 @@ public class ErTests
     public void Er_Layout_Fixture_DrawsEntitiesAndRelationships(string name)
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(FixtureFolder, name));
+        var text = File.ReadAllText(Path.Join(FixtureFolder, name));
         var model = ErFacts.Parse(text, name);
 
         // Act

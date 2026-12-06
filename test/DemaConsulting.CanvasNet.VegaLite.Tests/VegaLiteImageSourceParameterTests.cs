@@ -230,11 +230,11 @@ public class VegaLiteImageSourceParameterTests
     public void FolderImageResolver_Resolve_ChartParamLink_IsUnderstoodAndOthersAreUnknown()
     {
         // Arrange
-        var directory = Path.Combine(Path.GetTempPath(), "canvasnet-vl-param-" + Guid.NewGuid().ToString("N"));
+        var directory = Path.Join(Path.GetTempPath(), "canvasnet-vl-param-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
-            File.WriteAllText(Path.Combine(directory, "chart.vl.json"), Chart(1));
+            File.WriteAllText(Path.Join(directory, "chart.vl.json"), Chart(1));
             var resolver = new FolderImageResolver(directory, [new VegaLiteImageSource()]);
 
             // Act

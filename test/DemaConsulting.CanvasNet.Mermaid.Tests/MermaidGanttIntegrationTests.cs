@@ -26,7 +26,7 @@ public class MermaidGanttIntegrationTests
     public static TheoryData<string> Fixtures()
     {
         var data = new TheoryData<string>();
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gantt"), "*.mmd").Order(StringComparer.Ordinal))
+        foreach (var file in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "gantt"), "*.mmd").Order(StringComparer.Ordinal))
         {
             data.Add(Path.GetFileNameWithoutExtension(file));
         }
@@ -44,7 +44,7 @@ public class MermaidGanttIntegrationTests
     public void CanvasNetMermaid_GanttChart_Fixture_RendersStrictly(string name)
     {
         // Arrange
-        var document = MermaidDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gantt", name + ".mmd"));
+        var document = MermaidDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "gantt", name + ".mmd"));
         var warnings = new List<MermaidDiagnostic>();
         var unsupported = new List<MermaidUnsupportedFeature>();
         var options = new MermaidRenderOptions { Now = ReferenceNow, WarningHandler = warnings.Add, UnsupportedFeatureHandler = unsupported.Add, ThrowOnUnsupportedFeature = true };
@@ -201,7 +201,7 @@ public class MermaidGanttIntegrationTests
     public void CanvasNetMermaid_GanttChart_RepeatedAndConcurrentRenders_AreIdentical()
     {
         // Arrange
-        var document = MermaidDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gantt", "06-excludes-includes.mmd"));
+        var document = MermaidDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "gantt", "06-excludes-includes.mmd"));
         var options = new MermaidRenderOptions { Now = ReferenceNow };
         using var first = document.Render(options, TestContext.Current.CancellationToken);
         using var second = document.Render(options, TestContext.Current.CancellationToken);

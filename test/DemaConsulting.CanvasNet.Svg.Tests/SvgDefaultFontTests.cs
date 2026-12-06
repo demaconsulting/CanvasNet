@@ -531,7 +531,7 @@ public class SvgDefaultFontTests
     {
         // Arrange: generic keyword, so the expectation is host-independent
         var svg = BuildSvg("font-family='serif'");
-        var path = Path.Combine(Path.GetTempPath(), $"svg-default-fonts-{Guid.NewGuid():N}.svg");
+        var path = Path.Join(Path.GetTempPath(), $"svg-default-fonts-{Guid.NewGuid():N}.svg");
         File.WriteAllText(path, svg);
         try
         {

@@ -26,8 +26,8 @@ public sealed class ValidationRunFixture : IDisposable
     /// </summary>
     public ValidationRunFixture()
     {
-        ResultsFolder = Path.Combine(Path.GetTempPath(), $"canvasnet_validation_test_{Guid.NewGuid()}");
-        ResultsFile = Path.Combine(ResultsFolder, "results", "validation.trx");
+        ResultsFolder = Path.Join(Path.GetTempPath(), $"canvasnet_validation_test_{Guid.NewGuid()}");
+        ResultsFile = Path.Join(ResultsFolder, "results", "validation.trx");
         _run = new Lazy<(int ExitCode, string StdOut)>(Run);
     }
 

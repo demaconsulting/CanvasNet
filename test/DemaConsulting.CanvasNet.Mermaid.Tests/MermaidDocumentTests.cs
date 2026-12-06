@@ -235,7 +235,7 @@ public class MermaidDocumentTests
         Assert.Throws<ArgumentException>(() => MermaidDocument.Open(" "));
         Assert.Throws<ArgumentNullException>(() => MermaidDocument.Open((Stream)null!));
         Assert.Throws<ArgumentException>(() => MermaidDocument.Open(unreadable));
-        Assert.Throws<FileNotFoundException>(() => MermaidDocument.Open(Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}.mmd")));
+        Assert.Throws<FileNotFoundException>(() => MermaidDocument.Open(Path.Join(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}.mmd")));
     }
 
     /// <summary>

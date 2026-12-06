@@ -26,7 +26,7 @@ public class SequenceTests
     /// <summary>
     ///     Gets the folder of the sequence fixtures.
     /// </summary>
-    private static string FixtureFolder => Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence");
+    private static string FixtureFolder => Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence");
 
     /// <summary>
     ///     Validates that every original sequence fixture parses into participants and messages.
@@ -37,7 +37,7 @@ public class SequenceTests
     public void Sequence_Parse_Fixture_GivesParticipantsAndMessages(string name)
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(FixtureFolder, name));
+        var text = File.ReadAllText(Path.Join(FixtureFolder, name));
 
         // Act
         var model = SequenceFacts.Parse(text, name);
@@ -141,7 +141,7 @@ public class SequenceTests
     public void Sequence_Layout_Fixture_DrawsParticipants(string name)
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(FixtureFolder, name));
+        var text = File.ReadAllText(Path.Join(FixtureFolder, name));
 
         // Act
         var scene = SceneQuery.Layout(text);

@@ -337,7 +337,7 @@ public class ScadDocumentEvaluateSafetyTests
     {
         // Arrange
         var files = new ScadVirtualFiles(("parts/box.scad", "echo(\"box\");\n"));
-        var options = new ScadOpenOptions { FileResolver = files.Resolve, BaseDirectory = Path.Combine(Path.GetTempPath(), "does-not-exist-" + Guid.NewGuid().ToString("N")) };
+        var options = new ScadOpenOptions { FileResolver = files.Resolve, BaseDirectory = Path.Join(Path.GetTempPath(), "does-not-exist-" + Guid.NewGuid().ToString("N")) };
         var document = ScadDocument.Parse("include <parts\\sub\\..\\box.scad>\n", options);
 
         // Act

@@ -13,7 +13,7 @@ internal sealed class ImageTestFolder : IDisposable
     /// </summary>
     public ImageTestFolder()
     {
-        Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "canvasnet-images-" + Guid.NewGuid().ToString("N"));
+        Path = System.IO.Path.Join(System.IO.Path.GetTempPath(), "canvasnet-images-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path);
     }
 
@@ -27,7 +27,7 @@ internal sealed class ImageTestFolder : IDisposable
     /// <returns>The full path.</returns>
     public string Combine(params string[] parts)
     {
-        return System.IO.Path.Combine([Path, .. parts]);
+        return System.IO.Path.Join([Path, .. parts]);
     }
 
     /// <summary>

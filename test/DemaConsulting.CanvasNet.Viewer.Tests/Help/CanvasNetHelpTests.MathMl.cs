@@ -76,7 +76,7 @@ public partial class CanvasNetHelpTests
     public void CanvasNetHelp_MathMlGuide_FencedEquations_RenderStrictWithoutDiagnostics()
     {
         // Arrange: the whole equations of the guide
-        var guide = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-math-ml.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var guide = File.ReadAllText(Path.Join(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-math-ml.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
         var equations = MathMlEquations(guide).ToList();
 
         // Act / Assert: there are some, the Pandoc blocks among them, and each renders strictly without a diagnostic
@@ -97,7 +97,7 @@ public partial class CanvasNetHelpTests
     public void CanvasNetHelp_MathMlGuide_RenderingExample_StatesTheMeasuredNumbers()
     {
         // Arrange: the section of Example 78 and the equation it parses (its raw string without the indentation)
-        var guide = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-math-ml.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var guide = File.ReadAllText(Path.Join(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-math-ml.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
         var start = guide.IndexOf("### Example 78", StringComparison.Ordinal);
         var end = guide.IndexOf("### Example 79", StringComparison.Ordinal);
         Assert.True(start >= 0 && end > start, "The section of Example 78 was not found in the MathML guide.");
@@ -284,7 +284,7 @@ public partial class CanvasNetHelpTests
     public void CanvasNetHelp_MathMlCards_ElementAttributeAndCodeItems_MatchUserGuide()
     {
         // Arrange: the guide
-        var guide = File.ReadAllLines(Path.Combine(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-math-ml.md"));
+        var guide = File.ReadAllLines(Path.Join(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-math-ml.md"));
         (string Card, string Heading, int MinimumRows)[] lists =
         [
             ("elements", "### Supported MathML Elements", 10),

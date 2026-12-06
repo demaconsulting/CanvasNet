@@ -56,7 +56,7 @@ public class FileReferenceResolverLinkTests
 
         // Assert: the key is the path as written, the real path is the target
         Assert.Equal("outside", Text(file));
-        Assert.Equal(Path.GetFullPath(Path.Combine(root, "escape", "x.txt")), file!.Key);
+        Assert.Equal(Path.GetFullPath(Path.Join(root, "escape", "x.txt")), file!.Key);
         Assert.True(RealPath.PathsEqual(Path.Join(FileTestSupport.Canonical(directory.Combine("outside")), "x.txt"), file.RealPath!));
     }
 
@@ -135,7 +135,7 @@ public class FileReferenceResolverLinkTests
         using var directory = new SandboxTempDirectory();
         var root = BuildLinkedTree(directory);
         var resolver = new FileReferenceResolver(
-            new FileReferenceOptions { BaseDirectory = Path.Combine(root, "alias"), FileAccess = FileAccessPolicy.NoSymlinks }, Ct);
+            new FileReferenceOptions { BaseDirectory = Path.Join(root, "alias"), FileAccess = FileAccessPolicy.NoSymlinks }, Ct);
 
         // Act
         var file = resolver.Resolve("x.txt");

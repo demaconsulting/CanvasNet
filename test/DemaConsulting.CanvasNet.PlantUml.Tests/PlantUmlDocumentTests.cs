@@ -81,12 +81,12 @@ public class PlantUmlDocumentTests
     public void PlantUmlDocument_OpenOptions_IncludeSettings()
     {
         // Arrange
-        var folder = Path.Combine(AppContext.BaseDirectory, "Fixtures", "include");
-        var text = File.ReadAllText(Path.Combine(folder, "main.puml"));
+        var folder = Path.Join(AppContext.BaseDirectory, "Fixtures", "include");
+        var text = File.ReadAllText(Path.Join(folder, "main.puml"));
 
         // Act
         var defaults = new PlantUmlOpenOptions();
-        var fromFile = PlantUmlDocument.Open(Path.Combine(folder, "main.puml"));
+        var fromFile = PlantUmlDocument.Open(Path.Join(folder, "main.puml"));
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
         var fromStream = PlantUmlDocument.Open(stream, new PlantUmlOpenOptions { BaseDirectory = folder });
 
@@ -154,7 +154,7 @@ public class PlantUmlDocumentTests
         Assert.Throws<ArgumentNullException>(() => PlantUmlDocument.Open((Stream)null!));
         Assert.Throws<ArgumentException>(() => PlantUmlDocument.Open(unreadable));
         Assert.Throws<ArgumentException>(() => new PlantUmlOpenOptions { SourceName = " " });
-        Assert.Throws<FileNotFoundException>(() => PlantUmlDocument.Open(Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}.puml")));
+        Assert.Throws<FileNotFoundException>(() => PlantUmlDocument.Open(Path.Join(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}.puml")));
     }
 
     /// <summary>

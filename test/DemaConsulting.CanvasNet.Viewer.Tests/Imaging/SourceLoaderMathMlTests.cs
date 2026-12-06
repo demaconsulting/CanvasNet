@@ -24,7 +24,7 @@ public class SourceLoaderMathMlTests
     private static string CopyQuadratic(TempDirectory directory, string name = "quadratic.mml")
     {
         var path = directory.Combine(name);
-        File.Copy(FixtureFactory.FixturePath(Path.Combine("mathml", "quadratic.mml")), path);
+        File.Copy(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")), path);
         return path;
     }
 
@@ -364,7 +364,7 @@ public class SourceLoaderMathMlTests
     {
         // Arrange: every prefix of the quadratic formula, and binary garbage
         using var directory = new TempDirectory();
-        var text = File.ReadAllText(FixtureFactory.FixturePath(Path.Combine("mathml", "quadratic.mml")));
+        var text = File.ReadAllText(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")));
         var inputs = Enumerable.Range(0, text.Length).Select(length => text[..length]).ToList();
 
         // Act / Assert: each one loads or fails with a code of the library mapping

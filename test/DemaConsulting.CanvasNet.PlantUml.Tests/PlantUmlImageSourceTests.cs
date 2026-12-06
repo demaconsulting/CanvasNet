@@ -115,9 +115,9 @@ public class PlantUmlImageSourceTests
     {
         // Arrange
         var source = new PlantUmlImageSource();
-        var folder = Path.Combine(AppContext.BaseDirectory, "Fixtures", "include");
-        var text = File.ReadAllText(Path.Combine(folder, "main.puml"));
-        var elsewhere = FileAccessPolicy.UnderRoots(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence"));
+        var folder = Path.Join(AppContext.BaseDirectory, "Fixtures", "include");
+        var text = File.ReadAllText(Path.Join(folder, "main.puml"));
+        var elsewhere = FileAccessPolicy.UnderRoots(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence"));
 
         // Act
         var result = source.Render(Request(text, directory: folder));

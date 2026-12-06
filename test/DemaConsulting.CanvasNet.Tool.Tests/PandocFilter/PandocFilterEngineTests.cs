@@ -232,9 +232,9 @@ public class PandocFilterEngineTests
         // Arrange: Ohm's law as a picture, the quadratic formula as a captioned block, and their natural widths
         using var tree = new FilterTree();
         var ohm = tree.Write("ohm.mml", "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi>V</mi><mo>=</mo><mi>I</mi><mi>R</mi></math>");
-        var quadratic = File.ReadAllText(FixtureFactory.FixturePath(Path.Combine("mathml", "quadratic.mml"))).ReplaceLineEndings("\n").TrimEnd('\n');
+        var quadratic = File.ReadAllText(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml"))).ReplaceLineEndings("\n").TrimEnd('\n');
         var ohmWidth = SourceLoader.Probe(ohm).Width;
-        var quadraticWidth = SourceLoader.Probe(FixtureFactory.FixturePath(Path.Combine("mathml", "quadratic.mml"))).Width;
+        var quadraticWidth = SourceLoader.Probe(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml"))).Width;
         var document = PandocDoc.Document(
             PandocDoc.Para(PandocDoc.Image("ohm.mml", ("id", "ohm"))),
             PandocDoc.CodeBlock("eq-q", ["mathml"], quadratic, ("caption", "The roots")));

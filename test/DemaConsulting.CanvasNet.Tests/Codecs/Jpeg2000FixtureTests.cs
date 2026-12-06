@@ -15,7 +15,7 @@ public class Jpeg2000FixtureTests
     /// <summary>
     ///     The directory containing the JPEG 2000 fixture corpus, copied to the test output
     ///     directory by the test project's <c>Jpeg2000Fixtures\**</c> content item.
-    ///     <c>Path.Join</c> is used instead of <see cref="Path.Combine(string, string)"/> to avoid
+    ///     <c>Path.Join</c> is used instead of <see cref="Path.Join(string, string)"/> to avoid
     ///     CodeQL's <c>cs/path-combine</c> rule.
     /// </summary>
     private static string AssetsPath => Path.Join(AppContext.BaseDirectory, "Jpeg2000Fixtures");

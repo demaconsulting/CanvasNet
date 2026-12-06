@@ -306,11 +306,11 @@ public class ScadImageSourceTests
     public void ScadImageSource_Render_Include_ResolvesFromDirectoryOfRequest()
     {
         // Arrange: a library next to the model
-        var folder = Path.Combine(Path.GetTempPath(), "scad-image-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Join(Path.GetTempPath(), "scad-image-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
-            File.WriteAllText(Path.Combine(folder, "lib.scad"), "module part() { cube(8, center = true); }");
+            File.WriteAllText(Path.Join(folder, "lib.scad"), "module part() { cube(8, center = true); }");
             const string model = "include <lib.scad>\npart();\n";
             var source = new ScadImageSource();
 
@@ -346,8 +346,8 @@ public class ScadImageSourceTests
         var root = Directory.CreateTempSubdirectory("scad-image-policy").FullName;
         try
         {
-            var folder = Directory.CreateDirectory(Path.Combine(root, "model")).FullName;
-            File.WriteAllText(Path.Combine(root, "lib.scad"), "module part() { cube(8, center = true); }");
+            var folder = Directory.CreateDirectory(Path.Join(root, "model")).FullName;
+            File.WriteAllText(Path.Join(root, "lib.scad"), "module part() { cube(8, center = true); }");
             const string model = "include <../lib.scad>\npart();\n";
             var source = new ScadImageSource();
             var request = Request(model, 40, 40, folder);

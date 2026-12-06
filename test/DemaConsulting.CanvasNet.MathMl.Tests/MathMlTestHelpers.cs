@@ -206,7 +206,7 @@ internal static class MathMlTestHelpers
     /// <returns>The path; the caller deletes it.</returns>
     public static string WriteTempFile(string content)
     {
-        var path = Path.Combine(Path.GetTempPath(), $"canvasnet-mathml-{Guid.NewGuid():N}.mml");
+        var path = Path.Join(Path.GetTempPath(), $"canvasnet-mathml-{Guid.NewGuid():N}.mml");
         File.WriteAllBytes(path, new UTF8Encoding(false).GetBytes(content));
         return path;
     }

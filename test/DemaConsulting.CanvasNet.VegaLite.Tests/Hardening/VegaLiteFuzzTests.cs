@@ -172,7 +172,7 @@ public class VegaLiteFuzzTests
     /// <returns>The number of cases per outcome.</returns>
     private static Dictionary<string, int> RunKind(Kind kind, int count, out List<string> failures)
     {
-        var fixtureDirectory = Path.Combine(AppContext.BaseDirectory, "Fixtures");
+        var fixtureDirectory = Path.Join(AppContext.BaseDirectory, "Fixtures");
         var fixtures = Directory.GetFiles(fixtureDirectory, "*.vl.json").OrderBy(p => p, StringComparer.Ordinal).Select(p => JsonNode.Parse(File.ReadAllText(p))!).ToList();
         var seed = Seed() + (ulong)kind;
         var dump = Environment.GetEnvironmentVariable(DumpVariable);
@@ -210,7 +210,7 @@ public class VegaLiteFuzzTests
             if (!string.IsNullOrEmpty(dump))
             {
                 Directory.CreateDirectory(dump);
-                File.WriteAllText(Path.Combine(dump, $"fuzz-{kind}-{seed}-{index}.vl.json"), text);
+                File.WriteAllText(Path.Join(dump, $"fuzz-{kind}-{seed}-{index}.vl.json"), text);
             }
         }
 
@@ -219,7 +219,7 @@ public class VegaLiteFuzzTests
         if (!string.IsNullOrEmpty(dump))
         {
             Directory.CreateDirectory(dump);
-            File.AppendAllText(Path.Combine(dump, "fuzz-summary.txt"), summary + "\n" + string.Join("\n", reasons.OrderByDescending(r => r.Value).ThenBy(r => r.Key, StringComparer.Ordinal).Take(25).Select(r => "    " + r.Value + " x " + r.Key)) + "\n");
+            File.AppendAllText(Path.Join(dump, "fuzz-summary.txt"), summary + "\n" + string.Join("\n", reasons.OrderByDescending(r => r.Value).ThenBy(r => r.Key, StringComparer.Ordinal).Take(25).Select(r => "    " + r.Value + " x " + r.Key)) + "\n");
         }
 
         return tallies;

@@ -29,7 +29,7 @@ public class FlowchartTests
     /// <summary>
     ///     Gets the folder of the flowchart fixtures.
     /// </summary>
-    private static string FixtureFolder => Path.Combine(AppContext.BaseDirectory, "Fixtures", "flowchart");
+    private static string FixtureFolder => Path.Join(AppContext.BaseDirectory, "Fixtures", "flowchart");
 
     /// <summary>
     ///     Validates the document metadata of a flowchart: type, direction, title, accessible title and counts.
@@ -223,7 +223,7 @@ public class FlowchartTests
     public void Flowchart_Open_Fixture_ParsesWithoutReports(string name)
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(FixtureFolder, name));
+        var text = File.ReadAllText(Path.Join(FixtureFolder, name));
         var document = MermaidDocument.Parse(text);
         var model = Assert.IsType<FlowchartModel>(document.Diagram);
         var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], text);

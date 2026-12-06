@@ -33,7 +33,7 @@ public class VegaLiteTimeIntegrationTests
     /// </summary>
     /// <param name="name">The file name in the <c>Fixtures</c> folder.</param>
     /// <returns>The document.</returns>
-    private static VegaLiteDocument Open(string name) => VegaLiteDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    private static VegaLiteDocument Open(string name) => VegaLiteDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", name));
 
     /// <summary>
     ///     Gets the position of the view (the data rectangle) on the canvas.
@@ -226,12 +226,12 @@ public class VegaLiteTimeIntegrationTests
     public void CanvasNetVegaLite_SystemIntegration_Time_CustomDateParseDirectiveReadsDayMonthYear()
     {
         // Arrange: the same chart without the parse directive
-        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "time-parse.vl.json");
+        var path = Path.Join(AppContext.BaseDirectory, "Fixtures", "time-parse.vl.json");
         var withoutParse = File.ReadAllText(path).Replace("\"parse\": { \"visit\": \"date:'%d/%m/%Y'\", \"tickets\": \"number\" }", "\"parse\": { \"tickets\": \"number\" }", StringComparison.Ordinal);
         Assert.NotEqual(File.ReadAllText(path), withoutParse);
         var warnings = new List<string>();
         var plain = VegaLiteDocument.Open(path);
-        var broken = VegaLiteDocument.Parse(withoutParse, new VegaLiteOpenOptions { FileResolver = name => File.OpenRead(Path.Combine(Path.GetDirectoryName(path)!, name)) });
+        var broken = VegaLiteDocument.Parse(withoutParse, new VegaLiteOpenOptions { FileResolver = name => File.OpenRead(Path.Join(Path.GetDirectoryName(path)!, name)) });
 
         // Act
         var scene = plain.BuildScene(new VegaLiteRenderOptions { ThrowOnUnsupportedFeature = true, WarningHandler = w => warnings.Add(w.Message) }, Ct);
@@ -454,8 +454,8 @@ public class VegaLiteTimeIntegrationTests
     {
         // Arrange
         var strict = new VegaLiteRenderOptions { ThrowOnUnsupportedFeature = true };
-        var binned = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "time-bars.vl.json")).Replace("\"timeUnit\": \"yearmonth\"", "\"timeUnit\": \"binnedyearmonth\"", StringComparison.Ordinal);
-        var rect = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "time-bars.vl.json")).Replace("\"mark\": \"bar\"", "\"mark\": { \"type\": \"bar\", \"timeUnitBandPosition\": 0.2 }", StringComparison.Ordinal);
+        var binned = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "time-bars.vl.json")).Replace("\"timeUnit\": \"yearmonth\"", "\"timeUnit\": \"binnedyearmonth\"", StringComparison.Ordinal);
+        var rect = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "time-bars.vl.json")).Replace("\"mark\": \"bar\"", "\"mark\": { \"type\": \"bar\", \"timeUnitBandPosition\": 0.2 }", StringComparison.Ordinal);
         Assert.Contains("binnedyearmonth", binned, StringComparison.Ordinal);
         Assert.Contains("timeUnitBandPosition", rect, StringComparison.Ordinal);
 
@@ -482,7 +482,7 @@ public class VegaLiteTimeIntegrationTests
         // Arrange: the fixture has 6 ticks; "%c" labels have 21 characters, and 22 on the 10th and 11th ("1/11/2024, 12:00:00 AM"); the labels of an axis are limited together, so a
         // limit of 200 holds all six labels, and a limit of 21 stops at the second label
         var document = Open("time-points.vl.json");
-        var longLabels = (await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "time-points.vl.json"), Ct)).Replace("\"tickCount\": 5", "\"tickCount\": 5, \"format\": \"%c\"", StringComparison.Ordinal);
+        var longLabels = (await File.ReadAllTextAsync(Path.Join(AppContext.BaseDirectory, "Fixtures", "time-points.vl.json"), Ct)).Replace("\"tickCount\": 5", "\"tickCount\": 5, \"format\": \"%c\"", StringComparison.Ordinal);
         using var canceled = new CancellationTokenSource();
         await canceled.CancelAsync();
 

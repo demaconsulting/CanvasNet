@@ -243,7 +243,7 @@ public class InputSelectionTests
         // Arrange
         using var directory = new TempDirectory();
         var diagram = directory.Combine("seq.puml");
-        File.Copy(FixtureFactory.FixturePath(Path.Combine("plantuml", "sequence.puml")), diagram);
+        File.Copy(FixtureFactory.FixturePath(Path.Join("plantuml", "sequence.puml")), diagram);
 
         // Act
         var info = SourceLoader.Probe(InputReference.Parse(diagram + "#theme=dark"));
@@ -305,7 +305,7 @@ public class InputSelectionTests
     {
         // Arrange
         using var directory = new TempDirectory();
-        File.Copy(FixtureFactory.FixturePath(Path.Combine("mermaid", "flow.mmd")), directory.Combine("flow.mmd"));
+        File.Copy(FixtureFactory.FixturePath(Path.Join("mermaid", "flow.mmd")), directory.Combine("flow.mmd"));
         FixtureFactory.WriteText(directory.Path, "part.scad", Model);
         FixtureFactory.WriteText(directory.Path, "chart.vl.json", Chart);
         FixtureFactory.WriteSource(directory.Path, "pdf");
@@ -418,7 +418,7 @@ public class InputSelectionTests
         // Arrange
         using var directory = new TempDirectory();
         var diagram = directory.Combine("flow.mmd");
-        File.Copy(FixtureFactory.FixturePath(Path.Combine("mermaid", "flow.mmd")), diagram);
+        File.Copy(FixtureFactory.FixturePath(Path.Join("mermaid", "flow.mmd")), diagram);
 
         // Act
         var info = SourceLoader.Probe(InputReference.Parse(diagram + "#theme=Dark&page=2"));

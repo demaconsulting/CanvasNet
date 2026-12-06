@@ -25,7 +25,7 @@ public class VegaLiteScaleIntegrationTests
     /// </summary>
     /// <param name="name">The file name in the <c>Fixtures</c> folder.</param>
     /// <returns>The specification text.</returns>
-    private static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    private static string Fixture(string name) => File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", name));
 
     /// <summary>
     ///     Gets the position of the view (the data rectangle) on the canvas.
@@ -57,7 +57,7 @@ public class VegaLiteScaleIntegrationTests
     {
         // Arrange: the counts 12, 95, 1200 and 8000 give the domain 12 to 8000; nice floors the log of 12 to 10 and ceils the log of 8000 to
         // 10000, so the three decades have 100 pixels each and a bar of v reaches y = 300 - 100 * (log10(v) - 1)
-        var document = VegaLiteDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "log-scales.vl.json"));
+        var document = VegaLiteDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "log-scales.vl.json"));
         var scene = document.BuildScene(new VegaLiteRenderOptions(), Ct);
         var view = ViewOf(scene);
         var bars = scene.FindAll("mark-bar").Select(e => (SceneRect)e.Item).ToList();

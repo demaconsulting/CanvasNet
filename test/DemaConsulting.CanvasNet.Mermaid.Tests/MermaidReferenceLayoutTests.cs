@@ -76,7 +76,7 @@ public class MermaidReferenceLayoutTests
     public void CanvasNetMermaid_Flowchart_ReferenceGoldens_CoverEveryFixture()
     {
         // Arrange
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "flowchart"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "flowchart"), "*.mmd")
             .Select(Path.GetFileNameWithoutExtension)
             .Except(Excluded)
             .Order(StringComparer.Ordinal);
@@ -97,8 +97,8 @@ public class MermaidReferenceLayoutTests
     public void CanvasNetMermaid_Flowchart_ReferenceLayout_MatchesMermaid(string name)
     {
         // Arrange
-        var golden = JsonNode.Parse(File.ReadAllText(Path.Combine(ReferenceFolder, name + ".layout.json")))!.AsObject();
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "flowchart", (string)golden["source"]!));
+        var golden = JsonNode.Parse(File.ReadAllText(Path.Join(ReferenceFolder, name + ".layout.json")))!.AsObject();
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "flowchart", (string)golden["source"]!));
         var tolerance = LooserTolerances.GetValueOrDefault(name, DefaultTolerance);
 
         // Act
@@ -135,7 +135,7 @@ public class MermaidReferenceLayoutTests
     public void CanvasNetMermaid_ClassDiagram_ReferenceGoldens_CoverEveryFixture()
     {
         // Arrange
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "class"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "class"), "*.mmd")
             .Select(Path.GetFileNameWithoutExtension)
             .Order(StringComparer.Ordinal);
 
@@ -157,8 +157,8 @@ public class MermaidReferenceLayoutTests
     public void CanvasNetMermaid_ClassDiagram_ReferenceLayout_MatchesMermaid(string name)
     {
         // Arrange
-        var golden = JsonNode.Parse(File.ReadAllText(Path.Combine(ClassReferenceFolder, name + ".layout.json")))!.AsObject();
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "class", (string)golden["source"]!));
+        var golden = JsonNode.Parse(File.ReadAllText(Path.Join(ClassReferenceFolder, name + ".layout.json")))!.AsObject();
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "class", (string)golden["source"]!));
         var tolerance = ClassLooserTolerances.GetValueOrDefault(name, DefaultTolerance);
 
         // Act
@@ -196,7 +196,7 @@ public class MermaidReferenceLayoutTests
     public void CanvasNetMermaid_StateDiagram_ReferenceGoldens_CoverEveryFixture()
     {
         // Arrange
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "state"), "*.mmd")
             .Select(Path.GetFileNameWithoutExtension)
             .Order(StringComparer.Ordinal);
 
@@ -218,8 +218,8 @@ public class MermaidReferenceLayoutTests
     public void CanvasNetMermaid_StateDiagram_ReferenceLayout_MatchesMermaid(string name)
     {
         // Arrange
-        var golden = JsonNode.Parse(File.ReadAllText(Path.Combine(StateReferenceFolder, name + ".layout.json")))!.AsObject();
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state", (string)golden["source"]!));
+        var golden = JsonNode.Parse(File.ReadAllText(Path.Join(StateReferenceFolder, name + ".layout.json")))!.AsObject();
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "state", (string)golden["source"]!));
         var tolerance = DefaultTolerance;
 
         // Act
@@ -258,7 +258,7 @@ public class MermaidReferenceLayoutTests
     public void CanvasNetMermaid_ErDiagram_ReferenceGoldens_CoverEveryFixture()
     {
         // Arrange
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "er"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "er"), "*.mmd")
             .Select(Path.GetFileNameWithoutExtension)
             .Order(StringComparer.Ordinal);
 
@@ -280,8 +280,8 @@ public class MermaidReferenceLayoutTests
     public void CanvasNetMermaid_ErDiagram_ReferenceLayout_MatchesMermaid(string name)
     {
         // Arrange
-        var golden = JsonNode.Parse(File.ReadAllText(Path.Combine(ErReferenceFolder, name + ".layout.json")))!.AsObject();
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "er", (string)golden["source"]!));
+        var golden = JsonNode.Parse(File.ReadAllText(Path.Join(ErReferenceFolder, name + ".layout.json")))!.AsObject();
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "er", (string)golden["source"]!));
         var tolerance = DefaultTolerance;
 
         // Act
@@ -299,16 +299,16 @@ public class MermaidReferenceLayoutTests
     }
 
     /// <summary>Gets the folder of the goldens.</summary>
-    private static string ReferenceFolder => Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference");
+    private static string ReferenceFolder => Path.Join(AppContext.BaseDirectory, "Fixtures", "reference");
 
     /// <summary>Gets the folder of the class diagram goldens.</summary>
-    private static string ClassReferenceFolder => Path.Combine(ReferenceFolder, "class");
+    private static string ClassReferenceFolder => Path.Join(ReferenceFolder, "class");
 
     /// <summary>Gets the folder of the state diagram goldens.</summary>
-    private static string StateReferenceFolder => Path.Combine(ReferenceFolder, "state");
+    private static string StateReferenceFolder => Path.Join(ReferenceFolder, "state");
 
     /// <summary>Gets the folder of the entity relationship diagram goldens.</summary>
-    private static string ErReferenceFolder => Path.Combine(ReferenceFolder, "er");
+    private static string ErReferenceFolder => Path.Join(ReferenceFolder, "er");
 
     /// <summary>
     ///     Gets the names of the goldens in order.

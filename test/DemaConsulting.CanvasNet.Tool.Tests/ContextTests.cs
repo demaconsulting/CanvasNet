@@ -431,7 +431,7 @@ public class ContextTests
         using var directory = new TempDirectory();
         var blocker = directory.Combine("blocker");
         File.WriteAllText(blocker, "a file, not a folder");
-        var logFile = Path.Combine(blocker, "x.log");
+        var logFile = Path.Join(blocker, "x.log");
 
         // Act / Assert: the failure is reported as an expected operation failure that names the file
         var exception = Assert.Throws<InvalidOperationException>(() => Context.Create(["--log", logFile]));

@@ -50,7 +50,7 @@ public sealed partial class MermaidGitGraphReferenceLayoutTests
     public void CanvasNetMermaid_GitGraph_ReferenceGoldens_CoverEveryFixture()
     {
         // Arrange
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gitgraph"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "gitgraph"), "*.mmd")
             .Select(Path.GetFileNameWithoutExtension)
             .Order(StringComparer.Ordinal);
 
@@ -71,8 +71,8 @@ public sealed partial class MermaidGitGraphReferenceLayoutTests
     public void CanvasNetMermaid_GitGraphReferenceLayout_MatchesMermaid(string name)
     {
         // Arrange
-        var golden = JsonNode.Parse(File.ReadAllText(Path.Combine(ReferenceFolder, name + ".layout.json")))!.AsObject();
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gitgraph", (string)golden["source"]!));
+        var golden = JsonNode.Parse(File.ReadAllText(Path.Join(ReferenceFolder, name + ".layout.json")))!.AsObject();
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "gitgraph", (string)golden["source"]!));
 
         // Act
         var scene = SceneQuery.Layout(text);
@@ -89,7 +89,7 @@ public sealed partial class MermaidGitGraphReferenceLayoutTests
     }
 
     /// <summary>Gets the folder of the git graph goldens.</summary>
-    private static string ReferenceFolder => Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", "gitgraph");
+    private static string ReferenceFolder => Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", "gitgraph");
 
     /// <summary>
     ///     Gets the names of the goldens in order.

@@ -478,7 +478,7 @@ public class ColorSchemesTests
     {
         // Arrange: the notice files copied next to the test assembly
         var strict = new System.Text.UTF8Encoding(false, true);
-        string Read(string name) => strict.GetString(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Notices", name)));
+        string Read(string name) => strict.GetString(File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, "Notices", name)));
 
         // Assert: ColorBrewer (Apache-2.0 notice), the Apache License text, Turbo, cividis and the d3 and Vega licenses
         var brewer = Read("LICENSE-colorbrewer.txt");

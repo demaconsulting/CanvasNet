@@ -184,11 +184,11 @@ public class ScadImageSourceDefineTests
     public void FolderImageResolver_Resolve_ScadDefineLink_IsUnderstoodAndOthersAreUnknown()
     {
         // Arrange
-        var directory = Path.Combine(Path.GetTempPath(), "canvasnet-scad-def-" + Guid.NewGuid().ToString("N"));
+        var directory = Path.Join(Path.GetTempPath(), "canvasnet-scad-def-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
-            File.WriteAllText(Path.Combine(directory, "part.scad"), Box);
+            File.WriteAllText(Path.Join(directory, "part.scad"), Box);
             var resolver = new FolderImageResolver(directory, [new ScadImageSource()]);
 
             // Act

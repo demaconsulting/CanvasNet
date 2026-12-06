@@ -29,10 +29,10 @@ public class MathMlReferenceLayoutTests
     private const double FirefoxTolerance = 1 + (1.0 / 60);
 
     /// <summary>The folder of the fixtures and goldens.</summary>
-    private static readonly string Folder = Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference");
+    private static readonly string Folder = Path.Join(AppContext.BaseDirectory, "Fixtures", "reference");
 
     /// <summary>The folder of the Firefox fixtures and goldens.</summary>
-    private static readonly string FirefoxFolder = Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference-firefox");
+    private static readonly string FirefoxFolder = Path.Join(AppContext.BaseDirectory, "Fixtures", "reference-firefox");
 
     /// <summary>The elements whose boxes the Firefox comparison checks (the table structure and the fixed-size contents).</summary>
     private static readonly HashSet<string> FirefoxTags = new(StringComparer.Ordinal) { "mtable", "mtr", "mtd", "mspace" };
@@ -111,8 +111,8 @@ public class MathMlReferenceLayoutTests
     public void CanvasNetMathMl_ReferenceLayout_MatchesChrome(string fixture)
     {
         // Arrange
-        var document = MathMlDocument.Open(Path.Combine(Folder, fixture + ".mml"));
-        using var golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(Folder, fixture + ".layout.json")));
+        var document = MathMlDocument.Open(Path.Join(Folder, fixture + ".mml"));
+        using var golden = JsonDocument.Parse(File.ReadAllText(Path.Join(Folder, fixture + ".layout.json")));
         var fontSize = golden.RootElement.GetProperty("fontSize").GetDouble();
 
         // Act
@@ -162,8 +162,8 @@ public class MathMlReferenceLayoutTests
     public void CanvasNetMathMl_ReferenceLayout_MatchesFirefox(string fixture)
     {
         // Arrange
-        var document = MathMlDocument.Open(Path.Combine(FirefoxFolder, fixture + ".mml"));
-        using var golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(FirefoxFolder, fixture + ".layout.json")));
+        var document = MathMlDocument.Open(Path.Join(FirefoxFolder, fixture + ".mml"));
+        using var golden = JsonDocument.Parse(File.ReadAllText(Path.Join(FirefoxFolder, fixture + ".layout.json")));
         var fontSize = golden.RootElement.GetProperty("fontSize").GetDouble();
         var elements = golden.RootElement.GetProperty("elements").EnumerateArray()
             .Select(element => (

@@ -214,23 +214,23 @@ public class MermaidSystemIntegrationTests
     public void CanvasNetMermaid_ThirdPartyNotices_ShipWithPackage()
     {
         // Arrange
-        var folder = Path.Combine(AppContext.BaseDirectory, "Notices");
+        var folder = Path.Join(AppContext.BaseDirectory, "Notices");
 
         // Act
-        var mermaid = File.ReadAllText(Path.Combine(folder, "LICENSE-mermaid.txt"));
-        var yaml = File.ReadAllText(Path.Combine(folder, "LICENSE-js-yaml.txt"));
-        var khroma = File.ReadAllText(Path.Combine(folder, "LICENSE-khroma.txt"));
-        var dagre = File.ReadAllText(Path.Combine(folder, "LICENSE-dagre.txt"));
-        var lodash = File.ReadAllText(Path.Combine(folder, "LICENSE-lodash.txt"));
-        var marked = File.ReadAllText(Path.Combine(folder, "LICENSE-marked.txt"));
-        var d3 = File.ReadAllText(Path.Combine(folder, "LICENSE-d3.txt"));
-        var sanitizeUrl = File.ReadAllText(Path.Combine(folder, "LICENSE-sanitize-url.txt"));
-        var mermaidParser = File.ReadAllText(Path.Combine(folder, "LICENSE-mermaid-parser.txt"));
-        var langium = File.ReadAllText(Path.Combine(folder, "LICENSE-langium.txt"));
-        var dayjs = File.ReadAllText(Path.Combine(folder, "LICENSE-dayjs.txt"));
-        var coseBase = File.ReadAllText(Path.Combine(folder, "LICENSE-cose-base.txt"));
-        var cytoscape = File.ReadAllText(Path.Combine(folder, "LICENSE-cytoscape.txt"));
-        var provenance = File.ReadAllText(Path.Combine(folder, "third-party-provenance.txt"));
+        var mermaid = File.ReadAllText(Path.Join(folder, "LICENSE-mermaid.txt"));
+        var yaml = File.ReadAllText(Path.Join(folder, "LICENSE-js-yaml.txt"));
+        var khroma = File.ReadAllText(Path.Join(folder, "LICENSE-khroma.txt"));
+        var dagre = File.ReadAllText(Path.Join(folder, "LICENSE-dagre.txt"));
+        var lodash = File.ReadAllText(Path.Join(folder, "LICENSE-lodash.txt"));
+        var marked = File.ReadAllText(Path.Join(folder, "LICENSE-marked.txt"));
+        var d3 = File.ReadAllText(Path.Join(folder, "LICENSE-d3.txt"));
+        var sanitizeUrl = File.ReadAllText(Path.Join(folder, "LICENSE-sanitize-url.txt"));
+        var mermaidParser = File.ReadAllText(Path.Join(folder, "LICENSE-mermaid-parser.txt"));
+        var langium = File.ReadAllText(Path.Join(folder, "LICENSE-langium.txt"));
+        var dayjs = File.ReadAllText(Path.Join(folder, "LICENSE-dayjs.txt"));
+        var coseBase = File.ReadAllText(Path.Join(folder, "LICENSE-cose-base.txt"));
+        var cytoscape = File.ReadAllText(Path.Join(folder, "LICENSE-cytoscape.txt"));
+        var provenance = File.ReadAllText(Path.Join(folder, "third-party-provenance.txt"));
 
         // Assert
         Assert.Contains("Copyright (c) 2014 - 2022 Knut Sveidqvist", mermaid, StringComparison.Ordinal);

@@ -16,7 +16,7 @@ public sealed class PieTests
     public static TheoryData<string> Fixtures()
     {
         var data = new TheoryData<string>();
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "pie"), "*.mmd").Order(StringComparer.Ordinal))
+        foreach (var file in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "pie"), "*.mmd").Order(StringComparer.Ordinal))
         {
             data.Add(Path.GetFileNameWithoutExtension(file));
         }
@@ -34,7 +34,7 @@ public sealed class PieTests
     public void CanvasNetMermaid_Pie_Fixture_ParsesAndLaysOutConsistently(string name)
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "pie", name + ".mmd"));
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "pie", name + ".mmd"));
         var document = MermaidDocument.Parse(text);
 
         // Act

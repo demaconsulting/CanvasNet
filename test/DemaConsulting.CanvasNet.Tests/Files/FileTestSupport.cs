@@ -207,11 +207,11 @@ internal static class FileTestSupport
     /// <returns><see langword="true"/> when the folder ignores letter case.</returns>
     public static bool IsCaseInsensitive(string folder)
     {
-        var probe = Path.Combine(folder, "case-probe");
+        var probe = Path.Join(folder, "case-probe");
         File.WriteAllText(probe, "probe");
         try
         {
-            return File.Exists(Path.Combine(folder, "CASE-PROBE"));
+            return File.Exists(Path.Join(folder, "CASE-PROBE"));
         }
         finally
         {

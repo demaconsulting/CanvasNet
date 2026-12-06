@@ -49,14 +49,14 @@ internal static class ScadFixtureHelpers
     /// <summary>
     ///     Gets the directory that holds the fixtures in the test output folder.
     /// </summary>
-    public static string Directory => Path.Combine(AppContext.BaseDirectory, "ScadFixtures");
+    public static string Directory => Path.Join(AppContext.BaseDirectory, "ScadFixtures");
 
     /// <summary>
     ///     Gets the full path of a fixture.
     /// </summary>
     /// <param name="name">The fixture file name.</param>
     /// <returns>The full path.</returns>
-    public static string PathOf(string name) => Path.Combine(Directory, name);
+    public static string PathOf(string name) => Path.Join(Directory, name);
 
     /// <summary>
     ///     Reads a fixture as text.

@@ -166,7 +166,7 @@ public class ScadSystemIntegrationTests
         // Arrange: a resolver that fails the test if called and a base directory that does not exist
         var options = new ScadOpenOptions
         {
-            BaseDirectory = Path.Combine(Path.GetTempPath(), "scad-missing-" + Guid.NewGuid().ToString("N")),
+            BaseDirectory = Path.Join(Path.GetTempPath(), "scad-missing-" + Guid.NewGuid().ToString("N")),
             LibraryPaths = ["no-such-library"],
             FileResolver = name => throw new InvalidOperationException($"Unexpected resolution of '{name}'."),
         };
@@ -397,16 +397,16 @@ public class ScadSystemIntegrationTests
         var root = Directory.CreateTempSubdirectory("scad-file-access").FullName;
         try
         {
-            var model = Directory.CreateDirectory(Path.Combine(root, "model")).FullName;
-            var library = Directory.CreateDirectory(Path.Combine(root, "library")).FullName;
-            File.WriteAllText(Path.Combine(library, "part.scad"), "echo(\"part\");\n");
-            var parent = Path.Combine(model, "parent.scad");
-            var absolute = Path.Combine(model, "absolute.scad");
-            var linked = Path.Combine(model, "linked.scad");
+            var model = Directory.CreateDirectory(Path.Join(root, "model")).FullName;
+            var library = Directory.CreateDirectory(Path.Join(root, "library")).FullName;
+            File.WriteAllText(Path.Join(library, "part.scad"), "echo(\"part\");\n");
+            var parent = Path.Join(model, "parent.scad");
+            var absolute = Path.Join(model, "absolute.scad");
+            var linked = Path.Join(model, "linked.scad");
             File.WriteAllText(parent, "include <../library/part.scad>\n");
-            File.WriteAllText(absolute, $"include <{Path.Combine(library, "part.scad")}>\n");
+            File.WriteAllText(absolute, $"include <{Path.Join(library, "part.scad")}>\n");
             File.WriteAllText(linked, "include <lnk/part.scad>\n");
-            var hasLink = Evaluation.ScadResolverTestSupport.TryCreateDirectoryLink(Path.Combine(model, "lnk"), library, out var reason);
+            var hasLink = Evaluation.ScadResolverTestSupport.TryCreateDirectoryLink(Path.Join(model, "lnk"), library, out var reason);
             var confined = new ScadOpenOptions { FileAccess = Files.FileAccessPolicy.UnderRoots(model) };
             var noLinks = new ScadOpenOptions { FileAccess = Files.FileAccessPolicy.NoSymlinks };
             var token = TestContext.Current.CancellationToken;
@@ -434,7 +434,7 @@ public class ScadSystemIntegrationTests
         }
         finally
         {
-            var link = Path.Combine(root, "model", "lnk");
+            var link = Path.Join(root, "model", "lnk");
             if (Directory.Exists(link) && OperatingSystem.IsWindows())
             {
                 Directory.Delete(link);

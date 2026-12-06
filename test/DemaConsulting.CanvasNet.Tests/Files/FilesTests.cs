@@ -409,8 +409,8 @@ public partial class FilesTests
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            var candidate = Path.Combine(directory.FullName, "src");
-            if (File.Exists(Path.Combine(directory.FullName, "CanvasNet.slnx")) && Directory.Exists(candidate))
+            var candidate = Path.Join(directory.FullName, "src");
+            if (File.Exists(Path.Join(directory.FullName, "CanvasNet.slnx")) && Directory.Exists(candidate))
             {
                 return candidate;
             }

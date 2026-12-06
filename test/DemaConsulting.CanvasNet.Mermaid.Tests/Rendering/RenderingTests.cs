@@ -142,7 +142,7 @@ public sealed class RenderingTests
     public void Rendering_ClassDiagram_RelationsWithCardinalities_MatchMermaid()
     {
         // Act
-        var scene = SceneQuery.Layout(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "class", "08-cardinality-labels.mmd")));
+        var scene = SceneQuery.Layout(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "class", "08-cardinality-labels.mmd")));
 
         // Assert
         AssertBox(new SceneRect(0, 0, 429.629, 416), scene.ViewBox);
@@ -167,7 +167,7 @@ public sealed class RenderingTests
     public void Rendering_StateDiagram_CompositeWithRegions_MatchesMermaid()
     {
         // Act
-        var scene = SceneQuery.Layout(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state", "07-concurrency.mmd")));
+        var scene = SceneQuery.Layout(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "state", "07-concurrency.mmd")));
 
         // Assert
         AssertBox(new SceneRect(0, 0, 673.648, 637), scene.ViewBox);
@@ -192,7 +192,7 @@ public sealed class RenderingTests
     public void Rendering_ErDiagram_EntityTablesAndMarkers_MatchMermaid()
     {
         // Act
-        var scene = SceneQuery.Layout(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "er", "06-keys-comments.mmd")));
+        var scene = SceneQuery.Layout(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "er", "06-keys-comments.mmd")));
 
         // Assert
         AssertBox(new SceneRect(0, 0, 879.313, 587.25), scene.ViewBox);
@@ -284,7 +284,7 @@ public sealed class RenderingTests
     public void Rendering_Mindmap_Shapes_MatchMermaid()
     {
         // Act
-        var scene = SceneQuery.Layout(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "mindmap", "03-root-shapes.mmd")));
+        var scene = SceneQuery.Layout(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "mindmap", "03-root-shapes.mmd")));
 
         // Assert
         AssertBox(new SceneRect(5, 5, 656.514, 378.522), scene.ViewBox);
@@ -326,7 +326,7 @@ public sealed class RenderingTests
     /// <param name="name">The fixture name without extension.</param>
     /// <returns>The text.</returns>
     private static string Fixture(string name) =>
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "flowchart", name + ".mmd"));
+        File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "flowchart", name + ".mmd"));
 
     /// <summary>
     ///     Asserts a box to the 3 decimals Mermaid's SVG reports.

@@ -144,16 +144,16 @@ public class JpegCodecExifTests
     public void JpegCodec_ReadExifOrientation_Path_ReadsFile()
     {
         // Arrange: a JPEG file with an orientation, in a folder that is removed afterwards
-        var directory = Path.Combine(Path.GetTempPath(), "canvasnet-exif-" + Guid.NewGuid().ToString("N"));
+        var directory = Path.Join(Path.GetTempPath(), "canvasnet-exif-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
-            var path = Path.Combine(directory, "exif.jpg");
+            var path = Path.Join(directory, "exif.jpg");
             File.WriteAllBytes(path, ImageFixtures.InsertExifOrientation(CreatePlainJpeg(), 8, true));
 
             // Act / Assert: the orientation is read; a missing file is an I/O failure
             Assert.Equal(8, JpegCodec.ReadExifOrientation(path));
-            Assert.Throws<FileNotFoundException>(() => JpegCodec.ReadExifOrientation(Path.Combine(directory, "missing.jpg")));
+            Assert.Throws<FileNotFoundException>(() => JpegCodec.ReadExifOrientation(Path.Join(directory, "missing.jpg")));
         }
         finally
         {

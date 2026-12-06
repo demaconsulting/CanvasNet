@@ -21,7 +21,7 @@ public class VegaLiteLegendIntegrationTests
     /// </summary>
     /// <param name="name">The file name in the <c>Fixtures</c> folder.</param>
     /// <returns>The specification text.</returns>
-    private static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    private static string Fixture(string name) => File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", name));
 
     /// <summary>
     ///     Builds the scene of a specification.

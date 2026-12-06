@@ -61,7 +61,7 @@ public class RenderCommandFileAccessTests
         var current = Path.GetPathRoot(full)!;
         foreach (var part in full[current.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
         {
-            current = Path.Combine(current, part);
+            current = Path.Join(current, part);
             if (Directory.Exists(current) && new DirectoryInfo(current).ResolveLinkTarget(returnFinalTarget: true) is { } target)
             {
                 current = target.FullName;
@@ -255,7 +255,7 @@ public class RenderCommandFileAccessTests
         FixtureFactory.WriteText(directory.Path, "frag/part.scad", "cube(1);\n");
         var inputs = new[]
         {
-            Path.Combine(work, "sub", "a.svg"),
+            Path.Join(work, "sub", "a.svg"),
             "relative.svg",
             directory.Combine("other", "b.svg"),
             directory.Combine("other", "c.svg"),
@@ -288,7 +288,7 @@ public class RenderCommandFileAccessTests
 
         // Assert
         Assert.Equal("roots", policy.Name);
-        Assert.True(Allows(policy, work, Path.Combine(work, "x.png")));
+        Assert.True(Allows(policy, work, Path.Join(work, "x.png")));
         Assert.True(Allows(policy, work, directory.Combine("site", "y.png")));
         Assert.False(Allows(policy, work, directory.Combine("z.png")));
     }
@@ -404,7 +404,7 @@ public class RenderCommandFileAccessTests
         var variant = directory.Combine("WORK");
 
         // Act
-        var roots = RenderCommand.DefaultRoots([Path.Combine(variant, "a.svg")], work);
+        var roots = RenderCommand.DefaultRoots([Path.Join(variant, "a.svg")], work);
 
         // Assert
         Assert.Equal([work, variant], roots);

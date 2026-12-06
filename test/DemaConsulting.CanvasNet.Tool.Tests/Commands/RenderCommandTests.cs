@@ -471,7 +471,7 @@ public class RenderCommandTests
         // Arrange: a PNG and an output in a directory that does not exist
         using var directory = new TempDirectory();
         var input = FixtureFactory.WriteSource(directory.Path, "png");
-        var output = Path.Combine(directory.Path, "new", "folder", "out.png");
+        var output = Path.Join(directory.Path, "new", "folder", "out.png");
 
         // Act
         Run(false, input, "-o", output);

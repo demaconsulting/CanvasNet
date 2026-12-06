@@ -30,7 +30,7 @@ public class SourceLoaderPlantUmlTests
     private static string CopyFixture(TempDirectory directory, string name)
     {
         var path = directory.Combine(name);
-        File.Copy(FixtureFactory.FixturePath(Path.Combine("plantuml", name)), path);
+        File.Copy(FixtureFactory.FixturePath(Path.Join("plantuml", name)), path);
         return path;
     }
 
@@ -351,7 +351,7 @@ public class SourceLoaderPlantUmlTests
         // Arrange: a diagram whose participants come from a file in a subfolder, and one that includes a file next to its folder
         using var directory = new TempDirectory();
         Directory.CreateDirectory(directory.Combine("parts"));
-        File.Copy(FixtureFactory.FixturePath(Path.Combine("plantuml", "parts", "people.iuml")), directory.Combine("parts", "people.iuml"));
+        File.Copy(FixtureFactory.FixturePath(Path.Join("plantuml", "parts", "people.iuml")), directory.Combine("parts", "people.iuml"));
         var path = CopyFixture(directory, "included.puml");
         FixtureFactory.WriteText(directory.Path, "outside.iuml", "participant Carol\n");
         var confined = FixtureFactory.WriteText(directory.Path, "site/main.puml", "@startuml\n!include ../outside.iuml\nCarol -> Carol: hi\n@enduml\n");
@@ -433,7 +433,7 @@ public class SourceLoaderPlantUmlTests
     {
         // Arrange: every prefix of a small diagram, and binary garbage
         using var directory = new TempDirectory();
-        var text = File.ReadAllText(FixtureFactory.FixturePath(Path.Combine("plantuml", "activity.plantuml")));
+        var text = File.ReadAllText(FixtureFactory.FixturePath(Path.Join("plantuml", "activity.plantuml")));
         var inputs = Enumerable.Range(0, text.Length).Select(length => text[..length]).ToList();
 
         // Act / Assert: each one loads or fails with a code of the library mapping

@@ -282,7 +282,7 @@ public class SourceLoaderInputTests
     {
         // Arrange
         using var directory = new TempDirectory();
-        var path = Path.Combine(directory.Path, "a.bin");
+        var path = Path.Join(directory.Path, "a.bin");
         File.WriteAllBytes(path, [1, 2, 3]);
 
         // Act
@@ -313,7 +313,7 @@ public class SourceLoaderInputTests
     {
         // Arrange
         using var directory = new TempDirectory();
-        var path = Path.Combine(directory.Path, "a.png");
+        var path = Path.Join(directory.Path, "a.png");
         FixtureFactory.WriteDeclaredPng(path, 4, 4);
         var info = SourceLoader.Probe(path);
 

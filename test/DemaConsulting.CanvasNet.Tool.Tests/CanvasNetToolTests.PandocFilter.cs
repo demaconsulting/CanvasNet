@@ -23,7 +23,7 @@ public partial class CanvasNetToolTests
         using var directory = new TempDirectory();
         var guide = directory.Combine("docs", "guide");
         Directory.CreateDirectory(guide);
-        File.Copy(FixtureFactory.FixturePath("mermaid/flow.mmd"), Path.Combine(guide, "flow.mmd"));
+        File.Copy(FixtureFactory.FixturePath("mermaid/flow.mmd"), Path.Join(guide, "flow.mmd"));
         var document = PandocDoc.Document(
             PandocDoc.Para(PandocDoc.Image("flow.mmd"), PandocDoc.Image("logo.png"), """{"t":"Str","c":"Grüße"}"""),
             PandocDoc.CodeBlock("fig-order", ["mermaid"], "flowchart LR\n  O[Order] --> P[Pay]", ("caption", "The order")));

@@ -59,7 +59,7 @@ internal static class ActivityTestHelpers
     /// <param name="name">The name without extension.</param>
     /// <returns>The text.</returns>
     public static string Fixture(string name) =>
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "activity", name + ".puml"));
+        File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "activity", name + ".puml"));
 
     /// <summary>
     ///     Gets the shapes of a geometry with a role.

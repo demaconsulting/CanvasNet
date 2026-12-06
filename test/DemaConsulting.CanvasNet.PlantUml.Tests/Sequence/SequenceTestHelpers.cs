@@ -68,7 +68,7 @@ internal static class SequenceTestHelpers
     /// <param name="name">The name without extension.</param>
     /// <returns>The text.</returns>
     public static string Fixture(string name) =>
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence", name + ".puml"));
+        File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence", name + ".puml"));
 
     /// <summary>
     ///     Gets the bounds of the paths of a scene with a role (and an id).

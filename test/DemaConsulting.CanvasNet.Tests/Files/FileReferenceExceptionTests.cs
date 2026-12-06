@@ -18,7 +18,7 @@ public class FileReferenceExceptionTests
     public void FileReferenceException_Constructor_EveryKind_KeepsFactsAndHidesHostPath(FileReferenceFailureKind kind)
     {
         // Arrange: a path-text failure carries a rule; every other failure carries a reason that names a host path
-        var host = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "secret-host-folder"));
+        var host = Path.GetFullPath(Path.Join(Path.GetTempPath(), "secret-host-folder"));
         var textKind = kind is FileReferenceFailureKind.EmptyPath or FileReferenceFailureKind.ControlCharacter
             or FileReferenceFailureKind.InvalidPath or FileReferenceFailureKind.NetworkPath;
         var reason = textKind ? "network paths are not permitted" : "its real path " + host + " is outside";
@@ -27,8 +27,8 @@ public class FileReferenceExceptionTests
         // Act
         var ex = new FileReferenceException(kind, "../images/logo.png", reason, cause)
         {
-            RequestedPath = Path.Combine(host, "logo.png"),
-            RealPath = Path.Combine(host, "real.png"),
+            RequestedPath = Path.Join(host, "logo.png"),
+            RealPath = Path.Join(host, "real.png"),
             PolicyName = "roots",
             Hint = "a hint",
         };
@@ -37,8 +37,8 @@ public class FileReferenceExceptionTests
         Assert.Equal(kind, ex.Kind);
         Assert.Equal("../images/logo.png", ex.Reference);
         Assert.Equal(reason, ex.Reason);
-        Assert.Equal(Path.Combine(host, "logo.png"), ex.RequestedPath);
-        Assert.Equal(Path.Combine(host, "real.png"), ex.RealPath);
+        Assert.Equal(Path.Join(host, "logo.png"), ex.RequestedPath);
+        Assert.Equal(Path.Join(host, "real.png"), ex.RealPath);
         Assert.Equal("roots", ex.PolicyName);
         Assert.Equal("a hint", ex.Hint);
         Assert.Same(cause, ex.InnerException);

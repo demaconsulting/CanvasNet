@@ -1287,7 +1287,7 @@ public class FileReferenceResolverTests
         var baseDirectory = Path.GetFullPath(directory.Combine("base-folder"));
         Directory.CreateDirectory(baseDirectory);
         var reference = Path.GetFullPath(file).Replace('\\', '/');
-        var real = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "real-secret-location", "x.txt"));
+        var real = Path.GetFullPath(Path.Join(Path.GetTempPath(), "real-secret-location", "x.txt"));
         var resolver = Create(
             new FileReferenceOptions { BaseDirectory = baseDirectory, FileAccess = FileAccessPolicy.UnderRoots(directory.Path) },
             new FileOpenHooks { RealPathOf = _ => real });

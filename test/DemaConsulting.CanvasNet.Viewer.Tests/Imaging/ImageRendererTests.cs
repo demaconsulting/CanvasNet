@@ -105,7 +105,7 @@ public class ImageRendererTests
         // Assert: source-1.png and source-2.png in the folder, one per page
         Assert.Equal([1, 2], result.Pages.Select(p => p.Page));
         Assert.Equal(
-            [Path.Combine(directory.Combine("pages"), "source-1.png"), Path.Combine(directory.Combine("pages"), "source-2.png")],
+            [Path.Join(directory.Combine("pages"), "source-1.png"), Path.Join(directory.Combine("pages"), "source-2.png")],
             result.Pages.Select(p => p.Result.Path));
         Assert.All(result.Pages, p => Assert.True(File.Exists(p.Result.Path)));
     }

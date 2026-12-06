@@ -16,7 +16,7 @@ public class PandocFilterShimTests
     public void PandocFilterShim_Bytes_AreTheSourceFileAndSpeakTheProtocol()
     {
         // Arrange: the source template of the shim
-        var source = File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "DemaConsulting.CanvasNet.Tool", "PandocFilter", "canvasnet.lua"));
+        var source = File.ReadAllText(Path.Join(RepositoryRoot(), "src", "DemaConsulting.CanvasNet.Tool", "PandocFilter", "canvasnet.lua"));
 
         // Act
         var text = Encoding.UTF8.GetString(PandocFilterShim.Bytes);
@@ -82,7 +82,7 @@ public class PandocFilterShimTests
     public void PandocFilterShim_Bytes_AreTheRepositoryFilter()
     {
         // Arrange: the filter the documents of the repository use
-        var filter = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "filters", "canvasnet.lua"));
+        var filter = File.ReadAllText(Path.Join(RepositoryRoot(), "docs", "filters", "canvasnet.lua"));
 
         // Act
         var text = Encoding.UTF8.GetString(PandocFilterShim.Bytes);
@@ -139,7 +139,7 @@ public class PandocFilterShimTests
     private static string RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CanvasNet.slnx")))
+        while (directory != null && !File.Exists(Path.Join(directory.FullName, "CanvasNet.slnx")))
         {
             directory = directory.Parent;
         }

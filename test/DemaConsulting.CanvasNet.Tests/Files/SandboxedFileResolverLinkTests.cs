@@ -193,7 +193,7 @@ public class SandboxedFileResolverLinkTests
 
         // Assert
         Assert.Equal("ok", Encoding.UTF8.GetString(file!.Content.Span));
-        Assert.Equal([Path.GetFullPath(Path.Combine(root, "ok.txt"))], probe.Calls);
+        Assert.Equal([Path.GetFullPath(Path.Join(root, "ok.txt"))], probe.Calls);
     }
 
     /// <summary>

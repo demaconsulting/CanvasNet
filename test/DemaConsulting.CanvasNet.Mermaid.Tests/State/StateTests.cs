@@ -28,7 +28,7 @@ public class StateTests
     /// <summary>
     ///     Gets the folder of the state fixtures.
     /// </summary>
-    private static string FixtureFolder => Path.Combine(AppContext.BaseDirectory, "Fixtures", "state");
+    private static string FixtureFolder => Path.Join(AppContext.BaseDirectory, "Fixtures", "state");
 
     /// <summary>
     ///     Validates that every original state fixture parses into layout data whose edges join its nodes and whose
@@ -40,7 +40,7 @@ public class StateTests
     public void State_Parse_Fixture_GivesConsistentLayoutData(string name)
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(FixtureFolder, name));
+        var text = File.ReadAllText(Path.Join(FixtureFolder, name));
 
         // Act
         var model = StateFacts.Parse(text, name);
@@ -148,7 +148,7 @@ public class StateTests
     public void State_Layout_Fixture_DrawsStatesAndTransitions(string name)
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(FixtureFolder, name));
+        var text = File.ReadAllText(Path.Join(FixtureFolder, name));
         var model = StateFacts.Parse(text, name);
 
         // Act

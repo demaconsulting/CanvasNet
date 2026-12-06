@@ -30,7 +30,7 @@ public class PlantUmlReferenceLayoutTests
     public static TheoryData<string> SequenceFixtures()
     {
         var data = new TheoryData<string>();
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.puml").Order(StringComparer.Ordinal))
+        foreach (var file in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.puml").Order(StringComparer.Ordinal))
         {
             data.Add(Path.GetFileNameWithoutExtension(file));
         }
@@ -45,7 +45,7 @@ public class PlantUmlReferenceLayoutTests
     public static TheoryData<string> ActivityFixtures()
     {
         var data = new TheoryData<string>();
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "activity"), "*.puml").Order(StringComparer.Ordinal))
+        foreach (var file in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "activity"), "*.puml").Order(StringComparer.Ordinal))
         {
             data.Add(Path.GetFileNameWithoutExtension(file));
         }
@@ -60,8 +60,8 @@ public class PlantUmlReferenceLayoutTests
     public void CanvasNetPlantUml_Activity_ReferenceGoldens_CoverEveryFixture()
     {
         // Arrange
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "activity"), "*.puml").Select(Path.GetFileNameWithoutExtension);
-        var goldens = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", "activity"), "*.svg").Select(Path.GetFileNameWithoutExtension);
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "activity"), "*.puml").Select(Path.GetFileNameWithoutExtension);
+        var goldens = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", "activity"), "*.svg").Select(Path.GetFileNameWithoutExtension);
 
         // Act
         var missing = fixtures.Except(goldens).ToList();
@@ -83,8 +83,8 @@ public class PlantUmlReferenceLayoutTests
     public void CanvasNetPlantUml_Activity_ReferenceLayout_MatchesPlantUml(string name)
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "activity", name + ".puml"));
-        var golden = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", "activity", name + ".svg"));
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "activity", name + ".puml"));
+        var golden = XDocument.Load(Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", "activity", name + ".svg"));
         var document = PlantUmlDocument.Parse(text);
 
         // Act
@@ -105,8 +105,8 @@ public class PlantUmlReferenceLayoutTests
     public void CanvasNetPlantUml_Sequence_ReferenceGoldens_CoverEveryFixture()
     {
         // Arrange
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.puml").Select(Path.GetFileNameWithoutExtension);
-        var goldens = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", "sequence"), "*.svg").Select(Path.GetFileNameWithoutExtension);
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.puml").Select(Path.GetFileNameWithoutExtension);
+        var goldens = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", "sequence"), "*.svg").Select(Path.GetFileNameWithoutExtension);
 
         // Act
         var missing = fixtures.Except(goldens).ToList();
@@ -128,8 +128,8 @@ public class PlantUmlReferenceLayoutTests
     public void CanvasNetPlantUml_Sequence_ReferenceLayout_MatchesPlantUml(string name)
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence", name + ".puml"));
-        var golden = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", "sequence", name + ".svg"));
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence", name + ".puml"));
+        var golden = XDocument.Load(Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", "sequence", name + ".svg"));
         var document = PlantUmlDocument.Parse(text);
 
         // Act

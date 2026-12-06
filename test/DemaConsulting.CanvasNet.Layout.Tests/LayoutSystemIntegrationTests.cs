@@ -130,12 +130,12 @@ public class LayoutSystemIntegrationTests
     public void CanvasNetLayout_ThirdPartyNotices_ShipWithPackage()
     {
         // Arrange
-        var folder = Path.Combine(AppContext.BaseDirectory, "Notices");
+        var folder = Path.Join(AppContext.BaseDirectory, "Notices");
 
         // Act
-        var dagre = File.ReadAllText(Path.Combine(folder, "LICENSE-dagre.txt"));
-        var lodash = File.ReadAllText(Path.Combine(folder, "LICENSE-lodash.txt"));
-        var provenance = File.ReadAllText(Path.Combine(folder, "third-party-provenance.txt"));
+        var dagre = File.ReadAllText(Path.Join(folder, "LICENSE-dagre.txt"));
+        var lodash = File.ReadAllText(Path.Join(folder, "LICENSE-lodash.txt"));
+        var provenance = File.ReadAllText(Path.Join(folder, "third-party-provenance.txt"));
 
         // Assert
         Assert.Contains("Copyright (c) 2012-2014 Chris Pettitt", dagre, StringComparison.Ordinal);

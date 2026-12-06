@@ -69,7 +69,7 @@ public class SequenceTests
     public void PlantUmlSequence_Fixtures_AllLayOutAndDraw()
     {
         // Arrange
-        var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.puml");
+        var files = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.puml");
 
         // Act
         var scenes = files.Select(f => PlantUmlDocument.Parse(File.ReadAllText(f)).LayoutScene(cancellationToken: TestContext.Current.CancellationToken)).ToList();

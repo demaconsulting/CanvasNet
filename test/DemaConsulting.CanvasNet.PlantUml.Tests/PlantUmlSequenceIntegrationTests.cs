@@ -111,7 +111,7 @@ public class PlantUmlSequenceIntegrationTests
     public void CanvasNetPlantUml_Sequence_Fixtures_RenderWithoutReports(string name)
     {
         // Arrange
-        var document = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence", name + ".puml"));
+        var document = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence", name + ".puml"));
         var (options, warnings, unsupported) = PlantUmlTestHelpers.Collecting(strict: true);
 
         // Act
@@ -134,7 +134,7 @@ public class PlantUmlSequenceIntegrationTests
     public void CanvasNetPlantUml_Sequence_Facts_CountParticipantsMessagesAndBoxes()
     {
         // Act
-        var document = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence", "07-page.puml"));
+        var document = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence", "07-page.puml"));
 
         // Assert
         Assert.Equal("Order Flow", document.Title);
@@ -151,7 +151,7 @@ public class PlantUmlSequenceIntegrationTests
     public void CanvasNetPlantUml_Sequence_Render_IsDeterministicAndScaled()
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence", "05-groups.puml"));
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence", "05-groups.puml"));
         var document = PlantUmlDocument.Parse(text);
         var scaled = PlantUmlDocument.Parse(text.Replace("@startuml\n", "@startuml\nscale 2\n", StringComparison.Ordinal));
 
@@ -221,7 +221,7 @@ public class PlantUmlSequenceIntegrationTests
     public void CanvasNetPlantUml_Sequence_LayoutWorkLimit_Fails()
     {
         // Arrange
-        var document = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence", "05-groups.puml"));
+        var document = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence", "05-groups.puml"));
         var options = new PlantUmlRenderOptions { Limits = new PlantUmlLimits { MaxLayoutWork = 20 } };
 
         // Act

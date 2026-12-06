@@ -680,7 +680,7 @@ public partial class CanvasNetHelpTests
     public void CanvasNetHelp_MermaidCards_DiagramSyntaxItems_MatchUserGuide()
     {
         // Arrange: the guide and the diagrams
-        var guide = File.ReadAllLines(Path.Combine(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-mermaid.md"));
+        var guide = File.ReadAllLines(Path.Join(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-mermaid.md"));
         (string Card, string Heading, int MinimumRows)[] diagrams =
         [
             ("class", "### Supported Class Syntax", 30),
@@ -727,7 +727,7 @@ public partial class CanvasNetHelpTests
     public void CanvasNetHelp_PlantUmlCards_DiagramSyntaxItems_MatchUserGuide()
     {
         // Arrange: the guide
-        var guide = File.ReadAllLines(Path.Combine(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-plant-uml.md"));
+        var guide = File.ReadAllLines(Path.Join(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-plant-uml.md"));
         (string Card, string Heading, int MinimumRows)[] diagrams =
         [
             ("sequence", "### Supported Sequence Syntax", 10),
@@ -765,7 +765,7 @@ public partial class CanvasNetHelpTests
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder != null; folder = folder.Parent)
         {
-            if (File.Exists(Path.Combine(folder.FullName, "CanvasNet.slnx")))
+            if (File.Exists(Path.Join(folder.FullName, "CanvasNet.slnx")))
             {
                 return folder.FullName;
             }

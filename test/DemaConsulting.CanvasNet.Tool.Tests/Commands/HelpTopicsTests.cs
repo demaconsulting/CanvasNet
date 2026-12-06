@@ -238,7 +238,7 @@ public partial class HelpTopicsTests
     public void HelpTopics_SvgTopic_FlattenItems_MatchUserGuide()
     {
         // Arrange: the guide and the card
-        var guide = File.ReadAllLines(Path.Combine(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-tool.md"));
+        var guide = File.ReadAllLines(Path.Join(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-tool.md"));
         var bullets = HelpCardText.Bullets("svg/flatten", "Reference").Concat(HelpCardText.Bullets("svg/flatten", "Command line")).ToList();
 
         // Act: the bullets the items of the guide's list promise
@@ -257,7 +257,7 @@ public partial class HelpTopicsTests
     public void HelpTopics_FilesTopic_Items_MatchUserGuide()
     {
         // Arrange: the guide and every bullet of the card, in order
-        var guide = File.ReadAllLines(Path.Combine(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-tool.md"));
+        var guide = File.ReadAllLines(Path.Join(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-tool.md"));
         var bullets = HelpCardText.Bullets("files");
 
         // Act: the items of the reference list
@@ -280,7 +280,7 @@ public partial class HelpTopicsTests
         // Arrange: the card, its terms, the source of the filter settings, the pandoc card, and the cards that point to it
         var card = HelpView.Get("files");
         var terms = HelpCardText.Items("files").Select(i => i.Term).ToList();
-        var settings = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "DemaConsulting.CanvasNet.Tool", "PandocFilter", "FilterSettings.cs"));
+        var settings = File.ReadAllText(Path.Join(FindRepositoryRoot(), "src", "DemaConsulting.CanvasNet.Tool", "PandocFilter", "FilterSettings.cs"));
         var pandocTerms = HelpCardText.Items("pandoc").Select(i => i.Term).ToList();
 
         // Assert: the headings and the terms
@@ -706,7 +706,7 @@ public partial class HelpTopicsTests
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder != null; folder = folder.Parent)
         {
-            if (File.Exists(Path.Combine(folder.FullName, "CanvasNet.slnx")))
+            if (File.Exists(Path.Join(folder.FullName, "CanvasNet.slnx")))
             {
                 return folder.FullName;
             }

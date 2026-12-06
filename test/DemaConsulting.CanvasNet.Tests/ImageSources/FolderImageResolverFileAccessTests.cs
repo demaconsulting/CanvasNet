@@ -27,7 +27,7 @@ public class FolderImageResolverFileAccessTests
         using var folder = new ImageTestFolder();
         var site = Directory.CreateDirectory(folder.Combine("site")).FullName;
         folder.WriteText("outside/a.stub", "x");
-        var lib = Path.Combine(site, "lib");
+        var lib = Path.Join(site, "lib");
         FileTestSupport.CreateDirectoryLinkOrSkip(lib, folder.Combine("outside"));
         var stub = new StubImageSource("stub", [Ext]);
         var resolver = new FolderImageResolver(site, [stub], new FolderImageResolverOptions { FileAccess = FileAccessPolicy.UnderRoots(site) });
@@ -83,15 +83,15 @@ public class FolderImageResolverFileAccessTests
         var site = Directory.CreateDirectory(folder.Combine("site")).FullName;
         folder.WriteText("site/sub/model.stub", "model");
         folder.WriteText("elsewhere/data.txt", "data");
-        var sub = Path.Combine(site, "sub");
-        var link = Path.Combine(site, "sub-link");
+        var sub = Path.Join(site, "sub");
+        var link = Path.Join(site, "sub-link");
         FileTestSupport.CreateDirectoryLinkOrSkip(link, folder.Combine("elsewhere"));
         string? read = null;
         FileReferenceException? denied = null;
         var source = new StubImageSource("stub", [Ext], null, request =>
         {
             // The link is renamed into place, so the folder of the request now passes through it
-            Directory.Move(sub, Path.Combine(site, "sub-old"));
+            Directory.Move(sub, Path.Join(site, "sub-old"));
             Directory.Move(link, sub);
             var files = new FileReferenceResolver(new FileReferenceOptions { BaseDirectory = request.Directory, FileAccess = request.FileAccess });
             try
@@ -129,7 +129,7 @@ public class FolderImageResolverFileAccessTests
         }
         finally
         {
-            FileTestSupport.RemoveDirectoryLink(Directory.Exists(Path.Combine(site, "sub-old")) ? sub : link);
+            FileTestSupport.RemoveDirectoryLink(Directory.Exists(Path.Join(site, "sub-old")) ? sub : link);
         }
     }
 
@@ -144,7 +144,7 @@ public class FolderImageResolverFileAccessTests
         using var folder = new ImageTestFolder();
         var site = Directory.CreateDirectory(folder.Combine("site")).FullName;
         folder.WriteText("site/a.stub", "alias/a.stub");
-        var alias = Path.Combine(site, "alias");
+        var alias = Path.Join(site, "alias");
         FileTestSupport.CreateDirectoryLinkOrSkip(alias, site);
         var chain = new StubImageSource("chain", [Ext], null, request =>
         {
@@ -187,7 +187,7 @@ public class FolderImageResolverFileAccessTests
         {
             var files = new FileReferenceResolver(new FileReferenceOptions
             {
-                BaseDirectory = Path.Combine(request.Directory!, "sub"),
+                BaseDirectory = Path.Join(request.Directory!, "sub"),
                 FileAccess = request.FileAccess
             });
             files.Resolve("data.txt");

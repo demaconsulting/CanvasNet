@@ -633,7 +633,7 @@ public class ProgramTests
         using var directory = new TempDirectory();
         var blocker = directory.Combine("blocker");
         File.WriteAllText(blocker, "a file, not a folder");
-        var log = Path.Combine(blocker, "tool.log");
+        var log = Path.Join(blocker, "tool.log");
         var registry = new CommandRegistry();
         registry.Register(new TestCommand("ok"));
 

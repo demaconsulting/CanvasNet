@@ -16,7 +16,7 @@ internal static class DagreGoldens
 
     /// <summary>The goldens file, read once.</summary>
     private static readonly Lazy<JsonObject> File = new(() =>
-        JsonNode.Parse(System.IO.File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "upstream-vectors", "dagre-layouts.json")))!.AsObject());
+        JsonNode.Parse(System.IO.File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "upstream-vectors", "dagre-layouts.json")))!.AsObject());
 
     /// <summary>
     ///     Gets the layout cases.

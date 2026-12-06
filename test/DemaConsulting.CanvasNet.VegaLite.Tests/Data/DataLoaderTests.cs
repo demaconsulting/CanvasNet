@@ -468,7 +468,7 @@ public class DataLoaderTests
         var files = new VirtualDataFiles()
             .With("nested.json", """{"a":[{"rows":[{"n":"5","d":"2024-01-02","b":"true","keep":"7","k":1}]}]}""")
             .With("plain.json", """[{"x":1},{"x":"2"}]""");
-        var fixtures = new VegaLiteOpenOptions { BaseDirectory = Path.Combine(AppContext.BaseDirectory, "Fixtures") };
+        var fixtures = new VegaLiteOpenOptions { BaseDirectory = Path.Join(AppContext.BaseDirectory, "Fixtures") };
 
         // Act
         var parsed = LoadData(

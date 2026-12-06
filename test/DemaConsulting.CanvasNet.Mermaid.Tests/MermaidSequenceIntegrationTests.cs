@@ -20,7 +20,7 @@ public class MermaidSequenceIntegrationTests
     public static TheoryData<string> Fixtures()
     {
         var data = new TheoryData<string>();
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.mmd").Order(StringComparer.Ordinal))
+        foreach (var file in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.mmd").Order(StringComparer.Ordinal))
         {
             data.Add(Path.GetFileNameWithoutExtension(file));
         }
@@ -38,7 +38,7 @@ public class MermaidSequenceIntegrationTests
     public void CanvasNetMermaid_Sequence_Fixture_RendersStrictly(string name)
     {
         // Arrange
-        var document = MermaidDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence", name + ".mmd"));
+        var document = MermaidDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence", name + ".mmd"));
         var (options, warnings, unsupported) = MermaidTestHelpers.Collecting(strict: true);
 
         // Act
@@ -153,7 +153,7 @@ public class MermaidSequenceIntegrationTests
     public void CanvasNetMermaid_Sequence_RepeatedAndConcurrentRenders_AreIdentical()
     {
         // Arrange
-        var document = MermaidDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence", "17-autonumber.mmd"));
+        var document = MermaidDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence", "17-autonumber.mmd"));
         using var first = document.Render(cancellationToken: TestContext.Current.CancellationToken);
         using var second = document.Render(cancellationToken: TestContext.Current.CancellationToken);
 

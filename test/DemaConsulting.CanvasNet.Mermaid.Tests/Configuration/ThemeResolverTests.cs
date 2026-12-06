@@ -34,7 +34,7 @@ public class ThemeResolverTests
         get
         {
             var data = new TheoryData<string>();
-            foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", "gitgraph"), "*.layout.json").Order(StringComparer.Ordinal))
+            foreach (var file in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", "gitgraph"), "*.layout.json").Order(StringComparer.Ordinal))
             {
                 data.Add(Path.GetFileName(file));
             }
@@ -723,8 +723,8 @@ public class ThemeResolverTests
     public void GitGraphStyles_Compute_FixtureElements_MatchTheBrowsersComputedStyle(string golden)
     {
         // Arrange
-        var reference = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", "gitgraph", golden)))!;
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gitgraph", (string)reference["source"]!));
+        var reference = JsonNode.Parse(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", "gitgraph", golden)))!;
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "gitgraph", (string)reference["source"]!));
         var sink = new MermaidReportSink(100, throwOnUnsupported: false);
         var config = MermaidConfigResolver.Resolve(Mermaid.Syntax.Preprocessor.Run(text, "t.mmd", MermaidLimits.Default), "gitGraph", null, sink);
         var checks = 0;

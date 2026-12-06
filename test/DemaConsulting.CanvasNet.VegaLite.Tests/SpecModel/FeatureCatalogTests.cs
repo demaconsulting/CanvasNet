@@ -255,7 +255,7 @@ public class FeatureCatalogTests
     public void FeatureCatalog_LocalPathOfFileUri_ReturnsThePathOfAUriWithoutHost()
     {
         // Arrange
-        var path = Path.Combine(Path.GetTempPath(), "my data", "a.csv");
+        var path = Path.Join(Path.GetTempPath(), "my data", "a.csv");
         var uri = new Uri(path).AbsoluteUri;
 
         // Act / Assert

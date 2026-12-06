@@ -42,9 +42,9 @@ public class VegaLiteSystemIntegrationTests
     public void CanvasNetVegaLite_SystemIntegration_Open_ParseStringOpenStreamAndOpenPathAgree()
     {
         // Arrange: the same text as a string, as a UTF-8 stream with a byte-order mark, and as a file
-        var folder = Path.Combine(Path.GetTempPath(), "vegalite-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Join(Path.GetTempPath(), "vegalite-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, "sample.vl.json");
+        var path = Path.Join(folder, "sample.vl.json");
         try
         {
             File.WriteAllText(path, SampleSpec, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
@@ -342,9 +342,9 @@ public class VegaLiteSystemIntegrationTests
         var padded = "{\"title\":\"" + new string('x', 100) + "\"}";
         var shallow = new VegaLiteOpenOptions { Limits = new VegaLiteLimits { MaxJsonDepth = 3 } };
         using var endless = new EndlessStream();
-        var folder = Path.Combine(Path.GetTempPath(), "vegalite-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Join(Path.GetTempPath(), "vegalite-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, "big.json");
+        var path = Path.Join(folder, "big.json");
         try
         {
             File.WriteAllText(path, padded);
@@ -483,7 +483,7 @@ public class VegaLiteSystemIntegrationTests
 
         // Arrange: titles that name fonts. Generic and Arial-like families map to the bundled fonts, so every spelling of
         // sans-serif renders identical bytes, whether or not system fonts are allowed; the same holds for serif and monospace
-        var folder = Path.Combine(Path.GetTempPath(), "vegalite-fonts-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Join(Path.GetTempPath(), "vegalite-fonts-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
@@ -528,7 +528,7 @@ public class VegaLiteSystemIntegrationTests
             using (var resource = typeof(Surface).Assembly.GetManifestResourceStream("DemaConsulting.CanvasNet.Fonts.BundledFonts.NotoSans-Regular.ttf"))
             {
                 Assert.NotNull(resource);
-                using var file = File.Create(Path.Combine(folder, "NotoSans-Regular.ttf"));
+                using var file = File.Create(Path.Join(folder, "NotoSans-Regular.ttf"));
                 resource.CopyTo(file);
             }
 
@@ -632,7 +632,7 @@ public class VegaLiteSystemIntegrationTests
         Assert.Throws<InvalidOperationException>(() => document.Render(failing, Ct));
 
         // Assert: strict mode on a specification file stops at the first construct in the text (the lookup in a parameter, line 12)
-        var fixture = VegaLiteDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "unsupported.vl.json"));
+        var fixture = VegaLiteDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "unsupported.vl.json"));
         var strict = new VegaLiteRenderOptions { ThrowOnUnsupportedFeature = true };
         var first = Assert.Throws<VegaLiteUnsupportedFeatureException>(() => fixture.Measure(strict, Ct));
         Assert.Equal(("vl-transform-lookup-param", "/transform/0/from/param", 12), (first.Feature, first.Location.Pointer, first.Location.Line));
@@ -786,7 +786,7 @@ public class VegaLiteSystemIntegrationTests
         """;
 
     /// <summary>Gets the folder that holds the fixture specifications and their data files.</summary>
-    private static string FixturesFolder => Path.Combine(AppContext.BaseDirectory, "Fixtures");
+    private static string FixturesFolder => Path.Join(AppContext.BaseDirectory, "Fixtures");
 
     /// <summary>
     ///     Renders a document and returns the pixels.
@@ -809,16 +809,16 @@ public class VegaLiteSystemIntegrationTests
     public void CanvasNetVegaLite_SystemIntegration_Data_LocalFileLoadsFromOpenedSpecFolder()
     {
         // Arrange: the inline charts are the references; the fixture and a copy in a new folder are opened from their paths
-        var inlineFixture = Pixels(VegaLiteDocument.Open(Path.Combine(FixturesFolder, "bar-inline.vl.json")));
+        var inlineFixture = Pixels(VegaLiteDocument.Open(Path.Join(FixturesFolder, "bar-inline.vl.json")));
         var inlineChart = Pixels(VegaLiteDocument.Parse(InlineChartSpec));
         using var directory = new DataTempDirectory();
-        File.Copy(Path.Combine(FixturesFolder, "data-files.vl.json"), directory.Combine("chart.vl.json"));
-        File.Copy(Path.Combine(FixturesFolder, "data-files.csv"), directory.Combine("data-files.csv"));
-        var csv = File.ReadAllBytes(Path.Combine(FixturesFolder, "data-files.csv"));
+        File.Copy(Path.Join(FixturesFolder, "data-files.vl.json"), directory.Combine("chart.vl.json"));
+        File.Copy(Path.Join(FixturesFolder, "data-files.csv"), directory.Combine("data-files.csv"));
+        var csv = File.ReadAllBytes(Path.Join(FixturesFolder, "data-files.csv"));
         var requests = new List<string>();
 
         // Act
-        var fromFixture = Pixels(VegaLiteDocument.Open(Path.Combine(FixturesFolder, "data-files.vl.json")));
+        var fromFixture = Pixels(VegaLiteDocument.Open(Path.Join(FixturesFolder, "data-files.vl.json")));
         var fromCopy = Pixels(VegaLiteDocument.Open(directory.Combine("chart.vl.json")));
         var viaBase = Pixels(VegaLiteDocument.Parse(FileChartSpec, new VegaLiteOpenOptions { BaseDirectory = FixturesFolder }));
         var viaDataPath = Pixels(VegaLiteDocument.Parse(FileChartSpec, new VegaLiteOpenOptions { DataPaths = [FixturesFolder] }));
@@ -1461,7 +1461,7 @@ public class VegaLiteSystemIntegrationTests
     public void CanvasNetVegaLite_SystemIntegration_Data_FixtureLineEndingsDoNotChangeTheChart()
     {
         // Arrange: the fixture text normalized to LF, then written back with each line ending
-        var text = File.ReadAllText(Path.Combine(FixturesFolder, "data-files.csv")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var text = File.ReadAllText(Path.Join(FixturesFolder, "data-files.csv")).Replace("\r\n", "\n", StringComparison.Ordinal);
         var lf = new VirtualDataFiles().With("data-files.csv", text);
         var crlf = new VirtualDataFiles().With("data-files.csv", text.Replace("\n", "\r\n", StringComparison.Ordinal));
         var noFinalBreak = new VirtualDataFiles().With("data-files.csv", text.TrimEnd('\n'));

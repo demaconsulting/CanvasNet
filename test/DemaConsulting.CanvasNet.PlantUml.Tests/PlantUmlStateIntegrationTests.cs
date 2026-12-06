@@ -48,7 +48,7 @@ public class PlantUmlStateIntegrationTests
     public void CanvasNetPlantUml_State_Fixtures_RenderWithoutReports(string name)
     {
         // Arrange
-        var document = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state", name + ".puml"));
+        var document = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "state", name + ".puml"));
         var (options, warnings, unsupported) = PlantUmlTestHelpers.Collecting(strict: true);
 
         // Act
@@ -71,10 +71,10 @@ public class PlantUmlStateIntegrationTests
     public void CanvasNetPlantUml_State_Facts_CountStatesTransitionsAndComposites()
     {
         // Act
-        var composite = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state", "04-composite.puml"));
-        var concurrent = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state", "05-concurrent.puml"));
-        var notes = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state", "08-notes.puml"));
-        var page = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state", "13-page.puml"));
+        var composite = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "state", "04-composite.puml"));
+        var concurrent = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "state", "05-concurrent.puml"));
+        var notes = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "state", "08-notes.puml"));
+        var page = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "state", "13-page.puml"));
 
         // Assert
         Assert.Equal((9, 9, 2), (composite.NodeCount, composite.EdgeCount, composite.SubgraphCount));
@@ -91,7 +91,7 @@ public class PlantUmlStateIntegrationTests
     public void CanvasNetPlantUml_State_Render_IsDeterministicAndScaled()
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state", "05-concurrent.puml"));
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "state", "05-concurrent.puml"));
         var document = PlantUmlDocument.Parse(text);
         var scaled = PlantUmlDocument.Parse(text.Replace("@startuml\n", "@startuml\nscale 2\n", StringComparison.Ordinal));
 
@@ -155,7 +155,7 @@ public class PlantUmlStateIntegrationTests
     public void CanvasNetPlantUml_State_Render_ObservesCancellation()
     {
         // Arrange
-        var document = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state", "04-composite.puml"));
+        var document = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "state", "04-composite.puml"));
         using var source = new CancellationTokenSource();
         source.Cancel();
 
@@ -171,7 +171,7 @@ public class PlantUmlStateIntegrationTests
     public void CanvasNetPlantUml_State_ConcurrentRegions_DrawDashedSeparators()
     {
         // Arrange
-        var document = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state", "05-concurrent.puml"));
+        var document = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "state", "05-concurrent.puml"));
 
         // Act
         var scene = document.LayoutScene(cancellationToken: TestContext.Current.CancellationToken);
