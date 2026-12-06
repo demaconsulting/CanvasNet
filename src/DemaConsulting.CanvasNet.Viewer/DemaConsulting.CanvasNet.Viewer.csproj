@@ -51,7 +51,7 @@
        a normal dependency of the package. Its build targets embed the help cards (see HelpCardsDirectory below); they
        apply only to a project with a direct reference. -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.0-beta.6" />
+    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.0-beta.7" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->

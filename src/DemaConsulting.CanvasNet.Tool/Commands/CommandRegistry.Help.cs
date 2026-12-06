@@ -136,7 +136,7 @@ internal sealed partial class CommandRegistry
             context.WriteError($"Error: {run.ErrorCode}: {run.ErrorMessage}");
             if (run.ErrorHint != null)
             {
-                context.WriteError($"Hint: {run.ErrorHint}");
+                context.WriteError(ToolException.FormatHint(run.ErrorHint));
             }
         }
 
@@ -396,18 +396,30 @@ internal sealed partial class CommandRegistry
     }
 
     /// <summary>
-    ///     Splits the text error of HelpCards (<c>Error: {message}</c>, then an optional line with the hint) into its
+    ///     Splits the text error of HelpCards (<c>Error: {message}</c>, then optional lines with the hint) into its
     ///     message and hint.
     /// </summary>
     /// <param name="text">The text written to the error writer.</param>
     /// <returns>The message and the hint (<see langword="null"/> when there is none).</returns>
+    /// <remarks>
+    ///     HelpCards wraps the error at the width, continuing a sentence on lines indented by two spaces, so the
+    ///     continuation lines of the message are joined back onto it; the hint keeps its lines as written.
+    /// </remarks>
     internal static (string Message, string? Hint) SplitTextError(string text)
     {
         const string Prefix = "Error: ";
-        var lines = text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n', 2);
-        var message = lines[0].StartsWith(Prefix, StringComparison.Ordinal) ? lines[0][Prefix.Length..] : lines[0];
-        var hint = lines.Length > 1 && lines[1].Length > 0 ? lines[1] : null;
-        return (message, hint);
+        const string Continuation = "  ";
+        var lines = text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
+        var messageLines = 1;
+        while (messageLines < lines.Length && lines[messageLines].StartsWith(Continuation, StringComparison.Ordinal))
+        {
+            messageLines++;
+        }
+
+        var message = string.Join(' ', lines[..messageLines].Select(line => line.Trim()));
+        message = message.StartsWith(Prefix, StringComparison.Ordinal) ? message[Prefix.Length..] : message;
+        var hint = messageLines < lines.Length ? string.Join('\n', lines[messageLines..]) : null;
+        return (message, string.IsNullOrEmpty(hint) ? null : hint);
     }
 
     /// <summary>
