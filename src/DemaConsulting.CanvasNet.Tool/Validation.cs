@@ -793,7 +793,7 @@ internal static class Validation
             // generated/canvasnet in the test directory
             var input = PathHelpers.SafePathCombine(directory, "doc.json");
             var output = PathHelpers.SafePathCombine(directory, "out.json");
-            var filterPath = Path.Combine(directory, "filters", "canvasnet.lua");
+            var filterPath = Path.Join(directory, "filters", "canvasnet.lua");
             File.WriteAllText(
                 input,
                 """{"pandoc-api-version":[1,23,1,2],"meta":{},"blocks":[{"t":"CodeBlock","c":[["",["mermaid"],[["caption","Flow"]]],"flowchart LR\n    A[One] --> B[Two]"]}]}""");
@@ -808,7 +808,7 @@ internal static class Validation
             }
 
             var src = figure.GetProperty("c")[2][0].GetProperty("c")[0].GetProperty("c")[2][0].GetString() ?? string.Empty;
-            var pictures = Directory.GetFiles(Path.Combine(directory, "generated", "canvasnet"), "mermaid-*.png");
+            var pictures = Directory.GetFiles(Path.Join(directory, "generated", "canvasnet"), "mermaid-*.png");
             if (pictures.Length != 1 || !src.EndsWith("/generated/canvasnet/" + Path.GetFileName(pictures[0]), StringComparison.Ordinal))
             {
                 return "The figure does not show the picture drawn into the cache folder";

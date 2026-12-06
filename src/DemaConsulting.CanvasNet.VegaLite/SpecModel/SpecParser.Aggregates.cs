@@ -240,7 +240,7 @@ internal sealed partial class SpecParser
         }
 
         var name = op.StringValue!;
-        var needsField = true;
+        bool needsField;
         WindowOp? windowOp = null;
         AggregateOp? aggregateOp = null;
         if (window && AggregateMeasures.TryParseWindow(name, out var parsedWindow))

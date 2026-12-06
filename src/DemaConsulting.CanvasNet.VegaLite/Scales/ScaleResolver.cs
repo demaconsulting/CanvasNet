@@ -1910,10 +1910,8 @@ internal static partial class ScaleResolver
         if (padding is { } p)
         {
             // "padding" sets both paddings; the specific properties refine it
-            inner = Math.Min(1, p);
-            outer = p;
-            inner = scaleDef?["paddingInner"]?.AsNumber() is { } explicitInner ? explicitInner : inner;
-            outer = scaleDef?["paddingOuter"]?.AsNumber() is { } explicitOuter ? explicitOuter : outer;
+            inner = scaleDef?["paddingInner"]?.AsNumber() ?? Math.Min(1, p);
+            outer = scaleDef?["paddingOuter"]?.AsNumber() ?? p;
         }
         else if (isPosition && HasNestedOffset(input.Channel, context.Encoding, context.MarkType))
         {

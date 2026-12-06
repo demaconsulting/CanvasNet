@@ -239,7 +239,7 @@ public static class ImageInspector
             }
             else
             {
-                var (x, y) = (request.Point!.Value.X, request.Point.Value.Y);
+                var (x, y) = request.Point!.Value;
 
                 // A point outside the image is a usage error with its own code and hint, so it is checked here, before the
                 // library would refuse it with an ArgumentOutOfRangeException
