@@ -302,14 +302,12 @@ public partial class CanvasNetHelpTests
         Assert.Contains($"\n{HelpCardText.Flatten(card.Body)}\n", HelpCardText.Flatten(first) + "\n");
         Assert.All(HelpCardText.CodeBlocks(card.Body), block => Assert.Contains($"\n{block}\n", first + "\n"));
 
-        // Assert: lines are at most 80 columns, 120 inside a fenced code block or for a code span alone on its line
-        // (HelpCards does not break a code span when it wraps a paragraph)
+        // Assert: lines are at most 80 columns, 120 inside a fenced code block
         var inFence = false;
         foreach (var line in first.Split('\n'))
         {
             inFence ^= line.StartsWith("```", StringComparison.Ordinal);
-            var codeSpanLine = Regex.IsMatch(line, @"^\s*`[^`]+`$", RegexOptions.None, TimeSpan.FromSeconds(1));
-            Assert.True(line.Length <= (inFence || codeSpanLine ? 120 : 80), $"Line too long: {line}");
+            Assert.True(line.Length <= (inFence ? 120 : 80), $"Line too long: {line}");
         }
 
         // Assert: the footer names the children, the See also cards, and the examples

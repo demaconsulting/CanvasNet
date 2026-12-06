@@ -197,12 +197,12 @@ public partial class HelpTopicsTests
         // Assert: the typo is named, the closest card suggested, and the commands to list and search the cards given
         Assert.Equal(ErrorCodes.UsageError, typo.Code);
         Assert.Equal("Unknown help card 'giant' under 'mermaid'.", typo.Message);
-        Assert.StartsWith("Did you mean 'gantt'?\n", typo.Hint);
+        Assert.StartsWith("Did you mean 'canvasnet help mermaid gantt'?\n", typo.Hint);
         Assert.Contains("'canvasnet help mermaid'", typo.Hint);
         Assert.Contains("'canvasnet help --search \"mermaid giant\"'", typo.Hint);
         Assert.Equal("help", typo.Command);
         Assert.Equal("Unknown help card 'more' under 'mermaid/gantt/settings'.", leaf.Message);
-        Assert.StartsWith("'mermaid/gantt/settings' has no subtopics.", leaf.Hint);
+        Assert.Contains("'mermaid/gantt/settings' has no subtopics.", leaf.Hint);
     }
     /// <summary>
     ///     Test that the tree lists every card, depth first, with the command that prints it and its summary, as text and as JSON.

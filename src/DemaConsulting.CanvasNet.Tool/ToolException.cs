@@ -53,4 +53,20 @@ internal sealed class ToolException : ViewerException
     ///     the <c>error</c> object.
     /// </remarks>
     public Action<System.Text.Json.Utf8JsonWriter>? ResultFields { get; init; }
+
+    /// <summary>
+    ///     Formats a hint for standard error: <c>Hint: </c> before the first line, and every later line indented by the
+    ///     width of that label.
+    /// </summary>
+    /// <param name="hint">The hint; a hint from HelpCards may span several lines, one sentence per line.</param>
+    /// <returns>The hint lines, joined by line feeds.</returns>
+    /// <remarks>
+    ///     The indent keeps the sentences of a several-line hint aligned under the first, so that they read as one hint
+    ///     rather than as separate output.
+    /// </remarks>
+    internal static string FormatHint(string hint)
+    {
+        const string Label = "Hint: ";
+        return Label + hint.ReplaceLineEndings("\n").Replace("\n", "\n" + new string(' ', Label.Length), StringComparison.Ordinal);
+    }
 }

@@ -30,7 +30,7 @@ consists of six direct units and two subsystems:
   which creates the `Context`, runs the program logic, and applies the error policy. `Run` dispatches in
   priority order: version query, help, self-validation, then the selected command. `ToolException.cs` holds the
   `ToolException` of the tool, which derives from the `ViewerException` of the Viewer library and adds the command
-  name and the result fields. See *Program Unit
+  name, the result fields, and `FormatHint` (the `Hint:` lines of standard error). See *Program Unit
   Design* (`canvas-net-tool/program.md`).
 - **Context** (unit; `Context.cs`): parses the global options in any position, captures the command name
   and the command arguments, owns standard output, standard error, and the optional log file, and derives
