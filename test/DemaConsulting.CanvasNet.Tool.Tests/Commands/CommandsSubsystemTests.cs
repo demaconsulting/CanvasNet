@@ -473,7 +473,7 @@ public class CommandsSubsystemTests
         Assert.Contains("Unknown inspect subcommand 'palette'", failing.StdErr);
 
         // Assert: listed with its summary, with both usages and the options of render
-        Assert.Contains("Report the dominant colors of an image, or the pixel at a point", top.StdOut);
+        Assert.Contains("Report the dominant colors of an image, or the pixel at a point", Flat(top.StdOut));
         Assert.Contains("Usage: canvasnet inspect colors <input> [--count N] [options]", help.StdOut);
         Assert.Contains("canvasnet inspect pixel <input> <x,y> [--radius R] [options]", help.StdOut);
         Assert.Contains("--radius <R>", help.StdOut);
@@ -506,7 +506,7 @@ public class CommandsSubsystemTests
         Assert.Contains("Error: usage-error:", failing.StdErr, StringComparison.Ordinal);
 
         // Assert: listed with its summary and its usage
-        Assert.Contains("only CanvasNet can draw with PNG pictures", top.StdOut, StringComparison.Ordinal);
+        Assert.Contains("only CanvasNet can draw with PNG pictures", Flat(top.StdOut), StringComparison.Ordinal);
         Assert.Contains("Usage: canvasnet flatten <input.svg> -o <output.svg>", byName.StdOut, StringComparison.Ordinal);
         Assert.Contains("--scale <factor>", byName.StdOut, StringComparison.Ordinal);
     }
@@ -656,4 +656,12 @@ public class CommandsSubsystemTests
         throw new InvalidOperationException(
             $"The repository root (the folder with CanvasNet.slnx) was not found above {AppContext.BaseDirectory}.");
     }
+
+    /// <summary>
+    ///     Joins the wrapped lines of help text, so a description can be found whatever width it was wrapped at.
+    /// </summary>
+    /// <param name="text">The text, with LF or CRLF line endings.</param>
+    /// <returns>The text with each line break between words replaced by a space.</returns>
+    private static string Flat(string text) =>
+        HelpCardText.Flatten(text.Replace("\r\n", "\n", StringComparison.Ordinal));
 }

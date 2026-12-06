@@ -30,8 +30,9 @@ vocabulary, its stricter rules, and the JSON contract of its tool.
   link style with the template `canvasnet help {path}`, and a JSON envelope of the tool.
 - **Command line** (`DemaConsulting.HelpCards.Integration.HelpCli` and `HelpCliOptions`) - the tool's help command:
   `CatalogFactory`, `CommandTemplate`, `IndexPreamble`, `IndexSections`, `FallbackResolver` (the tool's own subjects),
-  `Output` and `Error` (writers of one run, forwarded to the tool's context), `JsonEnvelope`, `JsonError`, and
-  `ExitCodes` (1 for every failure).
+  `Output` and `Error` (writers of one run, forwarded to the tool's context), `JsonEnvelope`, `JsonError`, `TextError`
+  (the tool writes the error lines itself, with `HelpCliError.FormatHint` wrapping the hint under its `Hint:` label),
+  and `ExitCodes` (1 for every failure).
 - **Testing** (`DemaConsulting.HelpCards.Testing`) - `HelpCardValidator.Validate` with `HelpValidationOptions` (the card
   and root-index budgets, the summary lengths, `MaxLineLength` and `MaxFenceLineLength`, `WarningsAreErrors`, and the
   host rule `IHelpCardRule` against command-line text in library cards); used by the unit tests only.

@@ -166,6 +166,21 @@ sections:
           - CommandRegistry_Run_HelpFormatJsonFailureOfOwnSubject_WritesTheFailureDocument
           - CommandRegistry_Run_HelpArgumentErrorsWithoutAHint_GetTheHelpOptionsHint
 
+      - id: CanvasNetTool-Commands-CommandRegistry-HelpWidth
+        title: >-
+          The CommandRegistry class shall wrap the text it writes for the help command within the width of the help
+          request (--width from 20 to 500, else 78; not for JSON or Markdown): the usage lines and the sections of the
+          top-level help, with each description continuing under its column (or below its label when the column is
+          too narrow), and the Hint lines of every help usage error, with each later line indented under the label.
+        justification: |
+          People read the help in a terminal of a fixed width; lines that run past it break the columns of the index
+          and the hint that should tell them what to type next.
+        children:
+          - CanvasNet-OTS-HelpCards-Cli
+        tests:
+          - CommandRegistry_Run_HelpIndexAndUnknownSubject_WrapWithinWidth
+          - CommandRegistry_Run_HelpUnknownCard_ListsChildren
+
       - id: CanvasNetTool-Commands-CommandRegistry-HelpSearch
         title: >-
           The CommandRegistry class shall let the built-in help command find the cards about a query, list the cards

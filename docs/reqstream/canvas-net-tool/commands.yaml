@@ -91,6 +91,7 @@ sections:
           - CanvasNetViewer-Help-CanvasNetHelp-MathMlGuideParity
           - CanvasNetTool-Commands-CommandRegistry-HelpSubjects
           - CanvasNetTool-Commands-CommandRegistry-HelpJson
+          - CanvasNetTool-Commands-CommandRegistry-HelpWidth
           - CanvasNetTool-Commands-CommandRegistry-HelpSearch
         tests:
           - CommandsSubsystem_HelpTopics_SubjectsResolve_ByNameAliasAndFlag
