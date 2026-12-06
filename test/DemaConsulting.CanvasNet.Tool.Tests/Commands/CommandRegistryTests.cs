@@ -1364,21 +1364,6 @@ public class CommandRegistryTests
     }
 
     /// <summary>
-    ///     Test that the text error of HelpCards splits into its message and hint, that a wrapped message is joined back
-    ///     whole while the hint keeps its lines, and that other text is the message.
-    /// </summary>
-    [Fact]
-    public void CommandRegistry_SplitTextError_DocumentedFormat_GivesMessageAndHint()
-    {
-        // Act / Assert
-        Assert.Equal(("Bad.", "Try this."), CommandRegistry.SplitTextError("Error: Bad.\nTry this.\n"));
-        Assert.Equal(("Bad.", (string?)null), CommandRegistry.SplitTextError("Error: Bad.\r\n"));
-        Assert.Equal(("Something else", (string?)null), CommandRegistry.SplitTextError("Something else"));
-        Assert.Equal(
-            ("Unknown help card 'x' under 'mermaid'.", "Did you mean 'y'?\nList them with\n  'z'."),
-            CommandRegistry.SplitTextError("Error: Unknown help card 'x' under\n  'mermaid'.\nDid you mean 'y'?\nList them with\n  'z'.\n"));
-    }
-    /// <summary>
     ///     Test that a topic name typed as a command points at <c>help</c>.
     /// </summary>
     [Fact]

@@ -134,9 +134,9 @@ internal sealed partial class CommandRegistry
         if (run.ExitCode != 0)
         {
             context.WriteError($"Error: {run.ErrorCode}: {run.ErrorMessage}");
-            if (run.ErrorHint != null)
+            if (run.ErrorHintText != null)
             {
-                context.WriteError(ToolException.FormatHint(run.ErrorHint));
+                context.WriteError(run.ErrorHintText);
             }
         }
 
@@ -231,10 +231,9 @@ internal sealed partial class CommandRegistry
         // HelpCards reads an option value only as the next word, so the '--name=value' form of the tool is split first
         words = SplitInlineValues(words);
 
-        // Run the helper with writers of this run, recording the error of a JSON failure and a defective catalog
+        // Run the helper with writers of this run, recording the error of a failure and a defective catalog
         var jsonRequested = IsJsonRequested(words);
-        HelpCliError? jsonError = null;
-        string? jsonHint = null;
+        HelpCliError? failure = null;
         var catalogFailed = false;
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         using var error = new StringWriter(CultureInfo.InvariantCulture);
@@ -266,14 +265,17 @@ internal sealed partial class CommandRegistry
                     HelpTopics.Envelope(kind, writer => WriteWithId(writer, fields, id), null),
                 _ => HelpTopics.Envelope(kind, fields, null)
             },
-            JsonError = (writer, failure) =>
+            JsonError = (writer, jsonFailure) =>
             {
-                // HelpCards gives some argument errors no hint; the tool gives every mistake one, as it always did
-                jsonError = failure;
-                jsonHint = failure.Hint != null || failure.Code == "catalog-error"
-                    ? failure.Hint
-                    : HelpOptionsHint;
-                HelpTopics.WriteError(writer, failure, jsonHint);
+                failure = jsonFailure;
+                HelpTopics.WriteError(writer, jsonFailure, CompleteHint(jsonFailure));
+            },
+
+            // The tool writes the error lines of a text failure itself (RunHelp), with the hint under its own label
+            TextError = textFailure =>
+            {
+                failure = textFailure;
+                return string.Empty;
             },
             ExitCodes = new HelpCliExitCodes { UsageError = 1, InternalError = 1 }
         });
@@ -286,48 +288,57 @@ internal sealed partial class CommandRegistry
         {
             // Program writes the failure document only for the global --json, so with '--format json' alone the failure
             // of a subject the tool answers itself is returned as that document here
-            return new HelpRun(1, ResultWriter.Failure(HelpCommandName, ex), ex.Code, ex.Message, ex.Hint);
+            return new HelpRun(1, ResultWriter.Failure(HelpCommandName, ex), ex.Code, ex.Message, ex.Hint, FormatHint(ex.Hint));
         }
 
         var text = output.ToString().TrimEnd('\n');
         if (exitCode == 0)
         {
-            return new HelpRun(0, text, null, null, null);
+            return new HelpRun(0, text, null, null, null, null);
         }
 
-        // A JSON failure carries the error of HelpCards; a text failure is the documented 'Error: {message}' line with
-        // an optional hint line
-        string code;
-        string message;
-        string? hint;
-        if (jsonError != null)
-        {
-            (code, message, hint) = (HelpTopics.ErrorCode(jsonError.Code), jsonError.Message, jsonHint);
-        }
-        else
-        {
-            code = catalogFailed ? ErrorCodes.OperationFailed : ErrorCodes.UsageError;
-            (message, hint) = SplitTextError(error.ToString());
-
-            // HelpCards gives some argument errors no hint; the tool gives every mistake one, as it always did
-            if (!catalogFailed)
-            {
-                hint ??= HelpOptionsHint;
-            }
-        }
+        // Every failure carries the error of HelpCards, recorded by JsonError or TextError
+        var reported = failure ?? throw new InvalidOperationException("HelpCards reported a failure without its error.");
+        var code = HelpTopics.ErrorCode(reported.Code);
+        var hint = CompleteHint(reported);
 
         // The examples of a command, 'topics', or 'help' keep the tool's own message: only help cards have examples
-        if (!catalogFailed && CreateNoExamplesError(words, message) is { } noExamples)
+        if (!catalogFailed && CreateNoExamplesError(words, reported.Message) is { } noExamples)
         {
             return new HelpRun(
                 exitCode,
                 jsonRequested ? ResultWriter.Failure(HelpCommandName, noExamples) : text,
                 noExamples.Code,
                 noExamples.Message,
-                noExamples.Hint);
+                noExamples.Hint,
+                FormatHint(noExamples.Hint));
         }
 
-        return new HelpRun(exitCode, text, code, message, hint);
+        // A hint of HelpCards is wrapped after the label at the width of the request; the tool's own hint is not
+        var hintText = reported.Hint != null ? reported.FormatHint(ToolException.HintLabel) : FormatHint(hint);
+        return new HelpRun(exitCode, text, code, reported.Message, hint, hintText);
+    }
+
+    /// <summary>
+    ///     Gives the hint of a help failure: the hint of HelpCards, or <see cref="HelpOptionsHint"/> for a failure that
+    ///     HelpCards reports without one and that is not a defective catalog.
+    /// </summary>
+    /// <param name="failure">The error that HelpCards reported.</param>
+    /// <returns>The hint, or <see langword="null"/> for a defective catalog without a hint.</returns>
+    /// <remarks>HelpCards gives some argument errors no hint; the tool gives every mistake one, as it always did.</remarks>
+    private static string? CompleteHint(HelpCliError failure)
+    {
+        return failure.Hint != null || failure.Code == "catalog-error" ? failure.Hint : HelpOptionsHint;
+    }
+
+    /// <summary>
+    ///     Formats an optional hint of the tool as the <c>Hint:</c> lines of standard error.
+    /// </summary>
+    /// <param name="hint">The hint, or <see langword="null"/>.</param>
+    /// <returns>The hint lines (<see cref="ToolException.FormatHint"/>), or <see langword="null"/> without a hint.</returns>
+    private static string? FormatHint(string? hint)
+    {
+        return hint == null ? null : ToolException.FormatHint(hint);
     }
 
     /// <summary>
@@ -393,33 +404,6 @@ internal sealed partial class CommandRegistry
         return string.Equals(subject, HelpCommandName, StringComparison.OrdinalIgnoreCase)
             || string.Equals(subject, HelpTopics.TopicsSubject, StringComparison.OrdinalIgnoreCase)
             || Find(subject) != null;
-    }
-
-    /// <summary>
-    ///     Splits the text error of HelpCards (<c>Error: {message}</c>, then optional lines with the hint) into its
-    ///     message and hint.
-    /// </summary>
-    /// <param name="text">The text written to the error writer.</param>
-    /// <returns>The message and the hint (<see langword="null"/> when there is none).</returns>
-    /// <remarks>
-    ///     HelpCards wraps the error at the width, continuing a sentence on lines indented by two spaces, so the
-    ///     continuation lines of the message are joined back onto it; the hint keeps its lines as written.
-    /// </remarks>
-    internal static (string Message, string? Hint) SplitTextError(string text)
-    {
-        const string Prefix = "Error: ";
-        const string Continuation = "  ";
-        var lines = text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
-        var messageLines = 1;
-        while (messageLines < lines.Length && lines[messageLines].StartsWith(Continuation, StringComparison.Ordinal))
-        {
-            messageLines++;
-        }
-
-        var message = string.Join(' ', lines[..messageLines].Select(line => line.Trim()));
-        message = message.StartsWith(Prefix, StringComparison.Ordinal) ? message[Prefix.Length..] : message;
-        var hint = messageLines < lines.Length ? string.Join('\n', lines[messageLines..]) : null;
-        return (message, string.IsNullOrEmpty(hint) ? null : hint);
     }
 
     /// <summary>
@@ -887,5 +871,16 @@ internal sealed partial class CommandRegistry
     /// <param name="ErrorCode">The tool's error code of a failure, or <see langword="null"/> on success.</param>
     /// <param name="ErrorMessage">The message of a failure, or <see langword="null"/> on success.</param>
     /// <param name="ErrorHint">The hint of a failure, or <see langword="null"/> when there is none.</param>
-    internal sealed record HelpRun(int ExitCode, string Output, string? ErrorCode, string? ErrorMessage, string? ErrorHint);
+    /// <param name="ErrorHintText">
+    ///     The hint as the <c>Hint:</c> lines of standard error, or <see langword="null"/> when there is none: a hint of
+    ///     HelpCards wrapped after the label at the width of the request, any other hint as
+    ///     <see cref="ToolException.FormatHint"/> writes it.
+    /// </param>
+    internal sealed record HelpRun(
+        int ExitCode,
+        string Output,
+        string? ErrorCode,
+        string? ErrorMessage,
+        string? ErrorHint,
+        string? ErrorHintText);
 }
