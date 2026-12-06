@@ -2166,11 +2166,13 @@ canvasnet render plate.scad --view top --size 400x400 -o plate-top.png --json
   failures), and `--width <columns>` (20 to 500, or `auto`) wraps the generated text at another width than 78.
 - `--json` writes any help output as one JSON document, without a banner or color codes (see *Help Documents*).
 - An unknown subject is a `usage-error` that names the closest subject (`Did you mean 'scad'?`) when there is one and
-  lists the valid subjects. An unknown card below a card is a `usage-error` that names the closest card and gives the
-  commands that list and search the cards at that level (`Unknown help card 'giant' under 'mermaid'.`). `--example` and
-  `--examples` need a card (a command, `topics`, or `help` has none: `'render' has no examples; only help cards do.`),
-  the hint of an unknown example name gives the command that lists the examples, and an unknown option, an option
-  without its value, and two of `--example`, `--examples`, and `--search` together are usage errors. Every mistake exits
+  lists the valid subjects. An unknown card below a card is a `usage-error`
+  (`Unknown help card 'giant' under 'mermaid'.`) whose hint names the closest card as its command
+  (`Did you mean 'canvasnet help mermaid gantt'?`), lists up to ten of the cards at that level, and gives the commands
+  that list and search them. `--example` and `--examples` need a card (a command, `topics`, or `help` has none:
+  `'render' has no examples; only help cards do.`), the hint of an unknown example name lists up to ten of the examples
+  and gives the command that lists them all, and an unknown option, an option without its value, and two of `--example`,
+  `--examples`, and `--search` together are usage errors. Every mistake exits
   with 1 and prints `Error: usage-error: ...` and `Hint: ...` on standard error (with `--json` or `--format json`, the
   `hint` of the failure document). A mistake for which HelpCards has no hint of its own gets
   `Hint: Run 'canvasnet help' for the help options, or 'canvasnet help topics' to list the help cards.`
@@ -2195,7 +2197,7 @@ code 1) are the same; these things differ from earlier versions:
   examples lists nothing instead of failing.
 - The words of the errors below a topic (an unknown card or example, a wrong option) are those of HelpCards.
 - An option without its value, `--example` or `--examples` without a card path, and two of `--example`, `--examples`,
-  and `--search` together have HelpCards' words (for example `option '--tag' needs a value.`). They share one hint,
+  and `--search` together have HelpCards' words (for example `Option '--tag' needs a value.`). They share one hint,
   `Run 'canvasnet help' for the help options, or 'canvasnet help topics' to list the help cards.`, instead of a hint
   for each case.
 - A leading `help` is ignored (`help help mermaid` prints the `mermaid` card), and a help path may have any number of
