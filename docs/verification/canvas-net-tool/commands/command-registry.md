@@ -144,12 +144,14 @@ help options, the `Help options:` section, the `Help topics (canvasnet help <top
 the pointers to `canvasnet help topics`, `canvasnet help style`, and `canvasnet help composition`, and the `Options:`
 line of HelpCards.
 
-**CommandRegistry_Run_HelpIndexAndUnknownSubject_WrapWithinWidth**: with `--width 60` and `--width 80`, every line of
-the top-level help fits the width (except a line that is one word no layout can fit), the description of
-`render, convert` continues on a line indented under its column and keeps every word, and `help plantum` run through
-the whole tool exits with 1 and writes `Error: usage-error: Unknown help subject 'plantum'.` and a hint that starts
-`Hint: Did you mean 'plantuml'? Valid subjects:`, fits the width on every line, continues on lines indented two columns
-past the label, and keeps the valid subjects and its last sentence.
+**CommandRegistry_Run_HelpIndexAndUnknownSubject_WrapWithinWidth**: with `--width 20` (the least width), `--width 60`,
+and `--width 80`, every line of the top-level help fits the width (except a line that is one word no layout can fit,
+and the `Help topics (canvasnet help <topic>):` heading that HelpCards writes whole); the description of
+`render, convert` continues on a line indented under its column at 60 and 80, and below its label, which stands alone,
+at 20; the description and the label `--result, --results <file>` (broken after its comma at 20) keep every word; and
+`help plantum` run through the whole tool exits with 1 and writes `Error: usage-error: Unknown help subject 'plantum'.`
+and a hint that starts `Hint: Did you mean 'plantuml'? Valid subjects:`, fits the width on every line (but for a single
+word), continues on lines indented two columns past the label, and keeps the valid subjects and its last sentence.
 
 **CommandRegistry_RenderHelp_Json_Command_HasOptions** and
 **CommandRegistry_RenderHelp_Json_Index_ListsCommandsAndTopics**: the JSON help of a command (asked for by alias) has

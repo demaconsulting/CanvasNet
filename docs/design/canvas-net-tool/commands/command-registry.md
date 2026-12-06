@@ -97,8 +97,9 @@ its own `HelpCli` from `HelpCliOptions`:
   `--search <text>`, `--tag <tag>`, `--source <name>`, `--all`, `--format <format>`, and `--width <columns>`).
   `AlignColumns` wraps each description under its column within the width of the run less the two-space indent of a
   section; when the column would be narrower than 20 or than half that width, or a word of a description fits only
-  below its label, every label of the section stands on its own line and its description follows indented by four
-  spaces (the stacking rule of HelpCards).
+  below its label, every label of the section stands on its own line (a label wider than the width breaks at its
+  spaces, its later lines indented by two) and its description follows indented by four spaces (the stacking rule of
+  HelpCards).
 - `FallbackResolver`: `ResolveOwnSubject`, with whether the run asks for JSON (`--json`, or `--format json` before
   `--`, the value in any case, as HelpCards reads it; the option names are matched exactly) and the width of the run,
   at which the hint of its usage errors is wrapped (`ToolException.FormattedHint`, which `Program` writes in place of

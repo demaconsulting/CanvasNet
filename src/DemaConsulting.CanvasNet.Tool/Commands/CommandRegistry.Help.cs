@@ -73,6 +73,11 @@ internal sealed partial class CommandRegistry
     private const string StackedIndent = "    ";
 
     /// <summary>
+    ///     The indent of the later lines of a stacked label that is wider than the width.
+    /// </summary>
+    private const string LabelContinuationIndent = "  ";
+
+    /// <summary>
     ///     The kind of the index document, which the tool extends with its own fields.
     /// </summary>
     private const string IndexKind = "index";
@@ -773,8 +778,9 @@ internal sealed partial class CommandRegistry
     /// <remarks>
     ///     When the description column would be narrower than <see cref="MinimumColumnWidth"/> or than half the width
     ///     (a long label at a narrow width), or a word of a description would fit the width below its label but not in
-    ///     the column, each label stands on a line of its own and its description follows on lines indented by
-    ///     <see cref="StackedIndent"/>, the rule by which HelpCards stacks its two-column lists.
+    ///     the column, each label stands on lines of its own (broken at its spaces, such as after the comma between
+    ///     names, with later lines indented by <see cref="LabelContinuationIndent"/>) and its description follows on
+    ///     lines indented by <see cref="StackedIndent"/>, the rule by which HelpCards stacks its two-column lists.
     /// </remarks>
     private static List<string> AlignColumns(IReadOnlyList<(string Label, string Description)> rows, int width)
     {
@@ -791,7 +797,7 @@ internal sealed partial class CommandRegistry
         {
             if (stacked)
             {
-                lines.Add(label);
+                lines.AddRange(WrapLines(label, width, string.Empty, LabelContinuationIndent));
                 lines.AddRange(WrapLines(description, width, StackedIndent, StackedIndent));
             }
             else

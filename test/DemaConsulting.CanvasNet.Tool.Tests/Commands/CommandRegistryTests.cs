@@ -843,15 +843,19 @@ public class CommandRegistryTests
     }
 
     /// <summary>
-    ///     Test that the top-level help and the hint of an unknown subject wrap within <c>--width</c>: every line of the
-    ///     index and of the error fits the width (except a line that is one word no layout can fit), the descriptions of
-    ///     the sections continue under their column, and the hint keeps every word under the <c>Hint: </c> label.
+    ///     Test that the top-level help and the hint of an unknown subject wrap within <c>--width</c>, down to the
+    ///     least width of 20: every line of the index and of the hint fits the width (except a line that is one word no
+    ///     layout can fit, and the topics heading that HelpCards writes whole), the descriptions of the sections continue
+    ///     under their column or, at a narrow width, below their label, a label wider than the width breaks after its
+    ///     comma, and the hint keeps every word under the <c>Hint: </c> label.
     /// </summary>
     /// <param name="width">The value of <c>--width</c>.</param>
+    /// <param name="stacked">Whether the sections are narrow enough that each label stands on its own line.</param>
     [Theory]
-    [InlineData(60)]
-    [InlineData(80)]
-    public void CommandRegistry_Run_HelpIndexAndUnknownSubject_WrapWithinWidth(int width)
+    [InlineData(20, true)]
+    [InlineData(60, false)]
+    [InlineData(80, false)]
+    public void CommandRegistry_Run_HelpIndexAndUnknownSubject_WrapWithinWidth(int width, bool stacked)
     {
         // Arrange: the width as a help option
         var widthText = width.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -860,28 +864,38 @@ public class CommandRegistryTests
         var (indexExit, index, _) = ToolHost.Invoke("help", "--width", widthText);
         var (unknownExit, unknownOut, unknownErr) = ToolHost.Invoke("help", "plantum", "--width", widthText);
 
-        // Assert: every line of the index fits the width, and a wrapped description continues under its column
+        // Assert: every line of the index fits the width, and a wrapped description continues under its column, or
+        // below its label when the sections are stacked, keeping every word of the description and of the labels
         Assert.Equal(0, indexExit);
         var indexLines = index.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n');
-        Assert.All(indexLines, line => Assert.True(line.Length <= width || !line.Trim().Contains(' '), line));
-        var renderRow = Array.FindIndex(indexLines, line => line.StartsWith("  render, convert  ", StringComparison.Ordinal));
+        Assert.All(
+            indexLines,
+            line => Assert.True(
+                line.Length <= width || !line.Trim().Contains(' ') || line == "Help topics (canvasnet help <topic>):",
+                line));
+        var renderRow = Array.FindIndex(indexLines, line => line.StartsWith("  render, convert", StringComparison.Ordinal));
         Assert.True(renderRow >= 0);
-        Assert.StartsWith(new string(' ', "  render, convert  ".Length), indexLines[renderRow + 1]);
+        Assert.Equal(stacked, indexLines[renderRow] == "  render, convert");
+        Assert.StartsWith(
+            stacked ? "      " : new string(' ', "  render, convert  ".Length),
+            indexLines[renderRow + 1]);
+        var flatIndex = HelpCardText.Flatten(string.Join('\n', indexLines.Select(line => line.Trim())));
         Assert.Contains(
             "Render or convert an image, drawing, or document page to PNG, JPEG, BMP, or TIFF, with optional transformations",
-            HelpCardText.Flatten(string.Join('\n', indexLines.Select(line => line.Trim()))));
+            flatIndex);
+        Assert.Contains("--result, --results <file>", flatIndex);
 
-        // Assert: the error line and every hint line fit the width, the later hint lines are indented under the label,
-        // and the hint keeps its suggestion and the valid subjects
+        // Assert: every hint line fits the width (but for a single word), the later hint lines are indented under the
+        // label, and the hint keeps its suggestion, the valid subjects, and its last sentence
         Assert.Equal(1, unknownExit);
         Assert.Empty(unknownOut);
         var errorLines = unknownErr.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n');
         Assert.Equal("Error: usage-error: Unknown help subject 'plantum'.", errorLines[0]);
-        Assert.StartsWith("Hint: Did you mean 'plantuml'? Valid subjects:", errorLines[1]);
         Assert.True(errorLines.Length > 3);
-        Assert.All(errorLines[1..], line => Assert.True(line.Length <= width, line));
+        Assert.All(errorLines[1..], line => Assert.True(line.Length <= width || !line.Trim().Contains(' '), line));
         Assert.All(errorLines[2..], line => Assert.StartsWith("        ", line, StringComparison.Ordinal));
-        var hint = string.Join(' ', errorLines[1..].Select(line => line.Trim()))["Hint: ".Length..];
+        var hint = string.Join(' ', errorLines[1..].Select(line => line.Trim()));
+        Assert.StartsWith("Hint: Did you mean 'plantuml'? Valid subjects:", hint);
         Assert.Contains("plantuml, mathml, svg", hint);
         Assert.EndsWith("Run 'canvasnet help topics' for descriptions.", hint);
     }
