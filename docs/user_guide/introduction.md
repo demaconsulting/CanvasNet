@@ -62,8 +62,7 @@ This user guide covers:
 # Gallery
 
 Every picture in this chapter was drawn by CanvasNet, in pure .NET, from files of this repository. The scripts and the
-sources that make them are described in
-[how the images were made](https://github.com/demaconsulting/CanvasNet/blob/main/docs/images/README.md).
+sources that make them are described in the `README.md` of the `docs/images` folder of the repository.
 
 ![CanvasNet showcase: an SVG dashboard, an OpenSCAD 3D model, a Vega-Lite bar chart, a Mermaid flowchart, a PDF page
 with mesh shadings, a PowerPoint slide with a chart, a PlantUML sequence diagram, and an SVG page that composes several
@@ -242,8 +241,7 @@ Mark Harrower, and The Pennsylvania State University), the Turbo color map (Apac
 cividis color map (Battelle Memorial Institute license), and the matplotlib colormaps viridis, magma, inferno, and
 plasma (CC0, by Nathaniel J. Smith, Stefan van der Walt, and Eric Firing). The license texts ship in the packages under
 `licenses/`; see
-[the third-party notice](https://github.com/demaconsulting/CanvasNet/tree/main/src/DemaConsulting.CanvasNet.VegaLite/third-party)
-(`src/DemaConsulting.CanvasNet.VegaLite/third-party`) for the
+the third-party notice in `src/DemaConsulting.CanvasNet.VegaLite/third-party` for the
 license texts and the record of what was ported from where. The package is not affiliated with or endorsed by the
 Vega project, the Vega-Lite project, the d3 project, or the University of Washington Interactive Data Lab.
 
@@ -258,8 +256,7 @@ Copyright (c) 2019 iVis@Bilkent), cose-base (MIT, Copyright (c) 2019 - present, 
 Copyright (c) 2016-2026, The Cytoscape Consortium), cytoscape-cose-bilkent (MIT, Copyright (c) 2016-2018, The Cytoscape
 Consortium), and the d3 modules d3-shape, d3-path, d3-scale, d3-time, d3-time-format, d3-array, d3-interpolate, and
 d3-axis (ISC, Copyright 2010-2023 Mike Bostock). The license texts ship in the packages under `licenses/`; see
-[the third-party notice](https://github.com/demaconsulting/CanvasNet/tree/main/src/DemaConsulting.CanvasNet.Mermaid/third-party)
-(`src/DemaConsulting.CanvasNet.Mermaid/third-party`) for the record
+the third-party notice in `src/DemaConsulting.CanvasNet.Mermaid/third-party` for the record
 of what was ported from where. The package is not affiliated with or endorsed by the Mermaid project or the authors of
 these libraries.
 
@@ -267,10 +264,9 @@ The `DemaConsulting.CanvasNet.Layout` package (installed with the Mermaid and Pl
 `canvasnet` tool) is the shared graph layout of the diagram packages and contains code ported, with attribution, from
 dagre-d3-es and the dagre and graphlib libraries it derives from (MIT, Copyright (c) 2012-2014 Chris Pettitt and the
 dagre-es contributors) and from lodash (MIT, Copyright OpenJS Foundation and other contributors). The license texts ship
-in the package under `licenses/`; see
-[the third-party notice](https://github.com/demaconsulting/CanvasNet/tree/main/src/DemaConsulting.CanvasNet.Layout/third-party)
-(`src/DemaConsulting.CanvasNet.Layout/third-party`) for the record of what was ported from where. The package is not
-affiliated with or endorsed by the authors of these libraries.
+in the package under `licenses/`; see the third-party notice in `src/DemaConsulting.CanvasNet.Layout/third-party` for
+the record of what was ported from where. The package is not affiliated with or endorsed by the authors of these
+libraries.
 
 The `DemaConsulting.CanvasNet.PlantUml` package (and the `canvasnet` tool, which bundles it) implements a subset of
 the PlantUML text language and is derived, with attribution, from the MIT-licensed distribution of PlantUML (MIT,
@@ -278,8 +274,7 @@ Copyright (C) 2009-2024 Arnaud Roques): its default look, the layout geometry of
 engines, and the spacing, symbols, and decorations of its class, object, state, use case, component, and deployment
 diagrams are reimplemented in C#; those graph diagrams are laid out by the shared Layout package instead of Graphviz,
 and no Java runs. The license text ships in the packages under `licenses/`; see
-[the third-party notice](https://github.com/demaconsulting/CanvasNet/tree/main/src/DemaConsulting.CanvasNet.PlantUml/third-party)
-(`src/DemaConsulting.CanvasNet.PlantUml/third-party`) for the
+the third-party notice in `src/DemaConsulting.CanvasNet.PlantUml/third-party` for the
 record of what was ported from where. The package is not affiliated with or endorsed by the PlantUML project.
 
 The `DemaConsulting.CanvasNet.MathMl` package (and the `canvasnet` tool, which bundles it) implements MathML Core from
@@ -290,7 +285,6 @@ License, Copyright (c) World Wide Web Consortium), and the `mathvariant` mapping
 (Unicode License v3, Copyright (c) 1991-2026 Unicode, Inc.). Equations are drawn with the Noto Sans Math font that the
 core package bundles (SIL Open Font License, Version 1.1, see above). The license texts ship in the packages under
 `licenses/`; see
-[the third-party notice](https://github.com/demaconsulting/CanvasNet/tree/main/src/DemaConsulting.CanvasNet.MathMl/third-party)
-(`src/DemaConsulting.CanvasNet.MathMl/third-party`)
+the third-party notice in `src/DemaConsulting.CanvasNet.MathMl/third-party`
 for the sources, their versions, and the generator. The package is not affiliated with, endorsed by, or promoted by the
 W3C or Unicode, Inc.
