@@ -1,13 +1,13 @@
 # Documentation Images
 
-This folder holds the images used by the project README and the tool user guide.
+This folder holds the images used by the project README and the user guide.
 
 ## architecture.png
 
 `architecture.png` (1800x1260) is the package architecture diagram: the core package, the nine format packages and the
 three shared building blocks they use, the Viewer, and the `canvasnet` tool, with arrows from each package to the
 packages it references. Its source is `architecture.svg` (original to this repository, MIT), which the user guide and
-the design document embed directly; the README shows the PNG by an absolute URL, like `showcase.png`, because the
+the design document embed directly; the README shows the PNG by an absolute URL, like `hero.png`, because the
 README is also shipped inside the NuGet packages. `render-images.ps1` draws it with `--strict` on a transparent
 background, so its white card reads on light and dark pages, and checks it like the other images. Update the SVG,
 and run the script, whenever a package or a project reference is added or removed.
@@ -17,8 +17,8 @@ and run the script, whenever a package or a project reference is added or remove
 `composition-explained.png` (1600x900) explains composition: an exploded stack of three layers (the SVG page
 `composition-explained/page.svg`, the Mermaid diagram `flow.mmd` it embeds, and the PlantUML state diagram
 `release.puml`, OpenSCAD model `part.scad`, and Vega-Lite chart `chart.vl.json` that the diagram's nodes embed),
-numbered cards with the markup of each link, and the finished page. It is referenced from the *Composition* section of
-the README by an absolute URL. The diagram layer and the bottom layer (the PlantUML diagram, the model, and the chart)
+numbered cards with the markup of each link, and the finished page. It is shown in the *Composing Pictures*
+chapter of the user guide. The diagram layer and the bottom layer (the PlantUML diagram, the model, and the chart)
 are live drawings of their files under an SVG transform; the top layer is a manual copy of the content of `page.svg`,
 so a change to the page must be repeated there (the figure's header comment explains how its coordinates follow
 `page.svg`). The slots of the picture nodes on the lower layers, and the end of the page's "Goal met" arrow, are taken
@@ -59,8 +59,8 @@ OpenSCAD model, `gears/gearbox.scad`, four times: assembled, exploded (`#def.exp
 (`#def.cutaway=1`), and from the top (`#view=top`). Its callouts name the OpenSCAD constructs behind each feature
 (`linear_extrude` with `twist`, `polygon` with a list comprehension, `difference`, `for`, `hull`, `minkowski`, `text`,
 `rotate_extrude`, `intersection`, `sphere`); each ends on a named point of the model through a `cn:x2y2` binding, so
-it stays on its feature at any size. Every link fixes the camera (`def.$vpd`, `def.$vpt`). It is referenced from the
-README by an absolute URL. `gearbox.scad` and `gearbox-sheet.svg` are **original to this repository** (MIT).
+it stays on its feature at any size. Every link fixes the camera (`def.$vpd`, `def.$vpt`). It is shown in the *Gallery*
+chapter of the user guide. `gearbox.scad` and `gearbox-sheet.svg` are **original to this repository** (MIT).
 
 ## hero.png
 
@@ -69,8 +69,8 @@ the files beside it, so the banner is itself one composite SVG drawn by CanvasNe
 README by an absolute URL. Every file in `hero/` is licensed under this repository's MIT license, and none comes from a
 third party:
 
-- authored for the banner: `hero.svg`, `figure.svg`, `flow.mmd`, `sequence.puml`, `bearing.scad`, `chart.vl.json`, and
-  `vector.svg`;
+- authored for the banner: `hero.svg`, `figure.svg`, `flow.mmd`, `sequence.puml`, `bearing.scad`, `chart.vl.json`,
+  `equation.mml`, and `vector.svg`;
 - `dc-logo-dark.svg`: the DEMA Consulting "DC" monogram of the repository's `Icon.png`, redrawn as vector paths in
   colors for a dark background;
 - generated: `drawing.vsdx`, by `make-drawing.py` (Python standard library only; run `python make-drawing.py` in
@@ -85,7 +85,7 @@ third party:
 
 `mermaid-gallery.png` (1248x680) is a montage of six Mermaid diagram types (a sequence diagram, a class diagram, a
 state diagram, a gantt chart, a mindmap, and a git graph), each drawn by `canvasnet render --strict` at twice its size
-and shown at 400x300. It is referenced from the README by an absolute URL, like `showcase.png`. The diagrams are the
+and shown at 400x300. It is shown in the *Gallery* chapter of the user guide, like `showcase.png`. The diagrams are the
 user guide examples `mermaid-sequence-arrows.mmd`, `mermaid-class-relations.mmd`, `mermaid-state-notes.mmd`,
 `mermaid-gantt.mmd`, `mermaid-mindmap.mmd`, and `mermaid-gitgraph.mmd` in `docs/user_guide/examples`, which are
 **original to this repository** (MIT). `render-images.ps1` draws and checks the montage like the other images.
@@ -94,9 +94,9 @@ user guide examples `mermaid-sequence-arrows.mmd`, `mermaid-class-relations.mmd`
 
 `plantuml-gallery.png` (2496x1352) shows six PlantUML diagram types (a sequence diagram, an activity diagram, a class
 diagram, a state diagram, a use case diagram, and a component diagram) in a 3x2 grid laid out like
-`mermaid-gallery.png`, at twice its size so that the text stays sharp in the README. It is one SVG page,
+`mermaid-gallery.png`, at twice its size so that the text stays sharp. It is one SVG page,
 `plantuml/gallery.svg`, that links each diagram with `<image href>`, so every diagram is drawn as vector at the size of
-its 800x600 cell rather than scaled from a PNG. It is referenced from the README by an absolute URL. The diagrams are
+its 800x600 cell rather than scaled from a PNG. It is shown in the *Gallery* chapter of the user guide. The diagrams are
 `sequence.puml`, `activity.puml`, `class.puml`, `state.puml`, `usecase.puml`, and `component.puml` in
 `docs/images/plantuml`, authored for the gallery with landscape layouts and larger fonts so that each fills its cell
 (the user guide examples are mostly tall). Every file in `docs/images/plantuml` is **original to this repository**
@@ -110,7 +110,7 @@ transform, a transfer function, Maxwell's equations, and a state-space model) in
 equation is drawn as vector rather than scaled from a PNG. Each image box is four times the natural size of its
 equation (the size that `canvasnet info x.mml --json` reports), centered in its cell, so all six share one 64 pixel
 font; the rows are as tall as their equations need. Update the box of an equation whenever its natural size changes.
-It is referenced from the README by an absolute URL. The equations are `quadratic.mml`, `binomial-theorem.mml`,
+It is shown in the *Gallery* chapter of the user guide. The equations are `quadratic.mml`, `binomial-theorem.mml`,
 `fourier-transform.mml`, `transfer-function.mml`, `maxwell.mml`, and `state-space.mml` in `docs/images/mathml`, written
 with the advice of `canvasnet help mathml pitfalls`; a test (`MathMlGalleryTests`) renders each of them in strict mode
 and fails on any report. Every file in `docs/images/mathml` is **original to this repository** (MIT).
@@ -128,10 +128,10 @@ it each cell would be fitted to its own geometry. `render-images.ps1` draws and 
 
 `vegalite-gallery.png` (1248x680) is a montage of six charts of the Vega-Lite gallery (a line chart, stacked bars, a
 binned heat map, a donut, a density estimate, and a themed chart), each drawn by `canvasnet render --strict` at twice
-its size and shown at 400x300. It is referenced from the README by an absolute URL, like `showcase.png`. The gallery has
-18 charts in all; they are in `docs/user_guide/examples/gallery`, are drawn in the user guide by the Pandoc filter,
-and are rendered by a test (`VegaLiteGalleryTests`) so that none of them can stop working. `render-images.ps1` draws
-and checks the montage like the other images.
+its size and shown at 400x300. It is shown in the *Gallery* chapter of the user guide, like `showcase.png`. The gallery
+has 18 charts in all; they are in `docs/user_guide/examples/gallery`, are drawn in the user guide by the Pandoc filter,
+and are rendered by a test (`VegaLiteGalleryTests`) so that none of them can stop working. `render-images.ps1` draws and
+checks the montage like the other images.
 
 Every gallery specification, and the two small SVG pictures (`gallery-badge.svg` and `gallery-flag.svg`) that its image
 chart shows, is **original to this repository** (MIT): the data is invented (a few inline rows, or a `sequence` and
@@ -141,8 +141,7 @@ chart shows, is **original to this repository** (MIT): the data is invented (a f
 
 `showcase.png` (1340x560) is a montage of eight panels in a 4x2 grid, each rendered by the `canvasnet` command-line
 tool: SVG, OpenSCAD 3D, Vega-Lite, Mermaid, PDF, PowerPoint, PlantUML, and a composition of several formats on one SVG
-page. It is referenced from the README by an absolute URL, because the README is also shipped inside the
-NuGet packages.
+page. It is shown in the *Gallery* chapter of the user guide.
 
 ### Provenance and Licensing
 
