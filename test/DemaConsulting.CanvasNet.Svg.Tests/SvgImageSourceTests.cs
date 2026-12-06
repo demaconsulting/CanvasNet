@@ -307,10 +307,10 @@ public class SvgImageSourceTests
         try
         {
             File.WriteAllText(
-                Path.Combine(folder.FullName, "outer.svg"),
+                Path.Join(folder.FullName, "outer.svg"),
                 "<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'>"
                 + "<image href='n.cnt' x='0' y='0' width='50' height='50' preserveAspectRatio='none'/></svg>");
-            File.WriteAllText(Path.Combine(folder.FullName, "n.cnt"), "x");
+            File.WriteAllText(Path.Join(folder.FullName, "n.cnt"), "x");
             var resolver = new FolderImageResolver(folder.FullName, [new SvgImageSource(), counting], new FolderImageResolverOptions { MaxDecodedPixels = maxPixels });
             using var surface = resolver.Render("outer.svg").Surface;
             return (resolver, surface.Width, surface.Height);

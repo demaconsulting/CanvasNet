@@ -58,7 +58,7 @@ public class FileAccessPolicyTests
         var policy = FileAccessPolicy.UnderRoots(directory.Combine("other"), root);
 
         // Act
-        var inside = policy.Check(Request(root, Path.Combine(root, "sub", "a.txt"), Path.Join(canonical, "sub", "a.txt")));
+        var inside = policy.Check(Request(root, Path.Join(root, "sub", "a.txt"), Path.Join(canonical, "sub", "a.txt")));
         var equal = policy.Check(Request(root, root, canonical));
 
         // Assert
@@ -79,7 +79,7 @@ public class FileAccessPolicyTests
         var root = Directory.CreateDirectory(directory.Combine("root")).FullName;
         var sibling = Directory.CreateDirectory(directory.Combine("root-sibling")).FullName;
         var policy = FileAccessPolicy.UnderRoots(root);
-        var written = Path.Combine(sibling, "a.txt");
+        var written = Path.Join(sibling, "a.txt");
 
         // Act
         var early = policy.PreCheck(written);
@@ -102,7 +102,7 @@ public class FileAccessPolicyTests
         var root = Path.GetFullPath(directory.Combine("later"));
         var policy = FileAccessPolicy.UnderRoots(root);
         Directory.CreateDirectory(root);
-        var file = Path.Combine(root, "a.txt");
+        var file = Path.Join(root, "a.txt");
 
         // Act
         var early = policy.PreCheck(file);
@@ -129,7 +129,7 @@ public class FileAccessPolicyTests
         var policy = FileAccessPolicy.UnderRoots(root);
 
         // Act
-        var decision = policy.Check(Request(root, Path.Combine(root, "link", "a.txt"), Path.Join(FileTestSupport.Canonical(outside), "a.txt")));
+        var decision = policy.Check(Request(root, Path.Join(root, "link", "a.txt"), Path.Join(FileTestSupport.Canonical(outside), "a.txt")));
 
         // Assert
         Assert.False(decision.IsAllowed);
@@ -149,11 +149,11 @@ public class FileAccessPolicyTests
         var root = Directory.CreateDirectory(directory.Combine("root")).FullName;
         var outside = Directory.CreateDirectory(directory.Combine("outside")).FullName;
         var policy = FileAccessPolicy.UnderRoots(root);
-        var written = Path.Combine(outside, "link-in", "a.txt");
+        var written = Path.Join(outside, "link-in", "a.txt");
 
         // Act
         var early = policy.PreCheck(written);
-        var insideEarly = policy.PreCheck(Path.Combine(root, "a.txt"));
+        var insideEarly = policy.PreCheck(Path.Join(root, "a.txt"));
         var late = policy.Check(Request(outside, written, Path.Join(FileTestSupport.Canonical(root), "a.txt")));
 
         // Assert
@@ -198,7 +198,7 @@ public class FileAccessPolicyTests
         using var directory = new SandboxTempDirectory();
         var root = Directory.CreateDirectory(directory.Combine("root")).FullName;
         var policy = FileAccessPolicy.UnderRoots(root);
-        var upper = Path.Combine(root.ToUpperInvariant(), "A.TXT");
+        var upper = Path.Join(root.ToUpperInvariant(), "A.TXT");
         var writtenPasses = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
 
         // Act
@@ -228,7 +228,7 @@ public class FileAccessPolicyTests
         var policy = FileAccessPolicy.UnderRoots(root.ToUpperInvariant());
 
         // Act
-        var decision = policy.Check(Request(root, Path.Combine(root, "a.txt"), Path.Join(FileTestSupport.Canonical(root), "a.txt")));
+        var decision = policy.Check(Request(root, Path.Join(root, "a.txt"), Path.Join(FileTestSupport.Canonical(root), "a.txt")));
 
         // Assert
         Assert.True(decision.IsAllowed);
@@ -248,7 +248,7 @@ public class FileAccessPolicyTests
 
         // Act
         var decision = policy.Check(Request(
-            baseDirectory, Path.Combine(baseDirectory, "sub", "a.txt"), Path.Join(FileTestSupport.Canonical(baseDirectory), "sub", "a.txt")));
+            baseDirectory, Path.Join(baseDirectory, "sub", "a.txt"), Path.Join(FileTestSupport.Canonical(baseDirectory), "sub", "a.txt")));
 
         // Assert
         Assert.True(decision.IsAllowed);
@@ -269,7 +269,7 @@ public class FileAccessPolicyTests
 
         // Act
         var decision = FileAccessPolicy.NoSymlinks.Check(Request(
-            baseDirectory, Path.Combine(baseDirectory, "link", "a.txt"), Path.Join(FileTestSupport.Canonical(baseDirectory), "target", "a.txt")));
+            baseDirectory, Path.Join(baseDirectory, "link", "a.txt"), Path.Join(FileTestSupport.Canonical(baseDirectory), "target", "a.txt")));
 
         // Assert
         Assert.False(decision.IsAllowed);
@@ -291,7 +291,7 @@ public class FileAccessPolicyTests
 
         // Act
         var decision = FileAccessPolicy.NoSymlinks.Check(Request(
-            linked, Path.Combine(linked, "a.txt"), Path.Join(FileTestSupport.Canonical(real), "a.txt")));
+            linked, Path.Join(linked, "a.txt"), Path.Join(FileTestSupport.Canonical(real), "a.txt")));
 
         // Assert
         Assert.True(decision.IsAllowed);
@@ -312,8 +312,8 @@ public class FileAccessPolicyTests
 
         using var directory = new SandboxTempDirectory();
         var baseDirectory = Directory.CreateDirectory(directory.Combine("base")).FullName;
-        var longFolder = Directory.CreateDirectory(Path.Combine(baseDirectory, "a-long-folder-name")).FullName;
-        File.WriteAllText(Path.Combine(longFolder, "a.txt"), "a");
+        var longFolder = Directory.CreateDirectory(Path.Join(baseDirectory, "a-long-folder-name")).FullName;
+        File.WriteAllText(Path.Join(longFolder, "a.txt"), "a");
         var shortFolder = FileTestSupport.TryGetShortPath(longFolder);
         if (shortFolder is null || !shortFolder.Contains('~', StringComparison.Ordinal))
         {
@@ -322,7 +322,7 @@ public class FileAccessPolicyTests
 
         // Act
         var decision = FileAccessPolicy.NoSymlinks.Check(Request(
-            baseDirectory, Path.Combine(shortFolder, "a.txt"), Path.Join(FileTestSupport.Canonical(longFolder), "a.txt")));
+            baseDirectory, Path.Join(shortFolder, "a.txt"), Path.Join(FileTestSupport.Canonical(longFolder), "a.txt")));
 
         // Assert
         Assert.True(decision.IsAllowed);
@@ -338,11 +338,11 @@ public class FileAccessPolicyTests
         // Arrange: the written folder exists as written; the reported real path spells it in upper case
         using var directory = new SandboxTempDirectory();
         var baseDirectory = Directory.CreateDirectory(directory.Combine("base")).FullName;
-        Directory.CreateDirectory(Path.Combine(baseDirectory, "sub"));
+        Directory.CreateDirectory(Path.Join(baseDirectory, "sub"));
 
         // Act
         var decision = FileAccessPolicy.NoSymlinks.Check(Request(
-            baseDirectory, Path.Combine(baseDirectory, "sub", "a.txt"), Path.Join(FileTestSupport.Canonical(baseDirectory), "SUB", "a.txt")));
+            baseDirectory, Path.Join(baseDirectory, "sub", "a.txt"), Path.Join(FileTestSupport.Canonical(baseDirectory), "SUB", "a.txt")));
 
         // Assert
         Assert.False(decision.IsAllowed);
@@ -365,7 +365,7 @@ public class FileAccessPolicyTests
 
         // Act
         var decision = FileAccessPolicy.NoSymlinks.Check(Request(
-            baseDirectory, Path.Combine(baseDirectory, "SUB", "A.TXT"), Path.Join(FileTestSupport.Canonical(baseDirectory), "sub", "a.txt")));
+            baseDirectory, Path.Join(baseDirectory, "SUB", "A.TXT"), Path.Join(FileTestSupport.Canonical(baseDirectory), "sub", "a.txt")));
 
         // Assert
         Assert.True(decision.IsAllowed);
@@ -383,11 +383,11 @@ public class FileAccessPolicyTests
         FileTestSupport.RequireCaseSensitive(directory.Path);
         var baseDirectory = Directory.CreateDirectory(directory.Combine("base")).FullName;
         directory.Write("base/docs/a.txt", "a");
-        FileTestSupport.CreateDirectoryLinkOrSkip(Path.Combine(baseDirectory, "Docs"), Path.Combine(baseDirectory, "docs"));
+        FileTestSupport.CreateDirectoryLinkOrSkip(Path.Join(baseDirectory, "Docs"), Path.Join(baseDirectory, "docs"));
 
         // Act
         var decision = FileAccessPolicy.NoSymlinks.Check(Request(
-            baseDirectory, Path.Combine(baseDirectory, "Docs", "a.txt"), Path.Join(FileTestSupport.Canonical(baseDirectory), "docs", "a.txt")));
+            baseDirectory, Path.Join(baseDirectory, "Docs", "a.txt"), Path.Join(FileTestSupport.Canonical(baseDirectory), "docs", "a.txt")));
 
         // Assert
         Assert.False(decision.IsAllowed);
@@ -411,7 +411,7 @@ public class FileAccessPolicyTests
 
         // Act
         var decision = FileAccessPolicy.NoSymlinks.Check(Request(
-            baseDirectory, Path.Combine(variant, "a.txt"), Path.Join(FileTestSupport.Canonical(directory.Combine("elsewhere")), "a.txt")));
+            baseDirectory, Path.Join(variant, "a.txt"), Path.Join(FileTestSupport.Canonical(directory.Combine("elsewhere")), "a.txt")));
 
         // Assert
         Assert.False(decision.IsAllowed);
@@ -458,7 +458,7 @@ public class FileAccessPolicyTests
         var first = FileAccessPolicy.FromDelegate("first", _ => FileAccessDecision.Deny("first reason"));
         var second = FileAccessPolicy.FromDelegate("second", _ => FileAccessDecision.Deny("second reason"));
         var third = FileAccessPolicy.FromDelegate("third", _ => FileAccessDecision.Allow);
-        var request = Request(root, Path.Combine(root, "a.txt"), Path.Join(FileTestSupport.Canonical(root), "a.txt"));
+        var request = Request(root, Path.Join(root, "a.txt"), Path.Join(FileTestSupport.Canonical(root), "a.txt"));
 
         // Act
         var combined = FileAccessPolicy.Combine(FileAccessPolicy.Combine(third, first), second);
@@ -470,7 +470,7 @@ public class FileAccessPolicyTests
         Assert.Equal("first reason", decision.Reason);
         Assert.Equal("roots+no-symlinks", standard.Name);
         Assert.True(standard.Check(request).IsAllowed);
-        Assert.False(standard.PreCheck(Path.Combine(directory.Path, "outside.txt"))!.IsAllowed);
+        Assert.False(standard.PreCheck(Path.Join(directory.Path, "outside.txt"))!.IsAllowed);
         Assert.Same(third, FileAccessPolicy.Combine(third));
         Assert.False(FileAccessPolicy.Combine(FileAccessPolicy.AllowAll, FileAccessPolicy.AllowAll).RequiresRealPath);
         Assert.True(FileAccessPolicy.Combine(FileAccessPolicy.AllowAll, FileAccessPolicy.NoSymlinks).RequiresRealPath);
@@ -502,7 +502,7 @@ public class FileAccessPolicyTests
             asked.Add(request);
             return FileAccessDecision.Deny("custom reason");
         });
-        var request = Request(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), "a.txt"), "/x/a.txt");
+        var request = Request(Path.GetTempPath(), Path.Join(Path.GetTempPath(), "a.txt"), "/x/a.txt");
 
         // Act
         var decision = policy.Check(request);
@@ -552,9 +552,9 @@ public class FileAccessPolicyTests
         using var directory = new SandboxTempDirectory();
         var outer = Directory.CreateDirectory(directory.Combine("outer")).FullName;
         var real = Directory.CreateDirectory(directory.Combine("real")).FullName;
-        var lib = Path.Combine(outer, "lib");
+        var lib = Path.Join(outer, "lib");
         FileTestSupport.CreateDirectoryLinkOrSkip(lib, real);
-        var request = Request(lib, Path.Combine(lib, "a.txt"), Path.Join(FileTestSupport.Canonical(real), "a.txt"));
+        var request = Request(lib, Path.Join(lib, "a.txt"), Path.Join(FileTestSupport.Canonical(real), "a.txt"));
         var anchored = FileAccessPolicy.NoSymlinks.AnchoredAt(outer);
 
         // Act
@@ -590,8 +590,8 @@ public class FileAccessPolicyTests
         Assert.Same(FileAccessPolicy.AllowAll, allowAll);
         Assert.Same(anchored, again);
         Assert.Equal("roots", anchored.Name);
-        Assert.Null(anchored.PreCheck(Path.Combine(outer, "a.txt")));
-        Assert.NotNull(anchored.PreCheck(Path.Combine(inner, "a.txt")));
+        Assert.Null(anchored.PreCheck(Path.Join(outer, "a.txt")));
+        Assert.NotNull(anchored.PreCheck(Path.Join(inner, "a.txt")));
         Assert.Throws<ArgumentNullException>(() => FileAccessPolicy.NoSymlinks.AnchoredAt(null!));
     }
 
@@ -607,7 +607,7 @@ public class FileAccessPolicyTests
         using var directory = new SandboxTempDirectory();
         var outer = Directory.CreateDirectory(directory.Combine("outer")).FullName;
         var nested = Directory.CreateDirectory(directory.Combine("outer/site/models")).FullName;
-        var requested = Path.Combine(nested, "lib.scad");
+        var requested = Path.Join(nested, "lib.scad");
         var anchored = FileAccessPolicy.Combine(FileAccessPolicy.UnderRoots(outer), FileAccessPolicy.NoSymlinks).AnchoredAt(outer);
 
         // Act

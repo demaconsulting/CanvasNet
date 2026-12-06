@@ -61,7 +61,7 @@ public class MermaidSequenceReferenceLayoutTests
     public void CanvasNetMermaid_Sequence_ReferenceGoldens_CoverEveryFixture()
     {
         // Arrange
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.mmd")
             .Select(Path.GetFileNameWithoutExtension)
             .Order(StringComparer.Ordinal);
 
@@ -82,8 +82,8 @@ public class MermaidSequenceReferenceLayoutTests
     public void CanvasNetMermaid_SequenceReferenceLayout_MatchesMermaid(string name)
     {
         // Arrange
-        var golden = JsonNode.Parse(File.ReadAllText(Path.Combine(ReferenceFolder, name + ".layout.json")))!.AsObject();
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence", (string)golden["source"]!));
+        var golden = JsonNode.Parse(File.ReadAllText(Path.Join(ReferenceFolder, name + ".layout.json")))!.AsObject();
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence", (string)golden["source"]!));
 
         // Act
         var scene = SceneQuery.Layout(text);
@@ -98,7 +98,7 @@ public class MermaidSequenceReferenceLayoutTests
     }
 
     /// <summary>Gets the folder of the goldens.</summary>
-    private static string ReferenceFolder => Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", "sequence");
+    private static string ReferenceFolder => Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", "sequence");
 
     /// <summary>
     ///     Gets the names of the goldens in order.

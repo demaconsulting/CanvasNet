@@ -266,7 +266,7 @@ internal sealed class ScadTempDirectory : IDisposable
     /// <returns>The full path of the file.</returns>
     public string Write(string relativePath, string text)
     {
-        var full = System.IO.Path.Combine(Path, relativePath);
+        var full = System.IO.Path.Join(Path, relativePath);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(full)!);
         File.WriteAllText(full, text);
         return full;
@@ -277,7 +277,7 @@ internal sealed class ScadTempDirectory : IDisposable
     /// </summary>
     /// <param name="relativePath">The relative path.</param>
     /// <returns>The full path.</returns>
-    public string Combine(string relativePath) => System.IO.Path.Combine(Path, relativePath);
+    public string Combine(string relativePath) => System.IO.Path.Join(Path, relativePath);
 
     /// <inheritdoc />
     public void Dispose()

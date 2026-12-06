@@ -178,7 +178,7 @@ internal sealed class SandboxTempDirectory : IDisposable
     /// <returns>The full path of the file.</returns>
     public string Write(string relativePath, byte[] bytes)
     {
-        var full = System.IO.Path.Combine(Path, relativePath);
+        var full = System.IO.Path.Join(Path, relativePath);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(full)!);
         File.WriteAllBytes(full, bytes);
         return full;
@@ -189,7 +189,7 @@ internal sealed class SandboxTempDirectory : IDisposable
     /// </summary>
     /// <param name="relativePath">The relative path.</param>
     /// <returns>The full path.</returns>
-    public string Combine(string relativePath) => System.IO.Path.Combine(Path, relativePath);
+    public string Combine(string relativePath) => System.IO.Path.Join(Path, relativePath);
 
     /// <inheritdoc/>
     public void Dispose()

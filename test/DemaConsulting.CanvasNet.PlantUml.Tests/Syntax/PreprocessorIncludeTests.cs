@@ -90,7 +90,7 @@ public sealed class PreprocessorIncludeTests : IDisposable
     public void PlantUmlPreprocessor_Include_FailuresAreLocated()
     {
         // Arrange
-        File.WriteAllBytes(Path.Combine(_folder.FullName, "bad.iuml"), [0x41, 0xC3, 0x28]);
+        File.WriteAllBytes(Path.Join(_folder.FullName, "bad.iuml"), [0x41, 0xC3, 0x28]);
 
         // Act
         var missing = Assert.Throws<PlantUmlSyntaxException>(() => Run("A -> B\n  !include nothing.iuml\n"));
@@ -114,7 +114,7 @@ public sealed class PreprocessorIncludeTests : IDisposable
     {
         // Arrange
         Write("secret.iuml", "A -> B\n");
-        var allowed = Directory.CreateDirectory(Path.Combine(_folder.FullName, "allowed")).FullName;
+        var allowed = Directory.CreateDirectory(Path.Join(_folder.FullName, "allowed")).FullName;
         var includes = new IncludeResolver(_folder.FullName, null, FileAccessPolicy.UnderRoots(allowed), PlantUmlLimits.Default);
 
         // Act
@@ -177,7 +177,7 @@ public sealed class PreprocessorIncludeTests : IDisposable
     /// <param name="text">The text.</param>
     private void Write(string name, string text)
     {
-        var path = Path.Combine(_folder.FullName, name);
+        var path = Path.Join(_folder.FullName, name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, text, new UTF8Encoding(false));
     }
@@ -191,7 +191,7 @@ public sealed class PreprocessorIncludeTests : IDisposable
     private PreprocessedSource Run(string text, PlantUmlLimits? limits = null)
     {
         var effective = limits ?? PlantUmlLimits.Default;
-        var includes = new IncludeResolver(_folder.FullName, Path.Combine(_folder.FullName, "main.puml"), FileAccessPolicy.AllowAll, effective);
+        var includes = new IncludeResolver(_folder.FullName, Path.Join(_folder.FullName, "main.puml"), FileAccessPolicy.AllowAll, effective);
         return Preprocessor.Run(text, "main.puml", effective, includes);
     }
 }

@@ -51,7 +51,7 @@ public class MathMlDocumentTests
     public void MathMlDocument_Open_MissingFile_ThrowsFileNotFoundException()
     {
         // Arrange
-        var path = Path.Combine(Path.GetTempPath(), $"canvasnet-mathml-missing-{Guid.NewGuid():N}.mml");
+        var path = Path.Join(Path.GetTempPath(), $"canvasnet-mathml-missing-{Guid.NewGuid():N}.mml");
 
         // Act / Assert
         Assert.Throws<FileNotFoundException>(() => MathMlDocument.Open(path));

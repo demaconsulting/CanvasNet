@@ -49,7 +49,7 @@ public class MermaidHardeningTests
     /// </summary>
     public static string[] MindmapFixtures =>
     [
-        .. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "mindmap"), "*.mmd")
+        .. Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "mindmap"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(File.ReadAllText),
     ];
@@ -409,7 +409,7 @@ public class MermaidHardeningTests
             "\n", "  ", "<br>", "<b>x</b>", "**bold**", "a --> a", "e1@-->", "e1@{ animate: true }", "click a call f()", "#59;",
         ];
         var random = new Random(20261108);
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "flowchart"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "flowchart"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(File.ReadAllText)
             .ToList();
@@ -599,7 +599,7 @@ public class MermaidHardeningTests
     public void CanvasNetMermaid_Hardening_SequenceFixtures_RenderDeterministically()
     {
         // Arrange
-        var documents = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.mmd")
+        var documents = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(path => MermaidDocument.Open(path))
             .ToList();
@@ -634,7 +634,7 @@ public class MermaidHardeningTests
             "title T", "%%", "\n", "  ", "<br>", "wrap:", "$$x$$", "#59;",
         ];
         var random = new Random(20261109);
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "sequence"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(File.ReadAllText)
             .ToList();
@@ -672,7 +672,7 @@ public class MermaidHardeningTests
     public void CanvasNetMermaid_Hardening_ClassFixtures_RenderDeterministically()
     {
         // Arrange
-        var documents = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "class"), "*.mmd")
+        var documents = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "class"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(path => MermaidDocument.Open(path))
             .ToList();
@@ -1033,7 +1033,7 @@ public class MermaidHardeningTests
             "accTitle: t", "accDescr: d", "%%", "\n", "  ", "<br>", "\\", "#59;",
         ];
         var random = new Random(20261109);
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "class"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "class"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(File.ReadAllText)
             .ToList();
@@ -1071,7 +1071,7 @@ public class MermaidHardeningTests
     public void CanvasNetMermaid_Hardening_StateFixtures_RenderDeterministically()
     {
         // Arrange
-        var documents = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state"), "*.mmd")
+        var documents = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "state"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(path => MermaidDocument.Open(path))
             .ToList();
@@ -1314,7 +1314,7 @@ public class MermaidHardeningTests
             "%%", "\n", "  ", "<br>", "\\", "#59;",
         ];
         var random = new Random(20261110);
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "state"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(File.ReadAllText)
             .ToList();
@@ -1352,7 +1352,7 @@ public class MermaidHardeningTests
     public void CanvasNetMermaid_Hardening_ErFixtures_RenderDeterministically()
     {
         // Arrange
-        var documents = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "er"), "*.mmd")
+        var documents = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "er"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(path => MermaidDocument.Open(path))
             .ToList();
@@ -1529,7 +1529,7 @@ public class MermaidHardeningTests
             ":::c", "style X fill:#0f0", "accTitle: t", "accDescr: d", "%%", "\n", "  ", "<br>", "\\", "#59;",
         ];
         var random = new Random(20261111);
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "er"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "er"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(File.ReadAllText)
             .ToList();
@@ -1567,7 +1567,7 @@ public class MermaidHardeningTests
     public void CanvasNetMermaid_Hardening_PieFixtures_RenderDeterministically()
     {
         // Arrange
-        var documents = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "pie"), "*.mmd")
+        var documents = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "pie"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(path => MermaidDocument.Open(path))
             .ToList();
@@ -1681,7 +1681,7 @@ public class MermaidHardeningTests
             "-1", "0.5", "1.5.", "01", "%%", "%%{x}%%", "---\n", "\n", "  ", "\\", "\"", "#35;", "<br>",
         ];
         var random = new Random(20261110);
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "pie"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "pie"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(File.ReadAllText)
             .ToList();
@@ -1720,7 +1720,7 @@ public class MermaidHardeningTests
     {
         // Arrange
         var options = new MermaidRenderOptions { Now = new DateTimeOffset(2024, 6, 12, 10, 30, 0, TimeSpan.Zero) };
-        var documents = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gantt"), "*.mmd")
+        var documents = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "gantt"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(path => MermaidDocument.Open(path))
             .ToList();
@@ -1884,7 +1884,7 @@ public class MermaidHardeningTests
         ];
         var random = new Random(20261110);
         var options = new MermaidRenderOptions { Now = new DateTimeOffset(2024, 6, 12, 10, 30, 0, TimeSpan.Zero) };
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gantt"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "gantt"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(File.ReadAllText)
             .ToList();
@@ -2118,7 +2118,7 @@ public class MermaidHardeningTests
     public void CanvasNetMermaid_Hardening_PacketFixtures_RenderDeterministically()
     {
         // Arrange
-        var documents = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "packet"), "*.mmd")
+        var documents = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "packet"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(path => MermaidDocument.Open(path))
             .ToList();
@@ -2253,7 +2253,7 @@ public class MermaidHardeningTests
             "+", "+0", "0", "05", "1.5", "99999999", "%%", "%%{x}%%", "---\n", "\n", "  ", "\\", "\"", "#35;", "<br>",
         ];
         var random = new Random(20261112);
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "packet"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "packet"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(File.ReadAllText)
             .ToList();
@@ -2291,7 +2291,7 @@ public class MermaidHardeningTests
     public void CanvasNetMermaid_Hardening_GitGraphFixtures_RenderDeterministically()
     {
         // Arrange
-        var documents = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gitgraph"), "*.mmd")
+        var documents = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "gitgraph"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(path => MermaidDocument.Open(path))
             .ToList();
@@ -2469,7 +2469,7 @@ public class MermaidHardeningTests
             "accDescr {", "}", "\"", "'", ":", "%%", "%%{x}%%", "---\n", "\n", "  ", "\\", "#35;", "<br>", "1.0", "café",
         ];
         var random = new Random(20261112);
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gitgraph"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "gitgraph"), "*.mmd")
             .Order(StringComparer.Ordinal)
             .Select(File.ReadAllText)
             .ToList();

@@ -639,7 +639,7 @@ public static partial class SvgFlattener
         var directory = Path.GetDirectoryName(fullPath)!;
 
         // A short fixed name, as the image outputs use: a name made from the target could be too long
-        var temporary = Path.Combine(directory, $".canvasnet-{Guid.NewGuid():N}.tmp");
+        var temporary = Path.Join(directory, $".canvasnet-{Guid.NewGuid():N}.tmp");
         using var staged = new ImageWriter.StagedOutput(temporary, fullPath, outputPath, noClobber);
         try
         {

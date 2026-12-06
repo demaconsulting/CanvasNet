@@ -105,20 +105,29 @@ public sealed class RasterImageSource : IImageSource
             surface = ImageDecoder.Load(stream, format);
         }
 
-        // A JPEG that was stored sideways is turned upright; the orientation is read from the same bytes
+        // A JPEG that was stored sideways is turned upright; the orientation is read from the same bytes. The decoded
+        // picture is released if reading the orientation or turning it fails.
         if (format == ImageFormat.Jpeg)
         {
-            int? orientation;
-            using (var stream = request.OpenContent())
+            try
             {
-                orientation = JpegCodec.ReadExifOrientation(stream);
-            }
+                int? orientation;
+                using (var stream = request.OpenContent())
+                {
+                    orientation = JpegCodec.ReadExifOrientation(stream);
+                }
 
-            if (orientation is > 1)
+                if (orientation is > 1)
+                {
+                    var upright = surface.ApplyExifOrientation(orientation.Value);
+                    surface.Dispose();
+                    surface = upright;
+                }
+            }
+            catch
             {
-                var upright = surface.ApplyExifOrientation(orientation.Value);
                 surface.Dispose();
-                surface = upright;
+                throw;
             }
         }
 

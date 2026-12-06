@@ -18,7 +18,7 @@ public class FilterSettingsTests
         using var tree = new FilterTree();
 
         // Act
-        var access = tree.Settings().FileAccessOf(Path.Combine(tree.Guide, "a.scad"));
+        var access = tree.Settings().FileAccessOf(Path.Join(tree.Guide, "a.scad"));
 
         // Assert
         Assert.Empty(access.Arguments);
@@ -43,7 +43,7 @@ public class FilterSettingsTests
         var folder = FilterPaths.Collapse(outside.Path);
 
         // Act
-        var inside = settings.FileAccessOf(Path.Combine(tree.Guide, "a.scad"));
+        var inside = settings.FileAccessOf(Path.Join(tree.Guide, "a.scad"));
         var beyond = settings.FileAccessOf(outside.Combine("b.scad"));
 
         // Assert
@@ -68,7 +68,7 @@ public class FilterSettingsTests
         var root = FilterPaths.Collapse(tree.Root);
 
         // Act
-        var access = tree.Settings().FileAccessOf(Path.Combine(tree.Guide, "a.scad"));
+        var access = tree.Settings().FileAccessOf(Path.Join(tree.Guide, "a.scad"));
 
         // Assert: an empty entry is dropped on Windows and is the working directory elsewhere
         string[] folders = OperatingSystem.IsWindows() ? [docs, root] : [docs, root, root];
@@ -115,9 +115,9 @@ public class FilterSettingsTests
         // Arrange: the default mode, roots,no-symlinks, no-symlinks, and a folder that does not exist (the variables are
         // read on first use, so each mode's arguments are taken before the next is set)
         using var tree = new FilterTree();
-        var source = Path.Combine(tree.Guide, "a.scad");
+        var source = Path.Join(tree.Guide, "a.scad");
         var settings = new List<(FilterSettings Settings, FileAccessArguments Access)>();
-        foreach (var (mode, roots) in new (string?, string?)[] { (null, null), ("roots,no-symlinks", null), ("no-symlinks", null), ("roots", Path.Combine(tree.Root, "gone")) })
+        foreach (var (mode, roots) in new (string?, string?)[] { (null, null), ("roots,no-symlinks", null), ("no-symlinks", null), ("roots", Path.Join(tree.Root, "gone")) })
         {
             if (mode != null)
             {
@@ -195,7 +195,7 @@ public class FilterSettingsTests
         var full = picture.Replace('\\', '/');
 
         // Act / Assert
-        Assert.Equal(FilterPaths.Absolute(Path.Combine("docs", "generated", "canvasnet"), tree.Root), html.CacheFolder);
+        Assert.Equal(FilterPaths.Absolute(Path.Join("docs", "generated", "canvasnet"), tree.Root), html.CacheFolder);
         Assert.Equal("../docs/generated/canvasnet/flow-k.png", html.PictureSrc(picture));
         Assert.Equal("../docs/generated/canvasnet/flow-k.png", WithFormat(html, "revealjs").PictureSrc(picture));
         Assert.Equal(full, WithFormat(html, "latex").PictureSrc(picture));

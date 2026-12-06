@@ -324,8 +324,8 @@ public class ScadDocumentTests
     public void ScadDocument_Open_MissingFile_ThrowsFileNotFoundException()
     {
         // Arrange
-        var missing = Path.Combine(ScadFixtureHelpers.Directory, "does-not-exist.scad");
-        var missingDirectory = Path.Combine(ScadFixtureHelpers.Directory, "no-such-folder", "x.scad");
+        var missing = Path.Join(ScadFixtureHelpers.Directory, "does-not-exist.scad");
+        var missingDirectory = Path.Join(ScadFixtureHelpers.Directory, "no-such-folder", "x.scad");
 
         // Act / Assert
         Assert.Throws<FileNotFoundException>(() => ScadDocument.Open(missing));

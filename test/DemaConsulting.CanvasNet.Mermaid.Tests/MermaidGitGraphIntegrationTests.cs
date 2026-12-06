@@ -19,7 +19,7 @@ public class MermaidGitGraphIntegrationTests
     public static TheoryData<string> Fixtures()
     {
         var data = new TheoryData<string>();
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gitgraph"), "*.mmd").Order(StringComparer.Ordinal))
+        foreach (var file in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "gitgraph"), "*.mmd").Order(StringComparer.Ordinal))
         {
             data.Add(Path.GetFileNameWithoutExtension(file));
         }
@@ -37,7 +37,7 @@ public class MermaidGitGraphIntegrationTests
     public void CanvasNetMermaid_GitGraph_Fixture_RendersStrictly(string name)
     {
         // Arrange
-        var document = MermaidDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gitgraph", name + ".mmd"));
+        var document = MermaidDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "gitgraph", name + ".mmd"));
         var (options, warnings, unsupported) = MermaidTestHelpers.Collecting(strict: true);
 
         // Act
@@ -181,7 +181,7 @@ public class MermaidGitGraphIntegrationTests
     public void CanvasNetMermaid_GitGraph_RepeatedAndConcurrentRenders_AreIdentical()
     {
         // Arrange
-        var document = MermaidDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gitgraph", "04-rerouting.mmd"));
+        var document = MermaidDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "gitgraph", "04-rerouting.mmd"));
         using var first = document.Render(cancellationToken: TestContext.Current.CancellationToken);
         using var second = document.Render(cancellationToken: TestContext.Current.CancellationToken);
 

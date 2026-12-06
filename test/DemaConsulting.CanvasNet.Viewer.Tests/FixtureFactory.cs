@@ -53,7 +53,7 @@ internal static partial class FixtureFactory
     /// <returns>The path next to the test assembly.</returns>
     public static string FixturePath(string name)
     {
-        return Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
+        return Path.Join(AppContext.BaseDirectory, "Fixtures", name);
     }
 
     /// <summary>
@@ -139,7 +139,7 @@ internal static partial class FixtureFactory
     public static string WriteSource(string directory, string key)
     {
         var extension = Sources.Single(s => s.Key == key).Extension;
-        var path = Path.Combine(directory, "source" + extension);
+        var path = Path.Join(directory, "source" + extension);
         switch (key)
         {
             case "png":
@@ -196,13 +196,13 @@ internal static partial class FixtureFactory
                 File.Copy(FixturePath("baskets.vl.json"), path);
                 break;
             case "mermaid":
-                File.Copy(FixturePath(Path.Combine("mermaid", "flow.mmd")), path);
+                File.Copy(FixturePath(Path.Join("mermaid", "flow.mmd")), path);
                 break;
             case "plantuml":
-                File.Copy(FixturePath(Path.Combine("plantuml", "sequence.puml")), path);
+                File.Copy(FixturePath(Path.Join("plantuml", "sequence.puml")), path);
                 break;
             case "mathml":
-                File.Copy(FixturePath(Path.Combine("mathml", "quadratic.mml")), path);
+                File.Copy(FixturePath(Path.Join("mathml", "quadratic.mml")), path);
                 break;
             default:
                 File.Copy(FixturePath("shapes.svg"), path);
@@ -475,11 +475,11 @@ internal static partial class FixtureFactory
     /// <returns><see langword="true"/> when the folder ignores letter case.</returns>
     public static bool IsCaseInsensitive(string folder)
     {
-        var probe = Path.Combine(folder, "case-probe");
+        var probe = Path.Join(folder, "case-probe");
         File.WriteAllText(probe, "probe");
         try
         {
-            return File.Exists(Path.Combine(folder, "CASE-PROBE"));
+            return File.Exists(Path.Join(folder, "CASE-PROBE"));
         }
         finally
         {
@@ -498,7 +498,7 @@ internal sealed class TempDirectory : IDisposable
     /// </summary>
     public TempDirectory()
     {
-        Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"canvasnet_tool_test_{Guid.NewGuid():N}");
+        Path = System.IO.Path.Join(System.IO.Path.GetTempPath(), $"canvasnet_tool_test_{Guid.NewGuid():N}");
         Directory.CreateDirectory(Path);
     }
 
@@ -514,7 +514,7 @@ internal sealed class TempDirectory : IDisposable
     /// <returns>The full path.</returns>
     public string Combine(params string[] names)
     {
-        return System.IO.Path.Combine([Path, .. names]);
+        return System.IO.Path.Join([Path, .. names]);
     }
 
     /// <inheritdoc />

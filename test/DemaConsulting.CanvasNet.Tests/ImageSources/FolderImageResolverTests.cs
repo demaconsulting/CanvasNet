@@ -303,7 +303,7 @@ public class FolderImageResolverTests
     {
         var site = Directory.CreateDirectory(folder.Combine("site")).FullName;
         folder.WriteText("real.stub", "x");
-        if (!SandboxLinkSupport.TryCreateFileLink(Path.Combine(site, "link.stub"), folder.Combine("real.stub"), out var reason))
+        if (!SandboxLinkSupport.TryCreateFileLink(Path.Join(site, "link.stub"), folder.Combine("real.stub"), out var reason))
         {
             Assert.Skip("File symbolic links cannot be created here (on Windows they need a privilege): " + reason);
         }
@@ -389,7 +389,7 @@ public class FolderImageResolverTests
         using var folder = new ImageTestFolder();
         var site = Directory.CreateDirectory(folder.Combine("site")).FullName;
         folder.WriteText("real/a.stub", "x");
-        FileTestSupport.CreateDirectoryLinkOrSkip(Path.Combine(site, "lib"), folder.Combine("real"));
+        FileTestSupport.CreateDirectoryLinkOrSkip(Path.Join(site, "lib"), folder.Combine("real"));
         var stub = Stub();
         var denying = new FolderImageResolver(site, [stub], new FolderImageResolverOptions { FileAccess = FileAccessPolicy.NoSymlinks });
         var following = new FolderImageResolver(site, [stub]);
@@ -409,7 +409,7 @@ public class FolderImageResolverTests
         }
         finally
         {
-            FileTestSupport.RemoveDirectoryLink(Path.Combine(site, "lib"));
+            FileTestSupport.RemoveDirectoryLink(Path.Join(site, "lib"));
         }
     }
 
@@ -1092,7 +1092,7 @@ public class FolderImageResolverTests
     {
         // Arrange: a folder that does not exist, so any file access would fail
         var stub = new StubImageSource("live", null, ["test-scheme"]);
-        var resolver = new FolderImageResolver(Path.Combine(Path.GetTempPath(), "does-not-exist-" + Guid.NewGuid().ToString("N")), [stub]);
+        var resolver = new FolderImageResolver(Path.Join(Path.GetTempPath(), "does-not-exist-" + Guid.NewGuid().ToString("N")), [stub]);
 
         // Act
         using var surface = resolver.Resolve("Test-Scheme:../../any thing%20here", 12, 9);

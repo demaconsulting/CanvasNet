@@ -118,11 +118,11 @@ public class VegaLiteImageSourceTests
     public void VegaLiteImageSource_Render_DataFile_ResolvesFromDirectoryOfRequest()
     {
         // Arrange: a data file next to the chart
-        var folder = Path.Combine(Path.GetTempPath(), "vl-image-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Join(Path.GetTempPath(), "vl-image-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
-            File.WriteAllText(Path.Combine(folder, "data.csv"), "a,b\nA,3\nB,5\n");
+            File.WriteAllText(Path.Join(folder, "data.csv"), "a,b\nA,3\nB,5\n");
             var source = new VegaLiteImageSource();
 
             // Act
@@ -150,8 +150,8 @@ public class VegaLiteImageSourceTests
         var root = Directory.CreateTempSubdirectory("vl-image-policy").FullName;
         try
         {
-            var folder = Directory.CreateDirectory(Path.Combine(root, "chart")).FullName;
-            File.WriteAllText(Path.Combine(root, "data.csv"), "a,b\nA,3\nB,5\n");
+            var folder = Directory.CreateDirectory(Path.Join(root, "chart")).FullName;
+            File.WriteAllText(Path.Join(root, "data.csv"), "a,b\nA,3\nB,5\n");
             var json = FileChart.Replace("\"data.csv\"", "\"../data.csv\"", StringComparison.Ordinal);
             var request = Request(json, 100, 80, folder);
             var confined = new ImageSourceRequest

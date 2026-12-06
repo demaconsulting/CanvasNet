@@ -170,10 +170,10 @@ public class RenderCommandDocumentTests
         Run(false, input, "--all-pages", "--format", "bmp", "-o", directory.Combine("made") + Path.DirectorySeparatorChar);
 
         // Assert: files named source-1 and source-2 with the extension of the format
-        Assert.True(File.Exists(Path.Combine(existing, "source-1.png")));
-        Assert.True(File.Exists(Path.Combine(existing, "source-2.png")));
-        Assert.True(File.Exists(Path.Combine(directory.Path, "made", "source-1.bmp")));
-        Assert.True(File.Exists(Path.Combine(directory.Path, "made", "source-2.bmp")));
+        Assert.True(File.Exists(Path.Join(existing, "source-1.png")));
+        Assert.True(File.Exists(Path.Join(existing, "source-2.png")));
+        Assert.True(File.Exists(Path.Join(directory.Path, "made", "source-1.bmp")));
+        Assert.True(File.Exists(Path.Join(directory.Path, "made", "source-2.bmp")));
     }
 
     /// <summary>
@@ -264,16 +264,16 @@ public class RenderCommandDocumentTests
         // Arrange: a two-page document (192x128 and 128x192), and an existing output for page 1 only
         using var directory = new TempDirectory();
         var input = FixtureFactory.WriteSource(directory.Path, "pdf");
-        var outputs = Directory.CreateDirectory(Path.Combine(directory.Path, "out")).FullName;
-        File.WriteAllText(Path.Combine(outputs, "p-1.png"), "keep me");
+        var outputs = Directory.CreateDirectory(Path.Join(directory.Path, "out")).FullName;
+        File.WriteAllText(Path.Join(outputs, "p-1.png"), "keep me");
 
         // Act: a crop that starts inside page 1 but beyond the right edge of page 2
-        var exception = RunFailing(input, "--all-pages", "--crop", "150,0,10,10", "-o", Path.Combine(outputs, "p-{page}.png"));
+        var exception = RunFailing(input, "--all-pages", "--crop", "150,0,10,10", "-o", Path.Join(outputs, "p-{page}.png"));
 
         // Assert: the crop failed on page 2, the existing page 1 output is as it was, and nothing else was written
         Assert.Equal(ErrorCodes.UsageError, exception.Code);
-        Assert.Equal("keep me", File.ReadAllText(Path.Combine(outputs, "p-1.png")));
-        Assert.Equal([Path.Combine(outputs, "p-1.png")], Directory.GetFileSystemEntries(outputs));
+        Assert.Equal("keep me", File.ReadAllText(Path.Join(outputs, "p-1.png")));
+        Assert.Equal([Path.Join(outputs, "p-1.png")], Directory.GetFileSystemEntries(outputs));
     }
 
     /// <summary>
@@ -285,10 +285,10 @@ public class RenderCommandDocumentTests
         // Arrange: a two-page document
         using var directory = new TempDirectory();
         var input = FixtureFactory.WriteSource(directory.Path, "pdf");
-        var outputs = Path.Combine(directory.Path, "new");
+        var outputs = Path.Join(directory.Path, "new");
 
         // Act
-        RunFailing(input, "--all-pages", "--crop", "150,0,10,10", "-o", Path.Combine(outputs, "p-{page}.png"));
+        RunFailing(input, "--all-pages", "--crop", "150,0,10,10", "-o", Path.Join(outputs, "p-{page}.png"));
 
         // Assert: no file in the folder, if it was created at all
         Assert.Empty(Directory.Exists(outputs) ? Directory.GetFileSystemEntries(outputs) : []);
@@ -304,18 +304,18 @@ public class RenderCommandDocumentTests
         // Arrange: a two-page document and an existing output for page 2
         using var directory = new TempDirectory();
         var input = FixtureFactory.WriteSource(directory.Path, "pdf");
-        var outputs = Directory.CreateDirectory(Path.Combine(directory.Path, "out")).FullName;
-        File.WriteAllText(Path.Combine(outputs, "p-2.png"), "old");
+        var outputs = Directory.CreateDirectory(Path.Join(directory.Path, "out")).FullName;
+        File.WriteAllText(Path.Join(outputs, "p-2.png"), "old");
 
         // Act
-        Run(false, input, "--all-pages", "-o", Path.Combine(outputs, "p-{page}.png"));
+        Run(false, input, "--all-pages", "-o", Path.Join(outputs, "p-{page}.png"));
 
         // Assert: exactly the two outputs, both complete images, and no temporary file
         Assert.Equal(
-            [Path.Combine(outputs, "p-1.png"), Path.Combine(outputs, "p-2.png")],
+            [Path.Join(outputs, "p-1.png"), Path.Join(outputs, "p-2.png")],
             Directory.GetFileSystemEntries(outputs).Order(StringComparer.Ordinal));
-        using var first = PngCodec.Load(Path.Combine(outputs, "p-1.png"));
-        using var second = PngCodec.Load(Path.Combine(outputs, "p-2.png"));
+        using var first = PngCodec.Load(Path.Join(outputs, "p-1.png"));
+        using var second = PngCodec.Load(Path.Join(outputs, "p-2.png"));
         Assert.Equal((192, 128), (first.Width, first.Height));
         Assert.Equal((128, 192), (second.Width, second.Height));
     }

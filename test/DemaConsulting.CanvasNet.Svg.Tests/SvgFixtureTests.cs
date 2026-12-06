@@ -20,7 +20,7 @@ public class SvgFixtureTests
     /// <summary>
     ///     The directory containing the SVG fixture corpus, copied to the test output directory
     ///     by the test project's <c>SvgFixtures\**</c> content item. <c>Path.Join</c> is used
-    ///     instead of <see cref="Path.Combine(string, string)"/> purely to avoid CodeQL's
+    ///     instead of <see cref="Path.Join(string, string)"/> purely to avoid CodeQL's
     ///     <c>cs/path-combine</c> rule, since <c>Path.Join</c> does not discard
     ///     <see cref="AppContext.BaseDirectory"/> when the second segment looks rooted.
     /// </summary>
@@ -29,7 +29,7 @@ public class SvgFixtureTests
     /// <summary>
     ///     The path to the real "Open Sans" TrueType font, copied to the test output directory by
     ///     the test project's <c>FontFixtures\**</c> content item. <c>Path.Join</c> is used
-    ///     instead of <see cref="Path.Combine(string, string, string)"/> for the same CodeQL
+    ///     instead of <see cref="Path.Join(string, string, string)"/> for the same CodeQL
     ///     reason as <see cref="AssetsPath"/>.
     /// </summary>
     private static string FontPath => Path.Join(AppContext.BaseDirectory, "FontFixtures", "OpenSans-Regular.ttf");
@@ -38,7 +38,7 @@ public class SvgFixtureTests
     ///     Resolves a fixture file within <see cref="AssetsPath"/>. The file names always
     ///     originate from this class's own literals rather than external input, so
     ///     path-injection is not a concern here; <c>Path.Join</c> is used instead of
-    ///     <see cref="Path.Combine(string, string)"/> purely to avoid CodeQL's
+    ///     <see cref="Path.Join(string, string)"/> purely to avoid CodeQL's
     ///     <c>cs/path-combine</c> rule, since <c>Path.Join</c> does not discard
     ///     <see cref="AssetsPath"/> when <paramref name="fileName"/> looks rooted.
     /// </summary>

@@ -13,7 +13,7 @@ public class PlantUmlIncludeTests
     ///     Gets the path of the include fixture.
     /// </summary>
     /// <returns>The full path of <c>Fixtures/include/main.puml</c>.</returns>
-    private static string MainPath() => Path.Combine(AppContext.BaseDirectory, "Fixtures", "include", "main.puml");
+    private static string MainPath() => Path.Join(AppContext.BaseDirectory, "Fixtures", "include", "main.puml");
 
     /// <summary>
     ///     Validates that a diagram opened from its file includes local files (a fragment and the block of another
@@ -49,7 +49,7 @@ public class PlantUmlIncludeTests
     {
         // Arrange
         var folder = Path.GetDirectoryName(MainPath())!;
-        var only = FileAccessPolicy.UnderRoots(Path.Combine(folder, "parts"));
+        var only = FileAccessPolicy.UnderRoots(Path.Join(folder, "parts"));
 
         // Act
         var missing = Assert.Throws<PlantUmlSyntaxException>(() => PlantUmlDocument.Parse("@startuml\nstart\n!include missing.iuml\nstop\n@enduml\n", new PlantUmlOpenOptions { BaseDirectory = folder, SourceName = "a.puml" }));
@@ -92,13 +92,13 @@ public class PlantUmlIncludeTests
     public void CanvasNetPlantUml_ImageSource_DrawsALinkedDiagram()
     {
         // Arrange
-        var resolver = new FolderImageResolver(Path.Combine(AppContext.BaseDirectory, "Fixtures"), [new PlantUmlImageSource()]);
+        var resolver = new FolderImageResolver(Path.Join(AppContext.BaseDirectory, "Fixtures"), [new PlantUmlImageSource()]);
 
         // Act
         var result = resolver.Render("include/main.puml");
         using var natural = result.Surface;
         using var fitted = resolver.Resolve("activity/01-basic.puml", 100, 100);
-        var expected = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "include", "main.puml")).Measure(cancellationToken: TestContext.Current.CancellationToken);
+        var expected = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "include", "main.puml")).Measure(cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal((expected.Width, expected.Height), (natural.Width, natural.Height));

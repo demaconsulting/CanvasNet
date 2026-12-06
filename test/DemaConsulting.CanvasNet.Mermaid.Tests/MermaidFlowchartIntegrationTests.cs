@@ -24,7 +24,7 @@ public class MermaidFlowchartIntegrationTests
     public static TheoryData<string> Fixtures()
     {
         var data = new TheoryData<string>();
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "flowchart"), "*.mmd").Order(StringComparer.Ordinal))
+        foreach (var file in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "flowchart"), "*.mmd").Order(StringComparer.Ordinal))
         {
             data.Add(Path.GetFileNameWithoutExtension(file));
         }
@@ -42,7 +42,7 @@ public class MermaidFlowchartIntegrationTests
     public void CanvasNetMermaid_Flowchart_Fixture_RendersStrictly(string name)
     {
         // Arrange
-        var document = MermaidDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "flowchart", name + ".mmd"));
+        var document = MermaidDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "flowchart", name + ".mmd"));
         var (options, warnings, unsupported) = MermaidTestHelpers.Collecting(strict: true);
 
         // Act
@@ -194,7 +194,7 @@ public class MermaidFlowchartIntegrationTests
     public void CanvasNetMermaid_Flowchart_RepeatedAndConcurrentRenders_AreIdentical()
     {
         // Arrange
-        var document = MermaidDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "flowchart", "40-mixed-document.mmd"));
+        var document = MermaidDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "flowchart", "40-mixed-document.mmd"));
         using var first = document.Render(cancellationToken: TestContext.Current.CancellationToken);
         using var second = document.Render(cancellationToken: TestContext.Current.CancellationToken);
 

@@ -55,7 +55,7 @@ public class PlantUmlClassIntegrationTests
     public void CanvasNetPlantUml_Class_Fixtures_RenderWithoutReports(string name)
     {
         // Arrange
-        var document = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "class", name + ".puml"));
+        var document = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "class", name + ".puml"));
         var (options, warnings, unsupported) = PlantUmlTestHelpers.Collecting(strict: true);
 
         // Act
@@ -79,7 +79,7 @@ public class PlantUmlClassIntegrationTests
     public void CanvasNetPlantUml_Object_Fixtures_RenderWithoutReports(string name)
     {
         // Arrange
-        var document = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "object", name + ".puml"));
+        var document = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "object", name + ".puml"));
         var (options, warnings, unsupported) = PlantUmlTestHelpers.Collecting(strict: true);
 
         // Act
@@ -101,10 +101,10 @@ public class PlantUmlClassIntegrationTests
     public void CanvasNetPlantUml_Class_Facts_CountEntitiesLinksAndPackages()
     {
         // Act
-        var packages = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "class", "09-packages.puml"));
-        var notes = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "class", "10-notes.puml"));
-        var page = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "class", "13-page.puml"));
-        var objects = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "object", "02-map.puml"));
+        var packages = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "class", "09-packages.puml"));
+        var notes = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "class", "10-notes.puml"));
+        var page = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "class", "13-page.puml"));
+        var objects = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "object", "02-map.puml"));
 
         // Assert
         Assert.Equal((6, 4, 7), (packages.NodeCount, packages.EdgeCount, packages.SubgraphCount));
@@ -121,7 +121,7 @@ public class PlantUmlClassIntegrationTests
     public void CanvasNetPlantUml_Class_Render_IsDeterministicAndScaled()
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "class", "06-relations.puml"));
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "class", "06-relations.puml"));
         var document = PlantUmlDocument.Parse(text);
         var scaled = PlantUmlDocument.Parse(text.Replace("@startuml\n", "@startuml\nscale 2\n", StringComparison.Ordinal));
 
@@ -185,7 +185,7 @@ public class PlantUmlClassIntegrationTests
     public void CanvasNetPlantUml_Class_Render_ObservesCancellation()
     {
         // Arrange
-        var document = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "class", "09-packages.puml"));
+        var document = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "class", "09-packages.puml"));
         using var source = new CancellationTokenSource();
         source.Cancel();
 
@@ -200,7 +200,7 @@ public class PlantUmlClassIntegrationTests
     public void CanvasNetPlantUml_Object_MapAndObject_AreDrawn()
     {
         // Arrange
-        var document = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "object", "02-map.puml"));
+        var document = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "object", "02-map.puml"));
 
         // Act
         var scene = document.LayoutScene(cancellationToken: TestContext.Current.CancellationToken);

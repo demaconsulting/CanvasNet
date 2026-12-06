@@ -39,7 +39,7 @@ public partial class PlantUmlReferenceShapeTests
     public static TheoryData<string> FixturesOf(string type)
     {
         var data = new TheoryData<string>();
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", type), "*.puml").Order(StringComparer.Ordinal))
+        foreach (var file in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", type), "*.puml").Order(StringComparer.Ordinal))
         {
             data.Add(Path.GetFileNameWithoutExtension(file));
         }
@@ -56,7 +56,7 @@ public partial class PlantUmlReferenceShapeTests
         var data = new TheoryData<string, string>();
         foreach (var type in new[] { "class", "object" })
         {
-            foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", type), "*.puml").Order(StringComparer.Ordinal))
+            foreach (var file in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", type), "*.puml").Order(StringComparer.Ordinal))
             {
                 data.Add(type, Path.GetFileNameWithoutExtension(file));
             }
@@ -80,8 +80,8 @@ public partial class PlantUmlReferenceShapeTests
     public void CanvasNetPlantUml_Graph_ReferenceGoldens_CoverEveryFixture(string type, int minimum)
     {
         // Arrange
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", type), "*.puml").Select(Path.GetFileNameWithoutExtension).ToList();
-        var goldens = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", type), "*.svg").Select(Path.GetFileNameWithoutExtension).ToList();
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", type), "*.puml").Select(Path.GetFileNameWithoutExtension).ToList();
+        var goldens = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", type), "*.svg").Select(Path.GetFileNameWithoutExtension).ToList();
 
         // Act
         var missing = fixtures.Except(goldens).ToList();
@@ -301,8 +301,8 @@ public partial class PlantUmlReferenceShapeTests
     /// <returns>The golden, the scene, and the model.</returns>
     private static (XDocument Golden, Scene Scene, StateModel Model) LoadState(string name)
     {
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state", name + ".puml"));
-        var golden = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", "state", name + ".svg"));
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "state", name + ".puml"));
+        var golden = XDocument.Load(Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", "state", name + ".svg"));
         var document = PlantUmlDocument.Parse(text);
         var scene = document.LayoutScene(cancellationToken: TestContext.Current.CancellationToken);
         return (golden, scene, Assert.IsType<StateModel>(document.Diagram));
@@ -441,8 +441,8 @@ public partial class PlantUmlReferenceShapeTests
     /// <returns>The golden, the scene, and the model.</returns>
     private static (XDocument Golden, Scene Scene, ClassModel Model) Load(string type, string name)
     {
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", type, name + ".puml"));
-        var golden = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", type, name + ".svg"));
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", type, name + ".puml"));
+        var golden = XDocument.Load(Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", type, name + ".svg"));
         var document = PlantUmlDocument.Parse(text);
         var scene = document.LayoutScene(cancellationToken: TestContext.Current.CancellationToken);
         return (golden, scene, Assert.IsType<ClassModel>(document.Diagram));

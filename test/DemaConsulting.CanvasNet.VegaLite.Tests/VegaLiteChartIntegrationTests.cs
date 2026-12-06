@@ -26,14 +26,14 @@ public class VegaLiteChartIntegrationTests
     /// </summary>
     /// <param name="name">The file name in the <c>Fixtures</c> folder.</param>
     /// <returns>The specification text.</returns>
-    private static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    private static string Fixture(string name) => File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", name));
 
     /// <summary>
     ///     Opens a fixture from its path, so that locations carry the file name.
     /// </summary>
     /// <param name="name">The file name in the <c>Fixtures</c> folder.</param>
     /// <returns>The document.</returns>
-    private static VegaLiteDocument OpenFixture(string name) => VegaLiteDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    private static VegaLiteDocument OpenFixture(string name) => VegaLiteDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", name));
 
     /// <summary>
     ///     Measures the width of a text at the guide label size, so that layout offsets can be derived without a recorded constant.
@@ -266,7 +266,7 @@ public class VegaLiteChartIntegrationTests
         // Act
         using var fromCsv = OpenFixture("data-files.vl.json").Render(cancellationToken: Ct);
         using var viaProperty = VegaLiteDocument
-            .Parse(fromJson, new VegaLiteOpenOptions { DataPaths = [Path.Combine(AppContext.BaseDirectory, "Fixtures")] })
+            .Parse(fromJson, new VegaLiteOpenOptions { DataPaths = [Path.Join(AppContext.BaseDirectory, "Fixtures")] })
             .Render(cancellationToken: Ct);
 
         // Assert

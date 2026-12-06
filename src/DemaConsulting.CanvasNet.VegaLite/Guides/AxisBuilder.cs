@@ -213,7 +213,7 @@ internal sealed class AxisBuilder
             return null;
         }
 
-        var location = (request.ChannelDef ?? axisNode)?.GetLocation(_sourceName) ?? default;
+        var location = request.ChannelDef?.GetLocation(_sourceName) ?? default;
         var axis = axisNode is { IsObject: true } ? axisNode : null;
         var settings = new Settings(_config, axis, request.Channel, request.Scale.Kind);
         var orient = ResolveOrient(settings, request.Channel, request.DefaultOrient, (axis?["orient"] ?? request.ChannelDef)?.GetLocation(_sourceName) ?? location);

@@ -16,7 +16,7 @@ internal sealed class ViewerTestFolder : IDisposable
     /// </summary>
     public ViewerTestFolder()
     {
-        Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "canvasnet-viewer-" + Guid.NewGuid().ToString("N"));
+        Path = System.IO.Path.Join(System.IO.Path.GetTempPath(), "canvasnet-viewer-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path);
     }
 
@@ -33,7 +33,7 @@ internal sealed class ViewerTestFolder : IDisposable
     /// <returns>The full path.</returns>
     public string Combine(string relativePath)
     {
-        return System.IO.Path.Combine(Path, relativePath);
+        return System.IO.Path.Join(Path, relativePath);
     }
 
     /// <summary>

@@ -306,7 +306,7 @@ public class CanvasNetViewerRenderOptionsTests
     {
         // Arrange: a half-transparent green picture
         using var directory = new TempDirectory();
-        var path = Path.Combine(directory.Path, "half.png");
+        var path = Path.Join(directory.Path, "half.png");
         File.WriteAllBytes(path, ViewerFixtures.Png(4, 4, new Rgba32(0, 255, 0, 128)));
 
         // Act
@@ -434,7 +434,7 @@ public class CanvasNetViewerRenderOptionsTests
         // Arrange
         using var directory = new TempDirectory();
         var model = FixtureFactory.WriteText(directory.Path, "model.scad", "include <missing.scad>\ncube(1);\n");
-        var corrupt = Path.Combine(directory.Path, "broken.png");
+        var corrupt = Path.Join(directory.Path, "broken.png");
         File.WriteAllBytes(corrupt, FixtureFactory.CreatePngHeaderOnly(4, 4));
         var chart = FixtureFactory.WriteText(directory.Path, "broken.vl.json", "{ \"mark\": ");
 
@@ -483,7 +483,7 @@ public class CanvasNetViewerRenderOptionsTests
     {
         // Arrange: a 4 by 4 picture in a 10 by 6 box, and a budget that cannot hold the final buffer next to the source
         using var directory = new TempDirectory();
-        var path = Path.Combine(directory.Path, "a.png");
+        var path = Path.Join(directory.Path, "a.png");
         File.WriteAllBytes(path, ViewerFixtures.Png(4, 4, ViewerFixtures.Green));
 
         // Act

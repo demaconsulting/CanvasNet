@@ -17,7 +17,7 @@ public class PlantUmlGalleryTests
     ///     Gets the folder of the gallery diagrams.
     /// </summary>
     /// <returns>The folder.</returns>
-    private static string GalleryFolder() => Path.Combine(AppContext.BaseDirectory, "Gallery");
+    private static string GalleryFolder() => Path.Join(AppContext.BaseDirectory, "Gallery");
 
     /// <summary>
     ///     Gets the names of the diagrams of the gallery, for the theory.
@@ -64,7 +64,7 @@ public class PlantUmlGalleryTests
     public void CanvasNetPlantUml_Gallery_RendersStrictWithoutWarnings(string name)
     {
         // Arrange
-        var diagram = PlantUmlDocument.Open(Path.Combine(GalleryFolder(), name));
+        var diagram = PlantUmlDocument.Open(Path.Join(GalleryFolder(), name));
         var (options, warnings, unsupported) = PlantUmlTestHelpers.Collecting(strict: true);
 
         // Act

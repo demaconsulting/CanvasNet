@@ -113,7 +113,7 @@ public class PlantUmlHardeningTests
     public void CanvasNetPlantUml_Hardening_IncludeLimits_AreLocated()
     {
         // Arrange
-        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "include", "main.puml");
+        var path = Path.Join(AppContext.BaseDirectory, "Fixtures", "include", "main.puml");
 
         // Act
         var many = Assert.Throws<PlantUmlSyntaxException>(() => PlantUmlDocument.Open(path, new PlantUmlOpenOptions { SourceName = "main.puml", Limits = new PlantUmlLimits { MaxIncludes = 1 } }));
@@ -133,7 +133,7 @@ public class PlantUmlHardeningTests
     public void CanvasNetPlantUml_Hardening_RenderLimits_FailClosed()
     {
         // Arrange
-        var activity = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "activity", "08-fork.puml"));
+        var activity = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "activity", "08-fork.puml"));
         var noisy = PlantUmlDocument.Parse("@startuml\nstart\ngoto a\ngoto b\ngoto c\ngoto d\ngoto e\nstop\n@enduml\n");
         var reports = new List<string>();
         var capped = new PlantUmlRenderOptions
@@ -307,8 +307,8 @@ public class PlantUmlHardeningTests
         var random = new Random(20261118);
         var folders = new[] { "sequence", "activity", "class", "object", "state", "usecase", "component", "deployment" };
         var fixtures = folders
-            .SelectMany(f => Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", f), "*.puml"))
-            .Concat(Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Gallery"), "plantuml-*.puml"))
+            .SelectMany(f => Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", f), "*.puml"))
+            .Concat(Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Gallery"), "plantuml-*.puml"))
             .Order(StringComparer.Ordinal)
             .Select(File.ReadAllText)
             .ToList();

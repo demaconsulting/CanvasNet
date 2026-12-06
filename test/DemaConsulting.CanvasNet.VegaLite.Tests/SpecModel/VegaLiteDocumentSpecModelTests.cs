@@ -152,7 +152,7 @@ public class VegaLiteDocumentSpecModelTests
             [.. "{\"title\":\"a"u8, 0xED, 0xA0, 0x80, .. "\"}"u8],
             [0xEF, 0xBB, 0xBF, .. "{\"title\":\"a"u8, 0xE2, 0x82, .. "\"}"u8],
         ];
-        var path = Path.Combine(Path.GetTempPath(), "vl-utf8-" + Guid.NewGuid().ToString("N") + ".vl.json");
+        var path = Path.Join(Path.GetTempPath(), "vl-utf8-" + Guid.NewGuid().ToString("N") + ".vl.json");
 
         try
         {

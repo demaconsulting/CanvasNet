@@ -97,7 +97,7 @@ internal static class MermaidTestHelpers
     /// <returns>The path; the caller deletes it.</returns>
     public static string WriteTempFile(byte[] content, string extension = ".mmd")
     {
-        var path = Path.Combine(Path.GetTempPath(), $"canvasnet-mermaid-{Guid.NewGuid():N}{extension}");
+        var path = Path.Join(Path.GetTempPath(), $"canvasnet-mermaid-{Guid.NewGuid():N}{extension}");
         File.WriteAllBytes(path, content);
         return path;
     }

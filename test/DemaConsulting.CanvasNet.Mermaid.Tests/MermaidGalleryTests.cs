@@ -42,7 +42,7 @@ public class MermaidGalleryTests
     ///     Gets the folder of the gallery diagrams.
     /// </summary>
     /// <returns>The folder.</returns>
-    private static string GalleryFolder() => Path.Combine(AppContext.BaseDirectory, "Gallery");
+    private static string GalleryFolder() => Path.Join(AppContext.BaseDirectory, "Gallery");
 
     /// <summary>
     ///     Gets the names of the diagrams of the gallery, for the theory.
@@ -90,7 +90,7 @@ public class MermaidGalleryTests
     public void CanvasNetMermaid_SystemIntegration_Gallery_RendersStrictWithoutWarnings(string name)
     {
         // Arrange: the pictures that a node names are given by a resolver that records them
-        var diagram = MermaidDocument.Open(Path.Combine(GalleryFolder(), name));
+        var diagram = MermaidDocument.Open(Path.Join(GalleryFolder(), name));
         var warnings = new List<string>();
         var resolver = new SolidResolver();
         var options = new MermaidRenderOptions

@@ -121,7 +121,7 @@ public class SourceLoaderDiagnosticDetailTests
     {
         // Arrange: a presentation whose first slide has a picture the renderer skips
         using var directory = new TempDirectory();
-        var path = Path.Combine(directory.Path, "deck.pptx");
+        var path = Path.Join(directory.Path, "deck.pptx");
         File.WriteAllBytes(path, FixtureFactory.CreatePptx(withMetafile: true));
 
         // Act

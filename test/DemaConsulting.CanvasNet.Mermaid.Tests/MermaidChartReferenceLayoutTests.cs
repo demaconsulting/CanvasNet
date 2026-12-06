@@ -60,7 +60,7 @@ public class MermaidChartReferenceLayoutTests
     public void CanvasNetMermaid_Pie_ReferenceGoldens_CoverEveryFixture()
     {
         // Arrange
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "pie"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "pie"), "*.mmd")
             .Select(Path.GetFileNameWithoutExtension)
             .Order(StringComparer.Ordinal);
 
@@ -80,8 +80,8 @@ public class MermaidChartReferenceLayoutTests
     public void CanvasNetMermaid_PieReferenceLayout_MatchesMermaid(string name)
     {
         // Arrange
-        var golden = JsonNode.Parse(File.ReadAllText(Path.Combine(ReferenceFolder("pie"), name + ".layout.json")))!.AsObject();
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "pie", (string)golden["source"]!));
+        var golden = JsonNode.Parse(File.ReadAllText(Path.Join(ReferenceFolder("pie"), name + ".layout.json")))!.AsObject();
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "pie", (string)golden["source"]!));
 
         // Act
         var scene = SceneQuery.Layout(text);
@@ -117,7 +117,7 @@ public class MermaidChartReferenceLayoutTests
     public void CanvasNetMermaid_Gantt_ReferenceGoldens_CoverEveryFixture()
     {
         // Arrange
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gantt"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "gantt"), "*.mmd")
             .Select(Path.GetFileNameWithoutExtension)
             .Order(StringComparer.Ordinal);
 
@@ -138,8 +138,8 @@ public class MermaidChartReferenceLayoutTests
     public void CanvasNetMermaid_GanttReferenceLayout_MatchesMermaid(string name)
     {
         // Arrange
-        var golden = JsonNode.Parse(File.ReadAllText(Path.Combine(ReferenceFolder("gantt"), name + ".layout.json")))!.AsObject();
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "gantt", (string)golden["source"]!));
+        var golden = JsonNode.Parse(File.ReadAllText(Path.Join(ReferenceFolder("gantt"), name + ".layout.json")))!.AsObject();
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "gantt", (string)golden["source"]!));
 
         // Act
         var scene = SceneQuery.Layout(text, new MermaidRenderOptions { Now = ReferenceNow });
@@ -175,7 +175,7 @@ public class MermaidChartReferenceLayoutTests
     public void CanvasNetMermaid_Packet_ReferenceGoldens_CoverEveryFixture()
     {
         // Arrange
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "packet"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "packet"), "*.mmd")
             .Select(Path.GetFileNameWithoutExtension)
             .Order(StringComparer.Ordinal);
 
@@ -195,8 +195,8 @@ public class MermaidChartReferenceLayoutTests
     public void CanvasNetMermaid_PacketReferenceLayout_MatchesMermaid(string name)
     {
         // Arrange
-        var golden = JsonNode.Parse(File.ReadAllText(Path.Combine(ReferenceFolder("packet"), name + ".layout.json")))!.AsObject();
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "packet", (string)golden["source"]!));
+        var golden = JsonNode.Parse(File.ReadAllText(Path.Join(ReferenceFolder("packet"), name + ".layout.json")))!.AsObject();
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "packet", (string)golden["source"]!));
 
         // Act
         var scene = SceneQuery.Layout(text);
@@ -215,7 +215,7 @@ public class MermaidChartReferenceLayoutTests
     /// </summary>
     /// <param name="type">The diagram type.</param>
     /// <returns>The folder.</returns>
-    private static string ReferenceFolder(string type) => Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", type);
+    private static string ReferenceFolder(string type) => Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", type);
 
     /// <summary>
     ///     Gets the names of the goldens of a diagram type in order.

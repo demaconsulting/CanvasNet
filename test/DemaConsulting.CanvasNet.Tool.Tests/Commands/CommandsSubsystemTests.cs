@@ -608,7 +608,7 @@ public class CommandsSubsystemTests
     public void CommandsSubsystem_FileAccess_SourceTree_EveryProbeAndRequestCarriesThePolicy()
     {
         // Arrange: every C# file of the tool
-        var source = Path.Combine(FindRepositoryRoot(), "src", "DemaConsulting.CanvasNet.Tool");
+        var source = Path.Join(FindRepositoryRoot(), "src", "DemaConsulting.CanvasNet.Tool");
         var files = Directory.GetFiles(source, "*.cs", SearchOption.AllDirectories)
             .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                            && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
@@ -647,7 +647,7 @@ public class CommandsSubsystemTests
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder != null; folder = folder.Parent)
         {
-            if (File.Exists(Path.Combine(folder.FullName, "CanvasNet.slnx")))
+            if (File.Exists(Path.Join(folder.FullName, "CanvasNet.slnx")))
             {
                 return folder.FullName;
             }

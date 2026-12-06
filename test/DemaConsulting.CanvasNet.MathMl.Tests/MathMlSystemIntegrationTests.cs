@@ -757,9 +757,9 @@ public class MathMlSystemIntegrationTests
     public void CanvasNetMathMl_ImageSource_DrawsALinkedEquation()
     {
         // Arrange
-        var folder = Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference");
+        var folder = Path.Join(AppContext.BaseDirectory, "Fixtures", "reference");
         var resolver = new FolderImageResolver(folder, [new MathMlImageSource()]);
-        var expected = MathMlDocument.Open(Path.Combine(folder, "table-matrix.mml")).Measure(cancellationToken: TestContext.Current.CancellationToken);
+        var expected = MathMlDocument.Open(Path.Join(folder, "table-matrix.mml")).Measure(cancellationToken: TestContext.Current.CancellationToken);
 
         // Act
         var result = resolver.Render("table-matrix.mml");
@@ -958,7 +958,7 @@ public class MathMlSystemIntegrationTests
     public void CanvasNetMathMl_ImageSource_PreCanceledRequest_Throws()
     {
         // Arrange
-        var folder = Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference");
+        var folder = Path.Join(AppContext.BaseDirectory, "Fixtures", "reference");
         using var canceled = new CancellationTokenSource();
         canceled.Cancel();
         var resolver = new FolderImageResolver(
@@ -983,9 +983,9 @@ public class MathMlSystemIntegrationTests
         var folder = Directory.CreateTempSubdirectory("canvasnet-mathml-");
         try
         {
-            File.WriteAllText(Path.Combine(folder.FullName, "decoy.mml"), "<math><mi>d</mi></math>");
+            File.WriteAllText(Path.Join(folder.FullName, "decoy.mml"), "<math><mi>d</mi></math>");
             File.WriteAllText(
-                Path.Combine(folder.FullName, "linked.mml"),
+                Path.Join(folder.FullName, "linked.mml"),
                 "<math xmlns:xlink=\"http://www.w3.org/1999/xlink\"><mi href=\"decoy.mml\">x</mi><mi xlink:href=\"https://example.invalid/y\">y</mi></math>");
             var asked = new System.Collections.Concurrent.ConcurrentBag<string>();
             var policy = FileAccessPolicy.FromDelegate("record", request =>
@@ -1020,13 +1020,13 @@ public class MathMlSystemIntegrationTests
     public void CanvasNetMathMl_ThirdPartyNotices_ArePresent()
     {
         // Arrange
-        var folder = Path.Combine(AppContext.BaseDirectory, "Packed", "licenses");
+        var folder = Path.Join(AppContext.BaseDirectory, "Packed", "licenses");
 
         // Act
         var packed = Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
-        var w3c = File.ReadAllText(Path.Combine(folder, "LICENSE-w3c.txt"));
-        var unicode = File.ReadAllText(Path.Combine(folder, "LICENSE-unicode.txt"));
-        var provenance = File.ReadAllText(Path.Combine(folder, "third-party-README.md"));
+        var w3c = File.ReadAllText(Path.Join(folder, "LICENSE-w3c.txt"));
+        var unicode = File.ReadAllText(Path.Join(folder, "LICENSE-unicode.txt"));
+        var provenance = File.ReadAllText(Path.Join(folder, "third-party-README.md"));
 
         // Assert
         Assert.Equal(["LICENSE-unicode.txt", "LICENSE-w3c.txt", "third-party-README.md"], packed);

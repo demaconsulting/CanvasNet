@@ -165,8 +165,8 @@ public partial class PlantUmlReferenceShapeTests
     /// <returns>The golden, the scene, and the model.</returns>
     private static (XDocument Golden, Scene Scene, DescriptionModel Model) LoadDescription(string type, string name)
     {
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", type, name + ".puml"));
-        var golden = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", type, name + ".svg"));
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", type, name + ".puml"));
+        var golden = XDocument.Load(Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", type, name + ".svg"));
         var document = PlantUmlDocument.Parse(text);
         var scene = document.LayoutScene(cancellationToken: TestContext.Current.CancellationToken);
         return (golden, scene, Assert.IsType<DescriptionModel>(document.Diagram));

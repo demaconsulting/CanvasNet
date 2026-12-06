@@ -28,7 +28,7 @@ public class SourceLoaderMermaidTests
     private static string CopyFixture(TempDirectory directory, string name)
     {
         var path = directory.Combine(name);
-        File.Copy(FixtureFactory.FixturePath(Path.Combine("mermaid", name)), path);
+        File.Copy(FixtureFactory.FixturePath(Path.Join("mermaid", name)), path);
         return path;
     }
 
@@ -528,7 +528,7 @@ public class SourceLoaderMermaidTests
     {
         // Arrange: every prefix of a small diagram, an empty file, and binary garbage
         using var directory = new TempDirectory();
-        var text = File.ReadAllText(FixtureFactory.FixturePath(Path.Combine("mermaid", "shipping.mermaid")));
+        var text = File.ReadAllText(FixtureFactory.FixturePath(Path.Join("mermaid", "shipping.mermaid")));
         var inputs = Enumerable.Range(0, text.Length).Select(length => text[..length]).ToList();
 
         // Act / Assert: each one loads or fails with a code of the library mapping

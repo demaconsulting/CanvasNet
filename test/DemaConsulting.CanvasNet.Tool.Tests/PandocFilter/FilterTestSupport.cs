@@ -204,7 +204,7 @@ internal sealed class FilterTree : IDisposable
     /// <returns>The full path.</returns>
     public string Write(string name, string content)
     {
-        var path = Path.Combine(Guide, name);
+        var path = Path.Join(Guide, name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content);
         return path;

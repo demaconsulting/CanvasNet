@@ -27,7 +27,7 @@ public class MermaidStateIntegrationTests
     public static TheoryData<string> Fixtures()
     {
         var data = new TheoryData<string>();
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state"), "*.mmd").Order(StringComparer.Ordinal))
+        foreach (var file in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "state"), "*.mmd").Order(StringComparer.Ordinal))
         {
             data.Add(Path.GetFileNameWithoutExtension(file));
         }
@@ -45,7 +45,7 @@ public class MermaidStateIntegrationTests
     public void CanvasNetMermaid_StateDiagram_Fixture_RendersStrictly(string name)
     {
         // Arrange
-        var document = MermaidDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state", name + ".mmd"));
+        var document = MermaidDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "state", name + ".mmd"));
         var (options, warnings, unsupported) = MermaidTestHelpers.Collecting(strict: true);
 
         // Act
@@ -321,7 +321,7 @@ public class MermaidStateIntegrationTests
     public void CanvasNetMermaid_StateDiagram_RepeatedAndConcurrentRenders_AreIdentical()
     {
         // Arrange
-        var document = MermaidDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "state", "07-concurrency.mmd"));
+        var document = MermaidDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "state", "07-concurrency.mmd"));
         using var first = document.Render(cancellationToken: TestContext.Current.CancellationToken);
         using var second = document.Render(cancellationToken: TestContext.Current.CancellationToken);
 

@@ -146,10 +146,10 @@ public class VegaLiteDeterminismTests
             actual[name] = $"{surface.Width}x{surface.Height} {VegaLiteFuzzHarness.PixelHash(surface)}";
         }
 
-        var pinFile = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Determinism", "pixel-pins.txt");
+        var pinFile = Path.Join(AppContext.BaseDirectory, "Fixtures", "Determinism", "pixel-pins.txt");
         if (Environment.GetEnvironmentVariable(WriteVariable) is { Length: > 0 } directory)
         {
-            File.WriteAllLines(Path.Combine(directory, "pixel-pins.txt"), actual.Select(a => a.Key + " " + a.Value));
+            File.WriteAllLines(Path.Join(directory, "pixel-pins.txt"), actual.Select(a => a.Key + " " + a.Value));
             return;
         }
 
@@ -172,11 +172,11 @@ public class VegaLiteDeterminismTests
     {
         // Arrange
         using var actual = Render(TolerantCharts[name]);
-        var goldenPath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Determinism", "golden", name + ".png");
+        var goldenPath = Path.Join(AppContext.BaseDirectory, "Fixtures", "Determinism", "golden", name + ".png");
         if (Environment.GetEnvironmentVariable(WriteVariable) is { Length: > 0 } directory)
         {
-            Directory.CreateDirectory(Path.Combine(directory, "golden"));
-            PngCodec.Save(actual, Path.Combine(directory, "golden", name + ".png"));
+            Directory.CreateDirectory(Path.Join(directory, "golden"));
+            PngCodec.Save(actual, Path.Join(directory, "golden", name + ".png"));
             return;
         }
 

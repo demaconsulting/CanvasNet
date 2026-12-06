@@ -164,11 +164,11 @@ public class VegaLiteRefactorSnapshotTests
         var capture = Environment.GetEnvironmentVariable(SnapshotDirectoryVariable);
         if (!string.IsNullOrEmpty(capture))
         {
-            File.WriteAllText(Path.Combine(capture, name + ".scene.txt"), actual, new UTF8Encoding(false));
+            File.WriteAllText(Path.Join(capture, name + ".scene.txt"), actual, new UTF8Encoding(false));
             return;
         }
 
-        var expected = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "SceneSnapshots", name + ".scene.txt")).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var expected = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "SceneSnapshots", name + ".scene.txt")).Replace("\r\n", "\n", StringComparison.Ordinal);
         Assert.Equal(expected, actual);
     }
 

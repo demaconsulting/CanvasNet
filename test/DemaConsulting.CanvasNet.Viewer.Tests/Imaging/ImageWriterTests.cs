@@ -442,7 +442,7 @@ public class ImageWriterTests
         var input = directory.Combine("in.png");
         PngCodec.Save(surface, input);
         var before = File.ReadAllBytes(input);
-        var sameFile = Path.Combine(directory.Path, ".", "in.png");
+        var sameFile = Path.Join(directory.Path, ".", "in.png");
 
         // Act
         var exception = Assert.Throws<ViewerException>(() => ImageWriter.Write(surface, sameFile, input, WriteOptions.Default));
@@ -491,7 +491,7 @@ public class ImageWriterTests
         // Arrange: three inputs, and an output that names one of them through a different spelling
         using var directory = new TempDirectory();
         string[] inputs = [directory.Combine("a.png"), directory.Combine("b.png"), directory.Combine("c.png")];
-        var output = Path.Combine(directory.Path, ".", Path.GetFileName(inputs[inputIndex]));
+        var output = Path.Join(directory.Path, ".", Path.GetFileName(inputs[inputIndex]));
 
         // Act
         var exception = Assert.Throws<ViewerException>(() => ImageWriter.CheckTargets([directory.Combine("fresh.png"), output], inputs, false));
@@ -509,7 +509,7 @@ public class ImageWriterTests
         // Arrange: two spellings of one output: a dot segment, and (where the file system ignores case) another case
         using var directory = new TempDirectory();
         var first = directory.Combine("out.png");
-        var dotted = Path.Combine(directory.Path, ".", "out.png");
+        var dotted = Path.Join(directory.Path, ".", "out.png");
         string[] inputs = [directory.Combine("in.png")];
 
         // Act
@@ -579,7 +579,7 @@ public class ImageWriterTests
         using var directory = new TempDirectory();
         var real = directory.Combine("real");
         Directory.CreateDirectory(real);
-        var input = Path.Combine(real, "in.png");
+        var input = Path.Join(real, "in.png");
         File.WriteAllText(input, "x");
         var link = directory.Combine("link");
         try
@@ -593,11 +593,11 @@ public class ImageWriterTests
         }
 
         // Act
-        var exception = Assert.Throws<ViewerException>(() => ImageWriter.CheckTarget(Path.Combine(link, "in.png"), input, false));
+        var exception = Assert.Throws<ViewerException>(() => ImageWriter.CheckTarget(Path.Join(link, "in.png"), input, false));
 
         // Assert
         Assert.Equal(ErrorCodes.SameInputOutput, exception.Code);
-        ImageWriter.CheckTarget(Path.Combine(link, "other.png"), input, false);
+        ImageWriter.CheckTarget(Path.Join(link, "other.png"), input, false);
     }
 
     /// <summary>
@@ -610,16 +610,16 @@ public class ImageWriterTests
         // Arrange: a real file, a link to its parent, and a link whose stored target goes through the first link
         using var directory = new TempDirectory();
         var parent = directory.Combine("parent");
-        var real = Path.Combine(parent, "real");
+        var real = Path.Join(parent, "real");
         Directory.CreateDirectory(real);
-        var input = Path.Combine(real, "in.png");
+        var input = Path.Join(real, "in.png");
         File.WriteAllText(input, "x");
         var outer = directory.Combine("outer");
         var link = directory.Combine("link");
         try
         {
             Directory.CreateSymbolicLink(outer, parent);
-            Directory.CreateSymbolicLink(link, Path.Combine(outer, "real"));
+            Directory.CreateSymbolicLink(link, Path.Join(outer, "real"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -628,13 +628,13 @@ public class ImageWriterTests
         }
 
         // Act: the output through the second link, and the input spelled through the first link
-        var exception = Assert.Throws<ViewerException>(() => ImageWriter.CheckTarget(Path.Combine(link, "in.png"), input, false));
-        var viaOuter = Assert.Throws<ViewerException>(() => ImageWriter.CheckTarget(Path.Combine(link, "in.png"), Path.Combine(outer, "real", "in.png"), false));
+        var exception = Assert.Throws<ViewerException>(() => ImageWriter.CheckTarget(Path.Join(link, "in.png"), input, false));
+        var viaOuter = Assert.Throws<ViewerException>(() => ImageWriter.CheckTarget(Path.Join(link, "in.png"), Path.Join(outer, "real", "in.png"), false));
 
         // Assert: both are the same file; another name in the same folder is not
         Assert.Equal(ErrorCodes.SameInputOutput, exception.Code);
         Assert.Equal(ErrorCodes.SameInputOutput, viaOuter.Code);
-        ImageWriter.CheckTarget(Path.Combine(link, "other.png"), input, false);
+        ImageWriter.CheckTarget(Path.Join(link, "other.png"), input, false);
     }
 
     /// <summary>
@@ -652,14 +652,14 @@ public class ImageWriterTests
         // Act
         var empty = Assert.Throws<ViewerException>(() => ImageWriter.CheckTarget(string.Empty, "in.png", false));
         var nullCharacter = Assert.Throws<ViewerException>(() => ImageWriter.CheckTarget("a\0b.png", "in.png", false));
-        var belowFile = Assert.Throws<ViewerException>(() => ImageWriter.CheckTarget(Path.Combine(file, "sub", "out.png"), "in.png", false));
+        var belowFile = Assert.Throws<ViewerException>(() => ImageWriter.CheckTarget(Path.Join(file, "sub", "out.png"), "in.png", false));
 
         // Assert: output-write-failed each time, naming the problem; a missing folder is fine
         Assert.Equal(ErrorCodes.OutputWriteFailed, empty.Code);
         Assert.Equal(ErrorCodes.OutputWriteFailed, nullCharacter.Code);
         Assert.Equal(ErrorCodes.OutputWriteFailed, belowFile.Code);
         Assert.Contains("is a file, not a folder", belowFile.Message, StringComparison.Ordinal);
-        ImageWriter.CheckTarget(Path.Combine(directory.Path, "missing", "out.png"), "in.png", false);
+        ImageWriter.CheckTarget(Path.Join(directory.Path, "missing", "out.png"), "in.png", false);
     }
 
     /// <summary>
@@ -691,7 +691,7 @@ public class ImageWriterTests
         // Arrange: an output in a directory that does not exist
         using var directory = new TempDirectory();
         using var surface = FixtureFactory.CreateGradient();
-        var output = Path.Combine(directory.Path, "a", "b", "out.png");
+        var output = Path.Join(directory.Path, "a", "b", "out.png");
 
         // Act
         ImageWriter.Write(surface, output, "in.png", WriteOptions.Default);
@@ -714,7 +714,7 @@ public class ImageWriterTests
 
         // Act
         var exception = Assert.Throws<ViewerException>(
-            () => ImageWriter.Write(surface, Path.Combine(blocker, "out.png"), "in.png", WriteOptions.Default));
+            () => ImageWriter.Write(surface, Path.Join(blocker, "out.png"), "in.png", WriteOptions.Default));
 
         // Assert: output-write-failed naming the output and the file in the way (found before anything is encoded)
         Assert.Equal(ErrorCodes.OutputWriteFailed, exception.Code);

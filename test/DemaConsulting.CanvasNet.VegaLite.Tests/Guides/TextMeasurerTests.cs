@@ -204,22 +204,22 @@ public class TextMeasurerTests
     {
         // Arrange: a font file in a temporary directory (one of the bundled Noto fonts, whose family no generic name maps to),
         // next to a file that is not a font
-        var folder = Path.Combine(Path.GetTempPath(), "vegalite-fonts-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Join(Path.GetTempPath(), "vegalite-fonts-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
             using (var resource = typeof(Surface).Assembly.GetManifestResourceStream("DemaConsulting.CanvasNet.Fonts.BundledFonts.NotoSans-Regular.ttf"))
             {
                 Assert.NotNull(resource);
-                using var file = File.Create(Path.Combine(folder, "NotoSans-Regular.ttf"));
+                using var file = File.Create(Path.Join(folder, "NotoSans-Regular.ttf"));
                 resource.CopyTo(file);
             }
 
-            File.WriteAllText(Path.Combine(folder, "broken.ttf"), "this is not a font");
-            File.WriteAllText(Path.Combine(folder, "notes.txt"), "ignored");
-            var family = TrueTypeFont.Load(Path.Combine(folder, "NotoSans-Regular.ttf")).GetNameInfo().FamilyName;
+            File.WriteAllText(Path.Join(folder, "broken.ttf"), "this is not a font");
+            File.WriteAllText(Path.Join(folder, "notes.txt"), "ignored");
+            var family = TrueTypeFont.Load(Path.Join(folder, "NotoSans-Regular.ttf")).GetNameInfo().FamilyName;
             Assert.NotNull(family);
-            var options = new VegaLiteFontOptions { AdditionalDirectories = [Path.Combine(folder, "missing"), folder] };
+            var options = new VegaLiteFontOptions { AdditionalDirectories = [Path.Join(folder, "missing"), folder] };
             var bundledSans = SystemFontCatalog.LoadBundledFallback(false, false, false, false);
 
             // Act
@@ -262,20 +262,20 @@ public class TextMeasurerTests
     public void TextMeasurer_Resolve_AdditionalDirectoryScanIsRecursive()
     {
         // Arrange: a font file seven directories deep, next to a file that is not a font
-        var folder = Path.Combine(Path.GetTempPath(), "vegalite-deep-" + Guid.NewGuid().ToString("N"));
-        var deep = Path.Combine(folder, "a", "b", "c", "d", "e", "f", "g");
+        var folder = Path.Join(Path.GetTempPath(), "vegalite-deep-" + Guid.NewGuid().ToString("N"));
+        var deep = Path.Join(folder, "a", "b", "c", "d", "e", "f", "g");
         Directory.CreateDirectory(deep);
         try
         {
             using (var resource = typeof(Surface).Assembly.GetManifestResourceStream("DemaConsulting.CanvasNet.Fonts.BundledFonts.NotoSans-Regular.ttf"))
             {
                 Assert.NotNull(resource);
-                using var file = File.Create(Path.Combine(deep, "NotoSans-Regular.ttf"));
+                using var file = File.Create(Path.Join(deep, "NotoSans-Regular.ttf"));
                 resource.CopyTo(file);
             }
 
-            File.WriteAllText(Path.Combine(deep, "notes.txt"), "ignored");
-            var family = TrueTypeFont.Load(Path.Combine(deep, "NotoSans-Regular.ttf")).GetNameInfo().FamilyName;
+            File.WriteAllText(Path.Join(deep, "notes.txt"), "ignored");
+            var family = TrueTypeFont.Load(Path.Join(deep, "NotoSans-Regular.ttf")).GetNameInfo().FamilyName;
             Assert.NotNull(family);
 
             // Act

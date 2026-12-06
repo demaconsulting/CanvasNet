@@ -21,7 +21,7 @@ public partial class CanvasNetToolTests
         // Arrange: the quadratic formula and an output path
         using var directory = new TempDirectory();
         var input = directory.Combine("quadratic.mml");
-        File.Copy(FixtureFactory.FixturePath(Path.Combine("mathml", "quadratic.mml")), input);
+        File.Copy(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")), input);
         var output = directory.Combine("quadratic.png");
 
         // Act: run formats, info, render, and help as real processes
@@ -97,7 +97,7 @@ public partial class CanvasNetToolTests
     public void CanvasNetTool_MathMl_ToolGuideBlocks_RenderStrictWithoutDiagnostics()
     {
         // Arrange: the mathml blocks of the tool guide
-        var guide = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-tool.md"))
+        var guide = File.ReadAllText(Path.Join(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-tool.md"))
             .Replace("\r\n", "\n", StringComparison.Ordinal);
         var equations = Regex.Matches(
                 guide,
@@ -130,7 +130,7 @@ public partial class CanvasNetToolTests
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder != null; folder = folder.Parent)
         {
-            if (File.Exists(Path.Combine(folder.FullName, "CanvasNet.slnx")))
+            if (File.Exists(Path.Join(folder.FullName, "CanvasNet.slnx")))
             {
                 return folder.FullName;
             }

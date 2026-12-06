@@ -26,14 +26,14 @@ public class VegaLiteAggregationIntegrationTests
     /// </summary>
     /// <param name="name">The file name in the <c>Fixtures</c> folder.</param>
     /// <returns>The text.</returns>
-    private static string Text(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    private static string Text(string name) => File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", name));
 
     /// <summary>
     ///     Opens a fixture from its path.
     /// </summary>
     /// <param name="name">The file name in the <c>Fixtures</c> folder.</param>
     /// <returns>The document.</returns>
-    private static VegaLiteDocument Open(string name) => VegaLiteDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    private static VegaLiteDocument Open(string name) => VegaLiteDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", name));
 
     /// <summary>
     ///     Gets the rectangles of the bars of a scene in drawing order.

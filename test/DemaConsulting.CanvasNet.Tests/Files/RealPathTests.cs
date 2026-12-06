@@ -124,9 +124,9 @@ public class RealPathTests
         }
 
         // Act
-        using var handle = RealPath.OpenForRead(Path.Combine(shortFolder, "a.txt"));
+        using var handle = RealPath.OpenForRead(Path.Join(shortFolder, "a.txt"));
         var facts = RealPath.Inspect(handle);
-        var expanded = RealPath.ExpandShortNames(Path.Combine(shortFolder, "a.txt"));
+        var expanded = RealPath.ExpandShortNames(Path.Join(shortFolder, "a.txt"));
 
         // Assert
         Assert.Contains("a-long-folder-name", facts.FinalPath, StringComparison.OrdinalIgnoreCase);
@@ -380,7 +380,7 @@ public class RealPathTests
     public void RealPath_IsUnder_BoundaryIsTheSeparator()
     {
         // Arrange
-        var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "real-path-root"));
+        var root = Path.GetFullPath(Path.Join(Path.GetTempPath(), "real-path-root"));
         var separator = Path.DirectorySeparatorChar;
         var systemRoot = Path.GetPathRoot(root)!;
 

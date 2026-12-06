@@ -149,9 +149,9 @@ public class SvgFlattenerLinkTests
     public void SvgFlattener_RebaseLink_SiblingAndParent_RelativePaths()
     {
         // Arrange
-        var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "flatten-rebase"));
-        var input = Path.Combine(root, "docs");
-        var output = Path.Combine(root, "out", "deep");
+        var root = Path.GetFullPath(Path.Join(Path.GetTempPath(), "flatten-rebase"));
+        var input = Path.Join(root, "docs");
+        var output = Path.Join(root, "out", "deep");
 
         // Act / Assert
         Assert.Equal("../../docs/logo.png", SvgFlattener.RebaseLink("logo.png", '\'', input, output));
@@ -166,8 +166,8 @@ public class SvgFlattenerLinkTests
     public void SvgFlattener_RebaseLink_FragmentAndSpecialCharacters_KeptAndEscaped()
     {
         // Arrange
-        var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "flatten-rebase"));
-        var output = Path.Combine(root, "out");
+        var root = Path.GetFullPath(Path.Join(Path.GetTempPath(), "flatten-rebase"));
+        var output = Path.Join(root, "out");
 
         // Act / Assert
         Assert.Equal("../my%20chart.vl.json#param.a=1&amp;param.b=&apos;x&apos;", SvgFlattener.RebaseLink("my chart.vl.json#param.a=1&param.b='x'", '\'', root, output));
@@ -181,8 +181,8 @@ public class SvgFlattenerLinkTests
     public void SvgFlattener_RebaseLink_NotRelativePath_Untouched()
     {
         // Arrange
-        var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "flatten-rebase"));
-        var output = Path.Combine(root, "out");
+        var root = Path.GetFullPath(Path.Join(Path.GetTempPath(), "flatten-rebase"));
+        var output = Path.Join(root, "out");
 
         // Act / Assert
         Assert.Null(SvgFlattener.RebaseLink("data:image/png;base64,AAAA", '\'', root, output));
@@ -199,8 +199,8 @@ public class SvgFlattenerLinkTests
     public void SvgFlattener_RebaseLink_InvalidPath_Untouched()
     {
         // Arrange
-        var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "flatten-rebase"));
-        var output = Path.Combine(root, "out");
+        var root = Path.GetFullPath(Path.Join(Path.GetTempPath(), "flatten-rebase"));
+        var output = Path.Join(root, "out");
 
         // Act / Assert: an encoded null character in the file name, and in a folder name with a fragment
         Assert.Null(SvgFlattener.RebaseLink("x%00.png", '\'', root, output));
@@ -214,8 +214,8 @@ public class SvgFlattenerLinkTests
     public void SvgFlattener_RebaseLink_VeryLongPath_DoesNotThrow()
     {
         // Arrange: a path longer than Windows allows (other systems rebase it)
-        var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "flatten-rebase"));
-        var output = Path.Combine(root, "out");
+        var root = Path.GetFullPath(Path.Join(Path.GetTempPath(), "flatten-rebase"));
+        var output = Path.Join(root, "out");
         var link = new string('a', 40000) + ".png";
 
         // Act
@@ -271,8 +271,8 @@ public class SvgFlattenerLinkTests
     public void SvgFlattener_RebaseLink_WindowsDriveOrUncLink_UntouchedOnEveryPlatform(string href)
     {
         // Arrange
-        var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "flatten-rebase"));
-        var output = Path.Combine(root, "out");
+        var root = Path.GetFullPath(Path.Join(Path.GetTempPath(), "flatten-rebase"));
+        var output = Path.Join(root, "out");
 
         // Act
         var moved = SvgFlattener.RebaseLink(href, '"', root, output);

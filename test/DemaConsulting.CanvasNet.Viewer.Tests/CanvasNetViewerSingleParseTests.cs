@@ -100,7 +100,7 @@ public class CanvasNetViewerSingleParseTests
         // Arrange
         using var directory = new TempDirectory();
         FixtureFactory.WriteSource(directory.Path, extension);
-        var svg = Path.Combine(directory.Path, "outer.svg");
+        var svg = Path.Join(directory.Path, "outer.svg");
         File.WriteAllText(
             svg,
             $"""<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><image href="source.{extension}#page=2" width="64" height="64"/></svg>""");

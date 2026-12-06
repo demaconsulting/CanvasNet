@@ -1187,7 +1187,7 @@ internal static partial class SpecNormalizer
     {
         // Outermost first; a composite mark that was expanded merged the encodings above it into its layers already
         var encodings = new List<SpecNode>();
-        for (var current = (LayerNode?)node; current is not null && !current.IsExpansion; current = ReferenceEquals(current, node.ChartRoot) ? null : current.Parent)
+        for (var current = node; current is not null && !current.IsExpansion; current = ReferenceEquals(current, node.ChartRoot) ? null : current.Parent)
         {
             if (current.Source["encoding"] is { IsObject: true } encoding)
             {

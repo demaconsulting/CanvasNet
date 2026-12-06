@@ -34,7 +34,7 @@ public class MathMlGalleryTests
     private static string[] Equations(string folder)
     {
         var pattern = folder == GalleryFolder ? "mathml-*.mml" : "*.mml";
-        return [.. Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, folder), pattern).Order(StringComparer.Ordinal)];
+        return [.. Directory.GetFiles(Path.Join(AppContext.BaseDirectory, folder), pattern).Order(StringComparer.Ordinal)];
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public class MathMlGalleryTests
     public void CanvasNetMathMl_Gallery_RendersStrictWithoutWarnings(string folder, string name)
     {
         // Arrange
-        var equation = MathMlDocument.Open(Path.Combine(AppContext.BaseDirectory, folder, name));
+        var equation = MathMlDocument.Open(Path.Join(AppContext.BaseDirectory, folder, name));
         var (options, warnings, unsupported) = MathMlTestHelpers.Collecting(strict: true);
 
         // Act

@@ -29,7 +29,7 @@ public class ClassTests
     /// <summary>
     ///     Gets the folder of the class fixtures.
     /// </summary>
-    private static string FixtureFolder => Path.Combine(AppContext.BaseDirectory, "Fixtures", "class");
+    private static string FixtureFolder => Path.Join(AppContext.BaseDirectory, "Fixtures", "class");
 
     /// <summary>
     ///     Validates that every original class fixture parses into classes whose layout data has a node for each class.
@@ -40,7 +40,7 @@ public class ClassTests
     public void Class_Parse_Fixture_GivesClassesAndLayoutData(string name)
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(FixtureFolder, name));
+        var text = File.ReadAllText(Path.Join(FixtureFolder, name));
 
         // Act
         var model = ClassFacts.Parse(text, name);
@@ -158,7 +158,7 @@ public class ClassTests
     public void Class_Layout_Fixture_DrawsClassBoxesAndRelations(string name)
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(FixtureFolder, name));
+        var text = File.ReadAllText(Path.Join(FixtureFolder, name));
         var model = ClassFacts.Parse(text, name);
 
         // Act

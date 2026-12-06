@@ -46,7 +46,7 @@ public class PlantUmlActivityIntegrationTests
     public void CanvasNetPlantUml_Activity_Fixtures_RenderWithoutReports(string name)
     {
         // Arrange
-        var document = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "activity", name + ".puml"));
+        var document = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "activity", name + ".puml"));
         var (options, warnings, unsupported) = PlantUmlTestHelpers.Collecting(strict: true);
 
         // Act
@@ -68,8 +68,8 @@ public class PlantUmlActivityIntegrationTests
     public void CanvasNetPlantUml_Activity_Facts_CountNodesArrowsAndGroups()
     {
         // Act
-        var page = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "activity", "16-page.puml"));
-        var partition = PlantUmlDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "activity", "12-partition.puml"));
+        var page = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "activity", "16-page.puml"));
+        var partition = PlantUmlDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "activity", "12-partition.puml"));
 
         // Assert
         Assert.Equal("Order handling", page.Title);
@@ -85,7 +85,7 @@ public class PlantUmlActivityIntegrationTests
     public void CanvasNetPlantUml_Activity_Render_IsDeterministicAndScaled()
     {
         // Arrange
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "activity", "08-fork.puml"));
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "activity", "08-fork.puml"));
         var document = PlantUmlDocument.Parse(text);
         var scaled = PlantUmlDocument.Parse(text.Replace("@startuml\n", "@startuml\nscale 2\n", StringComparison.Ordinal));
 

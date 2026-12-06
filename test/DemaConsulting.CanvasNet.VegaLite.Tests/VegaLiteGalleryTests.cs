@@ -37,7 +37,7 @@ public class VegaLiteGalleryTests
     ///     Gets the folder of the gallery specifications.
     /// </summary>
     /// <returns>The folder.</returns>
-    private static string GalleryFolder() => Path.Combine(AppContext.BaseDirectory, "Gallery");
+    private static string GalleryFolder() => Path.Join(AppContext.BaseDirectory, "Gallery");
 
     /// <summary>
     ///     Gets the names of the specifications of the gallery, for the theory.
@@ -81,7 +81,7 @@ public class VegaLiteGalleryTests
     public void CanvasNetVegaLite_SystemIntegration_Gallery_RendersStrictWithoutWarnings(string name)
     {
         // Arrange: the pictures that an image mark names are given by a resolver that records them
-        var chart = VegaLiteDocument.Open(Path.Combine(GalleryFolder(), name));
+        var chart = VegaLiteDocument.Open(Path.Join(GalleryFolder(), name));
         var warnings = new List<string>();
         var resolver = new SolidResolver();
         var options = new VegaLiteRenderOptions

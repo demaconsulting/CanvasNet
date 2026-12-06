@@ -38,7 +38,7 @@ public class VegaLiteBinnedChannelIntegrationTests
     /// </summary>
     /// <param name="name">The file name in the <c>Fixtures</c> folder.</param>
     /// <returns>The specification text.</returns>
-    private static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    private static string Fixture(string name) => File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", name));
 
     /// <summary>
     ///     Gets the position of the view (the data rectangle) on the canvas.
@@ -69,7 +69,7 @@ public class VegaLiteBinnedChannelIntegrationTests
     public void CanvasNetVegaLite_SystemIntegration_BinnedColor_CirclesTakeTheColorOfTheirBinAndTheLegendListsTheRanges()
     {
         // Arrange: strict mode would throw for any unsupported feature; a warning would be collected
-        var document = VegaLiteDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "binned-channels.vl.json"));
+        var document = VegaLiteDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "binned-channels.vl.json"));
         var warnings = new List<string>();
         var options = new VegaLiteRenderOptions { ThrowOnUnsupportedFeature = true, WarningHandler = w => warnings.Add(w.Message) };
         var scene = document.BuildScene(options, Ct);
@@ -274,7 +274,7 @@ public class VegaLiteBinnedChannelIntegrationTests
     public async Task CanvasNetVegaLite_SystemIntegration_BinnedColor_LimitsCancellationAndDeterminismApply()
     {
         // Arrange
-        var document = VegaLiteDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "binned-channels.vl.json"));
+        var document = VegaLiteDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "binned-channels.vl.json"));
         var count = document.BuildScene(new VegaLiteRenderOptions(), Ct).CountItems();
         using var canceled = new CancellationTokenSource();
         await canceled.CancelAsync();

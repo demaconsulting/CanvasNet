@@ -26,7 +26,7 @@ public class MermaidErIntegrationTests
     public static TheoryData<string> Fixtures()
     {
         var data = new TheoryData<string>();
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "er"), "*.mmd").Order(StringComparer.Ordinal))
+        foreach (var file in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "er"), "*.mmd").Order(StringComparer.Ordinal))
         {
             data.Add(Path.GetFileNameWithoutExtension(file));
         }
@@ -44,7 +44,7 @@ public class MermaidErIntegrationTests
     public void CanvasNetMermaid_ErDiagram_Fixture_RendersStrictly(string name)
     {
         // Arrange
-        var document = MermaidDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "er", name + ".mmd"));
+        var document = MermaidDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "er", name + ".mmd"));
         var (options, warnings, unsupported) = MermaidTestHelpers.Collecting(strict: true);
 
         // Act
@@ -355,7 +355,7 @@ public class MermaidErIntegrationTests
     public void CanvasNetMermaid_ErDiagram_RepeatedAndConcurrentRenders_AreIdentical()
     {
         // Arrange
-        var document = MermaidDocument.Open(Path.Combine(AppContext.BaseDirectory, "Fixtures", "er", "11-subgraphs.mmd"));
+        var document = MermaidDocument.Open(Path.Join(AppContext.BaseDirectory, "Fixtures", "er", "11-subgraphs.mmd"));
         using var first = document.Render(cancellationToken: TestContext.Current.CancellationToken);
         using var second = document.Render(cancellationToken: TestContext.Current.CancellationToken);
 

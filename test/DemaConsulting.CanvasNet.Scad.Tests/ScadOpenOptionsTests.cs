@@ -157,7 +157,7 @@ public class ScadOpenOptionsTests
         // Arrange: a nonexistent base directory, library paths and a resolver that must never be called
         var options = new ScadOpenOptions
         {
-            BaseDirectory = Path.Combine(Path.GetTempPath(), "scad-does-not-exist-" + Guid.NewGuid().ToString("N")),
+            BaseDirectory = Path.Join(Path.GetTempPath(), "scad-does-not-exist-" + Guid.NewGuid().ToString("N")),
             LibraryPaths = ["missing-lib-1", "missing-lib-2"],
             FileResolver = _ => throw new InvalidOperationException("The resolver must not be invoked while parsing."),
         };

@@ -96,7 +96,7 @@ public class CanvasNetViewerSystemIntegrationTests
         var resolver = CanvasNetViewer.CreateImageResolver(folder.Path);
 
         // Act
-        using var direct = CanvasNetViewer.Render(Path.Combine(folder.Path, "flow.mmd"));
+        using var direct = CanvasNetViewer.Render(Path.Join(folder.Path, "flow.mmd"));
         using var embedded = ViewerFixtures.RenderSvg(svg, resolver);
 
         // Assert: the direct render is a diagram over white with the default fill and no note
@@ -131,9 +131,9 @@ public class CanvasNetViewerSystemIntegrationTests
         var resolver = CanvasNetViewer.CreateImageResolver(folder.Path);
 
         // Act
-        using var direct = CanvasNetViewer.Render(Path.Combine(folder.Path, "seq.puml"));
+        using var direct = CanvasNetViewer.Render(Path.Join(folder.Path, "seq.puml"));
         using var embedded = ViewerFixtures.RenderSvg(svg, resolver);
-        using var inMermaid = CanvasNetViewer.Render(Path.Combine(folder.Path, "flow.mmd"));
+        using var inMermaid = CanvasNetViewer.Render(Path.Join(folder.Path, "flow.mmd"));
 
         // Assert: the direct render is a diagram over white with the participant fill and no note
         Assert.Equal("plantuml", direct.Format);
@@ -170,7 +170,7 @@ public class CanvasNetViewerSystemIntegrationTests
         // exist), a Mermaid flowchart whose node shows it, and a Vega-Lite chart whose image mark shows it
         using var folder = new ViewerTestFolder();
         var equation = folder.Combine("eq.mml");
-        File.Copy(FixtureFactory.FixturePath(Path.Combine("mathml", "quadratic.mml")), equation);
+        File.Copy(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")), equation);
         folder.WriteText("flow.mmd", "flowchart LR\n    q@{ img: \"eq.mml\", w: 140, h: 50 }\n");
         var chart = folder.WriteText(
             "chart.vl.json",
@@ -187,7 +187,7 @@ public class CanvasNetViewerSystemIntegrationTests
         var block = SourceLoader.Probe(InputReference.Parse(equation));
         var inline = SourceLoader.Probe(InputReference.Parse(equation + "#display=inline"));
         using var embedded = ViewerFixtures.RenderSvg(svg, resolver);
-        using var inMermaid = CanvasNetViewer.Render(Path.Combine(folder.Path, "flow.mmd"));
+        using var inMermaid = CanvasNetViewer.Render(Path.Join(folder.Path, "flow.mmd"));
         using var inChart = CanvasNetViewer.Render(chart);
 
         // Assert: the direct render is the equation in black over white at its natural size, with no note
@@ -232,7 +232,7 @@ public class CanvasNetViewerSystemIntegrationTests
         // Arrange: the quadratic formula (display="block") and a copy that says display="inline", an SVG document that
         // links the equation plainly, as BLOCK and as inline, and the copy; and a flowchart and a chart for each link
         using var folder = new ViewerTestFolder();
-        var block = File.ReadAllText(FixtureFactory.FixturePath(Path.Combine("mathml", "quadratic.mml")));
+        var block = File.ReadAllText(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")));
         folder.WriteText("eq.mml", block);
         folder.WriteText("eq-inline.mml", block.Replace("display=\"block\"", "display=\"inline\"", StringComparison.Ordinal));
         var links = new[] { "eq.mml", "eq.mml#display=BLOCK", "eq.mml#display=inline", "eq-inline.mml" };
@@ -726,7 +726,7 @@ public class CanvasNetViewerSystemIntegrationTests
     public void CanvasNetViewer_UserGuideExamples_Compile()
     {
         // Arrange: the guide, and its C# blocks
-        var guide = Path.Combine(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-viewer.md");
+        var guide = Path.Join(FindRepositoryRoot(), "docs", "user_guide", "canvas-net-viewer.md");
         var blocks = ExtractCSharpBlocks(File.ReadAllLines(guide));
         var examples = blocks.Where(b => b.Marker == CompileMarker).ToList();
 
@@ -875,7 +875,7 @@ public class CanvasNetViewerSystemIntegrationTests
     {
         // Arrange: the creations that never read a file with the options they build
         var allowed = new[] { "FindOptionProblem(new SourceOptions", "CreateVegaLiteOptions(new SourceOptions()" };
-        var source = Path.Combine(FindRepositoryRoot(), "src", "DemaConsulting.CanvasNet.Viewer");
+        var source = Path.Join(FindRepositoryRoot(), "src", "DemaConsulting.CanvasNet.Viewer");
         var pattern = new System.Text.RegularExpressions.Regex(
             @"new (ScadOpenOptions|VegaLiteOpenOptions|FolderImageResolverOptions|SourceOptions)\b[^;]*",
             System.Text.RegularExpressions.RegexOptions.Singleline,
@@ -924,7 +924,7 @@ public class CanvasNetViewerSystemIntegrationTests
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder != null; folder = folder.Parent)
         {
-            if (File.Exists(Path.Combine(folder.FullName, "CanvasNet.slnx")))
+            if (File.Exists(Path.Join(folder.FullName, "CanvasNet.slnx")))
             {
                 return folder.FullName;
             }

@@ -718,7 +718,7 @@ public class ImagingSubsystemTests
     {
         // Arrange: the quadratic formula beside a drawing, a flowchart and a chart that link it
         using var directory = new TempDirectory();
-        File.Copy(FixtureFactory.FixturePath(Path.Combine("mathml", "quadratic.mml")), directory.Combine("eq.mml"));
+        File.Copy(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")), directory.Combine("eq.mml"));
         var drawing = FixtureFactory.WriteText(
             directory.Path,
             "figure.svg",
@@ -760,7 +760,7 @@ public class ImagingSubsystemTests
         // Arrange: the quadratic formula (display="block"), a copy that says display="inline", and for each way of
         // linking an equation a file that links it plainly, as BLOCK, as inline, and the copy
         using var directory = new TempDirectory();
-        var block = File.ReadAllText(FixtureFactory.FixturePath(Path.Combine("mathml", "quadratic.mml")));
+        var block = File.ReadAllText(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")));
         FixtureFactory.WriteText(directory.Path, "eq.mml", block);
         FixtureFactory.WriteText(directory.Path, "eq-inline.mml", block.Replace("display=\"block\"", "display=\"inline\"", StringComparison.Ordinal));
         var links = new[] { "eq.mml", "eq.mml#display=BLOCK", "eq.mml#display=inline", "eq-inline.mml" };

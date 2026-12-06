@@ -54,7 +54,7 @@ public class PictureCacheTests
     public void PictureCache_Names_FollowTheLuaFilter()
     {
         // Arrange: a cache folder
-        var cache = FilterPaths.Collapse(Path.Combine(Path.GetTempPath(), "cache"));
+        var cache = FilterPaths.Collapse(Path.Join(Path.GetTempPath(), "cache"));
 
         // Act / Assert: the stems
         Assert.Equal("My-Chart", PictureCache.StemOf(FilterPaths.Join([cache, "My Chart.vl.json"])));

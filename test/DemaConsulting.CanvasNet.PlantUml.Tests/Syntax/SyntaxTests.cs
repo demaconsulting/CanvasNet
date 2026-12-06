@@ -52,7 +52,7 @@ public class SyntaxTests
     public void PlantUmlSyntax_Includes_AreReadBeforeDetection()
     {
         // Arrange
-        var folder = Path.Combine(AppContext.BaseDirectory, "Fixtures", "include");
+        var folder = Path.Join(AppContext.BaseDirectory, "Fixtures", "include");
         const string text = "@startuml\n!include parts/steps.puml\n@enduml\n";
         var includes = new IncludeResolver(folder, null, Files.FileAccessPolicy.AllowAll, PlantUmlLimits.Default);
 

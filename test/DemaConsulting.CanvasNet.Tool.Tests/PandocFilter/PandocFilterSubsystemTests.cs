@@ -22,9 +22,9 @@ public class PandocFilterSubsystemTests
     {
         // Arrange: a model, a chart, a diagram, a drawing that links the diagram, and a captioned diagram block
         using var tree = new FilterTree();
-        File.Copy(FixtureFactory.FixturePath("cube.scad"), Path.Combine(tree.Guide, "cube.scad"));
-        File.Copy(FixtureFactory.FixturePath("baskets.vl.json"), Path.Combine(tree.Guide, "baskets.vl.json"));
-        File.Copy(FixtureFactory.FixturePath("mermaid/flow.mmd"), Path.Combine(tree.Guide, "flow.mmd"));
+        File.Copy(FixtureFactory.FixturePath("cube.scad"), Path.Join(tree.Guide, "cube.scad"));
+        File.Copy(FixtureFactory.FixturePath("baskets.vl.json"), Path.Join(tree.Guide, "baskets.vl.json"));
+        File.Copy(FixtureFactory.FixturePath("mermaid/flow.mmd"), Path.Join(tree.Guide, "flow.mmd"));
         tree.Write("drawing.svg", "<svg xmlns='http://www.w3.org/2000/svg' width='60' height='40'><image href='flow.mmd' width='60' height='40'/></svg>");
         var document = PandocDoc.Document(
             PandocDoc.Para(
@@ -48,7 +48,7 @@ public class PandocFilterSubsystemTests
         Assert.Equal(5, PandocDoc.ImageSources(parallel).Count);
         Assert.Contains(files, name => name.StartsWith("baskets-", StringComparison.Ordinal) && name.EndsWith(".png", StringComparison.Ordinal));
         Assert.Contains(files, name => name.StartsWith("drawing-", StringComparison.Ordinal) && name.EndsWith(".svg", StringComparison.Ordinal));
-        using var model = PngCodec.Load(Path.Combine(tree.Cache, files.Single(name => name.StartsWith("cube-", StringComparison.Ordinal))));
+        using var model = PngCodec.Load(Path.Join(tree.Cache, files.Single(name => name.StartsWith("cube-", StringComparison.Ordinal))));
         Assert.Equal((32, 24), (model.Width, model.Height));
         using var json = JsonDocument.Parse(parallel);
         Assert.Equal("Figure", json.RootElement.GetProperty("blocks")[1].GetProperty("t").GetString());
@@ -134,8 +134,8 @@ public class PandocFilterSubsystemTests
     {
         // Arrange: the quadratic formula as a picture and as a captioned block, and its natural size
         using var tree = new FilterTree();
-        var fixture = FixtureFactory.FixturePath(Path.Combine("mathml", "quadratic.mml"));
-        File.Copy(fixture, Path.Combine(tree.Guide, "quadratic.mml"));
+        var fixture = FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml"));
+        File.Copy(fixture, Path.Join(tree.Guide, "quadratic.mml"));
         var natural = SourceLoader.Probe(fixture);
         var text = File.ReadAllText(fixture).ReplaceLineEndings("\n").TrimEnd('\n');
         var document = PandocDoc.Document(
@@ -167,7 +167,7 @@ public class PandocFilterSubsystemTests
         Assert.Equal(2, pictures.Count);
         foreach (var name in pictures)
         {
-            using var image = PngCodec.Load(Path.Combine(tree.Cache, name));
+            using var image = PngCodec.Load(Path.Join(tree.Cache, name));
             Assert.InRange(image.Width, (natural.Width * 2) - 2, natural.Width * 2);
             Assert.InRange(image.Height, (natural.Height * 2) - 2, natural.Height * 2);
         }
@@ -204,7 +204,7 @@ public class PandocFilterSubsystemTests
 
         // Assert: the model at the size asked for, and the chart drawn
         var files = tree.CacheFiles();
-        using var model = PngCodec.Load(Path.Combine(tree.Cache, files.Single(name => name.StartsWith("scad-", StringComparison.Ordinal) && name.EndsWith(".png", StringComparison.Ordinal))));
+        using var model = PngCodec.Load(Path.Join(tree.Cache, files.Single(name => name.StartsWith("scad-", StringComparison.Ordinal) && name.EndsWith(".png", StringComparison.Ordinal))));
         Assert.Equal((32, 24), (model.Width, model.Height));
         Assert.Single(files, name => name.StartsWith("vegalite-", StringComparison.Ordinal) && name.EndsWith(".png", StringComparison.Ordinal));
 
@@ -223,7 +223,7 @@ public class PandocFilterSubsystemTests
     {
         // Arrange: a model with a bad attribute, a picture that is not in the resource path, and a plain raster
         using var tree = new FilterTree();
-        File.Copy(FixtureFactory.FixturePath("cube.scad"), Path.Combine(tree.Guide, "cube.scad"));
+        File.Copy(FixtureFactory.FixturePath("cube.scad"), Path.Join(tree.Guide, "cube.scad"));
         var drawer = new ToolPictureDrawer();
         var raster = PandocDoc.Document(PandocDoc.Para(PandocDoc.Image("logo.png")));
 
@@ -273,7 +273,7 @@ public class PandocFilterSubsystemTests
         tree.Write("flow.mmd", "flowchart LR\n  A@{ img: \"../outside.png\", w: 20, h: 20 }");
         using (var surface = new Surface(4, 4))
         {
-            PngCodec.Save(surface, Path.Combine(tree.Root, "docs", "outside.png"));
+            PngCodec.Save(surface, Path.Join(tree.Root, "docs", "outside.png"));
         }
 
         var document = PandocDoc.Document(PandocDoc.Para(PandocDoc.Image("flow.mmd")));
@@ -283,7 +283,7 @@ public class PandocFilterSubsystemTests
         tree.Environment[FilterSettings.FileAccessVariable] = "roots";
         tree.Environment[FilterSettings.RootsVariable] = tree.Guide;
         var denied = Assert.Throws<ToolException>(() => tree.Run(drawer, document));
-        tree.Environment[FilterSettings.RootsVariable] = Path.Combine(tree.Root, "docs");
+        tree.Environment[FilterSettings.RootsVariable] = Path.Join(tree.Root, "docs");
         var allowed = tree.Run(drawer, document);
 
         // Assert
@@ -303,7 +303,7 @@ public class PandocFilterSubsystemTests
     {
         // Arrange
         using var tree = new FilterTree();
-        var path = Path.Combine(tree.Root, "docs", "filters", "canvasnet.lua");
+        var path = Path.Join(tree.Root, "docs", "filters", "canvasnet.lua");
 
         // Act: write the shim, read the protocol it passes, and check it and the one before it
         PandocFilterShim.Write(path);

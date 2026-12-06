@@ -234,7 +234,7 @@ public class PathHelpersTests
         File.WriteAllText(blocker, "a file, not a folder");
 
         // Act & Assert: the folder cannot be created
-        Assert.ThrowsAny<IOException>(() => PathHelpers.CreateParentDirectory(Path.Combine(blocker, "out.txt")));
+        Assert.ThrowsAny<IOException>(() => PathHelpers.CreateParentDirectory(Path.Join(blocker, "out.txt")));
     }
 
     /// <summary>

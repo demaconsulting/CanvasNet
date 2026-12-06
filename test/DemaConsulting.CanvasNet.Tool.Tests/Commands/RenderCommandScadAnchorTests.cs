@@ -46,7 +46,7 @@ public class RenderCommandScadAnchorTests
     private static JsonDocument RenderJsonWith(string directory, string source, params string[] arguments)
     {
         var input = FixtureFactory.WriteText(directory, "model.scad", source);
-        var (stdOut, _) = Run(true, [input, .. arguments, "-o", Path.Combine(directory, "out.png")]);
+        var (stdOut, _) = Run(true, [input, .. arguments, "-o", Path.Join(directory, "out.png")]);
         return JsonDocument.Parse(stdOut);
     }
 
@@ -104,7 +104,7 @@ public class RenderCommandScadAnchorTests
         // Arrange / Act
         using var directory = new TempDirectory();
         using var document = RenderJson(directory.Path, Model);
-        using var image = PngCodec.Load(Path.Combine(directory.Path, "out.png"));
+        using var image = PngCodec.Load(Path.Join(directory.Path, "out.png"));
 
         // Assert: the three anchors, in order, with their world points
         var anchors = document.RootElement.GetProperty("anchors").EnumerateArray().ToList();
@@ -134,7 +134,7 @@ public class RenderCommandScadAnchorTests
 
         // Act
         using var model = RenderJson(directory.Path, "cube(5);");
-        var (stdOut, _) = Run(true, png, "-o", Path.Combine(directory.Path, "copy.png"));
+        var (stdOut, _) = Run(true, png, "-o", Path.Join(directory.Path, "copy.png"));
         using var other = JsonDocument.Parse(stdOut);
 
         // Assert
@@ -172,7 +172,7 @@ public class RenderCommandScadAnchorTests
         // Arrange
         using var directory = new TempDirectory();
         var input = FixtureFactory.WriteText(directory.Path, "model.scad", Model);
-        var output = Path.Combine(directory.Path, "out.png");
+        var output = Path.Join(directory.Path, "out.png");
 
         // Act
         var (stdOut, stdErr) = Run(false, input, "--size", "64x64", "-o", output);

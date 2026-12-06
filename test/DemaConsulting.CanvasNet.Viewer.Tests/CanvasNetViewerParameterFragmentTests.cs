@@ -458,7 +458,7 @@ public class CanvasNetViewerParameterFragmentTests
     {
         // Arrange
         using var folder = CreateFolder();
-        var chart = Path.Combine(folder.Path, "chart.vl.json");
+        var chart = Path.Join(folder.Path, "chart.vl.json");
         var options = new ViewerRenderOptions
         {
             VegaLite = new ChartOptions { Parameters = new Dictionary<string, object?> { ["cutoff"] = 4.0 } }
@@ -473,10 +473,10 @@ public class CanvasNetViewerParameterFragmentTests
 
         // Act
         using var parameterized = CanvasNetViewer.Render(chart, options);
-        using var reference = CanvasNetViewer.Render(Path.Combine(folder.Path, "chart-4.vl.json"));
+        using var reference = CanvasNetViewer.Render(Path.Join(folder.Path, "chart-4.vl.json"));
         using var plain = CanvasNetViewer.Render(chart);
         using var withBrush = CanvasNetViewer.Render(chart, brushed);
-        using var brushReference = CanvasNetViewer.Render(Path.Combine(folder.Path, "chart-brush.vl.json"));
+        using var brushReference = CanvasNetViewer.Render(Path.Join(folder.Path, "chart-brush.vl.json"));
 
         // Assert: the pixels are the reference's, the size is the narrower parameterized layout, and the selection is drawn
         Assert.Equal((reference.Surface.Width, reference.Surface.Height), (parameterized.Surface.Width, parameterized.Surface.Height));
@@ -503,7 +503,7 @@ public class CanvasNetViewerParameterFragmentTests
     {
         // Arrange
         using var folder = CreateFolder();
-        var chart = Path.Combine(folder.Path, "chart.vl.json");
+        var chart = Path.Join(folder.Path, "chart.vl.json");
         var unknown = new ViewerRenderOptions { VegaLite = new ChartOptions { Parameters = new Dictionary<string, object?> { ["nope"] = 1.0 } } };
         var warn = new ViewerRenderOptions { VegaLite = new ChartOptions { WarnOnUnknownParameters = true, Parameters = new Dictionary<string, object?> { ["nope"] = 1.0 } } };
         var emptyName = new ViewerRenderOptions { VegaLite = new ChartOptions { Parameters = new Dictionary<string, object?> { [string.Empty] = 1.0 } } };
@@ -533,8 +533,8 @@ public class CanvasNetViewerParameterFragmentTests
         var svg = folder.WriteText("diagram.svg", ViewerFixtures.Svg(ViewerFixtures.Cell("chart.vl.json", 0) + ViewerFixtures.Cell("chart-4.vl.json", 1)));
 
         // Act
-        using var scad = CanvasNetViewer.Render(Path.Combine(folder.Path, "part.scad"), options);
-        using var plainScad = CanvasNetViewer.Render(Path.Combine(folder.Path, "part.scad"));
+        using var scad = CanvasNetViewer.Render(Path.Join(folder.Path, "part.scad"), options);
+        using var plainScad = CanvasNetViewer.Render(Path.Join(folder.Path, "part.scad"));
         using var diagram = CanvasNetViewer.Render(svg, options);
 
         // Assert: the model is the same, and the embedded chart keeps its own defaults (the first cell is not the fourth-cutoff chart)
@@ -552,7 +552,7 @@ public class CanvasNetViewerParameterFragmentTests
     {
         // Arrange
         using var folder = CreateFolder();
-        var chart = Path.Combine(folder.Path, "chart.vl.json");
+        var chart = Path.Join(folder.Path, "chart.vl.json");
         var options = new SourceOptions
         {
             VegaLite = new ChartOptions

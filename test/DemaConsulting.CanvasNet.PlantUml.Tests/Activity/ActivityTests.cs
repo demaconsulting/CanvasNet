@@ -67,7 +67,7 @@ public class ActivityTests
     public void PlantUmlActivity_Fixtures_AllLayOutAndDraw()
     {
         // Arrange
-        var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "activity"), "*.puml");
+        var files = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "activity"), "*.puml");
 
         // Act
         var documents = files.Select(f => PlantUmlDocument.Parse(File.ReadAllText(f))).ToList();

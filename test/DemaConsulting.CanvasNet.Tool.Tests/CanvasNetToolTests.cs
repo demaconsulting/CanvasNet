@@ -112,7 +112,7 @@ public partial class CanvasNetToolTests
     public void CanvasNetTool_ValidateWithTrxResults_Requested_GeneratesTrxFile()
     {
         // Arrange: temporary TRX results file path
-        var resultsFile = Path.Combine(Path.GetTempPath(), $"canvasnet_system_test_{Guid.NewGuid()}.trx");
+        var resultsFile = Path.Join(Path.GetTempPath(), $"canvasnet_system_test_{Guid.NewGuid()}.trx");
 
         try
         {
@@ -143,7 +143,7 @@ public partial class CanvasNetToolTests
     public void CanvasNetTool_ResultAlias_LegacyFlag_WritesResultsFile()
     {
         // Arrange: temporary TRX results file path; use legacy --result alias
-        var resultsFile = Path.Combine(Path.GetTempPath(), $"canvasnet_system_test_{Guid.NewGuid()}.trx");
+        var resultsFile = Path.Join(Path.GetTempPath(), $"canvasnet_system_test_{Guid.NewGuid()}.trx");
 
         try
         {
@@ -170,7 +170,7 @@ public partial class CanvasNetToolTests
     public void CanvasNetTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero()
     {
         // Arrange: unsupported results file extension triggers WriteError -> ExitCode 1
-        var resultsFile = Path.Combine(Path.GetTempPath(), $"canvasnet_system_test_{Guid.NewGuid()}.bad");
+        var resultsFile = Path.Join(Path.GetTempPath(), $"canvasnet_system_test_{Guid.NewGuid()}.bad");
 
         try
         {
@@ -267,7 +267,7 @@ public partial class CanvasNetToolTests
         File.WriteAllText(blocker, "a file, not a folder");
 
         // Act: run the tool with the log flag
-        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--log", Path.Combine(blocker, "tool.log"));
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--log", Path.Join(blocker, "tool.log"));
 
         // Assert: exit code 1 and one Error line, without a stack trace
         Assert.Equal(1, exitCode);
@@ -300,7 +300,7 @@ public partial class CanvasNetToolTests
     public void CanvasNetTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile()
     {
         // Arrange: temporary XML results file path
-        var resultsFile = Path.Combine(Path.GetTempPath(), $"canvasnet_system_test_{Guid.NewGuid()}.xml");
+        var resultsFile = Path.Join(Path.GetTempPath(), $"canvasnet_system_test_{Guid.NewGuid()}.xml");
 
         try
         {

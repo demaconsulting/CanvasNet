@@ -380,7 +380,7 @@ public static class ImageWriter
             var fullPath = Path.GetFullPath(outputPath);
             var directory = Path.GetDirectoryName(fullPath)!;
             // A short fixed name: a name made from the target could be too long for the file system when the target's is long
-            var temporary = Path.Combine(directory, $".canvasnet-{Guid.NewGuid():N}.tmp");
+            var temporary = Path.Join(directory, $".canvasnet-{Guid.NewGuid():N}.tmp");
             var staged = new StagedOutput(temporary, fullPath, outputPath, options.NoClobber);
             try
             {
@@ -476,7 +476,7 @@ public static class ImageWriter
                             "Remove --no-clobber to overwrite it, or choose a different output path.");
                     }
 
-                    var backup = Path.Combine(Path.GetDirectoryName(output.FullPath)!, $".canvasnet-{Guid.NewGuid():N}.bak");
+                    var backup = Path.Join(Path.GetDirectoryName(output.FullPath)!, $".canvasnet-{Guid.NewGuid():N}.bak");
                     beforeStep?.Invoke(PublishStep.Backup, index);
                     File.Move(output.FullPath, backup);
                     backups[index] = backup;
@@ -770,7 +770,7 @@ public static class ImageWriter
             var separators = new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar };
             foreach (var segment in full[root.Length..].Split(separators, StringSplitOptions.RemoveEmptyEntries))
             {
-                current = Path.Combine(current, segment);
+                current = Path.Join(current, segment);
                 FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
                 if (info.LinkTarget != null && info.ResolveLinkTarget(true) is { } target)
                 {

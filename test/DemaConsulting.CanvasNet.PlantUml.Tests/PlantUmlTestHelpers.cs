@@ -79,7 +79,7 @@ internal static class PlantUmlTestHelpers
     /// <returns>The path; the caller deletes it.</returns>
     public static string WriteTempFile(byte[] content, string extension = ".puml")
     {
-        var path = Path.Combine(Path.GetTempPath(), $"canvasnet-plantuml-{Guid.NewGuid():N}{extension}");
+        var path = Path.Join(Path.GetTempPath(), $"canvasnet-plantuml-{Guid.NewGuid():N}{extension}");
         File.WriteAllBytes(path, content);
         return path;
     }

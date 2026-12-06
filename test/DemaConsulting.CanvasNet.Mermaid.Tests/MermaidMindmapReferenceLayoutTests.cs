@@ -81,7 +81,7 @@ public class MermaidMindmapReferenceLayoutTests
     public void CanvasNetMermaid_Mindmap_ReferenceGoldens_CoverEveryFixture()
     {
         // Arrange
-        var fixtures = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "Fixtures", "mindmap"), "*.mmd")
+        var fixtures = Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", "mindmap"), "*.mmd")
             .Select(Path.GetFileNameWithoutExtension)
             .Order(StringComparer.Ordinal);
 
@@ -203,7 +203,7 @@ public class MermaidMindmapReferenceLayoutTests
     }
 
     /// <summary>Gets the folder of the goldens.</summary>
-    private static string ReferenceFolder => Path.Combine(AppContext.BaseDirectory, "Fixtures", "reference", "mindmap");
+    private static string ReferenceFolder => Path.Join(AppContext.BaseDirectory, "Fixtures", "reference", "mindmap");
 
     /// <summary>
     ///     Gets the names of the goldens in order.
@@ -221,8 +221,8 @@ public class MermaidMindmapReferenceLayoutTests
     /// <returns>The golden and the text.</returns>
     private static (JsonObject Golden, string Text) Load(string name)
     {
-        var golden = JsonNode.Parse(File.ReadAllText(Path.Combine(ReferenceFolder, name + ".layout.json")))!.AsObject();
-        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "mindmap", (string)golden["source"]!));
+        var golden = JsonNode.Parse(File.ReadAllText(Path.Join(ReferenceFolder, name + ".layout.json")))!.AsObject();
+        var text = File.ReadAllText(Path.Join(AppContext.BaseDirectory, "Fixtures", "mindmap", (string)golden["source"]!));
         return (golden, text);
     }
 

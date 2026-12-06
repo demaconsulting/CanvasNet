@@ -149,7 +149,7 @@ public class PandocFilterCommandTests
         var input = directory.Combine("doc.json");
         var blocker = directory.Combine("blocker");
         File.WriteAllText(blocker, "a file, not a folder");
-        var output = Path.Combine(blocker, "doc.json");
+        var output = Path.Join(blocker, "doc.json");
         File.WriteAllBytes(input, PandocDoc.Document(PandocDoc.Para("""{"t":"Str","c":"Text"}""")));
 
         // Act

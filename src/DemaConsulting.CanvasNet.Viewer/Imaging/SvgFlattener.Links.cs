@@ -301,7 +301,7 @@ public static partial class SvgFlattener
         // A path the file system cannot name (too long, for example) names no file, so it is left as written too
         try
         {
-            var full = Path.GetFullPath(Path.Combine(inputFolder, decoded));
+            var full = Path.GetFullPath(Path.Join(inputFolder, decoded));
             var relative = Path.GetRelativePath(outputFolder, full);
             var moved = Path.IsPathRooted(relative)
                 ? new Uri(full).AbsoluteUri

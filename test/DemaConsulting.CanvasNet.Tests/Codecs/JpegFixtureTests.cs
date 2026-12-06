@@ -20,7 +20,7 @@ public class JpegFixtureTests
     /// <summary>
     ///     The directory containing the JPEG fixture corpus, copied to the test output directory
     ///     by the test project's <c>JpegFixtures\**</c> content item. <c>Path.Join</c> is used
-    ///     instead of <see cref="Path.Combine(string, string)"/> purely to avoid CodeQL's
+    ///     instead of <see cref="Path.Join(string, string)"/> purely to avoid CodeQL's
     ///     <c>cs/path-combine</c> rule, since <c>Path.Join</c> does not discard
     ///     <see cref="AppContext.BaseDirectory"/> when the second segment looks rooted.
     /// </summary>
@@ -29,7 +29,7 @@ public class JpegFixtureTests
     /// <summary>
     ///     The directory containing the PngSuite corpus, copied to the test output directory by
     ///     the test project's <c>PngSuite\**</c> content item. <c>Path.Join</c> is used instead
-    ///     of <see cref="Path.Combine(string, string)"/> for the same CodeQL reason as
+    ///     of <see cref="Path.Join(string, string)"/> for the same CodeQL reason as
     ///     <see cref="AssetsPath"/>.
     /// </summary>
     private static string PngSuitePath => Path.Join(AppContext.BaseDirectory, "PngSuite");
@@ -38,7 +38,7 @@ public class JpegFixtureTests
     ///     Resolves a fixture file within <paramref name="baseDirectory"/>. The file names always
     ///     originate from this class's own <c>TheoryData</c> literals rather than external input,
     ///     so path-injection is not a concern here; <c>Path.Join</c> is
-    ///     used instead of <see cref="Path.Combine(string, string)"/> purely to avoid CodeQL's
+    ///     used instead of <see cref="Path.Join(string, string)"/> purely to avoid CodeQL's
     ///     <c>cs/path-combine</c> rule, since <c>Path.Join</c> does not discard
     ///     <paramref name="baseDirectory"/> when <paramref name="fileName"/> looks rooted.
     /// </summary>

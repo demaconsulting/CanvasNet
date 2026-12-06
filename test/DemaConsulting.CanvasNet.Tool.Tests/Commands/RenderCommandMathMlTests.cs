@@ -57,7 +57,7 @@ public class RenderCommandMathMlTests
     private static string Quadratic(TempDirectory directory)
     {
         var path = directory.Combine("quadratic.mml");
-        File.Copy(FixtureFactory.FixturePath(Path.Combine("mathml", "quadratic.mml")), path);
+        File.Copy(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")), path);
         return path;
     }
 
