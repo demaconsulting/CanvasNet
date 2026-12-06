@@ -930,7 +930,7 @@ public sealed partial class VegaLiteDocument
         {
             var location = node.Source.GetLocation(_sourceName);
             _budget.Add(1, location);
-            var placement = CompositionLayout.Place([.. node.Children.Select(c => (CompositionCell?)built[c])], null, node.Layout!);
+            var placement = CompositionLayout.Place([.. node.Children.Select(c => built[c])], null, node.Layout!);
             var items = new List<SceneItem>(placement.Items);
             var bounds = AddOwnedLegends(node, items, placement.Bounds);
             return Finish(node, items, bounds);

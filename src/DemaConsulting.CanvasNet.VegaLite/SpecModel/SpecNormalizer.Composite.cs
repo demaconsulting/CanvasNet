@@ -159,7 +159,7 @@ internal sealed class CompositeBuilder
         ConfigNodeKind.Number => Num(name, value.NumberValue),
         ConfigNodeKind.Boolean => SpecNode.Synthetic(Mark, SpecNodeKind.Boolean, name, flag: value.BoolValue),
         ConfigNodeKind.Array => Arr(name, value.Items.Select(item => FromConfig(null, item))),
-        ConfigNodeKind.Object => ObjOf(name, value.Properties.Select(p => (SpecNode?)FromConfig(p.Key, p.Value))),
+        ConfigNodeKind.Object => ObjOf(name, value.Properties.Select(p => FromConfig(p.Key, p.Value))),
         _ => SpecNode.Synthetic(Mark, SpecNodeKind.Null, name),
     };
 
