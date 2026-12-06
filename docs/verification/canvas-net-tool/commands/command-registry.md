@@ -119,12 +119,14 @@ canonical name.
 print the same card text, `--json` gives its card document, and `RenderHelp` with the path gives the same text.
 
 **CommandRegistry_Run_HelpUnknownCard_ListsChildren**: `help mermaid giant` exits with 1, writes nothing on standard
-output and the four lines `Error: usage-error: Unknown help card 'giant' under 'mermaid'.`,
-`Hint: Did you mean 'gantt'?`, `List them with 'canvasnet help mermaid'.`, and
-`Search with 'canvasnet help --search "mermaid giant"'.` on standard error; with `--json` it writes the same
-lines and the failure document with exactly the keys `schemaVersion` (2), `ok` (false), `command` (`help`), and
-`error` (with exactly `code` `usage-error`, `message`, and `hint`); and `RenderHelp` throws the same usage error with
-the command `help`.
+output and on standard error `Error: usage-error: Unknown help card 'giant' under 'mermaid'.`, then
+`Hint: Did you mean 'canvasnet help mermaid gantt'?` with every later hint line indented under the label, among them
+`List the subtopics of 'mermaid' with 'canvasnet help mermaid'.` and
+`Search with 'canvasnet help --search "mermaid giant"'.`; with `--json` it writes the same error line and the hint
+of the failure document under the same label, and the failure document with exactly the keys `schemaVersion` (2), `ok`
+(false), `command` (`help`), and
+`error` (with exactly `code` `usage-error`, `message`, and `hint`, the same sentences one per line); and `RenderHelp`
+throws the same usage error with the command `help`.
 
 **CommandRegistry_Run_HelpPathAfterCommand_ThrowsUsageError**: a word after a command, after `topics`, or after `help`
 (`help help help mermaid`) is the usage error `'<word>' has no help cards below it.`.
@@ -205,11 +207,12 @@ global `--json` the registry still throws and writes nothing itself (the entry p
 
 **CommandRegistry_RenderHelp_SearchTagAndAll_AnswerInTheToolEnvelope**: `--search gantt`, `--tag mathml`, and `--all`
 with `--json` give the documents `search`, `cards`, and `index` in the tool's envelope; the search finds
-`mermaid/gantt`, the tag list holds only cards with the tag, the whole index lists every card, and the text search names
-`canvasnet help mermaid gantt`.
+`mermaid/gantt`, the tag list holds only cards with the tag, the whole index lists every card, and the text search lists
+`mermaid gantt`.
 
 **CommandRegistry_SplitTextError_DocumentedFormat_GivesMessageAndHint**: the text error of HelpCards splits into the
-message after `Error: ` and the hint on the next line; text in another form is the message.
+message after `Error: ` (with the continuation lines of a wrapped message joined back onto it) and the hint on the
+lines after it, kept as written; text in another form is the message.
 
 **CommandRegistry_Run_HelpUnknownSubject_SuggestsClosestAndListsValidSubjects** and
 **CommandRegistry_Run_HelpUnknownSubjectFarFromAll_HasNoSuggestionButListsSubjects**: an unknown subject is the usage

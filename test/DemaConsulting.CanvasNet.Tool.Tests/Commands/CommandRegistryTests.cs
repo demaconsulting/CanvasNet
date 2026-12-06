@@ -698,19 +698,18 @@ public class CommandRegistryTests
         var (jsonOut, jsonErr, jsonExit) = RunHelpFailed(registry, true, "mermaid", "giant");
 
         // Assert: the error lines suggest the card and give the commands that list and search the cards under
-        // mermaid, and the exit code is 1
+        // mermaid, with every hint line after the first indented under the 'Hint: ' label, and the exit code is 1
         Assert.Equal(1, textExit);
         Assert.Empty(textOut);
         var lines = textErr.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n');
         Assert.Equal("Error: usage-error: Unknown help card 'giant' under 'mermaid'.", lines[0]);
-        Assert.Equal("Hint: Did you mean 'gantt'?", lines[1]);
-        Assert.Equal("List them with 'canvasnet help mermaid'.", lines[2]);
-        Assert.Equal("Search with 'canvasnet help --search \"mermaid giant\"'.", lines[3]);
-        Assert.Equal(4, lines.Length);
+        Assert.Equal("Hint: Did you mean 'canvasnet help mermaid gantt'?", lines[1]);
+        Assert.All(lines[2..], line => Assert.StartsWith("      ", line, StringComparison.Ordinal));
+        Assert.Contains("      List the subtopics of 'mermaid' with 'canvasnet help mermaid'.", lines);
+        Assert.Contains("      Search with 'canvasnet help --search \"mermaid giant\"'.", lines);
 
         // Assert: the JSON failure document has the tool's shape: no kind, and the error object
         Assert.Equal(1, jsonExit);
-        Assert.Equal(textErr, jsonErr);
         using var document = System.Text.Json.JsonDocument.Parse(jsonOut);
         var root = document.RootElement;
         Assert.Equal(["schemaVersion", "ok", "command", "error"], root.EnumerateObject().Select(p => p.Name));
@@ -721,7 +720,15 @@ public class CommandRegistryTests
         Assert.Equal(["code", "message", "hint"], error.EnumerateObject().Select(p => p.Name));
         Assert.Equal(ErrorCodes.UsageError, error.GetProperty("code").GetString());
         Assert.Equal("Unknown help card 'giant' under 'mermaid'.", error.GetProperty("message").GetString());
-        Assert.Equal(string.Join('\n', lines[1]["Hint: ".Length..], lines[2], lines[3]), error.GetProperty("hint").GetString());
+
+        // Assert: the hint holds the same sentences, one per line and not wrapped, and the error lines of the JSON run
+        // carry that hint under the same label
+        var sentences = string.Join('\n', lines[1..].Select(line => line["Hint: ".Length..]))
+            .Replace("\n  ", " ", StringComparison.Ordinal);
+        Assert.Equal(sentences, error.GetProperty("hint").GetString());
+        Assert.Equal(
+            $"{lines[0]}\n{ToolException.FormatHint(sentences)}",
+            jsonErr.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n'));
 
         // Assert: the convenience method throws the same error
         var exception = Assert.Throws<ToolException>(() => registry.RenderHelp(["mermaid", "giant"]));
@@ -1117,13 +1124,13 @@ public class CommandRegistryTests
 
         foreach (var (arguments, message) in new[]
                  {
-                     (new[] { "--example", "x" }, "option '--example' needs a card path."),
-                     (["--examples"], "option '--examples' needs a card path."),
-                     (["help", "--examples"], "option '--examples' needs a card path."),
-                     (["svg", "--examples", "--example", "x"], "options '--examples' and '--example' cannot be combined."),
-                     (["--search", "gantt", "--examples"], "options '--examples' and '--search' cannot be combined."),
-                     (["svg", "--example"], "option '--example' needs a value."),
-                     (["--tag"], "option '--tag' needs a value.")
+                     (new[] { "--example", "x" }, "Option '--example' needs a card path."),
+                     (["--examples"], "Option '--examples' needs a card path."),
+                     (["help", "--examples"], "Option '--examples' needs a card path."),
+                     (["svg", "--examples", "--example", "x"], "Options '--examples' and '--example' cannot be combined."),
+                     (["--search", "gantt", "--examples"], "Options '--examples' and '--search' cannot be combined."),
+                     (["svg", "--example"], "Option '--example' needs a value."),
+                     (["--tag"], "Option '--tag' needs a value.")
                  })
         {
             // Act: as text, with the global --json, and with '--format json' before the options (after a leading 'help',
@@ -1315,7 +1322,7 @@ public class CommandRegistryTests
         Assert.Contains(search.RootElement.GetProperty("results").EnumerateArray(), r => r.GetProperty("id").GetString() == "mermaid/gantt");
         Assert.All(tag.RootElement.GetProperty("cards").EnumerateArray(), c => Assert.Contains("mathml", c.GetProperty("tags").EnumerateArray().Select(t => t.GetString())));
         Assert.Equal(HelpView.All.Select(c => c.Id), all.RootElement.GetProperty("cards").EnumerateArray().Select(c => c.GetProperty("id").GetString()));
-        Assert.Contains("canvasnet help mermaid gantt", text);
+        Assert.Contains("\nmermaid gantt ", text);
     }
 
     /// <summary>
@@ -1357,7 +1364,8 @@ public class CommandRegistryTests
     }
 
     /// <summary>
-    ///     Test that the text error of HelpCards splits into its message and hint, and that other text is the message.
+    ///     Test that the text error of HelpCards splits into its message and hint, that a wrapped message is joined back
+    ///     whole while the hint keeps its lines, and that other text is the message.
     /// </summary>
     [Fact]
     public void CommandRegistry_SplitTextError_DocumentedFormat_GivesMessageAndHint()
@@ -1366,6 +1374,9 @@ public class CommandRegistryTests
         Assert.Equal(("Bad.", "Try this."), CommandRegistry.SplitTextError("Error: Bad.\nTry this.\n"));
         Assert.Equal(("Bad.", (string?)null), CommandRegistry.SplitTextError("Error: Bad.\r\n"));
         Assert.Equal(("Something else", (string?)null), CommandRegistry.SplitTextError("Something else"));
+        Assert.Equal(
+            ("Unknown help card 'x' under 'mermaid'.", "Did you mean 'y'?\nList them with\n  'z'."),
+            CommandRegistry.SplitTextError("Error: Unknown help card 'x' under\n  'mermaid'.\nDid you mean 'y'?\nList them with\n  'z'.\n"));
     }
     /// <summary>
     ///     Test that a topic name typed as a command points at <c>help</c>.

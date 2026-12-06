@@ -82,7 +82,9 @@ help (without `--json`), self-validation, and an empty command line.
 
 **ReportExpected(context, args, commandName, exception)**: Reports an expected failure. A `ToolException`
 becomes the line `Error: {code}: {message}` followed, when the exception has a hint, by the line
-`Hint: {hint}`; any other expected exception becomes the template's `Error: {message}`. No stack trace is written.
+`Hint: {hint}` (`ToolException.FormatHint`: a hint of several lines, such as one from HelpCards, has every later line
+indented by the width of `Hint: `, so its sentences stay aligned); any other expected exception becomes the template's
+`Error: {message}`. No stack trace is written.
 With a context, each line is written by `Context.WriteError` - so `--silent` suppresses it and `--log` records it,
 like any other output - and, when the context has `--json`, the JSON failure document (`ResultWriter.Failure`) is
 written as one line by `Context.WriteLine` (standard output unless `--silent`, and the log). Without a context
