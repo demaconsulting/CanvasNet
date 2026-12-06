@@ -90,9 +90,10 @@ internal static class CurveSampler
             next.Add(Point(f, minX + (i / minSteps * span)));
         }
 
+        // The stack holds at least the end point, so the refinement starts with the interval from the start to the next point
         var p0 = prev[0];
-        var hasP1 = next.Count > 0;
-        var p1 = hasP1 ? next[^1] : default;
+        var p1 = next[^1];
+        var hasP1 = true;
         var sx = 1 / span;
         var sy = ScaleY(p0.Y, next);
         while (hasP1)

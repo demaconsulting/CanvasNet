@@ -50,7 +50,7 @@ internal static class ScadColors
         var instance = node!;
         var args = ScadArguments.Bind(instance, ColorParameters, context);
         Rgba32? color = null;
-        double? alpha = null;
+        var alpha = 1.0;
         if (args.TryGet("c", out var colorValue))
         {
             if (TryParse(colorValue, out var parsed, out var parsedAlpha))
@@ -89,7 +89,7 @@ internal static class ScadColors
         }
 
         var opaque = color.Value;
-        var appearance = new NodeAppearance(new Rgba32(opaque.R, opaque.G, opaque.B, ToByte(alpha ?? 1.0)));
+        var appearance = new NodeAppearance(new Rgba32(opaque.R, opaque.G, opaque.B, ToByte(alpha)));
         if (union.Kind == ScadGeoKind.Solid)
         {
             return ScadGeo.FromSolid(new GroupNode([union.Node!]) { Appearance = appearance }, union.Bounds, union.IsTight, union.IsApproximate, union.Reach);
