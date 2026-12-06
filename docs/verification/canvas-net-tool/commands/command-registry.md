@@ -32,6 +32,8 @@ output.
   tool's envelope with the documented fields, asked with `--json` or `--format json` in any case, and every failure,
   with either, is the tool's failure document (`error` with `code`, `message`, and `hint`, no `kind`), the `Error` and
   `Hint` lines on standard error, and exit code 1.
+- The top-level help and the hints of help usage errors fit the width of the request (`--width`, 78 by default),
+  except a line that is one word no layout can fit.
 
 #### Test Scenarios
 
@@ -142,6 +144,13 @@ help options, the `Help options:` section, the `Help topics (canvasnet help <top
 the pointers to `canvasnet help topics`, `canvasnet help style`, and `canvasnet help composition`, and the `Options:`
 line of HelpCards.
 
+**CommandRegistry_Run_HelpIndexAndUnknownSubject_WrapWithinWidth**: with `--width 60` and `--width 80`, every line of
+the top-level help fits the width (except a line that is one word no layout can fit), the description of
+`render, convert` continues on a line indented under its column and keeps every word, and `help plantum` run through
+the whole tool exits with 1 and writes `Error: usage-error: Unknown help subject 'plantum'.` and a hint that starts
+`Hint: Did you mean 'plantuml'? Valid subjects:`, fits the width on every line, continues on lines indented two columns
+past the label, and keeps the valid subjects and its last sentence.
+
 **CommandRegistry_RenderHelp_Json_Command_HasOptions** and
 **CommandRegistry_RenderHelp_Json_Index_ListsCommandsAndTopics**: the JSON help of a command (asked for by alias) has
 the kind `command`, the canonical name, aliases, summary, usage, the options (with `takesValue`, and the `valueName`
@@ -183,15 +192,17 @@ either without a subject, both together, an unknown card (`svg extra`), an unkno
 **CommandRegistry_Run_HelpArgumentErrorsWithoutAHint_GetTheHelpOptionsHint**: `help --example x`, `help --examples`,
 `help help --examples`, `help svg --examples --example x`, `help --search gantt --examples`, `help svg --example`, and
 `help --tag` exit with 1, write nothing on standard output, and write `Error: usage-error: <HelpCards' message>` and
-`Hint: Run 'canvasnet help' for the help options, or 'canvasnet help topics' to list the help cards.` on standard
-error. With the global `--json` and with `--format json`, they write the same failure document, whose error keys are
-`code`, `message`, and `hint`. `RenderHelp` throws the same message and hint.
+`Hint: Run 'canvasnet help' for the help options, or 'canvasnet help topics' to list the help cards.` on standard error,
+the hint wrapped at the default width with its later lines indented past the label. With the global `--json` and with
+`--format json`, they write the same failure document, whose error keys are `code`, `message`, and `hint`. `RenderHelp`
+throws the same message and hint.
 
 **CommandRegistry_Run_HelpExamplesOfOwnSubject_SaysOnlyHelpCardsHaveExamples**: `help render --examples`,
 `help convert --example x` (an alias), and `help topics --examples` exit with 1, write nothing on standard output, and
 write `Error: usage-error: '<word>' has no examples; only help cards do.` and
 `Hint: Run 'canvasnet help <word>' for its usage, or 'canvasnet help topics' to list the help cards.` on standard
-error; with the global `--json` and with `--format json` they write the same failure document with that message and
+error, the hint wrapped at the default width with its later lines indented past the label (on one line with JSON);
+with the global `--json` and with `--format json` they write the same failure document with that message and
 hint; `RenderHelp` throws the same message; an unknown option (`--bogus`) and two modes together still report their own
 error first.
 

@@ -48,6 +48,31 @@ internal sealed partial class CommandRegistry
     private const int TextWidth = 78;
 
     /// <summary>
+    ///     The least value of <c>--width</c> that HelpCards accepts.
+    /// </summary>
+    private const int MinimumWidth = 20;
+
+    /// <summary>
+    ///     The most value of <c>--width</c> that HelpCards accepts.
+    /// </summary>
+    private const int MaximumWidth = 500;
+
+    /// <summary>
+    ///     The indent that HelpCards puts before every line of an index section.
+    /// </summary>
+    private const int SectionIndent = 2;
+
+    /// <summary>
+    ///     The fewest columns that the description column of an index section keeps before its labels are stacked.
+    /// </summary>
+    private const int MinimumColumnWidth = 20;
+
+    /// <summary>
+    ///     The indent of a description below its stacked label.
+    /// </summary>
+    private const string StackedIndent = "    ";
+
+    /// <summary>
     ///     The kind of the index document, which the tool extends with its own fields.
     /// </summary>
     private const string IndexKind = "index";
@@ -233,6 +258,7 @@ internal sealed partial class CommandRegistry
 
         // Run the helper with writers of this run, recording the error of a failure and a defective catalog
         var jsonRequested = IsJsonRequested(words);
+        var width = RequestedTextWidth(words, jsonRequested);
         HelpCliError? failure = null;
         var catalogFailed = false;
         using var output = new StringWriter(CultureInfo.InvariantCulture);
@@ -253,9 +279,9 @@ internal sealed partial class CommandRegistry
                 }
             },
             CommandTemplate = HelpTopics.CommandTemplate,
-            IndexPreamble = CreateIndexPreamble(),
-            IndexSections = CreateIndexSections(),
-            FallbackResolver = path => ResolveOwnSubject(path, jsonRequested),
+            IndexPreamble = CreateIndexPreamble(width),
+            IndexSections = CreateIndexSections(width),
+            FallbackResolver = path => ResolveOwnSubject(path, jsonRequested, width),
             Output = output,
             Error = error,
             JsonEnvelope = (kind, fields) => kind switch
@@ -288,7 +314,7 @@ internal sealed partial class CommandRegistry
         {
             // Program writes the failure document only for the global --json, so with '--format json' alone the failure
             // of a subject the tool answers itself is returned as that document here
-            return new HelpRun(1, ResultWriter.Failure(HelpCommandName, ex), ex.Code, ex.Message, ex.Hint, FormatHint(ex.Hint));
+            return new HelpRun(1, ResultWriter.Failure(HelpCommandName, ex), ex.Code, ex.Message, ex.Hint, WrapOptionalHint(ex.Hint, width));
         }
 
         var text = output.ToString().TrimEnd('\n');
@@ -311,11 +337,12 @@ internal sealed partial class CommandRegistry
                 noExamples.Code,
                 noExamples.Message,
                 noExamples.Hint,
-                FormatHint(noExamples.Hint));
+                WrapOptionalHint(noExamples.Hint, width));
         }
 
-        // A hint of HelpCards is wrapped after the label at the width of the request; the tool's own hint is not
-        var hintText = reported.Hint != null ? reported.FormatHint(ToolException.HintLabel) : FormatHint(hint);
+        // Every hint is wrapped after the label at the width of the request: one of HelpCards by HelpCards, the tool's own
+        // in the same layout
+        var hintText = reported.Hint != null ? reported.FormatHint(ToolException.HintLabel) : WrapOptionalHint(hint, width);
         return new HelpRun(exitCode, text, code, reported.Message, hint, hintText);
     }
 
@@ -332,13 +359,14 @@ internal sealed partial class CommandRegistry
     }
 
     /// <summary>
-    ///     Formats an optional hint of the tool as the <c>Hint:</c> lines of standard error.
+    ///     Formats an optional hint of the tool as the <c>Hint:</c> lines of standard error, wrapped at a width.
     /// </summary>
     /// <param name="hint">The hint, or <see langword="null"/>.</param>
-    /// <returns>The hint lines (<see cref="ToolException.FormatHint"/>), or <see langword="null"/> without a hint.</returns>
-    private static string? FormatHint(string? hint)
+    /// <param name="width">The width of a line, or 0 for no wrapping.</param>
+    /// <returns>The hint lines (<see cref="WrapHint"/>), or <see langword="null"/> without a hint.</returns>
+    private static string? WrapOptionalHint(string? hint, int width)
     {
-        return hint == null ? null : ToolException.FormatHint(hint);
+        return hint == null ? null : WrapHint(hint, width);
     }
 
     /// <summary>
@@ -547,6 +575,7 @@ internal sealed partial class CommandRegistry
     /// </summary>
     /// <param name="path">The path words of a plain help command (no <c>--example</c>, <c>--examples</c>, <c>--search</c>, or <c>--tag</c>).</param>
     /// <param name="json">Whether the answer is JSON.</param>
+    /// <param name="width">The width at which the hint of a failure is wrapped, or 0 for none.</param>
     /// <returns>
     ///     The help of a command or alias, or the whole tree for <c>topics</c>; <see langword="null"/> for a topic, so
     ///     that HelpCards answers with the card.
@@ -554,9 +583,9 @@ internal sealed partial class CommandRegistry
     /// <exception cref="ToolException">
     ///     Thrown with code <c>usage-error</c> when the first word is neither a command, <c>topics</c>, nor a topic (the
     ///     hint suggests the closest name and lists the valid subjects), or when more words follow a command,
-    ///     <c>topics</c>, or <c>help</c>.
+    ///     <c>topics</c>, or <c>help</c>; its <see cref="ToolException.FormattedHint"/> is wrapped at the width.
     /// </exception>
-    private HelpCliAnswer? ResolveOwnSubject(IReadOnlyList<string> path, bool json)
+    private HelpCliAnswer? ResolveOwnSubject(IReadOnlyList<string> path, bool json, int width)
     {
         var segments = Segments(path);
         if (segments.Count == 0)
@@ -571,12 +600,11 @@ internal sealed partial class CommandRegistry
         var command = isHelp || isTopics ? null : Find(subject);
         if (isHelp || (segments.Count > 1 && IsOwnSubject(subject)))
         {
-            throw new ToolException(
-                ErrorCodes.UsageError,
-                $"'{subject}' has no help cards below it.",
-                $"Run 'canvasnet help {subject}' on its own, or 'canvasnet help topics' to list the help cards.")
+            var hint = $"Run 'canvasnet help {subject}' on its own, or 'canvasnet help topics' to list the help cards.";
+            throw new ToolException(ErrorCodes.UsageError, $"'{subject}' has no help cards below it.", hint)
             {
-                Command = HelpCommandName
+                Command = HelpCommandName,
+                FormattedHint = WrapHint(hint, width)
             };
         }
 
@@ -591,20 +619,21 @@ internal sealed partial class CommandRegistry
         }
 
         // A topic is a card; anything else is not a subject
-        return HelpTopics.Find(subject) != null ? null : throw CreateUnknownSubjectException(subject);
+        return HelpTopics.Find(subject) != null ? null : throw CreateUnknownSubjectException(subject, width);
     }
 
     /// <summary>
     ///     Creates the text of the index between the usage and the sections: the usage lines and where to go next.
     /// </summary>
+    /// <param name="width">The width at which the text is wrapped, or 0 for none.</param>
     /// <returns>The text.</returns>
-    private static string CreateIndexPreamble()
+    private static string CreateIndexPreamble(int width)
     {
         var builder = new StringBuilder();
-        builder.Append("Usage: ").Append(UsageLines[0]).Append('\n');
+        AppendWrapped(builder, UsageLines[0], "Usage: ", "         ", width);
         foreach (var line in UsageLines.Skip(1))
         {
-            builder.Append("       ").Append(line).Append('\n');
+            AppendWrapped(builder, line, "       ", "         ", width);
         }
 
         builder.Append('\n');
@@ -613,26 +642,34 @@ internal sealed partial class CommandRegistry
             "Run 'canvasnet <command> --help' for help on a command and 'canvasnet help topics' to list every help card. "
             + "For good-looking diagrams start with 'canvasnet help style' and 'canvasnet help composition'.",
             string.Empty,
-            string.Empty);
+            string.Empty,
+            width);
         return builder.ToString().ReplaceLineEndings("\n").TrimEnd('\n');
     }
 
     /// <summary>
     ///     Creates the sections of the index: the commands, the global options, and the help options.
     /// </summary>
-    /// <returns>The sections, each line aligned in two columns.</returns>
-    private List<HelpCliSection> CreateIndexSections()
+    /// <param name="width">The width of the index text, or 0 for no wrapping.</param>
+    /// <returns>
+    ///     The sections, each aligned in two columns whose descriptions wrap within the width, less the indent of two
+    ///     spaces that HelpCards puts before every line of a section.
+    /// </returns>
+    private List<HelpCliSection> CreateIndexSections(int width)
     {
+        var lineWidth = width == 0 ? 0 : Math.Max(width - SectionIndent, 1);
         var sections = new List<HelpCliSection>();
         if (_commands.Count > 0)
         {
             sections.Add(new HelpCliSection(
                 "Commands:",
-                AlignColumns(_commands.Select(c => (string.Join(", ", c.Aliases.Prepend(c.Name)), c.Summary)).ToList())));
+                AlignColumns(
+                    _commands.Select(c => (string.Join(", ", c.Aliases.Prepend(c.Name)), c.Summary)).ToList(),
+                    lineWidth)));
         }
 
-        sections.Add(new HelpCliSection("Options:", AlignColumns(OptionRows(GlobalOptions))));
-        sections.Add(new HelpCliSection("Help options:", AlignColumns(HelpOptionLines)));
+        sections.Add(new HelpCliSection("Options:", AlignColumns(OptionRows(GlobalOptions), lineWidth)));
+        sections.Add(new HelpCliSection("Help options:", AlignColumns(HelpOptionLines, lineWidth)));
         return sections;
     }
 
@@ -686,7 +723,7 @@ internal sealed partial class CommandRegistry
         builder.AppendLine("Global options:");
         AppendOptions(builder, GlobalOptions);
         builder.AppendLine();
-        AppendWrapped(builder, SeeAlso, string.Empty, "  ");
+        AppendWrapped(builder, SeeAlso, string.Empty, "  ", TextWidth);
         return builder.ToString().TrimEnd();
     }
 
@@ -706,7 +743,7 @@ internal sealed partial class CommandRegistry
     /// <param name="options">The options to list.</param>
     private static void AppendOptions(StringBuilder builder, IReadOnlyList<OptionSpec> options)
     {
-        foreach (var line in AlignColumns(OptionRows(options)))
+        foreach (var line in AlignColumns(OptionRows(options), 0))
         {
             builder.AppendLine($"  {line}");
         }
@@ -727,35 +764,82 @@ internal sealed partial class CommandRegistry
     }
 
     /// <summary>
-    ///     Aligns rows of a label and a description in two columns, two spaces apart.
+    ///     Aligns rows of a label and a description in two columns, two spaces apart, with each description wrapped
+    ///     within the width under its column.
     /// </summary>
     /// <param name="rows">The rows; at least one.</param>
-    /// <returns>One line per row, without an indent.</returns>
-    private static List<string> AlignColumns(IReadOnlyList<(string Label, string Description)> rows)
+    /// <param name="width">The width of a line, or 0 for no wrapping.</param>
+    /// <returns>The lines, without an indent: one per row without wrapping, or more when a description wraps.</returns>
+    /// <remarks>
+    ///     When the description column would be narrower than <see cref="MinimumColumnWidth"/> or than half the width
+    ///     (a long label at a narrow width), or a word of a description would fit the width below its label but not in
+    ///     the column, each label stands on a line of its own and its description follows on lines indented by
+    ///     <see cref="StackedIndent"/>, the rule by which HelpCards stacks its two-column lists.
+    /// </remarks>
+    private static List<string> AlignColumns(IReadOnlyList<(string Label, string Description)> rows, int width)
     {
-        var width = rows.Max(r => r.Label.Length);
-        return rows.Select(r => $"{r.Label.PadRight(width)}  {r.Description}").ToList();
+        var labelWidth = rows.Max(r => r.Label.Length);
+        var indent = new string(' ', labelWidth + 2);
+        var room = width - indent.Length;
+        var stackedRoom = width - StackedIndent.Length;
+        var stacked = width > 0
+            && (room < MinimumColumnWidth
+                || room < width / 2
+                || rows.Any(r => r.Description.Split(' ').Any(word => word.Length > room && word.Length <= stackedRoom)));
+        var lines = new List<string>();
+        foreach (var (label, description) in rows)
+        {
+            if (stacked)
+            {
+                lines.Add(label);
+                lines.AddRange(WrapLines(description, width, StackedIndent, StackedIndent));
+            }
+            else
+            {
+                lines.AddRange(WrapLines(description, width, label.PadRight(labelWidth) + "  ", indent));
+            }
+        }
+
+        return lines;
     }
 
     /// <summary>
-    ///     Appends text wrapped at <see cref="TextWidth"/> columns.
+    ///     Appends text wrapped at a width.
     /// </summary>
     /// <param name="builder">The builder to append to.</param>
     /// <param name="text">The text; words are separated by single spaces.</param>
     /// <param name="firstPrefix">The text that starts the first line (an indent or a bullet).</param>
     /// <param name="restPrefix">The text that starts every further line (the hanging indent).</param>
+    /// <param name="width">The width of a line, or 0 for no wrapping.</param>
+    private static void AppendWrapped(StringBuilder builder, string text, string firstPrefix, string restPrefix, int width)
+    {
+        foreach (var line in WrapLines(text, width, firstPrefix, restPrefix))
+        {
+            builder.AppendLine(line);
+        }
+    }
+
+    /// <summary>
+    ///     Wraps text into lines of a width.
+    /// </summary>
+    /// <param name="text">The text; words are separated by spaces.</param>
+    /// <param name="width">The width of a line, or 0 for no wrapping.</param>
+    /// <param name="firstPrefix">The text that starts the first line (an indent, a label, or a bullet).</param>
+    /// <param name="restPrefix">The text that starts every further line (the hanging indent).</param>
+    /// <returns>The lines, at least one.</returns>
     /// <remarks>
     ///     A word longer than the free width is never split: it sits on a line of its own.
     /// </remarks>
-    private static void AppendWrapped(StringBuilder builder, string text, string firstPrefix, string restPrefix)
+    private static List<string> WrapLines(string text, int width, string firstPrefix, string restPrefix)
     {
+        var lines = new List<string>();
         var line = new StringBuilder(firstPrefix);
         var lineHasWord = false;
         foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (lineHasWord && line.Length + 1 + word.Length > TextWidth)
+            if (width > 0 && lineHasWord && line.Length + 1 + word.Length > width)
             {
-                builder.AppendLine(line.ToString());
+                lines.Add(line.ToString());
                 line.Clear().Append(restPrefix);
                 lineHasWord = false;
             }
@@ -769,7 +853,65 @@ internal sealed partial class CommandRegistry
             lineHasWord = true;
         }
 
-        builder.AppendLine(line.ToString());
+        lines.Add(line.ToString());
+        return lines;
+    }
+
+    /// <summary>
+    ///     Formats a hint of the tool as the <c>Hint:</c> lines of standard error, wrapped at a width in the layout of
+    ///     <see cref="HelpCliError.FormatHint"/>: each line of the hint starts a line, the first after the label and
+    ///     every later one indented as far as the label, and a line wider than the width continues two columns deeper.
+    /// </summary>
+    /// <param name="hint">The hint, one sentence or more per line.</param>
+    /// <param name="width">The width of a line, or 0 for no wrapping (<see cref="ToolException.FormatHint"/>).</param>
+    /// <returns>The hint lines, joined by line feeds.</returns>
+    private static string WrapHint(string hint, int width)
+    {
+        if (width == 0)
+        {
+            return ToolException.FormatHint(hint);
+        }
+
+        var indent = new string(' ', ToolException.HintLabel.Length);
+        var lines = hint.ReplaceLineEndings("\n")
+            .Split('\n')
+            .SelectMany((sentence, i) => WrapLines(sentence, width, i == 0 ? ToolException.HintLabel : indent, indent + "  "));
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>
+    ///     Gets the width at which the tool wraps its own text in a help run, as HelpCards reads the request: the value of
+    ///     <c>--width</c> before <c>--</c> when it is a number from 20 to 500, else <see cref="TextWidth"/> (also for
+    ///     <c>--width auto</c>: HelpCards writes to the writers of the run, so it has no console width and uses its
+    ///     default too), and 0 for JSON and <c>--format markdown</c>, which are never wrapped.
+    /// </summary>
+    /// <param name="words">The words of the help command, with the option values already split off.</param>
+    /// <param name="jsonRequested">Whether the run asks for JSON.</param>
+    /// <returns>The width, or 0 for no wrapping.</returns>
+    private static int RequestedTextWidth(IReadOnlyList<string> words, bool jsonRequested)
+    {
+        if (jsonRequested)
+        {
+            return 0;
+        }
+
+        var width = TextWidth;
+        for (var i = 0; i + 1 < words.Count && words[i] != "--"; i++)
+        {
+            if (words[i] == "--format" && string.Equals(words[i + 1], "markdown", StringComparison.OrdinalIgnoreCase))
+            {
+                return 0;
+            }
+
+            if (words[i] == "--width"
+                && int.TryParse(words[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+                && value is >= MinimumWidth and <= MaximumWidth)
+            {
+                width = value;
+            }
+        }
+
+        return width;
     }
 
     /// <summary>
@@ -839,8 +981,9 @@ internal sealed partial class CommandRegistry
     ///     valid subjects.
     /// </summary>
     /// <param name="subject">The unknown subject as typed.</param>
+    /// <param name="width">The width at which the hint is wrapped, or 0 for none.</param>
     /// <returns>The exception to throw.</returns>
-    private ToolException CreateUnknownSubjectException(string subject)
+    private ToolException CreateUnknownSubjectException(string subject, int width)
     {
         var names = _commands.SelectMany(c => c.Aliases.Prepend(c.Name))
             .Concat(HelpTopics.Roots.SelectMany(t => t.Aliases.Prepend(t.Name)))
@@ -859,7 +1002,8 @@ internal sealed partial class CommandRegistry
 
         return new ToolException(ErrorCodes.UsageError, $"Unknown help subject '{subject}'.", hint)
         {
-            Command = HelpCommandName
+            Command = HelpCommandName,
+            FormattedHint = WrapHint(hint, width)
         };
     }
 
@@ -872,9 +1016,9 @@ internal sealed partial class CommandRegistry
     /// <param name="ErrorMessage">The message of a failure, or <see langword="null"/> on success.</param>
     /// <param name="ErrorHint">The hint of a failure, or <see langword="null"/> when there is none.</param>
     /// <param name="ErrorHintText">
-    ///     The hint as the <c>Hint:</c> lines of standard error, or <see langword="null"/> when there is none: a hint of
-    ///     HelpCards wrapped after the label at the width of the request, any other hint as
-    ///     <see cref="ToolException.FormatHint"/> writes it.
+    ///     The hint as the <c>Hint:</c> lines of standard error, or <see langword="null"/> when there is none: wrapped
+    ///     after the label at the width of the request, a hint of HelpCards by <see cref="HelpCliError.FormatHint"/> and
+    ///     any other hint by <see cref="WrapHint"/> in the same layout.
     /// </param>
     internal sealed record HelpRun(
         int ExitCode,

@@ -55,6 +55,16 @@ internal sealed class ToolException : ViewerException
     public Action<System.Text.Json.Utf8JsonWriter>? ResultFields { get; init; }
 
     /// <summary>
+    ///     Gets the hint as the <c>Hint:</c> lines of standard error, laid out by the command that knows the width of its
+    ///     output, or <see langword="null"/> to have the hint written by <see cref="FormatHint"/>.
+    /// </summary>
+    /// <remarks>
+    ///     The <c>help</c> command sets this so that the hint of an unknown subject wraps within <c>--width</c>, as the
+    ///     hints of HelpCards do.
+    /// </remarks>
+    public string? FormattedHint { get; init; }
+
+    /// <summary>
     ///     The label before the first line of a hint on standard error.
     /// </summary>
     internal const string HintLabel = "Hint: ";

@@ -217,7 +217,9 @@ internal static class Program
             WriteError(context, $"Error: {viewerException.Code}: {viewerException.Message}");
             if (viewerException.Hint != null)
             {
-                WriteError(context, ToolException.FormatHint(viewerException.Hint));
+                WriteError(
+                    context,
+                    (viewerException as ToolException)?.FormattedHint ?? ToolException.FormatHint(viewerException.Hint));
             }
         }
         else

@@ -830,7 +830,7 @@ public class CommandRegistryTests
         var flat = HelpCardText.Flatten(help.Replace("\r\n", "\n", StringComparison.Ordinal));
 
         // Assert: the usage line of help, the sections, every root, and the pointers
-        Assert.Contains("canvasnet help [<command> | <topic> [<card> ...] | topics] [<help options>] [--json]", help);
+        Assert.Contains("canvasnet help [<command> | <topic> [<card> ...] | topics] [<help options>] [--json]", flat);
         Assert.Contains("\nHelp options:\n", help);
         Assert.Contains("--example <name>", help);
         Assert.Contains("--search <text>", help);
@@ -840,6 +840,50 @@ public class CommandRegistryTests
         Assert.Contains("'canvasnet help style'", flat);
         Assert.Contains("'canvasnet help composition'", flat);
         Assert.Contains("\nOptions: --search <words>,", help);
+    }
+
+    /// <summary>
+    ///     Test that the top-level help and the hint of an unknown subject wrap within <c>--width</c>: every line of the
+    ///     index and of the error fits the width (except a line that is one word no layout can fit), the descriptions of
+    ///     the sections continue under their column, and the hint keeps every word under the <c>Hint: </c> label.
+    /// </summary>
+    /// <param name="width">The value of <c>--width</c>.</param>
+    [Theory]
+    [InlineData(60)]
+    [InlineData(80)]
+    public void CommandRegistry_Run_HelpIndexAndUnknownSubject_WrapWithinWidth(int width)
+    {
+        // Arrange: the width as a help option
+        var widthText = width.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        // Act: print the top-level help, and ask for a mistyped subject through the whole tool
+        var (indexExit, index, _) = ToolHost.Invoke("help", "--width", widthText);
+        var (unknownExit, unknownOut, unknownErr) = ToolHost.Invoke("help", "plantum", "--width", widthText);
+
+        // Assert: every line of the index fits the width, and a wrapped description continues under its column
+        Assert.Equal(0, indexExit);
+        var indexLines = index.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n');
+        Assert.All(indexLines, line => Assert.True(line.Length <= width || !line.Trim().Contains(' '), line));
+        var renderRow = Array.FindIndex(indexLines, line => line.StartsWith("  render, convert  ", StringComparison.Ordinal));
+        Assert.True(renderRow >= 0);
+        Assert.StartsWith(new string(' ', "  render, convert  ".Length), indexLines[renderRow + 1]);
+        Assert.Contains(
+            "Render or convert an image, drawing, or document page to PNG, JPEG, BMP, or TIFF, with optional transformations",
+            HelpCardText.Flatten(string.Join('\n', indexLines.Select(line => line.Trim()))));
+
+        // Assert: the error line and every hint line fit the width, the later hint lines are indented under the label,
+        // and the hint keeps its suggestion and the valid subjects
+        Assert.Equal(1, unknownExit);
+        Assert.Empty(unknownOut);
+        var errorLines = unknownErr.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n');
+        Assert.Equal("Error: usage-error: Unknown help subject 'plantum'.", errorLines[0]);
+        Assert.StartsWith("Hint: Did you mean 'plantuml'? Valid subjects:", errorLines[1]);
+        Assert.True(errorLines.Length > 3);
+        Assert.All(errorLines[1..], line => Assert.True(line.Length <= width, line));
+        Assert.All(errorLines[2..], line => Assert.StartsWith("        ", line, StringComparison.Ordinal));
+        var hint = string.Join(' ', errorLines[1..].Select(line => line.Trim()))["Hint: ".Length..];
+        Assert.Contains("plantuml, mathml, svg", hint);
+        Assert.EndsWith("Run 'canvasnet help topics' for descriptions.", hint);
     }
 
     /// <summary>
@@ -1148,12 +1192,16 @@ public class CommandRegistryTests
             Assert.Equal(1, textExit);
             Assert.Empty(textOut);
             var lines = textErr.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n');
-            Assert.Equal([$"Error: usage-error: {message}", $"Hint: {hint}"], lines);
+            Assert.Equal($"Error: usage-error: {message}", lines[0]);
+            Assert.Equal($"Hint: {hint}", string.Join(' ', lines[1..].Select(line => line.Trim())));
+            Assert.All(lines[2..], line => Assert.StartsWith("        ", line, StringComparison.Ordinal));
 
             // Assert: the failure document has the hint, the same for --json and '--format json'
             Assert.Equal(1, jsonExit);
             Assert.Equal(1, formatExit);
-            Assert.Equal(textErr, jsonErr);
+            Assert.Equal(
+                [$"Error: usage-error: {message}", $"Hint: {hint}"],
+                jsonErr.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n'));
             Assert.Equal(jsonOut, formatOut);
             using var document = System.Text.Json.JsonDocument.Parse(jsonOut);
             var error = document.RootElement.GetProperty("error");
@@ -1269,12 +1317,16 @@ public class CommandRegistryTests
             Assert.Equal(1, textExit);
             Assert.Empty(textOut);
             var lines = textErr.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n');
-            Assert.Equal([$"Error: usage-error: {message}", $"Hint: {hint}"], lines);
+            Assert.Equal($"Error: usage-error: {message}", lines[0]);
+            Assert.Equal($"Hint: {hint}", string.Join(' ', lines[1..].Select(line => line.Trim())));
+            Assert.All(lines[2..], line => Assert.StartsWith("        ", line, StringComparison.Ordinal));
 
             // Assert: the failure document carries the same error, identical for --json and '--format json'
             Assert.Equal(1, jsonExit);
             Assert.Equal(1, formatExit);
-            Assert.Equal(textErr, jsonErr);
+            Assert.Equal(
+                [$"Error: usage-error: {message}", $"Hint: {hint}"],
+                jsonErr.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n'));
             Assert.Equal(jsonOut, formatOut);
             using var document = System.Text.Json.JsonDocument.Parse(jsonOut);
             var error = document.RootElement.GetProperty("error");
