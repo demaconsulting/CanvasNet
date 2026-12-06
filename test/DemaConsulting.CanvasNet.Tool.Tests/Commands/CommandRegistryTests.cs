@@ -698,13 +698,15 @@ public class CommandRegistryTests
         var (jsonOut, jsonErr, jsonExit) = RunHelpFailed(registry, true, "mermaid", "giant");
 
         // Assert: the error lines suggest the card and give the commands that list and search the cards under
-        // mermaid, with every hint line after the first indented under the 'Hint: ' label, and the exit code is 1
+        // mermaid, with every hint line after the first indented under the 'Hint: ' label and wrapped within the
+        // default width of 78 columns, and the exit code is 1
         Assert.Equal(1, textExit);
         Assert.Empty(textOut);
         var lines = textErr.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n').Split('\n');
         Assert.Equal("Error: usage-error: Unknown help card 'giant' under 'mermaid'.", lines[0]);
         Assert.Equal("Hint: Did you mean 'canvasnet help mermaid gantt'?", lines[1]);
         Assert.All(lines[2..], line => Assert.StartsWith("      ", line, StringComparison.Ordinal));
+        Assert.All(lines, line => Assert.True(line.Length <= 78, line));
         Assert.Contains("      List the subtopics of 'mermaid' with 'canvasnet help mermaid'.", lines);
         Assert.Contains("      Search with 'canvasnet help --search \"mermaid giant\"'.", lines);
 

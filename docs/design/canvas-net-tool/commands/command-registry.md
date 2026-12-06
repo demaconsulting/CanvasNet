@@ -69,8 +69,8 @@ a phrase is kept. Only the wording changes: the codes are those of the library, 
 **RunHelp(Context)** and **RunHelp(Context, arguments)** (`CommandRegistry.Help.cs`): the built-in `help` command, with
 the command arguments, and `--help` (`Program` passes the named command or topic). It calls `ExecuteHelp` with the
 arguments and `Context.Json` and writes the result through the context: on a failure, first the lines
-`Error: <code>: <message>` and `Hint: <hint>` (with the later lines of a several-line hint indented under the label,
-`ToolException.FormatHint`) with `Context.WriteError` (which makes the tool exit with 1), then the
+`Error: <code>: <message>` and `Hint: <hint>` (the hint lines of the run, with the later lines of a several-line hint
+indented under the label) with `Context.WriteError` (which makes the tool exit with 1), then the
 output, which with `--json` is the failure document; on success, the output. So `--silent` and `--log` apply as for
 every command.
 
@@ -102,17 +102,20 @@ its own `HelpCli` from `HelpCliOptions`:
   name (`FindRequestedCardId`: the path words of the run, read as HelpCards reads them, resolved with
   `HelpTopics.Catalog.Find`), keeping their order (`WriteWithId`), because HelpCli writes the card that holds the
   example; `example.card` still names that card.
-- `JsonError`: records the `HelpCliError` and its hint and writes `HelpTopics.WriteError`. A failure without a hint that
-  is not a `catalog-error` (some argument errors of HelpCards) is given `HelpOptionsHint` first:
+- `JsonError`: records the `HelpCliError` and writes `HelpTopics.WriteError` with its hint. A failure without a hint
+  that is not a `catalog-error` (some argument errors of HelpCards) is given `HelpOptionsHint` first:
   `Run 'canvasnet help' for the help options, or 'canvasnet help topics' to list the help cards.`
+- `TextError`: records the `HelpCliError` of a text failure and returns an empty string, so HelpCards writes nothing
+  and `RunHelp` writes the error lines in the tool's layout.
 - `ExitCodes`: `UsageError` and `InternalError` 1.
 
 It returns a `HelpRun` record: the exit code (0 or 1), the output without its final line feed, and on a failure the
-tool's error code, the message, and the hint. The error comes from the recorded `HelpCliError` with `--json`, and
-otherwise from the text error that HelpCards writes, `Error: <message>` followed by optional hint lines
-(`SplitTextError`, which joins the continuation lines of a wrapped message, indented by two spaces, back onto it and
-keeps the hint lines as written); any other text is kept as the message. A text failure without a hint that is not a
-defective catalog is given `HelpOptionsHint` as well, so every usage error has the `Hint` line and the `hint` key. Two
+tool's error code, the message, the hint, and the hint lines for standard error. The error is the recorded
+`HelpCliError` (from `JsonError` with JSON, else from `TextError`); a failure without a hint that is not a defective
+catalog is given `HelpOptionsHint` as well, so every usage error has the `Hint` line and the `hint` key. A hint of
+HelpCards is formatted by `HelpCliError.FormatHint("Hint: ")`, which wraps each sentence after the label at the width
+of the request (`--width`, 78 by default, none for JSON) with the later sentences indented under the label and the
+continuation of a long sentence two columns deeper; any other hint is formatted by `ToolException.FormatHint`. Two
 failures are returned by the tool itself: a `ToolException` of `ResolveOwnSubject` when JSON was asked only with
 `--format json` (see below), and the examples of a command, `topics`, or `help` (`CreateNoExamplesError`); with JSON
 asked, the output of both is `ResultWriter.Failure("help", exception)`.

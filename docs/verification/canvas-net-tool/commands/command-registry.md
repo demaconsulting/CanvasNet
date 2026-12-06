@@ -120,7 +120,8 @@ print the same card text, `--json` gives its card document, and `RenderHelp` wit
 
 **CommandRegistry_Run_HelpUnknownCard_ListsChildren**: `help mermaid giant` exits with 1, writes nothing on standard
 output and on standard error `Error: usage-error: Unknown help card 'giant' under 'mermaid'.`, then
-`Hint: Did you mean 'canvasnet help mermaid gantt'?` with every later hint line indented under the label, among them
+`Hint: Did you mean 'canvasnet help mermaid gantt'?` with every later hint line indented under the label and every line
+within the default width of 78 columns, among them
 `List the subtopics of 'mermaid' with 'canvasnet help mermaid'.` and
 `Search with 'canvasnet help --search "mermaid giant"'.`; with `--json` it writes the same error line and the hint
 of the failure document under the same label, and the failure document with exactly the keys `schemaVersion` (2), `ok`
@@ -209,10 +210,6 @@ global `--json` the registry still throws and writes nothing itself (the entry p
 with `--json` give the documents `search`, `cards`, and `index` in the tool's envelope; the search finds
 `mermaid/gantt`, the tag list holds only cards with the tag, the whole index lists every card, and the text search lists
 `mermaid gantt`.
-
-**CommandRegistry_SplitTextError_DocumentedFormat_GivesMessageAndHint**: the text error of HelpCards splits into the
-message after `Error: ` (with the continuation lines of a wrapped message joined back onto it) and the hint on the
-lines after it, kept as written; text in another form is the message.
 
 **CommandRegistry_Run_HelpUnknownSubject_SuggestsClosestAndListsValidSubjects** and
 **CommandRegistry_Run_HelpUnknownSubjectFarFromAll_HasNoSuggestionButListsSubjects**: an unknown subject is the usage
