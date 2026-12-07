@@ -2021,7 +2021,7 @@ chart unless the text names one (month and weekday names in any case, in full or
 parenthesized comment is ignored):
 
 | Form | Examples |
-| --- | --- |
+| ---- | -------- |
 | Month name, day, year, optional time | `Jan 2, 2006`, `January 2, 2006 10:00` |
 | Day, month name, year | `2 Jan 2006` |
 | With a weekday | `Mon Jan 02 2006 15:04:05 GMT+0200 (CEST)`, `Tue, 02 Jan 2006 15:04:05 GMT` |
@@ -2043,7 +2043,7 @@ Vega-Lite), and every one of them has a **UTC form** with the prefix `utc` (`utc
 `"utc": true` in the object form. A local unit uses the calendar of the chart, and a `utc` unit always uses UTC.
 
 | Single unit | Keeps | Label specifier |
-| --- | --- | --- |
+| ----------- | ----- | --------------- |
 | `year` | The year | `%Y` |
 | `quarter` | The quarter, 1 to 4 | `Q%q` |
 | `month` | The month | `%b` |
@@ -2214,7 +2214,7 @@ field without a valid date gets the default domain 0 to 1, as a quantitative fie
 4. Otherwise the default **multi-format**, which labels each tick by the largest calendar boundary it sits on:
 
 | The tick is | Default specifier | Example |
-| --- | --- | --- |
+| ----------- | ----------------- | ------- |
 | Not on a whole second | `.%L` | `.250` |
 | A second that is not a whole minute | `:%S` | `:30` |
 | A minute that is not a whole hour | `%I:%M` | `01:45` |

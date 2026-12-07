@@ -22,7 +22,7 @@ section below).
 #### Data Model
 
 | Field/Property | Type | Description |
-| --- | --- | --- |
+| --------------- | ------------------ | -------------------------------------------------------------------- |
 | `Width` | `int` | The width of the surface, in pixels (read-only after construction). |
 | `Height` | `int` | The height of the surface, in pixels (read-only after construction). |
 | `MaxDimension` | `public const int` | The maximum permitted `width`/`height` value (8192; see below). |

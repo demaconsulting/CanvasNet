@@ -85,7 +85,7 @@ as before.
 ##### `ttcf` TrueType Collection Header (12 + 4 × `numFonts` bytes, big-endian)
 
 | Offset | Size | Field | Use |
-| --- | --- | --- | --- |
+| ------ | -------------- | ------------- | ------------------------------------------------------------- |
 | 0 | 4 | `ttcTag` | Must be `'ttcf'` for `TryReadTtcHeader` to recognize the file |
 | 4 | 4 | `version` | Read but not otherwise interpreted |
 | 8 | 4 | `numFonts` | Number of faces; zero is rejected |
@@ -100,7 +100,7 @@ invalid and throw `InvalidDataException` rather than returning `false`.
 ##### SFNT Table Directory Entry (16 bytes, big-endian)
 
 | Offset | Size | Field | Use |
-| --- | --- | --- | --- |
+| ------ | ---- | ---------- | ------------------------------------------------------------------------------ |
 | 0 | 4 | `tag` | Names `head`, `maxp`, `hhea`, `hmtx`, `loca`, `glyf`, `cmap`, `kern`, or `CFF` |
 | 4 | 4 | `checksum` | Recorded but never enforced |
 | 8 | 4 | `offset` | Bounds-checked in `long` arithmetic |
@@ -109,7 +109,7 @@ invalid and throw `InvalidDataException` rather than returning `false`.
 ##### `head` Table Fields Used (54-byte minimum)
 
 | Offset | Size | Field | Use |
-| --- | --- | --- | --- |
+| ------ | ---- | ------------------ | --------------------------------------------------------------------------- |
 | 0 | 4 | `version` | Present in the table prefix |
 | 18 | 2 | `unitsPerEm` | Exposed as `UnitsPerEm`; zero is rejected |
 | 44 | 2 | `macStyle` | Bits 0/1 (bold/italic) always OR'd into `IsBold`/`IsItalic` by `StyleTable` |
@@ -118,14 +118,14 @@ invalid and throw `InvalidDataException` rather than returning `false`.
 ##### `maxp` Table Fields Used (6-byte prefix)
 
 | Offset | Size | Field | Use in This Unit |
-| --- | --- | --- | --- |
+| ------ | ---- | ----------- | -------------------------------------------------------------------------- |
 | 0 | 4 | `version` | Must be `0x00010000` (glyf-flavored) or `0x00005000` (CFF-flavored) |
 | 4 | 2 | `numGlyphs` | Exposed as `GlyphCount`; for CFF fonts must equal `CffTable`'s glyph count |
 
 ##### `hhea` Table Fields Used (36 bytes)
 
 | Offset | Size | Field | Use in This Unit |
-| --- | --- | --- | --- |
+| ------ | ---- | --------------------- | ---------------------------------------------- |
 | 4 | 2 | `ascender` | Exposed as `Ascender` |
 | 6 | 2 | `descender` | Exposed as `Descender` |
 | 8 | 2 | `lineGap` | Exposed as `LineGap` |
@@ -134,7 +134,7 @@ invalid and throw `InvalidDataException` rather than returning `false`.
 ##### `hmtx` Table Layout
 
 | Region | Element Size | Meaning |
-| --- | --- | --- |
+| ----------------------------------- | ------------ | ---------------------------------------------------- |
 | First `numOfLongHorMetrics` entries | 4 bytes each | `advanceWidth` + `leftSideBearing` |
 | Remaining tail entries | 2 bytes each | `leftSideBearing` only; reuse the last advance width |
 
@@ -147,7 +147,7 @@ the explicit `numOfLongHorMetrics` entries are required to be present.
 ##### `loca` Table Layout
 
 | Format | Entry Size | Stored Value | Resolved Glyph Offset |
-| --- | --- | --- | --- |
+| ------------------------------- | ---------- | ------------ | --------------------- |
 | Short (`indexToLocFormat == 0`) | 2 bytes | `Offset16` | `Offset16 * 2` |
 | Long (`indexToLocFormat == 1`) | 4 bytes | `Offset32` | `Offset32` |
 
@@ -157,7 +157,7 @@ non-decreasing, and rejects any entry that exceeds the `glyf` table length.
 ##### `glyf` Glyph Header (10 bytes)
 
 | Offset | Size | Field | Use |
-| --- | --- | --- | --- |
+| ------ | ---- | ------------------ | ----------------------------------------------------- |
 | 0 | 2 | `numberOfContours` | `>= 0` means simple glyph; `-1` means composite glyph |
 | 2 | 2 | `xMin` | Present in the header |
 | 4 | 2 | `yMin` | Present in the header |
@@ -167,7 +167,7 @@ non-decreasing, and rejects any entry that exceeds the `glyf` table length.
 ##### Simple Glyph Body Layout
 
 | Region | Layout | Use |
-| --- | --- | --- |
+| ---------------------------------- | --------------------------- | --------------------------------------------- |
 | `endPtsOfContours` | `numberOfContours` x uint16 | Inclusive final point index for each contour |
 | `instructionLength` + instructions | uint16 + byte array | Skipped; hint execution is out of scope |
 | Flags | run-length encoded bytes | On-curve bits plus short/vector encoding bits |
@@ -180,7 +180,7 @@ points synthesize the implied on-curve midpoint required by the TrueType contour
 ##### Composite Glyph Component Layout
 
 | Region | Layout | Use in This Unit |
-| --- | --- | --- |
+| ----------------- | ------------------------------------- | -------------------------------------------------------- |
 | Component header | `flags` (uint16) + `glyphIndex` (uint16) | Identifies the referenced glyph and transform encoding |
 | Arguments | 2 or 4 bytes | Must be XY offsets; point-matched components are rejected |
 | Optional transform | 2, 4, or 8 bytes | Supports one scale, separate X/Y scales, or a full 2x2 matrix |
@@ -228,7 +228,7 @@ and the default (neither flag set) is unscaled.
 ###### CFF INDEX Structure (used for every INDEX above)
 
 | Region | Layout | Use |
-| --- | --- | --- |
+| ---------- | -------------------------------------- | ---------------------------------------------------- |
 | `count` | uint16 | Zero means an empty INDEX (no offset array) |
 | `offSize` | uint8 (present only if `count > 0`) | Byte width (1-4) of each offset |
 | `offset[]` | `count + 1` entries of `offSize` bytes | 1-based, relative to the byte after the offset array |
@@ -431,7 +431,7 @@ zero-padding.
 ###### Format 4 (segment mapping to delta values)
 
 | Offset | Size | Field | Use in This Unit |
-| --- | --- | --- | --- |
+| ------ | ---- | ----------------- | --------------------------------------------- |
 | 0 | 2 | `format` | Must be `4` |
 | 2 | 2 | `length` | Used only for bounds-truncated parsing |
 | 6 | 2 | `segCountX2` | Sizes the segment arrays |
@@ -445,7 +445,7 @@ zero-padding.
 ###### Format 12 (segmented coverage)
 
 | Offset | Size | Field | Use in This Unit |
-| --- | --- | --- | --- |
+| ------ | ---------------- | ----------- | --------------------------------------------------------- |
 | 0 | 2 | `format` | Must be `12` |
 | 4 | 4 | `length` | Used only for bounds-truncated parsing |
 | 12 | 4 | `numGroups` | Sizes the group array |
@@ -469,7 +469,7 @@ slot symbol fonts (Wingdings, Webdings, Symbol) really use.
 ###### Format-0 Subtable Header and Body
 
 | Offset | Size | Field | Use in This Unit |
-| --- | --- | --- | --- |
+| ------ | ------------ | --------------- | ---------------------------------------------------- |
 | 0 | 2 | `version` | Present; not otherwise interpreted |
 | 2 | 2 | `length` | Bounds-checks the subtable |
 | 4 | 2 | `coverage` | Must indicate format 0, horizontal, non-cross-stream |
@@ -482,7 +482,7 @@ slot symbol fonts (Wingdings, Webdings, Symbol) really use.
 ##### `name` Table Layout Used
 
 | Offset | Size | Field | Use in This Unit |
-| --- | --- | --- | --- |
+| ------ | ------------ | -------------- | ------------------------------------------------------------- |
 | 0 | 2 | `format` | Read but not otherwise interpreted (0 and 1 both accepted) |
 | 2 | 2 | `count` | Number of name records; sizes the record array |
 | 4 | 2 | `stringOffset` | Start of the string storage area, relative to table start |
@@ -491,7 +491,7 @@ slot symbol fonts (Wingdings, Webdings, Symbol) really use.
 ###### Name Record (12 bytes, big-endian)
 
 | Offset | Size | Field | Use in This Unit |
-| --- | --- | --- | --- |
+| ------ | ---- | ------------ | ------------------------------------------------------------------------ |
 | 0 | 2 | `platformID` | `3` (Windows) or `1` (Macintosh) are decoded; all others are ignored |
 | 2 | 2 | `encodingID` | Windows: `1`/`10` (Unicode BMP/full); Macintosh: `0` (Roman) |
 | 4 | 2 | `languageID` | Preferred: Windows `0x0409` (en-US), Macintosh `0` (English) |
@@ -511,7 +511,7 @@ resolved strings are all `null` (surfaced as an all-`null` `FontNameInfo`) rathe
 ##### `OS/2` Table Fields Used (partial; version-0 layout)
 
 | Offset | Size | Field | Use in This Unit |
-| --- | --- | --- | --- |
+| ------ | ---- | --------------- | --------------------------------------------------------------------------- |
 | 4 | 2 | `usWeightClass` | `IsBold` is also `true` when this is `>= 600`, even if `fsSelection` is not |
 | 62 | 2 | `fsSelection` | Bit 0 (italic) and bit 5 (bold) are OR'd into `IsItalic`/`IsBold` |
 
@@ -524,7 +524,7 @@ independently indicate.
 ##### `post` Table Fields Used (partial; version 1.0/2.0/3.0 header)
 
 | Offset | Size | Field | Use in This Unit |
-| --- | --- | --- | --- |
+| ------ | ---- | -------------- | ----------------------------------------------------------------- |
 | 4 | 4 | `italicAngle` | `IsItalic` is also `true` when this fixed-point value is non-zero |
 | 12 | 4 | `isFixedPitch` | `IsFixedPitch` is `true` when this is non-zero |
 

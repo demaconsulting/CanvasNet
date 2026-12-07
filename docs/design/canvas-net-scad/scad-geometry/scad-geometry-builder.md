@@ -118,7 +118,7 @@ the recorded location, or `default` (an unknown location) for a `null` node or o
 **`ScadFeatureIds`** holds the stable, lower-case identifiers reported as `ScadUnsupportedFeature.Feature`:
 
 | Identifier | Meaning |
-| --- | --- |
+| -------------------------------------------------------------------- | --------------------------------------------- |
 | `scad-module-offset`, `-surface`, `-import` | recognized module not built; omitted |
 | `scad-module-roof` | recognized module not built; omitted |
 | `scad-text-invalid-outline`, `-overlapping-contours` | `text` glyph outline unusable; text omitted |
@@ -238,7 +238,7 @@ evaluator removes a disabled statement before the instances are created.
 The tables are `FrozenDictionary` instances keyed by ordinal module name:
 
 | Table | Modules |
-| --- | --- |
+| ------------- | ----------------------------------------------------------------------------------------- |
 | Leaf | `cube`, `sphere`, `cylinder`, `polyhedron`, `square`, `circle`, `polygon`, `text` |
 | Container | `union`, `render` (the implicit union), `difference`, `intersection`, `translate`, |
 | | `rotate`, `scale`, `mirror`, `multmatrix`, `resize`, `color`, `linear_extrude`, |

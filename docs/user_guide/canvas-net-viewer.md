@@ -897,7 +897,7 @@ not met is **data** in the result (`Passed` is false), not an exception; you dec
 fixed scales, and a threshold limit must be given in the same unit as its metric:
 
 | Metric (`ThresholdMetric`) | Unit and range | A threshold is |
-| --- | --- | --- |
+| -------------------------- | ---------------------------------------------------------------- | -------------- |
 | `Mae`, `Rmse`, `MaxDiff` | the 0 to 255 channel scale (not 0 to 1); 0 is identical | a maximum |
 | `CellRmse` | the 0 to 255 scale of the worst cell of the grid | a maximum |
 | `DiffRatio` | a fraction from 0 to 1 (not a percent) of the pixels that differ | a maximum |
@@ -1100,7 +1100,7 @@ catch (ViewerException ex) when (ex.Code == ErrorCodes.ImageFragmentInvalid)
 result carries all three:
 
 | Result | Diagnostics | Echo | Anchors | Diagnostic type |
-| --- | --- | --- | --- | --- |
+| ------------------------------------------------- | ----------- | ---- | ------- | ----------------------- |
 | `RenderedPage` (of `ImageRenderer`) | yes | yes | yes | `ImageDiagnostic` |
 | `LoadedSource` (of `SourceLoader.Load`) | yes | yes | yes | `ImageDiagnostic` |
 | `InspectResult`, `CompareSide`, `MontageCell` | yes | yes | no | `ImageDiagnostic` |

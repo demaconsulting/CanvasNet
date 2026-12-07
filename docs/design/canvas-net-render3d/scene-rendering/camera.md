@@ -22,7 +22,7 @@ projection for a single world point, so a caller can find where the renderer dra
 `Camera` has init-only properties, each validated when initialized:
 
 | Property | Type | Default | Validation |
-| --- | --- | --- | --- |
+| -------- | ---- | ------- | ---------- |
 | `Eye` | `Vector3D` | `(0, -1, 0)` | Finite |
 | `Target` | `Vector3D` | origin | Finite |
 | `Up` | `Vector3D` | `+Z` | Finite |

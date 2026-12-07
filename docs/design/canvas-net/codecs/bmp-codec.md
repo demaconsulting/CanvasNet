@@ -25,7 +25,7 @@ utility shape was chosen over an object with nothing to construct or configure.
 ##### BmpBitDepth enum
 
 | Value | Numeric Value | Description |
-| --- | --- | --- |
+| ------- | ------------- | -------------------------------------------------------------------- |
 | `Bit24` | 24 | 8 bits each for blue, green, red. Alpha is dropped when saving. |
 | `Bit32` | 32 | 8 bits each for blue, green, red, alpha. Alpha is preserved exactly. |
 

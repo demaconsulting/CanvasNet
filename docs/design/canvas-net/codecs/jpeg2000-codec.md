@@ -19,7 +19,7 @@ The class is a `static` partial class. The public surface lives in
 `Codecs/Jpeg2000/`:
 
 | File | Responsibility |
-| --- | --- |
+| ----------------------------- | ------------------------------------------------------------------- |
 | `Jpeg2000Codec.Jp2.cs` | JP2 box parsing (color, palette, component mapping, channel defs) |
 | `Jpeg2000Codec.Codestream.cs` | Codestream markers (SIZ, COD/COC, QCD/QCC, POC, PPM/PPT, RGN, SOT) |
 | `Jpeg2000Codec.Geometry.cs` | Tile, component, resolution, subband, precinct and code-block grids |
