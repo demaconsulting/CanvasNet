@@ -49,7 +49,7 @@ precise geometric question once cell boundaries are pinned to integer path coord
 #### Data Model
 
 | Type | Description |
-| --- | --- |
+| -------------------- | --------------------------------------------------------------------- |
 | `FillRule` | Public enum: `NonZero`, `EvenOdd` - selects winding-count resolution. |
 | `EdgeFlattener` | Internal static class: converts a `Path`'s subpaths into polygons. |
 | `ScanlineRasterizer` | Internal static class: rasterizes polygons into row coverage. |

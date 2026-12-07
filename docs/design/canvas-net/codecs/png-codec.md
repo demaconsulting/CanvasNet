@@ -47,7 +47,7 @@ utility shape was chosen over an object with nothing to construct or configure, 
 ##### PngColorType enum
 
 | Value | Numeric Value | Description |
-| --- | --- | --- |
+| ------ | ------------- | -------------------------------------------------------------------- |
 | `Rgb` | 2 | 8 bits each for red, green, blue. Alpha is dropped when saving. |
 | `Rgba` | 6 | 8 bits each for red, green, blue, alpha. Alpha is preserved exactly. |
 
@@ -79,7 +79,7 @@ utility shape was chosen over an object with nothing to construct or configure, 
 | 12 | 1 | Interlace method | 0 (none, only value written) |
 
 | Offset | Field | Value Accepted (Load) |
-| --- | --- | --- |
+| ------ | -------------------- | -------------------------------------------------------------------- |
 | 0 | Width | greater than zero (also &le; `Surface.MaxDimension` when decoding) |
 | 4 | Height | greater than zero (same rule as Width) |
 | 8 | Bit depth | 1, 2, 4, 8, or 16 — only combinations the color type permits (below) |
@@ -103,7 +103,7 @@ capability):
 ##### Zlib wrapper layout (the `IDAT` payload, concatenated across chunks)
 
 | Field | Size | Description |
-| --- | --- | --- |
+| ---------------- | ------------ | ---------------------------------------------------------------------------------- |
 | CMF/FLG header | 2 bytes | Fixed `0x78 0x9C` on write; validated (method/FCHECK/no preset dictionary) on read |
 | DEFLATE data | variable | Compressed scanline bytes, via `System.IO.Compression.DeflateStream` |
 | Adler-32 trailer | 4 bytes (BE) | Checksum of the decompressed scanline bytes, hand-computed |
@@ -111,7 +111,7 @@ capability):
 ##### Scanline filter types
 
 | Type | Name | Reconstruction (raw byte = filtered byte + ...) |
-| --- | --- | --- |
+| ---- | ------- | --------------------------------------------------------------- |
 | 0 | None | 0 (no change) |
 | 1 | Sub | the byte `bpp` positions to the left in the same (raw) row |
 | 2 | Up | the byte at the same position in the previous (raw) row |
@@ -136,7 +136,7 @@ and written by explicit byte composition (bit shifting), never `BitConverter` or
 ##### PLTE and tRNS chunks (Load only; never written by Save)
 
 | Chunk | Required when | Payload shape |
-| --- | --- | --- |
+| ------ | ----------------------------------- | ----------------------------------------------- |
 | `PLTE` | color type is Palette (3) | one RGB triple (3 bytes) per palette entry |
 | `tRNS` | optional, color types 0, 2, and 3 | see below |
 
@@ -150,7 +150,7 @@ there is nothing for a palette to resolve — and `Load` rejects such a file wit
 `tRNS`'s payload shape depends on the color type it appears with:
 
 | Color type | `tRNS` payload shape |
-| --- | --- |
+| ---------------- | ---------------------------------------------------------------- |
 | 0 (Grayscale) | one 2-byte big-endian gray sample (the transparent key value) |
 | 2 (Truecolor) | three 2-byte big-endian samples (the transparent RGB key) |
 | 3 (Palette) | up to one alpha byte per palette entry, in index order |

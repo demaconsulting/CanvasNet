@@ -62,7 +62,7 @@ the `HelpTopic` of its `InputFormat` row: `raster` for the six raster formats, o
 this order:
 
 | Key | Value |
-| --- | --- |
+| --- | ----- |
 | `tool` | object: `name` (`canvasnet`), `version` |
 | `library` | object: `name` (`DemaConsulting.CanvasNet`), `version` |
 | `inputs` | array of objects (see below) |

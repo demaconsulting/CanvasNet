@@ -20,7 +20,7 @@ rendering loop.
 #### Data Model
 
 | Type | Description |
-| --- | --- |
+| ----------------- | ----------------------------------------------------------------------------- |
 | `PathCommandType` | Enum: `LineTo`, `QuadraticBezierTo`, `CubicBezierTo`, `ArcTo`, `Close`. |
 | `PathCommand` | Readonly struct tagged union carrying `Type` plus the fields relevant to it. |
 | `Subpath` | Readonly struct: `Start` (`Vector2`), `Commands` (list), `IsClosed` (`bool`). |

@@ -251,7 +251,7 @@ Notes on the statement grammar:
 From highest to lowest binding. Left-associative levels group `a op b op c` as `(a op b) op c`.
 
 | Level | Operators and forms | Associativity | AST node |
-| --- | --- | --- | --- |
+| ----- | ------------------- | ------------- | -------- |
 | 1 | Primary: literals, identifiers, `( e )`, `[ … ]`, `function`/`let`/`echo`/`assert` forms | — | see below |
 | 2 | Postfix: call `e(args)`, index `e[i]`, member `e.name` | left, applied in source order | see below |
 | 3 | `^` | right | `ScadBinaryExpression(Power)` |

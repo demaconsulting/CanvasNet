@@ -18,7 +18,7 @@ rectangles always produce the mathematically correct result.
 #### Data Model
 
 | Field/Property | Type | Description |
-| --- | --- | --- |
+| -------------------- | ---------------------- | ---------------------------------------------------------- |
 | `X` | `float` | The x-coordinate of the top-left corner. |
 | `Y` | `float` | The y-coordinate of the top-left corner. |
 | `Width` | `float` | The width. May be negative only for the `Empty` sentinel. |

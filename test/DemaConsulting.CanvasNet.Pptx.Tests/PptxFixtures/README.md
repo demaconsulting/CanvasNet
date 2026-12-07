@@ -40,7 +40,7 @@ Three independent sources are represented:
 ## Included Files
 
 | File | Exercises |
-| --- | --- |
+| ------ | ----------- |
 | `samplelib-sample-blank.pptx` | A single blank slide from an independent, non-`python-pptx` authoring tool. |
 | `samplelib-sample-presentation.pptx` | Eight slides: text/autoshapes, a table (slide 3), a chart (slide 4, renders). |
 | `pythonpptx-sld-blank.pptx` | A single blank slide (`python-pptx`'s own `sld-blank.pptx`). |

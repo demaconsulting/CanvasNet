@@ -30,7 +30,7 @@ static utility shape was chosen over an object with nothing to construct or conf
 ##### TiffCompression enum
 
 | Value | Numeric Value | Description |
-| --- | --- | --- |
+| ---------- | ------------- | ------------------------------------------------------------- |
 | `None` | 1 | Uncompressed strip data. |
 | `Lzw` | 5 | TIFF-flavor LZW (TIFF 6.0 Section 13). |
 | `Deflate` | 8 | zlib-wrapped DEFLATE, matching `PngCodec`'s own IDAT wrapper. |
@@ -67,7 +67,7 @@ be referenced) and writes each sequence directly into a bounded, on-demand-grown
 ##### TIFF header (8 bytes)
 
 | Offset | Size | Field | Value |
-| --- | --- | --- | --- |
+| ------ | ---- | ---------------- | --------------------------------------------------- |
 | 0 | 2 | Byte-order mark | `"II"` (little-endian) or `"MM"` (big-endian) |
 | 2 | 2 | Magic number | 42 |
 | 4 | 4 | First IFD offset | Byte offset of the (only) Image File Directory read |
@@ -75,7 +75,7 @@ be referenced) and writes each sequence directly into a bounded, on-demand-grown
 ##### IFD layout
 
 | Field | Size | Description |
-| --- | --- | --- |
+| --------------- | ------------------ | -------------------------------------------------- |
 | Entry count | 2 | Number of 12-byte entries that follow |
 | Entries | `count * 12` bytes | See below |
 | Next IFD offset | 4 | Ignored - only the first IFD is read (single-page) |
@@ -119,7 +119,7 @@ without risking a denial-of-service from a crafted file:
 ##### Recognized TIFF tags
 
 | Tag Number | Name | Required | Notes |
-| --- | --- | --- | --- |
+| ---------- | ------------------------- | -------- | -------------------------------------------------- |
 | 256 | ImageWidth | Yes | |
 | 257 | ImageLength | Yes | |
 | 258 | BitsPerSample | Yes | Every sample must be 8. |
@@ -149,7 +149,7 @@ is applied strictly after decompression (on load) or strictly before compression
 ##### Zlib wrapper layout (used only for `TiffCompression.Deflate`)
 
 | Field | Size | Description |
-| --- | --- | --- |
+| ---------------- | ------------ | ----------------------------------------------------------------- |
 | CMF/FLG header | 2 bytes | Fixed `0x78 0x9C` on write; validated on read |
 | DEFLATE data | variable | Compressed strip bytes, via `System.IO.Compression.DeflateStream` |
 | Adler-32 trailer | 4 bytes (BE) | Checksum of the decompressed strip bytes, hand-computed |

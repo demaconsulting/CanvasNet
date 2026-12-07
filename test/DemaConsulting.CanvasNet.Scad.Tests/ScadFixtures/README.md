@@ -165,7 +165,7 @@ followed by any fragment setting that differs from the default.
 ## Expected Errors
 
 | File | Line | Column | Description |
-| --- | --- | --- | --- |
+| ---- | ---- | ------ | ----------- |
 | `invalid-unterminated-block-comment.scad` | 4 | 1 | The opening `/*` of the unterminated comment |
 | `invalid-missing-semicolon.scad` | 4 | 1 | The token after the unterminated assignment (`height`) |
 | `invalid-unbalanced-brace.scad` | 5 | 1 | End of input, where the closing `}` was expected |

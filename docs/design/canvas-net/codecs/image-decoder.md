@@ -24,7 +24,7 @@ contract applies unchanged.
 ##### ImageFormat enum
 
 | Value | Codec | Signature recognized by `ImageFormats.Detect` |
-| --- | --- | --- |
+| ---------- | --------------- | --------------------------------------------------------------------- |
 | `Png` | `PngCodec` | `89 50 4E 47 0D 0A 1A 0A` |
 | `Jpeg` | `JpegCodec` | `FF D8 FF` |
 | `Gif` | `GifCodec` | `GIF87a` or `GIF89a` |

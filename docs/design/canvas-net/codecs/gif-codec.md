@@ -69,7 +69,7 @@ A color table's entry count is `2 << (packed & 0x07)` (2 to 256 entries).
 ##### Graphic Control Extension data (4 bytes, following the `0x21 0xF9` introducer/label and a size byte)
 
 | Offset | Size | Field | Notes |
-| --- | --- | --- | --- |
+| ------ | ---- | ----------------------- | ------------------------------------- |
 | 0 | 1 | Packed Fields | See below |
 | 1-2 | 2 | Delay Time | Little-endian; ignored |
 | 3 | 1 | Transparent Color Index | Used only when bit 0 of byte 0 is set |
@@ -84,7 +84,7 @@ Time field). `GifCodec` reads it from `data[3]`.
 ##### Image Descriptor (9 bytes, little-endian, following the `0x2C` Image Separator)
 
 | Offset | Size | Field | Notes |
-| --- | --- | --- | --- |
+| ------ | ---- | ------------- | ------------------------------------------------------ |
 | 0 | 2 | Left Position | Offset, in pixels, from the left of the logical screen |
 | 2 | 2 | Top Position | Offset, in pixels, from the top of the logical screen |
 | 4 | 2 | Width | Frame width, in pixels |

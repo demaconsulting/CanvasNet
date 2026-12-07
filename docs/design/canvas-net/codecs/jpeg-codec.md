@@ -30,7 +30,7 @@ utility shape was chosen over an object with nothing to construct or configure, 
 ##### JPEG marker/segment stream
 
 | Marker | Name | Written by `Save` | Consumed by `Load` | Notes |
-| --- | --- | --- | --- | --- |
+| ------ | ---- | ----------------- | ------------------ | ----- |
 | `0xFFD8` | SOI | Yes | Yes | Required start-of-image marker. |
 | `0xFFDB` | DQT | Yes | Yes | One or more quantization tables, 8-bit or 16-bit on load. |
 | `0xFFC0` | SOF0 | Yes | Yes | Baseline sequential frame header. |
@@ -48,7 +48,7 @@ base JPEG syntax does not require it.
 ##### SOF and SOS payload fields
 
 | Segment | Field | Description |
-| --- | --- | --- |
+| ------- | ----- | ----------- |
 | SOF0 / SOF2 | Precision | Must be 8 on load; `Save` always writes 8-bit samples. |
 | SOF0 / SOF2 | Height / Width | Pixel dimensions of the decoded image. |
 | SOF0 / SOF2 | Component count | `Load` accepts only 1-component grayscale or 3-component YCbCr. |

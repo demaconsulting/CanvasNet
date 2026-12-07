@@ -30,7 +30,7 @@ is of the size at that step of the pipeline, and a region past the right or bott
 implement it are plain descriptions of what to do:
 
 | Record | Name | Parameters |
-| --- | --- | --- |
+| ------ | ---- | ---------- |
 | `CropOperation` | `crop` | `Region` (a `GeometrySpec`: origin and size, each in pixels or percent) |
 | `ResizeOperation` | `resize` | `Width`, `Height`, `Filter` (default auto) |
 | `FitOperation` | `fit` | `Width`, `Height` (the box), `AllowUpscale` (default off), `Filter` (default auto) |

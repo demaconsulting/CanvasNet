@@ -434,7 +434,7 @@ bisection (a hop is detected through `LastRunThreadId`). The figures include the
 reserves:
 
 | Shape at 16,384 frames | Debug minimum | Debug per frame | Release minimum | Release per frame |
-| --- | --- | --- | --- | --- |
+| ---------------------- | ------------- | --------------- | --------------- | ----------------- |
 | recursion and chains (1) | about 37.4 MiB | about 2,390 bytes | about 17.1 MiB | about 1,090 bytes |
 | nested expressions inside recursion (100 binary operators per level) | 28.8 MiB | 1,840 bytes | 14.6 MiB | 930 bytes |
 | vector literals inside recursion | 25.8 MiB | 1,650 bytes | 11.5 MiB | 730 bytes |
@@ -459,7 +459,7 @@ Release; `Process.PrivateMemorySize64` and `VirtualMemorySize64` sampled every f
 after a tiny-stack caller evaluated a function recursion):
 
 | Scenario | Private bytes during (increase) | Virtual size during (increase) | After the thread ends |
-| --- | --- | --- | --- |
+| -------- | ------------------------------- | ------------------------------ | --------------------- |
 | trivial program (recursion of 10) | +0.1 MiB | +771 MiB | back to baseline |
 | recursion of 2,498 levels (the default limit of 5,000 frames), 200 times | +19.3 MiB | +773 MiB | back to baseline |
 | recursion of 8,190 levels (the ceiling of 16,384 frames), 60 times | +20.9 MiB | +772 MiB | back to baseline |
