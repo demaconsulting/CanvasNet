@@ -140,9 +140,10 @@ throws the same usage error with the command `help`.
 subject `topics` (in any case) gives the tree of every card as text (with the command of every card) and as JSON (the
 envelope, the kind `topics`, and entries with `id`, `aliases`, `tags`, `summary`, and `command`), which differs from the
 index and names `canvasnet help mermaid gantt settings`. The index shows the usage line of `help` with its card path and
-help options, the `Help options:` section, the `Help topics (canvasnet help <topic>):` list with the name of every root,
-the pointers to `canvasnet help topics`, `canvasnet help style`, and `canvasnet help composition`, and the `Options:`
-line of HelpCards.
+help options, the `Help options:` section, the `Help topics (canvasnet help <topic>):` list with one row per root (its
+name, at least two spaces, and its summary; the test matches each name at the start of a row with horizontal whitespace
+only), the pointers to `canvasnet help topics`, `canvasnet help style`, and `canvasnet help composition`, and the
+`Options:` line of HelpCards.
 
 **CommandRegistry_Run_HelpIndexAndUnknownSubject_WrapWithinWidth**: with `--width 20` (the least width), `--width 60`,
 and `--width 80`, every line of the top-level help fits the width (except a line that is one word no layout can fit,
