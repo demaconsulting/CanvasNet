@@ -835,7 +835,7 @@ public class CommandRegistryTests
         Assert.Contains("--example <name>", help);
         Assert.Contains("--search <text>", help);
         Assert.Contains("\nHelp topics (canvasnet help <topic>):\n", help);
-        Assert.All(HelpTopics.TopicNames, name => Assert.Matches($@"(?m)^{Regex.Escape(name)} ", help));
+        Assert.All(HelpTopics.TopicNames, name => Assert.Matches($@"(?m)^[ \t]*{Regex.Escape(name)}[ \t]{{2,}}\S", help));
         Assert.Contains("'canvasnet help topics' to list every help card", flat);
         Assert.Contains("'canvasnet help style'", flat);
         Assert.Contains("'canvasnet help composition'", flat);
