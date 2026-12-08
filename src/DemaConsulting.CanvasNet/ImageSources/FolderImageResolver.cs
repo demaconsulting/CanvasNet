@@ -1061,6 +1061,31 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     /// </remarks>
     private Surface? Denied(Scope scope, string href, FileReferenceException ex)
     {
+        var (message, detail) = DescribeDenial(href, ex);
+        _diagnostics.Add(
+            new ImageSourceDiagnostic("svg", ImageDiagnosticSeverity.Warning, AccessDeniedCode, message)
+            {
+                Origin = scope.Origin,
+                Detail = detail
+            });
+        return null;
+    }
+
+    /// <summary>
+    ///     Describes a link the file-access policy denied, or could not apply, as the message and the detail of an
+    ///     <see cref="AccessDeniedCode"/> note.
+    /// </summary>
+    /// <param name="href">The link as written.</param>
+    /// <param name="ex">The denial.</param>
+    /// <returns>
+    ///     The message (<c>image '...' was not drawn: access denied by the file-access policy '...': reason. Hint: ...</c>),
+    ///     which names no host path, and the detail, which holds the host paths.
+    /// </returns>
+    /// <remarks>
+    ///     Shared with the SVG flattener of the viewer, so a link it cannot embed is reported in the words of the resolver.
+    /// </remarks>
+    internal static (string Message, string Detail) DescribeDenial(string href, FileReferenceException ex)
+    {
         var reason = ex.Kind == FileReferenceFailureKind.RealPathUnavailable
             ? "the real path of the file cannot be determined on this system, so the policy cannot be applied"
             : ex.Reason ?? "the file is not allowed";
@@ -1069,13 +1094,7 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
             : ex.Hint;
         var message = $"image '{href}' was not drawn: access denied by the file-access policy '{ex.PolicyName}': {reason}"
             + (hint is null ? string.Empty : $". Hint: {hint}");
-        _diagnostics.Add(
-            new ImageSourceDiagnostic("svg", ImageDiagnosticSeverity.Warning, AccessDeniedCode, message)
-            {
-                Origin = scope.Origin,
-                Detail = $"reference={href}; requested={ex.RequestedPath}; real={ex.RealPath}; policy={ex.PolicyName}"
-            });
-        return null;
+        return (message, $"reference={href}; requested={ex.RequestedPath}; real={ex.RealPath}; policy={ex.PolicyName}");
     }
 
     /// <summary>
@@ -1158,7 +1177,20 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     /// <returns>The reason.</returns>
     private string DescribeUnknownFormat()
     {
-        return "it is not a format that can be drawn (an image can link " + string.Join(' ', _sources.Extensions) + ")";
+        return DescribeUnknownFormat(_sources.Extensions);
+    }
+
+    /// <summary>
+    ///     Describes why a file of an unclaimed extension is not drawn, naming the extensions that are.
+    /// </summary>
+    /// <param name="extensions">The extensions the sources claim (<see cref="Extensions"/>).</param>
+    /// <returns>The reason, without the link: the text after <c>image '...' was not drawn: </c>.</returns>
+    /// <remarks>
+    ///     Shared with the SVG flattener of the viewer, so a link it cannot embed is described in the words of the resolver.
+    /// </remarks>
+    internal static string DescribeUnknownFormat(IEnumerable<string> extensions)
+    {
+        return "it is not a format that can be drawn (an image can link " + string.Join(' ', extensions) + ")";
     }
 
     /// <summary>

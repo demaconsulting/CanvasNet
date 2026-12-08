@@ -91,8 +91,9 @@ see-also:
   width, height, elements, bytes}: each link that became a PNG picture, with the
   number of image elements that use it and the size of the PNG), rebased[]
   ({href, newHref}: the relative links rewritten for the folder of the copy),
-  bindings ({resolved, unresolved}: only when the drawing has position
-  bindings), outputs[] ({path, format, bytes}; empty when nothing was written),
-  diagnostics, and echo.
+  inlined[] ({href, format, mediaType, elements, bytes}: each local file the
+  copy embeds as a data: URI; only with --self-contained), bindings ({resolved,
+  unresolved}: only when the drawing has position bindings), outputs[] ({path,
+  format, bytes}; empty when nothing was written), diagnostics, and echo.
 - `help`: kind is index, command, topics, card, examples, or example; see
   [[json/help]].

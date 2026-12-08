@@ -21,7 +21,8 @@ N/A - standard test environment. The tests use a temporary folder each and do no
 
 - All unit tests pass with zero failures.
 - A picture is drawn once per key and found in the cache on the next run; the elements point at the cached files.
-- Diagrams left as written and drawings with nothing to flatten are recorded in markers and warned about on every run.
+- Diagrams left as written and drawings with nothing to flatten are recorded in markers and warned about on every run;
+  the warnings about a self-contained copy are kept next to it and shown again by a run that uses it from the cache.
 - Mermaid code blocks become a figure or a paragraph of the documented shape; Vega-Lite blocks and OpenSCAD blocks
   marked `draw` do too, written to the cache with their own extension and with their own classes dropped, while a
   plain `openscad` block is left as written without a file or a draw.
@@ -58,6 +59,24 @@ remains.
 tool does not flatten keeps its `src` and its two-line note becomes the single warning `plain.svg: line one line two`;
 the other points at `../docs/generated/canvasnet/flat-<40 hex>.svg` and keeps only `width`; a second run makes no call
 and returns the same document.
+
+**PandocFilterEngine_Run_SvgLinkingOnlyAPng_PointsAtSelfContainedCopy**: a drawing with text whose only link is a local
+PNG photo is flattened once, with `--self-contained` among the arguments of the call, and points at
+`../docs/generated/canvasnet/board-<40 hex>.svg`.
+
+**PandocFilterEngine_Run_SvgLinkedPngChanged_FlattensAgain**: a drawing that links a PNG photo is flattened once, not at
+all by a second run, and once more after the photo is rewritten, and the two runs point at different copies.
+
+**PandocFilterEngine_Run_SvgWithoutLocalLinks_LeftAlone**: a drawing whose links are a data URI, a `#` link, and an
+`https:` link starts no call, keeps its `src`, and writes nothing to the cache.
+
+**PandocFilterEngine_Run_SvgWithMissingPhoto_WarnsAgainFromCache**: a drawing that links a missing photo is flattened
+once, and the tool's two-line note becomes the single warning `board.svg: 'gone.png' was not found next line`; a second
+run makes no call, points at the same copy, gives the same warning, and returns the same document; the cache holds one
+`.warnings` file and no `.plain` marker.
+
+**PandocFilterEngine_Run_SvgCopyWithoutWarnings_KeepsNoWarningsFile**: a drawing that links a PNG photo the tool embeds
+without a note gives no warning on either run, and no `.warnings` file is written.
 
 **PandocFilterEngine_Run_MermaidBlocks_BecomeFigureOrParagraph**: a captioned block with the identifier `fig-a` and
 the class `wide` becomes a `Figure` with `fig-a`, a caption of a `Plain` holding a `Span` of class `canvasnet-markdown`

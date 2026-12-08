@@ -8,7 +8,8 @@
 that a change to any of them draws the picture again. It is a literal port of the dependency walks of the Lua filter
 (version 16): the includes of an OpenSCAD model, the data files and pictures of a Vega-Lite chart, the pictures of a
 Mermaid diagram, the include files of a PlantUML diagram, and the image links of an SVG drawing, for which it also
-decides whether the drawing must be flattened (a link to a `.mml` equation makes it composite). An equation is hashed
+decides whether the drawing links a local file, and so must be turned into a self-contained copy (a link to a `.mml`
+equation, a photo, or another SVG file all count). An equation is hashed
 as its own file only. It also finds the first local file the text of a Vega-Lite or OpenSCAD code block names, which
 the block cannot reach because its text is drawn from the cache folder.
 The unit is the internal sealed partial class `DependencyHasher`, split over `DependencyHasher.cs` (entry points, model
@@ -27,8 +28,8 @@ JSON nesting that are followed.
 line feed, and the file's bytes. A missing file an SVG drawing links is the part `missing <label>` (no line feed, no
 bytes). Parts are kept in the order they are met (`_parts`).
 
-**Seen** (`_seen`, `Dictionary<string, Seen>` by the exact collapsed path, ordinal): `Taken` while a path is walked or
-once it was, and for an SVG drawing afterwards `Composite` or `Plain`. Each path is taken once, so a cycle or a picture
+**Seen** (`_seen`, a `HashSet<string>` of the exact collapsed paths, ordinal): a path is in it while it is walked or
+once it was (a drawing no longer needs a composite or plain state). Each path is taken once, so a cycle or a picture
 that links back ends.
 
 **Source** (`_source`): the picture's source file, the input the tool is given, which no mode judges.
@@ -52,8 +53,9 @@ any other kind (a `pdf`,
 `pptx`, or `vsdx` document, and a `mathml` equation, which references no other file, so no name in its text is
 followed) is the single part labeled with the file name of `source`. Returns the parts.
 
-**ForSvg(source, policy)**: walks an SVG drawing with `AddSvg` and returns the parts and whether the drawing is
-composite.
+**ForSvg(source, policy)**: walks an SVG drawing with `AddSvg` and returns the parts and `LinksLocalFile`: whether the
+drawing itself has at least one local link (present, missing, or denied). `PandocFilterEngine.PlanSvg` leaves a drawing
+without one to Pandoc and flattens every other one with `--self-contained`.
 
 **FindBlockReference(kind, text)** (static, in `DependencyHasher.Blocks.cs`): the first local file the text of a code
 block names, as a `BlockReference(Action, Path, Line)`, or `null`. For `vegalite` the text (without a leading byte
@@ -115,15 +117,17 @@ case: `.scad` adds a model (`AddScad`, depth 0), `.vl.json` or `.vl` a nested ch
 `.mmd` or `.mermaid` a nested diagram, `.puml`, `.plantuml`, or `.pu` a nested PlantUML diagram (`AddPlantUml`), `.svg`
 a nested drawing, and any other file (a `.mml` equation included, a leaf) is added as it is.
 
-**AddSvg(path, root, depth)** (`add_svg_sources`): marks the drawing `Taken`, adds it (an unreadable drawing is
-`Plain`), and resolves each link `CollectSvgLinks` finds: the fragment and query are cut; a `file:` URI is decoded as it
-is read, any other link must be local both as written and percent-decoded (a remote or `data:` link is skipped). An
-existing file is walked; a missing file of a kind the tool draws (`PictureAttributes.KindOf`) is a `missing` part. In a
-restrictive mode a file the policy denies (`Probe`) is treated the same way, and any denied file makes the drawing
-composite, so the flatten reports the denial and the build stops; a missing nested drawing does not. Both lists are
-deduplicated and sorted; the missing parts come first. The drawing is composite when it has a missing part, links a
-denied file, links a file of a kind the tool draws, or links a nested drawing that is composite (a nested drawing is
-walked once; one still being walked, as in a cycle, counts as not composite). It ends as `Composite` or `Plain`.
+**AddSvg(path, root, depth)** (`add_svg_sources`): records the drawing in `_seen`, adds it (an unreadable drawing adds
+nothing and links no local file), and resolves each link `CollectSvgLinks` finds: the fragment and query are cut; a
+`file:` URI is decoded as it is read, any other link must be local both as written and percent-decoded (a remote,
+`data:`, or same-document `#` link is skipped). Every link that resolves to a local path makes the drawing link a local
+file, whatever becomes of the file, because the tool embeds it, reports it as missing, or reports its denial (which
+stops a restrictive build). An existing file is hashed (a nested drawing is walked once, a raster and any other file
+added through `AddImageFiles`), so a changed photo changes the key; a missing file of any kind is a `missing` part, so
+creating it later changes the key too. In a restrictive mode a file the policy denies (`Probe`) is never read; a denied
+file of a kind the tool draws (`PictureAttributes.KindOf`) is a `missing` part, as before. Both lists are deduplicated
+and sorted; the missing parts come first. The result is whether the drawing itself linked a local file; the nested
+drawings are walked only to hash their files.
 
 **CollectSvgLinks(content)** (`collect_svg_links`): a scanner over the text of bytes. Comments, CDATA sections, and
 processing instructions are skipped whole; a DOCTYPE or other declaration up to its `>` outside quotes and its internal

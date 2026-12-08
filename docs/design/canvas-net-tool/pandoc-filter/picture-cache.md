@@ -40,8 +40,10 @@ with every UTF-8 byte that is not an ASCII letter, digit, `_`, or `-` made a `-`
 several dashes).
 
 **Names**: `PictureFile` is `<stem>-<key>.png`, `FlattenedFile` is `<stem>-<key>.svg`, `UnsupportedMarker` is
-`<key>.unsupported` (holding the tool's message for a diagram it does not draw), and `PlainMarker` is `<key>.plain`
-(holding the tool's warnings, one per line, for a drawing with nothing to flatten). `BlockSourceFile(folder, text,
+`<key>.unsupported` (holding the tool's message for a diagram it does not draw), `PlainMarker` is `<key>.plain`
+(holding the tool's warnings, one per line, for a drawing with nothing to flatten), and `WarningsFile` is
+`<key>.warnings` (holding the tool's warnings about a flattened copy, one per line, so a build that uses the copy from
+the cache reports them again). `BlockSourceFile(folder, text,
 kind)` is
 the SHA-1 of `canvasnet.lua <kind> block\n` and the text (the block's text and a line feed, as written to the file)
 with `.mmd` for a `mermaid` block (the name of earlier versions, so a cache keeps its block sources), `.puml` for a

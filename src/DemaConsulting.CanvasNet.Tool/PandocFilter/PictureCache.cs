@@ -5,8 +5,8 @@ using DemaConsulting.CanvasNet.Viewer;
 namespace DemaConsulting.CanvasNet.Tool.PandocFilter;
 
 /// <summary>
-///     The picture cache of the Pandoc filter: the cache key, the names of the pictures, copies, and markers, and the
-///     atomic writes that let two builds share the folder.
+///     The picture cache of the Pandoc filter: the cache key, the names of the pictures, copies, markers, and warnings,
+///     and the atomic writes that let two builds share the folder.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -157,6 +157,18 @@ internal static class PictureCache
     internal static string PlainMarker(string folder, string key)
     {
         return FilterPaths.Join([folder, key + ".plain"]);
+    }
+
+    /// <summary>
+    ///     Gets the warnings of a flattened copy: <c>&lt;key&gt;.warnings</c>, holding the tool's warnings about the copy,
+    ///     one per line, so a later build that uses the copy reports them again.
+    /// </summary>
+    /// <param name="folder">The cache folder.</param>
+    /// <param name="key">The key.</param>
+    /// <returns>The path.</returns>
+    internal static string WarningsFile(string folder, string key)
+    {
+        return FilterPaths.Join([folder, key + ".warnings"]);
     }
 
     /// <summary>

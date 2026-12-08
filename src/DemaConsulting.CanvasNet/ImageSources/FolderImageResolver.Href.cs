@@ -28,9 +28,10 @@ public sealed partial class FolderImageResolver
     ///     <c>#</c> or <c>?</c> can never hide or reveal a path segment. What is left is decoded and goes to the
     ///     extension choice and the file engine: <c>..</c>, absolute and drive paths are passed through as they are, and
     ///     the engine and the file-access policy decide; the query that was cut off is never used, and the fragment is
-    ///     parsed separately.
+    ///     parsed separately. The SVG flattener of the viewer reads the links it embeds with this too, so both read a
+    ///     link the same way.
     /// </remarks>
-    private static (string? Path, string? Reason) ToReferencePath(string href)
+    internal static (string? Path, string? Reason) ToReferencePath(string href)
     {
         var reference = SplitHref(href).Reference;
         if (reference.Length == 0)
@@ -120,6 +121,21 @@ public sealed partial class FolderImageResolver
     /// <returns>The reason.</returns>
     private string DescribeFailure(FileReferenceException ex)
     {
+        return DescribeFailure(ex, _options.MaxImages);
+    }
+
+    /// <summary>
+    ///     Describes a refusal of the file engine (other than a denial of the policy) in words for a note, for any host that
+    ///     reads linked files through an engine limited to <paramref name="maxImages"/> files.
+    /// </summary>
+    /// <param name="ex">The refusal.</param>
+    /// <param name="maxImages">The most different files the host embeds, named for <see cref="FileReferenceFailureKind.TooManyFiles"/>.</param>
+    /// <returns>The reason, without the link: the text after <c>image '...' was not drawn: </c>.</returns>
+    /// <remarks>
+    ///     Shared with the SVG flattener of the viewer, so a link it cannot embed is described in the words of the resolver.
+    /// </remarks>
+    internal static string DescribeFailure(FileReferenceException ex, int maxImages)
+    {
         return ex.Kind switch
         {
             FileReferenceFailureKind.EmptyPath => "the reference is empty",
@@ -129,7 +145,7 @@ public sealed partial class FolderImageResolver
             FileReferenceFailureKind.NotARegularFile => "it is not a regular file",
             FileReferenceFailureKind.TooLarge => "the file is larger than the maximum of "
                 + (FileReferenceOptions.DefaultMaxFileBytes / (1024 * 1024)).ToString(CultureInfo.InvariantCulture) + " MiB",
-            FileReferenceFailureKind.TooManyFiles => $"more than {_options.MaxImages} different files are embedded",
+            FileReferenceFailureKind.TooManyFiles => $"more than {maxImages} different files are embedded",
             _ => "the file cannot be read"
         };
     }

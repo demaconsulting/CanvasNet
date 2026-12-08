@@ -51,8 +51,9 @@ Lua shim docs/filters/canvasnet.lua, which sends the whole document to
 - `pictures`: A picture of a .scad model, a .vl.json or .vl chart, a .vsdx,
   .pptx, or .pdf page, a .mmd or .mermaid diagram, a .puml, .plantuml, or .pu
   diagram, or a .mml equation is drawn as a PNG picture, for example
-  ![Part](part.scad){view=iso}. An .svg drawing that links one is flattened.
-  Any other picture is left alone.
+  ![Part](part.scad){view=iso}. An .svg drawing that links a local file gets
+  a self-contained copy (photos and .svg files embedded). Other pictures are
+  left alone.
 
 ## Attributes
 
@@ -100,11 +101,12 @@ Lua shim docs/filters/canvasnet.lua, which sends the whole document to
 ## Cache
 
 - `folder`: The pictures are written to generated/canvasnet beside the folder
-  of the shim, named by a SHA-1 of the source, every file it reads, the
-  attributes, the tool, and the file-access arguments, so a changed file draws
-  the picture again and an unchanged one is never drawn twice.
+  of the shim, named by a SHA-1 of the source, every file it reads or links
+  (missing ones too), the attributes, the tool, and the file-access arguments,
+  so a changed file draws it again and an unchanged one is never drawn twice.
 - `markers`: A diagram left as written and a drawing with nothing to flatten
-  leave a marker, so later builds show the warning without drawing again.
+  leave a marker, and an .svg copy its warnings (a missing photo, say), so
+  later builds repeat them without drawing again.
 
 ## Variables
 
@@ -129,9 +131,8 @@ Lua shim docs/filters/canvasnet.lua, which sends the whole document to
 - `drawing failed`: A picture the tool cannot draw stops the build with the
   code and the message of the tool.
 - `size-limit`: A picture larger than 8192 pixels on a side stops the build
-  with its laid-out size, the limit, and the scale that fits, for example
-  "a scale of 0.56 or less fits. (Set the block's scale attribute to 0.56 or
-  less, for example {.mermaid scale=0.56}.)".
+  with its laid-out size, the limit, and the scale that fits, with a hint
+  such as {.mermaid scale=0.56}.
 
 ## Reserved names
 

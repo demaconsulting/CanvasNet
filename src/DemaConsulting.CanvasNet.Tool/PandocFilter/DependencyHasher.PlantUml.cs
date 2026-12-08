@@ -24,7 +24,7 @@ internal sealed partial class DependencyHasher
     /// </remarks>
     private void AddPlantUml(string path, string root, int depth)
     {
-        if (!_seen.TryAdd(path, Seen.Taken))
+        if (!_seen.Add(path))
         {
             return;
         }

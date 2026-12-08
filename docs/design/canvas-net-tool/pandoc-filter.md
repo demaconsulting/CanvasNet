@@ -63,7 +63,9 @@ from `PictureAttributes`, so the shim is written again after the tool is updated
 
 **RenderCommand.Execute** and **FlattenCommand.Execute** (consumed, from the `Commands` subsystem): `ToolPictureDrawer`
 draws a picture with the same argument list the Lua filter passed to `canvasnet render ... --json` and `canvasnet
-flatten ... --json`, in-process, so the pictures, the notes, and the errors are those of the commands.
+flatten ... --json`, in-process, so the pictures, the notes, and the errors are those of the commands. Every SVG
+drawing that links a local file is flattened with `--self-contained`, because Pandoc embeds the picture as a `data:` URI
+in which a relative link finds nothing; a drawing without local links is left to Pandoc.
 
 **ErrorCodes** (consumed, from the `ViewerException` unit of the Viewer library): `pandoc-filter-error`,
 `corrupt-input`, and `file-access-denied`.

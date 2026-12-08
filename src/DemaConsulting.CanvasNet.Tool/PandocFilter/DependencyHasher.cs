@@ -52,9 +52,9 @@ internal sealed partial class DependencyHasher
     private readonly List<byte[]> _parts = [];
 
     /// <summary>
-    ///     The paths already taken, and for an SVG drawing whether it links a file only the tool draws.
+    ///     The paths already taken.
     /// </summary>
-    private readonly Dictionary<string, Seen> _seen = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
 
     /// <summary>
     ///     The picture's source file (absolute and collapsed): the file the tool is given, which no mode judges.
@@ -102,21 +102,6 @@ internal sealed partial class DependencyHasher
 
         /// <summary>A restrictive mode refuses the file; it is never read.</summary>
         Denied
-    }
-
-    /// <summary>
-    ///     What the walk knows about a path it has taken.
-    /// </summary>
-    private enum Seen
-    {
-        /// <summary>The path is being, or has been, walked.</summary>
-        Taken,
-
-        /// <summary>An SVG drawing that links a file only the tool draws, directly or through a nested drawing.</summary>
-        Composite,
-
-        /// <summary>An SVG drawing that links no such file.</summary>
-        Plain
     }
 
     /// <summary>
@@ -171,15 +156,16 @@ internal sealed partial class DependencyHasher
     ///     <see langword="null"/> for the default mode.
     /// </param>
     /// <returns>
-    ///     The parts of the key, and whether the drawing links a file only the tool draws (a model, chart, diagram, or
-    ///     document page, present or missing), directly or through a nested drawing.
+    ///     The parts of the key, and whether the drawing itself links at least one local file (present, missing, or
+    ///     denied): a drawing that does, the tool turns into a self-contained copy; <c>data:</c>, same-document <c>#</c>,
+    ///     and remote links are not local.
     /// </returns>
     /// <exception cref="ToolException">Thrown with <see cref="ErrorCodes.PandocFilterError"/> when a limit is exceeded.</exception>
-    internal static (IReadOnlyList<byte[]> Parts, bool Composite) ForSvg(string source, FileAccessPolicy? policy)
+    internal static (IReadOnlyList<byte[]> Parts, bool LinksLocalFile) ForSvg(string source, FileAccessPolicy? policy)
     {
         var hasher = new DependencyHasher(source, policy);
-        var composite = hasher.AddSvg(source, FilterPaths.Directory(source), 0);
-        return (hasher._parts, composite);
+        var linksLocalFile = hasher.AddSvg(source, FilterPaths.Directory(source), 0);
+        return (hasher._parts, linksLocalFile);
     }
 
     /// <summary>
@@ -214,7 +200,7 @@ internal sealed partial class DependencyHasher
     /// </remarks>
     private void AddScad(string root, string path, int depth)
     {
-        if (!_seen.TryAdd(path, Seen.Taken))
+        if (!_seen.Add(path))
         {
             return;
         }
@@ -267,7 +253,7 @@ internal sealed partial class DependencyHasher
 
         foreach (var file in files)
         {
-            if (_seen.ContainsKey(file))
+            if (_seen.Contains(file))
             {
                 continue;
             }
@@ -279,7 +265,7 @@ internal sealed partial class DependencyHasher
             }
             else if (lower.EndsWith(".vl.json", StringComparison.Ordinal) || lower.EndsWith(".vl", StringComparison.Ordinal))
             {
-                _seen[file] = Seen.Taken;
+                _seen.Add(file);
                 AddChart(file, FilterPaths.Directory(file), depth + 1);
             }
             else if (lower.EndsWith(".mmd", StringComparison.Ordinal) || lower.EndsWith(".mermaid", StringComparison.Ordinal))
@@ -297,7 +283,7 @@ internal sealed partial class DependencyHasher
             }
             else
             {
-                _seen[file] = Seen.Taken;
+                _seen.Add(file);
                 var data = ReadFile(file);
                 if (data != null)
                 {

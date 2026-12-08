@@ -66,6 +66,7 @@ public class PictureCacheTests
         Assert.Equal(FilterPaths.Join([cache, "d-k.svg"]), PictureCache.FlattenedFile(cache, "d", "k"));
         Assert.Equal(FilterPaths.Join([cache, "k.unsupported"]), PictureCache.UnsupportedMarker(cache, "k"));
         Assert.Equal(FilterPaths.Join([cache, "k.plain"]), PictureCache.PlainMarker(cache, "k"));
+        Assert.Equal(FilterPaths.Join([cache, "k.warnings"]), PictureCache.WarningsFile(cache, "k"));
         Assert.Matches(@"k\.\d{9}\.partial\.png$", PictureCache.PartialFile(cache, "k", "png"));
         Assert.Equal(
             FilterPaths.Join([cache, "cec4b774cf6e92d591d5001e3909f9dc6ca2cdcc.mmd"]),

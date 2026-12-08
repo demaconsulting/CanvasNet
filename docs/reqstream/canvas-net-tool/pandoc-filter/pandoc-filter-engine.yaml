@@ -22,6 +22,7 @@ sections:
         tests:
           - PandocFilterEngine_Run_CacheHit_DrawsNothing
           - PandocFilterEngine_Run_SvgDrawings_PlainMarkerAndFlattenedCopy
+          - PandocFilterEngine_Run_SvgLinkedPngChanged_FlattensAgain
 
       - id: CanvasNetTool-PandocFilter-PandocFilterEngine-DuplicateKeys
         title: >-
@@ -49,14 +50,23 @@ sections:
 
       - id: CanvasNetTool-PandocFilter-PandocFilterEngine-SvgDrawings
         title: >-
-          The PandocFilterEngine unit shall point an SVG drawing that links a file only CanvasNet draws at its
-          flattened copy, and leave a drawing the tool finds nothing to flatten in as written, with the tool's
-          warnings on one line each recorded in the cache and reported again by a later build without drawing.
+          The PandocFilterEngine unit shall point an SVG drawing that links a local file at its self-contained copy,
+          flattened with the self-contained option, with the tool's warnings about the copy on one line each recorded
+          in the cache next to it and reported again by a later build that uses the copy without drawing; leave a
+          drawing without local links as written without starting the tool; and leave a drawing the tool finds nothing
+          to flatten in as written, with the tool's warnings on one line each recorded in the cache and reported again
+          by a later build without drawing.
         justification: |
-          An SVG drawing that links a diagram or model shows it in every reader only once flattened; a drawing with
-          nothing to flatten stays a vector picture, and a broken link in it is reported on every build.
+          Pandoc embeds an SVG picture as a data URI, so a drawing that links a diagram, a model, a photo, or another
+          SVG file shows it in every reader only through a copy that carries it; a drawing without local links stays a
+          vector picture, and a broken link in a drawing (a missing photo or diagram) is reported on every build, also
+          when its copy comes from the cache.
         tests:
           - PandocFilterEngine_Run_SvgDrawings_PlainMarkerAndFlattenedCopy
+          - PandocFilterEngine_Run_SvgLinkingOnlyAPng_PointsAtSelfContainedCopy
+          - PandocFilterEngine_Run_SvgWithoutLocalLinks_LeftAlone
+          - PandocFilterEngine_Run_SvgWithMissingPhoto_WarnsAgainFromCache
+          - PandocFilterEngine_Run_SvgCopyWithoutWarnings_KeepsNoWarningsFile
 
       - id: CanvasNetTool-PandocFilter-PandocFilterEngine-MermaidBlocks
         title: >-

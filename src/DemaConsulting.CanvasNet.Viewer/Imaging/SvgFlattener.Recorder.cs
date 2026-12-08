@@ -140,6 +140,12 @@ public static partial class SvgFlattener
         public IReadOnlyDictionary<string, Capture> Captures => _captures;
 
         /// <summary>
+        ///     Gets the total length of the data URIs of the kept pictures, from which a self-contained copy counts the
+        ///     files it embeds against the output limit.
+        /// </summary>
+        public long DataBytes => _dataBytes;
+
+        /// <summary>
         ///     Records a link the drawing shows, and the size of its placement when it is one to replace; nothing is drawn
         ///     yet (see <see cref="DrawRecorded"/>).
         /// </summary>

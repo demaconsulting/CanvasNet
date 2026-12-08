@@ -29,7 +29,7 @@ namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 /// </example>
 /// <param name="Output">
 ///     The path of the flattened copy. It may not be the input; a missing folder is created. Nothing is written when
-///     nothing is replaced.
+///     there is nothing to flatten.
 /// </param>
 public sealed record FlattenRequest(string Output)
 {
@@ -78,6 +78,22 @@ public sealed record FlattenRequest(string Output)
     ///     by default. A copy that would be larger is refused with the code <c>size-limit</c> and nothing is written.
     /// </summary>
     public long MaxOutputBytes { get; init; } = DefaultMaxOutputBytes;
+
+    /// <summary>
+    ///     Gets a value indicating whether the copy also embeds the local files the drawing links, so that it needs no
+    ///     other file (for example when it is itself embedded as a <c>data:</c> URI, where a relative link finds nothing);
+    ///     <see langword="false"/> by default, which flattens only the pictures only CanvasNet draws.
+    /// </summary>
+    /// <remarks>
+    ///     A linked PNG, JPEG, GIF, or WebP file becomes a <c>data:</c> URI of its own bytes, unchanged; a BMP, TIFF, or
+    ///     JPEG 2000 file a <c>data:image/png</c> URI of its first picture at its own size; an SVG file a
+    ///     <c>data:image/svg+xml;base64</c> URI of a copy that embeds its own links the same way, at any depth. A file of
+    ///     another kind, a file that cannot be read, and a file over a limit stay as written with the notes of
+    ///     <c>canvasnet render</c>. The query and fragment of an embedded link are not kept. <c>data:</c> URIs,
+    ///     same-document <c>#</c> links, and network links are never changed. A drawing without any local link has nothing
+    ///     to flatten and nothing is written.
+    /// </remarks>
+    public bool SelfContained { get; init; }
 }
 
 /// <summary>
@@ -99,12 +115,23 @@ public sealed record FlattenedImage(string Href, string Format, int Width, int H
 public sealed record RebasedLink(string Href, string NewHref);
 
 /// <summary>
+///     One local link of the drawing whose file was embedded in the copy as a <c>data:</c> URI, with
+///     <see cref="FlattenRequest.SelfContained"/>.
+/// </summary>
+/// <param name="Href">The link as written in the drawing.</param>
+/// <param name="Format">The format of the linked file: <c>png</c>, <c>jpeg</c>, <c>gif</c>, <c>webp</c>, <c>bmp</c>, <c>tiff</c>, <c>jpeg2000</c>, or <c>svg</c>.</param>
+/// <param name="MediaType">The media type of the <c>data:</c> URI: <c>image/png</c>, <c>image/jpeg</c>, <c>image/gif</c>, <c>image/webp</c>, or <c>image/svg+xml</c> (a BMP, TIFF, or JPEG 2000 file is embedded as PNG).</param>
+/// <param name="Elements">How many <c>image</c> elements link it and were rewritten.</param>
+/// <param name="Bytes">The size in bytes of what was embedded, before base64 encoding: the file itself, its PNG picture, or its self-contained copy.</param>
+public sealed record InlinedImage(string Href, string Format, string MediaType, int Elements, long Bytes);
+
+/// <summary>
 ///     What a flatten produced.
 /// </summary>
 /// <remarks>
 ///     The result holds no pixels and has nothing to dispose. When <see cref="Flattened"/> is <see langword="false"/>
 ///     nothing was written: the drawing links no picture that only CanvasNet draws (or none that it shows), so any SVG
-///     reader can show it as it is.
+///     reader can show it as it is; with <see cref="FlattenRequest.SelfContained"/>, the drawing links no local file at all.
 /// </remarks>
 /// <param name="Info">The facts about the input.</param>
 /// <param name="Output">The path of the copy as it was given, or <see langword="null"/> when nothing was replaced and nothing was written.</param>
@@ -135,9 +162,17 @@ public sealed record FlattenResult(
     public int UnresolvedBindings { get; init; }
 
     /// <summary>
-    ///     Gets a value indicating whether at least one link was replaced or one binding was baked, and the copy was written.
+    ///     Gets the local links whose files were embedded as <c>data:</c> URIs, in the order they first appear in the
+    ///     drawing; always empty unless <see cref="FlattenRequest.SelfContained"/> was set. The files the embedded SVG
+    ///     files link are inside their copies and are not listed.
     /// </summary>
-    public bool Flattened => Replaced.Count > 0 || ResolvedBindings > 0;
+    public IReadOnlyList<InlinedImage> Inlined { get; init; } = [];
+
+    /// <summary>
+    ///     Gets a value indicating whether the copy was written: at least one link was replaced or one binding was baked,
+    ///     or, with <see cref="FlattenRequest.SelfContained"/>, the drawing links at least one local file.
+    /// </summary>
+    public bool Flattened => Output is not null;
 }
 
 /// <summary>
@@ -152,7 +187,7 @@ public sealed record FlattenResult(
 ///         document, a PowerPoint presentation, or a Visio drawing, with or without a fragment (<c>#page=2</c>,
 ///         <c>#def.width=20</c>), and a nested SVG file that links such a file at any depth. Raster pictures, SVG files
 ///         that link only rasters and SVG files, <c>data:</c> URIs, same-document <c>#</c> links, and network links are
-///         left alone. Only the value of the link attribute changes, to <c>data:image/png;base64,...</c>; every other
+///         left alone (unless the copy is self-contained, see below). Only the value of the link attribute changes, to <c>data:image/png;base64,...</c>; every other
 ///         byte of the file (comments, formatting, line endings, a byte order mark) is kept. When the copy is written to
 ///         another folder, the relative links that remain are rewritten to find their files from there
 ///         (<see cref="FlattenResult.Rebased"/>); links of other elements (an external <c>use</c>, a CSS <c>url()</c>) are
@@ -173,6 +208,23 @@ public sealed record FlattenResult(
 ///         linked file is drawn twice), its attribute is removed, and the namespace declaration too when nothing uses it.
 ///         A binding that is not resolved keeps its attribute and numbers and is a warning; with
 ///         <see cref="FlattenRequest.Strict"/> it is the error <c>svg-binding-failed</c> and nothing is written.
+///     </para>
+///     <para>
+///         <b>Self-contained copies.</b> With <see cref="FlattenRequest.SelfContained"/> every other local link of the
+///         drawing (a relative path, an absolute path, or a <c>file:</c> URI without a host) is embedded too, so the copy
+///         needs no other file: a PNG, JPEG, GIF, or WebP file as a <c>data:</c> URI of its own bytes (not decoded, not
+///         resampled; its signature is checked), a BMP, TIFF, or JPEG 2000 file as a <c>data:image/png</c> URI of its
+///         first picture at its own size (SVG readers seldom draw those formats), and an SVG file as a
+///         <c>data:image/svg+xml;base64</c> URI of a copy in which its own links are embedded the same way
+///         (<see cref="FlattenResult.Inlined"/>). A picture that is replaced stays a PNG picture. CanvasNet cannot draw a
+///         WebP file, but the readers the copy is made for (browsers, WeasyPrint) can, so it is embedded rather than left
+///         as a link that finds nothing. The query and fragment of an embedded link are not kept (<c>sprite.svg#icon</c>
+///         embeds the whole file). A file that cannot be embedded (missing, denied, over a
+///         limit) is left as written with the note <c>canvasnet render</c> gives it; with
+///         <see cref="FlattenRequest.Strict"/> it is an error. The embedded files are read through the file-access policy;
+///         at most 64 different files are embedded, at most 4 levels deep, a cycle is stopped, the pictures converted to
+///         PNG share a budget of 64,000,000 pixels, and a linked file that is found but broken is an error naming both
+///         files. A drawing with no local link at all has nothing to flatten.
 ///     </para>
 ///     <para>
 ///         <b>Limits.</b> At most 64 pictures are drawn (nested ones count); the copy is at most
@@ -242,8 +294,9 @@ public static partial class SvgFlattener
     /// <param name="info">The facts about the drawing, from <see cref="SourceLoader.Probe(string)"/>.</param>
     /// <param name="request">Where to write the copy, and how.</param>
     /// <returns>
-    ///     What was replaced, rebased, and reported. When nothing was replaced, <see cref="FlattenResult.Flattened"/> is
-    ///     <see langword="false"/> and no file was written (an existing output is left as it is).
+    ///     What was replaced, embedded, rebased, and reported. When there is nothing to flatten,
+    ///     <see cref="FlattenResult.Flattened"/> is <see langword="false"/> and no file was written (an existing output is
+    ///     left as it is).
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument or <see cref="FlattenRequest.Output"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <see cref="FlattenRequest.MaxOutputBytes"/> is not more than zero.</exception>
@@ -252,10 +305,11 @@ public static partial class SvgFlattener
     ///     not an SVG file; <c>same-input-output</c>, <c>output-exists</c>, or <c>output-write-failed</c> when the copy
     ///     cannot be written; <c>corrupt-input</c> when the drawing is not well-formed UTF-8 XML, declares a DTD, or is
     ///     too large; <c>unsupported-feature</c> when it declares an encoding other than UTF-8 and is not plain ASCII, or,
-    ///     with <see cref="FlattenRequest.Strict"/>, when a link cannot be drawn; <c>size-limit</c> when the copy would
-    ///     exceed <see cref="FlattenRequest.MaxOutputBytes"/>; and with the codes of <c>canvasnet render</c>
-    ///     (<c>scad-error</c>, <c>vega-lite-error</c>, <c>mermaid-error</c>, <c>plantuml-error</c>, <c>mathml-error</c>, <c>corrupt-input</c>, ...) naming both files
-    ///     when a linked file is found but broken.
+    ///     with <see cref="FlattenRequest.Strict"/>, when a link cannot be drawn (or, self-contained, embedded);
+    ///     <c>file-access-denied</c> with <see cref="FlattenRequest.Strict"/> for a link the policy denied;
+    ///     <c>size-limit</c> when the copy would exceed <see cref="FlattenRequest.MaxOutputBytes"/>; and with the codes of
+    ///     <c>canvasnet render</c> (<c>scad-error</c>, <c>vega-lite-error</c>, <c>mermaid-error</c>, <c>plantuml-error</c>,
+    ///     <c>mathml-error</c>, <c>corrupt-input</c>, ...) naming both files when a linked file is found but broken.
     /// </exception>
     public static FlattenResult Execute(SourceInfo info, FlattenRequest request)
     {
@@ -282,13 +336,15 @@ public static partial class SvgFlattener
         ImageWriter.CheckTarget(request.Output, info.Path, request.NoClobber);
 
         // Read the drawing, draw it once to learn which links are shown and draw each picture to replace, and apply the
-        // --strict policy of render to what the resolver reported
+        // --strict policy of render to what the resolver reported (a self-contained copy embeds a WebP file itself, so
+        // the resolver's note that it cannot draw one does not apply)
         var document = ReadDocument(info.Path);
         var images = new SourceLoader.SvgImages(info.Path, new SourceOptions { Strict = request.Strict, FileAccess = request.FileAccess });
         var recorder = Detect(info, request, document, images);
+        var resolverNotes = ResolverNotes(images, request.SelfContained);
         if (request.Strict)
         {
-            images.ThrowForUnresolved();
+            SourceLoader.SvgImages.ThrowForUnresolved(resolverNotes, Path.GetFileName(Path.GetFullPath(info.Path)), nameHolder: false);
         }
 
         // Resolve the position bindings from the captured pictures (their sizes and the positions recorded when they were
@@ -303,7 +359,7 @@ public static partial class SvgFlattener
 
         // Find the link attributes in the text, and report the links only CanvasNet draws that were never drawn
         var links = SourceLoader.Read(info.Path, SourceKind.Svg, () => FindImageLinks(document.Bytes, document.Text));
-        var diagnostics = images.Notes();
+        var diagnostics = resolverNotes.ConvertAll(SourceLoader.SvgImages.ToImageDiagnostic);
         diagnostics.AddRange(NotDrawn(info.Path, links, recorder.Requested));
         diagnostics.AddRange(NotDrawnNested(info.Path, images.Resolver.Requested));
         diagnostics.AddRange(bindingNotes);
@@ -311,9 +367,26 @@ public static partial class SvgFlattener
         var resolved = bindings.Count(b => b.IsResolved);
         var unresolved = bindings.Count - resolved;
 
-        // Rewrite the link values and bake the bindings; nothing is written when nothing changed
-        var rewrite = Rewrite(document, links, recorder, info.Path, request, BindingSplices(sites, bindings));
-        if (rewrite.Replaced.Count == 0 && resolved == 0)
+        // A self-contained copy also embeds the local files the drawing links (the pictures replaced above stay PNG
+        // pictures); a file that cannot be embedded is a note, and an error under --strict after the checks above
+        IReadOnlyDictionary<string, EmbeddedLink>? embedded = null;
+        var linksLocalFile = false;
+        if (request.SelfContained)
+        {
+            var inliner = new Inliner(info, request, images, recorder.DataBytes);
+            embedded = inliner.EmbedTopLevel(links, recorder.Captures);
+            linksLocalFile = links.Exists(link => IsLocalLink(link.Href));
+            inliner.AddNotesTo(diagnostics);
+            if (request.Strict)
+            {
+                SourceLoader.SvgImages.ThrowForUnresolved(inliner.SourceNotes, Path.GetFileName(info.Path), nameHolder: true);
+            }
+        }
+
+        // Rewrite the link values and bake the bindings; nothing is written when nothing changed (a self-contained copy
+        // is written whenever the drawing links a local file)
+        var rewrite = Rewrite(document, links, recorder, embedded, info.Path, request, BindingSplices(sites, bindings));
+        if (rewrite.Replaced.Count == 0 && resolved == 0 && !linksLocalFile)
         {
             return new FlattenResult(info, null, 0, [], [], diagnostics, echo) { UnresolvedBindings = unresolved };
         }
@@ -324,7 +397,8 @@ public static partial class SvgFlattener
         return new FlattenResult(info, request.Output, content.LongLength, rewrite.Replaced, rewrite.Rebased, diagnostics, echo)
         {
             ResolvedBindings = resolved,
-            UnresolvedBindings = unresolved
+            UnresolvedBindings = unresolved,
+            Inlined = rewrite.Inlined
         };
     }
 
@@ -383,6 +457,21 @@ public static partial class SvgFlattener
             return File.ReadAllBytes(path);
         });
 
+        return ReadDocument(bytes, path);
+    }
+
+    /// <summary>
+    ///     Reads the bytes of a drawing as UTF-8 text, by the rules of <see cref="ReadDocument(string)"/>.
+    /// </summary>
+    /// <param name="bytes">The bytes of the drawing (a file already read, for example an SVG file a self-contained copy embeds).</param>
+    /// <param name="path">The path or name of the drawing, for messages.</param>
+    /// <returns>The bytes and the text.</returns>
+    /// <exception cref="ViewerException">
+    ///     Thrown with code <c>corrupt-input</c> when the bytes are not UTF-8 or contain a null character, and
+    ///     <c>unsupported-feature</c> when they declare another encoding and are not plain ASCII.
+    /// </exception>
+    private static SvgText ReadDocument(byte[] bytes, string path)
+    {
         // A byte order mark is kept for the copy but is not part of the text the reader reports positions in
         var hasBom = bytes.AsSpan().StartsWith(Utf8Bom);
         var offset = hasBom ? Utf8Bom.Length : 0;

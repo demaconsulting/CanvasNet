@@ -11,9 +11,10 @@ sections:
     requirements:
       - id: CanvasNetTool-Commands-FlattenCommand-Options
         title: >-
-          The flatten command shall take one SVG file and declare its options (output, scale, strict, file-access,
-          allow-root, and no-clobber) in one table that also drives the help, reusing the declarations of the render
-          command for strict, file-access, allow-root, and no-clobber, and shall be registered under the name flatten.
+          The flatten command shall take one SVG file and declare its options (output, scale, self-contained, strict,
+          file-access, allow-root, and no-clobber) in one table that also drives the help, reusing the declarations of
+          the render command for strict, file-access, allow-root, and no-clobber, and shall be registered under the name
+          flatten.
         justification: |
           Declaring the options once keeps the help from drifting from what the command accepts, and reusing the
           declarations of the render command gives the shared options the same grammar and meaning everywhere.
@@ -84,3 +85,18 @@ sections:
         tests:
           - FlattenCommand_Run_Bindings_AreCountedInJsonAndText
           - FlattenCommand_RenderText_ResolvedBindings_AreCounted
+
+      - id: CanvasNetTool-Commands-FlattenCommand-SelfContained
+        title: >-
+          With the self-contained option, the flatten command shall ask for a self-contained copy, add the array
+          inlined ({href, format, mediaType, elements, bytes} for each embedded file) after rebased in its JSON
+          document, name the embedded files in its text summary, and say that the drawing links no local file when it
+          has nothing to flatten; without the option its output shall be unchanged.
+        justification: |
+          A documentation build or a script needs a copy that carries its photos and nested drawings from the command
+          line, and must see what was embedded; scripts that do not use the option must keep reading the same output.
+        tests:
+          - FlattenCommand_Help_ShowsUsageAndOptions
+          - FlattenCommand_Run_SelfContained_EmbedsRasterAndReportsInlined
+          - FlattenCommand_Run_SelfContainedNoLocalLinks_PrintsNothingToFlatten
+          - FlattenCommand_Run_Json_HasDocumentedShapeAndKeyOrder

@@ -8,9 +8,9 @@ files, and pictures to a temporary directory (`TempDirectory`) and passes the co
 (`FilterPaths.Collapse`) and the file-access policy (`null` for the default mode, or a core `FileAccessPolicy`). Nothing
 is stubbed: the walks read the file system, and `FilterPaths` and `PictureAttributes` are the real units. The assertions
 read the label of each part (the text before its first line feed), the full bytes of a part where the format matters,
-the composite flag, and the code and exact message of each `ToolException`. The block check `FindBlockReference` is
-called with the text of a code block written in the test and needs no file; its result is compared as a whole
-`BlockReference`.
+the flag that the drawing links a local file, and the code and exact message of each `ToolException`. The block check
+`FindBlockReference` is called with the text of a code block written in the test and needs no file; its result is
+compared as a whole `BlockReference`.
 
 #### Test Environment
 
@@ -81,13 +81,18 @@ drawing that links the equation is composite and gives `page.svg` and `eq.mml`, 
 **DependencyHasher_ForSvg_Scanner_FindsOnlyRealImageLinks**: in a drawing with an XML declaration, a DOCTYPE whose
 internal subset holds an image, an image in a comment, in CDATA, and in a processing instruction, a `>` inside a quoted
 attribute, an `l:href` bound to the XLink namespace, an `x:href` bound to another namespace, an entity-encoded href with
-surrounding spaces, and a missing diagram with a fragment, only the real links count: the result is composite and the
-labels are `drawing.svg`, `missing gone.mmd`, `a&b.png`, `flow.mmd`, `flow2.mmd` (the missing part first, then the
+surrounding spaces, and a missing diagram with a fragment, only the real links count: the drawing links a local file and
+the labels are `drawing.svg`, `missing gone.mmd`, `a&b.png`, `flow.mmd`, `flow2.mmd` (the missing part first, then the
 existing files sorted, with no decoy as a missing entry).
 
-**DependencyHasher_ForSvg_NestedDrawings_CompositeOnlyThroughADiagram**: a drawing that links only a PNG picture is not
-composite; a drawing that links an inner drawing that links a Mermaid diagram is composite, with the labels `outer.svg`,
-`inner.svg`, `flow.mmd`.
+**DependencyHasher_ForSvg_LocalLinks_DecideTheCopy**: a drawing that links only a PNG picture links a local file, with
+the labels `raster.svg`, `a.png`; a drawing whose links are a data URI, a `#` link, and an `https:` link does not, with
+only its own label; a drawing that links an inner drawing that links a Mermaid diagram and the PNG links a local file,
+with the labels `outer.svg`, `inner.svg`, `a.png`, `flow.mmd`.
+
+**DependencyHasher_ForSvg_MissingRaster_IsAMissingPart**: a drawing that links the missing `photos/gone.png` links a
+local file and has the part `missing photos/gone.png`; once the file is created the part is `photos/gone.png`, so the
+key changes and the copy is drawn again.
 
 **DependencyHasher_ForPicture_Roots_SkipFilesOutside**: a model in `docs` that includes `../outside/b.scad` gives only
 `a.scad` under the policy `roots` of `docs`, and `a.scad`, `../outside/b.scad` without a policy.
@@ -99,19 +104,20 @@ not read), and `a.scad`, `lib/b.scad`, `c.scad` without a policy. The test is sk
 created.
 
 **DependencyHasher_ForSvg_NoSymlinksLinkedFile_IsNotHashed**: a drawing in `docs` that links `flow.mmd` and
-`alias/inner.mmd`, where `docs/alias` is a directory link to `docs/real`, is composite and gives `d.svg`,
+`alias/inner.mmd`, where `docs/alias` is a directory link to `docs/real`, links a local file and gives `d.svg`,
 `missing alias/inner.mmd`, `flow.mmd` under `no-symlinks` and under `roots,no-symlinks` (the linked diagram is not
 read), and `d.svg`, `alias/inner.mmd`, `flow.mmd` under `roots` alone (the link stays inside the folder). The test is
 skipped when no directory link can be created.
 
-**DependencyHasher_ForSvg_DeniedNestedDrawing_MakesTheDrawingComposite**: a drawing in `docs` that links a plain
-drawing outside `docs` is composite under the policy `roots` of `docs`, with only its own part (the nested drawing is
-not read), and plain without a policy, with the nested drawing and its picture hashed; a drawing in `docs` that links a
-nested drawing that does not exist stays plain under `roots`, as before.
+**DependencyHasher_ForSvg_DeniedOrMissingNestedDrawing_LinksLocalFile**: a drawing in `docs` that links a plain
+drawing outside `docs` links a local file under the policy `roots` of `docs`, with only its own part (the nested drawing
+is not read), and without a policy too, with the nested drawing and its picture hashed; a drawing in `docs` that links a
+nested drawing that does not exist links a local file under `roots`, with the part `missing inner.svg`.
 
-**DependencyHasher_ForSvg_NoSymlinksLinkedNestedDrawing_MakesTheDrawingComposite**: a drawing that links a plain
-drawing through a directory link inside its folder is composite under `no-symlinks`, with only its own part, and plain
-without a policy. The test is skipped when no directory link can be created.
+**DependencyHasher_ForSvg_NoSymlinksLinkedNestedDrawing_LinksLocalFile**: a drawing that links a plain drawing through
+a directory link inside its folder links a local file under `no-symlinks`, with only its own part, and without a policy
+too, with the labels `outer.svg`, `alias/inner.svg`, `alias/a.png`. The test is skipped when no directory link can be
+created.
 
 **DependencyHasher_ForPicture_RestrictiveMode_HashesAllowedFilesIdentically**: under `roots,no-symlinks` of `docs`, a
 model with an include and a chart with a data file and a nested diagram with a picture give the same parts, byte for

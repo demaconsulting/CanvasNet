@@ -37,13 +37,14 @@
     openscad code blocks marked .draw (a plain openscad block stays code, and a block that names a local file stops the
     build, since a block has no folder), a diagram
     type the tool does not draw is left as written (shown as code) with a warning, and the defaults-file filters run
-    before a later command-line filter, which sees only the blocks left as written. An SVG picture that links no file only the tool draws is left
-    unchanged (the tool decides); one that links a diagram (directly or through a nested SVG file) points at a flattened copy whose
-    diagram is a PNG picture, cached like the other pictures (the same drawing in another folder gets its own copy),
+    before a later command-line filter, which sees only the blocks left as written. An SVG picture that links no local file is left
+    unchanged; one that links a local file (a diagram, a photo, or a nested SVG file) points at a self-contained copy whose
+    diagram is a PNG picture and whose photos are embedded as data: URIs, so no relative link is left (the reported case: a
+    drawing with text that links only a PNG), cached like the other pictures (the same drawing in another folder gets its own copy),
     and WeasyPrint ("dotnet weasyprint") is run over both to check that the flattened diagram reaches the PDF. The scan
     of an SVG drawing ignores image tags in comments, CDATA sections and processing instructions, reads past a ">" in a
     quoted attribute, takes a prefixed href only in the XLink namespace (under any prefix bound to it), and reports a link to a missing diagram (directly or in a nested SVG file), whose
-    warning is shown on every build until creating the file flattens the drawing.
+    warning is shown on every build until creating the file flattens the drawing again.
 
     The tool is the one the filter would use: "dotnet canvasnet" from the tool manifest (copied into the
     temporary folder, so the tool must be restored or installed first, as the build-docs CI job does), or the
@@ -790,14 +791,19 @@ include <lib.scad>
         ([regex]::Matches($orderHtml, 'generated/canvasnet/mermaid-')).Count -eq 2) `
         'defaults-file filters run before a command-line filter, which sees only the unsupported blocks' "$orderLog`n$orderHtml"
 
-    # --- SVG pictures: plain ones are left alone, composite ones are flattened ------------------------------
+    # --- SVG pictures: ones without local links are left alone, the others get a self-contained copy ------
     $svgDir = Join-Path $guide 'svg'
     New-Item -ItemType Directory -Force -Path $svgDir | Out-Null
     Copy-Item (Join-Path $guide 'x.png') (Join-Path $svgDir 'logo.png')
     Set-Content (Join-Path $svgDir 'flow.mmd') -Value "flowchart LR`n    A[Start] --> B[Done]`n    style A fill:#000000,color:#ffffff`n    style B fill:#000000,color:#ffffff"
     Set-Content (Join-Path $svgDir 'plain.svg') -Value (
         '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#cccccc"/>' +
-        '<image href="logo.png" width="50" height="50"/></svg>')
+        '<image href="https://example.com/logo.png" width="50" height="50"/><image href="#none" width="5" height="5"/></svg>')
+    # The reported case: a drawing with text whose only links are photos by relative paths. Pandoc embeds it as a data:
+    # URI, in which the relative links find nothing, so it must be shown through a self-contained copy
+    Set-Content (Join-Path $svgDir 'photo.svg') -Value (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><text x="10" y="20">Board</text>' +
+        '<image href="logo.png" y="30" width="60" height="60"/></svg>')
     $composite = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="400" height="200" viewBox="0 0 400 200">' +
         "`n  <!-- a frame drawn as vectors -->`n" +
         '  <rect x="2" y="2" width="396" height="196" fill="none" stroke="#000000" stroke-width="4"/>' + "`n" +
@@ -820,7 +826,16 @@ include <lib.scad>
 
     $plainSvg = Invoke-Filter 'svg-plain' '![p](svg/plain.svg){width=50%}'
     Write-Result ($plainSvg.ExitCode -eq 0 -and $plainSvg.Html -match 'src="svg/plain\.svg"' -and @(Get-Copies).Count -eq 0) `
-        'a plain SVG picture is left unchanged (the tool decides)' "$($plainSvg.Log)`n$($plainSvg.Html)"
+        'an SVG picture without local links is left unchanged' "$($plainSvg.Log)`n$($plainSvg.Html)"
+
+    $photo = Invoke-Filter 'svg-photo' '![p](svg/photo.svg){width=50%}'
+    $photoSrc = [regex]::Match($photo.Html, 'src="(\.\./\.\./generated/canvasnet/photo-[0-9a-f]+\.svg)"').Groups[1].Value
+    $photoCopy = if ($photoSrc) { Get-Content -LiteralPath (Join-Path (Split-Path $photo.HtmlPath) $photoSrc) -Raw } else { '' }
+    Write-Result ($photo.ExitCode -eq 0 -and $photoCopy -match 'href="data:image/png;base64,' -and $photoCopy -notmatch 'logo\.png' -and
+        $photoCopy -match '<text x="10" y="20">Board</text>') `
+        'an SVG picture that links only a local PNG points at a self-contained copy that embeds the PNG' "$($photo.Log)`n$($photo.Html)"
+    $photoLinks = [regex]::Matches($photoCopy, 'href="([^"]*)"') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $_ -notmatch '^data:' }
+    Write-Result (@($photoLinks).Count -eq 0) 'the self-contained copy has no relative link left' ($photoLinks -join ', ')
 
     $compDoc = '![c](svg/comp.svg){width=80%}'
     $comp = Invoke-Filter 'svg-comp' $compDoc
@@ -831,9 +846,8 @@ include <lib.scad>
     Write-Result ($copy -match 'href="data:image/png;base64,' -and $copy -notmatch 'href="flow\.mmd"' -and
         $copy -match '<!-- a frame drawn as vectors -->' -and $copy -match '<text x="10" y="190"') `
         'the copy has the diagram as a PNG and keeps everything else' $copy
-    $logoLink = [regex]::Match($copy, 'xlink:href="([^"]+logo\.png)"').Groups[1].Value
-    Write-Result ($logoLink -and (Test-Path -LiteralPath (Join-Path (Split-Path $copyPath) $logoLink))) `
-        'the raster link of the copy is rebased so it finds its file from the cache folder' $logoLink
+    Write-Result ($copy -notmatch 'logo\.png' -and ([regex]::Matches($copy, 'href="data:image/png;base64,')).Count -eq 2) `
+        'the raster of the copy is embedded as a data: URI, so the copy needs no other file' $copy
 
     $svgStamp = (Get-Copies | Sort-Object Name | ForEach-Object { "$($_.Name):$($_.LastWriteTimeUtc.Ticks)" }) -join '|'
     $compAgain = Invoke-Filter 'svg-comp' $compDoc
@@ -848,7 +862,7 @@ include <lib.scad>
     Write-Result ($changed.ExitCode -eq 0 -and @(Get-Copies).Count -eq $copies + 2) `
         'a changed linked diagram flattens the drawing again' $changed.Log
 
-    # The same drawing in another folder gets its own copy: the links the tool rebases lead to that folder
+    # The same drawing in another folder gets its own copy, which embeds the files of that folder
     $movedDir = Join-Path $guide 'svg-moved'
     New-Item -ItemType Directory -Force -Path $movedDir | Out-Null
     foreach ($file in 'comp.svg', 'flow.mmd', 'logo.png') {
@@ -858,17 +872,16 @@ include <lib.scad>
     $movedSrc = [regex]::Match($moved.Html, 'src="(\.\./\.\./generated/canvasnet/comp-[0-9a-f]+\.svg)"').Groups[1].Value
     $movedPath = if ($movedSrc) { Join-Path (Split-Path $moved.HtmlPath) $movedSrc } else { '' }
     $movedCopy = if ($movedPath -and (Test-Path -LiteralPath $movedPath)) { Get-Content -LiteralPath $movedPath -Raw } else { '' }
-    $movedLogo = [regex]::Match($movedCopy, 'xlink:href="([^"]+logo\.png)"').Groups[1].Value
-    Write-Result ($moved.ExitCode -eq 0 -and @(Get-Copies).Count -eq $copies + 3 -and $movedLogo -match 'svg-moved/logo\.png$' -and
-        (Test-Path -LiteralPath (Join-Path (Split-Path $movedPath) $movedLogo))) `
-        'the same drawing in another folder gets its own copy, whose links find the files of that folder' "$($moved.Log)`n$movedLogo"
+    Write-Result ($moved.ExitCode -eq 0 -and @(Get-Copies).Count -eq $copies + 3 -and $movedCopy -notmatch 'logo\.png' -and
+        ([regex]::Matches($movedCopy, 'href="data:image/png;base64,')).Count -eq 2) `
+        'the same drawing in another folder gets its own copy, which embeds the files of that folder' "$($moved.Log)`n$movedCopy"
     $nested = Invoke-Filter 'svg-nested' '![o](svg/outer.svg)'
     Write-Result ($nested.ExitCode -eq 0 -and $nested.Html -match 'generated/canvasnet/outer-[0-9a-f]+\.svg') `
         'an SVG picture that links a composite SVG file is flattened' "$($nested.Log)`n$($nested.Html)"
     $hidden = Invoke-Filter 'svg-hidden' '![h](svg/hidden.svg)'
-    Write-Result ($hidden.ExitCode -eq 0 -and $hidden.Html -match 'src="svg/hidden\.svg"' -and
-        $hidden.Log -match 'is not shown by the drawing' -and @(Get-ChildItem -LiteralPath $cache -Filter '*.plain').Count -eq 1) `
-        'a drawing whose diagram is never shown is left alone with a warning and a marker' "$($hidden.Log)`n$($hidden.Html)"
+    Write-Result ($hidden.ExitCode -eq 0 -and $hidden.Html -match 'generated/canvasnet/hidden-[0-9a-f]+\.svg' -and
+        $hidden.Log -match 'is not shown by the drawing' -and @(Get-ChildItem -LiteralPath $cache -Filter '*.plain').Count -eq 0) `
+        'a drawing whose diagram is never shown gets a self-contained copy with a warning (it links a local file)' "$($hidden.Log)`n$($hidden.Html)"
 
     # The pre-scan reads the markup as the tool does: a ">" in a quoted attribute does not end the tag
     Set-Content (Join-Path $svgDir 'quoted.svg') -Value (
@@ -878,8 +891,9 @@ include <lib.scad>
     Write-Result ($quoted.ExitCode -eq 0 -and $quoted.Html -match 'generated/canvasnet/quoted-[0-9a-f]+\.svg') `
         'a link after a quoted ">" in an image tag is found and flattened' "$($quoted.Log)`n$($quoted.Html)"
 
-    # A link to a diagram that does not exist (directly, or in a nested SVG file) starts the tool, which reports it; the
-    # warning is shown again from the marker, and creating the file flattens the drawing
+    # A link to a diagram that does not exist (directly, or in a nested SVG file) starts the tool, which reports it and
+    # writes the self-contained copy (the drawing links a local file); a second build reuses the copy and shows the warning
+    # again from the warnings kept with it, and creating the file flattens the drawing again
     Set-Content (Join-Path $svgDir 'gone.svg') -Value (
         '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><image href="gone.mmd" width="100" height="50"/></svg>')
     Set-Content (Join-Path $svgDir 'gone-outer.svg') -Value (
@@ -887,25 +901,29 @@ include <lib.scad>
     Set-Content (Join-Path $svgDir 'gone-inner.svg') -Value (
         '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><image href="gone-too.mmd" width="100" height="50"/></svg>')
     $gone = Invoke-Filter 'svg-gone' '![g](svg/gone.svg)'
-    Write-Result ($gone.ExitCode -eq 0 -and $gone.Html -match 'src="svg/gone\.svg"' -and $gone.Log -match 'canvasnet\.lua: svg/gone\.svg: .*gone\.mmd') `
+    $goneSrc = [regex]::Match($gone.Html, 'generated/canvasnet/gone-[0-9a-f]+\.svg').Value
+    Write-Result ($gone.ExitCode -eq 0 -and $goneSrc -and $gone.Log -match 'canvasnet\.lua: svg/gone\.svg: .*gone\.mmd') `
         'a link to a missing diagram starts the tool, which reports it as a warning' "$($gone.Log)`n$($gone.Html)"
     $goneAgain = Invoke-Filter 'svg-gone' '![g](svg/gone.svg)'
+    Write-Result ($goneAgain.ExitCode -eq 0 -and $goneAgain.Html -match [regex]::Escape($goneSrc)) `
+        'a second build reuses the copy of a drawing with a missing diagram' "$($goneAgain.Log)`n$($goneAgain.Html)"
     Write-Result ($goneAgain.ExitCode -eq 0 -and $goneAgain.Log -match 'canvasnet\.lua: svg/gone\.svg: .*gone\.mmd') `
-        'the warning about a missing diagram is shown again from the marker' $goneAgain.Log
+        'the warning about a missing diagram is shown again from the warnings kept with the copy' $goneAgain.Log
     $goneNested = Invoke-Filter 'svg-gone-nested' '![g](svg/gone-outer.svg)'
     Write-Result ($goneNested.ExitCode -eq 0 -and $goneNested.Log -match 'gone-too\.mmd') `
         'a missing diagram linked by a nested SVG file is reported' "$($goneNested.Log)`n$($goneNested.Html)"
     Copy-Item (Join-Path $svgDir 'flow.mmd') (Join-Path $svgDir 'gone.mmd')
     $goneMade = Invoke-Filter 'svg-gone' '![g](svg/gone.svg)'
-    Write-Result ($goneMade.ExitCode -eq 0 -and $goneMade.Html -match 'generated/canvasnet/gone-[0-9a-f]+\.svg') `
-        'creating the missing diagram flattens the drawing (the cache noted it as missing)' "$($goneMade.Log)`n$($goneMade.Html)"
+    Write-Result ($goneMade.ExitCode -eq 0 -and $goneMade.Html -match 'generated/canvasnet/gone-[0-9a-f]+\.svg' -and
+        $goneMade.Html -notmatch [regex]::Escape($goneSrc)) `
+        'creating the missing diagram flattens the drawing again (the cache noted it as missing)' "$($goneMade.Log)`n$($goneMade.Html)"
 
-    # Image tags in a comment or a CDATA section are not markup: this drawing is plain (checked below)
+    # Image tags in a comment or a CDATA section are not markup: this drawing links no local file (checked below)
     Set-Content (Join-Path $svgDir 'commented.svg') -Value (
         '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">' +
         '<!-- <image href="flow.mmd" width="50" height="50"/> -->' +
         '<style><![CDATA[ /* <image href="flow.mmd"/> */ rect { fill: #cccccc; } ]]></style>' +
-        '<?note <image href="flow.mmd"/> ?><rect width="200" height="100"/><image href="logo.png" width="50" height="50"/></svg>')
+        '<?note <image href="flow.mmd"/> ?><rect width="200" height="100"/></svg>')
     # A prefixed href outside the XLink namespace is not a link (checked below), but any prefix bound to
     # the XLink namespace is
     Set-Content (Join-Path $svgDir 'foreign-href.svg') -Value (
@@ -927,7 +945,7 @@ include <lib.scad>
     Write-Result ($otherPrefix.ExitCode -eq 0 -and $otherPrefix.Html -match 'generated/canvasnet/other-prefix-[0-9a-f]+\.svg') `
         'an href under another prefix bound to the XLink namespace is found and flattened' "$($otherPrefix.Log)`n$($otherPrefix.Html)"
 
-    # The tool decides that these drawings are plain, so they are left unchanged and no copy is made
+    # These drawings link no local file, so they are left unchanged and no copy is made
     $commented = Invoke-Filter 'svg-commented' '![c](svg/commented.svg)'
     Write-Result ($commented.ExitCode -eq 0 -and $commented.Html -match 'src="svg/commented\.svg"' -and
         @(Get-ChildItem -LiteralPath $cache -Filter 'commented-*.svg').Count -eq 0) `
@@ -961,6 +979,40 @@ include <lib.scad>
     }
     Write-Result ($null -ne $means.flat -and $null -ne $means.control -and $means.flat -lt $means.control - 1 -and $means.control -lt 255) `
         'WeasyPrint draws the flattened diagram in the PDF, and the frame of the original' "flat $($means.flat), control $($means.control)"
+
+    # The reported case end to end: Pandoc embeds the drawing that links a photo (--embed-resources), and WeasyPrint draws
+    # the HTML. Through the self-contained copy the photo reaches the PDF, with no relative link that WeasyPrint cannot
+    # resolve; the page is darker than the one of a control built without the filter, whose embedded drawing links the
+    # photo by a relative path that WeasyPrint reports as "Not an absolute URI" (the reported bug).
+    Set-Content -LiteralPath (Join-Path $guide 'svg-photo-embedded.md') -Value '![p](svg/photo.svg){width=50%}' -Encoding utf8
+    $embedded = @{}
+    Push-Location $tree
+    try {
+        foreach ($run in @{ flat = @('--lua-filter', 'docs/filters/canvasnet.lua'); control = @() }.GetEnumerator()) {
+            # The HTML is written to the working directory, so the relative src the filter gives is also where Pandoc
+            # finds the copy to embed
+            $html = "svg-photo-embedded-$($run.Key).html"
+            $pdf = Join-Path $root "photo-$($run.Key).pdf"
+            $png = Join-Path $root "photo-$($run.Key).png"
+            $pandocLog = & dotnet pandoc --from markdown --to html5 --standalone --embed-resources --metadata title=photo `
+                --resource-path docs/guide @($run.Value) --output $html docs/guide/svg-photo-embedded.md 2>&1 | Out-String
+            $weasyLog = & dotnet weasyprint $html $pdf 2>&1 | Out-String
+            & $toolParts[0] @($toolParts | Select-Object -Skip 1) render $pdf --dpi 48 -o $png 2>&1 | Out-Null
+            $colors = & $toolParts[0] @($toolParts | Select-Object -Skip 1) inspect colors $png --json 2>$null | Out-String
+            $embedded[$run.Key] = [pscustomobject]@{
+                Log  = "$pandocLog`n$weasyLog"
+                Mean = $(if ($colors) { ($colors | ConvertFrom-Json).luma.mean } else { $null })
+            }
+        }
+    }
+    finally {
+        Pop-Location
+    }
+    $embeddedProblems = { param($log) ($log -split "`n" | Where-Object { $_ -match 'Not an absolute URI|Could not fetch|ERROR' }) -join "`n" }
+    Write-Result ($null -ne $embedded.flat.Mean -and $null -ne $embedded.control.Mean -and $embedded.flat.Mean -lt $embedded.control.Mean -and
+        $embedded.control.Log -match 'Not an absolute URI' -and -not (& $embeddedProblems $embedded.flat.Log)) `
+        'with --embed-resources, WeasyPrint draws the photo of the self-contained copy, which the original drawing loses' `
+        "flat $($embedded.flat.Mean), control $($embedded.control.Mean)`nflat: $(& $embeddedProblems $embedded.flat.Log)`ncontrol: $(& $embeddedProblems $embedded.control.Log)"
 
     # --- Only what the tool draws starts it ---------------------------------------------------------------
     # The shim starts the tool only for a code block with one of the classes the tool draws (mermaid, plantuml, mathml,
@@ -1249,14 +1301,14 @@ flowchart TD
     }
 
     # A drawing whose only link is a nested drawing outside the roots is not left to Pandoc: the flatten reports the
-    # denied drawing and the build stops, while by default the drawing links nothing the tool draws and is left alone
+    # denied drawing and the build stops, while by default the nested drawing is embedded in a self-contained copy
     Set-Content (Join-Path $guide 'outer-inner.svg') -Value (
         '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="red"/></svg>')
     Set-Content (Join-Path $sub 'n.svg') -Value (
         '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><image href="../outer-inner.svg" width="20" height="20"/></svg>')
     $nestOpen = Invoke-Filter 'esc-nested-svg' '![n](esc/n.svg)'
-    Write-Result ($nestOpen.ExitCode -eq 0 -and $nestOpen.Html -match 'src="esc/n\.svg"') `
-        'a drawing that links only a plain nested drawing is left to Pandoc by default' $nestOpen.Log
+    Write-Result ($nestOpen.ExitCode -eq 0 -and $nestOpen.Html -match 'generated/canvasnet/n-[0-9a-f]+\.svg') `
+        'a drawing that links only a plain nested drawing points at a self-contained copy by default' "$($nestOpen.Log)`n$($nestOpen.Html)"
     $nestDenied = Invoke-FilterWith @{ CANVASNET_FILE_ACCESS = 'roots'; CANVASNET_ROOTS = $sub } 'esc-nested-svg-roots' '![n](esc/n.svg)'
     Write-Result ($nestDenied.ExitCode -ne 0 -and $nestDenied.Log -match 'denied') `
         'CANVASNET_FILE_ACCESS=roots stops the build on a nested drawing outside the roots' $nestDenied.Log

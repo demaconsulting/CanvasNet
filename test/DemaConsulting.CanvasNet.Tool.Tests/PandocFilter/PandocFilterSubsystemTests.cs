@@ -55,6 +55,80 @@ public class PandocFilterSubsystemTests
     }
 
     /// <summary>
+    ///     Writes a PNG photo of one color into the guide folder of a tree.
+    /// </summary>
+    /// <param name="tree">The tree.</param>
+    /// <param name="name">The relative name of the photo.</param>
+    /// <param name="color">The color.</param>
+    private static void WritePhoto(FilterTree tree, string name, Rgba32 color)
+    {
+        var path = Path.Join(tree.Guide, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var surface = new Surface(6, 4);
+        surface.Clear(color);
+        PngCodec.Save(surface, path);
+    }
+
+    /// <summary>
+    ///     Test the reported case: a drawing with text and photos linked by relative paths (which Pandoc would embed as a
+    ///     <c>data:</c> URI, where the relative links find nothing) points at a copy that embeds the photos, with no
+    ///     relative link left.
+    /// </summary>
+    [Fact]
+    public void PandocFilter_Run_SvgLinkingLocalPhotos_CopyHasNoRelativeLinks()
+    {
+        // Arrange: a board with a title and two photos in a subfolder
+        using var tree = new FilterTree();
+        WritePhoto(tree, "photos/front.png", new Rgba32(200, 0, 0, 255));
+        WritePhoto(tree, "photos/back.png", new Rgba32(0, 0, 200, 255));
+        tree.Write(
+            "board.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='60'><text x='4' y='12'>Board</text>"
+            + "<image href='photos/front.png' y='20' width='48' height='32'/><image href='photos/back.png' x='60' y='20' width='48' height='32'/></svg>");
+        var document = PandocDoc.Document(PandocDoc.Para(PandocDoc.Image("board.svg")));
+
+        // Act
+        var output = tree.Run(new ToolPictureDrawer(), document);
+
+        // Assert: the picture points at the copy, which embeds both photos as they are and links no other file
+        var src = Assert.Single(PandocDoc.ImageSources(output));
+        Assert.Matches("^../docs/generated/canvasnet/board-[0-9a-f]{40}\\.svg$", src);
+        var copy = File.ReadAllText(Path.Join(tree.Cache, Path.GetFileName(src)));
+        Assert.Contains("<text x='4' y='12'>Board</text>", copy, StringComparison.Ordinal);
+        Assert.Contains("href='data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(Path.Join(tree.Guide, "photos", "front.png"))) + "'", copy, StringComparison.Ordinal);
+        Assert.Contains("href='data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(Path.Join(tree.Guide, "photos", "back.png"))) + "'", copy, StringComparison.Ordinal);
+        Assert.DoesNotMatch("href=['\"](?!data:)", copy);
+        Assert.Empty(PandocDoc.Warnings(output));
+    }
+
+    /// <summary>
+    ///     Test that changing a photo a drawing links draws a new self-contained copy that embeds the new photo.
+    /// </summary>
+    [Fact]
+    public void PandocFilter_Run_SvgLinkedPngChanged_DrawsANewCopy()
+    {
+        // Arrange
+        using var tree = new FilterTree();
+        WritePhoto(tree, "photo.png", new Rgba32(200, 0, 0, 255));
+        tree.Write("board.svg", "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'><image href='photo.png' width='10' height='10'/></svg>");
+        var document = PandocDoc.Document(PandocDoc.Para(PandocDoc.Image("board.svg")));
+        var drawer = new CountingDrawer();
+
+        // Act: draw, change the photo, and draw again
+        var first = tree.Run(drawer, document);
+        WritePhoto(tree, "photo.png", new Rgba32(0, 200, 0, 255));
+        var second = tree.Run(drawer, document);
+
+        // Assert: two flattens, two copies, and the second embeds the new photo
+        Assert.Equal(2, drawer.Count);
+        var before = Assert.Single(PandocDoc.ImageSources(first));
+        var after = Assert.Single(PandocDoc.ImageSources(second));
+        Assert.NotEqual(before, after);
+        var photo = Convert.ToBase64String(File.ReadAllBytes(Path.Join(tree.Guide, "photo.png")));
+        Assert.Contains(photo, File.ReadAllText(Path.Join(tree.Cache, Path.GetFileName(after))), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that a second run over an unchanged document draws nothing and gives the same document, and that a changed
     ///     file the picture reads draws it again.
     /// </summary>

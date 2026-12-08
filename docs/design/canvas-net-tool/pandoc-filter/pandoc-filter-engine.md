@@ -121,10 +121,17 @@ gets the width only). The element is replaced with an `Image` described by the L
   draw reports the failure with the tool's message.
 
 **PlanSvg**: a drawing `FilterPaths.LocateSource` cannot find is left to Pandoc (no error); a drawing that links no
-file only the tool draws (`DependencyHasher.ForSvg` returns not composite) is left alone. Otherwise the options come
-from `PictureAttributes.BuildSvg`, and the key also includes the drawing's folder relative to the cache folder. An
+local file (`DependencyHasher.ForSvg` returns `LinksLocalFile` false: only `data:` URIs, same-document `#` links, or
+remote links) is left alone. Otherwise the options come from `PictureAttributes.BuildSvg` followed by
+`FlattenCommand.SelfContainedOption` (`--self-contained`), which go both into the key and into the job: Pandoc embeds an
+SVG picture as a `data:` URI, in which a relative link finds nothing, so every copy embeds the photos and SVG files the
+drawing links, and no copy made without the option is ever reused (the option changed every SVG key once). The key also
+includes the drawing's folder relative to the cache folder, and the parts of `ForSvg` cover every linked file, photos
+and missing files included, so a changed photo flattens the drawing again. An
 existing `<key>.plain` marker gives one warning `<src>: <line>` per non-empty line; otherwise the copy
-`<stem>-<key>.svg` in the cache is used; otherwise the drawing is attached to a job.
+`<stem>-<key>.svg` in the cache is used, and its `<key>.warnings` file (`PictureCache.WarningsFile`), when there is one,
+gives one warning `<src>: <line>` per non-empty line, so a broken link in the drawing (a missing photo, say) is reported
+on every build, as the marker reports it; otherwise the drawing is attached to a job.
 
 **Attach**: a picture whose key already has a job follows it (the picture is drawn once); otherwise it creates and
 leads a new job.
@@ -135,11 +142,14 @@ the jobs start in order of position. A job whose position is above the lowest fa
 below it always runs. Every exception of a job, a defect too, is recorded with its position, and the lowest known
 position is lowered with a compare-and-exchange loop. A job writes nothing into the cache under its own name: it sets
 `Outcome` and `Pending` (a `PendingWrite`: the partial file to rename with the message of a failed rename, or the text
-of a marker), so which jobs happened to run before a failure was known cannot change the cache.
+of a marker, and the warnings of a copy), so which jobs happened to run before a failure was known cannot change the
+cache.
 
-**CommitInOrder(jobs, failures)**: in order of position, every job below the first failure renames its partial file
-into the cache (`PictureCache.Commit`) or writes its marker (`PictureCache.WriteTextAtomically`); a commit that fails
-is added to the failures and becomes the first. The partial file of every job at or after the first failure is
+**CommitInOrder(jobs, failures)**: in order of position, every job below the first failure writes the warnings of its
+copy (`PictureCache.WriteTextAtomically` to `<key>.warnings`, before the copy, so a copy in the cache always has its
+warnings), renames its partial file into the cache (`PictureCache.Commit`), or writes its marker
+(`PictureCache.WriteTextAtomically`); a commit that fails is added to the failures, deletes the job's partial file, and
+becomes the first. The partial file of every job at or after the first failure is
 deleted. The jobs committed are exactly those a run of one job commits, so the cache files after a failed run are the
 same for one job or many.
 
@@ -152,8 +162,11 @@ line becomes the warning `<name>: <text>`, and the partial file is left to commi
 
 **Flatten(job)**: calls `IPictureDrawer.Flatten` likewise (partial `.svg`). After the denial check, each diagnostic
 message is made one line (`OneLine`: every run of carriage returns and line feeds becomes one space). When the tool did
-not flatten, the partial file is deleted, the messages are left to write to the `.plain` marker, one per line, and
-the drawing is left as written; otherwise the partial file is left to commit to the copy.
+not flatten, the partial file is deleted, the messages are left to write to the `.plain` marker, one per line, and the
+drawing is left as written; otherwise the partial file is left to commit to the copy, with its non-empty messages, one
+per line, left to write to the `<key>.warnings` file (none is written when there are none). Since a self-contained
+flatten writes a copy whenever the drawing links a local file, the `.plain` marker is a fallback for the rare case in
+which the filter's scanner and the tool disagree on whether the drawing links one.
 
 **Apply(item, warnings)**: adds the picture's warnings (`CollectWarnings`: the planning warnings, then the job's
 warnings for the leader or `FollowerWarnings` for a follower). When a file was found or drawn, an image gets its `src`
@@ -205,8 +218,8 @@ unchanged and nothing is returned.
 - **FilterSettings** - resource directories, tool identity, file access, cache folder, and the picture `src`.
 - **FilterPaths** - locating sources, file existence, folders, and relative paths.
 - **PictureAttributes** - picture kinds, options and kept attributes, captions, and block names.
-- **DependencyHasher** - the hashes of the files a picture depends on, whether a drawing is composite, and the local
-  file a Vega-Lite or OpenSCAD code block names.
+- **DependencyHasher** - the hashes of the files a picture depends on, whether a drawing links a local file, and the
+  local file a Vega-Lite or OpenSCAD code block names.
 - **PictureCache** - keys, file and marker names, atomic writes, commits, and deletes.
 - **RenderCommand** and **FlattenCommand** - called in-process by `ToolPictureDrawer`.
 - **SourceLoader** (Viewer library) - `Probe`, which measures the natural size and baseline of an equation without

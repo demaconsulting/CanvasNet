@@ -1050,6 +1050,26 @@ catch (ViewerException ex)
 }
 ```
 
+A copy that needs no other file - for a drawing that is itself embedded as a `data:` URI, as Pandoc embeds an SVG
+picture, where a relative link finds nothing - is asked for with `FlattenRequest.SelfContained`: the local files the
+drawing links are embedded too (a PNG, JPEG, GIF, or WebP file as it is, a BMP, TIFF, or JPEG 2000 file as a PNG of its
+own size, an SVG file as a `data:image/svg+xml` copy that embeds its own links; the fragment and query of a link are
+not kept), `FlattenResult.Inlined` lists them, and nothing is written only when the drawing links no local file. A file
+that cannot be embedded keeps its link with the note of `render` (an error with `Strict`):
+
+<!-- compile -->
+
+```csharp
+using DemaConsulting.CanvasNet.Viewer.Imaging;
+
+var info = SourceLoader.Probe("board.svg");
+var result = SvgFlattener.Execute(info, new FlattenRequest("board-standalone.svg") { SelfContained = true });
+foreach (var file in result.Inlined)
+{
+    Console.WriteLine($"{file.Href}: {file.Format} as {file.MediaType}, {file.Bytes} bytes");
+}
+```
+
 **Inputs with a fragment - `part.scad#def.width=20`, `report.pdf#page=3`.** The command line accepts the syntax of a
 link of an SVG image after the file name, and so does the library: `InputReference.Parse(text)` splits the text (a `#`
 starts a fragment only when no file has the name as written; the longest existing file before a `#` is the path), and

@@ -66,8 +66,78 @@ public class FlattenCommandTests
         Assert.False(string.IsNullOrWhiteSpace(command.Summary));
         Assert.StartsWith("canvasnet flatten <input.svg> -o <output.svg>", command.Usage, StringComparison.Ordinal);
         Assert.Contains("Examples:", command.Usage, StringComparison.Ordinal);
-        Assert.Equal(["--output", "--scale", "--strict", "--file-access", "--allow-root", "--no-clobber"], command.Options.Select(o => o.Name));
+        Assert.Contains("[--self-contained]", command.Usage, StringComparison.Ordinal);
+        Assert.Contains("canvasnet flatten board.svg -o board-standalone.svg --self-contained", command.Usage, StringComparison.Ordinal);
+        Assert.Equal(["--output", "--scale", "--self-contained", "--strict", "--file-access", "--allow-root", "--no-clobber"], command.Options.Select(o => o.Name));
         Assert.Equal(["-o"], command.Options.Single(o => o.Name == "--output").Aliases);
+        Assert.False(command.Options.Single(o => o.Name == "--self-contained").TakesValue);
+    }
+
+    /// <summary>
+    ///     Test that <c>--self-contained</c> embeds a linked raster as it is, and that the JSON document lists it in
+    ///     <c>inlined</c> right after <c>rebased</c> while the text summary names it.
+    /// </summary>
+    [Fact]
+    public void FlattenCommand_Run_SelfContained_EmbedsRasterAndReportsInlined()
+    {
+        // Arrange: a drawing that links a diagram and a PNG photo
+        using var directory = new TempDirectory();
+        using (var surface = new DemaConsulting.CanvasNet.Canvas.Surface(3, 2))
+        {
+            DemaConsulting.CanvasNet.Codecs.PngCodec.Save(surface, directory.Combine("photo.png"));
+        }
+
+        var input = WriteDrawing(directory, "<image href='flow.mmd' width='60' height='40'/><image href='photo.png' y='50' width='30' height='20'/>");
+        var output = directory.Combine("flat.svg");
+        var textOutput = directory.Combine("flat-text.svg");
+        var photo = File.ReadAllBytes(directory.Combine("photo.png"));
+
+        // Act
+        var (stdOut, _) = Run(true, input, "-o", output, "--self-contained");
+        var (text, _) = Run(false, input, "-o", textOutput, "--self-contained");
+
+        // Assert: the key order, the entry of the photo, the embedded bytes, and the text summary
+        using var document = JsonDocument.Parse(stdOut);
+        var root = document.RootElement;
+        Assert.Equal(
+            ["schemaVersion", "ok", "command", "tool", "input", "scale", "flattened", "replaced", "rebased", "inlined", "outputs", "diagnostics", "echo"],
+            root.EnumerateObject().Select(p => p.Name));
+        var inlined = Assert.Single(root.GetProperty("inlined").EnumerateArray());
+        Assert.Equal(["href", "format", "mediaType", "elements", "bytes"], inlined.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(("photo.png", "png", "image/png", 1, photo.LongLength), (
+            inlined.GetProperty("href").GetString(),
+            inlined.GetProperty("format").GetString(),
+            inlined.GetProperty("mediaType").GetString(),
+            inlined.GetProperty("elements").GetInt32(),
+            inlined.GetProperty("bytes").GetInt64()));
+        Assert.Contains("data:image/png;base64," + Convert.ToBase64String(photo), File.ReadAllText(output), StringComparison.Ordinal);
+        Assert.Equal(
+            $"wrote {textOutput} ({new FileInfo(textOutput).Length} bytes): 1 picture replaced (flow.mmd 60x40 mermaid), 1 file embedded (photo.png png){Environment.NewLine}",
+            text);
+    }
+
+    /// <summary>
+    ///     Test that <c>--self-contained</c> on a drawing that links no local file says so, writes nothing, and reports an
+    ///     empty <c>inlined</c> array.
+    /// </summary>
+    [Fact]
+    public void FlattenCommand_Run_SelfContainedNoLocalLinks_PrintsNothingToFlatten()
+    {
+        // Arrange: only a network link
+        using var directory = new TempDirectory();
+        var input = WriteDrawing(directory, "<image href='https://example.com/a.png' width='10' height='10'/>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var (stdOut, _) = Run(false, input, "-o", output, "--self-contained");
+        var (json, _) = Run(true, input, "-o", output, "--self-contained");
+
+        // Assert
+        Assert.Equal($"nothing to flatten: {input} links no local file; {output} was not written{Environment.NewLine}", stdOut);
+        Assert.False(File.Exists(output));
+        using var document = JsonDocument.Parse(json);
+        Assert.False(document.RootElement.GetProperty("flattened").GetBoolean());
+        Assert.Equal(0, document.RootElement.GetProperty("inlined").GetArrayLength());
     }
 
     /// <summary>
