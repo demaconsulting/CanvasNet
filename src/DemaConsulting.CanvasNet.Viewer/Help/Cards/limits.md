@@ -111,7 +111,10 @@ produces.
   256 MiB.
 - **SVG flatten**: Flattening (`SvgFlattener`) draws at most 64 pictures (nested
   ones included) within the pixel budget of a render, and writes a copy of at
-  most 64 MiB; a larger copy is size-limit and nothing is written.
+  most 64 MiB; a larger copy is size-limit and nothing is written. A
+  self-contained copy (`FlattenRequest.SelfContained`) embeds at most 64
+  different files of at most 16 MiB, 4 levels deep, and turns BMP, TIFF, and
+  JPEG 2000 files into PNG within a budget of 64,000,000 pixels.
 - **Default resolution**: A document page is drawn at 96 dpi.
 - **Link fragment**: The fragment of an image href in an SVG file, or of an
   input path (the part after #, as in report.pdf#page=2), is at most

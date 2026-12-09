@@ -180,6 +180,17 @@ the links) and both files with the SVG library without a resolver (an SVG reader
 both links were replaced, in order, and that the flattened copy, drawn without a resolver, is at least four times closer
 to the drawing of CanvasNet than the original drawn without a resolver.
 
+### Integration: Self-Contained Flatten Needs No Other File
+
+**Test**: `CanvasNetViewer_SystemIntegration_Flatten_SelfContainedCopyNeedsNoOtherFile`
+
+Writes a drawing with text that links the Mermaid diagram of the fixtures and a PNG and a JPEG photo in a subfolder by
+relative paths, flattens it with `SvgFlattener` and `SelfContained`, moves the copy alone into another empty folder, and
+draws the original beside its files and the moved copy with the loader. Asserts that both photos were embedded and the
+diagram replaced, that the moved copy is drawn with no note (no link to resolve), and that its pixels differ from those
+of the original by less than one level on average, so the copy needs no other file (the requirement
+`CanvasNetViewer-SelfContainedFlatten`).
+
 ### Integration: Failed Operation Is ViewerException With Stable Code
 
 **Test**: `CanvasNetViewer_SystemIntegration_FailedOperation_IsViewerExceptionWithStableCode`

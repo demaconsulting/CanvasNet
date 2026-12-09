@@ -59,6 +59,45 @@ public partial class CanvasNetToolTests
     }
 
     /// <summary>
+    ///     Test that the tool, run as a real process with <c>--self-contained</c>, writes a copy of a drawing that links a
+    ///     photo and an SVG file which embeds both, so that no link of the copy names another file, and lists them in the
+    ///     JSON document.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_Flatten_SelfContained_CopyNeedsNoOtherFile()
+    {
+        // Arrange: a drawing that links a PNG photo and an SVG panel that links the same photo
+        using var directory = new TempDirectory();
+        using (var surface = new DemaConsulting.CanvasNet.Canvas.Surface(6, 4))
+        {
+            DemaConsulting.CanvasNet.Codecs.PngCodec.Save(surface, directory.Combine("photo.png"));
+        }
+
+        FixtureFactory.WriteText(directory.Path, "panel.svg", "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'><image href='photo.png' width='10' height='10'/></svg>");
+        var input = FixtureFactory.WriteText(
+            directory.Path,
+            "board.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='60'><text x='2' y='10'>Board</text>"
+            + "<image href='photo.png' y='12' width='24' height='16'/><image href='panel.svg' x='60' width='40' height='40'/></svg>");
+        var output = directory.Combine("out", "board.svg");
+
+        // Act
+        var exitCode = Runner.Run(out var result, "dotnet", _dllPath, "flatten", input, "-o", output, "--self-contained", "--json");
+
+        // Assert: both files are embedded and listed, and the copy, in another folder, links no other file
+        Assert.Equal(0, exitCode);
+        using var document = JsonDocument.Parse(result);
+        Assert.Equal(
+            ["image/png", "image/svg+xml"],
+            document.RootElement.GetProperty("inlined").EnumerateArray().Select(i => i.GetProperty("mediaType").GetString()));
+        Assert.Equal(0, document.RootElement.GetProperty("rebased").GetArrayLength());
+        var text = File.ReadAllText(output);
+        Assert.DoesNotContain("photo.png", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("panel.svg", text, StringComparison.Ordinal);
+        Assert.Contains("<text x='2' y='10'>Board</text>", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that the tool, run as a real process, reports the failures of flatten as expected errors with exit code 1.
     /// </summary>
     [Fact]

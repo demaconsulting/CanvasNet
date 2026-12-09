@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using System.Text.Json.Nodes;
 using DemaConsulting.CanvasNet.Files;
+using DemaConsulting.CanvasNet.Tool.Commands;
 using DemaConsulting.CanvasNet.Viewer;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
 
@@ -371,7 +372,10 @@ internal sealed partial class PandocFilterEngine
 
     /// <summary>
     ///     Plans an SVG drawing (<c>flatten_svg</c>, up to the flatten): left alone when Pandoc cannot find it or it links
-    ///     no file only the tool draws; otherwise the marker of a drawing with nothing to flatten, the cache, or a job.
+    ///     no local file; otherwise the marker of a drawing with nothing to flatten, the cache (with the warnings kept next to
+    ///     the copy), or a job that writes its
+    ///     self-contained copy (<c>flatten --self-contained</c>), so that the copy still shows its pictures when Pandoc
+    ///     embeds it as a <c>data:</c> URI, where a relative link finds nothing.
     /// </summary>
     /// <param name="index">The element's position.</param>
     /// <param name="node">The element.</param>
@@ -389,38 +393,58 @@ internal sealed partial class PandocFilterEngine
 
         var root = FilterPaths.Directory(source);
         var access = _settings.FileAccessOf(source);
-        var (parts, composite) = DependencyHasher.ForSvg(source, _settings.PolicyOf(access, source));
-        if (!composite)
+        var (parts, linksLocalFile) = DependencyHasher.ForSvg(source, _settings.PolicyOf(access, source));
+        if (!linksLocalFile)
         {
             return null;
         }
 
-        // The key names the drawing's folder as seen from the cache folder: the links the tool rebases lead there
+        // The key names the drawing's folder as seen from the cache folder: the links the tool rebases lead there. The
+        // option that makes the copy self-contained is part of the key and of the job, so a copy is never one made
+        // without it
         var item = new PlannedPicture(index, image.Src, node, null, null);
         var options = PictureAttributes.BuildSvg(image.Src, image.Attr.Attributes);
+        IReadOnlyList<string> flattenOptions = [.. options.Options, FlattenCommand.SelfContainedOption];
         item.Keep = options.Keep;
         var identity = _settings.ToolIdentity;
         var folder = FilterPaths.RelativePath(_settings.CacheFolder, root) ?? root;
-        var key = PictureCache.ComputeKey("svg", identity, access.Key, options.Options, folder, parts);
+        var key = PictureCache.ComputeKey("svg", identity, access.Key, flattenOptions, folder, parts);
 
-        // The tool's warnings are kept in the marker, so a broken link is reported on every build
+        // The tool's warnings are kept in the marker or next to the copy, so a broken link is reported on every build
         var cache = CreateCacheFolder();
         var file = PictureCache.FlattenedFile(cache, PictureCache.StemOf(source), key);
         var marker = PictureCache.PlainMarker(cache, key);
         if (PictureCache.ReadText(marker) is { } known)
         {
-            item.Warnings.AddRange(known.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => $"{image.Src}: {line}"));
+            AddKeptWarnings(item, image.Src, known);
             return item;
         }
 
         if (FilterPaths.FileExists(file))
         {
+            if (PictureCache.ReadText(PictureCache.WarningsFile(cache, key)) is { } kept)
+            {
+                AddKeptWarnings(item, image.Src, kept);
+            }
+
             item.File = file;
             return item;
         }
 
-        Attach(item, jobs, new DrawJob(index, image.Src, true, "svg", source, options.Options, access, cache, key, file, marker, null));
+        Attach(item, jobs, new DrawJob(index, image.Src, true, "svg", source, flattenOptions, access, cache, key, file, marker, null));
         return item;
+    }
+
+    /// <summary>
+    ///     Adds the warnings the cache kept for a drawing (its <c>.plain</c> marker or the warnings of its copy): one warning
+    ///     <c>&lt;src&gt;: &lt;line&gt;</c> per non-empty line.
+    /// </summary>
+    /// <param name="item">The picture.</param>
+    /// <param name="src">The drawing's <c>src</c>, as written.</param>
+    /// <param name="text">The kept text, one warning per line.</param>
+    private static void AddKeptWarnings(PlannedPicture item, string src, string text)
+    {
+        item.Warnings.AddRange(text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => $"{src}: {line}"));
     }
 
     /// <summary>

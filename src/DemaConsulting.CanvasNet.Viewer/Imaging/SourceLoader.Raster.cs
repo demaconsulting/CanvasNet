@@ -171,12 +171,16 @@ public static partial class SourceLoader
     }
 
     /// <summary>
-    ///     Decodes a raster file with the codec of its kind.
+    ///     Decodes the first picture of a raster file with the codec of its kind.
     /// </summary>
     /// <param name="input">Where the bytes of the file come from.</param>
-    /// <param name="kind">The kind.</param>
-    /// <returns>The pixels.</returns>
-    private static Surface DecodeRaster(SourceInput input, SourceKind kind)
+    /// <param name="kind">The kind: PNG, JPEG, BMP, TIFF, GIF, or JPEG 2000.</param>
+    /// <returns>The pixels, which the caller disposes.</returns>
+    /// <remarks>
+    ///     The one codec choice of every raster decode: <see cref="LoadRaster"/> and the self-contained copies of
+    ///     <see cref="SvgFlattener"/> both use it, so a file is checked the same way by both.
+    /// </remarks>
+    internal static Surface DecodeRaster(SourceInput input, SourceKind kind)
     {
         using var stream = input.Open();
         return kind switch

@@ -393,6 +393,11 @@ code 0, the text starts with `nothing to flatten`, and no file is written.
 `--strict --json`, and the same drawing without an output, each exit with code 1 and the failure document carries
 `unsupported-feature` and `usage-error`.
 
+**CanvasNetTool_Flatten_SelfContained_CopyNeedsNoOtherFile**: a drawing with text that links a PNG photo and an SVG
+panel that links the same photo is flattened into another folder as a real process with `--self-contained --json`;
+exit code 0, `inlined` lists `image/png` and `image/svg+xml`, `rebased` is empty, and the copy keeps the text and names
+neither the photo nor the panel (the requirement `CanvasNetTool-System-SelfContainedFlatten`).
+
 **CanvasNetTool_PandocFilter_DocumentOnStandardInput_DrawsThePicturesInOneRun**: a Pandoc JSON document with a Mermaid
 picture, a PNG picture, the text `Grüße`, and a captioned Mermaid code block is piped as raw bytes to `pandoc-filter
 --json --protocol 1` run as a real process; exit code 0, nothing on standard error, the text is unchanged, the two
@@ -404,6 +409,11 @@ the shim with `local PROTOCOL = "1"` and the line `wrote <file> (protocol 1)`; `
 failure document has `usage-error` and the hint `Write the shim again: dotnet canvasnet pandoc-filter --write-shim
 <file>`, and standard error has the error; a model with `size=0x10` exits with code 1 and the failure document has
 `pandoc-filter-error` and a message that starts with `'part.scad' has size=0x10`.
+
+**CanvasNetTool_PandocFilter_SvgLinkingLocalPhotos_PointsAtSelfContainedCopy**: a Pandoc JSON document whose one picture
+is an SVG drawing with text that links a PNG photo in a subfolder is piped to `pandoc-filter --json --protocol 1` run as
+a real process; exit code 0, nothing on standard error, and the picture points at a copy in the cache that holds a
+`data:image/png` link and no link to the photo.
 
 **CanvasNetTool_PandocFilter_ChartAndModelBlocks_DrawnOnlyWhenAsked**: a Pandoc JSON document with a `vega-lite` code
 block, an `{.openscad .draw}` code block with `size=40x30`, and a plain `openscad` code block is piped to

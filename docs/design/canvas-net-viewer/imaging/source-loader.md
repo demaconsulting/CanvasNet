@@ -233,7 +233,10 @@ refuses an image whose stored size exceeds the maximum, applies the EXIF orienta
 the orientation is 2 to 8, computes the target size from the *oriented* size, checks it against the maximum, all
 before decoding; then decodes, orients (`Surface.ApplyExifOrientation`), resizes when the size differs, and flattens
 over
-the background when one was given with some opacity. An *SVG* load (`LoadSvg`) computes the target size from the
+the background when one was given with some opacity. The decode itself is the internal `DecodeRaster(input, kind)`,
+the one codec choice (`PngCodec`, `JpegCodec`, `BmpCodec`, `TiffCodec`, `GifCodec`, `Jpeg2000Codec`) of every raster
+decode of the unit; the self-contained copies of `SvgFlattener` call it too, so a linked raster is checked there exactly
+as a raster load decodes it. An *SVG* load (`LoadSvg`) computes the target size from the
 intrinsic size, checks it, renders with `SvgCodec.LoadWithFontFaces(path, width, height, null, options)` whose
 `SvgLoadOptions.ImageResolver` is the image resolver described below, and flattens over the background
 (white when none was given; none when the background has zero alpha). An SVG rendered at a size with another aspect

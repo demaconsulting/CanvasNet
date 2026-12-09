@@ -139,6 +139,12 @@ layout.
 diagram, an OpenSCAD model, and a PNG: the diagram and the model (formats `mermaid` and `scad`) become the two PNG data
 URIs of the copy, the PNG link stays, and the copy is an SVG file the loader probes at the size of the drawing.
 
+**Imaging_Flatten_SelfContained_CopyNeedsNoOtherFile**: `SvgFlattener` with `SelfContained` flattens a drawing that
+links a Mermaid diagram, a PNG, and an SVG file that links a JPEG: the diagram is the one replaced picture, the PNG and
+the SVG file are the two embedded files (`image/png` and `image/svg+xml`), no link of the copy names the diagram or the
+PNG, the decoded nested copy links the JPEG as `data:image/jpeg`, nothing is reported, and the loader probes the copy as
+an SVG file.
+
 **Imaging_Load_EquationLinkedFromSvgMermaidAndVegaLite_DrawsEachAndListsEmbeds**: an SVG drawing, a Mermaid flowchart
 whose node shows the equation, and a Vega-Lite chart whose image mark shows it, each linking the quadratic formula
 `eq.mml`, are loaded with the default options; each picture holds the equation's black ink, each load lists one `embed`

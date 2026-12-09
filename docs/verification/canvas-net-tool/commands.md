@@ -121,6 +121,11 @@ writes the copy of a drawing that links a Mermaid diagram with nothing on standa
 expected `usage-error` on standard error with exit code 1, the top-level help lists `flatten` with its summary, and
 `help flatten` shows its usage and `--scale <factor>`.
 
+**CommandsSubsystem_Flatten_SelfContained_EmbedsLocalFiles**: through the default registry `flatten --self-contained`
+writes the copy of a drawing that links only an SVG file that links a PNG photo, reports
+`1 file embedded (panel.svg svg)`, and the copy holds a `data:image/svg+xml` link and no link to `panel.svg`; the same
+drawing without the option has nothing to flatten; and `help flatten` lists `--self-contained`.
+
 **CommandsSubsystem_PandocFilter_DefaultRegistry_RunsPandocFilterAndListsItInHelp**: through the default registry
 `pandoc-filter` transforms a document file with a Mermaid code block into an output file with one picture and nothing on
 standard error, a missing `--protocol` is an expected `usage-error` on standard error with exit code 1, the top-level

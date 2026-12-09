@@ -27,8 +27,8 @@ attribute, such as `width`, stays on the picture and sizes it on the page.
 ## How the Filter Works
 
 For each Pandoc run, the shim sends the whole document to the tool once. The tool draws every picture into the cache
-folder `docs/generated/canvasnet/` and points the picture at the PNG it drew; an SVG drawing that links a picture only
-the tool draws is flattened into a copy there. Each file is named by a hash of its source, every file the source
+folder `docs/generated/canvasnet/` and points the picture at the PNG it drew; an SVG drawing that links a local file is
+turned into a self-contained copy there. Each file is named by a hash of its source, every file the source
 reads, its attributes, and the tool, so an unchanged picture is never drawn twice and a changed one always is. The
 cache is build output: it is ignored by Git and never committed.
 
@@ -49,7 +49,8 @@ picture that should have been drawn, so a picture is never silently missing from
 
 ## SVG Drawings
 
-A plain SVG drawing is left alone, so it stays a vector picture that Pandoc and WeasyPrint draw themselves:
+A plain SVG drawing, one that links no local file, is left alone, so it stays a vector picture that Pandoc and
+WeasyPrint draw themselves:
 
 ```markdown
 ![A plain SVG drawing](examples/swatch.svg){width=12%}
@@ -57,9 +58,19 @@ A plain SVG drawing is left alone, so it stays a vector picture that Pandoc and 
 
 ![A plain SVG drawing](examples/swatch.svg){width=12%}
 
+Pandoc embeds an SVG picture in the page as a `data:` URI, and inside it a relative link such as
+`<image href="photos/front.png">` has nothing to be relative to: WeasyPrint reports `Not an absolute URI` and the photo
+is missing. So an SVG drawing whose `<image>` elements link a local file is always shown through a self-contained copy
+(`canvasnet flatten --self-contained`): each photo (PNG, JPEG, GIF, or WebP) is embedded as it is, a BMP, TIFF, or JPEG
+2000 picture as a PNG, and each linked SVG file as an SVG copy that embeds its own links in turn. Changing a photo draws
+the copy again. A missing photo is a warning, shown on every build, and the copy keeps its link. A linked photo that is
+broken (cut off, say), or whose bytes are not of the format its name says (a PNG file named `.jpg`, say), stops the
+build with `corrupt-input`, as `canvasnet render` of the drawing does: rename, convert, or replace the file. A WebP
+photo, which CanvasNet cannot decode, is checked by its signature only.
+
 An SVG drawing whose `<image>` elements link a file only CanvasNet draws (a diagram, a chart, a model, an equation, or
-a page of a document) is a composite drawing. The filter flattens it: each such link becomes a PNG picture of its
-placement size, and the picture points at the flattened copy, which any SVG reader shows. The card below links the
+a page of a document) is a composite drawing. In its copy each such link becomes a PNG picture of its placement size,
+which any SVG reader shows. The card below links the
 Mermaid diagram `release-flow.mmd` and the equation `availability.mml` beside it; `scale=2` draws the linked pictures
 at twice their placement size, sharp in print.
 
@@ -405,7 +416,7 @@ compared exactly, so `Mermaid` is not drawn either.
 
 | Format | Linked file | Code block | Main attributes |
 | --- | --- | --- | --- |
-| SVG drawing | `.svg` (flattened when it links a picture below) | - | `scale` |
+| SVG drawing | `.svg` (a self-contained copy when it links a local file) | - | `scale` |
 | Mermaid diagram | `.mmd` or `.mermaid` | `mermaid` | `theme`, `size`, `scale`, `background` |
 | PlantUML diagram | `.puml`, `.plantuml`, or `.pu` | `plantuml` | `size`, `scale`, `background` |
 | Vega-Lite chart | `.vl.json` or `.vl` | `vega-lite` or `vegalite` | `param-NAME`, `size`, `scale`, `background` |

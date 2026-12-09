@@ -226,6 +226,20 @@ sections:
           - CanvasNetViewer_SystemIntegration_ImageOperations_ProbeRenderInspectCompareMontage
           - CanvasNetViewer_SystemIntegration_Flatten_ComposedSvgBecomesPlainSvg
 
+      - id: CanvasNetViewer-SelfContainedFlatten
+        title: >-
+          The library shall write, on request, a copy of an SVG drawing that needs no other file: the pictures only
+          CanvasNet can draw become PNG pictures and the local photos and SVG files the drawing links are embedded, so
+          that the copy, moved alone to another place, shows what the original shows beside its files.
+        tags: [system]
+        justification: |
+          Documents embed SVG pictures as data URIs (Pandoc does), where relative links find nothing; WeasyPrint then
+          drops the photos with "Not an absolute URI". An application needs a copy that carries its files.
+        children:
+          - CanvasNetViewer-Imaging-FlattenSelfContained
+        tests:
+          - CanvasNetViewer_SystemIntegration_Flatten_SelfContainedCopyNeedsNoOtherFile
+
       - id: CanvasNetViewer-UserGuideExamples
         title: >-
           Every C# example of the user guide of the library that is marked as compiled shall be a complete program

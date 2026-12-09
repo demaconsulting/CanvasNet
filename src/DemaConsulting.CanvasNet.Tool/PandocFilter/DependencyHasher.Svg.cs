@@ -6,7 +6,7 @@ namespace DemaConsulting.CanvasNet.Tool.PandocFilter;
 
 /// <summary>
 ///     The drawing walk of <see cref="DependencyHasher"/>: an SVG drawing, the files its image elements link, and whether
-///     it links a file only the tool draws.
+///     it links a local file.
 /// </summary>
 internal sealed partial class DependencyHasher
 {
@@ -26,16 +26,16 @@ internal sealed partial class DependencyHasher
     /// <param name="path">The drawing.</param>
     /// <param name="root">The folder labels are relative to.</param>
     /// <param name="depth">The nesting depth of linked drawings.</param>
-    /// <returns>Whether the drawing links a file only the tool draws, directly or through a nested drawing.</returns>
+    /// <returns>Whether the drawing itself links at least one local file, present, missing, or denied.</returns>
     /// <remarks>
     ///     A link is read as the tool's resolver reads it: the query and fragment are cut off, then the rest is
-    ///     percent-decoded (a <c>file:</c> URI is decoded as it is read); a remote or <c>data:</c> link is skipped. A
-    ///     missing model, chart, diagram, or document it links adds a <c>missing</c> part and makes the drawing composite
-    ///     (the tool reports the link). In a restrictive mode any link the mode denies (found without reading the file)
-    ///     makes the drawing composite too, so the flatten reports the denial and the build stops; a denied model, chart,
-    ///     diagram, or document is a <c>missing</c> part. While a drawing is walked it is <see cref="Seen.Taken"/>, afterwards
-    ///     <see cref="Seen.Composite"/> or <see cref="Seen.Plain"/>, so a drawing linked twice is read once and a cycle
-    ///     ends.
+    ///     percent-decoded (a <c>file:</c> URI is decoded as it is read); a remote, <c>data:</c>, or same-document link is
+    ///     not local and is skipped. The bytes of every linked file that exists are hashed, rasters included, and nested
+    ///     drawings are walked, because the tool embeds them all in the self-contained copy: a changed file draws the copy
+    ///     again. A missing local file of any kind adds a <c>missing</c> part (the tool reports the link), so creating it
+    ///     later draws the copy again; a model, chart, diagram, or document a restrictive mode denies (found without
+    ///     reading the file) is a <c>missing</c> part too, and the flatten reports the denial so the build stops. While a
+    ///     drawing is walked it is in <see cref="_seen"/>, so a drawing linked twice is read once and a cycle ends.
     /// </remarks>
     private bool AddSvg(string path, string root, int depth)
     {
@@ -44,11 +44,10 @@ internal sealed partial class DependencyHasher
             throw Fail($"SVG drawings are linked inside each other more than {MaxDepth} levels deep");
         }
 
-        _seen[path] = Seen.Taken;
+        _seen.Add(path);
         var content = ReadFile(path);
         if (content == null)
         {
-            _seen[path] = Seen.Plain;
             return false;
         }
 
@@ -59,11 +58,11 @@ internal sealed partial class DependencyHasher
 
         AddPart(FilterPaths.Label(root, path), content);
 
-        // Every link that names a file: an existing one is walked, a missing one of a kind the tool draws is noted
+        // Every link that names a file: an existing one is walked, a missing one is noted
         var folder = FilterPaths.Directory(path);
         var files = new List<string>();
         var missing = new List<string>();
-        var denied = false;
+        var local = false;
         var unique = new HashSet<string>(StringComparer.Ordinal);
         foreach (var link in CollectSvgLinks(AsBytes(content)).Select(FromBytes))
         {
@@ -79,6 +78,9 @@ internal sealed partial class DependencyHasher
                 resolved = FilterPaths.LocalDataFile(folder, reference) == null ? null : FilterPaths.LocalDataFile(folder, FilterPaths.DecodePercent(reference));
             }
 
+            // Any local link makes the drawing one the tool copies, whatever becomes of the file: the tool embeds it,
+            // reports it as missing, or reports its denial, which stops a restrictive build
+            local = local || resolved != null;
             if (resolved == null || unique.Contains(resolved))
             {
                 continue;
@@ -90,15 +92,11 @@ internal sealed partial class DependencyHasher
                 unique.Add(resolved);
                 files.Add(resolved);
             }
-            else if (PictureAttributes.KindOf(resolved) != null)
+            else if (availability == Availability.Missing || PictureAttributes.KindOf(resolved) != null)
             {
                 unique.Add(resolved);
                 missing.Add(resolved);
             }
-
-            // Any other file the mode refuses (a nested drawing, a raster) is left to the tool too: only a flatten reports
-            // the denial, which stops a restrictive build, so the drawing must not be left to Pandoc
-            denied = denied || availability == Availability.Denied;
         }
 
         // Sorted, so the order the links are met in cannot change the picture's name
@@ -115,27 +113,22 @@ internal sealed partial class DependencyHasher
             _parts.Add(Encoding.UTF8.GetBytes("missing " + FilterPaths.Label(root, file)));
         }
 
-        var composite = missing.Count > 0 || denied;
         foreach (var file in files)
         {
             if (FilterPaths.AsciiLower(file).EndsWith(".svg", StringComparison.Ordinal))
             {
-                if (!_seen.ContainsKey(file))
+                if (!_seen.Contains(file))
                 {
                     AddSvg(file, root, depth + 1);
                 }
-
-                composite = composite || _seen[file] == Seen.Composite;
             }
             else
             {
-                composite = composite || PictureAttributes.KindOf(file) != null;
                 AddImageFiles([file], root, depth + 1);
             }
         }
 
-        _seen[path] = composite ? Seen.Composite : Seen.Plain;
-        return composite;
+        return local;
     }
 
     /// <summary>

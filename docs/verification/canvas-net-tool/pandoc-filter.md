@@ -45,6 +45,15 @@ is 32x24 pixels, and the block became a `Figure`.
 a second run draws nothing and gives the same document, and after the included file changes a third run draws once more
 and points at a new picture, leaving two pictures in the cache.
 
+**PandocFilter_Run_SvgLinkingLocalPhotos_CopyHasNoRelativeLinks** (the reported case): with the real drawer, a drawing
+with the text `Board` and two PNG photos linked by relative paths in a subfolder points at
+`../docs/generated/canvasnet/board-<40 hex>.svg`, whose text keeps the `text` element and holds each photo's bytes as a
+`data:image/png` link, with no `href` left that is not a `data:` URI, and the run returns no warning.
+
+**PandocFilter_Run_SvgLinkedPngChanged_DrawsANewCopy**: with the real drawer, a drawing that links a PNG photo is
+flattened, the photo is rewritten in another color, and a second run flattens again into a new copy that holds the new
+photo's bytes.
+
 **PandocFilter_Run_PlantUmlPictureAndBlock_DrawnAndRedrawnWhenAnIncludeChanges**: with the real drawer, a `.puml`
 picture whose participants come from an `!include` file, a captioned `plantuml` block without `@startuml`, and a
 `plantuml` legacy activity block are drawn three times (the legacy activity diagram is left as written with the one

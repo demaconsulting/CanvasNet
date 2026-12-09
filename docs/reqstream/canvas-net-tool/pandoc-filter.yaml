@@ -19,11 +19,12 @@ sections:
           Vega-Lite chart, a Mermaid or PlantUML diagram, a MathML equation, or a page of a PDF, PPTX, or VSDX document
           is a PNG picture drawn into the cache folder with the options its attributes ask for (an equation the author
           does not size shown at its natural width in em, the size of the text, and on the text's baseline in running
-          text), every SVG drawing that links one is its flattened copy,
-          and every Mermaid, PlantUML, MathML, or Vega-Lite code block and every OpenSCAD code block marked draw is a
-          figure (with a caption) or a paragraph that shows its picture, while every
-          other element, attribute, and text of the document is unchanged, and shall return the notes the tool reports
-          for a picture as warnings, leaving out a note for information only (such as vega-lite-info).
+          text), every SVG drawing that links a local file is its self-contained copy (the pictures only the tool draws
+          as PNG pictures and the linked photos and SVG files embedded, so no relative link is left), and every Mermaid,
+          PlantUML, MathML, or Vega-Lite code block and every OpenSCAD code block marked draw is a figure (with a
+          caption) or a paragraph that shows its picture, while every other element, attribute, and text of the document
+          is unchanged, and shall return the notes the tool reports for a picture as warnings, leaving out a note for
+          information only (such as vega-lite-info).
         justification: |
           A documentation build must show models, charts, diagrams, and document pages in any output format, written
           as ordinary pictures and code blocks of the document, without changing anything else. A note for
@@ -71,6 +72,7 @@ sections:
           - PandocFilter_Run_MathMlBlockWithCaption_BecomesAFigure
           - PandocFilter_Run_VegaLiteAndOpenScadBlocks_DrawnWithTheirAttributes
           - PandocFilter_Run_ChartFieldWithoutType_GivesNoWarning
+          - PandocFilter_Run_SvgLinkingLocalPhotos_CopyHasNoRelativeLinks
 
       - id: CanvasNetTool-PandocFilter-Cache
         title: >-
@@ -87,7 +89,7 @@ sections:
           - CanvasNetTool-PandocFilter-DependencyHasher-ChartWalk
           - CanvasNetTool-PandocFilter-DependencyHasher-DiagramWalk
           - CanvasNetTool-PandocFilter-DependencyHasher-SvgWalk
-          - CanvasNetTool-PandocFilter-DependencyHasher-Composite
+          - CanvasNetTool-PandocFilter-DependencyHasher-LocalLinks
           - CanvasNetTool-PandocFilter-DependencyHasher-Document
           - CanvasNetTool-PandocFilter-FilterPaths-RelativePath
           - CanvasNetTool-PandocFilter-FilterPaths-FileUri
@@ -105,6 +107,7 @@ sections:
         tests:
           - PandocFilter_Run_UnchangedAndChangedSources_DrawOnlyWhatChanged
           - PandocFilter_Run_PlantUmlPictureAndBlock_DrawnAndRedrawnWhenAnIncludeChanges
+          - PandocFilter_Run_SvgLinkedPngChanged_DrawsANewCopy
 
       - id: CanvasNetTool-PandocFilter-Jobs
         title: >-

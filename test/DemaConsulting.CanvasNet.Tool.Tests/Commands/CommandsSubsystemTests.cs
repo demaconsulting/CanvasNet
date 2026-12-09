@@ -512,6 +512,40 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that the flatten command run through the entry point with <c>--self-contained</c> writes a copy that embeds
+    ///     the local files the drawing links, and lists the option in its help.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Flatten_SelfContained_EmbedsLocalFiles()
+    {
+        // Arrange: a drawing that links an SVG file that links a PNG photo, nothing that only CanvasNet draws
+        using var directory = new TempDirectory();
+        using (var surface = new DemaConsulting.CanvasNet.Canvas.Surface(3, 2))
+        {
+            DemaConsulting.CanvasNet.Codecs.PngCodec.Save(surface, directory.Combine("photo.png"));
+        }
+
+        FixtureFactory.WriteText(directory.Path, "panel.svg", "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'><image href='photo.png' width='10' height='10'/></svg>");
+        var input = FlattenCommandTests.WriteDrawing(directory, "<image href='panel.svg' width='50' height='30'/>");
+        var output = directory.Combine("flat.svg");
+
+        // Act: the command, the same drawing without the option, and the help by name
+        var flatten = ToolHost.Invoke("flatten", input, "-o", output, "--self-contained");
+        var plain = ToolHost.Invoke("flatten", input, "-o", directory.Combine("plain.svg"));
+        var byName = ToolHost.Invoke("help", "flatten");
+
+        // Assert: the copy embeds the drawing; without the option there is nothing to flatten
+        Assert.Equal(0, flatten.ExitCode);
+        Assert.StartsWith($"wrote {output} (", flatten.StdOut, StringComparison.Ordinal);
+        Assert.Contains("1 file embedded (panel.svg svg)", flatten.StdOut, StringComparison.Ordinal);
+        var text = File.ReadAllText(output);
+        Assert.Contains("href='data:image/svg+xml;base64,", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("panel.svg", text, StringComparison.Ordinal);
+        Assert.StartsWith("nothing to flatten:", plain.StdOut, StringComparison.Ordinal);
+        Assert.Contains("--self-contained", byName.StdOut, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that the default registry runs the pandoc-filter command through the entry point and lists it, and the
     ///     help card of the Pandoc filter, in the help.
     /// </summary>

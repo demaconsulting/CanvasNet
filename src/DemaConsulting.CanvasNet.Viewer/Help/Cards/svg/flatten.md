@@ -26,9 +26,9 @@ drawn at its placement.
   Its `href` (or its `xlink:href` when it has no `href`) becomes a
   `data:image/png;base64` URI of the picture.
 - kept: Everything else, byte for byte: comments, formatting, line endings, a
-  byte order mark, raster pictures, SVG files that link only rasters and SVG
-  files, `data:` URIs (never followed), same-document `#` links, and network
-  links.
+  byte order mark, raster pictures and SVG files that link only rasters and SVG
+  files (unless the copy is self-contained), `data:` URIs (never followed),
+  same-document `#` links, and network links.
 - size: Each picture is drawn at the size of its placement in the drawing at its
   natural size (through the `viewBox` and every transform, as a render draws
   it), times the scale factor (`FlattenRequest.Scale`, 1 by default); the SVG
@@ -39,6 +39,21 @@ drawn at its placement.
   letter or UNC path (`C:\x.png`, `\\server\share\x.png`) is left as written on
   every system. Links of other elements (an external `use`, a CSS `url()`) are
   not rewritten.
+- self-contained: With `FlattenRequest.SelfContained`, every other local link
+  (a relative or absolute path, or a `file:` URI without a host) is embedded
+  too, so the copy needs no other file: a PNG, JPEG, GIF, or WebP file as a
+  `data:` URI of its own bytes, not resampled (a PNG, JPEG, or GIF file is
+  first decoded as render decodes it, to check it; CanvasNet cannot draw WebP,
+  but browsers and WeasyPrint can, so a WebP file is checked by its signature
+  only); a BMP, TIFF, or JPEG 2000 file as a `data:image/png` URI of its first
+  picture at its own size; and an SVG file as a `data:image/svg+xml;base64` URI
+  of a copy whose own local links are embedded the same way. The fragment and
+  query of an embedded link are not kept (`sprite.svg#icon` embeds the whole
+  file). A file that cannot be embedded (missing, denied, over a limit) keeps
+  its link and is reported as for render; a linked file that is found but
+  broken (a truncated PNG, say), or whose bytes are not of the format its name
+  says, is an error naming both files.
+  `FlattenResult.Inlined` lists what was embedded.
 - bindings: A position binding (cn:x2y2 and the others, see
   [[svg/bindings]]) is baked with the numbers of the PNG picture
   that replaces the link; its `cn:` attribute is removed, and the namespace
@@ -47,16 +62,21 @@ drawn at its placement.
   fails keeps its attribute and numbers.
 - nothing to flatten: When the drawing links no such picture, or shows none,
   nothing is written and the result replaces no picture; it is not a failure.
+  A self-contained copy has nothing to flatten only when the drawing links no
+  local file at all.
 - limits: The links are drawn by the resolver of a render, with its link rule,
   file-access mode, and limits (at most 64 pictures, nested ones included, 4
   levels, and the pixel budget). The copy is at most 64 MiB (`size-limit`), and
   the drawing must be UTF-8 (`unsupported-feature` for another declared encoding
-  unless the file is plain ASCII).
+  unless the file is plain ASCII). A self-contained copy reads the files it
+  embeds under the same mode: at most 64 different files of at most 16 MiB, 4
+  levels deep, no cycles, and a budget of 64,000,000 pixels for the pictures it
+  decodes (to check them or to turn them into PNG).
 - strict mode: With `FlattenRequest.Strict`, a link that is not drawn
   (`svg-image-unresolved`, `svg-image-too-large`, `image-fragment-invalid`, or
-  `image-page-out-of-range`) is an `unsupported-feature` error, as for render,
-  and so is text that a linked SVG file does not draw or draws without a feature
-  (`svg-text-not-drawn`, `svg-text-unsupported`); a link the file-access mode
-  denies (`image-access-denied`) is the error `file-access-denied`; a position
-  binding that fails is the error `svg-binding-failed`;
-  `svg-flatten-image-not-drawn` stays a warning.
+  `image-page-out-of-range`) or not embedded is an `unsupported-feature` error,
+  as for render, and so is text that a linked SVG file does not draw or draws
+  without a feature (`svg-text-not-drawn`, `svg-text-unsupported`); a link the
+  file-access mode denies (`image-access-denied`) is the error
+  `file-access-denied`; a position binding that fails is the error
+  `svg-binding-failed`; `svg-flatten-image-not-drawn` stays a warning.

@@ -709,6 +709,43 @@ public class ImagingSubsystemTests
     }
 
     /// <summary>
+    ///     Test that a self-contained flatten draws the linked diagram through the loader and embeds the linked raster and
+    ///     the nested SVG file with the raster it links, so that no link of the copy, at any level, names another file.
+    /// </summary>
+    [Fact]
+    public void Imaging_Flatten_SelfContained_CopyNeedsNoOtherFile()
+    {
+        // Arrange: a drawing that links a Mermaid diagram, a PNG, and an SVG file that links a JPEG
+        using var directory = new TempDirectory();
+        File.Copy(FixtureFactory.FixturePath("mermaid/flow.mmd"), directory.Combine("flow.mmd"));
+        File.Copy(FixtureFactory.WriteSource(directory.Path, "png"), directory.Combine("logo.png"));
+        File.Copy(FixtureFactory.WriteSource(directory.Path, "jpeg"), directory.Combine("photo.jpg"));
+        FixtureFactory.WriteText(directory.Path, "panel.svg", "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><image href='photo.jpg' width='20' height='20'/></svg>");
+        var input = FixtureFactory.WriteText(
+            directory.Path,
+            "dashboard.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' width='200' height='100'>"
+            + "<image href='flow.mmd' width='100' height='50'/><image href='logo.png' y='50' width='20' height='20'/>"
+            + "<image href='panel.svg' x='100' width='50' height='50'/></svg>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var result = SvgFlattener.Execute(SourceLoader.Probe(input), new FlattenRequest(output) { SelfContained = true });
+
+        // Assert: the diagram is a picture, the files are embedded, and every link of the copy and its nested copy is data
+        Assert.Equal(["flow.mmd"], result.Replaced.Select(r => r.Href));
+        Assert.Equal([("logo.png", "image/png"), ("panel.svg", "image/svg+xml")], result.Inlined.Select(i => (i.Href, i.MediaType)));
+        var text = File.ReadAllText(output);
+        var nestedUri = text[text.IndexOf("data:image/svg+xml;base64,", StringComparison.Ordinal)..];
+        var nested = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(nestedUri["data:image/svg+xml;base64,".Length..nestedUri.IndexOf('\'')]));
+        Assert.DoesNotContain("href='flow.mmd'", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("href='logo.png'", text, StringComparison.Ordinal);
+        Assert.Contains("href='data:image/jpeg;base64,", nested, StringComparison.Ordinal);
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(SourceKind.Svg, SourceLoader.Probe(output).Format);
+    }
+
+    /// <summary>
     ///     Test that the loader draws an equation linked from an SVG drawing, a Mermaid node and a Vega-Lite image mark:
     ///     each picture shows the equation's black ink, and each load lists the equation as an <c>embed</c> operation of
     ///     the format <c>mathml</c>, with nothing reported.

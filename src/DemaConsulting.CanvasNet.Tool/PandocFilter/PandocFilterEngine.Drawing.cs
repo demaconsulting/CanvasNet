@@ -77,7 +77,7 @@ internal sealed class ToolPictureDrawer : IPictureDrawer
     /// <inheritdoc />
     public PictureDrawing Flatten(IReadOnlyList<string> args)
     {
-        var (_, result, _, _) = FlattenCommand.Execute(args);
+        var (_, result, _, _, _) = FlattenCommand.Execute(args);
         return new PictureDrawing(
             result.Flattened,
             [.. result.Diagnostics.Where(d => d.Severity != InfoSeverity).Select(d => new PictureDiagnostic(d.Code, d.Message, d.Origin.Count > 0))],
@@ -164,9 +164,9 @@ internal sealed partial class PandocFilterEngine
     }
 
     /// <summary>
-    ///     Commits what the jobs left, strictly in order of position, up to the first failure: a picture or copy is renamed
-    ///     into the cache and a marker is written; the temporary file of every job at or after the first failure is
-    ///     removed.
+    ///     Commits what the jobs left, strictly in order of position, up to the first failure: the warnings of a copy are
+    ///     written, a picture or copy is renamed into the cache, and a marker is written; the temporary file of every job at
+    ///     or after the first failure is removed.
     /// </summary>
     /// <param name="jobs">The jobs, sorted by position.</param>
     /// <param name="failures">The failures so far; a commit that fails is added, and ends the commits.</param>
@@ -197,6 +197,12 @@ internal sealed partial class PandocFilterEngine
 
             try
             {
+                // The warnings of a copy are written before the copy, so a copy in the cache always has its warnings
+                if (pending.WarningsText != null)
+                {
+                    PictureCache.WriteTextAtomically(PictureCache.WarningsFile(job.Cache, job.Key), pending.WarningsText);
+                }
+
                 if (pending.Partial != null)
                 {
                     PictureCache.Commit(pending.Partial, job.File, pending.CommitFailure!);
@@ -209,6 +215,11 @@ internal sealed partial class PandocFilterEngine
             }
             catch (ToolException ex)
             {
+                if (pending.Partial != null)
+                {
+                    PictureCache.Delete(pending.Partial);
+                }
+
                 failures.Add(new Failure(job.Index, ExceptionDispatchInfo.Capture(ex)));
                 first = job.Index;
             }
@@ -262,7 +273,10 @@ internal sealed partial class PandocFilterEngine
     }
 
     /// <summary>
-    ///     Flattens a drawing into its temporary file (<c>flatten_svg</c>, from the flatten on).
+    ///     Flattens a drawing into its temporary file (<c>flatten_svg</c>, from the flatten on). The options of the job hold
+    ///     <c>--self-contained</c>, so the copy embeds the local files the drawing links; the <c>.plain</c> marker is a
+    ///     fallback for a drawing the tool finds nothing to flatten in (the filter and the tool disagree on whether it
+    ///     links a local file).
     /// </summary>
     /// <param name="job">The job.</param>
     /// <returns>What the job produced, and what is left to commit into the cache.</returns>
@@ -296,8 +310,14 @@ internal sealed partial class PandocFilterEngine
                 new PendingWrite(null, null, string.Join('\n', messages) + "\n"));
         }
 
+        // The warnings are kept with the copy, so a later build that uses the copy reports them again
+        var kept = messages.Where(m => m.Length > 0).ToList();
         return (new JobOutcome(true, warnings, null, null),
-            new PendingWrite(partial, $"could not write the flattened copy of '{job.Name}' to {job.File}", null));
+            new PendingWrite(
+                partial,
+                $"could not write the flattened copy of '{job.Name}' to {job.File}",
+                null,
+                kept.Count > 0 ? string.Join('\n', kept) + "\n" : null));
     }
 
     /// <summary>
@@ -432,7 +452,11 @@ internal sealed partial class PandocFilterEngine
     /// <param name="Partial">The temporary file to rename to the job's picture or copy, or <see langword="null"/>.</param>
     /// <param name="CommitFailure">The message when the rename fails and no file is there, with <paramref name="Partial"/>.</param>
     /// <param name="MarkerText">The text of the job's marker to write, or <see langword="null"/>.</param>
-    private sealed record PendingWrite(string? Partial, string? CommitFailure, string? MarkerText);
+    /// <param name="WarningsText">
+    ///     The warnings of a flattened copy to write next to it (<see cref="PictureCache.WarningsFile"/>), one per line, or
+    ///     <see langword="null"/> when there are none.
+    /// </param>
+    private sealed record PendingWrite(string? Partial, string? CommitFailure, string? MarkerText, string? WarningsText = null);
 
     /// <summary>
     ///     What a job produced.

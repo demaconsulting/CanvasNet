@@ -218,7 +218,7 @@ public class DependencyHasherTests
         Assert.Equal(["seq.puml", "parts/people.iuml", "parts/more/extra.iuml", "parts/style.iuml"], Labels(parts));
 
         // Assert: a drawing that links the diagram hashes the diagram and its includes, and must be flattened
-        Assert.True(embedded.Composite);
+        Assert.True(embedded.LinksLocalFile);
         Assert.Contains("parts/more/extra.iuml", Labels(embedded.Parts));
     }
 
@@ -260,15 +260,15 @@ public class DependencyHasherTests
         Assert.Equal(["eq.mml"], Labels(parts));
         Assert.Equal("eq.mml\n" + text, Encoding.UTF8.GetString(parts[0]));
 
-        // Assert: the drawing hashes itself and the equation, nothing the equation names, and is composite
-        Assert.True(embedded.Composite);
+        // Assert: the drawing hashes itself and the equation, nothing the equation names, and links a local file
+        Assert.True(embedded.LinksLocalFile);
         Assert.Equal(["page.svg", "eq.mml"], Labels(embedded.Parts));
     }
 
     /// <summary>
     ///     Test the drawing scanner: comments, character data, processing instructions, and a DOCTYPE hold no links; a
     ///     quoted <c>&gt;</c> does not end a tag; a prefixed href counts only in the XLink namespace; entities are decoded;
-    ///     a missing diagram is a missing entry; and the drawing is composite.
+    ///     a missing diagram is a missing entry; and the drawing links a local file.
     /// </summary>
     [Fact]
     public void DependencyHasher_ForSvg_Scanner_FindsOnlyRealImageLinks()
@@ -292,32 +292,62 @@ public class DependencyHasherTests
         Write(directory, "a&b.png", "png");
 
         // Act
-        var (parts, composite) = DependencyHasher.ForSvg(Collapse(drawing), null);
+        var (parts, linksLocalFile) = DependencyHasher.ForSvg(Collapse(drawing), null);
 
         // Assert
-        Assert.True(composite);
+        Assert.True(linksLocalFile);
         Assert.Equal(["drawing.svg", "missing gone.mmd", "a&b.png", "flow.mmd", "flow2.mmd"], Labels(parts));
     }
 
     /// <summary>
-    ///     Test that a drawing of rasters only is plain, and one that links a composite drawing is composite.
+    ///     Test that any local link, a raster included, makes the drawing one the tool copies, while a drawing whose
+    ///     links are only data URIs, same-document links, and network links does not; nested drawings are hashed.
     /// </summary>
     [Fact]
-    public void DependencyHasher_ForSvg_NestedDrawings_CompositeOnlyThroughADiagram()
+    public void DependencyHasher_ForSvg_LocalLinks_DecideTheCopy()
     {
-        // Arrange: a plain drawing, and an outer drawing that links an inner one that links a diagram
+        // Arrange: a drawing of a raster, one without local links, and an outer drawing that links an inner one
         using var directory = new TempDirectory();
-        var plain = Write(directory, "plain.svg", "<svg><image href='a.png'/></svg>");
+        var raster = Write(directory, "raster.svg", "<svg><image href='a.png'/></svg>");
         Write(directory, "a.png", "png");
+        var remote = Write(directory, "remote.svg", "<svg><image href='data:image/png;base64,AAAA'/><image href='#m'/><image href='https://example.com/a.png'/></svg>");
         var outer = Write(directory, "outer.svg", "<svg><image href='inner.svg'/></svg>");
-        Write(directory, "inner.svg", "<svg><image href='flow.mmd'/></svg>");
+        Write(directory, "inner.svg", "<svg><image href='flow.mmd'/><image href='a.png'/></svg>");
         Write(directory, "flow.mmd", "flowchart LR");
 
-        // Act / Assert
-        Assert.False(DependencyHasher.ForSvg(Collapse(plain), null).Composite);
-        var (parts, composite) = DependencyHasher.ForSvg(Collapse(outer), null);
-        Assert.True(composite);
-        Assert.Equal(["outer.svg", "inner.svg", "flow.mmd"], Labels(parts));
+        // Act
+        var (rasterParts, rasterLinks) = DependencyHasher.ForSvg(Collapse(raster), null);
+        var (remoteParts, remoteLinks) = DependencyHasher.ForSvg(Collapse(remote), null);
+        var (outerParts, outerLinks) = DependencyHasher.ForSvg(Collapse(outer), null);
+
+        // Assert
+        Assert.True(rasterLinks);
+        Assert.Equal(["raster.svg", "a.png"], Labels(rasterParts));
+        Assert.False(remoteLinks);
+        Assert.Equal(["remote.svg"], Labels(remoteParts));
+        Assert.True(outerLinks);
+        Assert.Equal(["outer.svg", "inner.svg", "a.png", "flow.mmd"], Labels(outerParts));
+    }
+
+    /// <summary>
+    ///     Test that a missing raster is a missing part of the key, so creating it later draws the copy again.
+    /// </summary>
+    [Fact]
+    public void DependencyHasher_ForSvg_MissingRaster_IsAMissingPart()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var drawing = Write(directory, "board.svg", "<svg><image href='photos/gone.png'/></svg>");
+
+        // Act
+        var (missing, linksLocalFile) = DependencyHasher.ForSvg(Collapse(drawing), null);
+        Write(directory, "photos/gone.png", "png");
+        var (created, _) = DependencyHasher.ForSvg(Collapse(drawing), null);
+
+        // Assert
+        Assert.True(linksLocalFile);
+        Assert.Equal(["board.svg", "missing photos/gone.png"], Labels(missing));
+        Assert.Equal(["board.svg", "photos/gone.png"], Labels(created));
     }
 
     /// <summary>
@@ -401,11 +431,12 @@ public class DependencyHasherTests
     }
 
     /// <summary>
-    ///     Test that a nested drawing the mode denies makes the drawing that links it composite, so the flatten reports the
-    ///     denial, without the nested drawing being read; a missing nested drawing keeps the drawing plain, as before.
+    ///     Test that a drawing that links a nested drawing the mode denies, or a missing one, links a local file, so the
+    ///     flatten reports the denial or the missing file; the denied drawing is not read, and the missing one is a missing
+    ///     part.
     /// </summary>
     [Fact]
-    public void DependencyHasher_ForSvg_DeniedNestedDrawing_MakesTheDrawingComposite()
+    public void DependencyHasher_ForSvg_DeniedOrMissingNestedDrawing_LinksLocalFile()
     {
         // Arrange: drawings in docs that link a plain drawing outside docs, and a drawing in docs that does not exist
         using var directory = new TempDirectory();
@@ -420,20 +451,21 @@ public class DependencyHasherTests
         var open = DependencyHasher.ForSvg(Collapse(outer), null);
         var missing = DependencyHasher.ForSvg(Collapse(gone), roots);
 
-        // Assert: denied, the drawing is composite and the nested drawing is not hashed; by default it is plain
-        Assert.True(denied.Composite);
+        // Assert: denied, the nested drawing is not hashed; by default it and its raster are
+        Assert.True(denied.LinksLocalFile);
         Assert.Equal(["outer.svg"], Labels(denied.Parts));
-        Assert.False(open.Composite);
+        Assert.True(open.LinksLocalFile);
         Assert.Equal(["outer.svg", "../outside/inner.svg", "../outside/a.png"], Labels(open.Parts));
-        Assert.False(missing.Composite);
-        Assert.Equal(["gone.svg"], Labels(missing.Parts));
+        Assert.True(missing.LinksLocalFile);
+        Assert.Equal(["gone.svg", "missing inner.svg"], Labels(missing.Parts));
     }
 
     /// <summary>
-    ///     Test that under no-symlinks a nested drawing reached through a link makes the drawing that links it composite.
+    ///     Test that under no-symlinks a nested drawing reached through a link is not read, and the drawing that links it
+    ///     still links a local file.
     /// </summary>
     [Fact]
-    public void DependencyHasher_ForSvg_NoSymlinksLinkedNestedDrawing_MakesTheDrawingComposite()
+    public void DependencyHasher_ForSvg_NoSymlinksLinkedNestedDrawing_LinksLocalFile()
     {
         // Arrange: a drawing that links a plain drawing through a directory link inside its folder
         using var directory = new TempDirectory();
@@ -446,12 +478,14 @@ public class DependencyHasherTests
         }
 
         // Act
-        var (parts, composite) = DependencyHasher.ForSvg(Collapse(outer), FileAccessPolicy.NoSymlinks);
+        var (parts, linksLocalFile) = DependencyHasher.ForSvg(Collapse(outer), FileAccessPolicy.NoSymlinks);
+        var open = DependencyHasher.ForSvg(Collapse(outer), null);
 
         // Assert
-        Assert.True(composite);
+        Assert.True(linksLocalFile);
         Assert.Equal(["outer.svg"], Labels(parts));
-        Assert.False(DependencyHasher.ForSvg(Collapse(outer), null).Composite);
+        Assert.True(open.LinksLocalFile);
+        Assert.Equal(["outer.svg", "alias/inner.svg", "alias/a.png"], Labels(open.Parts));
     }
 
     /// <summary>

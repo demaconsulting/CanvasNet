@@ -85,29 +85,32 @@ sections:
           The DependencyHasher unit shall add an SVG drawing and the local files its image elements link (the unprefixed
           href, else an href whose prefix is bound to the XLink namespace, entities decoded and white space trimmed),
           ignoring comments, character data, processing instructions, and a DOCTYPE, and not ending a tag at a quoted
-          greater-than sign.
+          greater-than sign, hashing every linked file that exists (rasters and nested drawings included) and adding a
+          missing part for every local linked file of any kind that does not exist.
         justification: |
-          The key must hold exactly the files the tool draws into the drawing; a decoy link in a comment or another
-          namespace would add a missing entry and draw the picture again for no reason, and a link the tool reads must
-          not be missed.
+          The key must hold exactly the files the tool draws or embeds into the copy; a decoy link in a comment or
+          another namespace would add a missing entry and draw the picture again for no reason, a link the tool reads
+          must not be missed, and changing a photo or creating a missing one must draw the copy again.
         tests:
           - DependencyHasher_ForSvg_Scanner_FindsOnlyRealImageLinks
+          - DependencyHasher_ForSvg_LocalLinks_DecideTheCopy
+          - DependencyHasher_ForSvg_MissingRaster_IsAMissingPart
 
-      - id: CanvasNetTool-PandocFilter-DependencyHasher-Composite
+      - id: CanvasNetTool-PandocFilter-DependencyHasher-LocalLinks
         title: >-
-          The DependencyHasher unit shall report an SVG drawing as composite when it links, directly or through a nested
-          SVG drawing, a model, chart, diagram, or document page, present or missing, or, in a restrictive mode, any
-          file the mode denies (decided without reading it), and as plain otherwise; a missing nested drawing does not
-          make it composite.
+          The DependencyHasher unit shall report whether an SVG drawing has at least one local image link (a link that
+          names a file, present, missing, or, in a restrictive mode, denied without being read), and shall not count a
+          data URI, a same-document link, or a remote link as local.
         justification: |
-          Only a drawing that links a file only the tool draws needs to be flattened; a plain drawing is left to Pandoc
-          so that it stays a vector picture. A denied link is reported only by the flatten, which stops a restrictive
-          build, so a drawing with a denied link must not be left to Pandoc.
+          A drawing with a local link must be shown through a self-contained copy, because Pandoc embeds the drawing
+          as a data URI in which a relative link finds nothing; a drawing without one is left to Pandoc so that it
+          stays a vector picture as written. A denied link is reported only by the flatten, which stops a restrictive
+          build, so a drawing with a denied link must not be left to Pandoc either.
         tests:
-          - DependencyHasher_ForSvg_NestedDrawings_CompositeOnlyThroughADiagram
+          - DependencyHasher_ForSvg_LocalLinks_DecideTheCopy
           - DependencyHasher_ForSvg_Scanner_FindsOnlyRealImageLinks
-          - DependencyHasher_ForSvg_DeniedNestedDrawing_MakesTheDrawingComposite
-          - DependencyHasher_ForSvg_NoSymlinksLinkedNestedDrawing_MakesTheDrawingComposite
+          - DependencyHasher_ForSvg_DeniedOrMissingNestedDrawing_LinksLocalFile
+          - DependencyHasher_ForSvg_NoSymlinksLinkedNestedDrawing_LinksLocalFile
 
       - id: CanvasNetTool-PandocFilter-DependencyHasher-Limits
         title: >-

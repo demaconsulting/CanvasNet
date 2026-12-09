@@ -25,8 +25,9 @@
     classes `openscad` and `draw`, a plain `openscad` block stays code, and a chart block with a `data.url` or a model
     block with an `include` stops the build with `has no folder`), and the order of the defaults-file filters before a
     later command-line filter;
-  - SVG pictures (plain ones left unchanged, composite ones flattened and cached, the scan rules, a link to a missing
-    diagram, and WeasyPrint drawing the flattened diagram into a PDF);
+  - SVG pictures (ones without local links left unchanged; ones with local links shown through a self-contained copy
+    that is cached, with diagrams as PNG pictures and linked photos embedded as `data:` URIs so no relative link is
+    left; the scan rules, a link to a missing diagram, and WeasyPrint drawing the flattened diagram into a PDF);
   - the fast path (`CANVASNET_TOOL` names a program that does not exist): a document of `bash`, `yaml`, `csharp`,
     `text`, `json`, `openscad` (without `draw`), and `{.Mermaid}` code blocks and of PNG, JPEG, BMP, TIFF, ICO, AVIF,
     extension-less, fragment (`mesh-shading.pdf#page=2`), query (`t.vl.json?x`), and remote pictures builds without

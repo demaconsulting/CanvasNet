@@ -271,6 +271,19 @@ sections:
         tests:
           - CommandsSubsystem_Flatten_DefaultRegistry_RunsFlattenAndListsItInHelp
 
+      - id: CanvasNetTool-Commands-FlattenSelfContained
+        title: >-
+          The Commands subsystem shall let the flatten command write a self-contained copy of an SVG drawing, in which
+          the local photos and SVG files the drawing links are embedded too, when the self-contained option is given,
+          and shall list the option in the help.
+        justification: |
+          A documentation build and a script need, from the command line, a copy that still shows its photos when it
+          is itself embedded as a data URI.
+        children:
+          - CanvasNetTool-Commands-FlattenCommand-SelfContained
+        tests:
+          - CommandsSubsystem_Flatten_SelfContained_EmbedsLocalFiles
+
       - id: CanvasNetTool-Commands-PandocFilter
         title: >-
           The Commands subsystem shall provide the pandoc-filter command, which draws the pictures of a Pandoc JSON

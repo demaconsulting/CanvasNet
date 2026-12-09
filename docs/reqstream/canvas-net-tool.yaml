@@ -993,6 +993,22 @@ sections:
           - CanvasNetTool_Flatten_Errors_AreReportedAsExpectedErrors
           - RenderCommand_Run_SvgLinkingAnEquation_DrawsAndFlattensIt
 
+      - id: CanvasNetTool-System-SelfContainedFlatten
+        title: >-
+          The tool shall write, with the flatten command and the --self-contained option, a copy of an SVG file that
+          needs no other file: besides the pictures only CanvasNet draws, every local PNG, JPEG, GIF, BMP, TIFF, JPEG
+          2000, and SVG file it links, at any depth, is embedded as a data URI, within the file-access mode and the
+          limits of render; without the option the command shall behave as before.
+        tags: [system]
+        justification: |
+          A drawing that a document embeds as a data URI (as Pandoc does) has no folder, so its relative links find
+          nothing and WeasyPrint drops the photos with "Not an absolute URI"; a copy that carries its files shows them.
+        children:
+          - CanvasNetTool-Commands-FlattenSelfContained
+          - CanvasNetViewer-Imaging-FlattenSelfContained
+        tests:
+          - CanvasNetTool_Flatten_SelfContained_CopyNeedsNoOtherFile
+
       - id: CanvasNetTool-System-PandocFilter
         title: >-
           The tool shall draw, with the pandoc-filter command run once per Pandoc run by the Lua shim
@@ -1001,7 +1017,8 @@ sections:
           Mermaid diagram (also a Mermaid code block), a PlantUML diagram (also a
           PlantUML code block), a MathML equation (also a MathML code block, both shown at the size of the text, on its
           baseline in a sentence, unless the author sizes them), a page of a PDF, PPTX, or VSDX document, or an SVG
-          drawing that links one, into a
+          drawing that links a local file (shown through a self-contained copy that embeds its photos and SVG
+          files), into a
           cache folder beside the folder of the shim that is
           reused while the source and every file it reads are unchanged, shall write the transformed document to
           standard output as UTF-8, shall write the shim with --write-shim, shall refuse a shim of a protocol it does
@@ -1024,6 +1041,7 @@ sections:
           - CanvasNetTool_PandocFilter_DocumentOnStandardInput_DrawsThePicturesInOneRun
           - CanvasNetTool_PandocFilter_ShimProtocolAndMistakes_AreReportedAsExpectedErrors
           - CanvasNetTool_PandocFilter_ChartAndModelBlocks_DrawnOnlyWhenAsked
+          - CanvasNetTool_PandocFilter_SvgLinkingLocalPhotos_PointsAtSelfContainedCopy
 
       - id: CanvasNetTool-System-FileAccess
         title: >-

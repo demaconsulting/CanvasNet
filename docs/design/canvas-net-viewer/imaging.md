@@ -23,7 +23,8 @@ bundled font, and `GridOverlay`, which draws a labeled coordinate grid over pixe
 those units: `ImageRenderer` (load, transform, and write the pages of a source), `ImageInspector` (load, transform, and
 analyze), `ImageComparer` (load two inputs, measure, check thresholds, write pictures), `MontageBuilder` (load several
 sources into one contact sheet), and `SvgFlattener` (draw the links of an SVG drawing that only CanvasNet draws, and
-write a copy in which they are PNG pictures). The failures of every unit are `ViewerException` values with the stable
+write a copy in which they are PNG pictures; on request a self-contained copy that also embeds the local rasters and
+SVG files the drawing links). The failures of every unit are `ViewerException` values with the stable
 `ErrorCodes` (the `ViewerException` unit of the `CanvasNetViewer` system). The pixel arithmetic that is not specific to
 the tool is part of the core `Surface` class and its units of the `Canvas` subsystem: flip, pad, trim, fit, flatten, and
 the EXIF orientation (*SurfaceTransforms Unit Design*), the tone adjustments (*SurfaceAdjustments Unit Design*), the

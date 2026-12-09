@@ -19,6 +19,12 @@ namespace DemaConsulting.CanvasNet.Tool.Commands;
 internal sealed class FlattenCommand : ICommand
 {
     /// <summary>
+    ///     The option that makes the copy self-contained (<see cref="FlattenRequest.SelfContained"/>); the Pandoc filter
+    ///     passes the same text for every SVG picture.
+    /// </summary>
+    internal const string SelfContainedOption = "--self-contained";
+
+    /// <summary>
     ///     The options of the command, in the order they are listed in the help.
     /// </summary>
     /// <remarks>
@@ -29,6 +35,7 @@ internal sealed class FlattenCommand : ICommand
     [
         new("--output", ["-o"], true, "The SVG file the flattened copy is written to", "file"),
         new("--scale", [], true, "Multiply the size of each replaced picture, for example 2 for sharper pictures in print", "factor"),
+        new(SelfContainedOption, [], false, "Also embed the local rasters and SVG files the drawing links as data: URIs, so the copy needs no other file"),
         .. RenderCommand.SpecsFor("--strict", RenderCommand.FileAccessOption, RenderCommand.AllowRootOption, "--no-clobber")
     ];
 
@@ -46,17 +53,20 @@ internal sealed class FlattenCommand : ICommand
 
     /// <inheritdoc />
     public string Usage =>
-        "canvasnet flatten <input.svg> -o <output.svg> [--scale <factor>] [--strict] [--file-access <mode>] [--allow-root <folder>] [--no-clobber]" + Environment.NewLine
+        "canvasnet flatten <input.svg> -o <output.svg> [--scale <factor>] [--self-contained] [--strict] [--file-access <mode>] [--allow-root <folder>] [--no-clobber]" + Environment.NewLine
         + Environment.NewLine
         + "Writes a copy of an SVG drawing in which every <image> link to a file only CanvasNet draws (a Mermaid or PlantUML" + Environment.NewLine
         + "diagram, a MathML equation, an OpenSCAD model, a Vega-Lite chart, a PDF, PowerPoint, or Visio page, with or without a fragment, and a" + Environment.NewLine
         + "nested SVG file that links one) is a PNG picture of its placement size, as a data: URI. Nothing else in the file changes;" + Environment.NewLine
         + "relative links that are left are rewritten when the copy is in another folder. When the drawing links no such" + Environment.NewLine
-        + "picture, nothing is written and the exit code is 0. See 'canvasnet help svg' for the rules." + Environment.NewLine
+        + "picture, nothing is written and the exit code is 0. With --self-contained the copy also embeds the local PNG, JPEG," + Environment.NewLine
+        + "GIF, WebP, BMP, TIFF, JPEG 2000, and SVG files the drawing links, so it needs no other file; then nothing is written" + Environment.NewLine
+        + "only when the drawing links no local file. See 'canvasnet help svg' for the rules." + Environment.NewLine
         + Environment.NewLine
         + "Examples:" + Environment.NewLine
         + "  canvasnet flatten dashboard.svg -o dashboard-flat.svg" + Environment.NewLine
         + "  canvasnet flatten dashboard.svg -o print/dashboard.svg --scale 2" + Environment.NewLine
+        + "  canvasnet flatten board.svg -o board-standalone.svg --self-contained" + Environment.NewLine
         + "  canvasnet flatten dashboard.svg -o dashboard-flat.svg --strict --json";
 
     /// <inheritdoc />
@@ -66,15 +76,15 @@ internal sealed class FlattenCommand : ICommand
         ArgumentNullException.ThrowIfNull(args);
 
         // The work is shared with the pandoc-filter command; everything below only formats what it returns
-        var (info, result, scale, output) = Execute(args);
+        var (info, result, scale, output, selfContained) = Execute(args);
 
         if (context.Json)
         {
-            context.WriteLine(ResultWriter.Success(Name, writer => WriteJsonFields(writer, result, scale, output)));
+            context.WriteLine(ResultWriter.Success(Name, writer => WriteJsonFields(writer, result, scale, output, selfContained)));
             return;
         }
 
-        context.WriteLine(RenderText(result, output));
+        context.WriteLine(RenderText(result, output, selfContained));
         context.WriteDiagnostics(result.Diagnostics.Select(d => ((string?)info.Path, d)), result.Echo);
     }
 
@@ -83,7 +93,10 @@ internal sealed class FlattenCommand : ICommand
     ///     output.
     /// </summary>
     /// <param name="args">The command arguments: everything after the command name except the global options.</param>
-    /// <returns>The facts about the input, what the operation returned, the scale, and the output path as given.</returns>
+    /// <returns>
+    ///     The facts about the input, what the operation returned, the scale, the output path as given, and whether the
+    ///     copy is self-contained (<c>--self-contained</c>).
+    /// </returns>
     /// <exception cref="ToolException">
     ///     Thrown with code <c>usage-error</c> for a malformed command line, a missing output, or a scale out of range.
     /// </exception>
@@ -93,7 +106,7 @@ internal sealed class FlattenCommand : ICommand
     ///     list the Pandoc filter used to pass to <c>canvasnet flatten ... --json</c>. Stateless and safe to call from
     ///     several threads at once: every input is a parameter.
     /// </remarks>
-    internal static (SourceInfo Info, FlattenResult Result, double Scale, string Output) Execute(IReadOnlyList<string> args)
+    internal static (SourceInfo Info, FlattenResult Result, double Scale, string Output, bool SelfContained) Execute(IReadOnlyList<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);
 
@@ -106,6 +119,7 @@ internal sealed class FlattenCommand : ICommand
                          "No output file was given.",
                          "Add -o <file>, for example: canvasnet flatten dashboard.svg -o dashboard-flat.svg");
         var scale = reader.GetDouble("--scale", 0.001, Surface.MaxDimension) ?? 1;
+        var selfContained = reader.Has(SelfContainedOption);
         var fileAccess = RenderCommand.ReadFileAccess(reader, [reader.Positionals[0]]);
         var info = SourceLoader.Probe(reader.Positionals[0], fileAccess);
         var result = SvgFlattener.Execute(
@@ -113,11 +127,12 @@ internal sealed class FlattenCommand : ICommand
             new FlattenRequest(output)
             {
                 Scale = scale,
+                SelfContained = selfContained,
                 Strict = reader.Has("--strict"),
                 NoClobber = reader.Has("--no-clobber"),
                 FileAccess = fileAccess
             });
-        return (info, result, scale, output);
+        return (info, result, scale, output, selfContained);
     }
 
     /// <summary>
@@ -125,27 +140,48 @@ internal sealed class FlattenCommand : ICommand
     /// </summary>
     /// <param name="result">What the operation returned.</param>
     /// <param name="output">The output path as given.</param>
+    /// <param name="selfContained">Whether the copy is self-contained (<c>--self-contained</c>).</param>
     /// <returns>
     ///     For example <c>wrote flat.svg (61234 bytes): 2 pictures replaced (flow.mmd 640x360 mermaid, part.scad 400x400 scad)</c>
     ///     (followed by <c>, 3 bindings resolved</c> when position bindings were baked),
-    ///     or <c>nothing to flatten: a.svg links no picture that only CanvasNet draws; flat.svg was not written</c>.
+    ///     or <c>nothing to flatten: a.svg links no picture that only CanvasNet draws; flat.svg was not written</c>. A
+    ///     self-contained copy lists the parts that are not empty, for example
+    ///     <c>wrote flat.svg (9120 bytes): 2 files embedded (logo.png png, panel.svg svg)</c>, and has nothing to flatten
+    ///     only as <c>nothing to flatten: a.svg links no local file; flat.svg was not written</c>.
     /// </returns>
-    internal static string RenderText(FlattenResult result, string output)
+    internal static string RenderText(FlattenResult result, string output, bool selfContained = false)
     {
         if (!result.Flattened)
         {
-            return $"nothing to flatten: {result.Info.Path} links no picture that only CanvasNet draws; {output} was not written";
+            return selfContained
+                ? $"nothing to flatten: {result.Info.Path} links no local file; {output} was not written"
+                : $"nothing to flatten: {result.Info.Path} links no picture that only CanvasNet draws; {output} was not written";
         }
 
         var count = result.Replaced.Count == 1 ? "1 picture" : $"{result.Replaced.Count} pictures";
         var list = string.Join(", ", result.Replaced.Select(r => $"{r.Href} {r.Width}x{r.Height} {r.Format}"));
+        var replaced = $"{count} replaced ({list})";
         var bindings = result.ResolvedBindings switch
         {
             0 => string.Empty,
-            1 => ", 1 binding resolved",
-            _ => $", {result.ResolvedBindings} bindings resolved"
+            1 => "1 binding resolved",
+            _ => $"{result.ResolvedBindings} bindings resolved"
         };
-        return string.Create(CultureInfo.InvariantCulture, $"wrote {output} ({result.Bytes} bytes): {count} replaced ({list}){bindings}");
+        if (!selfContained)
+        {
+            // The text of a default flatten is unchanged
+            return string.Create(
+                CultureInfo.InvariantCulture,
+                $"wrote {output} ({result.Bytes} bytes): {replaced}{(bindings.Length > 0 ? ", " + bindings : string.Empty)}");
+        }
+
+        // A self-contained copy may replace nothing or embed nothing, so only the parts that are not empty are listed
+        var files = result.Inlined.Count == 1 ? "1 file" : $"{result.Inlined.Count} files";
+        var embedded = $"{files} embedded ({string.Join(", ", result.Inlined.Select(i => $"{i.Href} {i.Format}"))})";
+        var parts = new[] { result.Replaced.Count > 0 ? replaced : string.Empty, result.Inlined.Count > 0 ? embedded : string.Empty, bindings }
+            .Where(part => part.Length > 0)
+            .DefaultIfEmpty("nothing embedded");
+        return string.Create(CultureInfo.InvariantCulture, $"wrote {output} ({result.Bytes} bytes): {string.Join(", ", parts)}");
     }
 
     /// <summary>
@@ -155,12 +191,14 @@ internal sealed class FlattenCommand : ICommand
     /// <param name="result">What the operation returned.</param>
     /// <param name="scale">The scale.</param>
     /// <param name="output">The output path as given.</param>
+    /// <param name="selfContained">Whether the copy is self-contained (<c>--self-contained</c>).</param>
     /// <remarks>
     ///     The keys are always written, in this order; <c>outputs</c>, <c>replaced</c>, and <c>rebased</c> are empty when
-    ///     nothing was flattened. The object <c>bindings</c> (<c>resolved</c>, <c>unresolved</c>) follows <c>rebased</c>
-    ///     only when the drawing has position bindings, so the result of a drawing without them is unchanged.
+    ///     nothing was flattened. The array <c>inlined</c> follows <c>rebased</c> only with <c>--self-contained</c>, and the
+    ///     object <c>bindings</c> (<c>resolved</c>, <c>unresolved</c>) follows them only when the drawing has position
+    ///     bindings, so the result of a default flatten of a drawing without them is unchanged.
     /// </remarks>
-    private static void WriteJsonFields(Utf8JsonWriter writer, FlattenResult result, double scale, string output)
+    private static void WriteJsonFields(Utf8JsonWriter writer, FlattenResult result, double scale, string output, bool selfContained)
     {
         writer.WriteStartObject("tool");
         writer.WriteString("name", "canvasnet");
@@ -204,6 +242,23 @@ internal sealed class FlattenCommand : ICommand
         }
 
         writer.WriteEndArray();
+
+        if (selfContained)
+        {
+            writer.WriteStartArray("inlined");
+            foreach (var file in result.Inlined)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("href", file.Href);
+                writer.WriteString("format", file.Format);
+                writer.WriteString("mediaType", file.MediaType);
+                writer.WriteNumber("elements", file.Elements);
+                writer.WriteNumber("bytes", file.Bytes);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+        }
 
         if (result.ResolvedBindings + result.UnresolvedBindings > 0)
         {

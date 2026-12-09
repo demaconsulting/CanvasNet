@@ -152,6 +152,130 @@ public class PandocFilterEngineTests
     }
 
     /// <summary>
+    ///     Test that a drawing that links only a PNG photo, which Pandoc would embed as a <c>data:</c> URI with a relative
+    ///     link that finds nothing, is flattened with <c>--self-contained</c> and points at the copy in the cache.
+    /// </summary>
+    [Fact]
+    public void PandocFilterEngine_Run_SvgLinkingOnlyAPng_PointsAtSelfContainedCopy()
+    {
+        // Arrange
+        using var tree = new FilterTree();
+        tree.Write("photo.png", "png bytes");
+        tree.Write("board.svg", "<svg><text>Board</text><image href='photo.png'/></svg>");
+        var drawer = new StubDrawer();
+        var document = PandocDoc.Document(PandocDoc.Para(PandocDoc.Image("board.svg")));
+
+        // Act
+        var output = tree.Run(drawer, document);
+
+        // Assert: one self-contained flatten, and the picture points at its copy
+        Assert.Equal(["flatten board.svg"], drawer.Calls);
+        Assert.Contains("--self-contained", Assert.Single(drawer.Arguments));
+        Assert.Matches("^../docs/generated/canvasnet/board-[0-9a-f]{40}\\.svg$", Assert.Single(PandocDoc.ImageSources(output)));
+    }
+
+    /// <summary>
+    ///     Test that changing a PNG photo a drawing links draws a new self-contained copy, under another name.
+    /// </summary>
+    [Fact]
+    public void PandocFilterEngine_Run_SvgLinkedPngChanged_FlattensAgain()
+    {
+        // Arrange
+        using var tree = new FilterTree();
+        tree.Write("photo.png", "first photo");
+        tree.Write("board.svg", "<svg><image href='photo.png'/></svg>");
+        var document = PandocDoc.Document(PandocDoc.Para(PandocDoc.Image("board.svg")));
+        var first = new StubDrawer();
+        var unchanged = new StubDrawer();
+        var changed = new StubDrawer();
+
+        // Act: run, run again unchanged, change the photo, and run again
+        var before = tree.Run(first, document);
+        tree.Run(unchanged, document);
+        tree.Write("photo.png", "second photo");
+        var after = tree.Run(changed, document);
+
+        // Assert
+        Assert.Single(first.Calls);
+        Assert.Empty(unchanged.Calls);
+        Assert.Equal(["flatten board.svg"], changed.Calls);
+        Assert.NotEqual(Assert.Single(PandocDoc.ImageSources(before)), Assert.Single(PandocDoc.ImageSources(after)));
+    }
+
+    /// <summary>
+    ///     Test that the warning about a photo a drawing links but that is missing is shown again by a later run that uses
+    ///     the self-contained copy from the cache, without starting the tool: the warnings are kept next to the copy.
+    /// </summary>
+    [Fact]
+    public void PandocFilterEngine_Run_SvgWithMissingPhoto_WarnsAgainFromCache()
+    {
+        // Arrange: a drawing that links a missing photo; the tool writes the copy and warns about the photo
+        using var tree = new FilterTree();
+        tree.Write("board.svg", "<svg><text>Board</text><image href='gone.png'/></svg>");
+        var drawer = new StubDrawer { Report = _ => new PictureDrawing(true, [new("svg-image-unresolved", "'gone.png' was not found\r\nnext line", false)], []) };
+        var document = PandocDoc.Document(PandocDoc.Para(PandocDoc.Image("board.svg")));
+        var again = new StubDrawer();
+
+        // Act: run, then run again with the copy in the cache
+        var first = tree.Run(drawer, document);
+        var second = tree.Run(again, document);
+
+        // Assert: both runs point at the same copy and give the same warning; the second does not start the tool
+        Assert.Equal(["flatten board.svg"], drawer.Calls);
+        Assert.Empty(again.Calls);
+        Assert.Matches("^../docs/generated/canvasnet/board-[0-9a-f]{40}\\.svg$", Assert.Single(PandocDoc.ImageSources(first)));
+        Assert.Equal(["board.svg: 'gone.png' was not found next line"], PandocDoc.Warnings(first));
+        Assert.Equal(PandocDoc.Warnings(first), PandocDoc.Warnings(second));
+        Assert.Equal(first, second);
+        Assert.Single(tree.CacheFiles(), name => name.EndsWith(".warnings", StringComparison.Ordinal));
+        Assert.DoesNotContain(tree.CacheFiles(), name => name.EndsWith(".plain", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that a self-contained copy the tool gives no warning about leaves no warnings file in the cache.
+    /// </summary>
+    [Fact]
+    public void PandocFilterEngine_Run_SvgCopyWithoutWarnings_KeepsNoWarningsFile()
+    {
+        // Arrange
+        using var tree = new FilterTree();
+        tree.Write("photo.png", "png bytes");
+        tree.Write("board.svg", "<svg><image href='photo.png'/></svg>");
+        var document = PandocDoc.Document(PandocDoc.Para(PandocDoc.Image("board.svg")));
+
+        // Act
+        var first = tree.Run(new StubDrawer(), document);
+        var second = tree.Run(new StubDrawer(), document);
+
+        // Assert
+        Assert.Empty(PandocDoc.Warnings(first));
+        Assert.Empty(PandocDoc.Warnings(second));
+        Assert.DoesNotContain(tree.CacheFiles(), name => name.EndsWith(".warnings", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that a drawing whose links are all data URIs, same-document links, or network links is left to Pandoc as
+    ///     written, without starting the tool.
+    /// </summary>
+    [Fact]
+    public void PandocFilterEngine_Run_SvgWithoutLocalLinks_LeftAlone()
+    {
+        // Arrange
+        using var tree = new FilterTree();
+        tree.Write("board.svg", "<svg><image href='data:image/png;base64,AAAA'/><image href='#m'/><image href='https://example.com/a.png'/></svg>");
+        var drawer = new StubDrawer();
+        var document = PandocDoc.Document(PandocDoc.Para(PandocDoc.Image("board.svg")));
+
+        // Act
+        var output = tree.Run(drawer, document);
+
+        // Assert
+        Assert.Empty(drawer.Calls);
+        Assert.Equal(["board.svg"], PandocDoc.ImageSources(output));
+        Assert.Empty(tree.CacheFiles());
+    }
+
+    /// <summary>
     ///     Test the shapes a code block becomes: a figure with the caption placeholder and the id on the figure, or a
     ///     paragraph with the id on the picture; other classes and attributes stay on the picture.
     /// </summary>

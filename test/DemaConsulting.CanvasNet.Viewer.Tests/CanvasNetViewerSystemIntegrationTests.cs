@@ -626,6 +626,42 @@ public class CanvasNetViewerSystemIntegrationTests
     }
 
     /// <summary>
+    ///     Proves the self-contained flatten end to end: the copy of a drawing with text, a diagram, and photos linked by
+    ///     relative paths, moved alone to an empty folder, is drawn by CanvasNet there as the original is drawn beside its
+    ///     files, so it needs no other file (the case of a drawing a document embeds as a <c>data:</c> URI).
+    /// </summary>
+    [Fact]
+    public void CanvasNetViewer_SystemIntegration_Flatten_SelfContainedCopyNeedsNoOtherFile()
+    {
+        // Arrange: a drawing that links a Mermaid diagram and two photos in a subfolder
+        using var folder = new ViewerTestFolder();
+        using var elsewhere = new ViewerTestFolder();
+        File.Copy(FixtureFactory.FixturePath("mermaid/flow.mmd"), folder.Combine("flow.mmd"));
+        Directory.CreateDirectory(folder.Combine("photos"));
+        File.Copy(FixtureFactory.WriteSource(folder.Combine("photos"), "png"), folder.Combine("photos/a.png"));
+        File.Copy(FixtureFactory.WriteSource(folder.Combine("photos"), "jpeg"), folder.Combine("photos/b.jpg"));
+        var input = folder.WriteText(
+            "board.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' width='200' height='100'><rect width='200' height='100' fill='#ffffff'/>"
+            + "<text x='4' y='12' font-size='10'>Board</text><image href='flow.mmd' x='100' width='100' height='60'/>"
+            + "<image href='photos/a.png' y='20' width='48' height='32'/><image href='photos/b.jpg' x='50' y='20' width='48' height='32'/></svg>");
+        var output = folder.Combine("flat.svg");
+        var moved = elsewhere.Combine("flat.svg");
+
+        // Act: flatten, move the copy alone, and draw the original and the moved copy with CanvasNet
+        var result = SvgFlattener.Execute(SourceLoader.Probe(input), new FlattenRequest(output) { SelfContained = true });
+        File.Move(output, moved);
+        using var original = SourceLoader.Load(input, new SourceOptions());
+        using var copy = SourceLoader.Load(moved, new SourceOptions());
+
+        // Assert: both photos were embedded and the diagram replaced, nothing was reported, and the copy looks the same
+        Assert.Equal(["photos/a.png", "photos/b.jpg"], result.Inlined.Select(i => i.Href));
+        Assert.Equal(["flow.mmd"], result.Replaced.Select(r => r.Href));
+        Assert.Empty(copy.Diagnostics);
+        Assert.True(Difference(original.Surface, copy.Surface) < 1.0);
+    }
+
+    /// <summary>
     ///     Measures how much two pictures of one size differ.
     /// </summary>
     /// <param name="a">The first picture.</param>

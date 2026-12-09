@@ -28,7 +28,7 @@ internal sealed partial class DependencyHasher
     /// </remarks>
     private void AddChart(string path, string root, int depth)
     {
-        _seen[path] = Seen.Taken;
+        _seen.Add(path);
         var content = ReadFile(path);
         if (content == null)
         {

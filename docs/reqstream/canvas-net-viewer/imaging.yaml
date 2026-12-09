@@ -234,6 +234,22 @@ sections:
         tests:
           - Imaging_Flatten_ComposedSvg_ReplacesOnlyCanvasNetImages
 
+      - id: CanvasNetViewer-Imaging-FlattenSelfContained
+        title: >-
+          On request, the Imaging subsystem shall write a self-contained copy of an SVG drawing: besides the pictures
+          only CanvasNet can draw, every local raster and SVG file the drawing links, at any depth, is embedded as a
+          data URI, so that no link of the copy names another file, within the file-access policy and the limits of a
+          render.
+        justification: |
+          A drawing that is itself embedded as a data URI (as Pandoc embeds an SVG picture) has no folder, so a link
+          relative to it finds nothing; a self-contained copy shows its photos and nested drawings anywhere.
+        children:
+          - CanvasNetViewer-Imaging-SvgFlattener-SelfContained
+          - CanvasNetViewer-Imaging-SvgFlattener-SelfContainedNothingToEmbed
+          - CanvasNetViewer-Imaging-SvgFlattener-SelfContainedLimits
+        tests:
+          - Imaging_Flatten_SelfContained_CopyNeedsNoOtherFile
+
       - id: CanvasNetViewer-Imaging-Adjust
         title: >-
           The Imaging subsystem shall adjust the tone and color of pixels in place (grayscale, invert, a fixed or

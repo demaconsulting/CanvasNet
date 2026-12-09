@@ -32,7 +32,8 @@ PDF page with no parts.
 
 **PictureCache_Names_FollowTheLuaFilter**: the stem of `My Chart.vl.json` is `My-Chart`, of `a.b.c.pdf` is `a-b-c`, and
 of `café.scad` is `caf--` (one dash per UTF-8 byte); in a cache folder the picture is `flow-k.png`, the flattened copy
-`d-k.svg`, the markers `k.unsupported` and `k.plain`, a partial file matches `k.<9 digits>.partial.png`, and the source
+`d-k.svg`, the markers `k.unsupported` and `k.plain`, the warnings of a copy `k.warnings`, a partial file matches
+`k.<9 digits>.partial.png`, and the source
 of a journey code block is `cec4b774cf6e92d591d5001e3909f9dc6ca2cdcc.mmd`, the name the old filter wrote for the same
 block (also when the kind `mermaid` is named), while a PlantUML block is
 `eccade7d2733145c0211b90c5308527baf6876f0.puml`, the SHA-1 of the prefix that names `plantuml` and its text.

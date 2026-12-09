@@ -55,6 +55,45 @@ public partial class CanvasNetToolTests
     }
 
     /// <summary>
+    ///     Test that the tool, run as a real process, points an SVG picture that links PNG photos by relative paths at a
+    ///     self-contained copy, so the photos still show when Pandoc embeds the drawing as a <c>data:</c> URI.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_PandocFilter_SvgLinkingLocalPhotos_PointsAtSelfContainedCopy()
+    {
+        // Arrange: a board with a title and a photo in a subfolder
+        using var directory = new TempDirectory();
+        var guide = directory.Combine("docs", "guide");
+        Directory.CreateDirectory(Path.Join(guide, "photos"));
+        using (var surface = new DemaConsulting.CanvasNet.Canvas.Surface(6, 4))
+        {
+            DemaConsulting.CanvasNet.Codecs.PngCodec.Save(surface, Path.Join(guide, "photos", "front.png"));
+        }
+
+        File.WriteAllText(
+            Path.Join(guide, "board.svg"),
+            "<svg xmlns='http://www.w3.org/2000/svg' width='60' height='40'><text x='2' y='10'>Board</text><image href='photos/front.png' y='12' width='24' height='16'/></svg>");
+        var document = PandocDoc.Document(PandocDoc.Para(PandocDoc.Image("board.svg")));
+
+        // Act
+        var exitCode = RunWithInput(
+            document,
+            out var output,
+            out var errors,
+            _dllPath, "pandoc-filter", "--json", "--protocol", "1", "--filter-path", directory.Combine("docs", "filters", "canvasnet.lua"), "--format", "html5", "--resource-path", guide);
+
+        // Assert: the picture points at a copy in the cache that embeds the photo and links no other file
+        Assert.Equal(0, exitCode);
+        Assert.Equal(string.Empty, errors);
+        var src = Assert.Single(PandocDoc.ImageSources(output));
+        Assert.EndsWith(".svg", src, StringComparison.Ordinal);
+        Assert.NotEqual("board.svg", src);
+        var copy = File.ReadAllText(src);
+        Assert.Contains("href='data:image/png;base64,", copy, StringComparison.Ordinal);
+        Assert.DoesNotContain("photos/front.png", copy, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that the tool, run as a real process, writes the Lua shim, and that a shim of another protocol and a
     ///     mistake in a picture are expected errors that write the JSON failure document and no transformed document.
     /// </summary>

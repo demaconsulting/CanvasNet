@@ -97,7 +97,10 @@ relative to the current file of the scope (so an absolute link keeps the origin 
 (`AccessDenied`, or `RealPathUnavailable` when a restrictive policy cannot learn the real path) is the warning
 `image-access-denied` (`Denied`), any other `FileReferenceException` becomes a reason of an unresolved warning
 (`DescribeFailure`: a network location, not a valid local path, not a regular file, too large, too many files, cannot
-be read), and no file is "the file was not found"; check that the name the engine found
+be read), and no file is "the file was not found" (the texts come from the internal static helpers `ToReferencePath`,
+`DescribeFailure(ex, maxImages)`, `DescribeDenial(href, ex)`, which gives the message and the detail of a denial, and
+`DescribeUnknownFormat(extensions)`, which the SVG flattener of the Viewer shares so that the notes of a self-contained
+copy are those of the resolver); check that the name the engine found
 leads to the same source; clamp the placement size and check it against the live budget; apply the cycle check, which
 needs the resolved file, and only then count the image; build a request with the bytes, the relative name (forward
 slashes; `../x/a.png` for a file outside the folder, or its full path on another drive), the folder, the parsed
@@ -257,4 +260,7 @@ unit), and `Surface` of the `Canvas` subsystem. The sources it calls are injecte
 
 The SVG codec (through `IImageResolver`, with `SvgLoadOptions.ImageResolver`), the `CanvasNetViewer` system (creates a
 resolver per render and calls `Render`), the Mermaid library (`NodeImages`, which measures the picture of a node
-through the internal probe), the command-line tool, and applications.
+through the internal probe), the command-line tool, and applications. `SvgFlattener` of the Viewer library also calls
+the internal static helpers `SplitHref`, `DecodeReference`, `ToReferencePath`, `DescribeFailure`, `DescribeDenial`, and
+`DescribeUnknownFormat` (the core declares `InternalsVisibleTo` for the Viewer), to read and report the links of a
+self-contained copy as the resolver does.

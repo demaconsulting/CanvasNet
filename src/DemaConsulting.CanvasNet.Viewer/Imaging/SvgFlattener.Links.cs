@@ -1,5 +1,6 @@
 using System.Text;
 using System.Xml;
+using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Packaging;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
@@ -37,7 +38,8 @@ public static partial class SvgFlattener
     /// <param name="Text">The text of the copy.</param>
     /// <param name="Replaced">The links replaced by pictures, in order of first appearance.</param>
     /// <param name="Rebased">The links rewritten for the folder of the copy, in order of first appearance.</param>
-    private sealed record Rewritten(string Text, List<FlattenedImage> Replaced, List<RebasedLink> Rebased);
+    /// <param name="Inlined">The links whose files were embedded, in order of first appearance.</param>
+    private sealed record Rewritten(string Text, List<FlattenedImage> Replaced, List<RebasedLink> Rebased, List<InlinedImage> Inlined);
 
     /// <summary>
     ///     Finds the link of every <c>image</c> element and where its value is in the text.
@@ -178,34 +180,49 @@ public static partial class SvgFlattener
     }
 
     /// <summary>
-    ///     Builds the text of the copy: each link the recorder drew becomes a PNG data URI and, when the copy is written
-    ///     to another folder, each relative link that is left is rebased; the baked position bindings are applied in the
-    ///     same pass; all other text is kept.
+    ///     Builds the text of the copy: each link the recorder drew becomes a PNG data URI, each link whose file a
+    ///     self-contained copy embeds becomes its data URI, and, when the copy is written to another folder, each relative
+    ///     link that is left is rebased; the baked position bindings are applied in the same pass; all other text is kept.
     /// </summary>
     /// <param name="document">The drawing.</param>
     /// <param name="links">The links, in document order.</param>
     /// <param name="recorder">The recorder, with the pictures it drew.</param>
+    /// <param name="embedded">The files embedded by link (<see cref="Inliner.EmbedTopLevel"/>), or <see langword="null"/> when the copy is not self-contained.</param>
     /// <param name="inputPath">The path of the drawing.</param>
     /// <param name="request">The request.</param>
     /// <param name="extra">More edits of the text (the baked position bindings), applied in the same pass.</param>
     /// <returns>The text and what changed.</returns>
     /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> as soon as the copy would exceed the limit.</exception>
-    private static Rewritten Rewrite(SvgText document, List<ImageLink> links, Recorder recorder, string inputPath, FlattenRequest request, List<Splice> extra)
+    /// <remarks>A picture that was drawn wins over an embedded file, which wins over a rebased link.</remarks>
+    private static Rewritten Rewrite(
+        SvgText document,
+        List<ImageLink> links,
+        Recorder recorder,
+        IReadOnlyDictionary<string, EmbeddedLink>? embedded,
+        string inputPath,
+        FlattenRequest request,
+        List<Splice> extra)
     {
         var inputFolder = FolderOf(inputPath);
         var outputFolder = FolderOf(request.Output);
         var rebase = Path.GetRelativePath(outputFolder, inputFolder) != ".";
-        var text = document.Text;
         var replaced = new List<FlattenedImage>();
         var rebased = new List<RebasedLink>();
+        var inlined = new List<InlinedImage>();
         var splices = new List<Splice>(extra);
         foreach (var link in links)
         {
-            // A picture that was drawn replaces the link; a relative link that is left finds its file from the copy
+            // A picture that was drawn replaces the link, an embedded file comes next, and a relative link that is left
+            // finds its file from the copy
             if (recorder.Captures.TryGetValue(link.Href, out var capture))
             {
                 splices.Add(new Splice(link.Start, link.Length, capture.DataUri));
                 Count(replaced, capture, link.Href);
+            }
+            else if (embedded is not null && embedded.TryGetValue(link.Href, out var file))
+            {
+                splices.Add(new Splice(link.Start, link.Length, file.DataUri));
+                CountInlined(inlined, file, link.Href);
             }
             else if (rebase && RebaseLink(link.Href, link.Quote, inputFolder, outputFolder) is { } moved)
             {
@@ -217,23 +234,61 @@ public static partial class SvgFlattener
             }
         }
 
+        var text = ApplySplices(document.Text, document.Bytes.Length, splices, request.MaxOutputBytes);
+        return new Rewritten(text, replaced, rebased, inlined);
+    }
+
+    /// <summary>
+    ///     Applies edits to a text, checking the size of the result as it grows.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="baseBytes">The size in bytes of the file the text was read from (with its byte order mark).</param>
+    /// <param name="splices">The edits; they never overlap. The list is sorted by position.</param>
+    /// <param name="maxBytes">The output limit.</param>
+    /// <returns>The edited text.</returns>
+    /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> as soon as the result would exceed <paramref name="maxBytes"/>.</exception>
+    /// <remarks>
+    ///     Used for the copy of the drawing and for the copy of every SVG file a self-contained copy embeds, so both are
+    ///     checked the same way.
+    /// </remarks>
+    private static string ApplySplices(string text, long baseBytes, List<Splice> splices, long maxBytes)
+    {
         // The edits never overlap: each changes one attribute value, or removes one attribute
         splices.Sort((a, b) => a.Start.CompareTo(b.Start));
         var builder = new StringBuilder(text.Length);
-        var size = (long)document.Bytes.Length;
+        var size = baseBytes;
         var copied = 0;
         foreach (var splice in splices)
         {
             // The size is checked as the copy grows, so a picture linked many times cannot use up the memory first; it is
             // counted in UTF-8 bytes, as the copy is encoded, so a link with other than ASCII characters is counted right
             size += StrictUtf8.GetByteCount(splice.Value) - StrictUtf8.GetByteCount(text.AsSpan(splice.Start, splice.Length));
-            CheckSize(size, request.MaxOutputBytes);
+            CheckSize(size, maxBytes);
             builder.Append(text, copied, splice.Start - copied).Append(splice.Value);
             copied = splice.Start + splice.Length;
         }
 
         builder.Append(text, copied, text.Length - copied);
-        return new Rewritten(builder.ToString(), replaced, rebased);
+        return builder.ToString();
+    }
+
+    /// <summary>
+    ///     Adds one element to the entry of an embedded link, creating the entry the first time.
+    /// </summary>
+    /// <param name="inlined">The entries so far.</param>
+    /// <param name="file">The embedded file of the link.</param>
+    /// <param name="href">The link.</param>
+    private static void CountInlined(List<InlinedImage> inlined, EmbeddedLink file, string href)
+    {
+        var index = inlined.FindIndex(r => r.Href == href);
+        if (index < 0)
+        {
+            inlined.Add(new InlinedImage(href, file.Format, file.MediaType, 1, file.Bytes));
+        }
+        else
+        {
+            inlined[index] = inlined[index] with { Elements = inlined[index].Elements + 1 };
+        }
     }
 
     /// <summary>
@@ -331,6 +386,37 @@ public static partial class SvgFlattener
     /// </returns>
     internal static bool IsWindowsRootedPath(string path) =>
         (path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':') || path.StartsWith('\\');
+
+    /// <summary>
+    ///     Tells whether a link names a local file, which a self-contained copy embeds.
+    /// </summary>
+    /// <param name="href">The link as the SVG library reads it (entities decoded, trimmed).</param>
+    /// <returns>
+    ///     <see langword="true"/> for a relative or absolute path and a <c>file:</c> URI without a host; <see langword="false"/>
+    ///     for an empty link, a same-document <c>#</c> link, a link with another URI scheme (<c>data:</c>, <c>http:</c>),
+    ///     a <c>file:</c> URI with a host, a link that is only a query or a fragment, and a network path (<c>//server/x</c>,
+    ///     <c>\\server\x</c>), as written or percent-decoded.
+    /// </returns>
+    /// <remarks>
+    ///     The path is the one the resolver reads (<see cref="FolderImageResolver.ToReferencePath(string)"/>), so a link is
+    ///     local for flatten exactly when render would look for a file. The Pandoc filter applies the same rule when it
+    ///     decides whether a drawing needs a self-contained copy.
+    /// </remarks>
+    internal static bool IsLocalLink(string href)
+    {
+        if (href.Length == 0 || href[0] == '#')
+        {
+            return false;
+        }
+
+        if (HasScheme(href) && !href.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var (path, _) = FolderImageResolver.ToReferencePath(href);
+        return path is not null && !(path.Length >= 2 && path[0] is '/' or '\\' && path[1] is '/' or '\\');
+    }
 
     /// <summary>
     ///     Tells whether a link starts with a URI scheme, as the resolver decides it.

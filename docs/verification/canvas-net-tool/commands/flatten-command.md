@@ -22,9 +22,9 @@ N/A - standard test environment. The tests belong to the "Sequential" collection
 
 #### Test Scenarios
 
-**FlattenCommand_Help_ShowsUsageAndOptions**: the name, the usage with its examples, and the six options in order
-(`--output`, `--scale`, `--strict`, `--file-access`, `--allow-root`, `--no-clobber`), with `-o` as the alias of
-`--output`.
+**FlattenCommand_Help_ShowsUsageAndOptions**: the name, the usage with its examples (one with `--self-contained`), and
+the seven options in order (`--output`, `--scale`, `--self-contained`, `--strict`, `--file-access`, `--allow-root`,
+`--no-clobber`), with `-o` as the alias of `--output` and `--self-contained` a flag that takes no value.
 
 **FlattenCommand_Run_CompositeSvg_WritesCopyAndPrintsSummary** and **FlattenCommand_Run_Scale_DoublesReplacedSize**: the
 line names the output, its size, and `flow.mmd 60x40 mermaid` (`120x80` with `--scale 2`), and the copy holds a PNG data
@@ -59,4 +59,14 @@ kind selector `node`, which matches several nodes, and `node:Zed`) has the key `
 resolved and 2 unresolved, and the diagnostics `svg-binding-ambiguous` and `svg-binding-unmatched`, and its text summary
 says nothing about bindings; the summary of a result with one or three resolved bindings ends with `, 1 binding
 resolved` or `, 3 bindings resolved`. The keys of a drawing without bindings are unchanged
+(`FlattenCommand_Run_Json_HasDocumentedShapeAndKeyOrder`).
+
+**FlattenCommand_Run_SelfContained_EmbedsRasterAndReportsInlined** and
+**FlattenCommand_Run_SelfContainedNoLocalLinks_PrintsNothingToFlatten** (the requirement
+`CanvasNetTool-Commands-FlattenCommand-SelfContained`): a drawing that links a Mermaid diagram and a PNG photo,
+flattened with `--self-contained --json`, has the key `inlined` right after `rebased` with one entry `photo.png`, `png`,
+`image/png`, one element, and the size of the photo, whose bytes are in the copy as a data URI; the text summary is
+`wrote <output> (<bytes> bytes): 1 picture replaced (flow.mmd 60x40 mermaid), 1 file embedded (photo.png png)`. A
+drawing with only a network link prints `nothing to flatten: <input> links no local file; <output> was not written`,
+writes no file, and has `flattened` false with an empty `inlined`. Without the option the documented keys are unchanged
 (`FlattenCommand_Run_Json_HasDocumentedShapeAndKeyOrder`).
