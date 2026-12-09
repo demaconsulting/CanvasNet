@@ -134,7 +134,10 @@ Pandoc filter applies the same rule.
 of the drawing, under `FlattenRequest.FileAccess`, limited to 64 + 1 files (the drawing itself takes a slot through
 `ResolveTopLevel`, which also gives its real path as the first identity of the cycle chain; when the engine cannot read
 the drawing, for example because it is larger than the 16 MiB of a linked file, its full path is the identity). The
-limits are the defaults of `FolderImageResolverOptions`: 64 files, depth 4, and 64,000,000 pixels.
+limits are the defaults of `FolderImageResolverOptions`: 64 files, depth 4, and 64,000,000 pixels for every picture
+the embedding decodes (to check a PNG, JPEG, or GIF file, or to turn a BMP, TIFF, or JPEG 2000 file into PNG). The
+budget is the embedding's own, separate from the one the resolver used to draw the drawing, as each render of a drawing
+has one budget; a WebP file, which is not decoded, takes nothing from it.
 
 **EmbedTopLevel(links, captures)** walks the links of the drawing once each, in document order, and skips a link the
 Recorder captured (a picture wins), a link that is not local, and a link to a file only CanvasNet draws (it was drawn,
@@ -152,15 +155,22 @@ the depth and the cycles depend on the chain), so a file linked many times is re
 
 The embedding depends on the kind:
 
-- **PNG, JPEG, GIF**: the bytes of the file, unchanged, as `data:image/png`, `image/jpeg`, or `image/gif`. They are not
-  decoded, so the signature is checked (PNG `89 50 4E 47 0D 0A 1A 0A`, JPEG `FF D8 FF`, GIF `GIF87a` or `GIF89a`); a
-  mismatch is `corrupt-input` naming both files, as a broken linked file is under render. A JPEG keeps its EXIF
-  orientation and a GIF its animation, which a reader may show although render draws the upright first frame.
+- **PNG, JPEG, GIF**: the bytes of the file, unchanged, as `data:image/png`, `image/jpeg`, or `image/gif`. The signature
+  is checked first (PNG `89 50 4E 47 0D 0A 1A 0A`, JPEG `FF D8 FF`, GIF `GIF87a` or `GIF89a`), so a misnamed file is
+  named as such; then the bytes already read are decoded with the codec render uses (`PngCodec`, `JpegCodec`,
+  `GifCodec`, through `SourceLoader.DecodeRaster`, the codec choice of a raster load), so a file that is cut off or
+  broken after a valid signature fails as it does under render instead of being embedded. The decoded picture is only a
+  check and is disposed at once. Its declared size is charged to the same pixel budget as the BMP, TIFF, and JPEG 2000
+  files, before the decode, through the shared **TryCharge** (render too charges a linked picture to one budget before
+  it decodes it); a file over the budget keeps its link with `svg-image-too-large`. A signature mismatch or a decode
+  failure is `corrupt-input` (or the other code render's mapping gives, such as `unsupported-feature` for a JPEG feature
+  the codec refuses) naming both files. A JPEG keeps its EXIF orientation and a GIF its animation, which a reader may
+  show although render draws the upright first frame.
 - **BMP, TIFF, JPEG 2000**: SVG readers seldom draw these formats, so the file is decoded with its codec (the first
   picture, no resampling, no change of orientation) and saved with `PngCodec` as `data:image/png`. The size the header
-  declares (`SourceLoader.ReadDeclaredRasterSize`) is charged to the pixel budget before anything is decoded; a file
-  over the budget, or wider or taller than `Surface.MaxDimension`, is `svg-image-too-large` and keeps its link. A decode
-  failure is the error of render naming both files.
+  declares (`SourceLoader.ReadDeclaredRasterSize`) is charged to the pixel budget before anything is decoded
+  (**TryCharge**); a file over the budget, or wider or taller than `Surface.MaxDimension`, is `svg-image-too-large` and
+  keeps its link. A decode failure is the error of render naming both files.
 - **SVG**: the file is read by the rules of the drawing (`ReadDocument` on its bytes: strict UTF-8, no null character,
   the declared encoding; then `FindImageLinks`), its own local links are embedded by the same **Embed** at the next
   depth, relative to the file, and spliced into its text with **ApplySplices**; every other byte, a byte order mark
@@ -170,14 +180,15 @@ The embedding depends on the kind:
   resolver never asked for it in that file. A file that is not a well-formed UTF-8 drawing is `corrupt-input` or
   `unsupported-feature` naming both files. CanvasNet's own SVG library does not draw a `data:image/svg+xml` picture, so
   only other readers (browsers, WeasyPrint) show an embedded SVG file; render of the copy shows its rasters.
-- **WebP**: the bytes of the file, unchanged, as `data:image/webp`, after the signature is checked (`RIFF`, four bytes
-  of size, `WEBP`; a mismatch is `corrupt-input` naming both files). CanvasNet cannot draw WebP, so render of the
-  drawing reports the link as `svg-image-unresolved`; but a self-contained copy is made for other readers (browsers,
-  WeasyPrint, Pandoc's `data:` URI), which draw WebP, and a WebP link left as written would find nothing there - the
-  very bug the copy exists to fix. So the file is embedded, and the resolver's unknown-format note of a local WebP link
-  (`IsWebPFormatNote`) is left out of the result and of the strict check (`ResolverNotes`); when the file cannot be
-  embedded (missing, denied, over a limit) the embedding gives its own note. Its bytes count toward the output limit and
-  the 64 different files like any other.
+- **WebP**: the bytes of the file, unchanged, as `data:image/webp`, after the signature alone is checked (`RIFF`, four
+  bytes of size, `WEBP`; a mismatch is `corrupt-input` naming both files). CanvasNet has no WebP decoder, so a WebP file
+  that is broken after its signature is embedded as it is (its readers report it), it takes nothing from the pixel
+  budget, and render of the drawing reports the link as `svg-image-unresolved`; but a self-contained copy is made for
+  other readers (browsers, WeasyPrint, Pandoc's `data:` URI), which draw WebP, and a WebP link left as written would
+  find nothing there - the very bug the copy exists to fix. So the file is embedded, and the resolver's unknown-format
+  note of a local WebP link (`IsWebPFormatNote`) is left out of the result and of the strict check (`ResolverNotes`);
+  when the file cannot be embedded (missing, denied, over a limit) the embedding gives its own note. Its bytes count
+  toward the output limit and the 64 different files like any other.
 - **Any other kind** (unknown extensions): not embedded; the link stays with the warning render gives it.
 
 The query and fragment of an embedded link are not kept: the `data:` URI holds the whole file (for a BMP, TIFF, or

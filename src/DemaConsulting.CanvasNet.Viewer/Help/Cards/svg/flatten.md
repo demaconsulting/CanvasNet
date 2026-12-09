@@ -42,15 +42,17 @@ drawn at its placement.
 - self-contained: With `FlattenRequest.SelfContained`, every other local link
   (a relative or absolute path, or a `file:` URI without a host) is embedded
   too, so the copy needs no other file: a PNG, JPEG, GIF, or WebP file as a
-  `data:` URI of its own bytes, not decoded or resampled (CanvasNet cannot draw
-  WebP, but browsers and WeasyPrint can); a BMP, TIFF, or JPEG 2000 file as a
-  `data:image/png` URI of its first picture at its own size; and an SVG file as
-  a `data:image/svg+xml;base64` URI of a copy whose own local links are
-  embedded the same way. The fragment and query of an embedded link are not
-  kept (`sprite.svg#icon` embeds the whole file). A file that cannot be
-  embedded (missing, denied, over a limit) keeps its link and is reported as
-  for render; a linked file that is found but broken, or whose bytes are not of
-  the format its name says, is an error naming both files.
+  `data:` URI of its own bytes, not resampled (a PNG, JPEG, or GIF file is
+  first decoded as render decodes it, to check it; CanvasNet cannot draw WebP,
+  but browsers and WeasyPrint can, so a WebP file is checked by its signature
+  only); a BMP, TIFF, or JPEG 2000 file as a `data:image/png` URI of its first
+  picture at its own size; and an SVG file as a `data:image/svg+xml;base64` URI
+  of a copy whose own local links are embedded the same way. The fragment and
+  query of an embedded link are not kept (`sprite.svg#icon` embeds the whole
+  file). A file that cannot be embedded (missing, denied, over a limit) keeps
+  its link and is reported as for render; a linked file that is found but
+  broken (a truncated PNG, say), or whose bytes are not of the format its name
+  says, is an error naming both files.
   `FlattenResult.Inlined` lists what was embedded.
 - bindings: A position binding (cn:x2y2 and the others, see
   [[svg/bindings]]) is baked with the numbers of the PNG picture
@@ -69,7 +71,7 @@ drawn at its placement.
   unless the file is plain ASCII). A self-contained copy reads the files it
   embeds under the same mode: at most 64 different files of at most 16 MiB, 4
   levels deep, no cycles, and a budget of 64,000,000 pixels for the pictures it
-  turns into PNG.
+  decodes (to check them or to turn them into PNG).
 - strict mode: With `FlattenRequest.Strict`, a link that is not drawn
   (`svg-image-unresolved`, `svg-image-too-large`, `image-fragment-invalid`, or
   `image-page-out-of-range`) or not embedded is an `unsupported-feature` error,

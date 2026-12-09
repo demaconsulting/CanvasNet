@@ -122,16 +122,18 @@ public static partial class SvgFlattener
     ///         that embeds itself through the chain of files is a cycle.
     ///     </para>
     ///     <para>
-    ///         A PNG, JPEG, GIF, or WebP file is embedded as its own bytes after its signature is checked (CanvasNet cannot
-    ///         draw a WebP file, but the readers of the copy can, and the unknown-format note of the resolver is left out).
-    ///         A BMP, TIFF, or JPEG 2000 file is decoded and saved as PNG at its own size; the declared sizes share a budget
-    ///         of <see cref="FolderImageResolverOptions.MaxDecodedPixels"/> pixels. An SVG file is embedded as a copy whose
-    ///         own local links are embedded the same way (links to files only CanvasNet draws stay, reported as not drawn
-    ///         when the resolver never drew them there). Any other kind is not embedded. The query and fragment of a link
-    ///         are not kept: the whole file (the first picture of a BMP, TIFF, or JPEG 2000 file) is embedded. A link that
-    ///         cannot be embedded is a note, with the code and the words of the resolver; the notes the resolver already
-    ///         gave are not repeated. The length of every data URI is counted against the output limit before it is made.
-    ///         Not thread-safe.
+    ///         A PNG, JPEG, or GIF file is embedded as its own bytes after its signature is checked and it is decoded the way
+    ///         render decodes it, so a file broken after a valid signature fails as in render. A WebP file is embedded as its
+    ///         own bytes after its signature alone is checked (CanvasNet has no WebP decoder, but the readers of the copy
+    ///         can draw it, and the unknown-format note of the resolver is left out). A BMP, TIFF, or JPEG 2000 file is
+    ///         decoded and saved as PNG at its own size. The declared sizes of all the files decoded share a budget of
+    ///         <see cref="FolderImageResolverOptions.MaxDecodedPixels"/> pixels, charged before each decode. An SVG file is
+    ///         embedded as a copy whose own local links are embedded the same way (links to files only CanvasNet draws
+    ///         stay, reported as not drawn when the resolver never drew them there). Any other kind is not embedded. The
+    ///         query and fragment of a link are not kept: the whole file (the first picture of a BMP, TIFF, or JPEG 2000
+    ///         file) is embedded. A link that cannot be embedded is a note, with the code and the words of the resolver;
+    ///         the notes the resolver already gave are not repeated. The length of every data URI is counted against the
+    ///         output limit before it is made. Not thread-safe.
     ///     </para>
     /// </remarks>
     private sealed class Inliner
@@ -193,7 +195,8 @@ public static partial class SvgFlattener
         private long _dataBytes;
 
         /// <summary>
-        ///     The pixels left for the pictures converted to PNG.
+        ///     The pixels left for the pictures decoded: those checked before they are embedded as they are and those converted
+        ///     to PNG.
         /// </summary>
         private long _remainingPixels;
 
@@ -429,7 +432,7 @@ public static partial class SvgFlattener
                 ? EmbedWebP(file, name, href, holder)
                 : kind switch
                 {
-                    SourceKind.Png or SourceKind.Jpeg or SourceKind.Gif => EmbedOriginal(file, kind.Value, name, href, holder),
+                    SourceKind.Png or SourceKind.Jpeg or SourceKind.Gif => EmbedOriginal(file, kind.Value, name, href, holder, origin),
                     SourceKind.Bmp or SourceKind.Tiff or SourceKind.Jpeg2000 => EmbedAsPng(file, kind.Value, name, href, holder, origin),
                     _ => EmbedSvg(file, name, href, holder, [.. chain, identity], depth, origin)
                 };
@@ -442,25 +445,45 @@ public static partial class SvgFlattener
         }
 
         /// <summary>
-        ///     Embeds a PNG, JPEG, or GIF file as its own bytes, which any SVG reader shows.
+        ///     Embeds a PNG, JPEG, or GIF file as its own bytes, which any SVG reader shows, after it is decoded the way
+        ///     <c>canvasnet render</c> decodes it.
         /// </summary>
         /// <param name="file">The file.</param>
         /// <param name="kind">Its kind.</param>
         /// <param name="name">Its name, for messages.</param>
         /// <param name="href">The link, for messages.</param>
         /// <param name="holder">The file that holds the link, for messages.</param>
-        /// <returns>The embedded file.</returns>
+        /// <param name="origin">The names of the embedded files that hold the link, for a note.</param>
+        /// <returns>The embedded file, or <see langword="null"/> when it does not fit in the pixel budget (a note says so).</returns>
         /// <exception cref="ViewerException">
         ///     Thrown with code <c>corrupt-input</c>, naming both files, when the file does not start with the signature of its
-        ///     kind, and with code <c>size-limit</c> when the output limit is exceeded.
+        ///     kind, with the codes of <c>canvasnet render</c>, naming both files, when it cannot be decoded (truncated or
+        ///     broken after a valid signature), and with code <c>size-limit</c> when the output limit is exceeded.
         /// </exception>
-        private EmbeddedLink EmbedOriginal(FileReference file, SourceKind kind, string name, string href, string holder)
+        /// <remarks>
+        ///     The decoded picture is only a check and is dropped at once: the original bytes are embedded unchanged. Its
+        ///     declared size is charged to the pixel budget first, as render charges a linked picture before it decodes it.
+        /// </remarks>
+        private EmbeddedLink? EmbedOriginal(FileReference file, SourceKind kind, string name, string href, string holder, IReadOnlyList<string> origin)
         {
-            // The bytes are not decoded, so the signature is what tells a broken or misnamed file
+            // The signature tells a misnamed file in plain words, before any decoder reads it
             var content = file.Content;
             Linked(holder, href, name, kind, () => HasSignature(content.Span, kind)
                 ? true
                 : throw new InvalidDataException($"it does not start with the {kind.ToFormatName()} signature"));
+
+            // The bytes already read are decoded, as render decodes them, so a file broken after its signature fails here
+            var input = SourceLoader.SourceInput.FromMemory(content, name, file.Directory);
+            if (!TryCharge(input, kind, name, href, holder, origin))
+            {
+                return null;
+            }
+
+            Linked(holder, href, name, kind, () =>
+            {
+                using var surface = SourceLoader.DecodeRaster(input, kind);
+                return true;
+            });
             var mediaType = kind switch
             {
                 SourceKind.Png => "image/png",
@@ -474,6 +497,10 @@ public static partial class SvgFlattener
         ///     Embeds a WebP file as its own bytes after its signature is checked: CanvasNet cannot draw it, but browsers and
         ///     WeasyPrint can, and without the copy its relative link would find nothing.
         /// </summary>
+        /// <remarks>
+        ///     CanvasNet has no WebP decoder, so the signature is the only check: a WebP file broken after its signature is
+        ///     embedded as it is.
+        /// </remarks>
         /// <param name="file">The file.</param>
         /// <param name="name">Its name, for messages.</param>
         /// <param name="href">The link, for messages.</param>
@@ -512,6 +539,39 @@ public static partial class SvgFlattener
         {
             // The declared size is checked against the budget before anything is decoded
             var input = SourceLoader.SourceInput.FromMemory(file.Content, name, file.Directory);
+            if (!TryCharge(input, kind, name, href, holder, origin))
+            {
+                return null;
+            }
+
+            // The first picture at its own size: no resampling, no change of orientation
+            var png = Linked(holder, href, name, kind, () =>
+            {
+                using var surface = SourceLoader.DecodeRaster(input, kind);
+                using var buffer = new MemoryStream();
+                PngCodec.Save(surface, buffer);
+                return buffer.ToArray();
+            });
+            return new EmbeddedLink(MakeDataUri(png, "image/png"), kind.ToFormatName(), "image/png", png.Length);
+        }
+
+        /// <summary>
+        ///     Charges the size a raster file declares in its header to the pixel budget, before anything is decoded, or notes
+        ///     that it does not fit.
+        /// </summary>
+        /// <param name="input">The bytes of the file.</param>
+        /// <param name="kind">Its kind.</param>
+        /// <param name="name">Its name, for messages.</param>
+        /// <param name="href">The link, for messages.</param>
+        /// <param name="holder">The file that holds the link, for messages.</param>
+        /// <param name="origin">The names of the embedded files that hold the link, for a note.</param>
+        /// <returns>
+        ///     <see langword="true"/> when the picture fits and was charged; <see langword="false"/> when it does not, with the
+        ///     note <c>svg-image-too-large</c> in the words of the resolver.
+        /// </returns>
+        /// <exception cref="ViewerException">Thrown with the codes of <c>canvasnet render</c>, naming both files, when the header is malformed.</exception>
+        private bool TryCharge(SourceLoader.SourceInput input, SourceKind kind, string name, string href, string holder, IReadOnlyList<string> origin)
+        {
             var (width, height) = Linked(holder, href, name, kind, () => SourceLoader.ReadDeclaredRasterSize(input, kind));
             var pixels = (long)Math.Max(0, width) * Math.Max(0, height);
             if (width > Surface.MaxDimension || height > Surface.MaxDimension || pixels > _remainingPixels)
@@ -525,26 +585,11 @@ public static partial class SvgFlattener
                     {
                         Origin = origin
                     });
-                return null;
+                return false;
             }
 
             _remainingPixels -= pixels;
-
-            // The first picture at its own size: no resampling, no change of orientation
-            var png = Linked(holder, href, name, kind, () =>
-            {
-                using var stream = input.Open();
-                using var surface = kind switch
-                {
-                    SourceKind.Bmp => BmpCodec.Load(stream),
-                    SourceKind.Tiff => TiffCodec.Load(stream),
-                    _ => Jpeg2000Codec.Load(stream)
-                };
-                using var buffer = new MemoryStream();
-                PngCodec.Save(surface, buffer);
-                return buffer.ToArray();
-            });
-            return new EmbeddedLink(MakeDataUri(png, "image/png"), kind.ToFormatName(), "image/png", png.Length);
+            return true;
         }
 
         /// <summary>

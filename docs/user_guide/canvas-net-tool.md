@@ -1854,13 +1854,16 @@ an HTML or PDF document), a relative link has nothing to be relative to, and Wea
 With `--self-contained`, the copy also embeds every local file the drawing links: a PNG, JPEG, GIF, or WebP file as a
 `data:` URI of its own bytes, unchanged; a BMP, TIFF, or JPEG 2000 file (which SVG readers seldom draw) as a PNG of its
 first picture at its own size; and an SVG file as a `data:image/svg+xml;base64` URI of a copy of it whose own local
-links are embedded the same way, at any depth. The pictures only CanvasNet draws are still PNG pictures. CanvasNet
-cannot draw a WebP file, but browsers and WeasyPrint can, so it is embedded as `image/webp` (`render` of the original
-drawing still reports it as `svg-image-unresolved`). The fragment and query of an embedded link are not kept: the whole
-file is embedded, so `sprite.svg#icon` shows the whole sprite sheet and `scan.tif#page=2` the first page. `data:` URIs,
-same-document `#` links, and network links never change. A file that is missing, denied by the file-access mode, or over
-a limit keeps its link with the note `render` gives it (with `--strict`, an error), and a linked file that is broken (a
-`.png` that is not a PNG, or a PNG named `.jpg`) is the error `corrupt-input` naming both files. With the option, the
+links are embedded the same way, at any depth. The pictures only CanvasNet draws are still PNG pictures. A PNG, JPEG,
+or GIF file is decoded first, as `render` decodes it, so a file that is cut off or broken after a valid signature fails
+as it does in `render`; the decoded picture counts toward the budget of 64,000,000 pixels but is not used. CanvasNet
+cannot draw a WebP file, but browsers and WeasyPrint can, so it is embedded as `image/webp` after a check of its
+signature only (`render` of the original drawing still reports it as `svg-image-unresolved`). The fragment and query
+of an embedded link are not kept: the whole file is embedded, so `sprite.svg#icon` shows the whole sprite sheet and
+`scan.tif#page=2` the first page. `data:` URIs, same-document `#` links, and network links never change. A file that is
+missing, denied by the file-access mode, or over a limit keeps its link with the note `render` gives it (with
+`--strict`, an error), and a linked file that is broken (a `.png` that is not a PNG, a PNG that is cut off, or a PNG
+named `.jpg`) is the error `corrupt-input` naming both files. With the option, the
 copy is written whenever the drawing links a local file, and nothing is written only when it links none. CanvasNet's own
 SVG library does not draw an embedded `data:image/svg+xml` picture, so `canvasnet render` of a self-contained copy shows
 the embedded rasters but not the embedded SVG files; browsers and WeasyPrint show both.
@@ -1919,13 +1922,14 @@ same.
   every system. Links of other elements (an external `use`, a CSS `url()`) are not rewritten.
 - **self-contained**: With `FlattenRequest.SelfContained`, every other local link (a relative or absolute path, or a
   `file:` URI without a host) is embedded too, so the copy needs no other file: a PNG, JPEG, GIF, or WebP file as a
-  `data:` URI of its own bytes, not decoded or resampled (CanvasNet cannot draw WebP, but browsers and WeasyPrint can);
-  a BMP, TIFF, or JPEG 2000 file as a `data:image/png` URI of its first picture at its own size; and an SVG file as a
+  `data:` URI of its own bytes, not resampled (a PNG, JPEG, or GIF file is first decoded as render decodes it, to check
+  it; CanvasNet cannot draw WebP, but browsers and WeasyPrint can, so a WebP file is checked by its signature only); a
+  BMP, TIFF, or JPEG 2000 file as a `data:image/png` URI of its first picture at its own size; and an SVG file as a
   `data:image/svg+xml;base64` URI of a copy whose own local links are embedded the same way. The fragment and query of
   an embedded link are not kept (`sprite.svg#icon` embeds the whole file). A file that cannot be embedded (missing,
-  denied, over a limit) keeps its link and is reported as for render; a linked file that is found but broken, or whose
-  bytes are not of the format its name says, is an error naming both files. `FlattenResult.Inlined` lists what was
-  embedded.
+  denied, over a limit) keeps its link and is reported as for render; a linked file that is found but broken (a
+  truncated PNG, say), or whose bytes are not of the format its name says, is an error naming both files.
+  `FlattenResult.Inlined` lists what was embedded.
 - **bindings**: A position binding (cn:x2y2 and the others, see `canvasnet help svg bindings`) is baked with the numbers
   of the PNG picture that replaces the link; its `cn:` attribute is removed, and the namespace declaration too when
   nothing uses it. The result counts them (`FlattenResult.ResolvedBindings` and `UnresolvedBindings`); a binding that
@@ -1937,7 +1941,8 @@ same.
   64 pictures, nested ones included, 4 levels, and the pixel budget). The copy is at most 64 MiB (`size-limit`), and the
   drawing must be UTF-8 (`unsupported-feature` for another declared encoding unless the file is plain ASCII). A
   self-contained copy reads the files it embeds under the same mode: at most 64 different files of at most 16 MiB, 4
-  levels deep, no cycles, and a budget of 64,000,000 pixels for the pictures it turns into PNG.
+  levels deep, no cycles, and a budget of 64,000,000 pixels for the pictures it decodes (to check them or to turn them
+  into PNG).
 - **strict mode**: With `FlattenRequest.Strict`, a link that is not drawn (`svg-image-unresolved`,
   `svg-image-too-large`, `image-fragment-invalid`, or `image-page-out-of-range`) or not embedded is an
   `unsupported-feature` error, as for render, and so is text that a linked SVG file does not draw or draws without a
@@ -2832,9 +2837,10 @@ included, and of each linked file that is missing (so changing a photo, or creat
 again). The tool's warnings about a copy (a missing photo, for example) are kept in the cache beside it, so every later
 build that uses the copy shows them again. A linked photo that is found but broken, or whose bytes are not of the
 format its name says (a PNG file named `.jpg`, say), stops the build with `corrupt-input`, as `canvasnet render` of the
-drawing does. A WebP photo is embedded as it is (`image/webp`): CanvasNet cannot draw it, but browsers and WeasyPrint
-can. A drawing that the tool finds nothing to flatten in is left alone, with a marker in the cache so that it is not
-flattened again; the marker keeps the warnings, which every later build shows again.
+drawing does. A WebP photo is embedded as it is (`image/webp`) after a check of its signature only: CanvasNet cannot
+draw it, but browsers and WeasyPrint can. A drawing that the tool finds nothing to flatten in is left alone, with a
+marker in the cache so that it is not flattened again; the marker keeps the warnings, which every later build shows
+again.
 
 Every value is checked: an attribute that belongs to another input type, a malformed number, or a source that cannot be
 found stops the build with a message that names the picture. All other attributes
@@ -3246,8 +3252,9 @@ pictures side by side.
   replaces only `image` links (an external `use`, a CSS `url()`, or an `feImage` is neither replaced nor rewritten for
   another folder), and leaves a link the drawing never shows as it is; the copy is at most 64 MiB. A self-contained copy
   embeds a JPEG or GIF as it is (a reader may show its EXIF orientation or its animation, which `render` does not),
-  embeds a WebP file as it is although CanvasNet cannot draw it, drops the fragment and query of an embedded link, and
-  embeds SVG files as `data:image/svg+xml`, which CanvasNet's own SVG library does not draw.
+  embeds a WebP file as it is although CanvasNet cannot draw it (checking its signature only), drops the fragment and
+  query of an embedded link, and embeds SVG files as `data:image/svg+xml`, which CanvasNet's own SVG library does not
+  draw.
 - **One frame.** A GIF is read as its first frame.
 - **JPEG.** Only gray and YCbCr files can be decoded; CMYK and arithmetic-coded JPEGs are refused. Output JPEG has no
   alpha: transparency is flattened.

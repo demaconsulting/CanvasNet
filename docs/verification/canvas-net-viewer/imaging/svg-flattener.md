@@ -26,7 +26,8 @@ N/A - standard test environment; the tests write only to temporary directories t
 - The file-access policy of the request and the limits of render apply, a copy over the limit is `size-limit`, and
   every refused input or output has its documented code.
 - With `SelfContained`, every local raster and SVG file is embedded with its documented media type (PNG, JPEG, GIF,
-  and WebP byte for byte; BMP, TIFF, and JPEG 2000 as PNG of their own size; SVG recursively), the links that are not
+  and WebP byte for byte, a PNG, JPEG, or GIF file only once it decodes and a WebP file after its signature alone;
+  BMP, TIFF, and JPEG 2000 as PNG of their own size; SVG recursively), the links that are not
   local and the files of an unknown kind stay as written, the limits of the embedding (64 different files, 4 levels,
   cycles, the pixel budget, the output limit) leave a link with its note or refuse the copy, the copy is written
   exactly when the drawing has a local link, and without `SelfContained` the result is unchanged.
@@ -199,6 +200,16 @@ embedding both find, is reported once.
 limit is `size-limit` with no file; a `.png` that holds text is `corrupt-input` starting `'board.svg' embeds
 'logo.png': ` with no file.
 
+**SvgFlattener_Execute_SelfContainedTruncatedRaster_ThrowsCorruptInput** (a theory over PNG, JPEG, and GIF): a valid
+file cut to its first half, which keeps its signature and header, is decoded before it is embedded and is
+`corrupt-input` starting `'board.svg' embeds 'source.png': ` (or `.jpg`, `.gif`) with no file written, as render reports
+a broken linked file.
+
+**SvgFlattener_Execute_SelfContainedTruncatedPngInNestedSvg_ThrowsCorruptInput**: a PNG file cut to its first half,
+linked from an unused definition of a nested SVG file `parts/panel.svg` (so the drawing pass never decodes it and only
+the decode of the embedding finds the damage), is `corrupt-input` starting `'parts/panel.svg' embeds 'photo.png': `,
+naming the nested file and the link it holds, with no file written.
+
 **SvgFlattener_Execute_SelfContainedTooManyFiles_LeavesTheRestWithWarning**: 65 different one-pixel PNG files, each
 linked once from an unused definition (so the resolver of render draws none and the limit met is the embedding's own),
 give 64 embedded links in document order, the 65th link `p64.png` kept as written, and the one warning
@@ -210,6 +221,12 @@ pixels and holds no pixel data, linked from an unused definition, is not decoded
 its link stays, nothing is embedded, and the one warning is `svg-image-too-large` with the message `image 'big.bmp' was
 not drawn: it needs 81000000 pixels but only 64000000 of the budget of 64000000 pixels remain`; with strict it is
 `unsupported-feature` naming `'big.bmp'`, and nothing is written.
+
+**SvgFlattener_Execute_SelfContainedGifOverPixelBudget_WarnsTooLargeWithoutDecoding**: a 13-byte GIF header that
+declares 9000 by 9000 pixels and holds no picture, linked from an unused definition, is charged to the same budget
+before it would be decoded to be checked: it is not decoded (a decode would be `corrupt-input`), its link stays,
+nothing is embedded, and the one warning is `svg-image-too-large` with the message `image 'big.gif' was not drawn: it
+needs 81000000 pixels but only 64000000 of the budget of 64000000 pixels remain`.
 
 **SvgFlattener_Execute_SelfContainedWebp_EmbeddedAsOriginalBytes** and
 **SvgFlattener_Execute_SelfContainedWebpInNestedSvg_EmbeddedWithoutWarning**: a WebP file (RIFF header, `WEBP`, and a

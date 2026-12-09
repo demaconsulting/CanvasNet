@@ -1052,7 +1052,8 @@ catch (ViewerException ex)
 
 A copy that needs no other file - for a drawing that is itself embedded as a `data:` URI, as Pandoc embeds an SVG
 picture, where a relative link finds nothing - is asked for with `FlattenRequest.SelfContained`: the local files the
-drawing links are embedded too (a PNG, JPEG, GIF, or WebP file as it is, a BMP, TIFF, or JPEG 2000 file as a PNG of its
+drawing links are embedded too (a PNG, JPEG, GIF, or WebP file as it is - a PNG, JPEG, or GIF file once it decodes as
+in `render`, a WebP file after a check of its signature only - a BMP, TIFF, or JPEG 2000 file as a PNG of its
 own size, an SVG file as a `data:image/svg+xml` copy that embeds its own links; the fragment and query of a link are
 not kept), `FlattenResult.Inlined` lists them, and nothing is written only when the drawing links no local file. A file
 that cannot be embedded keeps its link with the note of `render` (an error with `Strict`):

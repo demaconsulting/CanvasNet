@@ -477,6 +477,88 @@ public class SvgFlattenerSelfContainedTests
     }
 
     /// <summary>
+    ///     Test that a PNG, JPEG, or GIF file that starts with the signature of its kind but is cut off after it is decoded,
+    ///     not embedded: it is the error corrupt-input naming both files, as render reports a broken linked file.
+    /// </summary>
+    /// <param name="key">The kind of the linked file.</param>
+    [Theory]
+    [InlineData("png")]
+    [InlineData("jpeg")]
+    [InlineData("gif")]
+    public void SvgFlattener_Execute_SelfContainedTruncatedRaster_ThrowsCorruptInput(string key)
+    {
+        // Arrange: a valid file cut to its first half, which keeps its signature and header
+        using var directory = new TempDirectory();
+        var raster = FixtureFactory.WriteSource(directory.Path, key);
+        var bytes = File.ReadAllBytes(raster);
+        File.WriteAllBytes(raster, bytes[..(bytes.Length / 2)]);
+        var name = Path.GetFileName(raster);
+        var input = WriteSvg(directory.Path, "board.svg", $"<image href='{name}' width='40' height='40'/>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var ex = Assert.Throws<ViewerException>(() => Flatten(input, output));
+
+        // Assert
+        Assert.Equal(ErrorCodes.CorruptInput, ex.Code);
+        Assert.StartsWith($"'board.svg' embeds '{name}': ", ex.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a PNG file cut off after its signature and linked from a nested SVG file is decoded, not embedded, in
+    ///     the copy of that file: it is the error corrupt-input naming the nested file and the link it holds, and nothing
+    ///     is written. The link is in an unused definition of the nested file, so the drawing pass never decodes it and
+    ///     only the decode of the embedding can find the damage.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_SelfContainedTruncatedPngInNestedSvg_ThrowsCorruptInput()
+    {
+        // Arrange: board.svg links parts/panel.svg, which defines photo.png beside it, cut to its first half
+        using var directory = new TempDirectory();
+        WriteSvg(directory.Path, "parts/panel.svg", "<defs><image id='photo' href='photo.png' width='50' height='50'/></defs>");
+        var photo = directory.Combine("parts", "photo.png");
+        WritePng(photo);
+        var bytes = File.ReadAllBytes(photo);
+        File.WriteAllBytes(photo, bytes[..(bytes.Length / 2)]);
+        var input = WriteSvg(directory.Path, "board.svg", "<image href='parts/panel.svg' width='80' height='80'/>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var ex = Assert.Throws<ViewerException>(() => Flatten(input, output));
+
+        // Assert
+        Assert.Equal(ErrorCodes.CorruptInput, ex.Code);
+        Assert.StartsWith("'parts/panel.svg' embeds 'photo.png': ", ex.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
+    ///     Test that a GIF file whose header declares more pixels than the budget of 64,000,000 is not decoded to be
+    ///     checked: its link stays as written with the warning svg-image-too-large, as for a file converted to PNG.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_SelfContainedGifOverPixelBudget_WarnsTooLargeWithoutDecoding()
+    {
+        // Arrange: a GIF header of 9000 by 9000 pixels with nothing after it, linked from an unused definition
+        using var directory = new TempDirectory();
+        File.WriteAllBytes(directory.Combine("big.gif"), [.. "GIF89a"u8, 0x28, 0x23, 0x28, 0x23, 0, 0, 0]);
+        var input = WriteSvg(directory.Path, "board.svg", "<defs><image id='big' href='big.gif' width='9' height='9'/></defs>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var result = Flatten(input, output);
+
+        // Assert: nothing was decoded (the file has no picture, so a decode would be corrupt-input)
+        Assert.Empty(result.Inlined);
+        Assert.Equal(["big.gif"], Hrefs(File.ReadAllText(output)));
+        var note = Assert.Single(result.Diagnostics);
+        Assert.Equal(
+            (FolderImageResolver.TooLargeCode, "image 'big.gif' was not drawn: it needs 81000000 pixels but only 64000000 of the budget of 64000000 pixels remain"),
+            (note.Code, note.Message));
+    }
+
+    /// <summary>
     ///     Test that a WebP file, which CanvasNet cannot draw but the readers of the copy can, is embedded as its own bytes
     ///     with the media type image/webp, without the resolver's note that it cannot draw it, also with the strict policy.
     /// </summary>

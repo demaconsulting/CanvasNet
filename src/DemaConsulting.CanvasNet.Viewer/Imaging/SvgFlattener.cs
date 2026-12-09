@@ -85,11 +85,13 @@ public sealed record FlattenRequest(string Output)
     ///     <see langword="false"/> by default, which flattens only the pictures only CanvasNet draws.
     /// </summary>
     /// <remarks>
-    ///     A linked PNG, JPEG, GIF, or WebP file becomes a <c>data:</c> URI of its own bytes, unchanged; a BMP, TIFF, or
-    ///     JPEG 2000 file a <c>data:image/png</c> URI of its first picture at its own size; an SVG file a
+    ///     A linked PNG, JPEG, GIF, or WebP file becomes a <c>data:</c> URI of its own bytes, unchanged (a PNG, JPEG, or GIF
+    ///     file is first decoded as <c>canvasnet render</c> decodes it; a WebP file only has its signature checked); a BMP,
+    ///     TIFF, or JPEG 2000 file a <c>data:image/png</c> URI of its first picture at its own size; an SVG file a
     ///     <c>data:image/svg+xml;base64</c> URI of a copy that embeds its own links the same way, at any depth. A file of
     ///     another kind, a file that cannot be read, and a file over a limit stay as written with the notes of
-    ///     <c>canvasnet render</c>. The query and fragment of an embedded link are not kept. <c>data:</c> URIs,
+    ///     <c>canvasnet render</c>; a file that is found but broken is an error naming both files. The query and fragment
+    ///     of an embedded link are not kept. <c>data:</c> URIs,
     ///     same-document <c>#</c> links, and network links are never changed. A drawing without any local link has nothing
     ///     to flatten and nothing is written.
     /// </remarks>
@@ -212,8 +214,11 @@ public sealed record FlattenResult(
 ///     <para>
 ///         <b>Self-contained copies.</b> With <see cref="FlattenRequest.SelfContained"/> every other local link of the
 ///         drawing (a relative path, an absolute path, or a <c>file:</c> URI without a host) is embedded too, so the copy
-///         needs no other file: a PNG, JPEG, GIF, or WebP file as a <c>data:</c> URI of its own bytes (not decoded, not
-///         resampled; its signature is checked), a BMP, TIFF, or JPEG 2000 file as a <c>data:image/png</c> URI of its
+///         needs no other file: a PNG, JPEG, or GIF file as a <c>data:</c> URI of its original bytes (not resampled; its
+///         signature is checked and it is decoded as <c>canvasnet render</c> decodes it, so a file broken after its
+///         signature fails with the code render gives it, naming both files), a WebP file as a <c>data:</c> URI of its own
+///         bytes (its signature alone is checked: CanvasNet has no WebP decoder), a BMP, TIFF, or JPEG 2000 file as a
+///         <c>data:image/png</c> URI of its
 ///         first picture at its own size (SVG readers seldom draw those formats), and an SVG file as a
 ///         <c>data:image/svg+xml;base64</c> URI of a copy in which its own links are embedded the same way
 ///         (<see cref="FlattenResult.Inlined"/>). A picture that is replaced stays a PNG picture. CanvasNet cannot draw a
@@ -222,8 +227,9 @@ public sealed record FlattenResult(
 ///         embeds the whole file). A file that cannot be embedded (missing, denied, over a
 ///         limit) is left as written with the note <c>canvasnet render</c> gives it; with
 ///         <see cref="FlattenRequest.Strict"/> it is an error. The embedded files are read through the file-access policy;
-///         at most 64 different files are embedded, at most 4 levels deep, a cycle is stopped, the pictures converted to
-///         PNG share a budget of 64,000,000 pixels, and a linked file that is found but broken is an error naming both
+///         at most 64 different files are embedded, at most 4 levels deep, a cycle is stopped, the pictures it decodes
+///         (to check them or to turn them into PNG) share a budget of 64,000,000 pixels (a picture over it keeps its link
+///         with the note <c>svg-image-too-large</c>), and a linked file that is found but broken is an error naming both
 ///         files. A drawing with no local link at all has nothing to flatten.
 ///     </para>
 ///     <para>

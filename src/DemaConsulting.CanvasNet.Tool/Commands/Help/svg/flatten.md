@@ -11,7 +11,7 @@ examples:
     kind: command
     language: shell
     content: 'canvasnet flatten board.svg -o board-standalone.svg --self-contained'
-    description: Write a copy of a drawing that also embeds the photos and SVG files it links, so it needs no other file.
+    description: Write a copy of a drawing that also embeds the photos (PNG, JPEG, GIF, and WebP, which is checked by its signature only) and SVG files it links, so it needs no other file.
 ---
 
 ## Command line

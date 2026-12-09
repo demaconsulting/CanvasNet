@@ -60,8 +60,8 @@ internal sealed class FlattenCommand : ICommand
         + "nested SVG file that links one) is a PNG picture of its placement size, as a data: URI. Nothing else in the file changes;" + Environment.NewLine
         + "relative links that are left are rewritten when the copy is in another folder. When the drawing links no such" + Environment.NewLine
         + "picture, nothing is written and the exit code is 0. With --self-contained the copy also embeds the local PNG, JPEG," + Environment.NewLine
-        + "GIF, BMP, TIFF, JPEG 2000, and SVG files the drawing links, so it needs no other file; then nothing is written only" + Environment.NewLine
-        + "when the drawing links no local file. See 'canvasnet help svg' for the rules." + Environment.NewLine
+        + "GIF, WebP, BMP, TIFF, JPEG 2000, and SVG files the drawing links, so it needs no other file; then nothing is written" + Environment.NewLine
+        + "only when the drawing links no local file. See 'canvasnet help svg' for the rules." + Environment.NewLine
         + Environment.NewLine
         + "Examples:" + Environment.NewLine
         + "  canvasnet flatten dashboard.svg -o dashboard-flat.svg" + Environment.NewLine

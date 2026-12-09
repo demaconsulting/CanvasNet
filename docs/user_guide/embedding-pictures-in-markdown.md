@@ -64,8 +64,9 @@ is missing. So an SVG drawing whose `<image>` elements link a local file is alwa
 (`canvasnet flatten --self-contained`): each photo (PNG, JPEG, GIF, or WebP) is embedded as it is, a BMP, TIFF, or JPEG
 2000 picture as a PNG, and each linked SVG file as an SVG copy that embeds its own links in turn. Changing a photo draws
 the copy again. A missing photo is a warning, shown on every build, and the copy keeps its link. A linked photo that is
-broken, or whose bytes are not of the format its name says (a PNG file named `.jpg`, say), stops the build with
-`corrupt-input`, as `canvasnet render` of the drawing does: rename or convert the file.
+broken (cut off, say), or whose bytes are not of the format its name says (a PNG file named `.jpg`, say), stops the
+build with `corrupt-input`, as `canvasnet render` of the drawing does: rename, convert, or replace the file. A WebP
+photo, which CanvasNet cannot decode, is checked by its signature only.
 
 An SVG drawing whose `<image>` elements link a file only CanvasNet draws (a diagram, a chart, a model, an equation, or
 a page of a document) is a composite drawing. In its copy each such link becomes a PNG picture of its placement size,

@@ -224,17 +224,21 @@ sections:
         title: >-
           When the request asks for a self-contained copy, the SvgFlattener class shall read the embedded files under
           the file-access policy of the request with at most 64 different files, 4 levels of nesting, cycles stopped,
-          and a budget of 64,000,000 pixels for the pictures it converts to PNG; it shall leave a link whose file is
-          missing, denied, or over a limit as written and report it as render does (svg-image-unresolved,
+          and a budget of 64,000,000 pixels for the pictures it decodes (a PNG, JPEG, or GIF file it checks, a BMP,
+          TIFF, or JPEG 2000 file it converts to PNG); it shall leave a link whose file is missing, denied, or over a
+          limit as written and report it as render does (svg-image-unresolved,
           image-access-denied, svg-image-too-large, the last before anything is decoded) without repeating a note render
           already gave, fail under the strict option with unsupported-feature (file-access-denied for a denied link),
-          fail with corrupt-input naming both files for a linked file that is found but broken or does not start with
-          the signature of its format, and refuse a copy over the output limit with size-limit without writing
-          anything.
+          fail with corrupt-input naming both files for a linked file that is found but broken, does not start with
+          the signature of its format, or (a PNG, JPEG, or GIF file) cannot be decoded with the codec render uses, a
+          WebP file being checked by its signature only, and refuse a copy over the output limit with size-limit
+          without writing anything.
         justification: |
           The linked files may be untrusted: the same policy and limits as render keep a hostile drawing from reading
           files the host denies or using unbounded memory, a strict build must not ship a copy with a missing picture,
-          and a note must be given once.
+          and a note must be given once. A raster embedded as its own bytes is decoded first so that a file cut off
+          after a valid signature fails as it does in render instead of shipping a broken picture; CanvasNet has no
+          WebP decoder, so a WebP file can only be checked by its signature.
         tests:
           - SvgFlattener_Execute_SelfContainedMissingRaster_WarnsAndLeavesLink
           - SvgFlattener_Execute_SelfContainedMissingRasterStrict_ThrowsUnsupportedFeature
@@ -244,7 +248,10 @@ sections:
           - SvgFlattener_Execute_SelfContainedMissingRasterInNestedSvg_ReportedOnce
           - SvgFlattener_Execute_SelfContainedOverOutputLimit_ThrowsSizeLimitAndWritesNothing
           - SvgFlattener_Execute_SelfContainedRasterWithWrongSignature_ThrowsCorruptInput
+          - SvgFlattener_Execute_SelfContainedTruncatedRaster_ThrowsCorruptInput
+          - SvgFlattener_Execute_SelfContainedTruncatedPngInNestedSvg_ThrowsCorruptInput
           - SvgFlattener_Execute_SelfContainedWebpWithWrongSignature_ThrowsCorruptInput
           - SvgFlattener_Execute_SelfContainedMissingWebp_WarnsNotFound
           - SvgFlattener_Execute_SelfContainedTooManyFiles_LeavesTheRestWithWarning
           - SvgFlattener_Execute_SelfContainedOverPixelBudget_WarnsTooLarge
+          - SvgFlattener_Execute_SelfContainedGifOverPixelBudget_WarnsTooLargeWithoutDecoding
