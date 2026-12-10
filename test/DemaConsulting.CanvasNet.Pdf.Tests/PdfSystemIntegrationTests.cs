@@ -382,6 +382,56 @@ public class PdfSystemIntegrationTests
     }
 
     /// <summary>
+    ///     Proves <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/> honors the ExtGState
+    ///     stroke opacity <c>/CA</c> end-to-end: a blue stroke at half stroke opacity over the white page
+    ///     reads half-mixed, while a fill painted under the same state with <c>/ca</c> left at its default
+    ///     stays opaque.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateStrokeOpacity_PaintsExpectedPixels()
+    {
+        // Arrange: a half-stroke-opacity blue line and an opaque red square
+        var bytes = BuildSyntheticPatternPdf(
+            "/Half gs 0 0 1 RG 20 w 0 80 m 100 80 l S 1 0 0 rg 30 10 40 40 re f",
+            "/ExtGState << /Half << /CA 0.5 >> >>",
+            []);
+
+        // Act
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+        using var surface = document.Render(0, 100, 100);
+
+        // Assert: the stroke is blended with the white page; the fill is unaffected
+        AssertNear(new Canvas.Rgba32(128, 128, 255, 255), surface[50, 20]);
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[50, 70]);
+    }
+
+    /// <summary>
+    ///     Proves <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/> honors the ExtGState
+    ///     line parameters end-to-end: a line stroked after a <c>gs</c> that sets <c>/LW</c>, <c>/LC</c>
+    ///     and <c>/D</c> is as wide as declared and dashed as declared.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateLineParameters_PaintsExpectedPixels()
+    {
+        // Arrange: a 20-wide line dashed 20 on, 20 off with butt caps
+        var bytes = BuildSyntheticPatternPdf(
+            "/Dash gs 0 50 m 100 50 l S",
+            "/ExtGState << /Dash << /LW 20 /LC 0 /D [[20 20] 0] >> >>",
+            []);
+
+        // Act
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+        using var surface = document.Render(0, 100, 100);
+
+        // Assert: the first dash is painted 8 rows from the centerline, the first gap is white
+        AssertNear(new Canvas.Rgba32(0, 0, 0, 255), surface[10, 58]);
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[30, 50]);
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[10, 70]);
+    }
+
+    /// <summary>
     ///     Proves <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/> decodes an <c>LZWDecode</c>-compressed page
     ///     content stream end-to-end (Phase 7): a hand-authored fixture whose <c>/Contents</c>
     ///     stream is the PDF-variant-LZW-compressed bytes of <c>"1 0 0 rg 10 10 80 80 re f"</c>

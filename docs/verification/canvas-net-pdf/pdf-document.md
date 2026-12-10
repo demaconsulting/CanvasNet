@@ -672,7 +672,7 @@ overload actually forwards its own `options` parameter through to
 `CanvasNetPdf_SystemIntegration_PdfRender_FilledRectangleAndStrokedLine_PaintsExpectedPixels`
 
 Renders a content stream containing a `gs` operator that names an ExtGState resource the page does not declare (ignored
-leniently, see *CanvasNetPdf-PdfDocument-ExtGStateOpacity*) immediately followed by a recognized stroke operator,
+leniently, see *CanvasNetPdf-PdfDocument-ExtGStateUnknownName*) immediately followed by a recognized stroke operator,
 asserting the stroke still painted its expected pixel (proving the ignored operator did not abort the whole stream). The
 end-to-end system-integration test independently proves the same dispatch loop against a real, hand-authored fixture
 containing both a filled rectangle and a stroked line, asserting specific opaque-black and transparent pixels at
@@ -1165,6 +1165,9 @@ base color space's own resolution before `/Hival`/the lookup table are ever cons
 `PdfDocument_Images_FlateDecodePngFixedPredictor_DecodesExpectedPixels`,
 `PdfDocument_Images_FlateDecodePngFixedPredictor_RowTagOverridesDeclaredPredictor`,
 `PdfDocument_Images_FlateDecodePngFixedPredictor_LengthNotMultipleOfRowStride_ThrowsInvalidDataException`,
+`PdfDocument_Images_FlateDecodePngFixedPredictor_SubByteMultiComponent_RoundsBytesPerPixelUp`,
+`PdfDocument_Images_FlateDecodePngFixedPredictor_OneBitGray_DecodesExpectedPixels`,
+`PdfDocument_Images_FlateDecodePngFixedPredictor_SixteenBitGray_DecodesExpectedPixels`,
 `PdfDocument_Images_FlateDecodeTiffPredictor_DecodesExpectedPixels`,
 `PdfDocument_Images_LzwDecodePngPredictor_DecodesExpectedPixels`,
 `PdfDocument_Images_UnsupportedFilter_ThrowsUnsupportedImageFeatureException`
@@ -1178,7 +1181,11 @@ PNG predictor value `10`-`15` prefixes each row with a filter-type tag byte (ISO
 §7.4.4.4): a `/Predictor 12` (`Up`) stream decodes with tagged rows, a `/Predictor 10` stream
 whose five rows carry the `None`/`Sub`/`Up`/`Average`/`Paeth` tags (hand-encoded in the test)
 decodes to the raw pixels - the tag byte, not the declared value, selects each row's filter - and
-a decoded length that is not a multiple of the tagged row stride throws `InvalidDataException`.
+a decoded length that is not a multiple of the tagged row stride throws `InvalidDataException`. Three further
+cases prove the bytes-per-pixel step is rounded up from the bits per pixel (never down) for images below or above
+8 bits per component: a 2x1 4-bit `DeviceRGB` image (12 bits per pixel, so a two-byte step) tagged `Sub` decodes to a
+red and a green pixel (a floor-division one-byte step decodes it wrongly), a 2x1 1-bit gray image decodes to white and
+black pixels, and a 2x1 16-bit gray image tagged `Sub` (a two-byte step) decodes to white and black pixels.
 Repeats the PNG-predictor case with the raw
 bytes compressed via `LZWDecode` instead of `FlateDecode` (using a test-only classic-LZW encoder,
 never shipped in `src/`), proving predictor reversal is gated on filter name (`FlateDecode` or
@@ -1476,21 +1483,43 @@ A `/Decode` array of the wrong length on a raw and on a JPX image each asserts
 
 #### CanvasNetPdf-PdfDocument-ImageColorKeyMask: /Mask Color-Key Arrays Make Matching Pixels Transparent
 
-**Tests**: `PdfDocument_Images_ColorKeyMask_Rgb_MasksPixelsInRangeInclusive`,
-`PdfDocument_Images_ColorKeyMask_Indexed_MasksIndexRange`,
-`PdfDocument_Images_ColorKeyMask_OneBitGray_ComparesRawSampleUnits`,
-`PdfDocument_Images_ColorKeyMask_WithSMask_SoftMaskTakesPrecedence`,
-`PdfDocument_Images_ColorKeyMask_WrongLengthArray_RendersUnmasked`
+**Tests**: `PdfDocument_Images_ColorKeyMask_Rgb_MasksPixelsInRangeInclusive`
 
-Each test paints a blue page background, then places a 2x2 image over it and samples one device
-pixel per image pixel. An 8-bit RGB image with `/Mask [250 255 0 5 0 5]` shows the background through
-the pixels `(255,0,0)` and `(252,3,5)` (inclusive range edges) and keeps `(0,255,0)` and `(255,0,6)`
-(one component one level outside) opaque. An `/Indexed` image with `/Mask [1 2]` masks exactly palette
-indices `1` and `2`. A 1-bit gray image with `/Mask [1 1]` masks the white (raw sample `1`) pixels and
-keeps the black ones, proving the comparison uses raw `/BitsPerComponent` units rather than the
-8-bit-scaled samples. An image with both a matching `/Mask` and a fully opaque `/SMask` stays opaque
-(the soft mask wins), and a `/Mask` array of the wrong length is ignored, rendering the image
-unmasked.
+Paints a blue page background, then places a 2x2 8-bit RGB image over it with `/Mask [250 255 0 5 0 5]` and samples
+one device pixel per image pixel: the pixels `(255,0,0)` and `(252,3,5)` (inclusive range edges) show the background
+through, while `(0,255,0)` and `(255,0,6)` (one component one level outside) stay opaque.
+
+#### CanvasNetPdf-PdfDocument-ImageColorKeyMaskRawUnits: Color-Key Ranges Compare Raw Sample Units
+
+**Tests**: `PdfDocument_Images_ColorKeyMask_Indexed_MasksIndexRange`,
+`PdfDocument_Images_ColorKeyMask_OneBitGray_ComparesRawSampleUnits`
+
+An `/Indexed` image with `/Mask [1 2]` masks exactly palette indices `1` and `2`. A 1-bit gray image with `/Mask [1 1]`
+masks the white (raw sample `1`) pixels and keeps the black ones, proving the comparison uses raw `/BitsPerComponent`
+units rather than the 8-bit-scaled samples.
+
+#### CanvasNetPdf-PdfDocument-ImageColorKeyMaskSoftMaskPrecedence: An /SMask Overrides the Color Key
+
+**Tests**: `PdfDocument_Images_ColorKeyMask_WithSMask_SoftMaskTakesPrecedence`
+
+An image with both a matching `/Mask` and a fully opaque `/SMask` stays opaque at every pixel (the soft mask wins).
+
+#### CanvasNetPdf-PdfDocument-ImageColorKeyMaskMalformed: A Malformed Color Key Is Ignored
+
+**Tests**: `PdfDocument_Images_ColorKeyMask_WrongLengthArray_RendersUnmasked`,
+`PdfDocument_Images_ColorKeyMask_NonNumberEntry_RendersUnmasked`
+
+An RGB image whose `/Mask` array has two numbers instead of six, and one whose six-entry array ends in a name, each
+render fully unmasked (every pixel opaque) rather than failing.
+
+#### CanvasNetPdf-PdfDocument-ImageColorKeyMaskEncodedImages: DCTDecode Images Ignore the Color Key
+
+**Tests**: `PdfDocument_Images_ColorKeyMask_DctDecodeImage_RendersUnmasked`
+
+An 8x8 solid red `DCTDecode` image over the blue background, declared with a `/Mask` array matching red, renders solid
+red (within a small JPEG tolerance): the color key is documented as applying only to raw-sample images, so a
+`DCTDecode` image is never masked. The `JPXDecode` and `CCITTFaxDecode` paths return through the same special-filter
+branch as `DCTDecode` and are covered by that structure rather than by their own scenario.
 
 #### CanvasNetPdf-PdfDocument-JpxDecode: JPXDecode Images Are Decoded and Composited
 
@@ -1998,26 +2027,22 @@ silently ignored like the CMap's own PostScript resource-management wrapper keyw
 `CanvasNetPdf_SystemIntegration_RenderStandard14HelveticaWithoutEmbeddedFont_PaintsVisibleGlyphInk`,
 `CanvasNetPdf_SystemIntegration_RenderOtherSymbolicFontWithoutEmbeddedFont_ThrowsUnsupportedImageFeatureException`
 
-Builds a `/Subtype /TrueType` font dictionary with a recognized Standard-14 `/BaseFont` (for
-example `Helvetica`) and no `/FontFile2`, asserting `BuildResolvedFont` returns a resolved font
-whose underlying `Fonts.TrueTypeFont` is non-null rather than throwing. Builds a font dictionary
-with a `/BaseFont` unmatched by any Standard-14 name or any plausible system font, relying only on
-`/FontDescriptor/Flags`, asserting resolution still succeeds via the bundled Liberation fallback.
-Builds a font
-dictionary whose `/FontDescriptor/Flags` declares the `Symbolic` bit without the `Nonsymbolic`
-bit (and whose `/BaseFont` is deliberately not `Symbol`/`ZapfDingbats`, so it cannot divert to the
-Noto substitution path below), asserting `Codecs.UnsupportedImageFeatureException` with `Feature ==
-"pdf-font-symbolic-not-embedded"` - the sole remaining fail-closed case this requirement covers,
-since `Symbol`/`ZapfDingbats` themselves now resolve via
-`CanvasNetPdf-PdfDocument-SymbolZapfDingbatsFallback` below instead. The two
-`CanvasNetPdf_SystemIntegration_*` end-to-end tests render a full synthetic single-page PDF whose
-font resource has no `/FontFile2`: the Standard-14 Helvetica case asserts at least one non-default
-(non-transparent) pixel was painted somewhere in the glyph's expected device-space region
-(a weak, OS-independent assertion, since the actual system/bundled font substituted varies by CI
-operating system), and the other-symbolic-font case asserts the render throws
-`Codecs.UnsupportedImageFeatureException` rather than silently painting an unrelated glyph shape -
-a regression guard proving the new Symbol/ZapfDingbats substitution path did not loosen this
-fail-closed policy for any other symbolic font.
+Builds a `/Subtype /TrueType` font dictionary with a recognized Standard-14 `/BaseFont` (for example `Helvetica`) and no
+`/FontFile2`, asserting `BuildResolvedFont` returns a resolved font whose underlying `Fonts.TrueTypeFont` is non-null
+rather than throwing. Builds a font dictionary with a `/BaseFont` unmatched by any Standard-14 name or any plausible
+system font, relying only on `/FontDescriptor/Flags`, asserting resolution still succeeds via the bundled Liberation
+fallback. Builds a font dictionary whose `/FontDescriptor/Flags` declares the `Symbolic` bit without the `Nonsymbolic`
+bit (and whose `/BaseFont` is deliberately not `Symbol`/`ZapfDingbats`, so it cannot divert to the Noto substitution
+path below), asserting `Codecs.UnsupportedImageFeatureException` with `Feature == "pdf-font-symbolic-not-embedded"` -
+the sole remaining fail-closed case this requirement covers, since `Symbol`/`ZapfDingbats` themselves now resolve via
+`CanvasNetPdf-PdfDocument-SymbolFallbackFonts` and `CanvasNetPdf-PdfDocument-ZapfDingbatsFallbackFonts` below instead.
+The two `CanvasNetPdf_SystemIntegration_*` end-to-end tests render a full synthetic single-page PDF whose font resource
+has no `/FontFile2`: the Standard-14 Helvetica case asserts at least one non-default (non-transparent) pixel was painted
+somewhere in the glyph's expected device-space region (a weak, OS-independent assertion, since the actual system/bundled
+font substituted varies by CI operating system), and the other-symbolic-font case asserts the render throws
+`Codecs.UnsupportedImageFeatureException` rather than silently painting an unrelated glyph shape - a regression guard
+proving the new Symbol/ZapfDingbats substitution path did not loosen this fail-closed policy for any other symbolic
+font.
 
 `PdfDocument_BuildResolvedFont_PrimaryMatchMissesCodepoint_FallsBackToBundledLiberationSans`
 proves the ordinary (non-Symbol/non-ZapfDingbats) substitution path's extended candidate
@@ -2060,49 +2085,64 @@ file name through which the chain loads its fonts too (the core assembly grants 
 assembly for this), and compares by reference. It therefore never reads `GlyphFallback.BundledFonts` or the lazily
 created process-wide chain, so it is deterministic whatever tests ran before it or run in parallel.
 
-#### CanvasNetPdf-PdfDocument-SymbolZapfDingbatsFallback: Symbol/ZapfDingbats Resolve via a Bundled Noto Union
+#### CanvasNetPdf-PdfDocument-SymbolFallbackFonts: Symbol Resolves via the Bundled Noto Priority List
 
-**Tests**: `SymbolEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints`,
-`ZapfDingbatsEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints`,
-`ZapfDingbatsEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts`,
-`SymbolEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts`,
-`PdfDocument_Fonts_ZapfDingbatsCircledDigits_PaintDistinctGlyphs`,
+**Tests**: `SymbolEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts`,
 `PdfDocument_BuildResolvedFont_SymbolFont_ResolvesViaNotoSubstituteWithoutThrowing`,
-`PdfDocument_BuildResolvedFont_ZapfDingbatsFont_ResolvesViaNotoSubstituteWithoutThrowing`,
 `CanvasNetPdf_SystemIntegration_RenderSymbolFontWithoutEmbeddedFont_PaintsVisibleGlyphInk`,
 `CanvasNetPdf_SystemIntegration_NotoSansRegularBundledFont_ResolvesSymbolAlphaToNonzeroGlyphIndex`,
 `BundledFonts_AllFourNotoVariants_LoadSuccessfullyAndExposeExpectedName`
 
-Two reflection-based unit tests (`PdfDocumentSymbolicEncodingTests`) spot-check representative, known-correct entries of
-the new `SymbolEncodingTable`/`ZapfDingbatsEncodingTable` 256-entry code-to-Unicode-codepoint tables, rather than
-re-asserting the entire table verbatim: Symbol's `alpha` (code `0x61`) to U+03B1, `Alpha` (code `0x41`) to U+0391, the
-Private-Use-Area-fallback glyph name `registerserif` (code `0xD2`) to the plain/generic U+00AE rather than a
-Private-Use-Area codepoint, and the deliberately unmapped extensible-delimiter-piece glyph name `radicalex` (code
-`0x60`) to `0`; ZapfDingbats' `space` (code `0x20`) to U+0020, `a1` (code `0x21`) to U+2701, and `a1` (code `0x21`) to
-U+2701, and `a120` (circled digit one, code `0xAC`) to U+2460. Two further reflection-based tests assert that, for every
-distinct codepoint the `SymbolEncodingTable` and `ZapfDingbatsEncodingTable` define, at least one of the ordered
-substitute fonts `ResolveSymbolicNotoFallback` returns maps it to a non-zero glyph index (the uncovered list must be
-empty), so no Symbol or dingbat code paints the missing-glyph box;
-`PdfDocument_Fonts_ZapfDingbatsCircledDigits_PaintDistinctGlyphs` renders `a120` and `a150`, which only
-`NotoSansSymbols-Regular.ttf` covers, and asserts that both paint ink and differ from each other (two missing-glyph
-boxes would be identical). Two unit-level `PdfDocument_BuildResolvedFont_*` tests build `/BaseFont /Symbol` and,
-separately, `/BaseFont /ZapfDingbats` font dictionaries with no embedded `/FontFile2` and asserting the render no longer
-throws (replacing the prior fail-closed tests this requirement moved from `CanvasNetPdf-PdfDocument-FontFallback`
-above). The `CanvasNetPdf_SystemIntegration_RenderSymbolFontWithoutEmbeddedFont_PaintsVisibleGlyphInk` end-to-end test
-renders a synthetic single-page PDF with a `/BaseFont /Symbol` font resource, no `/FontFile2`, and no `/FontDescriptor`
-entries at all (PDF 32000-1 §9.6.2.2 permits an entirely absent/empty descriptor), asserting at least one
-visibly-painted pixel - proving the fallback path genuinely renders rather than merely not throwing. The
+A reflection-based test asserts that, for every distinct codepoint the `SymbolEncodingTable` defines, at least one of
+the ordered substitute fonts `ResolveSymbolicNotoFallback` returns (`NotoSans-Regular.ttf`, `NotoSansMath-Regular.ttf`,
+`NotoSansSymbols2-Regular.ttf`, `NotoSansSymbols-Regular.ttf`) maps it to a non-zero glyph index (the uncovered list
+must be empty), so no Symbol code paints the missing-glyph box. A unit-level `PdfDocument_BuildResolvedFont_*` test
+builds a `/BaseFont /Symbol` font dictionary with no embedded `/FontFile2` and asserts the render no longer throws
+(replacing the prior fail-closed test this requirement moved from `CanvasNetPdf-PdfDocument-FontFallback` above). The
+`CanvasNetPdf_SystemIntegration_RenderSymbolFontWithoutEmbeddedFont_PaintsVisibleGlyphInk` end-to-end test renders a
+synthetic single-page PDF with a `/BaseFont /Symbol` font resource, no `/FontFile2`, and no `/FontDescriptor` entries
+at all (PDF 32000-1 §9.6.2.2 permits an entirely absent/empty descriptor), asserting at least one visibly-painted
+pixel - proving the fallback path genuinely renders rather than merely not throwing. The
 `CanvasNetPdf_SystemIntegration_NotoSansRegularBundledFont_ResolvesSymbolAlphaToNonzeroGlyphIndex` test proves the full
 production round-trip by loading the exact same embedded resource (`NotoSans-Regular.ttf`) `ResolveSymbolicNotoFallback`
 itself loads, and asserting Symbol code `0x61` ('alpha', which the Symbol encoding table maps to Unicode U+03B1)
-resolves to a nonzero, valid glyph index via `Fonts.TrueTypeFont.GetGlyphIndex` - proving the bundled substitute font
-genuinely carries a real Greek alpha glyph, not merely that the pipeline declines to throw. Finally,
+resolves to a nonzero, valid glyph index via `Fonts.TrueTypeFont.GetGlyphIndex`. Finally,
 `BundledFonts_AllFourNotoVariants_LoadSuccessfullyAndExposeExpectedName` (`BundledNotoFontsTests`, in
 `DemaConsulting.CanvasNet.Tests`) exercises all 4 bundled Noto embedded-resource font files through
 `Fonts.TrueTypeFont.Load` (via `Fonts.SystemFontCatalog.LoadBundledFallbackCore`, the same embedded-resource-loading
 path production code uses), proving each is a genuine, well-formed, loadable TrueType font exposing a sane, expected
 family name - mirroring `BundledLiberationFontsTests`'s own theory-per-file test shape for the 12 pre-existing
 Liberation files.
+
+#### CanvasNetPdf-PdfDocument-ZapfDingbatsFallbackFonts: ZapfDingbats Resolves via Noto Sans Symbols 2 Then Noto Sans Symbols
+
+**Tests**: `ZapfDingbatsEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts`,
+`PdfDocument_Fonts_ZapfDingbatsCircledDigits_PaintDistinctGlyphs`,
+`PdfDocument_BuildResolvedFont_ZapfDingbatsFont_ResolvesViaNotoSubstituteWithoutThrowing`,
+`BundledFonts_AllFourNotoVariants_LoadSuccessfullyAndExposeExpectedName`
+
+A reflection-based test asserts that, for every distinct codepoint the `ZapfDingbatsEncodingTable` defines, at least
+one of the substitute fonts `ResolveSymbolicNotoFallback` returns for ZapfDingbats (`NotoSansSymbols2-Regular.ttf`,
+then `NotoSansSymbols-Regular.ttf`) maps it to a non-zero glyph index.
+`PdfDocument_Fonts_ZapfDingbatsCircledDigits_PaintDistinctGlyphs` renders `a120` and `a150`, which only
+`NotoSansSymbols-Regular.ttf` covers, and asserts that both paint ink and differ from each other (two missing-glyph
+boxes would be identical). A unit-level `PdfDocument_BuildResolvedFont_*` test builds a `/BaseFont /ZapfDingbats` font
+dictionary with no embedded `/FontFile2` and asserts the render no longer throws. The bundled-font test is described
+under `CanvasNetPdf-PdfDocument-SymbolFallbackFonts` above: it proves the fourth Noto file
+(`NotoSansSymbols-Regular.ttf`) that the ZapfDingbats chain depends on loads as a well-formed TrueType font.
+
+#### CanvasNetPdf-PdfDocument-SymbolZapfDingbatsBuiltInEncoding: Symbol/ZapfDingbats Use Their Built-In Encodings
+
+**Tests**: `SymbolEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints`,
+`ZapfDingbatsEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints`
+
+Two reflection-based unit tests (`PdfDocumentSymbolicEncodingTests`) spot-check representative, known-correct entries of
+the `SymbolEncodingTable`/`ZapfDingbatsEncodingTable` 256-entry code-to-Unicode-codepoint tables, rather than
+re-asserting the entire table verbatim: Symbol's `alpha` (code `0x61`) to U+03B1, `Alpha` (code `0x41`) to U+0391, the
+Private-Use-Area-fallback glyph name `registerserif` (code `0xD2`) to the plain/generic U+00AE rather than a
+Private-Use-Area codepoint, and the deliberately unmapped extensible-delimiter-piece glyph name `radicalex` (code
+`0x60`) to `0`; ZapfDingbats' `space` (code `0x20`) to U+0020, `a1` (code `0x21`) to U+2701, and `a120` (circled digit
+one, code `0xAC`) to U+2460.
 
 #### CanvasNetPdf-PdfDocument-FontEncoding: Base Encodings and Differences Overrides Resolve Correctly
 
@@ -2203,8 +2243,14 @@ Renders a standard-14 `/BaseFont /ZapfDingbats` glyph three ways: through the bu
 encoding (U+2721, which only the bundled Noto Sans Symbols font covers). The test asserts the first two are
 pixel-identical and paint ink, and that the named glyph differs from the code-65 base-encoding glyph, for `a1`, `a35`,
 `a71`, `a120`, and `a150`. A second theory calls the name resolver directly and asserts the codepoints Adobe's published
-glyph list defines (for example `a120` to U+2460, `a130` to U+2776, `a150` to U+278A, `a206` to U+2770) and that names
-the list does not define (`a80`, `a207`, `a0`) stay unresolved.
+glyph list defines (for example `a120` to U+2460, `a130` to U+2776, `a150` to U+278A, `a206` to U+2770).
+
+#### CanvasNetPdf-PdfDocument-ZapfDingbatsGlyphNamesUndefined: Undefined Zapf Dingbats Glyph Names Stay Unresolved
+
+**Tests**: `PdfDocument_Fonts_ZapfDingbatsGlyphName_ResolvesToAdobeCodepoint`
+
+The same name-resolver theory asserts that names neither the Adobe Glyph List conventions nor Adobe's Zapf Dingbats
+glyph list define (`a80`, `a207`, `a0`) stay unresolved (the resolver returns `false` and codepoint `0`).
 
 #### CanvasNetPdf-PdfDocument-FontWidths: Advance-Width Resolution Follows the Documented Priority
 
@@ -2669,67 +2715,208 @@ tiling-pattern fill end-to-end through the public `Render` API using a fully syn
 PDF (no binary fixture), asserting both tile colors appear at multiple expected-offset device
 pixel positions.
 
-#### CanvasNetPdf-PdfDocument-ExtGStateOpacity: gs Applies Constant Fill/Stroke Opacity and Ignores Malformed Entries
+#### CanvasNetPdf-PdfDocument-ExtGStateFillOpacity: /ca Applies to Path Fills
 
-**Tests**: `PdfDocument_Render_FillAlpha_MixesPaintIntoBackdrop`,
-`PdfDocument_Render_StrokeAlpha_AppliesOnlyToStrokes`,
-`PdfDocument_Render_FillAndStroke_UseTheirOwnOpacities`,
-`PdfDocument_Render_AlphaSetInsideQ_IsRestoredByQ`,
-`PdfDocument_Render_AlphaOutOfRange_IsClamped`,
-`PdfDocument_Render_FillAlpha_AppliesToImages`,
-`PdfDocument_Render_FillAlpha_AppliesToShadings`,
-`PdfDocument_Render_MalformedExtGState_IsIgnored`,
-`PdfDocument_Render_NoExtGStateResource_IgnoresGs`,
-`PdfDocument_Render_MixedValidAndInvalidEntries_AppliesValidOnes`,
-`CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateOpacityAndBlendMode_PaintsExpectedPixels`
+**Tests**: `PdfDocument_Render_FillAlpha_MixesPaintIntoBackdrop`
 
-`PdfDocumentTransparencyTests.cs` builds minimal single-page PDFs with an `/ExtGState` resource and renders them
-over an opaque white background, asserting device pixels (tolerance of at most 2 levels). Red filled at `/ca 0.5`
-reads `(255,128,128)`; a blue stroke at `/CA 0.5` (with `/ca 0` proving the fill opacity does not apply to it) reads
-`(128,128,255)`; a `B` paint keeps its half-opacity fill and its opaque stroke apart; an opacity set inside `q` is gone
-after `Q` (the later fill is exactly opaque); `/ca 2` paints opaque and `/ca -1` paints nothing; an image XObject and a
-`sh` shading inside a clip are drawn at half opacity and not outside their footprint. Malformed input — entries of the
-wrong type, a name that is not declared, no `/ExtGState` resource at all, a `gs` with no operand, a number operand or
-two operands, and an `/ExtGState` entry that is not a dictionary — each leaves the next fill fully opaque, and a bad
-`/CA` does not stop a valid `/ca` of the same dictionary from applying. The system-integration test proves the half
-opacity and a Multiply blend end-to-end through the public `Render` API with a fully synthetic PDF. No timing is
-asserted.
+`PdfDocumentTransparencyTests.cs` builds minimal single-page PDFs with an `/ExtGState` resource and renders them over an
+opaque white background, asserting device pixels (tolerance of at most 2 levels). A red square filled at `/ca 0.5`
+reads `(255,128,128)` and the page outside it stays white. No timing is asserted. The system-level tests that prove
+opacity, blend modes and line parameters end-to-end through the public `Render` API are described in the CanvasNetPdf
+system verification design.
 
-#### CanvasNetPdf-PdfDocument-ExtGStateBlendModes: /BM Composites With the ISO 32000-1 Blend Functions
+#### CanvasNetPdf-PdfDocument-ExtGStateTextFillOpacity: /ca Applies to Text Fills
+
+**Tests**: `PdfDocument_Render_FillAlpha_AppliesToText`
+
+Shows a 100-point red capital `I` in a non-embedded Helvetica (resolved through the bundled fallback font) at `/ca 0.5`.
+Rather than hard-coding a font-specific pixel, asserts that at least 100 pixels read half-opacity red `(255,128,128)`
+and that no pixel anywhere has a green channel below 126 (nothing is more opaque than the constant opacity allows).
+
+#### CanvasNetPdf-PdfDocument-ExtGStateImageOpacity: /ca Applies to Images
+
+**Tests**: `PdfDocument_Render_FillAlpha_AppliesToImages`
+
+A solid red 2x2 image XObject placed under `/ca 0.5` reads `(255,128,128)` inside its footprint and white outside.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateShadingOpacity: /ca Applies to sh Shadings
+
+**Tests**: `PdfDocument_Render_FillAlpha_AppliesToShadings`
+
+A solid red axial shading painted by `sh` inside a clip under `/ca 0.5` reads `(255,128,128)` inside the clip and white
+outside it.
+
+#### CanvasNetPdf-PdfDocument-ExtGStatePatternFillOpacity: /ca Applies to Pattern Fills
+
+**Tests**: `PdfDocument_Render_FillAlpha_AppliesToPatternFills`
+
+A theory fills a square with a solid red colored tiling pattern (a red 10x10 tile) and, separately, with a solid red
+shading pattern, each under `/ca 0.5`: the interior reads `(255,128,128)` and the page outside the square stays white.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateStrokeOpacity: /CA Applies to Strokes Independently of /ca
+
+**Tests**: `PdfDocument_Render_StrokeAlpha_AppliesOnlyToStrokes`,
+`PdfDocument_Render_FillAndStroke_UseTheirOwnOpacities`
+
+A blue stroke at `/CA 0.5` (with `/ca 0` proving the fill opacity does not apply to it) reads `(128,128,255)`; a `B`
+paint under `/ca 0.5 /CA 1` keeps its half-opacity fill `(255,128,128)` and its opaque blue stroke apart.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateTextStrokeOpacity: /CA Applies to Text Strokes
+
+**Tests**: `PdfDocument_Render_StrokeAlpha_AppliesToTextStroke`
+
+Shows a 100-point capital `I` in the stroke-only render mode (`1 Tr`, 8-unit line width, blue) under `/CA 0.5 /ca 0`:
+asserts at least 100 pixels read half-opacity blue `(128,128,255)` and that no pixel has a red channel below 126.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateOpacityClamp: Out-of-Range Opacities Are Clamped
+
+**Tests**: `PdfDocument_Render_AlphaOutOfRange_IsClamped`
+
+`/ca 2` paints fully opaque and `/ca -1` paints nothing.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateOpacityRestore: q/Q Restores the Constant Opacities
+
+**Tests**: `PdfDocument_Render_AlphaSetInsideQ_IsRestoredByQ`
+
+An opacity set inside `q` paints the inner fill at half opacity, and the fill after `Q` is exactly opaque.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateBlendNormal: Normal and Compatible Paint Source-Over
+
+**Tests**: `PdfDocument_Render_NormalBlendMode_PaintsSourceOverBackdrop`
+
+Expected colors in this and the following blend scenarios are derived by hand from the ISO 32000-1 section 11.3.5
+formulas, never from another viewer. A theory paints the source `(0.4, 0.6, 0.5)` onto the backdrop `(0.8, 0.2, 0.5)`
+in `Normal` and `Compatible` and asserts the source color `(102,153,128)` replaces the backdrop (within 3 levels).
+
+#### CanvasNetPdf-PdfDocument-ExtGStateBlendSeparable: Separable Blend Modes Match Their Formulas
 
 **Tests**: `PdfDocument_Render_BlendMultiply_YellowOverCyan_IsGreen`,
-`PdfDocument_Render_SeparableBlendMode_MatchesFormula`,
-`PdfDocument_Render_NonSeparableBlendMode_MatchesFormula`,
-`PdfDocument_Render_HueAndSaturationModes_KeepBackdropLuminosity`,
-`PdfDocument_Render_BlendWithAlpha_MixesBlendResultIntoBackdrop`,
-`PdfDocument_Render_BlendModeArray_UsesFirstRecognizedName`,
-`PdfDocument_Render_UnknownBlendMode_SelectsNormal`,
-`PdfDocument_Render_BlendMode_RespectsClip`,
-`PdfDocument_Render_SuccessiveBlendedFills_AreIndependent`,
-`PdfDocument_Render_BlendMode_AppliesToStrokes`
+`PdfDocument_Render_SeparableBlendMode_MatchesFormula`
 
-Expected colors are derived by hand from the section 11.3.5 formulas, never from another viewer. Yellow multiplied onto
-cyan reads exactly green `(0,255,0)` and the page outside the square keeps the cyan. A theory paints the source
-`(0.4, 0.6, 0.5)` onto the backdrop `(0.8, 0.2, 0.5)` in each of `Normal`, `Compatible`, `Multiply`, `Screen`,
-`Overlay`, `Darken`, `Lighten`, `Difference` and `Exclusion` and compares each channel to the formula's value (within 3
-levels). `Luminosity` (red backdrop, gray source) and `Color` (gray backdrop, red source) both give `(1.2, 0.2, 0.2)`
-before clipping and `(255, 73, 73)` after `ClipColor`, proving the clip step; `Hue` and `Saturation` are checked to keep
-the backdrop's luminosity. Multiply at `/ca 0.5` reads halfway between the backdrop and the product. A
-`/BM [/Bogus /Multiply /Screen]` array multiplies, while an unknown name (alone or an array of unknown names) resets an
-earlier Multiply to Normal. A blend inside a clip leaves the area outside the clip untouched, and four successive
-blended fills (reusing the pooled scratch layer, the last one overlapping the first) each leave exactly their own result
-and no residue from an earlier one. A Multiply stroke blends like a fill.
+Yellow multiplied onto cyan reads exactly green `(0,255,0)` and the page outside the square keeps the cyan. A theory
+paints the source `(0.4, 0.6, 0.5)` onto the backdrop `(0.8, 0.2, 0.5)` in each of `Multiply`, `Screen`, `Overlay`,
+`Darken`, `Lighten`, `ColorDodge`, `ColorBurn`, `HardLight`, `SoftLight`, `Difference` and `Exclusion` and compares each
+channel to the formula's hand-derived value (within 3 levels); the source and backdrop are chosen so the
+`ColorDodge`/`ColorBurn` clamps, the two `HardLight` branches and both `SoftLight` branches (including the low-backdrop
+polynomial) are exercised.
 
-#### CanvasNetPdf-PdfDocument-ExtGStateLineParameters: gs Applies /LW, /LC, /LJ, /ML and /D
+#### CanvasNetPdf-PdfDocument-ExtGStateBlendNonSeparable: Non-Separable Blend Modes Match Their Formulas
 
-**Tests**: `PdfDocument_Render_LineWidthEntry_SetsStrokeWidth`,
-`PdfDocument_Render_DashEntry_SetsDashPattern`,
-`PdfDocument_Render_CapJoinAndMiterEntries_Apply`,
-`PdfDocument_Render_MalformedExtGState_IsIgnored`
+**Tests**: `PdfDocument_Render_NonSeparableBlendMode_MatchesFormula`,
+`PdfDocument_Render_HueAndSaturationModes_KeepBackdropLuminosity`
 
-A line stroked after `/LW 20` covers pixels 8 rows from its centerline and not 20; `/D [[20 20] 0]` leaves the first
-dash painted and the first gap white; `/LC 2` extends a 20-wide line past its end point; and out-of-range or wrongly
-typed `/LW`, `/LC`, `/LJ`, `/ML` and `/D` entries leave the next fill unaffected.
+`Luminosity` (red backdrop, gray source) and `Color` (gray backdrop, red source) both give `(1.2, 0.2, 0.2)` before
+clipping and `(255, 73, 73)` after `ClipColor`, proving the clip step; `Hue` and `Saturation` are checked to keep the
+backdrop's luminosity.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateBlendWithOpacity: Blend Mode and Opacity Combine
+
+**Tests**: `PdfDocument_Render_BlendWithAlpha_MixesBlendResultIntoBackdrop`
+
+Multiply at `/ca 0.5` of yellow over cyan reads `(0,255,128)`, halfway between the backdrop and the product.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateBlendArray: A /BM Array Selects Its First Recognized Name
+
+**Tests**: `PdfDocument_Render_BlendModeArray_UsesFirstRecognizedName`
+
+`/BM [/Bogus /Multiply /Screen]` multiplies (yellow over cyan is green, not the Screen result).
+
+#### CanvasNetPdf-PdfDocument-ExtGStateBlendUnknown: An Unknown /BM Selects Normal
+
+**Tests**: `PdfDocument_Render_UnknownBlendMode_SelectsNormal`
+
+An unknown name (alone or an array of unknown names), applied after a Multiply, resets painting to Normal: the yellow
+source reads `(255,255,0)` exactly.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateBlendClip: Blending Stays Within the Clip and Each Object
+
+**Tests**: `PdfDocument_Render_BlendMode_RespectsClip`,
+`PdfDocument_Render_SuccessiveBlendedFills_AreIndependent`
+
+A Multiply fill of the whole page inside a small clip leaves the area outside the clip untouched, and four successive
+blended fills (reusing the pooled scratch layer, the last one overlapping the first) each leave exactly their own
+result and no residue from an earlier one.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateBlendStrokes: Blend Modes Apply to Strokes
+
+**Tests**: `PdfDocument_Render_BlendMode_AppliesToStrokes`
+
+A Multiply yellow stroke over cyan reads green, like a fill.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateBlendRestore: q/Q Restores the Blend Mode
+
+**Tests**: `PdfDocument_Render_BlendSetInsideQ_IsRestoredByQ`
+
+A Multiply fill inside `q`/`Q` over cyan reads green; a yellow fill painted after `Q` reads plain yellow `(255,255,0)`,
+proving the blend mode was restored to Normal.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateLineWidth: /LW Sets the Line Width
+
+**Tests**: `PdfDocument_Render_LineWidthEntry_SetsStrokeWidth`
+
+A line stroked after `/LW 20` covers pixels 8 rows from its centerline (black) and not 20 rows from it (white).
+
+#### CanvasNetPdf-PdfDocument-ExtGStateDashPattern: /D Sets the Dash Pattern
+
+**Tests**: `PdfDocument_Render_DashEntry_SetsDashPattern`
+
+`/D [[20 20] 0]` on a 10-wide line leaves the first dash painted and the first gap white.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateLineCap: /LC Sets the Line Cap
+
+**Tests**: `PdfDocument_Render_CapEntry_SetsLineCap`
+
+A theory strokes a 20-wide line from x 30 to x 70 and samples 7 units past the end point: `/LC 0` (butt) leaves it
+white, while `/LC 1` (round) and `/LC 2` (projecting square) cover it.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateLineJoin: /LJ Sets the Line Join
+
+**Tests**: `PdfDocument_Render_JoinEntry_SetsLineJoin`
+
+A right-angle corner stroked 20 wide with `/ML 10`: with `/LJ 0` (miter) the outer corner point (8 units diagonally
+out from the corner) is covered, while with `/LJ 2` (bevel) it is white.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateMiterLimit: /ML Sets the Miter Limit
+
+**Tests**: `PdfDocument_Render_MiterLimitEntry_SetsMiterLimit`
+
+The same right-angle corner (miter ratio about 1.41) with `/LJ 0`: with `/ML 10` the miter tip is covered, with `/ML 1`
+the join falls back to a bevel and the tip is white.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateLineParametersRestore: q/Q Restores the Line Parameters
+
+**Tests**: `PdfDocument_Render_LineParametersSetInsideQ_AreRestoredByQ`
+
+An ExtGState setting `/LW 20` and a dash pattern is applied inside `q`/`Q`; a line stroked after `Q` is the default
+solid 1-wide line (a pixel at the would-be dash gap is painted, and a pixel 8 rows from the centerline is white).
+
+#### CanvasNetPdf-PdfDocument-ExtGStateInvalidEntries: Wrong-Typed or Out-of-Range Entries Are Ignored
+
+**Tests**: `PdfDocument_Render_InvalidEntries_AreIgnored`,
+`PdfDocument_Render_NonDictionaryExtGStateEntry_IsIgnored`
+
+One ExtGState whose `/ca`, `/CA`, `/BM`, `/LW`, `/LC`, `/LJ`, `/ML` and `/D` entries all have wrong-typed or
+out-of-range values leaves the next fill fully opaque and normally blended; an `/ExtGState` entry that is a number
+rather than a dictionary does the same.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateUnknownName: A gs Name Without an Entry Is Ignored
+
+**Tests**: `PdfDocument_Render_UnknownExtGStateName_IsIgnored`
+
+A `gs` naming an entry that is not declared, and a `gs` on a page with no `/ExtGState` resource at all, each leave the
+next fill fully opaque.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateInvalidOperands: A gs Without Exactly One Name Is Ignored
+
+**Tests**: `PdfDocument_Render_InvalidGsOperands_AreIgnored`
+
+A `gs` with a number operand, no operand, or two name operands leaves the next fill fully opaque.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateValidEntriesStillApplied: Valid Entries Survive an Invalid Neighbor
+
+**Tests**: `PdfDocument_Render_MixedValidAndInvalidEntries_AppliesValidOnes`
+
+A dictionary with an invalid `/CA` and a valid `/ca 0.5` still paints the fill at half opacity.
 
 ## Acceptance Criteria
 

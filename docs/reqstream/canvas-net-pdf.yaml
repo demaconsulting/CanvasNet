@@ -250,6 +250,10 @@ sections:
           - CanvasNetPdf-PdfDocument-ImageDecodeArray
           - CanvasNetPdf-PdfDocument-ImageDecodeArrayInvalid
           - CanvasNetPdf-PdfDocument-ImageColorKeyMask
+          - CanvasNetPdf-PdfDocument-ImageColorKeyMaskRawUnits
+          - CanvasNetPdf-PdfDocument-ImageColorKeyMaskSoftMaskPrecedence
+          - CanvasNetPdf-PdfDocument-ImageColorKeyMaskMalformed
+          - CanvasNetPdf-PdfDocument-ImageColorKeyMaskEncodedImages
           - CanvasNetPdf-PdfDocument-ImageDownscale
           - CanvasNetPdf-PdfDocument-ImageSmoothResample
           - CanvasNetPdf-PdfDocument-ImageColorConversion
@@ -302,6 +306,7 @@ sections:
           - CanvasNetPdf-PdfDocument-FontFallback
           - CanvasNetPdf-PdfDocument-FontEncoding
           - CanvasNetPdf-PdfDocument-ZapfDingbatsGlyphNames
+          - CanvasNetPdf-PdfDocument-ZapfDingbatsGlyphNamesUndefined
           - CanvasNetPdf-PdfDocument-FontWidths
           - CanvasNetPdf-PdfDocument-TextObjectState
           - CanvasNetPdf-PdfDocument-TextStateOperators
@@ -318,7 +323,9 @@ sections:
           - CanvasNetPdf-PdfDocument-Type3GlyphNestingDepthGuard
           - CanvasNetPdf-PdfDocument-Type3RenderMode3Invisible
           - CanvasNetPdf-PdfDocument-Type3D0D1Operators
-          - CanvasNetPdf-PdfDocument-SymbolZapfDingbatsFallback
+          - CanvasNetPdf-PdfDocument-SymbolFallbackFonts
+          - CanvasNetPdf-PdfDocument-ZapfDingbatsFallbackFonts
+          - CanvasNetPdf-PdfDocument-SymbolZapfDingbatsBuiltInEncoding
         tests:
           - CanvasNetPdf_SystemIntegration_PdfRender_EmbeddedTrueTypeFontText_PaintsGlyphStrokesNotCounters
           - PdfDocument_Load_CombinedVectorTextImageFixture_RendersHoTextInItsOwnRegion
@@ -383,22 +390,73 @@ sections:
           - CanvasNetPdf_SystemIntegration_MeshShadingWithNonlinearFunction_AppliesFunctionToInterpolatedParameter
           - CanvasNetPdf_SystemIntegration_ColoredTilingPatternFill_PaintsRepeatingTileColors
 
-      - id: CanvasNetPdf-Transparency
+      - id: CanvasNetPdf-ConstantOpacity
         title: >-
-          The library shall honor the ExtGState constant opacities (/ca, /CA), blend modes (/BM)
-          and line parameters selected by the gs operator when rendering a page, leaving soft
-          masks (/SMask) and transparency groups out of scope.
+          The library shall honor the ExtGState constant fill opacity (/ca) and stroke opacity
+          (/CA) selected by the gs operator when rendering a page.
         tags: [system]
         justification: |
-          Real-world PDFs use translucent fills and blend modes for shadows, highlights and
+          Real-world PDFs use translucent fills and strokes for shadows, highlights and
           watermarks; without them such content renders as opaque boxes that hide the page
           beneath.
         children:
-          - CanvasNetPdf-PdfDocument-ExtGStateOpacity
-          - CanvasNetPdf-PdfDocument-ExtGStateBlendModes
-          - CanvasNetPdf-PdfDocument-ExtGStateLineParameters
+          - CanvasNetPdf-PdfDocument-ExtGStateFillOpacity
+          - CanvasNetPdf-PdfDocument-ExtGStateTextFillOpacity
+          - CanvasNetPdf-PdfDocument-ExtGStateImageOpacity
+          - CanvasNetPdf-PdfDocument-ExtGStateShadingOpacity
+          - CanvasNetPdf-PdfDocument-ExtGStatePatternFillOpacity
+          - CanvasNetPdf-PdfDocument-ExtGStateStrokeOpacity
+          - CanvasNetPdf-PdfDocument-ExtGStateTextStrokeOpacity
+          - CanvasNetPdf-PdfDocument-ExtGStateOpacityClamp
+          - CanvasNetPdf-PdfDocument-ExtGStateOpacityRestore
         tests:
           - CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateOpacityAndBlendMode_PaintsExpectedPixels
+          - CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateStrokeOpacity_PaintsExpectedPixels
+
+      - id: CanvasNetPdf-BlendModes
+        title: >-
+          The library shall honor the ExtGState blend mode (/BM) selected by the gs operator when
+          rendering a page, compositing painted objects with the ISO 32000-1 blend functions.
+        tags: [system]
+        justification: |
+          Real-world PDFs use blend modes such as Multiply for shadows and highlights; without
+          them such content renders as opaque boxes that hide the page beneath.
+        children:
+          - CanvasNetPdf-PdfDocument-ExtGStateBlendNormal
+          - CanvasNetPdf-PdfDocument-ExtGStateBlendSeparable
+          - CanvasNetPdf-PdfDocument-ExtGStateBlendNonSeparable
+          - CanvasNetPdf-PdfDocument-ExtGStateBlendWithOpacity
+          - CanvasNetPdf-PdfDocument-ExtGStateBlendArray
+          - CanvasNetPdf-PdfDocument-ExtGStateBlendUnknown
+          - CanvasNetPdf-PdfDocument-ExtGStateBlendClip
+          - CanvasNetPdf-PdfDocument-ExtGStateBlendStrokes
+          - CanvasNetPdf-PdfDocument-ExtGStateBlendRestore
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateOpacityAndBlendMode_PaintsExpectedPixels
+
+      - id: CanvasNetPdf-ExtGStateLineParameters
+        title: >-
+          The library shall honor the ExtGState line parameters (/LW, /LC, /LJ, /ML and /D)
+          selected by the gs operator when rendering a page, as the equivalent line-style operators
+          would, and shall ignore a malformed ExtGState selection rather than fail.
+        tags: [system]
+        justification: |
+          Producers often set line width, caps, joins and dashes through an ExtGState dictionary
+          instead of the operators; honoring them keeps stroked artwork the intended weight and
+          pattern, and ignoring a damaged entry keeps an otherwise readable page rendering.
+        children:
+          - CanvasNetPdf-PdfDocument-ExtGStateLineWidth
+          - CanvasNetPdf-PdfDocument-ExtGStateDashPattern
+          - CanvasNetPdf-PdfDocument-ExtGStateLineCap
+          - CanvasNetPdf-PdfDocument-ExtGStateLineJoin
+          - CanvasNetPdf-PdfDocument-ExtGStateMiterLimit
+          - CanvasNetPdf-PdfDocument-ExtGStateLineParametersRestore
+          - CanvasNetPdf-PdfDocument-ExtGStateInvalidEntries
+          - CanvasNetPdf-PdfDocument-ExtGStateUnknownName
+          - CanvasNetPdf-PdfDocument-ExtGStateInvalidOperands
+          - CanvasNetPdf-PdfDocument-ExtGStateValidEntriesStillApplied
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateLineParameters_PaintsExpectedPixels
 
       - id: CanvasNetPdf-ImageSource
         title: >-

@@ -6,13 +6,22 @@ namespace DemaConsulting.CanvasNet.Pdf.Tests;
 
 /// <summary>
 ///     Tests of the ExtGState (<c>gs</c> operator) graphics-state parameters: constant fill/stroke
-///     opacity (<c>/ca</c>, <c>/CA</c>), blend modes (<c>/BM</c>), and the cheap line parameters.
+///     opacity (<c>/ca</c>, <c>/CA</c>), blend modes (<c>/BM</c>), and the line parameters.
 ///     Expected colors are derived by hand from the ISO 32000-1 &#xA7;11.3.5 formulas; no other
 ///     viewer's output is used.
 /// </summary>
 public class PdfDocumentTransparencyTests
 {
     private static readonly Rgba32 White = new(255, 255, 255, 255);
+
+    /// <summary>A direct, non-embedded Helvetica font resource that covers the capital <c>I</c>.</summary>
+    private const string HelveticaFontResource =
+        "/Font << /F1 << /Type /Font /Subtype /TrueType /BaseFont /Helvetica /FirstChar 73 /LastChar 73 /Widths [278] >> >>";
+
+    /// <summary>A shading whose color is solid red everywhere, extended past both ends.</summary>
+    private const string SolidRedShading =
+        "<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] /Extend [true true] " +
+        "/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [1 0 0] /N 1 >> >>";
 
     // ---- helpers ----
 
@@ -81,6 +90,40 @@ public class PdfDocumentTransparencyTests
         Assert.Equal(255, actual.A);
     }
 
+    /// <summary>Counts the pixels within <paramref name="tolerance"/> of the given color.</summary>
+    private static int CountPixels(Surface surface, int r, int g, int b, int tolerance = 3)
+    {
+        var count = 0;
+        for (var y = 0; y < surface.Height; y++)
+        {
+            for (var x = 0; x < surface.Width; x++)
+            {
+                var pixel = surface[x, y];
+                if (Math.Abs(pixel.R - r) <= tolerance && Math.Abs(pixel.G - g) <= tolerance && Math.Abs(pixel.B - b) <= tolerance)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>Gets the smallest value of the channel selected by <paramref name="channel"/> over the surface.</summary>
+    private static int MinChannel(Surface surface, Func<Rgba32, byte> channel)
+    {
+        var min = 255;
+        for (var y = 0; y < surface.Height; y++)
+        {
+            for (var x = 0; x < surface.Width; x++)
+            {
+                min = Math.Min(min, channel(surface[x, y]));
+            }
+        }
+
+        return min;
+    }
+
     private static byte[] SolidRgbImage(byte r, byte g, byte b)
     {
         using var compressed = new MemoryStream();
@@ -98,69 +141,48 @@ public class PdfDocumentTransparencyTests
 
     // ---- constant opacity ----
 
-    /// <summary>A fill with <c>/ca 0.5</c> mixes half of the paint into the backdrop.</summary>
+    /// <summary>A path fill with <c>/ca 0.5</c> mixes half of the paint into the backdrop.</summary>
     [Fact]
     public void PdfDocument_Render_FillAlpha_MixesPaintIntoBackdrop()
     {
-        using var surface = RenderWithExtGState("/G1 gs 1 0 0 rg 10 10 80 80 re f", "/G1 << /ca 0.5 >>");
+        // Arrange: red fill at half opacity over the white page
+        const string Content = "/G1 gs 1 0 0 rg 10 10 80 80 re f";
 
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G1 << /ca 0.5 >>");
+
+        // Assert
         AssertPixel(surface, 50, 50, 255, 128, 128);
         AssertPixel(surface, 5, 5, 255, 255, 255);
     }
 
-    /// <summary>A stroke uses <c>/CA</c>, and <c>/ca</c> does not affect it.</summary>
+    /// <summary>Text shown in the fill render mode is painted with the constant fill opacity.</summary>
     [Fact]
-    public void PdfDocument_Render_StrokeAlpha_AppliesOnlyToStrokes()
+    public void PdfDocument_Render_FillAlpha_AppliesToText()
     {
-        using var surface = RenderWithExtGState(
-            "/G1 gs 0 0 1 RG 20 w 0 50 m 100 50 l S", "/G1 << /CA 0.5 /ca 0 >>");
+        // Arrange: a large red capital I at half opacity (fill render mode, the default)
+        const string Content = "/G1 gs 1 0 0 rg BT /F1 100 Tf 30 10 Td (I) Tj ET";
 
-        AssertPixel(surface, 50, 50, 128, 128, 255);
-    }
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G1 << /ca 0.5 >>", HelveticaFontResource);
 
-    /// <summary>The fill opacity does not affect a stroke, and <c>B</c> composites fill and stroke separately.</summary>
-    [Fact]
-    public void PdfDocument_Render_FillAndStroke_UseTheirOwnOpacities()
-    {
-        using var surface = RenderWithExtGState(
-            "/G1 gs 1 0 0 rg 0 0 1 RG 10 w 20 20 60 60 re B", "/G1 << /ca 0.5 /CA 1 >>");
-
-        AssertPixel(surface, 50, 50, 255, 128, 128);
-        AssertPixel(surface, 20, 50, 0, 0, 255);
-    }
-
-    /// <summary>The opacity is part of the saved graphics state: <c>Q</c> restores it.</summary>
-    [Fact]
-    public void PdfDocument_Render_AlphaSetInsideQ_IsRestoredByQ()
-    {
-        using var surface = RenderWithExtGState(
-            "q /G1 gs 1 0 0 rg 0 0 40 100 re f Q 0 0 1 rg 60 0 40 100 re f", "/G1 << /ca 0.5 >>");
-
-        AssertPixel(surface, 20, 50, 255, 128, 128);
-        AssertPixel(surface, 80, 50, 0, 0, 255, 0);
-    }
-
-    /// <summary>Opacity values are clamped to the range 0..1.</summary>
-    [Theory]
-    [InlineData("2", 255, 0, 0)]
-    [InlineData("-1", 255, 255, 255)]
-    public void PdfDocument_Render_AlphaOutOfRange_IsClamped(string value, int r, int g, int b)
-    {
-        using var surface = RenderWithExtGState("/G1 gs 1 0 0 rg 10 10 80 80 re f", $"/G1 << /ca {value} >>");
-
-        AssertPixel(surface, 50, 50, r, g, b, 0);
+        // Assert: the glyph interior is half-opacity red, and no pixel is more opaque than that
+        Assert.True(CountPixels(surface, 255, 128, 128) >= 100, "the glyph interior must be half-opacity red");
+        Assert.InRange(MinChannel(surface, p => p.G), 126, 255);
     }
 
     /// <summary>An image XObject is drawn with the constant fill opacity.</summary>
     [Fact]
     public void PdfDocument_Render_FillAlpha_AppliesToImages()
     {
-        using var surface = RenderWithExtGState(
-            "/G1 gs q 80 0 0 80 10 10 cm /Im1 Do Q",
-            "/G1 << /ca 0.5 >>",
-            "/XObject << /Im1 5 0 R >>",
-            SolidRgbImage(255, 0, 0));
+        // Arrange: a solid red image at half opacity
+        const string Content = "/G1 gs q 80 0 0 80 10 10 cm /Im1 Do Q";
 
+        // Act
+        using var surface = RenderWithExtGState(
+            Content, "/G1 << /ca 0.5 >>", "/XObject << /Im1 5 0 R >>", SolidRgbImage(255, 0, 0));
+
+        // Assert
         AssertPixel(surface, 50, 50, 255, 128, 128);
         AssertPixel(surface, 5, 5, 255, 255, 255);
     }
@@ -169,14 +191,122 @@ public class PdfDocumentTransparencyTests
     [Fact]
     public void PdfDocument_Render_FillAlpha_AppliesToShadings()
     {
-        const string Shading =
-            "/Sh1 << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] /Extend [true true] " +
-            "/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [1 0 0] /N 1 >> >>";
-        using var surface = RenderWithExtGState(
-            "10 10 80 80 re W n /G1 gs /Sh1 sh", "/G1 << /ca 0.5 >>", $"/Shading << {Shading} >>");
+        // Arrange: a solid red shading painted through a clip at half opacity
+        const string Content = "10 10 80 80 re W n /G1 gs /Sh1 sh";
 
+        // Act
+        using var surface = RenderWithExtGState(
+            Content, "/G1 << /ca 0.5 >>", $"/Shading << /Sh1 {SolidRedShading} >>");
+
+        // Assert
         AssertPixel(surface, 50, 50, 255, 128, 128);
         AssertPixel(surface, 5, 5, 255, 255, 255);
+    }
+
+    /// <summary>A tiling-pattern fill and a shading-pattern fill are painted with the constant fill opacity.</summary>
+    [Theory]
+    [InlineData("tiling")]
+    [InlineData("shading")]
+    public void PdfDocument_Render_FillAlpha_AppliesToPatternFills(string kind)
+    {
+        // Arrange: a solid red pattern (a red 10x10 tile, or a solid red shading pattern) filling a square
+        const string Content = "/G1 gs /Pattern cs /P1 scn 10 10 80 80 re f";
+        byte[][] extraBodies = [];
+        var patternResource = $"/Pattern << /P1 << /PatternType 2 /Shading {SolidRedShading} >> >>";
+        if (kind == "tiling")
+        {
+            patternResource = "/Pattern << /P1 5 0 R >>";
+            var tile = "1 0 0 rg 0 0 10 10 re f"u8.ToArray();
+            extraBodies =
+            [
+                Stream(
+                    "<< /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] " +
+                    $"/XStep 10 /YStep 10 /Resources << >> /Length {tile.Length} >>",
+                    tile),
+            ];
+        }
+
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G1 << /ca 0.5 >>", patternResource, extraBodies);
+
+        // Assert
+        AssertPixel(surface, 45, 45, 255, 128, 128);
+        AssertPixel(surface, 5, 5, 255, 255, 255);
+    }
+
+    /// <summary>A path stroke uses <c>/CA</c>, and <c>/ca</c> does not affect it.</summary>
+    [Fact]
+    public void PdfDocument_Render_StrokeAlpha_AppliesOnlyToStrokes()
+    {
+        // Arrange: a blue stroke at half stroke opacity with a zero fill opacity
+        const string Content = "/G1 gs 0 0 1 RG 20 w 0 50 m 100 50 l S";
+
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G1 << /CA 0.5 /ca 0 >>");
+
+        // Assert
+        AssertPixel(surface, 50, 50, 128, 128, 255);
+    }
+
+    /// <summary>The fill opacity does not affect a stroke, and <c>B</c> composites fill and stroke separately.</summary>
+    [Fact]
+    public void PdfDocument_Render_FillAndStroke_UseTheirOwnOpacities()
+    {
+        // Arrange: a fill-and-stroke paint with a half-opacity fill and an opaque stroke
+        const string Content = "/G1 gs 1 0 0 rg 0 0 1 RG 10 w 20 20 60 60 re B";
+
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G1 << /ca 0.5 /CA 1 >>");
+
+        // Assert
+        AssertPixel(surface, 50, 50, 255, 128, 128);
+        AssertPixel(surface, 20, 50, 0, 0, 255);
+    }
+
+    /// <summary>Text shown in the stroke render mode is painted with the constant stroke opacity.</summary>
+    [Fact]
+    public void PdfDocument_Render_StrokeAlpha_AppliesToTextStroke()
+    {
+        // Arrange: a large capital I in the stroke-only render mode, blue at half stroke opacity
+        const string Content = "/G1 gs 0 0 1 RG 8 w 1 Tr BT /F1 100 Tf 30 10 Td (I) Tj ET";
+
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G1 << /CA 0.5 /ca 0 >>", HelveticaFontResource);
+
+        // Assert: the stroked outline is half-opacity blue, and no pixel is more opaque than that
+        Assert.True(CountPixels(surface, 128, 128, 255) >= 100, "the stroked outline must be half-opacity blue");
+        Assert.InRange(MinChannel(surface, p => p.R), 126, 255);
+    }
+
+    /// <summary>Opacity values are clamped to the range 0..1.</summary>
+    [Theory]
+    [InlineData("2", 255, 0, 0)]
+    [InlineData("-1", 255, 255, 255)]
+    public void PdfDocument_Render_AlphaOutOfRange_IsClamped(string value, int r, int g, int b)
+    {
+        // Arrange: a red fill under an out-of-range /ca
+        const string Content = "/G1 gs 1 0 0 rg 10 10 80 80 re f";
+
+        // Act
+        using var surface = RenderWithExtGState(Content, $"/G1 << /ca {value} >>");
+
+        // Assert
+        AssertPixel(surface, 50, 50, r, g, b, 0);
+    }
+
+    /// <summary>The opacity is part of the saved graphics state: <c>Q</c> restores it.</summary>
+    [Fact]
+    public void PdfDocument_Render_AlphaSetInsideQ_IsRestoredByQ()
+    {
+        // Arrange: a half-opacity fill inside q/Q followed by an opaque fill
+        const string Content = "q /G1 gs 1 0 0 rg 0 0 40 100 re f Q 0 0 1 rg 60 0 40 100 re f";
+
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G1 << /ca 0.5 >>");
+
+        // Assert
+        AssertPixel(surface, 20, 50, 255, 128, 128);
+        AssertPixel(surface, 80, 50, 0, 0, 255, 0);
     }
 
     // ---- blend modes ----
@@ -185,32 +315,58 @@ public class PdfDocumentTransparencyTests
     [Fact]
     public void PdfDocument_Render_BlendMultiply_YellowOverCyan_IsGreen()
     {
-        using var surface = RenderWithExtGState(
-            "0 1 1 rg 0 0 100 100 re f /M gs 1 1 0 rg 10 10 80 80 re f", "/M << /BM /Multiply >>");
+        // Arrange: a cyan page with a Multiply yellow square
+        const string Content = "0 1 1 rg 0 0 100 100 re f /M gs 1 1 0 rg 10 10 80 80 re f";
 
+        // Act
+        using var surface = RenderWithExtGState(Content, "/M << /BM /Multiply >>");
+
+        // Assert
         AssertPixel(surface, 50, 50, 0, 255, 0);
         AssertPixel(surface, 5, 5, 0, 255, 255);
     }
 
+    /// <summary>The Normal and Compatible modes paint the source over the backdrop.</summary>
+    [Theory]
+    [InlineData("Normal")]
+    [InlineData("Compatible")]
+    public void PdfDocument_Render_NormalBlendMode_PaintsSourceOverBackdrop(string mode)
+    {
+        // Arrange: the source (0.4, 0.6, 0.5) over the backdrop (0.8, 0.2, 0.5)
+        const string Content = "0.8 0.2 0.5 rg 0 0 100 100 re f /M gs 0.4 0.6 0.5 rg 10 10 80 80 re f";
+
+        // Act
+        using var surface = RenderWithExtGState(Content, $"/M << /BM /{mode} >>");
+
+        // Assert: the source color replaces the backdrop
+        AssertPixel(surface, 50, 50, 102, 153, 128, 3);
+    }
+
     /// <summary>
-    ///     Every blend mode matches its ISO 32000-1 formula. The backdrop is (0.8, 0.2, 0.5) and the
+    ///     Every separable blend mode matches its ISO 32000-1 formula. The backdrop is (0.8, 0.2, 0.5) and the
     ///     source (0.4, 0.6, 0.5).
     /// </summary>
     [Theory]
-    [InlineData("Normal", 102, 153, 128)]
-    [InlineData("Compatible", 102, 153, 128)]
     [InlineData("Multiply", 82, 31, 64)]
     [InlineData("Screen", 224, 173, 191)]
     [InlineData("Overlay", 194, 61, 128)]
     [InlineData("Darken", 102, 51, 128)]
     [InlineData("Lighten", 204, 153, 128)]
+    [InlineData("ColorDodge", 255, 128, 255)]
+    [InlineData("ColorBurn", 128, 0, 0)]
+    [InlineData("HardLight", 163, 92, 128)]
+    [InlineData("SoftLight", 196, 64, 128)]
     [InlineData("Difference", 102, 102, 0)]
     [InlineData("Exclusion", 143, 143, 128)]
     public void PdfDocument_Render_SeparableBlendMode_MatchesFormula(string mode, int r, int g, int b)
     {
-        using var surface = RenderWithExtGState(
-            "0.8 0.2 0.5 rg 0 0 100 100 re f /M gs 0.4 0.6 0.5 rg 10 10 80 80 re f", $"/M << /BM /{mode} >>");
+        // Arrange: the source (0.4, 0.6, 0.5) blended onto the backdrop (0.8, 0.2, 0.5)
+        const string Content = "0.8 0.2 0.5 rg 0 0 100 100 re f /M gs 0.4 0.6 0.5 rg 10 10 80 80 re f";
 
+        // Act
+        using var surface = RenderWithExtGState(Content, $"/M << /BM /{mode} >>");
+
+        // Assert
         AssertPixel(surface, 50, 50, r, g, b, 3);
     }
 
@@ -223,9 +379,13 @@ public class PdfDocumentTransparencyTests
     [InlineData("Color", "0.5 g", "1 0 0 rg")]
     public void PdfDocument_Render_NonSeparableBlendMode_MatchesFormula(string mode, string backdrop, string source)
     {
-        using var surface = RenderWithExtGState(
-            $"{backdrop} 0 0 100 100 re f /M gs {source} 10 10 80 80 re f", $"/M << /BM /{mode} >>");
+        // Arrange: the source color blended onto the backdrop color
+        var content = $"{backdrop} 0 0 100 100 re f /M gs {source} 10 10 80 80 re f";
 
+        // Act
+        using var surface = RenderWithExtGState(content, $"/M << /BM /{mode} >>");
+
+        // Assert
         AssertPixel(surface, 50, 50, 255, 73, 73, 3);
     }
 
@@ -235,9 +395,13 @@ public class PdfDocumentTransparencyTests
     [InlineData("Saturation")]
     public void PdfDocument_Render_HueAndSaturationModes_KeepBackdropLuminosity(string mode)
     {
-        using var surface = RenderWithExtGState(
-            "0.2 0.5 0.8 rg 0 0 100 100 re f /M gs 0.9 0.3 0.1 rg 10 10 80 80 re f", $"/M << /BM /{mode} >>");
+        // Arrange: an orange source blended onto a blue-gray backdrop
+        const string Content = "0.2 0.5 0.8 rg 0 0 100 100 re f /M gs 0.9 0.3 0.1 rg 10 10 80 80 re f";
 
+        // Act
+        using var surface = RenderWithExtGState(Content, $"/M << /BM /{mode} >>");
+
+        // Assert
         var pixel = surface[50, 50];
         var luminosity = (0.3 * pixel.R) + (0.59 * pixel.G) + (0.11 * pixel.B);
         var backdropLuminosity = ((0.3 * 0.2) + (0.59 * 0.5) + (0.11 * 0.8)) * 255;
@@ -248,10 +412,13 @@ public class PdfDocumentTransparencyTests
     [Fact]
     public void PdfDocument_Render_BlendWithAlpha_MixesBlendResultIntoBackdrop()
     {
-        using var surface = RenderWithExtGState(
-            "0 1 1 rg 0 0 100 100 re f /M gs 1 1 0 rg 10 10 80 80 re f", "/M << /BM /Multiply /ca 0.5 >>");
+        // Arrange: a Multiply yellow square at half opacity over cyan
+        const string Content = "0 1 1 rg 0 0 100 100 re f /M gs 1 1 0 rg 10 10 80 80 re f";
 
-        // Backdrop cyan (0,255,255), blended green (0,255,0): half of each.
+        // Act
+        using var surface = RenderWithExtGState(Content, "/M << /BM /Multiply /ca 0.5 >>");
+
+        // Assert: backdrop cyan (0,255,255), blended green (0,255,0): half of each
         AssertPixel(surface, 50, 50, 0, 255, 128);
     }
 
@@ -259,9 +426,13 @@ public class PdfDocumentTransparencyTests
     [Fact]
     public void PdfDocument_Render_BlendModeArray_UsesFirstRecognizedName()
     {
-        using var surface = RenderWithExtGState(
-            "0 1 1 rg 0 0 100 100 re f /M gs 1 1 0 rg 10 10 80 80 re f", "/M << /BM [/Bogus /Multiply /Screen] >>");
+        // Arrange: an array naming an unknown mode, then Multiply, then Screen
+        const string Content = "0 1 1 rg 0 0 100 100 re f /M gs 1 1 0 rg 10 10 80 80 re f";
 
+        // Act
+        using var surface = RenderWithExtGState(Content, "/M << /BM [/Bogus /Multiply /Screen] >>");
+
+        // Assert: Multiply was used
         AssertPixel(surface, 50, 50, 0, 255, 0);
     }
 
@@ -271,10 +442,13 @@ public class PdfDocumentTransparencyTests
     [InlineData("/BM [/Bogus /Unknown]")]
     public void PdfDocument_Render_UnknownBlendMode_SelectsNormal(string entry)
     {
-        using var surface = RenderWithExtGState(
-            "0 1 1 rg 0 0 100 100 re f /M gs /N gs 1 1 0 rg 10 10 80 80 re f",
-            $"/M << /BM /Multiply >> /N << {entry} >>");
+        // Arrange: Multiply is selected, then replaced by an unknown mode
+        const string Content = "0 1 1 rg 0 0 100 100 re f /M gs /N gs 1 1 0 rg 10 10 80 80 re f";
 
+        // Act
+        using var surface = RenderWithExtGState(Content, $"/M << /BM /Multiply >> /N << {entry} >>");
+
+        // Assert: Normal paints the yellow source unchanged
         AssertPixel(surface, 50, 50, 255, 255, 0, 0);
     }
 
@@ -282,9 +456,13 @@ public class PdfDocumentTransparencyTests
     [Fact]
     public void PdfDocument_Render_BlendMode_RespectsClip()
     {
-        using var surface = RenderWithExtGState(
-            "0 1 1 rg 0 0 100 100 re f 40 40 20 20 re W n /M gs 1 1 0 rg 0 0 100 100 re f", "/M << /BM /Multiply >>");
+        // Arrange: a Multiply fill of the whole page inside a small clip
+        const string Content = "0 1 1 rg 0 0 100 100 re f 40 40 20 20 re W n /M gs 1 1 0 rg 0 0 100 100 re f";
 
+        // Act
+        using var surface = RenderWithExtGState(Content, "/M << /BM /Multiply >>");
+
+        // Assert
         AssertPixel(surface, 50, 50, 0, 255, 0);
         AssertPixel(surface, 30, 50, 0, 255, 255);
         AssertPixel(surface, 80, 50, 0, 255, 255);
@@ -294,10 +472,14 @@ public class PdfDocumentTransparencyTests
     [Fact]
     public void PdfDocument_Render_SuccessiveBlendedFills_AreIndependent()
     {
-        using var surface = RenderWithExtGState(
-            "0 1 1 rg 0 0 100 100 re f /M gs 1 1 0 rg 10 10 20 20 re f 1 0 1 rg 60 60 20 20 re f 1 1 0 rg 15 15 10 10 re f",
-            "/M << /BM /Multiply >>");
+        // Arrange: four Multiply fills in a row, the last overlapping the first
+        const string Content =
+            "0 1 1 rg 0 0 100 100 re f /M gs 1 1 0 rg 10 10 20 20 re f 1 0 1 rg 60 60 20 20 re f 1 1 0 rg 15 15 10 10 re f";
 
+        // Act
+        using var surface = RenderWithExtGState(Content, "/M << /BM /Multiply >>");
+
+        // Assert
         AssertPixel(surface, 20, 80, 0, 255, 0);
         AssertPixel(surface, 70, 30, 0, 0, 255);
         AssertPixel(surface, 70, 80, 0, 255, 255);
@@ -308,35 +490,89 @@ public class PdfDocumentTransparencyTests
     [Fact]
     public void PdfDocument_Render_BlendMode_AppliesToStrokes()
     {
-        using var surface = RenderWithExtGState(
-            "0 1 1 rg 0 0 100 100 re f /M gs 1 1 0 RG 20 w 0 50 m 100 50 l S", "/M << /BM /Multiply >>");
+        // Arrange: a Multiply yellow stroke over cyan
+        const string Content = "0 1 1 rg 0 0 100 100 re f /M gs 1 1 0 RG 20 w 0 50 m 100 50 l S";
 
+        // Act
+        using var surface = RenderWithExtGState(Content, "/M << /BM /Multiply >>");
+
+        // Assert
         AssertPixel(surface, 50, 50, 0, 255, 0);
     }
 
-    // ---- leniency ----
-
-    /// <summary>Entries of the wrong type, and a missing resource name, are ignored without error.</summary>
-    [Theory]
-    [InlineData("/G1 << /ca (text) /CA /X /BM 5 /LW -3 /LC 9 /LJ (x) /ML /Y /D 7 >>", "/G1 gs")]
-    [InlineData("/G1 << /ca 0.5 >>", "/Missing gs")]
-    [InlineData("/G1 << /ca 0.5 >>", "5 gs")]
-    [InlineData("/G1 << /ca 0.5 >>", "gs")]
-    [InlineData("/G1 << /ca 0.5 >>", "/G1 /G1 gs")]
-    [InlineData("/G1 7", "/G1 gs")]
-    public void PdfDocument_Render_MalformedExtGState_IsIgnored(string extGState, string operation)
+    /// <summary>The blend mode is part of the saved graphics state: <c>Q</c> restores it.</summary>
+    [Fact]
+    public void PdfDocument_Render_BlendSetInsideQ_IsRestoredByQ()
     {
-        using var surface = RenderWithExtGState($"{operation} 1 0 0 rg 10 10 80 80 re f", extGState);
+        // Arrange: a Multiply fill inside q/Q followed by a plain fill of the same color
+        const string Content = "0 1 1 rg 0 0 100 100 re f q /M gs 1 1 0 rg 0 0 40 100 re f Q 1 1 0 rg 60 0 40 100 re f";
 
+        // Act
+        using var surface = RenderWithExtGState(Content, "/M << /BM /Multiply >>");
+
+        // Assert: multiplied inside q/Q (green), plain yellow after Q
+        AssertPixel(surface, 20, 50, 0, 255, 0);
+        AssertPixel(surface, 80, 50, 255, 255, 0, 0);
+    }
+
+    // ---- invalid input ----
+
+    /// <summary>Entries of the wrong type or out of range are ignored without error.</summary>
+    [Fact]
+    public void PdfDocument_Render_InvalidEntries_AreIgnored()
+    {
+        // Arrange: every supported entry has a wrong-typed or out-of-range value
+        const string ExtGState = "/G1 << /ca (text) /CA /X /BM 5 /LW -3 /LC 9 /LJ (x) /ML /Y /D 7 >>";
+
+        // Act
+        using var surface = RenderWithExtGState("/G1 gs 1 0 0 rg 10 10 80 80 re f", ExtGState);
+
+        // Assert: the fill is fully opaque
         AssertPixel(surface, 50, 50, 255, 0, 0, 0);
     }
 
-    /// <summary>A page without any <c>/ExtGState</c> resource ignores <c>gs</c>.</summary>
+    /// <summary>An <c>/ExtGState</c> entry that is not a dictionary is ignored.</summary>
     [Fact]
-    public void PdfDocument_Render_NoExtGStateResource_IgnoresGs()
+    public void PdfDocument_Render_NonDictionaryExtGStateEntry_IsIgnored()
     {
-        using var surface = Render(BuildPdf("/G1 gs 1 0 0 rg 10 10 80 80 re f", string.Empty));
+        // Arrange: the named entry is a number
+        // Act
+        using var surface = RenderWithExtGState("/G1 gs 1 0 0 rg 10 10 80 80 re f", "/G1 7");
 
+        // Assert
+        AssertPixel(surface, 50, 50, 255, 0, 0, 0);
+    }
+
+    /// <summary>A name with no <c>/ExtGState</c> entry, and a page without any <c>/ExtGState</c> resource, are ignored.</summary>
+    [Fact]
+    public void PdfDocument_Render_UnknownExtGStateName_IsIgnored()
+    {
+        // Arrange: the named entry is not declared; a second page has no /ExtGState resource at all
+        const string Content = "/Missing gs 1 0 0 rg 10 10 80 80 re f";
+
+        // Act
+        using var undeclared = RenderWithExtGState(Content, "/G1 << /ca 0.5 >>");
+        using var noResource = Render(BuildPdf("/G1 gs 1 0 0 rg 10 10 80 80 re f", string.Empty));
+
+        // Assert
+        AssertPixel(undeclared, 50, 50, 255, 0, 0, 0);
+        AssertPixel(noResource, 50, 50, 255, 0, 0, 0);
+    }
+
+    /// <summary>A <c>gs</c> operator without exactly one name operand is ignored.</summary>
+    [Theory]
+    [InlineData("5 gs")]
+    [InlineData("gs")]
+    [InlineData("/G1 /G1 gs")]
+    public void PdfDocument_Render_InvalidGsOperands_AreIgnored(string operation)
+    {
+        // Arrange: a gs operator with a number, no operand, or two operands
+        var content = $"{operation} 1 0 0 rg 10 10 80 80 re f";
+
+        // Act
+        using var surface = RenderWithExtGState(content, "/G1 << /ca 0.5 >>");
+
+        // Assert
         AssertPixel(surface, 50, 50, 255, 0, 0, 0);
     }
 
@@ -344,9 +580,13 @@ public class PdfDocumentTransparencyTests
     [Fact]
     public void PdfDocument_Render_MixedValidAndInvalidEntries_AppliesValidOnes()
     {
-        using var surface = RenderWithExtGState(
-            "/G1 gs 1 0 0 rg 10 10 80 80 re f", "/G1 << /CA (bad) /ca 0.5 >>");
+        // Arrange: an invalid /CA beside a valid /ca
+        const string Content = "/G1 gs 1 0 0 rg 10 10 80 80 re f";
 
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G1 << /CA (bad) /ca 0.5 >>");
+
+        // Assert
         AssertPixel(surface, 50, 50, 255, 128, 128);
     }
 
@@ -356,31 +596,93 @@ public class PdfDocumentTransparencyTests
     [Fact]
     public void PdfDocument_Render_LineWidthEntry_SetsStrokeWidth()
     {
-        using var surface = RenderWithExtGState("/G1 gs 0 50 m 100 50 l S", "/G1 << /LW 20 >>");
+        // Arrange: a horizontal line stroked after /LW 20
+        const string Content = "/G1 gs 0 50 m 100 50 l S";
 
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G1 << /LW 20 >>");
+
+        // Assert: 8 rows from the centerline is covered, 20 rows is not
         AssertPixel(surface, 50, 58, 0, 0, 0, 0);
         AssertPixel(surface, 50, 70, 255, 255, 255, 0);
     }
 
-    /// <summary>The <c>/D</c> entry sets the dash pattern, and <c>/LC</c> the cap.</summary>
+    /// <summary>The <c>/D</c> entry sets the dash pattern.</summary>
     [Fact]
     public void PdfDocument_Render_DashEntry_SetsDashPattern()
     {
-        using var surface = RenderWithExtGState(
-            "/G1 gs 0 50 m 100 50 l S", "/G1 << /LW 10 /D [[20 20] 0] /LC 0 >>");
+        // Arrange: a 10-wide line dashed 20 on, 20 off
+        const string Content = "/G1 gs 0 50 m 100 50 l S";
 
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G1 << /LW 10 /D [[20 20] 0] /LC 0 >>");
+
+        // Assert: the first dash is painted and the first gap is white
         AssertPixel(surface, 10, 50, 0, 0, 0, 0);
         AssertPixel(surface, 30, 50, 255, 255, 255, 0);
     }
 
-    /// <summary>The <c>/LC</c>, <c>/LJ</c> and <c>/ML</c> entries are accepted and a valid cap extends a zero-length dash.</summary>
-    [Fact]
-    public void PdfDocument_Render_CapJoinAndMiterEntries_Apply()
+    /// <summary>The <c>/LC</c> entry sets the line cap: a projecting or round cap extends past the end point.</summary>
+    [Theory]
+    [InlineData("0", 255)]
+    [InlineData("1", 0)]
+    [InlineData("2", 0)]
+    public void PdfDocument_Render_CapEntry_SetsLineCap(string cap, int expected)
     {
-        using var surface = RenderWithExtGState(
-            "/G1 gs 30 50 m 70 50 l S", "/G1 << /LW 20 /LC 2 /LJ 1 /ML 2 >>");
+        // Arrange: a 20-wide line from x 30 to x 70
+        const string Content = "/G1 gs 30 50 m 70 50 l S";
 
-        // A square cap extends the line 10 beyond its end point.
-        AssertPixel(surface, 77, 50, 0, 0, 0, 0);
+        // Act
+        using var surface = RenderWithExtGState(Content, $"/G1 << /LW 20 /LC {cap} >>");
+
+        // Assert: 7 beyond the end point is covered by a round or projecting cap, not by a butt cap
+        AssertPixel(surface, 77, 50, expected, expected, expected, 0);
+    }
+
+    /// <summary>The <c>/LJ</c> entry sets the line join: a miter join covers the outer corner a bevel join cuts off.</summary>
+    [Theory]
+    [InlineData("0", 0)]
+    [InlineData("2", 255)]
+    public void PdfDocument_Render_JoinEntry_SetsLineJoin(string join, int expected)
+    {
+        // Arrange: a right-angle corner at (50, 50) stroked 20 wide with a generous miter limit
+        const string Content = "/G1 gs 20 50 m 50 50 l 50 20 l S";
+
+        // Act
+        using var surface = RenderWithExtGState(Content, $"/G1 << /LW 20 /LJ {join} /ML 10 >>");
+
+        // Assert: the outer corner (58, 58) is inside the miter tip but outside the bevel
+        AssertPixel(surface, 58, 42, expected, expected, expected, 0);
+    }
+
+    /// <summary>The <c>/ML</c> entry sets the miter limit: a limit below the corner's miter ratio bevels the join.</summary>
+    [Theory]
+    [InlineData("10", 0)]
+    [InlineData("1", 255)]
+    public void PdfDocument_Render_MiterLimitEntry_SetsMiterLimit(string limit, int expected)
+    {
+        // Arrange: a right-angle corner (miter ratio 1.41) stroked 20 wide with a miter join
+        const string Content = "/G1 gs 20 50 m 50 50 l 50 20 l S";
+
+        // Act
+        using var surface = RenderWithExtGState(Content, $"/G1 << /LW 20 /LJ 0 /ML {limit} >>");
+
+        // Assert: the miter tip is painted only while the limit allows it
+        AssertPixel(surface, 58, 42, expected, expected, expected, 0);
+    }
+
+    /// <summary>The line parameters are part of the saved graphics state: <c>Q</c> restores them.</summary>
+    [Fact]
+    public void PdfDocument_Render_LineParametersSetInsideQ_AreRestoredByQ()
+    {
+        // Arrange: a wide, dashed line style set inside q/Q, then a line stroked after Q
+        const string Content = "q /G1 gs Q 0 50.5 m 100 50.5 l S";
+
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G1 << /LW 20 /D [[10 10] 0] >>");
+
+        // Assert: the default 1-wide solid line is drawn (x 15 would be a dash gap, and 8 rows from the centerline would be inside a 20-wide line)
+        AssertPixel(surface, 15, 49, 0, 0, 0, 0);
+        AssertPixel(surface, 50, 58, 255, 255, 255, 0);
     }
 }

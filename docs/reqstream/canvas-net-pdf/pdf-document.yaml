@@ -1104,26 +1104,64 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-ImageColorKeyMask
             title: >-
-              The PdfDocument class shall apply an image XObject's /Mask color-key array
-              (ISO 32000-1 section 8.9.6.4: one inclusive minimum/maximum pair per color
-              component, compared against the raw sample values in the image's own
-              /BitsPerComponent units before /Decode and color conversion, and against the palette
-              index for an /Indexed image) by making every pixel whose components all fall within
-              their ranges fully transparent, leaving every other pixel opaque; an explicit /SMask
-              shall take precedence over the color key, and a malformed /Mask array (wrong length
-              or a non-number) shall be ignored, rendering the image unmasked.
+              The PdfDocument class shall apply the /Mask color-key array of an image XObject whose
+              samples are not DCTDecode, JPXDecode or CCITTFaxDecode encoded (ISO 32000-1 section
+              8.9.6.4: one inclusive minimum/maximum pair per color component) by making every
+              pixel whose components all fall within their ranges fully transparent, leaving every
+              other pixel opaque.
             justification: |
               Color-key masking is how many producers (notably older scanners and GIF-derived
               images) mark a background color as transparent; ignoring it paints an opaque
-              rectangle over the page content behind the image. Comparing raw sample units keeps
-              low-bit-depth and Indexed images exact, and ignoring a malformed array matches the
-              renderer's lenient treatment of optional presentation hints.
+              rectangle over the page content behind the image.
             tests:
               - PdfDocument_Images_ColorKeyMask_Rgb_MasksPixelsInRangeInclusive
+
+          - id: CanvasNetPdf-PdfDocument-ImageColorKeyMaskRawUnits
+            title: >-
+              The PdfDocument class shall compare an image XObject's /Mask color-key ranges against
+              the raw sample values in the image's own /BitsPerComponent units (before /Decode and
+              color conversion), and against the palette index for an /Indexed image.
+            justification: |
+              Comparing raw sample units keeps low-bit-depth and Indexed images exact: the ranges
+              a producer writes are in those units, not in the 8-bit scaled values.
+            tests:
               - PdfDocument_Images_ColorKeyMask_Indexed_MasksIndexRange
               - PdfDocument_Images_ColorKeyMask_OneBitGray_ComparesRawSampleUnits
+
+          - id: CanvasNetPdf-PdfDocument-ImageColorKeyMaskSoftMaskPrecedence
+            title: >-
+              The PdfDocument class shall give an image XObject's explicit /SMask precedence over
+              its /Mask color-key array, so a pixel the soft mask keeps opaque stays opaque.
+            justification: |
+              ISO 32000-1 section 8.9.6.3 makes the soft mask override the other masking entries;
+              honoring both would make a pixel the producer marked opaque transparent.
+            tests:
               - PdfDocument_Images_ColorKeyMask_WithSMask_SoftMaskTakesPrecedence
+
+          - id: CanvasNetPdf-PdfDocument-ImageColorKeyMaskMalformed
+            title: >-
+              The PdfDocument class shall ignore a malformed /Mask color-key array of an image
+              XObject (wrong length for the color space, or a non-number entry), rendering the image
+              unmasked rather than failing.
+            justification: |
+              Ignoring a malformed array matches the renderer's lenient treatment of optional
+              presentation hints and keeps an otherwise readable page rendering.
+            tests:
               - PdfDocument_Images_ColorKeyMask_WrongLengthArray_RendersUnmasked
+              - PdfDocument_Images_ColorKeyMask_NonNumberEntry_RendersUnmasked
+
+          - id: CanvasNetPdf-PdfDocument-ImageColorKeyMaskEncodedImages
+            title: >-
+              The PdfDocument class shall render a DCTDecode image XObject unmasked even when it
+              declares a /Mask color-key array.
+            justification: |
+              A lossy JPEG changes the sample values the color key was written against, and the
+              decoder returns color-converted pixels rather than the raw component samples the key
+              ranges address, so applying the key would make arbitrary pixels transparent;
+              rendering the image unmasked is the documented, deterministic boundary of the
+              color-key support.
+            tests:
+              - PdfDocument_Images_ColorKeyMask_DctDecodeImage_RendersUnmasked
 
           - id: CanvasNetPdf-PdfDocument-ImageDecodeArray
             title: >-
@@ -1669,7 +1707,8 @@ sections:
               no system font matches, against Fonts.SystemFontCatalog.LoadBundledFallback; any
               other font whose /FontDescriptor/Flags marks it Symbolic without also marking it
               Nonsymbolic shall throw UnsupportedImageFeatureException rather than being
-              substituted (see CanvasNetPdf-PdfDocument-SymbolZapfDingbatsFallback for the
+              substituted (see CanvasNetPdf-PdfDocument-SymbolFallbackFonts and
+              CanvasNetPdf-PdfDocument-ZapfDingbatsFallbackFonts for the
               dedicated /BaseFont Symbol/ZapfDingbats substitution path, the sole exception to
               this fail-closed rule), and every resolved fallback TrueTypeFont instance shall be
               cached by (file path, face index) for the process lifetime. This ordinary (non-
@@ -1710,49 +1749,67 @@ sections:
               - CanvasNetPdf_SystemIntegration_RenderStandard14HelveticaWithoutEmbeddedFont_PaintsVisibleGlyphInk
               - CanvasNetPdf_SystemIntegration_RenderOtherSymbolicFontWithoutEmbeddedFont_ThrowsUnsupportedImageFeatureException
 
-          - id: CanvasNetPdf-PdfDocument-SymbolZapfDingbatsFallback
+          - id: CanvasNetPdf-PdfDocument-SymbolFallbackFonts
             title: >-
               The PdfDocument class shall, for a /Subtype /TrueType simple font whose /BaseFont is
-              exactly Symbol or ZapfDingbats and which lacks an embedded /FontDescriptor/FontFile2
-              stream, resolve glyphs via a bundled Noto substitute font union (Symbol: an ordered
-              NotoSans-Regular.ttf, NotoSansMath-Regular.ttf, NotoSansSymbols2-Regular.ttf,
-              NotoSansSymbols-Regular.ttf priority list; ZapfDingbats: NotoSansSymbols2-Regular.ttf
-              then NotoSansSymbols-Regular.ttf, covering every code of its encoding), trying each font's
-              cmap in priority order and using the first one whose glyph coverage includes the
-              code's mapped codepoint (falling back to glyph 0/.notdef when none cover it), using
-              the Symbol/ZapfDingbats built-in Appendix D encoding (rather than /WinAnsiEncoding)
-              as the default /Encoding base table unless an explicit /Encoding/Differences array
-              overrides individual codes.
+              exactly Symbol and which lacks an embedded /FontDescriptor/FontFile2 stream, resolve
+              glyphs via the bundled Noto substitute font priority list NotoSans-Regular.ttf,
+              NotoSansMath-Regular.ttf, NotoSansSymbols2-Regular.ttf, NotoSansSymbols-Regular.ttf,
+              trying each font's cmap in that order and using the first one whose glyph coverage
+              includes the code's mapped codepoint (falling back to glyph 0/.notdef when none
+              covers it).
             justification: |
-              Symbol and ZapfDingbats glyphs have no meaningful generic Latin-text-font
-              equivalent, so they were previously excluded from font-fallback substitution
-              entirely (see CanvasNetPdf-PdfDocument-FontFallback) and failed closed; a real,
-              redistributable, SIL OFL-licensed font whose glyph repertoire actually covers (most
-              of) the Symbol/ZapfDingbats Adobe/ISO 32000-1 Appendix D character sets can instead
-              be bundled and substituted directly, closing a previously explicit scope boundary
-              without compromising the fail-closed policy for every other symbolic font (which
-              has no such available substitute).
+              Symbol glyphs have no meaningful generic Latin-text-font equivalent, so they were
+              previously excluded from font-fallback substitution entirely (see
+              CanvasNetPdf-PdfDocument-FontFallback) and failed closed; real, redistributable,
+              SIL OFL-licensed fonts whose glyph repertoire covers (most of) the Symbol Adobe/ISO
+              32000-1 Appendix D character set can instead be bundled and substituted directly,
+              without compromising the fail-closed policy for every other symbolic font (which has
+              no such available substitute).
             tests:
-              - SymbolEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints
-              - ZapfDingbatsEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints
-              - ZapfDingbatsEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts
               - SymbolEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts
-              - PdfDocument_Fonts_ZapfDingbatsCircledDigits_PaintDistinctGlyphs
               - PdfDocument_BuildResolvedFont_SymbolFont_ResolvesViaNotoSubstituteWithoutThrowing
-              - PdfDocument_BuildResolvedFont_ZapfDingbatsFont_ResolvesViaNotoSubstituteWithoutThrowing
               - CanvasNetPdf_SystemIntegration_RenderSymbolFontWithoutEmbeddedFont_PaintsVisibleGlyphInk
               - CanvasNetPdf_SystemIntegration_NotoSansRegularBundledFont_ResolvesSymbolAlphaToNonzeroGlyphIndex
               - BundledFonts_AllFourNotoVariants_LoadSuccessfullyAndExposeExpectedName
+
+          - id: CanvasNetPdf-PdfDocument-ZapfDingbatsFallbackFonts
+            title: >-
+              The PdfDocument class shall, for a /Subtype /TrueType simple font whose /BaseFont is
+              exactly ZapfDingbats and which lacks an embedded /FontDescriptor/FontFile2 stream,
+              resolve glyphs via the bundled Noto substitute fonts NotoSansSymbols2-Regular.ttf
+              then NotoSansSymbols-Regular.ttf, so that every code of the ZapfDingbats encoding
+              resolves to a glyph.
+            justification: |
+              ZapfDingbats glyphs have no meaningful generic Latin-text-font equivalent; the
+              bundled Noto Sans Symbols 2 font covers most of the set and Noto Sans Symbols the
+              remainder, so no code renders as a missing-glyph box.
+            tests:
+              - ZapfDingbatsEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts
+              - PdfDocument_Fonts_ZapfDingbatsCircledDigits_PaintDistinctGlyphs
+              - PdfDocument_BuildResolvedFont_ZapfDingbatsFont_ResolvesViaNotoSubstituteWithoutThrowing
+              - BundledFonts_AllFourNotoVariants_LoadSuccessfullyAndExposeExpectedName
+
+          - id: CanvasNetPdf-PdfDocument-SymbolZapfDingbatsBuiltInEncoding
+            title: >-
+              The PdfDocument class shall use the Symbol or ZapfDingbats built-in Appendix D
+              encoding (rather than /WinAnsiEncoding) as the default /Encoding base table of a
+              Symbol or ZapfDingbats font resolved through the bundled Noto substitute fonts,
+              unless an explicit /Encoding/Differences array overrides individual codes.
+            justification: |
+              The Symbol and ZapfDingbats codes do not follow a Latin text encoding, so decoding
+              them through /WinAnsiEncoding would select the wrong glyphs.
+            tests:
+              - SymbolEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints
+              - ZapfDingbatsEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints
 
           - id: CanvasNetPdf-PdfDocument-ZapfDingbatsGlyphNames
             title: >-
               The PdfDocument class shall resolve an /Encoding/Differences glyph name in Adobe's ITC
               Zapf Dingbats glyph list (a1 through a206, for example a1 to U+2701 and a35 to
-              U+2605) to its Unicode codepoint, as the last fallback after the Adobe Glyph List
-              names, the uniXXXX/uXXXX convention and the underscore ligature convention, for a
-              font of any kind, so that a ZapfDingbats font addressing a glyph by name paints the
-              same glyph as its built-in encoding does for that glyph's code; a name the list does
-              not define shall stay unresolved.
+              U+2605) to its Unicode codepoint, for a font of any kind, so that a ZapfDingbats font
+              addressing a glyph by name paints the same glyph as its built-in encoding does for
+              that glyph's code.
             justification: |
               Dingbats subsets and ZapfDingbats fonts commonly address glyphs through /Differences
               with names such as a1 or a120, which the Adobe Glyph List does not define; without
@@ -1761,13 +1818,24 @@ sections:
               - PdfDocument_Fonts_ZapfDingbatsDifferencesGlyphName_PaintsSameGlyphAsBuiltInEncoding
               - PdfDocument_Fonts_ZapfDingbatsGlyphName_ResolvesToAdobeCodepoint
 
+          - id: CanvasNetPdf-PdfDocument-ZapfDingbatsGlyphNamesUndefined
+            title: >-
+              The PdfDocument class shall leave an /Encoding/Differences glyph name that neither the
+              Adobe Glyph List conventions nor the Zapf Dingbats glyph list define (for example
+              a207, a0 or a80) unresolved.
+            justification: |
+              An unknown name must not be guessed: leaving it unresolved keeps the code's
+              base-encoding glyph rather than painting an unrelated one.
+            tests:
+              - PdfDocument_Fonts_ZapfDingbatsGlyphName_ResolvesToAdobeCodepoint
+
           - id: CanvasNetPdf-PdfDocument-FontEncoding
             title: >-
               The PdfDocument class shall resolve a font dictionary's /Encoding into a full
               256-entry code-to-Unicode-codepoint map, defaulting to /WinAnsiEncoding when
               /Encoding is absent (or, for a /BaseFont Symbol/ZapfDingbats font resolved via the
               bundled Noto substitute path, to the Symbol/ZapfDingbats built-in Appendix D
-              encoding instead - see CanvasNetPdf-PdfDocument-SymbolZapfDingbatsFallback),
+              encoding instead - see CanvasNetPdf-PdfDocument-SymbolZapfDingbatsBuiltInEncoding),
               supporting /WinAnsiEncoding, /MacRomanEncoding, and /StandardEncoding as named base
               encodings (throwing UnsupportedImageFeatureException for any other base encoding
               name), and applying an /Encoding/Differences array's code-then-glyph-name
@@ -2384,71 +2452,299 @@ sections:
               - PdfImageSource_Render_InvalidPageValue_IsRefusedWithInvalidFragmentBeforeReading
               - PdfImageSource_FragmentParameters_DeclaresPage
 
-          - id: CanvasNetPdf-PdfDocument-ExtGStateOpacity
+          - id: CanvasNetPdf-PdfDocument-ExtGStateFillOpacity
             title: >-
-              The PdfDocument class shall apply the ExtGState constant opacities selected by the gs
-              operator - /ca to every non-stroking paint (path fills, text fills, images, sh
-              shadings and pattern fills) and /CA to every stroking paint (path and text strokes) -
-              clamping each value to 0 through 1, saving and restoring them with q/Q, and ignoring
-              an entry of the wrong type, a name with no /Resources/ExtGState entry, and a gs
-              operator without exactly one name operand, while still applying the valid entries of
-              the same dictionary.
+              The PdfDocument class shall paint a path fill made after a gs operator whose ExtGState
+              entry has /ca with that constant opacity (0 through 1), mixing the paint into the
+              backdrop in proportion to it.
             justification: |
               Constant opacity is how most producers draw translucent highlights, shadows and
               watermarks; ignoring it paints them fully opaque and hides the content beneath.
-              Treating a malformed ExtGState as absent keeps a damaged presentation hint from
-              failing a render that is otherwise readable.
             tests:
               - PdfDocument_Render_FillAlpha_MixesPaintIntoBackdrop
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateTextFillOpacity
+            title: >-
+              The PdfDocument class shall paint text shown in a fill render mode with the ExtGState
+              /ca constant opacity.
+            justification: |
+              Translucent text (watermarks, highlights) is drawn with the same constant opacity as
+              other fills; painting it opaque would hide the content beneath.
+            tests:
+              - PdfDocument_Render_FillAlpha_AppliesToText
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateImageOpacity
+            title: >-
+              The PdfDocument class shall paint an image XObject placed after a gs operator with the
+              ExtGState /ca constant opacity.
+            justification: |
+              Translucent images are a common way to draw watermarks and faded backgrounds.
+            tests:
+              - PdfDocument_Render_FillAlpha_AppliesToImages
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateShadingOpacity
+            title: >-
+              The PdfDocument class shall paint an sh shading painted after a gs operator with the
+              ExtGState /ca constant opacity, inside the current clipping path.
+            justification: |
+              Translucent gradients are a common way to draw soft shadows and highlights.
+            tests:
+              - PdfDocument_Render_FillAlpha_AppliesToShadings
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStatePatternFillOpacity
+            title: >-
+              The PdfDocument class shall paint a tiling-pattern or shading-pattern fill made after
+              a gs operator with the ExtGState /ca constant opacity.
+            justification: |
+              Producers fill translucent regions with patterns as well as flat colors; painting the
+              pattern opaque would hide the content beneath.
+            tests:
+              - PdfDocument_Render_FillAlpha_AppliesToPatternFills
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateStrokeOpacity
+            title: >-
+              The PdfDocument class shall paint a path stroke made after a gs operator whose
+              ExtGState entry has /CA with that constant opacity, independently of the fill
+              opacity /ca.
+            justification: |
+              Producers set the stroke and fill opacities separately; a translucent outline must
+              not take the fill's opacity, and a fill must not take the outline's.
+            tests:
               - PdfDocument_Render_StrokeAlpha_AppliesOnlyToStrokes
               - PdfDocument_Render_FillAndStroke_UseTheirOwnOpacities
-              - PdfDocument_Render_AlphaSetInsideQ_IsRestoredByQ
-              - PdfDocument_Render_AlphaOutOfRange_IsClamped
-              - PdfDocument_Render_FillAlpha_AppliesToImages
-              - PdfDocument_Render_FillAlpha_AppliesToShadings
-              - PdfDocument_Render_MalformedExtGState_IsIgnored
-              - PdfDocument_Render_NoExtGStateResource_IgnoresGs
-              - PdfDocument_Render_MixedValidAndInvalidEntries_AppliesValidOnes
 
-          - id: CanvasNetPdf-PdfDocument-ExtGStateBlendModes
+          - id: CanvasNetPdf-PdfDocument-ExtGStateTextStrokeOpacity
             title: >-
-              The PdfDocument class shall composite every object painted under an ExtGState /BM
-              blend mode - Normal, Compatible, the separable modes Multiply, Screen, Overlay,
-              Darken, Lighten, ColorDodge, ColorBurn, HardLight, SoftLight, Difference and
-              Exclusion, and the non-separable modes Hue, Saturation, Color and Luminosity - with
-              the ISO 32000-1 section 11.3.5 blend functions, mixing the blend result with the
-              source color in proportion to the backdrop alpha and then compositing source-over
-              with the source alpha times the constant opacity, within the current clipping path;
-              a /BM array shall select its first recognized name and an unknown name shall select
-              Normal.
+              The PdfDocument class shall paint text shown in a stroke render mode with the
+              ExtGState /CA constant opacity.
             justification: |
-              Multiply and the other blend modes are how producers draw shadows, overprint
-              simulation and highlights that must darken or tint the content beneath rather than
-              cover it; compositing them with the specified formulas keeps those pages
+              Outlined text is stroked with the stroke opacity; ignoring it paints the outline
+              opaque.
+            tests:
+              - PdfDocument_Render_StrokeAlpha_AppliesToTextStroke
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateOpacityClamp
+            title: >-
+              The PdfDocument class shall clamp an ExtGState /ca or /CA value to the range 0
+              through 1.
+            justification: |
+              An out-of-range opacity is meaningless; clamping keeps a slightly wrong producer value
+              rendering as the nearest valid opacity.
+            tests:
+              - PdfDocument_Render_AlphaOutOfRange_IsClamped
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateOpacityRestore
+            title: >-
+              The PdfDocument class shall save the ExtGState constant opacities with the graphics
+              state at q and restore them at Q.
+            justification: |
+              Producers scope a translucent object between q and Q; leaking its opacity into the
+              following content would make that content translucent too.
+            tests:
+              - PdfDocument_Render_AlphaSetInsideQ_IsRestoredByQ
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateBlendNormal
+            title: >-
+              The PdfDocument class shall paint an object under the ExtGState /BM blend mode Normal
+              or Compatible as an ordinary source-over composite.
+            justification: |
+              Normal is the default blend mode and Compatible is its legacy synonym; both must
+              leave painting unchanged.
+            tests:
+              - PdfDocument_Render_NormalBlendMode_PaintsSourceOverBackdrop
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateBlendSeparable
+            title: >-
+              The PdfDocument class shall composite an object painted under the ExtGState /BM
+              separable blend mode Multiply, Screen, Overlay, Darken, Lighten, ColorDodge,
+              ColorBurn, HardLight, SoftLight, Difference or Exclusion with the ISO 32000-1 section
+              11.3.5 blend function of that mode, mixing the blend result with the source color in
+              proportion to the backdrop alpha.
+            justification: |
+              Multiply and the other separable blend modes are how producers draw shadows,
+              overprint simulation and highlights that must darken or tint the content beneath
+              rather than cover it; compositing them with the specified formulas keeps those pages
               recognizable instead of painting opaque boxes.
             tests:
               - PdfDocument_Render_BlendMultiply_YellowOverCyan_IsGreen
               - PdfDocument_Render_SeparableBlendMode_MatchesFormula
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateBlendNonSeparable
+            title: >-
+              The PdfDocument class shall composite an object painted under the ExtGState /BM
+              non-separable blend mode Hue, Saturation, Color or Luminosity with the ISO 32000-1
+              section 11.3.5 blend function of that mode, including its luminosity-preserving
+              clipping back into the RGB cube.
+            justification: |
+              The non-separable modes tint or recolor content while keeping its luminosity or
+              saturation; compositing them with the specified formulas keeps those pages
+              recognizable.
+            tests:
               - PdfDocument_Render_NonSeparableBlendMode_MatchesFormula
               - PdfDocument_Render_HueAndSaturationModes_KeepBackdropLuminosity
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateBlendWithOpacity
+            title: >-
+              The PdfDocument class shall composite an object painted under a blend mode and a
+              constant opacity source-over with the source alpha times the constant opacity, so a
+              half-opacity Multiply lands halfway between the backdrop and the Multiply result.
+            justification: |
+              Producers combine blend modes with opacity for soft shadows; ignoring either changes
+              the intensity of the effect.
+            tests:
               - PdfDocument_Render_BlendWithAlpha_MixesBlendResultIntoBackdrop
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateBlendArray
+            title: >-
+              The PdfDocument class shall select the first recognized name of an ExtGState /BM
+              array as the blend mode.
+            justification: |
+              ISO 32000-1 allows /BM to be an array of names so a producer can list fallbacks for
+              a reader that lacks a mode; using the first name the renderer knows honors that
+              intent.
+            tests:
               - PdfDocument_Render_BlendModeArray_UsesFirstRecognizedName
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateBlendUnknown
+            title: >-
+              The PdfDocument class shall select the Normal blend mode for an ExtGState /BM that
+              names no recognized mode, replacing any earlier blend mode.
+            justification: |
+              ISO 32000-1 requires an unrecognized blend mode to be treated as Normal; keeping an
+              earlier mode would blend content the producer did not mean to blend.
+            tests:
               - PdfDocument_Render_UnknownBlendMode_SelectsNormal
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateBlendClip
+            title: >-
+              The PdfDocument class shall confine an object painted under a blend mode to the
+              current clipping path and to the object's own shape, leaving the backdrop outside
+              untouched.
+            justification: |
+              A blended object that leaked outside its clip or shape would darken or tint content
+              the producer never painted on.
+            tests:
               - PdfDocument_Render_BlendMode_RespectsClip
               - PdfDocument_Render_SuccessiveBlendedFills_AreIndependent
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateBlendStrokes
+            title: >-
+              The PdfDocument class shall composite a path stroke painted under a blend mode with
+              that blend mode and the stroke opacity.
+            justification: |
+              Blend modes apply to every painted object, not only fills; shadow outlines and
+              highlight strokes depend on it.
+            tests:
               - PdfDocument_Render_BlendMode_AppliesToStrokes
 
-          - id: CanvasNetPdf-PdfDocument-ExtGStateLineParameters
+          - id: CanvasNetPdf-PdfDocument-ExtGStateBlendRestore
             title: >-
-              The PdfDocument class shall apply the ExtGState line parameters /LW, /LC, /LJ, /ML
-              and /D selected by the gs operator exactly as the w, J, j, M and d operators would,
-              ignoring an entry that is out of range or of the wrong type.
+              The PdfDocument class shall save the ExtGState blend mode with the graphics state at
+              q and restore it at Q.
             justification: |
-              Producers often set line width, caps, joins and dashes through an ExtGState
-              dictionary instead of the operators; honoring them keeps stroked artwork the
-              intended weight and pattern.
+              Producers scope a blended object between q and Q; leaking its blend mode into the
+              following content would blend content the producer meant to paint normally.
+            tests:
+              - PdfDocument_Render_BlendSetInsideQ_IsRestoredByQ
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateLineWidth
+            title: >-
+              The PdfDocument class shall set the line width of later strokes from an ExtGState /LW
+              entry applied by the gs operator, exactly as the w operator would.
+            justification: |
+              Producers often set line width through an ExtGState dictionary instead of the
+              operator; honoring it keeps stroked artwork the intended weight.
             tests:
               - PdfDocument_Render_LineWidthEntry_SetsStrokeWidth
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateDashPattern
+            title: >-
+              The PdfDocument class shall set the dash pattern of later strokes from an ExtGState
+              /D entry applied by the gs operator, exactly as the d operator would.
+            justification: |
+              Producers often set the dash pattern through an ExtGState dictionary; ignoring it
+              draws dashed lines solid.
+            tests:
               - PdfDocument_Render_DashEntry_SetsDashPattern
-              - PdfDocument_Render_CapJoinAndMiterEntries_Apply
-              - PdfDocument_Render_MalformedExtGState_IsIgnored
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateLineCap
+            title: >-
+              The PdfDocument class shall set the line cap of later strokes from an ExtGState /LC
+              entry applied by the gs operator, exactly as the J operator would.
+            justification: |
+              Producers often set the line cap through an ExtGState dictionary; ignoring it
+              changes how line ends and dashes look.
+            tests:
+              - PdfDocument_Render_CapEntry_SetsLineCap
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateLineJoin
+            title: >-
+              The PdfDocument class shall set the line join of later strokes from an ExtGState /LJ
+              entry applied by the gs operator, exactly as the j operator would.
+            justification: |
+              Producers often set the line join through an ExtGState dictionary; ignoring it
+              changes the shape of every corner.
+            tests:
+              - PdfDocument_Render_JoinEntry_SetsLineJoin
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateMiterLimit
+            title: >-
+              The PdfDocument class shall set the miter limit of later strokes from an ExtGState
+              /ML entry applied by the gs operator, exactly as the M operator would.
+            justification: |
+              Producers often set the miter limit through an ExtGState dictionary; ignoring it
+              changes which sharp corners are beveled.
+            tests:
+              - PdfDocument_Render_MiterLimitEntry_SetsMiterLimit
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateLineParametersRestore
+            title: >-
+              The PdfDocument class shall save the line parameters set by an ExtGState with the
+              graphics state at q and restore them at Q.
+            justification: |
+              Line parameters are graphics state; leaking an ExtGState's line style past Q would
+              change the weight and pattern of later strokes.
+            tests:
+              - PdfDocument_Render_LineParametersSetInsideQ_AreRestoredByQ
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateInvalidEntries
+            title: >-
+              The PdfDocument class shall ignore an ExtGState entry of the wrong type or out of
+              range (including a /LW, /LC, /LJ, /ML or /D value that is invalid, and an /ExtGState
+              resource entry that is not a dictionary) rather than failing.
+            justification: |
+              Treating a malformed ExtGState as absent keeps a damaged presentation hint from
+              failing a render that is otherwise readable.
+            tests:
+              - PdfDocument_Render_InvalidEntries_AreIgnored
+              - PdfDocument_Render_NonDictionaryExtGStateEntry_IsIgnored
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateUnknownName
+            title: >-
+              The PdfDocument class shall ignore a gs operator whose name has no /Resources/ExtGState
+              entry, including a page with no /ExtGState resource at all.
+            justification: |
+              A missing resource is a damaged presentation hint, not a reason to abandon a page that
+              is otherwise readable.
+            tests:
+              - PdfDocument_Render_UnknownExtGStateName_IsIgnored
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateInvalidOperands
+            title: >-
+              The PdfDocument class shall ignore a gs operator that does not have exactly one name
+              operand.
+            justification: |
+              A malformed operator is a damaged presentation hint; ignoring it keeps the rest of
+              the page rendering.
+            tests:
+              - PdfDocument_Render_InvalidGsOperands_AreIgnored
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateValidEntriesStillApplied
+            title: >-
+              The PdfDocument class shall still apply the valid entries of an ExtGState dictionary
+              that also contains an invalid entry.
+            justification: |
+              One bad entry must not discard the valid parameters beside it, which would change the
+              appearance of the whole object.
+            tests:
+              - PdfDocument_Render_MixedValidAndInvalidEntries_AppliesValidOnes

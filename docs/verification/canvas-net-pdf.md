@@ -169,6 +169,26 @@ yellow square over it under a `/BM /Multiply` ExtGState. Asserts the red square 
 opaque white page and the overlap reads green, confirming opacity and blend mode reach the painted pixels through the
 system's own public entry point.
 
+### Integration: Pdf Render ExtGState Stroke Opacity Paints Expected Pixels
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateStrokeOpacity_PaintsExpectedPixels`
+
+Exercises the `/CA` stroke opacity end-to-end: calls the public `Render` API against a synthetic, in-memory fixture
+whose page content stream strokes a 20-wide blue line under a `/CA 0.5` ExtGState and then fills an opaque red square
+(the fill opacity `/ca` stays at its default). Asserts the line reads about `(128, 128, 255)` over the opaque white
+page and the red square stays `(255, 0, 0)`, confirming the stroke opacity reaches stroked pixels, and only stroked
+pixels, through the system's own public entry point.
+
+### Integration: Pdf Render ExtGState Line Parameters Paints Expected Pixels
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateLineParameters_PaintsExpectedPixels`
+
+Exercises the ExtGState line parameters end-to-end: calls the public `Render` API against a synthetic, in-memory
+fixture whose page content stream strokes a horizontal line under an ExtGState that sets `/LW 20`, `/LC 0` and
+`/D [[20 20] 0]`. Asserts a pixel 8 rows from the centerline inside the first dash is black, a pixel in the first gap is
+white, and a pixel 20 rows from the centerline is white, confirming the line width and dash pattern reach the stroked
+pixels through the system's own public entry point.
+
 ### Integration: Pdf Render Embedded True Type Font Text Paints Glyph Strokes Not Counters
 
 **Test**: `CanvasNetPdf_SystemIntegration_PdfRender_EmbeddedTrueTypeFontText_PaintsGlyphStrokesNotCounters`

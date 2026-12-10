@@ -372,7 +372,7 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     Blends one source pixel onto one backdrop pixel per ISO 32000-1 &#xA7;11.3.6: the source
+    ///     Blends one source pixel onto one backdrop pixel per ISO 32000-1 &#xA7;11.3.5: the source
     ///     color is first mixed with the blend function result in proportion to the backdrop alpha
     ///     (<c>Cs' = (1 - &#x3B1;b)&#xB7;Cs + &#x3B1;b&#xB7;B(Cb, Cs)</c>), then composited source-over with
     ///     the source alpha (its own alpha times the constant opacity).

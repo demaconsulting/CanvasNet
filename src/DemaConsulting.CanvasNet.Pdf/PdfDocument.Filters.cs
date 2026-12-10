@@ -215,7 +215,8 @@ public sealed partial class PdfDocument
         // otherwise overflow plain `int` arithmetic and wrap around to a small or negative
         // value, defeating the positivity checks above and corrupting the downstream
         // allocation/stride math in ApplyTiffPredictor/ApplyPngPredictor.
-        var rowBytesLong = ((long)colors * bitsPerComponent * columns + 7) / 8;
+        var bitsPerPixel = (long)colors * bitsPerComponent;
+        var rowBytesLong = (bitsPerPixel * columns + 7) / 8;
         if (rowBytesLong > PredictorMaxRowBytes)
         {
             throw new InvalidDataException(
@@ -223,14 +224,19 @@ public sealed partial class PdfDocument
                 $"{PredictorMaxRowBytes} bytes.");
         }
 
+        // The row size is within the cap, so the pixel size (at most one row) fits `int` too:
+        // ISO 32000-1 section 7.4.4.4 - bytes per complete pixel, rounded up, minimum one byte.
+        var bytesPerPixel = (int)Math.Max(1L, (bitsPerPixel + 7) / 8);
+        var rowBytes = (int)rowBytesLong;
+
         if (predictor == 2)
         {
-            return ApplyTiffPredictor(data, colors, bitsPerComponent, columns);
+            return ApplyTiffPredictor(data, bitsPerComponent, bytesPerPixel, rowBytes);
         }
 
         if (predictor is >= 10 and <= 15)
         {
-            return ApplyPngPredictor(data, colors, bitsPerComponent, columns);
+            return ApplyPngPredictor(data, bytesPerPixel, rowBytes);
         }
 
         throw new InvalidDataException($"Unsupported /Predictor value {predictor}.");
@@ -251,7 +257,7 @@ public sealed partial class PdfDocument
     /// <exception cref="UnsupportedImageFeatureException">
     ///     Thrown when <paramref name="bitsPerComponent"/> is not <c>8</c>.
     /// </exception>
-    private static byte[] ApplyTiffPredictor(byte[] data, int colors, int bitsPerComponent, int columns)
+    private static byte[] ApplyTiffPredictor(byte[] data, int bitsPerComponent, int bytesPerPixel, int rowBytes)
     {
         if (bitsPerComponent != 8)
         {
@@ -260,16 +266,14 @@ public sealed partial class PdfDocument
                 $"TIFF predictor with {bitsPerComponent}-bit components is not supported.");
         }
 
-        var bytesPerPixel = Math.Max(1, colors * bitsPerComponent / 8);
-        var rowBytes = (colors * bitsPerComponent * columns + 7) / 8;
-        if (rowBytes != 0 && data.Length % rowBytes != 0)
+        if (data.Length % rowBytes != 0)
         {
             throw new InvalidDataException(
                 $"TIFF predictor data length ({data.Length}) is not a multiple of the row stride ({rowBytes}).");
         }
 
         var result = (byte[])data.Clone();
-        var rowCount = rowBytes == 0 ? 0 : result.Length / rowBytes;
+        var rowCount = result.Length / rowBytes;
         for (var row = 0; row < rowCount; row++)
         {
             var rowStart = row * rowBytes;
@@ -298,15 +302,8 @@ public sealed partial class PdfDocument
     ///     stride (one tag byte plus <c>rowBytes</c>) - a partial trailing row would otherwise be
     ///     silently dropped by integer-division truncation rather than rejected.
     /// </exception>
-    private static byte[] ApplyPngPredictor(byte[] data, int colors, int bitsPerComponent, int columns)
+    private static byte[] ApplyPngPredictor(byte[] data, int bytesPerPixel, int rowBytes)
     {
-        var bpp = Math.Max(1, colors * bitsPerComponent / 8);
-        var rowBytes = (colors * bitsPerComponent * columns + 7) / 8;
-        if (rowBytes == 0)
-        {
-            return [];
-        }
-
         // Every PNG predictor value (10-15) prefixes each row with a filter-type tag byte, and the
         // decoder honors that byte (ISO 32000-1 section 7.4.4.4).
         var stride = rowBytes + 1;
@@ -327,7 +324,7 @@ public sealed partial class PdfDocument
             var filteredRow = data.AsSpan(srcOffset + 1, rowBytes);
 
             var outputRow = result.AsSpan(row * rowBytes, rowBytes);
-            PngFilter.DefilterRow(filterType, filteredRow, previousRow, outputRow, bpp);
+            PngFilter.DefilterRow(filterType, filteredRow, previousRow, outputRow, bytesPerPixel);
             outputRow.CopyTo(previousRow);
         }
 

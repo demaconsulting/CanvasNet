@@ -53,8 +53,11 @@ ink; any other clip is applied as an antialiased coverage mask. Placed images ar
 they cover (area averaging when shrinking, bicubic when enlarging), so thin features such as one-pixel rules are
 attenuated rather than dropped. An image's `/Mask` color-key array (ranges compared against the raw samples in the
 image's own `/BitsPerComponent` units, or the palette index for an `/Indexed` image) makes the matching pixels
-transparent (an `/SMask` takes precedence; a malformed array is ignored; a `/Mask` stencil-mask stream is not
-consulted), and a PNG predictor (`/Predictor 10`-`15`) honors the filter-type tag byte at the start of every row.
+transparent (an `/SMask` takes precedence; a malformed array is ignored; a `/Mask` stencil-mask stream and `/Matte`
+are not consulted; the color key is applied to images decoded from raw samples - uncompressed or through the
+`FlateDecode`, `LZWDecode`, ASCII and `RunLengthDecode` filters - and is ignored, so the image renders unmasked, for
+`DCTDecode`, `JPXDecode` and `CCITTFaxDecode` images), and a PNG predictor (`/Predictor 10`-`15`) honors the
+filter-type tag byte at the start of every row.
 Device, `/CalGray`, `/CalRGB`, `/Lab`, `/ICCBased`, `/Indexed`, `/Separation`, `/DeviceN` and `/Pattern` color spaces
 are supported; `/CalGray`, `/CalRGB` and `/Lab` color spaces are converted to sRGB through a CIE XYZ pipeline.
 `/ICCBased` spaces are resolved by their `/N` component count (or a matching `/Alternate`); the ICC profile data itself

@@ -6008,6 +6008,97 @@ public class PdfDocumentTests
         }
     }
 
+    /// <summary>
+    ///     Proves that the PNG predictor's bytes-per-pixel is rounded up (ISO 32000-1 §7.4.4.4): a
+    ///     4-bit three-component (<c>12</c> bits per pixel) "Sub" image uses a two-byte pixel step, not
+    ///     the one-byte step a floor division would give.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_FlateDecodePngFixedPredictor_SubByteMultiComponent_RoundsBytesPerPixelUp()
+    {
+        // Arrange: a 2x1 4-bit DeviceRGB image (row = 3 bytes, bytes per pixel = 2). Pixel 0 is
+        // red (F,0,0) and pixel 1 is green (0,F,0), so the raw row is F0 00 F0. "Sub" with a
+        // two-byte step encodes it as F0 00 (F0 - F0): only the third byte differs from the raw row.
+        var compressed = ZlibCompress([1, 0xF0, 0x00, 0x00]);
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 4 "
+            + "/Filter /FlateDecode /DecodeParms << /Predictor 11 /Colors 3 /BitsPerComponent 4 /Columns 2 >>",
+            compressed);
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(0, 255, 0, 255), surface[75, 50]);
+    }
+
+    /// <summary>
+    ///     Proves that a 1-bit gray "Sub" PNG-predictor image (a row narrower than one byte per pixel,
+    ///     so the pixel step is the one-byte minimum) decodes to the expected pixels.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_FlateDecodePngFixedPredictor_OneBitGray_DecodesExpectedPixels()
+    {
+        // Arrange: a 2x1 1-bit DeviceGray image; raw row 10------ (0x80) - "Sub" with a one-byte step
+        // against an implicit zero left neighbor leaves the single byte unchanged.
+        var compressed = ZlibCompress([1, 0x80]);
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 1 "
+            + "/Filter /FlateDecode /DecodeParms << /Predictor 11 /Colors 1 /BitsPerComponent 1 /Columns 2 >>",
+            compressed);
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(0, 0, 0, 255), surface[75, 50]);
+    }
+
+    /// <summary>
+    ///     Proves that a 16-bit gray "Sub" PNG-predictor image uses the two-byte pixel step.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_FlateDecodePngFixedPredictor_SixteenBitGray_DecodesExpectedPixels()
+    {
+        // Arrange: a 2x1 16-bit DeviceGray image; pixel 0 = 0xFFFF (white), pixel 1 = 0x0000 (black).
+        // "Sub" with a two-byte step encodes pixel 1 as 00 - FF = 01 for each of its two bytes.
+        var compressed = ZlibCompress([1, 0xFF, 0xFF, 0x01, 0x01]);
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 16 "
+            + "/Filter /FlateDecode /DecodeParms << /Predictor 11 /Colors 1 /BitsPerComponent 16 /Columns 2 >>",
+            compressed);
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(0, 0, 0, 255), surface[75, 50]);
+    }
+
     /// <summary>The PNG Paeth predictor (RFC 2083 §6.6), used to hand-encode test rows.</summary>
     private static int PaethPredictor(int left, int up, int upperLeft)
     {
@@ -8061,6 +8152,62 @@ public class PdfDocumentTests
         // Assert
         AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 25]);
         AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[75, 75]);
+    }
+
+    /// <summary>
+    ///     Proves that a malformed <c>/Mask</c> array (a non-number entry) is ignored: the image renders
+    ///     unmasked rather than failing.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_ColorKeyMask_NonNumberEntry_RendersUnmasked()
+    {
+        // Arrange: an RGB image needs six numbers; the last one is a name
+        byte[] samples = [255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0];
+
+        // Act
+        using var surface = RenderImageOverBlueBackground(
+            "/ColorSpace /DeviceRGB /BitsPerComponent 8 /Mask [250 255 0 5 0 /Bad]", samples);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 25]);
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[75, 75]);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>DCTDecode</c> image's <c>/Mask</c> color-key array is not applied: the red JPEG
+    ///     renders opaque over the blue background even though the key matches red.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_ColorKeyMask_DctDecodeImage_RendersUnmasked()
+    {
+        // Arrange: an 8x8 solid red JPEG with a color key that matches red
+        var solid = new Canvas.Surface(8, 8);
+        for (var y = 0; y < 8; y++)
+        {
+            for (var x = 0; x < 8; x++)
+            {
+                solid[x, y] = new Canvas.Rgba32(255, 0, 0, 255);
+            }
+        }
+
+        using var jpegStream = new MemoryStream();
+        JpegCodec.Save(solid, jpegStream, quality: 100);
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 "
+            + "/Filter /DCTDecode /Mask [240 255 0 15 0 15]",
+            jpegStream.ToArray());
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "0 0 1 rg 0 0 100 100 re f 100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[50, 50], 8);
     }
 
     #endregion

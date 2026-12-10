@@ -102,8 +102,10 @@ Form XObject's `/BBox` is never used to clip its content and its `/Group` (trans
 entry is never consulted, though the Form itself renders; `/ShadingType` values outside `2`-`7`
 and `/FunctionType` values other than `0`/`2`/`3`/`4` fail closed; the `sh` operator and general
 path clipping (`W`/`W*`) are supported; no
-`/Mask`/`/Matte` image masks or transparency groups (an explicit `/SMask` and JPEG 2000
-alpha are applied); `CCITTFaxDecode` - Group 4 (T.6 MMR) only - is supported and `JPXDecode`
+`/Mask` stencil-mask streams, `/Matte` image masks or transparency groups (an explicit `/SMask`, JPEG 2000
+alpha, and a `/Mask` color-key array on raw-sample images - not on `DCTDecode`, `JPXDecode` or `CCITTFaxDecode`
+images - are applied; ExtGState opacities, blend modes and line parameters are applied, but ExtGState `/SMask`
+soft masks are not); `CCITTFaxDecode` - Group 4 (T.6 MMR) only - is supported and `JPXDecode`
 is decoded; `/Separation`/`/DeviceN` color spaces are evaluated through their tint transform
 (an alternate space that is `Pattern`/`Indexed`/`Separation`/`DeviceN` fails closed; ICC profile
 data is still not applied); an encrypted document using any security handler, crypt-filter method, `/V`/`/R`

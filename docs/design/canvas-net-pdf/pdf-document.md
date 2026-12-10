@@ -122,10 +122,15 @@ re-parsing it each time — a property a purely static API could not express.
 - **`_gsStack` (`Stack<GraphicsState>`, nested `GraphicsState` class, `PdfDocument.GraphicsState.cs`)**
   — the `q`/`Q` graphics-state stack, and `_gs` (`GraphicsState`) — the current graphics state
   (current transformation matrix, line width/cap/join/miter-limit/dash pattern, `FillColor`/
-  `StrokeColor`/`FillColorSpace`/`StrokeColorSpace` (Phase 3), and, as of Phase 4, persistent
+  `StrokeColor`/`FillColorSpace`/`StrokeColorSpace` (Phase 3), the constant opacities `FillAlpha`
+  (`/ca`) and `StrokeAlpha` (`/CA`) (both default `1`), the `BlendMode` (`PdfBlendMode`, default
+  `Normal`) — all three set by the `gs` operator — and, as of Phase 4, persistent
   text state — `Font` (the currently selected `IResolvedFont?`), `FontSize`, `CharSpacing`,
   `WordSpacing`, `HorizontalScaling`, `Leading`, `RenderMode`, `TextRise`), both reset at the
-  start of every `ExecuteContentStream` call. `GraphicsState.Clone()` performs a member-wise copy
+  start of every `ExecuteContentStream` call. The line width, cap, join, miter limit and dash
+  pattern that an ExtGState `/LW`, `/LC`, `/LJ`, `/ML` and `/D` entry sets are the same
+  `LineWidth`, `LineCap`, `LineJoin`, `MiterLimit` and dash-pattern members the `w`, `J`, `j`,
+  `M` and `d` operators set, so `gs` adds no further line state. `GraphicsState.Clone()` performs a member-wise copy
   (the dash array reference and the resolved `Font` reference are shared, never mutated in
   place, so sharing either across a clone is safe) — text state is deliberately part of
   `GraphicsState`, not a separate field, since `q`/`Q` must save/restore it exactly like every
@@ -714,7 +719,10 @@ its own distinguishable `Feature` token.
   predictor (`/Predictor 2` — per-row horizontal-difference reversal, requiring
   `/BitsPerComponent 8`) or a PNG predictor (`/Predictor 10`-`15` — every row of every value
   carries a leading filter-type tag byte (ISO 32000-1 §7.4.4.4) that selects the row's filter, the
-  declared value only recording the encoder's choice; per-row reconstruction through
+  declared value only recording the encoder's choice; the row size is `ceil(Colors x BitsPerComponent x
+  Columns / 8)` bytes and the pixel step handed to the defilter is `max(1, ceil(Colors x BitsPerComponent / 8))`
+  bytes, both computed once in `long` arithmetic and rejected with `InvalidDataException` above the
+  `PredictorMaxRowBytes` cap before any `int` arithmetic; per-row reconstruction through
   the core assembly's internal `Codecs/PngFilter.cs` `PngFilter.DefilterRow`, the same
   scanline-filter reversal `PngCodec` itself uses, shared through the same `InternalsVisibleTo`
   grant).   Any other filter name (including `DCTDecode`/`CCITTFaxDecode`, which `PdfDocument.Images.cs`
@@ -785,8 +793,8 @@ its own distinguishable `Feature` token.
   to the base image and its luminance multiplies the base alpha in place on the base surface
   (`ApplySoftMask`), taking
   precedence over `/SMaskInData`. A `/Mask` **color-key array** (ISO 32000-1 §8.9.6.4) on an image
-  decoded through the general raw-sample path (not `DCTDecode`/`JPXDecode`/`CCITTFaxDecode`, which
-  the specification does not allow it for or which keep their own paths) is resolved by
+  decoded through the general raw-sample path (every image except one decoded by `DCTDecode`,
+  `JPXDecode` or `CCITTFaxDecode`) is resolved by
   `ResolveColorKeyMask` into `2 x components` inclusive integer `[min, max]` pairs and applied by
   `ApplyColorKeyMask` after the color conversion: it reads the original bit-packed samples
   (before `/Decode` and before the 8-bit scaling `UnpackSamples` performs, so the ranges are in the
@@ -794,7 +802,10 @@ its own distinguishable `Feature` token.
   of every pixel whose components all fall within their ranges to `0`. An explicit `/SMask` takes
   precedence (the color key is then not consulted), and a `/Mask` array of the wrong length or with a
   non-number is ignored (the image renders unmasked); a `/Mask` stencil-mask *stream* and `/Matte`
-  are not consulted. Inline images (`BI`) are
+  are not consulted. An image decoded by `DCTDecode`, `JPXDecode` or `CCITTFaxDecode` returns from
+  `TryDecodeSpecialFilterImage` before the color-key step, so its `/Mask` color key is not applied
+  and it renders unmasked: those decoders return color-converted pixels, not the raw component
+  samples the key ranges address (and a lossy JPEG would not reproduce the key values anyway). Inline images (`BI`) are
   not supported at all, which satisfies the PDF rule that `JPXDecode` is not permitted inline.
   `CompositeImageOntoSurface` inverts the CTM (a non-invertible/degenerate CTM silently paints
   nothing), computes the device-space bounding box of the transformed unit square, and when the
@@ -1595,7 +1606,7 @@ through (path fills and strokes, glyph fills and strokes, `sh`, pattern fills, a
   region, not a full page. Idle layers are pooled (at most four, one per distinct target size in use) and disposed when
   the render ends, so a page full of blended objects allocates a layer once. A layer left half-painted by an exception
   is disposed rather than pooled.
-- **Blend function** — `BlendPixel` implements ISO 32000-1 section 11.3.6 on straight-alpha pixels: the source color is
+- **Blend function** — `BlendPixel` implements ISO 32000-1 section 11.3.5 on straight-alpha pixels: the source color is
   mixed with the blend result as `Cs' = (1 - ab)*Cs + ab*B(Cb, Cs)`, then composited source-over with the source alpha
   `as = layer alpha * opacity`: `ar = ab + as - ab*as` and `Cr = (1 - as/ar)*Cb + (as/ar)*Cs'`. `B` is the separable
   function per channel (Multiply, Screen, Overlay, Darken, Lighten, ColorDodge, ColorBurn, HardLight, SoftLight,
