@@ -4439,7 +4439,7 @@ public class PdfDocumentTests
         // Act
         using var surface = RenderContent(content);
 
-        // Assert: the unrecognized 'gs' (ExtGState) operator was skipped, and the stroke after it still painted.
+        // Assert: the 'gs' naming an ExtGState resource that does not exist was ignored, and the stroke after it still painted.
         Assert.Equal(Black, surface[10, 50]);
     }
 
@@ -5902,23 +5902,24 @@ public class PdfDocumentTests
 
     /// <summary>
     ///     Proves that a <c>FlateDecode</c>+PNG fixed-predictor (<c>/Predictor 12</c>, "Up")
-    ///     image XObject decodes correctly: unlike the adaptive <c>/Predictor 15</c> form, a
-    ///     fixed predictor has no per-row filter-type tag byte at all - every row is exactly
-    ///     <c>/Columns * /Colors * /BitsPerComponent / 8</c> payload bytes, with the single
-    ///     declared filter type (here, "Up") applied uniformly to every row.
+    ///     image XObject decodes correctly: per ISO 32000-1 §7.4.4.4 every PNG predictor value
+    ///     (<c>10</c>-<c>15</c>), not just the adaptive <c>15</c>, prefixes each row with a
+    ///     filter-type tag byte, so a row is <c>1 + /Columns * /Colors * /BitsPerComponent / 8</c>
+    ///     bytes.
     /// </summary>
     [Fact]
     public void PdfDocument_Images_FlateDecodePngFixedPredictor_DecodesExpectedPixels()
     {
         // Arrange: a 2x2 DeviceGray image. Row 0 raw: (10, 200); "Up" filtered against an
         // implicit all-zero previous row leaves it unchanged. Row 1 raw: (50, 90); "Up" filtered
-        // against row 0 stores the difference. No per-row tag byte precedes either row.
+        // against row 0 stores the difference. Each row is prefixed by its filter-type tag byte (2 = Up).
         byte[] row0Raw = [10, 200];
         byte[] row1Raw = [50, 90];
         byte[] row0Filtered = [.. row0Raw];
         var row1Filtered = new byte[] { (byte)(row1Raw[0] - row0Raw[0]), (byte)(row1Raw[1] - row0Raw[1]) };
-        var rawRows = new List<byte>();
+        var rawRows = new List<byte> { 2 };
         rawRows.AddRange(row0Filtered);
+        rawRows.Add(2);
         rawRows.AddRange(row1Filtered);
         var compressed = ZlibCompress([.. rawRows]);
 
@@ -5945,17 +5946,186 @@ public class PdfDocumentTests
     }
 
     /// <summary>
+    ///     Proves that the per-row filter-type tag byte, not the declared <c>/Predictor</c> value, selects
+    ///     the filter: a stream declaring <c>/Predictor 10</c> ("None") whose rows are tagged with
+    ///     different filter types (None, Sub, Up, Average, Paeth) still decodes to the expected pixels,
+    ///     as ISO 32000-1 §7.4.4.4 says the value only records the encoder's choice.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_FlateDecodePngFixedPredictor_RowTagOverridesDeclaredPredictor()
+    {
+        // Arrange: a 2x5 DeviceGray image (bpp = 1); each row is filtered with a different
+        // PNG filter type from its raw pixels and prefixed with that type's tag byte.
+        byte[][] raw = [[10, 200], [30, 40], [50, 90], [60, 70], [80, 20]];
+        var rawRows = new List<byte>();
+
+        // Row 0: None
+        rawRows.Add(0);
+        rawRows.AddRange(raw[0]);
+
+        // Row 1: Sub (difference from the left neighbor)
+        rawRows.Add(1);
+        rawRows.Add(raw[1][0]);
+        rawRows.Add((byte)(raw[1][1] - raw[1][0]));
+
+        // Row 2: Up (difference from the row above)
+        rawRows.Add(2);
+        rawRows.Add((byte)(raw[2][0] - raw[1][0]));
+        rawRows.Add((byte)(raw[2][1] - raw[1][1]));
+
+        // Row 3: Average of left and up (floor)
+        rawRows.Add(3);
+        rawRows.Add((byte)(raw[3][0] - ((0 + raw[2][0]) / 2)));
+        rawRows.Add((byte)(raw[3][1] - ((raw[3][0] + raw[2][1]) / 2)));
+
+        // Row 4: Paeth
+        rawRows.Add(4);
+        rawRows.Add((byte)(raw[4][0] - PaethPredictor(0, raw[3][0], 0)));
+        rawRows.Add((byte)(raw[4][1] - PaethPredictor(raw[4][0], raw[3][1], raw[3][0])));
+
+        var compressed = ZlibCompress([.. rawRows]);
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 5 /ColorSpace /DeviceGray /BitsPerComponent 8 "
+            + "/Filter /FlateDecode /DecodeParms << /Predictor 10 /Colors 1 /BitsPerComponent 8 /Columns 2 >>",
+            compressed);
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert: each of the five rows (20 device pixels tall) decodes to its raw pixels
+        for (var row = 0; row < raw.Length; row++)
+        {
+            var y = (row * 20) + 10;
+            AssertNear(new Canvas.Rgba32(raw[row][0], raw[row][0], raw[row][0], 255), surface[25, y]);
+            AssertNear(new Canvas.Rgba32(raw[row][1], raw[row][1], raw[row][1], 255), surface[75, y]);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the PNG predictor's bytes-per-pixel is rounded up (ISO 32000-1 §7.4.4.4): a
+    ///     4-bit three-component (<c>12</c> bits per pixel) "Sub" image uses a two-byte pixel step, not
+    ///     the one-byte step a floor division would give.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_FlateDecodePngFixedPredictor_SubByteMultiComponent_RoundsBytesPerPixelUp()
+    {
+        // Arrange: a 2x1 4-bit DeviceRGB image (row = 3 bytes, bytes per pixel = 2). Pixel 0 is
+        // red (F,0,0) and pixel 1 is green (0,F,0), so the raw row is F0 00 F0. "Sub" with a
+        // two-byte step encodes it as F0 00 (F0 - F0): only the third byte differs from the raw row.
+        var compressed = ZlibCompress([1, 0xF0, 0x00, 0x00]);
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 4 "
+            + "/Filter /FlateDecode /DecodeParms << /Predictor 11 /Colors 3 /BitsPerComponent 4 /Columns 2 >>",
+            compressed);
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(0, 255, 0, 255), surface[75, 50]);
+    }
+
+    /// <summary>
+    ///     Proves that a 1-bit gray "Sub" PNG-predictor image (a row narrower than one byte per pixel,
+    ///     so the pixel step is the one-byte minimum) decodes to the expected pixels.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_FlateDecodePngFixedPredictor_OneBitGray_DecodesExpectedPixels()
+    {
+        // Arrange: a 2x1 1-bit DeviceGray image; raw row 10------ (0x80) - "Sub" with a one-byte step
+        // against an implicit zero left neighbor leaves the single byte unchanged.
+        var compressed = ZlibCompress([1, 0x80]);
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 1 "
+            + "/Filter /FlateDecode /DecodeParms << /Predictor 11 /Colors 1 /BitsPerComponent 1 /Columns 2 >>",
+            compressed);
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(0, 0, 0, 255), surface[75, 50]);
+    }
+
+    /// <summary>
+    ///     Proves that a 16-bit gray "Sub" PNG-predictor image uses the two-byte pixel step.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_FlateDecodePngFixedPredictor_SixteenBitGray_DecodesExpectedPixels()
+    {
+        // Arrange: a 2x1 16-bit DeviceGray image; pixel 0 = 0xFFFF (white), pixel 1 = 0x0000 (black).
+        // "Sub" with a two-byte step encodes pixel 1 as 00 - FF = 01 for each of its two bytes.
+        var compressed = ZlibCompress([1, 0xFF, 0xFF, 0x01, 0x01]);
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 16 "
+            + "/Filter /FlateDecode /DecodeParms << /Predictor 11 /Colors 1 /BitsPerComponent 16 /Columns 2 >>",
+            compressed);
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(0, 0, 0, 255), surface[75, 50]);
+    }
+
+    /// <summary>The PNG Paeth predictor (RFC 2083 §6.6), used to hand-encode test rows.</summary>
+    private static int PaethPredictor(int left, int up, int upperLeft)
+    {
+        var estimate = left + up - upperLeft;
+        var distanceLeft = Math.Abs(estimate - left);
+        var distanceUp = Math.Abs(estimate - up);
+        var distanceUpperLeft = Math.Abs(estimate - upperLeft);
+        if (distanceLeft <= distanceUp && distanceLeft <= distanceUpperLeft)
+        {
+            return left;
+        }
+
+        return distanceUp <= distanceUpperLeft ? up : upperLeft;
+    }
+
+    /// <summary>
     ///     Proves that a <c>FlateDecode</c>+PNG fixed-predictor (<c>/Predictor 11</c>, "Sub")
-    ///     stream whose decoded length is not an exact multiple of the fixed row stride (no tag
-    ///     byte, so the stride is exactly <c>rowBytes</c>) throws <see cref="InvalidDataException"/>
+    ///     stream whose decoded length is not an exact multiple of the row stride (one filter-type
+    ///     tag byte plus <c>rowBytes</c>) throws <see cref="InvalidDataException"/>
     ///     rather than silently truncating the incomplete trailing row via integer-division.
     /// </summary>
     [Fact]
     public void PdfDocument_Images_FlateDecodePngFixedPredictor_LengthNotMultipleOfRowStride_ThrowsInvalidDataException()
     {
-        // Arrange: rowBytes is 2 (1 colors * 8 bits * 2 columns / 8), but only 3 bytes of decoded
-        // payload are supplied for 2 declared rows (needs 4) - not a multiple of the stride.
-        var compressed = ZlibCompress([10, 20, 30]);
+        // Arrange: rowBytes is 2 (1 colors * 8 bits * 2 columns / 8) so the stride is 3 with the tag
+        // byte, but only 4 bytes of decoded payload are supplied - not a multiple of the stride.
+        var compressed = ZlibCompress([1, 10, 20, 30]);
 
         var imageStream = BuildStreamObjectBody(
             "/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8 "
@@ -6110,6 +6280,35 @@ public class PdfDocumentTests
         var imageStream = BuildStreamObjectBody(
             "/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8 "
             + "/Filter /FlateDecode /DecodeParms << /Predictor 2 /Colors 1 /BitsPerComponent 16 /Columns 2147483647 >>",
+            ZlibCompress([10, 190, 10, 190]));
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        Assert.Contains("exceeds the maximum supported size", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>/DecodeParms</c> declaring huge <c>/Colors</c> and <c>/Columns</c> whose
+    ///     bits-per-pixel x columns product overflows even <c>int64</c> arithmetic (and would wrap to a
+    ///     negative value that slips under the row-size cap) is rejected with
+    ///     <see cref="InvalidDataException"/> exactly like any other oversized predictor row.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_FlateDecodePngPredictor_HugeColorsAndColumns_ThrowsInvalidDataException()
+    {
+        // Arrange: 2147483647 * 16 bits * 2147483647 columns is about 2^66 bits, which wraps to a
+        // negative number of bits in 64-bit arithmetic
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8 "
+            + "/Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 2147483647 /BitsPerComponent 16 "
+            + "/Columns 2147483647 >>",
             ZlibCompress([10, 190, 10, 190]));
 
         var bytes = BuildSinglePagePdfWithResources(
@@ -7851,11 +8050,217 @@ public class PdfDocumentTests
         Assert.Throws<InvalidDataException>(() => RenderContent(content));
     }
 
+    /// <summary>
+    ///     Renders a blue page background, then a 2x2 image XObject declared by
+    ///     <paramref name="imageEntries"/> with the raw (uncompressed) <paramref name="samples"/>, optionally
+    ///     with an extra indirect object (<paramref name="extraObject"/>, numbered <c>6 0 obj</c>).
+    /// </summary>
+    private static Canvas.Surface RenderImageOverBlueBackground(
+        string imageEntries, byte[] samples, byte[]? extraObject = null)
+    {
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 2 " + imageEntries, samples);
+        List<byte[]> objects = [imageStream];
+        if (extraObject is not null)
+        {
+            objects.Add(extraObject);
+        }
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "0 0 1 rg 0 0 100 100 re f 100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            objects);
+        return RenderPdfBytes(bytes);
+    }
+
+    /// <summary>
+    ///     Proves that an RGB image's <c>/Mask</c> color-key array makes every pixel whose raw components all
+    ///     lie within the inclusive ranges transparent (the blue page background shows through), at both range
+    ///     edges, while a pixel outside the range in just one component stays opaque (ISO 32000-1 §8.9.6.4).
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_ColorKeyMask_Rgb_MasksPixelsInRangeInclusive()
+    {
+        // Arrange: row 0 = (255,0,0) in range, (0,255,0) out of range; row 1 = (252,3,5) in range
+        // (upper edge of the blue range), (255,0,6) out of range by one in the blue component
+        byte[] samples = [255, 0, 0, 0, 255, 0, 252, 3, 5, 255, 0, 6];
+
+        // Act
+        using var surface = RenderImageOverBlueBackground(
+            "/ColorSpace /DeviceRGB /BitsPerComponent 8 /Mask [250 255 0 5 0 5]", samples);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(0, 0, 255, 255), surface[25, 25]);
+        AssertNear(new Canvas.Rgba32(0, 255, 0, 255), surface[75, 25]);
+        AssertNear(new Canvas.Rgba32(0, 0, 255, 255), surface[25, 75]);
+        AssertNear(new Canvas.Rgba32(255, 0, 6, 255), surface[75, 75]);
+    }
+
+    /// <summary>
+    ///     Proves that an <c>/Indexed</c> image's one-component <c>/Mask</c> range is compared against the
+    ///     raw palette index, masking exactly the indices inside the range.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_ColorKeyMask_Indexed_MasksIndexRange()
+    {
+        // Arrange: palette red/green/blue/yellow; indices 0,1 / 2,3; /Mask [1 2] masks indices 1 and 2
+        byte[] samples = [0, 1, 2, 3];
+
+        // Act
+        using var surface = RenderImageOverBlueBackground(
+            "/ColorSpace [/Indexed /DeviceRGB 3 <FF000000FF000000FFFFFF00>] /BitsPerComponent 8 /Mask [1 2]",
+            samples);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 25]);
+        AssertNear(new Canvas.Rgba32(0, 0, 255, 255), surface[75, 25]);
+        AssertNear(new Canvas.Rgba32(0, 0, 255, 255), surface[25, 75]);
+        AssertNear(new Canvas.Rgba32(255, 255, 0, 255), surface[75, 75]);
+    }
+
+    /// <summary>
+    ///     Proves that the color-key range is compared in the image's own <c>/BitsPerComponent</c> units
+    ///     (not after scaling to 8 bits): a 1-bit gray image masked by <c>/Mask [1 1]</c> loses its white
+    ///     (sample value 1) pixels and keeps its black (0) ones.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_ColorKeyMask_OneBitGray_ComparesRawSampleUnits()
+    {
+        // Arrange: each 2-pixel row is one byte: row 0 = (1, 0), row 1 = (0, 1)
+        byte[] samples = [0b1000_0000, 0b0100_0000];
+
+        // Act
+        using var surface = RenderImageOverBlueBackground(
+            "/ColorSpace /DeviceGray /BitsPerComponent 1 /Mask [1 1]", samples);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(0, 0, 255, 255), surface[25, 25]);
+        AssertNear(new Canvas.Rgba32(0, 0, 0, 255), surface[75, 25]);
+        AssertNear(new Canvas.Rgba32(0, 0, 0, 255), surface[25, 75]);
+        AssertNear(new Canvas.Rgba32(0, 0, 255, 255), surface[75, 75]);
+    }
+
+    /// <summary>
+    ///     Proves that an explicit <c>/SMask</c> takes precedence over a <c>/Mask</c> color-key array: a
+    ///     fully opaque soft mask keeps every pixel opaque even though the color key matches them all.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_ColorKeyMask_WithSMask_SoftMaskTakesPrecedence()
+    {
+        // Arrange: every pixel matches the color key, but the soft mask (object 6) is fully opaque
+        byte[] samples = [255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0];
+        var softMask = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8",
+            [255, 255, 255, 255]);
+
+        // Act
+        using var surface = RenderImageOverBlueBackground(
+            "/ColorSpace /DeviceRGB /BitsPerComponent 8 /Mask [250 255 0 5 0 5] /SMask 6 0 R", samples, softMask);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 25]);
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[75, 75]);
+    }
+
+    /// <summary>
+    ///     Proves that a malformed <c>/Mask</c> array (wrong length for the color space) is ignored: the image
+    ///     renders unmasked rather than failing.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_ColorKeyMask_WrongLengthArray_RendersUnmasked()
+    {
+        // Arrange: an RGB image needs six numbers; two are supplied
+        byte[] samples = [255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0];
+
+        // Act
+        using var surface = RenderImageOverBlueBackground(
+            "/ColorSpace /DeviceRGB /BitsPerComponent 8 /Mask [0 255]", samples);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 25]);
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[75, 75]);
+    }
+
+    /// <summary>
+    ///     Proves that a malformed <c>/Mask</c> array (a non-number entry) is ignored: the image renders
+    ///     unmasked rather than failing.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_ColorKeyMask_NonNumberEntry_RendersUnmasked()
+    {
+        // Arrange: an RGB image needs six numbers; the last one is a name
+        byte[] samples = [255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0];
+
+        // Act
+        using var surface = RenderImageOverBlueBackground(
+            "/ColorSpace /DeviceRGB /BitsPerComponent 8 /Mask [250 255 0 5 0 /Bad]", samples);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 25]);
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[75, 75]);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>/Mask</c> array with a fractional entry is treated as malformed and ignored:
+    ///     <c>[0.9 1.1]</c> must not be truncated into <c>[0 1]</c> and mask pixels the key never named.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_ColorKeyMask_FractionalEntry_RendersUnmasked()
+    {
+        // Arrange: a gray image whose samples (0 and 1) would both be masked by a truncated [0 1] range
+        byte[] samples = [0, 1, 0, 1];
+
+        // Act
+        using var surface = RenderImageOverBlueBackground(
+            "/ColorSpace /DeviceGray /BitsPerComponent 8 /Mask [0.9 1.1]", samples);
+
+        // Assert: nothing is masked, so the black samples stay opaque over the blue background
+        AssertNear(new Canvas.Rgba32(0, 0, 0, 255), surface[25, 25]);
+        AssertNear(new Canvas.Rgba32(1, 1, 1, 255), surface[75, 25]);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>DCTDecode</c> image's <c>/Mask</c> color-key array is not applied: the red JPEG
+    ///     renders opaque over the blue background even though the key matches red.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_ColorKeyMask_DctDecodeImage_RendersUnmasked()
+    {
+        // Arrange: an 8x8 solid red JPEG with a color key that matches red
+        var solid = new Canvas.Surface(8, 8);
+        for (var y = 0; y < 8; y++)
+        {
+            for (var x = 0; x < 8; x++)
+            {
+                solid[x, y] = new Canvas.Rgba32(255, 0, 0, 255);
+            }
+        }
+
+        using var jpegStream = new MemoryStream();
+        JpegCodec.Save(solid, jpegStream, quality: 100);
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 "
+            + "/Filter /DCTDecode /Mask [240 255 0 15 0 15]",
+            jpegStream.ToArray());
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "0 0 1 rg 0 0 100 100 re f 100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[50, 50], 8);
+    }
 
     #endregion
 
     #region Fonts
-
     /// <summary>
     ///     Proves that a non-<c>TrueType</c>/non-<c>Type1</c>/non-<c>Type0</c>/non-<c>Type3</c>
     ///     simple font <c>/Subtype</c> throws <see cref="UnsupportedImageFeatureException"/>
@@ -8007,7 +8412,10 @@ public class PdfDocumentTests
         using var stream = new MemoryStream(BuildSinglePagePdf(100, 100, "BT ET"));
         using var document = PdfDocument.Open(stream);
         var generic = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
-        string[] notoFileNames = ["NotoSans-Regular.ttf", "NotoSansMath-Regular.ttf", "NotoSansSymbols2-Regular.ttf"];
+        string[] notoFileNames =
+        [
+            "NotoSans-Regular.ttf", "NotoSansMath-Regular.ttf", "NotoSansSymbols2-Regular.ttf", "NotoSansSymbols-Regular.ttf",
+        ];
 
         // Act
         var fonts = document.ResolveFallbackFont("TotallyUnlikelyFontFamilyXyzzyMono", PdfDocument.PdfObject.NullValue);
@@ -8157,7 +8565,7 @@ public class PdfDocumentTests
     /// <summary>
     ///     Proves that a <c>/BaseFont /ZapfDingbats</c> font with no embedded <c>/FontFile2</c>
     ///     no longer fails closed: it resolves via the bundled
-    ///     <c>NotoSansSymbols2-Regular.ttf</c> substitute font and renders without throwing.
+    ///     <c>NotoSansSymbols2-Regular.ttf</c> and <c>NotoSansSymbols-Regular.ttf</c> substitute fonts and renders without throwing.
     /// </summary>
     [Fact]
     public void PdfDocument_BuildResolvedFont_ZapfDingbatsFont_ResolvesViaNotoSubstituteWithoutThrowing()
@@ -8173,6 +8581,126 @@ public class PdfDocumentTests
         // Act & Assert: renders without throwing, using the bundled Noto substitute font
         using var surface = RenderPdfBytes(bytes);
         Assert.NotNull(surface);
+    }
+
+    /// <summary>Renders one ZapfDingbats glyph (code <paramref name="code"/>) at a fixed position, optionally with a <c>/Differences</c> array.</summary>
+    private static Canvas.Surface RenderZapfDingbatsCode(char code, string? differences = null)
+    {
+        // The code is written as a three-digit octal escape so that codes above 0x7F survive the ASCII content stream
+        var escapedCode = "\\" + Convert.ToString(code, 8).PadLeft(3, '0');
+        var encoding = differences is null ? string.Empty : $" /Encoding << /Differences [{differences}] >>";
+        var fontDictObj = System.Text.Encoding.ASCII.GetBytes(
+            $"<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats{encoding} >>");
+        var bytes = BuildSinglePagePdfWithResources(
+            100, 100, $"BT /F1 60 Tf 20 30 Td ({escapedCode}) Tj ET", "/Font << /F1 5 0 R >>", [fontDictObj]);
+        return RenderPdfBytes(bytes);
+    }
+
+    /// <summary>Returns whether any pixel of <paramref name="surface"/> is non-transparent.</summary>
+    private static bool HasInk(Canvas.Surface surface)
+    {
+        for (var y = 0; y < surface.Height; y++)
+        {
+            for (var x = 0; x < surface.Width; x++)
+            {
+                if (surface[x, y].A > 0)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Returns whether two surfaces of the same size are pixel-identical.</summary>
+    private static bool SameSurface(Canvas.Surface first, Canvas.Surface second)
+    {
+        for (var y = 0; y < first.Height; y++)
+        {
+            if (!first.GetRowSpanBytes(y).SequenceEqual(second.GetRowSpanBytes(y)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Proves that a ZapfDingbats <c>/Differences</c> entry naming a glyph by its Adobe Zapf Dingbats
+    ///     glyph name (<c>a1</c>, <c>a35</c>, <c>a71</c>, and the circled digits <c>a120</c> and
+    ///     <c>a150</c>, which only the bundled Noto Sans Symbols font covers) paints exactly the glyph
+    ///     the font's built-in encoding paints for that glyph's own code, rather than leaving the code
+    ///     at the base encoding's (here different) glyph.
+    /// </summary>
+    [Theory]
+    [InlineData("a1", '!')]
+    [InlineData("a35", 'H')]
+    [InlineData("a71", 'l')]
+    [InlineData("a120", '\u00AC')]
+    [InlineData("a150", '\u00CA')]
+    public void PdfDocument_Fonts_ZapfDingbatsDifferencesGlyphName_PaintsSameGlyphAsBuiltInEncoding(
+        string glyphName, char builtInCode)
+    {
+        // Arrange / Act: the glyph via the built-in encoding, via /Differences on code 65 ('A'), and the
+        // glyph the built-in encoding assigns code 65 (U+2721)
+        using var builtIn = RenderZapfDingbatsCode(builtInCode);
+        using var named = RenderZapfDingbatsCode('A', $"65 /{glyphName}");
+        using var unnamed = RenderZapfDingbatsCode('A');
+
+        // Assert
+        Assert.True(HasInk(builtIn), "the built-in encoding glyph must paint ink");
+        Assert.True(HasInk(named), "the /Differences-named glyph must paint ink");
+        Assert.True(SameSurface(builtIn, named), "the named glyph must equal the built-in encoding glyph");
+        Assert.False(SameSurface(named, unnamed), "the named glyph must differ from the code's base-encoding glyph");
+    }
+
+    /// <summary>
+    ///     Proves that the circled digits <c>a120</c> (U+2460, code 0xAC) and <c>a150</c> (U+278A, code 0xCA),
+    ///     which Noto Sans Symbols 2 lacks, each paint ink through the built-in encoding and paint different
+    ///     glyphs - two missing-glyph boxes would be identical, so distinct ink proves real glyphs were drawn.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Fonts_ZapfDingbatsCircledDigits_PaintDistinctGlyphs()
+    {
+        // Arrange / Act
+        using var a120 = RenderZapfDingbatsCode('\u00AC');
+        using var a150 = RenderZapfDingbatsCode('\u00CA');
+
+        // Assert
+        Assert.True(HasInk(a120), "a120 must paint ink");
+        Assert.True(HasInk(a150), "a150 must paint ink");
+        Assert.False(SameSurface(a120, a150), "a120 and a150 must be different glyphs, not the same missing-glyph box");
+    }
+
+    /// <summary>
+    ///     Proves that Zapf Dingbats glyph names resolve to the codepoints of
+    ///     Adobe's published glyph list, and that names the list does not define stay unresolved.
+    /// </summary>
+    [Theory]
+    [InlineData("a1", 0x2701)]
+    [InlineData("a120", 0x2460)]
+    [InlineData("a130", 0x2776)]
+    [InlineData("a150", 0x278A)]
+    [InlineData("a206", 0x2770)]
+    [InlineData("a80", 0)]
+    [InlineData("a207", 0)]
+    [InlineData("a0", 0)]
+    public void PdfDocument_Fonts_ZapfDingbatsGlyphName_ResolvesToAdobeCodepoint(string glyphName, int expected)
+    {
+        // Arrange
+        var method = typeof(PdfDocument).GetMethod(
+            "TryResolveGlyphNameToCodepoint", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+            ?? throw new MissingMethodException(nameof(PdfDocument), "TryResolveGlyphNameToCodepoint");
+        object?[] arguments = [glyphName, 0];
+
+        // Act
+        var resolved = (bool)method.Invoke(null, arguments)!;
+
+        // Assert
+        Assert.Equal(expected != 0, resolved);
+        Assert.Equal(expected, (int)arguments[1]!);
     }
 
     /// <summary>

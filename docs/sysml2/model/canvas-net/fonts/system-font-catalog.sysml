@@ -13,7 +13,8 @@ package CanvasNet_SystemFontCatalog {
             testFiles = (
                 "test/DemaConsulting.CanvasNet.Tests/Fonts/SystemFontCatalogTests.cs",
                 "test/DemaConsulting.CanvasNet.Tests/Fonts/SystemFontCatalogRealDiscoveryIntegrationTests.cs",
-                "test/DemaConsulting.CanvasNet.Tests/Fonts/BundledLiberationFontsTests.cs"
+                "test/DemaConsulting.CanvasNet.Tests/Fonts/BundledLiberationFontsTests.cs",
+                "test/DemaConsulting.CanvasNet.Tests/Fonts/BundledNotoFontsTests.cs"
             );
             designFiles = ("docs/design/canvas-net/fonts/system-font-catalog.md");
             verificationFiles = ("docs/verification/canvas-net/fonts/system-font-catalog.md");

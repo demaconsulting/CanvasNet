@@ -9,15 +9,14 @@ and bundled-fallback loading).
 
 The `Fonts` subsystem is verified through the `TrueTypeFont` unit tests under
 `test/DemaConsulting.CanvasNet.Tests/Fonts/`, through the real-font integration tests in
-`TrueTypeFontRealFontIntegrationTests.cs`, through the two system-integration tests in
-`CanvasNetTests.cs`, and, added this phase, through the `SystemFontCatalog` unit tests
-(`SystemFontCatalogTests.cs`), the gated real-filesystem discovery tests
-(`SystemFontCatalogRealDiscoveryIntegrationTests.cs`), and the bundled-Liberation-font loading
-tests (`BundledLiberationFontsTests.cs`). No dedicated subsystem test file exists. Instead,
-subsystem-level requirements reuse the unit tests for parser/decoding/discovery/matching
-behavior, reuse the real-font integration tests for end-to-end behavior against genuine
-production font files (`.ttf`, `.otf`, and `.ttc`), and reuse the system tests for the integrated
-collaboration between `Fonts`, `Geometry`, `Drawing`, and `Canvas`.
+`TrueTypeFontRealFontIntegrationTests.cs`, through the two system-integration tests in `CanvasNetTests.cs`, and, added
+this phase, through the `SystemFontCatalog` unit tests (`SystemFontCatalogTests.cs`), the gated real-filesystem
+discovery tests (`SystemFontCatalogRealDiscoveryIntegrationTests.cs`), the bundled-Liberation-font loading tests
+(`BundledLiberationFontsTests.cs`), and the bundled-Noto-font loading tests (`BundledNotoFontsTests.cs`, covering all
+four bundled Noto fonts, including Noto Sans Symbols). No dedicated subsystem test file exists. Instead, subsystem-level
+requirements reuse the unit tests for parser/decoding/discovery/matching behavior, reuse the real-font integration tests
+for end-to-end behavior against genuine production font files (`.ttf`, `.otf`, and `.ttc`), and reuse the system tests
+for the integrated collaboration between `Fonts`, `Geometry`, `Drawing`, and `Canvas`.
 
 ### Test Environment
 
@@ -61,7 +60,8 @@ real-fixture integration tests in `TrueTypeFontRealFontIntegrationTests.cs` pass
 `LoadFontAndFillGlyphOutline`, and `LoadType1FontAndFillGlyphOutline`) pass without error or
 unexpected exception, and
 when the `SystemFontCatalog`-specific test files (`SystemFontCatalogTests.cs`,
-`SystemFontCatalogRealDiscoveryIntegrationTests.cs`, `BundledLiberationFontsTests.cs`) pass on
+`SystemFontCatalogRealDiscoveryIntegrationTests.cs`, `BundledLiberationFontsTests.cs`,
+`BundledNotoFontsTests.cs`) pass on
 every operating system in this repository's CI matrix.
 
 ### Test Scenarios

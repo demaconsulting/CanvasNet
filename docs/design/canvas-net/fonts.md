@@ -83,8 +83,9 @@ pixel rendering remain outside this subsystem's boundary.
   *FontResolver Unit Design* (`fonts/font-resolver.md`)
 - **GlyphFallback** — the sixth public unit, a static class. `GlyphFallback.Resolve` gives a
   character that a chosen font has no glyph for the glyph of the first bundled font that has one
-  (Noto Sans, Noto Sans Math, Noto Sans Symbols 2 - the three Noto fonts already embedded for the PDF
-  `Symbol` substitute - never an installed font, so the result is the same on every machine), and
+  (Noto Sans, Noto Sans Math, Noto Sans Symbols 2 - three of the four Noto fonts embedded in the assembly; the fourth,
+  Noto Sans Symbols, is used only by the PDF `Symbol`/`ZapfDingbats` substitute and is not part of this chain - never an
+  installed font, so the result is the same on every machine), and
   `FindMissing` lists the characters that even that chain does not cover so a caller can report
   them; see *GlyphFallback Unit Design* (`fonts/glyph-fallback.md`)
 
@@ -112,7 +113,8 @@ consumers of the CanvasNet package. Within this repository, the subsystem is exe
 dedicated `Fonts` unit tests, by real-font integration tests in
 `TrueTypeFontRealFontIntegrationTests.cs` (covering real `.ttf`, `.otf`, and locally-assembled
 `.ttc` fixtures), by `BundledLiberationFontsTests.cs` (exercising all 12 bundled Liberation
-files through `TrueTypeFont.Load` itself), by `SystemFontCatalogRealDiscoveryIntegrationTests.cs`
+files through `TrueTypeFont.Load` itself), by `BundledNotoFontsTests.cs` (exercising all 4 bundled Noto
+files the same way), by `SystemFontCatalogRealDiscoveryIntegrationTests.cs`
 (gated real-filesystem discovery), and by the two system-integration tests in `CanvasNetTests.cs`
 that load a synthetic font, query metrics, obtain an outline, and render that outline through
 `PathFiller` onto a `Surface`. `SystemFontCatalog` is additionally called by

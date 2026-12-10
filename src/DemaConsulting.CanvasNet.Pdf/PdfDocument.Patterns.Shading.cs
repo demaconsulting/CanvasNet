@@ -306,6 +306,18 @@ public sealed partial class PdfDocument
             Breakpoints = descriptor.Breakpoints,
         };
         var region = BuildShadingPaintRegion(descriptor.BBox);
+        PaintBlended(_gs.FillAlpha, solidColor: false, () => region.GetBounds(), () => PaintShadingRegion(descriptor, pattern, region));
+    }
+
+    /// <summary>
+    ///     Paints a resolved <c>sh</c> shading into <paramref name="region"/> (clipped to the current
+    ///     clipping path): a mesh through <see cref="PaintMesh"/>, any other shading as a gradient.
+    /// </summary>
+    /// <param name="descriptor">The resolved shading descriptor.</param>
+    /// <param name="pattern">The transient shading pattern built from <paramref name="descriptor"/>.</param>
+    /// <param name="region">The device-space region to paint.</param>
+    private void PaintShadingRegion(ShadingDescriptor descriptor, ResolvedPattern pattern, Geometry.Path region)
+    {
         if (descriptor.Mesh is { } mesh)
         {
             // /Background applies to shading patterns only, never to sh (PDF 32000-1 §8.7.4.3).

@@ -1,4 +1,5 @@
 using System.Reflection;
+using DemaConsulting.CanvasNet.Fonts;
 
 namespace DemaConsulting.CanvasNet.Pdf.Tests;
 
@@ -48,10 +49,8 @@ public class PdfDocumentSymbolicEncodingTests
     ///     Proves <c>ZapfDingbatsEncodingTable</c> correctly maps a representative sample of
     ///     ZapfDingbats font codes to their known-correct Unicode codepoints, per PDF 32000-1
     ///     Appendix D: <c>space</c> (code <c>0x20</c>) to U+0020, <c>a1</c> (the first dingbat
-    ///     glyph, code <c>0x21</c>) to U+2701, and the documented, accepted-fidelity-limitation
-    ///     uncovered case <c>a120</c> (circled digit one, code <c>0xAC</c>) to U+2460 - the table
-    ///     itself still defines this mapping; only the bundled Noto substitute font does not
-    ///     cover this particular codepoint.
+    ///     glyph, code <c>0x21</c>) to U+2701, and <c>a120</c> (circled digit one, code <c>0xAC</c>)
+    ///     to U+2460, a codepoint only the bundled Noto Sans Symbols substitute font covers.
     /// </summary>
     [Fact]
     public void ZapfDingbatsEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints()
@@ -61,6 +60,51 @@ public class PdfDocumentSymbolicEncodingTests
         Assert.Equal(256, table.Length);
         Assert.Equal(0x0020, table[0x20]); // space
         Assert.Equal(0x2701, table[0x21]); // a1
-        Assert.Equal(0x2460, table[0xAC]); // a120 (circled digit one) - defined, but not substitute-font-covered
+        Assert.Equal(0x2460, table[0xAC]); // a120 (circled digit one)
+    }
+
+    /// <summary>
+    ///     Proves that the ordered bundled substitute fonts resolved for <c>ZapfDingbats</c> cover every
+    ///     codepoint of <c>ZapfDingbatsEncodingTable</c>: for each defined code, at least one font maps its
+    ///     codepoint to a non-zero glyph index (the first such font wins, as in
+    ///     <c>ResolvedSimpleFont.Resolve</c>), so no dingbat is drawn as the missing-glyph box.
+    /// </summary>
+    [Fact]
+    public void ZapfDingbatsEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts()
+    {
+        var uncovered = FindUncoveredCodepoints("ZapfDingbats", "ZapfDingbatsEncodingTable");
+
+        Assert.Empty(uncovered);
+    }
+
+    /// <summary>
+    ///     Proves that the ordered bundled substitute fonts resolved for <c>Symbol</c> cover every codepoint
+    ///     of <c>SymbolEncodingTable</c>, including the angle brackets U+2329/U+232A that only the bundled
+    ///     Noto Sans Symbols font maps.
+    /// </summary>
+    [Fact]
+    public void SymbolEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts()
+    {
+        var uncovered = FindUncoveredCodepoints("Symbol", "SymbolEncodingTable");
+
+        Assert.Empty(uncovered);
+    }
+
+    /// <summary>
+    ///     Lists the defined codepoints of an encoding table that none of the substitute fonts resolved for a
+    ///     Standard-14 symbolic font name maps to a glyph.
+    /// </summary>
+    private static List<int> FindUncoveredCodepoints(string baseFontName, string tableFieldName)
+    {
+        var resolve = typeof(PdfDocument).GetMethod(
+            "ResolveSymbolicNotoFallback", BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new MissingMethodException(nameof(PdfDocument), "ResolveSymbolicNotoFallback");
+        var fonts = (IReadOnlyList<TrueTypeFont>)resolve.Invoke(null, [baseFontName])!;
+
+        return GetEncodingTable(tableFieldName)
+            .Where(codepoint => codepoint != 0)
+            .Distinct()
+            .Where(codepoint => fonts.All(font => font.GetGlyphIndex(codepoint) == 0))
+            .ToList();
     }
 }

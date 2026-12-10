@@ -325,14 +325,7 @@ public sealed partial class PdfDocument
 
         if (fill)
         {
-            if (_gs.FillColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.FillPattern is not null)
-            {
-                PaintPatternFill(path, fillRule, _gs.FillPattern, _gs.FillColor);
-            }
-            else
-            {
-                PathFiller.Fill(_surface, path, _gs.FillColor, _gs.Clip, fillRule);
-            }
+            PaintFill(path, fillRule);
         }
 
         if (stroke)
@@ -380,13 +373,59 @@ public sealed partial class PdfDocument
         var outline = PathStroker.Stroke(path, style);
         if (_gs.StrokeColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.StrokePattern is not null)
         {
-            PaintPatternFill(outline, FillRule.NonZero, _gs.StrokePattern, _gs.StrokeColor);
+            var pattern = _gs.StrokePattern;
+            PaintBlended(
+                _gs.StrokeAlpha,
+                solidColor: false,
+                () => outline.GetBounds(),
+                () => PaintPatternFill(outline, FillRule.NonZero, pattern, _gs.StrokeColor));
         }
         else
         {
-            PathFiller.Fill(_surface, outline, _gs.StrokeColor, _gs.Clip, FillRule.NonZero);
+            PaintBlended(
+                _gs.StrokeAlpha,
+                solidColor: true,
+                () => outline.GetBounds(),
+                () => PathFiller.Fill(_surface, outline, SolidStrokeColor(), _gs.Clip, FillRule.NonZero));
         }
     }
+
+    /// <summary>
+    ///     Fills <paramref name="path"/> with the current fill paint - the resolved <c>/Pattern</c>
+    ///     when a Pattern fill color space is selected, otherwise <see cref="GraphicsState.FillColor"/> -
+    ///     under the current constant fill opacity and blend mode (<see cref="PaintBlended"/>).
+    /// </summary>
+    /// <param name="path">The already device-space-baked path to fill.</param>
+    /// <param name="fillRule">The fill rule to apply.</param>
+    private void PaintFill(Geometry.Path path, FillRule fillRule)
+    {
+        if (_gs.FillColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.FillPattern is not null)
+        {
+            var pattern = _gs.FillPattern;
+            PaintBlended(
+                _gs.FillAlpha,
+                solidColor: false,
+                () => path.GetBounds(),
+                () => PaintPatternFill(path, fillRule, pattern, _gs.FillColor));
+        }
+        else
+        {
+            PaintSolidFill(path, fillRule);
+        }
+    }
+
+    /// <summary>
+    ///     Fills <paramref name="path"/> with the flat <see cref="GraphicsState.FillColor"/> under
+    ///     the current constant fill opacity and blend mode (<see cref="PaintBlended"/>).
+    /// </summary>
+    /// <param name="path">The already device-space-baked path to fill.</param>
+    /// <param name="fillRule">The fill rule to apply.</param>
+    private void PaintSolidFill(Geometry.Path path, FillRule fillRule) =>
+        PaintBlended(
+            _gs.FillAlpha,
+            solidColor: true,
+            () => path.GetBounds(),
+            () => PathFiller.Fill(_surface, path, SolidFillColor(), _gs.Clip, fillRule));
 
     /// <summary>
     ///     Paints <paramref name="path"/> with a resolved <c>/Pattern</c> (the Pattern-color-space

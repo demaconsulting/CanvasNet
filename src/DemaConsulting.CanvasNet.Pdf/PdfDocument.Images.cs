@@ -63,7 +63,7 @@ public sealed partial class PdfDocument
                 // disposes it), so it is released as soon as this draw completes or fails
                 using (var image = DecodeImageXObject(xObject))
                 {
-                    CompositeImageOntoSurface(image, _gs.CurrentTransform);
+                    PaintImageWithState(image);
                 }
 
                 break;
@@ -277,7 +277,11 @@ public sealed partial class PdfDocument
     ///     non-<c>/Indexed</c> image and is multiplied into the base surface in place); the
     ///     <c>/Decode</c> array is applied to the samples of every encoding (including soft-mask
     ///     images and <c>DCTDecode</c> images; 4-channel CMYK/YCCK JPEGs are rejected outright by
-    ///     <see cref="JpegCodec"/>, so a <c>/Decode</c> can never be silently ignored on one); <c>/Mask</c> (stencil/color-key masking) and
+    ///     <see cref="JpegCodec"/>, so a <c>/Decode</c> can never be silently ignored on one); a <c>/Mask</c> color-key array
+    ///     (ISO 32000-1 8.9.6.4) makes pixels whose raw component values all fall within the
+    ///     inclusive ranges transparent (ignored when the image has an <c>/SMask</c>, and when
+    ///     malformed; applied to the general sample pipeline only, not to <c>DCTDecode</c>,
+    ///     <c>JPXDecode</c>, or <c>CCITTFaxDecode</c> images); a <c>/Mask</c> stencil-mask stream and
     ///     <c>/Matte</c> are never consulted, a documented limitation. JPEG 2000 is never
     ///     decoded from an inline image because inline images (<c>BI</c>/<c>ID</c>/<c>EI</c>)
     ///     are not supported at all (the operators are ignored), which also satisfies the
@@ -432,7 +436,107 @@ public sealed partial class PdfDocument
         }
 
         var surface = ConvertSamplesToSurface(colorSpace, samples, width, height, componentCount);
+
+        // An explicit /SMask takes precedence over a /Mask color-key array (ISO 32000-1 8.9.6.3)
+        var colorKey = stream.Get("SMask") is null ? ResolveColorKeyMask(stream, componentCount) : null;
+        if (colorKey is not null)
+        {
+            ApplyColorKeyMask(surface, decoded, width, height, componentCount, bitsPerComponent, colorKey);
+        }
+
         return new DecodedImage(surface, colorSpace.Kind == PdfColorSpace.Family.DeviceGray);
+    }
+
+    /// <summary>
+    ///     Resolves an image's <c>/Mask</c> color-key array (ISO 32000-1 8.9.6.4) into
+    ///     <c>2 x components</c> inclusive <c>[min, max]</c> pairs in raw sample units.
+    /// </summary>
+    /// <returns>
+    ///     The ranges, or <see langword="null"/> when <c>/Mask</c> is absent, is not an array (a
+    ///     stencil-mask stream is not supported), has a length other than
+    ///     <c>2 x components</c>, or contains a non-number, a non-finite number, or a non-integral
+    ///     number (sample values are integers): a malformed color key is ignored
+    ///     (the image renders unmasked) rather than rejected.
+    /// </returns>
+    private int[]? ResolveColorKeyMask(PdfObject stream, int componentCount)
+    {
+        var entry = stream.Get("Mask");
+        if (entry is null)
+        {
+            return null;
+        }
+
+        var mask = Resolve(entry);
+        if (mask.Kind != PdfKind.Array || mask.Items.Count != 2 * componentCount)
+        {
+            return null;
+        }
+
+        var ranges = new int[2 * componentCount];
+        for (var i = 0; i < ranges.Length; i++)
+        {
+            var item = Resolve(mask.Items[i]);
+            if (item.Kind != PdfKind.Number)
+            {
+                return null;
+            }
+
+            // A color key is a list of integer sample values: a fractional or non-finite entry makes the
+            // whole array malformed rather than being silently truncated into a different range.
+            if (!double.IsFinite(item.Number) || !double.IsInteger(item.Number))
+            {
+                return null;
+            }
+
+            ranges[i] = (int)Math.Clamp(item.Number, int.MinValue, int.MaxValue);
+        }
+
+        return ranges;
+    }
+
+    /// <summary>
+    ///     Makes every pixel of <paramref name="surface"/> fully transparent whose raw (undecoded,
+    ///     unscaled) component values all lie within the inclusive <paramref name="ranges"/>
+    ///     (color-key masking, ISO 32000-1 8.9.6.4). The comparison reads the raw bit-packed
+    ///     samples of <paramref name="data"/> in the image's own <c>/BitsPerComponent</c> units,
+    ///     before <c>/Decode</c> and color conversion.
+    /// </summary>
+    private static void ApplyColorKeyMask(
+        Surface surface, byte[] data, int width, int height, int componentCount, int bitsPerComponent, int[] ranges)
+    {
+        var rowBytes = (((long)width * componentCount * bitsPerComponent) + 7) / 8;
+        var maxValue = (1 << bitsPerComponent) - 1;
+        for (var y = 0; y < height; y++)
+        {
+            var rowStart = y * rowBytes;
+            for (var x = 0; x < width; x++)
+            {
+                var masked = true;
+                for (var c = 0; c < componentCount && masked; c++)
+                {
+                    var index = ((long)x * componentCount) + c;
+                    int value;
+                    if (bitsPerComponent == 16)
+                    {
+                        value = (data[rowStart + (2 * index)] << 8) | data[rowStart + (2 * index) + 1];
+                    }
+                    else
+                    {
+                        var bitOffset = index * bitsPerComponent;
+                        var shift = 8 - bitsPerComponent - (int)(bitOffset & 7);
+                        value = (data[rowStart + (bitOffset >> 3)] >> shift) & maxValue;
+                    }
+
+                    masked = value >= ranges[2 * c] && value <= ranges[(2 * c) + 1];
+                }
+
+                if (masked)
+                {
+                    var pixel = surface[x, y];
+                    surface[x, y] = new Rgba32(pixel.R, pixel.G, pixel.B, 0);
+                }
+            }
+        }
     }
 
     /// <summary>Validates an image XObject's <c>/Width</c> and <c>/Height</c>.</summary>

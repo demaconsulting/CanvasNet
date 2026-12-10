@@ -15,15 +15,18 @@ remaining cases.
 
 #### Font Chain
 
-The chain is the three Noto fonts that are already embedded in the assembly (SIL OFL 1.1, see
+The chain is three of the four Noto fonts that are embedded in the assembly (SIL OFL 1.1, see
 `Fonts/BundledFonts/README.md`), in this order:
 
 1. `NotoSans-Regular.ttf` - Greek, Latin extensions, general punctuation.
 2. `NotoSansMath-Regular.ttf` - mathematical operators, arrows, supplemental mathematical symbols.
 3. `NotoSansSymbols2-Regular.ttf` - geometric shapes, emoji, and rare symbols.
 
-They are used by the PDF `Symbol`/`ZapfDingbats` substitute already, so the unit adds nothing to the
-package size and nothing to the license notices. Only these fonts are consulted: an installed font
+The fourth embedded Noto font, `NotoSansSymbols-Regular.ttf`, is deliberately not part of this general chain: it
+exists for the PDF standard-14 `Symbol`/`ZapfDingbats` substitute (which tries Noto Sans Symbols 2 and then Noto Sans
+Symbols for `ZapfDingbats`, and a four-font priority list for `Symbol`), a separate, PDF-specific resolution that
+this unit neither uses nor changes. The three chain fonts are used by the PDF substitute already, so the unit adds
+nothing to the package size and nothing to the license notices. Only the chain fonts are consulted: an installed font
 is never used, so a result does not depend on the machine. The chain is the regular style; a bold or
 italic request is not synthesized for a fallback glyph. The Noto fonts have 1000 units per em
 (Liberation: 2048), so a caller must scale a fallback glyph with the units per em of the font that

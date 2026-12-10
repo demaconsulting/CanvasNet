@@ -40,8 +40,9 @@ future accidental corruption or replacement of these files.
 
 ## Noto Substitute Fonts (Symbol/ZapfDingbats Fallback)
 
-The 3 additional `.ttf` files in this folder -
-`NotoSans-Regular.ttf`, `NotoSansMath-Regular.ttf`, and `NotoSansSymbols2-Regular.ttf` - are used
+The 4 additional `.ttf` files in this folder -
+`NotoSans-Regular.ttf`, `NotoSansMath-Regular.ttf`, `NotoSansSymbols2-Regular.ttf`, and
+`NotoSansSymbols-Regular.ttf` - are used
 by `DemaConsulting.CanvasNet.Pdf`'s `PdfDocument` as the bundled substitute font(s) for a
 `/BaseFont /Symbol` or `/BaseFont /ZapfDingbats` simple font with no embedded font program (see
 `PdfDocument.FontFallback.cs`'s `ResolveSymbolicNotoFallback`) - unlike every other non-embedded
@@ -74,32 +75,43 @@ the following upstream repositories (all at the `2022` release generation refere
   [notofonts/symbols](https://github.com/notofonts/symbols)'s released static `Regular` instance
   (the "Symbols 2" family, covering a broader symbol repertoire than the base "Symbols" family),
   unmodified. Used as the Symbol substitute's third-priority (Private-Use-Area-adjacent/rare
-  symbol) font, and as the sole substitute font for ZapfDingbats (covering its dingbat glyph
-  repertoire, for example `a1` through the arrow/star/circled-digit dingbats).
+  symbol) font, and as the first-priority substitute font for ZapfDingbats (covering most of its
+  dingbat glyph repertoire, for example `a1` through the arrow/star dingbats).
+- `NotoSansSymbols-Regular.ttf` - the base "Symbols" family (not "Symbols 2"), version 2.003
+  (`Version 2.003` in the font's name table, copyright "2022 The Noto Project Authors
+  (<https://github.com/notofonts/symbols>)", SIL Open Font License, Version 1.1; about 142 KB), the
+  static `Regular` instance without hinting instructions, unmodified, downloaded from
+  <https://github.com/notofonts/notofonts.github.io/raw/main/fonts/NotoSansSymbols/unhinted/ttf/NotoSansSymbols-Regular.ttf>.
+  Used as the second-priority substitute font for ZapfDingbats, covering the 48 code points of
+  the ZapfDingbats encoding that Symbols 2 lacks (U+2192, U+2194, U+2195, the circled digits
+  U+2460-U+2469, the crosses U+271D-U+2721, and the circled digits U+2776-U+2793, for example
+  `a120` and `a150`), and as the fourth-priority font of the Symbol substitute, covering the angle
+  brackets U+2329/U+232A.
 
-All 3 files are licensed under the same [SIL Open Font License, Version 1.1](https://openfontlicense.org/)
+All 4 files are licensed under the same [SIL Open Font License, Version 1.1](https://openfontlicense.org/)
 as the 12 Liberation files above - see `NotoFonts-OFL.txt` alongside them in this folder (its
-copyright header separately attributes all three source sub-projects). This same text is also
+copyright header separately attributes all three source sub-projects; the Symbols family shares the
+`notofonts/symbols` copyright line with Symbols 2, so the header needs no change). This same text is also
 packed into the NuGet package's `licenses\NotoFonts-OFL.txt` (see the
 `DemaConsulting.CanvasNet.csproj` `Pack="true"` entry), exactly mirroring the Liberation fonts'
 own `licenses\LiberationFonts-OFL.txt` entry.
 
 `PdfDocument`'s glyph-lookup priority order for a `Symbol` `/BaseFont` tries
 `NotoSans-Regular.ttf` first, then `NotoSansMath-Regular.ttf`, then
-`NotoSansSymbols2-Regular.ttf` (the first font whose glyph cmap covers a given codepoint wins);
-`ZapfDingbats` uses only `NotoSansSymbols2-Regular.ttf`. This is a documented, accepted fidelity
-limitation, not full glyph coverage: of Symbol's 163 distinct mapped codepoints, 161 are covered
-by this 3-font union (only U+2329/U+232A are not); of ZapfDingbats' 202 distinct mapped
-codepoints, 158 are covered (the circled-digit Dingbats U+2460-U+2469/U+2776-U+2793 and
-U+271D/U+271E/U+271F/U+2721 are not).
+`NotoSansSymbols2-Regular.ttf`, then `NotoSansSymbols-Regular.ttf` (the first font whose glyph cmap
+covers a given codepoint wins); `ZapfDingbats` tries `NotoSansSymbols2-Regular.ttf` and then
+`NotoSansSymbols-Regular.ttf`. The union covers every mapped codepoint of both encodings: all 163
+distinct codepoints of Symbol and all 202 of ZapfDingbats (a unit test checks this).
 
-`BundledNotoFontsTests.cs` (in `test/DemaConsulting.CanvasNet.Tests/Fonts/`) exercises all 3 of
+`BundledNotoFontsTests.cs` (in `test/DemaConsulting.CanvasNet.Tests/Fonts/`) exercises all 4 of
 these files through `Fonts.TrueTypeFont.Load`, exactly like `BundledLiberationFontsTests.cs` does
 for the 12 Liberation files above.
 
 ## Glyph Fallback Chain (Characters The Liberation Fonts Lack)
 
-The same 3 Noto files are also the one per-character **glyph fallback chain** of the public
+The first 3 Noto files (`NotoSans-Regular.ttf`, `NotoSansMath-Regular.ttf`, and
+`NotoSansSymbols2-Regular.ttf`; not `NotoSansSymbols-Regular.ttf`) are also the one per-character
+**glyph fallback chain** of the public
 `Fonts.GlyphFallback` unit, which `Rendering.TextRenderer` (and so Svg, Charts, Vega-Lite, and the
 tool), OpenSCAD `text()`, and the Pdf, Pptx, and Vsdx font fallbacks use for a character that the chosen
 font has no glyph for - for example U+221D (PROPORTIONAL TO) and U+226B (MUCH GREATER-THAN), which

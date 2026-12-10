@@ -103,9 +103,12 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///     </para>
 ///     <para>
 ///         <strong>Encryption:</strong> opening a document encrypted with the PDF
-///         <c>/Filter /Standard</c> security handler is supported for the extremely common
-///         real-world case of an <em>empty user password</em> (a document that is merely
-///         permission-restricted, not actually password-protected to open): RC4 (40/128-bit,
+///         <c>/Filter /Standard</c> security handler is supported. By default (no password
+///         supplied) only the <em>empty user password</em> is authenticated - the extremely common
+///         real-world case of a document that is merely permission-restricted, not actually
+///         password-protected to open. The optional <c>password</c> argument of both
+///         <c>Open</c> overloads supplies a real password, which is tried first as the user
+///         password and then as the owner password. RC4 (40/128-bit,
 ///         <c>/V 1</c>/<c>/V 2</c>), AES-128 (<c>/V 4</c>, <c>/CFM /AESV2</c>), and AES-256 using
 ///         the R5 or R6 hardened-hash key derivation (<c>/V 5</c>, <c>/R 5</c> or <c>/R 6</c>, <c>/CFM /AESV3</c>) are all
 ///         transparently decrypted (see <c>PdfDocument.Encryption.cs</c>'s own ISO 32000-1
@@ -114,9 +117,11 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         logic ever sees their bytes, so the rest of this class needs no awareness that a
 ///         document was ever encrypted at all. A non-<c>/Standard</c> security handler (for
 ///         example <c>/Adobe.PubSec</c>), an AES-256 <c>/R</c> other than 5 or 6, a
-///         crypt filter other than the standard <c>/StdCF</c> (including <c>/Identity</c>), and a
-///         document that genuinely requires a non-empty password (there is no API surface to
-///         supply one) all still fail closed with <see cref="UnsupportedImageFeatureException"/>,
+///         crypt filter other than the standard <c>/StdCF</c> (including <c>/Identity</c>), a
+///         document that requires a password when none was supplied, a supplied password that
+///         authenticates as neither the user nor the owner password, and a non-ASCII password
+///         for an <c>/R 2</c>-<c>4</c> document all still fail closed with
+///         <see cref="UnsupportedImageFeatureException"/>,
 ///         each with its own distinguishable
 ///         <see cref="UnsupportedImageFeatureException.Feature"/> token.
 ///     </para>
@@ -463,6 +468,7 @@ public sealed partial class PdfDocument : IDisposable
             // The per-render target is never kept by the document: neither a returned surface (now
             // owned by the caller) nor a failed, disposed one stays reachable through this instance
             _surface = null!;
+            DisposeLayerPool();
         }
     }
 

@@ -25,6 +25,11 @@ different concern:
   uses) and asserting each one's `TrueTypeFont.GetNameInfo()`/`IsBold`/`IsItalic`/`IsFixedPitch`
   match its expected family/style, proving the bundled files are genuine, valid, parseable
   TrueType fonts (not merely present on disk).
+- `BundledNotoFontsTests.cs` exercises every one of the 4 real bundled Noto `.ttf` files (Noto Sans,
+  Noto Sans Math, Noto Sans Symbols 2 and Noto Sans Symbols, the substitute fonts that
+  `DemaConsulting.CanvasNet.Pdf` requests for `Symbol`/`ZapfDingbats`), loading each directly through
+  `SystemFontCatalog.LoadBundledFallbackCore` and asserting a sane family name and a non-empty glyph
+  set, proving the bundled Noto files are genuine, valid, parseable TrueType fonts.
 
 #### Test Environment
 
@@ -138,6 +143,17 @@ A `[Theory]` with 12 `[MemberData]` rows, one per bundled Liberation `.ttf` file
 file via `LoadBundledFallbackCore` and asserting `TrueTypeFont.GetNameInfo()`'s family name and
 the `IsBold`/`IsItalic` properties match the expected values for that file's family/style,
 proving every bundled file is a genuine, valid, parseable TrueType font.
+
+##### Bundled Noto Substitute Fonts: Every Bundled Noto Font Loads Successfully
+
+**Tests**: `BundledFonts_AllFourNotoVariants_LoadSuccessfullyAndExposeExpectedName`
+
+A `[Theory]` with 4 `[MemberData]` rows, one per bundled Noto `.ttf` file (`NotoSans-Regular.ttf`,
+`NotoSansMath-Regular.ttf`, `NotoSansSymbols2-Regular.ttf`, `NotoSansSymbols-Regular.ttf`), each loading the file via
+`LoadBundledFallbackCore` and asserting `TrueTypeFont.GetNameInfo()`'s family name starts with the expected family and
+that the font has glyphs, proving every bundled Noto file - including the newly bundled Noto Sans Symbols - is a
+genuine, valid, parseable TrueType font. This is evidence for the cross-assembly substitute fonts only; the general
+`GlyphFallback` chain remains the three fonts verified under `CanvasNet-Fonts-GlyphFallback`.
 
 ##### CanvasNet-Fonts-SystemFontCatalog-LoadBundledFallbackMissingResourceGuard: Missing Resource Throws
 

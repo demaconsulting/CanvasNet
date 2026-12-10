@@ -757,6 +757,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/SystemFontCatalogTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/SystemFontCatalogRealDiscoveryIntegrationTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/BundledLiberationFontsTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Tests/Fonts/BundledNotoFontsTests.cs"  # unit tests
 
   # CanvasNet-Fonts-FontDirectoryScanner Review (one per unit)
   - id: CanvasNet-Fonts-FontDirectoryScanner
@@ -1381,16 +1382,20 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Patterns.Shading.cs"  # pattern phase (shading patterns)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Patterns.Shading.Mesh.cs"  # mesh shadings (types 4-7)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Patterns.Tiling.cs"   # pattern phase (tiling patterns)
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ExtGState.cs"     # ExtGState (gs) opacity/blend/line parameters
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Blend.cs"          # blend modes and layer compositing
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.FontFallback.cs"  # phase 6 unit source (font fallback)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Text.cs"          # phase 4 unit source (text rendering)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfPageInfo.cs"              # phase 1 unit source (supporting record struct)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfRenderOptions.cs"         # supporting options type (background color)
       - "src/DemaConsulting.CanvasNet.Pdf/NamespaceDoc.cs"             # Pdf namespace documentation
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentSymbolicEncodingTests.cs"  # Symbol/Zapf encoding tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageSourceTests.cs"  # unit tests (image source)
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentMeshShadingTests.cs"  # mesh shading unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentColorSpaceTests.cs"  # calibrated color tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentTintTests.cs"  # Separation/DeviceN/Type 4 tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentTransparencyTests.cs"  # ExtGState opacity/blend tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentShadingFidelityTests.cs"  # shading fidelity tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentJpxTests.cs"  # JPXDecode/SMask unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentThinRuleInkTests.cs"  # thin-rule ink unit tests

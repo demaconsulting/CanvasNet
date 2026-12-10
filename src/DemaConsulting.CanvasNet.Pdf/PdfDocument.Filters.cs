@@ -214,23 +214,32 @@ public sealed partial class PdfDocument
         // bounded below (positive) above, so their product with `/BitsPerComponent` could
         // otherwise overflow plain `int` arithmetic and wrap around to a small or negative
         // value, defeating the positivity checks above and corrupting the downstream
-        // allocation/stride math in ApplyTiffPredictor/ApplyPngPredictor.
-        var rowBytesLong = ((long)colors * bitsPerComponent * columns + 7) / 8;
-        if (rowBytesLong > PredictorMaxRowBytes)
+        // allocation/stride math in ApplyTiffPredictor/ApplyPngPredictor. `bitsPerPixel` is at
+        // most 2^31 * 16 = 2^35, so multiplying it by `columns` (up to 2^31) can still overflow
+        // `long`; the product is therefore formed in `UInt128` (operands are all positive here),
+        // which cannot overflow, before the cap check.
+        var bitsPerPixel = (long)colors * bitsPerComponent;
+        var rowBytesWide = (((UInt128)(ulong)bitsPerPixel * (ulong)columns) + 7) / 8;
+        if (rowBytesWide > (ulong)PredictorMaxRowBytes)
         {
             throw new InvalidDataException(
-                $"Predictor row size of {rowBytesLong} bytes exceeds the maximum supported size of " +
+                $"Predictor row size of {rowBytesWide} bytes exceeds the maximum supported size of " +
                 $"{PredictorMaxRowBytes} bytes.");
         }
 
+        // The row size is within the cap, so the pixel size (at most one row) fits `int` too:
+        // ISO 32000-1 section 7.4.4.4 - bytes per complete pixel, rounded up, minimum one byte.
+        var rowBytes = (int)rowBytesWide;
+        var bytesPerPixel = (int)Math.Max(1L, (bitsPerPixel + 7) / 8);
+
         if (predictor == 2)
         {
-            return ApplyTiffPredictor(data, colors, bitsPerComponent, columns);
+            return ApplyTiffPredictor(data, bitsPerComponent, bytesPerPixel, rowBytes);
         }
 
         if (predictor is >= 10 and <= 15)
         {
-            return ApplyPngPredictor(data, colors, bitsPerComponent, columns, predictor);
+            return ApplyPngPredictor(data, bytesPerPixel, rowBytes);
         }
 
         throw new InvalidDataException($"Unsupported /Predictor value {predictor}.");
@@ -251,7 +260,7 @@ public sealed partial class PdfDocument
     /// <exception cref="UnsupportedImageFeatureException">
     ///     Thrown when <paramref name="bitsPerComponent"/> is not <c>8</c>.
     /// </exception>
-    private static byte[] ApplyTiffPredictor(byte[] data, int colors, int bitsPerComponent, int columns)
+    private static byte[] ApplyTiffPredictor(byte[] data, int bitsPerComponent, int bytesPerPixel, int rowBytes)
     {
         if (bitsPerComponent != 8)
         {
@@ -260,16 +269,14 @@ public sealed partial class PdfDocument
                 $"TIFF predictor with {bitsPerComponent}-bit components is not supported.");
         }
 
-        var bytesPerPixel = Math.Max(1, colors * bitsPerComponent / 8);
-        var rowBytes = (colors * bitsPerComponent * columns + 7) / 8;
-        if (rowBytes != 0 && data.Length % rowBytes != 0)
+        if (data.Length % rowBytes != 0)
         {
             throw new InvalidDataException(
                 $"TIFF predictor data length ({data.Length}) is not a multiple of the row stride ({rowBytes}).");
         }
 
         var result = (byte[])data.Clone();
-        var rowCount = rowBytes == 0 ? 0 : result.Length / rowBytes;
+        var rowCount = result.Length / rowBytes;
         for (var row = 0; row < rowCount; row++)
         {
             var rowStart = row * rowBytes;
@@ -283,36 +290,26 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     Reverses a PNG (<c>/Predictor</c> <c>10</c>-<c>15</c>) predictor. Only predictor
-    ///     <c>15</c> ("optimum") is adaptive per ISO 32000-1 Table 8, with every row prefixed by
-    ///     its own filter-type tag byte (<c>0</c>-<c>4</c>); predictors <c>10</c>-<c>14</c> are
-    ///     each a single fixed filter (<c>10</c> = None through <c>14</c> = Paeth) applied to
-    ///     every row uniformly, with no per-row tag byte at all - a row is exactly
-    ///     <paramref name="columns"/>' worth of payload bytes. Each row is reconstructed via the
+    ///     Reverses a PNG (<c>/Predictor</c> <c>10</c>-<c>15</c>) predictor. Per ISO 32000-1
+    ///     §7.4.4.4 (Table 8 and its note), for every value <c>10</c>-<c>15</c> each row is
+    ///     prefixed by its own filter-type tag byte (<c>0</c>-<c>4</c>) and the decoder uses that
+    ///     byte; the predictor value merely records the encoder's choice (<c>10</c> = None through
+    ///     <c>14</c> = Paeth, <c>15</c> = optimum/adaptive), so the tag byte may differ from the
+    ///     declared value. Each row is reconstructed via the
     ///     core <c>PngFilter.DefilterRow</c> (<c>Codecs/PngFilter.cs</c>), the same internal
     ///     scanline-filter reversal <c>PngCodec</c> itself uses, shared through the core
     ///     assembly's <c>InternalsVisibleTo</c> grant to this package.
     /// </summary>
     /// <exception cref="InvalidDataException">
     ///     Thrown when <paramref name="data"/>'s length is not an exact multiple of the row
-    ///     stride implied by <paramref name="predictor"/> (one tag byte plus <c>rowBytes</c> for
-    ///     predictor <c>15</c>, or exactly <c>rowBytes</c> for a fixed predictor <c>10</c>-<c>14</c>) -
-    ///     a partial trailing row would otherwise be silently dropped by integer-division
-    ///     truncation rather than rejected.
+    ///     stride (one tag byte plus <c>rowBytes</c>) - a partial trailing row would otherwise be
+    ///     silently dropped by integer-division truncation rather than rejected.
     /// </exception>
-    private static byte[] ApplyPngPredictor(byte[] data, int colors, int bitsPerComponent, int columns, int predictor)
+    private static byte[] ApplyPngPredictor(byte[] data, int bytesPerPixel, int rowBytes)
     {
-        var bpp = Math.Max(1, colors * bitsPerComponent / 8);
-        var rowBytes = (colors * bitsPerComponent * columns + 7) / 8;
-        if (rowBytes == 0)
-        {
-            return [];
-        }
-
-        // Predictor 15 is the only adaptive form (a per-row filter-type tag byte); predictors
-        // 10-14 are each a single fixed filter applied uniformly, with no tag byte present at
-        // all, per ISO 32000-1 Table 8.
-        var stride = predictor == 15 ? rowBytes + 1 : rowBytes;
+        // Every PNG predictor value (10-15) prefixes each row with a filter-type tag byte, and the
+        // decoder honors that byte (ISO 32000-1 section 7.4.4.4).
+        var stride = rowBytes + 1;
         if (data.Length % stride != 0)
         {
             throw new InvalidDataException(
@@ -322,26 +319,15 @@ public sealed partial class PdfDocument
         var rowCount = data.Length / stride;
         var result = new byte[rowCount * rowBytes];
         var previousRow = new byte[rowBytes];
-        var fixedFilterType = (byte)(predictor - 10);
 
         for (var row = 0; row < rowCount; row++)
         {
             var srcOffset = row * stride;
-            byte filterType;
-            ReadOnlySpan<byte> filteredRow;
-            if (predictor == 15)
-            {
-                filterType = data[srcOffset];
-                filteredRow = data.AsSpan(srcOffset + 1, rowBytes);
-            }
-            else
-            {
-                filterType = fixedFilterType;
-                filteredRow = data.AsSpan(srcOffset, rowBytes);
-            }
+            var filterType = data[srcOffset];
+            var filteredRow = data.AsSpan(srcOffset + 1, rowBytes);
 
             var outputRow = result.AsSpan(row * rowBytes, rowBytes);
-            PngFilter.DefilterRow(filterType, filteredRow, previousRow, outputRow, bpp);
+            PngFilter.DefilterRow(filterType, filteredRow, previousRow, outputRow, bytesPerPixel);
             outputRow.CopyTo(previousRow);
         }
 

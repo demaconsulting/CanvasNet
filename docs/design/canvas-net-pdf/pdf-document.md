@@ -6,94 +6,80 @@
 (namespace `DemaConsulting.CanvasNet.Pdf`), which references the core
 `DemaConsulting.CanvasNet` package.
 
-The `PdfDocument` class is the sole software unit of the `CanvasNetPdf` system. Its dependencies
-are limited to `CanvasNet`'s `Canvas` subsystem (`Surface`, `Rgba32`), `Codecs` subsystem
-(`UnsupportedImageFeatureException`, and, as of Phase 3, `JpegCodec`), `Geometry` subsystem
-(`PathBuilder`, `Path`), `Drawing` subsystem (`PathFiller`, `PathStroker`, `StrokeStyle`,
-`FillRule`, `LineCap`, `LineJoin`), and, as of Phase 4, `Fonts` subsystem (`TrueTypeFont`, and, as
-of Phase 6, `SystemFontCatalog`) — see the Dependencies section of *CanvasNetPdf System Design*
-(`../canvas-net-pdf.md`). It provides
-hand-rolled parsing of a PDF document's structure (cross-references, trailer, page tree), a
-content-stream interpreter (`Render` tokenizes and executes a page's `/Contents` path-construction/painting
-and graphics-state operators), real device color, a generalized stream-filter
-pipeline, image XObjects (Phase 3), and, as of Phase 4, real embedded-TrueType-font text
-rendering: `g`/`G`/`rg`/`RG`/`k`/`K`/`cs`/`CS`/`sc`/`SC`/`scn`/`SCN` set the actual fill/stroke
-color a path paints with; a generalized `/Filter`/`/DecodeParms` pipeline (`FlateDecode` plus
-PNG/TIFF predictor reversal) decodes any stream, not only a page's own `/Contents`; `Do` decodes
-and composites a `/Subtype /Image` XObject (`DCTDecode` via `Codecs.JpegCodec`, `JPXDecode` via
-`Codecs.Jpeg2000Codec`, or raw `DeviceGray`/`DeviceRGB`/`DeviceCMYK`/`Indexed` samples of
-1/2/4/8/16 bits) through the current transformation matrix;
-and `BT`/`ET`/`Tc`/`Tw`/`Tz`/`TL`/`Tf`/`Tr`/`Ts`/`Td`/`TD`/`Tm`/`T*`/`Tj`/`'`/`"`/`TJ` resolve a
-simple (non-composite) TrueType font declared in the current page's `/Resources/Font`
-dictionary, map each shown byte through that font's `/Encoding` to a Unicode codepoint, and paint
-the resulting glyph outline (scaled/positioned by the composed text-rendering matrix) via
-`Drawing.PathFiller.Fill` with the current fill color, exactly like any other filled path. As of
-Phase 6 (this phase), a `/Subtype /TrueType` simple font with an embedded
-`/FontDescriptor/FontFile2` still always wins, but a font with no embedded `/FontFile2` is no
-longer an unconditional failure: it is instead substituted with the closest-matching font
-actually installed on the host operating system, or - when nothing matches - a bundled Liberation
-Sans/Serif/Mono font, fully automatically and silently (see *Font Resolution* and *Font Fallback
-Resolution* below, and `Fonts.SystemFontCatalog`'s own unit design,
-`../canvas-net/fonts/system-font-catalog.md`). As of Phase 9, a composite
-`/Subtype /Type0`/`/Encoding /Identity-H` font naming a single `/CIDFontType2` descendant font
-(with its own embedded `/FontDescriptor/FontFile2`) is also resolved and rendered end to end,
-decoding each shown string as 2-byte-per-code (CID) values rather than 1-byte-per-code; as of
-Phase 12 (this phase), a `/CIDFontType0` descendant font (with its own embedded, non-CID-keyed-CFF,
-`/OpenType`-wrapped `/FontDescriptor/FontFile3`) is resolved identically (see *Composite Font
-Resolution* below). As of Phase B, a `/Subtype /Type1` simple font with an embedded
-`/FontDescriptor/FontFile` (a classic PostScript Type 1 program) is also resolved and rendered,
-exactly like a `/FontFile2`-embedded `/TrueType` font; as of Phase C (this phase), a `/Subtype
-/Type1` simple font with an embedded `/FontDescriptor/FontFile3` whose own `/Subtype` is `Type1C`
-(a bare, un-wrapped CFF program) is resolved identically (see *Type 1C Font Resolution* below); as
-of Phase D (this phase), a `/Subtype /Type3` font (whose glyphs are arbitrary content-stream
-procedures rather than an outline/CFF program) is also resolved and rendered, via its own
-dedicated resolution and glyph-painting path (see *Type 3 Font Resolution*/*Type 3 Glyph Painting*
-below). As of Phase 16 (this phase), a document encrypted with the PDF "Standard" security
-handler (`/Filter /Standard`) using RC4 (40 to 128-bit), AES-128 (`/CFM /AESV2`), or AES-256 using
-the R5 or R6 (hardened hash) key derivation (`/CFM /AESV3`/`/R 5` or `/R 6`) and an empty user password is also opened
-and
-rendered transparently, with every indirect object's strings and every stream's raw bytes
-decrypted before any other parsing logic observes them (see *Encryption (Standard Security
-Handler)* below); every other encrypted-document shape (a non-`/Standard` security handler,
-an `/R` other than 5/6, a non-`/StdCF` crypt filter, or a document that genuinely
-requires a non-empty password) still fails closed exactly as before. As of Phase 18 (this phase),
-both `LoadType1CFont` (simple `/Type1` fonts) and `LoadCidFontType0Font` (composite `CIDFontType0`
-descendant fonts) resolve a `/FontFile3` stream by sniffing the stream's own decoded bytes for a
-recognized SFNT container (`'OTTO'`/`'true'`/`1.0`/`'ttcf'`) or a structurally plausible bare CFF
-header, rather than gating on the stream's declared `/Subtype` name: a bare, non-SFNT-wrapped CFF
-program is now accepted on a *composite* `/Type0` font regardless of whether its `/Subtype` reads
-`/CIDFontType0C`, `/Type1C`, `/OpenType`, or is absent entirely, and an SFNT-wrapped (`'OTTO'`) CFF
-program is likewise now accepted on a *simple* `/Type1` font regardless of its declared `/Subtype`
-— matching PDF 32000-1's own leniency around `/Subtype` versus the stream's actual byte container
-shape, and real-world producers that emit one without exactly matching the other. Only a stream
-whose bytes match neither recognized shape still fails closed with
-`Codecs.UnsupportedImageFeatureException` (see *Type 1C Font Resolution*/*Composite Font
-Resolution* below).
-**Phase 4 limitations (narrowed by Phase 6/9/12/B/C/D/18, see
-above)**: CID-keyed CFF (`ROS`/`FDArray`/`FDSelect`), non-`/Identity-H` composite `/Encoding`s
-(including `/Identity-V` and predefined CJK encodings), and `/MMType1` fonts remain
-entirely unsupported and fail closed with `Codecs.UnsupportedImageFeatureException` (CID-keyed CFF
-instead surfaces as `InvalidDataException` via `Fonts.CffTable.Parse`'s own existing rejection);
-only the `/WinAnsiEncoding` and `/MacRomanEncoding` base encodings (plus `/Differences`) are
-supported (an unrecognized base encoding also fails closed); text-rendering modes `0` (fill), `1`
-(stroke), `2` (fill, then stroke), `3` (invisible), and the clip modes `4`-`7` are supported (a Type 3
-glyph under a clip mode fails closed); and no additional stream filters were added for any of these phases.
-**Phase 3 limitations** (narrowed by Phase 7/13 and the `/Pattern` color-space phase, see below):
-there are no transparency groups, `/Mask` (stencil/color-key) image masks and `/Matte` are not
-consulted, and the Phase 3 operator subset is otherwise limited as documented below. These remain
-out of scope (along with `/ImageMask` stencil images, which are not rendered) and are silently
-skipped (any other undefined keyword) or explicitly rejected
-(unsupported color spaces/filters/fonts/encodings/render modes), per the operator/exception
-taxonomy documented below. Since then the following have been added: shading/tiling pattern fills
-(`/ShadingType 2`/`3`, `/PatternType 1`/`2` — see *`/Pattern` Color Space (Shading and Tiling
-Patterns)* below, reusing the `/FunctionType 0` sampled-function evaluator originally landed as
-Phase 1 groundwork, alongside new `/FunctionType 2`/`3` support); the `LZWDecode`/`ASCII85Decode`/
-`ASCIIHexDecode`/`RunLengthDecode` filters (Phase 7); `CCITTFaxDecode` — Group 4 (T.6 MMR) only —
-(Phase 15, see below); and `JPXDecode` images and explicit `/SMask` soft masks (see *Image
-XObjects* below). As of Phase 13 (see below), `Do` on a `/Subtype /Form` XObject is no longer one
-of the rejected constructs: it decodes and executes the Form's content stream, subject to its own
-documented Phase 13 limitations (no `/BBox` clipping, no `/Group` transparency-group handling, and
-a hard recursion-depth limit of 12).
+The `PdfDocument` class is the sole software unit of the `CanvasNetPdf` system. Its dependencies are limited to
+`CanvasNet`'s `Canvas` subsystem (`Surface`, `Rgba32`), `Codecs` subsystem (`UnsupportedImageFeatureException`, and, as
+of Phase 3, `JpegCodec`), `Geometry` subsystem (`PathBuilder`, `Path`), `Drawing` subsystem (`PathFiller`,
+`PathStroker`, `StrokeStyle`, `FillRule`, `LineCap`, `LineJoin`), and, as of Phase 4, `Fonts` subsystem (`TrueTypeFont`,
+and, as of Phase 6, `SystemFontCatalog`) — see the Dependencies section of *CanvasNetPdf System Design*
+(`../canvas-net-pdf.md`). It provides hand-rolled parsing of a PDF document's structure (cross-references, trailer, page
+tree), a content-stream interpreter (`Render` tokenizes and executes a page's `/Contents` path-construction/painting and
+graphics-state operators), real device color, a generalized stream-filter pipeline, image XObjects (Phase 3), and, as of
+Phase 4, real embedded-TrueType-font text rendering: `g`/`G`/`rg`/`RG`/`k`/`K`/`cs`/`CS`/`sc`/`SC`/`scn`/`SCN` set the
+actual fill/stroke color a path paints with; a generalized `/Filter`/`/DecodeParms` pipeline (`FlateDecode` plus
+PNG/TIFF predictor reversal) decodes any stream, not only a page's own `/Contents`; `Do` decodes and composites a
+`/Subtype /Image` XObject (`DCTDecode` via `Codecs.JpegCodec`, `JPXDecode` via `Codecs.Jpeg2000Codec`, or raw
+`DeviceGray`/`DeviceRGB`/`DeviceCMYK`/`Indexed` samples of 1/2/4/8/16 bits) through the current transformation matrix;
+and `BT`/`ET`/`Tc`/`Tw`/`Tz`/`TL`/`Tf`/`Tr`/`Ts`/`Td`/`TD`/`Tm`/`T*`/`Tj`/`'`/`"`/`TJ` resolve a simple (non-composite)
+TrueType font declared in the current page's `/Resources/Font` dictionary, map each shown byte through that font's
+`/Encoding` to a Unicode codepoint, and paint the resulting glyph outline (scaled/positioned by the composed
+text-rendering matrix) via `Drawing.PathFiller.Fill` with the current fill color, exactly like any other filled path. As
+of Phase 6 (this phase), a `/Subtype /TrueType` simple font with an embedded `/FontDescriptor/FontFile2` still always
+wins, but a font with no embedded `/FontFile2` is no longer an unconditional failure: it is instead substituted with the
+closest-matching font actually installed on the host operating system, or - when nothing matches - a bundled Liberation
+Sans/Serif/Mono font, fully automatically and silently (see *Font Resolution* and *Font Fallback Resolution* below, and
+`Fonts.SystemFontCatalog`'s own unit design, `../canvas-net/fonts/system-font-catalog.md`). As of Phase 9, a composite
+`/Subtype /Type0`/`/Encoding /Identity-H` font naming a single `/CIDFontType2` descendant font (with its own embedded
+`/FontDescriptor/FontFile2`) is also resolved and rendered end to end, decoding each shown string as 2-byte-per-code
+(CID) values rather than 1-byte-per-code; as of Phase 12 (this phase), a `/CIDFontType0` descendant font (with its own
+embedded, non-CID-keyed-CFF, `/OpenType`-wrapped `/FontDescriptor/FontFile3`) is resolved identically (see *Composite
+Font Resolution* below). As of Phase B, a `/Subtype /Type1` simple font with an embedded `/FontDescriptor/FontFile` (a
+classic PostScript Type 1 program) is also resolved and rendered, exactly like a `/FontFile2`-embedded `/TrueType` font;
+as of Phase C (this phase), a `/Subtype /Type1` simple font with an embedded `/FontDescriptor/FontFile3` whose own
+`/Subtype` is `Type1C` (a bare, un-wrapped CFF program) is resolved identically (see *Type 1C Font Resolution* below);
+as of Phase D (this phase), a `/Subtype /Type3` font (whose glyphs are arbitrary content-stream procedures rather than
+an outline/CFF program) is also resolved and rendered, via its own dedicated resolution and glyph-painting path (see
+*Type 3 Font Resolution*/*Type 3 Glyph Painting* below). As of Phase 16 (this phase), a document encrypted with the PDF
+"Standard" security handler (`/Filter /Standard`) using RC4 (40 to 128-bit), AES-128 (`/CFM /AESV2`), or AES-256 using
+the R5 or R6 (hardened hash) key derivation (`/CFM /AESV3`/`/R 5` or `/R 6`) is also opened and rendered transparently,
+with every indirect object's strings and every stream's raw bytes decrypted before any other parsing logic observes them
+(see *Encryption (Standard Security Handler)* below). By default (`password` is `null`) only the empty user password is
+authenticated; as of Phase 17, the optional `password` argument of both `Open` overloads supplies a real user or owner
+password, which is tried first as the user password and then as the owner password. Every other encrypted-document shape
+(a non-`/Standard` security handler, an `/R` other than 5/6, a non-`/StdCF` crypt filter, a document that requires a
+password when none was supplied, a supplied password that authenticates as neither the user nor the owner password, or a
+non-ASCII password for an R2-R4 document) still fails closed with `Codecs.UnsupportedImageFeatureException` and its own
+`Feature` token. As of Phase 18 (this phase), both `LoadType1CFont` (simple `/Type1` fonts) and `LoadCidFontType0Font`
+(composite `CIDFontType0` descendant fonts) resolve a `/FontFile3` stream by sniffing the stream's own decoded bytes for
+a recognized SFNT container (`'OTTO'`/`'true'`/`1.0`/`'ttcf'`) or a structurally plausible bare CFF header, rather than
+gating on the stream's declared `/Subtype` name: a bare, non-SFNT-wrapped CFF program is now accepted on a *composite*
+`/Type0` font regardless of whether its `/Subtype` reads `/CIDFontType0C`, `/Type1C`, `/OpenType`, or is absent
+entirely, and an SFNT-wrapped (`'OTTO'`) CFF program is likewise now accepted on a *simple* `/Type1` font regardless of
+its declared `/Subtype` — matching PDF 32000-1's own leniency around `/Subtype` versus the stream's actual byte
+container shape, and real-world producers that emit one without exactly matching the other. Only a stream whose bytes
+match neither recognized shape still fails closed with `Codecs.UnsupportedImageFeatureException` (see *Type 1C Font
+Resolution*/*Composite Font Resolution* below). **Phase 4 limitations (narrowed by Phase 6/9/12/B/C/D/18, see above)**:
+CID-keyed CFF (`ROS`/`FDArray`/`FDSelect`), non-`/Identity-H` composite `/Encoding`s (including `/Identity-V` and
+predefined CJK encodings), and `/MMType1` fonts remain entirely unsupported and fail closed with
+`Codecs.UnsupportedImageFeatureException` (CID-keyed CFF instead surfaces as `InvalidDataException` via
+`Fonts.CffTable.Parse`'s own existing rejection); only the `/WinAnsiEncoding` and `/MacRomanEncoding` base encodings
+(plus `/Differences`) are supported (an unrecognized base encoding also fails closed); text-rendering modes `0` (fill),
+`1` (stroke), `2` (fill, then stroke), `3` (invisible), and the clip modes `4`-`7` are supported (a Type 3 glyph under a
+clip mode fails closed); and no additional stream filters were added for any of these phases. **Phase 3 limitations**
+(narrowed by Phase 7/13 and the `/Pattern` color-space phase, see below): there are no transparency groups (ExtGState
+`/ca`, `/CA`, `/BM` and the line parameters are applied — see *ExtGState: Constant Opacity and Blend Modes* below — but
+`/SMask` soft masks in ExtGState and `/Group` are not), `/Mask` stencil-mask streams and `/Matte` are not consulted (a
+`/Mask` color-key array is — see *Image XObjects* below), and the Phase 3 operator subset is otherwise limited as
+documented below. These remain out of scope (along with `/ImageMask` stencil images, which are not rendered) and are
+silently skipped (any other undefined keyword) or explicitly rejected (unsupported color
+spaces/filters/fonts/encodings/render modes), per the operator/exception taxonomy documented below. Since then the
+following have been added: shading/tiling pattern fills (`/ShadingType 2`/`3`, `/PatternType 1`/`2` — see *`/Pattern`
+Color Space (Shading and Tiling Patterns)* below, reusing the `/FunctionType 0` sampled-function evaluator originally
+landed as Phase 1 groundwork, alongside new `/FunctionType 2`/`3` support); the `LZWDecode`/`ASCII85Decode`/
+`ASCIIHexDecode`/`RunLengthDecode` filters (Phase 7); `CCITTFaxDecode` — Group 4 (T.6 MMR) only — (Phase 15, see below);
+and `JPXDecode` images and explicit `/SMask` soft masks (see *Image XObjects* below). As of Phase 13 (see below), `Do`
+on a `/Subtype /Form` XObject is no longer one of the rejected constructs: it decodes and executes the Form's content
+stream, subject to its own documented Phase 13 limitations (no `/BBox` clipping, no `/Group` transparency-group
+handling, and a hard recursion-depth limit of 12).
 
 ### Purpose
 
@@ -140,10 +126,15 @@ re-parsing it each time — a property a purely static API could not express.
 - **`_gsStack` (`Stack<GraphicsState>`, nested `GraphicsState` class, `PdfDocument.GraphicsState.cs`)**
   — the `q`/`Q` graphics-state stack, and `_gs` (`GraphicsState`) — the current graphics state
   (current transformation matrix, line width/cap/join/miter-limit/dash pattern, `FillColor`/
-  `StrokeColor`/`FillColorSpace`/`StrokeColorSpace` (Phase 3), and, as of Phase 4, persistent
+  `StrokeColor`/`FillColorSpace`/`StrokeColorSpace` (Phase 3), the constant opacities `FillAlpha`
+  (`/ca`) and `StrokeAlpha` (`/CA`) (both default `1`), the `BlendMode` (`PdfBlendMode`, default
+  `Normal`) — all three set by the `gs` operator — and, as of Phase 4, persistent
   text state — `Font` (the currently selected `IResolvedFont?`), `FontSize`, `CharSpacing`,
   `WordSpacing`, `HorizontalScaling`, `Leading`, `RenderMode`, `TextRise`), both reset at the
-  start of every `ExecuteContentStream` call. `GraphicsState.Clone()` performs a member-wise copy
+  start of every `ExecuteContentStream` call. The line width, cap, join, miter limit and dash
+  pattern that an ExtGState `/LW`, `/LC`, `/LJ`, `/ML` and `/D` entry sets are the same
+  `LineWidth`, `LineCap`, `LineJoin`, `MiterLimit` and dash-pattern members the `w`, `J`, `j`,
+  `M` and `d` operators set, so `gs` adds no further line state. `GraphicsState.Clone()` performs a member-wise copy
   (the dash array reference and the resolved `Font` reference are shared, never mutated in
   place, so sharing either across a clone is safe) — text state is deliberately part of
   `GraphicsState`, not a separate field, since `q`/`Q` must save/restore it exactly like every
@@ -204,8 +195,9 @@ re-parsing it each time — a property a purely static API could not express.
   mutating it from anywhere else would alias-corrupt every other holder of the same reference.
 - **`_encryptionKey` (`byte[]?`) / `_encryptionCipher` (`EncryptionCipher`, nested enum: `None`/
   `Rc4`/`Aes128`/`Aes256`)** (`PdfDocument.Encryption.cs`, added in Phase 16) — the resolved file
-  encryption key and crypt method for an encrypted document whose empty user password
-  successfully authenticated, or `null`/`None` for an unencrypted document (the common case,
+  encryption key and crypt method for an encrypted document whose password (the empty user
+  password by default, or the caller-supplied user or owner password) successfully
+  authenticated, or `null`/`None` for an unencrypted document (the common case,
   checked by `ParseIndirectObjectAt`/`GetStreamRawBytes` before ever attempting a decrypt). Set
   exactly once, by `InitializeEncryption`, during construction.
 - **`PdfPageInfo`** (public, `readonly record struct`, `PdfPageInfo.cs`) — the resolved,
@@ -498,7 +490,8 @@ its own distinguishable `Feature` token.
   (`PdfDocument.ContentStream.cs`)** — a single `switch` over every operator this phase
   implements (graphics-state, path-construction, path-painting, clipping-path, device-color,
   image-XObject, and the `sh` shading operator), silently doing nothing for any other keyword
-  (text, `gs` (ExtGState), inline images, and any other operator not yet implemented). `sh` is
+  (text, inline images, and any other operator not yet implemented; `gs` (ExtGState) is handled by
+  `OpSetExtGState` — see *ExtGState: Constant Opacity and Blend Modes* below). `sh` is
   dispatched to `OpPaintShading` (`PdfDocument.Patterns.Shading.cs`) — see *`/Pattern` Color Space
   (Shading and Tiling Patterns)* below for what it paints and how it reuses the shading-pattern
   resolution/clip-mask mechanisms already documented there.
@@ -729,7 +722,12 @@ its own distinguishable `Feature` token.
   `ASCII85Decode`/`ASCIIHexDecode`/`RunLengthDecode`, which the PDF specification never pairs with
   a predictor), when `/DecodeParms` declares `/Predictor > 1`, the pipeline reverses either a TIFF
   predictor (`/Predictor 2` — per-row horizontal-difference reversal, requiring
-  `/BitsPerComponent 8`) or a PNG predictor (`/Predictor 10`-`15` — per-row reconstruction through
+  `/BitsPerComponent 8`) or a PNG predictor (`/Predictor 10`-`15` — every row of every value
+  carries a leading filter-type tag byte (ISO 32000-1 §7.4.4.4) that selects the row's filter, the
+  declared value only recording the encoder's choice; the row size is `ceil(Colors x BitsPerComponent x
+  Columns / 8)` bytes and the pixel step handed to the defilter is `max(1, ceil(Colors x BitsPerComponent / 8))`
+  bytes, both computed once in `long` arithmetic and rejected with `InvalidDataException` above the
+  `PredictorMaxRowBytes` cap before any `int` arithmetic; per-row reconstruction through
   the core assembly's internal `Codecs/PngFilter.cs` `PngFilter.DefilterRow`, the same
   scanline-filter reversal `PngCodec` itself uses, shared through the same `InternalsVisibleTo`
   grant).   Any other filter name (including `DCTDecode`/`CCITTFaxDecode`, which `PdfDocument.Images.cs`
@@ -740,92 +738,83 @@ its own distinguishable `Feature` token.
   unrecognized `/Predictor` value, or malformed bytes for any of the five supported filters
   (missing EOD marker, invalid/out-of-range code or character, truncated run, or an out-of-range
   ASCII85 group value) throws `InvalidDataException`.
-- **Image XObjects (`PdfDocument.Images.cs`, added in Phase 3; extended in Phase 15)** —
-  `OpDrawXObject` (`Do`)
-  resolves a named XObject from the current page's `/Resources/XObject` dictionary; a
-  `/Subtype /Form` XObject is dispatched to `OpDrawFormXObject` (see below, added in Phase 13); a
-  `/Subtype /Image` XObject is decoded (`DecodeImageXObject`) and composited onto `_surface`
-  through `_gs.CurrentTransform` (`CompositeImageOntoSurface`). `DecodeImageXObject` detects a
-  bare `/Filter /DCTDecode` image and decodes its raw bytes directly via
-  `Codecs.JpegCodec.Load(Stream)` (bypassing the general Flate+predictor pipeline entirely,
-  trusting `JpegCodec`'s own decoded width/height over the PDF `/Width`/`/Height` as a documented
-  leniency); a bare `/Filter /CCITTFaxDecode` image is likewise detected and dispatched to
-  `DecodeCcittFaxImageXObject` (new in Phase 15), which resolves `/K`/`/Columns`/`/Rows`/
-  `/BlackIs1`/`/EncodedByteAlign`/`/EndOfLine` from the (possibly absent) sole `/DecodeParms`
-  entry, decodes via `PdfDocument.CcittFax.cs`'s `DecodeCcittFax` (see below), and — mirroring
-  `DCTDecode`'s own leniency — trusts `/Columns`/the resolved `/Rows` (not `/Width`/`/Height`) as
-  the authoritative surface dimensions; `CCITTFaxDecode` combined with any other filter throws
-  `InvalidDataException`, mirroring the equivalent `DCTDecode` check; any other supported case
-  decodes via `GetStreamDecodedBytes` and interprets the raw
-  samples per `/ColorSpace` (device spaces, `/ICCBased`, and `/Indexed` — see above, reusing
-  `ColorFromComponents`; an `/Indexed` sample is passed through `SamplesToColor` as a raw,
-  un-normalized palette index rather than divided by `255.0` like every other color space) and
-  `/BitsPerComponent` (`1`, `2`, `4`, `8` or `16` — `UnpackSamples` normalizes every depth to one
-  byte per component: rows are padded to whole bytes, non-`/Indexed` samples are scaled to 0-255,
-  16-bit samples keep their high byte, `/Indexed` samples stay raw palette indices and may not be
-  16-bit; a short sample buffer throws `InvalidDataException`; any other depth throws
-  `Codecs.UnsupportedImageFeatureException`). A bare `/Filter /JPXDecode` image is detected and
-  dispatched to `DecodeJpxImageXObject`, which decodes the stream via
-  `Codecs.Jpeg2000Codec.Decode(byte[], Jpeg2000DecoderLimits)` with explicit limits of
-  `Surface.MaxDimension` in each dimension, checked by the codec while it parses the headers and so
-  before any plane is allocated (trusting the decoder's dimensions over `/Width`/`/Height`, like
-  `DCTDecode`; every `Jpeg2000Codec` failure, including a limit violation, surfaces as the
-  existing `InvalidDataException`/`UnsupportedImageFeatureException` conventions);
-  `JPXDecode` combined with any other filter
-  throws `InvalidDataException`. When `/ColorSpace` is absent the JP2's own color space is used
-  (gray, sRGB, CMYK, or by channel count; five or more channels need an explicit `/ColorSpace`
-  and otherwise throw `UnsupportedImageFeatureException`); when present, `/ColorSpace`
-  (`DeviceGray`/`DeviceRGB`/`DeviceCMYK`, `/Indexed`, `/ICCBased` by component count; `/Pattern`
-  throws `InvalidDataException`) overrides it
-  and its component count must equal the decoded color channel count
-  (`InvalidDataException` otherwise); an `/Indexed` override uses the decoded 8-bit samples as
-  indices (non-8-bit source samples and JP2 data with its own palette throw
-  `UnsupportedImageFeatureException`). An optional `/Decode` array is applied for **every**
-  encoding (raw, `CCITTFaxDecode`, `JPXDecode`, and `/SMask` images) by the shared
-  `ResolveDecodeArray` (validation; an identity array resolves to none) and `ApplyDecodeArray`
-  (per-component linear remap of the samples before the color-space conversion; for `/Indexed`
-  the range is in palette-index units over `0..2^bits-1`); a
-  wrong-length or non-numeric array throws `InvalidDataException`. A `DCTDecode` image is decoded
-  by `JpegCodec` to exactly its 1 (gray) or 3 (RGB) component samples, so `ApplyDecodeToSurface`
-  applies the same `ApplyDecodeArray` remap to them exactly; 4-component (CMYK/YCCK) JPEGs are
-  rejected outright by `JpegCodec` (`InvalidDataException`), so a `/Decode` is never silently ignored.
-  `/SMaskInData` selects how the codestream's opacity channel is used: `0` ignores it, `1` applies
-  it as straight alpha, `2` un-premultiplies the component samples (`UnpremultiplySamples`,
-  before `/Decode` and before the color-space conversion, since e.g. CMYK to RGB is not linear in
-  the premultiplied values; an `/Indexed` space throws `UnsupportedImageFeatureException`,
-  `pdf-jpx-smaskindata-indexed`) and then applies it; other values throw
-  `InvalidDataException`. An explicit `/SMask` image (any filter, including `JPXDecode`; decoded
-  through the same `DecodeImageSamples` path without nested masks, and required to be a
-  single-component non-`/Indexed` image, else `InvalidDataException`) is resized smoothly (bilinear)
-  to the base image and its luminance multiplies the base alpha in place on the base surface
-  (`ApplySoftMask`), taking
-  precedence over `/SMaskInData`; `/Mask` and `/Matte` are not consulted. Inline images (`BI`) are
-  not supported at all, which satisfies the PDF rule that `JPXDecode` is not permitted inline.
-  `CompositeImageOntoSurface` inverts the CTM (a non-invertible/degenerate CTM silently paints
-  nothing), computes the device-space bounding box of the transformed unit square, and when the
-  placement is axis-aligned (including flips) the internal `Canvas.SurfaceResampler.TryResampleToDevice`
-  resamples the image once per draw to exactly the device window it covers (the shared separable,
-  premultiplied-alpha engine: `Area` when shrinking, `Bicubic` when enlarging, kernel support scaled
-  by the reduction ratio, window clipped to the page so memory is bounded) and the window is composited
-  1:1, with the clip coverage applied (for a rectangle or rectangle-union clip as the geometric
-  coverage of image-and-clip divided by coverage of the image, so an image edge coincident with a
-  clip edge is not attenuated twice; a dense clip keeps the per-pixel product) (image sample row `0`
-  is the *top* of the unit square per the PDF specification's image-space convention, the opposite
-  of user-space's y-up convention). A rotated or
-  skewed placement falls back to inverse-mapped bilinear sampling of an area-prefiltered source
-  (`Prefilter` + `SampleBilinear`). Thin features such as one-pixel rules are therefore attenuated
-  rather than dropped, and enlarged images are interpolated rather than shown as blocks.
-  `/Interpolate` is not consulted.
-  Each sampled source pixel is alpha-blended "over" the
-  existing destination pixel via the public `Canvas.Rgba32.CompositeOver(Rgba32, Rgba32)`
-  helper (standard Porter-Duff "over" alpha compositing — straight/unassociated alpha in and out,
-  `outA = fgA + bgA * (1 - fgA)`, each color channel `outC = (fgC * fgA + bgC * bgA * (1 - fgA)) /
-  outA` when `outA != 0` else `0`, round-half-away-from-zero, clamped to `[0, 255]`) rather than
-  overwritten outright — a documented fix (an image XObject is opaque unless it carries an `/SMask`
-  or a JPX `/SMaskInData` alpha channel, so this matters for those images and for this same
-  helper's shared reuse by
-  `DemaConsulting.CanvasNet.Pptx`'s own `PaintPicture`, which does sample genuinely non-opaque
-  source pixels today — see that package's own design documentation).
+- **Image XObjects (`PdfDocument.Images.cs`, added in Phase 3; extended in Phase 15)** — `OpDrawXObject` (`Do`) resolves
+  a named XObject from the current page's `/Resources/XObject` dictionary; a `/Subtype /Form` XObject is dispatched to
+  `OpDrawFormXObject` (see below, added in Phase 13); a `/Subtype /Image` XObject is decoded (`DecodeImageXObject`) and
+  composited onto `_surface` through `_gs.CurrentTransform` (`CompositeImageOntoSurface`). `DecodeImageXObject` detects
+  a bare `/Filter /DCTDecode` image and decodes its raw bytes directly via `Codecs.JpegCodec.Load(Stream)` (bypassing
+  the general Flate+predictor pipeline entirely, trusting `JpegCodec`'s own decoded width/height over the PDF
+  `/Width`/`/Height` as a documented leniency); a bare `/Filter /CCITTFaxDecode` image is likewise detected and
+  dispatched to `DecodeCcittFaxImageXObject` (new in Phase 15), which resolves `/K`/`/Columns`/`/Rows`/
+  `/BlackIs1`/`/EncodedByteAlign`/`/EndOfLine` from the (possibly absent) sole `/DecodeParms` entry, decodes via
+  `PdfDocument.CcittFax.cs`'s `DecodeCcittFax` (see below), and — mirroring `DCTDecode`'s own leniency — trusts
+  `/Columns`/the resolved `/Rows` (not `/Width`/`/Height`) as the authoritative surface dimensions; `CCITTFaxDecode`
+  combined with any other filter throws `InvalidDataException`, mirroring the equivalent `DCTDecode` check; any other
+  supported case decodes via `GetStreamDecodedBytes` and interprets the raw samples per `/ColorSpace` (device spaces,
+  `/ICCBased`, and `/Indexed` — see above, reusing `ColorFromComponents`; an `/Indexed` sample is passed through
+  `SamplesToColor` as a raw, un-normalized palette index rather than divided by `255.0` like every other color space)
+  and `/BitsPerComponent` (`1`, `2`, `4`, `8` or `16` — `UnpackSamples` normalizes every depth to one byte per
+  component: rows are padded to whole bytes, non-`/Indexed` samples are scaled to 0-255, 16-bit samples keep their high
+  byte, `/Indexed` samples stay raw palette indices and may not be 16-bit; a short sample buffer throws
+  `InvalidDataException`; any other depth throws `Codecs.UnsupportedImageFeatureException`). A bare `/Filter /JPXDecode`
+  image is detected and dispatched to `DecodeJpxImageXObject`, which decodes the stream via
+  `Codecs.Jpeg2000Codec.Decode(byte[], Jpeg2000DecoderLimits)` with explicit limits of `Surface.MaxDimension` in each
+  dimension, checked by the codec while it parses the headers and so before any plane is allocated (trusting the
+  decoder's dimensions over `/Width`/`/Height`, like `DCTDecode`; every `Jpeg2000Codec` failure, including a limit
+  violation, surfaces as the existing `InvalidDataException`/`UnsupportedImageFeatureException` conventions);
+  `JPXDecode` combined with any other filter throws `InvalidDataException`. When `/ColorSpace` is absent the JP2's own
+  color space is used (gray, sRGB, CMYK, or by channel count; five or more channels need an explicit `/ColorSpace` and
+  otherwise throw `UnsupportedImageFeatureException`); when present, `/ColorSpace`
+  (`DeviceGray`/`DeviceRGB`/`DeviceCMYK`, `/Indexed`, `/ICCBased` by component count; `/Pattern` throws
+  `InvalidDataException`) overrides it and its component count must equal the decoded color channel count
+  (`InvalidDataException` otherwise); an `/Indexed` override uses the decoded 8-bit samples as indices (non-8-bit source
+  samples and JP2 data with its own palette throw `UnsupportedImageFeatureException`). An optional `/Decode` array is
+  applied for **every** encoding (raw, `CCITTFaxDecode`, `JPXDecode`, and `/SMask` images) by the shared
+  `ResolveDecodeArray` (validation; an identity array resolves to none) and `ApplyDecodeArray` (per-component linear
+  remap of the samples before the color-space conversion; for `/Indexed` the range is in palette-index units over
+  `0..2^bits-1`); a wrong-length or non-numeric array throws `InvalidDataException`. A `DCTDecode` image is decoded by
+  `JpegCodec` to exactly its 1 (gray) or 3 (RGB) component samples, so `ApplyDecodeToSurface` applies the same
+  `ApplyDecodeArray` remap to them exactly; 4-component (CMYK/YCCK) JPEGs are rejected outright by `JpegCodec`
+  (`InvalidDataException`), so a `/Decode` is never silently ignored. `/SMaskInData` selects how the codestream's
+  opacity channel is used: `0` ignores it, `1` applies it as straight alpha, `2` un-premultiplies the component samples
+  (`UnpremultiplySamples`, before `/Decode` and before the color-space conversion, since e.g. CMYK to RGB is not linear
+  in the premultiplied values; an `/Indexed` space throws `UnsupportedImageFeatureException`,
+  `pdf-jpx-smaskindata-indexed`) and then applies it; other values throw `InvalidDataException`. An explicit `/SMask`
+  image (any filter, including `JPXDecode`; decoded through the same `DecodeImageSamples` path without nested masks, and
+  required to be a single-component non-`/Indexed` image, else `InvalidDataException`) is resized smoothly (bilinear) to
+  the base image and its luminance multiplies the base alpha in place on the base surface (`ApplySoftMask`), taking
+  precedence over `/SMaskInData`. A `/Mask` **color-key array** (ISO 32000-1 §8.9.6.4) on an image decoded through the
+  general raw-sample path (every image except one decoded by `DCTDecode`, `JPXDecode` or `CCITTFaxDecode`) is resolved
+  by `ResolveColorKeyMask` into `2 x components` inclusive integer `[min, max]` pairs and applied by `ApplyColorKeyMask`
+  after the color conversion: it reads the original bit-packed samples (before `/Decode` and before the 8-bit scaling
+  `UnpackSamples` performs, so the ranges are in the image's own `/BitsPerComponent` units, and the raw palette index
+  for `/Indexed`) and sets the alpha of every pixel whose components all fall within their ranges to `0`. An explicit
+  `/SMask` takes precedence (the color key is then not consulted), and a `/Mask` array of the wrong length or with a
+  non-number, non-finite, or non-integral entry is ignored (the image renders unmasked); a `/Mask` stencil-mask *stream*
+  and `/Matte` are not consulted. An image decoded by `DCTDecode`, `JPXDecode` or `CCITTFaxDecode` returns from
+  `TryDecodeSpecialFilterImage` before the color-key step, so its `/Mask` color key is not applied and it renders
+  unmasked: those decoders return color-converted pixels, not the raw component samples the key ranges address (and a
+  lossy JPEG would not reproduce the key values anyway). Inline images (`BI`) are not supported at all, which satisfies
+  the PDF rule that `JPXDecode` is not permitted inline. `CompositeImageOntoSurface` inverts the CTM (a
+  non-invertible/degenerate CTM silently paints nothing), computes the device-space bounding box of the transformed unit
+  square, and when the placement is axis-aligned (including flips) the internal
+  `Canvas.SurfaceResampler.TryResampleToDevice` resamples the image once per draw to exactly the device window it covers
+  (the shared separable, premultiplied-alpha engine: `Area` when shrinking, `Bicubic` when enlarging, kernel support
+  scaled by the reduction ratio, window clipped to the page so memory is bounded) and the window is composited 1:1, with
+  the clip coverage applied (for a rectangle or rectangle-union clip as the geometric coverage of image-and-clip divided
+  by coverage of the image, so an image edge coincident with a clip edge is not attenuated twice; a dense clip keeps the
+  per-pixel product) (image sample row `0` is the *top* of the unit square per the PDF specification's image-space
+  convention, the opposite of user-space's y-up convention). A rotated or skewed placement falls back to inverse-mapped
+  bilinear sampling of an area-prefiltered source (`Prefilter` + `SampleBilinear`). Thin features such as one-pixel
+  rules are therefore attenuated rather than dropped, and enlarged images are interpolated rather than shown as blocks.
+  `/Interpolate` is not consulted. Each sampled source pixel is alpha-blended "over" the existing destination pixel via
+  the public `Canvas.Rgba32.CompositeOver(Rgba32, Rgba32)` helper (standard Porter-Duff "over" alpha compositing —
+  straight/unassociated alpha in and out, `outA = fgA + bgA * (1 - fgA)`, each color channel
+  `outC = (fgC * fgA + bgC * bgA * (1 - fgA)) / outA` when `outA != 0` else `0`, round-half-away-from-zero, clamped to
+  `[0, 255]`) rather than overwritten outright — a documented fix (an image XObject is opaque unless it carries an
+  `/SMask` or a JPX `/SMaskInData` alpha channel, so this matters for those images and for this same helper's shared
+  reuse by `DemaConsulting.CanvasNet.Pptx`'s own `PaintPicture`, which does sample genuinely non-opaque source pixels
+  today — see that package's own design documentation).
 - **CCITT Group 4 fax decoding (`PdfDocument.CcittFax.cs`, added in Phase 15)** — a from-scratch
   ITU-T T.6 decoder, implementing two-dimensional MMR coding only (`/K` must be negative;
   non-negative `/K`, i.e. Group 3, and `/EndOfLine true` are rejected up front by the top-level
@@ -943,7 +932,9 @@ its own distinguishable `Feature` token.
   covering common ASCII/Latin-1 names), then, for a name that subset does not itself cover,
   falling back to the Adobe Glyph List's own generic `uniXXXX` (exactly four uppercase hex
   digits)/`uXXXX`/`uXXXXX`/`uXXXXXX` (four to six uppercase hex digits) hex-codepoint naming
-  convention - an unrecognized glyph name (one neither resolution reaches) is tolerated (that one
+  convention, then the AGL's underscore ligature-naming convention, and finally the ITC Zapf
+  Dingbats glyph list (`ZapfDingbatsGlyphNames`, `a1`-`a206` per Adobe's published glyph list, for
+  example `a1` to U+2701) for any font - an unrecognized glyph name (one no resolution reaches) is tolerated (that one
   code is
   simply left at whatever the base encoding already assigned it, rather than rejecting the whole
   document), while a `/Differences` array beginning with a glyph name before any starting code
@@ -1193,10 +1184,13 @@ its own distinguishable `Feature` token.
   font union, reusing `Fonts.SystemFontCatalog.LoadBundledFallbackCore` (made callable
   cross-assembly via a new `InternalsVisibleTo` grant from `DemaConsulting.CanvasNet` to
   `DemaConsulting.CanvasNet.Pdf`, rather than duplicating its embedded-resource-loading/caching
-  logic) - `Symbol` returns a 3-element priority list (`NotoSans-Regular.ttf` for Greek letters and
+  logic) - `Symbol` returns a 4-element priority list (`NotoSans-Regular.ttf` for Greek letters and
   general symbols, then `NotoSansMath-Regular.ttf` for mathematical operators, then
-  `NotoSansSymbols2-Regular.ttf` for Private-Use-Area-adjacent/rare symbols), while `ZapfDingbats`
-  returns a single-element list (`NotoSansSymbols2-Regular.ttf` alone). Any other font whose
+  `NotoSansSymbols2-Regular.ttf` for Private-Use-Area-adjacent/rare symbols, then
+  `NotoSansSymbols-Regular.ttf` for the angle brackets U+2329/U+232A), while `ZapfDingbats`
+  returns a two-element list (`NotoSansSymbols2-Regular.ttf`, then `NotoSansSymbols-Regular.ttf`,
+  which covers the arrows, circled digits, and crosses Symbols 2 lacks, so every code point of
+  the ZapfDingbats encoding resolves to a glyph). Any other font whose
   `/FontDescriptor/Flags` declares the `Symbolic` bit (bit 3) without also declaring the
   `Nonsymbolic` bit (bit 6) still fails closed with `Codecs.UnsupportedImageFeatureException`
   (feature `pdf-font-symbolic-not-embedded`) exactly as before - a symbol/dingbat glyph set has no
@@ -1565,7 +1559,51 @@ its own distinguishable `Feature` token.
   bounded only by the shared, reused `MaxFormNestingDepth` guard (no dedicated correctness test of
   deep nested rendering itself, only that the guard still fires through this new call path).
 
-### Resource and Input Bounds
+### ExtGState: Constant Opacity and Blend Modes
+
+The `gs` operator (`OpSetExtGState`, `PdfDocument.ExtGState.cs`) looks its name operand up in the current
+`/Resources/ExtGState` dictionary and applies the entries it understands to the current graphics state, so they are
+saved and restored by `q`/`Q` like every other parameter (and inherited by Form XObjects and Type 3 glyph procedures
+through the existing graphics-state clone). `GraphicsState` gains `FillAlpha` (`/ca`), `StrokeAlpha` (`/CA`) and
+`BlendMode` (`/BM`); opacities clamp to `0`-`1`. `/BM` is a name or an array of names (the first recognized name is
+used); `Normal` and `Compatible` select Normal and an unknown name also selects Normal. The line parameters `/LW`,
+`/LC`, `/LJ`, `/ML` and `/D` are applied exactly as the `w`/`J`/`j`/`M`/`d` operators would (`/D` through
+`OpSetDashPattern`). The operator is deliberately lenient, unlike the strict path and color operators: a wrong operand
+count or type, a missing resource name, an unresolvable dictionary, or an entry of the wrong or out-of-range type is
+skipped without error and the other entries of the same dictionary still apply. `/SMask` soft masks, `/AIS`,
+overprint, transfer functions, `/Font` and transparency groups (`/Group` on a Form) are **not** implemented and are
+ignored — a documented limitation.
+
+Painting honors the state in `PaintBlended` (`PdfDocument.Blend.cs`), the single choke point every painted object goes
+through (path fills and strokes, glyph fills and strokes, `sh`, pattern fills, and image XObjects):
+
+- **Fast path** — with the Normal blend mode, a solid color is painted directly with the opacity folded into the
+  color's alpha (`SolidFillColor`/`SolidStrokeColor`), and an image has its alpha channel scaled in place
+  (`ScaleSurfaceAlpha`) before the usual compositing. No extra surface is involved, and full-opacity Normal painting is
+  byte-for-byte the previous behavior.
+- **Layer path** — for any other blend mode, and for a pattern or shading under a reduced opacity, the object is painted
+  at full opacity onto a transparent scratch layer (the same size as the render target; `_surface` is swapped for the
+  layer while the object paints, so clipping, antialiasing and every painting routine behave unchanged) and the layer is
+  then composited onto the target by `CompositeLayer`/`BlendPixel`. Only the object's device bounds (padded by two
+  pixels, limited to the surface and the clip bounds) are composited and cleared, so a small object costs a small
+  region, not a full page. Idle layers are pooled (at most four, one per distinct target size in use) and disposed when
+  the render ends, so a page full of blended objects allocates a layer once. A layer left half-painted by an exception
+  is disposed rather than pooled.
+- **Blend function** — `BlendPixel` implements ISO 32000-1 section 11.3.5 on straight-alpha pixels: the source color is
+  mixed with the blend result as `Cs' = (1 - ab)*Cs + ab*B(Cb, Cs)`, then composited source-over with the source alpha
+  `as = layer alpha * opacity`: `ar = ab + as - ab*as` and `Cr = (1 - as/ar)*Cb + (as/ar)*Cs'`. `B` is the separable
+  function per channel (Multiply, Screen, Overlay, Darken, Lighten, ColorDodge, ColorBurn, HardLight, SoftLight,
+  Difference, Exclusion) or the non-separable `Lum`/`ClipColor`/`SetLum`/`Sat`/`SetSat` construction (Hue, Saturation,
+  Color, Luminosity), with ColorDodge/ColorBurn following the ISO 32000-2 edge cases for a black/white backdrop.
+- **Fill and stroke** — `B`, `b` and text render modes 2 and 6 composite the fill and the stroke separately, each with
+  its own opacity, which is the PDF result outside a knockout group.
+- **Limits** — the scratch layer is a surface of the render target's own size, so it is bounded by the same
+  `Surface.MaxDimension` limit that already bounds the target and adds at most that many pixels once per distinct
+  target size in use (the page, and each tiling-pattern cell that itself blends); it is not charged against any other
+  budget, like the other temporary surfaces. Because a layer is composited per object, a page with very many blended
+  objects pays a per-object cost proportional to each object's bounds.
+- **Pattern tiles** — a tiling pattern's cell content starts from a fresh graphics state (full opacity, Normal), as
+  before; opacity set around the pattern fill applies to the whole painted region through the layer path.
 
 `PdfDocument` parses an externally-supplied, potentially adversarial PDF document, so several of
 its decoders and interpreter loops cap a resource (decoded-output size, stack depth, or expansion

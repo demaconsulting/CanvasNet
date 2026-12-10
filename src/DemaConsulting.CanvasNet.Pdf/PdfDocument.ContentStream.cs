@@ -165,7 +165,7 @@ public sealed partial class PdfDocument
     /// <summary>
     ///     Dispatches one recognized content-stream keyword operator (per the fixed set this
     ///     phase implements) against its accumulated operand stack, silently ignoring any other
-    ///     keyword (ExtGState, inline images, and every other operator not yet implemented).
+    ///     keyword (inline images, and every other operator not yet implemented).
     /// </summary>
     /// <param name="operatorName">The operator keyword.</param>
     /// <param name="operands">The operands accumulated since the previous operator.</param>
@@ -222,6 +222,10 @@ public sealed partial class PdfDocument
                 break;
             case "d":
                 OpSetDashPattern(operands);
+                break;
+            case "gs":
+                // ExtGState (PdfDocument.ExtGState.cs): opacity, blend mode, and line parameters.
+                OpSetExtGState(operands);
                 break;
 
             default:
@@ -468,11 +472,11 @@ public sealed partial class PdfDocument
                 break;
 
             default:
-                // Any other keyword (gs, BI/ID/EI, Tc/Td/.../TJ's own undefined siblings, or any
+                // Any other keyword (BI/ID/EI, Tc/Td/.../TJ's own undefined siblings, or any
                 // other undefined keyword) is silently skipped - out of this phase's scope
-                // (ExtGState, inline images) per this phase's documented lenient-consumer posture
-                // toward unrecognized operators. W/W* (clipping) and sh (shading) are handled
-                // above, not skipped here.
+                // (inline images) per this phase's documented lenient-consumer posture toward
+                // unrecognized operators. gs (ExtGState), W/W* (clipping) and sh (shading) are
+                // handled above, not skipped here.
                 return false;
         }
 
