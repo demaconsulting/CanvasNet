@@ -249,6 +249,7 @@ sections:
           - CanvasNetPdf-PdfDocument-ImageSoftMaskInvalid
           - CanvasNetPdf-PdfDocument-ImageDecodeArray
           - CanvasNetPdf-PdfDocument-ImageDecodeArrayInvalid
+          - CanvasNetPdf-PdfDocument-ImageColorKeyMask
           - CanvasNetPdf-PdfDocument-ImageDownscale
           - CanvasNetPdf-PdfDocument-ImageSmoothResample
           - CanvasNetPdf-PdfDocument-ImageColorConversion
@@ -300,6 +301,7 @@ sections:
           - CanvasNetPdf-PdfDocument-FontResolution
           - CanvasNetPdf-PdfDocument-FontFallback
           - CanvasNetPdf-PdfDocument-FontEncoding
+          - CanvasNetPdf-PdfDocument-ZapfDingbatsGlyphNames
           - CanvasNetPdf-PdfDocument-FontWidths
           - CanvasNetPdf-PdfDocument-TextObjectState
           - CanvasNetPdf-PdfDocument-TextStateOperators

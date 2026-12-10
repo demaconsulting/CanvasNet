@@ -875,7 +875,9 @@ sections:
             title: >-
               The PdfDocument class shall generalize stream decoding into an ordered /Filter/
               /DecodeParms pipeline, supporting FlateDecode and LZWDecode (each optionally
-              followed by a PNG /Predictor 10-15 or TIFF /Predictor 2 predictor reversal) and
+              followed by a PNG /Predictor 10-15 or TIFF /Predictor 2 predictor reversal, where
+              every PNG predictor value 10-15 prefixes each row with a filter-type tag byte that
+              selects the row's filter, per ISO 32000-1 section 7.4.4.4) and
               ASCII85Decode/ASCIIHexDecode/RunLengthDecode (which never accept a predictor),
               while preserving the existing bare-FlateDecode behavior for cross-reference
               streams, object streams, and page /Contents; any other filter name shall throw
@@ -889,6 +891,9 @@ sections:
               identically.
             tests:
               - PdfDocument_Images_FlateDecodePngPredictor_DecodesExpectedPixels
+              - PdfDocument_Images_FlateDecodePngFixedPredictor_DecodesExpectedPixels
+              - PdfDocument_Images_FlateDecodePngFixedPredictor_RowTagOverridesDeclaredPredictor
+              - PdfDocument_Images_FlateDecodePngFixedPredictor_LengthNotMultipleOfRowStride_ThrowsInvalidDataException
               - PdfDocument_Images_FlateDecodeTiffPredictor_DecodesExpectedPixels
               - PdfDocument_Images_LzwDecodePngPredictor_DecodesExpectedPixels
               - PdfDocument_Images_UnsupportedFilter_ThrowsUnsupportedImageFeatureException
@@ -1096,6 +1101,29 @@ sections:
               - PdfDocument_Images_SMaskNotAStream_ThrowsInvalidDataException
               - PdfDocument_Images_SMaskNotImageSubtype_ThrowsInvalidDataException
               - PdfDocument_Images_SMaskNotGray_ThrowsInvalidDataException
+
+          - id: CanvasNetPdf-PdfDocument-ImageColorKeyMask
+            title: >-
+              The PdfDocument class shall apply an image XObject's /Mask color-key array
+              (ISO 32000-1 section 8.9.6.4: one inclusive minimum/maximum pair per color
+              component, compared against the raw sample values in the image's own
+              /BitsPerComponent units before /Decode and color conversion, and against the palette
+              index for an /Indexed image) by making every pixel whose components all fall within
+              their ranges fully transparent, leaving every other pixel opaque; an explicit /SMask
+              shall take precedence over the color key, and a malformed /Mask array (wrong length
+              or a non-number) shall be ignored, rendering the image unmasked.
+            justification: |
+              Color-key masking is how many producers (notably older scanners and GIF-derived
+              images) mark a background color as transparent; ignoring it paints an opaque
+              rectangle over the page content behind the image. Comparing raw sample units keeps
+              low-bit-depth and Indexed images exact, and ignoring a malformed array matches the
+              renderer's lenient treatment of optional presentation hints.
+            tests:
+              - PdfDocument_Images_ColorKeyMask_Rgb_MasksPixelsInRangeInclusive
+              - PdfDocument_Images_ColorKeyMask_Indexed_MasksIndexRange
+              - PdfDocument_Images_ColorKeyMask_OneBitGray_ComparesRawSampleUnits
+              - PdfDocument_Images_ColorKeyMask_WithSMask_SoftMaskTakesPrecedence
+              - PdfDocument_Images_ColorKeyMask_WrongLengthArray_RendersUnmasked
 
           - id: CanvasNetPdf-PdfDocument-ImageDecodeArray
             title: >-
@@ -1711,6 +1739,23 @@ sections:
               - CanvasNetPdf_SystemIntegration_RenderSymbolFontWithoutEmbeddedFont_PaintsVisibleGlyphInk
               - CanvasNetPdf_SystemIntegration_NotoSansRegularBundledFont_ResolvesSymbolAlphaToNonzeroGlyphIndex
               - BundledFonts_AllThreeNotoVariants_LoadSuccessfullyAndExposeExpectedName
+
+          - id: CanvasNetPdf-PdfDocument-ZapfDingbatsGlyphNames
+            title: >-
+              The PdfDocument class shall resolve an /Encoding/Differences glyph name in Adobe's ITC
+              Zapf Dingbats glyph list (a1 through a206, for example a1 to U+2701 and a35 to
+              U+2605) to its Unicode codepoint, as the last fallback after the Adobe Glyph List
+              names, the uniXXXX/uXXXX convention and the underscore ligature convention, for a
+              font of any kind, so that a ZapfDingbats font addressing a glyph by name paints the
+              same glyph as its built-in encoding does for that glyph's code; a name the list does
+              not define shall stay unresolved.
+            justification: |
+              Dingbats subsets and ZapfDingbats fonts commonly address glyphs through /Differences
+              with names such as a1 or a120, which the Adobe Glyph List does not define; without
+              this list such codes silently keep the base-encoding glyph (or render as missing).
+            tests:
+              - PdfDocument_Fonts_ZapfDingbatsDifferencesGlyphName_PaintsSameGlyphAsBuiltInEncoding
+              - PdfDocument_Fonts_ZapfDingbatsGlyphName_ResolvesToAdobeCodepoint
 
           - id: CanvasNetPdf-PdfDocument-FontEncoding
             title: >-

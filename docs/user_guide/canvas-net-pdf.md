@@ -8,78 +8,66 @@
 (namespace `DemaConsulting.CanvasNet.Pdf`), which references the core `DemaConsulting.CanvasNet`
 package - see the Installation section of the project README.
 
-The `PdfDocument` sealed class opens a PDF document, parses its cross-reference table/stream and
-page tree, and reports each page's displayed (rotation-adjusted) size and its page count.
-`Render` interprets a page's content stream, painting real path geometry, device color (`rg`/
-`g`/`k`/`cs`/`sc` and related operators, including `/Pattern`-color-space shading and tiling
-pattern fills/strokes - axial/radial/mesh (`/ShadingType 2`-`7`) shading patterns driven by
-`/FunctionType 0` (including multi-input), `2`, `3` and `4` (PostScript calculator) functions, and
-colored/uncolored (`/PaintType 1`/`2`) tiling patterns
-rendering a repeating tile), placed image XObjects (`Do`), and text shown with a simple TrueType
-font (`Tf`/`Td`/`Tj` and the other `BT`/`ET` text operators) onto the returned `Surface`. A font
-with an embedded `/FontDescriptor/FontFile2` stream is always used directly;
-a font with no embedded font data is instead automatically substituted, fully silently (no new
-API, no "fallback occurred" indicator): first with the closest-matching font actually installed
-on the host operating system (matched by family name and bold/italic/serif/fixed-pitch style),
-and, when nothing on the host machine matches, with a bundled Liberation Sans/Serif/Mono font
-that ships with the `DemaConsulting.CanvasNet` package and is therefore always available. A
-recognized Standard-14 name (`Helvetica`, `Times-Roman`, `Courier`, and their bold/italic
-variants, and so on) is classified by a fixed, built-in table; any other non-embedded font's
-style is derived from its `/FontDescriptor` flags/weight/angle. `Symbol` and `ZapfDingbats`
-(matched by exact `/BaseFont` name) instead resolve via a dedicated, bundled Noto substitute font:
-`Symbol` tries `NotoSans-Regular.ttf` (Greek letters and general symbols), then
-`NotoSansMath-Regular.ttf` (mathematical operators), then `NotoSansSymbols2-Regular.ttf`
-(Private-Use-Area-adjacent/rare symbols), in that priority order; `ZapfDingbats` uses
-`NotoSansSymbols2-Regular.ttf` alone - using the Symbol/ZapfDingbats built-in encoding (PDF
-32000-1 Appendix D) rather than treating them like any other Latin-text font. This is a
-documented, accepted fidelity limitation, not full glyph coverage: of Symbol's 163 distinct
-mapped codepoints, 161 are covered (only U+2329/U+232A are not); of ZapfDingbats' 202 distinct
-mapped codepoints, 158 are covered (the circled-digit Dingbats and a handful of others are not).
-Any other font whose `/FontDescriptor` marks it as a symbolic, non-Latin-text glyph set is
-never substituted this way, since a symbol/dingbat glyph set with no bundled substitute has no
-meaningful generic-family
-equivalent - it still fails closed with `UnsupportedImageFeatureException`, exactly as a
-non-embedded font of any kind did before this fallback behavior existed. A character that neither
-the matched font nor the bundled Liberation Sans covers (for example `∝`, U+221D, via `/Differences /uni221D`) is
-then taken from the bundled Noto Sans, Noto Sans Math, or Noto Sans Symbols 2 of the core `GlyphFallback`
-(an addition to the candidate list of a non-embedded, non-Symbol font; the first font that covers the
-character wins) instead of painting the font's missing-glyph box; a character nothing covers still paints it,
-silently. A shading pattern's
-`/Extend` is honored per end (PDF 32000-1 §8.7.4.5.2): an extended end repeats its end color
-beyond the defining geometry, while a non-extended end (the default) paints nothing past it;
-stitching-function boundaries render as sharp transitions, and a mesh shading's `/Function` is
-applied to the interpolated parametric value (through a 4096-entry color table whose entries are
-each converted from the function output at their exact parameter, so nonlinear color spaces are
-converted after evaluation). A function-less mesh in `/CalGray`, `/CalRGB` or `/Lab` interpolates the
-vertex components in that space and converts per pixel; other mesh color spaces (including
-`/DeviceCMYK`, `/Separation`, `/DeviceN`) convert each vertex first and blend the RGB result, an
-approximation. Axial and radial shadings convert up to 256 samples exactly and blend only between
-adjacent samples (within about 3 color levels of direct conversion for `/Lab`). A non-integral
-`/N` of an `/ICCBased` space or `/Hival` of an `/Indexed` space is rejected as malformed. The
-`sh` operator and generic path
-clipping (`W`/`W*`) are supported. A clip made only of axis-aligned rectangles (including the union
-of several) is applied geometrically, so a fill or image whose edge coincides with a clip edge keeps
-its full ink; any other clip is applied as an antialiased coverage mask. Placed images are resampled
-once to the device window they cover (area averaging when shrinking, bicubic when enlarging), so thin
-features such as one-pixel rules are attenuated rather than dropped. Device, `/CalGray`, `/CalRGB`, `/Lab`, `/ICCBased`,
-`/Indexed`, `/Separation`, `/DeviceN` and `/Pattern` color spaces are supported; `/CalGray`, `/CalRGB` and `/Lab`
-color spaces are converted to
-sRGB through a CIE XYZ pipeline. `/ICCBased` spaces are resolved by their `/N` component
-count (or a matching `/Alternate`); the ICC profile data itself is not applied. An image in a `/Lab`
-color space with an explicit `/Decode` array fails closed (feature `pdf-image-lab-decode`).
-`/Separation` and `/DeviceN` colors (operators, images, `/Indexed` palettes and shadings) are
-evaluated through their tint-transform function (types 0 including multi-input, 2, 3 and 4
-PostScript calculator, under hard resource limits) and converted via the alternate space;
-`/None` colorants paint nothing, and an alternate that is itself Pattern/Indexed/Separation/DeviceN
-fails closed.
-A multi-component `/DeviceN` image has a bounded per-image tint-evaluation budget; an image whose
-distinct pixels would exceed it fails closed (feature `pdf-image-tint-budget`). ICC profile data is
-never applied - only `/N`/`/Alternate` are used - and this is silent (no exception is thrown).
-**Documented scope boundaries**: `/MMType1` fonts, function-based shadings (`/ShadingType 1`),
-transparency groups,
-and Type 3 glyphs shown under a clip text-rendering mode (`Tr 4`-`7`; clip modes with outline-based
-fonts are supported) all fail closed with `UnsupportedImageFeatureException`
-rather than being silently skipped or mis-rendered.
+The `PdfDocument` sealed class opens a PDF document, parses its cross-reference table/stream and page tree, and reports
+each page's displayed (rotation-adjusted) size and its page count. `Render` interprets a page's content stream, painting
+real path geometry, device color (`rg`/ `g`/`k`/`cs`/`sc` and related operators, including `/Pattern`-color-space
+shading and tiling pattern fills/strokes - axial/radial/mesh (`/ShadingType 2`-`7`) shading patterns driven by
+`/FunctionType 0` (including multi-input), `2`, `3` and `4` (PostScript calculator) functions, and colored/uncolored
+(`/PaintType 1`/`2`) tiling patterns rendering a repeating tile), placed image XObjects (`Do`), and text shown with a
+simple TrueType font (`Tf`/`Td`/`Tj` and the other `BT`/`ET` text operators) onto the returned `Surface`. A font with an
+embedded `/FontDescriptor/FontFile2` stream is always used directly; a font with no embedded font data is instead
+automatically substituted, fully silently (no new API, no "fallback occurred" indicator): first with the
+closest-matching font actually installed on the host operating system (matched by family name and
+bold/italic/serif/fixed-pitch style), and, when nothing on the host machine matches, with a bundled Liberation
+Sans/Serif/Mono font that ships with the `DemaConsulting.CanvasNet` package and is therefore always available. A
+recognized Standard-14 name (`Helvetica`, `Times-Roman`, `Courier`, and their bold/italic variants, and so on) is
+classified by a fixed, built-in table; any other non-embedded font's style is derived from its `/FontDescriptor`
+flags/weight/angle. `Symbol` and `ZapfDingbats` (matched by exact `/BaseFont` name) instead resolve via a dedicated,
+bundled Noto substitute font: `Symbol` tries `NotoSans-Regular.ttf` (Greek letters and general symbols), then
+`NotoSansMath-Regular.ttf` (mathematical operators), then `NotoSansSymbols2-Regular.ttf` (Private-Use-Area-adjacent/rare
+symbols), in that priority order; `ZapfDingbats` uses `NotoSansSymbols2-Regular.ttf` alone - using the
+Symbol/ZapfDingbats built-in encoding (PDF 32000-1 Appendix D) rather than treating them like any other Latin-text font.
+This is a documented, accepted fidelity limitation, not full glyph coverage: of Symbol's 163 distinct mapped codepoints,
+161 are covered (only U+2329/U+232A are not); of ZapfDingbats' 202 distinct mapped codepoints, 158 are covered (the
+circled-digit Dingbats and a handful of others are not). Zapf Dingbats glyph names (`a1`-`a206`, Adobe's
+published glyph list) are also resolved in an `/Encoding/Differences` array, for any font. Any other font whose
+`/FontDescriptor` marks it as a symbolic, non-Latin-text glyph set is never substituted this way, since a symbol/dingbat
+glyph set with no bundled substitute has no meaningful generic-family equivalent - it still fails closed with
+`UnsupportedImageFeatureException`, exactly as a non-embedded font of any kind did before this fallback behavior
+existed. A character that neither the matched font nor the bundled Liberation Sans covers (for example `∝`, U+221D, via
+`/Differences /uni221D`) is then taken from the bundled Noto Sans, Noto Sans Math, or Noto Sans Symbols 2 of the core
+`GlyphFallback` (an addition to the candidate list of a non-embedded, non-Symbol font; the first font that covers the
+character wins) instead of painting the font's missing-glyph box; a character nothing covers still paints it, silently.
+A shading pattern's `/Extend` is honored per end (PDF 32000-1 §8.7.4.5.2): an extended end repeats its end color beyond
+the defining geometry, while a non-extended end (the default) paints nothing past it; stitching-function boundaries
+render as sharp transitions, and a mesh shading's `/Function` is applied to the interpolated parametric value (through a
+4096-entry color table whose entries are each converted from the function output at their exact parameter, so nonlinear
+color spaces are converted after evaluation). A function-less mesh in `/CalGray`, `/CalRGB` or `/Lab` interpolates the
+vertex components in that space and converts per pixel; other mesh color spaces (including `/DeviceCMYK`, `/Separation`,
+`/DeviceN`) convert each vertex first and blend the RGB result, an approximation. Axial and radial shadings convert up
+to 256 samples exactly and blend only between adjacent samples (within about 3 color levels of direct conversion for
+`/Lab`). A non-integral `/N` of an `/ICCBased` space or `/Hival` of an `/Indexed` space is rejected as malformed. The
+`sh` operator and generic path clipping (`W`/`W*`) are supported. A clip made only of axis-aligned rectangles (including
+the union of several) is applied geometrically, so a fill or image whose edge coincides with a clip edge keeps its full
+ink; any other clip is applied as an antialiased coverage mask. Placed images are resampled once to the device window
+they cover (area averaging when shrinking, bicubic when enlarging), so thin features such as one-pixel rules are
+attenuated rather than dropped. An image's `/Mask` color-key array (ranges compared against the raw samples in the
+image's own `/BitsPerComponent` units, or the palette index for an `/Indexed` image) makes the matching pixels
+transparent (an `/SMask` takes precedence; a malformed array is ignored; a `/Mask` stencil-mask stream is not
+consulted), and a PNG predictor (`/Predictor 10`-`15`) honors the filter-type tag byte at the start of every row.
+Device, `/CalGray`, `/CalRGB`, `/Lab`, `/ICCBased`, `/Indexed`, `/Separation`, `/DeviceN` and `/Pattern` color spaces
+are supported; `/CalGray`, `/CalRGB` and `/Lab` color spaces are converted to sRGB through a CIE XYZ pipeline.
+`/ICCBased` spaces are resolved by their `/N` component count (or a matching `/Alternate`); the ICC profile data itself
+is not applied. An image in a `/Lab` color space with an explicit `/Decode` array fails closed (feature
+`pdf-image-lab-decode`). `/Separation` and `/DeviceN` colors (operators, images, `/Indexed` palettes and shadings) are
+evaluated through their tint-transform function (types 0 including multi-input, 2, 3 and 4 PostScript calculator, under
+hard resource limits) and converted via the alternate space; `/None` colorants paint nothing, and an alternate that is
+itself Pattern/Indexed/Separation/DeviceN fails closed. A multi-component `/DeviceN` image has a bounded per-image
+tint-evaluation budget; an image whose distinct pixels would exceed it fails closed (feature `pdf-image-tint-budget`).
+ICC profile data is never applied - only `/N`/`/Alternate` are used - and this is silent (no exception is thrown).
+**Documented scope boundaries**: `/MMType1` fonts, function-based shadings (`/ShadingType 1`), transparency groups, and
+Type 3 glyphs shown under a clip text-rendering mode (`Tr 4`-`7`; clip modes with outline-based fonts are supported) all
+fail closed with `UnsupportedImageFeatureException` rather than being silently skipped or mis-rendered.
 
 ```csharp
 using var doc = PdfDocument.Open("file.pdf");

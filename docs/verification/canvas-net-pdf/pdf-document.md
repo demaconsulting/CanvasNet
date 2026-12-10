@@ -1162,6 +1162,9 @@ base color space's own resolution before `/Hival`/the lookup table are ever cons
 #### CanvasNetPdf-PdfDocument-FilterPipeline: Filter Pipeline Reverses PNG/TIFF Predictors, Fails Closed Otherwise
 
 **Tests**: `PdfDocument_Images_FlateDecodePngPredictor_DecodesExpectedPixels`,
+`PdfDocument_Images_FlateDecodePngFixedPredictor_DecodesExpectedPixels`,
+`PdfDocument_Images_FlateDecodePngFixedPredictor_RowTagOverridesDeclaredPredictor`,
+`PdfDocument_Images_FlateDecodePngFixedPredictor_LengthNotMultipleOfRowStride_ThrowsInvalidDataException`,
 `PdfDocument_Images_FlateDecodeTiffPredictor_DecodesExpectedPixels`,
 `PdfDocument_Images_LzwDecodePngPredictor_DecodesExpectedPixels`,
 `PdfDocument_Images_UnsupportedFilter_ThrowsUnsupportedImageFeatureException`
@@ -1170,7 +1173,13 @@ Builds a small (2x2 pixel), hand-computed `FlateDecode` stream with a PNG predic
 `None`/`Up` filter-type rows) and, separately, a TIFF predictor (per-row horizontal-difference
 encoding) as an image XObject, rendering it via `Do` and asserting every decoded pixel matches
 the value independently hand-derived from the PNG specification's own defilter formulas (not
-merely re-deriving the implementation's own output). Repeats the PNG-predictor case with the raw
+merely re-deriving the implementation's own output). The fixed-predictor cases prove that every
+PNG predictor value `10`-`15` prefixes each row with a filter-type tag byte (ISO 32000-1
+§7.4.4.4): a `/Predictor 12` (`Up`) stream decodes with tagged rows, a `/Predictor 10` stream
+whose five rows carry the `None`/`Sub`/`Up`/`Average`/`Paeth` tags (hand-encoded in the test)
+decodes to the raw pixels - the tag byte, not the declared value, selects each row's filter - and
+a decoded length that is not a multiple of the tagged row stride throws `InvalidDataException`.
+Repeats the PNG-predictor case with the raw
 bytes compressed via `LZWDecode` instead of `FlateDecode` (using a test-only classic-LZW encoder,
 never shipped in `src/`), proving predictor reversal is gated on filter name (`FlateDecode` or
 `LZWDecode`) rather than merely on `/DecodeParms` presence. Renders an image XObject declaring an
@@ -1464,6 +1473,24 @@ rejects CMYK/YCCK), proving the decode is never silently ignored.
 
 A `/Decode` array of the wrong length on a raw and on a JPX image each asserts
 `InvalidDataException`.
+
+#### CanvasNetPdf-PdfDocument-ImageColorKeyMask: /Mask Color-Key Arrays Make Matching Pixels Transparent
+
+**Tests**: `PdfDocument_Images_ColorKeyMask_Rgb_MasksPixelsInRangeInclusive`,
+`PdfDocument_Images_ColorKeyMask_Indexed_MasksIndexRange`,
+`PdfDocument_Images_ColorKeyMask_OneBitGray_ComparesRawSampleUnits`,
+`PdfDocument_Images_ColorKeyMask_WithSMask_SoftMaskTakesPrecedence`,
+`PdfDocument_Images_ColorKeyMask_WrongLengthArray_RendersUnmasked`
+
+Each test paints a blue page background, then places a 2x2 image over it and samples one device
+pixel per image pixel. An 8-bit RGB image with `/Mask [250 255 0 5 0 5]` shows the background through
+the pixels `(255,0,0)` and `(252,3,5)` (inclusive range edges) and keeps `(0,255,0)` and `(255,0,6)`
+(one component one level outside) opaque. An `/Indexed` image with `/Mask [1 2]` masks exactly palette
+indices `1` and `2`. A 1-bit gray image with `/Mask [1 1]` masks the white (raw sample `1`) pixels and
+keeps the black ones, proving the comparison uses raw `/BitsPerComponent` units rather than the
+8-bit-scaled samples. An image with both a matching `/Mask` and a fully opaque `/SMask` stays opaque
+(the soft mask wins), and a `/Mask` array of the wrong length is ignored, rendering the image
+unmasked.
 
 #### CanvasNetPdf-PdfDocument-JpxDecode: JPXDecode Images Are Decoded and Composited
 
@@ -2163,6 +2190,20 @@ glyph, asserts ink is painted; a companion test proves that without an explicit 
 (the default `/WinAnsiEncoding` applies instead), the same code paints nothing against the same
 font - proving `/StandardEncoding` and `/WinAnsiEncoding` genuinely resolve code `0x27`
 differently, not merely that some encoding resolved.
+
+#### CanvasNetPdf-PdfDocument-ZapfDingbatsGlyphNames: Zapf Dingbats Glyph Names Resolve in /Differences
+
+**Tests**: `PdfDocument_Fonts_ZapfDingbatsDifferencesGlyphName_PaintsSameGlyphAsBuiltInEncoding`,
+`PdfDocument_Fonts_ZapfDingbatsGlyphName_ResolvesToAdobeCodepoint`
+
+Renders a standard-14 `/BaseFont /ZapfDingbats` glyph three ways: through the built-in encoding at the
+glyph's own code (for example `!` for `a1`), through `/Encoding << /Differences [65 /a1] >>` on code 65,
+and code 65 through the built-in encoding (U+2721, which the bundled substitute font does not cover). The
+test asserts the first two are pixel-identical and paint ink, and that the named glyph differs from the
+code-65 base-encoding glyph, for `a1`, `a35` and `a71`. A second theory calls the name resolver directly
+and asserts the codepoints Adobe's published glyph list defines (for example `a120` to U+2460, `a130` to
+U+2776, `a150` to U+278A, `a206` to U+2770) and that names the list does not define (`a80`, `a207`, `a0`)
+stay unresolved.
 
 #### CanvasNetPdf-PdfDocument-FontWidths: Advance-Width Resolution Follows the Documented Priority
 
