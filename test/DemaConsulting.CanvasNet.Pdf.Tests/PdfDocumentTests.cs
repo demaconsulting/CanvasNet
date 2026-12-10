@@ -4439,7 +4439,7 @@ public class PdfDocumentTests
         // Act
         using var surface = RenderContent(content);
 
-        // Assert: the unrecognized 'gs' (ExtGState) operator was skipped, and the stroke after it still painted.
+        // Assert: the 'gs' naming an ExtGState resource that does not exist was ignored, and the stroke after it still painted.
         Assert.Equal(Black, surface[10, 50]);
     }
 

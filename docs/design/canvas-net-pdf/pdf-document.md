@@ -62,18 +62,20 @@ surfaces as `InvalidDataException` via `Fonts.CffTable.Parse`'s own existing rej
 closed); text-rendering modes `0` (fill), `1` (stroke), `2` (fill, then stroke), `3` (invisible), and the clip modes
 `4`-`7` are supported (a Type 3 glyph under a clip mode fails closed); and no additional stream filters were added for
 any of these phases. **Phase 3 limitations** (narrowed by Phase 7/13 and the `/Pattern` color-space phase, see below):
-there are no transparency groups, `/Mask` stencil-mask streams and `/Matte` are not consulted (a `/Mask` color-key array
-is — see *Image XObjects* below), and the Phase 3 operator subset is otherwise limited as documented below. These remain
-out of scope (along with `/ImageMask` stencil images, which are not rendered) and are silently skipped (any other
-undefined keyword) or explicitly rejected (unsupported color spaces/filters/fonts/encodings/render modes), per the
-operator/exception taxonomy documented below. Since then the following have been added: shading/tiling pattern fills
-(`/ShadingType 2`/`3`, `/PatternType 1`/`2` — see *`/Pattern` Color Space (Shading and Tiling Patterns)* below, reusing
-the `/FunctionType 0` sampled-function evaluator originally landed as Phase 1 groundwork, alongside new
-`/FunctionType 2`/`3` support); the `LZWDecode`/`ASCII85Decode`/ `ASCIIHexDecode`/`RunLengthDecode` filters (Phase 7);
-`CCITTFaxDecode` — Group 4 (T.6 MMR) only — (Phase 15, see below); and `JPXDecode` images and explicit `/SMask` soft
-masks (see *Image XObjects* below). As of Phase 13 (see below), `Do` on a `/Subtype /Form` XObject is no longer one of
-the rejected constructs: it decodes and executes the Form's content stream, subject to its own documented Phase 13
-limitations (no `/BBox` clipping, no `/Group` transparency-group handling, and a hard recursion-depth limit of 12).
+there are no transparency groups (ExtGState `/ca`, `/CA`, `/BM` and the line parameters are applied — see *ExtGState:
+Constant Opacity and Blend Modes* below — but `/SMask` soft masks in ExtGState and `/Group` are not), `/Mask`
+stencil-mask streams and `/Matte` are not consulted (a `/Mask` color-key array is — see *Image XObjects* below), and the
+Phase 3 operator subset is otherwise limited as documented below. These remain out of scope (along with `/ImageMask`
+stencil images, which are not rendered) and are silently skipped (any other undefined keyword) or explicitly rejected
+(unsupported color spaces/filters/fonts/encodings/render modes), per the operator/exception taxonomy documented below.
+Since then the following have been added: shading/tiling pattern fills (`/ShadingType 2`/`3`, `/PatternType 1`/`2` — see
+*`/Pattern` Color Space (Shading and Tiling Patterns)* below, reusing the `/FunctionType 0` sampled-function evaluator
+originally landed as Phase 1 groundwork, alongside new `/FunctionType 2`/`3` support); the `LZWDecode`/`ASCII85Decode`/
+`ASCIIHexDecode`/`RunLengthDecode` filters (Phase 7); `CCITTFaxDecode` — Group 4 (T.6 MMR) only — (Phase 15, see below);
+and `JPXDecode` images and explicit `/SMask` soft masks (see *Image XObjects* below). As of Phase 13 (see below), `Do`
+on a `/Subtype /Form` XObject is no longer one of the rejected constructs: it decodes and executes the Form's content
+stream, subject to its own documented Phase 13 limitations (no `/BBox` clipping, no `/Group` transparency-group
+handling, and a hard recursion-depth limit of 12).
 
 ### Purpose
 
@@ -478,7 +480,8 @@ its own distinguishable `Feature` token.
   (`PdfDocument.ContentStream.cs`)** — a single `switch` over every operator this phase
   implements (graphics-state, path-construction, path-painting, clipping-path, device-color,
   image-XObject, and the `sh` shading operator), silently doing nothing for any other keyword
-  (text, `gs` (ExtGState), inline images, and any other operator not yet implemented). `sh` is
+  (text, inline images, and any other operator not yet implemented; `gs` (ExtGState) is handled by
+  `OpSetExtGState` — see *ExtGState: Constant Opacity and Blend Modes* below). `sh` is
   dispatched to `OpPaintShading` (`PdfDocument.Patterns.Shading.cs`) — see *`/Pattern` Color Space
   (Shading and Tiling Patterns)* below for what it paints and how it reuses the shading-pattern
   resolution/clip-mask mechanisms already documented there.
@@ -1559,7 +1562,51 @@ its own distinguishable `Feature` token.
   bounded only by the shared, reused `MaxFormNestingDepth` guard (no dedicated correctness test of
   deep nested rendering itself, only that the guard still fires through this new call path).
 
-### Resource and Input Bounds
+### ExtGState: Constant Opacity and Blend Modes
+
+The `gs` operator (`OpSetExtGState`, `PdfDocument.ExtGState.cs`) looks its name operand up in the current
+`/Resources/ExtGState` dictionary and applies the entries it understands to the current graphics state, so they are
+saved and restored by `q`/`Q` like every other parameter (and inherited by Form XObjects and Type 3 glyph procedures
+through the existing graphics-state clone). `GraphicsState` gains `FillAlpha` (`/ca`), `StrokeAlpha` (`/CA`) and
+`BlendMode` (`/BM`); opacities clamp to `0`-`1`. `/BM` is a name or an array of names (the first recognized name is
+used); `Normal` and `Compatible` select Normal and an unknown name also selects Normal. The line parameters `/LW`,
+`/LC`, `/LJ`, `/ML` and `/D` are applied exactly as the `w`/`J`/`j`/`M`/`d` operators would (`/D` through
+`OpSetDashPattern`). The operator is deliberately lenient, unlike the strict path and color operators: a wrong operand
+count or type, a missing resource name, an unresolvable dictionary, or an entry of the wrong or out-of-range type is
+skipped without error and the other entries of the same dictionary still apply. `/SMask` soft masks, `/AIS`,
+overprint, transfer functions, `/Font` and transparency groups (`/Group` on a Form) are **not** implemented and are
+ignored — a documented limitation.
+
+Painting honors the state in `PaintBlended` (`PdfDocument.Blend.cs`), the single choke point every painted object goes
+through (path fills and strokes, glyph fills and strokes, `sh`, pattern fills, and image XObjects):
+
+- **Fast path** — with the Normal blend mode, a solid color is painted directly with the opacity folded into the
+  color's alpha (`SolidFillColor`/`SolidStrokeColor`), and an image has its alpha channel scaled in place
+  (`ScaleSurfaceAlpha`) before the usual compositing. No extra surface is involved, and full-opacity Normal painting is
+  byte-for-byte the previous behavior.
+- **Layer path** — for any other blend mode, and for a pattern or shading under a reduced opacity, the object is painted
+  at full opacity onto a transparent scratch layer (the same size as the render target; `_surface` is swapped for the
+  layer while the object paints, so clipping, antialiasing and every painting routine behave unchanged) and the layer is
+  then composited onto the target by `CompositeLayer`/`BlendPixel`. Only the object's device bounds (padded by two
+  pixels, limited to the surface and the clip bounds) are composited and cleared, so a small object costs a small
+  region, not a full page. Idle layers are pooled (at most four, one per distinct target size in use) and disposed when
+  the render ends, so a page full of blended objects allocates a layer once. A layer left half-painted by an exception
+  is disposed rather than pooled.
+- **Blend function** — `BlendPixel` implements ISO 32000-1 section 11.3.6 on straight-alpha pixels: the source color is
+  mixed with the blend result as `Cs' = (1 - ab)*Cs + ab*B(Cb, Cs)`, then composited source-over with the source alpha
+  `as = layer alpha * opacity`: `ar = ab + as - ab*as` and `Cr = (1 - as/ar)*Cb + (as/ar)*Cs'`. `B` is the separable
+  function per channel (Multiply, Screen, Overlay, Darken, Lighten, ColorDodge, ColorBurn, HardLight, SoftLight,
+  Difference, Exclusion) or the non-separable `Lum`/`ClipColor`/`SetLum`/`Sat`/`SetSat` construction (Hue, Saturation,
+  Color, Luminosity), with ColorDodge/ColorBurn following the ISO 32000-2 edge cases for a black/white backdrop.
+- **Fill and stroke** — `B`, `b` and text render modes 2 and 6 composite the fill and the stroke separately, each with
+  its own opacity, which is the PDF result outside a knockout group.
+- **Limits** — the scratch layer is a surface of the render target's own size, so it is bounded by the same
+  `Surface.MaxDimension` limit that already bounds the target and adds at most that many pixels once per distinct
+  target size in use (the page, and each tiling-pattern cell that itself blends); it is not charged against any other
+  budget, like the other temporary surfaces. Because a layer is composited per object, a page with very many blended
+  objects pays a per-object cost proportional to each object's bounds.
+- **Pattern tiles** — a tiling pattern's cell content starts from a fresh graphics state (full opacity, Normal), as
+  before; opacity set around the pattern fill applies to the whole painted region through the layer path.
 
 `PdfDocument` parses an externally-supplied, potentially adversarial PDF document, so several of
 its decoders and interpreter loops cap a resource (decoded-output size, stack depth, or expansion

@@ -159,6 +159,16 @@ opaque-black device pixel (and a pixel outside its footprint remains transparent
 Form XObject is genuinely executed end-to-end through the system's own public entry point - not
 merely that `Do` fails to throw.
 
+### Integration: Pdf Render ExtGState Opacity And Blend Mode Paints Expected Pixels
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateOpacityAndBlendMode_PaintsExpectedPixels`
+
+Exercises the `gs` operator end-to-end: calls the public `Render` API against a synthetic, in-memory fixture whose
+page content stream fills a red square under a `/ca 0.5` ExtGState inside `q`/`Q`, then fills a cyan square and a
+yellow square over it under a `/BM /Multiply` ExtGState. Asserts the red square reads about `(255, 128, 128)` over the
+opaque white page and the overlap reads green, confirming opacity and blend mode reach the painted pixels through the
+system's own public entry point.
+
 ### Integration: Pdf Render Embedded True Type Font Text Paints Glyph Strokes Not Counters
 
 **Test**: `CanvasNetPdf_SystemIntegration_PdfRender_EmbeddedTrueTypeFontText_PaintsGlyphStrokesNotCounters`

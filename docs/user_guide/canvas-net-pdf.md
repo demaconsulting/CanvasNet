@@ -29,10 +29,10 @@ symbols), in that priority order; `ZapfDingbats` uses `NotoSansSymbols2-Regular.
 Symbol/ZapfDingbats built-in encoding (PDF 32000-1 Appendix D) rather than treating them like any other Latin-text font.
 This is a documented, accepted fidelity limitation, not full glyph coverage: of Symbol's 163 distinct mapped codepoints,
 161 are covered (only U+2329/U+232A are not); of ZapfDingbats' 202 distinct mapped codepoints, 158 are covered (the
-circled-digit Dingbats and a handful of others are not). Zapf Dingbats glyph names (`a1`-`a206`, Adobe's
-published glyph list) are also resolved in an `/Encoding/Differences` array, for any font. Any other font whose
-`/FontDescriptor` marks it as a symbolic, non-Latin-text glyph set is never substituted this way, since a symbol/dingbat
-glyph set with no bundled substitute has no meaningful generic-family equivalent - it still fails closed with
+circled-digit Dingbats and a handful of others are not). Zapf Dingbats glyph names (`a1`-`a206`, Adobe's published glyph
+list) are also resolved in an `/Encoding/Differences` array, for any font. Any other font whose `/FontDescriptor` marks
+it as a symbolic, non-Latin-text glyph set is never substituted this way, since a symbol/dingbat glyph set with no
+bundled substitute has no meaningful generic-family equivalent - it still fails closed with
 `UnsupportedImageFeatureException`, exactly as a non-embedded font of any kind did before this fallback behavior
 existed. A character that neither the matched font nor the bundled Liberation Sans covers (for example `∝`, U+221D, via
 `/Differences /uni221D`) is then taken from the bundled Noto Sans, Noto Sans Math, or Noto Sans Symbols 2 of the core
@@ -64,10 +64,19 @@ evaluated through their tint-transform function (types 0 including multi-input, 
 hard resource limits) and converted via the alternate space; `/None` colorants paint nothing, and an alternate that is
 itself Pattern/Indexed/Separation/DeviceN fails closed. A multi-component `/DeviceN` image has a bounded per-image
 tint-evaluation budget; an image whose distinct pixels would exceed it fails closed (feature `pdf-image-tint-budget`).
-ICC profile data is never applied - only `/N`/`/Alternate` are used - and this is silent (no exception is thrown).
-**Documented scope boundaries**: `/MMType1` fonts, function-based shadings (`/ShadingType 1`), transparency groups, and
-Type 3 glyphs shown under a clip text-rendering mode (`Tr 4`-`7`; clip modes with outline-based fonts are supported) all
-fail closed with `UnsupportedImageFeatureException` rather than being silently skipped or mis-rendered.
+ICC profile data is never applied - only `/N`/`/Alternate` are used - and this is silent (no exception is thrown). The
+`gs` operator applies a named `/ExtGState` entry: the constant opacities `/ca` (fills, text, images, shadings and
+patterns) and `/CA` (strokes), clamped to 0-1 and saved and restored by `q`/`Q`; the blend mode `/BM` (a name, or an
+array of which the first recognized name is used) with all of `Normal`/`Compatible`, `Multiply`, `Screen`, `Overlay`,
+`Darken`, `Lighten`, `ColorDodge`, `ColorBurn`, `HardLight`, `SoftLight`, `Difference`, `Exclusion`, `Hue`,
+`Saturation`, `Color` and `Luminosity` (an unknown name means `Normal`); and the line parameters `/LW`, `/LC`, `/LJ`,
+`/ML` and `/D`. A malformed entry, or a name with no `/ExtGState` entry, is ignored without an error. **Transparency
+limitations**: `/SMask` soft masks in an ExtGState and transparency groups (a Form XObject's `/Group`, with its
+isolated/knockout attributes) are not implemented and are ignored, so each object is blended directly onto the page; the
+other ExtGState entries (`/AIS`, overprint, transfer functions, `/Font`) are ignored too. **Documented scope
+boundaries**: `/MMType1` fonts, function-based shadings (`/ShadingType 1`), transparency groups, and Type 3 glyphs shown
+under a clip text-rendering mode (`Tr 4`-`7`; clip modes with outline-based fonts are supported) all fail closed with
+`UnsupportedImageFeatureException` rather than being silently skipped or mis-rendered.
 
 ```csharp
 using var doc = PdfDocument.Open("file.pdf");

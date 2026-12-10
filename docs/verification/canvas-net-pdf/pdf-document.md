@@ -671,12 +671,12 @@ overload actually forwards its own `options` parameter through to
 **Tests**: `PdfDocument_ContentStream_UnknownOperator_IsSkippedWithoutThrowing`,
 `CanvasNetPdf_SystemIntegration_PdfRender_FilledRectangleAndStrokedLine_PaintsExpectedPixels`
 
-Renders a content stream containing an unrecognized operator (`gs`, ExtGState - still out of
-scope in Phase 3) immediately followed by a recognized stroke operator, asserting the stroke
-still painted its expected pixel (proving the unknown operator was silently skipped rather than
-aborting the whole stream). The end-to-end system-integration test independently proves the same
-dispatch loop against a real, hand-authored fixture containing both a filled rectangle and a
-stroked line, asserting specific opaque-black and transparent pixels at specific coordinates.
+Renders a content stream containing a `gs` operator that names an ExtGState resource the page does not declare (ignored
+leniently, see *CanvasNetPdf-PdfDocument-ExtGStateOpacity*) immediately followed by a recognized stroke operator,
+asserting the stroke still painted its expected pixel (proving the ignored operator did not abort the whole stream). The
+end-to-end system-integration test independently proves the same dispatch loop against a real, hand-authored fixture
+containing both a filled rectangle and a stroked line, asserting specific opaque-black and transparent pixels at
+specific coordinates.
 
 #### CanvasNetPdf-PdfDocument-ContentsResolution: Contents Array Concatenates With a Space Separator
 
@@ -2667,6 +2667,68 @@ through this new call path). The system-integration test additionally proves the
 tiling-pattern fill end-to-end through the public `Render` API using a fully synthetic, in-memory
 PDF (no binary fixture), asserting both tile colors appear at multiple expected-offset device
 pixel positions.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateOpacity: gs Applies Constant Fill/Stroke Opacity and Ignores Malformed Entries
+
+**Tests**: `PdfDocument_Render_FillAlpha_MixesPaintIntoBackdrop`,
+`PdfDocument_Render_StrokeAlpha_AppliesOnlyToStrokes`,
+`PdfDocument_Render_FillAndStroke_UseTheirOwnOpacities`,
+`PdfDocument_Render_AlphaSetInsideQ_IsRestoredByQ`,
+`PdfDocument_Render_AlphaOutOfRange_IsClamped`,
+`PdfDocument_Render_FillAlpha_AppliesToImages`,
+`PdfDocument_Render_FillAlpha_AppliesToShadings`,
+`PdfDocument_Render_MalformedExtGState_IsIgnored`,
+`PdfDocument_Render_NoExtGStateResource_IgnoresGs`,
+`PdfDocument_Render_MixedValidAndInvalidEntries_AppliesValidOnes`,
+`CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateOpacityAndBlendMode_PaintsExpectedPixels`
+
+`PdfDocumentTransparencyTests.cs` builds minimal single-page PDFs with an `/ExtGState` resource and renders them
+over an opaque white background, asserting device pixels (tolerance of at most 2 levels). Red filled at `/ca 0.5`
+reads `(255,128,128)`; a blue stroke at `/CA 0.5` (with `/ca 0` proving the fill opacity does not apply to it) reads
+`(128,128,255)`; a `B` paint keeps its half-opacity fill and its opaque stroke apart; an opacity set inside `q` is gone
+after `Q` (the later fill is exactly opaque); `/ca 2` paints opaque and `/ca -1` paints nothing; an image XObject and a
+`sh` shading inside a clip are drawn at half opacity and not outside their footprint. Malformed input — entries of the
+wrong type, a name that is not declared, no `/ExtGState` resource at all, a `gs` with no operand, a number operand or
+two operands, and an `/ExtGState` entry that is not a dictionary — each leaves the next fill fully opaque, and a bad
+`/CA` does not stop a valid `/ca` of the same dictionary from applying. The system-integration test proves the half
+opacity and a Multiply blend end-to-end through the public `Render` API with a fully synthetic PDF. No timing is
+asserted.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateBlendModes: /BM Composites With the ISO 32000-1 Blend Functions
+
+**Tests**: `PdfDocument_Render_BlendMultiply_YellowOverCyan_IsGreen`,
+`PdfDocument_Render_SeparableBlendMode_MatchesFormula`,
+`PdfDocument_Render_NonSeparableBlendMode_MatchesFormula`,
+`PdfDocument_Render_HueAndSaturationModes_KeepBackdropLuminosity`,
+`PdfDocument_Render_BlendWithAlpha_MixesBlendResultIntoBackdrop`,
+`PdfDocument_Render_BlendModeArray_UsesFirstRecognizedName`,
+`PdfDocument_Render_UnknownBlendMode_SelectsNormal`,
+`PdfDocument_Render_BlendMode_RespectsClip`,
+`PdfDocument_Render_SuccessiveBlendedFills_AreIndependent`,
+`PdfDocument_Render_BlendMode_AppliesToStrokes`
+
+Expected colors are derived by hand from the section 11.3.5 formulas, never from another viewer. Yellow multiplied onto
+cyan reads exactly green `(0,255,0)` and the page outside the square keeps the cyan. A theory paints the source
+`(0.4, 0.6, 0.5)` onto the backdrop `(0.8, 0.2, 0.5)` in each of `Normal`, `Compatible`, `Multiply`, `Screen`,
+`Overlay`, `Darken`, `Lighten`, `Difference` and `Exclusion` and compares each channel to the formula's value (within 3
+levels). `Luminosity` (red backdrop, gray source) and `Color` (gray backdrop, red source) both give `(1.2, 0.2, 0.2)`
+before clipping and `(255, 73, 73)` after `ClipColor`, proving the clip step; `Hue` and `Saturation` are checked to keep
+the backdrop's luminosity. Multiply at `/ca 0.5` reads halfway between the backdrop and the product. A
+`/BM [/Bogus /Multiply /Screen]` array multiplies, while an unknown name (alone or an array of unknown names) resets an
+earlier Multiply to Normal. A blend inside a clip leaves the area outside the clip untouched, and four successive
+blended fills (reusing the pooled scratch layer, the last one overlapping the first) each leave exactly their own result
+and no residue from an earlier one. A Multiply stroke blends like a fill.
+
+#### CanvasNetPdf-PdfDocument-ExtGStateLineParameters: gs Applies /LW, /LC, /LJ, /ML and /D
+
+**Tests**: `PdfDocument_Render_LineWidthEntry_SetsStrokeWidth`,
+`PdfDocument_Render_DashEntry_SetsDashPattern`,
+`PdfDocument_Render_CapJoinAndMiterEntries_Apply`,
+`PdfDocument_Render_MalformedExtGState_IsIgnored`
+
+A line stroked after `/LW 20` covers pixels 8 rows from its centerline and not 20; `/D [[20 20] 0]` leaves the first
+dash painted and the first gap white; `/LC 2` extends a 20-wide line past its end point; and out-of-range or wrongly
+typed `/LW`, `/LC`, `/LJ`, `/ML` and `/D` entries leave the next fill unaffected.
 
 ## Acceptance Criteria
 

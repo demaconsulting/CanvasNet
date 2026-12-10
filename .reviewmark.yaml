@@ -1381,6 +1381,8 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Patterns.Shading.cs"  # pattern phase (shading patterns)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Patterns.Shading.Mesh.cs"  # mesh shadings (types 4-7)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Patterns.Tiling.cs"   # pattern phase (tiling patterns)
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ExtGState.cs"     # ExtGState (gs) opacity/blend/line parameters
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Blend.cs"          # blend modes and layer compositing
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.FontFallback.cs"  # phase 6 unit source (font fallback)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Text.cs"          # phase 4 unit source (text rendering)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfPageInfo.cs"              # phase 1 unit source (supporting record struct)
@@ -1391,6 +1393,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentMeshShadingTests.cs"  # mesh shading unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentColorSpaceTests.cs"  # calibrated color tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentTintTests.cs"  # Separation/DeviceN/Type 4 tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentTransparencyTests.cs"  # ExtGState opacity/blend tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentShadingFidelityTests.cs"  # shading fidelity tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentJpxTests.cs"  # JPXDecode/SMask unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentThinRuleInkTests.cs"  # thin-rule ink unit tests

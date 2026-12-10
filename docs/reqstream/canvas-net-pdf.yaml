@@ -383,6 +383,23 @@ sections:
           - CanvasNetPdf_SystemIntegration_MeshShadingWithNonlinearFunction_AppliesFunctionToInterpolatedParameter
           - CanvasNetPdf_SystemIntegration_ColoredTilingPatternFill_PaintsRepeatingTileColors
 
+      - id: CanvasNetPdf-Transparency
+        title: >-
+          The library shall honor the ExtGState constant opacities (/ca, /CA), blend modes (/BM)
+          and line parameters selected by the gs operator when rendering a page, leaving soft
+          masks (/SMask) and transparency groups out of scope.
+        tags: [system]
+        justification: |
+          Real-world PDFs use translucent fills and blend modes for shadows, highlights and
+          watermarks; without them such content renders as opaque boxes that hide the page
+          beneath.
+        children:
+          - CanvasNetPdf-PdfDocument-ExtGStateOpacity
+          - CanvasNetPdf-PdfDocument-ExtGStateBlendModes
+          - CanvasNetPdf-PdfDocument-ExtGStateLineParameters
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateOpacityAndBlendMode_PaintsExpectedPixels
+
       - id: CanvasNetPdf-ImageSource
         title: >-
           The library shall provide an image source for .pdf files, for the image resolver of the core package,

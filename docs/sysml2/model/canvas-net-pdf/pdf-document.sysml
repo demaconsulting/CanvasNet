@@ -37,6 +37,8 @@ package CanvasNetPdf_PdfDocument {
                 "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Patterns.Shading.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Patterns.Shading.Mesh.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Patterns.Tiling.cs",
+                "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ExtGState.cs",
+                "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Blend.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfPageInfo.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfRenderOptions.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/NamespaceDoc.cs"
@@ -46,6 +48,7 @@ package CanvasNetPdf_PdfDocument {
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentTests.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentColorSpaceTests.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentTintTests.cs",
+                "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentTransparencyTests.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentShadingFidelityTests.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfSystemIntegrationTests.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfFixtureTests.cs",

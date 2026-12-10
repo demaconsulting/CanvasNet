@@ -91,6 +91,26 @@ public sealed partial class PdfDocument
         internal Rgba32 StrokeColor { get; set; } = new(0, 0, 0, 255);
 
         /// <summary>
+        ///     Gets or sets the constant fill opacity (the ExtGState <c>/ca</c> entry, set by
+        ///     <c>gs</c>), in the range <c>0</c> to <c>1</c>. Applies to every non-stroking paint:
+        ///     path fills, text fills, images, shadings, and patterns. The PDF default is <c>1</c>.
+        /// </summary>
+        internal float FillAlpha { get; set; } = 1f;
+
+        /// <summary>
+        ///     Gets or sets the constant stroke opacity (the ExtGState <c>/CA</c> entry, set by
+        ///     <c>gs</c>), in the range <c>0</c> to <c>1</c>. Applies to every stroking paint:
+        ///     path strokes and text strokes. The PDF default is <c>1</c>.
+        /// </summary>
+        internal float StrokeAlpha { get; set; } = 1f;
+
+        /// <summary>
+        ///     Gets or sets the current blend mode (the ExtGState <c>/BM</c> entry, set by
+        ///     <c>gs</c>). The PDF default is <see cref="PdfBlendMode.Normal"/>.
+        /// </summary>
+        internal PdfBlendMode BlendMode { get; set; } = PdfBlendMode.Normal;
+
+        /// <summary>
         ///     Gets or sets the current fill color space, used to determine how many numeric
         ///     operands <c>sc</c>/<c>scn</c> requires. The PDF specification's default is
         ///     <c>DeviceGray</c>.
@@ -205,6 +225,9 @@ public sealed partial class PdfDocument
             DashPhase = DashPhase,
             FillColor = FillColor,
             StrokeColor = StrokeColor,
+            FillAlpha = FillAlpha,
+            StrokeAlpha = StrokeAlpha,
+            BlendMode = BlendMode,
             FillColorSpace = FillColorSpace,
             StrokeColorSpace = StrokeColorSpace,
             FillPattern = FillPattern,

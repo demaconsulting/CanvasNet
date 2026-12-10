@@ -357,6 +357,31 @@ public class PdfSystemIntegrationTests
     }
 
     /// <summary>
+    ///     Proves <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/> honors an <c>ExtGState</c>
+    ///     (<c>gs</c>) end-to-end: a synthetic single-page PDF fills a red square at half constant
+    ///     opacity over the opaque white page background and a second square in the Multiply blend
+    ///     mode over a cyan one, proving the opacity and blend mode reach the painted pixels.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateOpacityAndBlendMode_PaintsExpectedPixels()
+    {
+        // Arrange: left half-opacity red square; right Multiply yellow over cyan (green).
+        var bytes = BuildSyntheticPatternPdf(
+            "q /Half gs 1 0 0 rg 5 5 30 30 re f Q 0 1 1 rg 55 55 40 40 re f /Mul gs 1 1 0 rg 60 60 30 30 re f",
+            "/ExtGState << /Half << /ca 0.5 >> /Mul << /BM /Multiply >> >>",
+            []);
+
+        // Act
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+        using var surface = document.Render(0, 100, 100);
+
+        // Assert: red at half opacity over white; multiply of yellow and cyan.
+        AssertNear(new Canvas.Rgba32(255, 128, 128, 255), surface[20, 80]);
+        AssertNear(new Canvas.Rgba32(0, 255, 0, 255), surface[75, 25]);
+    }
+
+    /// <summary>
     ///     Proves <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/> decodes an <c>LZWDecode</c>-compressed page
     ///     content stream end-to-end (Phase 7): a hand-authored fixture whose <c>/Contents</c>
     ///     stream is the PDF-variant-LZW-compressed bytes of <c>"1 0 0 rg 10 10 80 80 re f"</c>

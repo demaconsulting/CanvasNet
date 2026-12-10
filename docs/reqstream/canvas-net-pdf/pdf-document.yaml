@@ -2379,3 +2379,72 @@ sections:
               - PdfImageSource_Render_PageBeyondTheLast_IsRefusedWithPageOutOfRange
               - PdfImageSource_Render_InvalidPageValue_IsRefusedWithInvalidFragmentBeforeReading
               - PdfImageSource_FragmentParameters_DeclaresPage
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateOpacity
+            title: >-
+              The PdfDocument class shall apply the ExtGState constant opacities selected by the gs
+              operator - /ca to every non-stroking paint (path fills, text fills, images, sh
+              shadings and pattern fills) and /CA to every stroking paint (path and text strokes) -
+              clamping each value to 0 through 1, saving and restoring them with q/Q, and ignoring
+              an entry of the wrong type, a name with no /Resources/ExtGState entry, and a gs
+              operator without exactly one name operand, while still applying the valid entries of
+              the same dictionary.
+            justification: |
+              Constant opacity is how most producers draw translucent highlights, shadows and
+              watermarks; ignoring it paints them fully opaque and hides the content beneath.
+              Treating a malformed ExtGState as absent keeps a damaged presentation hint from
+              failing a render that is otherwise readable.
+            tests:
+              - PdfDocument_Render_FillAlpha_MixesPaintIntoBackdrop
+              - PdfDocument_Render_StrokeAlpha_AppliesOnlyToStrokes
+              - PdfDocument_Render_FillAndStroke_UseTheirOwnOpacities
+              - PdfDocument_Render_AlphaSetInsideQ_IsRestoredByQ
+              - PdfDocument_Render_AlphaOutOfRange_IsClamped
+              - PdfDocument_Render_FillAlpha_AppliesToImages
+              - PdfDocument_Render_FillAlpha_AppliesToShadings
+              - PdfDocument_Render_MalformedExtGState_IsIgnored
+              - PdfDocument_Render_NoExtGStateResource_IgnoresGs
+              - PdfDocument_Render_MixedValidAndInvalidEntries_AppliesValidOnes
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateBlendModes
+            title: >-
+              The PdfDocument class shall composite every object painted under an ExtGState /BM
+              blend mode - Normal, Compatible, the separable modes Multiply, Screen, Overlay,
+              Darken, Lighten, ColorDodge, ColorBurn, HardLight, SoftLight, Difference and
+              Exclusion, and the non-separable modes Hue, Saturation, Color and Luminosity - with
+              the ISO 32000-1 section 11.3.5 blend functions, mixing the blend result with the
+              source color in proportion to the backdrop alpha and then compositing source-over
+              with the source alpha times the constant opacity, within the current clipping path;
+              a /BM array shall select its first recognized name and an unknown name shall select
+              Normal.
+            justification: |
+              Multiply and the other blend modes are how producers draw shadows, overprint
+              simulation and highlights that must darken or tint the content beneath rather than
+              cover it; compositing them with the specified formulas keeps those pages
+              recognizable instead of painting opaque boxes.
+            tests:
+              - PdfDocument_Render_BlendMultiply_YellowOverCyan_IsGreen
+              - PdfDocument_Render_SeparableBlendMode_MatchesFormula
+              - PdfDocument_Render_NonSeparableBlendMode_MatchesFormula
+              - PdfDocument_Render_HueAndSaturationModes_KeepBackdropLuminosity
+              - PdfDocument_Render_BlendWithAlpha_MixesBlendResultIntoBackdrop
+              - PdfDocument_Render_BlendModeArray_UsesFirstRecognizedName
+              - PdfDocument_Render_UnknownBlendMode_SelectsNormal
+              - PdfDocument_Render_BlendMode_RespectsClip
+              - PdfDocument_Render_SuccessiveBlendedFills_AreIndependent
+              - PdfDocument_Render_BlendMode_AppliesToStrokes
+
+          - id: CanvasNetPdf-PdfDocument-ExtGStateLineParameters
+            title: >-
+              The PdfDocument class shall apply the ExtGState line parameters /LW, /LC, /LJ, /ML
+              and /D selected by the gs operator exactly as the w, J, j, M and d operators would,
+              ignoring an entry that is out of range or of the wrong type.
+            justification: |
+              Producers often set line width, caps, joins and dashes through an ExtGState
+              dictionary instead of the operators; honoring them keeps stroked artwork the
+              intended weight and pattern.
+            tests:
+              - PdfDocument_Render_LineWidthEntry_SetsStrokeWidth
+              - PdfDocument_Render_DashEntry_SetsDashPattern
+              - PdfDocument_Render_CapJoinAndMiterEntries_Apply
+              - PdfDocument_Render_MalformedExtGState_IsIgnored

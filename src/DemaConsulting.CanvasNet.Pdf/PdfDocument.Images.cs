@@ -63,7 +63,7 @@ public sealed partial class PdfDocument
                 // disposes it), so it is released as soon as this draw completes or fails
                 using (var image = DecodeImageXObject(xObject))
                 {
-                    CompositeImageOntoSurface(image, _gs.CurrentTransform);
+                    PaintImageWithState(image);
                 }
 
                 break;
