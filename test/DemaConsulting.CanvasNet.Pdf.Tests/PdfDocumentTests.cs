@@ -6294,6 +6294,35 @@ public class PdfDocumentTests
         Assert.Contains("exceeds the maximum supported size", exception.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    ///     Proves that a <c>/DecodeParms</c> declaring huge <c>/Colors</c> and <c>/Columns</c> whose
+    ///     bits-per-pixel x columns product overflows even <c>int64</c> arithmetic (and would wrap to a
+    ///     negative value that slips under the row-size cap) is rejected with
+    ///     <see cref="InvalidDataException"/> exactly like any other oversized predictor row.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_FlateDecodePngPredictor_HugeColorsAndColumns_ThrowsInvalidDataException()
+    {
+        // Arrange: 2147483647 * 16 bits * 2147483647 columns is about 2^66 bits, which wraps to a
+        // negative number of bits in 64-bit arithmetic
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8 "
+            + "/Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 2147483647 /BitsPerComponent 16 "
+            + "/Columns 2147483647 >>",
+            ZlibCompress([10, 190, 10, 190]));
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act & Assert
+        var exception = Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        Assert.Contains("exceeds the maximum supported size", exception.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>Proves that an image XObject declaring an unsupported filter throws <see cref="UnsupportedImageFeatureException"/>.</summary>
     [Fact]
     public void PdfDocument_Images_UnsupportedFilter_ThrowsUnsupportedImageFeatureException()
@@ -8171,6 +8200,25 @@ public class PdfDocumentTests
         // Assert
         AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 25]);
         AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[75, 75]);
+    }
+
+    /// <summary>
+    ///     Proves that a <c>/Mask</c> array with a fractional entry is treated as malformed and ignored:
+    ///     <c>[0.9 1.1]</c> must not be truncated into <c>[0 1]</c> and mask pixels the key never named.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_ColorKeyMask_FractionalEntry_RendersUnmasked()
+    {
+        // Arrange: a gray image whose samples (0 and 1) would both be masked by a truncated [0 1] range
+        byte[] samples = [0, 1, 0, 1];
+
+        // Act
+        using var surface = RenderImageOverBlueBackground(
+            "/ColorSpace /DeviceGray /BitsPerComponent 8 /Mask [0.9 1.1]", samples);
+
+        // Assert: nothing is masked, so the black samples stay opaque over the blue background
+        AssertNear(new Canvas.Rgba32(0, 0, 0, 255), surface[25, 25]);
+        AssertNear(new Canvas.Rgba32(1, 1, 1, 255), surface[75, 25]);
     }
 
     /// <summary>

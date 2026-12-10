@@ -454,7 +454,8 @@ public sealed partial class PdfDocument
     /// <returns>
     ///     The ranges, or <see langword="null"/> when <c>/Mask</c> is absent, is not an array (a
     ///     stencil-mask stream is not supported), has a length other than
-    ///     <c>2 x components</c>, or contains a non-number: a malformed color key is ignored
+    ///     <c>2 x components</c>, or contains a non-number, a non-finite number, or a non-integral
+    ///     number (sample values are integers): a malformed color key is ignored
     ///     (the image renders unmasked) rather than rejected.
     /// </returns>
     private int[]? ResolveColorKeyMask(PdfObject stream, int componentCount)
@@ -476,6 +477,13 @@ public sealed partial class PdfDocument
         {
             var item = Resolve(mask.Items[i]);
             if (item.Kind != PdfKind.Number)
+            {
+                return null;
+            }
+
+            // A color key is a list of integer sample values: a fractional or non-finite entry makes the
+            // whole array malformed rather than being silently truncated into a different range.
+            if (!double.IsFinite(item.Number) || !double.IsInteger(item.Number))
             {
                 return null;
             }

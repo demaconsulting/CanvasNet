@@ -738,105 +738,83 @@ its own distinguishable `Feature` token.
   unrecognized `/Predictor` value, or malformed bytes for any of the five supported filters
   (missing EOD marker, invalid/out-of-range code or character, truncated run, or an out-of-range
   ASCII85 group value) throws `InvalidDataException`.
-- **Image XObjects (`PdfDocument.Images.cs`, added in Phase 3; extended in Phase 15)** —
-  `OpDrawXObject` (`Do`)
-  resolves a named XObject from the current page's `/Resources/XObject` dictionary; a
-  `/Subtype /Form` XObject is dispatched to `OpDrawFormXObject` (see below, added in Phase 13); a
-  `/Subtype /Image` XObject is decoded (`DecodeImageXObject`) and composited onto `_surface`
-  through `_gs.CurrentTransform` (`CompositeImageOntoSurface`). `DecodeImageXObject` detects a
-  bare `/Filter /DCTDecode` image and decodes its raw bytes directly via
-  `Codecs.JpegCodec.Load(Stream)` (bypassing the general Flate+predictor pipeline entirely,
-  trusting `JpegCodec`'s own decoded width/height over the PDF `/Width`/`/Height` as a documented
-  leniency); a bare `/Filter /CCITTFaxDecode` image is likewise detected and dispatched to
-  `DecodeCcittFaxImageXObject` (new in Phase 15), which resolves `/K`/`/Columns`/`/Rows`/
-  `/BlackIs1`/`/EncodedByteAlign`/`/EndOfLine` from the (possibly absent) sole `/DecodeParms`
-  entry, decodes via `PdfDocument.CcittFax.cs`'s `DecodeCcittFax` (see below), and — mirroring
-  `DCTDecode`'s own leniency — trusts `/Columns`/the resolved `/Rows` (not `/Width`/`/Height`) as
-  the authoritative surface dimensions; `CCITTFaxDecode` combined with any other filter throws
-  `InvalidDataException`, mirroring the equivalent `DCTDecode` check; any other supported case
-  decodes via `GetStreamDecodedBytes` and interprets the raw
-  samples per `/ColorSpace` (device spaces, `/ICCBased`, and `/Indexed` — see above, reusing
-  `ColorFromComponents`; an `/Indexed` sample is passed through `SamplesToColor` as a raw,
-  un-normalized palette index rather than divided by `255.0` like every other color space) and
-  `/BitsPerComponent` (`1`, `2`, `4`, `8` or `16` — `UnpackSamples` normalizes every depth to one
-  byte per component: rows are padded to whole bytes, non-`/Indexed` samples are scaled to 0-255,
-  16-bit samples keep their high byte, `/Indexed` samples stay raw palette indices and may not be
-  16-bit; a short sample buffer throws `InvalidDataException`; any other depth throws
-  `Codecs.UnsupportedImageFeatureException`). A bare `/Filter /JPXDecode` image is detected and
-  dispatched to `DecodeJpxImageXObject`, which decodes the stream via
-  `Codecs.Jpeg2000Codec.Decode(byte[], Jpeg2000DecoderLimits)` with explicit limits of
-  `Surface.MaxDimension` in each dimension, checked by the codec while it parses the headers and so
-  before any plane is allocated (trusting the decoder's dimensions over `/Width`/`/Height`, like
-  `DCTDecode`; every `Jpeg2000Codec` failure, including a limit violation, surfaces as the
-  existing `InvalidDataException`/`UnsupportedImageFeatureException` conventions);
-  `JPXDecode` combined with any other filter
-  throws `InvalidDataException`. When `/ColorSpace` is absent the JP2's own color space is used
-  (gray, sRGB, CMYK, or by channel count; five or more channels need an explicit `/ColorSpace`
-  and otherwise throw `UnsupportedImageFeatureException`); when present, `/ColorSpace`
-  (`DeviceGray`/`DeviceRGB`/`DeviceCMYK`, `/Indexed`, `/ICCBased` by component count; `/Pattern`
-  throws `InvalidDataException`) overrides it
-  and its component count must equal the decoded color channel count
-  (`InvalidDataException` otherwise); an `/Indexed` override uses the decoded 8-bit samples as
-  indices (non-8-bit source samples and JP2 data with its own palette throw
-  `UnsupportedImageFeatureException`). An optional `/Decode` array is applied for **every**
-  encoding (raw, `CCITTFaxDecode`, `JPXDecode`, and `/SMask` images) by the shared
-  `ResolveDecodeArray` (validation; an identity array resolves to none) and `ApplyDecodeArray`
-  (per-component linear remap of the samples before the color-space conversion; for `/Indexed`
-  the range is in palette-index units over `0..2^bits-1`); a
-  wrong-length or non-numeric array throws `InvalidDataException`. A `DCTDecode` image is decoded
-  by `JpegCodec` to exactly its 1 (gray) or 3 (RGB) component samples, so `ApplyDecodeToSurface`
-  applies the same `ApplyDecodeArray` remap to them exactly; 4-component (CMYK/YCCK) JPEGs are
-  rejected outright by `JpegCodec` (`InvalidDataException`), so a `/Decode` is never silently ignored.
-  `/SMaskInData` selects how the codestream's opacity channel is used: `0` ignores it, `1` applies
-  it as straight alpha, `2` un-premultiplies the component samples (`UnpremultiplySamples`,
-  before `/Decode` and before the color-space conversion, since e.g. CMYK to RGB is not linear in
-  the premultiplied values; an `/Indexed` space throws `UnsupportedImageFeatureException`,
-  `pdf-jpx-smaskindata-indexed`) and then applies it; other values throw
-  `InvalidDataException`. An explicit `/SMask` image (any filter, including `JPXDecode`; decoded
-  through the same `DecodeImageSamples` path without nested masks, and required to be a
-  single-component non-`/Indexed` image, else `InvalidDataException`) is resized smoothly (bilinear)
-  to the base image and its luminance multiplies the base alpha in place on the base surface
-  (`ApplySoftMask`), taking
-  precedence over `/SMaskInData`. A `/Mask` **color-key array** (ISO 32000-1 §8.9.6.4) on an image
-  decoded through the general raw-sample path (every image except one decoded by `DCTDecode`,
-  `JPXDecode` or `CCITTFaxDecode`) is resolved by
-  `ResolveColorKeyMask` into `2 x components` inclusive integer `[min, max]` pairs and applied by
-  `ApplyColorKeyMask` after the color conversion: it reads the original bit-packed samples
-  (before `/Decode` and before the 8-bit scaling `UnpackSamples` performs, so the ranges are in the
-  image's own `/BitsPerComponent` units, and the raw palette index for `/Indexed`) and sets the alpha
-  of every pixel whose components all fall within their ranges to `0`. An explicit `/SMask` takes
-  precedence (the color key is then not consulted), and a `/Mask` array of the wrong length or with a
-  non-number is ignored (the image renders unmasked); a `/Mask` stencil-mask *stream* and `/Matte`
-  are not consulted. An image decoded by `DCTDecode`, `JPXDecode` or `CCITTFaxDecode` returns from
-  `TryDecodeSpecialFilterImage` before the color-key step, so its `/Mask` color key is not applied
-  and it renders unmasked: those decoders return color-converted pixels, not the raw component
-  samples the key ranges address (and a lossy JPEG would not reproduce the key values anyway). Inline images (`BI`) are
-  not supported at all, which satisfies the PDF rule that `JPXDecode` is not permitted inline.
-  `CompositeImageOntoSurface` inverts the CTM (a non-invertible/degenerate CTM silently paints
-  nothing), computes the device-space bounding box of the transformed unit square, and when the
-  placement is axis-aligned (including flips) the internal `Canvas.SurfaceResampler.TryResampleToDevice`
-  resamples the image once per draw to exactly the device window it covers (the shared separable,
-  premultiplied-alpha engine: `Area` when shrinking, `Bicubic` when enlarging, kernel support scaled
-  by the reduction ratio, window clipped to the page so memory is bounded) and the window is composited
-  1:1, with the clip coverage applied (for a rectangle or rectangle-union clip as the geometric
-  coverage of image-and-clip divided by coverage of the image, so an image edge coincident with a
-  clip edge is not attenuated twice; a dense clip keeps the per-pixel product) (image sample row `0`
-  is the *top* of the unit square per the PDF specification's image-space convention, the opposite
-  of user-space's y-up convention). A rotated or
-  skewed placement falls back to inverse-mapped bilinear sampling of an area-prefiltered source
-  (`Prefilter` + `SampleBilinear`). Thin features such as one-pixel rules are therefore attenuated
-  rather than dropped, and enlarged images are interpolated rather than shown as blocks.
-  `/Interpolate` is not consulted.
-  Each sampled source pixel is alpha-blended "over" the
-  existing destination pixel via the public `Canvas.Rgba32.CompositeOver(Rgba32, Rgba32)`
-  helper (standard Porter-Duff "over" alpha compositing — straight/unassociated alpha in and out,
-  `outA = fgA + bgA * (1 - fgA)`, each color channel `outC = (fgC * fgA + bgC * bgA * (1 - fgA)) /
-  outA` when `outA != 0` else `0`, round-half-away-from-zero, clamped to `[0, 255]`) rather than
-  overwritten outright — a documented fix (an image XObject is opaque unless it carries an `/SMask`
-  or a JPX `/SMaskInData` alpha channel, so this matters for those images and for this same
-  helper's shared reuse by
-  `DemaConsulting.CanvasNet.Pptx`'s own `PaintPicture`, which does sample genuinely non-opaque
-  source pixels today — see that package's own design documentation).
+- **Image XObjects (`PdfDocument.Images.cs`, added in Phase 3; extended in Phase 15)** — `OpDrawXObject` (`Do`) resolves
+  a named XObject from the current page's `/Resources/XObject` dictionary; a `/Subtype /Form` XObject is dispatched to
+  `OpDrawFormXObject` (see below, added in Phase 13); a `/Subtype /Image` XObject is decoded (`DecodeImageXObject`) and
+  composited onto `_surface` through `_gs.CurrentTransform` (`CompositeImageOntoSurface`). `DecodeImageXObject` detects
+  a bare `/Filter /DCTDecode` image and decodes its raw bytes directly via `Codecs.JpegCodec.Load(Stream)` (bypassing
+  the general Flate+predictor pipeline entirely, trusting `JpegCodec`'s own decoded width/height over the PDF
+  `/Width`/`/Height` as a documented leniency); a bare `/Filter /CCITTFaxDecode` image is likewise detected and
+  dispatched to `DecodeCcittFaxImageXObject` (new in Phase 15), which resolves `/K`/`/Columns`/`/Rows`/
+  `/BlackIs1`/`/EncodedByteAlign`/`/EndOfLine` from the (possibly absent) sole `/DecodeParms` entry, decodes via
+  `PdfDocument.CcittFax.cs`'s `DecodeCcittFax` (see below), and — mirroring `DCTDecode`'s own leniency — trusts
+  `/Columns`/the resolved `/Rows` (not `/Width`/`/Height`) as the authoritative surface dimensions; `CCITTFaxDecode`
+  combined with any other filter throws `InvalidDataException`, mirroring the equivalent `DCTDecode` check; any other
+  supported case decodes via `GetStreamDecodedBytes` and interprets the raw samples per `/ColorSpace` (device spaces,
+  `/ICCBased`, and `/Indexed` — see above, reusing `ColorFromComponents`; an `/Indexed` sample is passed through
+  `SamplesToColor` as a raw, un-normalized palette index rather than divided by `255.0` like every other color space)
+  and `/BitsPerComponent` (`1`, `2`, `4`, `8` or `16` — `UnpackSamples` normalizes every depth to one byte per
+  component: rows are padded to whole bytes, non-`/Indexed` samples are scaled to 0-255, 16-bit samples keep their high
+  byte, `/Indexed` samples stay raw palette indices and may not be 16-bit; a short sample buffer throws
+  `InvalidDataException`; any other depth throws `Codecs.UnsupportedImageFeatureException`). A bare `/Filter /JPXDecode`
+  image is detected and dispatched to `DecodeJpxImageXObject`, which decodes the stream via
+  `Codecs.Jpeg2000Codec.Decode(byte[], Jpeg2000DecoderLimits)` with explicit limits of `Surface.MaxDimension` in each
+  dimension, checked by the codec while it parses the headers and so before any plane is allocated (trusting the
+  decoder's dimensions over `/Width`/`/Height`, like `DCTDecode`; every `Jpeg2000Codec` failure, including a limit
+  violation, surfaces as the existing `InvalidDataException`/`UnsupportedImageFeatureException` conventions);
+  `JPXDecode` combined with any other filter throws `InvalidDataException`. When `/ColorSpace` is absent the JP2's own
+  color space is used (gray, sRGB, CMYK, or by channel count; five or more channels need an explicit `/ColorSpace` and
+  otherwise throw `UnsupportedImageFeatureException`); when present, `/ColorSpace`
+  (`DeviceGray`/`DeviceRGB`/`DeviceCMYK`, `/Indexed`, `/ICCBased` by component count; `/Pattern` throws
+  `InvalidDataException`) overrides it and its component count must equal the decoded color channel count
+  (`InvalidDataException` otherwise); an `/Indexed` override uses the decoded 8-bit samples as indices (non-8-bit source
+  samples and JP2 data with its own palette throw `UnsupportedImageFeatureException`). An optional `/Decode` array is
+  applied for **every** encoding (raw, `CCITTFaxDecode`, `JPXDecode`, and `/SMask` images) by the shared
+  `ResolveDecodeArray` (validation; an identity array resolves to none) and `ApplyDecodeArray` (per-component linear
+  remap of the samples before the color-space conversion; for `/Indexed` the range is in palette-index units over
+  `0..2^bits-1`); a wrong-length or non-numeric array throws `InvalidDataException`. A `DCTDecode` image is decoded by
+  `JpegCodec` to exactly its 1 (gray) or 3 (RGB) component samples, so `ApplyDecodeToSurface` applies the same
+  `ApplyDecodeArray` remap to them exactly; 4-component (CMYK/YCCK) JPEGs are rejected outright by `JpegCodec`
+  (`InvalidDataException`), so a `/Decode` is never silently ignored. `/SMaskInData` selects how the codestream's
+  opacity channel is used: `0` ignores it, `1` applies it as straight alpha, `2` un-premultiplies the component samples
+  (`UnpremultiplySamples`, before `/Decode` and before the color-space conversion, since e.g. CMYK to RGB is not linear
+  in the premultiplied values; an `/Indexed` space throws `UnsupportedImageFeatureException`,
+  `pdf-jpx-smaskindata-indexed`) and then applies it; other values throw `InvalidDataException`. An explicit `/SMask`
+  image (any filter, including `JPXDecode`; decoded through the same `DecodeImageSamples` path without nested masks, and
+  required to be a single-component non-`/Indexed` image, else `InvalidDataException`) is resized smoothly (bilinear) to
+  the base image and its luminance multiplies the base alpha in place on the base surface (`ApplySoftMask`), taking
+  precedence over `/SMaskInData`. A `/Mask` **color-key array** (ISO 32000-1 §8.9.6.4) on an image decoded through the
+  general raw-sample path (every image except one decoded by `DCTDecode`, `JPXDecode` or `CCITTFaxDecode`) is resolved
+  by `ResolveColorKeyMask` into `2 x components` inclusive integer `[min, max]` pairs and applied by `ApplyColorKeyMask`
+  after the color conversion: it reads the original bit-packed samples (before `/Decode` and before the 8-bit scaling
+  `UnpackSamples` performs, so the ranges are in the image's own `/BitsPerComponent` units, and the raw palette index
+  for `/Indexed`) and sets the alpha of every pixel whose components all fall within their ranges to `0`. An explicit
+  `/SMask` takes precedence (the color key is then not consulted), and a `/Mask` array of the wrong length or with a
+  non-number, non-finite, or non-integral entry is ignored (the image renders unmasked); a `/Mask` stencil-mask *stream*
+  and `/Matte` are not consulted. An image decoded by `DCTDecode`, `JPXDecode` or `CCITTFaxDecode` returns from
+  `TryDecodeSpecialFilterImage` before the color-key step, so its `/Mask` color key is not applied and it renders
+  unmasked: those decoders return color-converted pixels, not the raw component samples the key ranges address (and a
+  lossy JPEG would not reproduce the key values anyway). Inline images (`BI`) are not supported at all, which satisfies
+  the PDF rule that `JPXDecode` is not permitted inline. `CompositeImageOntoSurface` inverts the CTM (a
+  non-invertible/degenerate CTM silently paints nothing), computes the device-space bounding box of the transformed unit
+  square, and when the placement is axis-aligned (including flips) the internal
+  `Canvas.SurfaceResampler.TryResampleToDevice` resamples the image once per draw to exactly the device window it covers
+  (the shared separable, premultiplied-alpha engine: `Area` when shrinking, `Bicubic` when enlarging, kernel support
+  scaled by the reduction ratio, window clipped to the page so memory is bounded) and the window is composited 1:1, with
+  the clip coverage applied (for a rectangle or rectangle-union clip as the geometric coverage of image-and-clip divided
+  by coverage of the image, so an image edge coincident with a clip edge is not attenuated twice; a dense clip keeps the
+  per-pixel product) (image sample row `0` is the *top* of the unit square per the PDF specification's image-space
+  convention, the opposite of user-space's y-up convention). A rotated or skewed placement falls back to inverse-mapped
+  bilinear sampling of an area-prefiltered source (`Prefilter` + `SampleBilinear`). Thin features such as one-pixel
+  rules are therefore attenuated rather than dropped, and enlarged images are interpolated rather than shown as blocks.
+  `/Interpolate` is not consulted. Each sampled source pixel is alpha-blended "over" the existing destination pixel via
+  the public `Canvas.Rgba32.CompositeOver(Rgba32, Rgba32)` helper (standard Porter-Duff "over" alpha compositing —
+  straight/unassociated alpha in and out, `outA = fgA + bgA * (1 - fgA)`, each color channel
+  `outC = (fgC * fgA + bgC * bgA * (1 - fgA)) / outA` when `outA != 0` else `0`, round-half-away-from-zero, clamped to
+  `[0, 255]`) rather than overwritten outright — a documented fix (an image XObject is opaque unless it carries an
+  `/SMask` or a JPX `/SMaskInData` alpha channel, so this matters for those images and for this same helper's shared
+  reuse by `DemaConsulting.CanvasNet.Pptx`'s own `PaintPicture`, which does sample genuinely non-opaque source pixels
+  today — see that package's own design documentation).
 - **CCITT Group 4 fax decoding (`PdfDocument.CcittFax.cs`, added in Phase 15)** — a from-scratch
   ITU-T T.6 decoder, implementing two-dimensional MMR coding only (`/K` must be negative;
   non-negative `/K`, i.e. Group 3, and `/EndOfLine true` are rejected up front by the top-level

@@ -158,12 +158,12 @@ public sealed partial class PdfDocument
             _gs.LineWidth = (float)width;
         }
 
-        if (TryGetNumberEntry(parameters, "LC", out var cap) && (int)cap is >= 0 and <= 2)
+        if (TryGetNumberEntry(parameters, "LC", out var cap) && IsStyleCode(cap))
         {
             _gs.LineCap = (LineCap)(int)cap;
         }
 
-        if (TryGetNumberEntry(parameters, "LJ", out var join) && (int)join is >= 0 and <= 2)
+        if (TryGetNumberEntry(parameters, "LJ", out var join) && IsStyleCode(join))
         {
             _gs.LineJoin = (LineJoin)(int)join;
         }
@@ -175,6 +175,16 @@ public sealed partial class PdfDocument
 
         ApplyDashEntry(parameters);
     }
+
+    /// <summary>
+    ///     Determines whether a numeric <c>/LC</c> or <c>/LJ</c> value is a legal style code: a finite,
+    ///     integral value in <c>0</c>..<c>2</c> (a fractional or out-of-range value is not truncated
+    ///     into a code but ignored).
+    /// </summary>
+    /// <param name="value">The numeric entry value.</param>
+    /// <returns><see langword="true"/> when <paramref name="value"/> is exactly <c>0</c>, <c>1</c>, or <c>2</c>.</returns>
+    private static bool IsStyleCode(double value) =>
+        double.IsFinite(value) && value is >= 0 and <= 2 && double.IsInteger(value);
 
     /// <summary>
     ///     Applies the <c>/D</c> dash entry (a two-element array of a dash array and a phase) through
@@ -191,7 +201,8 @@ public sealed partial class PdfDocument
 
         var dashes = TryResolve(pair.Items[0]);
         var phase = TryResolve(pair.Items[1]);
-        if (dashes is not { Kind: PdfKind.Array } || phase is null)
+        if (dashes is not { Kind: PdfKind.Array } || phase is not { Kind: PdfKind.Number }
+            || !double.IsFinite(phase.Number))
         {
             return;
         }

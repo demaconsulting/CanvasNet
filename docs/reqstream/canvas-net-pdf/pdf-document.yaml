@@ -895,6 +895,11 @@ sections:
               - PdfDocument_Images_FlateDecodePngFixedPredictor_RowTagOverridesDeclaredPredictor
               - PdfDocument_Images_FlateDecodePngFixedPredictor_LengthNotMultipleOfRowStride_ThrowsInvalidDataException
               - PdfDocument_Images_FlateDecodeTiffPredictor_DecodesExpectedPixels
+              - PdfDocument_Images_FlateDecodePngFixedPredictor_SubByteMultiComponent_RoundsBytesPerPixelUp
+              - PdfDocument_Images_FlateDecodePngFixedPredictor_OneBitGray_DecodesExpectedPixels
+              - PdfDocument_Images_FlateDecodePngFixedPredictor_SixteenBitGray_DecodesExpectedPixels
+              - PdfDocument_Images_FlateDecodeTiffPredictor_ColumnsOverflowsRowStride_ThrowsInvalidDataException
+              - PdfDocument_Images_FlateDecodePngPredictor_HugeColorsAndColumns_ThrowsInvalidDataException
               - PdfDocument_Images_LzwDecodePngPredictor_DecodesExpectedPixels
               - PdfDocument_Images_UnsupportedFilter_ThrowsUnsupportedImageFeatureException
 
@@ -1141,14 +1146,16 @@ sections:
           - id: CanvasNetPdf-PdfDocument-ImageColorKeyMaskMalformed
             title: >-
               The PdfDocument class shall ignore a malformed /Mask color-key array of an image
-              XObject (wrong length for the color space, or a non-number entry), rendering the image
-              unmasked rather than failing.
+              XObject (wrong length for the color space, or an entry that is not a finite integral
+              number), rendering the image unmasked rather than failing.
             justification: |
               Ignoring a malformed array matches the renderer's lenient treatment of optional
-              presentation hints and keeps an otherwise readable page rendering.
+              presentation hints and keeps an otherwise readable page rendering; truncating a
+              fractional range into a different integer range would silently mask the wrong pixels.
             tests:
               - PdfDocument_Images_ColorKeyMask_WrongLengthArray_RendersUnmasked
               - PdfDocument_Images_ColorKeyMask_NonNumberEntry_RendersUnmasked
+              - PdfDocument_Images_ColorKeyMask_FractionalEntry_RendersUnmasked
 
           - id: CanvasNetPdf-PdfDocument-ImageColorKeyMaskEncodedImages
             title: >-
@@ -2710,7 +2717,8 @@ sections:
           - id: CanvasNetPdf-PdfDocument-ExtGStateInvalidEntries
             title: >-
               The PdfDocument class shall ignore an ExtGState entry of the wrong type or out of
-              range (including a /LW, /LC, /LJ, /ML or /D value that is invalid, and an /ExtGState
+              range (including a /LW, /LC, /LJ, /ML or /D value that is invalid, an /LC or /LJ value
+              that is fractional or outside 0..2, and an /ExtGState
               resource entry that is not a dictionary) rather than failing.
             justification: |
               Treating a malformed ExtGState as absent keeps a damaged presentation hint from
@@ -2718,6 +2726,8 @@ sections:
             tests:
               - PdfDocument_Render_InvalidEntries_AreIgnored
               - PdfDocument_Render_NonDictionaryExtGStateEntry_IsIgnored
+              - PdfDocument_Render_FractionalOrOutOfRangeCap_IsIgnored
+              - PdfDocument_Render_FractionalOrOutOfRangeJoin_IsIgnored
 
           - id: CanvasNetPdf-PdfDocument-ExtGStateUnknownName
             title: >-

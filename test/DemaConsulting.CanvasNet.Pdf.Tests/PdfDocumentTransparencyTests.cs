@@ -639,6 +639,42 @@ public class PdfDocumentTransparencyTests
         AssertPixel(surface, 77, 50, expected, expected, expected, 0);
     }
 
+    /// <summary>A fractional or out-of-range <c>/LC</c> or <c>/LJ</c> is ignored rather than truncated into a style code.</summary>
+    [Theory]
+    [InlineData("/LC 1.5")]
+    [InlineData("/LC 3")]
+    [InlineData("/LC -1")]
+    public void PdfDocument_Render_FractionalOrOutOfRangeCap_IsIgnored(string entry)
+    {
+        // Arrange: a 20-wide line from x 30 to x 70 (default butt cap leaves 7 beyond the end point unpainted;
+        // a truncated 1.5 would have become a round cap that paints it)
+        const string Content = "/G1 gs 30 50 m 70 50 l S";
+
+        // Act
+        using var surface = RenderWithExtGState(Content, $"/G1 << /LW 20 {entry} >>");
+
+        // Assert: the default butt cap is kept
+        AssertPixel(surface, 77, 50, 255, 255, 255, 0);
+    }
+
+    /// <summary>A fractional or out-of-range <c>/LJ</c> is ignored rather than truncated into a style code.</summary>
+    [Theory]
+    [InlineData("/LJ 1.5")]
+    [InlineData("/LJ 3")]
+    [InlineData("/LJ -1")]
+    public void PdfDocument_Render_FractionalOrOutOfRangeJoin_IsIgnored(string entry)
+    {
+        // Arrange: a right-angle corner stroked 20 wide; the default miter join paints the outer tip
+        // (a truncated 1.5 would have become a round join that leaves it unpainted)
+        const string Content = "/G1 gs 20 50 m 50 50 l 50 20 l S";
+
+        // Act
+        using var surface = RenderWithExtGState(Content, $"/G1 << /LW 20 {entry} >>");
+
+        // Assert: the default miter join is kept
+        AssertPixel(surface, 58, 42, 0, 0, 0, 0);
+    }
+
     /// <summary>The <c>/LJ</c> entry sets the line join: a miter join covers the outer corner a bevel join cuts off.</summary>
     [Theory]
     [InlineData("0", 0)]

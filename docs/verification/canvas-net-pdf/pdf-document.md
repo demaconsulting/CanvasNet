@@ -1169,6 +1169,8 @@ base color space's own resolution before `/Hival`/the lookup table are ever cons
 `PdfDocument_Images_FlateDecodePngFixedPredictor_OneBitGray_DecodesExpectedPixels`,
 `PdfDocument_Images_FlateDecodePngFixedPredictor_SixteenBitGray_DecodesExpectedPixels`,
 `PdfDocument_Images_FlateDecodeTiffPredictor_DecodesExpectedPixels`,
+`PdfDocument_Images_FlateDecodeTiffPredictor_ColumnsOverflowsRowStride_ThrowsInvalidDataException`,
+`PdfDocument_Images_FlateDecodePngPredictor_HugeColorsAndColumns_ThrowsInvalidDataException`,
 `PdfDocument_Images_LzwDecodePngPredictor_DecodesExpectedPixels`,
 `PdfDocument_Images_UnsupportedFilter_ThrowsUnsupportedImageFeatureException`
 
@@ -1186,6 +1188,8 @@ cases prove the bytes-per-pixel step is rounded up from the bits per pixel (neve
 8 bits per component: a 2x1 4-bit `DeviceRGB` image (12 bits per pixel, so a two-byte step) tagged `Sub` decodes to a
 red and a green pixel (a floor-division one-byte step decodes it wrongly), a 2x1 1-bit gray image decodes to white and
 black pixels, and a 2x1 16-bit gray image tagged `Sub` (a two-byte step) decodes to white and black pixels.
+A `/DecodeParms` declaring `/Colors` and `/Columns` of `2147483647` (whose bits-per-pixel x columns product
+overflows even 64-bit arithmetic) is rejected with `InvalidDataException` like any other oversized row stride.
 Repeats the PNG-predictor case with the raw
 bytes compressed via `LZWDecode` instead of `FlateDecode` (using a test-only classic-LZW encoder,
 never shipped in `src/`), proving predictor reversal is gated on filter name (`FlateDecode` or
@@ -1507,9 +1511,11 @@ An image with both a matching `/Mask` and a fully opaque `/SMask` stays opaque a
 #### CanvasNetPdf-PdfDocument-ImageColorKeyMaskMalformed: A Malformed Color Key Is Ignored
 
 **Tests**: `PdfDocument_Images_ColorKeyMask_WrongLengthArray_RendersUnmasked`,
-`PdfDocument_Images_ColorKeyMask_NonNumberEntry_RendersUnmasked`
+`PdfDocument_Images_ColorKeyMask_NonNumberEntry_RendersUnmasked`,
+`PdfDocument_Images_ColorKeyMask_FractionalEntry_RendersUnmasked`
 
-An RGB image whose `/Mask` array has two numbers instead of six, and one whose six-entry array ends in a name, each
+An RGB image whose `/Mask` array has two numbers instead of six, one whose six-entry array ends in a name, and one
+with a fractional entry (`[0.9 1.1 ...]`, which must not be truncated into a different range) each
 render fully unmasked (every pixel opaque) rather than failing.
 
 #### CanvasNetPdf-PdfDocument-ImageColorKeyMaskEncodedImages: DCTDecode Images Ignore the Color Key
@@ -2893,11 +2899,14 @@ solid 1-wide line (a pixel at the would-be dash gap is painted, and a pixel 8 ro
 #### CanvasNetPdf-PdfDocument-ExtGStateInvalidEntries: Wrong-Typed or Out-of-Range Entries Are Ignored
 
 **Tests**: `PdfDocument_Render_InvalidEntries_AreIgnored`,
-`PdfDocument_Render_NonDictionaryExtGStateEntry_IsIgnored`
+`PdfDocument_Render_NonDictionaryExtGStateEntry_IsIgnored`,
+`PdfDocument_Render_FractionalOrOutOfRangeCap_IsIgnored`,
+`PdfDocument_Render_FractionalOrOutOfRangeJoin_IsIgnored`
 
 One ExtGState whose `/ca`, `/CA`, `/BM`, `/LW`, `/LC`, `/LJ`, `/ML` and `/D` entries all have wrong-typed or
 out-of-range values leaves the next fill fully opaque and normally blended; an `/ExtGState` entry that is a number
-rather than a dictionary does the same.
+rather than a dictionary does the same. A fractional (`1.5`) or out-of-range (`3`, `-1`) `/LC` or `/LJ` is ignored
+rather than truncated into a cap or join style.
 
 #### CanvasNetPdf-PdfDocument-ExtGStateUnknownName: A gs Name Without an Entry Is Ignored
 

@@ -214,20 +214,23 @@ public sealed partial class PdfDocument
         // bounded below (positive) above, so their product with `/BitsPerComponent` could
         // otherwise overflow plain `int` arithmetic and wrap around to a small or negative
         // value, defeating the positivity checks above and corrupting the downstream
-        // allocation/stride math in ApplyTiffPredictor/ApplyPngPredictor.
+        // allocation/stride math in ApplyTiffPredictor/ApplyPngPredictor. `bitsPerPixel` is at
+        // most 2^31 * 16 = 2^35, so multiplying it by `columns` (up to 2^31) can still overflow
+        // `long`; the product is therefore formed in `UInt128` (operands are all positive here),
+        // which cannot overflow, before the cap check.
         var bitsPerPixel = (long)colors * bitsPerComponent;
-        var rowBytesLong = (bitsPerPixel * columns + 7) / 8;
-        if (rowBytesLong > PredictorMaxRowBytes)
+        var rowBytesWide = (((UInt128)(ulong)bitsPerPixel * (ulong)columns) + 7) / 8;
+        if (rowBytesWide > (ulong)PredictorMaxRowBytes)
         {
             throw new InvalidDataException(
-                $"Predictor row size of {rowBytesLong} bytes exceeds the maximum supported size of " +
+                $"Predictor row size of {rowBytesWide} bytes exceeds the maximum supported size of " +
                 $"{PredictorMaxRowBytes} bytes.");
         }
 
         // The row size is within the cap, so the pixel size (at most one row) fits `int` too:
         // ISO 32000-1 section 7.4.4.4 - bytes per complete pixel, rounded up, minimum one byte.
+        var rowBytes = (int)rowBytesWide;
         var bytesPerPixel = (int)Math.Max(1L, (bitsPerPixel + 7) / 8);
-        var rowBytes = (int)rowBytesLong;
 
         if (predictor == 2)
         {
