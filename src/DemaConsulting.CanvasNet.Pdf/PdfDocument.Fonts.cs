@@ -1327,11 +1327,11 @@ public sealed partial class PdfDocument
     ///     <see cref="BuildResolvedSimpleFont"/>'s own remarks.
     /// </summary>
     /// <remarks>
-    ///     Of the 202 distinct mapped codepoints this table defines, 158 are covered by the
-    ///     bundled <c>NotoSansSymbols2-Regular.ttf</c> substitute font (see
-    ///     <c>Fonts/BundledFonts/README.md</c>) - the circled-digit Dingbats U+2460-U+2469 and
-    ///     U+2776-U+2793, and U+271D/U+271E/U+271F/U+2721, are not - a documented, accepted
-    ///     fidelity limitation.
+    ///     Every distinct mapped codepoint this table defines is covered by the bundled
+    ///     <c>NotoSansSymbols2-Regular.ttf</c> and <c>NotoSansSymbols-Regular.ttf</c> substitute
+    ///     fonts together (see <c>Fonts/BundledFonts/README.md</c>): the arrows, circled digits
+    ///     U+2460-U+2469 and U+2776-U+2793, and crosses U+271D-U+2721 that Symbols 2 lacks come
+    ///     from Symbols.
     /// </remarks>
     private static readonly int[] ZapfDingbatsEncodingTable =
     [

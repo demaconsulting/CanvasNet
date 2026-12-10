@@ -64,7 +64,7 @@ public sealed partial class PdfDocument
     ///     The ordered, non-empty list of candidate substitute <see cref="Fonts.TrueTypeFont"/>
     ///     instances - every non-<c>Symbol</c>/<c>ZapfDingbats</c> case returns a two-element
     ///     list (primary match, the generic bundled Liberation Sans coverage fallback); see
-    ///     <see cref="ResolveSymbolicNotoFallback"/> for the (three- or one-element)
+    ///     <see cref="ResolveSymbolicNotoFallback"/> for the (four- or two-element)
     ///     <c>Symbol</c>/<c>ZapfDingbats</c> case.
     /// </returns>
     /// <exception cref="UnsupportedImageFeatureException">
@@ -123,8 +123,11 @@ public sealed partial class PdfDocument
     ///     of the fail-closed policy every other symbolic font still gets: a <c>Symbol</c>
     ///     <c>/BaseFont</c> tries <c>NotoSans-Regular.ttf</c> (its Greek-letter and general-symbol
     ///     glyphs) first, then <c>NotoSansMath-Regular.ttf</c> (mathematical operators), then
-    ///     <c>NotoSansSymbols2-Regular.ttf</c> (Private-Use-Area-adjacent/rare symbols); a
-    ///     <c>ZapfDingbats</c> <c>/BaseFont</c> uses only <c>NotoSansSymbols2-Regular.ttf</c>. See
+    ///     <c>NotoSansSymbols2-Regular.ttf</c> (Private-Use-Area-adjacent/rare symbols), then
+    ///     <c>NotoSansSymbols-Regular.ttf</c> (the base Symbols family, which covers the angle
+    ///     brackets U+2329/U+232A); a <c>ZapfDingbats</c> <c>/BaseFont</c> tries
+    ///     <c>NotoSansSymbols2-Regular.ttf</c> first, then <c>NotoSansSymbols-Regular.ttf</c> (which
+    ///     covers the arrows, circled digits, and crosses Symbols 2 lacks). See
     ///     <see cref="ResolvedSimpleFont.Resolve"/> for how a multi-font list is searched (first
     ///     non-zero <see cref="Fonts.TrueTypeFont.GetGlyphIndex"/> wins).
     /// </summary>
@@ -138,8 +141,13 @@ public sealed partial class PdfDocument
                 SystemFontCatalog.LoadBundledFallbackCore("NotoSans-Regular.ttf"),
                 SystemFontCatalog.LoadBundledFallbackCore("NotoSansMath-Regular.ttf"),
                 SystemFontCatalog.LoadBundledFallbackCore("NotoSansSymbols2-Regular.ttf"),
+                SystemFontCatalog.LoadBundledFallbackCore("NotoSansSymbols-Regular.ttf"),
             ]
-            : [SystemFontCatalog.LoadBundledFallbackCore("NotoSansSymbols2-Regular.ttf")];
+            :
+            [
+                SystemFontCatalog.LoadBundledFallbackCore("NotoSansSymbols2-Regular.ttf"),
+                SystemFontCatalog.LoadBundledFallbackCore("NotoSansSymbols-Regular.ttf"),
+            ];
     }
 
     /// <summary>

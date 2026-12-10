@@ -2049,58 +2049,60 @@ the fixture, a fixture with U+E000 (the missing-glyph box that nothing covers), 
 fixture that embeds the bundled `NotoSansMath-Regular.ttf` bytes as its `/FontFile2`, and asserts that
 the U+221D render is pixel-identical to the Noto Sans Math reference and not equal to the box render.
 
-`PdfDocument_ResolveFallbackFont_OrdinaryFont_DoesNotMaterializeNotoChain` proves the lazy loading: the
-substitute list that `ResolveFallbackFont` returns for an ordinary non-embedded font has exactly two
-elements (the primary match and the plain Liberation Sans) and none of them is one of the three bundled Noto fonts
-(`NotoSans-Regular`, `NotoSansMath-Regular`, `NotoSansSymbols2-Regular`), so a document whose text those two fonts
+`PdfDocument_ResolveFallbackFont_OrdinaryFont_DoesNotMaterializeNotoChain` proves the lazy loading: the substitute list
+that `ResolveFallbackFont` returns for an ordinary non-embedded font has exactly two elements (the primary match and the
+plain Liberation Sans) and none of them is one of the four bundled Noto fonts (`NotoSans-Regular`,
+`NotoSansMath-Regular`, `NotoSansSymbols2-Regular`, `NotoSansSymbols-Regular`), so a document whose text those two fonts
 cover never lists, and so never consults or loads, the Noto chain (it is reached only through
 `ResolvedSimpleFont.UseGlyphFallbackChain` on a miss, which the Noto Sans Math render above exercises). The test
-recognizes the Noto fonts by identity: it obtains them through `SystemFontCatalog.LoadBundledFallbackCore`, the
-cache by file name through which the chain loads its fonts too (the core assembly grants `InternalsVisibleTo` to the
-Pdf test assembly for this), and compares by reference. It therefore never reads `GlyphFallback.BundledFonts` or the
-lazily created process-wide chain, so it is deterministic whatever tests ran before it or run in parallel.
+recognizes the Noto fonts by identity: it obtains them through `SystemFontCatalog.LoadBundledFallbackCore`, the cache by
+file name through which the chain loads its fonts too (the core assembly grants `InternalsVisibleTo` to the Pdf test
+assembly for this), and compares by reference. It therefore never reads `GlyphFallback.BundledFonts` or the lazily
+created process-wide chain, so it is deterministic whatever tests ran before it or run in parallel.
 
 #### CanvasNetPdf-PdfDocument-SymbolZapfDingbatsFallback: Symbol/ZapfDingbats Resolve via a Bundled Noto Union
 
 **Tests**: `SymbolEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints`,
 `ZapfDingbatsEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints`,
+`ZapfDingbatsEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts`,
+`SymbolEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts`,
+`PdfDocument_Fonts_ZapfDingbatsCircledDigits_PaintDistinctGlyphs`,
 `PdfDocument_BuildResolvedFont_SymbolFont_ResolvesViaNotoSubstituteWithoutThrowing`,
 `PdfDocument_BuildResolvedFont_ZapfDingbatsFont_ResolvesViaNotoSubstituteWithoutThrowing`,
 `CanvasNetPdf_SystemIntegration_RenderSymbolFontWithoutEmbeddedFont_PaintsVisibleGlyphInk`,
 `CanvasNetPdf_SystemIntegration_NotoSansRegularBundledFont_ResolvesSymbolAlphaToNonzeroGlyphIndex`,
-`BundledFonts_AllThreeNotoVariants_LoadSuccessfullyAndExposeExpectedName`
+`BundledFonts_AllFourNotoVariants_LoadSuccessfullyAndExposeExpectedName`
 
-Two reflection-based unit tests (`PdfDocumentSymbolicEncodingTests`) spot-check representative,
-known-correct entries of the new `SymbolEncodingTable`/`ZapfDingbatsEncodingTable` 256-entry
-code-to-Unicode-codepoint tables, rather than re-asserting the entire table verbatim: Symbol's
-`alpha` (code `0x61`) to U+03B1, `Alpha` (code `0x41`) to U+0391, the Private-Use-Area-fallback
-glyph name `registerserif` (code `0xD2`) to the plain/generic U+00AE rather than a Private-Use-Area
-codepoint, and the deliberately unmapped extensible-delimiter-piece glyph name `radicalex`
-(code `0x60`) to `0`; ZapfDingbats' `space` (code `0x20`) to U+0020, `a1` (code `0x21`) to U+2701,
-and the documented, accepted-fidelity-limitation uncovered case `a120` (circled digit one, code
-`0xAC`) to U+2460 (the table itself still defines this mapping - only the bundled substitute font
-does not cover this particular codepoint). Two unit-level `PdfDocument_BuildResolvedFont_*` tests
-build `/BaseFont /Symbol` and, separately, `/BaseFont /ZapfDingbats` font dictionaries with no
-embedded `/FontFile2` and asserting the render no longer throws (replacing the prior fail-closed
-tests this requirement moved from `CanvasNetPdf-PdfDocument-FontFallback` above). The
-`CanvasNetPdf_SystemIntegration_RenderSymbolFontWithoutEmbeddedFont_PaintsVisibleGlyphInk`
-end-to-end test renders a synthetic single-page PDF with a `/BaseFont /Symbol` font resource, no
-`/FontFile2`, and no `/FontDescriptor` entries at all (PDF 32000-1 §9.6.2.2 permits an entirely
-absent/empty descriptor), asserting at least one visibly-painted pixel - proving the fallback
-path genuinely renders rather than merely not throwing. The
-`CanvasNetPdf_SystemIntegration_NotoSansRegularBundledFont_ResolvesSymbolAlphaToNonzeroGlyphIndex`
-test proves the full production round-trip by loading the exact same embedded resource
-(`NotoSans-Regular.ttf`) `ResolveSymbolicNotoFallback` itself loads, and asserting Symbol code
-`0x61` ('alpha', which the Symbol encoding table maps to Unicode U+03B1) resolves to a nonzero,
-valid glyph index via `Fonts.TrueTypeFont.GetGlyphIndex` - proving the bundled substitute font
-genuinely carries a real Greek alpha glyph, not merely that the pipeline declines to throw.
-Finally, `BundledFonts_AllThreeNotoVariants_LoadSuccessfullyAndExposeExpectedName`
-(`BundledNotoFontsTests`, in `DemaConsulting.CanvasNet.Tests`) exercises all 3 new bundled Noto
-embedded-resource font files through `Fonts.TrueTypeFont.Load`
-(via `Fonts.SystemFontCatalog.LoadBundledFallbackCore`, the same embedded-resource-loading path
-production code uses), proving each is a genuine, well-formed, loadable TrueType font exposing a
-sane, expected family name - mirroring `BundledLiberationFontsTests`'s own theory-per-file
-test shape for the 12 pre-existing Liberation files.
+Two reflection-based unit tests (`PdfDocumentSymbolicEncodingTests`) spot-check representative, known-correct entries of
+the new `SymbolEncodingTable`/`ZapfDingbatsEncodingTable` 256-entry code-to-Unicode-codepoint tables, rather than
+re-asserting the entire table verbatim: Symbol's `alpha` (code `0x61`) to U+03B1, `Alpha` (code `0x41`) to U+0391, the
+Private-Use-Area-fallback glyph name `registerserif` (code `0xD2`) to the plain/generic U+00AE rather than a
+Private-Use-Area codepoint, and the deliberately unmapped extensible-delimiter-piece glyph name `radicalex` (code
+`0x60`) to `0`; ZapfDingbats' `space` (code `0x20`) to U+0020, `a1` (code `0x21`) to U+2701, and `a1` (code `0x21`) to
+U+2701, and `a120` (circled digit one, code `0xAC`) to U+2460. Two further reflection-based tests assert that, for every
+distinct codepoint the `SymbolEncodingTable` and `ZapfDingbatsEncodingTable` define, at least one of the ordered
+substitute fonts `ResolveSymbolicNotoFallback` returns maps it to a non-zero glyph index (the uncovered list must be
+empty), so no Symbol or dingbat code paints the missing-glyph box;
+`PdfDocument_Fonts_ZapfDingbatsCircledDigits_PaintDistinctGlyphs` renders `a120` and `a150`, which only
+`NotoSansSymbols-Regular.ttf` covers, and asserts that both paint ink and differ from each other (two missing-glyph
+boxes would be identical). Two unit-level `PdfDocument_BuildResolvedFont_*` tests build `/BaseFont /Symbol` and,
+separately, `/BaseFont /ZapfDingbats` font dictionaries with no embedded `/FontFile2` and asserting the render no longer
+throws (replacing the prior fail-closed tests this requirement moved from `CanvasNetPdf-PdfDocument-FontFallback`
+above). The `CanvasNetPdf_SystemIntegration_RenderSymbolFontWithoutEmbeddedFont_PaintsVisibleGlyphInk` end-to-end test
+renders a synthetic single-page PDF with a `/BaseFont /Symbol` font resource, no `/FontFile2`, and no `/FontDescriptor`
+entries at all (PDF 32000-1 §9.6.2.2 permits an entirely absent/empty descriptor), asserting at least one
+visibly-painted pixel - proving the fallback path genuinely renders rather than merely not throwing. The
+`CanvasNetPdf_SystemIntegration_NotoSansRegularBundledFont_ResolvesSymbolAlphaToNonzeroGlyphIndex` test proves the full
+production round-trip by loading the exact same embedded resource (`NotoSans-Regular.ttf`) `ResolveSymbolicNotoFallback`
+itself loads, and asserting Symbol code `0x61` ('alpha', which the Symbol encoding table maps to Unicode U+03B1)
+resolves to a nonzero, valid glyph index via `Fonts.TrueTypeFont.GetGlyphIndex` - proving the bundled substitute font
+genuinely carries a real Greek alpha glyph, not merely that the pipeline declines to throw. Finally,
+`BundledFonts_AllFourNotoVariants_LoadSuccessfullyAndExposeExpectedName` (`BundledNotoFontsTests`, in
+`DemaConsulting.CanvasNet.Tests`) exercises all 4 bundled Noto embedded-resource font files through
+`Fonts.TrueTypeFont.Load` (via `Fonts.SystemFontCatalog.LoadBundledFallbackCore`, the same embedded-resource-loading
+path production code uses), proving each is a genuine, well-formed, loadable TrueType font exposing a sane, expected
+family name - mirroring `BundledLiberationFontsTests`'s own theory-per-file test shape for the 12 pre-existing
+Liberation files.
 
 #### CanvasNetPdf-PdfDocument-FontEncoding: Base Encodings and Differences Overrides Resolve Correctly
 
@@ -2196,14 +2198,13 @@ differently, not merely that some encoding resolved.
 **Tests**: `PdfDocument_Fonts_ZapfDingbatsDifferencesGlyphName_PaintsSameGlyphAsBuiltInEncoding`,
 `PdfDocument_Fonts_ZapfDingbatsGlyphName_ResolvesToAdobeCodepoint`
 
-Renders a standard-14 `/BaseFont /ZapfDingbats` glyph three ways: through the built-in encoding at the
-glyph's own code (for example `!` for `a1`), through `/Encoding << /Differences [65 /a1] >>` on code 65,
-and code 65 through the built-in encoding (U+2721, which the bundled substitute font does not cover). The
-test asserts the first two are pixel-identical and paint ink, and that the named glyph differs from the
-code-65 base-encoding glyph, for `a1`, `a35` and `a71`. A second theory calls the name resolver directly
-and asserts the codepoints Adobe's published glyph list defines (for example `a120` to U+2460, `a130` to
-U+2776, `a150` to U+278A, `a206` to U+2770) and that names the list does not define (`a80`, `a207`, `a0`)
-stay unresolved.
+Renders a standard-14 `/BaseFont /ZapfDingbats` glyph three ways: through the built-in encoding at the glyph's own code
+(for example `!` for `a1`), through `/Encoding << /Differences [65 /a1] >>` on code 65, and code 65 through the built-in
+encoding (U+2721, which only the bundled Noto Sans Symbols font covers). The test asserts the first two are
+pixel-identical and paint ink, and that the named glyph differs from the code-65 base-encoding glyph, for `a1`, `a35`,
+`a71`, `a120`, and `a150`. A second theory calls the name resolver directly and asserts the codepoints Adobe's published
+glyph list defines (for example `a120` to U+2460, `a130` to U+2776, `a150` to U+278A, `a206` to U+2770) and that names
+the list does not define (`a80`, `a207`, `a0`) stay unresolved.
 
 #### CanvasNetPdf-PdfDocument-FontWidths: Advance-Width Resolution Follows the Documented Priority
 

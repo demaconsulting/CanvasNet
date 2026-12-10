@@ -128,8 +128,8 @@ public static class SystemFontCatalog
     ///     or, cross-assembly, by <c>DemaConsulting.CanvasNet.Pdf</c>'s own Noto symbolic-font
     ///     fallback (see <see cref="LoadBundledFallbackCore"/>'s remarks), keyed by the embedded
     ///     resource's bundled file name (for example <c>"LiberationSans-Bold.ttf"</c>) - at most
-    ///     15 entries are ever created (12 Liberation Sans/Serif/Mono style variants plus 3 Noto
-    ///     substitute fonts, which are also the <see cref="GlyphFallback"/> chain), each created at most once, for the lifetime of the process. All
+    ///     16 entries are ever created (12 Liberation Sans/Serif/Mono style variants plus 4 Noto
+    ///     substitute fonts, 3 of which are also the <see cref="GlyphFallback"/> chain), each created at most once, for the lifetime of the process. All
     ///     access to this dictionary is guarded by <see cref="BundledFontLock"/> - see the class
     ///     remarks' "Thread safety" section.
     /// </summary>

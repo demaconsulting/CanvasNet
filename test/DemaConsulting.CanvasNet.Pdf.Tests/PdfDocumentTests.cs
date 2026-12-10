@@ -8217,7 +8217,10 @@ public class PdfDocumentTests
         using var stream = new MemoryStream(BuildSinglePagePdf(100, 100, "BT ET"));
         using var document = PdfDocument.Open(stream);
         var generic = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
-        string[] notoFileNames = ["NotoSans-Regular.ttf", "NotoSansMath-Regular.ttf", "NotoSansSymbols2-Regular.ttf"];
+        string[] notoFileNames =
+        [
+            "NotoSans-Regular.ttf", "NotoSansMath-Regular.ttf", "NotoSansSymbols2-Regular.ttf", "NotoSansSymbols-Regular.ttf",
+        ];
 
         // Act
         var fonts = document.ResolveFallbackFont("TotallyUnlikelyFontFamilyXyzzyMono", PdfDocument.PdfObject.NullValue);
@@ -8367,7 +8370,7 @@ public class PdfDocumentTests
     /// <summary>
     ///     Proves that a <c>/BaseFont /ZapfDingbats</c> font with no embedded <c>/FontFile2</c>
     ///     no longer fails closed: it resolves via the bundled
-    ///     <c>NotoSansSymbols2-Regular.ttf</c> substitute font and renders without throwing.
+    ///     <c>NotoSansSymbols2-Regular.ttf</c> and <c>NotoSansSymbols-Regular.ttf</c> substitute fonts and renders without throwing.
     /// </summary>
     [Fact]
     public void PdfDocument_BuildResolvedFont_ZapfDingbatsFont_ResolvesViaNotoSubstituteWithoutThrowing()
@@ -8388,11 +8391,13 @@ public class PdfDocumentTests
     /// <summary>Renders one ZapfDingbats glyph (code <paramref name="code"/>) at a fixed position, optionally with a <c>/Differences</c> array.</summary>
     private static Canvas.Surface RenderZapfDingbatsCode(char code, string? differences = null)
     {
+        // The code is written as a three-digit octal escape so that codes above 0x7F survive the ASCII content stream
+        var escapedCode = "\\" + Convert.ToString(code, 8).PadLeft(3, '0');
         var encoding = differences is null ? string.Empty : $" /Encoding << /Differences [{differences}] >>";
         var fontDictObj = System.Text.Encoding.ASCII.GetBytes(
             $"<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats{encoding} >>");
         var bytes = BuildSinglePagePdfWithResources(
-            100, 100, $"BT /F1 60 Tf 20 30 Td ({code}) Tj ET", "/Font << /F1 5 0 R >>", [fontDictObj]);
+            100, 100, $"BT /F1 60 Tf 20 30 Td ({escapedCode}) Tj ET", "/Font << /F1 5 0 R >>", [fontDictObj]);
         return RenderPdfBytes(bytes);
     }
 
@@ -8429,19 +8434,22 @@ public class PdfDocumentTests
 
     /// <summary>
     ///     Proves that a ZapfDingbats <c>/Differences</c> entry naming a glyph by its Adobe Zapf Dingbats
-    ///     glyph name (<c>a1</c>, <c>a35</c>, <c>a71</c>) paints exactly the glyph the font's built-in
-    ///     encoding paints for that glyph's own code, rather than leaving the code at the base
-    ///     encoding's (here different, and for code 65 uncovered) glyph.
+    ///     glyph name (<c>a1</c>, <c>a35</c>, <c>a71</c>, and the circled digits <c>a120</c> and
+    ///     <c>a150</c>, which only the bundled Noto Sans Symbols font covers) paints exactly the glyph
+    ///     the font's built-in encoding paints for that glyph's own code, rather than leaving the code
+    ///     at the base encoding's (here different) glyph.
     /// </summary>
     [Theory]
     [InlineData("a1", '!')]
     [InlineData("a35", 'H')]
     [InlineData("a71", 'l')]
+    [InlineData("a120", '\u00AC')]
+    [InlineData("a150", '\u00CA')]
     public void PdfDocument_Fonts_ZapfDingbatsDifferencesGlyphName_PaintsSameGlyphAsBuiltInEncoding(
         string glyphName, char builtInCode)
     {
         // Arrange / Act: the glyph via the built-in encoding, via /Differences on code 65 ('A'), and the
-        // glyph the built-in encoding assigns code 65 (U+2721, which the bundled font does not cover)
+        // glyph the built-in encoding assigns code 65 (U+2721)
         using var builtIn = RenderZapfDingbatsCode(builtInCode);
         using var named = RenderZapfDingbatsCode('A', $"65 /{glyphName}");
         using var unnamed = RenderZapfDingbatsCode('A');
@@ -8451,6 +8459,24 @@ public class PdfDocumentTests
         Assert.True(HasInk(named), "the /Differences-named glyph must paint ink");
         Assert.True(SameSurface(builtIn, named), "the named glyph must equal the built-in encoding glyph");
         Assert.False(SameSurface(named, unnamed), "the named glyph must differ from the code's base-encoding glyph");
+    }
+
+    /// <summary>
+    ///     Proves that the circled digits <c>a120</c> (U+2460, code 0xAC) and <c>a150</c> (U+278A, code 0xCA),
+    ///     which Noto Sans Symbols 2 lacks, each paint ink through the built-in encoding and paint different
+    ///     glyphs - two missing-glyph boxes would be identical, so distinct ink proves real glyphs were drawn.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Fonts_ZapfDingbatsCircledDigits_PaintDistinctGlyphs()
+    {
+        // Arrange / Act
+        using var a120 = RenderZapfDingbatsCode('\u00AC');
+        using var a150 = RenderZapfDingbatsCode('\u00CA');
+
+        // Assert
+        Assert.True(HasInk(a120), "a120 must paint ink");
+        Assert.True(HasInk(a150), "a150 must paint ink");
+        Assert.False(SameSurface(a120, a150), "a120 and a150 must be different glyphs, not the same missing-glyph box");
     }
 
     /// <summary>

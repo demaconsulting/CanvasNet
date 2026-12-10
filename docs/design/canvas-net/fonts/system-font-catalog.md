@@ -41,8 +41,8 @@ reference to a plain family-name hint and a set of style booleans before calling
   therefore cannot rely on the newer `System.Threading.Lock` type) caching every bundled Liberation
   style loaded so far by its bundled file name (for example `"LiberationSans-Bold.ttf"`), plus
   every bundled Noto substitute font loaded cross-assembly by `DemaConsulting.CanvasNet.Pdf`'s own
-  symbolic-font fallback (see `LoadBundledFallbackCore` below) - at most 15 entries are ever
-  created (12 Liberation Sans/Serif/Mono style variants plus 3 Noto substitute fonts), each
+  symbolic-font fallback (see `LoadBundledFallbackCore` below) - at most 16 entries are ever
+  created (12 Liberation Sans/Serif/Mono style variants plus 4 Noto substitute fonts), each
   created at most once, for the process lifetime.
 
 #### Key Methods
@@ -136,8 +136,8 @@ even when the host machine has no fonts installed whatsoever.
   the tests.
 - **`LoadBundledFallbackCore(bundledFileName)`** - the embedded-resource load/cache logic above,
   exposed by explicit bundled file name so a test can exercise the missing-resource defensive
-  guard with a deliberately wrong name, and so a test can load every one of the 15 real bundled
-  files individually (the 12 Liberation style variants plus the 3 Noto substitute fonts reused
+  guard with a deliberately wrong name, and so a test can load every one of the 16 real bundled
+  files individually (the 12 Liberation style variants plus the 4 Noto substitute fonts reused
   cross-assembly by `DemaConsulting.CanvasNet.Pdf`).
 - **`BuildCatalogFromRoots(roots)`** - the directory-scan/tolerance logic above, exposed over an
   explicit, caller-supplied set of directory roots so the "missing root"/"unparseable file"
@@ -159,8 +159,8 @@ installed" outcome - `Fonts` returns an empty list, and `FindBestMatch` returns 
 exception this unit ever throws is `InvalidOperationException` from `LoadBundledFallback` (via
 `LoadBundledFallbackCore`), and only when the expected embedded resource is unexpectedly absent -
 a defensive, effectively-unreachable packaging-integrity guard under normal operation, since all
-15 bundled files (the 12 Liberation Sans/Serif/Mono style variants `LoadBundledFallback` itself
-can request, plus the 3 Noto substitute fonts `DemaConsulting.CanvasNet.Pdf` requests
+16 bundled files (the 12 Liberation Sans/Serif/Mono style variants `LoadBundledFallback` itself
+can request, plus the 4 Noto substitute fonts `DemaConsulting.CanvasNet.Pdf` requests
 cross-assembly through the same `LoadBundledFallbackCore` entry point, Noto Sans Math of which
 `DemaConsulting.CanvasNet.MathMl` also requests through it) are guaranteed present at build time as
 embedded resources of this assembly. The callers from other assemblies are therefore Pdf and MathMl.

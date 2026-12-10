@@ -222,15 +222,14 @@ fallback font by `PdfDocument`'s automatic font-substitution feature. These font
 `src/DemaConsulting.CanvasNet/Fonts/BundledFonts/README.md` for the full license text and
 sourcing/provenance details.
 
-The `DemaConsulting.CanvasNet` package also bundles the Noto Sans, Noto Sans Math, and Noto Sans
-Symbols 2 TrueType fonts (`NotoSans-Regular.ttf`, `NotoSansMath-Regular.ttf`,
-`NotoSansSymbols2-Regular.ttf`) as embedded resources, used as the dedicated substitute font for
-`Symbol`/`ZapfDingbats` text by `PdfDocument`'s automatic font-substitution feature, and as the
-per-character glyph-fallback chain (`GlyphFallback`) for characters that the Liberation fonts lack. These fonts
-are part of the Noto Project, licensed under the SIL Open Font License, Version 1.1; see
-`src/DemaConsulting.CanvasNet/Fonts/BundledFonts/NotoFonts-OFL.txt` and the "Noto Substitute
-Fonts" section of `src/DemaConsulting.CanvasNet/Fonts/BundledFonts/README.md` for the full license
-text and sourcing/provenance details.
+The `DemaConsulting.CanvasNet` package also bundles the Noto Sans, Noto Sans Math, Noto Sans Symbols 2, and Noto Sans
+Symbols TrueType fonts (`NotoSans-Regular.ttf`, `NotoSansMath-Regular.ttf`, `NotoSansSymbols2-Regular.ttf`,
+`NotoSansSymbols-Regular.ttf`) as embedded resources, used as the dedicated substitute font for `Symbol`/`ZapfDingbats`
+text by `PdfDocument`'s automatic font-substitution feature, and (the first three) as the per-character glyph-fallback
+chain (`GlyphFallback`) for characters that the Liberation fonts lack. These fonts are part of the Noto Project,
+licensed under the SIL Open Font License, Version 1.1; see
+`src/DemaConsulting.CanvasNet/Fonts/BundledFonts/NotoFonts-OFL.txt` and the "Noto Substitute Fonts" section of
+`src/DemaConsulting.CanvasNet/Fonts/BundledFonts/README.md` for the full license text and sourcing/provenance details.
 
 The `DemaConsulting.CanvasNet.VegaLite` package (and the `canvasnet` tool, which bundles it) implements the public
 Vega-Lite specification language and contains a small number of values and algorithms that were ported, with

@@ -1190,10 +1190,13 @@ its own distinguishable `Feature` token.
   font union, reusing `Fonts.SystemFontCatalog.LoadBundledFallbackCore` (made callable
   cross-assembly via a new `InternalsVisibleTo` grant from `DemaConsulting.CanvasNet` to
   `DemaConsulting.CanvasNet.Pdf`, rather than duplicating its embedded-resource-loading/caching
-  logic) - `Symbol` returns a 3-element priority list (`NotoSans-Regular.ttf` for Greek letters and
+  logic) - `Symbol` returns a 4-element priority list (`NotoSans-Regular.ttf` for Greek letters and
   general symbols, then `NotoSansMath-Regular.ttf` for mathematical operators, then
-  `NotoSansSymbols2-Regular.ttf` for Private-Use-Area-adjacent/rare symbols), while `ZapfDingbats`
-  returns a single-element list (`NotoSansSymbols2-Regular.ttf` alone). Any other font whose
+  `NotoSansSymbols2-Regular.ttf` for Private-Use-Area-adjacent/rare symbols, then
+  `NotoSansSymbols-Regular.ttf` for the angle brackets U+2329/U+232A), while `ZapfDingbats`
+  returns a two-element list (`NotoSansSymbols2-Regular.ttf`, then `NotoSansSymbols-Regular.ttf`,
+  which covers the arrows, circled digits, and crosses Symbols 2 lacks, so every code point of
+  the ZapfDingbats encoding resolves to a glyph). Any other font whose
   `/FontDescriptor/Flags` declares the `Symbolic` bit (bit 3) without also declaring the
   `Nonsymbolic` bit (bit 6) still fails closed with `Codecs.UnsupportedImageFeatureException`
   (feature `pdf-font-symbolic-not-embedded`) exactly as before - a symbol/dingbat glyph set has no

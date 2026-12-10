@@ -25,11 +25,11 @@ classified by a fixed, built-in table; any other non-embedded font's style is de
 flags/weight/angle. `Symbol` and `ZapfDingbats` (matched by exact `/BaseFont` name) instead resolve via a dedicated,
 bundled Noto substitute font: `Symbol` tries `NotoSans-Regular.ttf` (Greek letters and general symbols), then
 `NotoSansMath-Regular.ttf` (mathematical operators), then `NotoSansSymbols2-Regular.ttf` (Private-Use-Area-adjacent/rare
-symbols), in that priority order; `ZapfDingbats` uses `NotoSansSymbols2-Regular.ttf` alone - using the
+symbols), then `NotoSansSymbols-Regular.ttf` (angle brackets), in that priority order; `ZapfDingbats` tries
+`NotoSansSymbols2-Regular.ttf` and then `NotoSansSymbols-Regular.ttf` (arrows, circled digits, and crosses) - using the
 Symbol/ZapfDingbats built-in encoding (PDF 32000-1 Appendix D) rather than treating them like any other Latin-text font.
-This is a documented, accepted fidelity limitation, not full glyph coverage: of Symbol's 163 distinct mapped codepoints,
-161 are covered (only U+2329/U+232A are not); of ZapfDingbats' 202 distinct mapped codepoints, 158 are covered (the
-circled-digit Dingbats and a handful of others are not). Zapf Dingbats glyph names (`a1`-`a206`, Adobe's published glyph
+Together these fonts cover every mapped codepoint of both encodings (163 for Symbol, 202 for ZapfDingbats). Zapf
+Dingbats glyph names (`a1`-`a206`, Adobe's published glyph
 list) are also resolved in an `/Encoding/Differences` array, for any font. Any other font whose `/FontDescriptor` marks
 it as a symbolic, non-Latin-text glyph set is never substituted this way, since a symbol/dingbat glyph set with no
 bundled substitute has no meaningful generic-family equivalent - it still fails closed with

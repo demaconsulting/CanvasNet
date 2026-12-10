@@ -1715,8 +1715,9 @@ sections:
               The PdfDocument class shall, for a /Subtype /TrueType simple font whose /BaseFont is
               exactly Symbol or ZapfDingbats and which lacks an embedded /FontDescriptor/FontFile2
               stream, resolve glyphs via a bundled Noto substitute font union (Symbol: an ordered
-              NotoSans-Regular.ttf, NotoSansMath-Regular.ttf, NotoSansSymbols2-Regular.ttf
-              priority list; ZapfDingbats: NotoSansSymbols2-Regular.ttf alone), trying each font's
+              NotoSans-Regular.ttf, NotoSansMath-Regular.ttf, NotoSansSymbols2-Regular.ttf,
+              NotoSansSymbols-Regular.ttf priority list; ZapfDingbats: NotoSansSymbols2-Regular.ttf
+              then NotoSansSymbols-Regular.ttf, covering every code of its encoding), trying each font's
               cmap in priority order and using the first one whose glyph coverage includes the
               code's mapped codepoint (falling back to glyph 0/.notdef when none cover it), using
               the Symbol/ZapfDingbats built-in Appendix D encoding (rather than /WinAnsiEncoding)
@@ -1734,11 +1735,14 @@ sections:
             tests:
               - SymbolEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints
               - ZapfDingbatsEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints
+              - ZapfDingbatsEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts
+              - SymbolEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts
+              - PdfDocument_Fonts_ZapfDingbatsCircledDigits_PaintDistinctGlyphs
               - PdfDocument_BuildResolvedFont_SymbolFont_ResolvesViaNotoSubstituteWithoutThrowing
               - PdfDocument_BuildResolvedFont_ZapfDingbatsFont_ResolvesViaNotoSubstituteWithoutThrowing
               - CanvasNetPdf_SystemIntegration_RenderSymbolFontWithoutEmbeddedFont_PaintsVisibleGlyphInk
               - CanvasNetPdf_SystemIntegration_NotoSansRegularBundledFont_ResolvesSymbolAlphaToNonzeroGlyphIndex
-              - BundledFonts_AllThreeNotoVariants_LoadSuccessfullyAndExposeExpectedName
+              - BundledFonts_AllFourNotoVariants_LoadSuccessfullyAndExposeExpectedName
 
           - id: CanvasNetPdf-PdfDocument-ZapfDingbatsGlyphNames
             title: >-
