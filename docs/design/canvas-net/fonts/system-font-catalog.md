@@ -155,15 +155,22 @@ Noto Sans Math font of its `MathFont` unit); see *Callers*.
 #### Error Handling
 
 `SystemFontCatalog`'s public surface never throws for a normal "nothing matched" or "nothing
-installed" outcome - `Fonts` returns an empty list, and `FindBestMatch` returns `null`. The one
-exception this unit ever throws is `InvalidOperationException` from `LoadBundledFallback` (via
-`LoadBundledFallbackCore`), and only when the expected embedded resource is unexpectedly absent -
-a defensive, effectively-unreachable packaging-integrity guard under normal operation, since all
-16 bundled files (the 12 Liberation Sans/Serif/Mono style variants `LoadBundledFallback` itself
-can request, plus the 4 Noto substitute fonts `DemaConsulting.CanvasNet.Pdf` requests
-cross-assembly through the same `LoadBundledFallbackCore` entry point, Noto Sans Math of which
-`DemaConsulting.CanvasNet.MathMl` also requests through it) are guaranteed present at build time as
-embedded resources of this assembly. The callers from other assemblies are therefore Pdf and MathMl.
+installed" outcome - `Fonts` returns an empty list, `FindBestMatch` and `FindInFamily` return
+`null`, and `Load` reports a missing, unreadable, or damaged font file as `null` (a null
+`familyNameHint` to `FindBestMatch` is tolerated and simply has no exact family match). The unit
+throws exactly two exception types:
+
+- `ArgumentNullException` from `FindInFamily`, when `faces` or `family` is `null` (a caller
+  programming error; an empty `faces` list or an unknown family is not an error and returns
+  `null`).
+- `InvalidOperationException` from `LoadBundledFallback` (via `LoadBundledFallbackCore`), and only
+  when the expected embedded resource is unexpectedly absent -
+  a defensive, effectively-unreachable packaging-integrity guard under normal operation, since all
+  16 bundled files (the 12 Liberation Sans/Serif/Mono style variants `LoadBundledFallback` itself
+  can request, plus the 4 Noto substitute fonts `DemaConsulting.CanvasNet.Pdf` requests
+  cross-assembly through the same `LoadBundledFallbackCore` entry point, Noto Sans Math of which
+  `DemaConsulting.CanvasNet.MathMl` also requests through it) are guaranteed present at build time as
+  embedded resources of this assembly. The callers from other assemblies are therefore Pdf and MathMl.
 
 #### Dependencies
 

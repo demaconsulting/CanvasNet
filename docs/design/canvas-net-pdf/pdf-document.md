@@ -40,37 +40,41 @@ as of Phase D (this phase), a `/Subtype /Type3` font (whose glyphs are arbitrary
 an outline/CFF program) is also resolved and rendered, via its own dedicated resolution and glyph-painting path (see
 *Type 3 Font Resolution*/*Type 3 Glyph Painting* below). As of Phase 16 (this phase), a document encrypted with the PDF
 "Standard" security handler (`/Filter /Standard`) using RC4 (40 to 128-bit), AES-128 (`/CFM /AESV2`), or AES-256 using
-the R5 or R6 (hardened hash) key derivation (`/CFM /AESV3`/`/R 5` or `/R 6`) and an empty user password is also opened
-and rendered transparently, with every indirect object's strings and every stream's raw bytes decrypted before any other
-parsing logic observes them (see *Encryption (Standard Security Handler)* below); every other encrypted-document shape
-(a non-`/Standard` security handler, an `/R` other than 5/6, a non-`/StdCF` crypt filter, or a document that genuinely
-requires a non-empty password) still fails closed exactly as before. As of Phase 18 (this phase), both `LoadType1CFont`
-(simple `/Type1` fonts) and `LoadCidFontType0Font` (composite `CIDFontType0` descendant fonts) resolve a `/FontFile3`
-stream by sniffing the stream's own decoded bytes for a recognized SFNT container (`'OTTO'`/`'true'`/`1.0`/`'ttcf'`) or
-a structurally plausible bare CFF header, rather than gating on the stream's declared `/Subtype` name: a bare,
-non-SFNT-wrapped CFF program is now accepted on a *composite* `/Type0` font regardless of whether its `/Subtype` reads
-`/CIDFontType0C`, `/Type1C`, `/OpenType`, or is absent entirely, and an SFNT-wrapped (`'OTTO'`) CFF program is likewise
-now accepted on a *simple* `/Type1` font regardless of its declared `/Subtype` — matching PDF 32000-1's own leniency
-around `/Subtype` versus the stream's actual byte container shape, and real-world producers that emit one without
-exactly matching the other. Only a stream whose bytes match neither recognized shape still fails closed with
-`Codecs.UnsupportedImageFeatureException` (see *Type 1C Font Resolution*/*Composite Font Resolution* below). **Phase 4
-limitations (narrowed by Phase 6/9/12/B/C/D/18, see above)**: CID-keyed CFF (`ROS`/`FDArray`/`FDSelect`),
-non-`/Identity-H` composite `/Encoding`s (including `/Identity-V` and predefined CJK encodings), and `/MMType1` fonts
-remain entirely unsupported and fail closed with `Codecs.UnsupportedImageFeatureException` (CID-keyed CFF instead
-surfaces as `InvalidDataException` via `Fonts.CffTable.Parse`'s own existing rejection); only the `/WinAnsiEncoding` and
-`/MacRomanEncoding` base encodings (plus `/Differences`) are supported (an unrecognized base encoding also fails
-closed); text-rendering modes `0` (fill), `1` (stroke), `2` (fill, then stroke), `3` (invisible), and the clip modes
-`4`-`7` are supported (a Type 3 glyph under a clip mode fails closed); and no additional stream filters were added for
-any of these phases. **Phase 3 limitations** (narrowed by Phase 7/13 and the `/Pattern` color-space phase, see below):
-there are no transparency groups (ExtGState `/ca`, `/CA`, `/BM` and the line parameters are applied — see *ExtGState:
-Constant Opacity and Blend Modes* below — but `/SMask` soft masks in ExtGState and `/Group` are not), `/Mask`
-stencil-mask streams and `/Matte` are not consulted (a `/Mask` color-key array is — see *Image XObjects* below), and the
-Phase 3 operator subset is otherwise limited as documented below. These remain out of scope (along with `/ImageMask`
-stencil images, which are not rendered) and are silently skipped (any other undefined keyword) or explicitly rejected
-(unsupported color spaces/filters/fonts/encodings/render modes), per the operator/exception taxonomy documented below.
-Since then the following have been added: shading/tiling pattern fills (`/ShadingType 2`/`3`, `/PatternType 1`/`2` — see
-*`/Pattern` Color Space (Shading and Tiling Patterns)* below, reusing the `/FunctionType 0` sampled-function evaluator
-originally landed as Phase 1 groundwork, alongside new `/FunctionType 2`/`3` support); the `LZWDecode`/`ASCII85Decode`/
+the R5 or R6 (hardened hash) key derivation (`/CFM /AESV3`/`/R 5` or `/R 6`) is also opened and rendered transparently,
+with every indirect object's strings and every stream's raw bytes decrypted before any other parsing logic observes them
+(see *Encryption (Standard Security Handler)* below). By default (`password` is `null`) only the empty user password is
+authenticated; as of Phase 17, the optional `password` argument of both `Open` overloads supplies a real user or owner
+password, which is tried first as the user password and then as the owner password. Every other encrypted-document shape
+(a non-`/Standard` security handler, an `/R` other than 5/6, a non-`/StdCF` crypt filter, a document that requires a
+password when none was supplied, a supplied password that authenticates as neither the user nor the owner password, or a
+non-ASCII password for an R2-R4 document) still fails closed with `Codecs.UnsupportedImageFeatureException` and its own
+`Feature` token. As of Phase 18 (this phase), both `LoadType1CFont` (simple `/Type1` fonts) and `LoadCidFontType0Font`
+(composite `CIDFontType0` descendant fonts) resolve a `/FontFile3` stream by sniffing the stream's own decoded bytes for
+a recognized SFNT container (`'OTTO'`/`'true'`/`1.0`/`'ttcf'`) or a structurally plausible bare CFF header, rather than
+gating on the stream's declared `/Subtype` name: a bare, non-SFNT-wrapped CFF program is now accepted on a *composite*
+`/Type0` font regardless of whether its `/Subtype` reads `/CIDFontType0C`, `/Type1C`, `/OpenType`, or is absent
+entirely, and an SFNT-wrapped (`'OTTO'`) CFF program is likewise now accepted on a *simple* `/Type1` font regardless of
+its declared `/Subtype` — matching PDF 32000-1's own leniency around `/Subtype` versus the stream's actual byte
+container shape, and real-world producers that emit one without exactly matching the other. Only a stream whose bytes
+match neither recognized shape still fails closed with `Codecs.UnsupportedImageFeatureException` (see *Type 1C Font
+Resolution*/*Composite Font Resolution* below). **Phase 4 limitations (narrowed by Phase 6/9/12/B/C/D/18, see above)**:
+CID-keyed CFF (`ROS`/`FDArray`/`FDSelect`), non-`/Identity-H` composite `/Encoding`s (including `/Identity-V` and
+predefined CJK encodings), and `/MMType1` fonts remain entirely unsupported and fail closed with
+`Codecs.UnsupportedImageFeatureException` (CID-keyed CFF instead surfaces as `InvalidDataException` via
+`Fonts.CffTable.Parse`'s own existing rejection); only the `/WinAnsiEncoding` and `/MacRomanEncoding` base encodings
+(plus `/Differences`) are supported (an unrecognized base encoding also fails closed); text-rendering modes `0` (fill),
+`1` (stroke), `2` (fill, then stroke), `3` (invisible), and the clip modes `4`-`7` are supported (a Type 3 glyph under a
+clip mode fails closed); and no additional stream filters were added for any of these phases. **Phase 3 limitations**
+(narrowed by Phase 7/13 and the `/Pattern` color-space phase, see below): there are no transparency groups (ExtGState
+`/ca`, `/CA`, `/BM` and the line parameters are applied — see *ExtGState: Constant Opacity and Blend Modes* below — but
+`/SMask` soft masks in ExtGState and `/Group` are not), `/Mask` stencil-mask streams and `/Matte` are not consulted (a
+`/Mask` color-key array is — see *Image XObjects* below), and the Phase 3 operator subset is otherwise limited as
+documented below. These remain out of scope (along with `/ImageMask` stencil images, which are not rendered) and are
+silently skipped (any other undefined keyword) or explicitly rejected (unsupported color
+spaces/filters/fonts/encodings/render modes), per the operator/exception taxonomy documented below. Since then the
+following have been added: shading/tiling pattern fills (`/ShadingType 2`/`3`, `/PatternType 1`/`2` — see *`/Pattern`
+Color Space (Shading and Tiling Patterns)* below, reusing the `/FunctionType 0` sampled-function evaluator originally
+landed as Phase 1 groundwork, alongside new `/FunctionType 2`/`3` support); the `LZWDecode`/`ASCII85Decode`/
 `ASCIIHexDecode`/`RunLengthDecode` filters (Phase 7); `CCITTFaxDecode` — Group 4 (T.6 MMR) only — (Phase 15, see below);
 and `JPXDecode` images and explicit `/SMask` soft masks (see *Image XObjects* below). As of Phase 13 (see below), `Do`
 on a `/Subtype /Form` XObject is no longer one of the rejected constructs: it decodes and executes the Form's content
@@ -191,8 +195,9 @@ re-parsing it each time — a property a purely static API could not express.
   mutating it from anywhere else would alias-corrupt every other holder of the same reference.
 - **`_encryptionKey` (`byte[]?`) / `_encryptionCipher` (`EncryptionCipher`, nested enum: `None`/
   `Rc4`/`Aes128`/`Aes256`)** (`PdfDocument.Encryption.cs`, added in Phase 16) — the resolved file
-  encryption key and crypt method for an encrypted document whose empty user password
-  successfully authenticated, or `null`/`None` for an unencrypted document (the common case,
+  encryption key and crypt method for an encrypted document whose password (the empty user
+  password by default, or the caller-supplied user or owner password) successfully
+  authenticated, or `null`/`None` for an unencrypted document (the common case,
   checked by `ParseIndirectObjectAt`/`GetStreamRawBytes` before ever attempting a decrypt). Set
   exactly once, by `InitializeEncryption`, during construction.
 - **`PdfPageInfo`** (public, `readonly record struct`, `PdfPageInfo.cs`) — the resolved,
