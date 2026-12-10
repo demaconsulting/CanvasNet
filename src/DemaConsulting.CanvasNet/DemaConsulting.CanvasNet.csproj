@@ -141,7 +141,9 @@
          inspecting the .nupkg directly, independent of the embedded-resource copy used at
          runtime. -->
     <None Include="Fonts\BundledFonts\OFL.txt" Pack="true" PackagePath="licenses\LiberationFonts-OFL.txt" />
-    <!-- The 3 bundled Noto substitute fonts used for Symbol/ZapfDingbats fallback (see
+    <!-- The 4 bundled Noto substitute fonts (Noto Sans, Noto Sans Math, Noto Sans Symbols 2, and
+         Noto Sans Symbols, the last covering ZapfDingbats/Symbol code points missing from Noto
+         Sans Symbols 2) used for Symbol/ZapfDingbats fallback (see
          PdfDocument.FontFallback.cs's ResolveSymbolicNotoFallback) are already covered by the
          *.ttf glob above; their own OFL license text needs its own EmbeddedResource/Pack entries
          since it is a differently-named file (NotoFonts-OFL.txt, not OFL.txt). -->
