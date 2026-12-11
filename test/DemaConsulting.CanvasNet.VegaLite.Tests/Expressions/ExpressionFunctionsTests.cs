@@ -759,6 +759,39 @@ public class ExpressionFunctionsTests
     }
 
     /// <summary>
+    ///     Validates that every match step goes through the match seam, not only the first: a timeout raised on the second
+    ///     match step of a global <c>replace</c> and of a <c>split</c> (reached through <c>NextMatch</c>) is the located
+    ///     time-limit error.
+    /// </summary>
+    /// <param name="call">The call that matches, with <c>r</c> the regular expression and <c>s</c> the text.</param>
+    [Theory]
+    [InlineData("replace(s, r, 'x')")]
+    [InlineData("split(s, r)")]
+    public void ExpressionFunctions_Regex_MatchTimeoutOnALaterMatchStepFailsClosed(string call)
+    {
+        // Arrange: a global regular expression over three matches whose second match step raises the timeout exception
+        var steps = 0;
+        var regex = ExpressionRegex.Create("a", "g").WithMatchHook(input =>
+        {
+            steps++;
+            if (steps == 2)
+            {
+                throw new RegexMatchTimeoutException(input, "a", TimeSpan.FromMilliseconds(1));
+            }
+        });
+        var parameters = new Dictionary<string, DataValue> { ["r"] = DataValue.FromRegExp(regex), ["s"] = DataValue.FromString("aaa") };
+
+        // Act
+        var exception = Assert.Throws<VegaLiteRenderException>(() => Eval(call, parameters: parameters));
+
+        // Assert: the located time-limit error, raised on the second step
+        Assert.Equal(2, steps);
+        Assert.Equal(Location, exception.Location);
+        Assert.Contains("exceeded its match time limit", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("/a/g", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Validates that invalid patterns, unknown or repeated flags and over-long patterns are located render errors.
     /// </summary>
     /// <param name="text">The expression text.</param>

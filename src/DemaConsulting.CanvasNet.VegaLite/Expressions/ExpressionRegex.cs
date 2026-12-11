@@ -100,8 +100,22 @@ internal sealed class ExpressionRegex
     }
 
     /// <summary>
-    ///     Creates a copy that runs a callback before every match step, so a test can make the match step throw
-    ///     <see cref="RegexMatchTimeoutException"/> deterministically instead of waiting for a clock.
+    ///     Finds the match that follows a match.
+    /// </summary>
+    /// <param name="previous">The previous match.</param>
+    /// <param name="input">The text that was searched.</param>
+    /// <returns>The next match.</returns>
+    /// <exception cref="RegexMatchTimeoutException">Thrown when the match exceeds the match timeout.</exception>
+    public Match NextMatch(Match previous, string input)
+    {
+        _beforeMatch?.Invoke(input);
+        return previous.NextMatch();
+    }
+
+    /// <summary>
+    ///     Creates a copy that runs a callback before every match step (<see cref="IsMatch"/>, <see cref="Match"/> and
+    ///     <see cref="NextMatch"/>), so a test can make the match step throw <see cref="RegexMatchTimeoutException"/>
+    ///     deterministically instead of waiting for a clock.
     /// </summary>
     /// <param name="beforeMatch">The callback, given the input text.</param>
     /// <returns>The copy, which shares the .NET regular expression.</returns>

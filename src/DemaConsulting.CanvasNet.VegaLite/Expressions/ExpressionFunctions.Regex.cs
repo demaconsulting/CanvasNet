@@ -137,7 +137,7 @@ internal static partial class ExpressionFunctions
                     break;
                 }
 
-                match = match.NextMatch();
+                match = regex.NextMatch(match, input);
             }
 
             result.Append(input, last, input.Length - last);
@@ -242,7 +242,7 @@ internal static partial class ExpressionFunctions
             }
 
             var start = 0;
-            for (var match = regex.Match(input); match.Success; match = match.NextMatch())
+            for (var match = regex.Match(input); match.Success; match = regex.NextMatch(match, input))
             {
                 // An empty match at the start of the pending part or at the end of the string splits nothing
                 if (match.Index >= input.Length || match.Index + match.Length == start)
