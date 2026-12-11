@@ -115,15 +115,19 @@ sections:
           - Context_WriteDiagnostics_ManyNotes_WritesLimitAndCountsTheRest
 
       - id: CanvasNetTool-Context-Silent
-        title: The Context class shall suppress console output when the silent flag is set.
+        title: >-
+          The Context class shall suppress human-readable console output when the silent flag is set, and
+          shall still write JSON documents to standard output.
         justification: |
           Enables automated scripts and CI/CD pipelines to run the tool without cluttering output
-          logs.
+          logs. A JSON document is data, not chatter: a program that asks for JSON results must still
+          receive them, so only the human-readable output is silenced.
         tests:
           - Context_Create_SilentFlag_SetsSilentTrue
           - Context_WriteLine_Silent_DoesNotWriteToConsole
           - Context_WriteError_Silent_DoesNotWriteToConsole
           - Context_WriteWarning_SilentWithLog_WritesOnlyToLogFile
+          - Context_WriteJson_Silent_WritesToConsoleAndLog
 
       - id: CanvasNetTool-Context-Log
         title: The Context class shall additionally write output to a log file when the log flag is set.

@@ -148,7 +148,7 @@ internal sealed partial class InspectCommand : ICommand
 
         if (context.Json)
         {
-            context.WriteLine(ResultWriter.Success(CommandName, writer =>
+            context.WriteJson(ResultWriter.Success(CommandName, writer =>
             {
                 WriteCommonFields(writer, "colors", result);
                 writer.WriteString("background", SourceLoader.FormatColor(background));
@@ -196,7 +196,7 @@ internal sealed partial class InspectCommand : ICommand
 
         if (context.Json)
         {
-            context.WriteLine(ResultWriter.Success(CommandName, writer =>
+            context.WriteJson(ResultWriter.Success(CommandName, writer =>
             {
                 WriteCommonFields(writer, "pixel", result);
                 writer.WriteStartObject("point");

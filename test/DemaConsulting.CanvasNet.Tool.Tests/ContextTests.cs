@@ -526,6 +526,34 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that WriteJson still writes to standard output and the log when silent, because a JSON document is data.
+    /// </summary>
+    [Fact]
+    public void Context_WriteJson_Silent_WritesToConsoleAndLog()
+    {
+        // Arrange: a silent context that logs
+        var logFile = Path.GetTempFileName();
+
+        try
+        {
+            // Act: write a JSON document
+            string stdOut;
+            using (var context = Context.Create(["--silent", "--log", logFile]))
+            {
+                (stdOut, _) = ToolHost.Capture(() => context.WriteJson("{\"ok\":true}"));
+            }
+
+            // Assert: the document is on standard output and in the log file
+            Assert.Equal("{\"ok\":true}" + Environment.NewLine, stdOut);
+            Assert.Equal("{\"ok\":true}" + Environment.NewLine, File.ReadAllText(logFile));
+        }
+        finally
+        {
+            File.Delete(logFile);
+        }
+    }
+
+    /// <summary>
     ///     Test that WriteError writes to standard error when not silent.
     /// </summary>
     [Fact]

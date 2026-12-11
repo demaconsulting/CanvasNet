@@ -153,7 +153,7 @@ internal sealed partial class RenderCommand : ICommand
 
         if (context.Json)
         {
-            context.WriteLine(ResultWriter.Success(Name, writer => WriteJsonFields(writer, info, settings, outputs)));
+            context.WriteJson(ResultWriter.Success(Name, writer => WriteJsonFields(writer, info, settings, outputs)));
         }
         else
         {

@@ -99,15 +99,18 @@ sections:
           - CanvasNetTool_ValidateFlag_Provided_RunsValidation
 
       - id: CanvasNetTool-System-Silent
-        title: The tool shall suppress console output when the silent flag is provided.
+        title: The tool shall suppress human-readable console output, but not JSON output, when the silent flag is
+          provided.
         tags: [system]
         justification: |
           Enables automated scripts and CI/CD pipelines to run the tool without cluttering output
-          logs when only the exit code is needed.
+          logs when only the exit code is needed. A JSON document is data, not chatter, so a script
+          that asks for both silence and JSON still receives the document on standard output.
         children:
           - CanvasNetTool-Context-Silent
         tests:
           - CanvasNetTool_SilentFlag_Provided_SuppressesOutput
+          - CanvasNetTool_SilentWithoutJson_WritesNothing
 
       - id: CanvasNetTool-System-Log
         title: The tool shall write output to a log file when the log flag is provided.
@@ -363,7 +366,9 @@ sections:
           - CanvasNetTool_Formats_JsonRequested_WritesJsonDocument
           - CanvasNetTool_Json_ExpectedFailure_WritesErrorDocumentAndStderrMessage
           - CanvasNetTool_Json_BadGlobalOption_WritesErrorDocument
-          - CanvasNetTool_Json_SilentFlag_SuppressesErrorDocument
+          - CanvasNetTool_Json_SilentFlag_StillWritesErrorDocument
+          - CanvasNetTool_Json_SilentFlag_StillWritesResultDocument
+          - CanvasNetTool_Json_SilentFlag_HelpIsWrittenOnlyAsJson
           - CanvasNetTool_Compare_ThresholdNotMetWithJson_WritesFailureDocumentWithMetrics
           - CanvasNetTool_Inspect_Colors_ReportsDominantColorsAndLumaAsJson
           - CanvasNetTool_Photo_Deskew_StraightensTiltedLinesAndReportsAngleInJson

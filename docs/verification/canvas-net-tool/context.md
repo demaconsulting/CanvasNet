@@ -85,6 +85,9 @@ throws `InvalidOperationException` naming the file.
 **Context_WriteLine_NotSilent_WritesToConsole** and **Context_WriteLine_Silent_DoesNotWriteToConsole**: output
 goes to standard output only, and nothing is written when silent.
 
+**Context_WriteJson_Silent_WritesToConsoleAndLog**: with `--silent --log`, a JSON document is still written to
+standard output and to the log file, because a JSON document is data, not chatter.
+
 **Context_WriteError_NotSilent_WritesToConsole** and **Context_WriteError_Silent_DoesNotWriteToConsole**: errors
 go to standard error only, and nothing is written when silent.
 

@@ -146,25 +146,28 @@ sections:
         tests:
           - Program_Execute_SilentExpectedError_SuppressesConsoleOutput
           - Program_Execute_LogExpectedError_CapturesReport
-          - Program_Execute_SilentLogJsonExpectedError_WritesOnlyToLog
+          - Program_Execute_SilentLogJsonExpectedError_WritesDocumentAndLog
           - Program_Execute_LogUnexpectedException_CapturesReportAndRethrows
           - Program_Execute_LogCannotBeOpened_ReportsOnConsole
 
       - id: CanvasNetTool-Program-JsonErrors
         title: >-
-          The Program class shall, when the JSON option is given and the silent option is not, also write
-          an expected failure to standard output as a JSON failure document, for failures that occur
+          The Program class shall, when the JSON option is given, also write
+          an expected failure to standard output as a JSON failure document, even when the silent option is
+          given, for failures that occur
           before a command is selected as well as for failures of a command, and shall write no document
           for an unexpected exception.
         justification: |
           Agents that request JSON results parse standard output; a failure must arrive in the same
-          machine-readable form as a success. A malformed global option fails before a context exists,
+          machine-readable form as a success. A JSON document is data, not chatter, so the silent
+          option, which silences only human-readable output, does not suppress it. A malformed global
+          option fails before a context exists,
           so the command line is scanned directly then, and an unexpected exception is a defect whose
           report belongs to the runtime, not to the result contract.
         tests:
           - Program_Execute_JsonToolException_WritesErrorDocumentToStdOut
           - Program_Execute_JsonBadGlobalOption_WritesErrorDocumentWithNullCommand
           - Program_Execute_JsonInvalidOperationException_ReportsOperationFailedForCommand
-          - Program_Execute_JsonSilentOrAbsent_WritesNoErrorDocument
+          - Program_Execute_JsonSilentOrAbsent_WritesErrorDocumentOnlyWithJson
           - Program_Execute_JsonUnexpectedException_WritesNoDocumentAndRethrows
           - Program_Execute_ThresholdFailedWithJson_WritesFailureDocumentWithResultFieldsAndReturnsOne

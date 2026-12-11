@@ -95,23 +95,27 @@ internal sealed class PandocFilterCommand : ICommand
         if (reader.Get(WriteShimOption) is { } shimPath)
         {
             var bytes = PandocFilterShim.Write(shimPath);
-            context.WriteLine(context.Json
-                ? ResultWriter.Success(Name, writer =>
-                {
-                    writer.WriteStartObject("tool");
-                    writer.WriteString("name", "canvasnet");
-                    writer.WriteString("version", Program.Version);
-                    writer.WriteEndObject();
-                    writer.WriteNumber("protocol", PandocFilterShim.Protocol);
-                    writer.WriteStartArray("outputs");
-                    writer.WriteStartObject();
-                    writer.WriteString("path", shimPath);
-                    writer.WriteString("format", "lua");
-                    writer.WriteNumber("bytes", bytes);
-                    writer.WriteEndObject();
-                    writer.WriteEndArray();
-                })
-                : $"wrote {shimPath} (protocol {PandocFilterShim.Protocol})");
+            if (!context.Json)
+            {
+                context.WriteLine($"wrote {shimPath} (protocol {PandocFilterShim.Protocol})");
+                return;
+            }
+
+            context.WriteJson(ResultWriter.Success(Name, writer =>
+            {
+                writer.WriteStartObject("tool");
+                writer.WriteString("name", "canvasnet");
+                writer.WriteString("version", Program.Version);
+                writer.WriteEndObject();
+                writer.WriteNumber("protocol", PandocFilterShim.Protocol);
+                writer.WriteStartArray("outputs");
+                writer.WriteStartObject();
+                writer.WriteString("path", shimPath);
+                writer.WriteString("format", "lua");
+                writer.WriteNumber("bytes", bytes);
+                writer.WriteEndObject();
+                writer.WriteEndArray();
+            }));
             return;
         }
 

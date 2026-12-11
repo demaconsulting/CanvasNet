@@ -53,6 +53,10 @@ creates the missing folders of the log file (`PathHelpers.CreateParentDirectory`
 
 **WriteLine**: Writes a message to standard output (unless silent) and to the log file (if open).
 
+**WriteJson**: Writes a JSON document (a command result or a failure document) to standard output and to the log file
+(if open). Unlike `WriteLine` it ignores `Silent`: a JSON document is data, not chatter, and `--silent` silences only
+human-readable output. Every command and the failure report write their `--json` document through it.
+
 **WriteError**: Sets the error state, writes the message to standard error (unless silent) and to the log file
 (if open). The message is colored red only when standard error is not redirected, so redirected error output
 contains no control characters.

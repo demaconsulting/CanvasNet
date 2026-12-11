@@ -64,7 +64,7 @@ not an option (or the value of an option) is the command name.
 | `-v`, `--version` | Print the version (only the version) and exit |
 | `-?`, `-h`, `--help` | Print the help of the tool or of the named command (with `--json`, as a JSON document) |
 | `--json` | Write the result of the command as one JSON document on standard output |
-| `--silent` | Suppress all console output, errors included (files are still written; `--log` still records) |
+| `--silent` | Suppress human-readable output (`--json` and files are still written; `--log` still records) |
 | `--log <file>` | Also write everything that is printed, errors included, to this file (replaced if it exists) |
 | `--validate` | Run the self-validation (see *Self-Validation*) |
 | `--results <file>` | With `--validate`: write the results as a `.trx` (TRX) or `.xml` (JUnit) file; alias `--result` |
@@ -201,8 +201,9 @@ $ echo $?
 1
 ```
 
-With `--json` (and without `--silent`) the same failure is also written to standard output, so that a program can
-parse standard output alone in both cases; the text report on standard error is unchanged:
+With `--json` the same failure is also written to standard output, so that a program can
+parse standard output alone in both cases; the text report on standard error is unchanged. `--silent` silences only
+the human-readable report on standard error: the JSON failure document is data, not chatter, and is still written:
 
 ```json
 {"schemaVersion":2,"ok":false,"command":"render","error":{"code":"input-not-found","message":"'missing.png' does not exist.","hint":"Check the path."}}
@@ -2472,7 +2473,8 @@ that ignores unknown keys and reads keys by name needs no change.
 
 `error.code` is one of the codes in the next section, `error.message` describes the problem, and `error.hint`
 (omitted when there is none) says what to do about it. The document has no exit-code field, because the exit code of
-every failure is 1. A failure document is written only when `--json` is on the command line and `--silent` is not.
+every failure is 1. A failure document is written whenever `--json` is on the command line, also with `--silent`,
+because `--silent` silences only human-readable output and a JSON document is data.
 
 One failure carries more than the error. When `compare` is given `--threshold` and a limit is not met, the document is
 the failure envelope followed by the fields of the comparison, so that a single parse gives the failure and the

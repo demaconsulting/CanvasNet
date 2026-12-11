@@ -42,5 +42,6 @@ standard output.
 - `error`: {code, message, hint}: code is one of the stable codes of the errors
   topic ([[errors]]); hint is omitted when there is none. The
   document has no exit-code field: the exit code of every failure is 1.
-- A failure document is written only when --json is given and --silent is not. A
+- A failure document is written whenever --json is given, also with --silent: a
+  JSON document is data, and --silent silences only human-readable output. A
   failed compare gate also carries the fields of the comparison.

@@ -114,7 +114,7 @@ internal sealed partial class MontageCommand : ICommand
 
         if (context.Json)
         {
-            context.WriteLine(ResultWriter.Success(Name, writer => WriteJsonFields(writer, settings, layout, placed, written)));
+            context.WriteJson(ResultWriter.Success(Name, writer => WriteJsonFields(writer, settings, layout, placed, written)));
         }
         else
         {

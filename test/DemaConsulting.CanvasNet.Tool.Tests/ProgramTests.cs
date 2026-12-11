@@ -496,24 +496,33 @@ public class ProgramTests
     }
 
     /// <summary>
-    ///     Test that --silent suppresses the JSON failure document and the text report, and that without --json no
-    ///     document is written.
+    ///     Test that --silent does not suppress the JSON failure document (data) but does suppress the text report, and
+    ///     that without --json no document is written.
     /// </summary>
     [Fact]
-    public void Program_Execute_JsonSilentOrAbsent_WritesNoErrorDocument()
+    public void Program_Execute_JsonSilentOrAbsent_WritesErrorDocumentOnlyWithJson()
     {
         // Arrange: a command that fails with an expected error
         var registry = new CommandRegistry();
         registry.Register(new TestCommand("fail", (_, _) => throw new ToolException(ErrorCodes.OperationFailed, "It failed.")));
 
-        // Act: execute with --json and --silent, then without --json
+        // Act: execute with --json and --silent, with --silent only, and without either
         var (silentExit, silentOut, silentErr) = ToolHost.Invoke(registry, "fail", "--json", "--silent");
+        var (quietExit, quietOut, quietErr) = ToolHost.Invoke(registry, "fail", "--silent");
         var (plainExit, plainOut, plainErr) = ToolHost.Invoke(registry, "fail");
 
-        // Assert: exit code 1 both times; --silent leaves both streams empty; without --json only the text report
+        // Assert: exit code 1 each time; --silent --json writes the document and no text report; --silent alone writes
+        // nothing; without --json only the text report
         Assert.Equal(1, silentExit);
-        Assert.Equal(string.Empty, silentOut);
+        Assert.Equal(
+            "{\"schemaVersion\":2,\"ok\":false,\"command\":\"fail\","
+            + "\"error\":{\"code\":\"operation-failed\",\"message\":\"It failed.\"}}"
+            + Environment.NewLine,
+            silentOut);
         Assert.Equal(string.Empty, silentErr);
+        Assert.Equal(1, quietExit);
+        Assert.Equal(string.Empty, quietOut);
+        Assert.Equal(string.Empty, quietErr);
         Assert.Equal(1, plainExit);
         Assert.Equal(string.Empty, plainOut);
         Assert.Contains("Error: operation-failed: It failed.", plainErr);
@@ -578,7 +587,7 @@ public class ProgramTests
     ///     failure document when --json is given.
     /// </summary>
     [Fact]
-    public void Program_Execute_SilentLogJsonExpectedError_WritesOnlyToLog()
+    public void Program_Execute_SilentLogJsonExpectedError_WritesDocumentAndLog()
     {
         // Arrange: a failing command and a log file
         using var directory = new TempDirectory();
@@ -589,9 +598,13 @@ public class ProgramTests
         // Act: execute with --silent, --log and --json
         var (exitCode, stdOut, stdErr) = ToolHost.Invoke(registry, "fail", "--silent", "--json", "--log", log);
 
-        // Assert: the console is silent; the log has the text report and the JSON document
+        // Assert: the console carries only the JSON document (data); the log has the text report and the JSON document
         Assert.Equal(1, exitCode);
-        Assert.Equal(string.Empty, stdOut);
+        Assert.Equal(
+            "{\"schemaVersion\":2,\"ok\":false,\"command\":\"fail\","
+            + "\"error\":{\"code\":\"operation-failed\",\"message\":\"It failed.\"}}"
+            + Environment.NewLine,
+            stdOut);
         Assert.Equal(string.Empty, stdErr);
         Assert.Equal(
             $"Error: operation-failed: It failed.{Environment.NewLine}"

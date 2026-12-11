@@ -71,7 +71,9 @@ the command arguments, and `--help` (`Program` passes the named command or topic
 arguments and `Context.Json` and writes the result through the context: on a failure, first the lines
 `Error: <code>: <message>` and `Hint: <hint>` (the hint lines of the run, with the later lines of a several-line hint
 indented under the label) with `Context.WriteError` (which makes the tool exit with 1), then the
-output, which with `--json` is the failure document; on success, the output. So `--silent` and `--log` apply as for
+output, which with `--json` or `--format json` is the failure document; on success, the output. A JSON output is written
+with `Context.WriteJson`, so it is written under `--silent` too; text and markdown are written with `Context.WriteLine`
+and are suppressed by `--silent`. `--log` applies as for
 every command.
 
 **ExecuteHelp(arguments, json)** (`internal`): runs the help command on `HelpCli` and captures what it writes. A

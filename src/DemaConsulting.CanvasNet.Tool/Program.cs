@@ -58,7 +58,7 @@ internal static class Program
     ///     Expected failures (see <see cref="IsExpectedError"/>, which includes <see cref="ToolException"/>) are
     ///     reported as a concise message on stderr and exit code 1 is returned without a stack trace; when the command
     ///     line contains
-    ///     <c>--json</c> and not <c>--silent</c> the failure is also written to stdout as a JSON document.
+    ///     <c>--json</c> the failure is also written to stdout as a JSON document, even with <c>--silent</c>.
     ///     The report goes through the <see cref="Context"/> (so <c>--silent</c> and <c>--log</c> apply) whenever one
     ///     exists, and to the console only when none could be created.
     ///     Any other exception is a defect: it
@@ -197,7 +197,7 @@ internal static class Program
     ///     The active context, or <see langword="null"/> when none could be created (a malformed global option, or a
     ///     log file that cannot be opened).
     /// </param>
-    /// <param name="args">The command-line arguments, scanned for <c>--json</c> and <c>--silent</c> when there is no context.</param>
+    /// <param name="args">The command-line arguments, scanned for <c>--json</c> when there is no context.</param>
     /// <param name="commandName">The command named on the command line, or <see langword="null"/> when unknown.</param>
     /// <param name="ex">The expected exception.</param>
     /// <remarks>
@@ -207,8 +207,9 @@ internal static class Program
     ///     failure is reported through the context, <c>--silent</c> suppresses the console output and the
     ///     <c>--log</c> file receives the report, exactly as for any other output; when the context asks for
     ///     <c>--json</c> the failure is also written as the JSON failure document (see <see cref="ResultWriter"/>)
-    ///     through the context, so <c>--silent</c> suppresses it too. Without a context nothing can be honored, so the
-    ///     report goes to the console, and the command line is scanned directly for <c>--json</c> and <c>--silent</c>.
+    ///     through <see cref="Context.WriteJson"/>, which writes it under <c>--silent</c> too, because a JSON document
+    ///     is data and <c>--silent</c> silences only human-readable output. Without a context nothing can be honored,
+    ///     so the report goes to the console, and the command line is scanned directly for <c>--json</c>.
     /// </remarks>
     private static void ReportExpected(Context? context, string[]? args, string? commandName, Exception ex)
     {
@@ -232,10 +233,10 @@ internal static class Program
         {
             if (context.Json)
             {
-                context.WriteLine(ResultWriter.Failure(failedCommand, ex));
+                context.WriteJson(ResultWriter.Failure(failedCommand, ex));
             }
         }
-        else if (args != null && args.Contains("--json") && !args.Contains("--silent"))
+        else if (args != null && args.Contains("--json"))
         {
             Console.Out.WriteLine(ResultWriter.Failure(failedCommand, ex));
         }

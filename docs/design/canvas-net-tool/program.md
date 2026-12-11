@@ -80,21 +80,21 @@ calls `Validation.Run`;
 `Usage: canvasnet <command> [options] (try --help)` are written. The banner is therefore printed only for
 help (without `--json`), self-validation, and an empty command line.
 
-**ReportExpected(context, args, commandName, exception)**: Reports an expected failure. A `ToolException`
-becomes the line `Error: {code}: {message}` followed, when the exception has a hint, by the line
-`Hint: {hint}` (`ToolException.FormattedHint` when the command laid the hint out for its output width, as `help` does
-for an unknown subject, else `ToolException.FormatHint`: a hint of several lines, such as one from HelpCards, has every
-later line indented by the width of `Hint: `, so its sentences stay aligned); any other expected exception becomes the
-template's `Error: {message}`. No stack trace is written.
-With a context, each line is written by `Context.WriteError` - so `--silent` suppresses it and `--log` records it,
-like any other output - and, when the context has `--json`, the JSON failure document (`ResultWriter.Failure`) is
-written as one line by `Context.WriteLine` (standard output unless `--silent`, and the log). Without a context
-(a malformed global option, or a log file that cannot be opened) nothing can be honored: the lines go to
-standard error, and the document goes to standard output when the raw argument array contains `--json` and does not
-contain `--silent`; that scan is exact-match, so a `--json` that is the value of another option is also seen, which
-is accepted. The command named in the document is the `ToolException.Command` when set, otherwise the command
-name seen on the command line, otherwise `null`. A failure document is written only for expected failures: an
-unexpected exception is a defect, written as `Unexpected error:` and re-thrown, with no document.
+**ReportExpected(context, args, commandName, exception)**: Reports an expected failure. A `ToolException` becomes the
+line `Error: {code}: {message}` followed, when the exception has a hint, by the line `Hint: {hint}`
+(`ToolException.FormattedHint` when the command laid the hint out for its output width, as `help` does for an unknown
+subject, else `ToolException.FormatHint`: a hint of several lines, such as one from HelpCards, has every later line
+indented by the width of `Hint: `, so its sentences stay aligned); any other expected exception becomes the template's
+`Error: {message}`. No stack trace is written. With a context, each line is written by `Context.WriteError` - so
+`--silent` suppresses it and `--log` records it, like any other output - and, when the context has `--json`, the JSON
+failure document (`ResultWriter.Failure`) is written as one line by `Context.WriteJson` (standard output always, also
+with `--silent`, and the log). Without a context (a malformed global option, or a log file that cannot be opened)
+nothing can be honored: the lines go to standard error, and the document goes to standard output when the raw argument
+array contains `--json` (also with `--silent`, which silences only human-readable output); that scan is exact-match, so
+a `--json` that is the value of another option is also seen, which is accepted. The command named in the document is the
+`ToolException.Command` when set, otherwise the command name seen on the command line, otherwise `null`. A failure
+document is written only for expected failures: an unexpected exception is a defect, written as `Unexpected error:` and
+re-thrown, with no document.
 
 **PrintBanner**: Writes the tool name and version and the copyright line to `context`.
 

@@ -550,19 +550,89 @@ public partial class CanvasNetToolTests
     }
 
     /// <summary>
-    ///     Test that --silent suppresses the error document.
+    ///     Test that --silent does not suppress the error document: it is data, not chatter.
     /// </summary>
     [Fact]
-    public void CanvasNetTool_Json_SilentFlag_SuppressesErrorDocument()
+    public void CanvasNetTool_Json_SilentFlag_StillWritesErrorDocument()
     {
         // Arrange: (none)
 
         // Act: run a failing invocation with both --json and --silent
-        var (exitCode, stdOut, _) = ToolHost.Invoke("formats", "extra", "--json", "--silent");
+        var (exitCode, stdOut, stdErr) = ToolHost.Invoke("formats", "extra", "--json", "--silent");
 
-        // Assert: exit code 1 and nothing on standard output
+        // Assert: exit code 1; standard output is the stable-code error document; the text report stays suppressed
         Assert.Equal(1, exitCode);
-        Assert.Equal(string.Empty, stdOut);
+        using var document = JsonDocument.Parse(stdOut);
+        var root = document.RootElement;
+        Assert.False(root.GetProperty("ok").GetBoolean());
+        Assert.Equal("formats", root.GetProperty("command").GetString());
+        Assert.Equal("usage-error", root.GetProperty("error").GetProperty("code").GetString());
+        Assert.Equal(string.Empty, stdErr);
+    }
+
+    /// <summary>
+    ///     Test that --silent does not suppress the result document of a successful command.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_Json_SilentFlag_StillWritesResultDocument()
+    {
+        // Arrange: (none)
+
+        // Act: run a succeeding command with both --json and --silent
+        var (exitCode, stdOut, stdErr) = ToolHost.Invoke("formats", "--json", "--silent");
+
+        // Assert: exit code 0; standard output is the result document; nothing on standard error
+        Assert.Equal(0, exitCode);
+        using var document = JsonDocument.Parse(stdOut);
+        Assert.True(document.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Equal("formats", document.RootElement.GetProperty("command").GetString());
+        Assert.Equal(string.Empty, stdErr);
+    }
+
+    /// <summary>
+    ///     Test that --silent without --json writes nothing human-readable, for a success and for a failure.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_SilentWithoutJson_WritesNothing()
+    {
+        // Arrange: (none)
+
+        // Act: run a succeeding and a failing invocation with --silent only
+        var success = ToolHost.Invoke("formats", "--silent");
+        var failure = ToolHost.Invoke("formats", "extra", "--silent");
+
+        // Assert: exit codes are unchanged and both streams are empty both times
+        Assert.Equal(0, success.ExitCode);
+        Assert.Equal(string.Empty, success.StdOut);
+        Assert.Equal(string.Empty, success.StdErr);
+        Assert.Equal(1, failure.ExitCode);
+        Assert.Equal(string.Empty, failure.StdOut);
+        Assert.Equal(string.Empty, failure.StdErr);
+    }
+
+    /// <summary>
+    ///     Test that --silent does not suppress the help of a command as JSON (data) but suppresses it as text.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_Json_SilentFlag_HelpIsWrittenOnlyAsJson()
+    {
+        // Arrange: (none)
+
+        // Act: ask for the help of a command with --silent, as JSON (global and --format) and as text
+        var global = ToolHost.Invoke("help", "formats", "--json", "--silent");
+        var format = ToolHost.Invoke("help", "formats", "--format", "json", "--silent");
+        var text = ToolHost.Invoke("help", "formats", "--silent");
+
+        // Assert: both JSON forms write one document; the text form writes nothing
+        Assert.Equal(0, global.ExitCode);
+        using var globalDocument = JsonDocument.Parse(global.StdOut);
+        Assert.True(globalDocument.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Equal(0, format.ExitCode);
+        using var formatDocument = JsonDocument.Parse(format.StdOut);
+        Assert.True(formatDocument.RootElement.GetProperty("ok").GetBoolean());
+        Assert.Equal(0, text.ExitCode);
+        Assert.Equal(string.Empty, text.StdOut);
+        Assert.Equal(string.Empty, text.StdErr);
     }
 
     /// <summary>

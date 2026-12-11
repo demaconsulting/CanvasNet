@@ -128,7 +128,7 @@ internal sealed partial class CompareCommand : ICommand
         var failed = checks.Where(check => !check.Passed).ToList();
         if (context.Json && failed.Count == 0)
         {
-            context.WriteLine(ResultWriter.Success(Name, writer => WriteJsonFields(writer, settings, a, b, result, checks, outputs)));
+            context.WriteJson(ResultWriter.Success(Name, writer => WriteJsonFields(writer, settings, a, b, result, checks, outputs)));
             return;
         }
 
