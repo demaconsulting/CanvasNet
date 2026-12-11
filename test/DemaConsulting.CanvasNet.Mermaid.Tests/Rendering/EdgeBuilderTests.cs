@@ -12,6 +12,12 @@ namespace DemaConsulting.CanvasNet.Mermaid.Tests.Rendering;
 /// </summary>
 public sealed class EdgeBuilderTests
 {
+    /// <summary>The marker types of the class diagram relations.</summary>
+    private static readonly string[] ClassMarkerTypes = ["aggregation", "extension", "composition", "dependency", "lollipop"];
+
+    /// <summary>The marker types of the entity relationship cardinalities.</summary>
+    private static readonly string[] ErMarkerTypes = ["only_one", "zero_or_one", "one_or_more", "zero_or_more"];
+
     /// <summary>The curve vectors, read once.</summary>
     private static readonly Lazy<JsonArray> CurveVectors = new(() => UpstreamVectors.Load("curves.json")["cases"]!.AsArray());
 
@@ -499,7 +505,7 @@ public sealed class EdgeBuilderTests
     public void EdgeBuilder_UserSpaceMarkerOf_ClassArrowTypes_GiveMermaidsMarkers()
     {
         // Act
-        var ends = new[] { "aggregation", "extension", "composition", "dependency", "lollipop" }
+        var ends = ClassMarkerTypes
             .Select(type => (EdgeBuilder.UserSpaceMarkerOf(type, true)!, EdgeBuilder.UserSpaceMarkerOf(type, false)!))
             .ToList();
 
@@ -589,7 +595,7 @@ public sealed class EdgeBuilderTests
         var dependency = Assert.IsType<ScenePath>(drawing.Items[1]);
         var aggregation = Assert.IsType<ScenePath>(drawing.Items[2]);
         Assert.Equal((red, red), (dependency.Fill, dependency.Stroke!.Color));
-        Assert.Equal(((Rgba32?)null, red), (aggregation.Fill, aggregation.Stroke!.Color));
+        Assert.Equal((null, red), (aggregation.Fill, aggregation.Stroke!.Color));
     }
 
     /// <summary>
@@ -602,7 +608,7 @@ public sealed class EdgeBuilderTests
     {
         // Act
         var barb = EdgeBuilder.UserSpaceMarkerOf("arrow_barb", false)!;
-        var ends = new[] { "only_one", "zero_or_one", "one_or_more", "zero_or_more" }
+        var ends = ErMarkerTypes
             .Select(type => (EdgeBuilder.UserSpaceMarkerOf(type, true)!, EdgeBuilder.UserSpaceMarkerOf(type, false)!))
             .ToList();
 

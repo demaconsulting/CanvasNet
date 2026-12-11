@@ -214,9 +214,8 @@ internal static partial class DagreLayout
     {
         var graph = g.GraphLabel!;
         graph.RankSep /= 2;
-        foreach (var e in g.Edges())
+        foreach (var edge in g.Edges().Select(e => g.Edge(e)!))
         {
-            var edge = g.Edge(e)!;
             edge.MinLen *= 2;
             if (!string.Equals(edge.LabelPos!.ToLowerInvariant(), "c", StringComparison.Ordinal))
             {
@@ -239,15 +238,12 @@ internal static partial class DagreLayout
     /// <param name="g">The layout graph.</param>
     private static void RemoveSelfEdges(LayoutGraph g)
     {
-        foreach (var e in g.Edges())
+        foreach (var e in g.Edges().Where(e => e.V == e.W))
         {
-            if (e.V == e.W)
-            {
-                var node = g.Node(e.V)!;
-                node.SelfEdges ??= [];
-                node.SelfEdges.Add(new SelfEdge(e, g.Edge(e)!));
-                g.RemoveEdge(e);
-            }
+            var node = g.Node(e.V)!;
+            node.SelfEdges ??= [];
+            node.SelfEdges.Add(new SelfEdge(e, g.Edge(e)!));
+            g.RemoveEdge(e);
         }
     }
 
@@ -282,15 +278,11 @@ internal static partial class DagreLayout
     private static void AssignRankMinMax(LayoutGraph g)
     {
         double? maxRank = 0;
-        foreach (var v in g.Nodes())
+        foreach (var node in g.Nodes().Select(v => g.Node(v)!).Where(n => !string.IsNullOrEmpty(n.BorderTop)))
         {
-            var node = g.Node(v)!;
-            if (!string.IsNullOrEmpty(node.BorderTop))
-            {
-                node.MinRank = g.Node(node.BorderTop)!.Rank;
-                node.MaxRank = g.Node(node.BorderBottom!)!.Rank;
-                maxRank = null;
-            }
+            node.MinRank = g.Node(node.BorderTop!)!.Rank;
+            node.MaxRank = g.Node(node.BorderBottom!)!.Rank;
+            maxRank = null;
         }
 
         g.GraphLabel!.MaxRank = maxRank;
@@ -390,28 +382,22 @@ internal static partial class DagreLayout
     /// <param name="g">The positioned layout graph.</param>
     private static void RemoveBorderNodes(LayoutGraph g)
     {
-        foreach (var v in g.Nodes())
+        foreach (var v in g.Nodes().Where(v => g.Children(v)!.Length > 0))
         {
-            if (g.Children(v)!.Length > 0)
-            {
-                var node = g.Node(v)!;
-                var t = g.Node(node.BorderTop!)!;
-                var b = g.Node(node.BorderBottom!)!;
-                var l = g.Node(node.BorderLeft![^1]!)!;
-                var r = g.Node(node.BorderRight![^1]!)!;
-                node.Width = Math.Abs(r.X - l.X);
-                node.Height = Math.Abs(b.Y - t.Y);
-                node.X = l.X + (node.Width / 2);
-                node.Y = t.Y + (node.Height / 2);
-            }
+            var node = g.Node(v)!;
+            var t = g.Node(node.BorderTop!)!;
+            var b = g.Node(node.BorderBottom!)!;
+            var l = g.Node(node.BorderLeft![^1]!)!;
+            var r = g.Node(node.BorderRight![^1]!)!;
+            node.Width = Math.Abs(r.X - l.X);
+            node.Height = Math.Abs(b.Y - t.Y);
+            node.X = l.X + (node.Width / 2);
+            node.Y = t.Y + (node.Height / 2);
         }
 
-        foreach (var v in g.Nodes())
+        foreach (var v in g.Nodes().Where(v => g.Node(v)!.Dummy == "border"))
         {
-            if (g.Node(v)!.Dummy == "border")
-            {
-                g.RemoveNode(v);
-            }
+            g.RemoveNode(v);
         }
     }
 
@@ -422,9 +408,8 @@ internal static partial class DagreLayout
     /// <param name="g">The layout graph.</param>
     private static void FixupEdgeLabelCoords(LayoutGraph g)
     {
-        foreach (var e in g.Edges())
+        foreach (var edge in g.Edges().Select(e => g.Edge(e)!))
         {
-            var edge = g.Edge(e)!;
             if (edge.X is not { } x)
             {
                 continue;
@@ -471,15 +456,13 @@ internal static partial class DagreLayout
             maxY = Math.Max(maxY, y + (h / 2));
         }
 
-        foreach (var v in g.Nodes())
+        foreach (var node in g.Nodes().Select(v => g.Node(v)!))
         {
-            var node = g.Node(v)!;
             GetExtremes(node.X, node.Y, node.Width, node.Height);
         }
 
-        foreach (var e in g.Edges())
+        foreach (var edge in g.Edges().Select(e => g.Edge(e)!))
         {
-            var edge = g.Edge(e)!;
             if (edge.X is { } x)
             {
                 GetExtremes(x, Lodash.Num(edge.Y), edge.Width, edge.Height);
@@ -490,16 +473,14 @@ internal static partial class DagreLayout
         minY -= marginY;
 
         // Move everything
-        foreach (var v in g.Nodes())
+        foreach (var node in g.Nodes().Select(v => g.Node(v)!))
         {
-            var node = g.Node(v)!;
             node.X -= minX;
             node.Y -= minY;
         }
 
-        foreach (var e in g.Edges())
+        foreach (var edge in g.Edges().Select(e => g.Edge(e)!))
         {
-            var edge = g.Edge(e)!;
             foreach (var p in edge.Points ?? [])
             {
                 p.X -= minX;
@@ -564,9 +545,8 @@ internal static partial class DagreLayout
     /// <param name="g">The layout graph.</param>
     private static void ReversePointsForReversedEdges(LayoutGraph g)
     {
-        foreach (var e in g.Edges())
+        foreach (var edge in g.Edges().Select(e => g.Edge(e)!))
         {
-            var edge = g.Edge(e)!;
             if (edge.Reversed)
             {
                 edge.Points?.Reverse();

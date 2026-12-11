@@ -79,7 +79,7 @@ public class ClassParserTests
 
         // Assert
         Assert.Equal(
-            [("1", "*", "places"), ("none", "1", (string?)null)],
+            [("1", "*", "places"), ("none", "1", null)],
             model.Relations.Select(r => (r.RelationTitle1, r.RelationTitle2, r.Title)));
     }
 

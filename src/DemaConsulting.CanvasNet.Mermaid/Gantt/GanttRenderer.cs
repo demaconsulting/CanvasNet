@@ -53,11 +53,12 @@ internal sealed partial class GanttRenderer
     internal const double PageWidth = 784;
 
     /// <summary>The names an object inherits in JavaScript, which a section name hits in compact mode.</summary>
-    private static readonly HashSet<string> ObjectPrototypeNames = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> ObjectPrototypeNames =
+    [
+        with(StringComparer.Ordinal),
         "__proto__", "constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString", "toString",
         "valueOf", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
-    };
+    ];
 
     /// <summary>The model.</summary>
     private readonly GanttModel _model;
@@ -90,7 +91,7 @@ internal sealed partial class GanttRenderer
     private List<string> _categories = [];
 
     /// <summary>The rows of each section, in the order of a JavaScript object's keys (Mermaid's <c>categoryHeights</c>).</summary>
-    private ObjectKeyMap<double> _categoryHeights = new();
+    private readonly ObjectKeyMap<double> _categoryHeights = new();
 
     /// <summary>The time scale.</summary>
     private TimeScale _scale = new(double.NaN, double.NaN, 0, 0);

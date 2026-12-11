@@ -92,7 +92,7 @@ public class MermaidRecordsAndExceptionsTests
         Assert.Equal("flow.mmd:4:12: mermaid-syntax-error: expected '-->' or a new line, found 'PS'", ex.Message);
         Assert.Equal((MermaidDiagnosticCodes.SyntaxError, Where, "quote the label"), (ex.Code, ex.Location, ex.Hint));
         Assert.Equal(["'-->'", "a new line"], ex.Expected);
-        Assert.IsAssignableFrom<FormatException>(ex);
+        Assert.IsType<FormatException>(ex, exactMatch: false);
     }
 
     /// <summary>
@@ -132,7 +132,7 @@ public class MermaidRecordsAndExceptionsTests
         Assert.Equal((MermaidDiagnosticCodes.LimitExceeded, "split the diagram"), (located.Code, located.Hint));
         Assert.Equal(MermaidDiagnosticCodes.RenderFailed, plain.Code);
         Assert.Equal(MermaidDiagnosticCodes.RenderFailed, new MermaidRenderException().Code);
-        Assert.IsAssignableFrom<InvalidOperationException>(located);
+        Assert.IsType<InvalidOperationException>(located, exactMatch: false);
     }
 
     /// <summary>
@@ -151,7 +151,7 @@ public class MermaidRecordsAndExceptionsTests
         Assert.Equal(string.Empty, plain.Feature);
         Assert.Equal(string.Empty, new MermaidUnsupportedFeatureException().Feature);
         Assert.Equal(string.Empty, new MermaidUnsupportedFeatureException("t", new InvalidOperationException()).Feature);
-        Assert.IsAssignableFrom<IOException>(located);
+        Assert.IsType<IOException>(located, exactMatch: false);
     }
 
     /// <summary>

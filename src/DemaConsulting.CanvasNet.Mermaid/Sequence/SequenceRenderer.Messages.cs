@@ -398,7 +398,7 @@ internal sealed partial class SequenceRenderer
         var (fill, stroke) = marker.Paint switch
         {
             MarkerPaint.Arrowhead => (signal, (SceneStroke?)null),
-            MarkerPaint.Crosshead => ((Rgba32?)null, _styles.CrossheadColor is { } c ? new SceneStroke(c, 4.0 / 3 * scale) : null),
+            MarkerPaint.Crosshead => (null, _styles.CrossheadColor is { } c ? new SceneStroke(c, 4.0 / 3 * scale) : null),
             MarkerPaint.Stick => (null, new SceneStroke(Black, 1.5)),
             _ => (RootFill, null),
         };

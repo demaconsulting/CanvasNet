@@ -53,7 +53,7 @@ internal sealed partial class ErModel : IMermaidDiagram
     private readonly List<ErEntity> _entities = [];
 
     /// <summary>The entities by name.</summary>
-    private readonly Dictionary<string, ErEntity> _entityIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ErEntity> _entityIndex = [with(StringComparer.Ordinal)];
 
     /// <summary>The relationships in order (Mermaid's <c>relationships</c>).</summary>
     private readonly List<ErRelationship> _relationships = [];
@@ -62,16 +62,16 @@ internal sealed partial class ErModel : IMermaidDiagram
     private readonly List<ErStyleClass> _styleClasses = [];
 
     /// <summary>The style classes by id.</summary>
-    private readonly Dictionary<string, ErStyleClass> _styleClassIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ErStyleClass> _styleClassIndex = [with(StringComparer.Ordinal)];
 
     /// <summary>The subgraphs in the order they end (Mermaid's <c>subGraphs</c>; a nested one ends first).</summary>
     private readonly List<ErSubgraph> _subgraphs = [];
 
     /// <summary>The subgraphs by id; a later subgraph with the same id replaces an earlier one (Mermaid's <c>subGraphLookup</c>).</summary>
-    private readonly Dictionary<string, ErSubgraph> _subgraphIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ErSubgraph> _subgraphIndex = [with(StringComparer.Ordinal)];
 
     /// <summary>The nodes every subgraph holds, which a later subgraph cannot hold again (Mermaid's <c>makeUniq</c>).</summary>
-    private readonly HashSet<string> _subgraphNodes = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _subgraphNodes = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Initializes an empty model.
@@ -494,9 +494,8 @@ internal sealed partial class ErModel : IMermaidDiagram
                 continue;
             }
 
-            foreach (var style in styleClass.Styles.Concat(styleClass.TextStyles))
+            foreach (var trimmed in styleClass.Styles.Concat(styleClass.TextStyles).Select(style => Preprocessor.TrimJs(style)))
             {
-                var trimmed = Preprocessor.TrimJs(style);
                 length += 1 + trimmed.Length;
                 CheckLabelLength(length, location);
                 compiled.Add(trimmed);

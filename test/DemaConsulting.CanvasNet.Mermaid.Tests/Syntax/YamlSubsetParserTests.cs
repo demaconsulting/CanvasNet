@@ -11,6 +11,12 @@ namespace DemaConsulting.CanvasNet.Mermaid.Tests.Syntax;
 /// </summary>
 public class YamlSubsetParserTests
 {
+    /// <summary>The keys of the integer scalars.</summary>
+    private static readonly string[] IntegerKeys = ["i1", "i2", "i3", "i4"];
+
+    /// <summary>The keys of the scalars that stay text.</summary>
+    private static readonly string[] TextKeys = ["s1", "s2", "s3"];
+
     /// <summary>The JSON options that write strings as JavaScript's <c>JSON.stringify</c> does (no HTML escaping).</summary>
     private static readonly System.Text.Json.JsonSerializerOptions Relaxed = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -130,12 +136,12 @@ public class YamlSubsetParserTests
         // Assert
         Assert.All(["n1", "n2", "n3", "n4"], key => Assert.Null(Value(key)));
         Assert.Equal((true, false), ((bool)Value("b1")!, (bool)Value("b2")!));
-        Assert.Equal([31.0, -15.0, 5.0, 12.0], new[] { "i1", "i2", "i3", "i4" }.Select(k => (double)Value(k)!));
+        Assert.Equal([31.0, -15.0, 5.0, 12.0], IntegerKeys.Select(k => (double)Value(k)!));
         Assert.Equal("1_000", Value("i5"));
         Assert.Equal((1500.0, 0.5, 1.0), ((double)Value("f1")!, (double)Value("f2")!, (double)Value("f5")!));
         Assert.Equal(double.NegativeInfinity, Value("f3"));
         Assert.True(double.IsNaN((double)Value("f4")!));
-        Assert.Equal(["1e400", "-.5", "0x"], new[] { "s1", "s2", "s3" }.Select(k => Value(k)));
+        Assert.Equal(["1e400", "-.5", "0x"], TextKeys.Select(k => Value(k)));
     }
 
     /// <summary>

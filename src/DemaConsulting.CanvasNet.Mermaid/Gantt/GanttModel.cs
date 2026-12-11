@@ -113,7 +113,7 @@ internal sealed partial class GanttModel : IMermaidDiagram
     private readonly List<GanttRawTask> _tasks = [];
 
     /// <summary>The index of the last task of each id (Mermaid's <c>taskDb</c>).</summary>
-    private readonly Dictionary<string, int> _taskDb = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _taskDb = [with(StringComparer.Ordinal)];
 
     /// <summary>The section statements in order.</summary>
     private readonly List<string> _sections = [];

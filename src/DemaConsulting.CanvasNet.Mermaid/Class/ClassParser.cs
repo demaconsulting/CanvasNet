@@ -843,10 +843,11 @@ internal sealed partial class ClassParser
     private List<string> ParseStyles()
     {
         var styles = new List<string>();
+        var style = new StringBuilder();
         while (true)
         {
             var start = Current;
-            var style = new StringBuilder();
+            style.Clear();
             do
             {
                 style.Append(Advance().Text);

@@ -463,7 +463,7 @@ public class CoseLayoutTests
     /// <param name="maxWork">The work limit.</param>
     /// <param name="location">The location of failures.</param>
     /// <returns>The meter.</returns>
-    private static LayoutWorkMeter Meter(long maxWork = 50_000_000, MermaidLocation location = default) =>
+    private static MermaidLayoutWorkMeter Meter(long maxWork = 50_000_000, MermaidLocation location = default) =>
         new MermaidLayoutWorkMeter(maxWork, location, CancellationToken.None);
 
     /// <summary>

@@ -409,7 +409,7 @@ internal sealed partial class FlowchartParser
     private int _directionLineEnd;
 
     /// <summary>The last <c>direction</c> word of the cached line for each direction, or -1.</summary>
-    private readonly Dictionary<string, int> _directionCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _directionCache = [with(StringComparer.Ordinal)];
 
     /// <summary>The position the cached run of white space of the link rules was computed from, or -1.</summary>
     private int _spaceRunStart = -1;

@@ -569,10 +569,11 @@ internal sealed partial class ErParser
     private List<string> ParseStyles()
     {
         var styles = new List<string>();
+        var style = new StringBuilder();
         while (true)
         {
             var location = Locate(Current);
-            var style = new StringBuilder();
+            style.Clear();
             do
             {
                 style.Append(TextOf(ExpectAny(StyleComponents)));

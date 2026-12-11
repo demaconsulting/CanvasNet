@@ -11,6 +11,9 @@ namespace DemaConsulting.CanvasNet.Mermaid.Tests.Sequence;
 /// </summary>
 public class SequenceModelTests
 {
+    /// <summary>The keys of the links that are not allowed to keep their address.</summary>
+    private static readonly string[] BlockedLinkKeys = ["Percent", "Escape", "Tab", "Data", "Mixed"];
+
     /// <summary>
     ///     Validates the participants in insertion order with their previous and next participants.
     /// </summary>
@@ -22,7 +25,7 @@ public class SequenceModelTests
 
         // Assert
         Assert.Equal(
-            [("Gate", (string?)null, (string?)"Visitor"), ("Visitor", "Gate", "Guard"), ("Guard", "Visitor", null)],
+            [("Gate", null, "Visitor"), ("Visitor", "Gate", "Guard"), ("Guard", "Visitor", null)],
             model.Actors.Select(a => (a.Id, a.PrevActor, a.NextActor)));
         Assert.All(model.Actors, a => Assert.Equal(SequenceParticipantTypes.Participant, a.Type));
     }
@@ -83,7 +86,7 @@ public class SequenceModelTests
         // Assert: the messages in Mermaid's order, ids, participants, texts, line types, and placements
         Assert.Equal(
             [
-                ("0", (string?)"A", (string?)"B", "hello", SequenceLineType.Solid, (int?)null),
+                ("0", "A", "B", "hello", SequenceLineType.Solid, null),
                 ("1", "B", "B", "think", SequenceLineType.Note, SequencePlacement.RightOf),
                 ("2", null, null, "Every minute", SequenceLineType.LoopStart, null),
                 ("3", "B", "A", "tick", SequenceLineType.Dotted, null),
@@ -99,7 +102,7 @@ public class SequenceModelTests
 
         // Assert: B and C added by the messages, with their neighbors
         Assert.Equal(
-            [("A", (string?)null, (string?)"B"), ("B", "A", "C"), ("C", "B", null)],
+            [("A", null, "B"), ("B", "A", "C"), ("C", "B", null)],
             model.Actors.Select(a => (a.Id, a.PrevActor, a.NextActor)));
     }
 
@@ -277,7 +280,7 @@ public class SequenceModelTests
         var links = Assert.Single(model.Actors).Links;
         string? Link(string key) => links.TryGetValue(key, out var value) ? (string?)value : null;
         Assert.Equal(["Percent", "Escape", "Safe", "Tab", "Data", "Mixed", "Count"], links.Keys);
-        Assert.All(new[] { "Percent", "Escape", "Tab", "Data", "Mixed" }, key => Assert.Equal("about:blank", Link(key)));
+        Assert.All(BlockedLinkKeys, key => Assert.Equal("about:blank", Link(key)));
         Assert.Equal("https://example.com/b", Link("Safe"));
         Assert.True(links.TryGetValue("Count", out var count));
         Assert.Equal(5.0, (double)count!);
@@ -354,7 +357,7 @@ public class SequenceModelTests
         var model = SequenceFacts.Parse("---\ntitle: Front\n---\nsequenceDiagram\n    A->>B: x\n");
 
         // Assert
-        Assert.Equal(((string?)null, (string?)null), (model.Title, model.AccTitle));
+        Assert.Equal((null, null), (model.Title, model.AccTitle));
     }
 
     /// <summary>

@@ -387,5 +387,5 @@ public sealed class TimeAxisTests
     /// </summary>
     /// <param name="values">The numbers.</param>
     /// <returns>The array.</returns>
-    private static JsonArray Numbers(IEnumerable<double> values) => new([.. values.Select(Json)]);
+    private static JsonArray Numbers(IEnumerable<double> values) => [.. values.Select(Json)];
 }

@@ -217,5 +217,5 @@ internal static class ErFacts
     /// <summary>Writes a list of JSON values.</summary>
     /// <param name="items">The values.</param>
     /// <returns>The JSON array.</returns>
-    private static JsonArray Array(IEnumerable<JsonNode?> items) => new([.. items]);
+    private static JsonArray Array(IEnumerable<JsonNode?> items) => [.. items];
 }

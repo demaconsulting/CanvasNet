@@ -639,7 +639,7 @@ internal static class UrlSanitizer
                 return text;
             }
 
-            builder.Append(rune.ToString());
+            builder.Append(rune);
             k++;
         }
 
@@ -1162,7 +1162,7 @@ internal static class UrlSanitizer
         var rune = new Rune(c);
         if (!inSet(c))
         {
-            builder.Append(rune.ToString());
+            builder.Append(rune);
             return;
         }
 
@@ -1186,7 +1186,7 @@ internal static class UrlSanitizer
         var builder = new StringBuilder(end - start);
         for (var i = start; i < end; i++)
         {
-            builder.Append(new Rune(points[i]).ToString());
+            builder.Append(new Rune(points[i]));
         }
 
         return builder.ToString();

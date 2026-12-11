@@ -266,7 +266,7 @@ internal static class FlowchartFacts
     /// <summary>Writes values as a JSON array.</summary>
     /// <param name="items">The values.</param>
     /// <returns>The array.</returns>
-    private static JsonArray Array(IEnumerable<JsonNode?> items) => new([.. items]);
+    private static JsonArray Array(IEnumerable<JsonNode?> items) => [.. items];
 
     /// <summary>Writes entries as a JSON object; a later key replaces an earlier one.</summary>
     /// <param name="entries">The entries.</param>

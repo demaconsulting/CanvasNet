@@ -43,16 +43,16 @@ internal sealed class Graph<TGraph, TNode, TEdge>
     private readonly Dictionary<string, ObjectKeyMap<bool>>? _children;
 
     /// <summary>The in-edges of each node by edge key.</summary>
-    private readonly Dictionary<string, ObjectKeyMap<GraphEdge>> _in = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ObjectKeyMap<GraphEdge>> _in = [with(StringComparer.Ordinal)];
 
     /// <summary>The number of edges from each predecessor of each node.</summary>
-    private readonly Dictionary<string, ObjectKeyMap<int>> _preds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ObjectKeyMap<int>> _preds = [with(StringComparer.Ordinal)];
 
     /// <summary>The out-edges of each node by edge key.</summary>
-    private readonly Dictionary<string, ObjectKeyMap<GraphEdge>> _out = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ObjectKeyMap<GraphEdge>> _out = [with(StringComparer.Ordinal)];
 
     /// <summary>The number of edges to each successor of each node.</summary>
-    private readonly Dictionary<string, ObjectKeyMap<int>> _sucs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ObjectKeyMap<int>> _sucs = [with(StringComparer.Ordinal)];
 
     /// <summary>The edges and their labels by edge key, in insertion order.</summary>
     private readonly ObjectKeyMap<EdgeEntry> _edges = new();
@@ -76,7 +76,7 @@ internal sealed class Graph<TGraph, TNode, TEdge>
         IsCompound = compound;
         if (compound)
         {
-            _parent = new Dictionary<string, string>(StringComparer.Ordinal);
+            _parent = [with(StringComparer.Ordinal)];
             _children = new Dictionary<string, ObjectKeyMap<bool>>(StringComparer.Ordinal) { [GraphNode] = new() };
         }
     }

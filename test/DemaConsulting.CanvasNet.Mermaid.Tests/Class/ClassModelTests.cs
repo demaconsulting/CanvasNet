@@ -192,7 +192,7 @@ public class ClassModelTests
         // Assert
         Assert.Equal(("Company.Project", "Company.Project.Module"), (outer, inner));
         Assert.Equal(
-            [("Company", false, (string?)null), ("Company.Project", true, "Company"), ("Company.Project.Module", true, "Company.Project")],
+            [("Company", false, null), ("Company.Project", true, "Company"), ("Company.Project.Module", true, "Company.Project")],
             model.Namespaces.Select(n => (n.Id, n.Explicit, n.Parent)));
         Assert.Equal("Modules", model.Namespaces[2].Label);
         Assert.Equal(["Company.Project"], model.Namespaces[0].Children);
@@ -711,7 +711,7 @@ public class ClassModelTests
 
         // Assert
         Assert.Equal(
-            [("A", "A", (string?)null), ("A.B.C", "A.B.C", null), ("Deep", "Deep", "A.B.C"), ("Top", "Top", "A")],
+            [("A", "A", null), ("A.B.C", "A.B.C", null), ("Deep", "Deep", "A.B.C"), ("Top", "Top", "A")],
             data.Nodes.Select(n => (n.Id, n.Label, n.ParentId)));
     }
 

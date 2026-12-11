@@ -11,6 +11,9 @@ namespace DemaConsulting.CanvasNet.Mermaid.Tests.Gantt;
 /// </summary>
 public sealed class GanttModelTests
 {
+    /// <summary>The formats of the bracket-escape case.</summary>
+    private static readonly string[] BracketFormats = ["[a[b]c] [YYYY] [[ YYYY", "[[[[]", "[[[[ YYYY", "YYYY []] [", "[[x]YYYY-MM-DD"];
+
     /// <summary>A day in milliseconds.</summary>
     private const double Day = 86_400_000;
 
@@ -403,7 +406,7 @@ public sealed class GanttModelTests
         var large = new MermaidLayoutWorkMeter(1_000_000, default, CancellationToken.None);
 
         // Act
-        var texts = new[] { "[a[b]c] [YYYY] [[ YYYY", "[[[[]", "[[[[ YYYY", "YYYY []] [", "[[x]YYYY-MM-DD" }
+        var texts = BracketFormats
             .Select(format => Dayjs.Format(date, format, date)).ToList();
         _ = Dayjs.Format(date, "YYYY", date, small);
         var brackets = Dayjs.Format(date, new string('[', 4000), date, large);
@@ -523,6 +526,6 @@ public sealed class GanttModelTests
     /// </summary>
     /// <param name="model">The model.</param>
     /// <returns>The meter.</returns>
-    private static LayoutWorkMeter Meter(GanttModel model) =>
+    private static MermaidLayoutWorkMeter Meter(GanttModel model) =>
         new MermaidLayoutWorkMeter(MermaidLimits.Default.MaxLayoutWork, model.KeywordLocation, CancellationToken.None);
 }

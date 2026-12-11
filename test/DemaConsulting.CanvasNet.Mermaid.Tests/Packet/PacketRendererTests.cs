@@ -188,7 +188,7 @@ public sealed class PacketRendererTests
         // Assert
         Assert.Equal(MermaidDiagnosticCodes.LimitExceeded, exception.Code);
         Assert.True(exception.Location.IsKnown);
-        Assert.IsAssignableFrom<OperationCanceledException>(stopped);
+        Assert.IsType<OperationCanceledException>(stopped, exactMatch: false);
     }
 
     /// <summary>

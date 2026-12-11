@@ -154,7 +154,7 @@ public class CoseTests
     ///     Creates a meter with the default work limit.
     /// </summary>
     /// <returns>The meter.</returns>
-    private static LayoutWorkMeter Meter() =>
+    private static MermaidLayoutWorkMeter Meter() =>
         new MermaidLayoutWorkMeter(MermaidLimits.Default.MaxLayoutWork, default, CancellationToken.None);
 
     /// <summary>

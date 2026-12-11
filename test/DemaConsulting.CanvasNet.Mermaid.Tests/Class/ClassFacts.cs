@@ -300,7 +300,7 @@ internal static class ClassFacts
     /// <summary>Writes a relation code: the number, or <c>none</c>.</summary>
     /// <param name="code">The code, or null.</param>
     /// <returns>The JSON value.</returns>
-    private static JsonNode TypeCode(int? code) => code is { } value ? JsonValue.Create((double)value) : JsonValue.Create("none");
+    private static JsonValue TypeCode(int? code) => code is { } value ? JsonValue.Create((double)value) : JsonValue.Create("none");
 
     /// <summary>Adds a key when its value is defined.</summary>
     /// <param name="result">The JSON object.</param>
@@ -322,5 +322,5 @@ internal static class ClassFacts
     /// <summary>Writes a list of JSON values.</summary>
     /// <param name="items">The values.</param>
     /// <returns>The JSON array.</returns>
-    private static JsonArray Array(IEnumerable<JsonNode?> items) => new([.. items]);
+    private static JsonArray Array(IEnumerable<JsonNode?> items) => [.. items];
 }

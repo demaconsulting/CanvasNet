@@ -67,7 +67,7 @@ internal sealed partial class SequenceModel
     private readonly List<SequenceActor> _actors = [];
 
     /// <summary>The index of each participant in <see cref="_actors"/>.</summary>
-    private readonly Dictionary<string, int> _actorIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _actorIndex = [with(StringComparer.Ordinal)];
 
     /// <summary>The messages in order.</summary>
     private readonly List<SequenceMessage> _messages = [];
@@ -79,13 +79,13 @@ internal sealed partial class SequenceModel
     private readonly List<SequenceBox> _boxes = [];
 
     /// <summary>The index of the first message after each <c>create</c>, by participant.</summary>
-    private readonly Dictionary<string, int> _createdActors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _createdActors = [with(StringComparer.Ordinal)];
 
     /// <summary>The index of the first message after each <c>destroy</c>, by participant.</summary>
-    private readonly Dictionary<string, int> _destroyedActors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _destroyedActors = [with(StringComparer.Ordinal)];
 
     /// <summary>The activations minus the deactivations of each participant (Mermaid's <c>activationCount</c>, kept up to date).</summary>
-    private readonly Dictionary<string, int> _activations = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _activations = [with(StringComparer.Ordinal)];
 
     /// <summary>The participant declared last (Mermaid's <c>prevActor</c>).</summary>
     private string? _prevActor;

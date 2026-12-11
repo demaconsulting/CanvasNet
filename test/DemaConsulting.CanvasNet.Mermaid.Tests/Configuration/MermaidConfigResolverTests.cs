@@ -586,7 +586,7 @@ public class MermaidConfigResolverTests
         Assert.Empty(warnings);
         Assert.Equal(["defaultRenderer", "hideEmptyMembersBox", "hierarchicalNamespaces"], config.Raw["class"]!.AsObject().Select(pair => pair.Key));
         Assert.Equal(new ClassConfig(), config.Class);
-        Assert.Equal(("dagre-wrapper", false, true, (double?)null), (config.Class.DefaultRenderer, config.Class.HideEmptyMembersBox, config.Class.HierarchicalNamespaces, config.Class.Padding));
+        Assert.Equal(("dagre-wrapper", false, true, null), (config.Class.DefaultRenderer, config.Class.HideEmptyMembersBox, config.Class.HierarchicalNamespaces, config.Class.Padding));
         Assert.Equal((50.0, 50.0, 25.0), (config.Class.NodeSpacing, config.Class.RankSpacing, config.Class.TitleTopMargin));
     }
 
@@ -727,7 +727,7 @@ public class MermaidConfigResolverTests
         Assert.Equal(15, defaults.Raw["gantt"]!.AsObject().Count);
         Assert.Equal(new GanttConfig(), defaults.Gantt);
         Assert.Equal((25.0, 20.0, 4.0, 50.0, 75.0, 75.0, 35.0), (defaults.Gantt.TitleTopMargin, defaults.Gantt.BarHeight, defaults.Gantt.BarGap, defaults.Gantt.TopPadding, defaults.Gantt.RightPadding, defaults.Gantt.LeftPadding, defaults.Gantt.GridLineStartPadding));
-        Assert.Equal((11.0, 11.0, 4.0, "%Y-%m-%d", (string?)null, false, string.Empty, (double?)null), (defaults.Gantt.FontSize, defaults.Gantt.SectionFontSize, defaults.Gantt.NumberSectionStyles, defaults.Gantt.AxisFormat, defaults.Gantt.TickInterval, defaults.Gantt.TopAxis, defaults.Gantt.DisplayMode, defaults.Gantt.UseWidth));
+        Assert.Equal((11.0, 11.0, 4.0, "%Y-%m-%d", null, false, string.Empty, null), (defaults.Gantt.FontSize, defaults.Gantt.SectionFontSize, defaults.Gantt.NumberSectionStyles, defaults.Gantt.AxisFormat, defaults.Gantt.TickInterval, defaults.Gantt.TopAxis, defaults.Gantt.DisplayMode, defaults.Gantt.UseWidth));
         Assert.Equal((30.0, "%d", "1week", true, "compact", (double?)900), (set.Gantt.BarHeight, set.Gantt.AxisFormat, set.Gantt.TickInterval, set.Gantt.TopAxis, set.Gantt.DisplayMode, set.Gantt.UseWidth));
         Assert.Equal(2, wrongWarnings.Count);
         Assert.All(wrongWarnings, warning => Assert.Equal(MermaidDiagnosticCodes.ConfigInvalid, warning.Code));

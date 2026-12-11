@@ -69,13 +69,13 @@ internal sealed partial class LabelBuilder
     private const double InheritedFontSize = 16;
 
     /// <summary>The memoized results of <see cref="WrapLabel"/>, by Mermaid's key.</summary>
-    private readonly Dictionary<string, string> _wrapCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _wrapCache = [with(StringComparer.Ordinal)];
 
     /// <summary>The memoized results of <see cref="BreakString"/>, by Mermaid's key.</summary>
-    private readonly Dictionary<string, (IReadOnlyList<string> Lines, string Remaining)> _breakCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (IReadOnlyList<string> Lines, string Remaining)> _breakCache = [with(StringComparer.Ordinal)];
 
     /// <summary>The keys (Mermaid's memoize keys) of the texts <see cref="CalculateTextDimensions"/> has measured.</summary>
-    private readonly HashSet<string> _measuredKeys = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _measuredKeys = [with(StringComparer.Ordinal)];
 
     /// <summary>The <c>lastIndex</c> of Mermaid's global <c>lineBreakRegex</c>.</summary>
     private int _lineBreakLastIndex;
@@ -286,7 +286,7 @@ internal sealed partial class LabelBuilder
             }
         }
 
-        var result = ((IReadOnlyList<string>)lines, currentLine);
+        var result = (lines, currentLine);
         _breakCache[key] = result;
         return result;
     }

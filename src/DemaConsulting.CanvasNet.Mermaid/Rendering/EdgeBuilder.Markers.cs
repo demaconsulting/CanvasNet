@@ -36,7 +36,7 @@ internal static partial class EdgeBuilder
     ///     The marker types whose colored copy fills the shape with the edge's stroke color too (the <c>fill</c> flag of
     ///     <c>edgeMarker.ts</c>'s <c>arrowTypesMap</c>).
     /// </summary>
-    private static readonly HashSet<string> ColorFilledMarkers = new(StringComparer.Ordinal) { "point", "barb", "composition", "dependency" };
+    private static readonly HashSet<string> ColorFilledMarkers = [with(StringComparer.Ordinal), "point", "barb", "composition", "dependency"];
 
     /// <summary>
     ///     A marker of <c>markers.js</c> without a view box: its marker type (the CSS class of the marker element, which

@@ -344,7 +344,7 @@ internal sealed class PacketStyles : DiagramStyles
     /// <param name="options">The options of the sheet.</param>
     /// <param name="user">The user rules.</param>
     /// <returns>The rules.</returns>
-    private static List<StyleRule> BuildRules(IReadOnlyDictionary<string, string?> v, IReadOnlyDictionary<string, string> options, IReadOnlyList<StyleRule> user)
+    private static List<StyleRule> BuildRules(IReadOnlyDictionary<string, string?> v, Dictionary<string, string> options, IReadOnlyList<StyleRule> user)
     {
         var builder = new RuleBuilder(v);
         void Add(string selectors, params (string Property, string? Value)[] declarations) => builder.Add(selectors, declarations);
@@ -461,7 +461,7 @@ internal sealed class GanttStyles : DiagramStyles
     private readonly List<(GanttSelector Selector, StyleDeclarationSet Declarations)> _parsed;
 
     /// <summary>The matched declarations by element chain.</summary>
-    private readonly Dictionary<string, StyleDeclarationSet> _matched = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, StyleDeclarationSet> _matched = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Initializes the styles from their rules.

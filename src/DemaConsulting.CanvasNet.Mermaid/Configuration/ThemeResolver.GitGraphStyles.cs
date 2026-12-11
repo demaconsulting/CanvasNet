@@ -124,7 +124,7 @@ internal sealed class GitGraphStyles : DiagramStyles
     private readonly List<(Selector? Selector, StyleDeclarationSet Declarations)> _parsed;
 
     /// <summary>The matched declarations by element (tag and classes) and depth.</summary>
-    private readonly Dictionary<string, StyleDeclarationSet> _matched = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, StyleDeclarationSet> _matched = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Initializes the styles from their rules.

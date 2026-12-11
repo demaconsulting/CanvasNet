@@ -7,6 +7,9 @@ namespace DemaConsulting.CanvasNet.Layout.Tests.Dagre;
 /// </summary>
 public class LodashTests
 {
+    /// <summary>A single-element index list.</summary>
+    private static readonly int[] SingleItem = [0];
+
     /// <summary>
     ///     Validates that the V8-style sort is stable and agrees with an ordinary stable sort for a consistent comparator,
     ///     for short lists and for lists long enough to be sorted in several runs.
@@ -90,7 +93,7 @@ public class LodashTests
         var min = Lodash.Min(values);
         var max = Lodash.Max(values);
         var minBy = Lodash.MinBy(Enumerable.Range(0, values.Length), i => values[i], out var found);
-        var none = Lodash.MinBy(new[] { 0 }, _ => null, out var foundNone);
+        var none = Lodash.MinBy(SingleItem, _ => null, out var foundNone);
 
         // Assert
         Assert.Equal((2.0, 9.0), (min, max));

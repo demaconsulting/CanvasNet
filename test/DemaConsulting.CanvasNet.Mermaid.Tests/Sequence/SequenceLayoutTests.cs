@@ -10,6 +10,9 @@ namespace DemaConsulting.CanvasNet.Mermaid.Tests.Sequence;
 /// </summary>
 public class SequenceLayoutTests
 {
+    /// <summary>The names of the participants of the boxed diagram.</summary>
+    private static readonly string[] ParticipantNames = ["A", "B", "C", "D"];
+
     /// <summary>
     ///     Validates the layout of one message between two participants, as Mermaid computes it: participants 150 wide
     ///     and 50 apart, the line 44 below the participants, the mirrored participants 20 below the last message, and the
@@ -383,7 +386,7 @@ public class SequenceLayoutTests
         Assert.Equal(("Front end", 180.0), (title.Runs[0].Text, title.X));
 
         // Assert: the participants below the titles and moved right after each box
-        Assert.Equal([5.0, 205.0, 425.0, 640.0], new[] { "A", "B", "C", "D" }.Select(name => Box(items.Find("actor-top", name)).X));
+        Assert.Equal([5.0, 205.0, 425.0, 640.0], ParticipantNames.Select(name => Box(items.Find("actor-top", name)).X));
         Assert.Equal(27, Box(items.Find("actor-top", "A")).Y);
         Assert.Equal(new SceneRect(-50, -10, 890, 340), scene.ViewBox);
     }

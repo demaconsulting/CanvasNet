@@ -98,10 +98,10 @@ internal sealed partial class GitGraphRenderer
     private readonly LayoutWorkMeter _meter;
 
     /// <summary>The place and color index of each branch (<c>branchPos</c>).</summary>
-    private readonly Dictionary<string, (double Pos, int Index)> _branchPos = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (double Pos, int Index)> _branchPos = [with(StringComparer.Ordinal)];
 
     /// <summary>The place of each commit (<c>commitPos</c>), shared by the passes.</summary>
-    private readonly Dictionary<string, (double X, double Y)> _commitPos = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (double X, double Y)> _commitPos = [with(StringComparer.Ordinal)];
 
     /// <summary>The lanes taken (<c>lanes</c>).</summary>
     private readonly List<double> _lanes = [];

@@ -71,7 +71,7 @@ internal sealed partial class StateModel : IMermaidDiagram
     private readonly List<StateRecord> _states = [];
 
     /// <summary>The states by id.</summary>
-    private readonly Dictionary<string, StateRecord> _stateIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, StateRecord> _stateIndex = [with(StringComparer.Ordinal)];
 
     /// <summary>The transitions of the top-level document (Mermaid's <c>getRelations</c>).</summary>
     private readonly List<StateRelation> _relations = [];
@@ -80,7 +80,7 @@ internal sealed partial class StateModel : IMermaidDiagram
     private readonly List<StateStyleClass> _styleClasses = [];
 
     /// <summary>The style classes by id.</summary>
-    private readonly Dictionary<string, StateStyleClass> _styleClassIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, StateStyleClass> _styleClassIndex = [with(StringComparer.Ordinal)];
 
     /// <summary>The links of the click statements (Mermaid's <c>getLinks</c>).</summary>
     private readonly List<StateLink> _links = [];
@@ -89,10 +89,10 @@ internal sealed partial class StateModel : IMermaidDiagram
     private readonly List<StateNode> _nodes = [];
 
     /// <summary>The nodes of the layout by id.</summary>
-    private readonly Dictionary<string, StateNode> _nodeIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, StateNode> _nodeIndex = [with(StringComparer.Ordinal)];
 
     /// <summary>The data fetcher's record of each state id (Mermaid's <c>nodeDb</c>).</summary>
-    private readonly Dictionary<string, FetchedState> _fetched = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, FetchedState> _fetched = [with(StringComparer.Ordinal)];
 
     /// <summary>The edges of the layout, in insertion order.</summary>
     private readonly List<StateEdge> _edges = [];

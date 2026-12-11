@@ -12,14 +12,15 @@ internal sealed partial class LabelBuilder
     /// <summary>
     ///     The names of the HTML elements that start an HTML block (CommonMark's block conditions 6).
     /// </summary>
-    private static readonly HashSet<string> HtmlBlockNames = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> HtmlBlockNames =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col", "colgroup",
         "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "frame",
         "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "iframe", "legend", "li", "link",
         "main", "menu", "menuitem", "meta", "nav", "noframes", "ol", "optgroup", "option", "p", "param", "search",
         "section", "summary", "table", "tbody", "td", "tfoot", "th", "thead", "title", "tr", "track", "ul",
-    };
+    ];
 
     /// <summary>
     ///     Splits markdown into block tokens: paragraphs (with their inline tokens), blank lines, HTML blocks and the

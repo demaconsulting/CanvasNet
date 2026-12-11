@@ -64,12 +64,9 @@ internal static class DagreNesting
         var graphLabel = g.GraphLabel!;
         g.RemoveNode(graphLabel.NestingRoot!);
         graphLabel.NestingRoot = null;
-        foreach (var e in g.Edges())
+        foreach (var e in g.Edges().Where(e => g.Edge(e)!.NestingEdge))
         {
-            if (g.Edge(e)!.NestingEdge)
-            {
-                g.RemoveEdge(e);
-            }
+            g.RemoveEdge(e);
         }
     }
 

@@ -162,7 +162,7 @@ public sealed class PacketVectorTests
     /// </summary>
     /// <param name="value">The number.</param>
     /// <returns>The JSON value.</returns>
-    private static JsonNode Number(double value) =>
+    private static JsonValue Number(double value) =>
         double.IsFinite(value) ? JsonValue.Create(value + 0.0) : JsonValue.Create(YamlSubsetParser.FormatJsNumber(value));
 
     /// <summary>

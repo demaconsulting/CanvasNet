@@ -20,11 +20,12 @@ public sealed class GanttVectorTests
     ///     format (V8's legacy forms, such as <c>2024-1-5</c> or <c>Jan 5 2024</c>), which the port does not read: they
     ///     fail with Mermaid's <c>Invalid date</c> message (a documented difference).
     /// </summary>
-    private static readonly HashSet<string> LegacyDateCases = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> LegacyDateCases =
+    [
+        with(StringComparer.Ordinal),
         "db-seconds-only", "db-year-typo", "iso-17", "iso-18", "iso-20", "iso-21", "iso-26", "format-23", "format-28",
         "format-29", "format-34",
-    };
+    ];
 
     /// <summary>
     ///     Gets the indexes of the vector cases.

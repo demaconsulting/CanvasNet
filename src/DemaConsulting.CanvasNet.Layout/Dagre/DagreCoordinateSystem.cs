@@ -58,15 +58,13 @@ internal static class DagreCoordinateSystem
     /// <param name="g">The layout graph.</param>
     private static void SwapWidthHeight(LayoutGraph g)
     {
-        foreach (var v in g.Nodes())
+        foreach (var node in g.Nodes().Select(v => g.Node(v)!))
         {
-            var node = g.Node(v)!;
             (node.Width, node.Height) = (node.Height, node.Width);
         }
 
-        foreach (var e in g.Edges())
+        foreach (var edge in g.Edges().Select(e => g.Edge(e)!))
         {
-            var edge = g.Edge(e)!;
             (edge.Width, edge.Height) = (edge.Height, edge.Width);
         }
     }
@@ -77,15 +75,13 @@ internal static class DagreCoordinateSystem
     /// <param name="g">The layout graph.</param>
     private static void ReverseY(LayoutGraph g)
     {
-        foreach (var v in g.Nodes())
+        foreach (var node in g.Nodes().Select(v => g.Node(v)!))
         {
-            var node = g.Node(v)!;
             node.Y = -node.Y;
         }
 
-        foreach (var e in g.Edges())
+        foreach (var edge in g.Edges().Select(e => g.Edge(e)!))
         {
-            var edge = g.Edge(e)!;
             foreach (var point in edge.Points ?? [])
             {
                 point.Y = -point.Y;
@@ -104,15 +100,13 @@ internal static class DagreCoordinateSystem
     /// <param name="g">The layout graph.</param>
     private static void SwapXY(LayoutGraph g)
     {
-        foreach (var v in g.Nodes())
+        foreach (var node in g.Nodes().Select(v => g.Node(v)!))
         {
-            var node = g.Node(v)!;
             (node.X, node.Y) = (node.Y, node.X);
         }
 
-        foreach (var e in g.Edges())
+        foreach (var edge in g.Edges().Select(e => g.Edge(e)!))
         {
-            var edge = g.Edge(e)!;
             foreach (var point in edge.Points ?? [])
             {
                 (point.X, point.Y) = (point.Y, point.X);

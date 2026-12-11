@@ -68,7 +68,7 @@ internal sealed partial class FlowchartParser
     private readonly MermaidLimits _limits;
 
     /// <summary>The token kinds that would have been accepted since the last token was consumed.</summary>
-    private readonly HashSet<string> _expected = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _expected = [with(StringComparer.Ordinal)];
 
     /// <summary>The token cursor.</summary>
     private TokenCursor _cursor = null!;

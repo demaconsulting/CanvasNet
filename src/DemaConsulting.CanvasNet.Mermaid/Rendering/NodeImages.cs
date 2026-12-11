@@ -60,13 +60,13 @@ internal sealed class NodeImages : ISceneImageLoader
     private readonly MermaidReportSink _sink;
 
     /// <summary>The natural size of every link asked for (null for a link that gave nothing).</summary>
-    private readonly Dictionary<string, (double Width, double Height)?> _natural = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (double Width, double Height)?> _natural = [with(StringComparer.Ordinal)];
 
     /// <summary>The location of the first element that names every link.</summary>
-    private readonly Dictionary<string, MermaidLocation> _locations = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MermaidLocation> _locations = [with(StringComparer.Ordinal)];
 
     /// <summary>The links already reported as unresolved.</summary>
-    private readonly HashSet<string> _reported = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _reported = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Initializes the pictures of a rendering.

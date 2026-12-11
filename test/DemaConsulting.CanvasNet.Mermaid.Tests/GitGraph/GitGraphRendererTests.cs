@@ -226,7 +226,7 @@ public sealed class GitGraphRendererTests
 
         // Assert
         Assert.Equal(MermaidDiagnosticCodes.LimitExceeded, limited.Code);
-        Assert.IsAssignableFrom<OperationCanceledException>(stopped);
+        Assert.IsType<OperationCanceledException>(stopped, exactMatch: false);
     }
 
     /// <summary>

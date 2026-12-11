@@ -274,9 +274,9 @@ internal static partial class TimeAxis
     {
         ArgumentNullException.ThrowIfNull(dates);
         JsDate? min = null;
-        foreach (var date in dates)
+        foreach (var date in dates.Where(date => date.IsValid))
         {
-            if (date.IsValid && (min is null || min.Value > date))
+            if (min is null || min.Value > date)
             {
                 min = date;
             }
@@ -294,9 +294,9 @@ internal static partial class TimeAxis
     {
         ArgumentNullException.ThrowIfNull(dates);
         JsDate? max = null;
-        foreach (var date in dates)
+        foreach (var date in dates.Where(date => date.IsValid))
         {
-            if (date.IsValid && (max is null || max.Value < date))
+            if (max is null || max.Value < date)
             {
                 max = date;
             }

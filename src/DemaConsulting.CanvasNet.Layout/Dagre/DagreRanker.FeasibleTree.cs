@@ -95,9 +95,8 @@ internal static partial class DagreRanker
     /// <param name="delta">The shift.</param>
     private static void ShiftRanks(Graph<object, TreeNode, TreeEdge> t, LayoutGraph g, double delta)
     {
-        foreach (var v in t.Nodes())
+        foreach (var node in t.Nodes().Select(v => g.Node(v)!))
         {
-            var node = g.Node(v)!;
             node.Rank = Lodash.Num(node.Rank) + delta;
         }
     }

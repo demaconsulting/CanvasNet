@@ -103,13 +103,13 @@ internal sealed class GitGraphDatabase
     private readonly List<GitCommit> _commits = [];
 
     /// <summary>The index of each commit id in <see cref="_commits"/>.</summary>
-    private readonly Dictionary<string, int> _commitIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _commitIndex = [with(StringComparer.Ordinal)];
 
     /// <summary>The branches in the order they were made.</summary>
     private readonly List<GitBranch> _branches = [];
 
     /// <summary>The head commit id of each branch (null for a branch without commits).</summary>
-    private readonly Dictionary<string, string?> _heads = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string?> _heads = [with(StringComparer.Ordinal)];
 
     /// <summary>The limits of the run.</summary>
     private readonly MermaidLimits _limits;

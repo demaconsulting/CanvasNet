@@ -28,9 +28,8 @@ internal sealed partial class LabelBuilder
         // The wrapping is measured with the inherited font: the label's own style is applied after the lines are made
         var wrapFont = new SceneFont(request.Font.Family, request.RootFontSize, Bold: false, Italic: false);
         var lines = new List<List<(string Content, WordType Type)>>();
-        foreach (var line in structured)
+        foreach (var words in structured.Select(line => line.Where(word => word.Content.Length > 0).ToList()))
         {
-            var words = line.Where(word => word.Content.Length > 0).ToList();
             bool Fits(List<(string Content, WordType Type)> candidate) => LineAdvance(candidate, wrapFont) <= request.Width;
             if (Fits(words))
             {

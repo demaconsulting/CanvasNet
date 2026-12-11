@@ -17,10 +17,11 @@ public sealed class ShapeLibraryVectorTests
     ///     The shapes that Mermaid draws as rough.js circles, whose curve is up to 0.1 % wider than the true circle this
     ///     library draws.
     /// </summary>
-    private static readonly HashSet<string> RoughCircles = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> RoughCircles =
+    [
+        with(StringComparer.Ordinal),
         "filledCircle", "stateEnd", "crossedCircle", "anchor", "iconCircle",
-    };
+    ];
 
     /// <summary>
     ///     The cases whose label this library measures differently on purpose, with the largest difference allowed.

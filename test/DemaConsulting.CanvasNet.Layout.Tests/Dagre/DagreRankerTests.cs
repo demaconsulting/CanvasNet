@@ -10,6 +10,15 @@ namespace DemaConsulting.CanvasNet.Layout.Tests.Dagre;
 /// </summary>
 public class DagreRankerTests
 {
+    /// <summary>The nodes <c>a</c> to <c>c</c>.</summary>
+    private static readonly string[] NodesAToC = ["a", "b", "c"];
+
+    /// <summary>The nodes <c>a</c> to <c>d</c>.</summary>
+    private static readonly string[] NodesAToD = ["a", "b", "c", "d"];
+
+    /// <summary>The nodes <c>a</c> to <c>e</c>.</summary>
+    private static readonly string[] NodesAToE = ["a", "b", "c", "d", "e"];
+
     /// <summary>
     ///     Validates the network simplex ranks of small graphs (normalized to start at zero, as dagre's tests do).
     /// </summary>
@@ -24,9 +33,8 @@ public class DagreRankerTests
     {
         // Arrange
         var g = NewLayoutGraph();
-        foreach (var path in paths)
+        foreach (var nodes in paths.Select(path => path.Split(' ')))
         {
-            var nodes = path.Split(' ');
             if (nodes.Length == 1)
             {
                 g.SetNode(nodes[0]);
@@ -58,7 +66,7 @@ public class DagreRankerTests
         DagreLayout.NormalizeRanks(g);
 
         // Assert
-        Assert.Equal([0.0, 2.0, 1.0, 3.0], new[] { "a", "b", "c", "d" }.Select(v => g.Node(v)!.Rank!.Value));
+        Assert.Equal([0.0, 2.0, 1.0, 3.0], NodesAToD.Select(v => g.Node(v)!.Rank!.Value));
     }
 
     /// <summary>
@@ -79,7 +87,7 @@ public class DagreRankerTests
         DagreLayout.NormalizeRanks(g);
 
         // Assert
-        Assert.Equal([0.0, 1.0, 3.0, 4.0, 1.0], new[] { "a", "b", "c", "d", "e" }.Select(v => g.Node(v)!.Rank!.Value));
+        Assert.Equal([0.0, 1.0, 3.0, 4.0, 1.0], NodesAToE.Select(v => g.Node(v)!.Rank!.Value));
     }
 
     /// <summary>
@@ -141,7 +149,7 @@ public class DagreRankerTests
 
         // Assert
         var a = t.Node("a")!;
-        Assert.Equal((1, 5, (string?)null), (a.Low, a.Lim, a.Parent));
+        Assert.Equal((1, 5, null), (a.Low, a.Lim, a.Parent));
         Assert.Equal((1, 3, "a"), (t.Node("b")!.Low, t.Node("b")!.Lim, t.Node("b")!.Parent));
         Assert.Equal((1, 1, "b"), (t.Node("d")!.Low, t.Node("d")!.Lim, t.Node("d")!.Parent));
         Assert.Equal((2, 2, "b"), (t.Node("e")!.Low, t.Node("e")!.Lim, t.Node("e")!.Parent));
@@ -190,7 +198,7 @@ public class DagreRankerTests
         DagreRanker.LongestPath(g, Meter());
 
         // Assert
-        Assert.Equal([-3.0, -1.0, 0.0], new[] { "a", "b", "c" }.Select(v => g.Node(v)!.Rank!.Value));
+        Assert.Equal([-3.0, -1.0, 0.0], NodesAToC.Select(v => g.Node(v)!.Rank!.Value));
         Assert.Equal(1.0, DagreRanker.Slack(g, new GraphEdge("a", "b")));
         Assert.Equal(0.0, DagreRanker.Slack(g, new GraphEdge("a", "c")));
     }

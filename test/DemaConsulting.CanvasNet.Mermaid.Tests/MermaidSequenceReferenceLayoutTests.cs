@@ -140,7 +140,7 @@ public class MermaidSequenceReferenceLayoutTests
             }
             else
             {
-                Texts("title", new JsonArray(title.DeepClone()), ours);
+                Texts("title", [title.DeepClone()], ours);
             }
 
             // The participants and lifelines
@@ -350,7 +350,7 @@ public class MermaidSequenceReferenceLayoutTests
                     var center = Box(Scene.BoundsOf([number.Children[0]]));
                     var at = Numbers(expected["line"]);
                     Check($"message {id} number", [at[0], at[1]], [center[0] + (center[2] / 2), center[1] + (center[3] / 2)], DefaultTolerance);
-                    Texts($"message {id} number", new JsonArray(expected["text"]!.DeepClone()), [(SceneText)number.Children[1]]);
+                    Texts($"message {id} number", [expected["text"]!.DeepClone()], [(SceneText)number.Children[1]]);
                 }
             }
             else if (number is not null)
