@@ -1011,6 +1011,74 @@ public class PdfDocumentTransparencyTests
         Assert.Throws<InvalidDataException>(() => document.Render(0, 100, 100));
     }
 
+    /// <summary>A small group's artwork does not show through an empty, larger group that reuses its pooled layer.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_SmallGroupThenLargerEmptyGroup_LeavesNoStalePixels()
+    {
+        // Arrange: a small group with artwork, then a page-sized group (object 6) that paints nothing, both at half opacity
+        var small = FormXObject("1 0 0 rg 20 20 10 10 re f", bbox: "10 10 40 40");
+        var empty = FormXObject("0 0 0 rg", bbox: "0 0 100 100");
+        var pdf = BuildPdf(
+            "/G5 gs /Small Do /Big Do",
+            "/ExtGState << /G5 << /ca 0.5 >> >> /XObject << /Small 5 0 R /Big 6 0 R >>",
+            small,
+            empty);
+
+        // Act
+        using var surface = Render(pdf);
+
+        // Assert: only the small group's own region shows its artwork; nothing else changed
+        AssertPixel(surface, 25, 75, 255, 128, 128);
+        Assert.Equal(100 * 100 - CountPixels(surface, 255, 128, 128), CountPixels(surface, 255, 255, 255, 0));
+    }
+
+    /// <summary>A pooled layer used by a small blended stroke is transparent over the larger region of a following group.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_BlendedStrokeThenLargerEmptyGroup_LeavesNoStalePixels()
+    {
+        // Arrange: a small blended stroke (layer path), followed by a page-sized group that paints nothing
+        const string Spike = "/Bm gs 1 0 0 RG 6 w 10 40 m 50 60 l 10 80 l S";
+        var empty = FormXObject("0 0 0 rg", bbox: "0 0 100 100");
+        var pdf = BuildPdf(
+            Spike + " /Big Do",
+            "/ExtGState << /Bm << /BM /Multiply >> >> /XObject << /Big 5 0 R >>",
+            empty);
+
+        // Act
+        using var surface = Render(pdf);
+
+        // Assert: the stroke is painted once (blended onto white); an empty group adds nothing
+        using var reference = Render(BuildPdf(
+            Spike,
+            "/ExtGState << /Bm << /BM /Multiply >> >>"));
+        for (var y = 0; y < surface.Height; y++)
+        {
+            for (var x = 0; x < surface.Width; x++)
+            {
+                Assert.Equal(reference[x, y], surface[x, y]);
+            }
+        }
+    }
+
+    /// <summary>A group whose <c>/BBox</c> is a finite number (1e39) beyond the float range is treated as having no usable bounding box.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_BBoxBeyondFloatRange_IsTreatedAsAbsent()
+    {
+        // Arrange: a group (and a plain Form) whose /BBox overflows a float
+        var group = FormXObject("1 0 0 rg 20 20 20 20 re f", bbox: "0 0 1000000000000000000000000000000000000000 1000000000000000000000000000000000000000");
+        var pdf = BuildPdf("/G5 gs /Fm Do", "/ExtGState << /G5 << /ca 0.5 >> >> /XObject << /Fm 5 0 R >>", group);
+        var plainForm = FormXObject("0 0 1 rg 60 60 20 20 re f", groupEntries: null, bbox: "0 0 1000000000000000000000000000000000000000 1000000000000000000000000000000000000000");
+        var plainPdf = BuildPdf("/Fm Do", "/XObject << /Fm 5 0 R >>", plainForm);
+
+        // Act
+        using var surface = Render(pdf);
+        using var plainSurface = Render(plainPdf);
+
+        // Assert: the content paints as with a missing /BBox (unclipped, composited as a whole)
+        AssertPixel(surface, 30, 70, 255, 128, 128);
+        AssertPixel(plainSurface, 70, 30, 0, 0, 255);
+    }
+
     // ---- soft masks ----
 
     /// <summary>A mask group (object 5) that is white on the left half of the page and black on the right half.</summary>
@@ -1452,5 +1520,46 @@ public class PdfDocumentTransparencyTests
         AssertPixel(surface, 75, 20, 255, 255, 255);
         AssertPixel(surface, 25, 80, 255, 0, 0);
         AssertPixel(surface, 75, 80, 255, 255, 255);
+    }
+
+    /// <summary>A <c>/BC</c> backdrop in a Separation space whose tint transform fails at evaluation falls back to black instead of aborting the render.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_BackdropWithFailingTintTransform_FallsBackToBlack()
+    {
+        // Arrange: the group's /CS is a Separation whose tint transform (object 6) divides by zero when evaluated
+        const string Program = "{ pop 1 0 idiv dup dup }";
+        var tint = Stream(
+            $"<< /FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1] /Length {Program.Length} >>",
+            Encoding.ASCII.GetBytes(Program));
+        var group = MaskGroup(
+            "1 g 0 0 50 100 re f",
+            bbox: "0 0 50 100",
+            groupEntries: "/S /Transparency /CS [/Separation /Spot /DeviceRGB 6 0 R]");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry(extra: "/BC [1]"), more: tint);
+
+        // Assert: the page still renders, the backdrop is black (nothing shows outside the group's bounds)
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A group that the clip excludes never evaluates the active soft mask, so even an unusable mask group cannot fail the render.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_FullyClippedGroup_DoesNotEvaluateMask()
+    {
+        // Arrange: a mask group that fails when rendered (it invokes itself past the Form nesting limit), and a group
+        // (object 6) over the page's middle
+        var failingMask = MaskGroup("/Self Do", resources: "/XObject << /Self 5 0 R >>");
+        var group = FormXObject("1 0 0 rg 40 40 20 20 re f", bbox: "40 40 60 60");
+
+        // Act and assert: with the group clipped out nothing is painted and the mask is never computed ...
+        using (var surface = RenderMasked("0 0 10 10 re W n /GS gs /Fm Do", failingMask, SoftMaskEntry(), more: group))
+        {
+            Assert.Equal(100 * 100, CountPixels(surface, 255, 255, 255, 0));
+        }
+
+        // ... but when the group does paint, the mask is needed and its failure surfaces
+        Assert.Throws<InvalidDataException>(() => RenderMasked("/GS gs /Fm Do", failingMask, SoftMaskEntry(), more: group));
     }
 }

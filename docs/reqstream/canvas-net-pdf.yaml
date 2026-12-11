@@ -463,6 +463,7 @@ sections:
         children:
           - CanvasNetPdf-PdfDocument-TransparencyGroupOpacity
           - CanvasNetPdf-PdfDocument-TransparencyGroupNothingToPaint
+          - CanvasNetPdf-PdfDocument-TransparencyLayerReuse
         tests:
           - CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroup_CompositesAsOneObject
 

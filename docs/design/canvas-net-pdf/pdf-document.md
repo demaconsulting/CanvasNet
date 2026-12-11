@@ -862,28 +862,26 @@ its own distinguishable `Feature` token.
   every other image XObject's raw samples. A malformed/truncated stream (an unrecognized mode
   code, a changing-element search that runs past `Columns`, or running out of bits mid-row) throws
   `InvalidDataException` rather than producing a corrupt or out-of-bounds row.
-- **Form XObjects (`PdfDocument.Images.cs`, added in Phase 13)** — `OpDrawFormXObject` checks
-  `_formNestingDepth` against `MaxFormNestingDepth` (`12`, throwing `InvalidDataException` when
-  reached), reads the Form's optional `/Matrix` via `ReadFormMatrix` (identity when absent,
-  `InvalidDataException` for a present-but-malformed array) and concatenates it into the CTM
-  using exactly the same left-multiply convention `OpConcatMatrix` uses for `cm`
-  (`formMatrix * _gs.CurrentTransform`), resolves the Form's own `/Resources` when present (else
-  reuses the invoking stream's current `_resources` unchanged), decodes the Form's stream bytes
-  via the same `GetStreamDecodedBytes` pipeline every other stream uses, and re-enters
-  `ExecuteOperators` directly (not `ExecuteContentStream`) against a cloned graphics state and a
-  fresh, empty `_gsStack` — so an unbalanced `q`/`Q` inside the Form can never touch the invoking
-  stream's own saved states. A `try`/`finally` around the nested call unconditionally restores the
-  invoking stream's own `_resources`/`_gs`/`_gsStack` (success or exception), implementing an
-  implicit `q` ... `Q` bracketing around the Form's own CTM/color/font-selection mutations, while
-  deliberately leaving `_pathBuilder`/`_currentPoint`/`_fontCache` (not part of the PDF graphics-state
-  stack) untouched, so path-painting/surface side effects performed by the Form's content
-  persist exactly like any other painting operator's. A Form whose `/Group` is a transparency group is painted by
-  `DrawTransparencyGroup` instead (see *Transparency Groups* below). Every Form, group or not, has its content clipped
-  to its `/BBox` (ISO 32000-1 section 8.10.1) by `ClipToFormBBox`, which `ExecuteFormContent` calls on the Form's
-  starting graphics state: the rectangle is built as a path under `formMatrix * CTM` (so a rotated or skewed Form
-  clips to the transformed parallelogram) and combined with the current clip, so nested Forms intersect every
-  enclosing `/BBox`. A missing or malformed `/BBox` (not an array of four finite numbers) is treated as absent and
-  adds no clip. Tiling-pattern cells and Type 3 glyph procedures are not Forms and keep their own `/BBox` handling.
+- **Form XObjects (`PdfDocument.Images.cs`, added in Phase 13)** — `OpDrawFormXObject` checks `_formNestingDepth`
+  against `MaxFormNestingDepth` (`12`, throwing `InvalidDataException` when reached), reads the Form's optional
+  `/Matrix` via `ReadFormMatrix` (identity when absent, `InvalidDataException` for a present-but-malformed array) and
+  concatenates it into the CTM using exactly the same left-multiply convention `OpConcatMatrix` uses for `cm`
+  (`formMatrix * _gs.CurrentTransform`), resolves the Form's own `/Resources` when present (else reuses the invoking
+  stream's current `_resources` unchanged), decodes the Form's stream bytes via the same `GetStreamDecodedBytes`
+  pipeline every other stream uses, and re-enters `ExecuteOperators` directly (not `ExecuteContentStream`) against a
+  cloned graphics state and a fresh, empty `_gsStack` — so an unbalanced `q`/`Q` inside the Form can never touch the
+  invoking stream's own saved states. A `try`/`finally` around the nested call unconditionally restores the invoking
+  stream's own `_resources`/`_gs`/`_gsStack` (success or exception), implementing an implicit `q` ... `Q` bracketing
+  around the Form's own CTM/color/font-selection mutations, while deliberately leaving
+  `_pathBuilder`/`_currentPoint`/`_fontCache` (not part of the PDF graphics-state stack) untouched, so
+  path-painting/surface side effects performed by the Form's content persist exactly like any other painting operator's.
+  A Form whose `/Group` is a transparency group is painted by `DrawTransparencyGroup` instead (see *Transparency Groups*
+  below). Every Form, group or not, has its content clipped to its `/BBox` (ISO 32000-1 section 8.10.1) by
+  `ClipToFormBBox`, which `ExecuteFormContent` calls on the Form's starting graphics state: the rectangle is built as a
+  path under `formMatrix * CTM` (so a rotated or skewed Form clips to the transformed parallelogram) and combined with
+  the current clip, so nested Forms intersect every enclosing `/BBox`. A missing or malformed `/BBox` (not an array of
+  four numbers that are finite as single-precision values) is treated as absent and adds no clip. Tiling-pattern cells
+  and Type 3 glyph procedures are not Forms and keep their own `/BBox` handling.
 - **Font resolution (`PdfDocument.Fonts.cs`, added in Phase 4, fallback branch rewritten in
   Phase 6, dispatch generalized to `IResolvedFont` in Phase 9, widened to `/Type1` in Phase B,
   widened to `/Type1` + bare `/FontFile3` Type1C/CFF in Phase C, widened to `/Type3` in Phase D)**
@@ -1595,9 +1593,12 @@ through (path fills and strokes, glyph fills and strokes, `sh`, pattern fills, a
   layer while the object paints, so clipping, antialiasing and every painting routine behave unchanged), the layer's
   alpha is multiplied by the soft mask (`ApplyGsSoftMask`, see *Soft Masks*), and the layer is
   then composited onto the target by `CompositeLayer`/`BlendPixel`. Only the object's device bounds (padded by two
-  pixels, limited to the surface and the clip bounds) are composited and cleared, so a small object costs a small
+  pixels, limited to the surface and the clip bounds) are cleared and composited, so a small object costs a small
   region, not a full page. Idle layers are pooled (at most four, one per distinct target size in use) and disposed when
-  the render ends, so a page full of blended objects allocates a layer once. A layer left half-painted by an exception
+  the render ends, so a page full of blended objects allocates a layer once. A pooled layer is cleared by `RentLayer`,
+  over exactly the region its next renter will composite (not by `ReturnLayer` over the region its previous renter
+  used), so reuse is correct whatever the previous use's region was and does not rely on that use having stayed
+  inside it; the cost is the same single region clear per use. A layer left half-painted by an exception
   is disposed rather than pooled.
 - **Blend function** — `BlendPixel` implements ISO 32000-1 section 11.3.5 on straight-alpha pixels: the source color is
   mixed with the blend result as `Cs' = (1 - ab)*Cs + ab*B(Cb, Cs)`, then composited source-over with the source alpha
@@ -1622,23 +1623,26 @@ through (path fills and strokes, glyph fills and strokes, `sh`, pattern fills, a
 unchanged (the former body of `OpDrawFormXObject`, now shared with group rendering). A group is painted as one object
 (ISO 32000-1 sections 11.4 and 11.6.6):
 
-1. **Render** — `RenderGroupToLayer(formStream, backdrop, out region)` is the reusable group-rendering entry point.
-   It computes the device bounds of the Form's `/BBox` under `/Matrix` and the CTM (the whole surface when `/BBox` is
-   missing or malformed), reduces them with `ComputeLayerRegion` to the clipped region (a degenerate or fully
-   clipped region returns `null` without allocating), rents a transparent layer from the existing layer pool
-   (`RentLayer`, the size of the current surface), optionally fills the region with an opaque `backdrop` color (used by
-   a soft-mask luminosity group), swaps `_surface` for the layer, and runs `ExecuteFormContent(asGroup: true)`.
-   The caller owns the returned layer and gives it back with `ReturnLayer(layer, region)`; if rendering throws, the
-   layer is disposed, never pooled, exactly like `PaintBlended`.
+1. **Render** — `RenderGroupToLayer(formStream, backdrop, out region)` is the reusable group-rendering entry point,
+   in two steps. `TryGetGroupRegion` computes the device bounds of the Form's `/BBox` under `/Matrix` and the CTM
+   (the whole surface when `/BBox` is missing or malformed, including numbers beyond the single-precision range),
+   and reduces them with `ComputeLayerRegion` to the clipped region (a degenerate or fully clipped region yields no
+   region and allocates nothing). `RenderGroupIntoLayer` then rents a layer cleared over that region from the existing
+   layer pool (`RentLayer`, the size of the current surface), optionally fills the region with an opaque `backdrop`
+   color (used by a soft-mask luminosity group), swaps `_surface` for the layer, and runs
+   `ExecuteFormContent(asGroup: true)`. The caller owns the returned layer and gives it back with
+   `ReturnLayer(layer)`; if rendering throws, the layer is disposed, never pooled, exactly like `PaintBlended`.
 2. **Group graphics state** — `BeginGroupGraphicsState` resets `FillAlpha`, `StrokeAlpha`, `BlendMode` and `SoftMask` to
    `1`, `1`, Normal and none in the group's starting state (the opacity, blend mode and soft mask current at `Do`
    belong to the group as a whole). The transformed `/BBox` clip is applied afterwards by `ClipToFormBBox`, shared with
    non-group Forms, so group content, which is clipped to the layer region
    by construction, never paints outside the cleared region. A `gs` inside the group applies to the group's own content.
-3. **Composite** — `DrawTransparencyGroup` multiplies the layer by the active soft mask (if any), then composites it
+3. **Composite** — `DrawTransparencyGroup` first asks `TryGetGroupRegion` whether the group can paint at all, and only
+   then resolves the active soft mask (so a group outside the surface or the clip never renders its mask group),
+   renders the group, multiplies the layer by the mask (if any), then composites it
    onto the target (the page, or the parent group's layer) with
    `CompositeLayer(layer, target, region, FillAlpha, BlendMode)` using the state current at `Do`, then returns the layer
-   to the pool. A group drawn at `/ca 0` is skipped without rendering.
+   to the pool. A group drawn at `/ca 0` is skipped without rendering or evaluating the mask.
 
 Nested groups work naturally: the inner group's `Do` renders into a layer rented while the outer layer is checked out,
 and composites onto the outer layer. Nesting is bounded by `MaxFormNestingDepth` (a group is a Form), and each level
@@ -1665,21 +1669,21 @@ and restore it and a plain Form inherits it.
    captures the CTM and the `/Resources` current at the `gs`, the `/BC` backdrop (read in the group's `/Group`/`/CS`,
    a named space being looked up in the mask group's own `/Resources`, or the resources current at the `gs` when the
    group declares none; else a device space by component count; converted with `ColorFromComponents`; black when absent
-   or unusable), and the
+   or unusable, including a Separation/DeviceN tint transform that fails when evaluated), and the
    `/TR` transfer table (`ReadSoftMaskTransfer`: a name — `Identity`, `Default` — or any function
    `ResolveFunctionGeneric` cannot resolve gives the identity; types 0, 2, 3 and 4 are sampled into a 256-entry table).
 2. **Compute lazily, once** — the first paint that needs the mask calls `ActiveSoftMask` → `ComputeSoftMask`, which
    renders the group with `RenderGroupToLayer` under a fresh default graphics state whose CTM is the captured one (no
    clip, no soft mask; `/Matrix` and `/BBox` apply as for any group), with the `/BC` color as the layer backdrop for a
-   luminosity mask. The layer converts to one byte per pixel of the group region: the alpha (`Alpha`) or the
-   luminosity `0.30 R + 0.59 G + 0.11 B`, the `Lum` of the blend functions (`Luminosity`, composite over the backdrop),
-   through the transfer table. Pixels outside the region take the value of the backdrop: the transfer of `Lum(BC)` for
-   a luminosity mask, `0` for an alpha mask. The layer then goes straight back to the pool, so the mask holds only the
-   byte array (at most one byte per device pixel, a quarter of a layer, owned by the garbage collector) and needs no
-   disposal. The mask is shared by every `q`/`Q` copy of the state, so it is computed at most once per `gs`. Because
-   the computation runs in the middle of a painting operator, it saves and restores the path under construction and
-   the text matrices around the nested content stream (as tiling-pattern cells do), and uses a fresh graphics-state
-   stack. A mask computed for one surface size is not applied to a surface of another size.
+   luminosity mask. The layer converts to one byte per pixel of the group region: the alpha (`Alpha`) or the luminosity
+   `0.30 R + 0.59 G + 0.11 B`, the `Lum` of the blend functions (`Luminosity`, composite over the backdrop), through the
+   transfer table. Pixels outside the region take the value of the backdrop: the transfer of `Lum(BC)` for a luminosity
+   mask, `0` for an alpha mask. The layer then goes straight back to the pool (the next renter clears the region it
+   needs), so the mask holds only the byte array (at most one byte per device pixel, a quarter of a layer, owned by the
+   garbage collector) and needs no disposal. The mask is shared by every `q`/`Q` copy of the state, so it is computed at
+   most once per `gs`. Because the computation runs in the middle of a painting operator, it saves and restores the path
+   under construction and the text matrices around the nested content stream (as tiling-pattern cells do), and uses a
+   fresh graphics-state stack. A mask computed for one surface size is not applied to a surface of another size.
 3. **Apply** — `PaintBlended` takes the layer path whenever a soft mask is set, resolves the mask before renting the
    layer, paints the object at full opacity onto the layer, multiplies the layer's alpha by the mask value per pixel
    (`ApplyGsSoftMask`), and composites it with the constant opacity and blend mode as usual. `SolidFillColor` and

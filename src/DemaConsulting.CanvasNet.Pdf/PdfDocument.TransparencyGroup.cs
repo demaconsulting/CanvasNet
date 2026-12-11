@@ -44,7 +44,7 @@ public sealed partial class PdfDocument
     ///     </para>
     ///     <para>
     ///         A group painted with a fill opacity of <c>0</c>, or lying wholly outside the surface or
-    ///         the clip, paints nothing and allocates no layer.
+    ///         the clip, paints nothing, allocates no layer, and never evaluates the active soft mask.
     ///     </para>
     /// </remarks>
     private void DrawTransparencyGroup(PdfObject formStream)
@@ -56,12 +56,15 @@ public sealed partial class PdfDocument
             return;
         }
 
-        var mask = ActiveSoftMask();
-        var layer = RenderGroupToLayer(formStream, null, out var region);
-        if (layer is null)
+        // Decide whether the group can paint at all before touching the soft mask: a group outside
+        // the surface or the clip must not render (or fail on) its mask group.
+        if (!TryGetGroupRegion(formStream, out var region))
         {
             return;
         }
+
+        var mask = ActiveSoftMask();
+        var layer = RenderGroupIntoLayer(formStream, null, region);
 
         if (mask is not null)
         {
@@ -69,7 +72,7 @@ public sealed partial class PdfDocument
         }
 
         CompositeLayer(layer, _surface, region, alpha, mode);
-        ReturnLayer(layer, region);
+        ReturnLayer(layer);
     }
 
     /// <summary>
@@ -93,7 +96,8 @@ public sealed partial class PdfDocument
     ///     The layer, rented from the layer pool at the size of the current surface, or
     ///     <see langword="null"/> when the group's region is empty (nothing to render; no layer is
     ///     allocated). The caller owns the layer and must give it back with
-    ///     <see cref="ReturnLayer"/> using <paramref name="region"/> (or dispose it).
+    ///     <see cref="ReturnLayer"/> (or dispose it); it is transparent over <paramref name="region"/>
+    ///     (and rendering is confined to that region), which is all the caller may read.
     /// </returns>
     /// <remarks>
     ///     The Form's content executes under the graphics state current at the call with its
@@ -111,6 +115,29 @@ public sealed partial class PdfDocument
     /// </exception>
     private Surface? RenderGroupToLayer(PdfObject formStream, Rgba32? backdrop, out LayerRegion region)
     {
+        if (!TryGetGroupRegion(formStream, out region))
+        {
+            return null;
+        }
+
+        return RenderGroupIntoLayer(formStream, backdrop, region);
+    }
+
+    /// <summary>
+    ///     Determines the device pixel region a transparency-group Form can paint: the clipped
+    ///     device bounds of its <c>/BBox</c> under <c>/Matrix</c> and the current transformation
+    ///     (the whole surface when there is no usable <c>/BBox</c>), without allocating anything.
+    /// </summary>
+    /// <param name="formStream">The already-resolved Form stream object.</param>
+    /// <param name="region">The region when this method returns <see langword="true"/>; otherwise empty.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the region is non-empty; <see langword="false"/> when the
+    ///     group's <c>/BBox</c> is degenerate or the group lies wholly outside the surface or the
+    ///     clip, so it paints nothing.
+    /// </returns>
+    /// <exception cref="InvalidDataException">Thrown when the Form's <c>/Matrix</c> is malformed.</exception>
+    private bool TryGetGroupRegion(PdfObject formStream, out LayerRegion region)
+    {
         region = default;
         var matrix = ReadFormMatrix(formStream) * _gs.CurrentTransform;
         Rect bounds;
@@ -118,7 +145,7 @@ public sealed partial class PdfDocument
         {
             if (bbox.Width <= 0f || bbox.Height <= 0f)
             {
-                return null;
+                return false;
             }
 
             bounds = TransformedBounds(bbox, matrix);
@@ -131,11 +158,26 @@ public sealed partial class PdfDocument
         var candidate = ComputeLayerRegion(bounds);
         if (candidate.IsEmpty)
         {
-            return null;
+            return false;
         }
 
+        region = candidate;
+        return true;
+    }
+
+    /// <summary>
+    ///     Rents a layer cleared over <paramref name="candidate"/> and renders the group's content into
+    ///     it; the second half of <see cref="RenderGroupToLayer"/>, split out so a caller can decide
+    ///     from <see cref="TryGetGroupRegion"/> whether to render before doing other work.
+    /// </summary>
+    /// <param name="formStream">The already-resolved Form stream object.</param>
+    /// <param name="backdrop">The optional opaque color the region is filled with first.</param>
+    /// <param name="candidate">The non-empty region from <see cref="TryGetGroupRegion"/>.</param>
+    /// <returns>The layer; the caller owns it. On failure the layer is disposed and the exception propagates.</returns>
+    private Surface RenderGroupIntoLayer(PdfObject formStream, Rgba32? backdrop, LayerRegion candidate)
+    {
         var target = _surface;
-        var layer = RentLayer(target.Width, target.Height);
+        var layer = RentLayer(target.Width, target.Height, candidate);
         var rendered = false;
         try
         {
@@ -156,12 +198,11 @@ public sealed partial class PdfDocument
             _surface = target;
             if (!rendered)
             {
-                // The layer may hold partial output outside the tracked region: never reuse it.
+                // The layer may hold partial output: never reuse it.
                 layer.Dispose();
             }
         }
 
-        region = candidate;
         return layer;
     }
 
@@ -171,8 +212,9 @@ public sealed partial class PdfDocument
     /// <param name="formStream">The already-resolved Form stream object.</param>
     /// <param name="bbox">The rectangle when this method returns <see langword="true"/>.</param>
     /// <returns>
-    ///     <see langword="true"/> when <c>/BBox</c> is an array of four finite numbers; a missing or
-    ///     malformed entry is treated as absent.
+    ///     <see langword="true"/> when <c>/BBox</c> is an array of four numbers that are finite as
+    ///     single-precision values (and whose extent is too); a missing or malformed entry,
+    ///     including one beyond the single-precision range, is treated as absent.
     /// </returns>
     private bool TryReadFormBBox(PdfObject formStream, out Rect bbox)
     {
@@ -199,7 +241,18 @@ public sealed partial class PdfDocument
         var bottom = (float)Math.Min(values[1], values[3]);
         var right = (float)Math.Max(values[0], values[2]);
         var top = (float)Math.Max(values[1], values[3]);
-        bbox = new Rect(left, bottom, right - left, top - bottom);
+
+        // Narrowing can overflow a finite double to infinity, and a huge finite pair can still
+        // subtract to infinity: validate the values actually used.
+        var width = right - left;
+        var height = top - bottom;
+        if (!float.IsFinite(left) || !float.IsFinite(bottom) || !float.IsFinite(right) || !float.IsFinite(top)
+            || !float.IsFinite(width) || !float.IsFinite(height))
+        {
+            return false;
+        }
+
+        bbox = new Rect(left, bottom, width, height);
         return true;
     }
 

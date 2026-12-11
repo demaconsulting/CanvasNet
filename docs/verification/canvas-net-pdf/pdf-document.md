@@ -2908,10 +2908,22 @@ under a left-half clip paints only the left half.
 
 **Tests**: `PdfDocument_Render_TransparencyGroup_OutsideSurface_PaintsNothing`,
 `PdfDocument_Render_TransparencyGroup_OutsideClip_PaintsNothing`,
-`PdfDocument_Render_TransparencyGroup_ZeroFillAlpha_PaintsNothing`
+`PdfDocument_Render_TransparencyGroup_ZeroFillAlpha_PaintsNothing`,
+`PdfDocument_Render_SoftMask_FullyClippedGroup_DoesNotEvaluateMask`
 
 A group whose `/BBox` is off the page, a group drawn under a clip that excludes it, and a group drawn at `/ca 0` each
-leave all 10,000 pixels white.
+leave all 10,000 pixels white. A group whose `/BBox` lies outside the clip, drawn under a soft mask whose mask group
+fails when rendered (it draws itself past the nesting limit), paints nothing and the render succeeds because the mask
+is never computed; the same group drawn unclipped needs the mask and the failure surfaces as `InvalidDataException`.
+
+#### CanvasNetPdf-PdfDocument-TransparencyLayerReuse: Pooled Layers Are Transparent Where They Are Used
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_SmallGroupThenLargerEmptyGroup_LeavesNoStalePixels`,
+`PdfDocument_Render_TransparencyGroup_BlendedStrokeThenLargerEmptyGroup_LeavesNoStalePixels`
+
+A small half-opacity group with red artwork followed by a page-sized group that paints nothing leaves only the first
+group's artwork (`(255,128,128)`) and every other pixel white. A small `/BM /Multiply` stroke followed by a page-sized
+empty group renders pixel-for-pixel like the stroke alone.
 
 #### CanvasNetPdf-PdfDocument-TransparencyGroupNestingLimit: Group Nesting Fails Closed
 
@@ -2937,13 +2949,16 @@ squares directly (the overlap reads `(255,64,64)`), not as a group; the part of 
 `PdfDocument_Images_DoOperator_FormXObjectWithSkewMatrix_ClipsToParallelogram`,
 `PdfDocument_Images_DoOperator_NestedFormXObjects_ClipToIntersectionOfBBoxes`,
 `PdfDocument_Images_DoOperator_FormXObjectWithoutUsableBBox_PaintsUnclipped`,
-`PdfDocument_Render_FormWithoutGroup_PaintsDirectlyClippedToBBox`
+`PdfDocument_Render_FormWithoutGroup_PaintsDirectlyClippedToBBox`,
+`PdfDocument_Render_TransparencyGroup_BBoxBeyondFloatRange_IsTreatedAsAbsent`
 
 A non-group Form whose content fills far beyond its `/BBox` paints only inside the box. A Form with a `/Matrix` scale
 clips to the scaled box, and a skewed Form clips to the transformed parallelogram (a pixel inside the parallelogram's
 axis-aligned bounds but outside the parallelogram stays blank). Two nested Forms with overlapping `/BBox` entries paint
 only the intersection. A Form with no `/BBox`, or one that is not an array of four numbers, paints unclipped (the whole
-page is painted), because a missing or malformed `/BBox` is treated as absent.
+page is painted), because a missing or malformed `/BBox` is treated as absent. A group (and a plain Form) whose `/BBox`
+holds the finite number 1e39, which overflows single precision, is treated the same way: the artwork paints unclipped
+(`(255,128,128)` for the half-opacity group, blue for the plain Form) instead of failing or clipping to garbage.
 
 #### CanvasNetPdf-PdfDocument-PageGroupIgnored: A Page /Group Has No Effect
 
@@ -2974,12 +2989,14 @@ whatever the gray) and white on the right.
 `PdfDocument_Render_LuminosityMask_BackdropInGroupColorSpace`,
 `PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromGroupResources`,
 `PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromPageResourcesIsIgnored`,
+`PdfDocument_Render_LuminosityMask_BackdropWithFailingTintTransform_FallsBackToBlack`,
 `PdfDocument_Render_AlphaMask_IsZeroOutsideBBox`, `PdfDocument_Render_MaskGroupOffPage_IsUniform`
 
 A white mask group bounded to the left half: right of it a luminosity mask shows nothing with no `/BC` (black), the full
 fill with `/BC [1]`, and half with `/BC [0.5]`; an RGB group with `/BC [1 0 0]` shows `(255,178,178)` (luminosity 0.30).
 A group color space named in the group's own `/Resources` (and absent from the page's) resolves there, while a name only
-the page declares is not found and leaves the black backdrop.
+the page declares is not found and leaves the black backdrop. A `/BC` in a Separation space whose tint transform fails
+when evaluated (a PostScript program dividing by zero) also leaves the black backdrop, and the page still renders.
 An alpha mask is zero outside the group whatever `/BC` says. A group lying wholly off the page yields a uniform mask:
 zero for alpha, the backdrop luminosity otherwise.
 

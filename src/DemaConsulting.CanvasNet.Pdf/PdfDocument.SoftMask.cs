@@ -190,8 +190,16 @@ public sealed partial class PdfDocument
             return black;
         }
 
-        var color = ColorFromComponents(colorSpace, components);
-        return new Rgba32(color.R, color.G, color.B, 255);
+        try
+        {
+            var color = ColorFromComponents(colorSpace, components);
+            return new Rgba32(color.R, color.G, color.B, 255);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or UnsupportedImageFeatureException)
+        {
+            // A Separation/DeviceN tint transform that fails when evaluated is as unusable as a bad space.
+            return black;
+        }
     }
 
     /// <summary>
@@ -372,7 +380,7 @@ public sealed partial class PdfDocument
         if (layer is not null)
         {
             ExtractSoftMaskValues(mask, layer, region);
-            ReturnLayer(layer, region);
+            ReturnLayer(layer);
         }
 
         mask.Usable = true;

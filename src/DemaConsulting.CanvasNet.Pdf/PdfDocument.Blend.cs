@@ -84,8 +84,9 @@ public sealed partial class PdfDocument
     private const int MaxPooledLayers = 4;
 
     /// <summary>
-    ///     Idle, fully transparent scratch layers (sized like a render target) available to
-    ///     <see cref="PaintBlended"/>; disposed by <see cref="DisposeLayerPool"/> when a render ends.
+    ///     Idle scratch layers (sized like a render target) available to <see cref="PaintBlended"/> and
+    ///     group rendering; each is cleared over the region its next renter needs by
+    ///     <see cref="RentLayer"/>. Disposed by <see cref="DisposeLayerPool"/> when a render ends.
     /// </summary>
     private readonly List<Surface> _layerPool = [];
 
@@ -174,7 +175,7 @@ public sealed partial class PdfDocument
 
         var mask = ActiveSoftMask();
         var target = _surface;
-        var layer = RentLayer(target.Width, target.Height);
+        var layer = RentLayer(target.Width, target.Height, region);
         var painted = false;
         try
         {
@@ -187,7 +188,7 @@ public sealed partial class PdfDocument
             _surface = target;
             if (!painted)
             {
-                // The layer may hold partial output outside the tracked region: never reuse it.
+                // The layer may hold partial output: never reuse it.
                 layer.Dispose();
             }
         }
@@ -198,7 +199,7 @@ public sealed partial class PdfDocument
         }
 
         CompositeLayer(layer, target, region, alpha, _gs.BlendMode);
-        ReturnLayer(layer, region);
+        ReturnLayer(layer);
     }
 
     /// <summary>
@@ -250,13 +251,21 @@ public sealed partial class PdfDocument
     private static int ClampPixel(double value, int limit) => (int)Math.Clamp(value, 0, limit);
 
     /// <summary>
-    ///     Gets a fully transparent layer of the given size: an idle pooled one when available,
-    ///     otherwise a new surface (the same size as the render target, so it adds no more than the
-    ///     pixels the target itself already holds, once per distinct target size in use).
+    ///     Gets a layer that is fully transparent over <paramref name="region"/>: an idle pooled one
+    ///     when available, otherwise a new surface (the same size as the render target, so it adds no
+    ///     more than the pixels the target itself already holds, once per distinct target size in use).
     /// </summary>
     /// <param name="width">The layer width, in pixels.</param>
     /// <param name="height">The layer height, in pixels.</param>
-    private Surface RentLayer(int width, int height)
+    /// <param name="region">The region the renter will paint into, composite and read.</param>
+    /// <remarks>
+    ///     A pooled layer is cleared over exactly the region its next renter will use, at rent time,
+    ///     rather than over the region its previous renter used at return time. Pool correctness then
+    ///     does not depend on how the previous use's region compares with this one (a small object
+    ///     followed by a larger one) nor on its painting having stayed inside that region; the cost is
+    ///     the same single clear per use. A newly allocated surface is already transparent.
+    /// </remarks>
+    private Surface RentLayer(int width, int height, LayerRegion region)
     {
         for (var i = 0; i < _layerPool.Count; i++)
         {
@@ -264,6 +273,11 @@ public sealed partial class PdfDocument
             if (candidate.Width == width && candidate.Height == height)
             {
                 _layerPool.RemoveAt(i);
+                for (var y = region.Top; y < region.Bottom; y++)
+                {
+                    candidate.GetRowSpan(y)[region.Left..region.Right].Clear();
+                }
+
                 return candidate;
             }
         }
@@ -272,18 +286,12 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     Clears the part of <paramref name="layer"/> that was painted and keeps it for reuse (or
-    ///     disposes it when the pool is full).
+    ///     Keeps <paramref name="layer"/> for reuse (or disposes it when the pool is full); it is
+    ///     cleared by the next <see cref="RentLayer"/> over the region that renter needs.
     /// </summary>
-    /// <param name="layer">The layer that was painted within <paramref name="region"/> only.</param>
-    /// <param name="region">The region that may hold painted pixels.</param>
-    private void ReturnLayer(Surface layer, LayerRegion region)
+    /// <param name="layer">The layer that is no longer needed.</param>
+    private void ReturnLayer(Surface layer)
     {
-        for (var y = region.Top; y < region.Bottom; y++)
-        {
-            layer.GetRowSpan(y)[region.Left..region.Right].Clear();
-        }
-
         if (_layerPool.Count >= MaxPooledLayers)
         {
             layer.Dispose();

@@ -2727,14 +2727,29 @@ sections:
           - id: CanvasNetPdf-PdfDocument-TransparencyGroupNothingToPaint
             title: >-
               The PdfDocument class shall paint nothing for a transparency group that lies wholly
-              outside the page or the current clip, or that is drawn with a constant opacity of 0.
+              outside the page or the current clip, or that is drawn with a constant opacity of 0,
+              and shall not evaluate the soft mask in effect for such a group.
             justification: |
               Such a group is invisible; skipping it avoids needless layer work on pages with many
-              clipped-out groups.
+              clipped-out groups, and an unusable mask group must not fail a render for a group
+              that paints nothing.
             tests:
               - PdfDocument_Render_TransparencyGroup_OutsideSurface_PaintsNothing
               - PdfDocument_Render_TransparencyGroup_OutsideClip_PaintsNothing
               - PdfDocument_Render_TransparencyGroup_ZeroFillAlpha_PaintsNothing
+              - PdfDocument_Render_SoftMask_FullyClippedGroup_DoesNotEvaluateMask
+
+          - id: CanvasNetPdf-PdfDocument-TransparencyLayerReuse
+            title: >-
+              The PdfDocument class shall give every transparency group and blended or masked
+              object a scratch layer that is transparent over the region it composites, however the
+              pooled layer was used before.
+            justification: |
+              Layers are pooled across objects; a small object followed by a larger one must not
+              show the earlier object's pixels in the larger one's region.
+            tests:
+              - PdfDocument_Render_TransparencyGroup_SmallGroupThenLargerEmptyGroup_LeavesNoStalePixels
+              - PdfDocument_Render_TransparencyGroup_BlendedStrokeThenLargerEmptyGroup_LeavesNoStalePixels
 
           - id: CanvasNetPdf-PdfDocument-TransparencyGroupNestingLimit
             title: >-
@@ -2764,7 +2779,8 @@ sections:
               The PdfDocument class shall clip the content of every Form XObject to its /BBox as
               transformed by the form's /Matrix and the current transformation matrix at the Do
               operator, intersected with the clipping path in effect (and with the /BBox of every
-              enclosing form), and shall apply no extra clip when /BBox is missing or malformed.
+              enclosing form), and shall apply no extra clip when /BBox is missing or malformed,
+              including numbers beyond the single-precision range.
             justification: |
               ISO 32000-1 8.10.1 requires a form's bounding box to clip its content; without it,
               artwork that overdraws its declared box spills over neighboring content. A damaged
@@ -2776,6 +2792,7 @@ sections:
               - PdfDocument_Images_DoOperator_NestedFormXObjects_ClipToIntersectionOfBBoxes
               - PdfDocument_Images_DoOperator_FormXObjectWithoutUsableBBox_PaintsUnclipped
               - PdfDocument_Render_FormWithoutGroup_PaintsDirectlyClippedToBBox
+              - PdfDocument_Render_TransparencyGroup_BBoxBeyondFloatRange_IsTreatedAsAbsent
 
           - id: CanvasNetPdf-PdfDocument-PageGroupIgnored
             title: >-
@@ -2815,7 +2832,8 @@ sections:
             title: >-
               The PdfDocument class shall give a soft mask outside its group's bounds the
               luminosity of the /BC backdrop color (read in the group's color space, black by
-              default) for a /Luminosity mask and zero for an /Alpha mask.
+              default and when the color cannot be converted) for a /Luminosity mask and zero for
+              an /Alpha mask.
             justification: |
               The mask is defined for the whole page; a producer chooses the backdrop color to
               decide whether content beyond the group's bounding box is shown or hidden.
@@ -2824,6 +2842,7 @@ sections:
               - PdfDocument_Render_LuminosityMask_BackdropInGroupColorSpace
               - PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromGroupResources
               - PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromPageResourcesIsIgnored
+              - PdfDocument_Render_LuminosityMask_BackdropWithFailingTintTransform_FallsBackToBlack
               - PdfDocument_Render_AlphaMask_IsZeroOutsideBBox
               - PdfDocument_Render_MaskGroupOffPage_IsUniform
 
