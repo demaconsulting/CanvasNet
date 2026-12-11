@@ -133,6 +133,7 @@ public class PositionSelectorTests
     public void PositionSelector_Matches_ChannelOrDataField_FollowsTheChannelNames(string text, bool chart, bool slice)
     {
         // Arrange: a time-unit chart point whose data has a field named like a channel, and a slice without channel names
+        string[] pointChannels = ["x", "y", "color", "time", "shape"];
         var point = new ImagePosition("mark", "line-1")
         {
             Values =
@@ -149,7 +150,7 @@ public class PositionSelectorTests
                 new("time", PositionValue.FromString("t1")),
                 new("shape", PositionValue.FromString("circle"))
             ],
-            ChannelNames = new[] { "x", "y", "color", "time", "shape" }.ToFrozenSet(StringComparer.Ordinal)
+            ChannelNames = pointChannels.ToFrozenSet(StringComparer.Ordinal)
         };
         var piece = new ImagePosition("mark", "slice-0")
         {

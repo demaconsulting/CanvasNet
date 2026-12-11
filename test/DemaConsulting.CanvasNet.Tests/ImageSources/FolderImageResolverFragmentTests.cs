@@ -432,11 +432,11 @@ public class FolderImageResolverFragmentTests
     /// <returns>The test data.</returns>
     public static TheoryData<string> OverLimitFragments()
     {
-        return new TheoryData<string>
-        {
+        return
+        [
             "page=" + new string('1', ImageFragment.MaxLength),
             string.Join('&', Enumerable.Range(0, ImageFragment.MaxParameters + 1).Select(i => "p" + i))
-        };
+        ];
     }
 
     /// <summary>

@@ -384,7 +384,8 @@ public class PlantUmlDescriptionIntegrationTests
         // Arrange
         var document = PlantUmlDocument.Parse("@startuml\nnode Server\nqueue Jobs\nboundary Edge\nServer --> Jobs\nEdge --> Server\n@enduml\n");
         var scene = document.LayoutScene(cancellationToken: TestContext.Current.CancellationToken);
-        var boxes = new[] { "Server", "Jobs", "Edge" }.Select(id => Scene.BoundsOf([scene.Items.OfType<ScenePath>().First(p => p.Role == "description" && p.Id == id)])!.Value).ToList();
+        string[] ids = ["Server", "Jobs", "Edge"];
+        var boxes = ids.Select(id => Scene.BoundsOf([scene.Items.OfType<ScenePath>().First(p => p.Role == "description" && p.Id == id)])!.Value).ToList();
 
         // Act
         using var surface = document.Render(cancellationToken: TestContext.Current.CancellationToken);

@@ -231,6 +231,9 @@ internal sealed record ClassMember(string Text, MemberVisibility Visibility, boo
 /// </summary>
 internal static class ClassBody
 {
+    /// <summary>The marks a separator line starts and ends with.</summary>
+    private static readonly string[] SeparatorMarks = ["--", "==", "__", ".."];
+
     /// <summary>
     ///     Decides whether a body line is a separator: it starts and ends with <c>--</c>, <c>==</c>, <c>__</c>, or
     ///     <c>..</c> (but is not <c>...</c>).
@@ -240,7 +243,7 @@ internal static class ClassBody
     public static bool IsSeparator(string line)
     {
         ArgumentNullException.ThrowIfNull(line);
-        var mark = new[] { "--", "==", "__", ".." }
+        var mark = SeparatorMarks
             .FirstOrDefault(m => line.StartsWith(m, StringComparison.Ordinal) && line.EndsWith(m, StringComparison.Ordinal));
         return mark is not null && (mark != ".." || line != "...");
     }

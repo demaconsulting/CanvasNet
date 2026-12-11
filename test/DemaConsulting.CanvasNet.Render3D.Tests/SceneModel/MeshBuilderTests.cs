@@ -96,7 +96,8 @@ public class MeshBuilderTests
 
         // Assert: (0,1,2) and (0,2,3)
         Assert.Equal(2, mesh.TriangleCount);
-        Assert.Equal(new[] { 0, 1, 2, 0, 2, 3 }, mesh.TriangleIndices);
+        int[] expected = [0, 1, 2, 0, 2, 3];
+        Assert.Equal(expected, mesh.TriangleIndices);
         Assert.Equal(1.0, mesh.SurfaceArea, 1e-12);
     }
 

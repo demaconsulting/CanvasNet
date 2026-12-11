@@ -31,7 +31,7 @@ public class SandboxedFileResolverLinkTests
         private readonly List<string> _calls = [];
 
         /// <summary>Gets the paths the probe was asked about.</summary>
-        public IReadOnlyList<string> Calls => _calls;
+        public List<string> Calls => _calls;
 
         /// <summary>Gets or sets the exception thrown by every question, or <see langword="null"/>.</summary>
         public Exception? Failure { get; set; }

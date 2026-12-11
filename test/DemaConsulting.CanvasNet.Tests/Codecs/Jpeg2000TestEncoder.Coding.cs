@@ -585,15 +585,9 @@ internal static partial class Jpeg2000TestEncoder
                         }
                         else
                         {
-                            int cx;
-                            if ((_flags[idx] & Refined) != 0)
-                            {
-                                cx = 16;
-                            }
-                            else
-                            {
-                                cx = Neighbors(idx, y, out _, out _, out _) > 0 ? 15 : 14;
-                            }
+                            var cx = (_flags[idx] & Refined) != 0
+                                ? 16
+                                : (Neighbors(idx, y, out _, out _, out _) > 0 ? 15 : 14);
 
                             _mq.Encode(bit, cx);
                         }

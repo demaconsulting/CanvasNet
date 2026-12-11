@@ -119,7 +119,8 @@ public class SvekLayoutTests
             Assert.True(boxes[k].X >= boxes[k - 1].Right + SvekLayout.MinNodeSep - 1e-6);
         }
 
-        var cycle = new[] { "A", "B", "C" }.Select(id => BoxOf(placement, id)).ToList();
+        string[] ids = ["A", "B", "C"];
+        var cycle = ids.Select(id => BoxOf(placement, id)).ToList();
         Assert.All(cycle, box => Assert.Equal(cycle[0].Y, box.Y, 6));
         Assert.True(cycle[0].Right <= cycle[1].X && cycle[1].Right <= cycle[2].X);
     }
@@ -266,7 +267,8 @@ public class SvekLayoutTests
         var placement = Place(diagram);
 
         // Assert: the long link has a control point above the middle node
-        var boxes = new[] { "A", "B", "C" }.Select(id => BoxOf(placement, id)).OrderBy(r => r.X).ToList();
+        string[] ids = ["A", "B", "C"];
+        var boxes = ids.Select(id => BoxOf(placement, id)).OrderBy(r => r.X).ToList();
         var arc = placement.Links.Where(l => l.Route.Count == 3).ToList();
         var route = Assert.Single(arc).Route;
         Assert.True(route[1].Y < boxes[1].Y);
@@ -618,7 +620,8 @@ public class SvekLayoutTests
         var members = new[] { BoxOf(placement, "A"), BoxOf(placement, "B") };
         Assert.All(members, m => Assert.True(Contains(box, m)));
         Assert.True(members.Min(m => m.Y) >= box.Y + image.HeaderHeight + image.Padding - 1e-6);
-        Assert.All(new[] { "X", "Y", "Z" }, id => Assert.False(Overlap(BoxOf(placement, id), box)));
+        string[] ids = ["X", "Y", "Z"];
+        Assert.All(ids, id => Assert.False(Overlap(BoxOf(placement, id), box)));
         Assert.True(OnBorder(box, LinkOf(placement, "zp").Route[^1], 1e-6));
     }
 

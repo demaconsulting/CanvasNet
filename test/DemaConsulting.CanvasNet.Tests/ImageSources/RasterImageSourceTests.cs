@@ -224,7 +224,7 @@ public class RasterImageSourceTests
         Assert.Equal(67_108_864L, first.RequestedPixels);
         Assert.Equal(900_000_000L, second.RequestedPixels);
         Assert.True(allocated < 1024 * 1024, $"{allocated} bytes were allocated for two refusals.");
-        Assert.Throws<InvalidDataException>(() => source.Render(new ImageSourceRequest { Href = "a", FileName = "a.png", Content = huge[..20] }));
+        Assert.Throws<InvalidDataException>(() => source.Render(new ImageSourceRequest { Href = "a", FileName = "a.png", Content = huge.AsMemory(0, 20) }));
     }
 
     /// <summary>

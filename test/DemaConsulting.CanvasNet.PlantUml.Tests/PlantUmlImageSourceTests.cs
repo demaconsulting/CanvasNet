@@ -49,7 +49,7 @@ public class PlantUmlImageSourceTests
         Assert.Equal("plantuml", source.Name);
         Assert.Equal([".puml", ".plantuml", ".pu"], source.Extensions);
         Assert.Empty(source.Schemes);
-        Assert.IsNotAssignableFrom<IFragmentImageSource>(source);
+        Assert.IsNotType<IFragmentImageSource>(source, exactMatch: false);
         Assert.Equal("plantuml-warning", PlantUmlImageSource.WarningCode);
     }
 

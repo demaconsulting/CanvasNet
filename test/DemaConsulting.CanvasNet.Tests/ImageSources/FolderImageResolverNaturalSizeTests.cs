@@ -91,7 +91,7 @@ public class FolderImageResolverNaturalSizeTests
         var inner = new StubImageSource("inner", [".inner"], null, request => new ImageSourceResult(StubImageSource.Solid(request.PixelWidth ?? 7, request.PixelHeight ?? 7, StubImageSource.Blue)));
         var outer = new StubImageSource("outer", [Ext], null, request =>
         {
-            var scoped = Assert.IsAssignableFrom<IImageNaturalSizeResolver>(request.Resolver);
+            var scoped = Assert.IsType<IImageNaturalSizeResolver>(request.Resolver, exactMatch: false);
             using var png = scoped.Resolve("inner.png", 30, 30, out var pngNatural);
             seen.Add(("inner.png", pngNatural));
             using var drawn = scoped.Resolve("part.inner", 30, 30, out var drawnNatural);

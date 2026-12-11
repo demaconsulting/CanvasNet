@@ -46,6 +46,9 @@ internal static class MathMlPainter
     /// <summary>The number of items painted between two checks of the cancellation token.</summary>
     public const int CancellationInterval = 64;
 
+    /// <summary>The types of the paint items, in the order of the passes.</summary>
+    private static readonly Type[] PaintPasses = [typeof(BackgroundItem), typeof(GlyphItem), typeof(RuleItem), typeof(BorderItem)];
+
     /// <summary>
     ///     Paints an equation onto a surface.
     /// </summary>
@@ -86,7 +89,7 @@ internal static class MathMlPainter
 
         // Paint in passes: backgrounds, glyphs, rules, borders
         var painted = 0;
-        foreach (var pass in (Type[])[typeof(BackgroundItem), typeof(GlyphItem), typeof(RuleItem), typeof(BorderItem)])
+        foreach (var pass in PaintPasses)
         {
             foreach (var (item, x, y, _) in items.Where(entry => entry.Item.GetType() == pass))
             {

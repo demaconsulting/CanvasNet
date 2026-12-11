@@ -20,7 +20,8 @@ public class MeshTests
         Assert.Equal(3, mesh.VertexCount);
         Assert.Equal(1, mesh.TriangleCount);
         Assert.Equal(3, mesh.Vertices.Count);
-        Assert.Equal(new[] { 0, 1, 2 }, mesh.TriangleIndices);
+        int[] expected = [0, 1, 2];
+        Assert.Equal(expected, mesh.TriangleIndices);
     }
 
     /// <summary>

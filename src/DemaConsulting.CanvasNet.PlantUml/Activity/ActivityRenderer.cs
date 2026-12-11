@@ -33,13 +33,7 @@ internal static class ActivityRenderer
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(geometry);
         var items = new List<SceneItem>(geometry.Shapes.Count);
-        foreach (var shape in geometry.Shapes)
-        {
-            if (ToItem(shape) is { } item)
-            {
-                items.Add(item);
-            }
-        }
+        items.AddRange(geometry.Shapes.Select(shape => ToItem(shape)).OfType<SceneItem>());
 
         return new Scene(new SceneRect(0, 0, geometry.Width, geometry.Height), items) { Background = model.Theme.Background };
     }

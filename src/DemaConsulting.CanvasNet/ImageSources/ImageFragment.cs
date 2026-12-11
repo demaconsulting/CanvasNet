@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 
@@ -80,7 +81,7 @@ public sealed class ImageFragment
     /// <summary>
     ///     The parameters, decoded, in the order written.
     /// </summary>
-    private readonly IReadOnlyList<ImageFragmentParameter> _parameters;
+    private readonly ReadOnlyCollection<ImageFragmentParameter> _parameters;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ImageFragment"/> class.

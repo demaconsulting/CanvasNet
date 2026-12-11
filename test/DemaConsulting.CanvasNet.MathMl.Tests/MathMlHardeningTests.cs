@@ -39,7 +39,8 @@ public class MathMlHardeningTests
             "<!-- c -->", "<![CDATA[x]]>", "<", ">", "/>", "\"", "&", "\n",
         ];
         var random = new Random(20261125);
-        var fixtures = new[] { "reference", "reference-firefox" }
+        string[] fixtureFolders = ["reference", "reference-firefox"];
+        var fixtures = fixtureFolders
             .SelectMany(folder => Directory.GetFiles(Path.Join(AppContext.BaseDirectory, "Fixtures", folder), "*.mml"))
             .Order(StringComparer.Ordinal)
             .Select(File.ReadAllText)

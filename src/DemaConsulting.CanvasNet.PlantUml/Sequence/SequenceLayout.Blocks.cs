@@ -328,7 +328,7 @@ internal sealed partial class SequenceLayout
     /// <param name="start">The y where the life lines start.</param>
     /// <param name="end">The y where the life lines end.</param>
     /// <returns>The parts.</returns>
-    private static List<PlacedLifeline> BuildLifelines(IReadOnlyList<PlacedParticipant> participants, RowState state, double start, double end)
+    private static List<PlacedLifeline> BuildLifelines(List<PlacedParticipant> participants, RowState state, double start, double end)
     {
         var lines = new List<PlacedLifeline>();
         for (var p = 0; p < participants.Count; p++)
@@ -361,7 +361,7 @@ internal sealed partial class SequenceLayout
     /// <param name="titles">The box titles.</param>
     /// <param name="bottom">The y of the bottom of the participants.</param>
     /// <returns>The boxes.</returns>
-    private List<PlacedBox> PlaceBoxes(IReadOnlyList<PlacedParticipant> participants, TextBlock?[] titles, double bottom)
+    private List<PlacedBox> PlaceBoxes(List<PlacedParticipant> participants, TextBlock?[] titles, double bottom)
     {
         var boxes = new List<PlacedBox>();
         for (var i = 0; i < _model.Boxes.Count; i++)

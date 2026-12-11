@@ -221,7 +221,7 @@ public sealed partial class MathMlDocument
 
         // Strict decoding: malformed UTF-8 is an error, never U+FFFD
         var data = bytes.GetBuffer().AsSpan(0, (int)bytes.Length);
-        if (data.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]))
+        if (data.StartsWith<byte>([0xEF, 0xBB, 0xBF]))
         {
             data = data[3..];
         }

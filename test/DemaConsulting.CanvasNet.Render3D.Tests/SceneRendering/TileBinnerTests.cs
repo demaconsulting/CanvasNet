@@ -27,12 +27,15 @@ public class TileBinnerTests
         // Assert
         Assert.Equal(3, bins.TilesX);
         Assert.Equal(2, bins.TilesY);
-        Assert.Equal(new[] { 0, 2 }, bins.GetTriangles(0).ToArray());
-        Assert.Equal(new[] { 0, 2 }, bins.GetTriangles(1).ToArray());
-        Assert.Equal(new[] { 1, 2 }, bins.GetTriangles(2).ToArray());
-        Assert.Equal(new[] { 0, 2 }, bins.GetTriangles(3).ToArray());
-        Assert.Equal(new[] { 0, 2 }, bins.GetTriangles(4).ToArray());
-        Assert.Equal(new[] { 2 }, bins.GetTriangles(5).ToArray());
+        int[] first = [0, 2];
+        int[] second = [1, 2];
+        int[] last = [2];
+        Assert.Equal(first, bins.GetTriangles(0).ToArray());
+        Assert.Equal(first, bins.GetTriangles(1).ToArray());
+        Assert.Equal(second, bins.GetTriangles(2).ToArray());
+        Assert.Equal(first, bins.GetTriangles(3).ToArray());
+        Assert.Equal(first, bins.GetTriangles(4).ToArray());
+        Assert.Equal(last, bins.GetTriangles(5).ToArray());
     }
 
     /// <summary>

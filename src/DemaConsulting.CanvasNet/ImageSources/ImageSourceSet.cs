@@ -237,7 +237,7 @@ public sealed class ImageSourceSet : IReadOnlyList<IImageSource>
     private static string NormalizeScheme(IImageSource source, string? scheme)
     {
         // Appending the colon lets GetScheme do the syntax check, so a claim and a link follow one definition
-        var valid = scheme is not null && GetScheme(scheme + ":") == scheme.ToLowerInvariant();
+        var valid = scheme is not null && string.Equals(GetScheme(scheme + ":"), scheme, StringComparison.OrdinalIgnoreCase);
         if (!valid)
         {
             throw new ArgumentException(

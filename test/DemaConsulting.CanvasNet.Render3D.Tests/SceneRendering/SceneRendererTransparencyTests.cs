@@ -613,7 +613,7 @@ public class SceneRendererTransparencyTests
         var ex = Assert.ThrowsAny<Exception>(() => SceneRenderer.Render(scene, camera, 64, 64, options, source.Token));
 
         // Assert
-        Assert.IsAssignableFrom<OperationCanceledException>(ex);
+        Assert.IsType<OperationCanceledException>(ex, exactMatch: false);
     }
 
     /// <summary>

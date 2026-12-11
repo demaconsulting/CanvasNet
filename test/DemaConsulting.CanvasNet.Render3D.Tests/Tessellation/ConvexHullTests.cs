@@ -317,12 +317,9 @@ public class ConvexHullTests
 
         foreach (var a in corners)
         {
-            foreach (var b in corners)
+            foreach (var b in corners.Where(b => Math.Abs((a - b).LengthSquared - 1.0) < 1e-9 && a.X + a.Y + a.Z < b.X + b.Y + b.Z))
             {
-                if (Math.Abs((a - b).LengthSquared - 1.0) < 1e-9 && a.X + a.Y + a.Z < b.X + b.Y + b.Z)
-                {
-                    flat.Add((a + b) / 2.0);
-                }
+                flat.Add((a + b) / 2.0);
             }
         }
 

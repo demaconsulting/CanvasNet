@@ -332,7 +332,7 @@ internal static partial class OperatorDictionary
     ///     The values of each category (Figure 26): the leading and the trailing space in em, and whether the operators
     ///     of the category are stretchy, symmetric, large operators, and have movable limits.
     /// </summary>
-    private static (OperatorCategory Category, double LeadingSpace, double TrailingSpace, bool Stretchy, bool Symmetric, bool LargeOp, bool MovableLimits)[] CategoryValues =
+    private static readonly (OperatorCategory Category, double LeadingSpace, double TrailingSpace, bool Stretchy, bool Symmetric, bool LargeOp, bool MovableLimits)[] CategoryValues =
     [
         (OperatorCategory.Default, 0.2777777777777778, 0.2777777777777778, false, false, false, false),
         (OperatorCategory.ForceDefault, 0.2777777777777778, 0.2777777777777778, false, false, false, false),

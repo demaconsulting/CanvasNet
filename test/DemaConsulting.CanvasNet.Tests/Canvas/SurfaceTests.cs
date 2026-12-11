@@ -1561,7 +1561,7 @@ public class SurfaceTests
 
         // Act
         expected.CompositeOverSpan(0, 0, [1f, 0.5f, 0f], color);
-        actual.CompositeOverSpan(0, 0, [1f, 0.5f, 0f], (ReadOnlySpan<Rgba32>)[color, color, color]);
+        actual.CompositeOverSpan(0, 0, [1f, 0.5f, 0f], [color, color, color]);
 
         // Assert
         for (var x = 0; x < 3; x++)
@@ -1604,7 +1604,7 @@ public class SurfaceTests
         surface[0, 0] = new Rgba32(80, 160, 240, 120);
 
         // Act
-        surface.CompositeOverSpan(0, 0, [0f], (ReadOnlySpan<Rgba32>)[new Rgba32(30, 60, 90, 255)]);
+        surface.CompositeOverSpan(0, 0, [0f], [new Rgba32(30, 60, 90, 255)]);
 
         // Assert
         Assert.Equal(new Rgba32(80, 160, 240, 120), surface[0, 0]);
@@ -1622,7 +1622,7 @@ public class SurfaceTests
 
         // Act & Assert
         Assert.Throws<ArgumentException>(
-            () => surface.CompositeOverSpan(0, 0, [1f, 1f], (ReadOnlySpan<Rgba32>)[new Rgba32(1, 2, 3, 4)]));
+            () => surface.CompositeOverSpan(0, 0, [1f, 1f], [new Rgba32(1, 2, 3, 4)]));
     }
 
     /// <summary>
@@ -1865,7 +1865,7 @@ public class SurfaceTests
 
         // Act & Assert
         Assert.Throws<ObjectDisposedException>(
-            () => surface.CompositeOverSpan(0, 0, [1f], (ReadOnlySpan<Rgba32>)[new Rgba32(1, 2, 3, 4)]));
+            () => surface.CompositeOverSpan(0, 0, [1f], [new Rgba32(1, 2, 3, 4)]));
     }
 
     /// <summary>
@@ -1913,6 +1913,6 @@ public class SurfaceTests
 
         // Act & Assert
         Assert.Throws<ObjectDisposedException>(
-            () => surface.CompositeOverSpan(0, 0, [1f], (ReadOnlySpan<Rgba32>)[new Rgba32(1, 2, 3, 4)], workspace));
+            () => surface.CompositeOverSpan(0, 0, [1f], [new Rgba32(1, 2, 3, 4)], workspace));
     }
 }

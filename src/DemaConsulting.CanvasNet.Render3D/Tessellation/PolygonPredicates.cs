@@ -246,15 +246,9 @@ internal static class PolygonPredicates
 
         // Normal numbers have an implicit leading one and value = m * 2^(e - 1075); subnormals are
         // fraction * 2^-1074 already, so after scaling by 2^1074 only the shift differs
-        BigInteger magnitude;
-        if (exponent == 0)
-        {
-            magnitude = new BigInteger(fraction);
-        }
-        else
-        {
-            magnitude = new BigInteger(fraction | (1L << MantissaBits)) << (exponent - 1);
-        }
+        var magnitude = exponent == 0
+            ? new BigInteger(fraction)
+            : new BigInteger(fraction | (1L << MantissaBits)) << (exponent - 1);
 
         return bits < 0 ? -magnitude : magnitude;
     }

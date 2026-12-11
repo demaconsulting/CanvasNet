@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.RegularExpressions;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Drawing;
@@ -17,8 +18,15 @@ namespace DemaConsulting.CanvasNet.Tests;
 /// <summary>
 ///     System-level integration tests for the CanvasNet system.
 /// </summary>
-public class CanvasNetTests
+public partial class CanvasNetTests
 {
+    /// <summary>
+    ///     Splits text into word and whitespace tokens, keeping each single space as a token of its own.
+    /// </summary>
+    /// <returns>The regular expression.</returns>
+    [GeneratedRegex("( )")]
+    private static partial Regex WhitespaceTokenSplitter();
+
     /// <summary>
     ///     Proves that the system can construct a Surface and set a pixel through the public
     ///     API, and that the pixel is observable through subsequent reads.
@@ -1372,7 +1380,8 @@ public class CanvasNetTests
         Assert.NotEmpty(path.Subpaths);
         Assert.True(path.GetBounds().Right <= width + 1f);
         Assert.Empty(missingCovered);
-        Assert.Equal(new[] { 0xE000 }, missingUncovered);
+        int[] expected = [0xE000];
+        Assert.Equal(expected, missingUncovered);
     }
 
     /// <summary>
@@ -1452,7 +1461,7 @@ public class CanvasNetTests
         var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
         const string sentence = "The quick brown fox jumps over the lazy dog";
         const float size = 16f;
-        var tokens = System.Text.RegularExpressions.Regex.Split(sentence, "( )")
+        var tokens = WhitespaceTokenSplitter().Split(sentence)
             .Select(text => (Text: text, Width: TextRenderer.MeasureText(text, font, size).Width))
             .ToList();
         var maxWidth = TextRenderer.MeasureText("The quick brown fox", font, size).Width + 1f;

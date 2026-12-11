@@ -48,7 +48,7 @@ public class FolderImageResolverHrefTests
         // link and the name of the file that was read
         Assert.NotNull(surface);
         Assert.All(resolver.Diagnostics, d => Assert.Equal(FolderImageResolver.FragmentUnknownParameterCode, d.Code));
-        Assert.Equal(href.Contains("#", StringComparison.Ordinal) && !href.EndsWith('#') ? 1 : 0, resolver.Diagnostics.Count);
+        Assert.Equal(href.Contains('#') && !href.EndsWith('#') ? 1 : 0, resolver.Diagnostics.Count);
         var request = Assert.Single(stub.Requests);
         Assert.Equal(href, request.Href);
         Assert.Equal(expectedFile, request.FileName);

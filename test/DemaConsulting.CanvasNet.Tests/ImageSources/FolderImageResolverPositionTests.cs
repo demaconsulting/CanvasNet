@@ -136,7 +136,7 @@ public class FolderImageResolverPositionTests
         ImageResolution? seen = null;
         var outer = new StubImageSource("outer", [".outer"], null, request =>
         {
-            var scoped = Assert.IsAssignableFrom<IImagePositionResolver>(request.Resolver);
+            var scoped = Assert.IsType<IImagePositionResolver>(request.Resolver, exactMatch: false);
             seen = scoped.ResolveWithPositions("inner" + Ext, 10, 10, PositionSelection.All);
             seen?.Surface.Dispose();
             return new ImageSourceResult(StubImageSource.Solid(4, 4, StubImageSource.Blue));

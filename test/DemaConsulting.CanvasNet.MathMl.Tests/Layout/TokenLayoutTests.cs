@@ -171,7 +171,8 @@ public class TokenLayoutTests
         var sink = new MathMlReportSink(10, false);
 
         // Act
-        var boxes = new[] { "\u2061", "\u2062", "\u2063", "\u2064" }.Select(text => Tokens(sink).LayoutToken(Token("mo", text), Style)).ToList();
+        string[] boxTokens = ["\u2061", "\u2062", "\u2063", "\u2064"];
+        var boxes = boxTokens.Select(text => Tokens(sink).LayoutToken(Token("mo", text), Style)).ToList();
 
         // Assert
         Assert.All(boxes, box => Assert.Equal((0.0, 0), (box.Width, box.Items.Count)));

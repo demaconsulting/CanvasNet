@@ -822,7 +822,7 @@ public class FolderImageResolverTests
     {
         // Arrange
         var first = new RequestedImage("x.stub", ["a.svg"]) { Name = "x.stub" };
-        var second = new RequestedImage("x.stub", new List<string> { "a.svg" }) { Name = "x.stub" };
+        var second = new RequestedImage("x.stub", ["a.svg"]) { Name = "x.stub" };
 
         // Act / Assert
         Assert.Equal(first, second);
@@ -900,7 +900,7 @@ public class FolderImageResolverTests
         // Arrange
         var plain = new ImageSourceDiagnostic("svg", ImageDiagnosticSeverity.Warning, "code", "message");
         var withOrigin = plain with { Origin = ["a.svg", "b.svg"] };
-        var sameOrigin = plain with { Origin = new List<string> { "a.svg", "b.svg" } };
+        var sameOrigin = plain with { Origin = ["a.svg", "b.svg"] };
 
         // Act / Assert
         Assert.Empty(plain.Origin);
@@ -1004,8 +1004,8 @@ public class FolderImageResolverTests
 
         // Act / Assert: the second call is refused and the source saw the token only once
         Assert.Throws<OperationCanceledException>(() => resolver.Resolve("a.stub", 10, 10));
-        Assert.Single(stub.Requests);
-        Assert.Equal(cts.Token, stub.Requests[0].CancellationToken);
+        var request = Assert.Single(stub.Requests);
+        Assert.Equal(cts.Token, request.CancellationToken);
     }
 
     /// <summary>

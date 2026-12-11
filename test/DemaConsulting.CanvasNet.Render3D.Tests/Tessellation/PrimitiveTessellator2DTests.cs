@@ -92,8 +92,8 @@ public class PrimitiveTessellator2DTests
         var region = PrimitiveTessellator.Polygon(points);
 
         // Assert
-        Assert.Single(region.Contours);
-        Assert.Equal(points, region.Contours[0]);
+        var contour = Assert.Single(region.Contours);
+        Assert.Equal(points, contour);
         Assert.Equal(6.0, region.Area, 1e-12);
     }
 

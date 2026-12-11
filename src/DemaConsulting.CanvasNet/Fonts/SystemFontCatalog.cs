@@ -250,15 +250,8 @@ public static class SystemFontCatalog
     /// </remarks>
     public static TrueTypeFont LoadBundledFallback(bool serif, bool fixedPitch, bool bold, bool italic)
     {
-        string family;
-        if (fixedPitch)
-        {
-            family = "LiberationMono";
-        }
-        else
-        {
-            family = serif ? "LiberationSerif" : "LiberationSans";
-        }
+        var proportional = serif ? "LiberationSerif" : "LiberationSans";
+        var family = fixedPitch ? "LiberationMono" : proportional;
 
         var style = (bold, italic) switch
         {
@@ -298,15 +291,8 @@ public static class SystemFontCatalog
             return exactMatch;
         }
 
-        string[] genericFamilies;
-        if (fixedPitch)
-        {
-            genericFamilies = GenericMonospaceFamilies;
-        }
-        else
-        {
-            genericFamilies = serif ? GenericSerifFamilies : GenericSansFamilies;
-        }
+        var proportionalFamilies = serif ? GenericSerifFamilies : GenericSansFamilies;
+        var genericFamilies = fixedPitch ? GenericMonospaceFamilies : proportionalFamilies;
 
         foreach (var genericFamily in genericFamilies)
         {

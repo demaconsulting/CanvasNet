@@ -138,7 +138,8 @@ public class ImagePositionTests
             new("region", PositionValue.FromString("Americas")),
             new("month", PositionValue.FromString("2025-11-01"))
         };
-        var channels = new[] { "x", "color" }.ToFrozenSet(StringComparer.Ordinal);
+        string[] channelNames = ["x", "color"];
+        var channels = channelNames.ToFrozenSet(StringComparer.Ordinal);
 
         // Act
         var position = new ImagePosition("mark", "line-1") { Data = data, ChannelNames = channels };

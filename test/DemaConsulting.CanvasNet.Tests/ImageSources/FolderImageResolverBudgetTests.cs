@@ -788,7 +788,8 @@ public class FolderImageResolverBudgetTests
             null,
             request =>
             {
-                foreach (var name in new[] { "a.in", "b.in", "c.in" })
+                string[] names = ["a.in", "b.in", "c.in"];
+                foreach (var name in names)
                 {
                     request.Resolver!.Resolve(name, 2, 2);
                 }
