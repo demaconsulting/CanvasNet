@@ -878,7 +878,8 @@ internal static partial class ScaleResolver
             return markType != "tick" ? "vertical" : "horizontal";
         }
 
-        if (xIsMeasure && yIsMeasure)
+        // Both axes are measures (the cases with exactly one measure returned above)
+        if (xIsMeasure)
         {
             return "vertical";
         }
@@ -1909,9 +1910,9 @@ internal static partial class ScaleResolver
 
         if (padding is { } p)
         {
-            // "padding" sets both paddings; the specific properties refine it
-            inner = scaleDef?["paddingInner"]?.AsNumber() ?? Math.Min(1, p);
-            outer = scaleDef?["paddingOuter"]?.AsNumber() ?? p;
+            // "padding" sets both paddings; the specific properties refine it (the padding was read from the scale definition, so the definition is present)
+            inner = scaleDef!["paddingInner"]?.AsNumber() ?? Math.Min(1, p);
+            outer = scaleDef["paddingOuter"]?.AsNumber() ?? p;
         }
         else if (isPosition && HasNestedOffset(input.Channel, context.Encoding, context.MarkType))
         {

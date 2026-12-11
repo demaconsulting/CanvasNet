@@ -491,7 +491,8 @@ internal sealed partial class SelectionModel
                     else if (type == "interval")
                     {
                         Warn($"The interval selection '{name}' is initialized with the key '{key}', which is not an encoding channel; an interval is projected over encodings, so the default encodings are used.");
-                        encodings = defaultEncodings is null ? null : [.. defaultEncodings];
+                        // An interval always has default encodings: the configured ones, or x and y
+                        encodings = [.. defaultEncodings!];
                     }
                     else
                     {
