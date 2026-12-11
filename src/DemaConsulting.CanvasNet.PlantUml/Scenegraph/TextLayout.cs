@@ -274,9 +274,8 @@ internal sealed partial class TextLayout
         var parser = new CreoleParser(font, color);
         var lines = new List<TextLine>();
         var missing = false;
-        foreach (var source in SplitLines(display))
+        foreach (var pieces in SplitLines(display).Select(source => parser.Parse(source)))
         {
-            var pieces = parser.Parse(source);
             foreach (var wrapped in Wrap(pieces, wrapWidth))
             {
                 lines.Add(Measure(wrapped, font, ref missing));

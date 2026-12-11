@@ -99,9 +99,8 @@ internal static partial class ScaleResolver
         var max = double.NegativeInfinity;
         if (paths.Any(p => p is not null))
         {
-            foreach (var path in paths)
+            foreach (var field in paths.Select(path => path is null ? -1 : table.FindField(path)))
             {
-                var field = path is null ? -1 : table.FindField(path);
                 if (field < 0)
                 {
                     continue;

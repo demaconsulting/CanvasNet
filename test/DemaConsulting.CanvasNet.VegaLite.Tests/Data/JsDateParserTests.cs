@@ -10,6 +10,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Data;
 /// </summary>
 public class JsDateParserTests
 {
+    /// <summary>The texts of the ISO and the legacy kind that the culture test parses.</summary>
+    private static readonly string[] CultureTexts = ["APRIL 1, 2020", "April 1, 2020 10:00 PM", "2020-04-01T10:00:00Z"];
     /// <summary>
     ///     Parses with a calendar and checks that the success flag agrees with the number.
     /// </summary>
@@ -431,7 +433,7 @@ public class JsDateParserTests
     {
         // Arrange: texts of the ISO and the legacy kind
         static string ParseAll() =>
-            string.Join("|", new[] { "APRIL 1, 2020", "April 1, 2020 10:00 PM", "2020-04-01T10:00:00Z" }.Select(t =>
+            string.Join("|", CultureTexts.Select(t =>
                 ((long)Parse(t)).ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
         // Act: run under the invariant, Turkish and German cultures

@@ -11,8 +11,14 @@ namespace DemaConsulting.CanvasNet.Tool.Tests.PandocFilter;
 /// <summary>
 ///     Subsystem tests for the PandocFilter subsystem: real pictures drawn by the tool's commands through the engine.
 /// </summary>
-public class PandocFilterSubsystemTests
+public partial class PandocFilterSubsystemTests
 {
+    /// <summary>
+    ///     Matches the <c>scale</c> a size-limit error suggests for a diagram block.
+    /// </summary>
+    /// <returns>The regular expression.</returns>
+    [GeneratedRegex(@"\{\.mermaid scale=([0-9.]+)\}")]
+    private static partial Regex MermaidScaleHint();
     /// <summary>
     ///     Test that a document of every kind of picture is drawn by the tool, as figures and pictures in the cache, and
     ///     that one job and four jobs give the same document and the same cache files.
@@ -406,7 +412,7 @@ public class PandocFilterSubsystemTests
 
         // Act
         var error = Assert.Throws<ToolException>(() => tree.Run(drawer, PandocDoc.Document(PandocDoc.CodeBlock("", ["mermaid"], text))));
-        var fit = Regex.Match(error.Message, @"\{\.mermaid scale=([0-9.]+)\}").Groups[1].Value;
+        var fit = MermaidScaleHint().Match(error.Message).Groups[1].Value;
         var drawn = tree.Run(drawer, PandocDoc.Document(PandocDoc.CodeBlock("", ["mermaid"], text, ("scale", fit))));
 
         // Assert

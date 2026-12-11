@@ -753,7 +753,7 @@ internal sealed class LayerTree
     private sealed class DataSiteBuilder
     {
         /// <summary>The distinct view objects found.</summary>
-        private readonly HashSet<SpecNode> _seen = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<SpecNode> _seen = [with(ReferenceEqualityComparer.Instance)];
 
         /// <summary>The view objects, in the order found.</summary>
         private readonly List<SpecNode> _views = [];
@@ -1059,9 +1059,8 @@ internal static partial class SpecNormalizer
     private static void AddChildren(BuildState state, LayerNode node, IReadOnlyList<SpecNode> views, int depth, bool synthetic)
     {
         ReserveViews(state, views.Count, node.Source);
-        foreach (var item in views)
+        foreach (var child in views.Select(item => new LayerNode(item, node, depth)))
         {
-            var child = new LayerNode(item, node, depth);
             if (synthetic)
             {
                 child.MakeSynthetic();
@@ -1278,7 +1277,7 @@ internal static partial class SpecNormalizer
         public Stack<LayerNode> Pending { get; } = new();
 
         /// <summary>Gets the repeat references that were reported as unresolved (a reference is reported once, however many copies it is in).</summary>
-        public HashSet<SpecNode> UnresolvedReferences { get; } = new(ReferenceEqualityComparer.Instance);
+        public HashSet<SpecNode> UnresolvedReferences { get; } = [with(ReferenceEqualityComparer.Instance)];
 
         /// <summary>Gets or sets the number of views visited so far.</summary>
         public int Count { get; set; }

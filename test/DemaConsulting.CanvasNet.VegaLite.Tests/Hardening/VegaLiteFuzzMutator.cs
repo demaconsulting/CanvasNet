@@ -239,7 +239,7 @@ internal static class VegaLiteFuzzMutator
     /// </summary>
     /// <param name="rng">The random source.</param>
     /// <returns>The leaf.</returns>
-    private static JsonNode? ReplacementLeaf(FuzzRandom rng) => rng.Next(10) switch
+    private static JsonValue? ReplacementLeaf(FuzzRandom rng) => rng.Next(10) switch
     {
         0 or 1 or 2 or 3 => JsonValue.Create(rng.Chance(0.3) ? -rng.Pick(BoundaryNumbers) : rng.Pick(BoundaryNumbers)),
         4 => JsonValue.Create(rng.Next(-5, 60)),

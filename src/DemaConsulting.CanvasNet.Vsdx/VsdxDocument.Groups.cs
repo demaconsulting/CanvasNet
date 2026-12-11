@@ -155,7 +155,7 @@ public sealed partial class VsdxDocument
         Dictionary<string, VsdxShapeNode>? masterChildrenById = null;
         if (masterShape is not null && masterShape.Children.Count > 0)
         {
-            masterChildrenById = new Dictionary<string, VsdxShapeNode>(StringComparer.Ordinal);
+            masterChildrenById = [with(StringComparer.Ordinal)];
             foreach (var masterChild in masterShape.Children)
             {
                 masterChildrenById[masterChild.Id] = masterChild;

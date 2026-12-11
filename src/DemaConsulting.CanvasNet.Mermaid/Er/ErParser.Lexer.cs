@@ -263,7 +263,7 @@ internal sealed partial class ErParser
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The cached last match of each line search (a direction or a tilde), by search.</summary>
-    private readonly Dictionary<string, int> _lineCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _lineCache = [with(StringComparer.Ordinal)];
 
     /// <summary>The position the cached line of the line searches was computed from.</summary>
     private int _lineStart;

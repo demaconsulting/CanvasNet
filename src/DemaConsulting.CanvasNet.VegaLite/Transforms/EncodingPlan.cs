@@ -344,12 +344,9 @@ internal sealed class EncodingPlan
         var channels = new List<ChannelPlan>();
         foreach (var property in encoding.Properties)
         {
-            foreach (var definition in property.IsArray ? property.Items : [property])
+            foreach (var definition in (property.IsArray ? property.Items : [property]).Where(definition => definition.IsObject))
             {
-                if (definition.IsObject)
-                {
-                    channels.Add(PlanDefinition(property.Name!, definition, config, bins, time));
-                }
+                channels.Add(PlanDefinition(property.Name!, definition, config, bins, time));
             }
         }
 

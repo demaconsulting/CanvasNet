@@ -399,7 +399,7 @@ public class AggregateTransformsImputeTests
 
         // Assert: the same rows, in the same order
         Assert.Equal(Rows(expected, "g", "x", "y"), Rows(actual, "g", "x", "y"));
-        Assert.Equal(("value", 0d, (int?)null, (int?)null), (method, value.Number, frame.Start, frame.End));
+        Assert.Equal(("value", 0d, null, null), (method, value.Number, frame.Start, frame.End));
         Assert.Equal(("min", "n/a", (int?)-1, (int?)1), (givenMethod, givenValue.Text, givenFrame.Start, givenFrame.End));
         Assert.Throws<ArgumentNullException>(() => engine.ImputeField(null!, "y", "x", [], "value", default, (null, null), null, 1, tree.Locate(entry)));
         Assert.Throws<ArgumentNullException>(() => AggregateTransforms.ReadImputeParameters(null!));

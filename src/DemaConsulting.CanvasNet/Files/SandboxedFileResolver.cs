@@ -248,16 +248,7 @@ public sealed partial class SandboxedFileResolver
         }
 
         // Candidates are produced lazily: the first one that exists wins, so later roots are only examined on a miss
-        foreach (var candidate in Candidates(text, relativeTo))
-        {
-            var file = LoadCandidate(candidate);
-            if (file is not null)
-            {
-                return file;
-            }
-        }
-
-        return null;
+        return Candidates(text, relativeTo).Select(LoadCandidate).FirstOrDefault(file => file is not null);
     }
 
     /// <summary>

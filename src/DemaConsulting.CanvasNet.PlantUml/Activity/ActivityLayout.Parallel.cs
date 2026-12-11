@@ -16,7 +16,7 @@ internal sealed partial class ActivityLayout
     /// </summary>
     /// <param name="fork">The fork.</param>
     /// <returns>The tile.</returns>
-    private Tile BuildFork(ActivityFork fork)
+    private ConnectedTile BuildFork(ActivityFork fork)
     {
         var branches = DecorateParallel(fork.Branches.Select(b => BuildList(b)).ToList());
         var inner = new ParallelTile(this, branches);

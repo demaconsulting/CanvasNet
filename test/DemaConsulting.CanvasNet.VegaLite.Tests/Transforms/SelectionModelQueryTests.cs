@@ -150,8 +150,8 @@ public class SelectionModelQueryTests
         Assert.Equal([2.0, 6.0], wrongEncoding.Value.Elements.ToArray().Select(v => v.Number));
 
         // Both choices of the first field are reported, once each for the location
-        Assert.Single(warnings);
-        Assert.Equal("vl-param-selection-projection", warnings[0].Id);
+        var warning = Assert.Single(warnings);
+        Assert.Equal("vl-param-selection-projection", warning.Id);
     }
 
     /// <summary>

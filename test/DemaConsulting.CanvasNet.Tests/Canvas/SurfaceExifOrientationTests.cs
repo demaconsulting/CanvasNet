@@ -109,7 +109,7 @@ public class SurfaceExifOrientationTests
     public void Surface_ApplyExifOrientation_InvalidArguments_Throw()
     {
         // Arrange: a surface
-        var source = CreateNumbered();
+        using var source = CreateNumbered();
 
         // Act / Assert: the range checks, then the lifetime check
         Assert.Throws<ArgumentOutOfRangeException>(() => source.ApplyExifOrientation(0));

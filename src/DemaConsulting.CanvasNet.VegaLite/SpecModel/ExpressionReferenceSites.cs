@@ -162,7 +162,7 @@ internal static class ExpressionReferenceSites
         Owner.Config => ConfigProperties,
         Owner.RootView => ViewProperties,
         Owner.ChannelDef => ChannelProperties,
-        _ => new HashSet<string>(),
+        _ => [],
     };
 
     /// <summary>

@@ -74,7 +74,7 @@ public class VegaLiteRecordsAndExceptionsTests
         var ex = new VegaLiteSpecException("bad thing", Where);
 
         // Assert
-        Assert.IsAssignableFrom<FormatException>(ex);
+        Assert.IsType<FormatException>(ex, exactMatch: false);
         Assert.Equal(Where, ex.Location);
         Assert.Equal("s.json:2:5 /mark: bad thing", ex.Message);
     }
@@ -118,7 +118,7 @@ public class VegaLiteRecordsAndExceptionsTests
         var withInner = new VegaLiteRenderException("m", inner);
 
         // Assert
-        Assert.IsAssignableFrom<InvalidOperationException>(located);
+        Assert.IsType<InvalidOperationException>(located, exactMatch: false);
         Assert.Equal(Where, located.Location);
         Assert.Equal("s.json:2:5 /mark: boom", located.Message);
         Assert.Same(inner, withInner.InnerException);
@@ -140,7 +140,7 @@ public class VegaLiteRecordsAndExceptionsTests
         var withInner = new VegaLiteUnsupportedFeatureException("m", inner);
 
         // Assert
-        Assert.IsAssignableFrom<IOException>(located);
+        Assert.IsType<IOException>(located, exactMatch: false);
         Assert.Equal("vl-mark-geoshape", located.Feature);
         Assert.Equal(Where, located.Location);
         Assert.Equal("s.json:2:5 /mark: no maps", located.Message);

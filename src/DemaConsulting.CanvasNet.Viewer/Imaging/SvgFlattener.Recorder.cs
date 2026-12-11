@@ -88,7 +88,7 @@ public static partial class SvgFlattener
         /// <summary>
         ///     The kept pictures by link.
         /// </summary>
-        private readonly Dictionary<string, Capture> _captures = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, Capture> _captures = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The links to draw, in the order the drawing first shows them, with the kind of the linked file.
@@ -98,18 +98,18 @@ public static partial class SvgFlattener
         /// <summary>
         ///     The largest placement of each link to draw, as the size to draw.
         /// </summary>
-        private readonly Dictionary<string, (int Width, int Height)> _largest = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, (int Width, int Height)> _largest = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     Every link the SVG library asked for.
         /// </summary>
-        private readonly HashSet<string> _requested = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _requested = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The distinct selector texts the position bindings asked of each link, in first order, at most
         ///     <see cref="PositionSelection.MaxSelectors"/> per link.
         /// </summary>
-        private readonly Dictionary<string, List<string>> _selectors = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<string>> _selectors = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The total length of the data URIs of the kept pictures.
@@ -137,7 +137,7 @@ public static partial class SvgFlattener
         /// <summary>
         ///     Gets the kept pictures by link.
         /// </summary>
-        public IReadOnlyDictionary<string, Capture> Captures => _captures;
+        public Dictionary<string, Capture> Captures => _captures;
 
         /// <summary>
         ///     Gets the total length of the data URIs of the kept pictures, from which a self-contained copy counts the

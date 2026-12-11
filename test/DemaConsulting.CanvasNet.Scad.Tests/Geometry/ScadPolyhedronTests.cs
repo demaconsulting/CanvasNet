@@ -235,7 +235,8 @@ public class ScadPolyhedronTests
         if (result.Unsupported.Count > 0)
         {
             Assert.Empty(result.Meshes);
-            Assert.Contains(result.Unsupported[0].Feature, new[] { "scad-geometry-rejected", "scad-polyhedron-face-invalid" });
+            string[] allowed = ["scad-geometry-rejected", "scad-polyhedron-face-invalid"];
+            Assert.Contains(result.Unsupported[0].Feature, allowed);
         }
         else
         {

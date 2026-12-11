@@ -96,11 +96,11 @@ public class LegendPlanTests
         var sameDomain = ChartTestHelpers.Legends(Spec("\"color\": { " + b + ", \"scale\": { \"domain\": [\"q\", \"p\"] } }, \"shape\": { " + b + ", \"scale\": { \"domain\": [\"q\", \"p\"] } }"));
 
         // Assert: one legend with the channels in Vega-Lite's order, a single title, and the kind symbol
-        Assert.Single(same);
-        Assert.Equal("color+size+shape", Channels(same[0]));
-        Assert.Equal(["b"], same[0].Title);
-        Assert.Equal(LegendKind.Symbol, same[0].Kind);
-        Assert.Equal("color", same[0].Canonical.Channel);
+        var merged = Assert.Single(same);
+        Assert.Equal("color+size+shape", Channels(merged));
+        Assert.Equal(["b"], merged.Title);
+        Assert.Equal(LegendKind.Symbol, merged.Kind);
+        Assert.Equal("color", merged.Canonical.Channel);
 
         // Assert: a different field, sort or explicit domain keeps the legends apart; the same explicit domain merges
         Assert.Equal(["color", "shape"], otherField.Select(Channels));

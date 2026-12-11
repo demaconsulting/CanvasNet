@@ -92,7 +92,7 @@ public class PlantUmlRecordsAndExceptionsTests
         Assert.Equal("seq.puml:4:12: plantuml-syntax-error: expected an arrow, found 'PS'", ex.Message);
         Assert.Equal((PlantUmlDiagnosticCodes.SyntaxError, Where, "write A -> B"), (ex.Code, ex.Location, ex.Hint));
         Assert.Equal(["an arrow"], ex.Expected);
-        Assert.IsAssignableFrom<FormatException>(ex);
+        Assert.IsType<FormatException>(ex, exactMatch: false);
     }
 
     /// <summary>
@@ -132,7 +132,7 @@ public class PlantUmlRecordsAndExceptionsTests
         Assert.Equal((PlantUmlDiagnosticCodes.LimitExceeded, "split the diagram"), (located.Code, located.Hint));
         Assert.Equal(PlantUmlDiagnosticCodes.RenderFailed, plain.Code);
         Assert.Equal(PlantUmlDiagnosticCodes.RenderFailed, new PlantUmlRenderException().Code);
-        Assert.IsAssignableFrom<InvalidOperationException>(located);
+        Assert.IsType<InvalidOperationException>(located, exactMatch: false);
     }
 
     /// <summary>
@@ -151,7 +151,7 @@ public class PlantUmlRecordsAndExceptionsTests
         Assert.Equal(string.Empty, plain.Feature);
         Assert.Equal(string.Empty, new PlantUmlUnsupportedFeatureException().Feature);
         Assert.Equal(string.Empty, new PlantUmlUnsupportedFeatureException("t", new InvalidOperationException()).Feature);
-        Assert.IsAssignableFrom<IOException>(located);
+        Assert.IsType<IOException>(located, exactMatch: false);
     }
 
     /// <summary>

@@ -11,6 +11,9 @@ namespace DemaConsulting.CanvasNet.Layout.Tests.Dagre;
 /// </summary>
 public class DagreOrderingTests
 {
+    /// <summary>The nodes <c>a</c> to <c>d</c>.</summary>
+    private static readonly string[] NodesAToD = ["a", "b", "c", "d"];
+
     /// <summary>
     ///     Validates the weighted crossing counts of small layerings.
     /// </summary>
@@ -29,9 +32,8 @@ public class DagreOrderingTests
     {
         // Arrange
         var g = NewLayoutGraph(multigraph: false);
-        foreach (var edge in edges)
+        foreach (var parts in edges.Select(edge => edge.Split(':')))
         {
-            var parts = edge.Split(':');
             var ends = parts[0].Split('-');
             g.SetEdge(ends[0], ends[1], new LayoutEdge { Weight = parts.Length > 1 ? double.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) : 1 });
         }
@@ -127,9 +129,9 @@ public class DagreOrderingTests
     {
         // Arrange
         var pair = new Graph<object, object, object>().SetEdge("a", "b");
-        var chain = new Graph<object, object, object>().SetPath(["a", "b", "c", "d"]);
+        var chain = new Graph<object, object, object>().SetPath(NodesAToD);
         var weighted = new List<DagreOrdering.BarycenterEntry> { new("a") { Barycenter = 2, Weight = 3 }, new("b") { Barycenter = 1, Weight = 2 } };
-        var four = new[] { "a", "b", "c", "d" }.Select((v, i) => new DagreOrdering.BarycenterEntry(v) { Barycenter = 4 - i, Weight = 1 }).ToList();
+        var four = NodesAToD.Select((v, i) => new DagreOrdering.BarycenterEntry(v) { Barycenter = 4 - i, Weight = 1 }).ToList();
 
         // Act
         var merged = DagreOrdering.ResolveConflicts(weighted, pair);
@@ -155,7 +157,7 @@ public class DagreOrderingTests
         var after = DagreOrdering.ResolveConflicts(Input(), new Graph<object, object, object>().SetEdge("b", "a"));
 
         // Assert
-        Assert.Equal(("a", 0, (double?)null), (string.Join(' ', free[0].Vs), free[0].I, free[0].Barycenter));
+        Assert.Equal(("a", 0, null), (string.Join(' ', free[0].Vs), free[0].I, free[0].Barycenter));
         Assert.Equal(("a b", 0, 1.0, 2.0), (string.Join(' ', before.Single().Vs), before[0].I, before[0].Barycenter, before[0].Weight));
         Assert.Equal(("b a", 0, 1.0, 2.0), (string.Join(' ', after.Single().Vs), after[0].I, after[0].Barycenter, after[0].Weight));
     }
@@ -180,7 +182,7 @@ public class DagreOrderingTests
 
         // Assert
         Assert.Equal(("x", 1.5, 2.0), (results[0].V, results[0].Barycenter, results[0].Weight));
-        Assert.Equal(("y", (double?)null, (double?)null), (results[1].V, results[1].Barycenter, results[1].Weight));
+        Assert.Equal(("y", null, null), (results[1].V, results[1].Barycenter, results[1].Weight));
         Assert.Equal(("z", 2.0, 3.0), (results[2].V, results[2].Barycenter, results[2].Weight));
     }
 

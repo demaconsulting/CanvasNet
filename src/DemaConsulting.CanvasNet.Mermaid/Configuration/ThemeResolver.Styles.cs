@@ -54,7 +54,7 @@ internal abstract class DiagramStyles
     protected DiagramStyles(IReadOnlyList<StyleRule> rules)
     {
         Rules = rules;
-        _resolved = new Dictionary<string, StyleDeclarationSet>(StringComparer.Ordinal);
+        _resolved = [with(StringComparer.Ordinal)];
         foreach (var rule in rules)
         {
             _resolved[rule.Selector] = _resolved.TryGetValue(rule.Selector, out var existing)

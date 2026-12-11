@@ -140,10 +140,10 @@ internal static class PictureAttributes
     internal static IReadOnlyList<string> DrawBlockClasses { get; } = [.. BlockClassTable.Where(b => b.NeedsDraw).Select(b => b.Class)];
 
     /// <summary>The views of a model.</summary>
-    private static readonly HashSet<string> Views = new(StringComparer.Ordinal) { "iso", "front", "back", "left", "right", "top", "bottom" };
+    private static readonly HashSet<string> Views = [with(StringComparer.Ordinal), "iso", "front", "back", "left", "right", "top", "bottom"];
 
     /// <summary>The projections of a model.</summary>
-    private static readonly HashSet<string> Projections = new(StringComparer.Ordinal) { "ortho", "orthographic", "perspective" };
+    private static readonly HashSet<string> Projections = [with(StringComparer.Ordinal), "ortho", "orthographic", "perspective"];
 
     /// <summary>
     ///     The characters trimmed from the end of an author's style: <c>;</c> and white space, so a declaration Pandoc or
@@ -152,16 +152,16 @@ internal static class PictureAttributes
     private static readonly char[] StyleEnd = [';', ' ', '\t', '\r', '\n', '\f'];
 
     /// <summary>The themes of a Mermaid diagram.</summary>
-    private static readonly HashSet<string> Themes = new(StringComparer.Ordinal) { "default", "base", "dark", "forest", "neutral" };
+    private static readonly HashSet<string> Themes = [with(StringComparer.Ordinal), "default", "base", "dark", "forest", "neutral"];
 
     /// <summary>The kinds that have pages (<c>page</c> and <c>dpi</c> apply).</summary>
-    private static readonly HashSet<string> Paged = new(StringComparer.Ordinal) { Vsdx, Pptx, Pdf };
+    private static readonly HashSet<string> Paged = [with(StringComparer.Ordinal), Vsdx, Pptx, Pdf];
 
     /// <summary>The kinds the model options apply to.</summary>
-    private static readonly HashSet<string> ScadKinds = new(StringComparer.Ordinal) { Scad };
+    private static readonly HashSet<string> ScadKinds = [with(StringComparer.Ordinal), Scad];
 
     /// <summary>The kinds the diagram options apply to.</summary>
-    private static readonly HashSet<string> MermaidKinds = new(StringComparer.Ordinal) { Mermaid };
+    private static readonly HashSet<string> MermaidKinds = [with(StringComparer.Ordinal), Mermaid];
 
     /// <summary>
     ///     Gets the kind of input a picture's <c>src</c> names.
@@ -850,7 +850,7 @@ internal static class PictureAttributes
         /// <summary>
         ///     The position of each key in <see cref="_items"/>.
         /// </summary>
-        private readonly Dictionary<string, int> _index = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _index = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     Gets the attributes in order.

@@ -364,12 +364,9 @@ internal sealed partial class SpecParser
 
         if (definition["condition"] is { } condition)
         {
-            foreach (var item in condition.IsArray ? condition.Items : [condition])
+            foreach (var item in (condition.IsArray ? condition.Items : [condition]).Where(item => item.IsObject))
             {
-                if (item.IsObject)
-                {
-                    ValidateReferencesOf(item);
-                }
+                ValidateReferencesOf(item);
             }
         }
     }

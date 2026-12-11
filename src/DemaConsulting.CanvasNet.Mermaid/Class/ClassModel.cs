@@ -78,7 +78,7 @@ internal sealed partial class ClassModel : IMermaidDiagram
     private readonly List<ClassNode> _classes = [];
 
     /// <summary>The classes by id.</summary>
-    private readonly Dictionary<string, ClassNode> _classIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ClassNode> _classIndex = [with(StringComparer.Ordinal)];
 
     /// <summary>The relations in order.</summary>
     private readonly List<ClassRelation> _relations = [];
@@ -93,7 +93,7 @@ internal sealed partial class ClassModel : IMermaidDiagram
     private readonly List<ClassNamespace> _namespaces = [];
 
     /// <summary>The namespaces by qualified id.</summary>
-    private readonly Dictionary<string, ClassNamespace> _namespaceIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ClassNamespace> _namespaceIndex = [with(StringComparer.Ordinal)];
 
     /// <summary>The qualified ids of the namespaces being declared, innermost last.</summary>
     private readonly List<string> _namespaceStack = [];
@@ -102,7 +102,7 @@ internal sealed partial class ClassModel : IMermaidDiagram
     private readonly List<ClassStyleClass> _styleClasses = [];
 
     /// <summary>The style classes by id.</summary>
-    private readonly Dictionary<string, ClassStyleClass> _styleClassIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ClassStyleClass> _styleClassIndex = [with(StringComparer.Ordinal)];
 
     /// <summary>The number of classes added so far, which numbers their DOM ids (Mermaid's <c>classCounter</c>).</summary>
     private int _classCounter;
@@ -469,14 +469,11 @@ internal sealed partial class ClassModel : IMermaidDiagram
     {
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(cssClass);
-        foreach (var id in ids.Split(','))
+        foreach (var node in ids.Split(',').Select(id => FindClass(PrefixDigitId(id))).OfType<ClassNode>())
         {
-            if (FindClass(PrefixDigitId(id)) is { } node)
-            {
-                // A class named again (A,A,...) gets the CSS class again, as in Mermaid, so the joined text is checked
-                CheckLabelLength(node.CssClasses.Length + 1L + cssClass.Length, location);
-                node.CssClasses += " " + cssClass;
-            }
+            // A class named again (A,A,...) gets the CSS class again, as in Mermaid, so the joined text is checked
+            CheckLabelLength(node.CssClasses.Length + 1L + cssClass.Length, location);
+            node.CssClasses += " " + cssClass;
         }
     }
 
@@ -593,13 +590,10 @@ internal sealed partial class ClassModel : IMermaidDiagram
     {
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(link);
-        foreach (var id in ids.Split(','))
+        foreach (var node in ids.Split(',').Select(id => FindClass(PrefixDigitId(id))).OfType<ClassNode>())
         {
-            if (FindClass(PrefixDigitId(id)) is { } node)
-            {
-                node.Link = UrlSanitizer.FormatUrl(link);
-                node.LinkTarget = target is null ? "_blank" : Sanitize(target);
-            }
+            node.Link = UrlSanitizer.FormatUrl(link);
+            node.LinkTarget = target is null ? "_blank" : Sanitize(target);
         }
 
         SetCssClass(ids, "clickable", location);
@@ -620,12 +614,9 @@ internal sealed partial class ClassModel : IMermaidDiagram
     {
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(function);
-        foreach (var id in ids.Split(','))
+        foreach (var node in ids.Split(',').Select(id => FindClass(id)).OfType<ClassNode>())
         {
-            if (FindClass(id) is { } node)
-            {
-                node.HaveCallback = true;
-            }
+            node.HaveCallback = true;
         }
 
         SetCssClass(ids, "clickable", location);
@@ -644,12 +635,9 @@ internal sealed partial class ClassModel : IMermaidDiagram
             return;
         }
 
-        foreach (var id in ids.Split(','))
+        foreach (var node in ids.Split(',').Select(id => FindClass(id)).OfType<ClassNode>())
         {
-            if (FindClass(id) is { } node)
-            {
-                node.Tooltip = Sanitize(tooltip);
-            }
+            node.Tooltip = Sanitize(tooltip);
         }
     }
 
@@ -760,9 +748,8 @@ internal sealed partial class ClassModel : IMermaidDiagram
             return;
         }
 
-        foreach (var name in classNames)
+        foreach (var className in classNames.Select(name => SplitClassNameAndType(name).ClassName))
         {
-            var className = SplitClassNameAndType(name).ClassName;
             var node = RequireClass(className, "setting 'parent'", default);
             node.Parent = id;
             space.AddClass(className);

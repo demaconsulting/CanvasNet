@@ -178,12 +178,12 @@ internal static class UpstreamVectors
 
                 foreach (var (key, member) in obj)
                 {
-                    if (!other.ContainsKey(key))
+                    if (!other.TryGetPropertyValue(key, out var otherMember))
                     {
                         return $"{path}.{key}: missing (expected {member?.ToJsonString() ?? "null"})";
                     }
 
-                    var difference = Difference(member, other[key], $"{path}.{key}");
+                    var difference = Difference(member, otherMember, $"{path}.{key}");
                     if (difference is not null)
                     {
                         return difference;

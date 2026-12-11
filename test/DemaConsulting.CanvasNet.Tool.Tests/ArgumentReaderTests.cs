@@ -144,7 +144,7 @@ public class ArgumentReaderTests
         var reader = Read("in.png", "--output", "out.png", "extra");
 
         // Assert: the option's value is not a positional
-        Assert.Equal(new[] { "in.png", "extra" }, reader.Positionals);
+        Assert.Equal(["in.png", "extra"], reader.Positionals);
     }
 
     /// <summary>
@@ -157,7 +157,7 @@ public class ArgumentReaderTests
         var reader = Read("-", "-90", "-.5");
 
         // Assert: all three are positional
-        Assert.Equal(new[] { "-", "-90", "-.5" }, reader.Positionals);
+        Assert.Equal(["-", "-90", "-.5"], reader.Positionals);
     }
 
     /// <summary>
@@ -170,7 +170,7 @@ public class ArgumentReaderTests
         var reader = Read("--", "--output", "x");
 
         // Assert: nothing was read as an option
-        Assert.Equal(new[] { "--output", "x" }, reader.Positionals);
+        Assert.Equal(["--output", "x"], reader.Positionals);
         Assert.Empty(reader.Ordered);
     }
 
@@ -193,7 +193,7 @@ public class ArgumentReaderTests
                 new ParsedOption("--no-clobber", null)
             },
             reader.Ordered);
-        Assert.Equal(new[] { "a", "c" }, reader.GetAll("--crop"));
+        Assert.Equal(["a", "c"], reader.GetAll("--crop"));
         Assert.Equal("c", reader.Get("--crop"));
         Assert.Empty(reader.GetAll("--output"));
     }

@@ -68,8 +68,9 @@ internal sealed class TimeUnitSpec
         ["year", "quarter", "month", "week", "date", "day", "dayofyear", "hours", "minutes", "seconds", "milliseconds"];
 
     /// <summary>The local unit names of Vega-Lite: the 11 single and the 33 multi units.</summary>
-    private static readonly HashSet<string> LocalUnits = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> LocalUnits =
+    [
+        with(StringComparer.Ordinal),
         "year", "quarter", "month", "week", "day", "dayofyear", "date", "hours", "minutes", "seconds", "milliseconds",
         "yearquarter", "yearquartermonth",
         "yearmonth", "yearmonthdate", "yearmonthdatehours", "yearmonthdatehoursminutes", "yearmonthdatehoursminutesseconds",
@@ -82,16 +83,17 @@ internal sealed class TimeUnitSpec
         "hoursminutes", "hoursminutesseconds",
         "minutesseconds",
         "secondsmilliseconds",
-    };
+    ];
 
     /// <summary>The local unit names that have a <c>binned</c> form.</summary>
-    private static readonly HashSet<string> BinnedUnits = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> BinnedUnits =
+    [
+        with(StringComparer.Ordinal),
         "year", "yearquarter", "yearquartermonth",
         "yearmonth", "yearmonthdate", "yearmonthdatehours", "yearmonthdatehoursminutes", "yearmonthdatehoursminutesseconds",
         "yearweek", "yearweekday", "yearweekdayhours", "yearweekdayhoursminutes", "yearweekdayhoursminutesseconds",
         "yeardayofyear",
-    };
+    ];
 
     /// <summary>The label specifiers of <c>timeUnitSpecifier</c>: Vega's defaults with the Vega-Lite overrides.</summary>
     private static readonly Dictionary<string, string> Specifiers = new(StringComparer.Ordinal)

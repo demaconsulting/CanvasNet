@@ -158,7 +158,7 @@ internal static partial class ScadPrimitives
     /// <param name="value">The value.</param>
     /// <param name="pointCount">The number of points the indices refer to.</param>
     /// <returns>The paths, or <see langword="null"/> when the value is not a list of lists of in-range whole numbers.</returns>
-    private static IReadOnlyList<IReadOnlyList<int>>? ReadPaths(ScadValue value, int pointCount)
+    private static int[][]? ReadPaths(ScadValue value, int pointCount)
     {
         if (value.Kind != ScadValueKind.Vector)
         {

@@ -339,8 +339,8 @@ public class VegaLiteSelectionIntegrationTests
         Assert.Equal([Picked, Picked, Picked], plainFills);
         Assert.Equal([Picked, Picked, Picked], valueFills);
         Assert.Empty(plainReports);
-        Assert.Single(valueReports);
-        Assert.StartsWith("vl-param-selection-id", valueReports[0], StringComparison.Ordinal);
+        var valueReport = Assert.Single(valueReports);
+        Assert.StartsWith("vl-param-selection-id", valueReport, StringComparison.Ordinal);
     }
 
     /// <summary>

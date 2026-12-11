@@ -666,15 +666,9 @@ internal sealed partial class SvekLayout
         }
 
         // The end goes to the row's border in front of the unit, on the side it came from
-        SvekPoint snapped;
-        if (leftToRight)
-        {
-            snapped = new SvekPoint(end.X < center.X ? row.X : row.Right, center.Y);
-        }
-        else
-        {
-            snapped = new SvekPoint(center.X, end.Y < center.Y ? row.Y : row.Bottom);
-        }
+        var nearX = end.X < center.X ? row.X : row.Right;
+        var nearY = end.Y < center.Y ? row.Y : row.Bottom;
+        var snapped = leftToRight ? new SvekPoint(nearX, center.Y) : new SvekPoint(center.X, nearY);
         var onBorder = SvekGeometry.Contains(ClipShape.Rectangle, main, snapped);
         if (atEnd)
         {
@@ -824,7 +818,7 @@ internal sealed partial class SvekLayout
     /// <param name="link">The link.</param>
     /// <param name="route">Its route.</param>
     /// <returns>The lines, as polylines (closed outlines end at their first point).</returns>
-    private static List<List<SvekPoint>> DrawnLines(SvekLink link, IReadOnlyList<SvekPoint> route)
+    private static List<List<SvekPoint>> DrawnLines(SvekLink link, List<SvekPoint> route)
     {
         var lines = new List<List<SvekPoint>> { SvekGeometry.Flatten(route, CurveSteps) };
         foreach (var (decor, atEnd) in new[] { (link.TailDecor, false), (link.HeadDecor, true) })

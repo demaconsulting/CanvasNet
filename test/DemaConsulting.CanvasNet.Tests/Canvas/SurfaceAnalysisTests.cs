@@ -320,7 +320,7 @@ public class SurfaceAnalysisTests
     [Fact]
     public void Surface_AnalysisInvalidArguments_Throw()
     {
-        var surface = new Surface(4, 4);
+        using var surface = new Surface(4, 4);
 
         Assert.Equal("colorCount", Assert.Throws<ArgumentOutOfRangeException>(() => surface.Analyze(White, 0)).ParamName);
         Assert.Equal("colorCount", Assert.Throws<ArgumentOutOfRangeException>(() => surface.Analyze(White, 33)).ParamName);

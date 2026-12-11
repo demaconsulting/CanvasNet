@@ -152,7 +152,7 @@ internal static class ImageFixtures
         payload.AddRange("Exif\0\0"u8.ToArray());
         payload.AddRange(tiff);
 
-        var result = new List<byte> { 0xFF, 0xD8, 0xFF, 0xE1 };
+        List<byte> result = [0xFF, 0xD8, 0xFF, 0xE1];
         result.Add((byte)((payload.Count + 2) >> 8));
         result.Add((byte)((payload.Count + 2) & 0xFF));
         result.AddRange(payload);

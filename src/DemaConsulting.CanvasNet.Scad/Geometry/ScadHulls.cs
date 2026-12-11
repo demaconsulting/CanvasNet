@@ -126,7 +126,7 @@ internal static class ScadHulls
     private sealed class MemberStore
     {
         /// <summary>The distinct referenced vertex count of the meshes that were scanned, by mesh reference.</summary>
-        private readonly Dictionary<Mesh, int> _distinct = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<Mesh, int> _distinct = [with(ReferenceEqualityComparer.Instance)];
 
         /// <summary>The triangles charged for the transformed copies of each child that are still alive.</summary>
         private readonly List<long> _copyCharges = [];

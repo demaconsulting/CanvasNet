@@ -322,7 +322,7 @@ internal sealed partial class LayoutEngine
     /// </summary>
     /// <param name="children">The in-flow children.</param>
     /// <returns>The problem in words, or null when the element is valid.</returns>
-    private static string? MultiscriptsProblem(IReadOnlyList<MathNode> children)
+    private static string? MultiscriptsProblem(List<MathNode> children)
     {
         if (children.Count == 0)
         {

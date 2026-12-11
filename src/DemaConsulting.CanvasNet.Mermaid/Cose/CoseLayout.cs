@@ -224,9 +224,8 @@ internal sealed partial class CoseLayout
 
         // Each edge is added to the root graph and to the incidence lists of its ends (a tree has no self loop and no
         // second edge between two nodes, which cose-bilkent would skip)
-        foreach (var link in links)
+        foreach (var edge in links.Select(link => new CoseEdge(_nodes[link.Source], _nodes[link.Target])))
         {
-            var edge = new CoseEdge(_nodes[link.Source], _nodes[link.Target]);
             _edges.Add(edge);
             edge.Source.Edges.Add(edge);
             edge.Target.Edges.Add(edge);

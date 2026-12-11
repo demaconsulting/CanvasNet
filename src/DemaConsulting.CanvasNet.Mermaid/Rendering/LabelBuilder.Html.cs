@@ -20,7 +20,7 @@ internal sealed partial class LabelBuilder
     private const double LayoutUnits = 64;
 
     /// <summary>The elements of a label that are understood (the rest is dropped with its text kept).</summary>
-    private static readonly HashSet<string> KnownElements = new(StringComparer.Ordinal) { "b", "strong", "i", "em", "u", "ins", "br", "img", "span", "p" };
+    private static readonly HashSet<string> KnownElements = [with(StringComparer.Ordinal), "b", "strong", "i", "em", "u", "ins", "br", "img", "span", "p"];
 
     /// <summary>
     ///     The kind of an inline item of an HTML label.
@@ -362,10 +362,10 @@ internal sealed partial class LabelBuilder
         // Spaces collapse across items; a space at the start or end of the line goes
         var runs = new List<(string Text, HtmlStyle Style)>();
         var lastWasSpace = true;
+        var builder = new StringBuilder();
         foreach (var item in row)
         {
-
-            var builder = new StringBuilder();
+            builder.Clear();
             foreach (var c in item.Text)
             {
                 if (IsCollapsible(c))

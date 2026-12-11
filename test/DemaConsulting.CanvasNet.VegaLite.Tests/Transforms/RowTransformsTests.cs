@@ -575,7 +575,7 @@ public class RowTransformsTests
         var json = Spec(
             "[{\"id\":2}]",
             "[{\"lookup\":\"id\",\"from\":{\"data\":{\"values\":[{\"0\":2,\"1\":\"x\"}]},\"key\":\"0\"},\"as\":\"hit\"}]");
-        var empty = DataTable.Create([], [new List<DataValue>()]);
+        var empty = DataTable.Create([], [[]]);
 
         // Act
         var table = Run(json);

@@ -679,9 +679,8 @@ public class SourceLoaderSvgImageTests
         using var strict = SourceLoader.Load(path, new SourceOptions { Strict = true });
 
         // Assert: one warning, with the code and the help pointer, in both modes
-        foreach (var loaded in new[] { tolerant, strict })
+        foreach (var note in new[] { tolerant, strict }.Select(loaded => Assert.Single(loaded.Diagnostics)))
         {
-            var note = Assert.Single(loaded.Diagnostics);
             Assert.Equal(("svg", "warning", "svg-arrowhead-shape"), (note.Source, note.Severity, note.Code));
             Assert.Contains("'canvasnet help svg arrows'", note.Message, StringComparison.Ordinal);
             Assert.DoesNotContain('\n', note.Message);

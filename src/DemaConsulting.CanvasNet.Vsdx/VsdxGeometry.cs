@@ -60,15 +60,10 @@ internal sealed record VsdxGeometrySectionRaw(int Index, VsdxCellBag Cells, IRea
         }
 
         var ns = sectionElement.Name.Namespace;
-        var rows = new List<VsdxGeometryRowRaw>();
-        foreach (var rowElement in sectionElement.Elements(ns + "Row"))
-        {
-            var row = VsdxGeometryRowRaw.Parse(rowElement);
-            if (row is not null)
-            {
-                rows.Add(row);
-            }
-        }
+        var rows = sectionElement.Elements(ns + "Row")
+            .Select(rowElement => VsdxGeometryRowRaw.Parse(rowElement))
+            .OfType<VsdxGeometryRowRaw>()
+            .ToList();
 
         return new VsdxGeometrySectionRaw(index, VsdxCellBag.Parse(sectionElement), rows);
     }

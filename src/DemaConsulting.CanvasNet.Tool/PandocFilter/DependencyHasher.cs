@@ -54,7 +54,7 @@ internal sealed partial class DependencyHasher
     /// <summary>
     ///     The paths already taken.
     /// </summary>
-    private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _seen = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     The picture's source file (absolute and collapsed): the file the tool is given, which no mode judges.

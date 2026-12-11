@@ -173,8 +173,9 @@ internal sealed class Context : IDisposable
         ///     <c>--log --silent</c>), so the next token is checked against this exact list. Other values that start
         ///     with <c>-</c> are still accepted.
         /// </remarks>
-        private static readonly HashSet<string> KnownOptions = new(StringComparer.Ordinal)
-        {
+        private static readonly HashSet<string> KnownOptions =
+        [
+            with(StringComparer.Ordinal),
             "-v", "--version",
             "-?", "-h", "--help",
             "--silent",
@@ -183,7 +184,7 @@ internal sealed class Context : IDisposable
             "--log",
             "--results", "--result",
             "--depth"
-        };
+        ];
 
         /// <summary>
         ///     The command arguments collected while parsing.

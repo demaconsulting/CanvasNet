@@ -383,7 +383,7 @@ public sealed partial class PdfDocument
     ///     <paramref name="cidWidths"/> and returns the index of the next entry.
     /// </summary>
     /// <exception cref="InvalidDataException">Thrown when the entry is malformed.</exception>
-    private int ReadCompositeWidthEntry(IReadOnlyList<PdfObject> items, int i, Dictionary<int, double> cidWidths)
+    private int ReadCompositeWidthEntry(List<PdfObject> items, int i, Dictionary<int, double> cidWidths)
     {
         if (Resolve(items[i]) is not { Kind: PdfKind.Number } firstValue)
         {

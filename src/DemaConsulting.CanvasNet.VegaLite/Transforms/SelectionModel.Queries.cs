@@ -77,15 +77,7 @@ internal sealed partial class SelectionModel
         for (var node = view; node is not null; node = node.Parent)
         {
             var indexes = UnitIndexesUnder(node);
-            SelectionComponent? last = null;
-            foreach (var component in Components)
-            {
-                if (component.VariableName == variableName && indexes.Contains(component.UnitIndex))
-                {
-                    last = component;
-                }
-            }
-
+            var last = Components.LastOrDefault(component => component.VariableName == variableName && indexes.Contains(component.UnitIndex));
             if (last is not null)
             {
                 return last;

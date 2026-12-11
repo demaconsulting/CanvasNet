@@ -50,15 +50,16 @@ internal sealed partial class ExpressionParser
     internal const int GeneratedLengthFactor = 8;
 
     /// <summary>The identifiers that name view state.</summary>
-    private static readonly HashSet<string> ViewStateNames = new(StringComparer.Ordinal) { "signal", "event", "item" };
+    private static readonly HashSet<string> ViewStateNames = [with(StringComparer.Ordinal), "signal", "event", "item"];
 
     /// <summary>The words that are reserved in JavaScript; they are never parameter names.</summary>
-    private static readonly HashSet<string> ReservedWords = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> ReservedWords =
+    [
+        with(StringComparer.Ordinal),
         "new", "function", "var", "let", "const", "if", "else", "for", "while", "do", "return", "this", "class", "typeof", "void",
         "delete", "instanceof", "switch", "case", "default", "break", "continue", "throw", "try", "catch", "finally", "with",
         "yield", "await", "async", "import", "export", "super", "enum", "debugger", "extends", "in",
-    };
+    ];
 
     /// <summary>The binary operators with their precedence, opcode and (for deferred operators) construct name.</summary>
     private static readonly Dictionary<string, (int Precedence, ExpressionOpcode Op, string? Deferred)> BinaryOperators = new(StringComparer.Ordinal)
@@ -106,13 +107,13 @@ internal sealed partial class ExpressionParser
     private readonly List<string> _names = [];
 
     /// <summary>The position of every name in <see cref="_names"/>.</summary>
-    private readonly Dictionary<string, int> _nameIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _nameIndex = [with(StringComparer.Ordinal)];
 
     /// <summary>The functions the program calls.</summary>
     private readonly List<ExpressionFunction> _functions = [];
 
     /// <summary>The position of every function in <see cref="_functions"/> by name.</summary>
-    private readonly Dictionary<string, int> _functionIndex = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _functionIndex = [with(StringComparer.Ordinal)];
 
     /// <summary>The unsupported constructs found so far.</summary>
     private readonly List<ExpressionConstruct> _constructs = [];

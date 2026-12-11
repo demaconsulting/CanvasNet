@@ -67,7 +67,7 @@ internal static partial class ScadExtrusions
         ///     Gets the number of triangles charged for each leaf (by leaf node, reference equality): the one value
         ///     that is charged, settled and refunded, so the three always agree.
         /// </summary>
-        public Dictionary<ScadShape2D, long> Charges { get; } = new(ReferenceEqualityComparer.Instance);
+        public Dictionary<ScadShape2D, long> Charges { get; } = [with(ReferenceEqualityComparer.Instance)];
 
         /// <summary>Gets or sets a value indicating whether a leaf was rejected, so the whole extrusion is omitted.</summary>
         public bool Failed { get; set; }
@@ -357,7 +357,7 @@ internal static partial class ScadExtrusions
     /// <param name="leaf">The leaf.</param>
     /// <param name="extrude">Extrudes one region into a mesh.</param>
     /// <returns>The mesh node, or <see langword="null"/> when the leaf is invalid or was rejected.</returns>
-    private static SceneNode? ExtrudeLeaf(
+    private static MeshNode? ExtrudeLeaf(
         Job job,
         ScadGeometryContext context,
         ScadInstance node,
@@ -429,13 +429,12 @@ internal static partial class ScadExtrusions
 
         var root = Distribute(job.Shape, leaf =>
         {
-            if (!job.Regions.ContainsKey(leaf))
+            if (!job.Regions.TryGetValue(leaf, out var region))
             {
                 return null;
             }
 
             var charged = job.Charges[leaf];
-            var region = job.Regions[leaf];
             context.Poll();
             try
             {

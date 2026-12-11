@@ -78,7 +78,7 @@ internal sealed partial class SequenceRenderer
     private readonly List<SceneSlot> _appended = [];
 
     /// <summary>The lifelines, by participant id, completed when their heights are fixed.</summary>
-    private readonly Dictionary<string, Lifeline> _lifelines = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Lifeline> _lifelines = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Initializes a renderer.

@@ -32,13 +32,16 @@ namespace DemaConsulting.CanvasNet.VegaLite.Transforms;
 internal static class TemporalFields
 {
     /// <summary>The secondary position and polar channels and their main channels.</summary>
-    private static readonly IReadOnlyDictionary<string, string> MainChannels = new Dictionary<string, string>(StringComparer.Ordinal)
+    private static readonly Dictionary<string, string> MainChannels = new(StringComparer.Ordinal)
     {
         ["x2"] = "x",
         ["y2"] = "y",
         ["theta2"] = "theta",
         ["radius2"] = "radius",
     };
+
+    /// <summary>The comparison properties of a field predicate.</summary>
+    private static readonly string[] ComparisonProperties = ["equal", "lt", "lte", "gt", "gte", "range", "oneOf"];
 
     /// <summary>
     ///     Collects the canonical names of the fields of a view that are read as dates: those of its encoding, its time unit transforms and its predicates.
@@ -227,7 +230,7 @@ internal static class TemporalFields
             return true;
         }
 
-        return new[] { "equal", "lt", "lte", "gt", "gte", "range", "oneOf" }
+        return ComparisonProperties
             .Select(name => predicate[name])
             .OfType<SpecNode>()
             .Any(value => IsDateObject(value) || value.Items.Any(IsDateObject));

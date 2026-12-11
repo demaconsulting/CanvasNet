@@ -822,7 +822,7 @@ public class FolderImageResolverTests
     {
         // Arrange
         var first = new RequestedImage("x.stub", ["a.svg"]) { Name = "x.stub" };
-        var second = new RequestedImage("x.stub", new List<string> { "a.svg" }) { Name = "x.stub" };
+        var second = new RequestedImage("x.stub", ["a.svg"]) { Name = "x.stub" };
 
         // Act / Assert
         Assert.Equal(first, second);
@@ -900,7 +900,7 @@ public class FolderImageResolverTests
         // Arrange
         var plain = new ImageSourceDiagnostic("svg", ImageDiagnosticSeverity.Warning, "code", "message");
         var withOrigin = plain with { Origin = ["a.svg", "b.svg"] };
-        var sameOrigin = plain with { Origin = new List<string> { "a.svg", "b.svg" } };
+        var sameOrigin = plain with { Origin = ["a.svg", "b.svg"] };
 
         // Act / Assert
         Assert.Empty(plain.Origin);
@@ -1004,8 +1004,8 @@ public class FolderImageResolverTests
 
         // Act / Assert: the second call is refused and the source saw the token only once
         Assert.Throws<OperationCanceledException>(() => resolver.Resolve("a.stub", 10, 10));
-        Assert.Single(stub.Requests);
-        Assert.Equal(cts.Token, stub.Requests[0].CancellationToken);
+        var request = Assert.Single(stub.Requests);
+        Assert.Equal(cts.Token, request.CancellationToken);
     }
 
     /// <summary>
@@ -1479,7 +1479,8 @@ public class FolderImageResolverTests
         Assert.Equal(folder.Path, request.Directory);
         Assert.Equal((8, 6), (request.PixelWidth, request.PixelHeight));
         Assert.Equal("stub", result.Format);
-        Assert.Throws<NotSupportedException>(() => resolver.Render(new MemoryStream(), "x.unknown"));
+        using var empty = new MemoryStream();
+        Assert.Throws<NotSupportedException>(() => resolver.Render(empty, "x.unknown"));
         using var huge = new MemoryStream(new byte[(16 * 1024 * 1024) + 1]);
         Assert.Throws<InvalidDataException>(() => resolver.Render(huge, "x.stub"));
     }
@@ -1495,7 +1496,8 @@ public class FolderImageResolverTests
         var resolver = new FolderImageResolver(null, [stub]);
 
         // Act
-        resolver.Render(new MemoryStream([1]), "a.stub").Surface.Dispose();
+        using var content = new MemoryStream([1]);
+        resolver.Render(content, "a.stub").Surface.Dispose();
 
         // Assert
         Assert.Null(stub.Requests[0].Directory);

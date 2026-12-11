@@ -51,13 +51,13 @@ internal static class SelectionTestSemantics
         Dictionary<string, int>? misses = null;
         if (intersect && entries.Count > 0)
         {
-            unitCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+            unitCounts = [with(StringComparer.Ordinal)];
             foreach (var unit in entries.Select(entry => entry.Unit))
             {
                 unitCounts[unit] = unitCounts.GetValueOrDefault(unit) + 1;
             }
 
-            misses = new Dictionary<string, int>(StringComparer.Ordinal);
+            misses = [with(StringComparer.Ordinal)];
         }
 
         foreach (var entry in entries)
@@ -598,12 +598,9 @@ internal static class SelectionTestSemantics
     private static List<DataValue> CombineIds(List<List<DataValue>> units, bool intersect)
     {
         var result = new List<DataValue>();
-        foreach (var id in units.SelectMany(u => u))
+        foreach (var id in units.SelectMany(u => u).Where(id => !result.Any(r => SameValueZero(r, id)) && (!intersect || units.All(u => u.Any(x => SameValueZero(x, id))))))
         {
-            if (!result.Any(r => SameValueZero(r, id)) && (!intersect || units.All(u => u.Any(x => SameValueZero(x, id)))))
-            {
-                result.Add(id);
-            }
+            result.Add(id);
         }
 
         return result;
@@ -616,7 +613,7 @@ internal static class SelectionTestSemantics
     private sealed class Ordered<T>
     {
         /// <summary>The values by key.</summary>
-        private readonly Dictionary<string, T> _values = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, T> _values = [with(StringComparer.Ordinal)];
 
         /// <summary>The keys in the order they were added.</summary>
         private readonly List<string> _keys = [];

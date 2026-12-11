@@ -81,12 +81,9 @@ internal static partial class DagreLayout
     public static LayoutGraph AsNonCompoundGraph(LayoutGraph g)
     {
         var simplified = new LayoutGraph(multigraph: g.IsMultigraph).SetGraph(g.GraphLabel);
-        foreach (var v in g.Nodes())
+        foreach (var v in g.Nodes().Where(v => g.Children(v)!.Length == 0))
         {
-            if (g.Children(v)!.Length == 0)
-            {
-                simplified.SetNode(v, g.Node(v));
-            }
+            simplified.SetNode(v, g.Node(v));
         }
 
         foreach (var e in g.Edges())
@@ -188,9 +185,8 @@ internal static partial class DagreLayout
     {
         var nodes = g.Nodes();
         var min = Lodash.Num(Lodash.Min(nodes.Select(v => g.Node(v)!.Rank)));
-        foreach (var v in nodes)
+        foreach (var node in nodes.Select(v => g.Node(v)!))
         {
-            var node = g.Node(v)!;
             if (node.Rank is { } rank)
             {
                 node.Rank = rank - min;
@@ -242,9 +238,8 @@ internal static partial class DagreLayout
             }
             else if (Truthy(delta) && present)
             {
-                foreach (var v in vs!)
+                foreach (var node in vs!.Select(v => g.Node(v)!))
                 {
-                    var node = g.Node(v)!;
                     node.Rank = Lodash.Num(node.Rank) + delta;
                 }
             }

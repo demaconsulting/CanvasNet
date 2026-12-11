@@ -20,7 +20,7 @@ public class SceneRenderDiagnosticsTests
         var exception = new RenderBudgetExceededException(1234L);
 
         // Assert
-        Assert.IsAssignableFrom<InvalidOperationException>(exception);
+        Assert.IsType<InvalidOperationException>(exception, exactMatch: false);
         Assert.Equal(1234L, exception.MaxFragmentsPerTile);
         Assert.Contains("1234", exception.Message);
         Assert.Contains("MaxFragmentsPerTile", exception.Message);
@@ -89,7 +89,7 @@ public class SceneRenderDiagnosticsTests
         var withoutNode = new SceneRenderUnsupportedFeatureException("render3d-csg-open-mesh", "open mesh");
 
         // Assert
-        Assert.IsAssignableFrom<InvalidOperationException>(exception);
+        Assert.IsType<InvalidOperationException>(exception, exactMatch: false);
         Assert.Equal("render3d-csg-open-mesh", exception.Feature);
         Assert.Equal("open mesh", exception.Message);
         Assert.Same(node, exception.Node);

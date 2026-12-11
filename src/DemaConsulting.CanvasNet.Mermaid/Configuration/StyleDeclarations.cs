@@ -184,12 +184,9 @@ internal static class StyleDeclarations
     {
         ArgumentNullException.ThrowIfNull(items);
         var declarations = new List<StyleDeclaration>();
-        foreach (var item in items)
+        foreach (var declaration in items.Select(item => ParseDeclaration(item, restrict: true, location, sink)).OfType<StyleDeclaration>())
         {
-            if (ParseDeclaration(item, restrict: true, location, sink) is { } declaration)
-            {
-                declarations.Add(declaration);
-            }
+            declarations.Add(declaration);
         }
 
         return new StyleDeclarationSet(declarations);
@@ -207,9 +204,9 @@ internal static class StyleDeclarations
     {
         ArgumentNullException.ThrowIfNull(text);
         var declarations = new List<StyleDeclaration>();
-        foreach (var part in SplitTopLevel(text, ';'))
+        foreach (var part in SplitTopLevel(text, ';').Where(part => part.Trim().Length > 0))
         {
-            if (part.Trim().Length > 0 && ParseDeclaration(part, restrict, location, sink) is { } declaration)
+            if (ParseDeclaration(part, restrict, location, sink) is { } declaration)
             {
                 declarations.Add(declaration);
             }

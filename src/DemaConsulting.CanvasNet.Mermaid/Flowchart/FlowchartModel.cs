@@ -50,13 +50,13 @@ internal sealed partial class FlowchartModel : IMermaidDiagram
     private readonly List<FlowVertex> _vertices = [];
 
     /// <summary>The vertices by id.</summary>
-    private readonly Dictionary<string, FlowVertex> _vertexById = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, FlowVertex> _vertexById = [with(StringComparer.Ordinal)];
 
     /// <summary>The edges in insertion order.</summary>
     private readonly List<FlowEdge> _edges = [];
 
     /// <summary>The first edge of each id.</summary>
-    private readonly Dictionary<string, FlowEdge> _edgeById = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, FlowEdge> _edgeById = [with(StringComparer.Ordinal)];
 
     /// <summary>The number of edges of each start and end pair.</summary>
     private readonly Dictionary<(string Start, string End), int> _edgePairs = [];
@@ -65,16 +65,16 @@ internal sealed partial class FlowchartModel : IMermaidDiagram
     private readonly List<FlowClass> _classes = [];
 
     /// <summary>The classes by name.</summary>
-    private readonly Dictionary<string, FlowClass> _classById = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, FlowClass> _classById = [with(StringComparer.Ordinal)];
 
     /// <summary>The subgraphs in the order they end (inner subgraphs first).</summary>
     private readonly List<FlowSubgraph> _subgraphs = [];
 
     /// <summary>The last subgraph of each id.</summary>
-    private readonly Dictionary<string, FlowSubgraph> _subgraphById = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, FlowSubgraph> _subgraphById = [with(StringComparer.Ordinal)];
 
     /// <summary>The ids that are members of a subgraph already.</summary>
-    private readonly HashSet<string> _members = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _members = [with(StringComparer.Ordinal)];
 
     /// <summary>The vertex counter of the DOM ids (Mermaid's <c>vertexCounter</c>).</summary>
     private int _vertexCounter;

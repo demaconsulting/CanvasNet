@@ -33,8 +33,7 @@ internal sealed partial class ClusterLayout
         var drawing = Render(data);
 
         // The root group, then the title above it
-        var items = new List<SceneItem>(drawing.Items.Count + 1);
-        items.Add(new SceneGroup(0, 0, drawing.Items) { Role = "root" });
+        List<SceneItem> items = [with(drawing.Items.Count + 1), new SceneGroup(0, 0, drawing.Items) { Role = "root" }];
         var bounds = drawing.Bounds;
         if (!string.IsNullOrEmpty(title))
         {

@@ -255,7 +255,7 @@ internal readonly struct DataValue : IEquatable<DataValue>
             }
 
             // A composite that was visited already holds nothing new
-            visited ??= new HashSet<object>(ReferenceEqualityComparer.Instance);
+            visited ??= [with(ReferenceEqualityComparer.Instance)];
             if (!visited.Add(current._reference!))
             {
                 continue;

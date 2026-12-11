@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Mermaid.Configuration;
 using DemaConsulting.CanvasNet.Mermaid.Scenegraph;
@@ -15,7 +16,7 @@ namespace DemaConsulting.CanvasNet.Mermaid.Tests;
 ///     the facts of its type (for a packet diagram: the view box, every block's rectangle and paint, every label and bit
 ///     number, and the title).
 /// </summary>
-public class MermaidChartReferenceLayoutTests
+public partial class MermaidChartReferenceLayoutTests
 {
     /// <summary>
     ///     The tolerance in pixels of every position and size except text and arc boxes (the goldens are rounded to
@@ -226,6 +227,16 @@ public class MermaidChartReferenceLayoutTests
         Directory.GetFiles(ReferenceFolder(type), "*.layout.json")
             .Select(file => Path.GetFileName(file)[..^".layout.json".Length])
             .Order(StringComparer.Ordinal);
+
+    /// <summary>Matches a run of white space.</summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
+
+    /// <summary>Matches the position before a path command letter, or a comma (the separators of path data tokens).</summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex("(?=[A-Za-z])|,")]
+    private static partial Regex PathTokenSeparator();
 
     /// <summary>
     ///     Compares a golden with a scene and collects the differences.
@@ -510,7 +521,7 @@ public class MermaidChartReferenceLayoutTests
         /// <param name="dy">The absolute offset of the text.</param>
         private void PacketText(string what, JsonNode golden, SceneText line, double dx, double dy)
         {
-            var content = System.Text.RegularExpressions.Regex.Replace((string)golden["text"]!, "\\s+", " ").Trim();
+            var content = Whitespace().Replace((string)golden["text"]!, " ").Trim();
             Same($"{what} text", content, string.Concat(line.Runs.Select(run => run.Text)));
             var at = Numbers(golden["at"]);
             if ((string)golden["baseline"]! == "auto")
@@ -609,7 +620,7 @@ public class MermaidChartReferenceLayoutTests
         /// <param name="opacity">The opacity of the text's groups.</param>
         private void GanttText(string what, JsonNode golden, SceneText line, double dx, double dy, double opacity)
         {
-            var content = System.Text.RegularExpressions.Regex.Replace((string)golden["text"]!, "\\s+", " ").Trim();
+            var content = Whitespace().Replace((string)golden["text"]!, " ").Trim();
             Same($"{what} text", content, string.Concat(line.Runs.Select(run => run.Text)));
             var fontSize = (double)golden["fontSize"]!;
             var em = (string?)golden["dy"] is { } dyText && dyText.EndsWith("em", StringComparison.Ordinal)
@@ -651,7 +662,7 @@ public class MermaidChartReferenceLayoutTests
             var numbers = new List<double>();
             var command = ' ';
             var index = 0;
-            foreach (var token in System.Text.RegularExpressions.Regex.Split(data, "(?=[A-Za-z])|,").Where(t => t.Length > 0))
+            foreach (var token in PathTokenSeparator().Split(data).Where(t => t.Length > 0))
             {
                 var value = token;
                 if (char.IsLetter(token[0]))

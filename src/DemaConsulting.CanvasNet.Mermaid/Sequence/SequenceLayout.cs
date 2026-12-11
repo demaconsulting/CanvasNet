@@ -67,10 +67,10 @@ internal sealed partial class SequenceLayout
     private readonly SequenceRenderer _renderer;
 
     /// <summary>The layouts of the participants, by id.</summary>
-    private readonly Dictionary<string, SequenceActorLayout> _actors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SequenceActorLayout> _actors = [with(StringComparer.Ordinal)];
 
     /// <summary>The layouts of the boxes, by box.</summary>
-    private readonly Dictionary<SequenceBox, SequenceBoxLayout> _boxes = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<SequenceBox, SequenceBoxLayout> _boxes = [with(ReferenceEqualityComparer.Instance)];
 
     /// <summary>The per-render states of the messages, in order.</summary>
     private readonly List<SequenceMessageState> _messages;

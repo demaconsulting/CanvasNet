@@ -51,13 +51,13 @@ internal sealed class ExpressionFunctionContext
     private readonly CancellationToken _cancellationToken;
 
     /// <summary>The compiled regular expressions of this evaluation by flags and source.</summary>
-    private readonly Dictionary<string, ExpressionRegex> _regexCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ExpressionRegex> _regexCache = [with(StringComparer.Ordinal)];
 
     /// <summary>The compiled time formatters of this evaluation by specifier.</summary>
-    private readonly Dictionary<string, TimeFormatter> _timeFormatCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TimeFormatter> _timeFormatCache = [with(StringComparer.Ordinal)];
 
     /// <summary>The compiled number formatters of this evaluation by specifier.</summary>
-    private readonly Dictionary<string, NumberFormat> _numberFormatCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, NumberFormat> _numberFormatCache = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ExpressionFunctionContext"/> class.

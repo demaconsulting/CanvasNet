@@ -38,16 +38,13 @@ internal static partial class DagreOrdering
 
         // Sort the sub-clusters first and fold their barycenters in
         var barycenters = Barycenters(g, movable);
-        foreach (var entry in barycenters)
+        foreach (var entry in barycenters.Where(entry => g.Children(entry.V)!.Length > 0))
         {
-            if (g.Children(entry.V)!.Length > 0)
+            var subgraphResult = SortSubgraph(g, entry.V, cg, biasRight);
+            subgraphs[entry.V] = subgraphResult;
+            if (subgraphResult.Barycenter is not null)
             {
-                var subgraphResult = SortSubgraph(g, entry.V, cg, biasRight);
-                subgraphs[entry.V] = subgraphResult;
-                if (subgraphResult.Barycenter is not null)
-                {
-                    MergeBarycenters(entry, subgraphResult);
-                }
+                MergeBarycenters(entry, subgraphResult);
             }
         }
 
@@ -140,11 +137,13 @@ internal static partial class DagreOrdering
 
         foreach (var e in cg.Edges())
         {
-            if (mappedEntries.TryGetValue(e.V, out var entryV) && mappedEntries.TryGetValue(e.W, out var entryW))
+            if (!mappedEntries.TryGetValue(e.V, out var entryV) || !mappedEntries.TryGetValue(e.W, out var entryW))
             {
-                entryW.Indegree++;
-                entryV.Out.Add(entryW);
+                continue;
             }
+
+            entryW.Indegree++;
+            entryV.Out.Add(entryW);
         }
 
         var sourceSet = Array.FindAll(mappedEntries.Values(), entry => entry.Indegree == 0).ToList();

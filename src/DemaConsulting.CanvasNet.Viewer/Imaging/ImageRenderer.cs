@@ -303,7 +303,7 @@ public static class ImageRenderer
                 OutputFormat.Tiff => ".tif",
                 _ => ".png"
             };
-            template = Path.Combine(template, Path.GetFileNameWithoutExtension(info.Path) + "-{page}" + extension);
+            template = Path.Join(template, Path.GetFileNameWithoutExtension(info.Path) + "-{page}" + extension);
         }
         else if (request.AllPages && info.PageCount > 1 && !template.Contains(PagePlaceholder, StringComparison.Ordinal))
         {

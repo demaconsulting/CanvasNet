@@ -99,7 +99,7 @@ public class DagreNestingTests
         DagreNesting.ParentDummyChains(g, Meter());
 
         // Assert
-        Assert.Equal(("sg1", "sg1", (string?)null), (g.Parent("d1"), g.Parent("d2"), g.Parent("d3")));
+        Assert.Equal(("sg1", "sg1", null), (g.Parent("d1"), g.Parent("d2"), g.Parent("d3")));
     }
 
     /// <summary>

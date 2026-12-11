@@ -214,9 +214,8 @@ public class ScadGeometryBuilderHullTests
         ];
 
         // Act / Assert
-        foreach (var source in reported)
+        foreach (var result in reported.Select(source => Build(source)))
         {
-            var result = Build(source);
             var report = Assert.Single(result.Unsupported);
             Assert.Equal("scad-hull-csg-operand", report.Feature);
             Assert.Empty(result.Meshes);

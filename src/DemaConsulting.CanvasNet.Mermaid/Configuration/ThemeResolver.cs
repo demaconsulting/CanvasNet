@@ -22,7 +22,7 @@ internal sealed class ThemeObject
     private readonly List<string> _keys = [];
 
     /// <summary>The values by key.</summary>
-    private readonly Dictionary<string, object?> _values = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, object?> _values = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Gets the keys in insertion order (JavaScript's <c>Object.keys</c>; theme keys are never integer-like).

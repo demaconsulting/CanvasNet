@@ -239,7 +239,7 @@ public class GlyphFallbackTests
 
         // Assert: not an array, rejects writes, and is the same instance on every access
         Assert.False(fonts is TrueTypeFont[]);
-        var list = Assert.IsAssignableFrom<IList<TrueTypeFont>>(fonts);
+        var list = Assert.IsType<IList<TrueTypeFont>>(fonts, exactMatch: false);
         Assert.True(list.IsReadOnly);
         Assert.Throws<NotSupportedException>(() => list[0] = fonts[1]);
         Assert.Same(fonts, GlyphFallback.BundledFonts);
@@ -277,7 +277,8 @@ public class GlyphFallbackTests
 
         // Assert
         Assert.Empty(covered);
-        Assert.Equal(new[] { 0x4E2D, 0xE000 }, missing);
+        int[] expected = [0x4E2D, 0xE000];
+        Assert.Equal(expected, missing);
     }
 
     /// <summary>

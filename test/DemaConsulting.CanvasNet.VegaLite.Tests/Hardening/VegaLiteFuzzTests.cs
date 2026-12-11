@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace DemaConsulting.CanvasNet.VegaLite.Tests.Hardening;
 
@@ -16,8 +17,12 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Hardening;
 ///         <c>CANVASNET_VL_FUZZ_CASES=5000 dotnet test test/DemaConsulting.CanvasNet.VegaLite.Tests --configuration Release</c>.
 ///     </para>
 /// </remarks>
-public class VegaLiteFuzzTests
+public partial class VegaLiteFuzzTests
 {
+    /// <summary>Matches a run of digits (the numbers of a failure detail, which differ between cases).</summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex("[0-9]+")]
+    private static partial Regex DigitsRegex();
     /// <summary>The environment variable that sets the total number of cases.</summary>
     private const string CasesVariable = "CANVASNET_VL_FUZZ_CASES";
 
@@ -194,7 +199,7 @@ public class VegaLiteFuzzTests
             tallies[result.Outcome] = tallies.GetValueOrDefault(result.Outcome) + 1;
             if (result.Detail is { } detail)
             {
-                var reason = result.Outcome + ": " + System.Text.RegularExpressions.Regex.Replace(detail, "[0-9]+", "#");
+                var reason = result.Outcome + ": " + DigitsRegex().Replace(detail, "#");
                 reasons[reason.Length > 140 ? reason[..140] : reason] = reasons.GetValueOrDefault(reason.Length > 140 ? reason[..140] : reason) + 1;
             }
             if (result.Failure is null)

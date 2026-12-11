@@ -187,9 +187,8 @@ public class ScadLimitsTests
         var properties = typeof(ScadLimits).GetProperties().Where(p => p.Name.StartsWith("Max", StringComparison.Ordinal));
 
         // Act / Assert: every settable property uses an init-only setter
-        foreach (var property in properties)
+        foreach (var setter in properties.Select(p => p.SetMethod!))
         {
-            var setter = property.SetMethod!;
             var modifiers = setter.ReturnParameter.GetRequiredCustomModifiers();
             Assert.Contains(modifiers, m => m.FullName == "System.Runtime.CompilerServices.IsExternalInit");
         }

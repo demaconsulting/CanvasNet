@@ -258,9 +258,8 @@ public class ScadRenderOptionsTests
 
         // Act / Assert
         Assert.NotEmpty(properties);
-        foreach (var property in properties)
+        foreach (var setter in properties.Select(p => p.SetMethod))
         {
-            var setter = property.SetMethod;
             Assert.NotNull(setter);
             Assert.Contains(setter.ReturnParameter.GetRequiredCustomModifiers(), m => m.FullName == "System.Runtime.CompilerServices.IsExternalInit");
         }

@@ -22,7 +22,7 @@ internal static class RenderingTestContext
     public static ShapeContext Create(string text = "flowchart TD\n  A\n", MermaidReportSink? sink = null)
     {
         var reports = sink ?? new MermaidReportSink(100, false);
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), text);
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], text);
         var labels = new LabelBuilder(ScenePainter.CreateFontResolver(), reports, null);
         return new ShapeContext
         {
@@ -63,7 +63,7 @@ internal static class RenderingTestContext
     private static ShapeContext CreateWith(string text, Func<MermaidConfig, MermaidReportSink?, UnifiedStyles> styles)
     {
         var reports = new MermaidReportSink(100, false);
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), text);
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], text);
         var labels = new LabelBuilder(ScenePainter.CreateFontResolver(), reports, null);
         return new ShapeContext
         {

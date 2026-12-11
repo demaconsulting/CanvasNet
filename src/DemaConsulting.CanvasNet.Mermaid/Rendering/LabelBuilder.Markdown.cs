@@ -193,7 +193,7 @@ internal sealed partial class LabelBuilder
         var i = 0;
         while (i < text.Length)
         {
-            var length = 0;
+            int length;
             if (text[i] == '\n')
             {
                 length = 1;

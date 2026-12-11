@@ -96,7 +96,7 @@ public class MarkBuilderArcTests
         Assert.Equal(arcs[0].EndAngle, arcs[1].StartAngle, Tolerance);
         Assert.Equal(arcs[1].EndAngle, arcs[2].StartAngle, Tolerance);
         Assert.Equal([Blue, Orange, Red], arcs.Select(a => a.Fill));
-        Assert.All(arcs, a => Assert.Equal(((string?)null, 1.0, 0.0, 0.0), (a.Stroke, a.Opacity, a.PadAngle, a.CornerRadius)));
+        Assert.All(arcs, a => Assert.Equal((null, 1.0, 0.0, 0.0), (a.Stroke, a.Opacity, a.PadAngle, a.CornerRadius)));
 
         // Assert: the radius follows the smaller side of the data rectangle (half of 300 by 120 is 60)
         var wide = Arcs("\"arc\"", PieEncoding, PieRows, width: 300, height: 120);
@@ -241,7 +241,7 @@ public class MarkBuilderArcTests
 
         // Assert: without a color channel the color of the mark is the fill
         var green = Assert.Single(Arcs("""{ "type": "arc", "color": "green" }""", "{ }", """[ { "v": 1 } ]"""));
-        Assert.Equal(("green", (string?)null), (green.Fill, green.Stroke));
+        Assert.Equal(("green", null), (green.Fill, green.Stroke));
 
         // Assert: the configuration of the arc gives the pad angle and the corner radius, and the mark definition wins over it
         const string config = """{ "arc": { "padAngle": 0.1, "cornerRadius": 3 } }""";

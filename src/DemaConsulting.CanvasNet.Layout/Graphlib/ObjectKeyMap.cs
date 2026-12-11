@@ -21,7 +21,7 @@ internal sealed class ObjectKeyMap<TValue>
     private const uint MaxArrayIndex = uint.MaxValue - 1;
 
     /// <summary>The entries by key.</summary>
-    private readonly Dictionary<string, Slot> _slots = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Slot> _slots = [with(StringComparer.Ordinal)];
 
     /// <summary>The keys that are not array indexes, in insertion order.</summary>
     private readonly LinkedList<string> _named = new();

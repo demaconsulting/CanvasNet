@@ -315,13 +315,12 @@ internal static partial class DagrePositioning
                     break;
                 }
 
-                if (visited.Contains(elem))
+                if (!visited.Add(elem))
                 {
                     setXs(elem);
                 }
                 else
                 {
-                    visited.Add(elem);
                     stack.Add(elem);
                     stack.AddRange(nextNodes(elem));
                 }

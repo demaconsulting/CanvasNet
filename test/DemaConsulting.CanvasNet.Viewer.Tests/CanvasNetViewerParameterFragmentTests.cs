@@ -571,7 +571,7 @@ public class CanvasNetViewerParameterFragmentTests
 
         // Assert
         var render = Assert.Single(loaded.Operations, o => o.Op == "render");
-        var parameters = Assert.IsAssignableFrom<IReadOnlyList<string>>(Assert.Single(render.Fields, f => f.Key == "params").Value);
+        var parameters = Assert.IsType<IReadOnlyList<string>>(Assert.Single(render.Fields, f => f.Key == "params").Value, exactMatch: false);
         Assert.Equal(["brush={\"y\":[2,4]}", "cutoff=4"], parameters);
         Assert.True(loaded.Surface.Width < plain.Surface.Width);
         Assert.Equal(loaded.Surface.Width, loaded.Info.Width);

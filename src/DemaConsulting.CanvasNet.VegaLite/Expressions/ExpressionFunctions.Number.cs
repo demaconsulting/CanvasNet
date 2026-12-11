@@ -51,6 +51,7 @@ internal static partial class ExpressionFunctions
         var specifier = Text(arguments, 1, context);
         context.ChargeSize(specifier.Length);
         var formatter = context.GetNumberFormatter(specifier);
+
         string text;
         if (formatter.IsText)
         {

@@ -13,6 +13,12 @@ namespace DemaConsulting.CanvasNet.Mermaid.Tests.Rendering;
 /// </summary>
 public sealed class ShapeLibraryTests
 {
+    /// <summary>The shapes of the state diagram pseudo-states and notes.</summary>
+    private static readonly string[] StateShapes = ["stateStart", "stateEnd", "fork", "choice", "note"];
+
+    /// <summary>The shapes of the mindmap nodes.</summary>
+    private static readonly string[] MindmapShapes = ["mindmapCircle", "rect", "rounded", "hexagon", "cloud", "bang"];
+
     /// <summary>The node box the intersect tests use: 100 by 50 around the origin.</summary>
     private static readonly NodeBox Box = new(0, 0, 100, 50);
 
@@ -390,7 +396,7 @@ public sealed class ShapeLibraryTests
     public void ShapeLibrary_ClassHtmlLabels_FollowsMermaidsEvaluate(string setting, bool expected)
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "---\nconfig:\n" + setting + "  theme: default\n---\nclassDiagram\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "---\nconfig:\n" + setting + "  theme: default\n---\nclassDiagram\n");
 
         // Act
         var html = ShapeLibrary.ClassHtmlLabels(config);
@@ -469,7 +475,7 @@ public sealed class ShapeLibraryTests
             return new SceneRect(0, 0, 40, 24);
         });
         var flowchartRequests = new List<LabelRequest>();
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "flowchart TD\n  A\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "flowchart TD\n  A\n");
         var flowchart = new ShapeContext
         {
             Config = config,
@@ -556,7 +562,7 @@ public sealed class ShapeLibraryTests
         var node = context.Styles.Node;
 
         // Act
-        var shapes = new[] { "stateStart", "stateEnd", "fork", "choice", "note" }
+        var shapes = StateShapes
             .Select(shape => Assert.IsType<ScenePath>(ShapeLibrary.Draw(new LayoutNode { Id = "A", Shape = shape, Label = "n", Padding = 15 }, context).Items[0]))
             .ToList();
         var styled = Assert.IsType<ScenePath>(ShapeLibrary.Draw(new LayoutNode { Id = "A", Shape = "fork", CssStyles = ["fill:#ff0000"] }, context).Items[0]);
@@ -745,7 +751,7 @@ public sealed class ShapeLibraryTests
         LayoutNode Node(string[] styles) =>
             new() { Id = "A", Shape = "classBox", ClassBox = new LayoutClassBox("A", [], [member], [member], styles) };
         var reports = new MermaidReportSink(100, false);
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "classDiagram\n  class A\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "classDiagram\n  class A\n");
         var labels = new LabelBuilder(ScenePainter.CreateFontResolver(), reports, null);
         var context = new ShapeContext { Config = config, Styles = ClassStyles.Create(config, reports), MeasureLabel = labels.Build, Sink = reports };
         var red = new Rgba32(0xff, 0, 0, 255);
@@ -926,7 +932,7 @@ public sealed class ShapeLibraryTests
             Assert.IsType<ScenePath>(ShapeLibrary.Draw(new LayoutNode { Id = "1", Shape = shape, Label = "a", Padding = 10, CssClasses = classes }, context).Items[0]);
 
         // Act
-        var bodies = new[] { "mindmapCircle", "rect", "rounded", "hexagon", "cloud", "bang" }.Select(shape => Body(shape)).ToList();
+        var bodies = MindmapShapes.Select(shape => Body(shape)).ToList();
         var root = Body("defaultMindmapNode", "mindmap-node section-root section--1");
 
         // Assert
@@ -1001,7 +1007,7 @@ public sealed class ShapeLibraryTests
     private static ShapeContext MindmapContext(Func<LabelRequest, SceneRect> box, JsonObject? site = null)
     {
         var reports = new MermaidReportSink(100, false);
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(site ?? new JsonObject(), "mindmap\n  root\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(site ?? [], "mindmap\n  root\n");
         return new ShapeContext
         {
             Config = config,
@@ -1019,7 +1025,7 @@ public sealed class ShapeLibraryTests
     private static ShapeContext StateContext(Func<LabelRequest, SceneRect> box)
     {
         var reports = new MermaidReportSink(100, false);
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "stateDiagram-v2\n  A --> B\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "stateDiagram-v2\n  A --> B\n");
         return new ShapeContext
         {
             Config = config,
@@ -1038,7 +1044,7 @@ public sealed class ShapeLibraryTests
     private static ShapeContext ClassContext(string text, SceneRect fixedLabel)
     {
         var reports = new MermaidReportSink(100, false);
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), text);
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], text);
         return new ShapeContext
         {
             Config = config,
@@ -1159,7 +1165,7 @@ public sealed class ShapeLibraryTests
     public void ShapeLibrary_ErHtmlLabels_FollowsTheTopLevelSetting(string setting, bool cells, bool scaled, bool plain)
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "---\nconfig:\n" + setting + "  theme: default\n---\nerDiagram\n  A\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "---\nconfig:\n" + setting + "  theme: default\n---\nerDiagram\n  A\n");
 
         // Act
         var result = ShapeLibrary.ErHtmlLabels(config);
@@ -1176,7 +1182,7 @@ public sealed class ShapeLibraryTests
     private static ShapeContext ErContext(string text)
     {
         var reports = new MermaidReportSink(100, false);
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), text);
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], text);
         return new ShapeContext
         {
             Config = config,
@@ -1196,7 +1202,7 @@ public sealed class ShapeLibraryTests
     private static ShapeContext Context(SceneRect? fixedLabel = null, MermaidReportSink? sink = null, NodeImages? images = null)
     {
         var reports = sink ?? new MermaidReportSink(100, false);
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "flowchart TD\n  A\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "flowchart TD\n  A\n");
         var labels = new LabelBuilder(ScenePainter.CreateFontResolver(), reports, images);
         return new ShapeContext
         {

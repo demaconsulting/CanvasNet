@@ -86,7 +86,7 @@ internal sealed class DataFileResolver
                 MaxFiles = limits.MaxDataFiles,
             },
             cancellation);
-        _files = new Dictionary<string, DataFile>(_engine.KeyComparer);
+        _files = [with(_engine.KeyComparer)];
     }
 
     /// <summary>

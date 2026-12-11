@@ -87,9 +87,9 @@ public class MathMlRecordsAndExceptionsTests
         Assert.Equal(MathMlDiagnosticCodes.SyntaxError, new MathMlSyntaxException().Code);
         Assert.Equal(MathMlDiagnosticCodes.RenderFailed, new MathMlRenderException("m").Code);
         Assert.Equal(string.Empty, new MathMlUnsupportedFeatureException().Feature);
-        Assert.IsAssignableFrom<FormatException>(syntax);
-        Assert.IsAssignableFrom<InvalidOperationException>(render);
-        Assert.IsAssignableFrom<IOException>(unsupported);
+        Assert.IsType<FormatException>(syntax, exactMatch: false);
+        Assert.IsType<InvalidOperationException>(render, exactMatch: false);
+        Assert.IsType<IOException>(unsupported, exactMatch: false);
     }
 
     /// <summary>

@@ -450,7 +450,7 @@ internal sealed partial class MarkBuilder
         private readonly VegaLiteLocation _location;
 
         /// <summary>The channels by name.</summary>
-        private readonly Dictionary<string, Channel> _channels = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, Channel> _channels = [with(StringComparer.Ordinal)];
 
         /// <summary>The default fill color.</summary>
         private string? _fill;

@@ -360,7 +360,7 @@ internal sealed class IncludeResolver
 
         var display = DisplayName(found.Key);
         var data = found.Content.Span;
-        if (data.StartsWith((ReadOnlySpan<byte>)[0xEF, 0xBB, 0xBF]))
+        if (data.StartsWith<byte>([0xEF, 0xBB, 0xBF]))
         {
             data = data[3..];
         }

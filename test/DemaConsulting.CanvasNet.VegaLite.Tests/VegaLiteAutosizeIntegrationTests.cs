@@ -377,9 +377,8 @@ public class VegaLiteAutosizeIntegrationTests
             $$"""{ {{Data}}, "width": "container", {{Bars}} }""",
         ];
 
-        foreach (var json in specs)
+        foreach (var document in specs.Select(json => VegaLiteDocument.Parse(json)))
         {
-            var document = VegaLiteDocument.Parse(json);
 
             // Act
             var size = document.Measure(options, Ct);

@@ -179,10 +179,11 @@ internal sealed partial class ClusterLayout
     ///     <c>shouldMergeSelfLoopSegments</c>), and <c>flowchart-elk</c>, whose layout falls back to dagre and is drawn as
     ///     a flowchart; any other type (the legacy <c>class</c>) draws the three laid-out segments.
     /// </summary>
-    private static readonly HashSet<string> SelfLoopMergingTypes = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> SelfLoopMergingTypes =
+    [
+        with(StringComparer.Ordinal),
         "flowchart", "flowchart-v2", "flowchart-elk", "stateDiagram", "er", "classDiagram",
-    };
+    ];
 
     /// <summary>The settings of the rendering.</summary>
     private readonly ShapeContext _context;

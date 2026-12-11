@@ -8,6 +8,12 @@ namespace DemaConsulting.CanvasNet.Mermaid.Tests;
 /// </summary>
 public class MermaidHardeningTests
 {
+    /// <summary>The names of the two style classes of the style-length cases.</summary>
+    private static readonly string[] StyleClassNames = ["c", "d"];
+
+    /// <summary>The numbers of chained subgraphs of the nesting-depth case.</summary>
+    private static readonly int[] ChainCounts = [40, 1_700];
+
     /// <summary>Options that measure at a tenth of the natural size, so very large diagrams fit a surface.</summary>
     private static readonly MermaidRenderOptions Tenth = new() { Scale = 0.1 };
 
@@ -943,7 +949,7 @@ public class MermaidHardeningTests
         { "classDiagram\nclass A:::c\nclassDef " + string.Join(',', Enumerable.Repeat("c", 2_000)) + " " + string.Join(',', Enumerable.Repeat("a:b", 1_000)) + "\n", 3 },
 
         // Two style classes of 2,099 characters on one class: its styles pass 4,096 characters at the second
-        { "classDiagram\nclass A:::c\ncssClass \"A\" d\n" + string.Concat(new[] { "c", "d" }.Select(name => $"classDef {name} {string.Join(',', Enumerable.Repeat("a:b", 525))}\n")), 5 },
+        { "classDiagram\nclass A:::c\ncssClass \"A\" d\n" + string.Concat(StyleClassNames.Select(name => $"classDef {name} {string.Join(',', Enumerable.Repeat("a:b", 525))}\n")), 5 },
 
         // Two style statements of 2,099 characters on one class
         { "classDiagram\nclass A\n" + string.Concat(Enumerable.Repeat($"style A {string.Join(',', Enumerable.Repeat("a:b", 525))}\n", 2)), 4 },
@@ -1183,7 +1189,7 @@ public class MermaidHardeningTests
 
         // Act
         var size = accepted.Measure(Tenth, TestContext.Current.CancellationToken);
-        var exceptions = new[] { 40, 1_700 }
+        var exceptions = ChainCounts
             .Select(count => Assert.Throws<MermaidRenderException>(() => MermaidDocument.Parse(Chain(count)).Measure(Tenth, TestContext.Current.CancellationToken)))
             .ToList();
 
@@ -1221,7 +1227,7 @@ public class MermaidHardeningTests
         // Two style classes of 2,099 characters on one state: its compiled styles pass 4,096 characters, located at the
         // statement that gave it the second class
         {
-            "stateDiagram-v2\n" + string.Concat(new[] { "c", "d" }.Select(name => $"classDef {name} {string.Join(',', Enumerable.Repeat("a:b", 525))}\n")) +
+            "stateDiagram-v2\n" + string.Concat(StyleClassNames.Select(name => $"classDef {name} {string.Join(',', Enumerable.Repeat("a:b", 525))}\n")) +
                 "class A c\nclass A d\n" + string.Concat(Enumerable.Repeat("A\n", 300)),
             5,
             4_099
@@ -1865,7 +1871,7 @@ public class MermaidHardeningTests
         });
         Assert.Equal(MermaidDiagnosticCodes.LimitExceeded, labelFailure.Code);
         Assert.Contains("MaxLabelLength", labelFailure.Message, StringComparison.Ordinal);
-        Assert.IsAssignableFrom<OperationCanceledException>(cancellation);
+        Assert.IsType<OperationCanceledException>(cancellation, exactMatch: false);
     }
 
     /// <summary>

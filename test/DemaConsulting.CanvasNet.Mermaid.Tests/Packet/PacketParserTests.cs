@@ -150,7 +150,7 @@ public sealed class PacketParserTests
 
         // Assert
         Assert.Equal(("A <b>B</b> ", "T", "one\ntwo"), (diagram.DiagramTitle, diagram.AccessibleTitle, diagram.AccessibleDescription));
-        Assert.Equal(("A <b>B</b> ", "T", (string?)null), (diagram.Title, diagram.AccTitle, diagram.Direction));
+        Assert.Equal(("A <b>B</b> ", "T", null), (diagram.Title, diagram.AccTitle, diagram.Direction));
         Assert.Equal((2, 0, 0), (diagram.NodeCount, diagram.EdgeCount, diagram.SubgraphCount));
     }
 
@@ -166,7 +166,7 @@ public sealed class PacketParserTests
         var own = Parse("---\ntitle: From front\n---\npacket title Own\n0: \"a\"\n");
 
         // Assert
-        Assert.Equal((string.Empty, "From <i>front</i>", (string?)null), (fallback.DiagramTitle, fallback.DrawnTitle, fallback.Title));
+        Assert.Equal((string.Empty, "From <i>front</i>", null), (fallback.DiagramTitle, fallback.DrawnTitle, fallback.Title));
         Assert.Equal(("Own", "Own"), (own.DiagramTitle, own.DrawnTitle));
     }
 
@@ -183,7 +183,7 @@ public sealed class PacketParserTests
         var bare = Parse("---\ntitle: FM\n---\npacket\ntitle\n0: \"a\"\n");
 
         // Assert
-        Assert.Equal((string.Empty, string.Empty, (string?)null, true), (emptied.DiagramTitle, emptied.DrawnTitle, emptied.Title, emptied.IsTitleSet));
+        Assert.Equal((string.Empty, string.Empty, null, true), (emptied.DiagramTitle, emptied.DrawnTitle, emptied.Title, emptied.IsTitleSet));
         Assert.Equal(("FM", false), (bare.DrawnTitle, bare.IsTitleSet));
     }
 
@@ -347,7 +347,7 @@ public sealed class PacketParserTests
     ///     Gets a work meter without a practical limit.
     /// </summary>
     /// <returns>The meter.</returns>
-    private static LayoutWorkMeter Meter() => new MermaidLayoutWorkMeter(long.MaxValue, default, CancellationToken.None);
+    private static MermaidLayoutWorkMeter Meter() => new MermaidLayoutWorkMeter(long.MaxValue, default, CancellationToken.None);
 
     /// <summary>
     ///     Parses a packet text.

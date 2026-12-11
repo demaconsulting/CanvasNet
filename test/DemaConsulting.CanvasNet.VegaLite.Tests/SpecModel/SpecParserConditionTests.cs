@@ -32,15 +32,14 @@ public class SpecParserConditionTests
         var comparisons = string.Join(", ", Enumerable.Range(1, 1000).Select(i => "{ \"field\": \"q\", \"equal\": " + i + " }"));
         string Color(string test) => "{ \"condition\": { \"test\": " + test + ", \"value\": \"red\" }, \"value\": \"gray\" }";
 
-        foreach (var test in new[]
+        foreach (var tree in new[]
         {
             "{ \"field\": \"q\", \"oneOf\": [ " + numbers + " ] }",
             "{ \"field\": \"c\", \"oneOf\": [ " + strings + " ] }",
             "{ \"or\": [ " + comparisons + " ] }",
-        })
+        }.Select(test => SpecParser.Parse(Spec(Color(test)))))
         {
-            // Act
-            var tree = SpecParser.Parse(Spec(Color(test)));
+            // Act: (the specification is parsed above)
             var compiled = tree.Expressions.Get(tree.Root["encoding"]!["color"]!["condition"]!["test"]!);
 
             // Assert: the expression is compiled and longer than the limit of a user-written expression (4,096)

@@ -138,10 +138,11 @@ internal sealed partial class ExpressionParser
     ///     The keywords after which an operand follows, so a <c>/</c> starts a regular expression (the deferred <c>in</c> and
     ///     <c>instanceof</c> operators, the prefix operators and the statement keywords); other identifiers end an operand.
     /// </summary>
-    private static readonly HashSet<string> RegExpKeywords = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> RegExpKeywords =
+    [
+        with(StringComparer.Ordinal),
         "in", "instanceof", "typeof", "void", "delete", "new", "return", "case", "throw", "else", "do", "yield", "await",
-    };
+    ];
 
     /// <summary>
     ///     Tells whether a character can start an identifier.

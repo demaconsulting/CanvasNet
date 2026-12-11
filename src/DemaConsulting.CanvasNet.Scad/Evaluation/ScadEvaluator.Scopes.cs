@@ -22,7 +22,7 @@ internal sealed partial class ScadEvaluator
     private readonly ScadScope _defaults;
 
     /// <summary>The file scopes of the main unit and of every reachable <c>use</c> library.</summary>
-    private readonly Dictionary<ScadSourceUnit, ScadScope> _unitScopes = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<ScadSourceUnit, ScadScope> _unitScopes = [with(ReferenceEqualityComparer.Instance)];
 
     /// <summary>
     ///     Builds the outermost scope holding <c>PI</c> and the default special variables.

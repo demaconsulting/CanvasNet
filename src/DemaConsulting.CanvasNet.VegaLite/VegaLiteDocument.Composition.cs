@@ -547,22 +547,22 @@ public sealed partial class VegaLiteDocument
         private readonly CancellationToken _cancellationToken;
 
         /// <summary>The indexes of the layers under each view of the tree (every view above a layer has its index).</summary>
-        private readonly Dictionary<LayerNode, List<int>> _leavesUnder = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<LayerNode, List<int>> _leavesUnder = [with(ReferenceEqualityComparer.Instance)];
 
         /// <summary>The axes that each chart owns, by chart.</summary>
-        private readonly Dictionary<LayerNode, List<AxisPlan>> _axesOfChart = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<LayerNode, List<AxisPlan>> _axesOfChart = [with(ReferenceEqualityComparer.Instance)];
 
         /// <summary>The legends that each chart owns, by chart.</summary>
-        private readonly Dictionary<LayerNode, List<LegendSpec>> _legendsOfChart = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<LayerNode, List<LegendSpec>> _legendsOfChart = [with(ReferenceEqualityComparer.Instance)];
 
         /// <summary>The legends that each concatenation or facet owns, by view.</summary>
-        private readonly Dictionary<LayerNode, IReadOnlyList<LegendSpec>> _legendsOfComposition = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<LayerNode, IReadOnlyList<LegendSpec>> _legendsOfComposition = [with(ReferenceEqualityComparer.Instance)];
 
         /// <summary>The axes that each cell of a facet shares with the other cells, built for the headers and footers, by chart.</summary>
-        private readonly Dictionary<LayerNode, IReadOnlyList<AxisResult>> _headerAxesOfChart = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<LayerNode, IReadOnlyList<AxisResult>> _headerAxesOfChart = [with(ReferenceEqualityComparer.Instance)];
 
         /// <summary>The header properties, labels and titles of the channels of each facet, by facet and channel (<c>row</c>, <c>column</c> or <c>facet</c>).</summary>
-        private readonly Dictionary<(LayerNode Facet, string Channel), FacetChannel> _facetChannels = new();
+        private readonly Dictionary<(LayerNode Facet, string Channel), FacetChannel> _facetChannels = [];
 
         /// <summary>Gets a value indicating whether the mark items record the rows they draw for the positions of the render.</summary>
         public bool RecordMarks { get; init; }
@@ -1036,7 +1036,7 @@ public sealed partial class VegaLiteDocument
         /// <param name="cells">The built cells, in the same order.</param>
         /// <param name="columns">The number of columns of the grid.</param>
         /// <returns>The headers; empty lists for a facet that has none.</returns>
-        private CompositionHeaders FacetHeaders(LayerNode node, IReadOnlyList<LayerNode> charts, IReadOnlyList<CompositionCell?> cells, int columns)
+        private CompositionHeaders FacetHeaders(LayerNode node, IReadOnlyList<LayerNode> charts, List<CompositionCell?> cells, int columns)
         {
             var definition = node.Facet!;
             var rowChannel = ChannelOf(node, "row");
@@ -1139,7 +1139,7 @@ public sealed partial class VegaLiteDocument
         /// <param name="width">The width of an empty group.</param>
         /// <param name="height">The height of an empty group.</param>
         /// <returns>The headers.</returns>
-        private IReadOnlyList<HeaderGroup> Complete(List<HeaderGroup?> groups, string role, double width, double height)
+        private List<HeaderGroup> Complete(List<HeaderGroup?> groups, string role, double width, double height)
         {
             if (groups.All(g => g is null))
             {

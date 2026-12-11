@@ -408,7 +408,7 @@ internal sealed partial class EncodingTransforms
 
         if (bins.Count > 0)
         {
-            table = BinFields(bins, table, new Dictionary<string, BinSpec>(StringComparer.Ordinal));
+            table = BinFields(bins, table, [with(StringComparer.Ordinal)]);
         }
 
         return requests.Count == 0 ? table : TimeUnitTransform.Apply(table, requests, _context, _context.Locate(requests[0].Node));

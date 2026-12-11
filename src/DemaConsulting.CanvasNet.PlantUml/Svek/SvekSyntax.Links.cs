@@ -654,9 +654,8 @@ internal static partial class SvekSyntax
 
         var location = statement.Locate(arrowStart);
         var result = arrow;
-        foreach (var raw in styleText.Split(','))
+        foreach (var item in styleText.Split(',').Select(raw => raw.Trim()))
         {
-            var item = raw.Trim();
             var lower = item.ToLowerInvariant();
             if (item.StartsWith('#'))
             {

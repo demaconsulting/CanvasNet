@@ -477,7 +477,7 @@ public class ScadDocumentEvaluateTests
                 ["c"] = 42L,
                 ["d"] = 2.5m,
                 ["e"] = "text",
-                ["f"] = new List<object?> { 1, "s", new[] { false } },
+                ["f"] = new List<object?> { 1, "s", (bool[])[false] },
                 ["g"] = double.PositiveInfinity,
             },
         };

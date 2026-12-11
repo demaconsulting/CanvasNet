@@ -712,7 +712,7 @@ public class CanvasNetViewerSystemIntegrationTests
         Assert.Equal(ErrorCodes.UnsupportedFormat, unsupported.Code);
         Assert.Equal(ErrorCodes.InputNotFound, missing.Code);
         Assert.All([unsupported, missing], e => Assert.False(string.IsNullOrEmpty(e.Message)));
-        Assert.IsAssignableFrom<InvalidOperationException>(unsupported);
+        Assert.IsType<InvalidOperationException>(unsupported, exactMatch: false);
     }
 
     /// <summary>

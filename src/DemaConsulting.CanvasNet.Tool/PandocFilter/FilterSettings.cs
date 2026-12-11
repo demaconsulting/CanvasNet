@@ -65,10 +65,11 @@ internal sealed class FilterSettings
     /// <summary>
     ///     The modes <c>CANVASNET_FILE_ACCESS</c> may name, as the tool's <c>--file-access</c> reads them.
     /// </summary>
-    private static readonly HashSet<string> FileAccessModes = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> FileAccessModes =
+    [
+        with(StringComparer.Ordinal),
         "any", "roots", "no-symlinks", "roots,no-symlinks", "no-symlinks,roots"
-    };
+    ];
 
     /// <summary>
     ///     The writers whose output is read back relative to the output file (HTML and slide shows).

@@ -2229,10 +2229,10 @@ public static partial class SvgCodec
         public PixelRect FullRegion { get; }
 
         /// <summary>Gets the named primitive results produced so far.</summary>
-        public Dictionary<string, Surface> Results { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, Surface> Results { get; } = [with(StringComparer.Ordinal)];
 
         /// <summary>Gets the subregions of the named primitive results.</summary>
-        public Dictionary<string, PixelRect> ResultSubregions { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, PixelRect> ResultSubregions { get; } = [with(StringComparer.Ordinal)];
 
         /// <summary>Gets or sets the immediately preceding primitive's output, if any.</summary>
         public Surface? PreviousResult { get; set; }

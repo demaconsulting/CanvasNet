@@ -40,7 +40,7 @@ internal sealed class SpecExpressions
     }
 
     /// <summary>Gets a collection without entries.</summary>
-    public static SpecExpressions Empty { get; } = new(new Dictionary<SpecNode, CompiledExpression>(ReferenceEqualityComparer.Instance));
+    public static SpecExpressions Empty { get; } = new([with(ReferenceEqualityComparer.Instance)]);
 
     /// <summary>Gets the number of compiled expressions.</summary>
     public int Count => _byNode.Count;

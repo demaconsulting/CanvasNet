@@ -10,6 +10,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Marks;
 /// </summary>
 public class MarkBuilderPathTests
 {
+    /// <summary>The dash pattern of the dashed marks.</summary>
+    private static readonly double[] DashPattern = [4.0, 2.0];
     /// <summary>The default color of a mark, which is also the first color of the tableau10 palette.</summary>
     private const string Blue = "#4c78a8";
 
@@ -70,7 +72,7 @@ public class MarkBuilderPathTests
 
         // Assert: one subpath through the three points, stroked in the default color with the width of Vega's line style, not filled
         Assert.Equal("M0,200 L150,0 L300,100", PathText.Of(line));
-        Assert.Equal((Blue, (string?)null, 2.0), (line.Stroke, line.Fill, line.StrokeWidth));
+        Assert.Equal((Blue, null, 2.0), (line.Stroke, line.Fill, line.StrokeWidth));
         Assert.Equal((1.0, 1.0, 1.0), (line.Opacity, line.FillOpacity, line.StrokeOpacity));
         Assert.Null(line.StrokeDash);
         Assert.Empty(line.Points);
@@ -188,7 +190,7 @@ public class MarkBuilderPathTests
 
         // Assert: the area is filled in the default color without a stroke
         Assert.Equal("M0,200 L150,0 L300,100 L300,200 L150,200 L0,200 Z", PathText.Of(area));
-        Assert.Equal((Blue, (string?)null, 1.0), (area.Fill, area.Stroke, area.Opacity));
+        Assert.Equal((Blue, null, 1.0), (area.Fill, area.Stroke, area.Opacity));
 
         // Assert: a baseline that is not zero when the domain does not hold it and the area is not stacked (an area stacks from zero by default): the baseline is
         // the first domain value, y(4) = 200
@@ -337,7 +339,7 @@ public class MarkBuilderPathTests
         // Assert: one run with the pixel positions and the sizes of the rows; a trail is filled and its size does not split it
         var run = Assert.Single(trail.Runs);
         Assert.Equal([(0.0, 200.0, 4.0), (150.0, 0.0, 8.0), (300.0, 100.0, 12.0)], run.Select(p => (p.X, p.Y, p.Size)));
-        Assert.Equal((Blue, (string?)null), (trail.Fill, trail.Stroke));
+        Assert.Equal((Blue, null), (trail.Fill, trail.Stroke));
 
         // Assert: without a size channel every point has the size of the Vega style of the trail (2), and the mark property replaces it
         var plain = Assert.Single(ChartTestHelpers.Of<SceneTrail>(ChartTestHelpers.Marks(Chart("\"trail\"", XY, Basic), 300, 200), "mark-trail"));
@@ -370,8 +372,8 @@ public class MarkBuilderPathTests
         var partial = Assert.Single(ChartTestHelpers.Of<SceneTrail>(ChartTestHelpers.Marks(Chart("\"trail\"", XY, single), 300, 200), "mark-trail"));
 
         // Assert: only the run of two points is kept
-        Assert.Single(partial.Runs);
-        Assert.Equal(2, partial.Runs[0].Count);
+        var run = Assert.Single(partial.Runs);
+        Assert.Equal(2, run.Count);
 
         // Assert: nothing but single points means no trail at all
         Assert.Empty(ChartTestHelpers.Marks(Chart("\"trail\"", XY, """[ { "x": 0, "y": 1 }, { "x": 1, "y": null }, { "x": 2, "y": 2 } ]"""), 300, 200).Children);
@@ -563,13 +565,13 @@ public class MarkBuilderPathTests
             var item = ChartTestHelpers.Marks(Chart(mark, XY, Basic), 300, 200).Children[0];
 
             // Assert
-            Assert.Equal(new[] { 4.0, 2.0 }, item.StrokeDash!.ToArray());
+            Assert.Equal(DashPattern, item.StrokeDash!.ToArray());
             Assert.Equal((3.0, "round", "bevel", 2.0), (item.StrokeDashOffset, item.StrokeCap, item.StrokeJoin, item.StrokeMiterLimit));
         }
 
         // Assert: without the properties the items have the defaults
         var plain = ChartTestHelpers.Marks(Chart("\"line\"", XY, Basic), 300, 200).Children[0];
-        Assert.Equal((0.0, (string?)null, (string?)null, (double?)null), (plain.StrokeDashOffset, plain.StrokeCap, plain.StrokeJoin, plain.StrokeMiterLimit));
+        Assert.Equal((0.0, null, null, null), (plain.StrokeDashOffset, plain.StrokeCap, plain.StrokeJoin, plain.StrokeMiterLimit));
     }
 
     /// <summary>

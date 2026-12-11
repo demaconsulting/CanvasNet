@@ -65,17 +65,19 @@ public static partial class SvgCodec
     };
 
     /// <summary>The system-font keywords of the <c>font</c> shorthand, which this codec does not support (no host font settings).</summary>
-    private static readonly HashSet<string> SystemFontKeywords = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> SystemFontKeywords =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "caption", "icon", "menu", "message-box", "small-caption", "status-bar"
-    };
+    ];
 
     /// <summary>The <c>font-stretch</c> keywords permitted in the <c>font</c> shorthand; parsed and ignored (the codec does not model stretch).</summary>
-    private static readonly HashSet<string> FontStretchKeywords = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> FontStretchKeywords =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "ultra-condensed", "extra-condensed", "condensed", "semi-condensed",
         "semi-expanded", "expanded", "extra-expanded", "ultra-expanded"
-    };
+    ];
 
     /// <summary>The maximum number of tokens the <c>font</c> shorthand parser examines before the family list begins.</summary>
     private const int MaxFontShorthandPrefixTokens = 8;

@@ -12,6 +12,23 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Scales;
 /// </summary>
 public class ScaleResolverColorTests
 {
+    /// <summary>The categories <c>a</c>, <c>b</c> and <c>c</c> that the ordinal tests map.</summary>
+    private static readonly string[] Abc = ["a", "b", "c"];
+
+    /// <summary>The values around the edges of the three bins of the binned color scale.</summary>
+    private static readonly double[] ThreeBinValues = [5.9, 6.0, 9.0];
+
+    /// <summary>The values of the explicit colors test.</summary>
+    private static readonly double[] ExplicitColorValues = [3.0, 12.0];
+
+    /// <summary>The values around the thresholds of the threshold color scale.</summary>
+    private static readonly double[] ThresholdValues = [4.4, 4.5, 8.2, 8.25];
+
+    /// <summary>The values around the edges of the quantized color scale.</summary>
+    private static readonly double[] QuantizeEdgeValues = [4.9, 5.0, 9.9, 10.0];
+
+    /// <summary>The values of the color scale of one bin.</summary>
+    private static readonly double[] OneBinValues = [6.0, 7.0];
     /// <summary>The tolerance for numbers computed with fractions.</summary>
     private const int Precision = 9;
 
@@ -556,12 +573,12 @@ public class ScaleResolverColorTests
         // Assert: three colors cut the extent at 6 and 9; a value on a threshold takes the color above it
         var colors = Scale("color", "point", Enc("color", "quantitative", """{"type":"quantize","scheme":{"name":"blues","count":3}}""")).ColorRange;
         Assert.Equal([6.0, 9.0], three.Thresholds);
-        Assert.Equal([colors[0], colors[1], colors[2]], new[] { 5.9, 6.0, 9.0 }.Select(v => Text(three, v)!).ToArray());
+        Assert.Equal([colors[0], colors[1], colors[2]], ThreeBinValues.Select(v => Text(three, v)!).ToArray());
 
         // Assert: an explicit range uses its two colors; zero applies to a quantize scale (the extent starts at 0), domainMin does not (it is for continuous-to-continuous scales)
         Assert.Equal((0.0, 12.0), (explicitColors.DomainStart, explicitColors.DomainEnd));
         Assert.Equal([6.0], explicitColors.Thresholds);
-        Assert.Equal(["red", "lime"], new[] { 3.0, 12.0 }.Select(v => Text(explicitColors, v)!).ToArray());
+        Assert.Equal(["red", "lime"], ExplicitColorValues.Select(v => Text(explicitColors, v)!).ToArray());
     }
 
     /// <summary>
@@ -586,7 +603,7 @@ public class ScaleResolverColorTests
         Assert.Equal(4, scale.ColorRange.Count);
         Assert.Equal(
             [scale.ColorRange[0], scale.ColorRange[1], scale.ColorRange[2], scale.ColorRange[3]],
-            new[] { 4.4, 4.5, 8.2, 8.25 }.Select(v => Text(model, v)!).ToArray());
+            ThresholdValues.Select(v => Text(model, v)!).ToArray());
         Assert.Equal(scale.ColorRange[0], Text(model, 3));
         Assert.Equal(scale.ColorRange[3], Text(model, 12));
 
@@ -622,7 +639,7 @@ public class ScaleResolverColorTests
         Assert.Equal([5.0, 10], explicitScale.Domain);
         Assert.Null(explicitScale.NiceCount);
         Assert.Equal(colors, explicitScale.ColorRange);
-        Assert.Equal([colors[0], colors[1], colors[1], colors[2]], new[] { 4.9, 5.0, 9.9, 10.0 }.Select(v => Text(model, v)!).ToArray());
+        Assert.Equal([colors[0], colors[1], colors[1], colors[2]], QuantizeEdgeValues.Select(v => Text(model, v)!).ToArray());
 
         // Assert: without a domain the thresholds are the ends of the data (3 and 12)
         Assert.Equal([3.0, 12], extent.Domain);
@@ -631,7 +648,7 @@ public class ScaleResolverColorTests
         // Assert: one threshold needs two colors
         var one = single.CreateModel(0);
         Assert.Equal([7.0], single.Domain);
-        Assert.Equal(["red", "blue"], new[] { 6.0, 7.0 }.Select(v => Text(one, v)!).ToArray());
+        Assert.Equal(["red", "blue"], OneBinValues.Select(v => Text(one, v)!).ToArray());
     }
 
     /// <summary>
@@ -875,7 +892,7 @@ public class ScaleResolverColorTests
         Assert.Equal(ScaleKind.Point, categories.Kind);
         Assert.Equal(
             [1.0, 2.5, 4.0],
-            new[] { "a", "b", "c" }.Select(c => categories.Map(DataValue.FromString(c))!.Value).ToArray());
+            Abc.Select(c => categories.Map(DataValue.FromString(c))!.Value).ToArray());
     }
 
     /// <summary>
@@ -895,9 +912,9 @@ public class ScaleResolverColorTests
 
         // Assert: the eight symbols; the categories a, b, c get circle, square, triangle-up
         Assert.Equal(["circle", "square", "triangle-up", "cross", "diamond", "triangle-right", "triangle-down", "triangle-left"], plain.ShapeRange);
-        Assert.Equal(["circle", "square", "triangle-up"], new[] { "a", "b", "c" }.Select(c => model.MapOrdinal(DataValue.FromString(c))).ToArray());
+        Assert.Equal(["circle", "square", "triangle-up"], Abc.Select(c => model.MapOrdinal(DataValue.FromString(c))).ToArray());
         Assert.Equal(["cross", "M0,0L1,1"], explicitRange.ShapeRange);
-        Assert.Equal(["cross", "M0,0L1,1", "cross"], new[] { "a", "b", "c" }.Select(c => explicitRange.CreateModel(0).MapOrdinal(DataValue.FromString(c))).ToArray());
+        Assert.Equal(["cross", "M0,0L1,1", "cross"], Abc.Select(c => explicitRange.CreateModel(0).MapOrdinal(DataValue.FromString(c))).ToArray());
         Assert.Equal(["diamond", "square"], configured.ShapeRange);
         Assert.Equal(["circle", "diamond", "cross"], reversed.ShapeRange);
 
@@ -927,9 +944,9 @@ public class ScaleResolverColorTests
 
         // Assert
         Assert.Equal(FiveDashes, plain.DashRange.Select(d => d.ToArray()).ToArray());
-        Assert.Equal([0, 1, 2], new[] { "a", "b", "c" }.Select(c => plain.CreateModel(0).MapIndex(DataValue.FromString(c))).ToArray());
+        Assert.Equal([0, 1, 2], Abc.Select(c => plain.CreateModel(0).MapIndex(DataValue.FromString(c))).ToArray());
         Assert.Equal([[1.0, 2], [3, 4, 5]], custom.DashRange.Select(d => d.ToArray()).ToArray());
-        Assert.Equal([0, 1, 0], new[] { "a", "b", "c" }.Select(c => model.MapIndex(DataValue.FromString(c))).ToArray());
+        Assert.Equal([0, 1, 0], Abc.Select(c => model.MapIndex(DataValue.FromString(c))).ToArray());
         Assert.Equal(-1, model.MapIndex(DataValue.FromString("zzz")));
         Assert.Equal([[3.0, 4, 5], [1, 2]], reversed.DashRange.Select(d => d.ToArray()).ToArray());
 
@@ -981,7 +998,7 @@ public class ScaleResolverColorTests
         Assert.Equal(ScaleKind.Ordinal, ordinal.Kind);
         Assert.Equal(
             [4.0, 361, 4],
-            new[] { "a", "b", "c" }.Select(c => Math.Round(model.Map(DataValue.FromString(c))!.Value, Precision)).ToArray());
+            Abc.Select(c => Math.Round(model.Map(DataValue.FromString(c))!.Value, Precision)).ToArray());
     }
 
     /// <summary>

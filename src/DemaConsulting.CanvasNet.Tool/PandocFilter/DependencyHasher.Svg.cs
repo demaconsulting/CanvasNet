@@ -64,10 +64,9 @@ internal sealed partial class DependencyHasher
         var missing = new List<string>();
         var local = false;
         var unique = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var link in CollectSvgLinks(AsBytes(content)).Select(FromBytes))
+        foreach (var reference in CollectSvgLinks(AsBytes(content)).Select(link => FilterPaths.CutFragment(FromBytes(link))))
         {
             // A file: URI is decoded as it is read; any other link must be local both as written and decoded
-            var reference = FilterPaths.CutFragment(link);
             string? resolved;
             if (FilterPaths.AsciiLower(FilterPaths.TrimLuaSpaceStart(reference)).StartsWith("file:", StringComparison.Ordinal))
             {

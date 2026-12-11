@@ -16,6 +16,12 @@ namespace DemaConsulting.CanvasNet.Mermaid.Tests.Mindmap;
 /// </summary>
 public sealed class MindmapRendererTests
 {
+    /// <summary>The shapes of the shape-preparation case.</summary>
+    private static readonly string[] ShapeNames = ["rounded", "rect", "hexagon", "mindmapCircle", "defaultMindmapNode", "cloud", "bang", "circle"];
+
+    /// <summary>The ids of the edges of a chain of seven nodes.</summary>
+    private static readonly string[] ChainEdgeIds = ["edge_0_1", "edge_1_2", "edge_2_3", "edge_3_4", "edge_4_5", "edge_5_6"];
+
     /// <summary>The work of the mindmap of <see cref="MindmapRenderer_Draw_SmallMindmap_ChargesPinnedWork"/>.</summary>
     private const long PinnedWork = 1_271;
 
@@ -84,7 +90,7 @@ public sealed class MindmapRendererTests
         LayoutNode Node(string shape) => new() { Id = "0", Shape = shape, Width = 200, Padding = 20 };
 
         // Act
-        var prepared = new[] { "rounded", "rect", "hexagon", "mindmapCircle", "defaultMindmapNode", "cloud", "bang", "circle" }
+        var prepared = ShapeNames
             .Select(shape => MindmapRenderer.Prepared(Node(shape)))
             .Select(node => (node.Shape, node.Width, node.Padding))
             .ToList();
@@ -237,7 +243,7 @@ public sealed class MindmapRendererTests
         var nodes = SceneQuery.Nodes(scene);
 
         // Assert
-        Assert.Equal([11.0, 8.0, 5.0, 2.0, 3.0, 3.0], new[] { "edge_0_1", "edge_1_2", "edge_2_3", "edge_3_4", "edge_4_5", "edge_5_6" }.Select(id => edges[id].Stroke!.Width));
+        Assert.Equal([11.0, 8.0, 5.0, 2.0, 3.0, 3.0], ChainEdgeIds.Select(id => edges[id].Stroke!.Width));
         Assert.All(edges.Values, edge => Assert.Null(edge.Fill));
         var start = edges["edge_0_1"].Segments[0];
         var center = nodes["node_0"];

@@ -107,14 +107,24 @@ public sealed partial class VegaLiteDocument
         var needed = new HashSet<LayerNode>();
         foreach (var unit in drawn)
         {
-            var node = unit;
-            while (needed.Add(node) && node.Parent is { } parent)
-            {
-                node = parent;
-            }
+            AddWithAncestors(needed, unit);
         }
 
         return needed;
+    }
+
+    /// <summary>
+    ///     Adds a node and its ancestors to a set, stopping at the first one that is in the set already (its own ancestors are in the set too).
+    /// </summary>
+    /// <param name="needed">The set.</param>
+    /// <param name="start">The node to start from.</param>
+    private static void AddWithAncestors(HashSet<LayerNode> needed, LayerNode start)
+    {
+        var node = start;
+        while (needed.Add(node) && node.Parent is { } parent)
+        {
+            node = parent;
+        }
     }
 
     /// <summary>
@@ -307,9 +317,8 @@ public sealed partial class VegaLiteDocument
             }
 
             // The second axis of a channel is one of the same chart: the charts of a concatenation each have their own axes, so the axes are separated chart by chart
-            foreach (var chart in channelPlans.GroupBy(p => p.Owner.ChartRoot ?? p.Owner, ReferenceEqualityComparer.Instance))
+            foreach (var ofChart in channelPlans.GroupBy(p => p.Owner.ChartRoot ?? p.Owner, ReferenceEqualityComparer.Instance).Select(chart => chart.ToList()))
             {
-                var ofChart = chart.ToList();
                 plans.AddRange(ofChart.Count > 1 ? SeparateAxes(channel, ofChart) : ofChart);
             }
         }
@@ -408,7 +417,7 @@ public sealed partial class VegaLiteDocument
             var merged = members
                 .Where(m => layers[m].Unit["encoding"]![channel]!["axis"] is not ({ IsNull: true } or { IsBoolean: true, BoolValue: false }))
                 .Select(m => WrittenOrDerivedTitle(layers[m], channel))
-                .Aggregate((GuideTitle?)null, (current, next) => current is null ? next : GuideTitle.Merge(current, next));
+                .Aggregate<GuideTitle, GuideTitle?>(null, (current, next) => current is null ? next : GuideTitle.Merge(current, next));
             if (merged is { IsExplicit: true } written)
             {
                 definition = WithTitle(definition, written.Lines);
@@ -479,7 +488,7 @@ public sealed partial class VegaLiteDocument
             var plan = plans[i];
             var explicitOrient = plan.Definition["axis"]?["orient"]?.AsString();
             var orient = explicitOrient ?? (channel == "x" ? "bottom" : "left");
-            if (!counts.ContainsKey(orient))
+            if (!counts.TryGetValue(orient, out var onSide))
             {
                 // A side that is not valid for the channel is an error of the axis builder
                 result.Add(plan with { DefaultGrid = i > 0 ? false : null });
@@ -488,13 +497,13 @@ public sealed partial class VegaLiteDocument
 
             var opposite = Opposite(orient);
             string? defaultOrient = null;
-            if (explicitOrient is null && counts[orient] > 0 && counts[orient] > counts[opposite])
+            if (explicitOrient is null && onSide > 0 && onSide > counts[opposite])
             {
                 defaultOrient = opposite;
             }
 
             // Vega-Lite counts the side the axis had before it moved
-            counts[orient]++;
+            counts[orient] = onSide + 1;
             result.Add(plan with { DefaultOrient = defaultOrient, DefaultGrid = i > 0 ? false : null });
         }
 

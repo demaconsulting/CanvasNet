@@ -226,15 +226,13 @@ internal sealed record Scene(SceneRect ViewBox, IReadOnlyList<SceneItem> Items)
     {
         ArgumentNullException.ThrowIfNull(items);
         SceneRect? bounds = null;
-        foreach (var item in items)
+        foreach (var itemBounds in items.Select(item => item switch
         {
-            var itemBounds = item switch
-            {
-                ScenePath path => PathBounds(path.Segments),
-                SceneText text => text.Box,
-                _ => null,
-            };
-
+            ScenePath path => PathBounds(path.Segments),
+            SceneText text => text.Box,
+            _ => null,
+        }))
+        {
             if (itemBounds is { } b)
             {
                 bounds = bounds is { } current ? current.Union(b) : b;

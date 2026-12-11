@@ -388,7 +388,7 @@ public class SceneRendererTests
 
         // Assert
         Assert.IsNotType<AggregateException>(ex);
-        var cancelled = Assert.IsAssignableFrom<OperationCanceledException>(ex);
+        var cancelled = Assert.IsType<OperationCanceledException>(ex, exactMatch: false);
         Assert.Equal(source.Token, cancelled.CancellationToken);
     }
 
@@ -442,7 +442,7 @@ public class SceneRendererTests
         Assert.IsType<OperationCanceledException>(sequentialEx);
         Assert.Equal(4, sequentialStarted);
         Assert.IsNotType<AggregateException>(parallelEx);
-        Assert.IsAssignableFrom<OperationCanceledException>(parallelEx);
+        Assert.IsType<OperationCanceledException>(parallelEx, exactMatch: false);
         Assert.InRange(startedAfterCancel, 0, 3);
     }
 

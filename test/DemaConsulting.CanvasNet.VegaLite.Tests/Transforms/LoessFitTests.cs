@@ -109,9 +109,9 @@ public class LoessFitTests
         var three = LoessFit.Fit(Values(1, 2, 3), Values(2, 5, 4), 0.3);
 
         // Assert
-        Assert.Single(one);
-        Assert.Equal(1, one[0].X);
-        Assert.True(double.IsNaN(one[0].Y));
+        var point = Assert.Single(one);
+        Assert.Equal(1, point.X);
+        Assert.True(double.IsNaN(point.Y));
         AssertY([2, 5], two);
         AssertY([2, 5, 4], three);
     }

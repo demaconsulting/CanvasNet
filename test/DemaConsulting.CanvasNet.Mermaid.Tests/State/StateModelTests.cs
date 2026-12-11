@@ -128,7 +128,7 @@ public class StateModelTests
         // Assert
         Assert.Equal(["A", "B", "A----parent", "A----note-1", "B----parent", "B----note-2"], data.Nodes.Select(n => n.Id));
         Assert.Equal(["state-A-1", "state-B-2", "state-A----parent-1", "state-A----note-1"], data.Nodes.Take(4).Select(n => n.DomId));
-        Assert.Equal((16.0, true, (string?)null), (data.Nodes[2].Padding, data.Nodes[2].IsGroup, data.Nodes[2].ParentId));
+        Assert.Equal((16.0, true, null), (data.Nodes[2].Padding, data.Nodes[2].IsGroup, data.Nodes[2].ParentId));
         Assert.Equal((15.0, "note", "A----parent", "left of"), (data.Nodes[3].Padding, data.Nodes[3].Shape, data.Nodes[3].ParentId, model.Nodes[3].Position));
         Assert.Equal(["edge0", "A----note-1-A", "B-B----note-2"], data.Edges.Select(e => e.Id));
         Assert.Equal(("transition note-edge", string.Empty), (data.Edges[1].Classes, data.Edges[1].ArrowTypeEnd));

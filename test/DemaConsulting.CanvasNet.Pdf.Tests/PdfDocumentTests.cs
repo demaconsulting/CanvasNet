@@ -5957,11 +5957,8 @@ public class PdfDocumentTests
         // Arrange: a 2x5 DeviceGray image (bpp = 1); each row is filtered with a different
         // PNG filter type from its raw pixels and prefixed with that type's tag byte.
         byte[][] raw = [[10, 200], [30, 40], [50, 90], [60, 70], [80, 20]];
-        var rawRows = new List<byte>();
-
         // Row 0: None
-        rawRows.Add(0);
-        rawRows.AddRange(raw[0]);
+        List<byte> rawRows = [0, .. raw[0]];
 
         // Row 1: Sub (difference from the left neighbor)
         rawRows.Add(1);

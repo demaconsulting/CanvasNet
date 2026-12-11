@@ -109,8 +109,8 @@ public static class ImageWriter
     /// <summary>
     ///     The names accepted by the <c>--format</c> option.
     /// </summary>
-    private static readonly IReadOnlyDictionary<string, OutputFormat> FormatNames =
-        new Dictionary<string, OutputFormat>(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, OutputFormat> FormatNames =
+        new(StringComparer.OrdinalIgnoreCase)
         {
             ["png"] = OutputFormat.Png,
             ["jpeg"] = OutputFormat.Jpeg,

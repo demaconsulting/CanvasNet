@@ -834,7 +834,8 @@ public class OpcPackageTests
 
         var zip = built.ToArray();
         PatchDeclaredLength(zip, "media/lie.bin", 200u * 1024 * 1024);
-        using var package = OpcPackage.Open(new MemoryStream(zip));
+        using var zipStream = new MemoryStream(zip);
+        using var package = OpcPackage.Open(zipStream);
 
         // Act
         var before = GC.GetAllocatedBytesForCurrentThread();

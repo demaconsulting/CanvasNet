@@ -41,7 +41,7 @@ public class ScadUnsupportedFeatureTests
         Assert.Equal("scad-search-form", ex.Feature);
         Assert.Equal(location, ex.Location);
         Assert.Equal("m.scad:2:7: search() form is not supported", ex.Message);
-        Assert.IsAssignableFrom<IOException>(ex);
+        Assert.IsType<IOException>(ex, exactMatch: false);
     }
 
     /// <summary>

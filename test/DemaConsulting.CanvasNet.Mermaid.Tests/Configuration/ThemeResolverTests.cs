@@ -215,7 +215,7 @@ public class ThemeResolverTests
     public void FlowchartStyles_Create_DefaultTheme_ResolvesPaint()
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), MermaidTestHelpers.FlowchartText);
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], MermaidTestHelpers.FlowchartText);
 
         // Act
         var styles = FlowchartStyles.Create(config, null);
@@ -289,7 +289,7 @@ public class ThemeResolverTests
     public void ClassStyles_Create_DefaultTheme_ResolvesClassRules()
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "classDiagram\n  class A\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "classDiagram\n  class A\n");
         const string Family = "\"trebuchet ms\", verdana, arial, sans-serif";
 
         // Act
@@ -322,7 +322,7 @@ public class ThemeResolverTests
     public void ClassStyles_Create_DefaultTheme_ResolvesNoteLabelsAndLabelBackgrounds()
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "classDiagram\n  class A\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "classDiagram\n  class A\n");
 
         // Act
         var styles = ClassStyles.Create(config, null);
@@ -372,7 +372,7 @@ public class ThemeResolverTests
     public void StateStyles_Create_DefaultTheme_ResolvesStateRules()
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "stateDiagram-v2\n  A --> B\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "stateDiagram-v2\n  A --> B\n");
         const string Family = "\"trebuchet ms\", verdana, arial, sans-serif";
         var stateLabel = Color(config.ThemeVariable("stateLabelColor")!);
         var transitionLabel = Color((config.ThemeVariable("transitionLabelColor") ?? config.ThemeVariable("tertiaryTextColor"))!);
@@ -431,7 +431,7 @@ public class ThemeResolverTests
     public void ErStyles_Create_DefaultTheme_ResolvesErRules()
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "erDiagram\n  A ||--o{ B : has\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "erDiagram\n  A ||--o{ B : has\n");
         const string Family = "\"trebuchet ms\", verdana, arial, sans-serif";
 
         // Act
@@ -486,7 +486,7 @@ public class ThemeResolverTests
     public void PieStyles_Create_DefaultTheme_ResolvesPieRules()
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "pie\n  \"a\" : 1\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "pie\n  \"a\" : 1\n");
         const string Family = "\"trebuchet ms\", verdana, arial, sans-serif";
         var color = Color("#ECECFF");
 
@@ -707,7 +707,7 @@ public class ThemeResolverTests
             Assert.Equal((Var("gitInv" + c), Var("gitInv" + c)), (outer.Fill, outer.Stroke));
             Assert.Equal(Var("git" + c), rect.Fill);
             Assert.Equal(Var("gitBranchLabel" + c), label.Fill);
-            Assert.Equal((Var("git" + c), (Rgba32?)null, 8.0, "round"), (arrow.Stroke, arrow.Fill, arrow.StrokeWidth, arrow.LineCap));
+            Assert.Equal((Var("git" + c), null, 8.0, "round"), (arrow.Stroke, arrow.Fill, arrow.StrokeWidth, arrow.LineCap));
         }
     }
 
@@ -822,7 +822,7 @@ public class ThemeResolverTests
     public void GitGraphStyles_Compute_CommitIdClasses_AreStyledByTheirRules()
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), GitGraphText);
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], GitGraphText);
         var styles = GitGraphStyles.Create(config, null);
         var bullets = GitGraphElement.Of("g", "commit-bullets");
 
@@ -860,7 +860,7 @@ public class ThemeResolverTests
         // Assert
         Assert.Equal([12, 12, 4, 0, 0, 0, ThemeResolver.MaxColorLimit], counts);
         Assert.Equal(Color(config.ThemeVariable("git3")!), colored.Fill);
-        Assert.Equal((Color("#333"), (Rgba32?)null), (uncolored.Fill!.Value, uncolored.Stroke));
+        Assert.Equal((Color("#333"), null), (uncolored.Fill!.Value, uncolored.Stroke));
     }
 
     /// <summary>
@@ -873,7 +873,7 @@ public class ThemeResolverTests
     {
         // Arrange
         var neo = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject { ["look"] = "neo" }, GitGraphText);
-        var classic = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), GitGraphText);
+        var classic = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], GitGraphText);
 
         // Act
         var styles = GitGraphStyles.Create(neo, null);
@@ -926,7 +926,7 @@ public class ThemeResolverTests
     public void GanttStyles_Create_DefaultTheme_CascadesClassSets()
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "gantt\nA :1d\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "gantt\nA :1d\n");
         var svg = new GanttElement("svg", []);
         var group = new GanttElement("g", []);
         var grid = GanttElement.Of("g", "grid", ("fill", "none"), ("font-size", "10"));
@@ -989,10 +989,10 @@ public class ThemeResolverTests
     public void UnifiedStyles_Create_EachSheet_CentersSvgNodeTextAndGivesTheRootText()
     {
         // Arrange
-        var flowchart = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "flowchart TD\n  A\n");
-        var classes = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "classDiagram\n  class A\n");
-        var state = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "stateDiagram-v2\n  A --> B\n");
-        var er = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "erDiagram\n  A ||--o{ B : has\n");
+        var flowchart = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "flowchart TD\n  A\n");
+        var classes = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "classDiagram\n  class A\n");
+        var state = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "stateDiagram-v2\n  A --> B\n");
+        var er = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "erDiagram\n  A ||--o{ B : has\n");
         const string Family = "\"trebuchet ms\", verdana, arial, sans-serif";
 
         // Act
@@ -1015,7 +1015,7 @@ public class ThemeResolverTests
     public void DiagramStyles_Create_GlobalRules_SharedByFlowchartAndSequence()
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), SequenceText);
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], SequenceText);
 
         // Act
         var flowchart = FlowchartStyles.Create(config, null).Rules.Take(GlobalRuleCount).ToList();
@@ -1039,7 +1039,7 @@ public class ThemeResolverTests
     public void SequenceStyles_Create_DefaultTheme_ResolvesCascade()
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), SequenceText);
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], SequenceText);
 
         // Act
         var styles = SequenceStyles.Create(config, null);
@@ -1180,7 +1180,7 @@ public class ThemeResolverTests
     public void MindmapStyles_Create_DefaultTheme_ResolvesSectionRules()
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), MindmapText);
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], MindmapText);
         const string Root = "mindmap-node section-root section--1";
         const string Section0 = "mindmap-node section-0";
 
@@ -1194,7 +1194,7 @@ public class ThemeResolverTests
         Assert.Equal(new ShapePaint(Color("#0000ec"), null, 1), styles.NodePaintFor(Root, "path"));
         Assert.Equal(new ShapePaint(Color("#ffff78"), null, 1), styles.NodePaintFor(Section0, "path"));
         Assert.All(
-            (string[])["rect", "circle", "polygon"],
+            ["rect", "circle", "polygon"],
             element => Assert.Equal(Color("#ffff78"), styles.NodePaintFor(Section0, element).Fill));
         Assert.Equal(new ShapePaint(null, Color("#ffffb9"), 3), styles.NodePaintFor(Root, "line"));
         Assert.Equal(new ShapePaint(null, Color("#ababff"), 3), styles.NodePaintFor(Section0, "line"));
@@ -1214,7 +1214,7 @@ public class ThemeResolverTests
     public void MindmapStyles_Create_EdgeRules_DropNegativeWidths()
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), MindmapText);
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], MindmapText);
 
         // Act
         var styles = MindmapStyles.Create(config, null);
@@ -1401,14 +1401,14 @@ public class ThemeResolverTests
     public void UnifiedStyles_NodePaintFor_OtherSheets_UseTheNodeRule()
     {
         // Arrange
-        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid(new JsonObject(), "flowchart TD\n  A\n");
+        var config = MermaidConfigResolverVectorTests.ResolveLikeMermaid([], "flowchart TD\n  A\n");
 
         // Act
         var styles = FlowchartStyles.Create(config, null);
 
         // Assert
         Assert.All(
-            (string[])["rect", "circle", "polygon", "path"],
+            ["rect", "circle", "polygon", "path"],
             element => Assert.Equal(styles.Node, styles.NodePaintFor("default section-0", element)));
         Assert.Equal(new ShapePaint(null, null, 1), styles.NodePaintFor("default", "line"));
         Assert.Equal(styles.NodeLabel, styles.NodeLabelFor("default section-0", html: false));

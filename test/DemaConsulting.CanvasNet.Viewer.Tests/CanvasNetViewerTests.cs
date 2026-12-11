@@ -16,7 +16,7 @@ namespace DemaConsulting.CanvasNet.Viewer.Tests;
 ///     Unit tests for <see cref="CanvasNetViewer"/>: the list of sources and extensions, the creation of resolvers, and
 ///     rendering a file by path or from a stream with its sizes, notes, text, embedded images, failures and options.
 /// </summary>
-public class CanvasNetViewerTests
+public partial class CanvasNetViewerTests
 {
     /// <summary>
     ///     Test that the list of sources is fixed and read-only, and that the extensions are the sorted union of what the
@@ -150,7 +150,7 @@ public class CanvasNetViewerTests
         var path = folder.WriteBytes("logo.png", ViewerFixtures.Png(12, 8, ViewerFixtures.Green));
 
         // Act
-        var image = CanvasNetViewer.Render(path);
+        using var image = CanvasNetViewer.Render(path);
         var surface = image.Surface;
 
         // Assert
@@ -697,8 +697,10 @@ public class CanvasNetViewerTests
         var model = System.Text.Encoding.UTF8.GetBytes("include <lib.scad>\npart();\n");
 
         // Act
-        using var withFolder = CanvasNetViewer.Render(new MemoryStream(model), "virtual/part.scad", new ViewerRenderOptions { Folder = folder.Path, Width = 40, Height = 40 });
-        using var png = CanvasNetViewer.Render(new MemoryStream(ViewerFixtures.Png(5, 3, ViewerFixtures.Green)), "x.PNG");
+        using var modelStream = new MemoryStream(model);
+        using var withFolder = CanvasNetViewer.Render(modelStream, "virtual/part.scad", new ViewerRenderOptions { Folder = folder.Path, Width = 40, Height = 40 });
+        using var pngStream = new MemoryStream(ViewerFixtures.Png(5, 3, ViewerFixtures.Green));
+        using var png = CanvasNetViewer.Render(pngStream, "x.PNG");
 
         // Assert: the include was found in the folder; a raster needs no folder
         Assert.Equal("scad", withFolder.Format);
@@ -718,9 +720,10 @@ public class CanvasNetViewerTests
         closed.Dispose();
 
         // Act / Assert
-        Assert.Equal(ErrorCodes.UnsupportedFormat, Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(new MemoryStream(), "x.unknown")).Code);
+        using var empty = new MemoryStream();
+        Assert.Equal(ErrorCodes.UnsupportedFormat, Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(empty, "x.unknown")).Code);
         Assert.Throws<ArgumentNullException>(() => CanvasNetViewer.Render((Stream)null!, "x.png"));
-        Assert.Throws<ArgumentNullException>(() => CanvasNetViewer.Render(new MemoryStream(), null!));
+        Assert.Throws<ArgumentNullException>(() => CanvasNetViewer.Render(empty, null!));
         Assert.Equal("content", Assert.Throws<ArgumentException>(() => CanvasNetViewer.Render(closed, "x.png")).ParamName);
     }
 
@@ -916,7 +919,8 @@ public class CanvasNetViewerTests
 
         // Act
         var missing = Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(folder.Combine("missing.png")));
-        var unknown = Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(new MemoryStream([1]), "notes.txt"));
+        using var notes = new MemoryStream([1]);
+        var unknown = Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(notes, "notes.txt"));
         var budget = Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(logo, new ViewerRenderOptions { MaxDecodedPixels = 10 }));
         var tooLong = Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(huge, "big.png"));
 
@@ -1014,8 +1018,8 @@ public class CanvasNetViewerTests
              ErrorCodes.UnsupportedFeature, ErrorCodes.BudgetExceeded, ErrorCodes.SizeLimit, ErrorCodes.PositionsUnmatched],
             failures.Select(f => f.Code));
         Assert.All(failures, f => Assert.NotNull(f.Hint));
-        Assert.All(failures, f => Assert.DoesNotMatch(CommandLineOption, f.Message));
-        Assert.All(failures, f => Assert.DoesNotMatch(CommandLineOption, f.Hint!));
+        Assert.All(failures, f => Assert.DoesNotMatch(CommandLineOption(), f.Message));
+        Assert.All(failures, f => Assert.DoesNotMatch(CommandLineOption(), f.Hint!));
         Assert.Contains("strict mode", failures[0].Hint, StringComparison.Ordinal);
         Assert.Contains("ScadViewOptions.MaxTriangles", failures[5].Hint, StringComparison.Ordinal);
     }
@@ -1024,7 +1028,8 @@ public class CanvasNetViewerTests
     ///     The pattern of an option of the command-line tool (<c>--strict</c>, <c>--max-triangles</c>), which no failure of
     ///     the library may name; an arrow of a diagram (<c>--&gt;</c>) is not one.
     /// </summary>
-    private static readonly System.Text.RegularExpressions.Regex CommandLineOption = new("(?<![\\w-])--[a-z]");
+    [System.Text.RegularExpressions.GeneratedRegex("(?<![\\w-])--[a-z]")]
+    private static partial System.Text.RegularExpressions.Regex CommandLineOption();
 
     /// <summary>
     ///     Test that an extra source that fails is mapped like the built-in sources: a library exception of the shared
@@ -1044,8 +1049,10 @@ public class CanvasNetViewerTests
         };
 
         // Act
-        var corrupt = Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(new MemoryStream([1]), "x.bad", options));
-        var failed = Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(new MemoryStream([1]), "x.oops", options));
+        using var badStream = new MemoryStream([1]);
+        using var oopsStream = new MemoryStream([1]);
+        var corrupt = Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(badStream, "x.bad", options));
+        var failed = Assert.Throws<ViewerException>(() => CanvasNetViewer.Render(oopsStream, "x.oops", options));
 
         // Assert
         Assert.Equal(ErrorCodes.CorruptInput, corrupt.Code);

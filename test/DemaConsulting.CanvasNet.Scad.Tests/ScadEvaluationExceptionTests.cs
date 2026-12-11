@@ -15,7 +15,7 @@ public class ScadEvaluationExceptionTests
         var ex = new ScadEvaluationException("bad");
 
         // Assert
-        Assert.IsAssignableFrom<InvalidOperationException>(ex);
+        Assert.IsType<InvalidOperationException>(ex, exactMatch: false);
     }
 
     /// <summary>

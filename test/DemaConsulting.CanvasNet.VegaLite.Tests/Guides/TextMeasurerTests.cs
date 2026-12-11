@@ -11,6 +11,14 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Guides;
 /// </summary>
 public class TextMeasurerTests
 {
+    /// <summary>The code points that no bundled font covers, among those of the text with the private-use characters.</summary>
+    private static readonly int[] MissingCodePoints = [0x4E2D, 0xE000];
+
+    /// <summary>The code point that the text without a limit is missing.</summary>
+    private static readonly int[] MissingPrivateUse = [0xE000];
+
+    /// <summary>The code point that the ellipsis is missing.</summary>
+    private static readonly int[] MissingEllipsisCodePoint = [0xE001];
     /// <summary>
     ///     Validates that a character the font lacks but a bundled fallback font covers is measured with the
     ///     fallback advance and is not reported missing, while a character no bundled font covers is reported.
@@ -34,7 +42,7 @@ public class TextMeasurerTests
         Assert.True(width > 0);
         Assert.NotEqual(TextRenderer.MeasureText("\uE000", sans, 20).Width, width);
         Assert.Empty(missingCovered);
-        Assert.Equal(new[] { 0x4E2D, 0xE000 }, missingUncovered);
+        Assert.Equal(MissingCodePoints, missingUncovered);
         Assert.Empty(measurer.FindMissingGlyphs(new SceneText("mark-text", 0, 0, [])));
     }
 
@@ -67,9 +75,9 @@ public class TextMeasurerTests
         Assert.True(drawn.Length < cutOff.Length);
         Assert.DoesNotContain('\uE000', drawn);
         Assert.Empty(missingTruncated);
-        Assert.Equal(new[] { 0xE000 }, missingUnlimited);
-        Assert.Equal(new[] { 0xE000 }, missingInside);
-        Assert.Equal(new[] { 0xE001 }, missingEllipsis);
+        Assert.Equal(MissingPrivateUse, missingUnlimited);
+        Assert.Equal(MissingPrivateUse, missingInside);
+        Assert.Equal(MissingEllipsisCodePoint, missingEllipsis);
     }
 
     /// <summary>
@@ -96,24 +104,21 @@ public class TextMeasurerTests
         // Assert: both measurers (system fonts off and on) use the very same bundled font objects for generic families
         foreach (var measurer in measurers)
         {
-            foreach (var family in sansFamilies)
+            foreach (var resolved in sansFamilies.Select(family => measurer.Resolve(family, null, null)))
             {
-                var resolved = measurer.Resolve(family, null, null);
                 Assert.Equal(FontSource.Bundled, resolved.Source);
                 Assert.Equal("Liberation Sans", resolved.Family);
                 Assert.Same(sans, resolved.Font);
             }
 
-            foreach (var family in serifFamilies)
+            foreach (var resolved in serifFamilies.Select(family => measurer.Resolve(family, null, null)))
             {
-                var resolved = measurer.Resolve(family, null, null);
                 Assert.Equal((FontSource.Bundled, "Liberation Serif"), (resolved.Source, resolved.Family));
                 Assert.Same(serif, resolved.Font);
             }
 
-            foreach (var family in monoFamilies)
+            foreach (var resolved in monoFamilies.Select(family => measurer.Resolve(family, null, null)))
             {
-                var resolved = measurer.Resolve(family, null, null);
                 Assert.Equal((FontSource.Bundled, "Liberation Mono"), (resolved.Source, resolved.Family));
                 Assert.Same(mono, resolved.Font);
             }

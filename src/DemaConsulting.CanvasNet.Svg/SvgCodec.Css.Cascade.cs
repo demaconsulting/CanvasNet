@@ -108,8 +108,8 @@ public static partial class SvgCodec
                 }
 
                 var (ids, classes, types) = bestForRule.Value;
-                stylesheetDeclarations ??= new Dictionary<string, string>(StringComparer.Ordinal);
-                winning ??= new Dictionary<string, (int, int, int, int)>(StringComparer.Ordinal);
+                stylesheetDeclarations ??= [with(StringComparer.Ordinal)];
+                winning ??= [with(StringComparer.Ordinal)];
 
                 foreach (var (property, value) in rule.Declarations)
                 {

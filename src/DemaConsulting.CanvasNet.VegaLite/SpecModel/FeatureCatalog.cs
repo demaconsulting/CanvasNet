@@ -1229,12 +1229,9 @@ internal static class FeatureCatalog
         /// <param name="channel">The channel value.</param>
         private void VisitSecondaryDefinition(string name, SpecNode channel)
         {
-            foreach (var definition in channel.IsArray ? channel.Items : [channel])
+            foreach (var definition in (channel.IsArray ? channel.Items : [channel]).Where(definition => definition.IsObject))
             {
-                if (definition.IsObject)
-                {
-                    VisitChannelDefinition(name, definition);
-                }
+                VisitChannelDefinition(name, definition);
             }
         }
 

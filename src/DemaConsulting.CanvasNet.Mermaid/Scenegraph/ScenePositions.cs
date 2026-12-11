@@ -105,12 +105,9 @@ internal static class ScenePositions
         // Build each position, numbering edges and messages among those with the same ends
         var positions = new List<ImagePosition>();
         var parallel = new Dictionary<(string Kind, string? From, string? To), int>();
-        foreach (var feature in ordered)
+        foreach (var position in ordered.Select(feature => Build(feature, placement, parallel)).OfType<ImagePosition>())
         {
-            if (Build(feature, placement, parallel) is { } position)
-            {
-                positions.Add(position);
-            }
+            positions.Add(position);
         }
 
         return positions;

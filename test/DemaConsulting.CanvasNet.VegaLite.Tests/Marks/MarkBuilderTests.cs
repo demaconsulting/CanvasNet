@@ -64,7 +64,7 @@ public class MarkBuilderTests
         Assert.Equal([54.0, 54.0, 54.0, 54.0], R(bars.Select(b => b.Width)));
         Assert.Equal([114.0, 144.0, 90.0, 18.0], R(bars.Select(b => b.Y)));
         Assert.Equal([86.0, 56.0, 110.0, 182.0], R(bars.Select(b => b.Height)));
-        Assert.All(bars, b => Assert.Equal((Blue, (string?)null, 1.0, 0.0), (b.Fill, b.Stroke, b.Opacity, b.CornerRadius)));
+        Assert.All(bars, b => Assert.Equal((Blue, null, 1.0, 0.0), (b.Fill, b.Stroke, b.Opacity, b.CornerRadius)));
 
         // Arrange: a horizontal bar chart: y is a band scale of 4 over 200 px: step 50, band width 45, first band at 2.5.
         // x is linear 0 to 100 over 240 px: x(v) = 2.4 v, so the bar for 43 is 103.2 wide and starts at x(0) = 0.
@@ -252,9 +252,9 @@ public class MarkBuilderTests
         Assert.All(points, p => Assert.Equal(("circle", 30.0, 0.0, "transparent", Blue, (double?)2.0, 0.7), (p.Shape, p.Size, p.Angle, p.Fill, p.Stroke, p.StrokeWidth, p.Opacity)));
 
         // Assert: circles and squares are filled and have no stroke; the opacity is reduced too; a filled point is like a circle
-        Assert.All(circles, c => Assert.Equal(("circle", Blue, (string?)null, 0.7), (c.Shape, c.Fill, c.Stroke, c.Opacity)));
-        Assert.All(squares, s => Assert.Equal(("square", Blue, (string?)null, 0.7), (s.Shape, s.Fill, s.Stroke, s.Opacity)));
-        Assert.All(filled, p => Assert.Equal((Blue, (string?)null), (p.Fill, p.Stroke)));
+        Assert.All(circles, c => Assert.Equal(("circle", Blue, null, 0.7), (c.Shape, c.Fill, c.Stroke, c.Opacity)));
+        Assert.All(squares, s => Assert.Equal(("square", Blue, null, 0.7), (s.Shape, s.Fill, s.Stroke, s.Opacity)));
+        Assert.All(filled, p => Assert.Equal((Blue, null), (p.Fill, p.Stroke)));
         Assert.Equal(2, circles.Count);
 
         // Assert: a missing channel puts the symbol in the middle of the data rectangle; an explicit opacity and size win
@@ -277,7 +277,7 @@ public class MarkBuilderTests
         // Assert: only x: vertical rules across the whole height; only y: horizontal rules across the whole width, which Vega-Lite
         // draws from x = width back to x2 = 0 (y(v) = 100 - 100 v / 60)
         Assert.Equal([Q(third, 0, third, 100), Q(100, 0, 100, 100)], vertical.Select(r => Q(r.X, r.Y, r.X2, r.Y2)));
-        Assert.All(vertical, r => Assert.Equal(("black", (double?)null, 1.0), (r.Stroke, r.StrokeWidth, r.Opacity)));
+        Assert.All(vertical, r => Assert.Equal(("black", null, 1.0), (r.Stroke, r.StrokeWidth, r.Opacity)));
         Assert.Equal([Q(100, 100 - third, 0, 100 - third), Q(100, 0, 0, 0)], horizontal.Select(r => Q(r.X, r.Y, r.X2, r.Y2)));
 
         // Assert: x measure and y bands: horizontal stems at the band centers (rule bands have no padding: step 50) from x(v) back to x(0)

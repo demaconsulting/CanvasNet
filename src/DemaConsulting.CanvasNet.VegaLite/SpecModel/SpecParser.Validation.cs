@@ -76,6 +76,9 @@ internal sealed partial class SpecParser
     /// <summary>The field types of Vega-Lite.</summary>
     private static readonly string[] FieldTypes = ["quantitative", "ordinal", "nominal", "temporal", "geojson"];
 
+    /// <summary>The properties a <c>sequence</c> data source must have.</summary>
+    private static readonly string[] SequenceBounds = ["start", "stop"];
+
     /// <summary>The scale types of Vega-Lite version 6.</summary>
     private static readonly string[] ScaleTypes =
     [
@@ -523,7 +526,7 @@ internal sealed partial class SpecParser
         if (node["sequence"] is { IsObject: true } sequence)
         {
             CheckObject(sequence, SequenceRules);
-            var missing = new[] { "start", "stop" }.FirstOrDefault(name => sequence[name] is null);
+            var missing = SequenceBounds.FirstOrDefault(name => sequence[name] is null);
             if (missing is not null)
             {
                 throw Error(sequence, $"The sequence needs a numeric '{missing}'.");

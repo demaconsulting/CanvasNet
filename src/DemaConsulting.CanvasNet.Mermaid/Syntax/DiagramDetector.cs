@@ -88,7 +88,7 @@ internal static class DiagramDetector
     /// </summary>
     private static readonly KnownDiagram[] Known =
     [
-        new("error", "error", DiagramSupport.Unsupported, (text, _) => Preprocessor.TrimJs(text).ToLowerInvariant() == "error"),
+        new("error", "error", DiagramSupport.Unsupported, (text, _) => string.Equals(Preprocessor.TrimJs(text), "error", StringComparison.OrdinalIgnoreCase)),
         new("---", "---", DiagramSupport.Unsupported, (text, _) => TrimStartJs(text).StartsWith("---", StringComparison.Ordinal)),
         new("flowchart-elk", "flowchart", DiagramSupport.Supported, (text, settings) =>
             StartsWithKeyword(text, "flowchart-elk") ||

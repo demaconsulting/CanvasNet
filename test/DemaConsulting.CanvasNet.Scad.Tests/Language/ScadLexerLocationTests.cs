@@ -133,8 +133,8 @@ public class ScadLexerLocationTests
 
         // Assert: a is at column 1; a BOM alone is an empty program
         Assert.Equal(new ScadSourceLocation(null, 1, 1), tokens[0].Location);
-        Assert.Single(onlyBom);
-        Assert.Equal(new ScadSourceLocation(null, 1, 1), onlyBom[0].Location);
+        var bomToken = Assert.Single(onlyBom);
+        Assert.Equal(new ScadSourceLocation(null, 1, 1), bomToken.Location);
     }
 
     /// <summary>

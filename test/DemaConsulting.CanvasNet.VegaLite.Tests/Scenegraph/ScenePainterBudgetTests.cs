@@ -526,8 +526,8 @@ public class ScenePainterBudgetTests
         var translucent = source.GetTile(picture, true, 2, 1, 0.5, charged.Add, out _);
         var other = source.GetTile(picture, false, 4, 2, 1, charged.Add, out _);
         var same = source.GetTile(picture, true, 2, 1, 1, charged.Add, out var sameTransient);
-        var big = source.GetTile(picture, false, 3000, 3000, 1, charged.Add, out var bigTransient);
-        var bigAgain = source.GetTile(picture, false, 3000, 3000, 1, charged.Add, out _);
+        using var big = source.GetTile(picture, false, 3000, 3000, 1, charged.Add, out var bigTransient);
+        using var bigAgain = source.GetTile(picture, false, 3000, 3000, 1, charged.Add, out _);
 
         // Assert
         Assert.False(firstTransient);
@@ -543,7 +543,5 @@ public class ScenePainterBudgetTests
         Assert.Equal([32L, 2, 8, 3000L * 3000, 3000L * 3000], charged);
         Assert.True(bigTransient);
         Assert.NotSame(big, bigAgain);
-        big.Dispose();
-        bigAgain.Dispose();
     }
 }

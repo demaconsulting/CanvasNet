@@ -10,6 +10,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Scales;
 /// </summary>
 public class ColorInterpolatorCubehelixTests
 {
+    /// <summary>The positions along the ramp that the tests sample.</summary>
+    private static readonly double[] SamplePositions = [0.0, 0.25, 0.5, 0.75, 1.0];
     /// <summary>The red of the tests.</summary>
     private static readonly RgbColor Red = RgbColor.FromBytes(255, 0, 0);
 
@@ -40,7 +42,7 @@ public class ColorInterpolatorCubehelixTests
     /// <param name="gamma">The gamma.</param>
     /// <returns>The five colors.</returns>
     private static RgbColor[] Samples(InterpolationSpace space, RgbColor start, RgbColor end, double gamma = 1) =>
-        [.. new[] { 0.0, 0.25, 0.5, 0.75, 1.0 }.Select(t => ColorInterpolator.Interpolate(space, start, end, t, gamma))];
+        [.. SamplePositions.Select(t => ColorInterpolator.Interpolate(space, start, end, t, gamma))];
 
     /// <summary>
     ///     Validates the interpolation of red to blue against d3: gamma 1, 2 and 0.5 (the gamma moves the position of the lightness, so the middle gets brighter or darker), the ends being

@@ -444,7 +444,7 @@ internal sealed class SequenceBox
 internal sealed class SequencePropertyMap
 {
     /// <summary>The values by key.</summary>
-    private readonly Dictionary<string, JsonNode?> _values = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, JsonNode?> _values = [with(StringComparer.Ordinal)];
 
     /// <summary>The keys in insertion order.</summary>
     private readonly List<string> _order = [];

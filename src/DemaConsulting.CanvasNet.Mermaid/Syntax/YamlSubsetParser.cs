@@ -562,7 +562,7 @@ internal sealed partial class YamlSubsetParser
             {
                 // A single pair inside a flow sequence is a one-entry mapping
                 var pair = new List<YamlEntry>();
-                StoreEntry(pair, new HashSet<string>(StringComparer.Ordinal), KeyString(keyNode, entryStart), valueNode, entryStart);
+                StoreEntry(pair, [with(StringComparer.Ordinal)], KeyString(keyNode, entryStart), valueNode, entryStart);
                 items.Add(new YamlMapping(pair, _locate(entryStart)));
             }
             else
@@ -790,7 +790,7 @@ internal sealed partial class YamlSubsetParser
         var captureStart = _position;
         var captureEnd = _position;
         var hasPendingContent = false;
-        int savedLine = 0, savedLineStart = 0, savedLineIndent = 0;
+        int savedLine = 0, savedLineStart, savedLineIndent;
 
         while (ch != '\0')
         {

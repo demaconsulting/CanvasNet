@@ -222,7 +222,7 @@ public static class TextRenderer
         var ends = new List<int>(text.Length);
         foreach (var rune in text.EnumerateRunes())
         {
-            normalized.Append(rune.ToString());
+            normalized.Append(rune);
             ends.Add(normalized.Length);
         }
 

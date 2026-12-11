@@ -55,7 +55,7 @@ public static partial class SourceLoader
     /// <param name="pages">The pages.</param>
     /// <returns>The facts, whose size is the size of the first page.</returns>
     /// <exception cref="ViewerException">Thrown with code <c>corrupt-input</c> when the document has no pages.</exception>
-    private static SourceInfo CreateDocumentInfo(string path, SourceKind kind, long bytes, IReadOnlyList<SourcePage> pages)
+    private static SourceInfo CreateDocumentInfo(string path, SourceKind kind, long bytes, List<SourcePage> pages)
     {
         if (pages.Count == 0)
         {

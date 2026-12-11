@@ -61,7 +61,7 @@ internal static class ScadNumberFormatter
         var scientific = Math.Abs(value).ToString("E5", CultureInfo.InvariantCulture);
         var exponentIndex = scientific.IndexOf('E', StringComparison.Ordinal);
         var exponent = int.Parse(scientific.AsSpan(exponentIndex + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
-        var digits = (scientific[0].ToString() + scientific.Substring(2, SignificantDigits - 1)).TrimEnd('0');
+        var digits = string.Concat(scientific.AsSpan(0, 1), scientific.AsSpan(2, SignificantDigits - 1)).TrimEnd('0');
 
         // The first digit of a non-zero value is never zero, so at least one digit always remains
         var body = exponent < MinFixedExponent || exponent >= MinScientificExponent

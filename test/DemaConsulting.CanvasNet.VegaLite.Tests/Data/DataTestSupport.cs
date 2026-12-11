@@ -9,7 +9,7 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Data;
 internal sealed class VirtualDataFiles
 {
     /// <summary>The files by logical path.</summary>
-    private readonly Dictionary<string, byte[]> _files = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, byte[]> _files = [with(StringComparer.Ordinal)];
 
     /// <summary>The recorded requests.</summary>
     private readonly List<string> _requests = [];

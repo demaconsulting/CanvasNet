@@ -190,9 +190,8 @@ internal sealed class MindmapRenderer
         // Each node is drawn and measured, in order
         var drawn = new List<(LayoutNode Data, ShapeResult Shape)>(nodes.Count);
         var sizes = new List<CoseSize>(nodes.Count);
-        foreach (var node in nodes)
+        foreach (var data in nodes.Select(node => Prepared(DataOf(node, config))))
         {
-            var data = Prepared(DataOf(node, config));
             CheckLabel(data);
             var shape = ShapeLibrary.Draw(data, shapes);
             var size = Box32(shape.Bounds);

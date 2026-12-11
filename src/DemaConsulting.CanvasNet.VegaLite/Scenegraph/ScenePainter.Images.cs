@@ -202,32 +202,27 @@ internal sealed partial class ScenePainter
         // The pixels the tile paint samples: the picture, or a nearest-neighbor copy at the device size, with the opacity folded into its alpha. The copy is shared by the items that
         // draw the same picture at the same size and opacity (an icon for every point), so it is made once and not once per item
         Surface? transient = null;
-        try
+        var tile = surface;
+        if (!image.Smooth || image.Opacity < 1)
         {
-            var tile = surface;
-            if (!image.Smooth || image.Opacity < 1)
-            {
-                var tileWidth = image.Smooth ? surface.Width : Math.Clamp(NumericConversions.ToInt32Saturating(Math.Round(width)), 1, Surface.MaxDimension);
-                var tileHeight = image.Smooth ? surface.Height : Math.Clamp(NumericConversions.ToInt32Saturating(Math.Round(height)), 1, Surface.MaxDimension);
-                tile = images.GetTile(
-                    surface,
-                    image.Smooth,
-                    tileWidth,
-                    tileHeight,
-                    image.Opacity < 1 ? Math.Clamp(image.Opacity, 0, 1) : 1,
-                    pixels => ChargePixels(local, pixels, image.Role, image.Source),
-                    out var isTransient);
-                transient = isTransient ? tile : null;
-            }
+            var tileWidth = image.Smooth ? surface.Width : Math.Clamp(NumericConversions.ToInt32Saturating(Math.Round(width)), 1, Surface.MaxDimension);
+            var tileHeight = image.Smooth ? surface.Height : Math.Clamp(NumericConversions.ToInt32Saturating(Math.Round(height)), 1, Surface.MaxDimension);
+            tile = images.GetTile(
+                surface,
+                image.Smooth,
+                tileWidth,
+                tileHeight,
+                image.Opacity < 1 ? Math.Clamp(image.Opacity, 0, 1) : 1,
+                pixels => ChargePixels(local, pixels, image.Role, image.Source),
+                out var isTransient);
+            transient = isTransient ? tile : null;
+        }
 
-            var mapping = Matrix3x2.CreateScale(width / tile.Width, height / tile.Height) * Matrix3x2.CreateTranslation(corner);
-            var paint = new TilePaint(tile, mapping, tile.Width, tile.Height);
-            PathFiller.Fill(local.Target, Path.Rectangle(corner.X, corner.Y, width, height), paint, FillRule.NonZero, FlattenTolerance);
-        }
-        finally
-        {
-            transient?.Dispose();
-        }
+        // A copy that the loader did not keep is the painter's to release (a copy that it keeps, or the surface itself, is not); nothing can throw between its creation and this line
+        using var transientCopy = transient;
+        var mapping = Matrix3x2.CreateScale(width / tile.Width, height / tile.Height) * Matrix3x2.CreateTranslation(corner);
+        var paint = new TilePaint(tile, mapping, tile.Width, tile.Height);
+        PathFiller.Fill(local.Target, Path.Rectangle(corner.X, corner.Y, width, height), paint, FillRule.NonZero, FlattenTolerance);
     }
 
     /// <summary>

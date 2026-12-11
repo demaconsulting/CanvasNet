@@ -271,13 +271,10 @@ internal sealed partial class DependencyHasher
 
         foreach (var (_, row) in Members(rows))
         {
-            foreach (var field in fields)
-            {
-                if (StringMember(row, field) is { } link)
-                {
-                    links.Add(link);
-                }
-            }
+            links.AddRange(fields
+                .Select(field => StringMember(row, field))
+                .Where(link => link.HasValue)
+                .Select(link => link!.Value));
         }
     }
 

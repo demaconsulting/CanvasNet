@@ -100,6 +100,11 @@ public sealed partial class MermaidGitGraphReferenceLayoutTests
             .Select(file => Path.GetFileName(file)[..^".layout.json".Length])
             .Order(StringComparer.Ordinal);
 
+    /// <summary>Matches a run of white space.</summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
+
     /// <summary>Matches one transform function of an SVG transform list.</summary>
     /// <returns>The expression.</returns>
     [GeneratedRegex(@"(translate|rotate)\(([^)]*)\)", RegexOptions.CultureInvariant)]
@@ -398,7 +403,7 @@ public sealed partial class MermaidGitGraphReferenceLayoutTests
         /// <param name="outer">The transform of the text's groups.</param>
         private void Text(string what, JsonNode golden, SceneText? line, Affine outer)
         {
-            var content = Regex.Replace((string)golden["text"]!, "\\s+", " ").Trim();
+            var content = Whitespace().Replace((string)golden["text"]!, " ").Trim();
             if (line is null)
             {
                 if (content.Length > 0)

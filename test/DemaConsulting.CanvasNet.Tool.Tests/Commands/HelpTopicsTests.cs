@@ -39,13 +39,13 @@ public partial class HelpTopicsTests
     /// <summary>
     ///     Gets the identifiers of every card as theory data.
     /// </summary>
-    public static IEnumerable<object[]> CardIdData => HelpView.All.Select(c => new object[] { c.Id });
+    public static TheoryData<string> CardIdData => new(HelpView.All.Select(c => c.Id));
 
     /// <summary>
     ///     Gets the identifiers of the cards that have examples of their own as theory data.
     /// </summary>
-    public static IEnumerable<object[]> CardWithExamplesIdData =>
-        HelpView.All.Where(c => c.Examples.Count > 0).Select(c => new object[] { c.Id });
+    public static TheoryData<string> CardWithExamplesIdData =>
+        new(HelpView.All.Where(c => c.Examples.Count > 0).Select(c => c.Id));
 
     /// <summary>
     ///     Test that every card loads with a title, a summary, and a body, that the roots are the topics in order, that
@@ -387,9 +387,8 @@ public partial class HelpTopicsTests
                 known.UnionWith(command.Options.SelectMany(o => o.Aliases.Prepend(o.Name)));
             }
 
-            foreach (var option in words.Skip(2).Where(w => w.StartsWith('-') && w.Length > 1 && !char.IsAsciiDigit(w[1])))
+            foreach (var name in words.Skip(2).Where(w => w.StartsWith('-') && w.Length > 1 && !char.IsAsciiDigit(w[1])).Select(o => o.Split('=')[0]))
             {
-                var name = option.Split('=')[0];
                 Assert.True(known.Contains(name), $"The command line '{line}' of '{where}' uses the unknown option '{name}'.");
             }
         }
@@ -527,10 +526,11 @@ public partial class HelpTopicsTests
         // Assert: the examples carry their content
         var examples = root.GetProperty("examples").EnumerateArray().ToList();
         Assert.Equal(card.Examples.Select(e => e.Content), examples.Select(e => e.GetProperty("content").GetString()));
+        string[] kinds = ["source", "command", "snippet"];
         Assert.All(examples, e =>
         {
             Assert.False(string.IsNullOrEmpty(e.GetProperty("name").GetString()));
-            Assert.Contains(e.GetProperty("kind").GetString(), new[] { "source", "command", "snippet" });
+            Assert.Contains(e.GetProperty("kind").GetString(), kinds);
             Assert.False(string.IsNullOrEmpty(e.GetProperty("language").GetString()));
             Assert.False(string.IsNullOrEmpty(e.GetProperty("description").GetString()));
         });
@@ -724,7 +724,7 @@ public partial class HelpTopicsTests
     /// <param name="lines">The lines of the guide.</param>
     /// <param name="heading">The heading line of the section.</param>
     /// <returns>The term (without its bold markers) and the tail of each item (what follows the term), in order.</returns>
-    private static IEnumerable<(string Term, string Tail)> GuideItems(string[] lines, string heading)
+    private static List<(string Term, string Tail)> GuideItems(string[] lines, string heading)
     {
         var start = Array.IndexOf(lines, heading);
         Assert.True(start >= 0, $"The guide has no heading '{heading}'.");

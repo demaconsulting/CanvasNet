@@ -83,7 +83,7 @@ public class PptxDocumentTests
     }
 
     /// <summary>Builds a minimal, valid package: content types, package-level rels, and a minimal navigable presentation part.</summary>
-    private static Stream BuildMinimalValidPackage() =>
+    private static MemoryStream BuildMinimalValidPackage() =>
         BuildPackage(
             ("[Content_Types].xml", DefaultContentTypesXml),
             ("_rels/.rels", DefaultPackageRelsXml),

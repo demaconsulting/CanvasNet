@@ -112,12 +112,9 @@ internal sealed class ViewerTestFolder : IDisposable
     public void Dispose()
     {
         // Remove the links themselves first: a recursive delete can be refused at a junction
-        foreach (var link in _links)
+        foreach (var link in _links.Where(l => Directory.Exists(l)))
         {
-            if (Directory.Exists(link))
-            {
-                Directory.Delete(link);
-            }
+            Directory.Delete(link);
         }
 
         if (Directory.Exists(Path))
@@ -171,7 +168,7 @@ internal static class ViewerFixtures
         // Neither an array nor a List can be handed out: both can be changed through a cast
         Assert.IsNotType<T[]>(list);
         Assert.False(list is List<T>);
-        var mutable = Assert.IsAssignableFrom<IList<T>>(list);
+        var mutable = Assert.IsType<IList<T>>(list, exactMatch: false);
         Assert.True(mutable.IsReadOnly);
         Assert.Throws<NotSupportedException>(() => mutable.Add(sample));
         Assert.Throws<NotSupportedException>(() => mutable[0] = sample);
@@ -192,7 +189,7 @@ internal static class ViewerFixtures
     {
         // A Dictionary can be changed through a cast; the read-only wrapper cannot
         Assert.False(table is Dictionary<TKey, TValue>);
-        var mutable = Assert.IsAssignableFrom<IDictionary<TKey, TValue>>(table);
+        var mutable = Assert.IsType<IDictionary<TKey, TValue>>(table, exactMatch: false);
         Assert.True(mutable.IsReadOnly);
         Assert.Throws<NotSupportedException>(() => mutable.Add(key, value));
         Assert.Throws<NotSupportedException>(() => mutable[key] = value);

@@ -87,7 +87,7 @@ internal sealed partial class ScadGeometryBuilder
     private readonly ScadGeometryContext _context;
 
     /// <summary>The effective triangle count of the nodes visited by <see cref="EffectiveTriangles"/>, by reference.</summary>
-    private readonly Dictionary<SceneNode, long> _effectiveTriangles = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<SceneNode, long> _effectiveTriangles = [with(ReferenceEqualityComparer.Instance)];
 
     /// <summary>The number of <c>hull</c> and <c>minkowski</c> instances whose children are being built (overlays are not created inside them).</summary>
     private int _convexDepth;

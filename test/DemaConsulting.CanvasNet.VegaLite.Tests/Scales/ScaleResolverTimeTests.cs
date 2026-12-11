@@ -15,6 +15,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Scales;
 /// </summary>
 public class ScaleResolverTimeTests
 {
+    /// <summary>The values of <c>nice</c> that switch the nice domain of a time scale off.</summary>
+    private static readonly string[] NiceOff = ["false", "0", "-3"];
     /// <summary>Three dates ten days apart in total, with a measure.</summary>
     private const string Dates = """[{"d":"2024-01-01","v":1},{"d":"2024-01-06","v":2},{"d":"2024-01-11","v":3}]""";
 
@@ -410,9 +412,8 @@ public class ScaleResolverTimeTests
         Assert.Equal((D(1, 1), D(4, 1)), (quarter.CreateModel(400).DomainStart, quarter.CreateModel(400).DomainEnd));
 
         // Assert: off
-        foreach (var off in new[] { "false", "0", "-3" })
+        foreach (var scale in NiceOff.Select(off => X(",\"scale\":{\"nice\":" + off + "}")))
         {
-            var scale = X(",\"scale\":{\"nice\":" + off + "}");
             Assert.Null(scale.NiceCount);
             Assert.Null(scale.NiceInterval);
         }

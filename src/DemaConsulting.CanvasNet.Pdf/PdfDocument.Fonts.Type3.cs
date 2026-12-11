@@ -42,7 +42,7 @@ public sealed partial class PdfDocument
         ///     glyph name - <see cref="PaintType3Glyph"/> treats this leniently (paints nothing,
         ///     still advances by the code's declared width), not as an error.
         /// </summary>
-        internal required IReadOnlyDictionary<int, string> Encoding { get; init; }
+        internal required Dictionary<int, string> Encoding { get; init; }
 
         /// <summary>
         ///     Gets the font's resolved, required <c>/CharProcs</c> dictionary, mapping a glyph

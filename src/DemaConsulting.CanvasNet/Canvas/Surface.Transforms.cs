@@ -255,22 +255,21 @@ public sealed partial class Surface
             return fitted;
         }
 
-        Surface? result = null;
-        try
+        using (fitted)
         {
-            result = new Surface(boxWidth, boxHeight);
-            result.Clear(fill);
-            result.CopyFrom(fitted, (boxWidth - width) / 2, (boxHeight - height) / 2);
-            return result;
-        }
-        catch
-        {
-            result?.Dispose();
-            throw;
-        }
-        finally
-        {
-            fitted.Dispose();
+            Surface? result = null;
+            try
+            {
+                result = new Surface(boxWidth, boxHeight);
+                result.Clear(fill);
+                result.CopyFrom(fitted, (boxWidth - width) / 2, (boxHeight - height) / 2);
+                return result;
+            }
+            catch
+            {
+                result?.Dispose();
+                throw;
+            }
         }
     }
 

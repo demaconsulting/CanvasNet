@@ -116,17 +116,25 @@ public class DataFileResolverLinkTests
     private static DataTempDirectory CreateLinks(out bool canLinkFiles)
     {
         var directory = new DataTempDirectory();
-        directory.Write("outside/target.csv", "outside");
-        directory.Write("root/real/x.csv", "real");
-        var outsideFile = directory.Write("outside/file.csv", "outside file");
-        if (!DataLinkSupport.TryCreateDirectoryLink(directory.Combine("root/escape"), directory.Combine("outside"), out var reason))
+        try
         {
-            directory.Dispose();
-            Assert.Skip("Directory links cannot be created in this environment: " + reason);
-        }
+            directory.Write("outside/target.csv", "outside");
+            directory.Write("root/real/x.csv", "real");
+            var outsideFile = directory.Write("outside/file.csv", "outside file");
+            if (!DataLinkSupport.TryCreateDirectoryLink(directory.Combine("root/escape"), directory.Combine("outside"), out var reason))
+            {
+                Assert.Skip("Directory links cannot be created in this environment: " + reason);
+            }
 
-        Assert.True(DataLinkSupport.TryCreateDirectoryLink(directory.Combine("root/alias"), directory.Combine("root/real"), out reason), reason);
-        canLinkFiles = DataLinkSupport.TryCreateFileLink(directory.Combine("root/file-link.csv"), outsideFile, out _);
-        return directory;
+            Assert.True(DataLinkSupport.TryCreateDirectoryLink(directory.Combine("root/alias"), directory.Combine("root/real"), out reason), reason);
+            canLinkFiles = DataLinkSupport.TryCreateFileLink(directory.Combine("root/file-link.csv"), outsideFile, out _);
+            return directory;
+        }
+        catch
+        {
+            // The caller owns the directory only when it is returned: any failure, including the skip, removes it here
+            directory.Dispose();
+            throw;
+        }
     }
 }

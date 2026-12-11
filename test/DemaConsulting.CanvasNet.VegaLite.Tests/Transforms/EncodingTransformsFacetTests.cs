@@ -13,6 +13,17 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Transforms;
 /// </summary>
 public class EncodingTransformsFacetTests
 {
+    /// <summary>The row indexes of the cells of a grid of two rows and five columns.</summary>
+    private static readonly int[] GridRowIndexes = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1];
+
+    /// <summary>The column indexes of the cells of a grid of two rows and five columns.</summary>
+    private static readonly int[] GridColumnIndexes = [0, 1, 2, 3, 4, 0, 1, 2, 3, 4];
+
+    /// <summary>The numbers of rows of the cells of the grid.</summary>
+    private static readonly int[] GridRowCounts = [0, 1, 0, 1, 1, 1, 1, 1, 0, 0];
+
+    /// <summary>The numbers of rows of the cells of the wrapped facet.</summary>
+    private static readonly int[] WrapRowCounts = [1, 2, 1, 1, 1];
     /// <summary>
     ///     The rows of most tests; the values of <c>c</c> are b, a, null, z, a, d (first appearance: b, a, null, z, d) and of <c>r</c> y, x, y, x, y, x.
     /// </summary>
@@ -366,11 +377,11 @@ public class EncodingTransformsFacetTests
         Assert.Equal([S("x"), S("y")], partition.Domains.Rows);
         Assert.Equal([default, S("a"), S("b"), S("d"), S("z")], partition.Domains.Columns);
         Assert.Equal(Enumerable.Range(0, 10), partition.Cells.Select(c => c.Cell.Index));
-        Assert.Equal(new[] { 0, 0, 0, 0, 0, 1, 1, 1, 1, 1 }, partition.Cells.Select(c => c.Cell.RowIndex));
-        Assert.Equal(new[] { 0, 1, 2, 3, 4, 0, 1, 2, 3, 4 }, partition.Cells.Select(c => c.Cell.ColumnIndex));
+        Assert.Equal(GridRowIndexes, partition.Cells.Select(c => c.Cell.RowIndex));
+        Assert.Equal(GridColumnIndexes, partition.Cells.Select(c => c.Cell.ColumnIndex));
 
         // Assert: the rows of each cell: (x, a) = v 2, (x, d) = 6, (x, z) = 4, (y, null) = 3, (y, a) = 5, (y, b) = 1; the others have none
-        Assert.Equal(new[] { 0, 1, 0, 1, 1, 1, 1, 1, 0, 0 }, partition.Cells.Select(c => c.Table.RowCount));
+        Assert.Equal(GridRowCounts, partition.Cells.Select(c => c.Table.RowCount));
         Assert.Equal([2.0], Numbers(partition.Cells[1].Table, "v"));
         Assert.Equal([6.0], Numbers(partition.Cells[3].Table, "v"));
         Assert.Equal([4.0], Numbers(partition.Cells[4].Table, "v"));
@@ -427,7 +438,7 @@ public class EncodingTransformsFacetTests
         Assert.Equal((1, 5), (partition.RowCount, partition.ColumnCount));
         Assert.All(partition.Cells, c => Assert.Equal((-1, -1), (c.Cell.RowIndex, c.Cell.ColumnIndex)));
         Assert.Equal(partition.Domains.Wrap, partition.Cells.Select(c => c.Cell.WrapValue));
-        Assert.Equal(new[] { 1, 2, 1, 1, 1 }, partition.Cells.Select(c => c.Table.RowCount));
+        Assert.Equal(WrapRowCounts, partition.Cells.Select(c => c.Table.RowCount));
         Assert.Equal([2.0, 5.0], Numbers(partition.Cells[1].Table, "v"));
     }
 

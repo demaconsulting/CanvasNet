@@ -28,7 +28,7 @@ internal static class ScadTestHelpers
         Assert.Equal(new ScadSourceLocation(file, line, column), ex.Location);
 
         // Verify the message mentions the expected description and is prefixed with the location
-        Assert.StartsWith(ex.Location.ToString() + ": ", ex.Message, StringComparison.Ordinal);
+        Assert.StartsWith(ex.Location + ": ", ex.Message, StringComparison.Ordinal);
         if (messageFragment is not null)
         {
             Assert.Contains(messageFragment, ex.Message, StringComparison.Ordinal);
@@ -82,7 +82,7 @@ internal static class ScadFixtureHelpers
     /// </summary>
     /// <param name="valid">Whether to list the valid (true) or the invalid (false) fixtures.</param>
     /// <returns>The full paths, ordered by name.</returns>
-    private static IReadOnlyList<string> Fixtures(bool valid) =>
+    private static List<string> Fixtures(bool valid) =>
         System.IO.Directory.GetFiles(Directory, "*.scad")
             .Where(p => Path.GetFileName(p).StartsWith(InvalidPrefix, StringComparison.Ordinal) != valid)
             .OrderBy(p => p, StringComparer.Ordinal)

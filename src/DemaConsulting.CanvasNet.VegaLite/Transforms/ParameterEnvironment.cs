@@ -88,9 +88,8 @@ internal static class ParameterEnvironment
 
         // Parameters that cannot be ordered (a cycle) were rejected when the specification was parsed
         var (order, _) = ParameterGraph.Sort(dependencies);
-        foreach (var position in order)
+        foreach (var parameter in order.Select(position => items[position]))
         {
-            var parameter = items[position];
             if (parameter["select"] is not null || parameter["name"]?.StringValue is not { } parameterName)
             {
                 continue;

@@ -99,8 +99,8 @@ internal sealed partial class ScadFileResolver
             },
             cancellation);
         _keyComparer = _engine.KeyComparer;
-        _files = new Dictionary<string, LoadedFile>(_keyComparer);
-        _libraries = new Dictionary<string, ScadSourceUnit>(_keyComparer);
+        _files = [with(_keyComparer)];
+        _libraries = [with(_keyComparer)];
     }
 
     /// <summary>

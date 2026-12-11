@@ -728,9 +728,8 @@ internal sealed partial class MarkBuilder
             var lines = new string[count];
             var total = 0L;
             var index = 0;
-            foreach (var text in texts)
+            foreach (var line in texts.Select(text => text ?? string.Empty))
             {
-                var line = text ?? string.Empty;
                 total += line.Length;
                 if (total > allowance)
                 {

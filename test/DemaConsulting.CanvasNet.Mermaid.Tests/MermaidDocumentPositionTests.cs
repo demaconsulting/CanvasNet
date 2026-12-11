@@ -81,9 +81,8 @@ public class MermaidDocumentPositionTests
         var box = send.Box!.Value;
         Assert.Equal(box.Center, pixel);
         Assert.Equal(new Rgba32(0xCC, 0xFF, 0xCC, 255), surface[(int)pixel.X, (int)(box.Y + (box.Height * 0.2))]);
-        foreach (var position in positions)
+        foreach (var bounds in positions.Select(position => position.Box!.Value))
         {
-            var bounds = position.Box!.Value;
             Assert.InRange(bounds.X, 0, surface.Width);
             Assert.InRange(bounds.Y, 0, surface.Height);
             Assert.InRange(bounds.X + bounds.Width, 0, surface.Width);

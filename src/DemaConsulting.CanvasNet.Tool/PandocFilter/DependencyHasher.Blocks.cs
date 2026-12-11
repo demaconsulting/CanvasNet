@@ -179,7 +179,8 @@ internal sealed partial class DependencyHasher
     {
         try
         {
-            var directive = ScadDocument.Parse(text).Directives.FirstOrDefault();
+            var directives = ScadDocument.Parse(text).Directives;
+            var directive = directives.Count > 0 ? directives[0] : null;
             if (directive == null)
             {
                 return null;

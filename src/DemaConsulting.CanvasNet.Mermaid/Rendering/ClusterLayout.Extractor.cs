@@ -16,10 +16,10 @@ internal sealed partial class ClusterLayout
     private const int MaxExtractorDepth = 10;
 
     /// <summary>The subgraph table (Mermaid's <c>clusterDb</c>).</summary>
-    private readonly Dictionary<string, ClusterInfo> _clusterDb = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ClusterInfo> _clusterDb = [with(StringComparer.Ordinal)];
 
     /// <summary>The descendants of each subgraph (Mermaid's <c>descendants</c>).</summary>
-    private readonly Dictionary<string, HashSet<string>> _descendants = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HashSet<string>> _descendants = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Moves the links to subgraphs onto their anchors and extracts the subgraphs without links to the outside
@@ -318,9 +318,8 @@ internal sealed partial class ClusterLayout
         }
 
         string? reserve = null;
-        foreach (var child in children)
+        foreach (var found in children.Select(child => FindNonClusterChild(child, graph, clusterId)))
         {
-            var found = FindNonClusterChild(child, graph, clusterId);
             var common = CountCommonEdges(graph, clusterId, found);
             if (found is not null)
             {

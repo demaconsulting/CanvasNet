@@ -206,15 +206,10 @@ internal static class PptxPlaceholderParser
     /// </exception>
     internal static IReadOnlyList<PptxPlaceholder> ParsePlaceholderShapes(XElement spTreeElement)
     {
-        var placeholders = new List<PptxPlaceholder>();
-
-        foreach (var sp in spTreeElement.Elements(PptxDocument.PresentationNamespace + "sp"))
-        {
-            if (TryParsePlaceholder(sp) is { } placeholder)
-            {
-                placeholders.Add(placeholder);
-            }
-        }
+        var placeholders = spTreeElement.Elements(PptxDocument.PresentationNamespace + "sp")
+            .Select(sp => TryParsePlaceholder(sp))
+            .OfType<PptxPlaceholder>()
+            .ToList();
 
         return placeholders;
     }

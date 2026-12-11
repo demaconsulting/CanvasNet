@@ -332,7 +332,7 @@ internal sealed partial class ClassParser
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>The cached last match of <c>direction\s+XX</c> on the current line, by direction.</summary>
-    private readonly Dictionary<string, int> _directionCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _directionCache = [with(StringComparer.Ordinal)];
 
     /// <summary>The position the cached line of the direction rules was computed from.</summary>
     private int _directionLineStart;

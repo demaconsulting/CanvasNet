@@ -52,7 +52,7 @@ public class MarkBuilderOverlayTests
         Assert.Equal(("green", "M0,200 L150,0 L300,100"), (group.Children[0].Stroke, PathText.Of((ScenePath)group.Children[0])));
         var points = ChartTestHelpers.Of<SceneSymbol>(group, "mark-point");
         Assert.Equal([(0.0, 200.0), (150.0, 0.0), (300.0, 100.0)], points.Select(p => (p.X, p.Y)));
-        Assert.All(points, p => Assert.Equal((Blue, (string?)null, 1.0, 30.0, "circle"), (p.Fill, p.Stroke, p.Opacity, p.Size, p.Shape)));
+        Assert.All(points, p => Assert.Equal((Blue, null, 1.0, 30.0, "circle"), (p.Fill, p.Stroke, p.Opacity, p.Size, p.Shape)));
 
         // Assert: the marks group, the path (1 + 3 + 1) and one item for every symbol were charged
         Assert.Equal(1 + 5 + 3, budget.Count);
@@ -99,7 +99,7 @@ public class MarkBuilderOverlayTests
         Assert.Equal("M0,200 L150,0 L300,100 L300,200 L150,200 L0,200 Z", PathText.Of(area));
         Assert.Equal((Blue, 0.7), (area.Fill, area.Opacity));
         Assert.Equal("M0,200 L150,0 L300,100", PathText.Of(line));
-        Assert.Equal((Blue, (string?)null, 2.0, 1.0), (line.Stroke, line.Fill, line.StrokeWidth, line.Opacity));
+        Assert.Equal((Blue, null, 2.0, 1.0), (line.Stroke, line.Fill, line.StrokeWidth, line.Opacity));
 
         // Assert: the overlay object replaces the properties of the line
         var red = (ScenePath)ChartTestHelpers.Marks(Chart("""{ "type": "area", "line": { "color": "red", "strokeWidth": 4 } }""", XY, Basic), 300, 200).Children[1];

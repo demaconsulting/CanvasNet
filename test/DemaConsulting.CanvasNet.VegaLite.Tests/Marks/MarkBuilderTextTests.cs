@@ -118,9 +118,9 @@ public class MarkBuilderTextTests
         Assert.All(texts, t =>
         {
             Assert.Equal(("center", "middle", 11.0, "sans-serif"), (t.Align, t.Baseline, t.FontSize, t.FontFamily));
-            Assert.Equal(("black", (string?)null, 1.0), (t.Fill, t.Stroke, t.Opacity));
+            Assert.Equal(("black", null, 1.0), (t.Fill, t.Stroke, t.Opacity));
             Assert.Equal((0.0, 0.0, 0.0, 0.0), (t.Dx, t.Dy, t.Angle, t.Limit));
-            Assert.Equal(((double?)null, "\u2026", (string?)null, (string?)null), (t.LineHeight, t.Ellipsis, t.FontWeight, t.FontStyle));
+            Assert.Equal((null, "\u2026", null, null), (t.LineHeight, t.Ellipsis, t.FontWeight, t.FontStyle));
         });
         Assert.Equal(2, marks.Children.Count);
 

@@ -301,7 +301,7 @@ internal sealed partial class ScadEvaluator
     /// <param name="scope">The scope the echo executes in.</param>
     /// <param name="location">The location of the echo.</param>
     /// <param name="output">The instance list that receives the anchor.</param>
-    private void EmitAnchor(IReadOnlyList<(string? Name, ScadValue Value)> values, ScadScope scope, ScadSourceLocation location, List<ScadInstance> output)
+    private void EmitAnchor(List<(string? Name, ScadValue Value)> values, ScadScope scope, ScadSourceLocation location, List<ScadInstance> output)
     {
         // Check the shape of the call first: tag, name and point, all positional
         if (values.Count != 3 || values[1].Name is not null || values[2].Name is not null)

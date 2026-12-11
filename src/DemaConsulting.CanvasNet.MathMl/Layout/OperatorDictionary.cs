@@ -131,6 +131,9 @@ internal static partial class OperatorDictionary
     /// <summary>The last character of the reserved range.</summary>
     private const int ReservedLast = 0x03FF;
 
+    /// <summary>The forms tried, in order, when the form of an operator is not explicit and its category is the default.</summary>
+    private static readonly OperatorForm[] FallbackForms = [OperatorForm.Infix, OperatorForm.Postfix, OperatorForm.Prefix];
+
     /// <summary>
     ///     Determines the category of an operator from its text and form (MathML Core B.1, the algorithm to determine the
     ///     category of an operator).
@@ -183,7 +186,7 @@ internal static partial class OperatorDictionary
         var category = Category(content, form);
         if (category == OperatorCategory.Default && !formIsExplicit)
         {
-            foreach (var fallback in (OperatorForm[])[OperatorForm.Infix, OperatorForm.Postfix, OperatorForm.Prefix])
+            foreach (var fallback in FallbackForms)
             {
                 category = Category(content, fallback);
                 if (category != OperatorCategory.Default)

@@ -219,12 +219,9 @@ internal sealed partial class MarkBuilder
                     helpers.Add(FieldPath.Escape(stack.EndName));
                 }
 
-                foreach (var group in plan.Aggregate?.GroupBy ?? [])
+                foreach (var canonical in (plan.Aggregate?.GroupBy ?? []).Select(group => FieldPath.Canonicalize(group)).OfType<string>())
                 {
-                    if (FieldPath.Canonicalize(group) is { } canonical)
-                    {
-                        helpers.Remove(canonical);
-                    }
+                    helpers.Remove(canonical);
                 }
             }
 

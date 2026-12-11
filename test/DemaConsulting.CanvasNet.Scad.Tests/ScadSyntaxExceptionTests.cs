@@ -15,7 +15,7 @@ public class ScadSyntaxExceptionTests
         var ex = new ScadSyntaxException("bad");
 
         // Assert: it can be caught as the BCL format exception
-        Assert.IsAssignableFrom<FormatException>(ex);
+        Assert.IsType<FormatException>(ex, exactMatch: false);
     }
 
     /// <summary>

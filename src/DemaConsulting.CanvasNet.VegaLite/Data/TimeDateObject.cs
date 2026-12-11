@@ -38,10 +38,11 @@ internal sealed class DateTimeObject
     private static readonly string[] Days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
     /// <summary>The keys of a <c>DateTime</c> object.</summary>
-    private static readonly HashSet<string> Keys = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> Keys =
+    [
+        with(StringComparer.Ordinal),
         "year", "quarter", "month", "date", "day", "hours", "minutes", "seconds", "milliseconds", "utc",
-    };
+    ];
 
     /// <summary>The year, or the reference year 2012 when the object has none.</summary>
     private readonly double _year;

@@ -203,9 +203,8 @@ public class ScadGeometryBuilderMinkowskiTests
         ];
 
         // Act / Assert
-        foreach (var source in sources)
+        foreach (var result in sources.Select(source => Build(source)))
         {
-            var result = Build(source);
             var report = Assert.Single(result.Unsupported);
             Assert.Equal("scad-minkowski-nonconvex", report.Feature);
             Assert.Equal(new ScadSourceLocation(null, 2, 3), report.Location);
@@ -265,9 +264,8 @@ public class ScadGeometryBuilderMinkowskiTests
         ];
 
         // Act / Assert
-        foreach (var source in sources)
+        foreach (var result in sources.Select(source => Build(source)))
         {
-            var result = Build(source);
             var report = Assert.Single(result.Unsupported);
             Assert.Equal("scad-minkowski-too-complex", report.Feature);
             Assert.Empty(result.Meshes);

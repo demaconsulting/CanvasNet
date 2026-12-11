@@ -387,8 +387,10 @@ public class TrueTypeFontRealFontIntegrationTests
         damaged[FindTableOffset(damaged, "MATH") + 1] = 2;
 
         // Act
-        var original = TrueTypeFont.Load(new MemoryStream(bytes));
-        var font = TrueTypeFont.Load(new MemoryStream(damaged));
+        using var originalStream = new MemoryStream(bytes);
+        using var damagedStream = new MemoryStream(damaged);
+        var original = TrueTypeFont.Load(originalStream);
+        var font = TrueTypeFont.Load(damagedStream);
 
         // Assert: the font is used for text exactly as before, and only the MATH table is rejected
         var plus = original.GetGlyphIndex('+');

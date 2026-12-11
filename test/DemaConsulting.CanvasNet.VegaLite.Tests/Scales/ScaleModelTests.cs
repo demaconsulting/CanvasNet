@@ -9,6 +9,14 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Scales;
 /// </summary>
 public class ScaleModelTests
 {
+    /// <summary>The categories <c>a</c>, <c>b</c> and <c>c</c> that the ordinal tests map.</summary>
+    private static readonly string[] Abc = ["a", "b", "c"];
+
+    /// <summary>The categories <c>a</c> to <c>e</c> that the cycling ordinal test maps.</summary>
+    private static readonly string[] Abcde = ["a", "b", "c", "d", "e"];
+
+    /// <summary>The categories <c>a</c> to <c>c</c> and one that the scale does not know.</summary>
+    private static readonly string[] AbcAndUnknown = ["a", "b", "c", "zzz"];
     /// <summary>The tolerance for positions computed with fractions.</summary>
     private const int Precision = 9;
 
@@ -196,7 +204,7 @@ public class ScaleModelTests
         var bands = ScaleModel.CreateBand(Categories("a", "b", "c"), 0, 300);
         Assert.Equal(100, bands.Step);
         Assert.Equal(100, bands.Bandwidth);
-        Assert.Equal([0.0, 100.0, 200.0], new[] { "a", "b", "c" }.Select(c => bands.Map(DataValue.FromString(c))!.Value).ToArray());
+        Assert.Equal([0.0, 100.0, 200.0], Abc.Select(c => bands.Map(DataValue.FromString(c))!.Value).ToArray());
         Assert.Equal(50, bands.MapCenter(DataValue.FromString("a")));
         Assert.Null(bands.Map(DataValue.FromString("zzz")));
         Assert.Equal(2, bands.IndexOf(DataValue.FromString("c")));
@@ -222,7 +230,7 @@ public class ScaleModelTests
         var roundedBands = ScaleModel.CreateBand(Categories("a", "b", "c"), 0, 100, round: true);
         Assert.Equal(33, roundedBands.Step);
         Assert.Equal(33, roundedBands.Bandwidth);
-        Assert.Equal([1.0, 34.0, 67.0], new[] { "a", "b", "c" }.Select(c => roundedBands.Map(DataValue.FromString(c))!.Value).ToArray());
+        Assert.Equal([1.0, 34.0, 67.0], Abc.Select(c => roundedBands.Map(DataValue.FromString(c))!.Value).ToArray());
 
         // Assert: alignment moves the leftover pixel: 0 keeps the bands at the start, 1 at the end
         Assert.Equal(0, ScaleModel.CreateBand(Categories("a", "b", "c"), 0, 100, align: 0, round: true).Map(DataValue.FromString("a")));
@@ -240,7 +248,7 @@ public class ScaleModelTests
 
         // Assert: points without padding reach both ends, and a single point is centered
         var tight = ScaleModel.CreatePoint(Categories("a", "b", "c"), 0, 100);
-        Assert.Equal([0.0, 50.0, 100.0], new[] { "a", "b", "c" }.Select(c => tight.Map(DataValue.FromString(c))!.Value).ToArray());
+        Assert.Equal([0.0, 50.0, 100.0], Abc.Select(c => tight.Map(DataValue.FromString(c))!.Value).ToArray());
         Assert.Equal(50, ScaleModel.CreatePoint(Categories("only"), 0, 100, 0.5).Map(DataValue.FromString("only")));
 
         // Assert: duplicate categories are ignored and numbers are distinct from strings
@@ -263,7 +271,7 @@ public class ScaleModelTests
         var scale = ScaleModel.CreateOrdinal(Categories("a", "b", "c", "d", "e"), ["red", "blue"]);
 
         // Act / Assert
-        Assert.Equal(["red", "blue", "red", "blue", "red"], new[] { "a", "b", "c", "d", "e" }.Select(c => scale.MapOrdinal(DataValue.FromString(c))).ToArray());
+        Assert.Equal(["red", "blue", "red", "blue", "red"], Abcde.Select(c => scale.MapOrdinal(DataValue.FromString(c))).ToArray());
         Assert.Null(scale.MapOrdinal(DataValue.FromString("zzz")));
         Assert.Null(ScaleModel.CreateOrdinal(Categories("a"), []).MapOrdinal(DataValue.FromString("a")));
         Assert.Equal(ScaleKind.Ordinal, scale.Kind);
@@ -576,11 +584,11 @@ public class ScaleModelTests
 
         // Assert: an ordinal scale with numbers cycles through them; with a count it gives the index of the value
         var ordinal = ScaleModel.CreateOrdinal(Categories("a", "b", "c"), ScaleRange.OfNumbers([4, 361]));
-        Assert.Equal([4.0, 361, 4], new[] { "a", "b", "c" }.Select(c => ordinal.Map(DataValue.FromString(c))!.Value).ToArray());
+        Assert.Equal([4.0, 361, 4], Abc.Select(c => ordinal.Map(DataValue.FromString(c))!.Value).ToArray());
         Assert.Null(ordinal.Map(DataValue.FromString("zzz")));
         Assert.Null(ordinal.MapText(DataValue.FromString("a")));
         var indexed = ScaleModel.CreateOrdinal(Categories("a", "b", "c"), ScaleRange.OfCount(2));
-        Assert.Equal([0, 1, 0, -1], new[] { "a", "b", "c", "zzz" }.Select(c => indexed.MapIndex(DataValue.FromString(c))).ToArray());
+        Assert.Equal([0, 1, 0, -1], AbcAndUnknown.Select(c => indexed.MapIndex(DataValue.FromString(c))).ToArray());
         Assert.Throws<ArgumentNullException>(() => ScaleModel.CreateOrdinal(null!, ScaleRange.OfCount(1)));
     }
 

@@ -296,10 +296,9 @@ internal static partial class ShapeLibrary
     {
         ArgumentNullException.ThrowIfNull(styles);
         var map = new List<KeyValuePair<string, string>>();
-        foreach (var style in styles)
+        foreach (var parts in styles.Select(style => style.Split(':')))
         {
             // style.split(':') keeps the first two parts only
-            var parts = style.Split(':');
             var key = parts[0].Trim();
             var value = parts.Length > 1 ? parts[1].Trim() : string.Empty;
             var index = map.FindIndex(entry => entry.Key == key);

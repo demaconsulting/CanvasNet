@@ -854,7 +854,7 @@ internal sealed partial class NumberFormat
         var groups = new List<string>();
         var g = 3;
         var length = 0;
-        while (i > 0 && g > 0)
+        while (i > 0)
         {
             if (length + g + 1 > width)
             {

@@ -114,8 +114,8 @@ public class EncodingPlanTests
         var (plan, _) = Create("""{"x":{"field":"x","type":"ordinal","bin":true},"color":{"field":"x","type":"quantitative","bin":{"maxbins":10}}}""", "\"point\"");
 
         // Assert: one bin for both channels, with the range field; "color" reads the start and the end of the bin
-        Assert.Single(plan.Bins);
-        Assert.Equal("bin_maxbins_10_x_range", plan.Bins[0].RangeName);
+        var bin = Assert.Single(plan.Bins);
+        Assert.Equal("bin_maxbins_10_x_range", bin.RangeName);
         var x = plan.Channel("x")!;
         Assert.Equal("bin_maxbins_10_x_range", x.ValueField);
         Assert.Null(x.Field2Path);

@@ -8,8 +8,14 @@ namespace DemaConsulting.CanvasNet.Tool.Tests.Commands;
 ///     Unit tests for the DiscoveryCommands class (the formats and info commands).
 /// </summary>
 [Collection("Sequential")]
-public class DiscoveryCommandsTests
+public partial class DiscoveryCommandsTests
 {
+    /// <summary>
+    ///     Matches a run of white space, which a wrapped paragraph collapses to one space.
+    /// </summary>
+    /// <returns>The regular expression.</returns>
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhiteSpaceRun();
     /// <summary>
     ///     The exact JSON document of the formats command for the versions 1.2.3 and 4.5.6.
     /// </summary>
@@ -150,7 +156,7 @@ public class DiscoveryCommandsTests
         var (exitCode, stdOut, _) = ToolHost.Invoke(subject, "--help");
 
         // Assert: one "See also" paragraph that names the topics command and every topic (whitespace may wrap)
-        var text = Regex.Replace(stdOut, @"\s+", " ");
+        var text = WhiteSpaceRun().Replace(stdOut, " ");
         Assert.Equal(0, exitCode);
         Assert.Contains("See also: 'canvasnet help <topic>'", text);
         Assert.Contains("'canvasnet help topics' to list every card", text);
@@ -196,7 +202,8 @@ public class DiscoveryCommandsTests
             Assert.StartsWith(".", e);
             Assert.Equal(e.ToLowerInvariant(), e);
         });
-        Assert.All(DiscoveryCommands.InputFormats, f => Assert.Contains(f.Kind, new[] { "raster", "vector", "document", "model", "chart", "diagram", "equation" }));
+        string[] kinds = ["raster", "vector", "document", "model", "chart", "diagram", "equation"];
+        Assert.All(DiscoveryCommands.InputFormats, f => Assert.Contains(f.Kind, kinds));
     }
 
     /// <summary>

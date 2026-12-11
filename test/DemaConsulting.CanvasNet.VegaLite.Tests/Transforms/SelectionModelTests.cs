@@ -155,8 +155,8 @@ public class SelectionModelTests
 
         // Assert: the wrong key is reported once and the default encodings x and y are projected; the value of a is not found for them (the tuple has no value for x and y)
         Assert.Equal(["a/x/R", "b/y/R"], Projection(wrongKey));
-        Assert.Single(wrongKey.Warnings);
-        Assert.Contains("'a'", wrongKey.Warnings[0].Message, StringComparison.Ordinal);
+        var keyWarning = Assert.Single(wrongKey.Warnings);
+        Assert.Contains("'a'", keyWarning.Message, StringComparison.Ordinal);
         Assert.Equal("[1,2],null", Values(wrongKey));
     }
 
@@ -262,8 +262,8 @@ public class SelectionModelTests
         Assert.Equal([0, 1], all.Components.Select(c => c.UnitIndex));
         Assert.Equal(["left", "right"], all.Components.Select(c => c.UnitName));
         Assert.Equal("left", all.Stores["s_store"].Entries[0].Unit);
-        Assert.Single(right.Components);
-        Assert.Equal((1, "right"), (right.Components[0].UnitIndex, right.Components[0].UnitName));
+        var rightComponent = Assert.Single(right.Components);
+        Assert.Equal((1, "right"), (rightComponent.UnitIndex, rightComponent.UnitName));
         Assert.Equal("right", right.Stores["s_store"].Entries[0].Unit);
     }
 
@@ -305,8 +305,8 @@ public class SelectionModelTests
         Assert.All(both.Components, c => Assert.True(c.IsDropped));
         Assert.Empty(both.Stores["s_store"].Entries);
         Assert.Equal(0, both.Values["s"].ObjectValue!.Count);
-        Assert.Single(one.Components);
-        Assert.False(one.Components[0].IsDropped);
+        var onlyComponent = Assert.Single(one.Components);
+        Assert.False(onlyComponent.IsDropped);
         Assert.Single(one.Stores["s_store"].Entries);
     }
 
@@ -329,9 +329,9 @@ public class SelectionModelTests
         var model = Model(json);
 
         // Assert
-        Assert.Single(model.Components);
-        Assert.Equal(1, model.Components[0].UnitIndex);
-        Assert.Equal("concat_1", model.Components[0].UnitName);
+        var modelComponent = Assert.Single(model.Components);
+        Assert.Equal(1, modelComponent.UnitIndex);
+        Assert.Equal("concat_1", modelComponent.UnitName);
     }
 
     /// <summary>

@@ -103,15 +103,25 @@ internal static class ExpressionReferenceFolder
         var ancestors = new HashSet<SpecNode>(ReferenceEqualityComparer.Instance);
         foreach (var start in replaced.Keys.Select(reference => reference.Parent))
         {
-            var up = start;
-            while (up is not null && ancestors.Add(up))
-            {
-                up = up.Parent;
-            }
+            AddWithAncestors(ancestors, start);
         }
 
         var root = Rebuild(tree.Root, replaced, ancestors);
         return new FoldResult(new SpecTree(root, tree.SourceName, tree.Warnings, tree.Expressions), warnings);
+    }
+
+    /// <summary>
+    ///     Adds a node and its ancestors to a set, stopping at the first one that is in the set already (its own ancestors are in the set too).
+    /// </summary>
+    /// <param name="ancestors">The set.</param>
+    /// <param name="start">The node to start from, or null when there is none.</param>
+    private static void AddWithAncestors(HashSet<SpecNode> ancestors, SpecNode? start)
+    {
+        var up = start;
+        while (up is not null && ancestors.Add(up))
+        {
+            up = up.Parent;
+        }
     }
 
     /// <summary>

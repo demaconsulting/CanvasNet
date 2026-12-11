@@ -9,6 +9,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Marks;
 /// </summary>
 public class MarkBuilderChannelTests
 {
+    /// <summary>The symbol marks that a mark definition can name.</summary>
+    private static readonly string[] SymbolMarks = ["point", "circle", "square"];
     /// <summary>Four rows with the quantitative fields <c>q</c> (10, 20, 30, 40) and <c>v</c> (20, 60, 100, 100) and the category <c>g</c>.</summary>
     private const string Rows = "[ { \"q\": 10, \"v\": 20, \"g\": \"a\" }, { \"q\": 20, \"v\": 60, \"g\": \"b\" }, { \"q\": 30, \"v\": 100, \"g\": \"c\" }, { \"q\": 40, \"v\": 100, \"g\": \"a\" } ]";
 
@@ -34,7 +36,7 @@ public class MarkBuilderChannelTests
     /// <returns>The symbols.</returns>
     private static List<SceneSymbol> Symbols(string mark, string channels, string values = Rows)
     {
-        var type = new[] { "point", "circle", "square" }.First(t => mark.Contains(t, StringComparison.Ordinal));
+        var type = SymbolMarks.First(t => mark.Contains(t, StringComparison.Ordinal));
         return ChartTestHelpers.Of<SceneSymbol>(ChartTestHelpers.Marks(Spec(mark, channels, values), 100, 100), "mark-" + type);
     }
 

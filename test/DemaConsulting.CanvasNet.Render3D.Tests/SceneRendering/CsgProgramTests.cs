@@ -233,7 +233,8 @@ public class CsgProgramTests
         // Assert: one mapping entry per enumerated instance and leaves assigned per path
         Assert.Equal(7, instances.Count);
         Assert.Equal(instances.Count, result.LeafOfInstance.Length);
-        Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 6 }, result.LeafOfInstance);
+        int[] expected = [0, 1, 2, 3, 4, 5, 6];
+        Assert.Equal(expected, result.LeafOfInstance);
         Assert.Equal(7, result.LeafCount);
         Assert.Equal("L0 L1 L2 ANDNOT OR L3 ANDNOT L4 L5 ANDNOT L6 AND ANDNOT", result.Program!.Disassemble());
         var innerMesh = sharedDifference.Children[0];
@@ -261,7 +262,8 @@ public class CsgProgramTests
 
         // Assert: the leaf of each enumerated instance equals the expected leaf of its node on that path
         Assert.Equal(new[] { nodes[0], nodes[1], nodes[2], nodes[3], nodes[4], nodes[5], nodes[0] }, instanceNodes);
-        Assert.Equal(new[] { 0, 1, 1, 2, 3, 4, 5 }, result.LeafOfInstance);
+        int[] expected = [0, 1, 1, 2, 3, 4, 5];
+        Assert.Equal(expected, result.LeafOfInstance);
     }
 
     /// <summary>

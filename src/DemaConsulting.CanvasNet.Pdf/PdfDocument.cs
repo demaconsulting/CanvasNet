@@ -202,7 +202,7 @@ public sealed partial class PdfDocument : IDisposable
     ///     Every page's pre-resolved, rotation-adjusted <see cref="PdfPageInfo"/>, in document
     ///     order, computed once during construction by <see cref="BuildPageList(PdfObject)"/>.
     /// </summary>
-    private readonly IReadOnlyList<PdfPageInfo> _pages;
+    private readonly List<PdfPageInfo> _pages;
 
     /// <summary>
     ///     Set once <see cref="Dispose"/> has been called; every other public member checks this

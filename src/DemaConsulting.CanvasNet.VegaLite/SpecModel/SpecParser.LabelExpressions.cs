@@ -31,12 +31,10 @@ internal sealed partial class SpecParser
             return;
         }
 
-        foreach (var property in config.Properties)
+        foreach (var property in config.Properties.Where(property =>
+            property.IsObject && property.Name is { } name && (name.StartsWith("axis", StringComparison.Ordinal) || name is "header" or "headerRow" or "headerColumn" or "headerFacet")))
         {
-            if (property.IsObject && property.Name is { } name && (name.StartsWith("axis", StringComparison.Ordinal) || name is "header" or "headerRow" or "headerColumn" or "headerFacet"))
-            {
-                CompileLabelExpression(property);
-            }
+            CompileLabelExpression(property);
         }
     }
 }

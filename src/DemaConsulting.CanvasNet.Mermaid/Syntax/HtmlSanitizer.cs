@@ -499,12 +499,9 @@ internal static class HtmlSanitizer
     private static bool IsAllowedUri(string value, string element)
     {
         var compact = new StringBuilder(value.Length);
-        foreach (var c in value)
+        foreach (var c in value.Where(c => c > '\u0020' && c != '\u00a0' && c != '\u1680' && c != '\u180e' && c != '\u205f' && c != '\u3000' && (c < '\u2000' || c > '\u2029')))
         {
-            if (c > '\u0020' && c != '\u00a0' && c != '\u1680' && c != '\u180e' && c != '\u205f' && c != '\u3000' && (c < '\u2000' || c > '\u2029'))
-            {
-                compact.Append(c);
-            }
+            compact.Append(c);
         }
 
         var text = compact.ToString();

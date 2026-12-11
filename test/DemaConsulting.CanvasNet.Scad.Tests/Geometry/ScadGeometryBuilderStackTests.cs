@@ -156,7 +156,7 @@ public class ScadGeometryBuilderStackTests
         Assert.Equal(inline, forced);
         Assert.IsType<ScadUnsupportedFeatureException>(error);
         Assert.Equal(2, startedBeforeHeld);
-        Assert.IsAssignableFrom<OperationCanceledException>(waitError);
+        Assert.IsType<OperationCanceledException>(waitError, exactMatch: false);
         Assert.Equal(startedBeforeHeld + 1, slots.Started);
         Assert.Equal(slots.Capacity, slots.FreeSlots);
     }

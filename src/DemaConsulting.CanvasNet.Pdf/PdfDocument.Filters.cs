@@ -37,7 +37,7 @@ public sealed partial class PdfDocument
         }
         else if (resolvedFilter.Kind == PdfKind.Array)
         {
-            names = new List<string>(resolvedFilter.Items.Count);
+            names = [with(resolvedFilter.Items.Count)];
             foreach (var item in resolvedFilter.Items)
             {
                 var resolvedItem = Resolve(item);

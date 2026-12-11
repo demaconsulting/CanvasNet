@@ -173,7 +173,9 @@ internal static class Lodash
             return 1;
         }
 
-        if ((value is { } p && other is { } q && p < q) || (!othIsDefined && valIsReflexive) || !othIsReflexive)
+        // valIsReflexive always holds past the previous test (which returned 1 when it did not), so only "other is
+        // undefined" is left of lodash's (othIsDefined === false && valIsReflexive)
+        if ((value is { } p && other is { } q && p < q) || !othIsDefined || !othIsReflexive)
         {
             return -1;
         }

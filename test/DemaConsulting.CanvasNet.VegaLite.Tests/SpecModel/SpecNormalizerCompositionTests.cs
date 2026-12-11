@@ -366,8 +366,8 @@ public class SpecNormalizerCompositionTests
         // Assert
         var cell = Assert.Single(concat.Root.Children);
         Assert.Equal(ViewKind.Facet, cell.Kind);
-        Assert.Single(cell.Children);
-        Assert.True(cell.Children[0].IsFacetBody);
+        var facetBody = Assert.Single(cell.Children);
+        Assert.True(facetBody.IsFacetBody);
         Assert.Equal(ViewKind.Unit, facet.Root.Children[0].Kind);
         Assert.Equal(["column"], facet.Units[0].Unit!["encoding"]!.Properties.Select(p => p.Name));
     }
