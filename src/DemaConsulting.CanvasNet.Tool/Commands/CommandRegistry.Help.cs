@@ -172,7 +172,16 @@ internal sealed partial class CommandRegistry
 
         if (run.Output.Length > 0)
         {
-            context.WriteLine(run.Output);
+            // A JSON answer (--json or --format json) is data and is written under --silent; text and markdown are not
+            var asJson = context.Json || IsJsonRequested(SplitInlineValues(arguments.ToList()));
+            if (asJson)
+            {
+                context.WriteJson(run.Output);
+            }
+            else
+            {
+                context.WriteLine(run.Output);
+            }
         }
     }
 

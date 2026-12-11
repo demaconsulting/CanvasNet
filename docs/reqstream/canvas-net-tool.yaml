@@ -99,7 +99,7 @@ sections:
           - CanvasNetTool_ValidateFlag_Provided_RunsValidation
 
       - id: CanvasNetTool-System-Silent
-        title: The tool shall suppress console output when the silent flag is provided.
+        title: The tool shall suppress human-readable console output when the silent flag is provided.
         tags: [system]
         justification: |
           Enables automated scripts and CI/CD pipelines to run the tool without cluttering output
@@ -108,6 +108,23 @@ sections:
           - CanvasNetTool-Context-Silent
         tests:
           - CanvasNetTool_SilentFlag_Provided_SuppressesOutput
+          - CanvasNetTool_SilentWithoutJson_WritesNothing
+
+      - id: CanvasNetTool-System-SilentJson
+        title: The tool shall still write JSON documents to standard output when both the silent and JSON flags are
+          provided.
+        tags: [system]
+        justification: |
+          A JSON document is data, not chatter, so a script that asks for both silence and JSON still
+          receives the result or failure document on standard output; the silent flag silences only
+          human-readable output.
+        children:
+          - CanvasNetTool-Context-SilentJson
+          - CanvasNetTool-Program-JsonErrorsSilent
+        tests:
+          - CanvasNetTool_Json_SilentFlag_StillWritesErrorDocument
+          - CanvasNetTool_Json_SilentFlag_StillWritesResultDocument
+          - CanvasNetTool_Json_SilentFlag_HelpIsWrittenOnlyAsJson
 
       - id: CanvasNetTool-System-Log
         title: The tool shall write output to a log file when the log flag is provided.
@@ -342,8 +359,7 @@ sections:
         title: >-
           The tool shall write the result of a command as one deterministic JSON document, starting
           with the schema version and a success flag, to standard output when the `--json` option is
-          given, and shall write an expected failure in the same envelope with a stable error code
-          (unless `--silent` is given).
+          given, and shall write an expected failure in the same envelope with a stable error code.
         tags: [system]
         justification: |
           AI agents and scripts need a stable, versioned, machine-readable contract: parsing text
@@ -353,6 +369,8 @@ sections:
         children:
           - CanvasNetTool-Context-Json
           - CanvasNetTool-Program-JsonErrors
+          - CanvasNetTool-Program-JsonErrorsBeforeContext
+          - CanvasNetTool-Program-JsonErrorsUnexpected
           - CanvasNetTool-ResultWriter-SchemaVersion
           - CanvasNetTool-ResultWriter-SuccessEnvelope
           - CanvasNetTool-ResultWriter-ErrorEnvelope
@@ -363,7 +381,6 @@ sections:
           - CanvasNetTool_Formats_JsonRequested_WritesJsonDocument
           - CanvasNetTool_Json_ExpectedFailure_WritesErrorDocumentAndStderrMessage
           - CanvasNetTool_Json_BadGlobalOption_WritesErrorDocument
-          - CanvasNetTool_Json_SilentFlag_SuppressesErrorDocument
           - CanvasNetTool_Compare_ThresholdNotMetWithJson_WritesFailureDocumentWithMetrics
           - CanvasNetTool_Inspect_Colors_ReportsDominantColorsAndLumaAsJson
           - CanvasNetTool_Photo_Deskew_StraightensTiltedLinesAndReportsAngleInJson

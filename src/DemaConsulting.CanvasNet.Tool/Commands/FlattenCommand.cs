@@ -80,7 +80,7 @@ internal sealed class FlattenCommand : ICommand
 
         if (context.Json)
         {
-            context.WriteLine(ResultWriter.Success(Name, writer => WriteJsonFields(writer, result, scale, output, selfContained)));
+            context.WriteJson(ResultWriter.Success(Name, writer => WriteJsonFields(writer, result, scale, output, selfContained)));
             return;
         }
 

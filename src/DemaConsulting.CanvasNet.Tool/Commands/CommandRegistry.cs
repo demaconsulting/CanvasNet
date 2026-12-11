@@ -30,7 +30,7 @@ internal sealed partial class CommandRegistry
     [
         new("--version", ["-v"], false, "Display version information"),
         new("--help", ["-?", "-h"], false, "Display this help message"),
-        new("--silent", [], false, "Suppress console output"),
+        new("--silent", [], false, "Suppress human-readable console output (--json output is still written)"),
         new("--validate", [], false, "Run self-validation"),
         new("--json", [], false, "Write the result as one JSON document to standard output"),
         new("--results", ["--result"], true, "Write validation results to file (.trx or .xml)", "file"),

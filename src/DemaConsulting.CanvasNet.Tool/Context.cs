@@ -398,6 +398,25 @@ internal sealed class Context : IDisposable
     }
 
     /// <summary>
+    ///     Writes a JSON document (a command result or a failure document) to the console and log file (if logging is
+    ///     enabled).
+    /// </summary>
+    /// <param name="json">The JSON document to write.</param>
+    /// <remarks>
+    ///     A JSON document is data, not chatter: it is written to stdout even when <see cref="Silent"/> is
+    ///     <c>true</c>, because <c>--silent</c> only silences human-readable output. The document is also written to
+    ///     the log file when one is open, exactly as <see cref="WriteLine"/> does.
+    /// </remarks>
+    public void WriteJson(string json)
+    {
+        // Always write the document: --silent silences only human-readable output
+        Console.WriteLine(json);
+
+        // Write to log file if logging is enabled
+        _logWriter?.WriteLine(json);
+    }
+
+    /// <summary>
     ///     Writes a non-fatal warning to the error console and log file (if logging is enabled).
     /// </summary>
     /// <param name="message">The warning message to write.</param>

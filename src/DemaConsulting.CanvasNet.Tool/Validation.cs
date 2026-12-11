@@ -971,9 +971,9 @@ internal static class Validation
             var sideBySide = PathHelpers.SafePathCombine(directory, "side-by-side.png");
             var logFile = PathHelpers.SafePathCombine(directory, "failure.log");
             // The tool is run through its entry point (as the installed tool is), which reports an expected failure as exit code 1
-            var exitCode = Program.Main(
+            var exitCode = WithoutStandardOutput(() => Program.Main(
                 ["--silent", "--log", logFile, "compare", first, second,
-                 "--diff", diff, "--side-by-side", sideBySide, "--threshold", "ssim=1", "--json"]);
+                 "--diff", diff, "--side-by-side", sideBySide, "--threshold", "ssim=1", "--json"]));
             if (exitCode != 1)
             {
                 return $"The unmet threshold exited with code {exitCode} instead of 1";
@@ -1559,11 +1559,40 @@ internal static class Validation
     /// </summary>
     /// <param name="args">The command-line arguments.</param>
     /// <returns>The exit code the tool would return.</returns>
+    /// <remarks>
+    ///     The tests read what the run wrote to its <c>--log</c> file. A <c>--json</c> document is written to standard
+    ///     output even with <c>--silent</c>, so standard output is discarded for the run to keep the self-validation
+    ///     report free of it.
+    /// </remarks>
     private static int RunProgram(params string[] args)
     {
-        using var testContext = Context.Create(args);
-        Program.Run(testContext);
-        return testContext.ExitCode;
+        return WithoutStandardOutput(() =>
+        {
+            using var testContext = Context.Create(args);
+            Program.Run(testContext);
+            return testContext.ExitCode;
+        });
+    }
+
+    /// <summary>
+    ///     Runs an action with standard output discarded, so that a <c>--json</c> document of a self-validation run
+    ///     does not reach the console.
+    /// </summary>
+    /// <typeparam name="T">The type the action returns.</typeparam>
+    /// <param name="run">The action to run.</param>
+    /// <returns>What the action returns.</returns>
+    private static T WithoutStandardOutput<T>(Func<T> run)
+    {
+        var previousOut = Console.Out;
+        Console.SetOut(TextWriter.Null);
+        try
+        {
+            return run();
+        }
+        finally
+        {
+            Console.SetOut(previousOut);
+        }
     }
 
     /// <summary>

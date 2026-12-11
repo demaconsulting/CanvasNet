@@ -29,9 +29,10 @@ examples:
   that cannot be opened fails before the command line is fully read; it prints
   'Error: <message>' with no code and no JSON document, and the exit code is
   still 1.
-- With --json (and without --silent) the failure is also written to standard
-  output as a JSON failure document with error.code, error.message, and
-  error.hint; see [[json]].
+- With --json the failure is also written to standard output as a JSON failure
+  document with error.code, error.message, and error.hint, also with --silent
+  (a JSON document is data; --silent silences only human-readable output); see
+  [[json]].
 - 'Unexpected error: <message>' is a defect of the tool, not a mistake of the
   user: no JSON document is written and the exit code is the runtime's own
   non-zero code. Please report it.

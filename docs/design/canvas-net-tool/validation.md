@@ -59,32 +59,31 @@ version, the success flag, the command name, and that `png` is listed as an inpu
 exercises command dispatch, `ArgumentReader`, and `ResultWriter` together in the deployment environment.
 
 **RunRenderPngTest**, **RunConvertFormatsTest**, **RunInfoTest**, **RunRenderSvgTest**, **RunPdfMinimalTest**,
-**RunRenderScadTest**, **RunCropResizeTest**, and **RunRotateFlipPadTest**:
-the imaging self-tests. Each runs through `RunSelfTest`, which creates a `TemporaryDirectory`, calls the test body
-with the directory (the body returns `null` for a pass or a description of the failure), records the outcome, and
-records an exception as a failure. The bodies generate their own inputs - a small opaque gradient PNG written with
-`PngCodec`, a small SVG text file, a hand-written one-page PDF (72x48 points with a red rectangle over its left
-half, built with a correct cross-reference table by `CreateMinimalPdf`), and a three-line OpenSCAD model (a variable,
-a module that makes a block, and a call) - and run the `render`, `convert`, and
-`info` commands in-process through
-`RunCommand` (`--silent --log {path} {command ...}`, returning the log text and throwing when the exit code is not
-0). `CanvasNetTool_RenderPng` renders the PNG to a PNG and requires every pixel unchanged and a PNG output in the
-JSON result; `CanvasNetTool_ConvertFormats` converts it to BMP, TIFF, JPEG, and PNG through the `convert` alias
-and requires the right size from each codec and every pixel of the lossless outputs; `CanvasNetTool_Info`
-requires the format and size in the JSON document; `CanvasNetTool_RenderSvg` renders an 8x8 SVG with a red square
-at width 16 and requires a 16x16 image with the red square and white (flattened) background;
-`CanvasNetTool_PdfMinimal` describes the PDF with `info` (one page of 96x64 pixels), renders it at the default
-resolution (a 96x64 image with the red half and a white rest) and at `--dpi 192` (192x128);
-`CanvasNetTool_RenderScad` describes the model with `info` (one module, no function), renders the front view at
-40x40 (the block fills the middle and the top of the picture, the corner is white), then renders it again with
-`-D w=40` and requires that the longer block no longer reaches the top; `CanvasNetTool_CropResize` crops the 8x6
-gradient PNG to the 4x3 rectangle at 2,1 with the `crop` command and with `render --crop` (requiring the right pixels
-and byte-identical files), resizes it with `resize` to 4x3, and runs `render --crop --resize` with `--json`, requiring
-the operations `crop` then `resize` and an 8x6 result; `CanvasNetTool_RotateFlipPad` rotates the gradient by 90
-degrees (a 6x8 image whose right column is the original top row), flips it horizontally and vertically, and pads it
-with `2,1,0,3` in red, requiring the exact pixels and sizes. These exercise the
-codecs, the SVG, PDF, and SCAD renderers, the source loader, the image pipeline, the image writer, and the commands
-together.
+**RunRenderScadTest**, **RunCropResizeTest**, and **RunRotateFlipPadTest**: the imaging self-tests. Each runs through
+`RunSelfTest`, which creates a `TemporaryDirectory`, calls the test body with the directory (the body returns `null` for
+a pass or a description of the failure), records the outcome, and records an exception as a failure. The bodies generate
+their own inputs - a small opaque gradient PNG written with `PngCodec`, a small SVG text file, a hand-written one-page
+PDF (72x48 points with a red rectangle over its left half, built with a correct cross-reference table by
+`CreateMinimalPdf`), and a three-line OpenSCAD model (a variable, a module that makes a block, and a call) - and run the
+`render`, `convert`, and `info` commands in-process through `RunCommand` (`--silent --log {path} {command ...}`,
+returning the log text and throwing when the exit code is not 0; `RunProgram` discards standard output for the run,
+because a `--json` document is written to standard output even with `--silent`, and the tests read the log instead).
+`CanvasNetTool_RenderPng` renders the PNG to a PNG and requires every pixel unchanged and a PNG output in the JSON
+result; `CanvasNetTool_ConvertFormats` converts it to BMP, TIFF, JPEG, and PNG through the `convert` alias and requires
+the right size from each codec and every pixel of the lossless outputs; `CanvasNetTool_Info` requires the format and
+size in the JSON document; `CanvasNetTool_RenderSvg` renders an 8x8 SVG with a red square at width 16 and requires a
+16x16 image with the red square and white (flattened) background; `CanvasNetTool_PdfMinimal` describes the PDF with
+`info` (one page of 96x64 pixels), renders it at the default resolution (a 96x64 image with the red half and a white
+rest) and at `--dpi 192` (192x128); `CanvasNetTool_RenderScad` describes the model with `info` (one module, no
+function), renders the front view at 40x40 (the block fills the middle and the top of the picture, the corner is white),
+then renders it again with `-D w=40` and requires that the longer block no longer reaches the top;
+`CanvasNetTool_CropResize` crops the 8x6 gradient PNG to the 4x3 rectangle at 2,1 with the `crop` command and with
+`render --crop` (requiring the right pixels and byte-identical files), resizes it with `resize` to 4x3, and runs
+`render --crop --resize` with `--json`, requiring the operations `crop` then `resize` and an 8x6 result;
+`CanvasNetTool_RotateFlipPad` rotates the gradient by 90 degrees (a 6x8 image whose right column is the original top
+row), flips it horizontally and vertically, and pads it with `2,1,0,3` in red, requiring the exact pixels and sizes.
+These exercise the codecs, the SVG, PDF, and SCAD renderers, the source loader, the image pipeline, the image writer,
+and the commands together.
 
 **RunCompareTest** and **RunMontageTest**: the comparison self-tests, run
 through `RunSelfTest` and `RunCommand` like the imaging self-tests, on the 8x6 gradient PNG that the other self-tests

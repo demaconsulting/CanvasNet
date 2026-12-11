@@ -125,9 +125,10 @@ The template's `Program` runs one demo action. CanvasNetTool differs in these re
   be created is an expected failure. The image outputs of the commands are written by the Viewer library, which creates
   their folders the same way.
 - **JSON results.** The global `--json` option makes a command write its result as one JSON document on
-  standard output (the template has no machine-readable output). With `--json` (and without `--silent`) an
+  standard output (the template has no machine-readable output). With `--json` an
   expected failure is additionally written to standard output as a failure document in the same envelope, so
-  that one parser handles both outcomes; the text report on standard error is unchanged. The failure document is
+  that one parser handles both outcomes; the text report on standard error is unchanged. A JSON document is data,
+  not chatter, so `--silent`, which silences only human-readable output, does not suppress it. The failure document is
   emitted by `Program.Execute`, which scans the raw arguments, so it also covers failures that happen before a
   `Context` exists. An unexpected exception produces no document.
 - **Exit codes.** As in the template: 0 for success and 1 for any failure; there is no finer table. The
@@ -153,7 +154,8 @@ Each interface, with its direction and format, and its constraints:
 - **Exit code** (Outbound; Integer): 0 for success; 1 for any failure; an unexpected exception terminates the process
   through the runtime's unhandled-exception path.
 - **Standard output** (Outbound; UTF-8 text, or one single-line JSON document): The version, banner, help,
-  self-validation report, or the selected command's own output; suppressed by `--silent`; clean of decoration when a
+  self-validation report, or the selected command's own output; the human-readable forms are suppressed by `--silent`,
+  the JSON documents are not; clean of decoration when a
   command runs. With `--json` a command writes one JSON document: `{"schemaVersion":2,"ok":true,"command":"...", ...}`,
   and so does `help` (a `kind` of `index`, `command`, `topics`, `card`, `examples`, or `example`, without the banner;
   `help <topic> [<card> ...] --example <name>` writes the raw example text only); an expected failure is written as
@@ -328,9 +330,9 @@ remove.
 5. `Execute` catches the expected failures of `Program.IsExpectedError` (`ArgumentException`,
    `InvalidOperationException` including `ViewerException` and `ToolException`, and the file and data failures), writes
    the concise report through the `Context` (so `--silent` suppresses it and `--log` records it; to standard error only
-   when no context could be created) and, when `--json` was given without `--silent`, the failure document to standard
-   output, and returns 1. Any other exception is written as an unexpected error and re-thrown. On normal completion
-   `Execute` returns the context's exit code.
+   when no context could be created) and, when `--json` was given (also with `--silent`), the failure document to
+   standard output, and returns 1. Any other exception is written as an unexpected error and re-thrown. On normal
+   completion `Execute` returns the context's exit code.
 
 For the Pandoc filter, Pandoc runs the Lua shim `docs/filters/canvasnet.lua`, which starts the tool once with
 `pandoc-filter` and the document on standard input; `PandocFilterCommand` checks the protocol, builds the settings of

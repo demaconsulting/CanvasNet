@@ -70,9 +70,10 @@ argument combination fails its own test.
   unexpected exception is reported and re-thrown.
 - A command's standard output contains only the command's own output.
 - Results files are created at the requested paths when `--results` is used with `--validate`.
-- Silent mode produces no console output.
+- Silent mode produces no human-readable console output.
 - With `--json`, a command's standard output is exactly one JSON document, and an expected failure is also
-  written as a failure document (unless `--silent` is given); the formats command lists the formats as text or JSON.
+  written as a failure document; both are still written with `--silent`, which silences only human-readable output;
+  the formats command lists the formats as text or JSON.
 - The tool describes itself: `help <topic>` gives a topic (a format, the JSON documents, the errors, or the limits) as
   text or JSON, `help <topic> --example <name>` prints only the source or command line of an example, and an unknown
   help subject is a usage error that lists the valid subjects.
@@ -164,6 +165,9 @@ heading has three hashes and the exit code is 0.
 **CanvasNetTool_SilentFlag_Provided_SuppressesOutput**: `--version --silent`; the output is empty and the exit
 code is 0.
 
+**CanvasNetTool_SilentWithoutJson_WritesNothing**: `formats --silent` (exit code 0) and `formats extra --silent`
+(exit code 1) write nothing to either stream.
+
 **CanvasNetTool_LogFlag_Provided_WritesOutputToFile**: `--log <path>`; the log file is created, contains the
 banner, and the same text appears on the console.
 
@@ -212,8 +216,14 @@ code, message, hint, no exit-code field), and standard error still carries the t
 **CanvasNetTool_Json_BadGlobalOption_WritesErrorDocument**: `--json --bogus` fails before any command is known;
 standard output is a `usage-error` document with a null command.
 
-**CanvasNetTool_Json_SilentFlag_SuppressesErrorDocument**: a failing `formats extra --json --silent` returns exit
-code 1 with nothing on standard output.
+**CanvasNetTool_Json_SilentFlag_StillWritesErrorDocument**: a failing `formats extra --json --silent` returns exit
+code 1; standard output is the `usage-error` failure document of the command `formats` and standard error is empty.
+
+**CanvasNetTool_Json_SilentFlag_StillWritesResultDocument**: `formats --json --silent` returns exit code 0 and writes
+the result document to standard output, with standard error empty.
+
+**CanvasNetTool_Json_SilentFlag_HelpIsWrittenOnlyAsJson**: `help formats --silent` writes nothing, while
+`help formats --json --silent` and `help formats --format json --silent` each write one JSON document.
 
 **CanvasNetTool_CommandLineGrammar_OptionForms_ReadByCommand**: a command reads options in the separate, equals,
 short, and attached forms plus a repeated option and positional arguments through `ArgumentReader`; the options

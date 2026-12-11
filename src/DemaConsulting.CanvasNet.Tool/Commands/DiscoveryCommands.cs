@@ -170,9 +170,15 @@ internal static class DiscoveryCommands
                 pages = [info.Pages[page - 1]];
             }
 
-            context.WriteLine(context.Json
-                ? ResultWriter.Success(Name, writer => WriteJsonFields(writer, info, pages))
-                : RenderText(info, pages));
+            if (context.Json)
+            {
+                context.WriteJson(ResultWriter.Success(Name, writer => WriteJsonFields(writer, info, pages)));
+            }
+            else
+            {
+                context.WriteLine(RenderText(info, pages));
+            }
+
             context.WriteDiagnostics((info.Selection?.Diagnostics ?? []).Select(d => ((string?)info.Specifier, d)), []);
         }
 
@@ -702,9 +708,14 @@ internal static class DiscoveryCommands
             var reader = ArgumentReader.Parse(Name, args, Options);
             reader.RequirePositionals(0, 0, "no arguments");
 
-            context.WriteLine(context.Json
-                ? ResultWriter.Success(Name, WriteJsonFields)
-                : RenderText());
+            if (context.Json)
+            {
+                context.WriteJson(ResultWriter.Success(Name, WriteJsonFields));
+            }
+            else
+            {
+                context.WriteLine(RenderText());
+            }
         }
 
         /// <summary>
