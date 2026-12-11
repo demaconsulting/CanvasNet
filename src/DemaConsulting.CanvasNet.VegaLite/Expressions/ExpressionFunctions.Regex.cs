@@ -80,7 +80,7 @@ internal static partial class ExpressionFunctions
         context.ChargeSize(text.Length);
         try
         {
-            return DataValue.FromBoolean(regex.Regex.IsMatch(text));
+            return DataValue.FromBoolean(regex.IsMatch(text));
         }
         catch (RegexMatchTimeoutException)
         {
@@ -123,7 +123,7 @@ internal static partial class ExpressionFunctions
         try
         {
             var last = 0;
-            var match = regex.Regex.Match(input);
+            var match = regex.Match(input);
             while (match.Success)
             {
                 // Expanding the replacement reads all of it for every match, even when its patterns expand to nothing
@@ -233,7 +233,7 @@ internal static partial class ExpressionFunctions
         {
             if (input.Length == 0)
             {
-                if (!regex.Regex.IsMatch(input))
+                if (!regex.IsMatch(input))
                 {
                     parts.Add(DataValue.FromString(input));
                 }
@@ -242,7 +242,7 @@ internal static partial class ExpressionFunctions
             }
 
             var start = 0;
-            for (var match = regex.Regex.Match(input); match.Success; match = match.NextMatch())
+            for (var match = regex.Match(input); match.Success; match = match.NextMatch())
             {
                 // An empty match at the start of the pending part or at the end of the string splits nothing
                 if (match.Index >= input.Length || match.Index + match.Length == start)
@@ -380,6 +380,6 @@ internal static partial class ExpressionFunctions
     /// </summary>
     /// <param name="regex">The regular expression.</param>
     /// <returns>The exception.</returns>
-    internal static ExpressionRuntimeException TimedOut(ExpressionRegex regex) =>
+    private static ExpressionRuntimeException TimedOut(ExpressionRegex regex) =>
         new($"The regular expression {regex} exceeded its match time limit and was stopped.");
 }

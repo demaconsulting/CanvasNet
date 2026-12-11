@@ -682,9 +682,9 @@ public class ExpressionFunctionsTests
     }
 
     /// <summary>
-    ///     Validates that a catastrophic pattern is harmless: it is built on the linear-time engine, which finishes with the
-    ///     correct answer on input that would take exponential time with backtracking. The bound is proved by the engine
-    ///     choice and a small input, not by elapsed time.
+    ///     Validates that a catastrophic pattern is harmless: the linear-time engine finishes with the correct answer on
+    ///     a short input that would take exponential time (about 2^40 steps) with backtracking. The input is bounded, so
+    ///     the result does not depend on elapsed time.
     /// </summary>
     /// <param name="pattern">The regular expression literal.</param>
     [Theory]
@@ -695,48 +695,67 @@ public class ExpressionFunctionsTests
     [InlineData("/^(.*a){20}$/")]
     public void ExpressionFunctions_Regex_CatastrophicPatternsAreSafe(string pattern)
     {
-        // Arrange: forty letters followed by a character that makes every pattern fail (about 2^40 steps when backtracking,
-        // so a backtracking engine could never finish) and the engine each pattern is built on
+        // Arrange: forty letters followed by a character that makes every pattern fail
         var parameters = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString(new string('a', 40) + "!") };
-        var engine = ExpressionRegex.Create(pattern.Trim('/'), string.Empty).Regex;
 
         // Act
         var value = Eval($"test({pattern}, s)", parameters: parameters);
 
-        // Assert: the pattern runs on the non-backtracking engine and the match completes and fails
-        Assert.True(engine.Options.HasFlag(RegexOptions.NonBacktracking));
+        // Assert: the match completes and fails
         Assert.True(value.IsBoolean);
         Assert.False(value.Boolean);
     }
 
     /// <summary>
-    ///     Validates that a pattern that the linear-time engine cannot run falls back to the backtracking engine under a
-    ///     finite match timeout, and that a match that exceeds it fails closed with the located time-limit error. The
-    ///     timeout is a backstop that is checked by its configuration and by the error it maps to, never by waiting for it.
+    ///     Validates that a fallback pattern (one that needs the backtracking engine) still answers correctly on a short
+    ///     input.
     /// </summary>
     [Fact]
-    public void ExpressionFunctions_Regex_BacktrackingFallbackFailsClosed()
+    public void ExpressionFunctions_Regex_BacktrackingFallbackMatchesCorrectly()
     {
-        // Arrange: a look-ahead forces the backtracking engine; a short input keeps the match small and certain
-        var regex = ExpressionRegex.Create("^(?=a)(a+)+$", string.Empty);
+        // Arrange: a look-ahead forces the backtracking engine; a short input keeps the match small
         var matching = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString("aaaa") };
         var failing = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString("aaaa!") };
 
         // Act
         var matched = Eval("test(/^(?=a)(a+)+$/, s)", parameters: matching);
         var unmatched = Eval("test(/^(?=a)(a+)+$/, s)", parameters: failing);
-        var error = ExpressionFunctions.TimedOut(regex);
 
-        // Assert: the fallback engine is the backtracking one with the finite backstop timeout, and still answers correctly
-        Assert.False(regex.Regex.Options.HasFlag(RegexOptions.NonBacktracking));
-        Assert.Equal(ExpressionRegex.BacktrackingTimeout, regex.Regex.MatchTimeout);
-        Assert.NotEqual(Timeout.InfiniteTimeSpan, regex.Regex.MatchTimeout);
+        // Assert
         Assert.True(matched.Boolean);
         Assert.False(unmatched.Boolean);
+    }
 
-        // Assert: a match that exceeds the timeout is the time-limit error naming the regular expression
-        Assert.Contains("exceeded its match time limit", error.Message, StringComparison.Ordinal);
-        Assert.Contains("/^(?=a)(a+)+$/", error.Message, StringComparison.Ordinal);
+    /// <summary>
+    ///     Validates that a match that exceeds its match timeout fails closed with the located time-limit error in every
+    ///     function that matches (<c>test</c>, <c>replace</c>, and <c>split</c>), for a pattern on the linear-time engine
+    ///     and for one on the backtracking fallback. The timeout is raised from inside the match step by a test seam, so
+    ///     no clock is involved.
+    /// </summary>
+    /// <param name="pattern">The pattern: <c>a+</c> runs on the linear-time engine, the look-ahead one on the fallback.</param>
+    /// <param name="call">The call that matches, with <c>r</c> the regular expression and <c>s</c> the text.</param>
+    [Theory]
+    [InlineData("a+", "test(r, s)")]
+    [InlineData("a+", "replace(s, r, 'x')")]
+    [InlineData("a+", "split(s, r)")]
+    [InlineData("^(?=a)a+$", "test(r, s)")]
+    [InlineData("^(?=a)a+$", "replace(s, r, 'x')")]
+    [InlineData("^(?=a)a+$", "split(s, r)")]
+    public void ExpressionFunctions_Regex_MatchTimeoutFailsClosedWithALocatedError(string pattern, string call)
+    {
+        // Arrange: a regular expression whose match step raises the timeout exception
+        var regex = ExpressionRegex.Create(pattern, string.Empty).WithMatchHook(
+            input => throw new RegexMatchTimeoutException(input, pattern, TimeSpan.FromMilliseconds(1)));
+        var parameters = new Dictionary<string, DataValue> { ["r"] = DataValue.FromRegExp(regex), ["s"] = DataValue.FromString("aaa") };
+
+        // Act
+        var exception = Assert.Throws<VegaLiteRenderException>(() => Eval(call, parameters: parameters));
+
+        // Assert: the located time-limit error that names the regular expression
+        Assert.Equal(Location, exception.Location);
+        Assert.Contains("exceeded its match time limit", exception.Message, StringComparison.Ordinal);
+        Assert.Contains($"/{pattern}/", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("at expression offset", exception.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

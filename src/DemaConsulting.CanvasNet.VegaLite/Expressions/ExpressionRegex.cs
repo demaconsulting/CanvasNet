@@ -41,7 +41,7 @@ internal sealed class ExpressionRegex
     private static readonly TimeSpan LinearTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>The short match timeout of the backtracking fallback.</summary>
-    internal static readonly TimeSpan BacktrackingTimeout = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan BacktrackingTimeout = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ExpressionRegex"/> class.
@@ -50,13 +50,18 @@ internal sealed class ExpressionRegex
     /// <param name="flags">The JavaScript flags in canonical order.</param>
     /// <param name="regex">The .NET regular expression.</param>
     /// <param name="isGlobal">Whether the <c>g</c> flag is set.</param>
-    private ExpressionRegex(string source, string flags, Regex regex, bool isGlobal)
+    /// <param name="beforeMatch">The test seam that runs before every match step, or null.</param>
+    private ExpressionRegex(string source, string flags, Regex regex, bool isGlobal, Action<string>? beforeMatch = null)
     {
         Source = source;
         Flags = flags;
         Regex = regex;
         IsGlobal = isGlobal;
+        _beforeMatch = beforeMatch;
     }
+
+    /// <summary>A test seam that runs before every match step and may throw, or null in production.</summary>
+    private readonly Action<string>? _beforeMatch;
 
     /// <summary>Gets the JavaScript pattern text.</summary>
     public string Source { get; }
@@ -69,6 +74,39 @@ internal sealed class ExpressionRegex
 
     /// <summary>Gets the .NET regular expression.</summary>
     public Regex Regex { get; }
+
+    /// <summary>
+    ///     Tests whether the regular expression matches anywhere in a text.
+    /// </summary>
+    /// <param name="input">The text.</param>
+    /// <returns>True when it matches.</returns>
+    /// <exception cref="RegexMatchTimeoutException">Thrown when the match exceeds the match timeout.</exception>
+    public bool IsMatch(string input)
+    {
+        _beforeMatch?.Invoke(input);
+        return Regex.IsMatch(input);
+    }
+
+    /// <summary>
+    ///     Finds the first match in a text.
+    /// </summary>
+    /// <param name="input">The text.</param>
+    /// <returns>The match.</returns>
+    /// <exception cref="RegexMatchTimeoutException">Thrown when the match exceeds the match timeout.</exception>
+    public Match Match(string input)
+    {
+        _beforeMatch?.Invoke(input);
+        return Regex.Match(input);
+    }
+
+    /// <summary>
+    ///     Creates a copy that runs a callback before every match step, so a test can make the match step throw
+    ///     <see cref="RegexMatchTimeoutException"/> deterministically instead of waiting for a clock.
+    /// </summary>
+    /// <param name="beforeMatch">The callback, given the input text.</param>
+    /// <returns>The copy, which shares the .NET regular expression.</returns>
+    internal ExpressionRegex WithMatchHook(Action<string> beforeMatch) =>
+        new(Source, Flags, Regex, IsGlobal, beforeMatch);
 
     /// <summary>
     ///     Creates a regular expression.

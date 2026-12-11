@@ -202,9 +202,10 @@ and `\S` are the JavaScript white space, `$` without the `m` flag matches only a
 `[]` have their JavaScript meaning. The `Regex` is built with `RegexOptions.NonBacktracking | CultureInvariant`, which
 matches in time linear in the input, with a 5 second timeout as a backstop; a pattern that engine rejects (look-around,
 back-references, atomic groups) falls back to the backtracking engine with a **100 millisecond timeout that fails
-closed**. The timeouts are backstops: the tests prove the engine choice and the time-limit error deterministically and
-never wait for a clock. Known deviations: the numbering of mixed named and unnamed groups follows .NET, and `.` and `\s`
-follow the .NET classes.
+closed**. The timeouts are backstops. The tests do not wait for them: a test seam (`ExpressionRegex.WithMatchHook`)
+raises `RegexMatchTimeoutException` from inside the match step and the tests assert the located error that `test`,
+`replace`, and `split` produce. The engine that a pattern is built on is not asserted directly. Known deviations: the
+numbering of mixed named and unnamed groups follows .NET, and `.` and `\s` follow the .NET classes.
 
 **Selection Functions.** `data(name)` returns the tuples of the selection store `name` of the call (the stores that
 `ExpressionFunctionContext.SelectionStores` holds, as an array of objects) and an empty array for every other name,

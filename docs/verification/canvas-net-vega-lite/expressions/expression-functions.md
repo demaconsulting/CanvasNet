@@ -304,22 +304,25 @@ UTF-16 code units.
 ##### Regular Expression Safety
 
 **Tests**: `ExpressionFunctionsTests.ExpressionFunctions_Regex_CatastrophicPatternsAreSafe`,
-`ExpressionFunctionsTests.ExpressionFunctions_Regex_BacktrackingFallbackFailsClosed`,
+`ExpressionFunctionsTests.ExpressionFunctions_Regex_BacktrackingFallbackMatchesCorrectly`,
+`ExpressionFunctionsTests.ExpressionFunctions_Regex_MatchTimeoutFailsClosedWithALocatedError`,
 `ExpressionFunctionsTests.ExpressionFunctions_Regex_InvalidPatternIsLocatedRenderError`,
 `ExpressionFunctionsTests.ExpressionFunctions_Regex_PatternLengthIsBounded`
 
-Asserts that five classic catastrophic patterns (`(a+)+$`, `^(a+)+$`, `^(a|aa)+$`, `^(a|a)*$`, and `^(.*a){20}$`) are
-built on the non-backtracking engine (`RegexOptions.NonBacktracking`) and, tested against forty letters followed by a
-character that makes every one fail (about 2^40 steps for a backtracking engine), finish with the answer false; that
-`/^(?=a)(a+)+$/`, which forces the backtracking engine, is built without `NonBacktracking` under the finite 100
-millisecond match timeout, still answers correctly on short input, and that the time-limit error
-(`ExpressionFunctions.TimedOut`) says the match "exceeded its match time limit" and names the regular expression. No
-regular-expression test waits for a timeout or measures elapsed time, so the results do not depend on machine load. It
-also asserts that an unbalanced group and an unterminated class in a text pattern (through `regexp` and `test`), an
-unknown flag, a repeated flag, the flags `u`, `v`, `y`, and `d` that the UTF-16 engine cannot honor (also in combination
-with a supported one), and a regular expression built from `'*'` inside `replace` are located render errors with the
-offset of the failing call (0 or 13); and that a pattern of 1,024 characters is accepted while one of 1,025 fails with
-"1025 characters, more than the limit of 1024".
+Asserts that five classic catastrophic patterns (`(a+)+$`, `^(a+)+$`, `^(a|aa)+$`, `^(a|a)*$`, and `^(.*a){20}$`),
+tested against forty letters followed by a character that makes every one fail (about 2^40 steps for a backtracking
+engine), finish with the answer false; that `/^(?=a)(a+)+$/`, which needs the backtracking fallback, answers correctly
+on short input; and that a match that exceeds its match timeout fails closed: a test seam
+(`ExpressionRegex.WithMatchHook`) raises `RegexMatchTimeoutException` from inside the match step, and `test`, `replace`,
+and `split` each give the located `VegaLiteRenderException` that says the match "exceeded its match time limit", names
+the regular expression and the expression offset, for a pattern on the linear-time engine (`a+`) and for one on the
+fallback (`^(?=a)a+$`). The engine that a pattern is built on and the real timeout values are not asserted, and no test
+waits for a timeout or measures elapsed time, so the results do not depend on machine load. It also asserts that an
+unbalanced group and an unterminated class in a text pattern (through `regexp` and `test`), an unknown flag, a repeated
+flag, the flags `u`, `v`, `y`, and `d` that the UTF-16 engine cannot honor (also in combination with a supported one),
+and a regular expression built from `'*'` inside `replace` are located render errors with the offset of the failing call
+(0 or 13); and that a pattern of 1,024 characters is accepted while one of 1,025 fails with "1025 characters, more than
+the limit of 1024".
 
 ##### String Results Are Bounded
 
