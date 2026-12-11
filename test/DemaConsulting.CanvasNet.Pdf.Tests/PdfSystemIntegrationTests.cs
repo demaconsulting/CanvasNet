@@ -387,6 +387,37 @@ public class PdfSystemIntegrationTests
     }
 
     /// <summary>
+    ///     Proves <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/> honors an ExtGState
+    ///     <c>/SMask</c> luminosity soft mask end-to-end: a red fill painted under a mask whose group is white on
+    ///     the left half and black on the right half shows only on the left, and a fill after the <c>Q</c> that
+    ///     restores the state is unmasked.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_SoftMask_LimitsPaintToMaskedArea()
+    {
+        // Arrange: the mask group (object 5) is white for PDF x 0..50 and black for 50..100.
+        const string maskContent = "1 g 0 0 50 100 re f 0 g 50 0 50 100 re f";
+        var maskBody = System.Text.Encoding.ASCII.GetBytes(
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Group << /S /Transparency /CS /DeviceGray >> " +
+            $"/Length {maskContent.Length} >>\nstream\n{maskContent}\nendstream");
+        var bytes = BuildSyntheticPatternPdf(
+            "q /Mask gs 1 0 0 rg 0 50 100 50 re f Q 1 0 0 rg 0 0 100 50 re f",
+            "/ExtGState << /Mask << /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >> >>",
+            [maskBody]);
+
+        // Act
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+        using var surface = document.Render(0, 100, 100);
+
+        // Assert: the masked upper fill shows on the left only; the unmasked lower fill (after Q) shows on both sides.
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 25]);
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[75, 25]);
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 75]);
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[75, 75]);
+    }
+
+    /// <summary>
     ///     Proves <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/> honors an <c>ExtGState</c>
     ///     (<c>gs</c>) end-to-end: a synthetic single-page PDF fills a red square at half constant
     ///     opacity over the opaque white page background and a second square in the Multiply blend

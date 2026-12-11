@@ -68,18 +68,19 @@ clip mode fails closed); and no additional stream filters were added for any of 
 (narrowed by Phase 7/13 and the `/Pattern` color-space phase, see below): there are no knockout transparency groups
 (ExtGState `/ca`, `/CA`, `/BM` and the line parameters are applied — see *ExtGState: Constant Opacity and Blend Modes*
 below, and transparency groups are rendered as isolated, non-knockout groups — see *Transparency Groups* below — but
-`/SMask` soft masks in ExtGState are not), `/Mask` stencil-mask streams and `/Matte` are not consulted (a `/Mask`
-color-key array is — see *Image XObjects* below), and the Phase 3 operator subset is otherwise limited as documented
-below. These remain out of scope (along with `/ImageMask` stencil images, which are not rendered) and are silently
-skipped (any other undefined keyword) or explicitly rejected (unsupported color spaces/filters/fonts/encodings/render
-modes), per the operator/exception taxonomy documented below. Since then the following have been added: shading/tiling
-pattern fills (`/ShadingType 2`/`3`, `/PatternType 1`/`2` — see *`/Pattern` Color Space (Shading and Tiling Patterns)*
-below, reusing the `/FunctionType 0` sampled-function evaluator originally landed as Phase 1 groundwork, alongside new
-`/FunctionType 2`/`3` support); the `LZWDecode`/`ASCII85Decode`/ `ASCIIHexDecode`/`RunLengthDecode` filters (Phase 7);
-`CCITTFaxDecode` — Group 4 (T.6 MMR) only — (Phase 15, see below); and `JPXDecode` images and explicit `/SMask` soft
-masks (see *Image XObjects* below). As of Phase 13 (see below), `Do` on a `/Subtype /Form` XObject is no longer one of
-the rejected constructs: it decodes and executes the Form's content stream, subject to its own documented Phase 13
-limitations (no `/BBox` clipping, no `/Group` transparency-group handling, and a hard recursion-depth limit of 12).
+`/SMask` soft masks in ExtGState are applied — see *Soft Masks* below), `/Mask` stencil-mask streams and `/Matte` are
+not consulted (a `/Mask` color-key array is — see *Image XObjects* below), and the Phase 3 operator subset is otherwise
+limited as documented below. These remain out of scope (along with `/ImageMask` stencil images, which are not rendered)
+and are silently skipped (any other undefined keyword) or explicitly rejected (unsupported color
+spaces/filters/fonts/encodings/render modes), per the operator/exception taxonomy documented below. Since then the
+following have been added: shading/tiling pattern fills (`/ShadingType 2`/`3`, `/PatternType 1`/`2` — see *`/Pattern`
+Color Space (Shading and Tiling Patterns)* below, reusing the `/FunctionType 0` sampled-function evaluator originally
+landed as Phase 1 groundwork, alongside new `/FunctionType 2`/`3` support); the `LZWDecode`/`ASCII85Decode`/
+`ASCIIHexDecode`/`RunLengthDecode` filters (Phase 7); `CCITTFaxDecode` — Group 4 (T.6 MMR) only — (Phase 15, see below);
+and `JPXDecode` images and explicit `/SMask` soft masks (see *Image XObjects* below). As of Phase 13 (see below), `Do`
+on a `/Subtype /Form` XObject is no longer one of the rejected constructs: it decodes and executes the Form's content
+stream, subject to its own documented Phase 13 limitations (no `/BBox` clipping, no `/Group` transparency-group
+handling, and a hard recursion-depth limit of 12).
 
 ### Purpose
 
@@ -1571,19 +1572,23 @@ used); `Normal` and `Compatible` select Normal and an unknown name also selects 
 `/LC`, `/LJ`, `/ML` and `/D` are applied exactly as the `w`/`J`/`j`/`M`/`d` operators would (`/D` through
 `OpSetDashPattern`). The operator is deliberately lenient, unlike the strict path and color operators: a wrong operand
 count or type, a missing resource name, an unresolvable dictionary, or an entry of the wrong or out-of-range type is
-skipped without error and the other entries of the same dictionary still apply. `/SMask` soft masks, `/AIS`,
+skipped without error and the other entries of the same dictionary still apply. `/SMask` soft masks are applied (see
+*Soft Masks* below); `/AIS`,
 overprint, transfer functions and `/Font` are **not** implemented and are ignored — a documented limitation.
 
 Painting honors the state in `PaintBlended` (`PdfDocument.Blend.cs`), the single choke point every painted object goes
 through (path fills and strokes, glyph fills and strokes, `sh`, pattern fills, and image XObjects):
 
-- **Fast path** — with the Normal blend mode, a solid color is painted directly with the opacity folded into the
+- **Fast path** — with the Normal blend mode and no soft mask, a solid color is painted directly with the opacity folded
+  into the
   color's alpha (`SolidFillColor`/`SolidStrokeColor`), and an image has its alpha channel scaled in place
   (`ScaleSurfaceAlpha`) before the usual compositing. No extra surface is involved, and full-opacity Normal painting is
   byte-for-byte the previous behavior.
-- **Layer path** — for any other blend mode, and for a pattern or shading under a reduced opacity, the object is painted
+- **Layer path** — for any other blend mode, while a soft mask is active, and for a pattern or shading under a reduced
+  opacity, the object is painted
   at full opacity onto a transparent scratch layer (the same size as the render target; `_surface` is swapped for the
-  layer while the object paints, so clipping, antialiasing and every painting routine behave unchanged) and the layer is
+  layer while the object paints, so clipping, antialiasing and every painting routine behave unchanged), the layer's
+  alpha is multiplied by the soft mask (`ApplyGsSoftMask`, see *Soft Masks*), and the layer is
   then composited onto the target by `CompositeLayer`/`BlendPixel`. Only the object's device bounds (padded by two
   pixels, limited to the surface and the clip bounds) are composited and cleared, so a small object costs a small
   region, not a full page. Idle layers are pooled (at most four, one per distinct target size in use) and disposed when
@@ -1616,17 +1621,19 @@ unchanged (the former body of `OpDrawFormXObject`, now shared with group renderi
    It computes the device bounds of the Form's `/BBox` under `/Matrix` and the CTM (the whole surface when `/BBox` is
    missing or malformed), reduces them with `ComputeLayerRegion` to the clipped region (a degenerate or fully
    clipped region returns `null` without allocating), rents a transparent layer from the existing layer pool
-   (`RentLayer`, the size of the current surface), optionally fills the region with an opaque `backdrop` color (for a
-   future soft-mask luminosity group), swaps `_surface` for the layer, and runs `ExecuteFormContent(asGroup: true)`.
+   (`RentLayer`, the size of the current surface), optionally fills the region with an opaque `backdrop` color (used by
+   a soft-mask luminosity group), swaps `_surface` for the layer, and runs `ExecuteFormContent(asGroup: true)`.
    The caller owns the returned layer and gives it back with `ReturnLayer(layer, region)`; if rendering throws, the
    layer is disposed, never pooled, exactly like `PaintBlended`.
-2. **Group graphics state** — `BeginGroupGraphicsState` resets `FillAlpha`, `StrokeAlpha` and `BlendMode` to `1`,
-   `1` and Normal in the group's starting state (the opacity and blend mode current at `Do` belong to the group as a
-   whole) and intersects the clip with the transformed `/BBox`, so group content, which is clipped to the layer region
+2. **Group graphics state** — `BeginGroupGraphicsState` resets `FillAlpha`, `StrokeAlpha`, `BlendMode` and `SoftMask` to
+   `1`, `1`, Normal and none in the group's starting state (the opacity, blend mode and soft mask current at `Do`
+   belong to the group as a whole) and intersects the clip with the transformed `/BBox`, so group content, which is
+   clipped to the layer region
    by construction, never paints outside the cleared region. A `gs` inside the group applies to the group's own content.
-3. **Composite** — `DrawTransparencyGroup` composites the layer onto the target (the page, or the parent group's layer)
-   with `CompositeLayer(layer, target, region, FillAlpha, BlendMode)` using the state current at `Do`, then returns the
-   layer to the pool. A group drawn at `/ca 0` is skipped without rendering.
+3. **Composite** — `DrawTransparencyGroup` multiplies the layer by the active soft mask (if any), then composites it
+   onto the target (the page, or the parent group's layer) with
+   `CompositeLayer(layer, target, region, FillAlpha, BlendMode)` using the state current at `Do`, then returns the layer
+   to the pool. A group drawn at `/ca 0` is skipped without rendering.
 
 Nested groups work naturally: the inner group's `Do` renders into a layer rented while the outer layer is checked out,
 and composites onto the outer layer. Nesting is bounded by `MaxFormNestingDepth` (a group is a Form), and each level
@@ -1638,6 +1645,47 @@ result differs from the specification only where the group's blend modes would h
 group; a **knockout** group (`/K true`) renders as a non-knockout group; the group color space `/CS` is not consulted,
 all blending happens in device RGB; and the page-level `/Group` is never read, which is exactly right for an opaque
 white page render. A Form without a transparency `/Group` is unchanged, including that its `/BBox` does not clip.
+
+### Soft Masks
+
+An ExtGState `/SMask` (ISO 32000-1 sections 11.5 and 11.6.5.2; `PdfDocument.SoftMask.cs`) is part of the graphics
+state: `GraphicsState.SoftMask` holds a `SoftMask` object (or `null`), copied by reference by `Clone`, so `q`/`Q` save
+and restore it and a plain Form inherits it.
+
+1. **Set** — `ApplySoftMaskEntry` (called by `OpSetExtGState`) handles the name `None` (clears the mask) and a
+   dictionary (`TryCreateSoftMask`). A dictionary needs `/S` `Luminosity` or `Alpha` and a `/G` that resolves to a
+   stream with `/Subtype /Form` whose `/Matrix` is well formed; otherwise it is treated as no mask and clears the
+   current one. Any other entry type, or a name other than `None`, leaves the mask unchanged. The new `SoftMask`
+   captures the CTM and the `/Resources` current at the `gs`, the `/BC` backdrop (read in the group's `/Group`/`/CS`,
+   else a device space by component count; converted with `ColorFromComponents`; black when absent or unusable), and the
+   `/TR` transfer table (`ReadSoftMaskTransfer`: a name — `Identity`, `Default` — or any function
+   `ResolveFunctionGeneric` cannot resolve gives the identity; types 0, 2, 3 and 4 are sampled into a 256-entry table).
+2. **Compute lazily, once** — the first paint that needs the mask calls `ActiveSoftMask` → `ComputeSoftMask`, which
+   renders the group with `RenderGroupToLayer` under a fresh default graphics state whose CTM is the captured one (no
+   clip, no soft mask; `/Matrix` and `/BBox` apply as for any group), with the `/BC` color as the layer backdrop for a
+   luminosity mask. The layer converts to one byte per pixel of the group region: the alpha (`Alpha`) or the
+   luminosity `0.30 R + 0.59 G + 0.11 B`, the `Lum` of the blend functions (`Luminosity`, composite over the backdrop),
+   through the transfer table. Pixels outside the region take the value of the backdrop: the transfer of `Lum(BC)` for
+   a luminosity mask, `0` for an alpha mask. The layer then goes straight back to the pool, so the mask holds only the
+   byte array (at most one byte per device pixel, a quarter of a layer, owned by the garbage collector) and needs no
+   disposal. The mask is shared by every `q`/`Q` copy of the state, so it is computed at most once per `gs`. Because
+   the computation runs in the middle of a painting operator, it saves and restores the path under construction and
+   the text matrices around the nested content stream (as tiling-pattern cells do), and uses a fresh graphics-state
+   stack. A mask computed for one surface size is not applied to a surface of another size.
+3. **Apply** — `PaintBlended` takes the layer path whenever a soft mask is set, resolves the mask before renting the
+   layer, paints the object at full opacity onto the layer, multiplies the layer's alpha by the mask value per pixel
+   (`ApplyGsSoftMask`), and composites it with the constant opacity and blend mode as usual. `SolidFillColor` and
+   `SolidStrokeColor` therefore do not fold the opacity in while a mask is set (the composite applies it once), and
+   `PaintImageWithState` goes through `PaintBlended`; the image's own `/SMask` is part of the decoded image and is
+   untouched. `DrawTransparencyGroup` multiplies the group layer by the mask the same way before compositing. Fills,
+   strokes, text, images, shadings, patterns and groups all reach one of those two entry points, so all are masked.
+4. **Limits** — a mask group whose own content sets a soft mask (possibly the same group) nests computations; beyond
+   `MaxSoftMaskNestingDepth` (4) a mask is left unapplied instead of recursing, and the Form nesting limit still bounds
+   the stack. A mask group lying off the page, or empty, yields a uniform mask without allocating a layer.
+
+Approximations: a knockout (`/K`) mask group renders as a non-knockout group and a non-isolated one as an isolated group
+(as for any group); the mask's group is evaluated in device RGB, not in the group's color space; the `/TR` of a
+`Default` name or an array of functions is treated as the identity.
 
 `PdfDocument` parses an externally-supplied, potentially adversarial PDF document, so several of
 its decoders and interpreter loops cap a resource (decoded-output size, stack depth, or expansion

@@ -224,7 +224,7 @@ public sealed partial class PdfDocument
                 OpSetDashPattern(operands);
                 break;
             case "gs":
-                // ExtGState (PdfDocument.ExtGState.cs): opacity, blend mode, and line parameters.
+                // ExtGState (PdfDocument.ExtGState.cs): opacity, blend mode, soft mask, and line parameters.
                 OpSetExtGState(operands);
                 break;
 

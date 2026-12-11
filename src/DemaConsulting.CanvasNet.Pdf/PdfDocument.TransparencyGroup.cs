@@ -30,7 +30,8 @@ public sealed partial class PdfDocument
     ///     <c>/Group &lt;&lt; /S /Transparency &gt;&gt;</c> entry) as one object: its content is
     ///     rendered into a separate transparent layer by <see cref="RenderGroupToLayer"/>, which is
     ///     then composited onto the current surface with the constant fill opacity <c>/ca</c> and
-    ///     the blend mode <c>/BM</c> in effect at the <c>Do</c> (ISO 32000-1 &#xA7;11.4, &#xA7;11.6.6).
+    ///     the blend mode <c>/BM</c> in effect at the <c>Do</c> (ISO 32000-1 &#xA7;11.4, &#xA7;11.6.6),
+    ///     after multiplying the layer's alpha by the active soft mask, if any.
     /// </summary>
     /// <param name="formStream">The already-resolved transparency-group Form stream object.</param>
     /// <remarks>
@@ -55,10 +56,16 @@ public sealed partial class PdfDocument
             return;
         }
 
+        var mask = ActiveSoftMask();
         var layer = RenderGroupToLayer(formStream, null, out var region);
         if (layer is null)
         {
             return;
+        }
+
+        if (mask is not null)
+        {
+            ApplyGsSoftMask(mask, layer, region);
         }
 
         CompositeLayer(layer, _surface, region, alpha, mode);
@@ -68,7 +75,8 @@ public sealed partial class PdfDocument
     /// <summary>
     ///     Renders a transparency-group Form XObject into a fresh, transparent scratch layer: the
     ///     reusable group-rendering entry point shared by group painting
-    ///     (<see cref="DrawTransparencyGroup"/>) and, in future, soft-mask rendering.
+    ///     (<see cref="DrawTransparencyGroup"/>) and soft-mask rendering
+    ///     (<see cref="ComputeSoftMask"/>).
     /// </summary>
     /// <param name="formStream">The already-resolved Form stream object to render as a group.</param>
     /// <param name="backdrop">
@@ -222,6 +230,7 @@ public sealed partial class PdfDocument
         groupGs.FillAlpha = 1f;
         groupGs.StrokeAlpha = 1f;
         groupGs.BlendMode = PdfBlendMode.Normal;
+        groupGs.SoftMask = null;
         if (!TryReadFormBBox(formStream, out var bbox))
         {
             return;

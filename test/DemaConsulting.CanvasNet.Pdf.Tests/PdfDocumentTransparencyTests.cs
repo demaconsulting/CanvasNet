@@ -1008,4 +1008,410 @@ public class PdfDocumentTransparencyTests
         Assert.Throws<InvalidDataException>(() => document.Render(0, 100, 100));
         Assert.Throws<InvalidDataException>(() => document.Render(0, 100, 100));
     }
+
+    // ---- soft masks ----
+
+    /// <summary>A mask group (object 5) that is white on the left half of the page and black on the right half.</summary>
+    private const string LeftWhiteMaskContent = "1 g 0 0 50 100 re f 0 g 50 0 50 100 re f";
+
+    /// <summary>Fills the whole page with opaque red.</summary>
+    private const string RedPage = "1 0 0 rg 0 0 100 100 re f";
+
+    /// <summary>Builds a soft-mask group Form XObject (object 5 of the test document).</summary>
+    private static byte[] MaskGroup(string content = LeftWhiteMaskContent, string bbox = "0 0 100 100", string resources = "", string groupEntries = "/S /Transparency /I true /CS /DeviceGray") =>
+        FormXObject(content, groupEntries, bbox, resources);
+
+    /// <summary>Builds an <c>/SMask</c> entry whose group is object <paramref name="group"/>.</summary>
+    private static string SoftMaskEntry(string type = "Luminosity", string extra = "", int group = 5) =>
+        $"/SMask << /Type /Mask /S /{type} /G {group} 0 R {extra} >>";
+
+    /// <summary>Renders <paramref name="content"/> with the soft-mask ExtGState <c>/GS</c> (and <c>/None</c>) and the mask group in object 5.</summary>
+    private static Surface RenderMasked(string content, byte[] maskGroup, string maskEntry, string extraResources = "", params byte[][] more) =>
+        RenderWithExtGState(
+            content,
+            $"/GS << {maskEntry} >> /None << /SMask /None >>",
+            "/XObject << /Fm 6 0 R /Im1 6 0 R >> " + extraResources,
+            [maskGroup, .. more]);
+
+    /// <summary>A luminosity mask that is white on the left and black on the right shows a fill only on the left.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_ShowsFillWhereMaskIsWhite()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs " + RedPage, MaskGroup(), SoftMaskEntry());
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>An alpha mask uses the group's alpha: a 50% gray fill halves the coverage, the gray itself does not matter.</summary>
+    [Fact]
+    public void PdfDocument_Render_AlphaMask_UsesGroupAlpha()
+    {
+        // Arrange: the group paints the left half in 50%-opaque dark gray
+        var group = MaskGroup("/H gs 0.2 g 0 0 50 100 re f", resources: "/ExtGState << /H << /ca 0.5 >> >>");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry("Alpha"));
+
+        // Assert: half coverage where the group painted, none elsewhere
+        AssertPixel(surface, 25, 50, 255, 127, 127);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A luminosity mask's mid-gray group shows half of the paint.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_MidGray_ShowsHalfPaint()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs " + RedPage, MaskGroup("0.5 g 0 0 100 100 re f"), SoftMaskEntry());
+
+        // Assert
+        AssertPixel(surface, 50, 50, 255, 127, 127);
+    }
+
+    /// <summary>The luminosity of a color group uses 0.30 R + 0.59 G + 0.11 B.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_UsesLumFormula()
+    {
+        // Arrange: a pure green group has luminosity 0.59
+        var group = MaskGroup("0 1 0 rg 0 0 100 100 re f", groupEntries: "/S /Transparency /CS /DeviceRGB");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry());
+
+        // Assert: coverage 0.59 leaves 41% of the white backdrop's green channel
+        AssertPixel(surface, 50, 50, 255, 105, 105);
+    }
+
+    /// <summary>For a luminosity mask the backdrop color decides the area outside the group's bounding box.</summary>
+    [Theory]
+    [InlineData("", 255, 255)]
+    [InlineData("/BC [1]", 0, 0)]
+    [InlineData("/BC [0.5]", 127, 127)]
+    public void PdfDocument_Render_LuminosityMask_BackdropColorAppliesOutsideBBox(string backdrop, int g, int b)
+    {
+        // Arrange: a white group covering only the left half; the right half is outside its bounds
+        var group = MaskGroup("1 g 0 0 50 100 re f", bbox: "0 0 50 100");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry(extra: backdrop));
+
+        // Assert: left half inside the group is fully shown; right half takes the backdrop luminosity
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, g, b);
+    }
+
+    /// <summary>The backdrop color is read in the group's color space and converted to RGB.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_BackdropInGroupColorSpace()
+    {
+        // Arrange: an empty-bounds group with an RGB backdrop of pure red (luminosity 0.30)
+        var group = MaskGroup("1 g 0 0 50 100 re f", bbox: "0 0 50 100", groupEntries: "/S /Transparency /CS /DeviceRGB");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry(extra: "/BC [1 0 0]"));
+
+        // Assert: coverage 0.30 outside the bounds
+        AssertPixel(surface, 75, 50, 255, 178, 178);
+    }
+
+    /// <summary>An alpha mask is zero outside the group's bounds whatever the backdrop color.</summary>
+    [Fact]
+    public void PdfDocument_Render_AlphaMask_IsZeroOutsideBBox()
+    {
+        // Arrange and act
+        using var surface = RenderMasked(
+            "/GS gs " + RedPage, MaskGroup("1 g 0 0 50 100 re f", bbox: "0 0 50 100"), SoftMaskEntry("Alpha", "/BC [1]"));
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A mask group lying entirely off the page gives a uniform mask: zero for alpha, the backdrop luminosity otherwise.</summary>
+    [Theory]
+    [InlineData("Alpha", "", 255)]
+    [InlineData("Luminosity", "/BC [1]", 0)]
+    public void PdfDocument_Render_MaskGroupOffPage_IsUniform(string type, string extra, int g)
+    {
+        // Arrange and act
+        using var surface = RenderMasked(
+            "/GS gs " + RedPage, MaskGroup("1 g 500 500 50 50 re f", bbox: "500 500 50 50"), SoftMaskEntry(type, extra));
+
+        // Assert
+        AssertPixel(surface, 50, 50, 255, g, g);
+    }
+
+    /// <summary><c>/SMask /None</c> clears the soft mask.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMaskNone_ClearsMask()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs /None gs " + RedPage, MaskGroup(), SoftMaskEntry());
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 0, 0);
+    }
+
+    /// <summary>A soft mask set inside <c>q</c> ... <c>Q</c> is restored by <c>Q</c>, and a clear inside is undone too.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_IsSavedAndRestoredByQ()
+    {
+        // Arrange: the mask is set and then cleared inside a q/Q pair; and set inside one, painting after the Q
+        var maskGroup = MaskGroup();
+        var entry = SoftMaskEntry();
+
+        // Act
+        using var setInside = RenderMasked("q /GS gs Q " + RedPage, maskGroup, entry);
+        using var clearedInside = RenderMasked("/GS gs q /None gs Q " + RedPage, maskGroup, entry);
+
+        // Assert
+        AssertPixel(setInside, 75, 50, 255, 0, 0);
+        AssertPixel(clearedInside, 25, 50, 255, 0, 0);
+        AssertPixel(clearedInside, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>The mask group is rendered under the CTM current when <c>gs</c> ran, not the CTM at paint time.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_CapturesCtmAtGs()
+    {
+        // Arrange: the mask is set under a 50-unit shift, then the shift is undone before painting
+        const string Content = "1 0 0 1 50 0 cm /GS gs 1 0 0 1 -50 0 cm " + RedPage;
+
+        // Act
+        using var surface = RenderMasked(Content, MaskGroup(bbox: "-50 0 150 100"), SoftMaskEntry());
+
+        // Assert: the white left half of the group moved to the right half of the page
+        AssertPixel(surface, 25, 50, 255, 255, 255);
+        AssertPixel(surface, 75, 50, 255, 0, 0);
+    }
+
+    /// <summary>The soft mask multiplies with the constant opacity exactly once.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_CombinesWithFillAlpha()
+    {
+        // Arrange and act: the mask and a half constant opacity set by one ExtGState
+        using var surface = RenderWithExtGState(
+            "/GS gs " + RedPage, $"/GS << {SoftMaskEntry()} /ca 0.5 >>", string.Empty, MaskGroup());
+
+        // Assert: half-opacity red where the mask is white (not a quarter), nothing elsewhere
+        AssertPixel(surface, 25, 50, 255, 128, 128);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A soft mask limits a stroke.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_AppliesToStrokes()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs 1 0 0 RG 20 w 0 50 m 100 50 l S", MaskGroup(), SoftMaskEntry());
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A soft mask limits an image XObject.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_AppliesToImages()
+    {
+        // Arrange and act
+        using var surface = RenderMasked(
+            "/GS gs q 100 0 0 100 0 0 cm /Im1 Do Q", MaskGroup(), SoftMaskEntry(), more: SolidRgbImage(255, 0, 0));
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A soft mask limits a <c>sh</c> shading.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_AppliesToShadings()
+    {
+        // Arrange and act
+        using var surface = RenderMasked(
+            "/GS gs /Sh1 sh", MaskGroup(), SoftMaskEntry(), $"/Shading << /Sh1 {SolidRedShading} >>");
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A soft mask limits a pattern fill.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_AppliesToPatternFills()
+    {
+        // Arrange and act
+        using var surface = RenderMasked(
+            "/GS gs /Pattern cs /P1 scn 0 0 100 100 re f",
+            MaskGroup(),
+            SoftMaskEntry(),
+            $"/Pattern << /P1 << /PatternType 2 /Shading {SolidRedShading} >> >>");
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A soft mask limits text: an all-black luminosity mask hides it, a white one shows it.</summary>
+    [Theory]
+    [InlineData("0 g 0 0 100 100 re f", false)]
+    [InlineData("1 g 0 0 100 100 re f", true)]
+    public void PdfDocument_Render_SoftMask_AppliesToText(string maskContent, bool visible)
+    {
+        // Arrange and act
+        using var surface = RenderMasked(
+            "/GS gs 1 0 0 rg BT /F1 100 Tf 30 10 Td (I) Tj ET", MaskGroup(maskContent), SoftMaskEntry(), HelveticaFontResource);
+
+        // Assert
+        Assert.Equal(visible, CountPixels(surface, 255, 0, 0) >= 100);
+        Assert.Equal(visible, MinChannel(surface, p => p.G) == 0);
+    }
+
+    /// <summary>A transparency group is masked as a whole, exactly once, even though it was painted with the mask in effect.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_AppliesToTransparencyGroupOnce()
+    {
+        // Arrange: a mid-gray mask over an opaque red group
+        var group = FormXObject(RedPage);
+
+        // Act
+        using var surface = RenderMasked("/GS gs /Fm Do", MaskGroup("0.5 g 0 0 100 100 re f"), SoftMaskEntry(), more: group);
+
+        // Assert: half coverage, not a quarter
+        AssertPixel(surface, 50, 50, 255, 127, 127);
+    }
+
+    /// <summary>The mask limits a transparency group's shape: the group is shown only where the mask is white.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_LimitsTransparencyGroup()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs /Fm Do", MaskGroup(), SoftMaskEntry(), more: FormXObject(TwoRedSquares));
+
+        // Assert: square A (left) is shown, the part of square B beyond x = 50 is hidden
+        AssertPixel(surface, 20, 80, 255, 0, 0);
+        AssertPixel(surface, 60, 50, 255, 255, 255);
+    }
+
+    /// <summary>A mask dictionary that is malformed is ignored (treated as no mask).</summary>
+    [Theory]
+    [InlineData("/SMask << /Type /Mask /S /Bogus /G 5 0 R >>")]
+    [InlineData("/SMask << /Type /Mask /S /Luminosity >>")]
+    [InlineData("/SMask << /Type /Mask /S /Luminosity /G 4 0 R >>")]
+    [InlineData("/SMask << /Type /Mask /S /Luminosity /G 99 0 R >>")]
+    [InlineData("/SMask << /Type /Mask /G 5 0 R >>")]
+    [InlineData("/SMask << /Type /Mask /S /Luminosity /G 6 0 R >>")]
+    [InlineData("/SMask << >>")]
+    public void PdfDocument_Render_MalformedSoftMask_IsIgnored(string entry)
+    {
+        // Arrange and act: object 6 is a Form with a malformed /Matrix in the last case; the others do not resolve to a Form
+        var badMatrixForm = Stream("<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Matrix [1 0 0] /Length 0 >>", []);
+        using var surface = RenderMasked("/GS gs " + RedPage, MaskGroup(), entry, more: badMatrixForm);
+
+        // Assert: the whole page is painted
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 0, 0);
+    }
+
+    /// <summary>A malformed mask dictionary replaces (clears) a soft mask set earlier; a non-name, non-dictionary entry leaves it.</summary>
+    [Theory]
+    [InlineData("/SMask << /S /Bogus >>", 0)]
+    [InlineData("/SMask 5", 255)]
+    public void PdfDocument_Render_MalformedSoftMaskAfterValid_FollowsLeniency(string entry, int expectedGreenRight)
+    {
+        // Arrange: a valid mask, then another ExtGState with the entry
+        var extGState = $"/GS << {SoftMaskEntry()} >> /Bad << {entry} >>";
+        using var surface = RenderWithExtGState(
+            "/GS gs /Bad gs " + RedPage, extGState, string.Empty, MaskGroup());
+
+        // Assert: the bogus mask dictionary clears the mask (right half painted), the integer entry is skipped (mask stays)
+        AssertPixel(surface, 75, 50, 255, expectedGreenRight, expectedGreenRight);
+    }
+
+    /// <summary>An identity transfer function (the name <c>/Identity</c>) is accepted and changes nothing.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMaskTransferIdentity_IsAccepted()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs " + RedPage, MaskGroup(), SoftMaskEntry(extra: "/TR /Identity"));
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A transfer function the unit evaluates (here an inverting exponential function) remaps the mask values.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMaskTransferFunction_RemapsMask()
+    {
+        // Arrange and act
+        const string Transfer = "/TR << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>";
+        using var surface = RenderMasked("/GS gs " + RedPage, MaskGroup(), SoftMaskEntry(extra: Transfer));
+
+        // Assert: the mask is inverted
+        AssertPixel(surface, 25, 50, 255, 255, 255);
+        AssertPixel(surface, 75, 50, 255, 0, 0);
+    }
+
+    /// <summary>A transfer function that is not usable (an unsupported type) is ignored.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMaskTransferUnsupported_IsIgnored()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs " + RedPage, MaskGroup(), SoftMaskEntry(extra: "/TR << /FunctionType 9 >>"));
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A mask group that sets itself as its own soft mask neither recurses unboundedly nor fails the render.</summary>
+    [Fact]
+    public void PdfDocument_Render_SelfReferencingSoftMask_IsBounded()
+    {
+        // Arrange: the mask group's own resources define the same mask
+        var group = MaskGroup(
+            "/GS gs 1 g 0 0 50 100 re f",
+            resources: $"/ExtGState << /GS << {SoftMaskEntry()} >> >>");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry());
+
+        // Assert: the render completes and still paints the page's left half
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A mask group rendered by a masked paint operator does not disturb the path or text being painted.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_ComputedMidPaint_KeepsInterpreterState()
+    {
+        // Arrange: the mask is first needed while a path is being painted by a stroke-and-fill, after text positioning
+        var group = MaskGroup("1 g 0 0 50 100 re f 0 0 10 10 re f");
+
+        // Act
+        using var surface = RenderMasked("/GS gs 1 0 0 rg 0 0 1 RG 4 w 10 10 80 80 re B", group, SoftMaskEntry());
+
+        // Assert: the filled square shows on the left only, drawn from the page's own path
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>The mask is computed once per <c>gs</c> and shared by later paint operations, which all see the same values.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_AppliesToEveryLaterPaint()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs 1 0 0 rg 0 0 100 40 re f 0 0 1 rg 0 60 100 40 re f", MaskGroup(), SoftMaskEntry());
+
+        // Assert
+        AssertPixel(surface, 25, 20, 0, 0, 255);
+        AssertPixel(surface, 75, 20, 255, 255, 255);
+        AssertPixel(surface, 25, 80, 255, 0, 0);
+        AssertPixel(surface, 75, 80, 255, 255, 255);
+    }
 }

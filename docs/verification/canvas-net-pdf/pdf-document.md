@@ -2936,6 +2936,89 @@ squares directly (the overlap reads `(255,64,64)`), and a Form with a small `/BB
 A page with `/Group << /S /Transparency /CS /DeviceRGB /I true >>` and a half-opacity red fill reads `(255,128,128)`
 inside the square and white outside, as without the `/Group`.
 
+#### CanvasNetPdf-PdfDocument-SoftMaskLuminosity: A Luminosity Mask Scales Alpha by the Group's Luminosity
+
+**Tests**: `PdfDocument_Render_LuminosityMask_ShowsFillWhereMaskIsWhite`,
+`PdfDocument_Render_LuminosityMask_MidGray_ShowsHalfPaint`, `PdfDocument_Render_LuminosityMask_UsesLumFormula`
+
+A red page fill under a mask group that is white on the left half and black on the right half reads `(255,0,0)` on the
+left and white on the right. A 50% gray group leaves `(255,127,127)`, and a pure green group (luminosity 0.59) leaves
+`(255,105,105)`.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskAlpha: An Alpha Mask Scales Alpha by the Group's Alpha
+
+**Tests**: `PdfDocument_Render_AlphaMask_UsesGroupAlpha`
+
+A mask group painting its left half in dark gray at `/ca 0.5` leaves `(255,127,127)` on the left (half coverage,
+whatever the gray) and white on the right.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskBackdrop: The Backdrop Decides the Mask Outside the Group
+
+**Tests**: `PdfDocument_Render_LuminosityMask_BackdropColorAppliesOutsideBBox`,
+`PdfDocument_Render_LuminosityMask_BackdropInGroupColorSpace`, `PdfDocument_Render_AlphaMask_IsZeroOutsideBBox`,
+`PdfDocument_Render_MaskGroupOffPage_IsUniform`
+
+A white mask group bounded to the left half: right of it a luminosity mask shows nothing with no `/BC` (black), the full
+fill with `/BC [1]`, and half with `/BC [0.5]`; an RGB group with `/BC [1 0 0]` shows `(255,178,178)` (luminosity 0.30).
+An alpha mask is zero outside the group whatever `/BC` says. A group lying wholly off the page yields a uniform mask:
+zero for alpha, the backdrop luminosity otherwise.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskNone: /SMask /None Clears the Mask
+
+**Tests**: `PdfDocument_Render_SoftMaskNone_ClearsMask`
+
+After `/GS gs /None gs`, a red page fill reads `(255,0,0)` on both halves.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskGraphicsState: The Mask Follows q/Q and Captures the CTM at gs
+
+**Tests**: `PdfDocument_Render_SoftMask_IsSavedAndRestoredByQ`, `PdfDocument_Render_SoftMask_CapturesCtmAtGs`,
+`PdfDocument_Render_SoftMask_ComputedMidPaint_KeepsInterpreterState`
+
+A mask set inside `q`/`Q` does not affect a fill after the `Q`, and a clear inside `q`/`Q` is undone by the `Q`. A mask
+set under a 50-unit shift whose shift is undone before painting shows the fill on the right half, where the group was
+rendered at `gs` time (not on the left, where the paint-time matrix would put it). A stroke-and-fill (`B`) that is the
+first paint to need the mask still paints the page's own square, so the interpreter's path state survives the mask
+computation.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskPaintOperations: The Mask Applies to Every Painting Operation
+
+**Tests**: `PdfDocument_Render_SoftMask_AppliesToStrokes`, `PdfDocument_Render_SoftMask_AppliesToImages`,
+`PdfDocument_Render_SoftMask_AppliesToShadings`, `PdfDocument_Render_SoftMask_AppliesToPatternFills`,
+`PdfDocument_Render_SoftMask_AppliesToText`, `PdfDocument_Render_SoftMask_AppliesToTransparencyGroupOnce`,
+`PdfDocument_Render_SoftMask_LimitsTransparencyGroup`, `PdfDocument_Render_SoftMask_CombinesWithFillAlpha`,
+`PdfDocument_Render_SoftMask_AppliesToEveryLaterPaint`
+
+A stroke, an image, a `sh` shading and a shading-pattern fill each show only on the left half under the white-left mask;
+text is hidden by an all-black mask and shown by an all-white one. A transparency group under a mid-gray mask reads
+`(255,127,127)` (masked once, not twice), and a group of two squares is cut at the mask boundary. `/ca 0.5` together
+with the mask reads `(255,128,128)` on the left (opacity and mask each applied once), and two successive fills both obey
+the one mask.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskMalformed: A Malformed Mask Is Ignored
+
+**Tests**: `PdfDocument_Render_MalformedSoftMask_IsIgnored`,
+`PdfDocument_Render_MalformedSoftMaskAfterValid_FollowsLeniency`
+
+Mask dictionaries with an unknown `/S`, no `/S`, no `/G`, a `/G` that is a content stream without `/Subtype /Form`, a
+`/G` that does not resolve, a Form with a malformed `/Matrix`, or no entries at all leave the page painted unmasked
+without error. After a valid mask, a malformed dictionary clears it, while an `/SMask` that is neither a name nor a
+dictionary leaves it unchanged.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskTransfer: /TR Remaps the Mask Values
+
+**Tests**: `PdfDocument_Render_SoftMaskTransferIdentity_IsAccepted`,
+`PdfDocument_Render_SoftMaskTransferFunction_RemapsMask`, `PdfDocument_Render_SoftMaskTransferUnsupported_IsIgnored`
+
+`/TR /Identity` and an unsupported function type leave the mask unchanged; an inverting type 2 function swaps the shown
+and hidden halves.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskNestingLimit: Self-Referencing Masks Are Bounded
+
+**Tests**: `PdfDocument_Render_SelfReferencingSoftMask_IsBounded`
+
+A mask group whose own resources set the same mask completes without error, and the page's fill still shows on the left
+half only.
+
 #### CanvasNetPdf-PdfDocument-ExtGStateLineWidth: /LW Sets the Line Width
 
 **Tests**: `PdfDocument_Render_LineWidthEntry_SetsStrokeWidth`

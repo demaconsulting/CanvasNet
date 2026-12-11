@@ -13,9 +13,10 @@ public sealed partial class PdfDocument
     /// <remarks>
     ///     <para>
     ///         Applied entries: the constant opacities <c>/ca</c> (non-stroking) and <c>/CA</c>
-    ///         (stroking), the blend mode <c>/BM</c>, and the line parameters <c>/LW</c>, <c>/LC</c>,
-    ///         <c>/LJ</c>, <c>/ML</c> and <c>/D</c>. Every other entry - notably <c>/SMask</c> soft
-    ///         masks, <c>/AIS</c>, overprint and transfer-function entries, and <c>/Font</c> - is
+    ///         (stroking), the blend mode <c>/BM</c>, the soft mask <c>/SMask</c>
+    ///         (<see cref="ApplySoftMaskEntry"/>), and the line parameters <c>/LW</c>, <c>/LC</c>,
+    ///         <c>/LJ</c>, <c>/ML</c> and <c>/D</c>. Every other entry - notably <c>/AIS</c>,
+    ///         overprint and transfer-function entries, and <c>/Font</c> - is
     ///         ignored, a documented limitation.
     ///     </para>
     ///     <para>
@@ -41,6 +42,7 @@ public sealed partial class PdfDocument
 
         ApplyOpacityEntries(parameters);
         ApplyBlendModeEntry(parameters);
+        ApplySoftMaskEntry(parameters);
         ApplyLineEntries(parameters);
     }
 

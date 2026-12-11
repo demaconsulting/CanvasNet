@@ -29,90 +29,75 @@ and `PdfDocument`: inserting one here would not separate anything (there is noth
 system to separate it from), mirroring `CanvasNetSvg`'s own single-unit precedent (see
 *CanvasNetSvg System Design*, `docs/design/canvas-net-svg.md`).
 
-**Phased delivery.** `PdfDocument` is being delivered incrementally. Phase 1 implemented document
-structure parsing only: cross-reference resolution (in all of PDF's common forms), the
-trailer/catalog/page tree, and page count/size/rotation reporting; `Render` exposed its final
-call shape (a page index plus a caller-chosen output size) but returned only a correctly sized,
-fully transparent `Surface`. Phase 2 added a content-stream interpreter: `Render` tokenizes and
-executes a page's `/Contents` path-construction (`m`/`l`/`c`/`v`/`y`/`h`/`re`) and path-painting
+**Phased delivery.** `PdfDocument` is being delivered incrementally. Phase 1 implemented document structure parsing
+only: cross-reference resolution (in all of PDF's common forms), the trailer/catalog/page tree, and page
+count/size/rotation reporting; `Render` exposed its final call shape (a page index plus a caller-chosen output size) but
+returned only a correctly sized, fully transparent `Surface`. Phase 2 added a content-stream interpreter: `Render`
+tokenizes and executes a page's `/Contents` path-construction (`m`/`l`/`c`/`v`/`y`/`h`/`re`) and path-painting
 (`f`/`F`/`f*`/`S`/`s`/`B`/`B*`/`b`/`b*`/`n`) operators, plus the graphics-state stack
-(`q`/`Q`/`cm`/`w`/`J`/`j`/`M`/`d`), painting real path geometry in the correct device-pixel
-position for the page's `/MediaBox` origin, effective `/Rotate`, and the caller's requested render
-size — but every filled/stroked path painted in solid opaque black, since no color operator was
-implemented yet. Phase 3 added real device color (`g`/`G`/`rg`/`RG`/`k`/`K`/`cs`/
-`CS`/`sc`/`SC`/`scn`/`SCN`), a generalized `/Filter`/`/DecodeParms` stream-decoding pipeline
-(`FlateDecode` plus PNG/TIFF predictor reversal), and image XObjects (`Do`: `DCTDecode` via the
-`CanvasNet` system's `Codecs.JpegCodec`, `JPXDecode` via `Codecs.Jpeg2000Codec`, or raw
-`DeviceGray`/`DeviceRGB`/`DeviceCMYK`/`Indexed` samples of 1/2/4/8/16 bits, composited through the
-current transformation matrix).
-Phase 4 added real text/font rendering: `BT`/`ET`/`Tc`/`Tw`/`Tz`/`TL`/`Tf`/`Tr`/`Ts`/`Td`/`TD`/`Tm`/`T*`/`Tj`/`'`/`"`/
-`TJ` resolve a simple `/Subtype /TrueType` font from the current page's `/Resources/Font`
-dictionary (requiring an embedded `/FontDescriptor/FontFile2`, loaded via the `CanvasNet`
-system's `Fonts.TrueTypeFont`), map each shown byte through its `/WinAnsiEncoding`/
-`/MacRomanEncoding` (plus `/Differences`) encoding to a Unicode codepoint, and paint the
-resulting glyph outline through the composed text-rendering matrix exactly like any other filled
-path. Phase 6 narrowed Phase 4's font-resolution boundary: a `/Subtype /TrueType` font with no
-embedded `/FontFile2` is no longer an unconditional failure — it is instead automatically
-substituted with the closest-matching font actually installed on the host operating system, or,
-when nothing matches, a bundled Liberation Sans/Serif/Mono font (via the `CanvasNet` system's
-`Fonts.SystemFontCatalog`), except that a `/BaseFont` of `Symbol`/`ZapfDingbats` (or any font
-whose `/FontDescriptor/Flags` declares `Symbolic` without also declaring `Nonsymbolic`) still
-fails closed with `Codecs.UnsupportedImageFeatureException`, since a symbol/dingbat glyph set has
-no meaningful generic-family equivalent. Phase 7 narrowed Phase 3's stream-filter boundary: a
-page's `/Contents` or an image XObject's data may now also be filtered with `LZWDecode`,
-`ASCII85Decode`, `ASCIIHexDecode`, or `RunLengthDecode` (individually or composed with
-`FlateDecode`'s predictor reversal), in addition to `FlateDecode` itself. Phase 9 added composite
-font support: a `/Subtype /Type0` font whose `/Encoding` is the name `/Identity-H` and whose
-single-element `/DescendantFonts` array names a `/Subtype /CIDFontType2` font with an embedded
-`/FontDescriptor/FontFile2` is now resolved by decoding each shown 2-byte code directly as a CID,
-mapping it to a glyph index via the descendant's `/CIDToGIDMap`, and resolving its advance width
-from the descendant's `/DW`/`/W` entries — composite fonts have no fallback substitution path, so
-a missing embedded font still fails closed. Later phases substantially widened this scope. Phase
-12 resolves a `/CIDFontType0` descendant font (a non-CID-keyed CFF program, `/OpenType`-wrapped or
-bare) identically to `/CIDFontType2`. Phases B/C/D added simple-font subtypes beyond
-`/TrueType`: a `/Subtype /Type1` font with an embedded classic `/FontFile` program or a bare
-Type1C `/FontFile3` program is resolved and rendered exactly like an embedded `/TrueType` font,
-and a `/Subtype /Type3` font (whose glyphs are themselves small content-stream procedures rather
-than an outline font program) is resolved via its own dedicated glyph-painting path that re-enters
-the same content-stream interpreter for each glyph procedure. Phase 18 widened `/FontFile3`
-dispatch for both `/Type1` and composite `/CIDFontType0` fonts to sniff the stream's own decoded
-bytes for a recognized container shape rather than trusting the stream's declared `/Subtype`
-name. Phase 13 added `/Subtype /Form` XObject rendering: `Do` decodes and executes a Form's
-content stream as a nested, implicitly `q`/`Q`-bracketed execution of the same interpreter. Phase
-14 replaced the color-space model to add `/CalRGB`, `/ICCBased` (resolved via its `/N` or
-`/Alternate`), and `/Indexed` (a palette lookup over any supported base color space), and
-introduced the `/Pattern` color space: axial/radial shading patterns (`/PatternType 2`,
-`/ShadingType 2`-`7`) reusing a widened Function evaluator that now also supports
-`/FunctionType 2` (exponential interpolation) and `/FunctionType 3` (stitching) functions in
-addition to `/FunctionType 0` (sampled); and colored/uncolored tiling patterns (`/PatternType 1`,
-each cell rendered through the same nested-execution machinery `/Subtype /Form` XObjects use).
-Phase 15 added `CCITTFaxDecode` (Group 4/T.6 MMR only) image-XObject decoding. Phases 16/17 added
-decryption of a document encrypted with the PDF `/Filter /Standard` security handler using RC4
+(`q`/`Q`/`cm`/`w`/`J`/`j`/`M`/`d`), painting real path geometry in the correct device-pixel position for the page's
+`/MediaBox` origin, effective `/Rotate`, and the caller's requested render size — but every filled/stroked path painted
+in solid opaque black, since no color operator was implemented yet. Phase 3 added real device color
+(`g`/`G`/`rg`/`RG`/`k`/`K`/`cs`/ `CS`/`sc`/`SC`/`scn`/`SCN`), a generalized `/Filter`/`/DecodeParms` stream-decoding
+pipeline (`FlateDecode` plus PNG/TIFF predictor reversal), and image XObjects (`Do`: `DCTDecode` via the `CanvasNet`
+system's `Codecs.JpegCodec`, `JPXDecode` via `Codecs.Jpeg2000Codec`, or raw
+`DeviceGray`/`DeviceRGB`/`DeviceCMYK`/`Indexed` samples of 1/2/4/8/16 bits, composited through the current
+transformation matrix). Phase 4 added real text/font rendering:
+`BT`/`ET`/`Tc`/`Tw`/`Tz`/`TL`/`Tf`/`Tr`/`Ts`/`Td`/`TD`/`Tm`/`T*`/`Tj`/`'`/`"`/ `TJ` resolve a simple
+`/Subtype /TrueType` font from the current page's `/Resources/Font` dictionary (requiring an embedded
+`/FontDescriptor/FontFile2`, loaded via the `CanvasNet` system's `Fonts.TrueTypeFont`), map each shown byte through its
+`/WinAnsiEncoding`/ `/MacRomanEncoding` (plus `/Differences`) encoding to a Unicode codepoint, and paint the resulting
+glyph outline through the composed text-rendering matrix exactly like any other filled path. Phase 6 narrowed Phase 4's
+font-resolution boundary: a `/Subtype /TrueType` font with no embedded `/FontFile2` is no longer an unconditional
+failure — it is instead automatically substituted with the closest-matching font actually installed on the host
+operating system, or, when nothing matches, a bundled Liberation Sans/Serif/Mono font (via the `CanvasNet` system's
+`Fonts.SystemFontCatalog`), except that a `/BaseFont` of `Symbol`/`ZapfDingbats` (or any font whose
+`/FontDescriptor/Flags` declares `Symbolic` without also declaring `Nonsymbolic`) still fails closed with
+`Codecs.UnsupportedImageFeatureException`, since a symbol/dingbat glyph set has no meaningful generic-family equivalent.
+Phase 7 narrowed Phase 3's stream-filter boundary: a page's `/Contents` or an image XObject's data may now also be
+filtered with `LZWDecode`, `ASCII85Decode`, `ASCIIHexDecode`, or `RunLengthDecode` (individually or composed with
+`FlateDecode`'s predictor reversal), in addition to `FlateDecode` itself. Phase 9 added composite font support: a
+`/Subtype /Type0` font whose `/Encoding` is the name `/Identity-H` and whose single-element `/DescendantFonts` array
+names a `/Subtype /CIDFontType2` font with an embedded `/FontDescriptor/FontFile2` is now resolved by decoding each
+shown 2-byte code directly as a CID, mapping it to a glyph index via the descendant's `/CIDToGIDMap`, and resolving its
+advance width from the descendant's `/DW`/`/W` entries — composite fonts have no fallback substitution path, so a
+missing embedded font still fails closed. Later phases substantially widened this scope. Phase 12 resolves a
+`/CIDFontType0` descendant font (a non-CID-keyed CFF program, `/OpenType`-wrapped or bare) identically to
+`/CIDFontType2`. Phases B/C/D added simple-font subtypes beyond `/TrueType`: a `/Subtype /Type1` font with an embedded
+classic `/FontFile` program or a bare Type1C `/FontFile3` program is resolved and rendered exactly like an embedded
+`/TrueType` font, and a `/Subtype /Type3` font (whose glyphs are themselves small content-stream procedures rather than
+an outline font program) is resolved via its own dedicated glyph-painting path that re-enters the same content-stream
+interpreter for each glyph procedure. Phase 18 widened `/FontFile3` dispatch for both `/Type1` and composite
+`/CIDFontType0` fonts to sniff the stream's own decoded bytes for a recognized container shape rather than trusting the
+stream's declared `/Subtype` name. Phase 13 added `/Subtype /Form` XObject rendering: `Do` decodes and executes a Form's
+content stream as a nested, implicitly `q`/`Q`-bracketed execution of the same interpreter. Phase 14 replaced the
+color-space model to add `/CalRGB`, `/ICCBased` (resolved via its `/N` or `/Alternate`), and `/Indexed` (a palette
+lookup over any supported base color space), and introduced the `/Pattern` color space: axial/radial shading patterns
+(`/PatternType 2`, `/ShadingType 2`-`7`) reusing a widened Function evaluator that now also supports `/FunctionType 2`
+(exponential interpolation) and `/FunctionType 3` (stitching) functions in addition to `/FunctionType 0` (sampled); and
+colored/uncolored tiling patterns (`/PatternType 1`, each cell rendered through the same nested-execution machinery
+`/Subtype /Form` XObjects use). Phase 15 added `CCITTFaxDecode` (Group 4/T.6 MMR only) image-XObject decoding. Phases
+16/17 added decryption of a document encrypted with the PDF `/Filter /Standard` security handler using RC4
 (`/V 1`/`/V 2`), AES-128 (`/V 4`/`/CFM /AESV2`), or AES-256 using the R5 or R6 (hardened hash) key derivation
-(`/V 5`/`/R 5` or `/R 6`/`/CFM /AESV3`), authenticating either the empty user password (the default) or an
-optional caller-supplied password tried as both the user and the owner password. **Current
-limitations**: `/MMType1` (Multiple Master Type 1) fonts remain entirely unsupported and fail
-closed; `/Encoding` values other than `/Identity-H` (including `/Identity-V` and predefined CJK
-encodings) and a CID-keyed CFF program fail closed too; only the `/WinAnsiEncoding`/
-`/MacRomanEncoding`/`/StandardEncoding` base encodings (plus `/Differences`) are supported (an
-unrecognized base encoding fails closed); fill (`Tr 0`), stroke (`Tr 1`), fill+stroke (`Tr 2`),
-and invisible (`Tr 3`) text-rendering modes and the clip modes (`Tr 4`-`7`) are supported (a Type 3
-glyph under a clip mode fails closed); a
-Form XObject's `/BBox` is never used to clip its content unless the Form is a transparency group (which is
-rendered as an isolated, non-knockout group clipped to its `/BBox`; `/K` knockout and `/CS` are not honored, and a
-page-level `/Group` is ignored); `/ShadingType` values outside `2`-`7`
-and `/FunctionType` values other than `0`/`2`/`3`/`4` fail closed; the `sh` operator and general
-path clipping (`W`/`W*`) are supported; no
-`/Mask` stencil-mask streams or `/Matte` image masks (an explicit `/SMask`, JPEG 2000
-alpha, and a `/Mask` color-key array on raw-sample images - not on `DCTDecode`, `JPXDecode` or `CCITTFaxDecode`
-images - are applied; ExtGState opacities, blend modes and line parameters are applied, but ExtGState `/SMask`
-soft masks are not); `CCITTFaxDecode` - Group 4 (T.6 MMR) only - is supported and `JPXDecode`
-is decoded; `/Separation`/`/DeviceN` color spaces are evaluated through their tint transform
-(an alternate space that is `Pattern`/`Indexed`/`Separation`/`DeviceN` fails closed; ICC profile
-data is still not applied); an encrypted document using any security handler, crypt-filter method, `/V`/`/R`
-combination other than the ones listed above, or whose correct password is not supplied, fails
-closed rather than being decrypted. These remain out of scope and are planned for later phases
-(see Risk Control Measures below for the complete, currently-thrown `Feature` string taxonomy).
+(`/V 5`/`/R 5` or `/R 6`/`/CFM /AESV3`), authenticating either the empty user password (the default) or an optional
+caller-supplied password tried as both the user and the owner password. **Current limitations**: `/MMType1` (Multiple
+Master Type 1) fonts remain entirely unsupported and fail closed; `/Encoding` values other than `/Identity-H` (including
+`/Identity-V` and predefined CJK encodings) and a CID-keyed CFF program fail closed too; only the `/WinAnsiEncoding`/
+`/MacRomanEncoding`/`/StandardEncoding` base encodings (plus `/Differences`) are supported (an unrecognized base
+encoding fails closed); fill (`Tr 0`), stroke (`Tr 1`), fill+stroke (`Tr 2`), and invisible (`Tr 3`) text-rendering
+modes and the clip modes (`Tr 4`-`7`) are supported (a Type 3 glyph under a clip mode fails closed); a Form XObject's
+`/BBox` is never used to clip its content unless the Form is a transparency group (which is rendered as an isolated,
+non-knockout group clipped to its `/BBox`; `/K` knockout and `/CS` are not honored, and a page-level `/Group` is
+ignored); `/ShadingType` values outside `2`-`7` and `/FunctionType` values other than `0`/`2`/`3`/`4` fail closed; the
+`sh` operator and general path clipping (`W`/`W*`) are supported; no `/Mask` stencil-mask streams or `/Matte` image
+masks (an explicit `/SMask`, JPEG 2000 alpha, and a `/Mask` color-key array on raw-sample images - not on `DCTDecode`,
+`JPXDecode` or `CCITTFaxDecode` images - are applied; ExtGState opacities, blend modes, line parameters and `/SMask`
+soft masks are applied); `CCITTFaxDecode` - Group 4 (T.6 MMR) only - is supported and `JPXDecode` is decoded;
+`/Separation`/`/DeviceN` color spaces are evaluated through their tint transform (an alternate space that is
+`Pattern`/`Indexed`/`Separation`/`DeviceN` fails closed; ICC profile data is still not applied); an encrypted document
+using any security handler, crypt-filter method, `/V`/`/R` combination other than the ones listed above, or whose
+correct password is not supplied, fails closed rather than being decrypted. These remain out of scope and are planned
+for later phases (see Risk Control Measures below for the complete, currently-thrown `Feature` string taxonomy).
 
 ## External Interfaces
 

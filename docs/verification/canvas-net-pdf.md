@@ -179,6 +179,16 @@ fills two overlapping opaque red squares. Asserts a pixel in one square and a pi
 `(255, 128, 128)` (the group composites as one object, so the overlap is not darker) and a pixel outside the group stays
 white, through the system's own public entry point.
 
+### Integration: Pdf Render Soft Mask Limits Paint To Masked Area
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_SoftMask_LimitsPaintToMaskedArea`
+
+Exercises ExtGState soft masks end-to-end: calls the public `Render` API against a synthetic, in-memory fixture whose
+page content stream fills the upper half red under an `/SMask` luminosity mask (a transparency-group Form that is white
+on the left half and black on the right) inside `q`/`Q`, then fills the lower half red after the `Q`. Asserts the upper
+fill reads red on the left and white on the right while the lower fill reads red on both sides, through the system's own
+public entry point.
+
 ### Integration: Pdf Render ExtGState Stroke Opacity Paints Expected Pixels
 
 **Test**: `CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateStrokeOpacity_PaintsExpectedPixels`

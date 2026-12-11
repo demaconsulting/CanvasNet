@@ -98,7 +98,9 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         entry is a transparency group: it is rendered into a separate transparent layer clipped to its
 ///         <c>/BBox</c> and composited as one object with the <c>/ca</c> opacity and <c>/BM</c> blend mode
 ///         current at the <c>Do</c> (all groups are treated as isolated and non-knockout, and blending is
-///         done in device RGB); the <c>/BBox</c> of a Form without a <c>/Group</c> is never used to clip its
+///         done in device RGB); an ExtGState <c>/SMask</c> (luminosity or alpha, with <c>/BC</c> and
+///         <c>/TR</c>) multiplies the alpha of everything painted while it is in effect by the mask
+///         computed from its group; the <c>/BBox</c> of a Form without a <c>/Group</c> is never used to clip its
 ///         content, a page-level <c>/Group</c> is ignored, and a hard
 ///         recursion-depth limit of 12 nested Form XObject invocations is enforced (a Form
 ///         that invokes itself, directly or via a longer cycle, beyond that depth throws

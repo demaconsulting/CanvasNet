@@ -80,9 +80,18 @@ opacity and `/BM` blend mode in effect where the form is drawn; inside the group
 and `Normal`, and groups may nest. Overlapping content in a group therefore does not show through itself. Every group
 is treated as isolated and non-knockout and blending happens in device RGB, so the `/I` (non-isolated), `/K` (knockout)
 and `/CS` entries are accepted but not honored, and a page-level `/Group` is ignored. A Form XObject without a
-transparency `/Group` is painted directly and is still not clipped to its `/BBox`. **Transparency limitations**:
-`/SMask` soft masks in an ExtGState are not implemented and are ignored, so each object is blended directly onto the
-page; the other ExtGState entries (`/AIS`, overprint, transfer functions, `/Font`) are ignored too. **Documented scope
+transparency `/Group` is painted directly and is still not clipped to its `/BBox`. **Soft masks**: an ExtGState `/SMask`
+dictionary with `/S /Luminosity` or `/S /Alpha` and a `/G` transparency-group form multiplies the alpha of everything
+painted while it is in effect - fills, strokes, text, images, shadings, patterns and groups - by the mask value, on top
+of the `/ca`/`/CA` opacity and the blend mode. The mask group is rendered under the matrix current when the `gs` ran
+(not at paint time), the mask is saved and restored by `q`/`Q`, and `/SMask /None` clears it. A luminosity mask is the
+`0.30 R + 0.59 G + 0.11 B` luminosity of the group composited over its `/BC` backdrop color (in the group's color
+space, black by default), which also fills the area outside the group's `/BBox`; an alpha mask is the group's alpha and
+is zero outside it. An optional `/TR` transfer function (type 0, 2, 3 or 4) is applied; `/Identity` or a function that
+cannot be evaluated means no transfer. A malformed mask dictionary (unknown `/S`, missing or non-Form `/G`) is ignored
+and treated as no mask. **Transparency limitations**: a knockout (`/K`) mask or group renders as non-knockout, and a
+non-isolated one (`/I false`) as isolated, and masks are evaluated in device RGB; the other ExtGState entries (`/AIS`,
+overprint, transfer functions, `/Font`) are ignored. **Documented scope
 boundaries**: `/MMType1` fonts, function-based shadings (`/ShadingType 1`), and Type 3 glyphs shown
 under a clip text-rendering mode (`Tr 4`-`7`; clip modes with outline-based fonts are supported) all fail closed with
 `UnsupportedImageFeatureException` rather than being silently skipped or mis-rendered.

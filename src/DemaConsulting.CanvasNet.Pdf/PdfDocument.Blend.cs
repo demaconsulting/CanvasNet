@@ -117,16 +117,18 @@ public sealed partial class PdfDocument
 
     /// <summary>
     ///     Gets the solid fill color with the constant fill opacity folded into its alpha - only
-    ///     valid for a <see cref="PdfBlendMode.Normal"/> blend, where source-over compositing of the
-    ///     reduced-alpha color is exactly the PDF result; any other mode paints the unmodified color
+    ///     valid for a <see cref="PdfBlendMode.Normal"/> blend with no soft mask, where source-over
+    ///     compositing of the
+    ///     reduced-alpha color is exactly the PDF result; any other mode (or an active soft mask)
+    ///     paints the unmodified color
     ///     onto a layer and applies the opacity when compositing the layer.
     /// </summary>
-    private Rgba32 SolidFillColor() => _gs.BlendMode == PdfBlendMode.Normal
+    private Rgba32 SolidFillColor() => _gs.BlendMode == PdfBlendMode.Normal && _gs.SoftMask is null
         ? ScaleColorAlpha(_gs.FillColor, _gs.FillAlpha)
         : _gs.FillColor;
 
     /// <summary>Gets the solid stroke color, with the stroke opacity folded in under the same rule as <see cref="SolidFillColor"/>.</summary>
-    private Rgba32 SolidStrokeColor() => _gs.BlendMode == PdfBlendMode.Normal
+    private Rgba32 SolidStrokeColor() => _gs.BlendMode == PdfBlendMode.Normal && _gs.SoftMask is null
         ? ScaleColorAlpha(_gs.StrokeColor, _gs.StrokeAlpha)
         : _gs.StrokeColor;
 
@@ -148,14 +150,16 @@ public sealed partial class PdfDocument
     /// <param name="bounds">Computes the device-space bounds of everything <paramref name="paint"/> can touch; only called when a layer is needed.</param>
     /// <param name="paint">Draws the object, in full opacity, onto <see cref="_surface"/>.</param>
     /// <remarks>
-    ///     The fast path (Normal blend mode and either full opacity or a solid color) paints straight
+    ///     The fast path (Normal blend mode, no soft mask, and either full opacity or a solid color)
+    ///     paints straight
     ///     onto the target. Otherwise the object is painted onto a transparent scratch layer - with
-    ///     the clip applied as usual - which is then composited onto the target with the blend
-    ///     function and the opacity (<see cref="CompositeLayer"/>).
+    ///     the clip applied as usual - whose alpha is multiplied by the soft mask (when one is
+    ///     active, <see cref="ApplyGsSoftMask"/>), and which is then composited onto the target with
+    ///     the blend function and the opacity (<see cref="CompositeLayer"/>).
     /// </remarks>
     private void PaintBlended(float alpha, bool solidColor, Func<Rect> bounds, Action paint)
     {
-        var needsLayer = _gs.BlendMode != PdfBlendMode.Normal || (alpha < 1f && !solidColor);
+        var needsLayer = _gs.SoftMask is not null || _gs.BlendMode != PdfBlendMode.Normal || (alpha < 1f && !solidColor);
         if (!needsLayer)
         {
             paint();
@@ -168,6 +172,7 @@ public sealed partial class PdfDocument
             return;
         }
 
+        var mask = ActiveSoftMask();
         var target = _surface;
         var layer = RentLayer(target.Width, target.Height);
         var painted = false;
@@ -185,6 +190,11 @@ public sealed partial class PdfDocument
                 // The layer may hold partial output outside the tracked region: never reuse it.
                 layer.Dispose();
             }
+        }
+
+        if (mask is not null)
+        {
+            ApplyGsSoftMask(mask, layer, region);
         }
 
         CompositeLayer(layer, target, region, alpha, _gs.BlendMode);
@@ -305,7 +315,7 @@ public sealed partial class PdfDocument
     private void PaintImageWithState(Surface image)
     {
         var ctm = _gs.CurrentTransform;
-        if (_gs.BlendMode == PdfBlendMode.Normal)
+        if (_gs.BlendMode == PdfBlendMode.Normal && _gs.SoftMask is null)
         {
             ScaleSurfaceAlpha(image, _gs.FillAlpha);
             CompositeImageOntoSurface(image, ctm);

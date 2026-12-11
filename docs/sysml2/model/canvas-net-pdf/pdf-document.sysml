@@ -40,6 +40,7 @@ package CanvasNetPdf_PdfDocument {
                 "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ExtGState.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Blend.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.TransparencyGroup.cs",
+                "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.SoftMask.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfPageInfo.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfRenderOptions.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/NamespaceDoc.cs"

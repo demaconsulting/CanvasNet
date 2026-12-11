@@ -458,6 +458,29 @@ sections:
         tests:
           - CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroup_CompositesAsOneObject
 
+      - id: CanvasNetPdf-SoftMasks
+        title: >-
+          The library shall honor the ExtGState soft mask (/SMask, luminosity or alpha) selected
+          by the gs operator when rendering a page, multiplying the alpha of everything painted
+          while it is in effect by the mask, and shall ignore a malformed soft mask rather than
+          fail.
+        tags: [system]
+        justification: |
+          Real-world PDFs fade and cut out artwork with soft masks; without them such content
+          renders unfaded and uncut, covering the page beneath.
+        children:
+          - CanvasNetPdf-PdfDocument-SoftMaskLuminosity
+          - CanvasNetPdf-PdfDocument-SoftMaskAlpha
+          - CanvasNetPdf-PdfDocument-SoftMaskBackdrop
+          - CanvasNetPdf-PdfDocument-SoftMaskNone
+          - CanvasNetPdf-PdfDocument-SoftMaskGraphicsState
+          - CanvasNetPdf-PdfDocument-SoftMaskPaintOperations
+          - CanvasNetPdf-PdfDocument-SoftMaskMalformed
+          - CanvasNetPdf-PdfDocument-SoftMaskTransfer
+          - CanvasNetPdf-PdfDocument-SoftMaskNestingLimit
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_SoftMask_LimitsPaintToMaskedArea
+
       - id: CanvasNetPdf-ExtGStateLineParameters
         title: >-
           The library shall honor the ExtGState line parameters (/LW, /LC, /LJ, /ML and /D)
