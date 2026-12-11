@@ -329,16 +329,23 @@ public class ScadFileResolverLinkTests
     private static ScadTempDirectory CreateFileLinks()
     {
         var directory = new ScadTempDirectory();
-        var outside = directory.Write("outside/target.scad", "t = 1;\n");
-        var inside = directory.Write("root/real.scad", "r = 1;\n");
-        if (!TryCreateFileLink(directory.Combine("root/escape.scad"), outside, out var reason)
-            || !TryCreateFileLink(directory.Combine("root/alias.scad"), inside, out reason))
+        try
+        {
+            var outside = directory.Write("outside/target.scad", "t = 1;\n");
+            var inside = directory.Write("root/real.scad", "r = 1;\n");
+            if (!TryCreateFileLink(directory.Combine("root/escape.scad"), outside, out var reason)
+                || !TryCreateFileLink(directory.Combine("root/alias.scad"), inside, out reason))
+            {
+                Assert.Skip("File symbolic links cannot be created in this environment (on Windows they need a privilege): " + reason);
+            }
+
+            return directory;
+        }
+        catch
         {
             directory.Dispose();
-            Assert.Skip("File symbolic links cannot be created in this environment (on Windows they need a privilege): " + reason);
+            throw;
         }
-
-        return directory;
     }
 
     /// <summary>
