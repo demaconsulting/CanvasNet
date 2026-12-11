@@ -281,9 +281,25 @@ sections:
           pathological (self-referencing) Form must fail closed deterministically.
         children:
           - CanvasNetPdf-PdfDocument-FormXObjects
-          - CanvasNetPdf-PdfDocument-FormXObjectBBoxClip
+          - CanvasNetPdf-PdfDocument-TransparencyGroupNestingLimit
         tests:
           - CanvasNetPdf_SystemIntegration_PdfRender_FormXObject_PaintsNestedContentStream
+          - CanvasNetPdf_SystemIntegration_PdfRender_SelfReferencingFormXObject_ThrowsInvalidDataException
+
+      - id: CanvasNetPdf-FormXObjectClipping
+        title: >-
+          The library shall clip the content of every Form XObject placed via the Do operator,
+          whether or not it has a /Group dictionary, to the Form's /BBox.
+        tags: [system]
+        justification: |
+          A Form's bounding box is part of its definition; producers rely on it to crop artwork,
+          so content that lies outside the box must not appear on the page.
+        children:
+          - CanvasNetPdf-PdfDocument-FormXObjectBBoxClip
+          - CanvasNetPdf-PdfDocument-TransparencyGroupBBoxClip
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_FormXObjectBBox_ClipsContent
+          - CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroupBBox_ClipsContent
 
       - id: CanvasNetPdf-TextRendering
         title: >-
@@ -437,50 +453,204 @@ sections:
 
       - id: CanvasNetPdf-TransparencyGroups
         title: >-
-          The library shall render a Form XObject with a /Group transparency-group dictionary as
-          one object composited with the constant opacity and blend mode in effect where it is
-          drawn, treating every group as isolated and non-knockout.
+          The library shall composite a Form XObject whose /Group dictionary has /S /Transparency
+          as one object with the ExtGState constant opacity (/ca) in effect where it is drawn, so
+          overlapping content inside the group does not show through itself.
         tags: [system]
         justification: |
           Real-world PDFs wrap shadows, watermarks and faded artwork in transparency groups;
-          painting the content directly instead of as a group darkens overlaps and mis-blends the
-          result.
+          painting the content directly instead of as a group darkens overlaps.
         children:
           - CanvasNetPdf-PdfDocument-TransparencyGroupOpacity
-          - CanvasNetPdf-PdfDocument-TransparencyGroupBlendMode
-          - CanvasNetPdf-PdfDocument-TransparencyGroupStateReset
-          - CanvasNetPdf-PdfDocument-TransparencyGroupNested
-          - CanvasNetPdf-PdfDocument-TransparencyGroupAttributes
-          - CanvasNetPdf-PdfDocument-TransparencyGroupBBoxClip
           - CanvasNetPdf-PdfDocument-TransparencyGroupNothingToPaint
-          - CanvasNetPdf-PdfDocument-TransparencyGroupNestingLimit
-          - CanvasNetPdf-PdfDocument-FormWithoutTransparencyGroup
-          - CanvasNetPdf-PdfDocument-PageGroupIgnored
         tests:
           - CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroup_CompositesAsOneObject
 
+      - id: CanvasNetPdf-TransparencyGroupBlendModes
+        title: >-
+          The library shall composite a transparency group onto the backdrop with the ExtGState
+          blend mode (/BM) in effect where the group is drawn.
+        tags: [system]
+        justification: |
+          Shadows and highlights are often drawn as a blended group; blending the group as one
+          object keeps its look independent of how its content overlaps.
+        children:
+          - CanvasNetPdf-PdfDocument-TransparencyGroupBlendMode
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroupBlendMode_BlendsGroupWithBackdrop
+
+      - id: CanvasNetPdf-TransparencyGroupGraphicsState
+        title: >-
+          The library shall start the content of a transparency group with the constant opacities
+          at 1 and the blend mode at Normal, applying a gs operator inside the group to the
+          group's own content.
+        tags: [system]
+        justification: |
+          The opacity and blend mode in effect where a group is drawn apply to the group as a
+          whole; applying them again to its content would fade the group twice.
+        children:
+          - CanvasNetPdf-PdfDocument-TransparencyGroupStateReset
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroupGraphicsState_StartsWithOpaqueNormal
+
+      - id: CanvasNetPdf-NestedTransparencyGroups
+        title: >-
+          The library shall composite a transparency group drawn inside another transparency group
+          into the parent group's layer as one object.
+        tags: [system]
+        justification: |
+          Artwork builds groups out of groups; each level must keep its own one-object
+          compositing.
+        children:
+          - CanvasNetPdf-PdfDocument-TransparencyGroupNested
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_NestedTransparencyGroups_CompositeAsOneObject
+
+      - id: CanvasNetPdf-TransparencyGroupAttributes
+        title: >-
+          The library shall accept the /I, /K and /CS entries of a transparency group dictionary
+          and render every group as an isolated, non-knockout group.
+        tags: [system]
+        justification: |
+          Real-world groups declare knockout, non-isolated and color-space attributes; a group
+          that sets them must still render, with a documented, deterministic result.
+        children:
+          - CanvasNetPdf-PdfDocument-TransparencyGroupAttributes
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroupAttributes_RenderIsolatedNonKnockout
+
+      - id: CanvasNetPdf-FormWithoutTransparencyGroup
+        title: >-
+          The library shall paint a Form XObject that has no /Group dictionary, or whose /Group is
+          not of subtype Transparency, directly onto the page rather than as a group.
+        tags: [system]
+        justification: |
+          Only a transparency group composites as one object; every other Form paints as part of
+          the page, so its overlaps accumulate as the producer intended.
+        children:
+          - CanvasNetPdf-PdfDocument-FormWithoutTransparencyGroup
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_FormWithoutTransparencyGroup_PaintsDirectly
+
+      - id: CanvasNetPdf-PageGroupIgnored
+        title: >-
+          The library shall accept a /Group dictionary on a page and render the page as if it were
+          absent.
+        tags: [system]
+        justification: |
+          Producers put a page-level group on nearly every page; it describes how a viewer blends
+          the page onto its medium and must not stop or change the render.
+        children:
+          - CanvasNetPdf-PdfDocument-PageGroupIgnored
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_PageGroup_IsIgnored
+
       - id: CanvasNetPdf-SoftMasks
         title: >-
-          The library shall honor the ExtGState soft mask (/SMask, luminosity or alpha) selected
-          by the gs operator when rendering a page, multiplying the alpha of everything painted
-          while it is in effect by the mask, and shall ignore a malformed soft mask rather than
-          fail.
+          The library shall multiply the alpha of everything painted while an ExtGState luminosity
+          soft mask (/SMask /S /Luminosity) is in effect by the luminosity of the mask's group,
+          composited over its /BC backdrop color (black by default) outside the group's bounds.
         tags: [system]
         justification: |
           Real-world PDFs fade and cut out artwork with soft masks; without them such content
           renders unfaded and uncut, covering the page beneath.
         children:
           - CanvasNetPdf-PdfDocument-SoftMaskLuminosity
-          - CanvasNetPdf-PdfDocument-SoftMaskAlpha
           - CanvasNetPdf-PdfDocument-SoftMaskBackdrop
-          - CanvasNetPdf-PdfDocument-SoftMaskNone
-          - CanvasNetPdf-PdfDocument-SoftMaskGraphicsState
-          - CanvasNetPdf-PdfDocument-SoftMaskPaintOperations
-          - CanvasNetPdf-PdfDocument-SoftMaskMalformed
-          - CanvasNetPdf-PdfDocument-SoftMaskTransfer
-          - CanvasNetPdf-PdfDocument-SoftMaskNestingLimit
         tests:
           - CanvasNetPdf_SystemIntegration_PdfRender_SoftMask_LimitsPaintToMaskedArea
+          - CanvasNetPdf_SystemIntegration_PdfRender_LuminositySoftMaskBackdrop_DecidesMaskOutsideGroup
+
+      - id: CanvasNetPdf-AlphaSoftMasks
+        title: >-
+          The library shall multiply the alpha of everything painted while an ExtGState alpha soft
+          mask (/SMask /S /Alpha) is in effect by the alpha of the mask's group, whatever colors
+          the group paints.
+        tags: [system]
+        justification: |
+          Alpha masks cut out artwork by shape alone; the group's colors must not change the
+          result.
+        children:
+          - CanvasNetPdf-PdfDocument-SoftMaskAlpha
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_AlphaSoftMask_UsesGroupAlpha
+
+      - id: CanvasNetPdf-SoftMaskTransfer
+        title: >-
+          The library shall apply a soft mask's /TR transfer function (types 0, 2, 3 and 4) to the
+          mask values.
+        tags: [system]
+        justification: |
+          Producers invert or reshape a mask through /TR; ignoring it would show the opposite of
+          the intended picture.
+        children:
+          - CanvasNetPdf-PdfDocument-SoftMaskTransfer
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_SoftMaskTransfer_RemapsMask
+
+      - id: CanvasNetPdf-SoftMaskRemoval
+        title: >-
+          The library shall remove the current soft mask when an ExtGState sets /SMask to the name
+          /None.
+        tags: [system]
+        justification: |
+          Producers end a masked section by setting /SMask /None; later content must paint
+          unmasked.
+        children:
+          - CanvasNetPdf-PdfDocument-SoftMaskNone
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_SoftMaskNone_RemovesMask
+
+      - id: CanvasNetPdf-SoftMaskGraphicsState
+        title: >-
+          The library shall save the soft mask with the graphics state at q and restore it at Q.
+        tags: [system]
+        justification: |
+          Producers bracket masked content in q/Q; content after the Q must paint unmasked.
+        children:
+          - CanvasNetPdf-PdfDocument-SoftMaskGraphicsState
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_SoftMask_LimitsPaintToMaskedArea
+
+      - id: CanvasNetPdf-SoftMaskPaintOperations
+        title: >-
+          The library shall apply an active soft mask to stroked paths, images and transparency
+          groups as well as to filled paths.
+        tags: [system]
+        justification: |
+          A mask that applied only to fills would leave strokes, pictures and grouped artwork
+          unfaded.
+        children:
+          - CanvasNetPdf-PdfDocument-SoftMaskPaintOperations
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_SoftMask_LimitsPaintToMaskedArea
+          - CanvasNetPdf_SystemIntegration_PdfRender_SoftMask_AppliesToStrokesImagesAndGroups
+
+      - id: CanvasNetPdf-MalformedSoftMasks
+        title: >-
+          The library shall ignore a malformed ExtGState /SMask dictionary (an unknown or missing
+          /S or a missing /G), painting as if there were no mask, rather than fail the render.
+        tags: [system]
+        justification: |
+          A damaged mask entry must not make an otherwise readable page fail to render.
+        children:
+          - CanvasNetPdf-PdfDocument-SoftMaskMalformed
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_MalformedSoftMask_IsIgnored
+
+      - id: CanvasNetPdf-SoftMaskNestingLimit
+        title: >-
+          The library shall bound the nesting of soft masks whose groups set soft masks
+          themselves, so a self-referencing mask neither recurses without limit nor fails the
+          render.
+        tags: [system]
+        justification: |
+          A pathological or hostile document must not exhaust the stack or hang the renderer
+          through a mask that refers back to itself.
+        children:
+          - CanvasNetPdf-PdfDocument-SoftMaskNestingLimit
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_SelfReferencingSoftMask_IsBounded
 
       - id: CanvasNetPdf-ExtGStateLineParameters
         title: >-

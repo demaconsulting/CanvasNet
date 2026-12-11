@@ -67,7 +67,7 @@ predefined CJK encodings), and `/MMType1` fonts remain entirely unsupported and 
 clip mode fails closed); and no additional stream filters were added for any of these phases. **Phase 3 limitations**
 (narrowed by Phase 7/13 and the `/Pattern` color-space phase, see below): there are no knockout transparency groups
 (ExtGState `/ca`, `/CA`, `/BM` and the line parameters are applied — see *ExtGState: Constant Opacity and Blend Modes*
-below, and transparency groups are rendered as isolated, non-knockout groups — see *Transparency Groups* below — but
+below, transparency groups are rendered as isolated, non-knockout groups — see *Transparency Groups* below — and
 `/SMask` soft masks in ExtGState are applied — see *Soft Masks* below), `/Mask` stencil-mask streams and `/Matte` are
 not consulted (a `/Mask` color-key array is — see *Image XObjects* below), and the Phase 3 operator subset is otherwise
 limited as documented below. These remain out of scope (along with `/ImageMask` stencil images, which are not rendered)
@@ -79,8 +79,9 @@ landed as Phase 1 groundwork, alongside new `/FunctionType 2`/`3` support); the 
 `ASCIIHexDecode`/`RunLengthDecode` filters (Phase 7); `CCITTFaxDecode` — Group 4 (T.6 MMR) only — (Phase 15, see below);
 and `JPXDecode` images and explicit `/SMask` soft masks (see *Image XObjects* below). As of Phase 13 (see below), `Do`
 on a `/Subtype /Form` XObject is no longer one of the rejected constructs: it decodes and executes the Form's content
-stream, subject to its own documented Phase 13 limitations (no `/Group` transparency-group
-handling, since superseded, and a hard recursion-depth limit of 12).
+stream, subject to a hard recursion-depth limit of 12; the Phase 13 limitations (no `/BBox` clip, no `/Group`
+transparency-group handling) have since been superseded — every Form's `/BBox` clips its content and a Form with a
+transparency `/Group` is rendered as an isolated, non-knockout group (see *Transparency Groups* below).
 
 ### Purpose
 
@@ -1662,7 +1663,9 @@ and restore it and a plain Form inherits it.
    stream with `/Subtype /Form` whose `/Matrix` is well formed; otherwise it is treated as no mask and clears the
    current one. Any other entry type, or a name other than `None`, leaves the mask unchanged. The new `SoftMask`
    captures the CTM and the `/Resources` current at the `gs`, the `/BC` backdrop (read in the group's `/Group`/`/CS`,
-   else a device space by component count; converted with `ColorFromComponents`; black when absent or unusable), and the
+   a named space being looked up in the mask group's own `/Resources`, or the resources current at the `gs` when the
+   group declares none; else a device space by component count; converted with `ColorFromComponents`; black when absent
+   or unusable), and the
    `/TR` transfer table (`ReadSoftMaskTransfer`: a name — `Identity`, `Default` — or any function
    `ResolveFunctionGeneric` cannot resolve gives the identity; types 0, 2, 3 and 4 are sampled into a 256-entry table).
 2. **Compute lazily, once** — the first paint that needs the mask calls `ActiveSoftMask` → `ComputeSoftMask`, which

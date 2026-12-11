@@ -1276,6 +1276,318 @@ public class PdfSystemIntegrationTests
     private static void AssertYellow(Canvas.Rgba32 pixel) =>
         Assert.True(pixel.A == 255 && pixel.R > 200 && pixel.G > 200 && pixel.B < 60, $"Expected yellow but was {pixel}");
 
+    /// <summary>
+    ///     Builds a Form XObject object body for the transparency system tests: a <c>/BBox</c>, an optional
+    ///     <c>/Group</c> dictionary (<see langword="null"/> omits it), and any extra form-dictionary entries
+    ///     such as <c>/Resources</c>.
+    /// </summary>
+    private static byte[] BuildTransparencyForm(string content, string? groupEntries = "/S /Transparency /I true", string bbox = "0 0 100 100", string extraEntries = "")
+    {
+        var group = groupEntries is null ? string.Empty : $"/Group << {groupEntries} >>";
+        return System.Text.Encoding.ASCII.GetBytes(
+            $"<< /Type /XObject /Subtype /Form /BBox [{bbox}] {group} {extraEntries} /Length {content.Length} >>\nstream\n{content}\nendstream");
+    }
+
+    /// <summary>Renders a synthetic one-page PDF (extra objects start at object 5) at 100x100 through the public API.</summary>
+    private static Canvas.Surface RenderTransparencyPdf(string content, string resources, params byte[][] objects) =>
+        RenderTransparencyPdfWithPageEntries(content, resources, string.Empty, objects);
+
+    /// <summary>Renders a synthetic one-page PDF whose page dictionary carries <paramref name="pageEntries"/> (for example a page-level <c>/Group</c>).</summary>
+    private static Canvas.Surface RenderTransparencyPdfWithPageEntries(string content, string resources, string pageEntries, params byte[][] objects)
+    {
+        var bytes = BuildSyntheticPatternPdf(content, resources, objects, pageEntries);
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+        return document.Render(0, 100, 100);
+    }
+
+    /// <summary>The left half white and the right half black: a luminosity mask that shows only the left half.</summary>
+    private const string LeftWhiteMask = "1 g 0 0 50 100 re f 0 g 50 0 50 100 re f";
+
+    /// <summary>A mask group Form (object 5) with the given content.</summary>
+    private static byte[] BuildMaskGroup(string content = LeftWhiteMask, string extraEntries = "") =>
+        BuildTransparencyForm(content, "/S /Transparency /CS /DeviceGray", extraEntries: extraEntries);
+
+    /// <summary>
+    ///     Proves every Form XObject's <c>/BBox</c> clips its content end-to-end, here for a Form with no
+    ///     <c>/Group</c>: a full-page red fill from a Form whose <c>/BBox</c> covers the left half shows only
+    ///     there.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_FormXObjectBBox_ClipsContent()
+    {
+        // Arrange and act
+        using var surface = RenderTransparencyPdf(
+            "/Fm0 Do",
+            "/XObject << /Fm0 5 0 R >>",
+            BuildTransparencyForm("1 0 0 rg 0 0 100 100 re f", groupEntries: null, bbox: "0 0 50 100"));
+
+        // Assert: red inside the /BBox, untouched white outside it
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[75, 50]);
+    }
+
+    /// <summary>Proves a transparency group's content is also clipped to the Form's <c>/BBox</c> end-to-end.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroupBBox_ClipsContent()
+    {
+        // Arrange and act
+        using var surface = RenderTransparencyPdf(
+            "/Fm0 Do",
+            "/XObject << /Fm0 5 0 R >>",
+            BuildTransparencyForm("1 0 0 rg 0 0 100 100 re f", bbox: "0 0 50 100"));
+
+        // Assert
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[75, 50]);
+    }
+
+    /// <summary>Proves a transparency group is composited with the <c>/BM</c> blend mode in effect where it is drawn.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroupBlendMode_BlendsGroupWithBackdrop()
+    {
+        // Arrange: a cyan page, then a yellow group (two overlapping squares) drawn under /BM /Multiply
+        using var surface = RenderTransparencyPdf(
+            "0 1 1 rg 0 0 100 100 re f /Mul gs /Fm0 Do",
+            "/ExtGState << /Mul << /BM /Multiply >> >> /XObject << /Fm0 5 0 R >>",
+            BuildTransparencyForm("1 1 0 rg 10 10 40 40 re f 30 30 40 40 re f"));
+
+        // Assert: cyan x yellow is green inside the group (also in the overlap); cyan outside it
+        AssertNear(new Canvas.Rgba32(0, 255, 0, 255), surface[20, 80]);
+        AssertNear(new Canvas.Rgba32(0, 255, 0, 255), surface[40, 60]);
+        AssertNear(new Canvas.Rgba32(0, 255, 255, 255), surface[5, 5]);
+    }
+
+    /// <summary>
+    ///     Proves a group's content starts with opacity 1 (the opacity at the <c>Do</c> applies once, to the group)
+    ///     and that a <c>gs</c> inside the group applies to the group's own content.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroupGraphicsState_StartsWithOpaqueNormal()
+    {
+        // Arrange: the group is drawn at /ca 0.5; its left half is painted with no gs, its right half after an inner /ca 0.5
+        using var surface = RenderTransparencyPdf(
+            "/Half gs /Fm0 Do",
+            "/ExtGState << /Half << /ca 0.5 >> >> /XObject << /Fm0 5 0 R >>",
+            BuildTransparencyForm(
+                "1 0 0 rg 0 0 50 100 re f /Half gs 50 0 50 100 re f",
+                extraEntries: "/Resources << /ExtGState << /Half << /ca 0.5 >> >> >>"));
+
+        // Assert: left 0.5 (inner opacity reset to 1, group at 0.5); right 0.25 (inner 0.5 then group 0.5)
+        AssertNear(new Canvas.Rgba32(255, 128, 128, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(255, 191, 191, 255), surface[75, 50]);
+    }
+
+    /// <summary>Proves a transparency group drawn inside another group is composited into the parent group's layer as one object.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_NestedTransparencyGroups_CompositeAsOneObject()
+    {
+        // Arrange: an outer group draws an inner group (two overlapping red squares) at /ca 0.5
+        using var surface = RenderTransparencyPdf(
+            "/Outer Do",
+            "/XObject << /Outer 5 0 R >>",
+            [
+                BuildTransparencyForm(
+                    "/Half gs /Inner Do",
+                    extraEntries: "/Resources << /ExtGState << /Half << /ca 0.5 >> >> /XObject << /Inner 6 0 R >> >>"),
+                BuildTransparencyForm("1 0 0 rg 10 10 40 40 re f 30 30 40 40 re f"),
+            ]);
+
+        // Assert: uniform half-opacity red, the overlap included, and white outside
+        AssertNear(new Canvas.Rgba32(255, 128, 128, 255), surface[20, 80]);
+        AssertNear(new Canvas.Rgba32(255, 128, 128, 255), surface[40, 60]);
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[5, 5]);
+    }
+
+    /// <summary>
+    ///     Proves the <c>/I</c>, <c>/K</c> and <c>/CS</c> entries are accepted and the group is still rendered as an
+    ///     isolated, non-knockout group: translucent squares inside it accumulate where they overlap.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroupAttributes_RenderIsolatedNonKnockout()
+    {
+        // Arrange: a knockout, non-isolated group of two overlapping squares, each painted at /ca 0.5
+        using var surface = RenderTransparencyPdf(
+            "/Fm0 Do",
+            "/XObject << /Fm0 5 0 R >>",
+            BuildTransparencyForm(
+                "/Half gs 1 0 0 rg 10 10 40 40 re f 30 30 40 40 re f",
+                groupEntries: "/S /Transparency /I false /K true /CS /DeviceRGB",
+                extraEntries: "/Resources << /ExtGState << /Half << /ca 0.5 >> >> >>"));
+
+        // Assert: 0.5 alone, 0.75 where the squares overlap (a knockout group would show only 0.5)
+        AssertNear(new Canvas.Rgba32(255, 128, 128, 255), surface[20, 80]);
+        AssertNear(new Canvas.Rgba32(255, 64, 64, 255), surface[40, 60]);
+    }
+
+    /// <summary>Proves a Form XObject without a transparency <c>/Group</c> paints directly onto the page: translucent overlaps darken.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_FormWithoutTransparencyGroup_PaintsDirectly()
+    {
+        // Arrange: two overlapping squares from a plain Form (and one whose /Group is not a transparency group), at /ca 0.5
+        using var surface = RenderTransparencyPdf(
+            "/Half gs /Fm0 Do /Fm1 Do",
+            "/ExtGState << /Half << /ca 0.5 >> >> /XObject << /Fm0 5 0 R /Fm1 6 0 R >>",
+            [
+                BuildTransparencyForm("1 0 0 rg 10 60 40 30 re f 30 70 40 30 re f", groupEntries: null),
+                BuildTransparencyForm("1 0 0 rg 10 10 40 30 re f 30 20 40 30 re f", groupEntries: "/S /Other"),
+            ]);
+
+        // Assert: the overlap of each Form is darker (0.75) than the rest of it (0.5)
+        AssertNear(new Canvas.Rgba32(255, 128, 128, 255), surface[15, 25]);
+        AssertNear(new Canvas.Rgba32(255, 64, 64, 255), surface[40, 25]);
+        AssertNear(new Canvas.Rgba32(255, 128, 128, 255), surface[15, 75]);
+        AssertNear(new Canvas.Rgba32(255, 64, 64, 255), surface[40, 75]);
+    }
+
+    /// <summary>Proves a page-level <c>/Group</c> dictionary is accepted and the page renders as if it were absent.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_PageGroup_IsIgnored()
+    {
+        // Arrange: translucent overlapping fills on a page with a page-level transparency group
+        using var surface = RenderTransparencyPdfWithPageEntries(
+            "/Half gs 1 0 0 rg 10 10 40 40 re f 30 30 40 40 re f",
+            "/ExtGState << /Half << /ca 0.5 >> >>",
+            "/Group << /S /Transparency /CS /DeviceRGB /I true >>");
+
+        // Assert: painted directly (the overlap accumulates), exactly as without the page group
+        AssertNear(new Canvas.Rgba32(255, 128, 128, 255), surface[20, 80]);
+        AssertNear(new Canvas.Rgba32(255, 64, 64, 255), surface[40, 60]);
+    }
+
+    /// <summary>Proves an <c>/Alpha</c> soft mask uses the group's alpha whatever colors it paints.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_AlphaSoftMask_UsesGroupAlpha()
+    {
+        // Arrange: the mask group paints only the left half, in black (a luminosity mask would hide it)
+        using var surface = RenderTransparencyPdf(
+            "/Mask gs 1 0 0 rg 0 0 100 100 re f",
+            "/ExtGState << /Mask << /SMask << /Type /Mask /S /Alpha /G 5 0 R >> >> >>",
+            BuildMaskGroup("0 g 0 0 50 100 re f"));
+
+        // Assert: shown where the group painted, hidden elsewhere
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[75, 50]);
+    }
+
+    /// <summary>Proves the <c>/BC</c> backdrop decides a luminosity mask outside its group's bounds.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_LuminositySoftMaskBackdrop_DecidesMaskOutsideGroup()
+    {
+        // Arrange: a white mask group bounded to the left half, with a white backdrop (/BC [1]) outside it
+        using var surface = RenderTransparencyPdf(
+            "/Mask gs 1 0 0 rg 0 0 100 100 re f",
+            "/ExtGState << /Mask << /SMask << /Type /Mask /S /Luminosity /G 5 0 R /BC [1] >> >> >>",
+            BuildTransparencyForm("1 g 0 0 50 100 re f", "/S /Transparency /CS /DeviceGray", bbox: "0 0 50 100"));
+
+        // Assert: the white backdrop shows the fill outside the group's bounds too
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[75, 50]);
+    }
+
+    /// <summary>Proves an <c>/SMask /TR</c> transfer function remaps the mask values.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_SoftMaskTransfer_RemapsMask()
+    {
+        // Arrange: an inverting /TR (type 2, C0 1 to C1 0) over the white-left, black-right mask
+        using var surface = RenderTransparencyPdf(
+            "/Mask gs 1 0 0 rg 0 0 100 100 re f",
+            "/ExtGState << /Mask << /SMask << /Type /Mask /S /Luminosity /G 5 0 R " +
+            "/TR << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >> >> >> >>",
+            BuildMaskGroup());
+
+        // Assert: the mask is inverted
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[75, 50]);
+    }
+
+    /// <summary>Proves <c>/SMask /None</c> removes the soft mask in effect.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_SoftMaskNone_RemovesMask()
+    {
+        // Arrange: set a mask, then clear it before painting
+        using var surface = RenderTransparencyPdf(
+            "/Mask gs /NoMask gs 1 0 0 rg 0 0 100 100 re f",
+            "/ExtGState << /Mask << /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >> /NoMask << /SMask /None >> >>",
+            BuildMaskGroup());
+
+        // Assert: the fill is unmasked on both halves
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[75, 50]);
+    }
+
+    /// <summary>Proves an active soft mask also applies to strokes, images and transparency groups, not only fills.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_SoftMask_AppliesToStrokesImagesAndGroups()
+    {
+        // Arrange: under the white-left/black-right mask, stroke a blue band, place a red image and draw a red group
+        var image = System.Text.Encoding.ASCII.GetBytes(
+            "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 " +
+            "/Filter /ASCIIHexDecode /Length 7 >>\nstream\nFF0000>\nendstream");
+        using var surface = RenderTransparencyPdf(
+            "/Mask gs 20 w 0 0 1 RG 0 85 m 100 85 l S q 100 0 0 20 0 50 cm /Im0 Do Q /Fm0 Do",
+            "/ExtGState << /Mask << /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >> >> " +
+            "/XObject << /Im0 6 0 R /Fm0 7 0 R >>",
+            [BuildMaskGroup(), image, BuildTransparencyForm("1 0 0 rg 0 0 100 30 re f")]);
+
+        // Assert: each shows on the left half only
+        AssertNear(new Canvas.Rgba32(0, 0, 255, 255), surface[25, 15]);
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[75, 15]);
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 40]);
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[75, 40]);
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 85]);
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[75, 85]);
+    }
+
+    /// <summary>Proves a malformed <c>/SMask</c> dictionary is ignored (painting as if there were no mask) without failing the render.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_MalformedSoftMask_IsIgnored()
+    {
+        // Arrange: one mask with an unknown /S and one with no /G, each applied to half of the page
+        using var surface = RenderTransparencyPdf(
+            "/Bad1 gs 1 0 0 rg 0 0 50 100 re f /Bad2 gs 50 0 50 100 re f",
+            "/ExtGState << /Bad1 << /SMask << /Type /Mask /S /Bogus /G 5 0 R >> >> " +
+            "/Bad2 << /SMask << /Type /Mask /S /Luminosity >> >> >>",
+            BuildMaskGroup());
+
+        // Assert: both halves paint unmasked
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[75, 50]);
+    }
+
+    /// <summary>Proves a mask whose own group sets the same mask neither recurses without limit nor fails the render.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_SelfReferencingSoftMask_IsBounded()
+    {
+        // Arrange: the mask group (object 5) sets itself as its own soft mask
+        using var surface = RenderTransparencyPdf(
+            "/Mask gs 1 0 0 rg 0 0 100 100 re f",
+            "/ExtGState << /Mask << /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >> >>",
+            BuildMaskGroup(
+                "/Mask gs 1 g 0 0 50 100 re f",
+                "/Resources << /ExtGState << /Mask << /SMask << /Type /Mask /S /Luminosity /G 5 0 R >> >> >> >>"));
+
+        // Assert: the render completes and still shows the fill where the mask group is white
+        AssertNear(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 50]);
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[75, 50]);
+    }
+
+    /// <summary>Proves a Form XObject (here a transparency group) that invokes itself fails closed instead of overflowing the stack.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_SelfReferencingFormXObject_ThrowsInvalidDataException()
+    {
+        // Arrange: a group Form whose content invokes the same Form again
+        var bytes = BuildSyntheticPatternPdf(
+            "/Fm0 Do",
+            "/XObject << /Fm0 5 0 R >>",
+            [BuildTransparencyForm("1 0 0 rg 0 0 10 10 re f /Self Do", extraEntries: "/Resources << /XObject << /Self 5 0 R >> >>")]);
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+
+        // Act and assert
+        Assert.Throws<InvalidDataException>(() => document.Render(0, 100, 100));
+    }
+
     /// <summary>Builds a <c>/FunctionType 2</c> stream object body (no sample data - exponential functions carry no <c>/FunctionType 0</c> sample bytes) for <see cref="BuildSyntheticPatternPdf"/>'s own <paramref name="dictionaryEntries"/>-driven extra objects.</summary>
     private static byte[] BuildPatternFunctionStreamBody(string dictionaryEntries) =>
         System.Text.Encoding.ASCII.GetBytes($"<< {dictionaryEntries} /Length 0 >>\nstream\n\nendstream");
@@ -1288,7 +1600,7 @@ public class PdfSystemIntegrationTests
     ///     classic-xref PDF, no binary fixture" shape - used by the Pattern system-integration
     ///     tests so no new binary PDF fixture file is needed for them.
     /// </summary>
-    private static byte[] BuildSyntheticPatternPdf(string content, string resourcesBody, IReadOnlyList<byte[]> extraObjectBodies)
+    private static byte[] BuildSyntheticPatternPdf(string content, string resourcesBody, IReadOnlyList<byte[]> extraObjectBodies, string pageEntries = "")
     {
         var contentBytes = System.Text.Encoding.ASCII.GetBytes(content);
         var streamBody = System.Text.Encoding.ASCII.GetBytes(
@@ -1299,7 +1611,7 @@ public class PdfSystemIntegrationTests
             "<< /Type /Catalog /Pages 2 0 R >>"u8.ToArray(),
             "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 100 100] >>"u8.ToArray(),
             System.Text.Encoding.ASCII.GetBytes(
-                $"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << {resourcesBody} >> >>"),
+                $"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << {resourcesBody} >> {pageEntries} >>"),
             streamBody,
         };
         bodies.AddRange(extraObjectBodies);

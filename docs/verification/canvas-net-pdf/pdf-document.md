@@ -2971,11 +2971,15 @@ whatever the gray) and white on the right.
 #### CanvasNetPdf-PdfDocument-SoftMaskBackdrop: The Backdrop Decides the Mask Outside the Group
 
 **Tests**: `PdfDocument_Render_LuminosityMask_BackdropColorAppliesOutsideBBox`,
-`PdfDocument_Render_LuminosityMask_BackdropInGroupColorSpace`, `PdfDocument_Render_AlphaMask_IsZeroOutsideBBox`,
-`PdfDocument_Render_MaskGroupOffPage_IsUniform`
+`PdfDocument_Render_LuminosityMask_BackdropInGroupColorSpace`,
+`PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromGroupResources`,
+`PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromPageResourcesIsIgnored`,
+`PdfDocument_Render_AlphaMask_IsZeroOutsideBBox`, `PdfDocument_Render_MaskGroupOffPage_IsUniform`
 
 A white mask group bounded to the left half: right of it a luminosity mask shows nothing with no `/BC` (black), the full
 fill with `/BC [1]`, and half with `/BC [0.5]`; an RGB group with `/BC [1 0 0]` shows `(255,178,178)` (luminosity 0.30).
+A group color space named in the group's own `/Resources` (and absent from the page's) resolves there, while a name only
+the page declares is not found and leaves the black backdrop.
 An alpha mask is zero outside the group whatever `/BC` says. A group lying wholly off the page yields a uniform mask:
 zero for alpha, the backdrop luminosity otherwise.
 

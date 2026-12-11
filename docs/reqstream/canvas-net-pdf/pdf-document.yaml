@@ -2822,6 +2822,8 @@ sections:
             tests:
               - PdfDocument_Render_LuminosityMask_BackdropColorAppliesOutsideBBox
               - PdfDocument_Render_LuminosityMask_BackdropInGroupColorSpace
+              - PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromGroupResources
+              - PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromPageResourcesIsIgnored
               - PdfDocument_Render_AlphaMask_IsZeroOutsideBBox
               - PdfDocument_Render_MaskGroupOffPage_IsUniform
 

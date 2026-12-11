@@ -86,18 +86,19 @@ Master Type 1) fonts remain entirely unsupported and fail closed; `/Encoding` va
 `/MacRomanEncoding`/`/StandardEncoding` base encodings (plus `/Differences`) are supported (an unrecognized base
 encoding fails closed); fill (`Tr 0`), stroke (`Tr 1`), fill+stroke (`Tr 2`), and invisible (`Tr 3`) text-rendering
 modes and the clip modes (`Tr 4`-`7`) are supported (a Type 3 glyph under a clip mode fails closed); a Form XObject's
-`/BBox` is never used to clip its content unless the Form is a transparency group (which is rendered as an isolated,
-non-knockout group clipped to its `/BBox`; `/K` knockout and `/CS` are not honored, and a page-level `/Group` is
-ignored); `/ShadingType` values outside `2`-`7` and `/FunctionType` values other than `0`/`2`/`3`/`4` fail closed; the
-`sh` operator and general path clipping (`W`/`W*`) are supported; no `/Mask` stencil-mask streams or `/Matte` image
-masks (an explicit `/SMask`, JPEG 2000 alpha, and a `/Mask` color-key array on raw-sample images - not on `DCTDecode`,
-`JPXDecode` or `CCITTFaxDecode` images - are applied; ExtGState opacities, blend modes, line parameters and `/SMask`
-soft masks are applied); `CCITTFaxDecode` - Group 4 (T.6 MMR) only - is supported and `JPXDecode` is decoded;
-`/Separation`/`/DeviceN` color spaces are evaluated through their tint transform (an alternate space that is
-`Pattern`/`Indexed`/`Separation`/`DeviceN` fails closed; ICC profile data is still not applied); an encrypted document
-using any security handler, crypt-filter method, `/V`/`/R` combination other than the ones listed above, or whose
-correct password is not supplied, fails closed rather than being decrypted. These remain out of scope and are planned
-for later phases (see Risk Control Measures below for the complete, currently-thrown `Feature` string taxonomy).
+`/BBox` clips the content of every Form XObject, group or not (a missing or malformed `/BBox` adds no clip); a Form with
+a transparency `/Group` is additionally rendered as an isolated, non-knockout group composited as one object (`/K`
+knockout and `/CS` are not honored, and a page-level `/Group` is ignored); `/ShadingType` values outside `2`-`7` and
+`/FunctionType` values other than `0`/`2`/`3`/`4` fail closed; the `sh` operator and general path clipping (`W`/`W*`)
+are supported; no `/Mask` stencil-mask streams or `/Matte` image masks (an explicit `/SMask`, JPEG 2000 alpha, and a
+`/Mask` color-key array on raw-sample images - not on `DCTDecode`, `JPXDecode` or `CCITTFaxDecode` images - are applied;
+ExtGState opacities, blend modes, line parameters and `/SMask` soft masks are applied); `CCITTFaxDecode` - Group 4 (T.6
+MMR) only - is supported and `JPXDecode` is decoded; `/Separation`/`/DeviceN` color spaces are evaluated through their
+tint transform (an alternate space that is `Pattern`/`Indexed`/`Separation`/`DeviceN` fails closed; ICC profile data is
+still not applied); an encrypted document using any security handler, crypt-filter method, `/V`/`/R` combination other
+than the ones listed above, or whose correct password is not supplied, fails closed rather than being decrypted. These
+remain out of scope and are planned for later phases (see Risk Control Measures below for the complete, currently-thrown
+`Feature` string taxonomy).
 
 ## External Interfaces
 
@@ -292,9 +293,10 @@ boundary a third time: `/MMType1` is now the only remaining unconditionally reje
 (procedure-painted glyphs) are both now resolved and rendered. Phase 13 narrowed the Phase 3
 color-space/XObject boundary further: `Do` on a `/Subtype /Form` XObject is no longer rejected —
 it decodes and executes the Form's content stream as a nested execution of the same interpreter,
-subject to its own documented, non-exception-raising limitation (the Form's `/BBox` is never used
-to clip its content and its `/Group` transparency-group entry is never consulted — the Form's
-content simply paints unclipped). Phase 14 replaced the color-space model: `/CalRGB`, `/ICCBased`
+subject to the limitations documented for it at the time (the Form's `/BBox` was not used to clip its content and its
+`/Group` transparency-group entry was not consulted); both have since been superseded: every Form's `/BBox` now clips
+its content and a Form with a transparency `/Group` is rendered as an isolated, non-knockout group (see *Transparency
+Groups* in the unit design). Phase 14 replaced the color-space model: `/CalRGB`, `/ICCBased`
 (resolved via its `/N` or `/Alternate`, feature `"pdf-colorspace-ICCBased"` for an unsupported
 shape), and `/Indexed` (a palette lookup over any supported base space) are all now supported.
 `/Separation` and `/DeviceN` were later resolved through their tint-transform function; an

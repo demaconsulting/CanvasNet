@@ -740,6 +740,7 @@ public class PdfDocumentTransparencyTests
             bytes);
     }
 
+    /// <summary>Renders <paramref name="content"/> with the Form XObject <paramref name="form"/> (object 5, resource <c>/Fm</c>) and the given ExtGState entries.</summary>
     private static Surface RenderForm(string content, byte[] form, string extGState = "/G5 << /ca 0.5 >> /M << /BM /Multiply >>") =>
         RenderWithExtGState(content, extGState, "/XObject << /Fm 5 0 R >>", form);
 
@@ -1116,6 +1117,43 @@ public class PdfDocumentTransparencyTests
 
         // Assert: coverage 0.30 outside the bounds
         AssertPixel(surface, 75, 50, 255, 178, 178);
+    }
+
+    /// <summary>A named group color space is looked up in the mask group's own resources, not the invoking page's.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromGroupResources()
+    {
+        // Arrange: /GroupRgb is declared only in the mask group's /Resources; the page declares no color spaces
+        var group = MaskGroup(
+            "1 g 0 0 50 100 re f",
+            bbox: "0 0 50 100",
+            resources: "/ColorSpace << /GroupRgb /DeviceRGB >>",
+            groupEntries: "/S /Transparency /CS /GroupRgb");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry(extra: "/BC [1 0 0]"));
+
+        // Assert: the backdrop is red in RGB (luminosity 0.30), not the black fallback of an unresolved name
+        AssertPixel(surface, 75, 50, 255, 178, 178);
+    }
+
+    /// <summary>A named group color space that only the invoking page declares is not found: the backdrop falls back to black.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromPageResourcesIsIgnored()
+    {
+        // Arrange: /PageRgb exists only on the page, and the group declares its own (empty) resources
+        var group = MaskGroup(
+            "1 g 0 0 50 100 re f",
+            bbox: "0 0 50 100",
+            resources: "/ColorSpace << /Other /DeviceGray >>",
+            groupEntries: "/S /Transparency /CS /PageRgb");
+
+        // Act
+        using var surface = RenderMasked(
+            "/GS gs " + RedPage, group, SoftMaskEntry(extra: "/BC [1 0 0]"), "/ColorSpace << /PageRgb /DeviceRGB >>");
+
+        // Assert: black backdrop, so nothing shows outside the group's bounds
+        AssertPixel(surface, 75, 50, 255, 255, 255);
     }
 
     /// <summary>An alpha mask is zero outside the group's bounds whatever the backdrop color.</summary>

@@ -207,6 +207,15 @@ public sealed partial class PdfDocument
         var cs = groupDictionary is { Kind: PdfKind.Dictionary } ? TryResolve(groupDictionary.Get("CS")) : null;
         if (cs is not null)
         {
+            // A named /CS is looked up in the mask group's own /Resources (the invoking resources
+            // when the group declares none, as for every Form), not in the invoking page or form.
+            var savedResources = _resources;
+            var ownResources = TryResolve(group.Get("Resources"));
+            if (ownResources is { Kind: PdfKind.Dictionary })
+            {
+                _resources = ownResources;
+            }
+
             try
             {
                 return ResolveColorSpaceValue(cs);
@@ -214,6 +223,10 @@ public sealed partial class PdfDocument
             catch (Exception ex) when (ex is InvalidDataException or UnsupportedImageFeatureException)
             {
                 return null;
+            }
+            finally
+            {
+                _resources = savedResources;
             }
         }
 

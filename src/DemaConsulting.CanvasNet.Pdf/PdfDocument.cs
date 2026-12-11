@@ -100,8 +100,8 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         current at the <c>Do</c> (all groups are treated as isolated and non-knockout, and blending is
 ///         done in device RGB); an ExtGState <c>/SMask</c> (luminosity or alpha, with <c>/BC</c> and
 ///         <c>/TR</c>) multiplies the alpha of everything painted while it is in effect by the mask
-///         computed from its group; the <c>/BBox</c> of a Form without a <c>/Group</c> is never used to clip its
-///         content, a page-level <c>/Group</c> is ignored, and a hard
+///         computed from its group; the <c>/BBox</c> of every Form, group or not, clips its content
+///         (a missing or malformed <c>/BBox</c> adds no clip), a page-level <c>/Group</c> is ignored, and a hard
 ///         recursion-depth limit of 12 nested Form XObject invocations is enforced (a Form
 ///         that invokes itself, directly or via a longer cycle, beyond that depth throws
 ///         <see cref="System.IO.InvalidDataException"/> rather than overflowing the native

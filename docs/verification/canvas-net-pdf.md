@@ -189,6 +189,120 @@ on the left half and black on the right) inside `q`/`Q`, then fills the lower ha
 fill reads red on the left and white on the right while the lower fill reads red on both sides, through the system's own
 public entry point.
 
+### Integration: Pdf Render Self Referencing Form X Object Throws Invalid Data Exception
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_SelfReferencingFormXObject_ThrowsInvalidDataException`
+
+Exercises the Form XObject recursion limit end-to-end: calls the public `Render` API against a synthetic, in-memory
+fixture whose page invokes a transparency-group Form that invokes itself. Asserts `Render` throws
+`InvalidDataException` rather than overflowing the stack, through the system's own public entry point.
+
+### Integration: Pdf Render Form X Object BBox Clips Content
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_FormXObjectBBox_ClipsContent`
+
+Exercises Form `/BBox` clipping end-to-end for a Form with no `/Group`: a full-page red fill from a Form whose `/BBox`
+covers the left half. Asserts the left half reads red and the right half stays white.
+
+### Integration: Pdf Render Transparency Group BBox Clips Content
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroupBBox_ClipsContent`
+
+The same fixture with a `/Group << /S /Transparency >>` on the Form. Asserts the same clipped result, so the clip
+applies to groups as well as plain Forms.
+
+### Integration: Pdf Render Transparency Group Blend Mode Blends Group With Backdrop
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroupBlendMode_BlendsGroupWithBackdrop`
+
+A cyan page, then a yellow group of two overlapping squares drawn under `/BM /Multiply`. Asserts the group (including
+the overlap) reads green and the page outside it stays cyan.
+
+### Integration: Pdf Render Transparency Group Graphics State Starts With Opaque Normal
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroupGraphicsState_StartsWithOpaqueNormal`
+
+A group drawn at `/ca 0.5` whose left half is painted with no `gs` and whose right half is painted after an inner
+`/ca 0.5`. Asserts the left half reads `(255,128,128)` (opacity reset to 1 inside, applied once to the group) and the
+right half `(255,191,191)` (inner 0.5 then group 0.5).
+
+### Integration: Pdf Render Nested Transparency Groups Composite As One Object
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_NestedTransparencyGroups_CompositeAsOneObject`
+
+An outer group draws an inner group of two overlapping red squares at `/ca 0.5`. Asserts the squares and their overlap
+all read `(255,128,128)`, so the inner group composited as one object into the outer group's layer.
+
+### Integration: Pdf Render Transparency Group Attributes Render Isolated Non Knockout
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroupAttributes_RenderIsolatedNonKnockout`
+
+A group declaring `/I false /K true /CS /DeviceRGB` holding two overlapping squares each painted at `/ca 0.5`. Asserts
+the render succeeds and the overlap accumulates (`(255,64,64)` against `(255,128,128)` elsewhere), as an isolated,
+non-knockout group does.
+
+### Integration: Pdf Render Form Without Transparency Group Paints Directly
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_FormWithoutTransparencyGroup_PaintsDirectly`
+
+Two Forms of overlapping squares drawn at `/ca 0.5`, one with no `/Group` and one whose `/Group` has `/S /Other`.
+Asserts the overlap of each reads `(255,64,64)` while the rest reads `(255,128,128)`: neither is composited as a group.
+
+### Integration: Pdf Render Page Group Is Ignored
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_PageGroup_IsIgnored`
+
+A page carrying a page-level transparency `/Group` paints two overlapping squares at `/ca 0.5`. Asserts the render
+succeeds and the overlap accumulates (`(255,64,64)`), exactly as it does without the page group.
+
+### Integration: Pdf Render Alpha Soft Mask Uses Group Alpha
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_AlphaSoftMask_UsesGroupAlpha`
+
+An `/Alpha` soft mask whose group paints only the left half, in black. Asserts a full-page red fill shows on the left
+(where the group has alpha, although black) and not on the right.
+
+### Integration: Pdf Render Luminosity Soft Mask Backdrop Decides Mask Outside Group
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_LuminositySoftMaskBackdrop_DecidesMaskOutsideGroup`
+
+A luminosity mask whose white group is bounded to the left half and whose `/BC` is `[1]`. Asserts a full-page red fill
+shows on both halves, the right half taking the white backdrop's luminosity.
+
+### Integration: Pdf Render Soft Mask Transfer Remaps Mask
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_SoftMaskTransfer_RemapsMask`
+
+A white-left, black-right luminosity mask with an inverting `/TR` (type 2). Asserts the fill shows on the right and
+not on the left.
+
+### Integration: Pdf Render Soft Mask None Removes Mask
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_SoftMaskNone_RemovesMask`
+
+A soft mask set and then cleared with `/SMask /None` before a full-page red fill. Asserts both halves read red.
+
+### Integration: Pdf Render Soft Mask Applies To Strokes Images And Groups
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_SoftMask_AppliesToStrokesImagesAndGroups`
+
+Under a white-left, black-right luminosity mask: a blue stroked band, a red 1x1 image stretched across a band, and a
+red transparency group. Asserts each shows on the left half and is hidden on the right.
+
+### Integration: Pdf Render Malformed Soft Mask Is Ignored
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_MalformedSoftMask_IsIgnored`
+
+Two soft-mask entries, one with an unknown `/S` and one with no `/G`, each followed by a red fill of half the page.
+Asserts the render succeeds and both halves read red (unmasked).
+
+### Integration: Pdf Render Self Referencing Soft Mask Is Bounded
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_SelfReferencingSoftMask_IsBounded`
+
+A mask group that sets itself as its own soft mask. Asserts the render completes and the fill still shows on the left
+(where the group is white) and not on the right.
+
 ### Integration: Pdf Render ExtGState Stroke Opacity Paints Expected Pixels
 
 **Test**: `CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateStrokeOpacity_PaintsExpectedPixels`
