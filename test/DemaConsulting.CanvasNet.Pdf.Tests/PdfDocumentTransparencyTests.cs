@@ -891,20 +891,21 @@ public class PdfDocumentTransparencyTests
         AssertPixel(surface, 5, 5, 255, 255, 255);
     }
 
-    /// <summary>A Form without <c>/Group</c> paints straight onto the page, unclipped by its <c>/BBox</c> (unchanged behavior).</summary>
+    /// <summary>A Form without <c>/Group</c> paints straight onto the page (the overlap is darker), clipped to its <c>/BBox</c>.</summary>
     [Fact]
-    public void PdfDocument_Render_FormWithoutGroup_PaintsDirectlyUnclipped()
+    public void PdfDocument_Render_FormWithoutGroup_PaintsDirectlyClippedToBBox()
     {
-        // Arrange: overlapping squares at half opacity from a Form whose /BBox is much smaller
+        // Arrange: overlapping squares at half opacity from a Form whose /BBox (0,0)-(60,60) cuts off the second square
         const string Content = "/G5 gs /Fm Do";
-        var form = FormXObject(TwoRedSquares, groupEntries: null, bbox: "0 0 10 10");
+        var form = FormXObject(TwoRedSquares, groupEntries: null, bbox: "0 0 60 60");
 
         // Act: the Form paints with the inherited /ca 0.5
         using var surface = RenderForm(Content, form);
 
-        // Assert: painted directly (darker overlap) and not clipped to the BBox
+        // Assert: painted directly (darker overlap) inside the BBox, and clipped outside it
         AssertPixel(surface, 20, 80, 255, 128, 128);
         AssertPixel(surface, 40, 60, 255, 64, 64);
+        AssertPixel(surface, 65, 35, 255, 255, 255);
     }
 
     /// <summary>A group's content is clipped to its <c>/BBox</c>.</summary>

@@ -2921,13 +2921,29 @@ leave all 10,000 pixels white.
 A group that draws itself throws `InvalidDataException`, and rendering the same document again fails the same way
 (no layer state leaks between renders).
 
-#### CanvasNetPdf-PdfDocument-FormWithoutTransparencyGroup: Plain Forms Are Unchanged
+#### CanvasNetPdf-PdfDocument-FormWithoutTransparencyGroup: Plain Forms Are Painted Directly
 
-**Tests**: `PdfDocument_Render_FormWithoutGroup_PaintsDirectlyUnclipped`,
+**Tests**: `PdfDocument_Render_FormWithoutGroup_PaintsDirectlyClippedToBBox`,
 `PdfDocument_Render_NonTransparencyGroupEntry_PaintsDirectly`
 
 A Form with no `/Group`, or with a `/Group` whose `/S` is not `Transparency`, drawn at `/ca 0.5` paints the overlapping
-squares directly (the overlap reads `(255,64,64)`), and a Form with a small `/BBox` is still not clipped to it.
+squares directly (the overlap reads `(255,64,64)`), not as a group; the part of the second square outside the Form's
+`/BBox` stays white.
+
+#### CanvasNetPdf-PdfDocument-FormXObjectBBoxClip: Every Form Is Clipped to Its /BBox
+
+**Tests**: `PdfDocument_Images_DoOperator_FormXObject_ClipsContentToBBox`,
+`PdfDocument_Images_DoOperator_FormXObjectWithScaleMatrix_ClipsToTransformedBBox`,
+`PdfDocument_Images_DoOperator_FormXObjectWithSkewMatrix_ClipsToParallelogram`,
+`PdfDocument_Images_DoOperator_NestedFormXObjects_ClipToIntersectionOfBBoxes`,
+`PdfDocument_Images_DoOperator_FormXObjectWithoutUsableBBox_PaintsUnclipped`,
+`PdfDocument_Render_FormWithoutGroup_PaintsDirectlyClippedToBBox`
+
+A non-group Form whose content fills far beyond its `/BBox` paints only inside the box. A Form with a `/Matrix` scale
+clips to the scaled box, and a skewed Form clips to the transformed parallelogram (a pixel inside the parallelogram's
+axis-aligned bounds but outside the parallelogram stays blank). Two nested Forms with overlapping `/BBox` entries paint
+only the intersection. A Form with no `/BBox`, or one that is not an array of four numbers, paints unclipped (the whole
+page is painted), because a missing or malformed `/BBox` is treated as absent.
 
 #### CanvasNetPdf-PdfDocument-PageGroupIgnored: A Page /Group Has No Effect
 

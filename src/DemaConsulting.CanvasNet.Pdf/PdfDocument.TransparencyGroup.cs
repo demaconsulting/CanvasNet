@@ -219,24 +219,39 @@ public sealed partial class PdfDocument
 
     /// <summary>
     ///     Starts a transparency group's own graphics state: resets the constant opacities and the
-    ///     blend mode to <c>1</c> and Normal and intersects the clip with the Form's <c>/BBox</c>
-    ///     (ISO 32000-1 &#xA7;11.6.6: the group's content is composed with its own, initial
-    ///     transparency parameters).
+    ///     blend mode to <c>1</c> and Normal and drops the soft mask (ISO 32000-1 &#xA7;11.6.6: the
+    ///     group's content is composed with its own, initial transparency parameters). The
+    ///     <c>/BBox</c> clip is applied by <see cref="ClipToFormBBox"/> for every Form.
     /// </summary>
-    /// <param name="formStream">The already-resolved transparency-group Form stream object.</param>
-    /// <param name="groupGs">The group's starting graphics state (a clone; its CTM already includes the Form's <c>/Matrix</c>).</param>
-    private void BeginGroupGraphicsState(PdfObject formStream, GraphicsState groupGs)
+    /// <param name="groupGs">The group's starting graphics state (a clone).</param>
+    private static void BeginGroupGraphicsState(GraphicsState groupGs)
     {
         groupGs.FillAlpha = 1f;
         groupGs.StrokeAlpha = 1f;
         groupGs.BlendMode = PdfBlendMode.Normal;
         groupGs.SoftMask = null;
+    }
+
+    /// <summary>
+    ///     Intersects a Form XObject's starting clip with its <c>/BBox</c> (ISO 32000-1 &#xA7;8.10.1:
+    ///     the bounding box is used to clip the Form's content), as a path under the Form's
+    ///     <c>/Matrix</c> and the CTM at the <c>Do</c>, so a rotated or skewed Form clips to the
+    ///     transformed parallelogram. Shared by every Form XObject, group or not.
+    /// </summary>
+    /// <param name="formStream">The already-resolved Form stream object.</param>
+    /// <param name="formGs">
+    ///     The Form's starting graphics state (a clone); its CTM already includes the Form's
+    ///     <c>/Matrix</c>. Its <c>Clip</c> is replaced by the intersection. A missing or malformed
+    ///     <c>/BBox</c> leaves the clip unchanged (lenient: no extra clip).
+    /// </param>
+    private void ClipToFormBBox(PdfObject formStream, GraphicsState formGs)
+    {
         if (!TryReadFormBBox(formStream, out var bbox))
         {
             return;
         }
 
-        var matrix = groupGs.CurrentTransform;
+        var matrix = formGs.CurrentTransform;
         var builder = new PathBuilder();
         builder.MoveTo(Vector2.Transform(new Vector2(bbox.Left, bbox.Top), matrix));
         builder.LineTo(Vector2.Transform(new Vector2(bbox.Right, bbox.Top), matrix));
@@ -244,6 +259,6 @@ public sealed partial class PdfDocument
         builder.LineTo(Vector2.Transform(new Vector2(bbox.Left, bbox.Bottom), matrix));
         builder.Close();
         var mask = ClipMask.FromPathOrNull(builder.Build(), FillRule.NonZero, _surface.Width, _surface.Height);
-        groupGs.Clip = ClipMask.Combine(groupGs.Clip, mask);
+        formGs.Clip = ClipMask.Combine(formGs.Clip, mask);
     }
 }

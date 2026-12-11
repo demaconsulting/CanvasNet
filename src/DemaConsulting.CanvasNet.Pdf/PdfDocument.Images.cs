@@ -132,9 +132,13 @@ public sealed partial class PdfDocument
     ///         at the <c>Do</c>.
     ///     </para>
     ///     <para>
-    ///         <strong>Limitations</strong>: a Form without such a <c>/Group</c> is not clipped to its
-    ///         declared <c>/BBox</c> - its content paints directly onto the destination surface exactly
-    ///         like the invoking stream's own content.
+    ///         <strong>BBox clipping</strong>: every Form, group or not, has its content clipped to its
+    ///         <c>/BBox</c> (ISO 32000-1 &#xA7;8.10.1) by <see cref="ClipToFormBBox"/>: the rectangle is
+    ///         transformed by the Form's <c>/Matrix</c> and the CTM at the <c>Do</c> and intersected with
+    ///         the clip in effect, so rotated or skewed Forms clip to the transformed parallelogram and
+    ///         nested Forms intersect every enclosing <c>/BBox</c>. A missing or malformed <c>/BBox</c>
+    ///         is tolerated: no extra clip is applied. A non-group Form's content still paints directly
+    ///         onto the destination surface exactly like the invoking stream's own content.
     ///     </para>
     /// </remarks>
     /// <exception cref="InvalidDataException">
@@ -197,8 +201,10 @@ public sealed partial class PdfDocument
             nestedGs.CurrentTransform = formMatrix * savedGs.CurrentTransform;
             if (asGroup)
             {
-                BeginGroupGraphicsState(formStream, nestedGs);
+                BeginGroupGraphicsState(nestedGs);
             }
+
+            ClipToFormBBox(formStream, nestedGs);
 
             _gs = nestedGs;
             _gsStack = new Stack<GraphicsState>();

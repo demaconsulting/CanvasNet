@@ -7977,6 +7977,118 @@ public class PdfDocumentTests
         Assert.Equal(default, surface[85, 75]);
     }
 
+    /// <summary>Proves that a non-group Form XObject's content is clipped to its <c>/BBox</c> (ISO 32000-1 8.10.1): a rectangle larger than the <c>/BBox</c> paints only inside it.</summary>
+    [Fact]
+    public void PdfDocument_Images_DoOperator_FormXObject_ClipsContentToBBox()
+    {
+        // Arrange: the Form's /BBox is (20,20)-(60,60); its content fills far beyond that.
+        var formStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Form /BBox [20 20 60 60]",
+            "-1000 -1000 3000 3000 re f"u8.ToArray());
+
+        var bytes = BuildSinglePagePdfWithResources(100, 100, "/Fm0 Do", "/XObject << /Fm0 5 0 R >>", [formStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert: painted inside the /BBox (device x:20-60, y:40-80), blank on every side outside it.
+        Assert.Equal(Black, surface[40, 60]);
+        Assert.Equal(default, surface[10, 60]);
+        Assert.Equal(default, surface[70, 60]);
+        Assert.Equal(default, surface[40, 90]);
+        Assert.Equal(default, surface[40, 30]);
+    }
+
+    /// <summary>Proves that a Form XObject's <c>/BBox</c> is transformed by the Form's <c>/Matrix</c> and the CTM at the <c>Do</c> when clipping (scale).</summary>
+    [Fact]
+    public void PdfDocument_Images_DoOperator_FormXObjectWithScaleMatrix_ClipsToTransformedBBox()
+    {
+        // Arrange: /BBox (0,0)-(20,20) scaled 2x by /Matrix, then 1x by the page CTM = (0,0)-(40,40).
+        var formStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Form /BBox [0 0 20 20] /Matrix [2 0 0 2 0 0]",
+            "-1000 -1000 3000 3000 re f"u8.ToArray());
+
+        var bytes = BuildSinglePagePdfWithResources(100, 100, "/Fm0 Do", "/XObject << /Fm0 5 0 R >>", [formStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert: painted in device x:0-40, y:60-100 - beyond the unscaled /BBox (x:0-20) but
+        // not beyond the scaled one.
+        Assert.Equal(Black, surface[30, 70]);
+        Assert.Equal(default, surface[50, 70]);
+        Assert.Equal(default, surface[30, 50]);
+    }
+
+    /// <summary>Proves that a skewed Form XObject clips to the transformed parallelogram, not to its axis-aligned bounds.</summary>
+    [Fact]
+    public void PdfDocument_Images_DoOperator_FormXObjectWithSkewMatrix_ClipsToParallelogram()
+    {
+        // Arrange: /Matrix [1 0 1 1 0 0] maps (x,y) to (x+y,y), so the (0,0)-(20,20) /BBox becomes
+        // a parallelogram: at user y=10 it spans x:10-30.
+        var formStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Form /BBox [0 0 20 20] /Matrix [1 0 1 1 0 0]",
+            "-1000 -1000 3000 3000 re f"u8.ToArray());
+
+        var bytes = BuildSinglePagePdfWithResources(100, 100, "/Fm0 Do", "/XObject << /Fm0 5 0 R >>", [formStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert: along device y=90 (user y=10) only x:10-30 is painted, although the
+        // parallelogram's axis-aligned bounds span x:0-40.
+        Assert.Equal(Black, surface[20, 90]);
+        Assert.Equal(default, surface[5, 90]);
+        Assert.Equal(default, surface[35, 90]);
+    }
+
+    /// <summary>Proves that nested non-group Form XObjects are clipped to the intersection of every enclosing <c>/BBox</c>.</summary>
+    [Fact]
+    public void PdfDocument_Images_DoOperator_NestedFormXObjects_ClipToIntersectionOfBBoxes()
+    {
+        // Arrange: the outer /BBox spans x:0-60 and the inner /BBox x:40-100, so only x:40-60 survives.
+        var outerFormStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Form /BBox [0 0 60 100]",
+            "/Fm1 Do"u8.ToArray());
+        var innerFormStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Form /BBox [40 0 100 100]",
+            "0 0 100 100 re f"u8.ToArray());
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "/Fm0 Do",
+            "/XObject << /Fm0 5 0 R /Fm1 6 0 R >>",
+            [outerFormStream, innerFormStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert
+        Assert.Equal(Black, surface[50, 50]);
+        Assert.Equal(default, surface[30, 50]);
+        Assert.Equal(default, surface[80, 50]);
+    }
+
+    /// <summary>Proves that a Form XObject with no (or a malformed) <c>/BBox</c> is tolerated: no extra clip is applied and its content paints unclipped.</summary>
+    [Theory]
+    [InlineData("/Type /XObject /Subtype /Form")]
+    [InlineData("/Type /XObject /Subtype /Form /BBox [0 0 20]")]
+    public void PdfDocument_Images_DoOperator_FormXObjectWithoutUsableBBox_PaintsUnclipped(string formDictionary)
+    {
+        // Arrange
+        var formStream = BuildStreamObjectBody(formDictionary, "0 0 100 100 re f"u8.ToArray());
+
+        var bytes = BuildSinglePagePdfWithResources(100, 100, "/Fm0 Do", "/XObject << /Fm0 5 0 R >>", [formStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert: the whole page is painted.
+        Assert.Equal(Black, surface[5, 5]);
+        Assert.Equal(Black, surface[95, 95]);
+    }
+
     /// <summary>Proves that a Form XObject nesting beyond the maximum supported depth throws <see cref="InvalidDataException"/> rather than hanging or crashing the process.</summary>
     [Fact]
     public void PdfDocument_Images_DoOperator_FormXObjectExceedsMaxRecursionDepth_ThrowsInvalidDataException()

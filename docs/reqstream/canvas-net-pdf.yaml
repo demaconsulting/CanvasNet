@@ -281,6 +281,7 @@ sections:
           pathological (self-referencing) Form must fail closed deterministically.
         children:
           - CanvasNetPdf-PdfDocument-FormXObjects
+          - CanvasNetPdf-PdfDocument-FormXObjectBBoxClip
         tests:
           - CanvasNetPdf_SystemIntegration_PdfRender_FormXObject_PaintsNestedContentStream
 

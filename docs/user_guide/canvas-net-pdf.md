@@ -80,7 +80,8 @@ opacity and `/BM` blend mode in effect where the form is drawn; inside the group
 and `Normal`, and groups may nest. Overlapping content in a group therefore does not show through itself. Every group
 is treated as isolated and non-knockout and blending happens in device RGB, so the `/I` (non-isolated), `/K` (knockout)
 and `/CS` entries are accepted but not honored, and a page-level `/Group` is ignored. A Form XObject without a
-transparency `/Group` is painted directly and is still not clipped to its `/BBox`. **Soft masks**: an ExtGState `/SMask`
+transparency `/Group` is painted directly onto the page, and every Form XObject, group or not, is clipped to its `/BBox`
+(a missing or malformed `/BBox` adds no clip). **Soft masks**: an ExtGState `/SMask`
 dictionary with `/S /Luminosity` or `/S /Alpha` and a `/G` transparency-group form multiplies the alpha of everything
 painted while it is in effect - fills, strokes, text, images, shadings, patterns and groups - by the mask value, on top
 of the `/ca`/`/CA` opacity and the blend mode. The mask group is rendered under the matrix current when the `gs` ran

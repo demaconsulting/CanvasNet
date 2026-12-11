@@ -2751,13 +2751,31 @@ sections:
             title: >-
               The PdfDocument class shall paint a Form XObject that has no /Group dictionary, or
               whose /Group is not of subtype Transparency, directly onto the page as before,
-              without clipping it to its /BBox.
+              without compositing it as a group.
             justification: |
               Plain forms are by far the most common; their rendering must not change when
               transparency groups are supported.
             tests:
-              - PdfDocument_Render_FormWithoutGroup_PaintsDirectlyUnclipped
+              - PdfDocument_Render_FormWithoutGroup_PaintsDirectlyClippedToBBox
               - PdfDocument_Render_NonTransparencyGroupEntry_PaintsDirectly
+
+          - id: CanvasNetPdf-PdfDocument-FormXObjectBBoxClip
+            title: >-
+              The PdfDocument class shall clip the content of every Form XObject to its /BBox as
+              transformed by the form's /Matrix and the current transformation matrix at the Do
+              operator, intersected with the clipping path in effect (and with the /BBox of every
+              enclosing form), and shall apply no extra clip when /BBox is missing or malformed.
+            justification: |
+              ISO 32000-1 8.10.1 requires a form's bounding box to clip its content; without it,
+              artwork that overdraws its declared box spills over neighboring content. A damaged
+              /BBox must not make an otherwise readable page fail, so it is treated as absent.
+            tests:
+              - PdfDocument_Images_DoOperator_FormXObject_ClipsContentToBBox
+              - PdfDocument_Images_DoOperator_FormXObjectWithScaleMatrix_ClipsToTransformedBBox
+              - PdfDocument_Images_DoOperator_FormXObjectWithSkewMatrix_ClipsToParallelogram
+              - PdfDocument_Images_DoOperator_NestedFormXObjects_ClipToIntersectionOfBBoxes
+              - PdfDocument_Images_DoOperator_FormXObjectWithoutUsableBBox_PaintsUnclipped
+              - PdfDocument_Render_FormWithoutGroup_PaintsDirectlyClippedToBBox
 
           - id: CanvasNetPdf-PdfDocument-PageGroupIgnored
             title: >-

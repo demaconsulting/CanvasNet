@@ -79,8 +79,8 @@ landed as Phase 1 groundwork, alongside new `/FunctionType 2`/`3` support); the 
 `ASCIIHexDecode`/`RunLengthDecode` filters (Phase 7); `CCITTFaxDecode` — Group 4 (T.6 MMR) only — (Phase 15, see below);
 and `JPXDecode` images and explicit `/SMask` soft masks (see *Image XObjects* below). As of Phase 13 (see below), `Do`
 on a `/Subtype /Form` XObject is no longer one of the rejected constructs: it decodes and executes the Form's content
-stream, subject to its own documented Phase 13 limitations (no `/BBox` clipping, no `/Group` transparency-group
-handling, and a hard recursion-depth limit of 12).
+stream, subject to its own documented Phase 13 limitations (no `/Group` transparency-group
+handling, since superseded, and a hard recursion-depth limit of 12).
 
 ### Purpose
 
@@ -877,8 +877,12 @@ its own distinguishable `Feature` token.
   deliberately leaving `_pathBuilder`/`_currentPoint`/`_fontCache` (not part of the PDF graphics-state
   stack) untouched, so path-painting/surface side effects performed by the Form's content
   persist exactly like any other painting operator's. A Form whose `/Group` is a transparency group is painted by
-  `DrawTransparencyGroup` instead (see *Transparency Groups* below); for every other Form no `/BBox` clipping is
-  performed — a documented Phase 13 limitation.
+  `DrawTransparencyGroup` instead (see *Transparency Groups* below). Every Form, group or not, has its content clipped
+  to its `/BBox` (ISO 32000-1 section 8.10.1) by `ClipToFormBBox`, which `ExecuteFormContent` calls on the Form's
+  starting graphics state: the rectangle is built as a path under `formMatrix * CTM` (so a rotated or skewed Form
+  clips to the transformed parallelogram) and combined with the current clip, so nested Forms intersect every
+  enclosing `/BBox`. A missing or malformed `/BBox` (not an array of four finite numbers) is treated as absent and
+  adds no clip. Tiling-pattern cells and Type 3 glyph procedures are not Forms and keep their own `/BBox` handling.
 - **Font resolution (`PdfDocument.Fonts.cs`, added in Phase 4, fallback branch rewritten in
   Phase 6, dispatch generalized to `IResolvedFont` in Phase 9, widened to `/Type1` in Phase B,
   widened to `/Type1` + bare `/FontFile3` Type1C/CFF in Phase C, widened to `/Type3` in Phase D)**
@@ -1627,8 +1631,8 @@ unchanged (the former body of `OpDrawFormXObject`, now shared with group renderi
    layer is disposed, never pooled, exactly like `PaintBlended`.
 2. **Group graphics state** — `BeginGroupGraphicsState` resets `FillAlpha`, `StrokeAlpha`, `BlendMode` and `SoftMask` to
    `1`, `1`, Normal and none in the group's starting state (the opacity, blend mode and soft mask current at `Do`
-   belong to the group as a whole) and intersects the clip with the transformed `/BBox`, so group content, which is
-   clipped to the layer region
+   belong to the group as a whole). The transformed `/BBox` clip is applied afterwards by `ClipToFormBBox`, shared with
+   non-group Forms, so group content, which is clipped to the layer region
    by construction, never paints outside the cleared region. A `gs` inside the group applies to the group's own content.
 3. **Composite** — `DrawTransparencyGroup` multiplies the layer by the active soft mask (if any), then composites it
    onto the target (the page, or the parent group's layer) with
@@ -1644,7 +1648,8 @@ Approximations and limits: every group is rendered as an **isolated** group — 
 result differs from the specification only where the group's blend modes would have seen the backdrop inside the
 group; a **knockout** group (`/K true`) renders as a non-knockout group; the group color space `/CS` is not consulted,
 all blending happens in device RGB; and the page-level `/Group` is never read, which is exactly right for an opaque
-white page render. A Form without a transparency `/Group` is unchanged, including that its `/BBox` does not clip.
+white page render. A Form without a transparency `/Group` is painted directly onto the target, but its `/BBox` still
+clips it (see `ClipToFormBBox`).
 
 ### Soft Masks
 
