@@ -12,6 +12,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests;
 /// </summary>
 public class VegaLiteSystemIntegrationTests
 {
+    /// <summary>The indexes of the three rows of the caller's dataset.</summary>
+    private static readonly int[] CallerRowIndexes = [0, 1, 2];
     /// <summary>Gets the cancellation token of the running test, so a canceled test run stops rendering promptly.</summary>
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -158,13 +160,9 @@ public class VegaLiteSystemIntegrationTests
         // Act / Assert: no public property can be set after initialization
         foreach (var type in optionTypes)
         {
-            foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            foreach (var setter in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(property => property.SetMethod).OfType<MethodInfo>())
             {
-                var setter = property.SetMethod;
-                if (setter is not null)
-                {
-                    Assert.Contains(typeof(IsExternalInit), setter.ReturnParameter.GetRequiredCustomModifiers());
-                }
+                Assert.Contains(typeof(IsExternalInit), setter.ReturnParameter.GetRequiredCustomModifiers());
             }
         }
 
@@ -566,7 +564,7 @@ public class VegaLiteSystemIntegrationTests
         Assert.Equal(3, ex.Location.Line);
         Assert.Equal(11, ex.Location.Column);
         Assert.StartsWith("broken.vl.json:3:11: ", ex.Message, StringComparison.Ordinal);
-        Assert.IsAssignableFrom<FormatException>(ex);
+        Assert.IsType<FormatException>(ex, exactMatch: false);
     }
 
     /// <summary>
@@ -933,9 +931,8 @@ public class VegaLiteSystemIntegrationTests
         string Spec(string url) => "{\"data\":{\"url\":" + System.Text.Json.JsonSerializer.Serialize(url) + "},\"mark\":\"point\",\"encoding\":{\"x\":{\"field\":\"a\",\"type\":\"quantitative\"}}}";
 
         // Act / Assert: strict mode proves that nothing is reported
-        foreach (var url in new[] { "../outside.csv", outside, new Uri(outside).AbsoluteUri })
+        foreach (var document in new[] { "../outside.csv", outside, new Uri(outside).AbsoluteUri }.Select(url => VegaLiteDocument.Parse(Spec(url), open)))
         {
-            var document = VegaLiteDocument.Parse(Spec(url), open);
             using var chart = document.Render(new VegaLiteRenderOptions { ThrowOnUnsupportedFeature = true }, Ct);
             Assert.True(chart.Width > 0);
         }
@@ -956,7 +953,7 @@ public class VegaLiteSystemIntegrationTests
         var specDatasets = VegaLiteDocument.Parse("{\"datasets\":{\"rows\":[{\"x\":0},{\"x\":1},{\"x\":2}]},\"data\":{\"name\":\"rows\"}," + encoding + "}");
         var callerRows = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
         {
-            ["rows"] = new[] { 0, 1, 2 }.Select(i => (IReadOnlyDictionary<string, object?>)new Dictionary<string, object?> { ["x"] = i }).ToList(),
+            ["rows"] = CallerRowIndexes.Select(i => (IReadOnlyDictionary<string, object?>)new Dictionary<string, object?> { ["x"] = i }).ToList(),
         };
         var features = new List<VegaLiteUnsupportedFeature>();
         var strict = new VegaLiteRenderOptions { ThrowOnUnsupportedFeature = true, UnsupportedFeatureHandler = features.Add };
@@ -981,7 +978,7 @@ public class VegaLiteSystemIntegrationTests
             {
                 Datasets = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
                 {
-                    ["rows"] = new List<IReadOnlyDictionary<string, object?>> { new Dictionary<string, object?> { ["x"] = 100 } },
+                    ["rows"] = [new Dictionary<string, object?> { ["x"] = 100 }],
                 },
             });
         Assert.False(inline.Pixels.AsSpan().SequenceEqual(override3.Pixels));

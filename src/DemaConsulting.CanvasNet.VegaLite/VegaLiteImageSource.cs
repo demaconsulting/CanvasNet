@@ -175,7 +175,7 @@ public sealed class VegaLiteImageSource : IImageSource, IFragmentImageSource
     /// <param name="diagnostics">The list the warning for each unknown name is added to.</param>
     /// <returns>The values of the declared parameters, or <see langword="null"/> when there are none (or none the library accepts).</returns>
     /// <exception cref="ImageSourceRefusedException">Thrown when the library does not accept a value (for example, one nested too deeply).</exception>
-    private static IReadOnlyDictionary<string, object?>? SelectDeclared(
+    private static Dictionary<string, object?>? SelectDeclared(
         IReadOnlyDictionary<string, object?> requested,
         VegaLiteDocument document,
         List<ImageSourceDiagnostic> diagnostics)

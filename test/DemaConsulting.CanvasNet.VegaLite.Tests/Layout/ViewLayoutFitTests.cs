@@ -242,7 +242,7 @@ public class ViewLayoutFitTests
         var configOnly = Request("{\"width\":100,\"config\":{\"autosize\":{\"type\":\"fit\",\"contains\":\"padding\"}}}");
 
         // Assert: pad (and none) give the container size to the data rectangle, which is not fitted; the contains of the default stays
-        Assert.Equal((AutosizeType.Pad, true, 400.0, (double?)null), (pad.Autosize, pad.ContainsPadding, pad.DataWidth, pad.ContainerWidth));
+        Assert.Equal((AutosizeType.Pad, true, 400.0, null), (pad.Autosize, pad.ContainsPadding, pad.DataWidth, pad.ContainerWidth));
         Assert.Equal((AutosizeType.None, true, 400.0), (none.Autosize, none.ContainsPadding, none.DataWidth));
         Assert.Equal(390.0, ViewLayout.Measure(none, default).DataWidth);
         Assert.Equal(400.0, ViewLayout.Measure(none, default).Width);

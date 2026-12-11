@@ -10,6 +10,11 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Scales;
 /// </summary>
 public class ScaleResolverTests
 {
+    /// <summary>The categories <c>a</c>, <c>b</c> and <c>c</c> that the ordinal tests map.</summary>
+    private static readonly string[] Abc = ["a", "b", "c"];
+
+    /// <summary>The marks whose discrete x scale is resolved.</summary>
+    private static readonly string[] PositionMarks = ["bar", "rect", "rule", "tick", "point", "circle", "square"];
     /// <summary>The tolerance for numbers computed with fractions.</summary>
     private const int Precision = 9;
 
@@ -81,7 +86,7 @@ public class ScaleResolverTests
         Assert.Null(bar["size"]);
 
         // Assert: a discrete x is a band for the marks that must fit a band (rect, bar, rule, tick) and a point otherwise
-        var kinds = new[] { "bar", "rect", "rule", "tick", "point", "circle", "square" }
+        var kinds = PositionMarks
             .Select(mark => (mark, Resolve(Spec(mark, """{ "x": {"field":"k","type":"nominal"} }"""))["x"]!.Kind))
             .ToArray();
         Assert.Equal(
@@ -602,7 +607,7 @@ public class ScaleResolverTests
 
         // Assert: the tableau10 colors in domain order
         Assert.Equal(ColorSchemes.Tableau10, plain.ColorRange);
-        Assert.Equal(["#4c78a8", "#f58518", "#e45756"], new[] { "a", "b", "c" }.Select(c => model.MapOrdinal(S(c))).ToArray());
+        Assert.Equal(["#4c78a8", "#f58518", "#e45756"], Abc.Select(c => model.MapOrdinal(S(c))).ToArray());
         Assert.Null(model.MapOrdinal(S("zzz")));
 
         // Assert: the named scheme tableau10, a scheme object, another categorical scheme and an explicit range

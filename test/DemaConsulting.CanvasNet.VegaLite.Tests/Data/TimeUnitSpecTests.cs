@@ -10,6 +10,11 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Data;
 /// </summary>
 public class TimeUnitSpecTests
 {
+    /// <summary>The parts of the unit <c>month</c>.</summary>
+    private static readonly string[] MonthParts = ["month"];
+
+    /// <summary>The parts of the unit <c>yearmonth</c>.</summary>
+    private static readonly string[] YearMonthParts = ["year", "month"];
     /// <summary>The number of milliseconds in a day.</summary>
     private const double Day = 86_400_000;
 
@@ -158,11 +163,11 @@ public class TimeUnitSpecTests
         var bins = ParseObject("""{ "maxbins": 10 }""");
 
         // Assert: unit, step, utc, binned and maxbins
-        Assert.Equal(new[] { "month" }, stepped.Parts);
+        Assert.Equal(MonthParts, stepped.Parts);
         Assert.Equal(3.0, stepped.Step);
         Assert.False(stepped.Utc);
         Assert.False(stepped.IsBinned);
-        Assert.Equal(new[] { "year", "month" }, flagged.Parts);
+        Assert.Equal(YearMonthParts, flagged.Parts);
         Assert.Equal(1.0, flagged.Step);
         Assert.True(flagged.Utc);
         Assert.True(prefixed.Utc);

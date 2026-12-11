@@ -880,8 +880,8 @@ public class LegendBuilderTests
         var mixedLegends = ChartTestHelpers.Legends(mixed);
 
         // Assert
-        Assert.Single(sharedLegends);
-        Assert.Equal(["color", "fill"], sharedLegends[0].Members.Select(m => m.Channel));
+        var sharedLegend = Assert.Single(sharedLegends);
+        Assert.Equal(["color", "fill"], sharedLegend.Members.Select(m => m.Channel));
         Assert.Equal(2, mixedLegends.Count);
     }
 

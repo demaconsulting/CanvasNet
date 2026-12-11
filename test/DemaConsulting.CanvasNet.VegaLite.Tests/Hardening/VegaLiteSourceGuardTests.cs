@@ -18,6 +18,45 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Hardening;
 /// </remarks>
 public partial class VegaLiteSourceGuardTests
 {
+    /// <summary>Matches a declaration of a <see cref="double"/>, capturing its name.</summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"\bdouble\??\s+(\w+)")]
+    private static partial Regex DoubleDeclarationRegex();
+
+    /// <summary>Matches a <c>var</c> declaration, capturing its name and its initializer.</summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"\bvar\s+(\w+)\s*=\s*([^;]*);")]
+    private static partial Regex VarDeclarationRegex();
+
+    /// <summary>Matches the word <c>double</c> or a number with a fraction (the marks of an initializer that is a double).</summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"\bdouble\b|\d\.\d")]
+    private static partial Regex DoubleInitializerRegex();
+
+    /// <summary>Matches the word <c>double</c>.</summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"\bdouble\b")]
+    private static partial Regex DoubleWordRegex();
+
+    /// <summary>Matches a narrowing cast to an integral type, capturing the type.</summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"(?<![\w>.])\((int|long|uint|ulong|short|ushort|byte|sbyte|char)\)(?=\s*[\w(\[\-!~])")]
+    private static partial Regex NarrowingCastRegex();
+
+    /// <summary>Matches a run of white space.</summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhiteSpaceRegex();
+
+    /// <summary>Matches an identifier that is not a member access.</summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"(?<![\w.])[A-Za-z_]\w*")]
+    private static partial Regex IdentifierRegex();
+
+    /// <summary>Matches any character but a line feed.</summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"[^\n]")]
+    private static partial Regex NotLineFeedRegex();
     /// <summary>The casts that the scan flags and that are audited: <c>file|type|operand</c> to the reason that the value cannot be NaN or out of range.</summary>
     private static readonly Dictionary<string, string> AuditedCasts = new(StringComparer.Ordinal)
     {
@@ -209,23 +248,23 @@ public partial class VegaLiteSourceGuardTests
     internal static IEnumerable<(string Type, string Operand)> FlaggedCasts(string source)
     {
         var text = Mask(source);
-        var doubles = new HashSet<string>(Regex.Matches(text, @"\bdouble\??\s+(\w+)").Select(m => m.Groups[1].Value), StringComparer.Ordinal);
+        var doubles = new HashSet<string>(DoubleDeclarationRegex().Matches(text).Select(m => m.Groups[1].Value), StringComparer.Ordinal);
         for (var pass = 0; pass < 3; pass++)
         {
-            foreach (Match declaration in Regex.Matches(text, @"\bvar\s+(\w+)\s*=\s*([^;]*);"))
+            foreach (Match declaration in VarDeclarationRegex().Matches(text))
             {
                 var rhs = declaration.Groups[2].Value;
-                if (rhs.Contains("Math.", StringComparison.Ordinal) || Regex.IsMatch(rhs, @"\bdouble\b|\d\.\d") || Identifiers(rhs).Any(doubles.Contains))
+                if (rhs.Contains("Math.", StringComparison.Ordinal) || DoubleInitializerRegex().IsMatch(rhs) || Identifiers(rhs).Any(doubles.Contains))
                 {
                     doubles.Add(declaration.Groups[1].Value);
                 }
             }
         }
 
-        foreach (Match cast in Regex.Matches(text, @"(?<![\w>.])\((int|long|uint|ulong|short|ushort|byte|sbyte|char)\)(?=\s*[\w(\[\-!~])"))
+        foreach (Match cast in NarrowingCastRegex().Matches(text))
         {
-            var operand = Regex.Replace(Operand(text, cast.Index + cast.Length), @"\s+", " ");
-            if (operand.Contains("Math.", StringComparison.Ordinal) || Regex.IsMatch(operand, @"\bdouble\b") || Identifiers(operand).Any(doubles.Contains))
+            var operand = WhiteSpaceRegex().Replace(Operand(text, cast.Index + cast.Length), " ");
+            if (operand.Contains("Math.", StringComparison.Ordinal) || DoubleWordRegex().IsMatch(operand) || Identifiers(operand).Any(doubles.Contains))
             {
                 yield return (cast.Groups[1].Value, operand);
             }
@@ -237,7 +276,7 @@ public partial class VegaLiteSourceGuardTests
     /// </summary>
     /// <param name="text">The text.</param>
     /// <returns>The identifiers.</returns>
-    private static IEnumerable<string> Identifiers(string text) => Regex.Matches(text, @"(?<![\w.])[A-Za-z_]\w*").Select(m => m.Value);
+    private static IEnumerable<string> Identifiers(string text) => IdentifierRegex().Matches(text).Select(m => m.Value);
 
     /// <summary>
     ///     Reads the operand of a cast: the primary expression that follows it, with its member accesses, calls and indexers.
@@ -322,7 +361,7 @@ public partial class VegaLiteSourceGuardTests
             {
                 end = source.IndexOf("*/", i, StringComparison.Ordinal);
                 end = end < 0 ? source.Length : end + 2;
-                result.Append(Regex.Replace(source[i..end], @"[^\n]", " "));
+                result.Append(NotLineFeedRegex().Replace(source[i..end], " "));
             }
             else if (source[i] is '"' or '\'')
             {
@@ -334,7 +373,7 @@ public partial class VegaLiteSourceGuardTests
                 }
 
                 end = Math.Min(j + 1, source.Length);
-                result.Append(quote).Append(Regex.Replace(source[(i + 1)..Math.Max(i + 1, end - 1)], @"[^\n]", " ")).Append(quote);
+                result.Append(quote).Append(NotLineFeedRegex().Replace(source[(i + 1)..Math.Max(i + 1, end - 1)], " ")).Append(quote);
             }
             else
             {

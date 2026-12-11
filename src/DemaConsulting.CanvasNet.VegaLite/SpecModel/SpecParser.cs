@@ -55,7 +55,7 @@ internal sealed partial class SpecParser
     private readonly List<FeatureReport> _warnings = [];
 
     /// <summary>The expressions compiled so far, by the string node that holds the text.</summary>
-    private readonly Dictionary<SpecNode, CompiledExpression> _expressions = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<SpecNode, CompiledExpression> _expressions = [with(ReferenceEqualityComparer.Instance)];
 
     /// <summary>The frames of the open containers while reading, kept for the pointers of errors and warnings.</summary>
     private Frame?[] _frames = [];
@@ -714,7 +714,7 @@ internal sealed partial class SpecParser
             }
             else if (Children.Count > NameIndexThreshold)
             {
-                Names = new Dictionary<string, int>(StringComparer.Ordinal);
+                Names = [with(StringComparer.Ordinal)];
                 for (var i = 0; i < Children.Count; i++)
                 {
                     Names[Children[i].Name!] = i;

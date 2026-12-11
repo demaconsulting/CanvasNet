@@ -13,6 +13,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Guides;
 /// </summary>
 public class AxisBuilderTimeTests
 {
+    /// <summary>The days of January 2024 that the two-day tick interval yields.</summary>
+    private static readonly int[] TwoDayTicks = [1, 3, 5, 7, 9, 11];
     /// <summary>A scatter of two points ten days apart (January 1 and 11, 2024), whose x axis is the time axis under test.</summary>
     private const string TenDays = """
         { "data": { "values": [ { "d": "2024-01-01", "v": 1 }, { "d": "2024-01-11", "v": 2 } ] },
@@ -182,7 +184,7 @@ public class AxisBuilderTimeTests
         var month = ChartTestHelpers.Axis(Days("\"tickCount\": \"month\""), "x", 400, 200)!;
 
         // Assert: a count of 5 over 10 days targets 2 days, which is the d3 entry of two days: the days of the month 1, 3, 5, 7, 9 and 11
-        Assert.Equal(new[] { 1, 3, 5, 7, 9, 11 }.Select(d => Jan(1, d)), Instants(five));
+        Assert.Equal(TwoDayTicks.Select(d => Jan(1, d)), Instants(five));
         Assert.Equal([0.0, 80, 160, 240, 320, 400], five.Ticks.Select(t => t.Position));
 
         // Assert: the only Sunday between January 1 and 11 is the 7th (a week start that is not a month start)

@@ -642,13 +642,13 @@ internal sealed partial class LegendBuilder
                 continue;
             }
 
-            var value = item.Kind switch
+            DataValue? value = item.Kind switch
             {
                 SpecNodeKind.Number => DataValue.FromNumber(item.NumberValue),
                 SpecNodeKind.String => DataValue.FromString(item.StringValue),
                 SpecNodeKind.Boolean => DataValue.FromBoolean(item.BoolValue),
                 SpecNodeKind.Null => DataValue.Null,
-                _ => (DataValue?)null,
+                _ => null,
             };
             if (value is { } v)
             {

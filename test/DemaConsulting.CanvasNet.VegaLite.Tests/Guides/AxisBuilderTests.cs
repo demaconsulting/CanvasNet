@@ -10,6 +10,11 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Guides;
 /// </summary>
 public class AxisBuilderTests
 {
+    /// <summary>The indexes of the ticks at the powers of ten of a log axis.</summary>
+    private static readonly int[] PowerTickIndexes = [0, 9, 18, 27];
+
+    /// <summary>The indexes of the ticks that are labeled with the hundreds and the thousand of a log axis.</summary>
+    private static readonly int[] LabeledTickIndexes = [18, 19, 20, 27];
     /// <summary>A scatter specification whose x domain is 0 to 100 and whose y domain is 0 to 50.</summary>
     private const string LinearSpec = """
         { "data": { "values": [ { "v": 0, "w": 0 }, { "v": 100, "w": 50 } ] },
@@ -490,13 +495,13 @@ public class AxisBuilderTests
         Assert.Equal(1000, axis.Ticks[^1].Value.Number);
 
         // Assert: the powers are 100 pixels apart (the origin is at the top, so 1 is at 300 and 1000 at 0); the positions are rounded
-        Assert.Equal([300.0, 200, 100, 0], new[] { 0, 9, 18, 27 }.Select(i => axis.Ticks[i].Position));
+        Assert.Equal([300.0, 200, 100, 0], PowerTickIndexes.Select(i => axis.Ticks[i].Position));
 
         // Assert: the labels of the digits above 3 are empty; the others use the grouped variable-precision format
         Assert.Equal(
             ["1", "2", "3", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, "10", "20", "30"],
             axis.Ticks.Take(12).Select(t => t.Label));
-        Assert.Equal(["100", "200", "300", "1,000"], new[] { 18, 19, 20, 27 }.Select(i => axis.Ticks[i].Label));
+        Assert.Equal(["100", "200", "300", "1,000"], LabeledTickIndexes.Select(i => axis.Ticks[i].Label));
         var labels = ChartTestHelpers.Of<SceneText>(axis.Group, "axis-label").Where(l => l.Text.Length > 0).Select(l => l.Text).ToList();
         Assert.Equal(["1", "2", "3", "10", "20", "30", "100", "200", "300", "1,000"], labels);
     }

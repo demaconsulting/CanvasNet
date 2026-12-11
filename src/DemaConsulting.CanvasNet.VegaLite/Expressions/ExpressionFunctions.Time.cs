@@ -261,7 +261,7 @@ internal static partial class ExpressionFunctions
     /// </returns>
     private static TimeInterval? FindInterval(DataValue name, TimeCalendar calendar)
     {
-        if (!name.IsString || name.Text!.Length > MaxUnitNameLength || name.Text != name.Text.ToLowerInvariant()
+        if (!name.IsString || name.Text!.Length > MaxUnitNameLength || !string.Equals(name.Text, name.Text.ToLowerInvariant(), StringComparison.Ordinal)
             || !TimeInterval.TryParseName(name.Text, out var kind, out var multiplier, out var forceUtc) || forceUtc)
         {
             return null;

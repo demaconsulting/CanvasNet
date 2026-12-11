@@ -9,6 +9,11 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Data;
 /// </summary>
 public class DelimitedTextParserTests
 {
+    /// <summary>The fields whose values are read as text.</summary>
+    private static readonly string[] TextFields = ["word", "mixed", "hex", "special"];
+
+    /// <summary>The fields whose values are read as dates.</summary>
+    private static readonly string[] DateFields = ["d", "u", "iso"];
     /// <summary>The location the tests pass as the location of the data.</summary>
     private static readonly VegaLiteLocation Where = new("spec.vl.json", "/data/url", 3, 9);
 
@@ -212,7 +217,7 @@ public class DelimitedTextParserTests
         Assert.All(records, r => Assert.Equal(DataValueKind.Date, r["stamp"].Kind));
 
         // Assert: text, mixed columns, hexadecimal, NaN and infinities stay text; an empty column keeps its empty text
-        Assert.All(new[] { "word", "mixed", "hex", "special" }, field => Assert.All(records, r => Assert.True(r[field].IsString, field)));
+        Assert.All(TextFields, field => Assert.All(records, r => Assert.True(r[field].IsString, field)));
         Assert.Equal("0x10", records[0]["hex"].Text);
         Assert.Equal("NaN", records[0]["special"].Text);
         Assert.All(records, r => Assert.Equal(string.Empty, r["blank"].Text));
@@ -398,8 +403,8 @@ public class DelimitedTextParserTests
         var result = Parse("d,u,iso\n05/03/2024,20240305,2024-03-05\n", directives: directives);
 
         // Assert: all three are the same UTC date, with no failure, and the catalog has nothing to report
-        Assert.All(new[] { "d", "u", "iso" }, field => Assert.Equal(Ms(2024, 3, 5), result.Records[0][field].Milliseconds));
-        Assert.All(new[] { "d", "u", "iso" }, field => Assert.Equal(DataValueKind.Date, result.Records[0][field].Kind));
+        Assert.All(DateFields, field => Assert.Equal(Ms(2024, 3, 5), result.Records[0][field].Milliseconds));
+        Assert.All(DateFields, field => Assert.Equal(DataValueKind.Date, result.Records[0][field].Kind));
         Assert.True(result.Failures.IsEmpty);
         Assert.Empty(FeatureCatalog.Visit(tree));
     }

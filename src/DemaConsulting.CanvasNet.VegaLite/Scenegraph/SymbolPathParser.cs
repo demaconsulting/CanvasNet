@@ -50,7 +50,7 @@ internal sealed class SymbolPathParser
     private const int MaxCachedChars = 262144;
 
     /// <summary>The parsed paths by text; null for a text that does not parse. Guarded by a lock on the dictionary.</summary>
-    private static readonly Dictionary<string, SymbolPathParser?> Cache = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, SymbolPathParser?> Cache = [with(StringComparer.Ordinal)];
 
     /// <summary>The number of texts that <see cref="TryGet"/> parsed (a cache miss) on the current thread (for tests).</summary>
     [ThreadStatic]

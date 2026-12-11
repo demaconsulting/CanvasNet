@@ -11,6 +11,11 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests;
 /// </summary>
 public class VegaLiteScaleIntegrationTests
 {
+    /// <summary>The labels of the y axis of the log chart.</summary>
+    private static readonly string[] LogAxisLabels = ["10", "20", "30", "100", "200", "300", "1,000", "2,000", "3,000", "10,000"];
+
+    /// <summary>The labels of the symlog axis.</summary>
+    private static readonly string[] SymlogAxisLabels = ["0", "40", "80", "\u221210", "\u22125", "0", "5", "10"];
     /// <summary>The default color of a mark.</summary>
     private static readonly Rgba32 Blue = new(0x4c, 0x78, 0xa8, 255);
 
@@ -77,7 +82,7 @@ public class VegaLiteScaleIntegrationTests
         // Assert: the y axis has 28 ticks (10 to 90, 100 to 900, 1000 to 9000 and 10000) and labels the digits 1, 2 and 3 (k = 10 * 10 / 28 = 3.57)
         var yLabels = Texts(scene, "axis-label").Where(t => t.Length > 0 && !Days.Contains(t)).Order(StringComparer.Ordinal).ToList();
         Assert.Equal(
-            new[] { "10", "20", "30", "100", "200", "300", "1,000", "2,000", "3,000", "10,000" }.Order(StringComparer.Ordinal),
+            LogAxisLabels.Order(StringComparer.Ordinal),
             yLabels);
         Assert.Equal(["Cells counted", "Day"], Texts(scene, "axis-title").Order(StringComparer.Ordinal));
         Assert.Equal(28, scene.FindAll("axis-grid").Count());
@@ -166,7 +171,7 @@ public class VegaLiteScaleIntegrationTests
         // other label and 0, 40 and 80 stay; the symlog axis has those of -10 to 10 for a count of ceil(100 / 40) = 3 (20 / 3 = 6.7 rounds to a step
         // of 5), which are far enough apart to stay
         Assert.Equal(
-            string.Join("|", new[] { "0", "40", "80", "\u221210", "\u22125", "0", "5", "10" }.Order(StringComparer.Ordinal)),
+            string.Join("|", SymlogAxisLabels.Order(StringComparer.Ordinal)),
             string.Join("|", Texts(scene, "axis-label").Order(StringComparer.Ordinal)));
     }
 

@@ -333,7 +333,7 @@ internal static partial class ScaleResolver
     /// <param name="minimum">The fewest entries the scale needs: two for a continuous, band or point scale, otherwise one.</param>
     /// <returns>The ends of the range; null when the range is absent or is not a list (for example a field range).</returns>
     /// <exception cref="VegaLiteSpecException">Thrown when the range has an entry that is not a number or a keyword, or too few entries; carries the location.</exception>
-    private static IReadOnlyList<RangeEnd>? ReadRange(CommonInputs input, Context context, int minimum)
+    private static List<RangeEnd>? ReadRange(CommonInputs input, Context context, int minimum)
     {
         // The keywords of a position: the whole width or height
         if (input.ScaleDef?["range"] is { IsString: true, StringValue: "width" or "height" })

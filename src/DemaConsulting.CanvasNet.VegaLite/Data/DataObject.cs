@@ -162,7 +162,7 @@ internal sealed class DataObject
 internal sealed class FlatRowNode
 {
     /// <summary>The children by name.</summary>
-    private readonly Dictionary<string, FlatRowNode> _children = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, FlatRowNode> _children = [with(StringComparer.Ordinal)];
 
     /// <summary>The names of the children in insertion order.</summary>
     private readonly List<string> _order = [];

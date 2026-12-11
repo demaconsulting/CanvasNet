@@ -13,6 +13,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Transforms;
 /// </summary>
 public class AggregateTransformsTests
 {
+    /// <summary>The values of the standard deviation test.</summary>
+    private static readonly int[] SampleValues = [2, 4, 4, 4, 5, 5, 7, 9];
     /// <summary>Gets the cancellation token of the running test, so a canceled test run stops promptly.</summary>
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -280,7 +282,7 @@ public class AggregateTransformsTests
     public void AggregateTransforms_Aggregate_ComputesEveryOperation()
     {
         // Arrange
-        var rows = "[" + string.Join(",", new[] { 2, 4, 4, 4, 5, 5, 7, 9 }.Select(v => "{\"x\":" + v + "}")) + "]";
+        var rows = "[" + string.Join(",", SampleValues.Select(v => "{\"x\":" + v + "}")) + "]";
         var ops = new[]
         {
             "count", "valid", "missing", "distinct", "sum", "product", "mean", "variance", "variancep", "stdev", "stdevp", "stderr",

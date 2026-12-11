@@ -151,7 +151,7 @@ public class SpecParserTests
         Assert.Equal(11, ex.Location.Column);
         Assert.StartsWith("bad.json:2:11: Malformed JSON: ", ex.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("LineNumber", ex.Message, StringComparison.Ordinal);
-        Assert.IsAssignableFrom<System.Text.Json.JsonException>(ex.InnerException);
+        Assert.IsType<System.Text.Json.JsonException>(ex.InnerException, exactMatch: false);
     }
 
     /// <summary>
@@ -775,7 +775,7 @@ public class SpecParserTests
         Assert.Equal(2, ex.Location.Line);
         Assert.Equal(1, ex.Location.Column);
         Assert.DoesNotContain("deeper", ex.Message, StringComparison.Ordinal);
-        Assert.IsAssignableFrom<System.Text.Json.JsonException>(ex.InnerException);
+        Assert.IsType<System.Text.Json.JsonException>(ex.InnerException, exactMatch: false);
     }
 
     /// <summary>

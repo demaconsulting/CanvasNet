@@ -275,8 +275,8 @@ public class ArcGeometryTests
         var point = ArcGeometry.Build(0, 0, 0, 1, 0, 0);
 
         // Assert
-        Assert.Single(point.Subpaths);
-        Assert.Equal((0.0, 0.0), (point.Subpaths[0].Start.X, point.Subpaths[0].Start.Y));
+        var subpath = Assert.Single(point.Subpaths);
+        Assert.Equal((0.0, 0.0), (subpath.Start.X, subpath.Start.Y));
         Assert.Equal(["M", "Z"], Commands(point).Select(c => c.Kind));
         Assert.Equal(Commands(point), Commands(ArcGeometry.Build(5e-13, 1e-13, 0, 1, 0, 0)));
 

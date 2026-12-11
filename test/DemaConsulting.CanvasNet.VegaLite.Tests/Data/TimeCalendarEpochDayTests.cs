@@ -8,6 +8,11 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Data;
 /// </summary>
 public class TimeCalendarEpochDayTests
 {
+    /// <summary>The days of January 2024 that the two-day epoch interval yields.</summary>
+    private static readonly int[] EpochDays = [2, 4, 6, 8, 10];
+
+    /// <summary>The days of January 2024 that the two-day month interval yields.</summary>
+    private static readonly int[] OddDays = [1, 3, 5, 7, 9, 11];
     /// <summary>Gets the cancellation token of the running test.</summary>
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -28,8 +33,8 @@ public class TimeCalendarEpochDayTests
         var oddDays = monthDays!.Range(TimeTestSupport.Ms(2024, 1, 1), stop, 1, 100, Ct);
 
         // Assert: January 2, 4, 6, 8, 10 against January 1, 3, 5, 7, 9, 11
-        Assert.Equal([.. new[] { 2, 4, 6, 8, 10 }.Select(d => TimeTestSupport.Ms(2024, 1, d))], epochDays);
-        Assert.Equal([.. new[] { 1, 3, 5, 7, 9, 11 }.Select(d => TimeTestSupport.Ms(2024, 1, d))], oddDays);
+        Assert.Equal([.. EpochDays.Select(d => TimeTestSupport.Ms(2024, 1, d))], epochDays);
+        Assert.Equal([.. OddDays.Select(d => TimeTestSupport.Ms(2024, 1, d))], oddDays);
     }
 
     /// <summary>

@@ -8,6 +8,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.SpecModel;
 /// </summary>
 public class ChannelDefinitionsTests
 {
+    /// <summary>The secondary channels, a main channel and an error channel, whose main channels are looked up.</summary>
+    private static readonly string[] ChannelsWithMain = ["x2", "y2", "theta2", "radius2", "latitude2", "longitude2", "x", "xError"];
     /// <summary>
     ///     Parses a specification with one color channel and returns its definition.
     /// </summary>
@@ -209,6 +211,6 @@ public class ChannelDefinitionsTests
         Assert.Equal("nominal", ChannelDefinitions.TypeOf(node["x2"]!, "x2", node));
         Assert.Equal(
             ["x", "y", "theta", "radius", "latitude", "longitude", null, null],
-            new[] { "x2", "y2", "theta2", "radius2", "latitude2", "longitude2", "x", "xError" }.Select(ChannelDefinitions.MainChannelOf));
+            ChannelsWithMain.Select(ChannelDefinitions.MainChannelOf));
     }
 }

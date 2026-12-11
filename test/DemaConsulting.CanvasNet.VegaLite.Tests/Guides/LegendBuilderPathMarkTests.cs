@@ -188,10 +188,9 @@ public class LegendBuilderPathMarkTests
             Position("{ \"type\": \"text\", \"text\": \"x\" }"),
         };
 
-        foreach (var json in specs)
+        foreach (var symbols in specs.Select(json => Symbols(json)))
         {
-            // Act
-            var symbols = Symbols(json);
+            // Act: (the symbols of the legend are read above)
 
             // Assert: circles of the default size of a legend symbol (100) with the category colors as the fill, no stroke
             Assert.Equal(["circle", "circle", "circle"], symbols.Select(s => s.Shape));

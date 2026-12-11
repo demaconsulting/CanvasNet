@@ -448,9 +448,8 @@ public class CurveBuilderTests
         var ends = Segments(CurveKind.Cardinal, 0, points).Select(s => (s.Kind == ScenePathSegmentKind.MoveTo, s.X, s.Y)).ToList();
 
         // Act: the same curve with huge tensions (the 1e300 one overflows the tangent computation to a finite 1e301, beyond the bound again)
-        foreach (var tension in new[] { 1e7, -1e7, 1e300, -1e300 })
+        foreach (var segments in new[] { 1e7, -1e7, 1e300, -1e300 }.Select(tension => Segments(CurveKind.Cardinal, tension, points)))
         {
-            var segments = Segments(CurveKind.Cardinal, tension, points);
 
             // Assert: no cubic is left, and the segments are those of the curve without tension with every cubic replaced by a line to its end point (a move stays a move)
             Assert.DoesNotContain(segments, s => s.Kind == ScenePathSegmentKind.CubicTo);

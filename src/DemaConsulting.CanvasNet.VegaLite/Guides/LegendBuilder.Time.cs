@@ -54,20 +54,14 @@ internal sealed partial class LegendBuilder
         var scale = c.Spec.Canonical.Scale;
         var calendar = CalendarOf(c);
         var discrete = c.Spec.Canonical.Model.Kind is ScaleKind.Ordinal or ScaleKind.Band or ScaleKind.Point;
-        double ms;
-        if (!discrete)
-        {
-            ms = TimeLabels.ReadInstant(item, calendar);
-        }
-        else
-        {
-            ms = item.Kind switch
+        var ms = !discrete
+            ? TimeLabels.ReadInstant(item, calendar)
+            : item.Kind switch
             {
                 SpecNodeKind.Number => DateTimeObject.FromScalar(item.NumberValue, scale.TimeUnit, calendar),
                 SpecNodeKind.String => DateTimeObject.FromScalar(item.StringValue!, scale.TimeUnit, calendar, text => JsDateParser.TryParse(text, calendar, out var parsed) ? parsed : double.NaN),
                 _ => TimeLabels.ReadInstant(item, calendar),
             };
-        }
 
         if (!TimeCalendar.IsValid(ms))
         {

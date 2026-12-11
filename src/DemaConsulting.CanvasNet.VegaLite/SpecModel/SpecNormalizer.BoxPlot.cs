@@ -31,7 +31,7 @@ internal static partial class SpecNormalizer
     /// <param name="encoding">The merged encoding of the unit view.</param>
     /// <returns>The views of the layers, in drawing order; empty when every part is switched off.</returns>
     /// <exception cref="VegaLiteSpecException">Thrown, at the mark, when the orientation cannot be decided or the measure is not a field.</exception>
-    private static IReadOnlyList<SpecNode> BoxPlot(CompositeBuilder b, SpecNode? encoding)
+    private static List<SpecNode> BoxPlot(CompositeBuilder b, SpecNode? encoding)
     {
         var orient = b.Orient(encoding);
         var axis = b.ContinuousAxis(encoding, orient);
@@ -100,7 +100,7 @@ internal static partial class SpecNormalizer
         ///     Builds the views of the layers.
         /// </summary>
         /// <returns>The views in drawing order.</returns>
-        public IReadOnlyList<SpecNode> Create()
+        public List<SpecNode> Create()
         {
             var extent = _b.Property("extent");
             if (extent is { IsString: true })

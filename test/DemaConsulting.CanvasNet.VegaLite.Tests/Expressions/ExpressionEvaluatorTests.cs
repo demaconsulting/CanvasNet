@@ -489,7 +489,7 @@ public class ExpressionEvaluatorTests
     public void ExpressionEvaluator_Evaluate_TableRow_EmptyRowIsTheEmptyObject()
     {
         // Arrange: one row, no fields (inline [{}])
-        var table = DataTable.Create([], [new List<DataValue>()]);
+        var table = DataTable.Create([], [[]]);
         var evaluator = new ExpressionEvaluator(null, CancellationToken.None);
 
         // Act
@@ -512,7 +512,7 @@ public class ExpressionEvaluatorTests
     public void ExpressionEvaluator_Evaluate_TableRow_WholeDatumWithIndexNamesIsObject()
     {
         // Arrange
-        var table = DataTable.Create(["0", "1"], [new List<DataValue> { DataValue.FromNumber(5), DataValue.FromNumber(6) }]);
+        var table = DataTable.Create(["0", "1"], [[DataValue.FromNumber(5), DataValue.FromNumber(6)]]);
         var evaluator = new ExpressionEvaluator(null, CancellationToken.None);
 
         // Act
@@ -533,7 +533,7 @@ public class ExpressionEvaluatorTests
         // Arrange: a parameter and a field of 12 characters under a limit of 10
         var limits = new VegaLiteLimits { MaxStringLength = 10 };
         var parameters = new Dictionary<string, DataValue> { ["p"] = DataValue.FromString(new string('x', 12)) };
-        var table = DataTable.Create(["s"], [new List<DataValue> { DataValue.FromString(new string('y', 12)) }]);
+        var table = DataTable.Create(["s"], [[DataValue.FromString(new string('y', 12))]]);
         var evaluator = new ExpressionEvaluator(limits, CancellationToken.None, parameters);
 
         // Act
@@ -608,7 +608,7 @@ public class ExpressionEvaluatorTests
     public void ExpressionEvaluator_Evaluate_TableRowOutOfRange_ThrowsArgumentOutOfRange()
     {
         // Arrange
-        var table = DataTable.Create(["x"], [new List<DataValue> { DataValue.FromNumber(1) }]);
+        var table = DataTable.Create(["x"], [[DataValue.FromNumber(1)]]);
         var evaluator = new ExpressionEvaluator(null, CancellationToken.None);
         var compiled = Compile("datum.x");
 
@@ -616,7 +616,7 @@ public class ExpressionEvaluatorTests
         Assert.Throws<ArgumentOutOfRangeException>(() => evaluator.Evaluate(compiled, table, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => evaluator.Evaluate(compiled, table, -1));
         Assert.Throws<ArgumentNullException>(() => evaluator.Evaluate(null!));
-        Assert.Throws<ArgumentNullException>(() => evaluator.Evaluate(compiled, (DataTable)null!, 0));
+        Assert.Throws<ArgumentNullException>(() => evaluator.Evaluate(compiled, null!, 0));
         Assert.Throws<ArgumentNullException>(() => evaluator.Evaluate(compiled, (IExpressionDatum)null!));
     }
 

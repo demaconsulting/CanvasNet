@@ -273,7 +273,7 @@ public class MarkBuilderOffsetTests
         var bars = ChartTestHelpers.Of<SceneRect>(ChartTestHelpers.Marks(Spec("\"bar\"", MonthEncoding(), MonthRows), 300, 100), "mark-bar");
 
         // Assert: January starts at 0 and February at the length of January (31 days)
-        Assert.Equal([0.1 * MonthPixels, 0.5 * MonthPixels, MonthPixels + (0.1 * MonthPixels), MonthPixels + (0.5 * MonthPixels)], R(bars.Select(b => b.X)).Select(x => x), new Tolerance());
+        Assert.Equal([0.1 * MonthPixels, 0.5 * MonthPixels, MonthPixels + (0.1 * MonthPixels), MonthPixels + (0.5 * MonthPixels)], R(bars.Select(b => b.X)), new Tolerance());
         Assert.All(bars, b => Assert.Equal(0.4 * MonthPixels, b.Width, 6));
     }
 

@@ -290,7 +290,7 @@ public class SpecNormalizerFacetCellTests
         });
 
         // Assert: without the second child its site is not there
-        Assert.Single(firstOnly);
-        Assert.Same(tree.Root["data"], firstOnly[0].Data);
+        var onlyFirst = Assert.Single(firstOnly);
+        Assert.Same(tree.Root["data"], onlyFirst.Data);
     }
 }

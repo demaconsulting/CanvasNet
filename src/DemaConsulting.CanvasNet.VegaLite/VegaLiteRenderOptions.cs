@@ -423,7 +423,7 @@ public sealed class VegaLiteRenderOptions
     /// <param name="propertyName">The property name for exceptions.</param>
     /// <returns>A read-only copy, or null.</returns>
     /// <exception cref="ArgumentException">Thrown when a key is empty, a value is not supported, or a structured value is nested too deeply or holds too many values.</exception>
-    private static IReadOnlyDictionary<string, object?>? CopyParameters(IReadOnlyDictionary<string, object?>? values, string propertyName)
+    private static ReadOnlyDictionary<string, object?>? CopyParameters(IReadOnlyDictionary<string, object?>? values, string propertyName)
     {
         if (values is null)
         {
@@ -512,7 +512,7 @@ public sealed class VegaLiteRenderOptions
     /// <param name="propertyName">The property name for exceptions.</param>
     /// <returns>A read-only copy, or null.</returns>
     /// <exception cref="ArgumentException">Thrown when a key is empty or a value is not supported.</exception>
-    private static IReadOnlyDictionary<string, object?>? CopyValues(IReadOnlyDictionary<string, object?>? values, string propertyName)
+    private static ReadOnlyDictionary<string, object?>? CopyValues(IReadOnlyDictionary<string, object?>? values, string propertyName)
     {
         if (values is null)
         {
@@ -537,7 +537,7 @@ public sealed class VegaLiteRenderOptions
     /// <param name="propertyName">The property name for exceptions.</param>
     /// <returns>A read-only copy, or null.</returns>
     /// <exception cref="ArgumentException">Thrown when a name or field is empty, a row is null, or a value is not supported.</exception>
-    private static IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>? CopyDatasets(
+    private static ReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>? CopyDatasets(
         IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>? datasets,
         string propertyName)
     {

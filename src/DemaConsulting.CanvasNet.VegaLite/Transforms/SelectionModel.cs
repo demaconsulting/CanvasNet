@@ -137,7 +137,7 @@ internal sealed partial class SelectionModel
         Values = values;
         Warnings = warnings;
         _unitIndexes = unitIndexes;
-        _byName = new Dictionary<string, SelectionComponent>(StringComparer.Ordinal);
+        _byName = [with(StringComparer.Ordinal)];
         foreach (var component in components)
         {
             _byName.TryAdd(component.VariableName, component);

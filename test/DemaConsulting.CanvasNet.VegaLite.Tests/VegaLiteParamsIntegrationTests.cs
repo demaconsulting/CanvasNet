@@ -64,10 +64,10 @@ public class VegaLiteParamsIntegrationTests
     /// </summary>
     /// <param name="expected">The expected positions.</param>
     /// <param name="actual">The positions of the scene.</param>
-    private static void AssertPositions(IReadOnlyList<double> expected, IReadOnlyList<double> actual)
+    private static void AssertPositions(double[] expected, List<double> actual)
     {
-        Assert.Equal(expected.Count, actual.Count);
-        for (var i = 0; i < expected.Count; i++)
+        Assert.Equal(expected.Length, actual.Count);
+        for (var i = 0; i < expected.Length; i++)
         {
             Assert.Equal(expected[i], actual[i], 9);
         }
@@ -229,7 +229,7 @@ public class VegaLiteParamsIntegrationTests
         // Arrange
         var chart = Chart("""[ { "name": "xr", "value": [2, 6] } ]""", """{ "domain": { "param": "xr" } }""");
         var expected = Xs(Layout(Chart(), null, []));
-        object?[] unusable = ["abc", new object[] { 3 }, new object[] { }, new object[] { 1, "x" }, 5.0, true];
+        object?[] unusable = ["abc", new object[] { 3 }, Array.Empty<object>(), new object[] { 1, "x" }, 5.0, true];
 
         foreach (var value in unusable)
         {

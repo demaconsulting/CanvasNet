@@ -11,6 +11,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests;
 /// </summary>
 public class VegaLiteBinnedChannelIntegrationTests
 {
+    /// <summary>The labels of the two axes of the binned histogram.</summary>
+    private static readonly string[] HistogramAxisLabels = ["0", "20", "40", "60", "80", "100", "0.0", "0.5", "1.0", "1.5", "2.0"];
     /// <summary>The five colors of the fixture, one per bin, as pixels.</summary>
     private static readonly Rgba32[] BinPixels =
     [
@@ -174,7 +176,7 @@ public class VegaLiteBinnedChannelIntegrationTests
 
         // Assert: the bin axis is 0 to 100 by 20 (ticks of the bin step), the count axis 0 to 2 by 0.5 (d3 ticks(0, 2, 3)), and the titles are those of the binned field and the count
         Assert.Equal(
-            new[] { "0", "20", "40", "60", "80", "100", "0.0", "0.5", "1.0", "1.5", "2.0" }.Order(StringComparer.Ordinal),
+            HistogramAxisLabels.Order(StringComparer.Ordinal),
             Texts(scene, "axis-label").Where(t => t.Length > 0).Order(StringComparer.Ordinal));
         Assert.Equal(["Count of Records", "m (binned)"], Texts(scene, "axis-title").Order(StringComparer.Ordinal));
         Assert.Equal(BinLabels, Texts(scene, "legend-label"));

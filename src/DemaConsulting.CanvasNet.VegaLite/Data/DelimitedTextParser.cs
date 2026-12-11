@@ -160,10 +160,10 @@ internal sealed class ParseDirectives
         if (parse.IsObject)
         {
             var fields = new Dictionary<string, ParseSpec>(StringComparer.Ordinal);
-            foreach (var entry in parse.Properties)
+            // Entries that validation would have rejected are skipped; the specification parser makes them errors
+            foreach (var entry in parse.Properties.Where(entry => entry.IsString))
             {
-                // Entries that validation would have rejected are skipped; the specification parser makes them errors
-                if (entry.IsString && TryClassify(entry.StringValue!, out var spec))
+                if (TryClassify(entry.StringValue!, out var spec))
                 {
                     fields[FieldPath.Canonicalize(entry.Name) ?? FieldPath.Escape(entry.Name!)] = spec;
                 }
@@ -495,16 +495,11 @@ internal sealed class ParseDirectives
 
                 // Both readers only return milliseconds inside the supported range; a failure to convert is the ordinary
                 // "not a date" outcome (null with a warning, or text under auto inference), never a raw exception
-                bool parsed;
                 double milliseconds;
-                if (spec.IsCustomDate)
-                {
-                    parsed = TimeFormat.TryParse(spec.Format!, text, spec.Utc ? TimeCalendar.Utc : calendar, out milliseconds);
-                }
-                else
-                {
-                    parsed = TryParseDate(text, calendar, out milliseconds);
-                }
+                var customCalendar = spec.Utc ? TimeCalendar.Utc : calendar;
+                var parsed = spec.IsCustomDate
+                    ? TimeFormat.TryParse(spec.Format!, text, customCalendar, out milliseconds)
+                    : TryParseDate(text, calendar, out milliseconds);
 
                 // A date read from text keeps that text, so that positions can report the value as the data gave it
                 return parsed && TryMakeDate(milliseconds, value.Kind == DataValueKind.String ? value.Text : null, out result);
@@ -704,11 +699,11 @@ internal sealed class ParseFailures
 
     /// <summary>The failures by field and conversion name: how many, and the first row and text.</summary>
     private readonly SortedDictionary<(string Field, string Type), (long Count, long FirstRow, string FirstText)> _failures =
-        new(Comparer<(string Field, string Type)>.Create((a, b) =>
+        [with(Comparer<(string Field, string Type)>.Create((a, b) =>
         {
             var byField = string.CompareOrdinal(a.Field, b.Field);
             return byField != 0 ? byField : string.CompareOrdinal(a.Type, b.Type);
-        }));
+        }))];
 
     /// <summary>Gets a value indicating whether no failure was recorded.</summary>
     public bool IsEmpty => _failures.Count == 0;

@@ -12,6 +12,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests;
 /// </summary>
 public class VegaLiteAggregationIntegrationTests
 {
+    /// <summary>The fixtures whose scene is rendered at the exact limit of its items.</summary>
+    private static readonly string[] AggregationFixtures = ["histogram.vl.json", "stacked-bars.vl.json", "binned-ranges.vl.json"];
     /// <summary>The names of the fixtures of the implicit pipeline.</summary>
     private static readonly string[] Fixtures = ["aggregate-bars.vl.json", "histogram.vl.json", "stacked-bars.vl.json", "binned-ranges.vl.json", "window-cumulative.vl.json"];
 
@@ -422,10 +424,9 @@ public class VegaLiteAggregationIntegrationTests
     [Fact]
     public void CanvasNetVegaLite_SystemIntegration_BinnedAndStacked_SceneBudgetAndDeterminismApply()
     {
-        foreach (var name in new[] { "histogram.vl.json", "stacked-bars.vl.json", "binned-ranges.vl.json" })
+        foreach (var document in AggregationFixtures.Select(name => Open(name)))
         {
-            // Arrange
-            var document = Open(name);
+            // Arrange: the document is opened above
             var count = document.BuildScene(new VegaLiteRenderOptions(), Ct).CountItems();
 
             // Act
@@ -448,10 +449,9 @@ public class VegaLiteAggregationIntegrationTests
     [Fact]
     public void CanvasNetVegaLite_SystemIntegration_Aggregation_MeasureMatchesRenderAndRendersAreByteIdentical()
     {
-        foreach (var name in Fixtures)
+        foreach (var document in Fixtures.Select(name => Open(name)))
         {
-            // Arrange
-            var document = Open(name);
+            // Arrange: the document is opened above
 
             // Act
             var natural = document.Measure(cancellationToken: Ct);

@@ -224,10 +224,9 @@ public class VegaLiteChartIntegrationTests
     [Fact]
     public void CanvasNetVegaLite_SystemIntegration_Measure_MatchesNaturalRenderedSize()
     {
-        foreach (var name in FixtureNames)
+        foreach (var document in FixtureNames.Select(name => OpenFixture(name)))
         {
-            // Arrange
-            var document = OpenFixture(name);
+            // Arrange: the document is opened above
 
             // Act
             var natural = document.Measure(cancellationToken: Ct);

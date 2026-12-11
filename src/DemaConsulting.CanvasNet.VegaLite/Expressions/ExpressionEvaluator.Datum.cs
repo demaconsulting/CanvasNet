@@ -85,7 +85,7 @@ internal sealed partial class ExpressionEvaluator
     {
         var table = _table!;
         var path = prefix.Length == 0 ? string.Empty : prefix[..^1];
-        _nested ??= new Dictionary<string, DataValue>(StringComparer.Ordinal);
+        _nested ??= [with(StringComparer.Ordinal)];
         if (_nested.TryGetValue(path, out var cached))
         {
             return cached;

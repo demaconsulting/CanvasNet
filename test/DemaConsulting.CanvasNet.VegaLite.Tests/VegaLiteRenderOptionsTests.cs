@@ -196,8 +196,8 @@ public class VegaLiteRenderOptionsTests
 
         // Assert
         Assert.Single(options.Datasets!);
-        Assert.Single(options.Datasets["table"]);
-        Assert.Equal(1, options.Datasets["table"][0]["x"]);
+        var tableRow = Assert.Single(options.Datasets["table"]);
+        Assert.Equal(1, tableRow["x"]);
         Assert.Throws<ArgumentException>(() => new VegaLiteRenderOptions
         {
             Datasets = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> { [""] = rows },
@@ -208,13 +208,13 @@ public class VegaLiteRenderOptionsTests
         });
         Assert.Throws<ArgumentException>(() => new VegaLiteRenderOptions
         {
-            Datasets = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> { ["t"] = new List<IReadOnlyDictionary<string, object?>> { null! } },
+            Datasets = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> { ["t"] = [null!] },
         });
         Assert.Throws<ArgumentException>(() => new VegaLiteRenderOptions
         {
             Datasets = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
             {
-                ["t"] = new List<IReadOnlyDictionary<string, object?>> { new Dictionary<string, object?> { ["x"] = new object() } },
+                ["t"] = [new Dictionary<string, object?> { ["x"] = new object() }],
             },
         });
     }
@@ -239,10 +239,10 @@ public class VegaLiteRenderOptionsTests
 
         // Assert: later changes do not reach the options
         Assert.Equal(["map", "plain", "range"], options.Parameters!.Keys.Order(StringComparer.Ordinal));
-        var range = Assert.IsAssignableFrom<IReadOnlyList<object?>>(options.Parameters["range"]);
+        var range = Assert.IsType<IReadOnlyList<object?>>(options.Parameters["range"], exactMatch: false);
         Assert.Equal([2, 6.5], range);
-        var map = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(options.Parameters["map"]);
-        Assert.Equal([1, "two", null, true], Assert.IsAssignableFrom<IReadOnlyList<object?>>(map["x"]));
+        var map = Assert.IsType<IReadOnlyDictionary<string, object?>>(options.Parameters["map"], exactMatch: false);
+        Assert.Equal([1, "two", null, true], Assert.IsType<IReadOnlyList<object?>>(map["x"], exactMatch: false));
         Assert.IsNotType<List<object?>>(range);
         Assert.Equal(3, options.Parameters["plain"]);
     }

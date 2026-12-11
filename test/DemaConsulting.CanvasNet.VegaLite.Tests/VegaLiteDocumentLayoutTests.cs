@@ -41,9 +41,8 @@ public class VegaLiteDocumentLayoutTests
         ];
 
         // Act / Assert
-        foreach (var spec in specs)
+        foreach (var document in specs.Select(spec => VegaLiteDocument.Parse(spec)))
         {
-            var document = VegaLiteDocument.Parse(spec);
             foreach (var options in optionSets)
             {
                 var measured = document.Measure(options, Ct);

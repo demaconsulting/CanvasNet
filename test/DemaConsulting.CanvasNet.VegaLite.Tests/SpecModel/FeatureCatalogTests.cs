@@ -8,6 +8,14 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.SpecModel;
 /// </summary>
 public class FeatureCatalogTests
 {
+    /// <summary>The shape names and paths that a mark may name.</summary>
+    private static readonly string[] KnownShapes =
+    [
+        "circle", "square", "cross", "diamond", "arrow", "wedge", "triangle", "triangle-up", "triangle-down", "triangle-left", "triangle-right", "stroke", "M0,0L1,1Z", "M-1,-1 h2 v2 h-2 z",
+    ];
+
+    /// <summary>The report of a sort that the renderer does not apply.</summary>
+    private static readonly string[] SortReportIds = ["vl-encoding-sort"];
     /// <summary>
     ///     Parses a specification and lists the findings of the catalog as identifier and pointer pairs.
     /// </summary>
@@ -678,7 +686,7 @@ public class FeatureCatalogTests
             """;
         var known = string.Join(
             ",",
-            new[] { "circle", "square", "cross", "diamond", "arrow", "wedge", "triangle", "triangle-up", "triangle-down", "triangle-left", "triangle-right", "stroke", "M0,0L1,1Z", "M-1,-1 h2 v2 h-2 z" }.Select(s => $"\"{s}\""));
+            KnownShapes.Select(s => $"\"{s}\""));
 
         // Act
         var reports = FeatureCatalog.Visit(SpecParser.Parse(json, "t.json"));
@@ -1428,7 +1436,7 @@ public class FeatureCatalogTests
         var ids = Visit(json).Select(r => r.Id).ToList();
 
         // Assert
-        Assert.Equal(reported ? new[] { "vl-encoding-sort" } : [], ids);
+        Assert.Equal(reported ? SortReportIds : [], ids);
     }
 
     /// <summary>
@@ -1671,10 +1679,10 @@ public class FeatureCatalogTests
         var horizontal = Stack("{\"mark\":\"area\",\"encoding\":{\"y\":" + Binned + ",\"x\":" + Measure + Layer + "}}");
 
         // Assert: located at the dimension definition, as a warning
-        Assert.Single(area);
-        Assert.Equal("/encoding/x", area[0].Location.Pointer);
-        Assert.Equal(FeatureReportKind.Warning, area[0].Kind);
-        Assert.Contains("binned 'x' channel", area[0].Message, StringComparison.Ordinal);
+        var areaReport = Assert.Single(area);
+        Assert.Equal("/encoding/x", areaReport.Location.Pointer);
+        Assert.Equal(FeatureReportKind.Warning, areaReport.Kind);
+        Assert.Contains("binned 'x' channel", areaReport.Message, StringComparison.Ordinal);
         Assert.Equal([("vl-encoding-stack-impute-bin", "/encoding/x")], line);
         Assert.Equal([("vl-encoding-stack-impute-bin", "/encoding/y")], horizontal);
 

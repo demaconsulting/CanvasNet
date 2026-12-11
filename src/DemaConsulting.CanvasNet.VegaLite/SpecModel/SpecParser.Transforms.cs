@@ -464,8 +464,8 @@ internal sealed partial class SpecParser
         foreach (var (index, expression) in compiled)
         {
             dependencies[index] = expression.ParameterReferences
-                .Where(r => names.ContainsKey(r.Name) && parameters.Items[names[r.Name]]["select"] is null)
-                .Select(r => names[r.Name])
+                .Select(r => names.TryGetValue(r.Name, out var target) ? target : -1)
+                .Where(target => target >= 0 && parameters.Items[target]["select"] is null)
                 .ToArray();
         }
 

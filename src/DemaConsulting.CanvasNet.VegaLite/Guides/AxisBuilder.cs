@@ -575,14 +575,7 @@ internal sealed class AxisBuilder
             else
             {
                 var dates = new List<double>(values.Count);
-                foreach (var value in values)
-                {
-                    var ms = TimeLabels.ReadInstant(value, calendar);
-                    if (!double.IsNaN(ms))
-                    {
-                        dates.Add(ms);
-                    }
-                }
+                dates.AddRange(values.Select(value => TimeLabels.ReadInstant(value, calendar)).Where(ms => !double.IsNaN(ms)));
 
                 instants = ValidTicks(model, dates, interval is null ? count : double.NaN);
             }
@@ -1137,7 +1130,7 @@ internal sealed class AxisBuilder
     /// <param name="axis">The axis object, or null.</param>
     /// <param name="settings">The settings.</param>
     /// <returns>The lines, or null for no title.</returns>
-    private static IReadOnlyList<string>? ResolveTitle(AxisRequest request, SpecNode? axis, Settings settings)
+    private static List<string>? ResolveTitle(AxisRequest request, SpecNode? axis, Settings settings)
     {
         _ = settings;
         var node = axis?["title"] ?? request.ChannelDef?["title"];
@@ -1160,7 +1153,7 @@ internal sealed class AxisBuilder
     /// </summary>
     /// <param name="node">The node.</param>
     /// <returns>The lines, or null for no title.</returns>
-    private static IReadOnlyList<string>? TitleLines(SpecNode node)
+    private static List<string>? TitleLines(SpecNode node)
     {
         if (node.IsString)
         {
@@ -1183,7 +1176,7 @@ internal sealed class AxisBuilder
     /// <param name="lines">The title lines.</param>
     /// <param name="extent">The extent of the ticks and labels.</param>
     /// <returns>The title.</returns>
-    private SceneText TitleText(Layout layout, IReadOnlyList<string> lines, double extent)
+    private static SceneText TitleText(Layout layout, IReadOnlyList<string> lines, double extent)
     {
         var s = layout.Settings;
         var model = layout.Model;
@@ -1631,7 +1624,7 @@ internal sealed class AxisBuilder
         /// </summary>
         /// <param name="name">The property.</param>
         /// <returns>The numbers, or null.</returns>
-        public IReadOnlyList<double>? NumberArray(string name) =>
+        public List<double>? NumberArray(string name) =>
             Effective(name) is { Kind: ConfigNodeKind.Array } node ? node.Items.Select(i => i.AsNumber()).Where(n => n is not null).Select(n => n!.Value).ToList() : null;
 
         /// <summary>

@@ -96,9 +96,10 @@ internal sealed partial class SelectionModel
             }
 
             var empty = component.IsDropped || component.UsesRowIdentity;
-            stores[storeName] = new SelectionStore(
+            var store = new SelectionStore(
                 storeName,
                 empty ? [] : [.. component.Init.Select(tuple => new SelectionEntry(component.UnitName, component.Projection, tuple))]);
+            stores[storeName] = store;
             if (rowIdentityFromCaller.Contains(component))
             {
                 warnings.Add(new FeatureReport(
@@ -109,7 +110,7 @@ internal sealed partial class SelectionModel
             }
 
             var operation = component.Resolve == "global" ? SelectionTestSemantics.Union : component.Resolve;
-            values[component.VariableName] = SelectionTestSemantics.Resolve(stores[storeName], operation, component.Type == "point", true, context);
+            values[component.VariableName] = SelectionTestSemantics.Resolve(store, operation, component.Type == "point", true, context);
         }
 
         // A selection bound to the scales of a unit that is not the whole view (a unit of a concatenation, a facet or a repeat) has its top-level signal rebuilt from the signals of the
@@ -191,9 +192,10 @@ internal sealed partial class SelectionModel
         }
 
         var projection = Project(tree, declaration, name, type, unit, config, init, warnings, out var items, out var timeUnits);
+        IReadOnlyList<DataValue> TupleOf(DataValue initial) => [.. items.Select(p => ValueFor(initial, p))];
         var tuples = init is null
             ? []
-            : init.Select(v => (IReadOnlyList<DataValue>)[.. items.Select(p => ValueFor(v, p))]).ToList();
+            : init.Select(TupleOf).ToList();
         var component = new SelectionComponent
         {
             Name = name,
@@ -455,7 +457,7 @@ internal sealed partial class SelectionModel
     /// <param name="items">Receives the projected fields, in order.</param>
     /// <param name="timeUnits">Receives the time units the projected fields are derived with (a selection that is tested on a table without them needs them computed first).</param>
     /// <returns>The projected fields.</returns>
-    private static IReadOnlyList<SelectionTupleField> Project(
+    private static List<SelectionTupleField> Project(
         SpecTree tree,
         SpecNode declaration,
         string name,

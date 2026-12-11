@@ -171,7 +171,7 @@ public sealed class VegaLiteOpenOptions
     /// <returns>A read-only copy.</returns>
     /// <exception cref="ArgumentNullException">Thrown when the list or an entry is null.</exception>
     /// <exception cref="ArgumentException">Thrown when an entry is empty or whitespace.</exception>
-    private static IReadOnlyList<string> CopyPaths(IReadOnlyList<string> paths, string propertyName)
+    private static System.Collections.ObjectModel.ReadOnlyCollection<string> CopyPaths(IReadOnlyList<string> paths, string propertyName)
     {
         if (paths is null)
         {

@@ -182,6 +182,8 @@ internal sealed class LayeredScales
 /// </remarks>
 internal static partial class ScaleResolver
 {
+    /// <summary>The layer indexes of the one group of a view that has a single layer.</summary>
+    private static readonly int[] SingleLayer = [0];
     /// <summary>The precedence of a scale kind when layers merge a scale: Vega-Lite's <c>SCALE_PRECEDENCE_INDEX</c> puts band before point before the rest.</summary>
     private static int Precedence(ScaleKind kind) => kind switch
     {
@@ -234,7 +236,7 @@ internal static partial class ScaleResolver
             var alone = new Dictionary<string, IReadOnlyList<IReadOnlyList<int>>>(StringComparer.Ordinal);
             foreach (var scale in single.Scales)
             {
-                alone[scale.Channel] = new List<IReadOnlyList<int>> { new[] { 0 } };
+                alone[scale.Channel] = new List<IReadOnlyList<int>> { SingleLayer };
             }
 
             return new LayeredScales([single], single, alone, warnings);
@@ -247,7 +249,7 @@ internal static partial class ScaleResolver
         {
             var layer = layers[i];
             contexts[i] = CreateContext(layer.Node.Unit!, layer.Plan, layer.Data, config, sourceName, limits, cancellationToken, parameters, warnings, selections, layer.Node);
-            maps[i] = contexts[i] is { } context ? ResolveChannels(context) : new Dictionary<string, ResolvedScale>(StringComparer.Ordinal);
+            maps[i] = contexts[i] is { } context ? ResolveChannels(context) : [with(StringComparer.Ordinal)];
         }
 
         // Then the scales that layers share

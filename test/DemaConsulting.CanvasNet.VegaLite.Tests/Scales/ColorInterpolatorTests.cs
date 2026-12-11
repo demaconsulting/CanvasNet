@@ -266,9 +266,8 @@ public class ColorInterpolatorTests
         // Arrange: a ramp in every space over the same stops
         RgbColor[] stops = [Red, RgbColor.FromBytes(255, 200, 0), RgbColor.FromBytes(20, 130, 60), Blue];
 
-        foreach (var space in Enum.GetValues<InterpolationSpace>())
+        foreach (var ramp in Enum.GetValues<InterpolationSpace>().Select(space => new ColorRamp(space, stops)))
         {
-            var ramp = new ColorRamp(space, stops);
             var first = Enumerable.Range(0, 200).Select(i => ramp.At(i / 199d)).ToArray();
 
             // Act: evaluate again, concurrently, from several threads

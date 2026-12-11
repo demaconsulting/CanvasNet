@@ -223,7 +223,7 @@ public class LegendPlanLayerTests
         Assert.Equal(2, layered.Count);
         Assert.Empty(LegendPlan.Create([new LegendLayer(disabled.Tree.Root, disabled.Scales)], disabled.Config, null));
         Assert.Empty(LegendPlan.Create([], parts.Config, null));
-        Assert.Throws<ArgumentNullException>(() => LegendPlan.Create((IReadOnlyList<LegendLayer>)null!, parts.Config, null));
+        Assert.Throws<ArgumentNullException>(() => LegendPlan.Create(null!, parts.Config, null));
         Assert.Throws<ArgumentNullException>(() => LegendPlan.Create([new LegendLayer(parts.Tree.Root, parts.Scales)], null!, null));
     }
 

@@ -2045,13 +2045,9 @@ internal static partial class ScaleResolver
         if (input.ScaleDef?["domain"] is { IsArray: true } explicitDomain)
         {
             CheckSpecArray(explicitDomain, input, context, "domain");
-            foreach (var item in explicitDomain.Items)
+            foreach (var value in explicitDomain.Items.Select(item => ToDataValue(item, input.Time)).Where(seen.Add))
             {
-                var value = ToDataValue(item, input.Time);
-                if (seen.Add(value))
-                {
-                    domain.Add(value);
-                }
+                domain.Add(value);
             }
 
             return CheckDomainSize(domain, input, context);

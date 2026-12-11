@@ -405,7 +405,7 @@ internal sealed partial class MarkBuilder
                     StableSorter.Sort(rows, start, length, buffer, compare, _cancellationToken);
                 }
 
-                var item = isTrail
+                SceneItem? item = isTrail
                     ? BuildTrail(rows, start, length, state, along, top, sizes, widthDefault)
                     : BuildCurve(rows, start, length, state, along, top, bottom, kind, tension, isArea, horizontal, widthDefault);
                 if (item is not null)
@@ -433,7 +433,7 @@ internal sealed partial class MarkBuilder
         /// <param name="horizontal">Whether the mark is horizontal.</param>
         /// <param name="widthDefault">The stroke width of the mark.</param>
         /// <returns>The item; null when the group has no point that can be drawn.</returns>
-        private SceneItem? BuildCurve(int[] rows, int start, int length, RowState[] state, double[] along, double[] top, double[] bottom, CurveKind kind, double? tension, bool isArea, bool horizontal, double? widthDefault)
+        private ScenePath? BuildCurve(int[] rows, int start, int length, RowState[] state, double[] along, double[] top, double[] bottom, CurveKind kind, double? tension, bool isArea, bool horizontal, double? widthDefault)
         {
             // The number of defined points and of runs decides the bound that is charged before anything is generated
             long defined = 0, runs = 0;
@@ -503,7 +503,7 @@ internal sealed partial class MarkBuilder
         /// <param name="sizes">The size of every row.</param>
         /// <param name="widthDefault">The stroke width of the mark.</param>
         /// <returns>The item; null when no run has two points.</returns>
-        private SceneItem? BuildTrail(int[] rows, int start, int length, RowState[] state, double[] x, double[] y, double[] sizes, double? widthDefault)
+        private SceneTrail? BuildTrail(int[] rows, int start, int length, RowState[] state, double[] x, double[] y, double[] sizes, double? widthDefault)
         {
             // Runs of one point draw nothing; the others are charged (one item and one point each) before they are copied
             long kept = 0;

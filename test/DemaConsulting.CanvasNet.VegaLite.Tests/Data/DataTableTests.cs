@@ -200,7 +200,7 @@ public class DataTableTests
     {
         // Arrange
         var location = new VegaLiteLocation("d.vl.json", "/data/values", 4, 9);
-        var rows = Enumerable.Range(0, 3).Select(_ => (IReadOnlyList<DataValue>)[DataValue.FromNumber(1)]);
+        var rows = Enumerable.Range(0, 3).Select<int, IReadOnlyList<DataValue>>(_ => [DataValue.FromNumber(1)]);
 
         // Act / Assert: the third row is over the limit of two
         var rowException = Assert.Throws<VegaLiteRenderException>(() =>

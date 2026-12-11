@@ -538,8 +538,8 @@ public class DataLoaderTests
             ",\"datasets\":{\"both\":[{\"v\":1}],\"spec\":[{\"s\":\"x\"},{\"s\":\"y\"}],\"text\":\"a,b\"}");
         var caller = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
         {
-            ["both"] = new List<IReadOnlyDictionary<string, object?>>
-            {
+            ["both"] =
+            [
                 new Dictionary<string, object?>
                 {
                     ["int"] = 3,
@@ -553,7 +553,7 @@ public class DataLoaderTests
                     ["offset"] = new DateTimeOffset(2024, 3, 5, 12, 0, 0, TimeSpan.FromHours(2)),
                     ["a.b"] = 1,
                 },
-            },
+            ],
         };
 
         // Act
@@ -593,7 +593,7 @@ public class DataLoaderTests
         IReadOnlyDictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>> Dataset(string text) =>
             new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
             {
-                ["d"] = new List<IReadOnlyDictionary<string, object?>> { new Dictionary<string, object?> { ["s"] = text } },
+                ["d"] = [new Dictionary<string, object?> { ["s"] = text }],
             };
 
         // Act
@@ -638,8 +638,8 @@ public class DataLoaderTests
         var maxMillisecond = new DateTime(9999, 12, 31, 23, 59, 59, 999, DateTimeKind.Utc);
         var caller = new Dictionary<string, IReadOnlyList<IReadOnlyDictionary<string, object?>>>
         {
-            ["d"] = new List<IReadOnlyDictionary<string, object?>>
-            {
+            ["d"] =
+            [
                 new Dictionary<string, object?>
                 {
                     ["dateTime"] = DateTime.MaxValue,
@@ -648,7 +648,7 @@ public class DataLoaderTests
                     ["local"] = DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Local),
                     ["min"] = DateTime.MinValue,
                 },
-            },
+            ],
         };
 
         // Act

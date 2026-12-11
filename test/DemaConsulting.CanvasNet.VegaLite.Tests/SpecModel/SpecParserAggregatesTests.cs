@@ -9,6 +9,14 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.SpecModel;
 /// </summary>
 public class SpecParserAggregatesTests
 {
+    /// <summary>The transforms of Vega-Lite that the parser supports.</summary>
+    private static readonly string[] SupportedTransforms =
+    [
+        "calculate", "filter", "fold", "flatten", "sample", "pivot", "lookup", "aggregate", "joinaggregate", "window", "bin", "stack", "impute", "timeUnit", "regression", "loess", "density", "quantile", "extent",
+    ];
+
+    /// <summary>The names that are not transforms of the parser (a wrong case, a transform of another library, and nothing).</summary>
+    private static readonly string[] UnsupportedTransforms = ["timeunit", "Regression", "kde", ""];
     /// <summary>
     ///     Parses a specification that holds one transform and returns the exception the parser throws for it.
     /// </summary>
@@ -536,10 +544,10 @@ public class SpecParserAggregatesTests
     {
         // Arrange / Act / Assert
         Assert.All(
-            new[] { "calculate", "filter", "fold", "flatten", "sample", "pivot", "lookup", "aggregate", "joinaggregate", "window", "bin", "stack", "impute", "timeUnit", "regression", "loess", "density", "quantile", "extent" },
+            SupportedTransforms,
             name => Assert.True(SpecParser.IsSupportedTransform(name)));
         Assert.All(
-            new[] { "timeunit", "Regression", "kde", "" },
+            UnsupportedTransforms,
             name => Assert.False(SpecParser.IsSupportedTransform(name)));
     }
 }

@@ -46,7 +46,7 @@ internal sealed class LabelExpressions
     private readonly VegaLiteLimits _limits;
 
     /// <summary>The compiled texts of configured expressions by text.</summary>
-    private readonly Dictionary<string, CompiledExpression> _cache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CompiledExpression> _cache = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Initializes the evaluation of label expressions.

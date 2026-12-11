@@ -51,6 +51,9 @@ internal sealed record RepeatLayers(IReadOnlyList<string> Values, SpecNode Spec)
 /// </content>
 internal static partial class SpecNormalizer
 {
+    /// <summary>The properties that give the size and the appearance of the plot area, in the order they are taken from a repeated view.</summary>
+    private static readonly string[] RepeatedSizeProperties = ["width", "height", "view"];
+
     /// <summary>
     ///     Expands a view with a <c>repeat</c>: a concatenation over the values of an array, or of the product of the rows and the columns (row-major), or a layered view over the layer values.
     /// </summary>
@@ -149,7 +152,7 @@ internal static partial class SpecNormalizer
     /// <param name="spec">The repeated view.</param>
     /// <returns>The properties, in the order <c>width</c>, <c>height</c>, <c>view</c>; empty when the view has none.</returns>
     internal static List<SpecNode> SizeOf(SpecNode spec) =>
-        [.. new[] { "width", "height", "view" }.Select(name => spec[name]).OfType<SpecNode>()];
+        [.. RepeatedSizeProperties.Select(name => spec[name]).OfType<SpecNode>()];
 
     /// <summary>
     ///     Makes a node the layered view of the layers of one cell of a <c>repeat</c> with a <c>layer</c> list.

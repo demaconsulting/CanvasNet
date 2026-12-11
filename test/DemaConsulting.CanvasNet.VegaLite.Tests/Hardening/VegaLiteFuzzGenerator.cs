@@ -213,7 +213,7 @@ internal sealed class VegaLiteFuzzGenerator
     ///     Builds the data property.
     /// </summary>
     /// <returns>The data.</returns>
-    private JsonNode Data()
+    private JsonObject Data()
     {
         var kind = _rng.Next(100);
         if (kind < 72)
@@ -276,7 +276,7 @@ internal sealed class VegaLiteFuzzGenerator
     ///     Builds a number of the data: mostly small, sometimes null or a boundary value.
     /// </summary>
     /// <returns>The value.</returns>
-    private JsonNode? DataNumber()
+    private JsonValue? DataNumber()
     {
         var kind = _rng.Next(100);
         if (kind < 8)
@@ -801,7 +801,7 @@ internal sealed class VegaLiteFuzzGenerator
     /// </summary>
     /// <param name="channel">The channel.</param>
     /// <returns>The definition.</returns>
-    private JsonNode? Scale(string channel)
+    private JsonObject? Scale(string channel)
     {
         if (_rng.Chance(0.06))
         {
@@ -1114,7 +1114,7 @@ internal sealed class VegaLiteFuzzGenerator
     /// </summary>
     /// <param name="depth">The nesting depth that is still allowed.</param>
     /// <returns>The predicate.</returns>
-    private JsonNode Predicate(int depth)
+    private JsonObject Predicate(int depth)
     {
         if (depth > 0 && _rng.Chance(0.25))
         {
@@ -1257,7 +1257,7 @@ internal sealed class VegaLiteFuzzGenerator
     /// <param name="min">The smallest ordinary value.</param>
     /// <param name="max">The largest ordinary value.</param>
     /// <returns>The number.</returns>
-    private JsonNode Num(int min, int max)
+    private JsonValue Num(int min, int max)
     {
         if (_rng.Chance(0.3))
         {
@@ -1272,7 +1272,7 @@ internal sealed class VegaLiteFuzzGenerator
     ///     Builds a fraction from zero to one.
     /// </summary>
     /// <returns>The number.</returns>
-    private JsonNode Frac() => JsonValue.Create(Math.Round(_rng.NextDouble(), 2));
+    private JsonValue Frac() => JsonValue.Create(Math.Round(_rng.NextDouble(), 2));
 
     /// <summary>
     ///     Builds the width or the height of a view: a number, a step or the container.
@@ -1336,7 +1336,7 @@ internal sealed class VegaLiteFuzzGenerator
     ///     Builds a boundary number.
     /// </summary>
     /// <returns>The number.</returns>
-    private JsonNode Boundary()
+    private JsonValue Boundary()
     {
         // A specification that is not wild has ordinary numbers only, so that a good share of the cases reaches the layout and the painter
         if (!_rng.Chance(_wild))

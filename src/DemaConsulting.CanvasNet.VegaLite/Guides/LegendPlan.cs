@@ -311,8 +311,8 @@ internal sealed class LegendMarkFacts
         }
 
         var shape = ChannelDefinitions.FirstValue(encoding?["shape"])?.AsString() ?? Def("shape")?.AsString();
-        var dash = Prop("strokeDash") is { Kind: ConfigNodeKind.Array } dashNode
-            ? (IReadOnlyList<double>)[.. dashNode.Items.Select(i => i.AsNumber()).Where(n => n is not null).Select(n => n!.Value)]
+        IReadOnlyList<double>? dash = Prop("strokeDash") is { Kind: ConfigNodeKind.Array } dashNode
+            ? [.. dashNode.Items.Select(i => i.AsNumber()).Where(n => n is not null).Select(n => n!.Value)]
             : null;
         return new LegendMarkFacts
         {
@@ -1005,7 +1005,7 @@ internal static class LegendPlan
             return LegendKind.Symbol;
         }
 
-        var explicitType = explicitTypes.FirstOrDefault();
+        var explicitType = explicitTypes.Count > 0 ? explicitTypes[0] : null;
         if (explicitType == "symbol")
         {
             return LegendKind.Symbol;
