@@ -437,7 +437,7 @@ internal static partial class EdgeBuilder
 
         // The current point after each segment
         var points = new List<(double X, double Y)>();
-        double cx = 0, cy = 0, sx = 0, sy = 0;
+        double cx, cy, sx = 0, sy = 0;
         foreach (var s in segments)
         {
             if (s.Kind == SceneSegmentKind.MoveTo)
