@@ -380,6 +380,6 @@ internal static partial class ExpressionFunctions
     /// </summary>
     /// <param name="regex">The regular expression.</param>
     /// <returns>The exception.</returns>
-    private static ExpressionRuntimeException TimedOut(ExpressionRegex regex) =>
+    internal static ExpressionRuntimeException TimedOut(ExpressionRegex regex) =>
         new($"The regular expression {regex} exceeded its match time limit and was stopped.");
 }

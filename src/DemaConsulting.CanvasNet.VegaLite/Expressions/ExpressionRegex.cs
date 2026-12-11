@@ -41,7 +41,7 @@ internal sealed class ExpressionRegex
     private static readonly TimeSpan LinearTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>The short match timeout of the backtracking fallback.</summary>
-    private static readonly TimeSpan BacktrackingTimeout = TimeSpan.FromMilliseconds(100);
+    internal static readonly TimeSpan BacktrackingTimeout = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="ExpressionRegex"/> class.

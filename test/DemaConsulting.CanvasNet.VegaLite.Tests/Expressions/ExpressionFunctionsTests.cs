@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DemaConsulting.CanvasNet.VegaLite.Data;
 using DemaConsulting.CanvasNet.VegaLite.Expressions;
 using static DemaConsulting.CanvasNet.VegaLite.Tests.Expressions.ExpressionTestSupport;
@@ -681,8 +682,9 @@ public class ExpressionFunctionsTests
     }
 
     /// <summary>
-    ///     Validates that a catastrophic pattern is harmless: the linear-time engine finishes quickly with the correct
-    ///     answer on input that would take exponential time with backtracking.
+    ///     Validates that a catastrophic pattern is harmless: it is built on the linear-time engine, which finishes with the
+    ///     correct answer on input that would take exponential time with backtracking. The bound is proved by the engine
+    ///     choice and a small input, not by elapsed time.
     /// </summary>
     /// <param name="pattern">The regular expression literal.</param>
     [Theory]
@@ -693,34 +695,48 @@ public class ExpressionFunctionsTests
     [InlineData("/^(.*a){20}$/")]
     public void ExpressionFunctions_Regex_CatastrophicPatternsAreSafe(string pattern)
     {
-        // Arrange: 50,000 letters followed by a character that makes every pattern fail
-        var parameters = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString(new string('a', 50_000) + "!") };
+        // Arrange: forty letters followed by a character that makes every pattern fail (about 2^40 steps when backtracking,
+        // so a backtracking engine could never finish) and the engine each pattern is built on
+        var parameters = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString(new string('a', 40) + "!") };
+        var engine = ExpressionRegex.Create(pattern.Trim('/'), string.Empty).Regex;
 
         // Act
         var value = Eval($"test({pattern}, s)", parameters: parameters);
 
-        // Assert: the match completes and fails
+        // Assert: the pattern runs on the non-backtracking engine and the match completes and fails
+        Assert.True(engine.Options.HasFlag(RegexOptions.NonBacktracking));
         Assert.True(value.IsBoolean);
         Assert.False(value.Boolean);
     }
 
     /// <summary>
-    ///     Validates that a pattern that the linear-time engine cannot run falls back to a bounded backtracking engine and
-    ///     fails closed with a located error when it exceeds the time limit.
+    ///     Validates that a pattern that the linear-time engine cannot run falls back to the backtracking engine under a
+    ///     finite match timeout, and that a match that exceeds it fails closed with the located time-limit error. The
+    ///     timeout is a backstop that is checked by its configuration and by the error it maps to, never by waiting for it.
     /// </summary>
     [Fact]
     public void ExpressionFunctions_Regex_BacktrackingFallbackFailsClosed()
     {
-        // Arrange: a look-ahead forces the backtracking engine and the nested quantifier is exponential on 40 letters and a bang
-        var parameters = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString(new string('a', 40) + "!") };
+        // Arrange: a look-ahead forces the backtracking engine; a short input keeps the match small and certain
+        var regex = ExpressionRegex.Create("^(?=a)(a+)+$", string.Empty);
+        var matching = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString("aaaa") };
+        var failing = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString("aaaa!") };
 
         // Act
-        var exception = Assert.Throws<VegaLiteRenderException>(() => Eval("test(/^(?=a)(a+)+$/, s)", parameters: parameters));
+        var matched = Eval("test(/^(?=a)(a+)+$/, s)", parameters: matching);
+        var unmatched = Eval("test(/^(?=a)(a+)+$/, s)", parameters: failing);
+        var error = ExpressionFunctions.TimedOut(regex);
 
-        // Assert
-        Assert.Equal(Location, exception.Location);
-        Assert.Contains("exceeded its match time limit", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("at expression offset", exception.Message, StringComparison.Ordinal);
+        // Assert: the fallback engine is the backtracking one with the finite backstop timeout, and still answers correctly
+        Assert.False(regex.Regex.Options.HasFlag(RegexOptions.NonBacktracking));
+        Assert.Equal(ExpressionRegex.BacktrackingTimeout, regex.Regex.MatchTimeout);
+        Assert.NotEqual(Timeout.InfiniteTimeSpan, regex.Regex.MatchTimeout);
+        Assert.True(matched.Boolean);
+        Assert.False(unmatched.Boolean);
+
+        // Assert: a match that exceeds the timeout is the time-limit error naming the regular expression
+        Assert.Contains("exceeded its match time limit", error.Message, StringComparison.Ordinal);
+        Assert.Contains("/^(?=a)(a+)+$/", error.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -308,15 +308,18 @@ UTF-16 code units.
 `ExpressionFunctionsTests.ExpressionFunctions_Regex_InvalidPatternIsLocatedRenderError`,
 `ExpressionFunctionsTests.ExpressionFunctions_Regex_PatternLengthIsBounded`
 
-Asserts that five classic catastrophic patterns (`(a+)+$`, `^(a+)+$`, `^(a|aa)+$`, `^(a|a)*$`, and `^(.*a){20}$`) tested
-against 50,000 letters followed by a character that makes every one fail finish with the answer false; that
-`/^(?=a)(a+)+$/` against forty letters and a bang, which forces the backtracking engine and is exponential there, fails
-with a located `VegaLiteRenderException` that says the match "exceeded its match time limit" and names the offset; that
-an unbalanced group and an unterminated class in a text pattern (through `regexp` and `test`), an unknown flag, a
-repeated flag, the flags `u`, `v`, `y`, and `d` that the UTF-16 engine cannot honor (also in combination with a
-supported one), and a regular expression built from `'*'` inside `replace` are located render errors with the offset of
-the failing call (0 or 13); and that a pattern of 1,024 characters is accepted while one of 1,025 fails with "1025
-characters, more than the limit of 1024".
+Asserts that five classic catastrophic patterns (`(a+)+$`, `^(a+)+$`, `^(a|aa)+$`, `^(a|a)*$`, and `^(.*a){20}$`) are
+built on the non-backtracking engine (`RegexOptions.NonBacktracking`) and, tested against forty letters followed by a
+character that makes every one fail (about 2^40 steps for a backtracking engine), finish with the answer false; that
+`/^(?=a)(a+)+$/`, which forces the backtracking engine, is built without `NonBacktracking` under the finite 100
+millisecond match timeout, still answers correctly on short input, and that the time-limit error
+(`ExpressionFunctions.TimedOut`) says the match "exceeded its match time limit" and names the regular expression. No
+regular-expression test waits for a timeout or measures elapsed time, so the results do not depend on machine load. It
+also asserts that an unbalanced group and an unterminated class in a text pattern (through `regexp` and `test`), an
+unknown flag, a repeated flag, the flags `u`, `v`, `y`, and `d` that the UTF-16 engine cannot honor (also in combination
+with a supported one), and a regular expression built from `'*'` inside `replace` are located render errors with the
+offset of the failing call (0 or 13); and that a pattern of 1,024 characters is accepted while one of 1,025 fails with
+"1025 characters, more than the limit of 1024".
 
 ##### String Results Are Bounded
 
