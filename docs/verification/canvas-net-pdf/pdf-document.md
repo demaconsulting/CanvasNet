@@ -2856,6 +2856,86 @@ A Multiply yellow stroke over cyan reads green, like a fill.
 A Multiply fill inside `q`/`Q` over cyan reads green; a yellow fill painted after `Q` reads plain yellow `(255,255,0)`,
 proving the blend mode was restored to Normal.
 
+#### CanvasNetPdf-PdfDocument-TransparencyGroupOpacity: A Group Composites as One Object at /ca
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_WithFillAlpha_CompositesAsOneObject`,
+`PdfDocument_Render_TransparencyGroup_DirectPaintingOverlapIsDarker`
+
+Two overlapping opaque red squares inside a transparency-group Form drawn with `/ca 0.5` read `(255,128,128)`
+everywhere, including the overlap. The same squares painted directly at `/ca 0.5` read `(255,128,128)` where they do not
+overlap and `(255,64,64)` where they do, which is the difference a group makes.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupBlendMode: A Group Blends as One Object
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_WithBlendMode_BlendsAsOneObject`
+
+A group of a yellow square overlapped by a magenta square, drawn in Multiply over a cyan page: the yellow-only part
+reads green `(0,255,0)` and the overlap reads blue `(0,0,255)` (magenta times cyan, since the magenta replaces the
+yellow inside the group); blending each square separately would leave the overlap black.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupStateReset: Group Content Starts With Opacity 1
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_ResetsFillAlphaInsideGroup`,
+`PdfDocument_Render_TransparencyGroup_OpacityInsideGroup_CombinesWithGroupOpacity`
+
+A group drawn at `/ca 0.5` whose content sets no opacity reads `(255,128,128)`, not the `(255,191,191)` that applying
+0.5 twice would give. With `/ca 0.5` set inside the group as well, a single square reads `(255,191,191)` and the overlap
+inside the group reads `(255,159,159)` (alpha 0.75 times 0.5).
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupNested: Nested Groups Compose Innermost First
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_NestedGroups_CompositeInnermostFirst`
+
+An inner group of overlapping squares drawn at 0.5 inside an outer group drawn at 0.5 reads `(255,191,191)` uniformly,
+including the overlap.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupAttributes: /I, /K and /CS Are Accepted
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_GroupAttributes_AreAccepted`
+
+Groups with `/K true`, `/I false`, and `/I true /K true /CS /DeviceRGB` all render the uniform isolated, non-knockout
+result `(255,128,128)` for the overlap.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupBBoxClip: Group Content Is Clipped to /BBox and the Outer Clip
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_ClipsContentToBBox`,
+`PdfDocument_Render_TransparencyGroup_RespectsOuterClip`
+
+A page-covering red square in a group with a 40 by 40 `/BBox` paints only inside the box. A page-covering group drawn
+under a left-half clip paints only the left half.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupNothingToPaint: Invisible Groups Paint Nothing
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_OutsideSurface_PaintsNothing`,
+`PdfDocument_Render_TransparencyGroup_OutsideClip_PaintsNothing`,
+`PdfDocument_Render_TransparencyGroup_ZeroFillAlpha_PaintsNothing`
+
+A group whose `/BBox` is off the page, a group drawn under a clip that excludes it, and a group drawn at `/ca 0` each
+leave all 10,000 pixels white.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupNestingLimit: Group Nesting Fails Closed
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_SelfReference_ExceedsNestingLimit`,
+`PdfDocument_Render_TransparencyGroup_AfterFailedRender_RendersCleanly`
+
+A group that draws itself throws `InvalidDataException`, and rendering the same document again fails the same way
+(no layer state leaks between renders).
+
+#### CanvasNetPdf-PdfDocument-FormWithoutTransparencyGroup: Plain Forms Are Unchanged
+
+**Tests**: `PdfDocument_Render_FormWithoutGroup_PaintsDirectlyUnclipped`,
+`PdfDocument_Render_NonTransparencyGroupEntry_PaintsDirectly`
+
+A Form with no `/Group`, or with a `/Group` whose `/S` is not `Transparency`, drawn at `/ca 0.5` paints the overlapping
+squares directly (the overlap reads `(255,64,64)`), and a Form with a small `/BBox` is still not clipped to it.
+
+#### CanvasNetPdf-PdfDocument-PageGroupIgnored: A Page /Group Has No Effect
+
+**Tests**: `PdfDocument_Render_PageGroup_IsIgnored`
+
+A page with `/Group << /S /Transparency /CS /DeviceRGB /I true >>` and a half-opacity red fill reads `(255,128,128)`
+inside the square and white outside, as without the `/Group`.
+
 #### CanvasNetPdf-PdfDocument-ExtGStateLineWidth: /LW Sets the Line Width
 
 **Tests**: `PdfDocument_Render_LineWidthEntry_SetsStrokeWidth`

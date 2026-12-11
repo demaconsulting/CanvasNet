@@ -35,7 +35,7 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///     <c>/Filter /Standard</c> security handler (RC4, AES-128, or AES-256/R5/R6) is also supported.
 ///     See <see cref="PdfDocument"/>'s own remarks for the complete, current feature list and its
 ///     documented scope boundaries (for example function-based shadings, ICC profile application,
-///     transparency groups, and Type 3 glyphs shown in the
+///     knockout transparency groups, and Type 3 glyphs shown in the
 ///     clipping text-rendering modes). <c>/Separation</c> and <c>/DeviceN</c> colors are evaluated
 ///     through their tint-transform functions (including <c>/FunctionType 4</c> PostScript calculator functions).
 ///     See <see cref="PdfDocument"/> for opening a document (<see cref="PdfRenderOptions"/> for the rendering options) and

@@ -37,8 +37,8 @@ channel.
 
 - These make the page fail with unsupported-feature, with or without strict
   mode, and no partial picture is written: MMType1 fonts, function-based
-  shadings (type 1), transparency groups, Type 3 glyphs under a text clip mode,
-  and symbolic fonts that are not embedded and have no substitute.
+  shadings (type 1), Type 3 glyphs under a text clip mode, and symbolic fonts
+  that are not embedded and have no substitute.
 - `pdf-image-lab-decode`: An image in a Lab color space with a Decode array.
 - `pdf-image-tint-budget`: A DeviceN image with more distinct pixels than the
   tint-evaluation budget allows.

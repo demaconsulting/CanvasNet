@@ -2654,6 +2654,121 @@ sections:
             tests:
               - PdfDocument_Render_BlendSetInsideQ_IsRestoredByQ
 
+          - id: CanvasNetPdf-PdfDocument-TransparencyGroupOpacity
+            title: >-
+              The PdfDocument class shall paint a Form XObject whose /Group dictionary has /S
+              /Transparency by rendering its content into a separate transparent layer and
+              compositing that layer as one object with the ExtGState /ca constant opacity in
+              effect at the Do operator, so overlapping content inside the group does not show
+              through itself.
+            justification: |
+              Producers wrap artwork such as drop shadows and watermarks in a transparency group so
+              that a single opacity applies to the combined result; painting the content directly
+              instead darkens every overlap and changes the intended look.
+            tests:
+              - PdfDocument_Render_TransparencyGroup_WithFillAlpha_CompositesAsOneObject
+              - PdfDocument_Render_TransparencyGroup_DirectPaintingOverlapIsDarker
+
+          - id: CanvasNetPdf-PdfDocument-TransparencyGroupBlendMode
+            title: >-
+              The PdfDocument class shall composite a transparency group onto the backdrop as one
+              object with the ExtGState /BM blend mode in effect at the Do operator.
+            justification: |
+              A Multiply group is how producers draw shadows over page content; blending each
+              object inside the group separately gives a different result from blending the group.
+            tests:
+              - PdfDocument_Render_TransparencyGroup_WithBlendMode_BlendsAsOneObject
+
+          - id: CanvasNetPdf-PdfDocument-TransparencyGroupStateReset
+            title: >-
+              The PdfDocument class shall start a transparency group's content with the constant
+              opacities set to 1 and the blend mode set to Normal, while a gs operator inside the
+              group applies to the group's own content.
+            justification: |
+              The opacity and blend mode in effect at the Do operator belong to the group as a
+              whole; applying them again to the content inside would count them twice.
+            tests:
+              - PdfDocument_Render_TransparencyGroup_ResetsFillAlphaInsideGroup
+              - PdfDocument_Render_TransparencyGroup_OpacityInsideGroup_CombinesWithGroupOpacity
+
+          - id: CanvasNetPdf-PdfDocument-TransparencyGroupNested
+            title: >-
+              The PdfDocument class shall render a transparency group invoked inside another
+              transparency group into the parent group's layer as one object.
+            justification: |
+              Producers nest groups, for example a shadowed object inside a faded layer; each level
+              must compose as a unit for the final result to match the intended look.
+            tests:
+              - PdfDocument_Render_TransparencyGroup_NestedGroups_CompositeInnermostFirst
+
+          - id: CanvasNetPdf-PdfDocument-TransparencyGroupAttributes
+            title: >-
+              The PdfDocument class shall accept the /I, /K and /CS entries of a transparency group
+              dictionary and render the group as an isolated, non-knockout group blended in device
+              RGB.
+            justification: |
+              Producers set these attributes on most groups; rejecting a group or drawing it wrongly
+              because of them would break otherwise readable pages, and the isolated non-knockout
+              rendering is a close approximation for typical artwork.
+            tests:
+              - PdfDocument_Render_TransparencyGroup_GroupAttributes_AreAccepted
+
+          - id: CanvasNetPdf-PdfDocument-TransparencyGroupBBoxClip
+            title: >-
+              The PdfDocument class shall clip the content of a transparency group to the form's
+              /BBox and to the clipping path in effect at the Do operator.
+            justification: |
+              A group's content must not paint outside its bounding box or outside the clip it is
+              drawn under, or the artwork would spill over content it was meant to be cut off from.
+            tests:
+              - PdfDocument_Render_TransparencyGroup_ClipsContentToBBox
+              - PdfDocument_Render_TransparencyGroup_RespectsOuterClip
+
+          - id: CanvasNetPdf-PdfDocument-TransparencyGroupNothingToPaint
+            title: >-
+              The PdfDocument class shall paint nothing for a transparency group that lies wholly
+              outside the page or the current clip, or that is drawn with a constant opacity of 0.
+            justification: |
+              Such a group is invisible; skipping it avoids needless layer work on pages with many
+              clipped-out groups.
+            tests:
+              - PdfDocument_Render_TransparencyGroup_OutsideSurface_PaintsNothing
+              - PdfDocument_Render_TransparencyGroup_OutsideClip_PaintsNothing
+              - PdfDocument_Render_TransparencyGroup_ZeroFillAlpha_PaintsNothing
+
+          - id: CanvasNetPdf-PdfDocument-TransparencyGroupNestingLimit
+            title: >-
+              The PdfDocument class shall fail with InvalidDataException when transparency groups
+              nest beyond the Form XObject nesting limit, releasing the group's layer so a later
+              render is unaffected.
+            justification: |
+              A self-referencing group in a crafted file must not exhaust memory or the call stack.
+            tests:
+              - PdfDocument_Render_TransparencyGroup_SelfReference_ExceedsNestingLimit
+              - PdfDocument_Render_TransparencyGroup_AfterFailedRender_RendersCleanly
+
+          - id: CanvasNetPdf-PdfDocument-FormWithoutTransparencyGroup
+            title: >-
+              The PdfDocument class shall paint a Form XObject that has no /Group dictionary, or
+              whose /Group is not of subtype Transparency, directly onto the page as before,
+              without clipping it to its /BBox.
+            justification: |
+              Plain forms are by far the most common; their rendering must not change when
+              transparency groups are supported.
+            tests:
+              - PdfDocument_Render_FormWithoutGroup_PaintsDirectlyUnclipped
+              - PdfDocument_Render_NonTransparencyGroupEntry_PaintsDirectly
+
+          - id: CanvasNetPdf-PdfDocument-PageGroupIgnored
+            title: >-
+              The PdfDocument class shall accept a /Group dictionary on a page and render the page
+              as if it were absent.
+            justification: |
+              The page group only describes how a page is composited onto a viewer's backdrop; for
+              the opaque page background rendered here it has no visible effect.
+            tests:
+              - PdfDocument_Render_PageGroup_IsIgnored
+
           - id: CanvasNetPdf-PdfDocument-ExtGStateLineWidth
             title: >-
               The PdfDocument class shall set the line width of later strokes from an ExtGState /LW

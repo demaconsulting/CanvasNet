@@ -34,7 +34,10 @@ public class PdfDocumentTransparencyTests
         return [.. buffer];
     }
 
-    private static byte[] BuildPdf(string content, string resources, params byte[][] extraBodies)
+    private static byte[] BuildPdf(string content, string resources, params byte[][] extraBodies) =>
+        BuildPdfWithPageEntries(content, resources, string.Empty, extraBodies);
+
+    private static byte[] BuildPdfWithPageEntries(string content, string resources, string pageEntries, params byte[][] extraBodies)
     {
         var contentBytes = Encoding.ASCII.GetBytes(content);
         var bodies = new List<byte[]>
@@ -42,7 +45,7 @@ public class PdfDocumentTransparencyTests
             "<< /Type /Catalog /Pages 2 0 R >>"u8.ToArray(),
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"u8.ToArray(),
             Encoding.ASCII.GetBytes(
-                $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R /Resources << {resources} >> >>"),
+                $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R {pageEntries} /Resources << {resources} >> >>"),
             Stream($"<< /Length {contentBytes.Length} >>", contentBytes),
         };
         bodies.AddRange(extraBodies);
@@ -720,5 +723,289 @@ public class PdfDocumentTransparencyTests
         // Assert: the default 1-wide solid line is drawn (x 15 would be a dash gap, and 8 rows from the centerline would be inside a 20-wide line)
         AssertPixel(surface, 15, 49, 0, 0, 0, 0);
         AssertPixel(surface, 50, 58, 255, 255, 255, 0);
+    }
+
+    // ---- transparency groups ----
+
+    /// <summary>Two overlapping opaque red squares: A is PDF (10,10)-(50,50), B is (30,30)-(70,70).</summary>
+    private const string TwoRedSquares = "1 0 0 rg 10 10 40 40 re f 30 30 40 40 re f";
+
+    /// <summary>Builds a Form XObject (object 5 of the test document); a <see langword="null"/> group omits <c>/Group</c>.</summary>
+    private static byte[] FormXObject(string content, string? groupEntries = "/S /Transparency /I true", string bbox = "0 0 100 100", string resources = "")
+    {
+        var bytes = Encoding.ASCII.GetBytes(content);
+        var group = groupEntries is null ? string.Empty : $"/Group << {groupEntries} >>";
+        return Stream(
+            $"<< /Type /XObject /Subtype /Form /BBox [{bbox}] {group} /Resources << {resources} >> /Length {bytes.Length} >>",
+            bytes);
+    }
+
+    private static Surface RenderForm(string content, byte[] form, string extGState = "/G5 << /ca 0.5 >> /M << /BM /Multiply >>") =>
+        RenderWithExtGState(content, extGState, "/XObject << /Fm 5 0 R >>", form);
+
+    /// <summary>A group painted with <c>/ca 0.5</c> is composited as one object: its overlap is as light as the rest.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_WithFillAlpha_CompositesAsOneObject()
+    {
+        // Arrange: two overlapping opaque red squares inside a group drawn at half opacity
+        const string Content = "/G5 gs /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject(TwoRedSquares));
+
+        // Assert: every covered pixel is half-opacity red, including the overlap
+        AssertPixel(surface, 20, 80, 255, 128, 128);
+        AssertPixel(surface, 60, 40, 255, 128, 128);
+        AssertPixel(surface, 40, 60, 255, 128, 128);
+        AssertPixel(surface, 5, 5, 255, 255, 255);
+    }
+
+    /// <summary>The same squares painted directly at <c>/ca 0.5</c> are darker where they overlap.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_DirectPaintingOverlapIsDarker()
+    {
+        // Arrange: the same squares painted directly with half opacity
+        const string Content = "/G5 gs " + TwoRedSquares;
+
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G5 << /ca 0.5 >>");
+
+        // Assert: the overlap shows the second square over the first
+        AssertPixel(surface, 20, 80, 255, 128, 128);
+        AssertPixel(surface, 40, 60, 255, 64, 64);
+    }
+
+    /// <summary>A group's blend mode applies to the group as a whole, not to each object inside it.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_WithBlendMode_BlendsAsOneObject()
+    {
+        // Arrange: a cyan page, then a Multiply group of a yellow square overlapped by a magenta square
+        const string Content = "0 1 1 rg 0 0 100 100 re f /M gs /Fm Do";
+        var form = FormXObject("1 1 0 rg 10 10 40 40 re f 1 0 1 rg 30 30 40 40 re f");
+
+        // Act
+        using var surface = RenderForm(Content, form);
+
+        // Assert: yellow x cyan = green; magenta (which replaces yellow inside the group) x cyan = blue
+        AssertPixel(surface, 20, 80, 0, 255, 0);
+        AssertPixel(surface, 40, 60, 0, 0, 255);
+        AssertPixel(surface, 60, 40, 0, 0, 255);
+        AssertPixel(surface, 5, 5, 0, 255, 255);
+    }
+
+    /// <summary>The opacity current at <c>Do</c> is reset inside the group, so content inside paints at full opacity.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_ResetsFillAlphaInsideGroup()
+    {
+        // Arrange: a group drawn at half opacity whose content declares no opacity of its own
+        const string Content = "/G5 gs /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject("1 0 0 rg 10 10 80 80 re f"));
+
+        // Assert: half-opacity red (0.5 once), not quarter-opacity red (0.5 applied twice)
+        AssertPixel(surface, 50, 50, 255, 128, 128);
+    }
+
+    /// <summary>An opacity set inside the group applies to the group's content and combines with the group's own opacity.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_OpacityInsideGroup_CombinesWithGroupOpacity()
+    {
+        // Arrange: half-opacity squares inside a group that is itself drawn at half opacity
+        const string Content = "/G5 gs /Fm Do";
+        var form = FormXObject("/G5 gs " + TwoRedSquares, resources: "/ExtGState << /G5 << /ca 0.5 >> >>");
+
+        // Act
+        using var surface = RenderForm(Content, form);
+
+        // Assert: one square = 0.5 x 0.5 = 0.25 alpha; the overlap inside the group is 0.75 alpha, times 0.5 = 0.375
+        AssertPixel(surface, 20, 80, 255, 191, 191);
+        AssertPixel(surface, 40, 60, 255, 159, 159);
+    }
+
+    /// <summary>A group inside a group is composited into its parent group's layer as one object.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_NestedGroups_CompositeInnermostFirst()
+    {
+        // Arrange: the outer group draws an inner group at half opacity, and is itself drawn at half opacity
+        const string Content = "/G5 gs /Fm Do";
+        var outer = FormXObject(
+            "/G5 gs /Inner Do",
+            resources: "/ExtGState << /G5 << /ca 0.5 >> >> /XObject << /Inner 6 0 R >>");
+        var inner = FormXObject(TwoRedSquares);
+
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G5 << /ca 0.5 >>", "/XObject << /Fm 5 0 R >>", outer, inner);
+
+        // Assert: 0.5 x 0.5 = 0.25 alpha uniformly, including the inner group's overlap
+        AssertPixel(surface, 20, 80, 255, 191, 191);
+        AssertPixel(surface, 40, 60, 255, 191, 191);
+        AssertPixel(surface, 60, 40, 255, 191, 191);
+    }
+
+    /// <summary>Non-isolated, knockout and color-space group attributes are accepted; the group renders as an isolated, non-knockout group.</summary>
+    [Theory]
+    [InlineData("/S /Transparency /K true")]
+    [InlineData("/S /Transparency /I false")]
+    [InlineData("/S /Transparency /I true /K true /CS /DeviceRGB")]
+    public void PdfDocument_Render_TransparencyGroup_GroupAttributes_AreAccepted(string groupEntries)
+    {
+        // Arrange
+        const string Content = "/G5 gs /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject(TwoRedSquares, groupEntries));
+
+        // Assert: rendered as a non-knockout group: the overlap is uniform
+        AssertPixel(surface, 20, 80, 255, 128, 128);
+        AssertPixel(surface, 40, 60, 255, 128, 128);
+    }
+
+    /// <summary>A <c>/Group</c> whose <c>/S</c> is not <c>Transparency</c> is not a transparency group.</summary>
+    [Fact]
+    public void PdfDocument_Render_NonTransparencyGroupEntry_PaintsDirectly()
+    {
+        // Arrange
+        const string Content = "/G5 gs /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject(TwoRedSquares, "/S /Other"));
+
+        // Assert: painted like a plain Form, so the overlap is darker
+        AssertPixel(surface, 40, 60, 255, 64, 64);
+    }
+
+    /// <summary>A page-level <c>/Group</c> is accepted and has no effect on the render.</summary>
+    [Fact]
+    public void PdfDocument_Render_PageGroup_IsIgnored()
+    {
+        // Arrange: the same half-opacity fill with and without a page /Group
+        const string Content = "/G5 gs 1 0 0 rg 10 10 80 80 re f";
+        const string Resources = "/ExtGState << /G5 << /ca 0.5 >> >>";
+
+        // Act
+        using var surface = Render(BuildPdfWithPageEntries(Content, Resources, "/Group << /S /Transparency /CS /DeviceRGB /I true >>"));
+
+        // Assert
+        AssertPixel(surface, 50, 50, 255, 128, 128);
+        AssertPixel(surface, 5, 5, 255, 255, 255);
+    }
+
+    /// <summary>A Form without <c>/Group</c> paints straight onto the page, unclipped by its <c>/BBox</c> (unchanged behavior).</summary>
+    [Fact]
+    public void PdfDocument_Render_FormWithoutGroup_PaintsDirectlyUnclipped()
+    {
+        // Arrange: overlapping squares at half opacity from a Form whose /BBox is much smaller
+        const string Content = "/G5 gs /Fm Do";
+        var form = FormXObject(TwoRedSquares, groupEntries: null, bbox: "0 0 10 10");
+
+        // Act: the Form paints with the inherited /ca 0.5
+        using var surface = RenderForm(Content, form);
+
+        // Assert: painted directly (darker overlap) and not clipped to the BBox
+        AssertPixel(surface, 20, 80, 255, 128, 128);
+        AssertPixel(surface, 40, 60, 255, 64, 64);
+    }
+
+    /// <summary>A group's content is clipped to its <c>/BBox</c>.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_ClipsContentToBBox()
+    {
+        // Arrange: a square covering the page inside a group whose /BBox is the middle 40 x 40
+        const string Content = "/Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject("1 0 0 rg 0 0 100 100 re f", bbox: "30 30 70 70"));
+
+        // Assert
+        AssertPixel(surface, 50, 50, 255, 0, 0);
+        AssertPixel(surface, 20, 50, 255, 255, 255);
+        AssertPixel(surface, 80, 50, 255, 255, 255);
+        AssertPixel(surface, 50, 20, 255, 255, 255);
+        AssertPixel(surface, 50, 80, 255, 255, 255);
+    }
+
+    /// <summary>A group lying wholly outside the page paints nothing.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_OutsideSurface_PaintsNothing()
+    {
+        // Arrange: a group whose /BBox lies off the page
+        const string Content = "/G5 gs /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject("1 0 0 rg 0 0 400 400 re f", bbox: "200 200 300 300"));
+
+        // Assert
+        Assert.Equal(100 * 100, CountPixels(surface, 255, 255, 255, 0));
+    }
+
+    /// <summary>A group invoked under a clip that excludes it paints nothing.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_OutsideClip_PaintsNothing()
+    {
+        // Arrange: a small clip in a corner, then a group covering the middle of the page
+        const string Content = "0 0 10 10 re W n /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject("1 0 0 rg 40 40 20 20 re f"));
+
+        // Assert
+        Assert.Equal(100 * 100, CountPixels(surface, 255, 255, 255, 0));
+    }
+
+    /// <summary>A group drawn with a constant opacity of zero paints nothing.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_ZeroFillAlpha_PaintsNothing()
+    {
+        // Arrange
+        const string Content = "/G0 gs /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject(TwoRedSquares), "/G0 << /ca 0 >>");
+
+        // Assert
+        Assert.Equal(100 * 100, CountPixels(surface, 255, 255, 255, 0));
+    }
+
+    /// <summary>The outer clip still applies to a group's composited result.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_RespectsOuterClip()
+    {
+        // Arrange: clip to the left half, then draw a page-covering group
+        const string Content = "0 0 50 100 re W n /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject("1 0 0 rg 0 0 100 100 re f"));
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A group that invokes itself fails closed at the Form nesting limit, as a plain Form does.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_SelfReference_ExceedsNestingLimit()
+    {
+        // Arrange: a group whose content draws itself
+        var form = FormXObject("1 0 0 rg 0 0 10 10 re f /Self Do", resources: "/XObject << /Self 5 0 R >>");
+        var pdf = BuildPdf("/Fm Do", "/XObject << /Fm 5 0 R >>", form);
+
+        // Act and assert
+        Assert.Throws<InvalidDataException>(() => Render(pdf));
+    }
+
+    /// <summary>Rendering a failed group leaves the following render of the same document unaffected.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_AfterFailedRender_RendersCleanly()
+    {
+        // Arrange: a document whose group content fails, rendered twice
+        var form = FormXObject("1 0 0 rg 0 0 10 10 re f /Self Do", resources: "/XObject << /Self 5 0 R >>");
+        var pdf = BuildPdf("/Fm Do", "/XObject << /Fm 5 0 R >>", form);
+        using var stream = new MemoryStream(pdf);
+        using var document = PdfDocument.Open(stream);
+
+        // Act and assert: both attempts fail the same way (no pooled-layer state leaks between renders)
+        Assert.Throws<InvalidDataException>(() => document.Render(0, 100, 100));
+        Assert.Throws<InvalidDataException>(() => document.Render(0, 100, 100));
     }
 }

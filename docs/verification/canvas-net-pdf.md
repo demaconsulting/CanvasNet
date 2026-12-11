@@ -169,6 +169,16 @@ yellow square over it under a `/BM /Multiply` ExtGState. Asserts the red square 
 opaque white page and the overlap reads green, confirming opacity and blend mode reach the painted pixels through the
 system's own public entry point.
 
+### Integration: Pdf Render Transparency Group Composites As One Object
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroup_CompositesAsOneObject`
+
+Exercises transparency groups end-to-end: calls the public `Render` API against a synthetic, in-memory fixture whose
+page content stream draws, under a `/ca 0.5` ExtGState, a Form XObject with `/Group << /S /Transparency /I true >>` that
+fills two overlapping opaque red squares. Asserts a pixel in one square and a pixel in the overlap both read about
+`(255, 128, 128)` (the group composites as one object, so the overlap is not darker) and a pixel outside the group stays
+white, through the system's own public entry point.
+
 ### Integration: Pdf Render ExtGState Stroke Opacity Paints Expected Pixels
 
 **Test**: `CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateStrokeOpacity_PaintsExpectedPixels`

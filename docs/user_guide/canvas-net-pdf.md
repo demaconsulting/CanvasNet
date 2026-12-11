@@ -74,10 +74,16 @@ array of which the first recognized name is used) with all of `Normal`/`Compatib
 `Darken`, `Lighten`, `ColorDodge`, `ColorBurn`, `HardLight`, `SoftLight`, `Difference`, `Exclusion`, `Hue`,
 `Saturation`, `Color` and `Luminosity` (an unknown name means `Normal`); and the line parameters `/LW`, `/LC`, `/LJ`,
 `/ML` and `/D`. A malformed entry, or a name with no `/ExtGState` entry, is ignored without an error. **Transparency
-limitations**: `/SMask` soft masks in an ExtGState and transparency groups (a Form XObject's `/Group`, with its
-isolated/knockout attributes) are not implemented and are ignored, so each object is blended directly onto the page; the
-other ExtGState entries (`/AIS`, overprint, transfer functions, `/Font`) are ignored too. **Documented scope
-boundaries**: `/MMType1` fonts, function-based shadings (`/ShadingType 1`), transparency groups, and Type 3 glyphs shown
+groups**: a Form XObject whose `/Group` dictionary has `/S /Transparency` is rendered into a separate transparent
+layer, clipped to its `/BBox`, and composited onto the page (or the enclosing group) as one object with the `/ca`
+opacity and `/BM` blend mode in effect where the form is drawn; inside the group the opacity and blend mode start at 1
+and `Normal`, and groups may nest. Overlapping content in a group therefore does not show through itself. Every group
+is treated as isolated and non-knockout and blending happens in device RGB, so the `/I` (non-isolated), `/K` (knockout)
+and `/CS` entries are accepted but not honored, and a page-level `/Group` is ignored. A Form XObject without a
+transparency `/Group` is painted directly and is still not clipped to its `/BBox`. **Transparency limitations**:
+`/SMask` soft masks in an ExtGState are not implemented and are ignored, so each object is blended directly onto the
+page; the other ExtGState entries (`/AIS`, overprint, transfer functions, `/Font`) are ignored too. **Documented scope
+boundaries**: `/MMType1` fonts, function-based shadings (`/ShadingType 1`), and Type 3 glyphs shown
 under a clip text-rendering mode (`Tr 4`-`7`; clip modes with outline-based fonts are supported) all fail closed with
 `UnsupportedImageFeatureException` rather than being silently skipped or mis-rendered.
 

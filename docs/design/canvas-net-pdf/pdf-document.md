@@ -65,21 +65,21 @@ predefined CJK encodings), and `/MMType1` fonts remain entirely unsupported and 
 (plus `/Differences`) are supported (an unrecognized base encoding also fails closed); text-rendering modes `0` (fill),
 `1` (stroke), `2` (fill, then stroke), `3` (invisible), and the clip modes `4`-`7` are supported (a Type 3 glyph under a
 clip mode fails closed); and no additional stream filters were added for any of these phases. **Phase 3 limitations**
-(narrowed by Phase 7/13 and the `/Pattern` color-space phase, see below): there are no transparency groups (ExtGState
-`/ca`, `/CA`, `/BM` and the line parameters are applied — see *ExtGState: Constant Opacity and Blend Modes* below — but
-`/SMask` soft masks in ExtGState and `/Group` are not), `/Mask` stencil-mask streams and `/Matte` are not consulted (a
-`/Mask` color-key array is — see *Image XObjects* below), and the Phase 3 operator subset is otherwise limited as
-documented below. These remain out of scope (along with `/ImageMask` stencil images, which are not rendered) and are
-silently skipped (any other undefined keyword) or explicitly rejected (unsupported color
-spaces/filters/fonts/encodings/render modes), per the operator/exception taxonomy documented below. Since then the
-following have been added: shading/tiling pattern fills (`/ShadingType 2`/`3`, `/PatternType 1`/`2` — see *`/Pattern`
-Color Space (Shading and Tiling Patterns)* below, reusing the `/FunctionType 0` sampled-function evaluator originally
-landed as Phase 1 groundwork, alongside new `/FunctionType 2`/`3` support); the `LZWDecode`/`ASCII85Decode`/
-`ASCIIHexDecode`/`RunLengthDecode` filters (Phase 7); `CCITTFaxDecode` — Group 4 (T.6 MMR) only — (Phase 15, see below);
-and `JPXDecode` images and explicit `/SMask` soft masks (see *Image XObjects* below). As of Phase 13 (see below), `Do`
-on a `/Subtype /Form` XObject is no longer one of the rejected constructs: it decodes and executes the Form's content
-stream, subject to its own documented Phase 13 limitations (no `/BBox` clipping, no `/Group` transparency-group
-handling, and a hard recursion-depth limit of 12).
+(narrowed by Phase 7/13 and the `/Pattern` color-space phase, see below): there are no knockout transparency groups
+(ExtGState `/ca`, `/CA`, `/BM` and the line parameters are applied — see *ExtGState: Constant Opacity and Blend Modes*
+below, and transparency groups are rendered as isolated, non-knockout groups — see *Transparency Groups* below — but
+`/SMask` soft masks in ExtGState are not), `/Mask` stencil-mask streams and `/Matte` are not consulted (a `/Mask`
+color-key array is — see *Image XObjects* below), and the Phase 3 operator subset is otherwise limited as documented
+below. These remain out of scope (along with `/ImageMask` stencil images, which are not rendered) and are silently
+skipped (any other undefined keyword) or explicitly rejected (unsupported color spaces/filters/fonts/encodings/render
+modes), per the operator/exception taxonomy documented below. Since then the following have been added: shading/tiling
+pattern fills (`/ShadingType 2`/`3`, `/PatternType 1`/`2` — see *`/Pattern` Color Space (Shading and Tiling Patterns)*
+below, reusing the `/FunctionType 0` sampled-function evaluator originally landed as Phase 1 groundwork, alongside new
+`/FunctionType 2`/`3` support); the `LZWDecode`/`ASCII85Decode`/ `ASCIIHexDecode`/`RunLengthDecode` filters (Phase 7);
+`CCITTFaxDecode` — Group 4 (T.6 MMR) only — (Phase 15, see below); and `JPXDecode` images and explicit `/SMask` soft
+masks (see *Image XObjects* below). As of Phase 13 (see below), `Do` on a `/Subtype /Form` XObject is no longer one of
+the rejected constructs: it decodes and executes the Form's content stream, subject to its own documented Phase 13
+limitations (no `/BBox` clipping, no `/Group` transparency-group handling, and a hard recursion-depth limit of 12).
 
 ### Purpose
 
@@ -875,8 +875,9 @@ its own distinguishable `Feature` token.
   implicit `q` ... `Q` bracketing around the Form's own CTM/color/font-selection mutations, while
   deliberately leaving `_pathBuilder`/`_currentPoint`/`_fontCache` (not part of the PDF graphics-state
   stack) untouched, so path-painting/surface side effects performed by the Form's content
-  persist exactly like any other painting operator's. No `/BBox` clipping and no `/Group`
-  (transparency group) handling is performed — a documented Phase 13 limitation.
+  persist exactly like any other painting operator's. A Form whose `/Group` is a transparency group is painted by
+  `DrawTransparencyGroup` instead (see *Transparency Groups* below); for every other Form no `/BBox` clipping is
+  performed — a documented Phase 13 limitation.
 - **Font resolution (`PdfDocument.Fonts.cs`, added in Phase 4, fallback branch rewritten in
   Phase 6, dispatch generalized to `IResolvedFont` in Phase 9, widened to `/Type1` in Phase B,
   widened to `/Type1` + bare `/FontFile3` Type1C/CFF in Phase C, widened to `/Type3` in Phase D)**
@@ -1571,8 +1572,7 @@ used); `Normal` and `Compatible` select Normal and an unknown name also selects 
 `OpSetDashPattern`). The operator is deliberately lenient, unlike the strict path and color operators: a wrong operand
 count or type, a missing resource name, an unresolvable dictionary, or an entry of the wrong or out-of-range type is
 skipped without error and the other entries of the same dictionary still apply. `/SMask` soft masks, `/AIS`,
-overprint, transfer functions, `/Font` and transparency groups (`/Group` on a Form) are **not** implemented and are
-ignored — a documented limitation.
+overprint, transfer functions and `/Font` are **not** implemented and are ignored — a documented limitation.
 
 Painting honors the state in `PaintBlended` (`PdfDocument.Blend.cs`), the single choke point every painted object goes
 through (path fills and strokes, glyph fills and strokes, `sh`, pattern fills, and image XObjects):
@@ -1604,6 +1604,40 @@ through (path fills and strokes, glyph fills and strokes, `sh`, pattern fills, a
   objects pays a per-object cost proportional to each object's bounds.
 - **Pattern tiles** — a tiling pattern's cell content starts from a fresh graphics state (full opacity, Normal), as
   before; opacity set around the pattern fill applies to the whole painted region through the layer path.
+
+### Transparency Groups
+
+`OpDrawFormXObject` dispatches a Form whose `/Group` dictionary has `/S /Transparency` (`IsTransparencyGroup`,
+`PdfDocument.TransparencyGroup.cs`) to `DrawTransparencyGroup`; every other Form runs through `ExecuteFormContent`
+unchanged (the former body of `OpDrawFormXObject`, now shared with group rendering). A group is painted as one object
+(ISO 32000-1 sections 11.4 and 11.6.6):
+
+1. **Render** — `RenderGroupToLayer(formStream, backdrop, out region)` is the reusable group-rendering entry point.
+   It computes the device bounds of the Form's `/BBox` under `/Matrix` and the CTM (the whole surface when `/BBox` is
+   missing or malformed), reduces them with `ComputeLayerRegion` to the clipped region (a degenerate or fully
+   clipped region returns `null` without allocating), rents a transparent layer from the existing layer pool
+   (`RentLayer`, the size of the current surface), optionally fills the region with an opaque `backdrop` color (for a
+   future soft-mask luminosity group), swaps `_surface` for the layer, and runs `ExecuteFormContent(asGroup: true)`.
+   The caller owns the returned layer and gives it back with `ReturnLayer(layer, region)`; if rendering throws, the
+   layer is disposed, never pooled, exactly like `PaintBlended`.
+2. **Group graphics state** — `BeginGroupGraphicsState` resets `FillAlpha`, `StrokeAlpha` and `BlendMode` to `1`,
+   `1` and Normal in the group's starting state (the opacity and blend mode current at `Do` belong to the group as a
+   whole) and intersects the clip with the transformed `/BBox`, so group content, which is clipped to the layer region
+   by construction, never paints outside the cleared region. A `gs` inside the group applies to the group's own content.
+3. **Composite** — `DrawTransparencyGroup` composites the layer onto the target (the page, or the parent group's layer)
+   with `CompositeLayer(layer, target, region, FillAlpha, BlendMode)` using the state current at `Do`, then returns the
+   layer to the pool. A group drawn at `/ca 0` is skipped without rendering.
+
+Nested groups work naturally: the inner group's `Do` renders into a layer rented while the outer layer is checked out,
+and composites onto the outer layer. Nesting is bounded by `MaxFormNestingDepth` (a group is a Form), and each level
+holds one layer of the render target's own size, so peak extra memory is at most that depth times the target size;
+the pool keeps at most four idle layers and is disposed when the render ends.
+
+Approximations and limits: every group is rendered as an **isolated** group — for a non-isolated group (`/I false`) the
+result differs from the specification only where the group's blend modes would have seen the backdrop inside the
+group; a **knockout** group (`/K true`) renders as a non-knockout group; the group color space `/CS` is not consulted,
+all blending happens in device RGB; and the page-level `/Group` is never read, which is exactly right for an opaque
+white page render. A Form without a transparency `/Group` is unchanged, including that its `/BBox` does not clip.
 
 `PdfDocument` parses an externally-supplied, potentially adversarial PDF document, so several of
 its decoders and interpreter loops cap a resource (decoded-output size, stack depth, or expansion

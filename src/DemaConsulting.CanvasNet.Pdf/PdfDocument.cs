@@ -94,8 +94,12 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         stream's current graphics state and is implicitly bracketed like <c>q</c> ... <c>Q</c>
 ///         (CTM/color/font-selection mutations made inside the Form never leak back out once
 ///         <c>Do</c> returns, while path-painting/surface side effects persist, exactly like any
-///         other painting operator). The Form's <c>/BBox</c> is never used to clip its content,
-///         its <c>/Group</c> (transparency group) entry is never consulted, and a hard
+///         other painting operator). A Form with a <c>/Group &lt;&lt; /S /Transparency &gt;&gt;</c>
+///         entry is a transparency group: it is rendered into a separate transparent layer clipped to its
+///         <c>/BBox</c> and composited as one object with the <c>/ca</c> opacity and <c>/BM</c> blend mode
+///         current at the <c>Do</c> (all groups are treated as isolated and non-knockout, and blending is
+///         done in device RGB); the <c>/BBox</c> of a Form without a <c>/Group</c> is never used to clip its
+///         content, a page-level <c>/Group</c> is ignored, and a hard
 ///         recursion-depth limit of 12 nested Form XObject invocations is enforced (a Form
 ///         that invokes itself, directly or via a longer cycle, beyond that depth throws
 ///         <see cref="System.IO.InvalidDataException"/> rather than overflowing the native
@@ -128,7 +132,7 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///     <para>
 ///         <strong>Documented scope boundaries</strong> (not currently supported): function-based shadings
 ///         (<c>/ShadingType</c> 1; types 2-7 are supported by the <c>sh</c>
-///         operator and shading patterns), transparency groups, and
+///         operator and shading patterns), knockout transparency groups, and
 ///         Type 3 glyphs shown in the clipping text-rendering modes
 ///         (<c>Tr</c> 4-7, which do clip outline-based fonts). The <c>sh</c> operator and generic
 ///         path clipping (<c>W</c>/<c>W*</c>) are both supported. Every other keyword

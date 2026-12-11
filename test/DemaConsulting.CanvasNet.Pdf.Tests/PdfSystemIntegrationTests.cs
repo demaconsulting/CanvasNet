@@ -357,6 +357,36 @@ public class PdfSystemIntegrationTests
     }
 
     /// <summary>
+    ///     Proves <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/> renders a transparency
+    ///     group end-to-end: a Form XObject with <c>/Group &lt;&lt; /S /Transparency &gt;&gt;</c> holding two
+    ///     overlapping opaque red squares, drawn at half constant opacity, composites as one object, so its
+    ///     overlap is as light as the rest of the group instead of darker.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroup_CompositesAsOneObject()
+    {
+        // Arrange: a group of two overlapping red squares (PDF 10..50 and 30..70), drawn with /ca 0.5.
+        const string formContent = "1 0 0 rg 10 10 40 40 re f 30 30 40 40 re f";
+        var formStreamBody = System.Text.Encoding.ASCII.GetBytes(
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Group << /S /Transparency /I true >> " +
+            $"/Length {formContent.Length} >>\nstream\n{formContent}\nendstream");
+        var bytes = BuildSyntheticPatternPdf(
+            "/Half gs /Fm0 Do",
+            "/ExtGState << /Half << /ca 0.5 >> >> /XObject << /Fm0 5 0 R >>",
+            [formStreamBody]);
+
+        // Act
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+        using var surface = document.Render(0, 100, 100);
+
+        // Assert: half-opacity red over white, uniformly (no darker overlap); white outside the group.
+        AssertNear(new Canvas.Rgba32(255, 128, 128, 255), surface[20, 80]);
+        AssertNear(new Canvas.Rgba32(255, 128, 128, 255), surface[40, 60]);
+        AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[5, 5]);
+    }
+
+    /// <summary>
     ///     Proves <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/> honors an <c>ExtGState</c>
     ///     (<c>gs</c>) end-to-end: a synthetic single-page PDF fills a red square at half constant
     ///     opacity over the opaque white page background and a second square in the Multiply blend

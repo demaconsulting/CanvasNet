@@ -98,11 +98,12 @@ encodings) and a CID-keyed CFF program fail closed too; only the `/WinAnsiEncodi
 unrecognized base encoding fails closed); fill (`Tr 0`), stroke (`Tr 1`), fill+stroke (`Tr 2`),
 and invisible (`Tr 3`) text-rendering modes and the clip modes (`Tr 4`-`7`) are supported (a Type 3
 glyph under a clip mode fails closed); a
-Form XObject's `/BBox` is never used to clip its content and its `/Group` (transparency group)
-entry is never consulted, though the Form itself renders; `/ShadingType` values outside `2`-`7`
+Form XObject's `/BBox` is never used to clip its content unless the Form is a transparency group (which is
+rendered as an isolated, non-knockout group clipped to its `/BBox`; `/K` knockout and `/CS` are not honored, and a
+page-level `/Group` is ignored); `/ShadingType` values outside `2`-`7`
 and `/FunctionType` values other than `0`/`2`/`3`/`4` fail closed; the `sh` operator and general
 path clipping (`W`/`W*`) are supported; no
-`/Mask` stencil-mask streams, `/Matte` image masks or transparency groups (an explicit `/SMask`, JPEG 2000
+`/Mask` stencil-mask streams or `/Matte` image masks (an explicit `/SMask`, JPEG 2000
 alpha, and a `/Mask` color-key array on raw-sample images - not on `DCTDecode`, `JPXDecode` or `CCITTFaxDecode`
 images - are applied; ExtGState opacities, blend modes and line parameters are applied, but ExtGState `/SMask`
 soft masks are not); `CCITTFaxDecode` - Group 4 (T.6 MMR) only - is supported and `JPXDecode`

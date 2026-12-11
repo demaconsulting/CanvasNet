@@ -124,11 +124,17 @@ public sealed partial class PdfDocument
     ///         exactly like any other painting operator's side effects.
     ///     </para>
     ///     <para>
-    ///         <strong>Phase 13 limitations</strong>: no <c>/BBox</c> clipping is applied (the
-    ///         Form's content paints without being clipped to its declared bounding box), and no
-    ///         <c>/Group</c> (transparency group) handling is performed - the Form's content
-    ///         simply paints directly onto the destination surface exactly like the invoking
-    ///         stream's own content.
+    ///         <strong>Transparency groups</strong>: a Form whose <c>/Group</c> dictionary has
+    ///         <c>/S /Transparency</c> is painted as one object by
+    ///         <see cref="DrawTransparencyGroup"/> (see <c>PdfDocument.TransparencyGroup.cs</c>): its
+    ///         content is rendered into a transparent layer, clipped to its <c>/BBox</c>, and the
+    ///         layer is composited with the <c>/ca</c> opacity and <c>/BM</c> blend mode in effect
+    ///         at the <c>Do</c>.
+    ///     </para>
+    ///     <para>
+    ///         <strong>Limitations</strong>: a Form without such a <c>/Group</c> is not clipped to its
+    ///         declared <c>/BBox</c> - its content paints directly onto the destination surface exactly
+    ///         like the invoking stream's own content.
     ///     </para>
     /// </remarks>
     /// <exception cref="InvalidDataException">
@@ -138,6 +144,31 @@ public sealed partial class PdfDocument
     ///     own content stream.
     /// </exception>
     private void OpDrawFormXObject(PdfObject formStream)
+    {
+        if (IsTransparencyGroup(formStream))
+        {
+            DrawTransparencyGroup(formStream);
+            return;
+        }
+
+        ExecuteFormContent(formStream, asGroup: false);
+    }
+
+    /// <summary>
+    ///     Executes a Form XObject's content stream as a nested, implicitly <c>q</c>/<c>Q</c>-bracketed
+    ///     content stream - the shared body of <see cref="OpDrawFormXObject"/> and of group rendering
+    ///     (<see cref="RenderGroupToLayer"/>).
+    /// </summary>
+    /// <param name="formStream">The already-resolved <c>/Subtype /Form</c> stream object.</param>
+    /// <param name="asGroup">
+    ///     <see langword="true"/> to start the content with a transparency group's own graphics state
+    ///     (<see cref="BeginGroupGraphicsState"/>); <see langword="false"/> to inherit the invoking
+    ///     state unchanged, as every non-group Form does.
+    /// </param>
+    /// <exception cref="InvalidDataException">
+    ///     See <see cref="OpDrawFormXObject"/>.
+    /// </exception>
+    private void ExecuteFormContent(PdfObject formStream, bool asGroup)
     {
         if (_formNestingDepth >= MaxFormNestingDepth)
         {
@@ -164,6 +195,11 @@ public sealed partial class PdfDocument
             _resources = resolvedFormResources;
             var nestedGs = savedGs.Clone();
             nestedGs.CurrentTransform = formMatrix * savedGs.CurrentTransform;
+            if (asGroup)
+            {
+                BeginGroupGraphicsState(formStream, nestedGs);
+            }
+
             _gs = nestedGs;
             _gsStack = new Stack<GraphicsState>();
             _pendingClipFillRule = null;

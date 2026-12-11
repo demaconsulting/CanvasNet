@@ -434,6 +434,30 @@ sections:
         tests:
           - CanvasNetPdf_SystemIntegration_PdfRender_ExtGStateOpacityAndBlendMode_PaintsExpectedPixels
 
+      - id: CanvasNetPdf-TransparencyGroups
+        title: >-
+          The library shall render a Form XObject with a /Group transparency-group dictionary as
+          one object composited with the constant opacity and blend mode in effect where it is
+          drawn, treating every group as isolated and non-knockout.
+        tags: [system]
+        justification: |
+          Real-world PDFs wrap shadows, watermarks and faded artwork in transparency groups;
+          painting the content directly instead of as a group darkens overlaps and mis-blends the
+          result.
+        children:
+          - CanvasNetPdf-PdfDocument-TransparencyGroupOpacity
+          - CanvasNetPdf-PdfDocument-TransparencyGroupBlendMode
+          - CanvasNetPdf-PdfDocument-TransparencyGroupStateReset
+          - CanvasNetPdf-PdfDocument-TransparencyGroupNested
+          - CanvasNetPdf-PdfDocument-TransparencyGroupAttributes
+          - CanvasNetPdf-PdfDocument-TransparencyGroupBBoxClip
+          - CanvasNetPdf-PdfDocument-TransparencyGroupNothingToPaint
+          - CanvasNetPdf-PdfDocument-TransparencyGroupNestingLimit
+          - CanvasNetPdf-PdfDocument-FormWithoutTransparencyGroup
+          - CanvasNetPdf-PdfDocument-PageGroupIgnored
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_TransparencyGroup_CompositesAsOneObject
+
       - id: CanvasNetPdf-ExtGStateLineParameters
         title: >-
           The library shall honor the ExtGState line parameters (/LW, /LC, /LJ, /ML and /D)
