@@ -145,7 +145,8 @@ public class FilterPathsTests
         Directory.CreateDirectory(directory.Combine("a"));
         Directory.CreateDirectory(directory.Combine("b"));
         File.WriteAllText(directory.Combine("b", "my flow.mmd"), "flowchart LR");
-        var folders = new[] { "a", "b" }.Select(d => FilterPaths.Absolute(d, directory.Path)).ToList();
+        string[] names = ["a", "b"];
+        var folders = names.Select(d => FilterPaths.Absolute(d, directory.Path)).ToList();
 
         // Act
         var decoded = FilterPaths.LocateSource("my%20flow.mmd", folders);

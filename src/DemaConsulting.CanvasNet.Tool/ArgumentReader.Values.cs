@@ -428,10 +428,10 @@ internal sealed partial class ArgumentReader
     /// </summary>
     /// <param name="fields">The texts.</param>
     /// <returns>The dimensions, or <see langword="null"/> when any text is not a dimension.</returns>
-    private static Dimension[]? ParseDimensions(IReadOnlyList<string> fields)
+    private static Dimension[]? ParseDimensions(string[] fields)
     {
-        var result = new Dimension[fields.Count];
-        for (var i = 0; i < fields.Count; i++)
+        var result = new Dimension[fields.Length];
+        for (var i = 0; i < fields.Length; i++)
         {
             var dimension = ParseDimension(fields[i].Trim());
             if (dimension == null)

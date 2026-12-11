@@ -270,7 +270,7 @@ public static partial class SvgCodec
         ///     and the viewport size its percentages resolve against: computed once by the marker viewport
         ///     clipping check and shared by every <c>with</c> copy of the context.
         /// </summary>
-        public Dictionary<(XElement Marker, float ViewportWidth, float ViewportHeight), Rect> MarkerContentBounds { get; } = new();
+        public Dictionary<(XElement Marker, float ViewportWidth, float ViewportHeight), Rect> MarkerContentBounds { get; } = [];
 
         /// <summary>
         ///     Whether <c>text</c> rendering may consult fonts installed on the host (see
@@ -413,20 +413,22 @@ public static partial class SvgCodec
     ///     top-down tree walk - they only serve as templates reachable via <c>url(#id)</c>/
     ///     <c>href</c> lookups against the whole-document id index.
     /// </summary>
-    private static readonly HashSet<string> NonRenderingElements = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> NonRenderingElements =
+    [
+        with(StringComparer.Ordinal),
         "defs", "clipPath", "mask", "pattern", "marker", "linearGradient", "radialGradient", "filter"
-    };
+    ];
 
     /// <summary>
     ///     Well-formed-but-out-of-scope elements that are silently skipped (not recursed into),
     ///     without aborting rendering of the rest of the document - see this class's remarks.
     /// </summary>
-    private static readonly HashSet<string> SkippedElements = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> SkippedElements =
+    [
+        with(StringComparer.Ordinal),
         "style", "animate", "animateTransform", "animateMotion", "animateColor", "set",
         "foreignObject", "svg", "metadata", "title", "desc", "script"
-    };
+    ];
 
     /// <summary>
     ///     Renders every top-level child of the root <c>svg</c> element, seeded with the initial

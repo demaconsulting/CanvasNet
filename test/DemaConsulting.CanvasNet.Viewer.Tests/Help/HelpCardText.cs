@@ -179,7 +179,7 @@ internal static class HelpCardText
     public static IReadOnlyList<string> Bullets(string id, string? heading = null)
     {
         var bullets = new List<string>();
-        string? current = null;
+        System.Text.StringBuilder? current = null;
         var inSection = heading == null;
         var inFence = false;
         foreach (var line in Card(id).Body.Split('\n'))
@@ -206,13 +206,13 @@ internal static class HelpCardText
             if (line.StartsWith("- ", StringComparison.Ordinal))
             {
                 Flush();
-                current = line[2..];
+                current = new System.Text.StringBuilder(line[2..]);
                 continue;
             }
 
             if (current != null && line.StartsWith("  ", StringComparison.Ordinal) && line.Trim().Length > 0)
             {
-                current += " " + line.Trim();
+                current.Append(' ').Append(line.Trim());
                 continue;
             }
 
@@ -226,7 +226,7 @@ internal static class HelpCardText
         {
             if (current != null && inSection)
             {
-                bullets.Add(current);
+                bullets.Add(current.ToString());
             }
 
             current = null;

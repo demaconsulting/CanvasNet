@@ -135,7 +135,7 @@ public class ContextTests
         // Assert: the flag is set and the command saw only its own tokens
         Assert.True(context.Json);
         Assert.Equal("render", context.Command);
-        Assert.Equal(new[] { "a.svg", "-o", "a.png" }, context.CommandArguments);
+        Assert.Equal(["a.svg", "-o", "a.png"], context.CommandArguments);
     }
 
     /// <summary>
@@ -267,7 +267,7 @@ public class ContextTests
 
         // Assert: the arguments follow the command in order, including option-like tokens and values
         Assert.Equal("render", context.Command);
-        Assert.Equal(new[] { "in.svg", "-o", "out.png", "positional" }, context.CommandArguments);
+        Assert.Equal(["in.svg", "-o", "out.png", "positional"], context.CommandArguments);
     }
 
     /// <summary>
@@ -281,7 +281,7 @@ public class ContextTests
 
         // Assert: nothing is rejected; the tokens are left for the command to interpret
         Assert.Equal("render", context.Command);
-        Assert.Equal(new[] { "--width", "100", "--unknown-to-globals" }, context.CommandArguments);
+        Assert.Equal(["--width", "100", "--unknown-to-globals"], context.CommandArguments);
     }
 
     /// <summary>
@@ -311,7 +311,7 @@ public class ContextTests
 
         // Assert: the global option and its value are consumed; the other tokens keep their order
         Assert.Equal(4, context.HeadingDepth);
-        Assert.Equal(new[] { "a.png", "--pages" }, context.CommandArguments);
+        Assert.Equal(["a.png", "--pages"], context.CommandArguments);
     }
 
     /// <summary>

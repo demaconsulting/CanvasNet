@@ -177,7 +177,7 @@ public static partial class SvgFlattener
         ///     The files embedded so far: a raster by its identity, an SVG file by its identity and the chain it was reached
         ///     through (its copy depends on the chain, which decides the depth and the cycles).
         /// </summary>
-        private readonly Dictionary<string, EmbeddedLink> _cache = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, EmbeddedLink> _cache = [with(StringComparer.Ordinal)];
 
         /// <summary>
         ///     The notes of the links that could not be embedded, in the order they were found.
@@ -468,9 +468,15 @@ public static partial class SvgFlattener
         {
             // The signature tells a misnamed file in plain words, before any decoder reads it
             var content = file.Content;
-            Linked(holder, href, name, kind, () => HasSignature(content.Span, kind)
-                ? true
-                : throw new InvalidDataException($"it does not start with the {kind.ToFormatName()} signature"));
+            Linked(holder, href, name, kind, () =>
+            {
+                if (!HasSignature(content.Span, kind))
+                {
+                    throw new InvalidDataException($"it does not start with the {kind.ToFormatName()} signature");
+                }
+
+                return true;
+            });
 
             // The bytes already read are decoded, as render decodes them, so a file broken after its signature fails here
             var input = SourceLoader.SourceInput.FromMemory(content, name, file.Directory);
@@ -514,9 +520,15 @@ public static partial class SvgFlattener
         private EmbeddedLink EmbedWebP(FileReference file, string name, string href, string holder)
         {
             var content = file.Content;
-            Linked(holder, href, name, null, () => IsWebP(content.Span)
-                ? true
-                : throw new InvalidDataException("it does not start with the WebP signature"));
+            Linked(holder, href, name, null, () =>
+            {
+                if (!IsWebP(content.Span))
+                {
+                    throw new InvalidDataException("it does not start with the WebP signature");
+                }
+
+                return true;
+            });
             return new EmbeddedLink(MakeDataUri(content.Span, WebPMediaType), WebPFormat, WebPMediaType, content.Length);
         }
 

@@ -37,7 +37,7 @@ public sealed partial class PptxDocument
     ///     The resolved part path of each slide declared by <c>&lt;p:sldIdLst&gt;</c>, in document
     ///     order, set by <see cref="InitializePresentation"/>.
     /// </summary>
-    private IReadOnlyList<string> _slidePartPaths = [];
+    private List<string> _slidePartPaths = [];
 
     /// <summary>
     ///     Parses <c>ppt/presentation.xml</c> (located via the package root's <c>/officeDocument</c>

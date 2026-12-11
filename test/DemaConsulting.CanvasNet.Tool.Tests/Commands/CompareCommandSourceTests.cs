@@ -125,9 +125,9 @@ public class CompareCommandSourceTests
         // Assert: both were resampled to exactly 10x10
         var root = document.RootElement;
         Assert.Equal((10, 10), (root.GetProperty("size").GetProperty("width").GetInt32(), root.GetProperty("size").GetProperty("height").GetInt32()));
-        foreach (var name in new[] { "a", "b" })
+        string[] sides = ["a", "b"];
+        foreach (var side in sides.Select(name => root.GetProperty(name)))
         {
-            var side = root.GetProperty(name);
             Assert.Equal((10, 10), (side.GetProperty("width").GetInt32(), side.GetProperty("height").GetInt32()));
             Assert.Contains(side.GetProperty("operations").EnumerateArray(), o => o.GetProperty("op").GetString() == "resize");
         }

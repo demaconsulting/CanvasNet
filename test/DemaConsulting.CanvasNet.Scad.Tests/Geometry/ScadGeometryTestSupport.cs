@@ -57,8 +57,8 @@ internal sealed record ScadBuildResult(
         get
         {
             var meshes = Meshes;
-            Assert.Single(meshes);
-            return meshes[0].Mesh;
+            var only = Assert.Single(meshes);
+            return only.Mesh;
         }
     }
 
@@ -75,8 +75,8 @@ internal sealed record ScadBuildResult(
         get
         {
             var leaves = Leaves;
-            Assert.Single(leaves);
-            return leaves[0].WorldMesh;
+            var only = Assert.Single(leaves);
+            return only.WorldMesh;
         }
     }
 }

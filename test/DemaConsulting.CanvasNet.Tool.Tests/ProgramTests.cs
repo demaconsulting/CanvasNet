@@ -214,7 +214,7 @@ public class ProgramTests
 
         // Assert: the command ran with its argument and its output is shown
         Assert.Contains("hello from greet", output);
-        Assert.Equal(new[] { "input.png" }, command.ReceivedArguments);
+        Assert.Equal(["input.png"], command.ReceivedArguments);
         Assert.Equal(0, exitCode);
     }
 

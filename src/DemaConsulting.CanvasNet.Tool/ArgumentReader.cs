@@ -59,7 +59,7 @@ internal sealed partial class ArgumentReader
     /// <summary>
     ///     The canonical names of the options the command declares.
     /// </summary>
-    private readonly HashSet<string> _knownNames = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _knownNames = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     The name of the command the arguments belong to, for messages.

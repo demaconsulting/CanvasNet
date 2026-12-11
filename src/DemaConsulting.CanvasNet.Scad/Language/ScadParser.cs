@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
@@ -533,5 +534,5 @@ internal sealed partial class ScadParser
     /// <typeparam name="T">The element type.</typeparam>
     /// <param name="list">The list, which must not be modified afterwards.</param>
     /// <returns>A read-only view of the list.</returns>
-    private static IReadOnlyList<T> Freeze<T>(List<T> list) => list.AsReadOnly();
+    private static ReadOnlyCollection<T> Freeze<T>(List<T> list) => list.AsReadOnly();
 }

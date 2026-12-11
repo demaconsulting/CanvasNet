@@ -352,7 +352,8 @@ internal static class Validation
             using var original = CreateTestSurface();
             PngCodec.Save(original, input);
 
-            foreach (var extension in new[] { ".bmp", ".tif", ".jpg", ".png" })
+            string[] extensions = [".bmp", ".tif", ".jpg", ".png"];
+            foreach (var extension in extensions)
             {
                 var output = PathHelpers.SafePathCombine(directory, "output" + extension);
                 RunCommand(directory, "convert", input, "-o", output);

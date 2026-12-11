@@ -97,7 +97,7 @@ internal sealed class ScadEvaluatorElementCounter
         // The loop ends without the check of the last element, so a final overshoot is also incomplete
         if (count <= cap && count >= MemoThreshold)
         {
-            (_memo ??= new Dictionary<ScadVector, long>())[vector] = count;
+            (_memo ??= [])[vector] = count;
         }
 
         return count;

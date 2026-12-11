@@ -166,7 +166,7 @@ public class CommandRegistryTests
         registry.Run(context);
 
         // Assert: the command received exactly the command arguments
-        Assert.Equal(new[] { "a.svg", "-o", "a.png" }, command.ReceivedArguments);
+        Assert.Equal(["a.svg", "-o", "a.png"], command.ReceivedArguments);
     }
 
     /// <summary>

@@ -54,7 +54,7 @@ internal sealed partial class RenderCommand
     /// <summary>
     ///     The help text of each verb.
     /// </summary>
-    private static readonly IReadOnlyDictionary<string, VerbText> VerbTexts = new Dictionary<string, VerbText>
+    private static readonly Dictionary<string, VerbText> VerbTexts = new()
     {
         ["crop"] = new(
             "<geometry>",

@@ -280,7 +280,7 @@ public class PdfImageSourceTests
     public void PdfImageSource_FragmentParameters_DeclaresPage()
     {
         // Arrange
-        IFragmentImageSource source = new PdfImageSource();
+        PdfImageSource source = new();
 
         // Act / Assert
         Assert.Equal(["page"], source.FragmentParameters);

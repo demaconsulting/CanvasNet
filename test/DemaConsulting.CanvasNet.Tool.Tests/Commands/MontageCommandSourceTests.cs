@@ -163,7 +163,8 @@ public class MontageCommandSourceTests
     {
         // Arrange: one input of each kind that is not a raster other than PNG
         using var directory = new TempDirectory();
-        var inputs = new[] { "png", "svg", "pdf", "pptx", "scad" }.Select(key => FixtureFactory.WriteSource(directory.Path, key)).ToList();
+        string[] keys = ["png", "svg", "pdf", "pptx", "scad"];
+        var inputs = keys.Select(key => FixtureFactory.WriteSource(directory.Path, key)).ToList();
         var output = directory.Combine("sheet.png");
 
         // Act

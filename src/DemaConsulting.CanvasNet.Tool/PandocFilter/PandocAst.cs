@@ -83,15 +83,16 @@ internal static class PandocAst
     ///     The inline elements that hold a line of inlines an element can stand alone in, which <see cref="IsInRunningText"/>
     ///     moves up through.
     /// </summary>
-    private static readonly HashSet<string> InlineContainers = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> InlineContainers =
+    [
+        with(StringComparer.Ordinal),
         "Emph", "Underline", "Strong", "Strikeout", "Superscript", "Subscript", "SmallCaps", "Quoted", "Cite", "Link", "Span"
-    };
+    ];
 
     /// <summary>
     ///     The inline elements that are white space, which do not make a line running text.
     /// </summary>
-    private static readonly HashSet<string> WhiteSpaceInlines = new(StringComparer.Ordinal) { "Space", "SoftBreak", "LineBreak" };
+    private static readonly HashSet<string> WhiteSpaceInlines = [with(StringComparer.Ordinal), "Space", "SoftBreak", "LineBreak"];
 
     /// <summary>
     ///     The options of the JSON writer: compact, non-ASCII text unescaped (Pandoc reads it).
@@ -488,7 +489,13 @@ internal static class PandocAst
     /// <returns>The JSON array of pairs.</returns>
     private static JsonArray KeyValues(IReadOnlyList<KeyValuePair<string, string>> attributes)
     {
-        return new JsonArray([.. attributes.Select(a => (JsonNode)new JsonArray(a.Key, a.Value))]);
+        var pairs = new JsonArray();
+        foreach (var attribute in attributes)
+        {
+            pairs.Add(new JsonArray(attribute.Key, attribute.Value));
+        }
+
+        return pairs;
     }
 
     /// <summary>

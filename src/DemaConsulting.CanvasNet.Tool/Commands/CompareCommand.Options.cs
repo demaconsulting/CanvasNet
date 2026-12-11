@@ -171,9 +171,8 @@ internal sealed partial class CompareCommand
             : (ImageComparison.DefaultGridColumns, ImageComparison.DefaultGridRows);
 
         var thresholds = new List<ComparisonThreshold>();
-        foreach (var text in reader.GetAll("--threshold"))
+        foreach (var threshold in reader.GetAll("--threshold").Select(text => ParseThreshold(text)))
         {
-            var threshold = ParseThreshold(text);
             if (thresholds.Any(t => t.Metric == threshold.Metric))
             {
                 throw new ToolException(

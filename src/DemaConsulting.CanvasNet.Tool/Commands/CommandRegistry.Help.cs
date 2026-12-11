@@ -454,7 +454,7 @@ internal sealed partial class CommandRegistry
     /// </summary>
     /// <param name="words">The words of the help command.</param>
     /// <returns><see langword="true"/> when the answer is JSON.</returns>
-    private static bool IsJsonRequested(IReadOnlyList<string> words)
+    private static bool IsJsonRequested(List<string> words)
     {
         for (var i = 0; i < words.Count && words[i] != "--"; i++)
         {
@@ -903,7 +903,7 @@ internal sealed partial class CommandRegistry
     /// <param name="words">The words of the help command, with the option values already split off.</param>
     /// <param name="jsonRequested">Whether the run asks for JSON.</param>
     /// <returns>The width, or 0 for no wrapping.</returns>
-    private static int RequestedTextWidth(IReadOnlyList<string> words, bool jsonRequested)
+    private static int RequestedTextWidth(List<string> words, bool jsonRequested)
     {
         if (jsonRequested)
         {

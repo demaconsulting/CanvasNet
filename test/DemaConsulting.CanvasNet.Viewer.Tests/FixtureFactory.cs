@@ -305,11 +305,14 @@ internal static partial class FixtureFactory
         payload.AddRange("Exif\0\0"u8.ToArray());
         payload.AddRange(tiff);
 
-        var result = new List<byte> { 0xFF, 0xD8, 0xFF, 0xE1 };
-        result.Add((byte)((payload.Count + 2) >> 8));
-        result.Add((byte)((payload.Count + 2) & 0xFF));
-        result.AddRange(payload);
-        result.AddRange(jpeg.Skip(2));
+        List<byte> result =
+        [
+            0xFF, 0xD8, 0xFF, 0xE1,
+            (byte)((payload.Count + 2) >> 8),
+            (byte)((payload.Count + 2) & 0xFF),
+            .. payload,
+            .. jpeg.Skip(2)
+        ];
         return [.. result];
     }
 

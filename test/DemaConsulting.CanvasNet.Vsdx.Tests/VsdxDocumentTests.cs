@@ -101,7 +101,7 @@ public class VsdxDocumentTests
     ///     <paramref name="pageCount"/>-page <c>pages.xml</c> (no masters/theme relationships at
     ///     all).
     /// </summary>
-    private static Stream BuildMinimalValidPackage(int pageCount = 1) =>
+    private static MemoryStream BuildMinimalValidPackage(int pageCount = 1) =>
         BuildPackage(
             ("[Content_Types].xml", DefaultContentTypesXml),
             ("_rels/.rels", DefaultPackageRelsXml),

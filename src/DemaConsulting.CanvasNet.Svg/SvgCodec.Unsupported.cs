@@ -65,7 +65,7 @@ public static partial class SvgCodec
         private static readonly string[] CodeOrder = [SvgUnsupportedFeature.TextNotDrawnCode, SvgUnsupportedFeature.TextUnsupportedCode];
 
         /// <summary>The collected entries per code.</summary>
-        private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, Entry> _entries = [with(StringComparer.Ordinal)];
 
         /// <summary>The elements whose skipped content was already scanned for text.</summary>
         private readonly HashSet<XElement> _scanned = [];
@@ -182,7 +182,7 @@ public static partial class SvgCodec
             public HashSet<XElement> Elements { get; } = [];
 
             /// <summary>Gets the distinct features or reasons, sorted.</summary>
-            public SortedSet<string> Features { get; } = new(StringComparer.Ordinal);
+            public SortedSet<string> Features { get; } = [with(StringComparer.Ordinal)];
 
             /// <summary>Gets or sets a value indicating whether features beyond the cap were dropped.</summary>
             public bool MoreFeatures { get; set; }

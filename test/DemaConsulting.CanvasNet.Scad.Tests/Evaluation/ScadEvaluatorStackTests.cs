@@ -370,7 +370,7 @@ public class ScadEvaluatorStackTests
             caller.Join();
 
             // Assert: the caller was released by the cancellation, and the slots we hold are still all held
-            Assert.IsAssignableFrom<OperationCanceledException>(result[0]);
+            Assert.IsType<OperationCanceledException>(result[0], exactMatch: false);
             Assert.Equal(0, slots.FreeSlots);
             Assert.Equal(0, slots.Waiting);
             Assert.Equal(slots.Capacity, slots.Started);
@@ -432,7 +432,7 @@ public class ScadEvaluatorStackTests
             SpinWait.SpinUntil(() => slots.Waiting == 1);
             cts.Cancel();
             caller.Join();
-            Assert.IsAssignableFrom<OperationCanceledException>(result[0]);
+            Assert.IsType<OperationCanceledException>(result[0], exactMatch: false);
         }
         finally
         {
@@ -472,8 +472,8 @@ public class ScadEvaluatorStackTests
             cts.Cancel();
             callerOnMine.Join();
             callerOnOther.Join();
-            Assert.IsAssignableFrom<OperationCanceledException>(mineResult[0]);
-            Assert.IsAssignableFrom<OperationCanceledException>(otherResult[0]);
+            Assert.IsType<OperationCanceledException>(mineResult[0], exactMatch: false);
+            Assert.IsType<OperationCanceledException>(otherResult[0], exactMatch: false);
         }
         finally
         {

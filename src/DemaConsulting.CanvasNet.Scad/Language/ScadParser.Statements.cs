@@ -268,7 +268,7 @@ internal sealed partial class ScadParser
         Enter();
         var child = ParseSingleChild();
         Leave();
-        return Freeze(new List<ScadStatement> { child });
+        return Freeze([child]);
     }
 
     /// <summary>
@@ -304,7 +304,7 @@ internal sealed partial class ScadParser
     /// </summary>
     /// <returns>The instantiation.</returns>
     /// <exception cref="ScadSyntaxException">Thrown when the identifier starts an assignment or is not followed by <c>(</c>.</exception>
-    private ScadStatement ParseIdentifierChild()
+    private ScadModuleInstantiation ParseIdentifierChild()
     {
         var next = PeekAt(1);
         if (next.Kind == ScadTokenKind.LeftParen)

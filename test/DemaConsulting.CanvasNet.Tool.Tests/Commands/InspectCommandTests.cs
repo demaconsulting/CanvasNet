@@ -427,9 +427,9 @@ public class InspectCommandTests
         }
 
         // Outside the image, naming the point and the size
-        foreach (var point in new[] { "20,0", "0,10", "5000,10", "-1,0" })
+        string[] points = ["20,0", "0,10", "5000,10", "-1,0"];
+        foreach (var error in points.Select(point => RunFailing("pixel", input, "--", point)))
         {
-            var error = RunFailing("pixel", input, "--", point);
             Assert.Equal(ErrorCodes.UsageError, error.Code);
             Assert.Contains("outside the 20x10 image", error.Message);
         }

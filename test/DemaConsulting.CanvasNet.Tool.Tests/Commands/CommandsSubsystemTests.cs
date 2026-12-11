@@ -39,7 +39,7 @@ public class CommandsSubsystemTests
         Assert.Equal(0, exitCode);
         Assert.Equal($"rendered a.svg{Environment.NewLine}", stdOut);
         Assert.Equal(string.Empty, stdErr);
-        Assert.Equal(new[] { "a.svg" }, render.ReceivedArguments);
+        Assert.Equal(["a.svg"], render.ReceivedArguments);
     }
 
     /// <summary>
@@ -57,7 +57,7 @@ public class CommandsSubsystemTests
         // Assert: the command saw only its own tokens, and --silent suppressed its output
         Assert.Equal(0, exitCode);
         Assert.Equal(string.Empty, stdOut);
-        Assert.Equal(new[] { "a.svg", "-o", "a.png" }, render.ReceivedArguments);
+        Assert.Equal(["a.svg", "-o", "a.png"], render.ReceivedArguments);
     }
 
     /// <summary>

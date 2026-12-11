@@ -194,7 +194,7 @@ internal sealed class FilterTree : IDisposable
     /// <summary>
     ///     Gets or sets the environment variables of the runs.
     /// </summary>
-    public Dictionary<string, string> Environment { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, string> Environment { get; } = [with(StringComparer.Ordinal)];
 
     /// <summary>
     ///     Writes a source file into the guide folder.

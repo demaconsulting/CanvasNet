@@ -66,7 +66,7 @@ public class ScadValueConversionTests
     public void ScadValue_TryFromObject_Sequences_ConvertToVectors()
     {
         // Arrange
-        object?[] source = [1, "a", new[] { 2.0, 3.0 }, new List<object?> { true, null }, new int[0]];
+        object?[] source = [1, "a", new[] { 2.0, 3.0 }, new List<object?> { true, null }, Array.Empty<int>()];
 
         // Act
         var ok = ScadValue.TryFromObject(source, out var value);

@@ -167,10 +167,10 @@ public sealed partial class PptxDocument : IDisposable
     private PptxDocument(OpcPackage package)
     {
         _package = package;
-        _themeCache = new Dictionary<string, PptxTheme>(StringComparer.Ordinal);
-        _tableStylesCache = new Dictionary<string, IReadOnlyDictionary<string, XElement>>(StringComparer.Ordinal);
-        _masterCache = new Dictionary<string, PptxMaster>(StringComparer.Ordinal);
-        _layoutCache = new Dictionary<string, PptxLayout>(StringComparer.Ordinal);
+        _themeCache = [with(StringComparer.Ordinal)];
+        _tableStylesCache = [with(StringComparer.Ordinal)];
+        _masterCache = [with(StringComparer.Ordinal)];
+        _layoutCache = [with(StringComparer.Ordinal)];
         _slideCache = [];
 
         try

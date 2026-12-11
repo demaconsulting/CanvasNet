@@ -30,7 +30,8 @@ public class ScadLanguageTests
     public void ScadLanguage_Parse_LineEndingVariants_ProduceIdenticalTrees()
     {
         // Arrange / Act: parse the program with each line-ending convention
-        var variants = new[] { "\n", "\r\n", "\r" }
+        string[] newlines = ["\n", "\r\n", "\r"];
+        var variants = newlines
             .Select(newline => ScadParser.Parse(string.Join(newline, ProgramLines), "p.scad"))
             .ToList();
 
@@ -38,8 +39,8 @@ public class ScadLanguageTests
         var dumps = variants.Select(ScadAstDumper.Dump).Distinct().ToList();
         var locations = variants.Select(p => string.Join(';', p.Statements.Select(s => s.Location.ToString()))).Distinct().ToList();
         Assert.Single(dumps);
-        Assert.Single(locations);
-        Assert.Equal("p.scad:2:1;p.scad:10:1", locations[0]);
+        var onlyLocation = Assert.Single(locations);
+        Assert.Equal("p.scad:2:1;p.scad:10:1", onlyLocation);
     }
 
     /// <summary>

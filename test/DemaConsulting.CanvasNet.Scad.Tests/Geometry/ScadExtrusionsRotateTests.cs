@@ -311,8 +311,8 @@ public class ScadExtrusionsRotateTests
 
         // Assert
         var counts = result.Leaves.Select(l => l.Node.Mesh.VertexCount).Distinct().ToList();
-        Assert.Single(counts);
-        Assert.Equal(4 * 30, counts[0]);
+        var onlyCount = Assert.Single(counts);
+        Assert.Equal(4 * 30, onlyCount);
     }
 
     /// <summary>

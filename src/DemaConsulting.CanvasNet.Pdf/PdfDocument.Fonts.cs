@@ -105,7 +105,7 @@ public sealed partial class PdfDocument
         ///     Unicode codepoint <c>0</c>, which almost always resolves to glyph <c>0</c>
         ///     (<c>.notdef</c>) via <see cref="TrueTypeFont.GetGlyphIndex"/>.
         /// </summary>
-        internal required IReadOnlyDictionary<int, int> Encoding { get; init; }
+        internal required Dictionary<int, int> Encoding { get; init; }
 
         /// <summary>
         ///     Gets the code (0-255) to declared advance width map, in glyph-space units per

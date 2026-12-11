@@ -554,7 +554,8 @@ public class ImagingSubsystemTests
     {
         // Arrange: an SVG, a page of a PDF, and a PNG, in cells of 64x64 with labels
         using var directory = new TempDirectory();
-        var paths = new[] { "svg", "pdf", "png" }.Select(key => FixtureFactory.WriteSource(directory.Path, key)).ToList();
+        string[] keys = ["svg", "pdf", "png"];
+        var paths = keys.Select(key => FixtureFactory.WriteSource(directory.Path, key)).ToList();
         var options = new SheetOptions { Columns = 2, CellWidth = 64, CellHeight = 64, Spacing = 4, Padding = 4, Labels = true };
 
         // Act: each source is opened, loaded into its cell, added to the sheet, and disposed in turn
@@ -849,7 +850,8 @@ public class ImagingSubsystemTests
     {
         // Arrange: an SVG, a PDF (its first page), and a PNG
         using var directory = new TempDirectory();
-        var infos = new[] { "svg", "pdf", "png" }
+        string[] keys = ["svg", "pdf", "png"];
+        var infos = keys
             .Select(key => SourceLoader.Probe(FixtureFactory.WriteSource(directory.Path, key)))
             .ToList();
         var sheet = new SheetOptions { Columns = 2, CellWidth = 64, CellHeight = 64, Spacing = 4, Padding = 4, Labels = true };
@@ -1095,8 +1097,8 @@ public class ImagingSubsystemTests
 
         // Act / Assert
         Assert.Empty(plain.Origin);
-        Assert.Equal(withOrigin, plain with { Origin = new List<string> { "a.svg", "b.scad" } });
-        Assert.Equal(withOrigin.GetHashCode(), (plain with { Origin = new List<string> { "a.svg", "b.scad" } }).GetHashCode());
+        Assert.Equal(withOrigin, plain with { Origin = ["a.svg", "b.scad"] });
+        Assert.Equal(withOrigin.GetHashCode(), (plain with { Origin = ["a.svg", "b.scad"] }).GetHashCode());
         Assert.NotEqual(plain, withOrigin);
         Assert.NotEqual(withOrigin, plain with { Origin = ["a.svg"] });
         Assert.NotEqual(plain, plain with { Page = 3 });

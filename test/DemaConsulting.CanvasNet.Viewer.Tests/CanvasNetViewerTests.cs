@@ -16,7 +16,7 @@ namespace DemaConsulting.CanvasNet.Viewer.Tests;
 ///     Unit tests for <see cref="CanvasNetViewer"/>: the list of sources and extensions, the creation of resolvers, and
 ///     rendering a file by path or from a stream with its sizes, notes, text, embedded images, failures and options.
 /// </summary>
-public class CanvasNetViewerTests
+public partial class CanvasNetViewerTests
 {
     /// <summary>
     ///     Test that the list of sources is fixed and read-only, and that the extensions are the sorted union of what the
@@ -1014,8 +1014,8 @@ public class CanvasNetViewerTests
              ErrorCodes.UnsupportedFeature, ErrorCodes.BudgetExceeded, ErrorCodes.SizeLimit, ErrorCodes.PositionsUnmatched],
             failures.Select(f => f.Code));
         Assert.All(failures, f => Assert.NotNull(f.Hint));
-        Assert.All(failures, f => Assert.DoesNotMatch(CommandLineOption, f.Message));
-        Assert.All(failures, f => Assert.DoesNotMatch(CommandLineOption, f.Hint!));
+        Assert.All(failures, f => Assert.DoesNotMatch(CommandLineOption(), f.Message));
+        Assert.All(failures, f => Assert.DoesNotMatch(CommandLineOption(), f.Hint!));
         Assert.Contains("strict mode", failures[0].Hint, StringComparison.Ordinal);
         Assert.Contains("ScadViewOptions.MaxTriangles", failures[5].Hint, StringComparison.Ordinal);
     }
@@ -1024,7 +1024,8 @@ public class CanvasNetViewerTests
     ///     The pattern of an option of the command-line tool (<c>--strict</c>, <c>--max-triangles</c>), which no failure of
     ///     the library may name; an arrow of a diagram (<c>--&gt;</c>) is not one.
     /// </summary>
-    private static readonly System.Text.RegularExpressions.Regex CommandLineOption = new("(?<![\\w-])--[a-z]");
+    [System.Text.RegularExpressions.GeneratedRegex("(?<![\\w-])--[a-z]")]
+    private static partial System.Text.RegularExpressions.Regex CommandLineOption();
 
     /// <summary>
     ///     Test that an extra source that fails is mapped like the built-in sources: a library exception of the shared

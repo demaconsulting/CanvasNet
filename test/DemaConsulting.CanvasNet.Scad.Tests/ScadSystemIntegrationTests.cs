@@ -154,7 +154,7 @@ public class ScadSystemIntegrationTests
 
         // Assert: the first one, and the exception is also a standard format exception
         Assert.Equal(new ScadSourceLocation(null, 1, 5), ex.Location);
-        Assert.IsAssignableFrom<FormatException>(ex);
+        Assert.IsType<FormatException>(ex, exactMatch: false);
     }
 
     /// <summary>
@@ -247,7 +247,7 @@ public class ScadSystemIntegrationTests
 
         // Assert: echo lines in order; the failure has a typed exception, a location and the events before it
         Assert.Equal(["ECHO: \"sum\", 3", "ECHO: [1, \"a\"]"], result.Echo);
-        Assert.IsAssignableFrom<InvalidOperationException>(ex);
+        Assert.IsType<InvalidOperationException>(ex, exactMatch: false);
         Assert.Equal(new ScadSourceLocation("check.scad", 2, 1), ex.Location);
         Assert.Equal("check.scad:2:1: Assertion failed: order is wrong", ex.Message);
         Assert.Equal(["ECHO: \"before\""], delivered);
@@ -348,7 +348,7 @@ public class ScadSystemIntegrationTests
         Assert.Equal(reported.UnsupportedFeatures.Select(f => f.Feature), received);
         Assert.Equal("scad-function-fontmetrics", thrown.Feature);
         Assert.Equal(7, thrown.Location.Line);
-        Assert.IsAssignableFrom<IOException>(thrown);
+        Assert.IsType<IOException>(thrown, exactMatch: false);
     }
 
     /// <summary>
@@ -552,7 +552,8 @@ public class ScadSystemIntegrationTests
         // Act
         var baseline = document.Evaluate(cancellationToken: TestContext.Current.CancellationToken);
         var again = document.Evaluate(cancellationToken: TestContext.Current.CancellationToken);
-        var cultures = new[] { "de-DE", "fr-FR", "tr-TR" }.Select(name => OnThread(
+        string[] cultureNames = ["de-DE", "fr-FR", "tr-TR"];
+        var cultures = cultureNames.Select(name => OnThread(
             () =>
             {
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(name);

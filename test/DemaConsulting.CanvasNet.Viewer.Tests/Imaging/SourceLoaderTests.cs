@@ -348,8 +348,10 @@ public class SourceLoaderTests
         Assert.Equal(info.Format.IsDocument() ? 2 : 0, info.Pages.Count);
 
         // Only a model has modules and functions
-        Assert.Equal(key == "scad" ? new[] { "block" } : [], info.Modules);
-        Assert.Equal(key == "scad" ? new[] { "half" } : [], info.Functions);
+        string[] expectedModules = key == "scad" ? ["block"] : [];
+        string[] expectedFunctions = key == "scad" ? ["half"] : [];
+        Assert.Equal(expectedModules, info.Modules);
+        Assert.Equal(expectedFunctions, info.Functions);
         Assert.Empty(info.Directives);
         Assert.Null(info.ExifOrientation);
     }

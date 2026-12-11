@@ -446,7 +446,7 @@ public class CanvasNetViewerRenderOptionsTests
         // Assert
         Assert.Equal(ErrorCodes.ScadError, missingInclude.Code);
         Assert.Equal(ErrorCodes.CorruptInput, broken.Code);
-        Assert.IsAssignableFrom<InvalidDataException>(broken.InnerException);
+        Assert.IsType<InvalidDataException>(broken.InnerException, exactMatch: false);
         Assert.Equal(ErrorCodes.VegaLiteError, badChart.Code);
         Assert.IsType<VegaLiteSpecException>(badChart.InnerException);
     }

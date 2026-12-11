@@ -54,10 +54,11 @@ public static partial class SvgCodec
     ///     The containers whose content never reports a hint: templates and paint/clip content that is not part of the
     ///     figure as drawn.
     /// </summary>
-    private static readonly HashSet<string> HintExcludedContainers = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> HintExcludedContainers =
+    [
+        with(StringComparer.Ordinal),
         "defs", "marker", "symbol", "pattern", "mask", "clipPath"
-    };
+    ];
 
     /// <summary>
     ///     Records <paramref name="element"/> as a connector and/or a head candidate for the hand-drawn-arrowhead hint.

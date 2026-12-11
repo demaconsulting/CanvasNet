@@ -794,9 +794,8 @@ public class SourceLoaderVegaLiteTests
         // Assert
         Assert.Equal(ErrorCodes.FileAccessDenied, probe.Code);
         Assert.Equal(ErrorCodes.FileAccessDenied, load.Code);
-        foreach (var error in new Exception[] { probe, load, render })
+        foreach (var denial in new Exception[] { probe, load, render }.Select(error => FindDenial(error)))
         {
-            var denial = FindDenial(error);
             Assert.NotNull(denial);
             Assert.Equal(FileReferenceFailureKind.AccessDenied, denial.Kind);
             Assert.Null(denial.RealPath);

@@ -409,7 +409,7 @@ public partial class CanvasNetToolTests
 
         // Assert: the command ran with its own arguments only, and the global flag was honored
         Assert.Equal(0, exitCode);
-        Assert.Equal(new[] { "input.png", "--width", "10" }, command.ReceivedArguments);
+        Assert.Equal(["input.png", "--width", "10"], command.ReceivedArguments);
         Assert.Equal(string.Empty, stdOut);
     }
 

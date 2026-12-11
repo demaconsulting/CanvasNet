@@ -150,10 +150,10 @@ public static partial class SvgCodec
     /// <param name="spec">The trimmed, <c>url(</c>-prefixed paint specification.</param>
     /// <param name="alphaMultiplier">The combined opacity multiplier folded into the fallback color's alpha.</param>
     /// <returns>
-    ///     The boxed fallback <see cref="Rgba32"/> with its alpha scaled, or <see langword="null"/> (paint nothing)
+    ///     The fallback <see cref="Rgba32"/> with its alpha scaled, or <see langword="null"/> (paint nothing)
     ///     when there is no fallback, it is <c>none</c>, or it is not a recognized color.
     /// </returns>
-    private static object? ResolvePaintFallback(string spec, float alphaMultiplier)
+    private static Rgba32? ResolvePaintFallback(string spec, float alphaMultiplier)
     {
         var closeIndex = FindUrlCloseIndex(spec);
         if (closeIndex < 0)

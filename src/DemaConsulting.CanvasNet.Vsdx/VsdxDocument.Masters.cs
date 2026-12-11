@@ -14,7 +14,7 @@ namespace DemaConsulting.CanvasNet.Vsdx;
 public sealed partial class VsdxDocument
 {
     /// <summary>A cache of each Master ID's own raw (unresolved) top-level shape, populated lazily by <see cref="ResolveMasterShape"/>. <see langword="null"/> once <see cref="_mastersIndex"/> has failed to load at all.</summary>
-    private readonly Dictionary<string, VsdxShapeNode?> _masterShapeCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, VsdxShapeNode?> _masterShapeCache = [with(StringComparer.Ordinal)];
 
     /// <summary>A cache of each Master ID's own content part relationship <c>Id</c>, parsed lazily from <c>visio/masters/masters.xml</c> by <see cref="GetMastersIndex"/>.</summary>
     private IReadOnlyDictionary<string, string>? _mastersIndex;

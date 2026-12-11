@@ -248,9 +248,8 @@ public partial class CanvasNetHelpTests
         var root = HelpCardText.Card("mathml");
 
         // Act / Assert: the task cards and their examples
-        foreach (var task in MathMlTaskCards)
+        foreach (var card in MathMlTaskCards.Select(task => HelpCardText.Card($"mathml/{task}")))
         {
-            var card = HelpCardText.Card($"mathml/{task}");
             Assert.Contains(card.Id, root.ChildIds);
             Assert.True(card.Examples.Any(e => e.Kind == HelpExample.SourceKind), $"The card '{card.Id}' has no source example.");
         }

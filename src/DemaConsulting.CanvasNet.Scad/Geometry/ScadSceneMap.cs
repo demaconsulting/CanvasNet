@@ -16,7 +16,7 @@ namespace DemaConsulting.CanvasNet.Scad.Geometry;
 internal sealed class ScadSceneMap
 {
     /// <summary>The recorded locations by node.</summary>
-    private readonly Dictionary<MeshNode, ScadSourceLocation> _locations = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<MeshNode, ScadSourceLocation> _locations = [with(ReferenceEqualityComparer.Instance)];
 
     /// <summary>Gets the number of mesh nodes recorded.</summary>
     public int Count => _locations.Count;

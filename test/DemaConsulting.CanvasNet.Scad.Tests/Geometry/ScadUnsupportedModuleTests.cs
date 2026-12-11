@@ -94,7 +94,7 @@ public class ScadUnsupportedModuleTests
 
         // Assert
         Assert.Equal(
-            new[] { "import", "offset", "roof", "surface" },
+            ["import", "offset", "roof", "surface"],
             reported.ToArray());
     }
 

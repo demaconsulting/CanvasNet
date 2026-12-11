@@ -20,7 +20,7 @@ public class ViewerExceptionTests
         var exception = new ViewerException(ErrorCodes.InputUnreadable, "cannot be read", "Check the path.", cause);
 
         // Assert: an expected failure, so it is handled like any other InvalidOperationException
-        Assert.IsAssignableFrom<InvalidOperationException>(exception);
+        Assert.IsType<InvalidOperationException>(exception, exactMatch: false);
         Assert.Equal("input-unreadable", exception.Code);
         Assert.Equal("cannot be read", exception.Message);
         Assert.Equal("Check the path.", exception.Hint);

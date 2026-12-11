@@ -671,8 +671,8 @@ public class PandocFilterEngineTests
         Assert.Equal(sequential.Message, parallel.Message);
         Assert.Equal(sequential.Code, parallel.Code);
         Assert.Equal(sequentialFiles, tree.CacheFiles());
-        Assert.Single(sequentialFiles);
-        Assert.StartsWith("d0-", sequentialFiles[0], StringComparison.Ordinal);
+        var firstFile = Assert.Single(sequentialFiles);
+        Assert.StartsWith("d0-", firstFile, StringComparison.Ordinal);
         Assert.Contains("render d3.mmd", parallelDrawer.Calls);
         Assert.DoesNotContain("render d3.mmd", sequentialDrawer.Calls);
     }
@@ -802,11 +802,12 @@ public class PandocFilterEngineTests
         // Arrange: none of the sources exist, so a picture the engine tried to draw would fail the run
         using var tree = new FilterTree();
         var drawer = new StubDrawer();
-        var images = new[]
-        {
+        string[] sources =
+        [
             "a.bmp", "scan.tif", "favicon.ico", "photo.avif", "photo.webp", "photo.JPG", "diagram", "docs/README",
             "report.pdf#page=2", "chart.vl.json?x", "https://example.com/flow.mmd", "data:,drawing.svg"
-        }.Select(src => PandocDoc.Image(src)).ToArray();
+        ];
+        var images = sources.Select(src => PandocDoc.Image(src)).ToArray();
         var untouched = PandocDoc.Document(
             PandocDoc.Para(images),
             PandocDoc.CodeBlock("", ["bash"], "echo hi"),

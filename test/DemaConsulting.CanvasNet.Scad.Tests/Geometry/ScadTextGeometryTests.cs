@@ -740,9 +740,8 @@ public class ScadTextGeometryTests
         ];
 
         // Act / Assert: one warning, nothing built, nothing unsupported
-        foreach (var source in invalid)
+        foreach (var result in invalid.Select(source => Run(source)))
         {
-            var result = Run(source);
             Assert.Equal(ScadGeoKind.Empty, result.Geo.Kind);
             Assert.Single(result.Warnings);
             Assert.Empty(result.Unsupported);

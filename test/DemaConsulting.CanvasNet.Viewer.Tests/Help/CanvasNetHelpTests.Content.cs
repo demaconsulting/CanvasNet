@@ -806,7 +806,7 @@ public partial class CanvasNetHelpTests
     /// <param name="lines">The lines of the guide.</param>
     /// <param name="heading">The heading line of the section.</param>
     /// <returns>The term (without its bold markers) and the tail of each item (what follows the term), in order.</returns>
-    private static IEnumerable<(string Term, string Tail)> GuideItems(string[] lines, string heading)
+    private static List<(string Term, string Tail)> GuideItems(string[] lines, string heading)
     {
         var start = Array.IndexOf(lines, heading);
         Assert.True(start >= 0, $"The guide has no heading '{heading}'.");
@@ -874,7 +874,7 @@ public partial class CanvasNetHelpTests
     /// <param name="expected">The bullets the guide promises.</param>
     /// <param name="actual">The bullets of the card.</param>
     /// <param name="differences">The list to add each difference to.</param>
-    private static void CompareInOrder(string where, IReadOnlyList<string> expected, IReadOnlyList<string> actual, List<string> differences)
+    private static void CompareInOrder(string where, List<string> expected, IReadOnlyList<string> actual, List<string> differences)
     {
         for (var i = 0; i < Math.Max(expected.Count, actual.Count); i++)
         {
