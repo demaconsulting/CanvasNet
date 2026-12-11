@@ -93,10 +93,10 @@ public class ImageSourceContractTests
         Assert.True(empty.HasContent);
         Assert.False(sliceStream.CanWrite);
         Assert.True(sliceStream.CanSeek);
-        var copy = new MemoryStream();
+        using var copy = new MemoryStream();
         sliceStream.CopyTo(copy);
         Assert.Equal([1, 2, 3], copy.ToArray());
-        var copy2 = new MemoryStream();
+        using var copy2 = new MemoryStream();
         nativeStream.CopyTo(copy2);
         Assert.Equal([4, 5], copy2.ToArray());
         Assert.Equal(0, emptyStream.Length);

@@ -1439,8 +1439,10 @@ public partial class CanvasNetTests
         damaged[(int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(damaged.AsSpan(entry + 8)) + 1] = 2;
 
         // Act
-        var original = TrueTypeFont.Load(new MemoryStream(bytes));
-        var font = TrueTypeFont.Load(new MemoryStream(damaged));
+        using var originalStream = new MemoryStream(bytes);
+        using var damagedStream = new MemoryStream(damaged);
+        var original = TrueTypeFont.Load(originalStream);
+        var font = TrueTypeFont.Load(damagedStream);
 
         // Assert: text is measured and outlined as before, and only the MATH table is rejected
         Assert.Equal(TextRenderer.MeasureText("x = 1 + 2", original, 16f), TextRenderer.MeasureText("x = 1 + 2", font, 16f));

@@ -585,8 +585,10 @@ public class FolderImageResolverFragmentTests
         var options = new TestOptions();
 
         // Act
-        using var with = resolver1.Render(new MemoryStream([1]), "x.stub", 8, 8, options).Surface;
-        using var without = resolver2.Render(new MemoryStream([1]), "x.stub", 8, 8).Surface;
+        using var withContent = new MemoryStream([1]);
+        using var withoutContent = new MemoryStream([1]);
+        using var with = resolver1.Render(withContent, "x.stub", 8, 8, options).Surface;
+        using var without = resolver2.Render(withoutContent, "x.stub", 8, 8).Surface;
 
         // Assert
         Assert.Same(options, stub.Requests[0].Options);
@@ -612,8 +614,9 @@ public class FolderImageResolverFragmentTests
         var byStream = new FolderImageResolver(folder.Path, [stub]);
 
         // Act
+        using var content = new MemoryStream([1]);
         var fromPath = Assert.Throws<ImageSourceRefusedException>(() => byPath.Render("a.stub"));
-        var fromStream = Assert.Throws<ImageSourceRefusedException>(() => byStream.Render(new MemoryStream([1]), "a.stub"));
+        var fromStream = Assert.Throws<ImageSourceRefusedException>(() => byStream.Render(content, "a.stub"));
 
         // Assert
         Assert.Equal(FolderImageResolver.PageOutOfRangeCode, fromPath.Code);
@@ -640,7 +643,8 @@ public class FolderImageResolverFragmentTests
         var resolver = new FolderImageResolver(null, [stub], new FolderImageResolverOptions { MaxDecodedPixels = 100 });
 
         // Act
-        Assert.Throws<ImageSourceRefusedException>(() => resolver.Render(new MemoryStream([1]), "x.stub"));
+        using var content = new MemoryStream([1]);
+        Assert.Throws<ImageSourceRefusedException>(() => resolver.Render(content, "x.stub"));
 
         // Assert
         Assert.Equal(100, resolver.RemainingPixels);

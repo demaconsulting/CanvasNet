@@ -1479,7 +1479,8 @@ public class FolderImageResolverTests
         Assert.Equal(folder.Path, request.Directory);
         Assert.Equal((8, 6), (request.PixelWidth, request.PixelHeight));
         Assert.Equal("stub", result.Format);
-        Assert.Throws<NotSupportedException>(() => resolver.Render(new MemoryStream(), "x.unknown"));
+        using var empty = new MemoryStream();
+        Assert.Throws<NotSupportedException>(() => resolver.Render(empty, "x.unknown"));
         using var huge = new MemoryStream(new byte[(16 * 1024 * 1024) + 1]);
         Assert.Throws<InvalidDataException>(() => resolver.Render(huge, "x.stub"));
     }
@@ -1495,7 +1496,8 @@ public class FolderImageResolverTests
         var resolver = new FolderImageResolver(null, [stub]);
 
         // Act
-        resolver.Render(new MemoryStream([1]), "a.stub").Surface.Dispose();
+        using var content = new MemoryStream([1]);
+        resolver.Render(content, "a.stub").Surface.Dispose();
 
         // Assert
         Assert.Null(stub.Requests[0].Directory);
