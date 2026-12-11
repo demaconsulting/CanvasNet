@@ -88,8 +88,7 @@ runs constitutes a failure.
   `DataCompositeValueTests.DataValue_Composites_AreEqualOnlyToThemselves` — array, object, and regular-expression
   values built by literals and functions are the values of the `Data` subsystem, are equal only to themselves, and keep
   their insertion order.
-- **Hostile Expressions Fail Closed**:
-  `ExpressionParserTests.ExpressionParser_Parse_LengthLimit_AcceptsUpToLimit`,
+- **Hostile Expressions Fail Closed**: `ExpressionParserTests.ExpressionParser_Parse_LengthLimit_AcceptsUpToLimit`,
   `ExpressionParserTests.ExpressionParser_ParseGenerated_IsBoundedByTheGeneratedBudgetNotTheUserLimit`,
   `ExpressionParserTests.ExpressionParser_GeneratedTooLong_IsTheErrorOfParseGeneratedForTheBudget`,
   `ExpressionParserTests.ExpressionParser_Parse_DepthLimit_AcceptsUpToLimit`,
@@ -97,17 +96,20 @@ runs constitutes a failure.
   `ExpressionEvaluatorTests.ExpressionEvaluator_Evaluate_StepBudget_IsExact`,
   `ExpressionEvaluatorTests.ExpressionEvaluator_Evaluate_StringLimit_IsEnforcedOnConcatenation`,
   `ExpressionFunctionsTests.ExpressionFunctions_Regex_CatastrophicPatternsAreSafe`,
-  `ExpressionFunctionsTests.ExpressionFunctions_Regex_BacktrackingFallbackFailsClosed`,
+  `ExpressionFunctionsTests.ExpressionFunctions_Regex_BacktrackingFallbackMatchesCorrectly`,
+  `ExpressionFunctionsTests.ExpressionFunctions_Regex_MatchTimeoutFailsClosedWithALocatedError`,
+  `ExpressionFunctionsTests.ExpressionFunctions_Regex_MatchTimeoutOnALaterMatchStepFailsClosed`,
   `ExpressionFunctionsTests.ExpressionFunctions_StringResults_AreBoundedByMaxStringLength`,
   `VegaLiteSystemIntegrationTests.CanvasNetVegaLite_SystemIntegration_Expressions_ErrorsAndLimitsFailWhenTheDocumentIsOpened`,
   `VegaLiteSystemIntegrationTests.CanvasNetVegaLite_SystemIntegration_Expressions_HostileEvaluationFailsClosed` — a text
   over 4,096 characters or 64 levels of nesting is refused when it is compiled (4,096 and 64 are accepted; the text that
-  the renderer writes from a predicate is bound by eight times `MaxSourceLength` instead), the
-  nesting limit cannot overflow the stack even at its ceiling of 256, a program passes with exactly its number of
-  instructions as the budget and fails with one fewer, a string over the limit is refused at the operation that makes
-  it, a catastrophic regular expression finishes through the linear-time engine, one that needs backtracking fails with
-  a located error instead of running on, and the failures at the document level carry the pointer and the position of
-  the expression text with the offset inside it.
+  the renderer writes from a predicate is bound by eight times `MaxSourceLength` instead), the nesting limit cannot
+  overflow the stack even at its ceiling of 256, a program passes with exactly its number of instructions as the budget
+  and fails with one fewer, a string over the limit is refused at the operation that makes it, a catastrophic regular
+  expression finishes through the linear-time engine, and a regular-expression match that exceeds its match timeout
+  (raised by a test seam from inside the match step, not by waiting for the clock) fails closed with a located error in
+  `test`, `replace`, and `split`, and the failures at the document level carry the pointer and the position of the
+  expression text with the offset inside it.
 - **Unsupported Constructs Are Reported, Not Executed**:
   `ExpressionParserTests.ExpressionParser_Parse_UnsupportedConstructs_AreCollectedInOrder`,
   `FeatureCatalogTests.FeatureCatalog_Visit_UnsupportedExpressionConstructsAreReportedAtTheExpression`,

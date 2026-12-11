@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DemaConsulting.CanvasNet.VegaLite.Data;
 using DemaConsulting.CanvasNet.VegaLite.Expressions;
 using static DemaConsulting.CanvasNet.VegaLite.Tests.Expressions.ExpressionTestSupport;
@@ -681,8 +682,9 @@ public class ExpressionFunctionsTests
     }
 
     /// <summary>
-    ///     Validates that a catastrophic pattern is harmless: the linear-time engine finishes quickly with the correct
-    ///     answer on input that would take exponential time with backtracking.
+    ///     Validates that a catastrophic pattern is harmless: the linear-time engine finishes with the correct answer on
+    ///     a short input that would take exponential time (about 2^40 steps) with backtracking. The input is bounded, so
+    ///     the result does not depend on elapsed time.
     /// </summary>
     /// <param name="pattern">The regular expression literal.</param>
     [Theory]
@@ -693,8 +695,8 @@ public class ExpressionFunctionsTests
     [InlineData("/^(.*a){20}$/")]
     public void ExpressionFunctions_Regex_CatastrophicPatternsAreSafe(string pattern)
     {
-        // Arrange: 50,000 letters followed by a character that makes every pattern fail
-        var parameters = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString(new string('a', 50_000) + "!") };
+        // Arrange: forty letters followed by a character that makes every pattern fail
+        var parameters = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString(new string('a', 40) + "!") };
 
         // Act
         var value = Eval($"test({pattern}, s)", parameters: parameters);
@@ -705,22 +707,88 @@ public class ExpressionFunctionsTests
     }
 
     /// <summary>
-    ///     Validates that a pattern that the linear-time engine cannot run falls back to a bounded backtracking engine and
-    ///     fails closed with a located error when it exceeds the time limit.
+    ///     Validates that a fallback pattern (one that needs the backtracking engine) still answers correctly on a short
+    ///     input.
     /// </summary>
     [Fact]
-    public void ExpressionFunctions_Regex_BacktrackingFallbackFailsClosed()
+    public void ExpressionFunctions_Regex_BacktrackingFallbackMatchesCorrectly()
     {
-        // Arrange: a look-ahead forces the backtracking engine and the nested quantifier is exponential on 40 letters and a bang
-        var parameters = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString(new string('a', 40) + "!") };
+        // Arrange: a look-ahead forces the backtracking engine; a short input keeps the match small
+        var matching = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString("aaaa") };
+        var failing = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString("aaaa!") };
 
         // Act
-        var exception = Assert.Throws<VegaLiteRenderException>(() => Eval("test(/^(?=a)(a+)+$/, s)", parameters: parameters));
+        var matched = Eval("test(/^(?=a)(a+)+$/, s)", parameters: matching);
+        var unmatched = Eval("test(/^(?=a)(a+)+$/, s)", parameters: failing);
 
         // Assert
+        Assert.True(matched.Boolean);
+        Assert.False(unmatched.Boolean);
+    }
+
+    /// <summary>
+    ///     Validates that a match that exceeds its match timeout fails closed with the located time-limit error in every
+    ///     function that matches (<c>test</c>, <c>replace</c>, and <c>split</c>), for a pattern on the linear-time engine
+    ///     and for one on the backtracking fallback. The timeout is raised from inside the match step by a test seam, so
+    ///     no clock is involved.
+    /// </summary>
+    /// <param name="pattern">The pattern: <c>a+</c> runs on the linear-time engine, the look-ahead one on the fallback.</param>
+    /// <param name="call">The call that matches, with <c>r</c> the regular expression and <c>s</c> the text.</param>
+    [Theory]
+    [InlineData("a+", "test(r, s)")]
+    [InlineData("a+", "replace(s, r, 'x')")]
+    [InlineData("a+", "split(s, r)")]
+    [InlineData("^(?=a)a+$", "test(r, s)")]
+    [InlineData("^(?=a)a+$", "replace(s, r, 'x')")]
+    [InlineData("^(?=a)a+$", "split(s, r)")]
+    public void ExpressionFunctions_Regex_MatchTimeoutFailsClosedWithALocatedError(string pattern, string call)
+    {
+        // Arrange: a regular expression whose match step raises the timeout exception
+        var regex = ExpressionRegex.Create(pattern, string.Empty).WithMatchHook(
+            input => throw new RegexMatchTimeoutException(input, pattern, TimeSpan.FromMilliseconds(1)));
+        var parameters = new Dictionary<string, DataValue> { ["r"] = DataValue.FromRegExp(regex), ["s"] = DataValue.FromString("aaa") };
+
+        // Act
+        var exception = Assert.Throws<VegaLiteRenderException>(() => Eval(call, parameters: parameters));
+
+        // Assert: the located time-limit error that names the regular expression
         Assert.Equal(Location, exception.Location);
         Assert.Contains("exceeded its match time limit", exception.Message, StringComparison.Ordinal);
+        Assert.Contains($"/{pattern}/", exception.Message, StringComparison.Ordinal);
         Assert.Contains("at expression offset", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that every match step goes through the match seam, not only the first: a timeout raised on the second
+    ///     match step of a global <c>replace</c> and of a <c>split</c> (reached through <c>NextMatch</c>) is the located
+    ///     time-limit error.
+    /// </summary>
+    /// <param name="call">The call that matches, with <c>r</c> the regular expression and <c>s</c> the text.</param>
+    [Theory]
+    [InlineData("replace(s, r, 'x')")]
+    [InlineData("split(s, r)")]
+    public void ExpressionFunctions_Regex_MatchTimeoutOnALaterMatchStepFailsClosed(string call)
+    {
+        // Arrange: a global regular expression over three matches whose second match step raises the timeout exception
+        var steps = 0;
+        var regex = ExpressionRegex.Create("a", "g").WithMatchHook(input =>
+        {
+            steps++;
+            if (steps == 2)
+            {
+                throw new RegexMatchTimeoutException(input, "a", TimeSpan.FromMilliseconds(1));
+            }
+        });
+        var parameters = new Dictionary<string, DataValue> { ["r"] = DataValue.FromRegExp(regex), ["s"] = DataValue.FromString("aaa") };
+
+        // Act
+        var exception = Assert.Throws<VegaLiteRenderException>(() => Eval(call, parameters: parameters));
+
+        // Assert: the located time-limit error, raised on the second step
+        Assert.Equal(2, steps);
+        Assert.Equal(Location, exception.Location);
+        Assert.Contains("exceeded its match time limit", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("/a/g", exception.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -76,13 +76,13 @@ compared exactly.
 
 The regular-expression scenarios prove three properties. The translation is correct for the supported subset (the
 classes `\d \D \w \W` (also inside a character class) are ASCII only, `\s \S` are the JavaScript white space, `$`
-without the `m` flag matches only at the end of the text, `[^]` matches any
-character and `[]` nothing, the flags `g i m s` are honored, and look-ahead and back-references work through the
-backtracking fallback). The engine is safe: the linear-time `NonBacktracking` engine runs every pattern it can, so
-catastrophic patterns finish on 50,000 characters, and a pattern it rejects (look-around or a back-reference) runs on
-the backtracking engine with a 100 ms limit that fails closed with a located error; a pattern is at most 1,024
-characters. And the failures are located: an invalid pattern or flag is a `VegaLiteRenderException` at the expression
-with the offset of the failing call.
+without the `m` flag matches only at the end of the text, `[^]` matches any character and `[]` nothing, the flags
+`g i m s` are honored, and look-ahead and back-references work through the backtracking fallback). The engine is safe:
+the linear-time `NonBacktracking` engine runs every pattern it can, so catastrophic patterns finish on a short input
+that would be exponential when backtracking, and a pattern it rejects (look-around or a back-reference) runs on the
+backtracking engine with a 100 ms limit that fails closed with a located error; a pattern is at most 1,024 characters.
+And the failures are located: an invalid pattern or flag is a `VegaLiteRenderException` at the expression with the
+offset of the failing call.
 
 Unit tests reside in `ExpressionFunctionsTests.cs`, `ExpressionFunctionsTimeTests.cs`, and
 `ExpressionFunctionsNumberTests.cs` within the
@@ -304,19 +304,27 @@ UTF-16 code units.
 ##### Regular Expression Safety
 
 **Tests**: `ExpressionFunctionsTests.ExpressionFunctions_Regex_CatastrophicPatternsAreSafe`,
-`ExpressionFunctionsTests.ExpressionFunctions_Regex_BacktrackingFallbackFailsClosed`,
+`ExpressionFunctionsTests.ExpressionFunctions_Regex_BacktrackingFallbackMatchesCorrectly`,
+`ExpressionFunctionsTests.ExpressionFunctions_Regex_MatchTimeoutFailsClosedWithALocatedError`,
+`ExpressionFunctionsTests.ExpressionFunctions_Regex_MatchTimeoutOnALaterMatchStepFailsClosed`,
 `ExpressionFunctionsTests.ExpressionFunctions_Regex_InvalidPatternIsLocatedRenderError`,
 `ExpressionFunctionsTests.ExpressionFunctions_Regex_PatternLengthIsBounded`
 
-Asserts that five classic catastrophic patterns (`(a+)+$`, `^(a+)+$`, `^(a|aa)+$`, `^(a|a)*$`, and `^(.*a){20}$`) tested
-against 50,000 letters followed by a character that makes every one fail finish with the answer false; that
-`/^(?=a)(a+)+$/` against forty letters and a bang, which forces the backtracking engine and is exponential there, fails
-with a located `VegaLiteRenderException` that says the match "exceeded its match time limit" and names the offset; that
-an unbalanced group and an unterminated class in a text pattern (through `regexp` and `test`), an unknown flag, a
-repeated flag, the flags `u`, `v`, `y`, and `d` that the UTF-16 engine cannot honor (also in combination with a
-supported one), and a regular expression built from `'*'` inside `replace` are located render errors with the offset of
-the failing call (0 or 13); and that a pattern of 1,024 characters is accepted while one of 1,025 fails with "1025
-characters, more than the limit of 1024".
+Asserts that five classic catastrophic patterns (`(a+)+$`, `^(a+)+$`, `^(a|aa)+$`, `^(a|a)*$`, and `^(.*a){20}$`),
+tested against forty letters followed by a character that makes every one fail (about 2^40 steps for a backtracking
+engine), finish with the answer false; that `/^(?=a)(a+)+$/`, which needs the backtracking fallback, answers correctly
+on short input; and that a match that exceeds its match timeout fails closed: a test seam
+(`ExpressionRegex.WithMatchHook`) raises `RegexMatchTimeoutException` from inside the match step, and `test`, `replace`,
+and `split` each give the located `VegaLiteRenderException` that says the match "exceeded its match time limit", names
+the regular expression and the expression offset, for a pattern on the linear-time engine (`a+`) and for one on the
+fallback (`^(?=a)a+$`), and that the same error is given when the timeout is raised on the second match step of a global
+`replace` and of a `split`, so every match step (`IsMatch`, `Match`, and `NextMatch`) goes through the seam. The engine
+that a pattern is built on and the real timeout values are not asserted, and no test waits for a timeout or measures
+elapsed time, so the results do not depend on machine load. It also asserts that an unbalanced group and an unterminated
+class in a text pattern (through `regexp` and `test`), an unknown flag, a repeated flag, the flags `u`, `v`, `y`, and
+`d` that the UTF-16 engine cannot honor (also in combination with a supported one), and a regular expression built from
+`'*'` inside `replace` are located render errors with the offset of the failing call (0 or 13); and that a pattern of
+1,024 characters is accepted while one of 1,025 fails with "1025 characters, more than the limit of 1024".
 
 ##### String Results Are Bounded
 

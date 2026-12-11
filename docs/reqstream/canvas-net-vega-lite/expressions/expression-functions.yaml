@@ -114,7 +114,9 @@ sections:
                 tests:
                   - ExpressionFunctions_Regex_TestAndFlags
                   - ExpressionFunctions_Regex_CatastrophicPatternsAreSafe
-                  - ExpressionFunctions_Regex_BacktrackingFallbackFailsClosed
+                  - ExpressionFunctions_Regex_BacktrackingFallbackMatchesCorrectly
+                  - ExpressionFunctions_Regex_MatchTimeoutFailsClosedWithALocatedError
+                  - ExpressionFunctions_Regex_MatchTimeoutOnALaterMatchStepFailsClosed
                   - ExpressionFunctions_Regex_InvalidPatternIsLocatedRenderError
                   - ExpressionFunctions_Regex_PatternLengthIsBounded
                   - ExpressionFunctionContext_StepsAndCharges_AreExactAndCancelable
