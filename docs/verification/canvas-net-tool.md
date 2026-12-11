@@ -70,9 +70,10 @@ argument combination fails its own test.
   unexpected exception is reported and re-thrown.
 - A command's standard output contains only the command's own output.
 - Results files are created at the requested paths when `--results` is used with `--validate`.
-- Silent mode produces no console output.
+- Silent mode produces no human-readable console output.
 - With `--json`, a command's standard output is exactly one JSON document, and an expected failure is also
-  written as a failure document (unless `--silent` is given); the formats command lists the formats as text or JSON.
+  written as a failure document; both are still written with `--silent`, which silences only human-readable output;
+  the formats command lists the formats as text or JSON.
 - The tool describes itself: `help <topic>` gives a topic (a format, the JSON documents, the errors, or the limits) as
   text or JSON, `help <topic> --example <name>` prints only the source or command line of an example, and an unknown
   help subject is a usage error that lists the valid subjects.
