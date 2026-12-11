@@ -29,20 +29,30 @@ channel.
 - Color spaces Device, Cal, Lab, ICCBased (chosen by component count; the
   profile is not applied), Indexed, Separation, DeviceN, and Pattern.
 - Axial, radial, and mesh shadings (types 2 to 7) and tiling patterns.
-- Text with simple TrueType fonts. An embedded font is used; a font that is not
+- Text with embedded or substituted fonts: simple TrueType and Type 1 (including
+  Type 1C), composite Type0 (Identity-H) with CIDFontType2 or CIDFontType0
+  descendants, and Type 3. An embedded font is used; a simple font that is not
   embedded is substituted silently by an installed font, else by the bundled
   Liberation fonts (Symbol and ZapfDingbats use bundled Noto fonts).
+- Transparency groups: a Form XObject with a transparency `/Group` is composited
+  as one object with the opacity and blend mode in effect where it is drawn
+  (isolated and non-knockout); the `/BBox` of every Form XObject clips its
+  content.
+- Soft masks: an ExtGState `/SMask` (luminosity or alpha, with `/BC` and `/TR`)
+  scales the opacity of everything painted while it is in effect.
 
 ## Unsupported
 
 - These make the page fail with unsupported-feature, with or without strict
   mode, and no partial picture is written: MMType1 fonts, function-based
-  shadings (type 1), transparency groups, Type 3 glyphs under a text clip mode,
-  and symbolic fonts that are not embedded and have no substitute.
+  shadings (type 1), Type 3 glyphs under a text clip mode, and symbolic fonts
+  that are not embedded and have no substitute.
 - `pdf-image-lab-decode`: An image in a Lab color space with a Decode array.
 - `pdf-image-tint-budget`: A DeviceN image with more distinct pixels than the
   tint-evaluation budget allows.
 - ICC profile data is ignored silently.
+- Knockout (`/K`) and non-isolated (`/I false`) transparency groups and masks
+  are drawn as non-knockout and isolated, and a page-level `/Group` is ignored.
 - There is no option to supply a password, a font folder, or a page range other
   than one page or all pages.
 

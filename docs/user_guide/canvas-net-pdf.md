@@ -14,25 +14,26 @@ real path geometry, device color (`rg`/ `g`/`k`/`cs`/`sc` and related operators,
 shading and tiling pattern fills/strokes - axial/radial/mesh (`/ShadingType 2`-`7`) shading patterns driven by
 `/FunctionType 0` (including multi-input), `2`, `3` and `4` (PostScript calculator) functions, and colored/uncolored
 (`/PaintType 1`/`2`) tiling patterns rendering a repeating tile), placed image XObjects (`Do`), and text shown with a
-simple TrueType font (`Tf`/`Td`/`Tj` and the other `BT`/`ET` text operators) onto the returned `Surface`. A font with an
-embedded `/FontDescriptor/FontFile2` stream is always used directly; a font with no embedded font data is instead
-automatically substituted, fully silently (no new API, no "fallback occurred" indicator): first with the
-closest-matching font actually installed on the host operating system (matched by family name and
-bold/italic/serif/fixed-pitch style), and, when nothing on the host machine matches, with a bundled Liberation
-Sans/Serif/Mono font that ships with the `DemaConsulting.CanvasNet` package and is therefore always available. A
-recognized Standard-14 name (`Helvetica`, `Times-Roman`, `Courier`, and their bold/italic variants, and so on) is
-classified by a fixed, built-in table; any other non-embedded font's style is derived from its `/FontDescriptor`
-flags/weight/angle. `Symbol` and `ZapfDingbats` (matched by exact `/BaseFont` name) instead resolve via a dedicated,
-bundled Noto substitute font: `Symbol` tries `NotoSans-Regular.ttf` (Greek letters and general symbols), then
-`NotoSansMath-Regular.ttf` (mathematical operators), then `NotoSansSymbols2-Regular.ttf` (Private-Use-Area-adjacent/rare
-symbols), then `NotoSansSymbols-Regular.ttf` (angle brackets), in that priority order; `ZapfDingbats` tries
-`NotoSansSymbols2-Regular.ttf` and then `NotoSansSymbols-Regular.ttf` (arrows, circled digits, and crosses) - using the
-Symbol/ZapfDingbats built-in encoding (PDF 32000-1 Appendix D) rather than treating them like any other Latin-text font.
-Together these fonts cover every mapped codepoint of both encodings (163 for Symbol, 202 for ZapfDingbats). Zapf
-Dingbats glyph names (`a1`-`a206`, Adobe's published glyph
-list) are also resolved in an `/Encoding/Differences` array, for any font. Any other font whose `/FontDescriptor` marks
-it as a symbolic, non-Latin-text glyph set is never substituted this way, since a symbol/dingbat glyph set with no
-bundled substitute has no meaningful generic-family equivalent - it still fails closed with
+(`Tf`/`Td`/`Tj` and the other `BT`/`ET` text operators) in simple `/TrueType` and `/Type1` (embedded classic or Type
+1C), composite `/Type0` (`/Identity-H` with a `/CIDFontType2` or `/CIDFontType0` descendant) and procedure-painted
+`/Type3` fonts onto the returned `Surface`. A font with an embedded font program (`/FontDescriptor` `/FontFile`,
+`/FontFile2` or `/FontFile3`) is always used directly; a font with no embedded font data is instead automatically
+substituted, fully silently (no new API, no "fallback occurred" indicator): first with the closest-matching font
+actually installed on the host operating system (matched by family name and bold/italic/serif/fixed-pitch style), and,
+when nothing on the host machine matches, with a bundled Liberation Sans/Serif/Mono font that ships with the
+`DemaConsulting.CanvasNet` package and is therefore always available. A recognized Standard-14 name (`Helvetica`,
+`Times-Roman`, `Courier`, and their bold/italic variants, and so on) is classified by a fixed, built-in table; any other
+non-embedded font's style is derived from its `/FontDescriptor` flags/weight/angle. `Symbol` and `ZapfDingbats` (matched
+by exact `/BaseFont` name) instead resolve via a dedicated, bundled Noto substitute font: `Symbol` tries
+`NotoSans-Regular.ttf` (Greek letters and general symbols), then `NotoSansMath-Regular.ttf` (mathematical operators),
+then `NotoSansSymbols2-Regular.ttf` (Private-Use-Area-adjacent/rare symbols), then `NotoSansSymbols-Regular.ttf` (angle
+brackets), in that priority order; `ZapfDingbats` tries `NotoSansSymbols2-Regular.ttf` and then
+`NotoSansSymbols-Regular.ttf` (arrows, circled digits, and crosses) - using the Symbol/ZapfDingbats built-in encoding
+(PDF 32000-1 Appendix D) rather than treating them like any other Latin-text font. Together these fonts cover every
+mapped codepoint of both encodings (163 for Symbol, 202 for ZapfDingbats). Zapf Dingbats glyph names (`a1`-`a206`,
+Adobe's published glyph list) are also resolved in an `/Encoding/Differences` array, for any font. Any other font whose
+`/FontDescriptor` marks it as a symbolic, non-Latin-text glyph set is never substituted this way, since a symbol/dingbat
+glyph set with no bundled substitute has no meaningful generic-family equivalent - it still fails closed with
 `UnsupportedImageFeatureException`, exactly as a non-embedded font of any kind did before this fallback behavior
 existed. A character that neither the matched font nor the bundled Liberation Sans covers (for example `∝`, U+221D, via
 `/Differences /uni221D`) is then taken from the bundled Noto Sans, Noto Sans Math, or Noto Sans Symbols 2 of the core
@@ -53,33 +54,48 @@ ink; any other clip is applied as an antialiased coverage mask. Placed images ar
 they cover (area averaging when shrinking, bicubic when enlarging), so thin features such as one-pixel rules are
 attenuated rather than dropped. An image's `/Mask` color-key array (ranges compared against the raw samples in the
 image's own `/BitsPerComponent` units, or the palette index for an `/Indexed` image) makes the matching pixels
-transparent (an `/SMask` takes precedence; a malformed array is ignored; a `/Mask` stencil-mask stream and `/Matte`
-are not consulted; the color key is applied to images decoded from raw samples - uncompressed or through the
-`FlateDecode`, `LZWDecode`, ASCII and `RunLengthDecode` filters - and is ignored, so the image renders unmasked, for
-`DCTDecode`, `JPXDecode` and `CCITTFaxDecode` images), and a PNG predictor (`/Predictor 10`-`15`) honors the
-filter-type tag byte at the start of every row.
-Device, `/CalGray`, `/CalRGB`, `/Lab`, `/ICCBased`, `/Indexed`, `/Separation`, `/DeviceN` and `/Pattern` color spaces
-are supported; `/CalGray`, `/CalRGB` and `/Lab` color spaces are converted to sRGB through a CIE XYZ pipeline.
-`/ICCBased` spaces are resolved by their `/N` component count (or a matching `/Alternate`); the ICC profile data itself
-is not applied. An image in a `/Lab` color space with an explicit `/Decode` array fails closed (feature
-`pdf-image-lab-decode`). `/Separation` and `/DeviceN` colors (operators, images, `/Indexed` palettes and shadings) are
-evaluated through their tint-transform function (types 0 including multi-input, 2, 3 and 4 PostScript calculator, under
-hard resource limits) and converted via the alternate space; `/None` colorants paint nothing, and an alternate that is
-itself Pattern/Indexed/Separation/DeviceN fails closed. A multi-component `/DeviceN` image has a bounded per-image
-tint-evaluation budget; an image whose distinct pixels would exceed it fails closed (feature `pdf-image-tint-budget`).
-ICC profile data is never applied - only `/N`/`/Alternate` are used - and this is silent (no exception is thrown). The
-`gs` operator applies a named `/ExtGState` entry: the constant opacities `/ca` (fills, text, images, shadings and
-patterns) and `/CA` (strokes), clamped to 0-1 and saved and restored by `q`/`Q`; the blend mode `/BM` (a name, or an
-array of which the first recognized name is used) with all of `Normal`/`Compatible`, `Multiply`, `Screen`, `Overlay`,
-`Darken`, `Lighten`, `ColorDodge`, `ColorBurn`, `HardLight`, `SoftLight`, `Difference`, `Exclusion`, `Hue`,
-`Saturation`, `Color` and `Luminosity` (an unknown name means `Normal`); and the line parameters `/LW`, `/LC`, `/LJ`,
-`/ML` and `/D`. A malformed entry, or a name with no `/ExtGState` entry, is ignored without an error. **Transparency
-limitations**: `/SMask` soft masks in an ExtGState and transparency groups (a Form XObject's `/Group`, with its
-isolated/knockout attributes) are not implemented and are ignored, so each object is blended directly onto the page; the
-other ExtGState entries (`/AIS`, overprint, transfer functions, `/Font`) are ignored too. **Documented scope
-boundaries**: `/MMType1` fonts, function-based shadings (`/ShadingType 1`), transparency groups, and Type 3 glyphs shown
-under a clip text-rendering mode (`Tr 4`-`7`; clip modes with outline-based fonts are supported) all fail closed with
-`UnsupportedImageFeatureException` rather than being silently skipped or mis-rendered.
+transparent (an `/SMask` takes precedence; a malformed array is ignored; a `/Mask` stencil-mask stream and `/Matte` are
+not consulted; the color key is applied to images decoded from raw samples - uncompressed or through the `FlateDecode`,
+`LZWDecode`, ASCII and `RunLengthDecode` filters - and is ignored, so the image renders unmasked, for `DCTDecode`,
+`JPXDecode` and `CCITTFaxDecode` images), and a PNG predictor (`/Predictor 10`-`15`) honors the filter-type tag byte at
+the start of every row. Device, `/CalGray`, `/CalRGB`, `/Lab`, `/ICCBased`, `/Indexed`, `/Separation`, `/DeviceN` and
+`/Pattern` color spaces are supported; `/CalGray`, `/CalRGB` and `/Lab` color spaces are converted to sRGB through a CIE
+XYZ pipeline. `/ICCBased` spaces are resolved by their `/N` component count (or a matching `/Alternate`); the ICC
+profile data itself is not applied. An image in a `/Lab` color space with an explicit `/Decode` array fails closed
+(feature `pdf-image-lab-decode`). `/Separation` and `/DeviceN` colors (operators, images, `/Indexed` palettes and
+shadings) are evaluated through their tint-transform function (types 0 including multi-input, 2, 3 and 4 PostScript
+calculator, under hard resource limits) and converted via the alternate space; `/None` colorants paint nothing, and an
+alternate that is itself Pattern/Indexed/Separation/DeviceN fails closed. A multi-component `/DeviceN` image has a
+bounded per-image tint-evaluation budget; an image whose distinct pixels would exceed it fails closed (feature
+`pdf-image-tint-budget`). ICC profile data is never applied - only `/N`/`/Alternate` are used - and this is silent (no
+exception is thrown). The `gs` operator applies a named `/ExtGState` entry: the constant opacities `/ca` (fills, text,
+images, shadings and patterns) and `/CA` (strokes), clamped to 0-1 and saved and restored by `q`/`Q`; the blend mode
+`/BM` (a name, or an array of which the first recognized name is used) with all of `Normal`/`Compatible`, `Multiply`,
+`Screen`, `Overlay`, `Darken`, `Lighten`, `ColorDodge`, `ColorBurn`, `HardLight`, `SoftLight`, `Difference`,
+`Exclusion`, `Hue`, `Saturation`, `Color` and `Luminosity` (an unknown name means `Normal`); and the line parameters
+`/LW`, `/LC`, `/LJ`, `/ML` and `/D`. A malformed entry, or a name with no `/ExtGState` entry, is ignored without an
+error. **Transparency groups**: a Form XObject whose `/Group` dictionary has `/S /Transparency` is rendered into a
+separate transparent layer, clipped to its `/BBox`, and composited onto the page (or the enclosing group) as one object
+with the `/ca` opacity and `/BM` blend mode in effect where the form is drawn; inside the group the opacity and blend
+mode start at 1 and `Normal`, and groups may nest. Overlapping content in a group therefore does not show through
+itself. Every group is treated as isolated and non-knockout and blending happens in device RGB, so the `/I`
+(non-isolated), `/K` (knockout) and `/CS` entries are accepted but not honored, and a page-level `/Group` is ignored. A
+Form XObject without a transparency `/Group` is painted directly onto the page, and every Form XObject, group or not, is
+clipped to its `/BBox` (a missing or malformed `/BBox` adds no clip). **Soft masks**: an ExtGState `/SMask` dictionary
+with `/S /Luminosity` or `/S /Alpha` and a `/G` transparency-group form multiplies the alpha of everything painted while
+it is in effect - fills, strokes, text, images, shadings, patterns and groups - by the mask value, on top of the
+`/ca`/`/CA` opacity and the blend mode. The mask group is rendered under the matrix current when the `gs` ran (not at
+paint time), the mask is saved and restored by `q`/`Q`, and `/SMask /None` clears it. A luminosity mask is the
+`0.30 R + 0.59 G + 0.11 B` luminosity of the group composited over its `/BC` backdrop color (in the group's color space,
+black by default), which also fills the area outside the group's `/BBox`; an alpha mask is the group's alpha and is zero
+outside it. An optional `/TR` transfer function (type 0, 2, 3 or 4) is applied; `/Identity` or a function that cannot be
+evaluated means no transfer. A malformed mask dictionary (unknown `/S`, missing or non-Form `/G`) is ignored and treated
+as no mask. **Transparency limitations**: a knockout (`/K`) mask or group renders as non-knockout, and a non-isolated
+one (`/I false`) as isolated, and masks are evaluated in device RGB; the other ExtGState entries (`/AIS`, overprint,
+transfer functions, `/Font`) are ignored. **Documented scope boundaries**: `/MMType1` fonts, function-based shadings
+(`/ShadingType 1`), and Type 3 glyphs shown under a clip text-rendering mode (`Tr 4`-`7`; clip modes with outline-based
+fonts are supported) all fail closed with `UnsupportedImageFeatureException` rather than being silently skipped or
+mis-rendered.
 
 ```csharp
 using var doc = PdfDocument.Open("file.pdf");
@@ -181,8 +197,9 @@ public Surface Render(int pageIndex, int width, int height, PdfRenderOptions? op
 Returns a new `Surface` of the caller-specified `width` x `height` for the given page, cleared to
 `options.BackgroundColor` (opaque white by default, when `options` is `null`) and then painted
 with the page's interpreted content-stream geometry (path construction/painting with real device
-color, placed image XObjects, and text shown with a resolved TrueType font - embedded when
-present, otherwise automatically substituted, see *PdfDocument* above). A page with no
+color, placed image XObjects, and text shown with a resolved font - `/TrueType`, `/Type1`, `/Type0` (`/Identity-H`)
+or `/Type3`; an embedded font program is used directly and a non-embedded simple font is automatically substituted,
+see *PdfDocument* above). A page with no
 `/Contents` simply returns the cleared, unpainted background surface. The `width`/`height` used
 is exactly as given - it is not clamped or derived from the page's own `/MediaBox` size. To
 reproduce the pre-`PdfRenderOptions` fully transparent background, pass

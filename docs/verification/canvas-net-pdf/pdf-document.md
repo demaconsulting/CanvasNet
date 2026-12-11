@@ -2856,6 +2856,206 @@ A Multiply yellow stroke over cyan reads green, like a fill.
 A Multiply fill inside `q`/`Q` over cyan reads green; a yellow fill painted after `Q` reads plain yellow `(255,255,0)`,
 proving the blend mode was restored to Normal.
 
+#### CanvasNetPdf-PdfDocument-TransparencyGroupOpacity: A Group Composites as One Object at /ca
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_WithFillAlpha_CompositesAsOneObject`,
+`PdfDocument_Render_TransparencyGroup_DirectPaintingOverlapIsDarker`
+
+Two overlapping opaque red squares inside a transparency-group Form drawn with `/ca 0.5` read `(255,128,128)`
+everywhere, including the overlap. The same squares painted directly at `/ca 0.5` read `(255,128,128)` where they do not
+overlap and `(255,64,64)` where they do, which is the difference a group makes.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupBlendMode: A Group Blends as One Object
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_WithBlendMode_BlendsAsOneObject`
+
+A group of a yellow square overlapped by a magenta square, drawn in Multiply over a cyan page: the yellow-only part
+reads green `(0,255,0)` and the overlap reads blue `(0,0,255)` (magenta times cyan, since the magenta replaces the
+yellow inside the group); blending each square separately would leave the overlap black.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupStateReset: Group Content Starts With Opacity 1
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_ResetsFillAlphaInsideGroup`,
+`PdfDocument_Render_TransparencyGroup_OpacityInsideGroup_CombinesWithGroupOpacity`
+
+A group drawn at `/ca 0.5` whose content sets no opacity reads `(255,128,128)`, not the `(255,191,191)` that applying
+0.5 twice would give. With `/ca 0.5` set inside the group as well, a single square reads `(255,191,191)` and the overlap
+inside the group reads `(255,159,159)` (alpha 0.75 times 0.5).
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupNested: Nested Groups Compose Innermost First
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_NestedGroups_CompositeInnermostFirst`
+
+An inner group of overlapping squares drawn at 0.5 inside an outer group drawn at 0.5 reads `(255,191,191)` uniformly,
+including the overlap.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupAttributes: /I, /K and /CS Are Accepted
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_GroupAttributes_AreAccepted`
+
+Groups with `/K true`, `/I false`, and `/I true /K true /CS /DeviceRGB` all render the uniform isolated, non-knockout
+result `(255,128,128)` for the overlap.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupBBoxClip: Group Content Is Clipped to /BBox and the Outer Clip
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_ClipsContentToBBox`,
+`PdfDocument_Render_TransparencyGroup_RespectsOuterClip`
+
+A page-covering red square in a group with a 40 by 40 `/BBox` paints only inside the box. A page-covering group drawn
+under a left-half clip paints only the left half.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupNothingToPaint: Invisible Groups Paint Nothing
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_OutsideSurface_PaintsNothing`,
+`PdfDocument_Render_TransparencyGroup_OutsideClip_PaintsNothing`,
+`PdfDocument_Render_TransparencyGroup_ZeroFillAlpha_PaintsNothing`,
+`PdfDocument_Render_SoftMask_FullyClippedGroup_DoesNotEvaluateMask`
+
+A group whose `/BBox` is off the page, a group drawn under a clip that excludes it, and a group drawn at `/ca 0` each
+leave all 10,000 pixels white. A group whose `/BBox` lies outside the clip, drawn under a soft mask whose mask group
+fails when rendered (it draws itself past the nesting limit), paints nothing and the render succeeds because the mask
+is never computed; the same group drawn unclipped needs the mask and the failure surfaces as `InvalidDataException`.
+
+#### CanvasNetPdf-PdfDocument-TransparencyLayerReuse: Pooled Layers Are Transparent Where They Are Used
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_SmallGroupThenLargerEmptyGroup_LeavesNoStalePixels`,
+`PdfDocument_Render_TransparencyGroup_BlendedStrokeThenLargerEmptyGroup_LeavesNoStalePixels`
+
+A small half-opacity group with red artwork followed by a page-sized group that paints nothing leaves only the first
+group's artwork (`(255,128,128)`) and every other pixel white. A small `/BM /Multiply` stroke followed by a page-sized
+empty group renders pixel-for-pixel like the stroke alone.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupNestingLimit: Group Nesting Fails Closed
+
+**Tests**: `PdfDocument_Render_TransparencyGroup_SelfReference_ExceedsNestingLimit`,
+`PdfDocument_Render_TransparencyGroup_AfterFailedRender_RendersCleanly`
+
+A group that draws itself throws `InvalidDataException`, and rendering the same document again fails the same way
+(no layer state leaks between renders).
+
+#### CanvasNetPdf-PdfDocument-FormWithoutTransparencyGroup: Plain Forms Are Painted Directly
+
+**Tests**: `PdfDocument_Render_FormWithoutGroup_PaintsDirectlyClippedToBBox`,
+`PdfDocument_Render_NonTransparencyGroupEntry_PaintsDirectly`
+
+A Form with no `/Group`, or with a `/Group` whose `/S` is not `Transparency`, drawn at `/ca 0.5` paints the overlapping
+squares directly (the overlap reads `(255,64,64)`), not as a group; the part of the second square outside the Form's
+`/BBox` stays white.
+
+#### CanvasNetPdf-PdfDocument-FormXObjectBBoxClip: Every Form Is Clipped to Its /BBox
+
+**Tests**: `PdfDocument_Images_DoOperator_FormXObject_ClipsContentToBBox`,
+`PdfDocument_Images_DoOperator_FormXObjectWithScaleMatrix_ClipsToTransformedBBox`,
+`PdfDocument_Images_DoOperator_FormXObjectWithSkewMatrix_ClipsToParallelogram`,
+`PdfDocument_Images_DoOperator_NestedFormXObjects_ClipToIntersectionOfBBoxes`,
+`PdfDocument_Images_DoOperator_FormXObjectWithoutUsableBBox_PaintsUnclipped`,
+`PdfDocument_Render_FormWithoutGroup_PaintsDirectlyClippedToBBox`,
+`PdfDocument_Render_TransparencyGroup_BBoxBeyondFloatRange_IsTreatedAsAbsent`
+
+A non-group Form whose content fills far beyond its `/BBox` paints only inside the box. A Form with a `/Matrix` scale
+clips to the scaled box, and a skewed Form clips to the transformed parallelogram (a pixel inside the parallelogram's
+axis-aligned bounds but outside the parallelogram stays blank). Two nested Forms with overlapping `/BBox` entries paint
+only the intersection. A Form with no `/BBox`, or one that is not an array of four numbers, paints unclipped (the whole
+page is painted), because a missing or malformed `/BBox` is treated as absent. A group (and a plain Form) whose `/BBox`
+holds the finite number 1e39, which overflows single precision, is treated the same way: the artwork paints unclipped
+(`(255,128,128)` for the half-opacity group, blue for the plain Form) instead of failing or clipping to garbage.
+
+#### CanvasNetPdf-PdfDocument-PageGroupIgnored: A Page /Group Has No Effect
+
+**Tests**: `PdfDocument_Render_PageGroup_IsIgnored`
+
+A page with `/Group << /S /Transparency /CS /DeviceRGB /I true >>` and a half-opacity red fill reads `(255,128,128)`
+inside the square and white outside, as without the `/Group`.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskLuminosity: A Luminosity Mask Scales Alpha by the Group's Luminosity
+
+**Tests**: `PdfDocument_Render_LuminosityMask_ShowsFillWhereMaskIsWhite`,
+`PdfDocument_Render_LuminosityMask_MidGray_ShowsHalfPaint`, `PdfDocument_Render_LuminosityMask_UsesLumFormula`
+
+A red page fill under a mask group that is white on the left half and black on the right half reads `(255,0,0)` on the
+left and white on the right. A 50% gray group leaves `(255,127,127)`, and a pure green group (luminosity 0.59) leaves
+`(255,105,105)`.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskAlpha: An Alpha Mask Scales Alpha by the Group's Alpha
+
+**Tests**: `PdfDocument_Render_AlphaMask_UsesGroupAlpha`
+
+A mask group painting its left half in dark gray at `/ca 0.5` leaves `(255,127,127)` on the left (half coverage,
+whatever the gray) and white on the right.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskBackdrop: The Backdrop Decides the Mask Outside the Group
+
+**Tests**: `PdfDocument_Render_LuminosityMask_BackdropColorAppliesOutsideBBox`,
+`PdfDocument_Render_LuminosityMask_BackdropInGroupColorSpace`,
+`PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromGroupResources`,
+`PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromPageResourcesIsIgnored`,
+`PdfDocument_Render_LuminosityMask_BackdropWithFailingTintTransform_FallsBackToBlack`,
+`PdfDocument_Render_AlphaMask_IsZeroOutsideBBox`, `PdfDocument_Render_MaskGroupOffPage_IsUniform`
+
+A white mask group bounded to the left half: right of it a luminosity mask shows nothing with no `/BC` (black), the full
+fill with `/BC [1]`, and half with `/BC [0.5]`; an RGB group with `/BC [1 0 0]` shows `(255,178,178)` (luminosity 0.30).
+A group color space named in the group's own `/Resources` (and absent from the page's) resolves there, while a name only
+the page declares is not found and leaves the black backdrop. A `/BC` in a Separation space whose tint transform fails
+when evaluated (a PostScript program dividing by zero) also leaves the black backdrop, and the page still renders.
+An alpha mask is zero outside the group whatever `/BC` says. A group lying wholly off the page yields a uniform mask:
+zero for alpha, the backdrop luminosity otherwise.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskNone: /SMask /None Clears the Mask
+
+**Tests**: `PdfDocument_Render_SoftMaskNone_ClearsMask`
+
+After `/GS gs /None gs`, a red page fill reads `(255,0,0)` on both halves.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskGraphicsState: The Mask Follows q/Q and Captures the CTM at gs
+
+**Tests**: `PdfDocument_Render_SoftMask_IsSavedAndRestoredByQ`, `PdfDocument_Render_SoftMask_CapturesCtmAtGs`,
+`PdfDocument_Render_SoftMask_ComputedMidPaint_KeepsInterpreterState`
+
+A mask set inside `q`/`Q` does not affect a fill after the `Q`, and a clear inside `q`/`Q` is undone by the `Q`. A mask
+set under a 50-unit shift whose shift is undone before painting shows the fill on the right half, where the group was
+rendered at `gs` time (not on the left, where the paint-time matrix would put it). A stroke-and-fill (`B`) that is the
+first paint to need the mask still paints the page's own square, so the interpreter's path state survives the mask
+computation.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskPaintOperations: The Mask Applies to Every Painting Operation
+
+**Tests**: `PdfDocument_Render_SoftMask_AppliesToStrokes`, `PdfDocument_Render_SoftMask_AppliesToImages`,
+`PdfDocument_Render_SoftMask_AppliesToShadings`, `PdfDocument_Render_SoftMask_AppliesToPatternFills`,
+`PdfDocument_Render_SoftMask_AppliesToText`, `PdfDocument_Render_SoftMask_AppliesToTransparencyGroupOnce`,
+`PdfDocument_Render_SoftMask_LimitsTransparencyGroup`, `PdfDocument_Render_SoftMask_CombinesWithFillAlpha`,
+`PdfDocument_Render_SoftMask_AppliesToEveryLaterPaint`
+
+A stroke, an image, a `sh` shading and a shading-pattern fill each show only on the left half under the white-left mask;
+text is hidden by an all-black mask and shown by an all-white one. A transparency group under a mid-gray mask reads
+`(255,127,127)` (masked once, not twice), and a group of two squares is cut at the mask boundary. `/ca 0.5` together
+with the mask reads `(255,128,128)` on the left (opacity and mask each applied once), and two successive fills both obey
+the one mask.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskMalformed: A Malformed Mask Is Ignored
+
+**Tests**: `PdfDocument_Render_MalformedSoftMask_IsIgnored`,
+`PdfDocument_Render_MalformedSoftMaskAfterValid_FollowsLeniency`
+
+Mask dictionaries with an unknown `/S`, no `/S`, no `/G`, a `/G` that is a content stream without `/Subtype /Form`, a
+`/G` that does not resolve, a Form with a malformed `/Matrix`, or no entries at all leave the page painted unmasked
+without error. After a valid mask, a malformed dictionary clears it, while an `/SMask` that is neither a name nor a
+dictionary leaves it unchanged.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskTransfer: /TR Remaps the Mask Values
+
+**Tests**: `PdfDocument_Render_SoftMaskTransferIdentity_IsAccepted`,
+`PdfDocument_Render_SoftMaskTransferFunction_RemapsMask`, `PdfDocument_Render_SoftMaskTransferUnsupported_IsIgnored`
+
+`/TR /Identity` and an unsupported function type leave the mask unchanged; an inverting type 2 function swaps the shown
+and hidden halves.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskNestingLimit: Self-Referencing Masks Are Bounded
+
+**Tests**: `PdfDocument_Render_SelfReferencingSoftMask_IsBounded`
+
+A mask group whose own resources set the same mask completes without error, and the page's fill still shows on the left
+half only.
+
 #### CanvasNetPdf-PdfDocument-ExtGStateLineWidth: /LW Sets the Line Width
 
 **Tests**: `PdfDocument_Render_LineWidthEntry_SetsStrokeWidth`

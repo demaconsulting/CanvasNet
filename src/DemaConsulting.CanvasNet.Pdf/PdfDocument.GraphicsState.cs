@@ -111,6 +111,14 @@ public sealed partial class PdfDocument
         internal PdfBlendMode BlendMode { get; set; } = PdfBlendMode.Normal;
 
         /// <summary>
+        ///     Gets or sets the current soft mask (the ExtGState <c>/SMask</c> entry, set by
+        ///     <c>gs</c>), or <see langword="null"/> for none - the PDF default. Shared by reference
+        ///     across <see cref="Clone"/> (the mask is computed once per <c>gs</c>); never mutated
+        ///     in place by anything but its own lazy computation.
+        /// </summary>
+        internal SoftMask? SoftMask { get; set; }
+
+        /// <summary>
         ///     Gets or sets the current fill color space, used to determine how many numeric
         ///     operands <c>sc</c>/<c>scn</c> requires. The PDF specification's default is
         ///     <c>DeviceGray</c>.
@@ -228,6 +236,7 @@ public sealed partial class PdfDocument
             FillAlpha = FillAlpha,
             StrokeAlpha = StrokeAlpha,
             BlendMode = BlendMode,
+            SoftMask = SoftMask,
             FillColorSpace = FillColorSpace,
             StrokeColorSpace = StrokeColorSpace,
             FillPattern = FillPattern,

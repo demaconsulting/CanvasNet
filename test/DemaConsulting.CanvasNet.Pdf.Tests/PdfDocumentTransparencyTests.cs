@@ -34,7 +34,10 @@ public class PdfDocumentTransparencyTests
         return [.. buffer];
     }
 
-    private static byte[] BuildPdf(string content, string resources, params byte[][] extraBodies)
+    private static byte[] BuildPdf(string content, string resources, params byte[][] extraBodies) =>
+        BuildPdfWithPageEntries(content, resources, string.Empty, extraBodies);
+
+    private static byte[] BuildPdfWithPageEntries(string content, string resources, string pageEntries, params byte[][] extraBodies)
     {
         var contentBytes = Encoding.ASCII.GetBytes(content);
         var bodies = new List<byte[]>
@@ -42,7 +45,7 @@ public class PdfDocumentTransparencyTests
             "<< /Type /Catalog /Pages 2 0 R >>"u8.ToArray(),
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"u8.ToArray(),
             Encoding.ASCII.GetBytes(
-                $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R /Resources << {resources} >> >>"),
+                $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R {pageEntries} /Resources << {resources} >> >>"),
             Stream($"<< /Length {contentBytes.Length} >>", contentBytes),
         };
         bodies.AddRange(extraBodies);
@@ -720,5 +723,843 @@ public class PdfDocumentTransparencyTests
         // Assert: the default 1-wide solid line is drawn (x 15 would be a dash gap, and 8 rows from the centerline would be inside a 20-wide line)
         AssertPixel(surface, 15, 49, 0, 0, 0, 0);
         AssertPixel(surface, 50, 58, 255, 255, 255, 0);
+    }
+
+    // ---- transparency groups ----
+
+    /// <summary>Two overlapping opaque red squares: A is PDF (10,10)-(50,50), B is (30,30)-(70,70).</summary>
+    private const string TwoRedSquares = "1 0 0 rg 10 10 40 40 re f 30 30 40 40 re f";
+
+    /// <summary>Builds a Form XObject (object 5 of the test document); a <see langword="null"/> group omits <c>/Group</c>.</summary>
+    private static byte[] FormXObject(string content, string? groupEntries = "/S /Transparency /I true", string bbox = "0 0 100 100", string resources = "")
+    {
+        var bytes = Encoding.ASCII.GetBytes(content);
+        var group = groupEntries is null ? string.Empty : $"/Group << {groupEntries} >>";
+        return Stream(
+            $"<< /Type /XObject /Subtype /Form /BBox [{bbox}] {group} /Resources << {resources} >> /Length {bytes.Length} >>",
+            bytes);
+    }
+
+    /// <summary>Renders <paramref name="content"/> with the Form XObject <paramref name="form"/> (object 5, resource <c>/Fm</c>) and the given ExtGState entries.</summary>
+    private static Surface RenderForm(string content, byte[] form, string extGState = "/G5 << /ca 0.5 >> /M << /BM /Multiply >>") =>
+        RenderWithExtGState(content, extGState, "/XObject << /Fm 5 0 R >>", form);
+
+    /// <summary>A group painted with <c>/ca 0.5</c> is composited as one object: its overlap is as light as the rest.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_WithFillAlpha_CompositesAsOneObject()
+    {
+        // Arrange: two overlapping opaque red squares inside a group drawn at half opacity
+        const string Content = "/G5 gs /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject(TwoRedSquares));
+
+        // Assert: every covered pixel is half-opacity red, including the overlap
+        AssertPixel(surface, 20, 80, 255, 128, 128);
+        AssertPixel(surface, 60, 40, 255, 128, 128);
+        AssertPixel(surface, 40, 60, 255, 128, 128);
+        AssertPixel(surface, 5, 5, 255, 255, 255);
+    }
+
+    /// <summary>The same squares painted directly at <c>/ca 0.5</c> are darker where they overlap.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_DirectPaintingOverlapIsDarker()
+    {
+        // Arrange: the same squares painted directly with half opacity
+        const string Content = "/G5 gs " + TwoRedSquares;
+
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G5 << /ca 0.5 >>");
+
+        // Assert: the overlap shows the second square over the first
+        AssertPixel(surface, 20, 80, 255, 128, 128);
+        AssertPixel(surface, 40, 60, 255, 64, 64);
+    }
+
+    /// <summary>A group's blend mode applies to the group as a whole, not to each object inside it.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_WithBlendMode_BlendsAsOneObject()
+    {
+        // Arrange: a cyan page, then a Multiply group of a yellow square overlapped by a magenta square
+        const string Content = "0 1 1 rg 0 0 100 100 re f /M gs /Fm Do";
+        var form = FormXObject("1 1 0 rg 10 10 40 40 re f 1 0 1 rg 30 30 40 40 re f");
+
+        // Act
+        using var surface = RenderForm(Content, form);
+
+        // Assert: yellow x cyan = green; magenta (which replaces yellow inside the group) x cyan = blue
+        AssertPixel(surface, 20, 80, 0, 255, 0);
+        AssertPixel(surface, 40, 60, 0, 0, 255);
+        AssertPixel(surface, 60, 40, 0, 0, 255);
+        AssertPixel(surface, 5, 5, 0, 255, 255);
+    }
+
+    /// <summary>The opacity current at <c>Do</c> is reset inside the group, so content inside paints at full opacity.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_ResetsFillAlphaInsideGroup()
+    {
+        // Arrange: a group drawn at half opacity whose content declares no opacity of its own
+        const string Content = "/G5 gs /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject("1 0 0 rg 10 10 80 80 re f"));
+
+        // Assert: half-opacity red (0.5 once), not quarter-opacity red (0.5 applied twice)
+        AssertPixel(surface, 50, 50, 255, 128, 128);
+    }
+
+    /// <summary>An opacity set inside the group applies to the group's content and combines with the group's own opacity.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_OpacityInsideGroup_CombinesWithGroupOpacity()
+    {
+        // Arrange: half-opacity squares inside a group that is itself drawn at half opacity
+        const string Content = "/G5 gs /Fm Do";
+        var form = FormXObject("/G5 gs " + TwoRedSquares, resources: "/ExtGState << /G5 << /ca 0.5 >> >>");
+
+        // Act
+        using var surface = RenderForm(Content, form);
+
+        // Assert: one square = 0.5 x 0.5 = 0.25 alpha; the overlap inside the group is 0.75 alpha, times 0.5 = 0.375
+        AssertPixel(surface, 20, 80, 255, 191, 191);
+        AssertPixel(surface, 40, 60, 255, 159, 159);
+    }
+
+    /// <summary>A group inside a group is composited into its parent group's layer as one object.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_NestedGroups_CompositeInnermostFirst()
+    {
+        // Arrange: the outer group draws an inner group at half opacity, and is itself drawn at half opacity
+        const string Content = "/G5 gs /Fm Do";
+        var outer = FormXObject(
+            "/G5 gs /Inner Do",
+            resources: "/ExtGState << /G5 << /ca 0.5 >> >> /XObject << /Inner 6 0 R >>");
+        var inner = FormXObject(TwoRedSquares);
+
+        // Act
+        using var surface = RenderWithExtGState(Content, "/G5 << /ca 0.5 >>", "/XObject << /Fm 5 0 R >>", outer, inner);
+
+        // Assert: 0.5 x 0.5 = 0.25 alpha uniformly, including the inner group's overlap
+        AssertPixel(surface, 20, 80, 255, 191, 191);
+        AssertPixel(surface, 40, 60, 255, 191, 191);
+        AssertPixel(surface, 60, 40, 255, 191, 191);
+    }
+
+    /// <summary>Non-isolated, knockout and color-space group attributes are accepted; the group renders as an isolated, non-knockout group.</summary>
+    [Theory]
+    [InlineData("/S /Transparency /K true")]
+    [InlineData("/S /Transparency /I false")]
+    [InlineData("/S /Transparency /I true /K true /CS /DeviceRGB")]
+    public void PdfDocument_Render_TransparencyGroup_GroupAttributes_AreAccepted(string groupEntries)
+    {
+        // Arrange
+        const string Content = "/G5 gs /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject(TwoRedSquares, groupEntries));
+
+        // Assert: rendered as a non-knockout group: the overlap is uniform
+        AssertPixel(surface, 20, 80, 255, 128, 128);
+        AssertPixel(surface, 40, 60, 255, 128, 128);
+    }
+
+    /// <summary>A <c>/Group</c> whose <c>/S</c> is not <c>Transparency</c> is not a transparency group.</summary>
+    [Fact]
+    public void PdfDocument_Render_NonTransparencyGroupEntry_PaintsDirectly()
+    {
+        // Arrange
+        const string Content = "/G5 gs /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject(TwoRedSquares, "/S /Other"));
+
+        // Assert: painted like a plain Form, so the overlap is darker
+        AssertPixel(surface, 40, 60, 255, 64, 64);
+    }
+
+    /// <summary>A page-level <c>/Group</c> is accepted and has no effect on the render.</summary>
+    [Fact]
+    public void PdfDocument_Render_PageGroup_IsIgnored()
+    {
+        // Arrange: the same half-opacity fill with and without a page /Group
+        const string Content = "/G5 gs 1 0 0 rg 10 10 80 80 re f";
+        const string Resources = "/ExtGState << /G5 << /ca 0.5 >> >>";
+
+        // Act
+        using var surface = Render(BuildPdfWithPageEntries(Content, Resources, "/Group << /S /Transparency /CS /DeviceRGB /I true >>"));
+
+        // Assert
+        AssertPixel(surface, 50, 50, 255, 128, 128);
+        AssertPixel(surface, 5, 5, 255, 255, 255);
+    }
+
+    /// <summary>A Form without <c>/Group</c> paints straight onto the page (the overlap is darker), clipped to its <c>/BBox</c>.</summary>
+    [Fact]
+    public void PdfDocument_Render_FormWithoutGroup_PaintsDirectlyClippedToBBox()
+    {
+        // Arrange: overlapping squares at half opacity from a Form whose /BBox (0,0)-(60,60) cuts off the second square
+        const string Content = "/G5 gs /Fm Do";
+        var form = FormXObject(TwoRedSquares, groupEntries: null, bbox: "0 0 60 60");
+
+        // Act: the Form paints with the inherited /ca 0.5
+        using var surface = RenderForm(Content, form);
+
+        // Assert: painted directly (darker overlap) inside the BBox, and clipped outside it
+        AssertPixel(surface, 20, 80, 255, 128, 128);
+        AssertPixel(surface, 40, 60, 255, 64, 64);
+        AssertPixel(surface, 65, 35, 255, 255, 255);
+    }
+
+    /// <summary>A group's content is clipped to its <c>/BBox</c>.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_ClipsContentToBBox()
+    {
+        // Arrange: a square covering the page inside a group whose /BBox is the middle 40 x 40
+        const string Content = "/Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject("1 0 0 rg 0 0 100 100 re f", bbox: "30 30 70 70"));
+
+        // Assert
+        AssertPixel(surface, 50, 50, 255, 0, 0);
+        AssertPixel(surface, 20, 50, 255, 255, 255);
+        AssertPixel(surface, 80, 50, 255, 255, 255);
+        AssertPixel(surface, 50, 20, 255, 255, 255);
+        AssertPixel(surface, 50, 80, 255, 255, 255);
+    }
+
+    /// <summary>A group lying wholly outside the page paints nothing.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_OutsideSurface_PaintsNothing()
+    {
+        // Arrange: a group whose /BBox lies off the page
+        const string Content = "/G5 gs /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject("1 0 0 rg 0 0 400 400 re f", bbox: "200 200 300 300"));
+
+        // Assert
+        Assert.Equal(100 * 100, CountPixels(surface, 255, 255, 255, 0));
+    }
+
+    /// <summary>A group invoked under a clip that excludes it paints nothing.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_OutsideClip_PaintsNothing()
+    {
+        // Arrange: a small clip in a corner, then a group covering the middle of the page
+        const string Content = "0 0 10 10 re W n /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject("1 0 0 rg 40 40 20 20 re f"));
+
+        // Assert
+        Assert.Equal(100 * 100, CountPixels(surface, 255, 255, 255, 0));
+    }
+
+    /// <summary>A group drawn with a constant opacity of zero paints nothing.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_ZeroFillAlpha_PaintsNothing()
+    {
+        // Arrange
+        const string Content = "/G0 gs /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject(TwoRedSquares), "/G0 << /ca 0 >>");
+
+        // Assert
+        Assert.Equal(100 * 100, CountPixels(surface, 255, 255, 255, 0));
+    }
+
+    /// <summary>The outer clip still applies to a group's composited result.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_RespectsOuterClip()
+    {
+        // Arrange: clip to the left half, then draw a page-covering group
+        const string Content = "0 0 50 100 re W n /Fm Do";
+
+        // Act
+        using var surface = RenderForm(Content, FormXObject("1 0 0 rg 0 0 100 100 re f"));
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A group that invokes itself fails closed at the Form nesting limit, as a plain Form does.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_SelfReference_ExceedsNestingLimit()
+    {
+        // Arrange: a group whose content draws itself
+        var form = FormXObject("1 0 0 rg 0 0 10 10 re f /Self Do", resources: "/XObject << /Self 5 0 R >>");
+        var pdf = BuildPdf("/Fm Do", "/XObject << /Fm 5 0 R >>", form);
+
+        // Act and assert
+        Assert.Throws<InvalidDataException>(() => Render(pdf));
+    }
+
+    /// <summary>Rendering a failed group leaves the following render of the same document unaffected.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_AfterFailedRender_RendersCleanly()
+    {
+        // Arrange: a document whose group content fails, rendered twice
+        var form = FormXObject("1 0 0 rg 0 0 10 10 re f /Self Do", resources: "/XObject << /Self 5 0 R >>");
+        var pdf = BuildPdf("/Fm Do", "/XObject << /Fm 5 0 R >>", form);
+        using var stream = new MemoryStream(pdf);
+        using var document = PdfDocument.Open(stream);
+
+        // Act and assert: both attempts fail the same way (no pooled-layer state leaks between renders)
+        Assert.Throws<InvalidDataException>(() => document.Render(0, 100, 100));
+        Assert.Throws<InvalidDataException>(() => document.Render(0, 100, 100));
+    }
+
+    /// <summary>A small group's artwork does not show through an empty, larger group that reuses its pooled layer.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_SmallGroupThenLargerEmptyGroup_LeavesNoStalePixels()
+    {
+        // Arrange: a small group with artwork, then a page-sized group (object 6) that paints nothing, both at half opacity
+        var small = FormXObject("1 0 0 rg 20 20 10 10 re f", bbox: "10 10 40 40");
+        var empty = FormXObject("0 0 0 rg", bbox: "0 0 100 100");
+        var pdf = BuildPdf(
+            "/G5 gs /Small Do /Big Do",
+            "/ExtGState << /G5 << /ca 0.5 >> >> /XObject << /Small 5 0 R /Big 6 0 R >>",
+            small,
+            empty);
+
+        // Act
+        using var surface = Render(pdf);
+
+        // Assert: only the small group's own region shows its artwork; nothing else changed
+        AssertPixel(surface, 25, 75, 255, 128, 128);
+        Assert.Equal(100 * 100 - CountPixels(surface, 255, 128, 128), CountPixels(surface, 255, 255, 255, 0));
+    }
+
+    /// <summary>A pooled layer used by a small blended stroke is transparent over the larger region of a following group.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_BlendedStrokeThenLargerEmptyGroup_LeavesNoStalePixels()
+    {
+        // Arrange: a small blended stroke (layer path), followed by a page-sized group that paints nothing
+        const string Spike = "/Bm gs 1 0 0 RG 6 w 10 40 m 50 60 l 10 80 l S";
+        var empty = FormXObject("0 0 0 rg", bbox: "0 0 100 100");
+        var pdf = BuildPdf(
+            Spike + " /Big Do",
+            "/ExtGState << /Bm << /BM /Multiply >> >> /XObject << /Big 5 0 R >>",
+            empty);
+
+        // Act
+        using var surface = Render(pdf);
+
+        // Assert: the stroke is painted once (blended onto white); an empty group adds nothing
+        using var reference = Render(BuildPdf(
+            Spike,
+            "/ExtGState << /Bm << /BM /Multiply >> >>"));
+        for (var y = 0; y < surface.Height; y++)
+        {
+            for (var x = 0; x < surface.Width; x++)
+            {
+                Assert.Equal(reference[x, y], surface[x, y]);
+            }
+        }
+    }
+
+    /// <summary>A group whose <c>/BBox</c> is a finite number (1e39) beyond the float range is treated as having no usable bounding box.</summary>
+    [Fact]
+    public void PdfDocument_Render_TransparencyGroup_BBoxBeyondFloatRange_IsTreatedAsAbsent()
+    {
+        // Arrange: a group (and a plain Form) whose /BBox overflows a float
+        var group = FormXObject("1 0 0 rg 20 20 20 20 re f", bbox: "0 0 1000000000000000000000000000000000000000 1000000000000000000000000000000000000000");
+        var pdf = BuildPdf("/G5 gs /Fm Do", "/ExtGState << /G5 << /ca 0.5 >> >> /XObject << /Fm 5 0 R >>", group);
+        var plainForm = FormXObject("0 0 1 rg 60 60 20 20 re f", groupEntries: null, bbox: "0 0 1000000000000000000000000000000000000000 1000000000000000000000000000000000000000");
+        var plainPdf = BuildPdf("/Fm Do", "/XObject << /Fm 5 0 R >>", plainForm);
+
+        // Act
+        using var surface = Render(pdf);
+        using var plainSurface = Render(plainPdf);
+
+        // Assert: the content paints as with a missing /BBox (unclipped, composited as a whole)
+        AssertPixel(surface, 30, 70, 255, 128, 128);
+        AssertPixel(plainSurface, 70, 30, 0, 0, 255);
+    }
+
+    // ---- soft masks ----
+
+    /// <summary>A mask group (object 5) that is white on the left half of the page and black on the right half.</summary>
+    private const string LeftWhiteMaskContent = "1 g 0 0 50 100 re f 0 g 50 0 50 100 re f";
+
+    /// <summary>Fills the whole page with opaque red.</summary>
+    private const string RedPage = "1 0 0 rg 0 0 100 100 re f";
+
+    /// <summary>Builds a soft-mask group Form XObject (object 5 of the test document).</summary>
+    private static byte[] MaskGroup(string content = LeftWhiteMaskContent, string bbox = "0 0 100 100", string resources = "", string groupEntries = "/S /Transparency /I true /CS /DeviceGray") =>
+        FormXObject(content, groupEntries, bbox, resources);
+
+    /// <summary>Builds an <c>/SMask</c> entry whose group is object <paramref name="group"/>.</summary>
+    private static string SoftMaskEntry(string type = "Luminosity", string extra = "", int group = 5) =>
+        $"/SMask << /Type /Mask /S /{type} /G {group} 0 R {extra} >>";
+
+    /// <summary>Renders <paramref name="content"/> with the soft-mask ExtGState <c>/GS</c> (and <c>/None</c>) and the mask group in object 5.</summary>
+    private static Surface RenderMasked(string content, byte[] maskGroup, string maskEntry, string extraResources = "", params byte[][] more) =>
+        RenderWithExtGState(
+            content,
+            $"/GS << {maskEntry} >> /None << /SMask /None >>",
+            "/XObject << /Fm 6 0 R /Im1 6 0 R >> " + extraResources,
+            [maskGroup, .. more]);
+
+    /// <summary>A luminosity mask that is white on the left and black on the right shows a fill only on the left.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_ShowsFillWhereMaskIsWhite()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs " + RedPage, MaskGroup(), SoftMaskEntry());
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>An alpha mask uses the group's alpha: a 50% gray fill halves the coverage, the gray itself does not matter.</summary>
+    [Fact]
+    public void PdfDocument_Render_AlphaMask_UsesGroupAlpha()
+    {
+        // Arrange: the group paints the left half in 50%-opaque dark gray
+        var group = MaskGroup("/H gs 0.2 g 0 0 50 100 re f", resources: "/ExtGState << /H << /ca 0.5 >> >>");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry("Alpha"));
+
+        // Assert: half coverage where the group painted, none elsewhere
+        AssertPixel(surface, 25, 50, 255, 127, 127);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A luminosity mask's mid-gray group shows half of the paint.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_MidGray_ShowsHalfPaint()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs " + RedPage, MaskGroup("0.5 g 0 0 100 100 re f"), SoftMaskEntry());
+
+        // Assert
+        AssertPixel(surface, 50, 50, 255, 127, 127);
+    }
+
+    /// <summary>The luminosity of a color group uses 0.30 R + 0.59 G + 0.11 B.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_UsesLumFormula()
+    {
+        // Arrange: a pure green group has luminosity 0.59
+        var group = MaskGroup("0 1 0 rg 0 0 100 100 re f", groupEntries: "/S /Transparency /CS /DeviceRGB");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry());
+
+        // Assert: coverage 0.59 leaves 41% of the white backdrop's green channel
+        AssertPixel(surface, 50, 50, 255, 105, 105);
+    }
+
+    /// <summary>For a luminosity mask the backdrop color decides the area outside the group's bounding box.</summary>
+    [Theory]
+    [InlineData("", 255, 255)]
+    [InlineData("/BC [1]", 0, 0)]
+    [InlineData("/BC [0.5]", 127, 127)]
+    public void PdfDocument_Render_LuminosityMask_BackdropColorAppliesOutsideBBox(string backdrop, int g, int b)
+    {
+        // Arrange: a white group covering only the left half; the right half is outside its bounds
+        var group = MaskGroup("1 g 0 0 50 100 re f", bbox: "0 0 50 100");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry(extra: backdrop));
+
+        // Assert: left half inside the group is fully shown; right half takes the backdrop luminosity
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, g, b);
+    }
+
+    /// <summary>The backdrop color is read in the group's color space and converted to RGB.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_BackdropInGroupColorSpace()
+    {
+        // Arrange: an empty-bounds group with an RGB backdrop of pure red (luminosity 0.30)
+        var group = MaskGroup("1 g 0 0 50 100 re f", bbox: "0 0 50 100", groupEntries: "/S /Transparency /CS /DeviceRGB");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry(extra: "/BC [1 0 0]"));
+
+        // Assert: coverage 0.30 outside the bounds
+        AssertPixel(surface, 75, 50, 255, 178, 178);
+    }
+
+    /// <summary>A named group color space is looked up in the mask group's own resources, not the invoking page's.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromGroupResources()
+    {
+        // Arrange: /GroupRgb is declared only in the mask group's /Resources; the page declares no color spaces
+        var group = MaskGroup(
+            "1 g 0 0 50 100 re f",
+            bbox: "0 0 50 100",
+            resources: "/ColorSpace << /GroupRgb /DeviceRGB >>",
+            groupEntries: "/S /Transparency /CS /GroupRgb");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry(extra: "/BC [1 0 0]"));
+
+        // Assert: the backdrop is red in RGB (luminosity 0.30), not the black fallback of an unresolved name
+        AssertPixel(surface, 75, 50, 255, 178, 178);
+    }
+
+    /// <summary>A named group color space that only the invoking page declares is not found: the backdrop falls back to black.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_BackdropNamedColorSpaceFromPageResourcesIsIgnored()
+    {
+        // Arrange: /PageRgb exists only on the page, and the group declares its own (empty) resources
+        var group = MaskGroup(
+            "1 g 0 0 50 100 re f",
+            bbox: "0 0 50 100",
+            resources: "/ColorSpace << /Other /DeviceGray >>",
+            groupEntries: "/S /Transparency /CS /PageRgb");
+
+        // Act
+        using var surface = RenderMasked(
+            "/GS gs " + RedPage, group, SoftMaskEntry(extra: "/BC [1 0 0]"), "/ColorSpace << /PageRgb /DeviceRGB >>");
+
+        // Assert: black backdrop, so nothing shows outside the group's bounds
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>An alpha mask is zero outside the group's bounds whatever the backdrop color.</summary>
+    [Fact]
+    public void PdfDocument_Render_AlphaMask_IsZeroOutsideBBox()
+    {
+        // Arrange and act
+        using var surface = RenderMasked(
+            "/GS gs " + RedPage, MaskGroup("1 g 0 0 50 100 re f", bbox: "0 0 50 100"), SoftMaskEntry("Alpha", "/BC [1]"));
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A mask group lying entirely off the page gives a uniform mask: zero for alpha, the backdrop luminosity otherwise.</summary>
+    [Theory]
+    [InlineData("Alpha", "", 255)]
+    [InlineData("Luminosity", "/BC [1]", 0)]
+    public void PdfDocument_Render_MaskGroupOffPage_IsUniform(string type, string extra, int g)
+    {
+        // Arrange and act
+        using var surface = RenderMasked(
+            "/GS gs " + RedPage, MaskGroup("1 g 500 500 50 50 re f", bbox: "500 500 50 50"), SoftMaskEntry(type, extra));
+
+        // Assert
+        AssertPixel(surface, 50, 50, 255, g, g);
+    }
+
+    /// <summary><c>/SMask /None</c> clears the soft mask.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMaskNone_ClearsMask()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs /None gs " + RedPage, MaskGroup(), SoftMaskEntry());
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 0, 0);
+    }
+
+    /// <summary>A soft mask set inside <c>q</c> ... <c>Q</c> is restored by <c>Q</c>, and a clear inside is undone too.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_IsSavedAndRestoredByQ()
+    {
+        // Arrange: the mask is set and then cleared inside a q/Q pair; and set inside one, painting after the Q
+        var maskGroup = MaskGroup();
+        var entry = SoftMaskEntry();
+
+        // Act
+        using var setInside = RenderMasked("q /GS gs Q " + RedPage, maskGroup, entry);
+        using var clearedInside = RenderMasked("/GS gs q /None gs Q " + RedPage, maskGroup, entry);
+
+        // Assert
+        AssertPixel(setInside, 75, 50, 255, 0, 0);
+        AssertPixel(clearedInside, 25, 50, 255, 0, 0);
+        AssertPixel(clearedInside, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>The mask group is rendered under the CTM current when <c>gs</c> ran, not the CTM at paint time.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_CapturesCtmAtGs()
+    {
+        // Arrange: the mask is set under a 50-unit shift, then the shift is undone before painting
+        const string Content = "1 0 0 1 50 0 cm /GS gs 1 0 0 1 -50 0 cm " + RedPage;
+
+        // Act
+        using var surface = RenderMasked(Content, MaskGroup(bbox: "-50 0 150 100"), SoftMaskEntry());
+
+        // Assert: the white left half of the group moved to the right half of the page
+        AssertPixel(surface, 25, 50, 255, 255, 255);
+        AssertPixel(surface, 75, 50, 255, 0, 0);
+    }
+
+    /// <summary>The soft mask multiplies with the constant opacity exactly once.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_CombinesWithFillAlpha()
+    {
+        // Arrange and act: the mask and a half constant opacity set by one ExtGState
+        using var surface = RenderWithExtGState(
+            "/GS gs " + RedPage, $"/GS << {SoftMaskEntry()} /ca 0.5 >>", string.Empty, MaskGroup());
+
+        // Assert: half-opacity red where the mask is white (not a quarter), nothing elsewhere
+        AssertPixel(surface, 25, 50, 255, 128, 128);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A soft mask limits a stroke.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_AppliesToStrokes()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs 1 0 0 RG 20 w 0 50 m 100 50 l S", MaskGroup(), SoftMaskEntry());
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A soft mask limits an image XObject.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_AppliesToImages()
+    {
+        // Arrange and act
+        using var surface = RenderMasked(
+            "/GS gs q 100 0 0 100 0 0 cm /Im1 Do Q", MaskGroup(), SoftMaskEntry(), more: SolidRgbImage(255, 0, 0));
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A soft mask limits a <c>sh</c> shading.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_AppliesToShadings()
+    {
+        // Arrange and act
+        using var surface = RenderMasked(
+            "/GS gs /Sh1 sh", MaskGroup(), SoftMaskEntry(), $"/Shading << /Sh1 {SolidRedShading} >>");
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A soft mask limits a pattern fill.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_AppliesToPatternFills()
+    {
+        // Arrange and act
+        using var surface = RenderMasked(
+            "/GS gs /Pattern cs /P1 scn 0 0 100 100 re f",
+            MaskGroup(),
+            SoftMaskEntry(),
+            $"/Pattern << /P1 << /PatternType 2 /Shading {SolidRedShading} >> >>");
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A soft mask limits text: an all-black luminosity mask hides it, a white one shows it.</summary>
+    [Theory]
+    [InlineData("0 g 0 0 100 100 re f", false)]
+    [InlineData("1 g 0 0 100 100 re f", true)]
+    public void PdfDocument_Render_SoftMask_AppliesToText(string maskContent, bool visible)
+    {
+        // Arrange and act
+        using var surface = RenderMasked(
+            "/GS gs 1 0 0 rg BT /F1 100 Tf 30 10 Td (I) Tj ET", MaskGroup(maskContent), SoftMaskEntry(), HelveticaFontResource);
+
+        // Assert
+        Assert.Equal(visible, CountPixels(surface, 255, 0, 0) >= 100);
+        Assert.Equal(visible, MinChannel(surface, p => p.G) == 0);
+    }
+
+    /// <summary>A transparency group is masked as a whole, exactly once, even though it was painted with the mask in effect.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_AppliesToTransparencyGroupOnce()
+    {
+        // Arrange: a mid-gray mask over an opaque red group
+        var group = FormXObject(RedPage);
+
+        // Act
+        using var surface = RenderMasked("/GS gs /Fm Do", MaskGroup("0.5 g 0 0 100 100 re f"), SoftMaskEntry(), more: group);
+
+        // Assert: half coverage, not a quarter
+        AssertPixel(surface, 50, 50, 255, 127, 127);
+    }
+
+    /// <summary>The mask limits a transparency group's shape: the group is shown only where the mask is white.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_LimitsTransparencyGroup()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs /Fm Do", MaskGroup(), SoftMaskEntry(), more: FormXObject(TwoRedSquares));
+
+        // Assert: square A (left) is shown, the part of square B beyond x = 50 is hidden
+        AssertPixel(surface, 20, 80, 255, 0, 0);
+        AssertPixel(surface, 60, 50, 255, 255, 255);
+    }
+
+    /// <summary>A mask dictionary that is malformed is ignored (treated as no mask).</summary>
+    [Theory]
+    [InlineData("/SMask << /Type /Mask /S /Bogus /G 5 0 R >>")]
+    [InlineData("/SMask << /Type /Mask /S /Luminosity >>")]
+    [InlineData("/SMask << /Type /Mask /S /Luminosity /G 4 0 R >>")]
+    [InlineData("/SMask << /Type /Mask /S /Luminosity /G 99 0 R >>")]
+    [InlineData("/SMask << /Type /Mask /G 5 0 R >>")]
+    [InlineData("/SMask << /Type /Mask /S /Luminosity /G 6 0 R >>")]
+    [InlineData("/SMask << >>")]
+    public void PdfDocument_Render_MalformedSoftMask_IsIgnored(string entry)
+    {
+        // Arrange and act: object 6 is a Form with a malformed /Matrix in the last case; the others do not resolve to a Form
+        var badMatrixForm = Stream("<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Matrix [1 0 0] /Length 0 >>", []);
+        using var surface = RenderMasked("/GS gs " + RedPage, MaskGroup(), entry, more: badMatrixForm);
+
+        // Assert: the whole page is painted
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 0, 0);
+    }
+
+    /// <summary>A malformed mask dictionary replaces (clears) a soft mask set earlier; a non-name, non-dictionary entry leaves it.</summary>
+    [Theory]
+    [InlineData("/SMask << /S /Bogus >>", 0)]
+    [InlineData("/SMask 5", 255)]
+    public void PdfDocument_Render_MalformedSoftMaskAfterValid_FollowsLeniency(string entry, int expectedGreenRight)
+    {
+        // Arrange: a valid mask, then another ExtGState with the entry
+        var extGState = $"/GS << {SoftMaskEntry()} >> /Bad << {entry} >>";
+        using var surface = RenderWithExtGState(
+            "/GS gs /Bad gs " + RedPage, extGState, string.Empty, MaskGroup());
+
+        // Assert: the bogus mask dictionary clears the mask (right half painted), the integer entry is skipped (mask stays)
+        AssertPixel(surface, 75, 50, 255, expectedGreenRight, expectedGreenRight);
+    }
+
+    /// <summary>An identity transfer function (the name <c>/Identity</c>) is accepted and changes nothing.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMaskTransferIdentity_IsAccepted()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs " + RedPage, MaskGroup(), SoftMaskEntry(extra: "/TR /Identity"));
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A transfer function the unit evaluates (here an inverting exponential function) remaps the mask values.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMaskTransferFunction_RemapsMask()
+    {
+        // Arrange and act
+        const string Transfer = "/TR << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>";
+        using var surface = RenderMasked("/GS gs " + RedPage, MaskGroup(), SoftMaskEntry(extra: Transfer));
+
+        // Assert: the mask is inverted
+        AssertPixel(surface, 25, 50, 255, 255, 255);
+        AssertPixel(surface, 75, 50, 255, 0, 0);
+    }
+
+    /// <summary>A transfer function that is not usable (an unsupported type) is ignored.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMaskTransferUnsupported_IsIgnored()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs " + RedPage, MaskGroup(), SoftMaskEntry(extra: "/TR << /FunctionType 9 >>"));
+
+        // Assert
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A mask group that sets itself as its own soft mask neither recurses unboundedly nor fails the render.</summary>
+    [Fact]
+    public void PdfDocument_Render_SelfReferencingSoftMask_IsBounded()
+    {
+        // Arrange: the mask group's own resources define the same mask
+        var group = MaskGroup(
+            "/GS gs 1 g 0 0 50 100 re f",
+            resources: $"/ExtGState << /GS << {SoftMaskEntry()} >> >>");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry());
+
+        // Assert: the render completes and still paints the page's left half
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A mask group rendered by a masked paint operator does not disturb the path or text being painted.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_ComputedMidPaint_KeepsInterpreterState()
+    {
+        // Arrange: the mask is first needed while a path is being painted by a stroke-and-fill, after text positioning
+        var group = MaskGroup("1 g 0 0 50 100 re f 0 0 10 10 re f");
+
+        // Act
+        using var surface = RenderMasked("/GS gs 1 0 0 rg 0 0 1 RG 4 w 10 10 80 80 re B", group, SoftMaskEntry());
+
+        // Assert: the filled square shows on the left only, drawn from the page's own path
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>The mask is computed once per <c>gs</c> and shared by later paint operations, which all see the same values.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_AppliesToEveryLaterPaint()
+    {
+        // Arrange and act
+        using var surface = RenderMasked("/GS gs 1 0 0 rg 0 0 100 40 re f 0 0 1 rg 0 60 100 40 re f", MaskGroup(), SoftMaskEntry());
+
+        // Assert
+        AssertPixel(surface, 25, 20, 0, 0, 255);
+        AssertPixel(surface, 75, 20, 255, 255, 255);
+        AssertPixel(surface, 25, 80, 255, 0, 0);
+        AssertPixel(surface, 75, 80, 255, 255, 255);
+    }
+
+    /// <summary>A <c>/BC</c> backdrop in a Separation space whose tint transform fails at evaluation falls back to black instead of aborting the render.</summary>
+    [Fact]
+    public void PdfDocument_Render_LuminosityMask_BackdropWithFailingTintTransform_FallsBackToBlack()
+    {
+        // Arrange: the group's /CS is a Separation whose tint transform (object 6) divides by zero when evaluated
+        const string Program = "{ pop 1 0 idiv dup dup }";
+        var tint = Stream(
+            $"<< /FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1] /Length {Program.Length} >>",
+            Encoding.ASCII.GetBytes(Program));
+        var group = MaskGroup(
+            "1 g 0 0 50 100 re f",
+            bbox: "0 0 50 100",
+            groupEntries: "/S /Transparency /CS [/Separation /Spot /DeviceRGB 6 0 R]");
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry(extra: "/BC [1]"), more: tint);
+
+        // Assert: the page still renders, the backdrop is black (nothing shows outside the group's bounds)
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>A group that the clip excludes never evaluates the active soft mask, so even an unusable mask group cannot fail the render.</summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMask_FullyClippedGroup_DoesNotEvaluateMask()
+    {
+        // Arrange: a mask group that fails when rendered (it invokes itself past the Form nesting limit), and a group
+        // (object 6) over the page's middle
+        var failingMask = MaskGroup("/Self Do", resources: "/XObject << /Self 5 0 R >>");
+        var group = FormXObject("1 0 0 rg 40 40 20 20 re f", bbox: "40 40 60 60");
+
+        // Act and assert: with the group clipped out nothing is painted and the mask is never computed ...
+        using (var surface = RenderMasked("0 0 10 10 re W n /GS gs /Fm Do", failingMask, SoftMaskEntry(), more: group))
+        {
+            Assert.Equal(100 * 100, CountPixels(surface, 255, 255, 255, 0));
+        }
+
+        // ... but when the group does paint, the mask is needed and its failure surfaces
+        Assert.Throws<InvalidDataException>(() => RenderMasked("/GS gs /Fm Do", failingMask, SoftMaskEntry(), more: group));
     }
 }

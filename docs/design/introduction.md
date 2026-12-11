@@ -135,7 +135,8 @@ software items, specifically:
   construction/painting with real device color (including axial/radial shading and tiling
   `/Pattern` fills), image XObjects (decoded through a `FlateDecode`/`LZWDecode`/
   `ASCII85Decode`/`ASCIIHexDecode`/`RunLengthDecode`/`DCTDecode`/`CCITTFaxDecode` filter
-  pipeline) and nested `/Subtype /Form` XObjects, and text drawn with an embedded TrueType,
+  pipeline) and nested `/Subtype /Form` XObjects (clipped to their `/BBox`, with transparency
+  groups composited as one object and ExtGState `/SMask` soft masks), and text drawn with an embedded TrueType,
   Type 1, Type 1C, Type 3, or Type 0/CID-keyed font, or an automatically substituted
   system/bundled fallback font when none is embedded. `CanvasNetPdf` depends on this
   `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, and `Codecs` subsystems — see
@@ -1125,6 +1126,15 @@ src/DemaConsulting.CanvasNet.Pdf/
 ├── PdfDocument.Patterns.Shading.cs   — Axial/radial (`/ShadingType` `2`/`3`) shading-pattern construction and painting
 ├── PdfDocument.Patterns.Shading.Mesh.cs — Mesh (`/ShadingType` `4`-`7`) decoding, tessellation and rasterization
 ├── PdfDocument.Patterns.Tiling.cs    — Colored/uncolored tiling-pattern (`/PatternType 1`) cell rendering
+├── PdfDocument.ExtGState.cs          — `gs` operator: named `/ExtGState` entries (`/ca`/`/CA`/`/BM`, line parameters,
+│                                        `/SMask`)
+├── PdfDocument.Blend.cs              — Separable and non-separable blend-mode functions and the layer/fast-path
+│                                        compositing of painted pixels with opacity and soft mask
+├── PdfDocument.TransparencyGroup.cs  — Transparency groups (`/Group /S /Transparency` Form XObjects rendered into an
+│                                        isolated, non-knockout pooled layer and composited as one object) and the
+│                                        `/BBox` clip every Form XObject receives
+├── PdfDocument.SoftMask.cs           — ExtGState `/SMask` soft masks (luminosity and alpha, `/BC` backdrop, `/TR`
+│                                        transfer function) computed lazily from the mask group
 ├── PdfPageInfo.cs                    — Standalone supporting record struct (resolved page size/rotation)
 └── NamespaceDoc.cs                   — Namespace-level XML documentation
 ```
