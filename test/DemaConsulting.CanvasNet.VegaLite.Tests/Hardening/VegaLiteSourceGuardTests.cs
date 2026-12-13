@@ -5,7 +5,7 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Hardening;
 
 /// <summary>
 ///     Source-text guards of the Vega-Lite package: a tripwire for the two classes of defect that make a result depend on the runtime, the operating system or the machine.
-///     (1) A narrowing cast of a <see cref="double"/> (<c>(int)x</c>, <c>(long)Math.Floor(x)</c>) is undefined in C# when the number is NaN or out of range (the runtime saturates and maps NaN to zero, but a
+///     (1) A narrowing cast of a <see cref="double"/> (<c>(int)x</c>, <c>(long)Math.Floor(x)</c>) is undefined in C# when the number is NaN or out of range (CoreCLR on x86/x64 saturates it since .NET 9, but Mono does not guarantee it, and a
 ///     checked context throws), so a specification that steers a number out of range must go through <c>NumericConversions</c>; every other cast of a double is audited here with the reason
 ///     that the value is in range. (2) Reads of the clock, the local time zone, the culture, the environment, random numbers or the order of a hash are the inputs that make a rendering differ between two machines.
 /// </summary>
@@ -60,9 +60,9 @@ public partial class VegaLiteSourceGuardTests
     /// <summary>The casts that the scan flags and that are audited: <c>file|type|operand</c> to the reason that the value cannot be NaN or out of range.</summary>
     private static readonly Dictionary<string, string> AuditedCasts = new(StringComparer.Ordinal)
     {
-        // The conversion helpers themselves: the unchecked cast saturates and maps NaN to zero
-        ["Data/NumericConversions.cs|int|value"] = "The helper itself: an unchecked cast, which saturates and maps NaN to zero.",
-        ["Data/NumericConversions.cs|long|value"] = "The helper itself: an unchecked cast, which saturates and maps NaN to zero.",
+        // The conversion helpers themselves: NaN and the range are tested on the lines above the cast
+        ["Data/NumericConversions.cs|int|value"] = "The helper itself: NaN and the range are handled on the lines before the cast.",
+        ["Data/NumericConversions.cs|long|value"] = "The helper itself: NaN and the range are handled on the lines before the cast.",
 
         // Calendar arithmetic on whole numbers (the wall time is saturated to a long and lies within the margin of the valid date range)
         ["Data/TimeCalendar.cs|int|(dayOfYear - (((153 * shiftedMonth) + 2) / 5) + 1)"] = "Integer civil-from-days arithmetic; the result is the day of the month, 1 to 31.",

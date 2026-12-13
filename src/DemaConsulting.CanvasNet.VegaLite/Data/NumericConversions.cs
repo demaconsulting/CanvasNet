@@ -14,12 +14,18 @@ namespace DemaConsulting.CanvasNet.VegaLite.Data;
 ///     <para>
 ///         The rule is saturate, truncate toward zero, and treat NaN as zero: a value above the range gives the largest integer,
 ///         a value below it gives the smallest, and the callers that need a tighter bound (a row budget, a size limit) apply it to
-///         the saturated value before they allocate anything. The runtime's own unchecked conversion implements exactly this rule
-///         on every platform, so the helpers are a named, unchecked cast.
+///         the saturated value before they allocate anything. The checks are explicit because saturation of a cast is not guaranteed on
+///         every .NET runtime: CoreCLR on x86/x64 saturates since .NET 9, but Mono (Blazor WebAssembly, iOS, Android) does not guarantee it.
 ///     </para>
 /// </remarks>
 internal static class NumericConversions
 {
+    /// <summary>The smallest <see cref="double"/> above every <see cref="int"/> (2^31); the largest <see cref="int"/> is exactly representable, so this is exclusive.</summary>
+    private const double Int32Ceiling = 2147483648.0;
+
+    /// <summary>The smallest <see cref="double"/> above every <see cref="long"/> (2^63); <see cref="long.MaxValue"/> itself is not representable.</summary>
+    private const double Int64Ceiling = 9223372036854775808.0;
+
     /// <summary>
     ///     Converts a number to a 32-bit integer by truncating toward zero and saturating at the range of the type.
     /// </summary>
@@ -28,7 +34,21 @@ internal static class NumericConversions
     ///     The truncated value; <see cref="int.MaxValue"/> or <see cref="int.MinValue"/> when it is out of range
     ///     (including the infinities); zero for NaN.
     /// </returns>
-    public static int ToInt32Saturating(double value) => unchecked((int)value);
+    public static int ToInt32Saturating(double value)
+    {
+        // The checks stay although CoreCLR on x86/x64 saturates since .NET 9: Mono does not guarantee it. NaN compares false with everything, so it is handled first
+        if (double.IsNaN(value))
+        {
+            return 0;
+        }
+
+        if (value >= Int32Ceiling)
+        {
+            return int.MaxValue;
+        }
+
+        return value <= int.MinValue ? int.MinValue : (int)value;
+    }
 
     /// <summary>
     ///     Converts a number to a 64-bit integer by truncating toward zero and saturating at the range of the type.
@@ -38,7 +58,21 @@ internal static class NumericConversions
     ///     The truncated value; <see cref="long.MaxValue"/> or <see cref="long.MinValue"/> when it is out of range
     ///     (including the infinities); zero for NaN.
     /// </returns>
-    public static long ToInt64Saturating(double value) => unchecked((long)value);
+    public static long ToInt64Saturating(double value)
+    {
+        // The checks stay although CoreCLR on x86/x64 saturates since .NET 9: Mono does not guarantee it. NaN compares false with everything, so it is handled first
+        if (double.IsNaN(value))
+        {
+            return 0;
+        }
+
+        if (value >= Int64Ceiling)
+        {
+            return long.MaxValue;
+        }
+
+        return value <= long.MinValue ? long.MinValue : (long)value;
+    }
 
     /// <summary>
     ///     Adds two 64-bit integers and saturates at the range of the type instead of wrapping.

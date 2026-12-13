@@ -584,20 +584,19 @@ input:
   as zero instead of letting the core text renderer throw, and the miter limit of a stroke is clamped (4 by default,
   at least 1, at most 1,000).
 - **Defined numeric conversions (phase 14).** A C# cast of a `double` that is NaN or does not fit the integer is not
-  defined by the language and throws in a checked context; the runtime saturates it and maps NaN to zero, and the
-  conversion is kept in one named place so that a specification that steers a number out of range (a quantile step of
-  `1e-300`) can never become a negative count or an unhandled `OverflowException`. Every conversion of a number that
-  comes from a specification or its data to a count, size,
-  step or index goes through `NumericConversions` (`ToInt32Saturating`, `ToInt64Saturating`: truncate toward zero,
-  saturate at the range, NaN is zero), and the callers bound the saturated value (the row budget, the cell limit) before
-  they allocate: a quantile checks the row budget, then `TableLayout.MaxCells`, before it creates the array of
-  probabilities, and the loader compares a row count with the row limit as an integer (a count of 2^63 equals a limit
-  of `long.MaxValue` as a double, so it is refused first) and bounds a generated sequence and the points of a sampled
-  curve by `MaxCells` as well. A canvas whose size is not a finite number (the guides of a `pow` scale with an
-  exponent of `1e300`
-  are NaN) is a located `VegaLiteRenderException` raised when the view is measured, never an unlocated argument
-  exception from the scene. A build with `CheckForOverflowUnderflow` on the library passes every test: that is the
-  oracle for a cast that was missed.
+  defined by the language and throws in a checked context; CoreCLR on x86/x64 saturates it since .NET 9, but Mono does
+  not guarantee that, so the conversion is kept in one named place with explicit NaN and range checks, and a
+  specification that steers a number out of range (a quantile step of `1e-300`) can never become a negative count or an
+  unhandled `OverflowException` on any runtime. Every conversion of a number that comes from a specification or its data
+  to a count, size, step or index goes through `NumericConversions` (`ToInt32Saturating`, `ToInt64Saturating`: truncate
+  toward zero, saturate at the range, NaN is zero), and the callers bound the saturated value (the row budget, the cell
+  limit) before they allocate: a quantile checks the row budget, then `TableLayout.MaxCells`, before it creates the
+  array of probabilities, and the loader compares a row count with the row limit as an integer (a count of 2^63 equals a
+  limit of `long.MaxValue` as a double, so it is refused first) and bounds a generated sequence and the points of a
+  sampled curve by `MaxCells` as well. A canvas whose size is not a finite number (the guides of a `pow` scale with an
+  exponent of `1e300` are NaN) is a located `VegaLiteRenderException` raised when the view is measured, never an
+  unlocated argument exception from the scene. A build with `CheckForOverflowUnderflow` on the library passes every
+  test: that is the oracle for a cast that was missed.
 - **Calibrated work budget (phase 14).** One evaluation step pays for 64 work elements, and a transform charges its
   work in elements weighted so that an element stands for about three nanoseconds, which makes the default 50,000,000
   steps (3.2 billion elements) a bound of about ten seconds for every transform family. The weights are the measured
