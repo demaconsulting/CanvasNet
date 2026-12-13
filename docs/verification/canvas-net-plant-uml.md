@@ -33,8 +33,7 @@ the evidence of this system with the Mermaid system's units of the same short na
 
 ## Test Environment
 
-- **Framework**: xUnit v3 running under the .NET SDK on Windows, Linux, and macOS, for net8.0, net9.0, net10.0, and
-  net11.0
+- **Framework**: xUnit v3 running under the .NET SDK on Windows, Linux, and macOS, for net10.0 and net11.0
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Files**: temporary files written and deleted by the tests, and the original fixtures and reference goldens of
   `Fixtures/` (see `Fixtures/reference/README.md` for their provenance); no network, no Java, no Graphviz
@@ -514,6 +513,6 @@ by 100 and asserts that it fits; asserts that the resolver claims `.puml`.
 `PlantUmlDescriptionIntegrationTests.CanvasNetPlantUml_Component_DefaultSkin_PaintsPlantUmlColors`, and
 `PlantUmlDescriptionIntegrationTests.CanvasNetPlantUml_UseCase_DefaultSkin_PaintsPlantUmlColors`, and
 `PlantUmlDescriptionIntegrationTests.CanvasNetPlantUml_Deployment_DefaultSkin_PaintsPlantUmlColors` with the `windows@`,
-`ubuntu@`, `macos@`, `net8.0@`, `net9.0@`, `net10.0@`, and `net11.0@` source filters
+`ubuntu@`, `macos@`, `net10.0@`, and `net11.0@` source filters
 
 The representative test is evidence for each platform and runtime only from a test run on that platform or runtime.

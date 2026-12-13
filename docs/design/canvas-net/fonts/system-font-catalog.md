@@ -37,8 +37,7 @@ reference to a plain family-name hint and a set of style booleans before calling
   Sans`, `DejaVu Sans`, `Nimbus Sans`, `Segoe UI` for the sans-serif bucket) most likely to
   actually be installed on a given operating system, in the order they are tried.
 - **`BundledFontCache`** - a `Dictionary<string, TrueTypeFont>` (guarded by a plain
-  `private static readonly object` lock, since the core package multi-targets `net8.0` and
-  therefore cannot rely on the newer `System.Threading.Lock` type) caching every bundled Liberation
+  `private static readonly object` lock) caching every bundled Liberation
   style loaded so far by its bundled file name (for example `"LiberationSans-Bold.ttf"`), plus
   every bundled Noto substitute font loaded cross-assembly by `DemaConsulting.CanvasNet.Pdf`'s own
   symbolic-font fallback (see `LoadBundledFallbackCore` below) - at most 16 entries are ever

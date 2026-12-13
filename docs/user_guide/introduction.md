@@ -207,7 +207,7 @@ Each optional file-format or rendering feature ships as its own package; install
 | `DemaConsulting.CanvasNet.Viewer` | The `canvasnet` operations and the help cards as library calls |
 | `DemaConsulting.CanvasNet.Tool` | The `canvasnet` command-line tool (dotnet tool) |
 
-The libraries support .NET 8, 9, 10, and 11; the `canvasnet` tool runs on .NET 10 and 11.
+The libraries and the `canvasnet` tool require .NET 10 or later (.NET 10 and 11 are supported).
 
 **Upgrading from an earlier version?** Linked files are no longer confined to the document's folder by default; see
 *Migrating from the Folder Sandbox* in the chapter on the core package.

@@ -132,7 +132,7 @@ flowchart LR
 
 ### Platform Support
 
-The package targets `net8.0`, `net9.0`, `net10.0`, and `net11.0` and runs on Windows, Linux, and macOS, like the
+The package targets `net10.0` and `net11.0` and runs on Windows, Linux, and macOS, like the
 diagram packages that depend on it. It contains no platform-specific code and uses no native library; the platform
 requirements are proven by running a system test on every platform and framework.
 

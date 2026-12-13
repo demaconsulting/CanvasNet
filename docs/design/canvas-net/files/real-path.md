@@ -19,7 +19,7 @@ five internal source files in the `DemaConsulting.CanvasNet.Files` namespace:
 #### Purpose
 
 A file-access decision is free of races only when it is made about the file that is read, so the real path must come
-from the open handle rather than from the name. .NET 8, 9 and 10 have no API for this (`FileSystemInfo.LinkTarget` and
+from the open handle rather than from the name. .NET 10 and 11 have no API for this (`FileSystemInfo.LinkTarget` and
 `ResolveLinkTarget` work by name, and the path of a `SafeFileHandle` is internal), so this unit asks the operating
 system. It also opens files without blocking on Linux and macOS and tells a regular file from a directory, a device or
 a named pipe, which .NET cannot do for an open handle either. Because real paths are compared exactly (a folder may be

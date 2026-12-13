@@ -5,18 +5,16 @@
 # They ensure the package works across the required execution environments - identical to the
 # CanvasNet system it depends on (see docs/design/canvas-net-pdf.md's Platform Support section).
 #
-# Test links can include a source filter prefix (e.g. "windows@", "ubuntu@", "net8.0@") to restrict
+# Test links can include a source filter prefix (e.g. "windows@", "ubuntu@", "net10.0@") to restrict
 # which test results count as evidence for a requirement. This is critical for platform and framework
 # requirements - removing these filters invalidates the evidence-based proof.
-# A test cited with a framework filter (net8.0@ ... net11.0@) must carry [Trait("Category", "Platform")]:
-# the CI build runs the full test suite on net10.0 but only that Platform subset on net8.0, net9.0, and net11.0.
+# A test cited with a framework filter (net10.0@ or net11.0@) must carry [Trait("Category", "Platform")]:
+# the CI build runs the full test suite on net10.0 (LTS) but only that Platform subset on net11.0 (STS).
 #
 # Source filter prefixes:
 #   windows@TestName  - proves the test passed on a Windows platform
 #   ubuntu@TestName   - proves the test passed on a Linux (Ubuntu) platform
 #   macos@TestName    - proves the test passed on a macOS platform
-#   net8.0@TestName   - proves the test passed under the .NET 8 runtime
-#   net9.0@TestName   - proves the test passed under the .NET 9 runtime
 #   net10.0@TestName  - proves the test passed under the .NET 10 runtime
 #   net11.0@TestName  - proves the test passed under the .NET 11 runtime
 
@@ -49,27 +47,6 @@ sections:
         tests:
           # Tests link to "macos" to ensure results come from macOS platform
           - "macos@CanvasNetPdf_SystemIntegration_PdfOpen_ReturnsExpectedPageCount"
-
-      - id: CanvasNetPdf-Platform-Net8
-        title: The library shall support .NET 8 runtime.
-        tags: [system]
-        justification: |
-          .NET 8 is a Long-Term Support (LTS) release that reached end of support in November 2026.
-          The library continues to support this runtime so that users who have not yet migrated to
-          a newer release, such as enterprise environments with slow upgrade cycles, can keep
-          using it.
-        tests:
-          - "net8.0@CanvasNetPdf_SystemIntegration_PdfOpen_ReturnsExpectedPageCount"
-
-      - id: CanvasNetPdf-Platform-Net9
-        title: The library shall support .NET 9 runtime.
-        tags: [system]
-        justification: |
-          .NET 9 is a Standard-Term Support (STS) release that has reached end of support. The
-          library continues to support this runtime so that users who have not yet migrated to a
-          newer release can keep using it.
-        tests:
-          - "net9.0@CanvasNetPdf_SystemIntegration_PdfOpen_ReturnsExpectedPageCount"
 
       - id: CanvasNetPdf-Platform-Net10
         title: The library shall support .NET 10 runtime.

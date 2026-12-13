@@ -42,8 +42,7 @@ time, and no test reads a clock.
 
 ## Test Environment
 
-- **Framework**: xUnit v3 running under the .NET SDK on Windows, Linux, and macOS, for net8.0, net9.0, net10.0, and
-  net11.0
+- **Framework**: xUnit v3 running under the .NET SDK on Windows, Linux, and macOS, for net10.0 and net11.0
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Files**: temporary files written and deleted by the tests, the fixtures and reference layouts of
   `Fixtures/reference/` and `Fixtures/reference-firefox/`, the gallery equations, and the third-party notices that the
@@ -398,11 +397,11 @@ and Unicode license texts and the provenance table (`third-party-README.md`), th
 file and Appendices B.1, B.4, and C.1 of MathML Core as its sources, and that the provenance
 table names both license files and states that the package is not affiliated.
 
-### CanvasNetMathMl-Platform-Windows, Linux, MacOS, Net8, Net9, Net10, Net11: Every Platform And Runtime
+### CanvasNetMathMl-Platform-Windows, Linux, MacOS, Net10, Net11: Every Platform And Runtime
 
 **Tests**: `MathMlSystemIntegrationTests.CanvasNetMathMl_Render_TokensAndRow_PaintsExactPixels` and
 `MathMlSystemIntegrationTests.CanvasNetMathMl_Render_StretchedParentheses_PaintsExactPixels` (with the `windows@`,
-`ubuntu@`, `macos@`, `net8.0@`, `net9.0@`, `net10.0@`, and `net11.0@` source filters)
+`ubuntu@`, `macos@`, `net10.0@`, and `net11.0@` source filters)
 
 The exact-pixel tests read, lay out, and paint equations with the bundled math font and its `MATH` table (tokens, rows,
 and parentheses stretched from glyph assemblies) on every operating system and runtime of the CI matrix; their results

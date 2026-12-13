@@ -161,7 +161,7 @@ or of the diagram (white by default). The reports are delivered once, on the cal
 
 ### Platform Support
 
-The library targets net8.0, net9.0, net10.0, and net11.0 on Windows, Linux, and macOS, identical to the `CanvasNet`
+The library targets net10.0 and net11.0 on Windows, Linux, and macOS, identical to the `CanvasNet`
 system it depends on (see the platform requirements of the system).
 
 ### Determinism

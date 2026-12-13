@@ -10,7 +10,7 @@ folders are opened with `RealPath.OpenForRead`, and the facts reported by `RealP
 `RealPath.TryGetCanonicalDirectory` are compared with what the test created. The tests reach the internal unit through
 the core assembly's `InternalsVisibleTo` grant. Every scenario that exists on one operating system only runs there
 and skips elsewhere with the reason; the CI matrix (Windows, Linux, and macOS on Arm64, each with .NET 10 in every
-build and with .NET 8, 9, 10, and 11 in the release and weekly full-matrix builds) runs each of them, and the
+build and with .NET 10 and 11 in the release and weekly full-matrix builds) runs each of them, and the
 requirements link them with source filters, so only runs on the right system count:
 
 | Scenario | Windows | Linux | macOS |
