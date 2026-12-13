@@ -754,6 +754,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet/Fonts/SfntHeaderReader.cs"   # internal helper source
       - "src/DemaConsulting.CanvasNet/Fonts/BundledFonts/README.md"  # bundled-font provenance/licensing documentation
       - "src/DemaConsulting.CanvasNet/DemaConsulting.CanvasNet.csproj"  # embedded-resource/license packaging
+      - "test/DemaConsulting.CanvasNet.Tests/DemaConsulting.CanvasNet.Tests.csproj"  # test project (embedded fixtures)
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/SystemFontCatalogTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/SystemFontCatalogRealDiscoveryIntegrationTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/BundledLiberationFontsTests.cs"  # unit tests
@@ -1282,6 +1283,8 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Css.Cascade.cs"  # phase 7 CSS styling partial
       - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Filters.Blend.cs"  # phase 8 filter partial
       - "src/DemaConsulting.CanvasNet.Svg/NamespaceDoc.cs"            # Svg namespace documentation
+      - "src/DemaConsulting.CanvasNet.Svg/DemaConsulting.CanvasNet.Svg.csproj"  # project file
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/DemaConsulting.CanvasNet.Svg.Tests.csproj"  # test project
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgCodecTests.cs"    # unit tests
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgImageResamplingTests.cs"  # image resampling unit tests
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgImageResolverTests.cs"  # image resolver unit tests
@@ -1391,6 +1394,8 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Pdf/PdfPageInfo.cs"              # phase 1 unit source (supporting record struct)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfRenderOptions.cs"         # supporting options type (background color)
       - "src/DemaConsulting.CanvasNet.Pdf/NamespaceDoc.cs"             # Pdf namespace documentation
+      - "src/DemaConsulting.CanvasNet.Pdf/DemaConsulting.CanvasNet.Pdf.csproj"  # project file
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/DemaConsulting.CanvasNet.Pdf.Tests.csproj"  # test project
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentSymbolicEncodingTests.cs"  # Symbol/Zapf encoding tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageSourceTests.cs"  # unit tests (image source)
@@ -1512,6 +1517,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Pptx/PptxDocument.Connectors.cs"  # phase 2 follow-up (connector resolution)
       - "src/DemaConsulting.CanvasNet.Pptx/PptxDocument.Charts.cs"  # phase 4 unit source (chart frame integration)
       - "src/DemaConsulting.CanvasNet.Pptx/DemaConsulting.CanvasNet.Pptx.csproj"  # project file (phase 4: Charts ref)
+      - "test/DemaConsulting.CanvasNet.Pptx.Tests/DemaConsulting.CanvasNet.Pptx.Tests.csproj"  # test project
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxDocumentTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxImageSourceTests.cs"  # unit tests (image source)
       - "test/DemaConsulting.CanvasNet.Pptx.Tests/PptxGeometryTests.cs"  # phase 1c unit tests (geometry)
@@ -1705,6 +1711,7 @@ reviews:
       - "docs/sysml2/model/canvas-net-vsdx/vsdx-document.sysml"       # unit SysML2 model
       - "src/DemaConsulting.CanvasNet.Vsdx/**/*.cs"                    # unit source
       - "src/DemaConsulting.CanvasNet.Vsdx/DemaConsulting.CanvasNet.Vsdx.csproj"  # project file
+      - "test/DemaConsulting.CanvasNet.Vsdx.Tests/DemaConsulting.CanvasNet.Vsdx.Tests.csproj"  # test project
       - "test/DemaConsulting.CanvasNet.Vsdx.Tests/**/*.cs"             # unit/integration tests
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/PackageImageSourceFragmentTests.cs"  # image source page tests
       - "test/DemaConsulting.CanvasNet.Vsdx.Tests/VsdxFixtures/**"      # fixture corpus (promoted)

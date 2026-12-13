@@ -268,8 +268,6 @@ enabling compatibility across modern .NET runtimes:
 
 | Target Framework | Runtime / Environment |
 | --- | --- |
-| `net8.0` | .NET 8 LTS (end of support; kept for library consumers) |
-| `net9.0` | .NET 9 STS (end of support; kept for library consumers) |
 | `net10.0` | .NET 10 LTS |
 | `net11.0` | .NET 11 |
 

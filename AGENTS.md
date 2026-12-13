@@ -9,12 +9,12 @@
   Mermaid and PlantUML diagrams, and MathML equations onto it, a viewer that loads any of them, and the `canvasnet`
   tool that drives them all.
 - **languages**: `C#`
-- **technologies**: `.NET` (libraries: net8.0, net9.0, net10.0, net11.0; tool: net10.0, net11.0),
+- **technologies**: `.NET` (libraries and tool: net10.0, net11.0),
   System.Numerics.Tensors
 - **packages**: `DemaConsulting.CanvasNet`, `DemaConsulting.CanvasNet.{Name}` for Charts, Layout, MathMl, Mermaid, Pdf,
   PlantUml, Pptx, Render3D, Scad, Svg, VegaLite, Viewer, and Vsdx; `DemaConsulting.CanvasNet.Tool` → `canvasnet`
-- **dotnet**: libraries `net8.0;net9.0;net10.0;net11.0` (.NET 8 or later); tool `net10.0;net11.0` (.NET 10 or later,
-  `RollForward` `LatestMajor`)
+- **dotnet**: libraries and tool `net10.0;net11.0` (.NET 10 or later); the tool also sets `RollForward`
+  `LatestMajor`
 - **tests**: `xUnit v3`, `Microsoft.Testing.Platform`, one `test/DemaConsulting.CanvasNet.{Name}.Tests` project per
   source project, `{Unit}Tests.cs` (split as `{Unit}Tests.{Topic}.cs`); `[Trait("Category", "Platform")]` marks
   the Platform subset

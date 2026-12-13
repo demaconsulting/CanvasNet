@@ -26,8 +26,7 @@ reference layouts, which run the layout through Mermaid.
 
 ## Test Environment
 
-- **Framework**: xUnit v3 running under the .NET SDK on Windows, Linux, and macOS, for net8.0, net9.0, net10.0, and
-  net11.0
+- **Framework**: xUnit v3 running under the .NET SDK on Windows, Linux, and macOS, for net10.0 and net11.0
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Files**: the stage goldens `Fixtures/upstream-vectors/dagre-layouts.json` and the third-party notices of the package
   (copied to `Notices/` of the test output); no network
@@ -90,6 +89,6 @@ the project is not affiliated with the ported projects.
 
 **Tests**:
 `LayoutSystemIntegrationTests.CanvasNetLayout_LayeredLayout_CompoundCyclicLabeledGraph_LaidOutInEveryRankDirection` with
-the `windows@`, `ubuntu@`, `macos@`, `net8.0@`, `net9.0@`, `net10.0@`, and `net11.0@` source filters
+the `windows@`, `ubuntu@`, `macos@`, `net10.0@`, and `net11.0@` source filters
 
 The representative test is evidence for each platform and runtime only from a test run on that platform or runtime.

@@ -1284,7 +1284,7 @@ and `OpenXmlChart` occupies the `OpenXml/` sub-folder, whose name equals its sub
 
 ```text
 src/DemaConsulting.CanvasNet.Charts/
-├── DemaConsulting.CanvasNet.Charts.csproj — Package definition (net8.0/net9.0/net10.0/net11.0)
+├── DemaConsulting.CanvasNet.Charts.csproj — Package definition (net10.0/net11.0)
 ├── Chart.cs                       — ChartModel: immutable, validated chart description
 ├── ChartSeries.cs                 — ChartModel: immutable named series of numeric values
 ├── ChartAxis.cs                   — ChartModel: immutable category/value axis description
@@ -1319,7 +1319,7 @@ nested sub-folder of its own (see *CanvasNetRender3D System Design*, `canvas-net
 
 ```text
 src/DemaConsulting.CanvasNet.Render3D/
-├── DemaConsulting.CanvasNet.Render3D.csproj — Package definition (net8.0/net9.0/net10.0/net11.0)
+├── DemaConsulting.CanvasNet.Render3D.csproj — Package definition (net10.0/net11.0)
 ├── SceneModel/                    — SceneModel subsystem
 │   ├── NamespaceDoc.cs            — Namespace-level XML documentation
 │   ├── Vector2D.cs                — DoublePrecisionMath: 2D double-precision vector
@@ -1399,7 +1399,7 @@ nested sub-folder of its own (see *CanvasNetScad System Design*, `canvas-net-sca
 
 ```text
 src/DemaConsulting.CanvasNet.Scad/
-├── DemaConsulting.CanvasNet.Scad.csproj — Package definition (net8.0/net9.0/net10.0/net11.0; packable)
+├── DemaConsulting.CanvasNet.Scad.csproj — Package definition (net10.0/net11.0; packable)
 ├── NamespaceDoc.cs                — Namespace-level XML documentation (incl. clean-room statement)
 ├── ScadDocument.cs                — ScadDocument: Parse/Open entry points and file-scope facts
 ├── ScadDocument.Evaluate.cs       — ScadDocument: Evaluate (headless evaluation, handler delivery)
@@ -1531,7 +1531,7 @@ Design*, `canvas-net-vega-lite.md`):
 
 ```text
 src/DemaConsulting.CanvasNet.VegaLite/
-├── DemaConsulting.CanvasNet.VegaLite.csproj — Package definition (net8.0/net9.0/net10.0/net11.0; packable)
+├── DemaConsulting.CanvasNet.VegaLite.csproj — Package definition (net10.0/net11.0; packable)
 ├── NamespaceDoc.cs                — VegaLiteDocument: namespace-level XML documentation
 ├── VegaLiteDocument.cs            — VegaLiteDocument: Parse/Open entry points and descriptive properties
 ├── VegaLiteDocument.Render.cs     — VegaLiteDocument: Measure, Render, and the pipeline
@@ -1742,7 +1742,7 @@ The `CanvasNetLayout` system lives in the `src/DemaConsulting.CanvasNet.Layout/`
 
 ```text
 src/DemaConsulting.CanvasNet.Layout/
-├── DemaConsulting.CanvasNet.Layout.csproj — Package definition (net8.0/net9.0/net10.0/net11.0; packable; ships third-party/)
+├── DemaConsulting.CanvasNet.Layout.csproj — Package definition (net10.0/net11.0; packable; ships third-party/)
 ├── third-party/                   — License texts and the provenance table of the ported projects
 ├── Graphlib/                      — Graphlib subsystem
 │   ├── Graph.cs, GraphEdge.cs, ObjectKeyMap.cs — Graph: graphlib's graph with JavaScript key order
@@ -1773,7 +1773,7 @@ belong to the unit named before the dash (see *CanvasNetMermaid System Design*, 
 
 ```text
 src/DemaConsulting.CanvasNet.Mermaid/
-├── DemaConsulting.CanvasNet.Mermaid.csproj — Package definition (net8.0/net9.0/net10.0/net11.0; packable; ships third-party/)
+├── DemaConsulting.CanvasNet.Mermaid.csproj — Package definition (net10.0/net11.0; packable; ships third-party/)
 ├── NamespaceDoc.cs                — MermaidDocument: namespace-level XML documentation
 ├── MermaidDocument.cs             — MermaidDocument: Parse/Open entry points and the metadata properties
 ├── MermaidDocument.Render.cs      — MermaidDocument: Measure, Render, natural size, and report delivery
@@ -1866,7 +1866,7 @@ subsystem occupies the sub-folder whose name equals its sub-namespace (see *Canv
 
 ```text
 src/DemaConsulting.CanvasNet.PlantUml/
-├── DemaConsulting.CanvasNet.PlantUml.csproj — Package definition (net8.0/net9.0/net10.0/net11.0; packable; ships third-party/)
+├── DemaConsulting.CanvasNet.PlantUml.csproj — Package definition (net10.0/net11.0; packable; ships third-party/)
 ├── NamespaceDoc.cs                — PlantUmlDocument: namespace-level XML documentation
 ├── PlantUmlDocument.cs            — PlantUmlDocument: Parse/Open entry points and the metadata properties
 ├── PlantUmlDocument.Render.cs     — PlantUmlDocument: Measure, Render, natural size, and report delivery
@@ -1939,7 +1939,7 @@ Design*, `canvas-net-math-ml.md`):
 
 ```text
 src/DemaConsulting.CanvasNet.MathMl/
-├── DemaConsulting.CanvasNet.MathMl.csproj — Package definition (net8.0/net9.0/net10.0/net11.0; packable; ships third-party/)
+├── DemaConsulting.CanvasNet.MathMl.csproj — Package definition (net10.0/net11.0; packable; ships third-party/)
 ├── NamespaceDoc.cs                — MathMlDocument: namespace-level XML documentation
 ├── MathMlDocument.cs              — MathMlDocument: Parse/Open entry points and the description properties
 ├── MathMlDocument.Render.cs       — MathMlDocument: Measure, Render, the picture frame, and report delivery
@@ -1999,7 +1999,7 @@ their sub-namespaces (see
 
 ```text
 src/DemaConsulting.CanvasNet.Viewer/
-├── DemaConsulting.CanvasNet.Viewer.csproj — Package definition (net8.0/net9.0/net10.0/net11.0; packable)
+├── DemaConsulting.CanvasNet.Viewer.csproj — Package definition (net10.0/net11.0; packable)
 ├── NamespaceDoc.cs                — CanvasNetViewer: namespace-level XML documentation
 ├── CanvasNetViewer.cs             — CanvasNetViewer: the built-in sources, CreateImageResolver, and Render
 ├── ViewerRenderOptions.cs         — CanvasNetViewer: the render options (size, folder, strictness, extra sources, token)

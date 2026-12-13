@@ -48,8 +48,8 @@ We follow a standard GitHub workflow for contributions:
 ### Prerequisites
 
 - [.NET SDK][dotnet-download] 11.0 (required to build every target framework)
-- .NET 8.0, 9.0, and 10.0 runtimes (or SDKs) to run the tests on every .NET target (the libraries target
-  `net8.0`, `net9.0`, `net10.0`, and `net11.0`; the `canvasnet` tool targets `net10.0` and `net11.0`)
+- .NET 10.0 runtime (or SDK) to run the tests on every .NET target (the libraries and the `canvasnet` tool
+  target `net10.0` and `net11.0`)
 - Git
 - A code editor (Visual Studio, VS Code, or Rider recommended)
 
@@ -184,15 +184,15 @@ dotnet test --collect "XPlat Code Coverage"
 
 #### Platform Subset
 
-The CI build runs the full suite on .NET 10 on Windows, Linux, and macOS, and only the Platform subset on .NET 8,
-9, and 11: the tests tagged `[Trait("Category", "Platform")]`. The subset holds every test that a
-framework-filtered platform requirement cites (`net8.0@TestName` in a `platform-requirements.yaml`) and a few fast
+The CI build runs the full suite on .NET 10 (LTS) on Windows, Linux, and macOS, and only the Platform subset on
+.NET 11 (STS): the tests tagged `[Trait("Category", "Platform")]`. The subset holds every test that a
+framework-filtered platform requirement cites (`net11.0@TestName` in a `platform-requirements.yaml`) and a few fast
 exact-pixel render tests of each package, which catch floating-point differences between the runtimes. The
 release build and the weekly scheduled build run the full suite on every framework. To run the subset of one
 framework after a Release build:
 
 ```bash
-dotnet test --test-modules "test/*/bin/Release/net8.0/*.Tests.dll" --filter-trait "Category=Platform"
+dotnet test --test-modules "test/*/bin/Release/net11.0/*.Tests.dll" --filter-trait "Category=Platform"
 ```
 
 When a platform requirement cites a new test with a framework filter, tag the test `Platform`. Keep limit and

@@ -51,7 +51,7 @@ dotnet tool install --global DemaConsulting.CanvasNet.Tool
 ```
 
 To draw from code, add the Viewer, which opens every format, or only the core and the format packages you need (see
-the [package list][link-guide-packages]). The libraries require .NET 8 or later.
+the [package list][link-guide-packages]). The libraries require .NET 10 or later.
 
 ```bash
 dotnet add package DemaConsulting.CanvasNet.Viewer
