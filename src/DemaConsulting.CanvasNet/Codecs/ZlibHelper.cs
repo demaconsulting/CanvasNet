@@ -52,28 +52,21 @@ internal static class ZlibHelper
     /// <returns>The complete zlib-wrapped byte sequence.</returns>
     internal static byte[] Compress(byte[] rawData)
     {
-        byte[] deflateData;
-        using (var output = new MemoryStream())
+        // Level 6 with the default strategy is the zlib default (header 0x78 0x9C), pinned here so the stream does not
+        // depend on what the runtime maps CompressionLevel.Optimal to
+        var options = new ZLibCompressionOptions
         {
-            using (var deflate = new DeflateStream(output, CompressionLevel.Optimal, true))
-            {
-                deflate.Write(rawData, 0, rawData.Length);
-            }
+            CompressionLevel = 6,
+            CompressionStrategy = ZLibCompressionStrategy.Default,
+        };
 
-            deflateData = output.ToArray();
+        using var output = new MemoryStream();
+        using (var zlib = new ZLibStream(output, options, true))
+        {
+            zlib.Write(rawData, 0, rawData.Length);
         }
 
-        var adler = ComputeAdler32(rawData);
-        var result = new byte[2 + deflateData.Length + 4];
-        result[0] = 0x78;
-        result[1] = 0x9C;
-        deflateData.CopyTo(result, 2);
-        var trailer = result.AsSpan(result.Length - 4);
-        trailer[0] = (byte)(adler >> 24);
-        trailer[1] = (byte)(adler >> 16);
-        trailer[2] = (byte)(adler >> 8);
-        trailer[3] = (byte)adler;
-        return result;
+        return output.ToArray();
     }
 
     /// <summary>

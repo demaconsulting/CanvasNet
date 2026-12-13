@@ -345,12 +345,12 @@ Opens `path` as a read-only `FileStream` and delegates to `Load(Stream)`.
 
 ##### Save(Surface surface, Stream stream, PngColorType colorType = PngColorType.Rgba)
 
-Writes `surface` to `stream` as a PNG image. Writes the signature and `IHDR` chunk, then builds a
-single in-memory buffer containing every scanline (a filter-type byte of 0, followed by the
-row's packed pixel bytes, packing RGBA into RGB when `colorType` is `Rgb`), zlib-compresses that
-entire buffer (`DeflateStream` with `CompressionLevel.Optimal`, wrapped with a fixed `0x78 0x9C`
-header and a computed Adler-32 trailer), and writes the compressed payload across as many `IDAT`
-chunks as needed (bounded to 8192 bytes of data each), followed by an empty `IEND` chunk.
+Writes `surface` to `stream` as a PNG image. Writes the signature and `IHDR` chunk, then builds a single in-memory
+buffer containing every scanline (a filter-type byte of 0, followed by the row's packed pixel bytes, packing RGBA into
+RGB when `colorType` is `Rgb`), zlib-compresses that entire buffer (`ZLibStream` with an explicit
+`ZLibCompressionOptions` level of 6 and the default strategy, which writes the `0x78 0x9C` header and the Adler-32
+trailer), and writes the compressed payload across as many `IDAT` chunks as needed (bounded to 8192 bytes of data each),
+followed by an empty `IEND` chunk.
 
 **Architectural decision**: every scanline is filtered using type 0 (None) rather than a
 per-row heuristic filter selection. None is always a correct choice (it never depends on
