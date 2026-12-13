@@ -211,6 +211,11 @@ and page-tree traversal/inheritance) and every method's full parameter and excep
   (ISO 32000-1 Algorithms 2/4/5, ISO 32000-2 Algorithm 2.A) and AES-128/AES-256 stream/string
   decryption; RC4 has no BCL equivalent and is hand-rolled, consistent with this codebase's
   existing convention for other standard algorithms (e.g. CRC-32/Adler-32/CCITT tables)
+- `DemaConsulting.PdfKit.Core` 0.1.0-beta.4 (**trial**, a package of the separate PdfKit repository, referenced as
+  a NuGet package) — parses the document and interprets its page content for the internal, off-by-default
+  PdfKit-driven render path of `PdfDocument` (see *PdfKit-Driven Path (Trial)* in
+  `docs/design/canvas-net-pdf/pdf-document.md`); the built-in parser remains the default and the only path any
+  public member uses unless the internal switch is set
 
 This dependency on `Geometry`/`Drawing` is new as of Phase 2 (Phase 1 introduced no such
 dependency — no Phase 1 file constructed a `Path`, rasterized a fill/stroke, or looked up a
@@ -223,7 +228,9 @@ this repository, so it is neither an OTS Software Item (not a third-party/extern
 Package (that category is scoped to a package produced by a *different* repository within the same program). Beyond
 `CanvasNet`, `PdfDocument` uses only the .NET base class library's `System.IO.Compression.DeflateStream` (decompressing
 `FlateDecode`-filtered object streams), available on every one of CanvasNetPdf's target frameworks with no new runtime
-NuGet dependency. `CanvasNetPdf` has no runtime OTS dependency; the OTS tools that build and verify the repository are
+NuGet dependency, apart from the trial `DemaConsulting.PdfKit.Core` package above (a package produced by a different
+repository of the same program, so a Shared Package rather than an OTS Software Item). `CanvasNetPdf` has no runtime
+OTS dependency; the OTS tools that build and verify the repository are
 parts of the Toolchain — see *OTS Integration Design* (`docs/design/ots.md`).
 
 **Image sources.** The package also ships `PdfImageSource`, an implementation of the core `ImageSources` subsystem's

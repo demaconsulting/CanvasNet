@@ -41,6 +41,9 @@ package CanvasNetPdf_PdfDocument {
                 "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Blend.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.TransparencyGroup.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.SoftMask.cs",
+                "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.cs",
+                "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.Device.cs",
+                "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.Fonts.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfPageInfo.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfRenderOptions.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/NamespaceDoc.cs"
@@ -65,7 +68,11 @@ package CanvasNetPdf_PdfDocument {
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentThinBarInkTests.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentThinRuleInkTests.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentHairlineStrokeTests.cs",
-                "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentSurfaceOwnershipTests.cs"
+                "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentSurfaceOwnershipTests.cs",
+                "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfBackendSwitch.cs",
+                "test/DemaConsulting.CanvasNet.Pdf.Tests/SkipKnownPdfKitDifferencesAttribute.cs",
+                "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfKitKnownDifferences.cs",
+                "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfKitCorpusParityTests.cs"
             );
             designFiles = ("docs/design/canvas-net-pdf/pdf-document.md");
             verificationFiles = ("docs/verification/canvas-net-pdf/pdf-document.md");

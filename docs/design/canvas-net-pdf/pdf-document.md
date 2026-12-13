@@ -1941,8 +1941,62 @@ change behavior for any document within normal real-world limits.
 - **Any public member called after `Dispose()`** — `ObjectDisposedException`, thrown first via
   `ObjectDisposedException.ThrowIf(_disposed, this)`, before any other validation.
 
+### PdfKit-Driven Path (Trial)
+
+`PdfDocument` also contains an internal, off-by-default render path that trials `DemaConsulting.PdfKit.Core` as the
+parser and content-stream interpreter while keeping this unit's rasterizer. It is a measurement vehicle for moving the
+parsing side onto PdfKit; no public member selects it and the public contract is unchanged.
+
+**The switch.** The internal static `PdfDocument.DefaultBackend` (`PdfBackend.Legacy` by default) selects the backend
+the public `Open` overloads use, and the internal `Open(Stream, string?, PdfBackend)` overload selects it per document.
+Nothing reads the environment in production code; the test assemblies read `CANVASNET_PDF_BACKEND` in a module
+initializer and set the hook, so the whole PDF test suite also runs on the PdfKit path.
+
+**Pipeline.** A PdfKit document keeps the opened `Kit.PdfDocument`, one `PdfInterpreterCache` for all runs of the
+document, and a page list built from each page's raw `MediaBox` and `Rotate` (the crop box and an empty-password
+decision are left to the step that replaces the built-in parser). `Render` builds the same base CTM as the built-in
+path and runs `PdfContentInterpreter.Run(page, baseCtm)` with a `PdfContentDevice` adapter (`KitRenderDevice`), whose
+events call the unchanged painting code of this unit:
+
+- `PaintPath` — the device-space path is filled (`PaintFill`) and stroked (`PaintStroke`) from the event's state.
+- `Clip` — a path, a form `/BBox` (ignored beyond the single-precision range) or the glyph outlines of a text clip are
+  intersected into the adapter-owned clip.
+- `SaveState` / `RestoreState` — the clip is saved and restored (`Stored` and `Applied` make the stack exact).
+- `ShowGlyph` — the embedded program (PdfKit font program bytes with PdfKit's glyph id, or the glyph name for a simple
+  Type 1 / Type 1C font) or a substitute font (by Unicode value) supplies the outline, painted through the existing
+  glyph-outline code under PdfKit's text-rendering matrix.
+- `PaintImage` — an image XObject goes through the existing pixel decoders, fed with PdfKit's partially decoded bytes;
+  inline images are skipped, as in the built-in path.
+- `PaintShading` — the existing `sh` painting code.
+- `BeginContent` / `EndContent` — the scope's effective resources become current; a transparency group renders into a
+  scratch layer and is composited with the opacity, blend mode and soft mask of `InvokingState`.
+- `Operation` — the color operators' operands are validated as the built-in interpreter does, so a bad color space
+  fails at the operator.
+- `ReportIssue` — a lexical error, operand mismatch, missing named resource, exceeded nesting limit or unreadable
+  content throws `InvalidDataException` (an undeclared pattern, shading or color space
+  `UnsupportedImageFeatureException`); everything else is recorded in the internal `KitIssues`.
+
+A tiling-pattern cell and a soft-mask group run in a second interpreter (`Run(operations, …)` and `RunForm`) that shares
+the cache and the device but has its own run state.
+
+**Bridge.** PdfKit objects are converted into this unit's `PdfObject` model on demand (references stay lazy and resolve
+through PdfKit), with each stream keeping its PdfKit stream. Color-space, function, shading, pattern and image
+dictionary reading is therefore the unchanged code. An image stream is bridged with PdfKit's partially decoded bytes and
+its `/Filter`/`/DecodeParms` rewritten to the remaining image-specific filters.
+
+**Differences from the built-in path.** PdfKit repairs damaged documents and tolerates malformed content, filters and
+fonts that the built-in path rejects; its exceptions are mapped to the documented types where the contract requires it
+(`PdfFormatException` to `InvalidDataException`, `PdfPasswordException` and `PdfUnsupportedFeatureException` to
+`UnsupportedImageFeatureException`, without the feature tokens). The tests that pin built-in behavior PdfKit does
+differently are listed with a classified reason in `PdfKitKnownDifferences` and skipped on the PdfKit path only.
+`PdfKitCorpusParityTests` renders a corpus folder with both paths (opt in with `CANVASNET_PDF_CORPUS`) and reports the
+outcomes and the pixel differences.
+
 ### Dependencies
 
+- `DemaConsulting.PdfKit.Core` 0.1.0-beta.4 (trial, internal path only) — `PdfDocument.Open`, `PdfContentInterpreter`,
+  `PdfContentDevice`, `PdfGraphicsState`, `PdfSoftMask`, `PdfInterpreterCache`, `PdfDocumentFont`/`PdfFontProgram`,
+  `PdfContentParser` and the `Objects` model (`PdfStream.Decode`/`GetDecodedData`)
 - `Canvas.Surface` (from the core `CanvasNet` system) — the `Render` return type, every
   path-painting operator's paint destination, and a decoded image XObject's own pixel buffer
 - `Canvas.Rgba32` (from the core `CanvasNet` system) — the current fill/stroke color and a

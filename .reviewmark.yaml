@@ -1389,6 +1389,9 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Blend.cs"          # blend modes and layer compositing
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.TransparencyGroup.cs"  # transparency group rendering
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.SoftMask.cs"  # ExtGState soft masks
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.cs"  # trial PdfKit-driven path (open, bridge, nested runs)
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.Device.cs"  # trial PdfKit-driven path (event adapter)
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.Fonts.cs"  # trial PdfKit-driven path (fonts)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.FontFallback.cs"  # phase 6 unit source (font fallback)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Text.cs"          # phase 4 unit source (text rendering)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfPageInfo.cs"              # phase 1 unit source (supporting record struct)
@@ -1412,6 +1415,10 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentImageColorConversionTests.cs"  # image color tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageResamplingTests.cs"  # image resampling grid unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentHairlineStrokeTests.cs"  # hairline stroke unit tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfBackendSwitch.cs"  # test hook selecting the PdfKit-driven path
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/SkipKnownPdfKitDifferencesAttribute.cs"  # skips known differences
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfKitKnownDifferences.cs"  # classified known PdfKit-path differences
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfKitCorpusParityTests.cs"  # corpus comparison harness (opt in)
       - "test/DemaConsulting.CanvasNet.Tests/Jpeg2000Fixtures/gray.jp2"  # gray JPX fixture
       - "test/DemaConsulting.CanvasNet.Tests/Jpeg2000Fixtures/source_gray.png"  # source pixels of gray.jp2
       - "test/DemaConsulting.CanvasNet.Tests/JpegFixtures/grayscale_baseline.jpg"  # gray DCT fixture
