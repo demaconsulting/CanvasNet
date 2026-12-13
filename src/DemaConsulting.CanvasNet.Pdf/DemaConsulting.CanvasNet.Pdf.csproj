@@ -65,6 +65,11 @@
     </PackageReference>
   </ItemGroup>
 
+  <!-- Trial: the PdfKit-driven render path (internal, off by default; see docs/design/canvas-net-pdf/pdf-document.md) -->
+  <ItemGroup>
+    <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.4" />
+  </ItemGroup>
+
   <!-- Project References -->
   <ItemGroup>
     <ProjectReference Include="..\DemaConsulting.CanvasNet\DemaConsulting.CanvasNet.csproj" />
