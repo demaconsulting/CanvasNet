@@ -454,7 +454,7 @@ public class PdfDocumentTintTests
         var names = string.Join(' ', Enumerable.Range(1, 12).Select(i => $"/C{i}"));
 
         // Act
-        var pixel = PaintCenter($"[/DeviceN [{names}] /DeviceRGB 5 0 R]", "/CS0 cs 0.2 0.8 0.5 0 0 0 0 0 0 0 0 0 sc", fn);
+        var pixel = PaintCenter($"[/DeviceN [{names}] /DeviceRGB 5 0 R]", "/CS0 cs 0.2 0.8 0.5 0 0 0 0 0 0 0 0 0 scn", fn);
 
         // Assert
         AssertNear(new Rgba32(51, 204, 128, 255), pixel, 1);
@@ -474,17 +474,20 @@ public class PdfDocumentTintTests
         Assert.Equal(Background, pixel);
     }
 
-    /// <summary>Proves that a DeviceN with a wrong number of operands is rejected.</summary>
+    /// <summary>Proves that a DeviceN with a wrong number of operands is tolerated (PdfKit ignores the operator and reports an issue): the page renders without throwing.</summary>
     [Fact]
-    public void PdfDocument_Tint_DeviceNOperandCountMismatch_ThrowsInvalidDataException()
+    public void PdfDocument_Tint_DeviceNOperandCountMismatch_IsTolerated()
     {
         // Arrange
         var fn = PsFunction("[0 1 0 1]", "[0 1 0 1 0 1]", "{ 0 }");
         var bytes = BuildPdf(
             "/CS0 cs 1 sc 10 10 80 80 re f", "/ColorSpace << /CS0 [/DeviceN [/A /B] /DeviceRGB 5 0 R] >>", fn);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => Render(bytes));
+        // Act
+        using var surface = Render(bytes);
+
+        // Assert
+        Assert.Equal(100, surface.Width);
     }
 
     /// <summary>Proves that a DeviceN with more than the supported number of colorants is rejected.</summary>

@@ -491,19 +491,21 @@ public class RenderCommandDocumentTests
     }
 
     /// <summary>
-    ///     Test that a damaged document is an expected error and leaves no output.
+    ///     Test that a damaged document is an expected error and leaves no output. A PDF is cut inside its header and first objects
+    ///     (PdfKit repairs a document that lost only its tail, so a longer cut still loads).
     /// </summary>
     /// <param name="key">The kind of document.</param>
+    /// <param name="keep">The number of bytes kept.</param>
     [Theory]
-    [InlineData("pdf")]
-    [InlineData("pptx")]
-    [InlineData("vsdx")]
-    public void RenderCommand_Run_TruncatedDocument_ThrowsCorruptInputAndWritesNothing(string key)
+    [InlineData("pdf", 40)]
+    [InlineData("pptx", 300)]
+    [InlineData("vsdx", 300)]
+    public void RenderCommand_Run_TruncatedDocument_ThrowsCorruptInputAndWritesNothing(string key, int keep)
     {
-        // Arrange: a document cut after 300 bytes
+        // Arrange: a document cut short
         using var directory = new TempDirectory();
         var input = FixtureFactory.WriteSource(directory.Path, key);
-        File.WriteAllBytes(input, File.ReadAllBytes(input)[..300]);
+        File.WriteAllBytes(input, File.ReadAllBytes(input)[..keep]);
         var output = directory.Combine("out.png");
 
         // Act

@@ -167,19 +167,21 @@ public class DiscoveryCommandsDocumentTests
     }
 
     /// <summary>
-    ///     Test that a damaged document is an expected error.
+    ///     Test that a damaged document is an expected error. A PDF is cut inside its header and first objects (PdfKit repairs a
+    ///     document that lost only its tail, so a longer cut still loads).
     /// </summary>
     /// <param name="key">The kind of document.</param>
+    /// <param name="keep">The number of bytes kept.</param>
     [Theory]
-    [InlineData("pdf")]
-    [InlineData("pptx")]
-    [InlineData("vsdx")]
-    public void DiscoveryCommands_Info_TruncatedDocument_ThrowsCorruptInput(string key)
+    [InlineData("pdf", 40)]
+    [InlineData("pptx", 300)]
+    [InlineData("vsdx", 300)]
+    public void DiscoveryCommands_Info_TruncatedDocument_ThrowsCorruptInput(string key, int keep)
     {
-        // Arrange: a document cut after 300 bytes
+        // Arrange: a document cut short
         using var directory = new TempDirectory();
         var path = FixtureFactory.WriteSource(directory.Path, key);
-        File.WriteAllBytes(path, File.ReadAllBytes(path)[..300]);
+        File.WriteAllBytes(path, File.ReadAllBytes(path)[..keep]);
 
         // Act / Assert: corrupt input
         Assert.Equal(ErrorCodes.CorruptInput, RunInfoFailing(path).Code);

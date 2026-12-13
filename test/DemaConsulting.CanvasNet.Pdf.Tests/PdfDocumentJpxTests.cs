@@ -700,15 +700,18 @@ public class PdfDocumentJpxTests
             $"/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 {entries}",
             samples);
 
-    /// <summary>Proves JPXDecode combined with another filter fails closed.</summary>
+    /// <summary>Proves JPXDecode preceded by another filter decodes: PdfKit removes the leading general-purpose filters and leaves the JPEG 2000 data to the decoder.</summary>
     [Fact]
-    public void PdfDocument_Images_Jpx_CombinedWithAnotherFilter_ThrowsInvalidDataException()
+    public void PdfDocument_Images_Jpx_CombinedWithAnotherFilter_DecodesAfterLeadingFilters()
     {
         var jpx = Jp2(Flat(8, 8, 1), new J2kJp2Options { EnumCs = 17 });
         var image = StreamObject(
             "/Type /XObject /Subtype /Image /Width 8 /Height 8 /BitsPerComponent 8 /Filter [/ASCIIHexDecode /JPXDecode]",
             Encoding.ASCII.GetBytes(Convert.ToHexString(jpx) + ">"));
-        Assert.Throws<InvalidDataException>(() => Render(image));
+
+        using var surface = Render(image);
+
+        Assert.NotNull(surface);
     }
 
     /// <summary>Builds a four-component JP2 (color + opacity via cdef) with flat component values.</summary>

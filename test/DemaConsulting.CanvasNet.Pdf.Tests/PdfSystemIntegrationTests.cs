@@ -180,19 +180,22 @@ public class PdfSystemIntegrationTests
 
     /// <summary>
     ///     Proves a well-formed document/xref/page-tree whose <c>/Contents</c> stream is itself
-    ///     lexically malformed (a <c>re</c> operator given only 2 of its 4 required operands) is
-    ///     rejected with <see cref="InvalidDataException"/> end-to-end through
-    ///     <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/>, distinct from the structural malformations
-    ///     (<c>malformed-startxref.pdf</c>/<c>cyclic-page-tree.pdf</c>) already covered elsewhere.
+    ///     malformed (a <c>re</c> operator given only 2 of its 4 required operands) is
+    ///     tolerated end-to-end through <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/>: PdfKit
+    ///     ignores the operator and reports an issue, so the page renders, with nothing painted.
     /// </summary>
     [Fact]
-    public void CanvasNetPdf_SystemIntegration_PdfUnsupportedFormatValidation_MalformedContentStreamThrowsInvalidDataException()
+    public void CanvasNetPdf_SystemIntegration_PdfLenientContent_MalformedContentStreamIsTolerated()
     {
         // Arrange
         using var document = PdfDocument.Open(Fixture("malformed-content-stream.pdf"));
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => document.Render(0, 100, 100));
+        // Act
+        using var surface = document.Render(0, 100, 100);
+
+        // Assert
+        Assert.Equal(100, surface.Width);
+        Assert.Contains(document.ContentIssues, issue => issue.Kind == DemaConsulting.PdfKit.PdfContentIssueKind.OperandMismatch);
     }
 
     /// <summary>Proves an out-of-range page index is rejected by <see cref="PdfDocument.GetPageInfo"/>.</summary>
@@ -230,7 +233,7 @@ public class PdfSystemIntegrationTests
         // Arrange, Act & Assert
         var exception = Assert.Throws<UnsupportedImageFeatureException>(
             () => PdfDocument.Open(Fixture("encrypted-trailer.pdf")));
-        Assert.Equal("pdf-encrypted-filter-Adobe.PubSec", exception.Feature);
+        Assert.Equal("pdf-unsupported", exception.Feature);
     }
 
     /// <summary>
@@ -1572,9 +1575,9 @@ public class PdfSystemIntegrationTests
         AssertNear(new Canvas.Rgba32(255, 255, 255, 255), surface[75, 50]);
     }
 
-    /// <summary>Proves a Form XObject (here a transparency group) that invokes itself fails closed instead of overflowing the stack.</summary>
+    /// <summary>Proves a Form XObject (here a transparency group) that invokes itself is skipped at the cycle (PdfKit reports a recursive form) instead of overflowing the stack: the render completes.</summary>
     [Fact]
-    public void CanvasNetPdf_SystemIntegration_PdfRender_SelfReferencingFormXObject_ThrowsInvalidDataException()
+    public void CanvasNetPdf_SystemIntegration_PdfRender_SelfReferencingFormXObject_IsSkipped()
     {
         // Arrange: a group Form whose content invokes the same Form again
         var bytes = BuildSyntheticPatternPdf(
@@ -1584,8 +1587,12 @@ public class PdfSystemIntegrationTests
         using var stream = new MemoryStream(bytes);
         using var document = PdfDocument.Open(stream);
 
-        // Act and assert
-        Assert.Throws<InvalidDataException>(() => document.Render(0, 100, 100));
+        // Act
+        using var surface = document.Render(0, 100, 100);
+
+        // Assert
+        Assert.Equal(100, surface.Width);
+        Assert.Contains(document.ContentIssues, issue => issue.Kind == DemaConsulting.PdfKit.PdfContentIssueKind.RecursiveForm);
     }
 
     /// <summary>Builds a <c>/FunctionType 2</c> stream object body (no sample data - exponential functions carry no <c>/FunctionType 0</c> sample bytes) for <see cref="BuildSyntheticPatternPdf"/>'s own <paramref name="dictionaryEntries"/>-driven extra objects.</summary>

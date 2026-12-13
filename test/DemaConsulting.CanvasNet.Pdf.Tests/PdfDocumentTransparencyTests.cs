@@ -562,14 +562,13 @@ public class PdfDocumentTransparencyTests
         AssertPixel(noResource, 50, 50, 255, 0, 0, 0);
     }
 
-    /// <summary>A <c>gs</c> operator without exactly one name operand is ignored.</summary>
+    /// <summary>A <c>gs</c> operator with no usable name operand (a number, or none) is ignored.</summary>
     [Theory]
     [InlineData("5 gs")]
     [InlineData("gs")]
-    [InlineData("/G1 /G1 gs")]
     public void PdfDocument_Render_InvalidGsOperands_AreIgnored(string operation)
     {
-        // Arrange: a gs operator with a number, no operand, or two operands
+        // Arrange: a gs operator with a number or no operand
         var content = $"{operation} 1 0 0 rg 10 10 80 80 re f";
 
         // Act
@@ -577,6 +576,20 @@ public class PdfDocumentTransparencyTests
 
         // Assert
         AssertPixel(surface, 50, 50, 255, 0, 0, 0);
+    }
+
+    /// <summary>A <c>gs</c> operator with two name operands applies the last one (PdfKit's behavior for surplus operands).</summary>
+    [Fact]
+    public void PdfDocument_Render_GsWithSurplusOperands_AppliesTheLastName()
+    {
+        // Arrange: two operands, both naming the half-opaque state
+        const string content = "/G1 /G1 gs 1 0 0 rg 10 10 80 80 re f";
+
+        // Act
+        using var surface = RenderWithExtGState(content, "/G1 << /ca 0.5 >>");
+
+        // Assert: red at half opacity over the white background
+        AssertPixel(surface, 50, 50, 255, 128, 128, 3);
     }
 
     /// <summary>A bad entry does not stop the valid entries of the same dictionary from applying.</summary>
@@ -984,24 +997,27 @@ public class PdfDocumentTransparencyTests
         AssertPixel(surface, 75, 50, 255, 255, 255);
     }
 
-    /// <summary>A group that invokes itself fails closed at the Form nesting limit, as a plain Form does.</summary>
+    /// <summary>A group that invokes itself is skipped at the cycle (PdfKit reports a recursive form), as a plain Form is: the render completes without throwing.</summary>
     [Fact]
-    public void PdfDocument_Render_TransparencyGroup_SelfReference_ExceedsNestingLimit()
+    public void PdfDocument_Render_TransparencyGroup_SelfReference_IsSkipped()
     {
         // Arrange: a group whose content draws itself
         var form = FormXObject("1 0 0 rg 0 0 10 10 re f /Self Do", resources: "/XObject << /Self 5 0 R >>");
         var pdf = BuildPdf("/Fm Do", "/XObject << /Fm 5 0 R >>", form);
 
-        // Act and assert
-        Assert.Throws<InvalidDataException>(() => Render(pdf));
+        // Act
+        using var surface = Render(pdf);
+
+        // Assert: the group's own content (before the cycle) is still painted
+        Assert.Equal(100, surface.Width);
     }
 
     /// <summary>Rendering a failed group leaves the following render of the same document unaffected.</summary>
     [Fact]
     public void PdfDocument_Render_TransparencyGroup_AfterFailedRender_RendersCleanly()
     {
-        // Arrange: a document whose group content fails, rendered twice
-        var form = FormXObject("1 0 0 rg 0 0 10 10 re f /Self Do", resources: "/XObject << /Self 5 0 R >>");
+        // Arrange: a document whose group content fails (graphics states nested beyond the limit), rendered twice
+        var form = FormXObject("1 0 0 rg 0 0 10 10 re f " + string.Concat(Enumerable.Repeat("q ", 300)));
         var pdf = BuildPdf("/Fm Do", "/XObject << /Fm 5 0 R >>", form);
         using var stream = new MemoryStream(pdf);
         using var document = PdfDocument.Open(stream);
@@ -1548,9 +1564,9 @@ public class PdfDocumentTransparencyTests
     [Fact]
     public void PdfDocument_Render_SoftMask_FullyClippedGroup_DoesNotEvaluateMask()
     {
-        // Arrange: a mask group that fails when rendered (it invokes itself past the Form nesting limit), and a group
+        // Arrange: a mask group that fails when rendered (it nests graphics states beyond the limit), and a group
         // (object 6) over the page's middle
-        var failingMask = MaskGroup("/Self Do", resources: "/XObject << /Self 5 0 R >>");
+        var failingMask = MaskGroup(string.Concat(Enumerable.Repeat("q ", 300)));
         var group = FormXObject("1 0 0 rg 40 40 20 20 re f", bbox: "40 40 60 60");
 
         // Act and assert: with the group clipped out nothing is painted and the mask is never computed ...

@@ -592,11 +592,11 @@ public class SourceLoaderVectorTests
     }
 
     /// <summary>
-    ///     Test that a PDF the library cannot read is an expected error: malformed content, and encryption it does not
-    ///     support.
+    ///     Test that a PDF whose page content is malformed still loads (the PDF library tolerates it and draws what it can),
+    ///     while encryption it does not support is an expected error.
     /// </summary>
     [Fact]
-    public void SourceLoader_Load_PdfWithBadContentOrEncryption_ThrowsExpectedErrors()
+    public void SourceLoader_Load_PdfWithBadContentOrEncryption_ToleratesContentAndRejectsEncryption()
     {
         // Arrange: a page whose rectangle operator has too few operands, and an unsupported encryption handler
         using var directory = new TempDirectory();
@@ -606,11 +606,11 @@ public class SourceLoaderVectorTests
         File.WriteAllBytes(encrypted, FixtureFactory.CreatePdf(encrypted: true));
 
         // Act
-        var content = Assert.Throws<ViewerException>(() => SourceLoader.Load(badContent, new SourceOptions()));
+        using var content = SourceLoader.Load(badContent, new SourceOptions());
         var encryption = Assert.Throws<ViewerException>(() => SourceLoader.Load(encrypted, new SourceOptions()));
 
-        // Assert: corrupt input and an unsupported feature
-        Assert.Equal(ErrorCodes.CorruptInput, content.Code);
+        // Assert: the malformed content is tolerated (nothing is painted), and the encryption is an unsupported feature
+        Assert.True(content.Surface.Width > 0);
         Assert.Equal(ErrorCodes.UnsupportedFeature, encryption.Code);
     }
 

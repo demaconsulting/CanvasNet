@@ -1,110 +1,80 @@
-using System.Reflection;
-using DemaConsulting.CanvasNet.Fonts;
+using System.Text;
+using DemaConsulting.CanvasNet.Canvas;
 
 namespace DemaConsulting.CanvasNet.Pdf.Tests;
 
 /// <summary>
-///     Spot-checks representative, known-correct entries of the two new PDF 32000-1 Appendix D
-///     "Symbol Set and ZapfDingbats Encoding" code-to-Unicode-codepoint tables
-///     (<c>SymbolEncodingTable</c>/<c>ZapfDingbatsEncodingTable</c> in
-///     <c>PdfDocument.Fonts.cs</c>), rather than re-asserting the entire 256-entry table
-///     verbatim (which would be a tautological "test" proving nothing beyond a successful
-///     copy-paste). Accessed via reflection since both tables are <c>private static</c> fields -
-///     there is no existing precedent in this test suite for exposing such data publicly purely
-///     for testing, and the plan deliberately favors reflection over widening the fields'
-///     accessibility.
+///     Proves that text in the two non-embedded Standard-14 symbolic fonts (<c>Symbol</c> and
+///     <c>ZapfDingbats</c>) is drawn: PdfKit resolves the character codes through the Appendix D
+///     built-in encodings to Unicode values, and the bundled Noto Sans Symbols substitute fonts supply the
+///     outlines, so no symbol is left as the missing-glyph box or skipped.
 /// </summary>
 public class PdfDocumentSymbolicEncodingTests
 {
-    private static int[] GetEncodingTable(string fieldName)
+    /// <summary>Builds a one-page document (no cross-reference table: the document is repaired when opened) that shows <paramref name="text"/> in the font.</summary>
+    private static byte[] BuildPdf(string baseFont, string text)
     {
-        var field = typeof(PdfDocument).GetField(fieldName, BindingFlags.NonPublic | BindingFlags.Static)
-            ?? throw new MissingFieldException(nameof(PdfDocument), fieldName);
-        return (int[])field.GetValue(null)!;
+        var content = $"BT /F1 60 Tf 20 20 Td ({text}) Tj ET";
+        var bodies = new[]
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R " +
+            $"/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /{baseFont} >> >> >> >>",
+            $"<< /Length {content.Length} >>\nstream\n{content}\nendstream",
+        };
+
+        var builder = new StringBuilder("%PDF-1.7\n");
+        for (var i = 0; i < bodies.Length; i++)
+        {
+            builder.Append(i + 1).Append(" 0 obj\n").Append(bodies[i]).Append("\nendobj\n");
+        }
+
+        builder.Append("trailer\n<< /Root 1 0 R /Size 5 >>\n%%EOF\n");
+        return Encoding.ASCII.GetBytes(builder.ToString());
     }
 
-    /// <summary>
-    ///     Proves <c>SymbolEncodingTable</c> correctly maps a representative sample of Symbol
-    ///     font codes to their known-correct Unicode codepoints, per PDF 32000-1 Appendix D:
-    ///     <c>alpha</c> (lowercase Greek alpha, code <c>0x61</c>) to U+03B1, <c>Alpha</c>
-    ///     (uppercase Greek Alpha, code <c>0x41</c>) to U+0391, the Private-Use-Area-fallback
-    ///     glyph name <c>registerserif</c> (code <c>0xD2</c>) to the plain/generic U+00AE
-    ///     ("registered sign") rather than a Private-Use-Area codepoint, and the deliberately
-    ///     unmapped extensible-delimiter-piece glyph name <c>radicalex</c> (code <c>0x60</c>) to
-    ///     <c>0</c> (no defined glyph).
-    /// </summary>
-    [Fact]
-    public void SymbolEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints()
+    /// <summary>Counts the pixels of a rendered page that are not the white background.</summary>
+    private static int CountInk(byte[] pdf)
     {
-        var table = GetEncodingTable("SymbolEncodingTable");
+        using var stream = new MemoryStream(pdf);
+        using var document = PdfDocument.Open(stream);
+        using var surface = document.Render(0, 100, 100);
+        var white = new Rgba32(255, 255, 255, 255);
+        var ink = 0;
+        for (var y = 0; y < surface.Height; y++)
+        {
+            for (var x = 0; x < surface.Width; x++)
+            {
+                if (surface[x, y] != white)
+                {
+                    ink++;
+                }
+            }
+        }
 
-        Assert.Equal(256, table.Length);
-        Assert.Equal(0x03B1, table[0x61]); // alpha
-        Assert.Equal(0x0391, table[0x41]); // Alpha
-        Assert.Equal(0x00AE, table[0xD2]); // registerserif -> generic U+00AE, not a PUA codepoint
-        Assert.Equal(0x0000, table[0x60]); // radicalex -> deliberately unmapped
+        return ink;
     }
 
-    /// <summary>
-    ///     Proves <c>ZapfDingbatsEncodingTable</c> correctly maps a representative sample of
-    ///     ZapfDingbats font codes to their known-correct Unicode codepoints, per PDF 32000-1
-    ///     Appendix D: <c>space</c> (code <c>0x20</c>) to U+0020, <c>a1</c> (the first dingbat
-    ///     glyph, code <c>0x21</c>) to U+2701, and <c>a120</c> (circled digit one, code <c>0xAC</c>)
-    ///     to U+2460, a codepoint only the bundled Noto Sans Symbols substitute font covers.
-    /// </summary>
-    [Fact]
-    public void ZapfDingbatsEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints()
+    /// <summary>Proves that Symbol codes (<c>a</c>: alpha, <c>A</c>: Alpha, <c>S</c>: Sigma) are drawn with ink.</summary>
+    /// <param name="text">The literal string shown.</param>
+    [Theory]
+    [InlineData("a")]
+    [InlineData("A")]
+    [InlineData("S")]
+    public void PdfDocument_Symbol_Codes_DrawGlyphInk(string text)
     {
-        var table = GetEncodingTable("ZapfDingbatsEncodingTable");
-
-        Assert.Equal(256, table.Length);
-        Assert.Equal(0x0020, table[0x20]); // space
-        Assert.Equal(0x2701, table[0x21]); // a1
-        Assert.Equal(0x2460, table[0xAC]); // a120 (circled digit one)
+        Assert.True(CountInk(BuildPdf("Symbol", text)) > 0);
     }
 
-    /// <summary>
-    ///     Proves that the ordered bundled substitute fonts resolved for <c>ZapfDingbats</c> cover every
-    ///     codepoint of <c>ZapfDingbatsEncodingTable</c>: for each defined code, at least one font maps its
-    ///     codepoint to a non-zero glyph index (the first such font wins, as in
-    ///     <c>ResolvedSimpleFont.Resolve</c>), so no dingbat is drawn as the missing-glyph box.
-    /// </summary>
-    [Fact]
-    public void ZapfDingbatsEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts()
+    /// <summary>Proves that ZapfDingbats codes (<c>!</c>: a1, <c>4</c>: a checkmark, <c>l</c>: a black circle) are drawn with ink.</summary>
+    /// <param name="text">The literal string shown.</param>
+    [Theory]
+    [InlineData("!")]
+    [InlineData("4")]
+    [InlineData("l")]
+    public void PdfDocument_ZapfDingbats_Codes_DrawGlyphInk(string text)
     {
-        var uncovered = FindUncoveredCodepoints("ZapfDingbats", "ZapfDingbatsEncodingTable");
-
-        Assert.Empty(uncovered);
-    }
-
-    /// <summary>
-    ///     Proves that the ordered bundled substitute fonts resolved for <c>Symbol</c> cover every codepoint
-    ///     of <c>SymbolEncodingTable</c>, including the angle brackets U+2329/U+232A that only the bundled
-    ///     Noto Sans Symbols font maps.
-    /// </summary>
-    [Fact]
-    public void SymbolEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts()
-    {
-        var uncovered = FindUncoveredCodepoints("Symbol", "SymbolEncodingTable");
-
-        Assert.Empty(uncovered);
-    }
-
-    /// <summary>
-    ///     Lists the defined codepoints of an encoding table that none of the substitute fonts resolved for a
-    ///     Standard-14 symbolic font name maps to a glyph.
-    /// </summary>
-    private static List<int> FindUncoveredCodepoints(string baseFontName, string tableFieldName)
-    {
-        var resolve = typeof(PdfDocument).GetMethod(
-            "ResolveSymbolicNotoFallback", BindingFlags.NonPublic | BindingFlags.Static)
-            ?? throw new MissingMethodException(nameof(PdfDocument), "ResolveSymbolicNotoFallback");
-        var fonts = (IReadOnlyList<TrueTypeFont>)resolve.Invoke(null, [baseFontName])!;
-
-        return GetEncodingTable(tableFieldName)
-            .Where(codepoint => codepoint != 0)
-            .Distinct()
-            .Where(codepoint => fonts.All(font => font.GetGlyphIndex(codepoint) == 0))
-            .ToList();
+        Assert.True(CountInk(BuildPdf("ZapfDingbats", text)) > 0);
     }
 }

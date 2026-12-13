@@ -280,7 +280,7 @@ public class PdfDocumentColorSpaceTests
     public void PdfDocument_ColorSpace_MalformedCalibratedDictionary_ThrowsInvalidDataException(string space)
     {
         // Arrange
-        var pdf = BuildPdf(100, 100, "/CS0 cs", $"/ColorSpace << /CS0 {space} >>");
+        var pdf = BuildPdf(100, 100, "/CS0 cs 0 0 10 10 re f", $"/ColorSpace << /CS0 {space} >>");
 
         // Act & Assert
         Assert.Throws<InvalidDataException>(() => Render(pdf));
@@ -497,7 +497,7 @@ public class PdfDocumentColorSpaceTests
     public void PdfDocument_ColorSpace_IccBased_FractionalN_RejectedAndIntegralRealAccepted()
     {
         // Arrange
-        var pdf = BuildPdf(100, 100, "/CS0 cs", "/ColorSpace << /CS0 [/ICCBased 5 0 R] >>", Icc("/N 1.5"));
+        var pdf = BuildPdf(100, 100, "/CS0 cs 0 0 10 10 re f", "/ColorSpace << /CS0 [/ICCBased 5 0 R] >>", Icc("/N 1.5"));
 
         // Act
         var rgb = PaintCenter("[/ICCBased 5 0 R]", "/CS0 cs 0 0 1 sc", Icc("/N 3.0"));
@@ -513,7 +513,7 @@ public class PdfDocumentColorSpaceTests
     {
         // Arrange
         var pdf = BuildPdf(
-            100, 100, "/CS0 cs 0 sc", "/ColorSpace << /CS0 [/Indexed /DeviceRGB 1.5 <FF000000FF00>] >>", []);
+            100, 100, "/CS0 cs 0 sc 0 0 10 10 re f", "/ColorSpace << /CS0 [/Indexed /DeviceRGB 1.5 <FF000000FF00>] >>", []);
 
         // Act & Assert
         Assert.Throws<InvalidDataException>(() => Render(pdf));
@@ -524,7 +524,7 @@ public class PdfDocumentColorSpaceTests
     public void PdfDocument_ColorSpace_IccBased_BogusN_ThrowsUnsupportedImageFeatureException()
     {
         // Arrange
-        var pdf = BuildPdf(100, 100, "/CS0 cs", "/ColorSpace << /CS0 [/ICCBased 5 0 R] >>", Icc("/N 2"));
+        var pdf = BuildPdf(100, 100, "/CS0 cs 0 0 10 10 re f", "/ColorSpace << /CS0 [/ICCBased 5 0 R] >>", Icc("/N 2"));
 
         // Act & Assert
         Assert.Throws<UnsupportedImageFeatureException>(() => Render(pdf));
