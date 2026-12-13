@@ -20,7 +20,7 @@ on:
 jobs:
   # Calls the reusable build workflow to build, test, and generate documentation
   # for the release version. A release runs the full unit-test suite on every target
-  # framework (full-test-matrix), not only the Platform subset on the non-LTS frameworks.
+  # framework (full-test-matrix), not only the Platform subset on net11.0 (the non-LTS framework).
   build:
     name: Build
     permissions:
@@ -49,8 +49,6 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
-            8.x
-            9.x
             10.x
             11.x
 
@@ -95,8 +93,6 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
-            8.x
-            9.x
             10.x
             11.x
 

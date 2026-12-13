@@ -7,8 +7,8 @@ on:
         type: string
       full-test-matrix:
         description: >-
-          Run the full unit-test suite on every target framework (net8.0, net9.0, net10.0, net11.0). When false,
-          the full suite runs on net10.0 and only the Platform subset runs on the other frameworks.
+          Run the full unit-test suite on every target framework (net10.0, net11.0). When false, the full
+          suite runs on net10.0 (LTS) and only the Platform subset runs on net11.0 (STS).
         required: false
         type: boolean
         default: false
@@ -111,11 +111,13 @@ jobs:
   #
   # Every operating system runs the full unit-test suite on net10.0 (the current LTS) and the
   # Platform subset (tests tagged [Trait("Category", "Platform")]: every test the framework-filtered
-  # platform requirements cite and exact-pixel render tests of each package) on net8.0, net9.0, and
-  # net11.0. The full-test-matrix input runs the full suite on every framework instead; the release
-  # workflow and the weekly scheduled build turn it on. Coverage and the SonarScanner analysis run on
-  # the windows-latest net10.0 leg only (matrix.coverage): coverage slows the tests several times over,
-  # windows-latest is the fastest runner for the instrumented tests (about half the ubuntu time), and
+  # platform requirements cite and exact-pixel render tests of each package) on net11.0 (the STS
+  # release, which has no LTS guarantee but is still a supported target, so it is checked on every
+  # push without doubling the test time). The libraries target only these two frameworks (.NET 8 and
+  # .NET 9 reached end of support on 10 November 2026). The full-test-matrix input runs the full suite
+  # on both frameworks instead; the release workflow and the weekly scheduled build turn it on. Coverage and the
+  # SonarScanner analysis run on the windows-latest net10.0 leg only (matrix.coverage): coverage slows the tests several
+  # times over, windows-latest is the fastest runner for the instrumented tests (about half the ubuntu time), and
   # SonarCloud keeps a single analysis per build anyway.
   build:
     name: Build ${{ matrix.os }}
@@ -148,8 +150,6 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
-            8.x
-            9.x
             10.x
             11.x
 
@@ -219,7 +219,7 @@ jobs:
           --property:Version="$VERSION"
 
       # The TRX file names ({os}_{assembly}_{framework}_{arch}.trx) carry the operating system and the
-      # framework that the ReqStream source filters (windows@, ubuntu@, macos@, net8.0@, ...) match, so
+      # framework that the ReqStream source filters (windows@, ubuntu@, macos@, net10.0@, ...) match, so
       # keep that pattern in every test step.
       #
       # The net10.0 tests keep each runner's default shell (PowerShell on Windows, bash elsewhere), because
@@ -255,11 +255,10 @@ jobs:
           --report-trx-filename "${{ matrix.os }}_{asm}_{tfm}_{arch}.trx"
           --results-directory artifacts
 
-      # The other frameworks run the test modules of their build output (--test-modules), because a
-      # solution-wide 'dotnet test --framework net8.0' fails on the tool tests, which target net10.0 and
-      # net11.0 only. A test module that runs no test fails the step (exit code 8), so a test project
-      # that loses its last Platform test is noticed.
-      - name: Test net8.0, net9.0, and net11.0 (${{ inputs.full-test-matrix && 'full suite' || 'Platform subset' }})
+      # The other framework (net11.0) runs the test modules of its build output (--test-modules), which
+      # keeps the framework and the test selection explicit. A test module that runs no test fails the
+      # step (exit code 8), so a test project that loses its last Platform test is noticed.
+      - name: Test net11.0 (${{ inputs.full-test-matrix && 'full suite' || 'Platform subset' }})
         shell: bash
         env:
           FULL_TEST_MATRIX: ${{ inputs.full-test-matrix }}
@@ -267,7 +266,7 @@ jobs:
           filter=(--filter-trait "Category=Platform")
           if [ "$FULL_TEST_MATRIX" = "true" ]; then filter=(); fi
           status=0
-          for framework in net8.0 net9.0 net11.0; do
+          for framework in net11.0; do
             echo "=== Testing $framework ==="
             dotnet test \
               --test-modules "test/*/bin/Release/$framework/*.Tests.dll" \
@@ -374,8 +373,6 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
-            8.x
-            9.x
             10.x
             11.x
 
