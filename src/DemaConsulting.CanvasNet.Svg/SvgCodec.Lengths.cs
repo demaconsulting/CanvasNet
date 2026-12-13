@@ -555,7 +555,7 @@ public static partial class SvgCodec
                 }
             }
 
-            if (scan > letterStart && !LengthUnitsByName.TryGetValue(text[letterStart..scan], out parsedUnit))
+            if (scan > letterStart && !LengthUnitsByName.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(text.AsSpan(letterStart, scan - letterStart), out parsedUnit))
             {
                 return false;
             }

@@ -219,7 +219,7 @@ public static class CssColor
         var open = span.IndexOf('(');
         if (open < 0)
         {
-            return Named.TryGetValue(span.ToString(), out color);
+            return Named.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(span, out color);
         }
 
         if (span[^1] != ')')
