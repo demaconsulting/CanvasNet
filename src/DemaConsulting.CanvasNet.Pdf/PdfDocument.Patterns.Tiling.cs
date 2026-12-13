@@ -100,12 +100,12 @@ public sealed partial class PdfDocument
     ///     see <see cref="TilePaint"/>'s own remarks.
     /// </returns>
     /// <remarks>
-    ///     Renders by swapping <see cref="_surface"/>/<see cref="_resources"/>/<see cref="_gs"/>/
-    ///     <see cref="_gsStack"/> (saving the invoker's own values first), incrementing the
+    ///     Renders by swapping <see cref="_surface"/>/<see cref="_resources"/>/<see cref="_gs"/>
+    ///     (saving the invoker's own values first), incrementing the
     ///     existing <see cref="_formNestingDepth"/> counter (reused, not a new counter - bounded
-    ///     by the existing <see cref="MaxFormNestingDepth"/>), and calling
-    ///     <see cref="ExecuteOperators"/> against the pattern's own decoded content bytes -
-    ///     structurally identical to <see cref="OpDrawFormXObject"/>, restoring every swapped
+    ///     by the existing <see cref="MaxFormNestingDepth"/>), and running the pattern's own decoded content
+    ///     through a nested PdfKit interpreter (see <see cref="ExecuteOperators"/>),
+    ///     restoring every swapped
     ///     field in a <c>finally</c> block. If cell execution or recoloring throws, the
     ///     already-allocated <c>tileSurface</c> is disposed before the exception propagates (no
     ///     <see cref="TilePaint"/> is ever constructed on that path, so nothing else owns it).
@@ -160,37 +160,12 @@ public sealed partial class PdfDocument
             var savedSurface = _surface;
             var savedResources = _resources;
             var savedGs = _gs;
-            var savedGsStack = _gsStack;
-            var savedPathBuilder = _pathBuilder;
-            var savedCurrentPoint = _currentPoint;
-            var savedSubpathStart = _subpathStart;
-            var savedHasOpenSubpath = _hasOpenSubpath;
-            var savedPendingClipFillRule = _pendingClipFillRule;
-            var savedTextClipBuilder = _textClipBuilder;
-            var savedTextClipPending = _textClipPending;
-            _textClipBuilder = null;
-            _textClipPending = false;
             _formNestingDepth++;
             try
             {
                 _surface = tileSurface;
                 _resources = pattern.Resources;
                 _gs = new GraphicsState { CurrentTransform = cellTransform };
-                _gsStack = new Stack<GraphicsState>();
-
-                // The outer path-painting operator ('f'/'S'/etc.) that led here may already have
-                // called _pathBuilder.Build() without yet calling _pathBuilder.Clear() (that clear
-                // only happens after PaintCurrentPath's fill/stroke branches return) - so, unlike
-                // OpDrawFormXObject (which is only ever invoked via 'Do', never mid-path-paint), this
-                // nested ExecuteOperators call must not reuse the live outer path-builder state: a
-                // fresh one is substituted for the duration of the tile's own content stream, and the
-                // original is restored afterward, so the tile's own 're'/'m'/'l'/... operators cannot
-                // corrupt the host's own in-flight path.
-                _pathBuilder = new PathBuilder();
-                _currentPoint = default;
-                _subpathStart = default;
-                _hasOpenSubpath = false;
-                _pendingClipFillRule = null;
                 ExecuteOperators(pattern.ContentBytes!);
             }
             finally
@@ -199,14 +174,6 @@ public sealed partial class PdfDocument
                 _surface = savedSurface;
                 _resources = savedResources;
                 _gs = savedGs;
-                _gsStack = savedGsStack;
-                _pathBuilder = savedPathBuilder;
-                _currentPoint = savedCurrentPoint;
-                _subpathStart = savedSubpathStart;
-                _hasOpenSubpath = savedHasOpenSubpath;
-                _pendingClipFillRule = savedPendingClipFillRule;
-                _textClipBuilder = savedTextClipBuilder;
-                _textClipPending = savedTextClipPending;
             }
 
             if (pattern.PaintType == 2 && tint is { } tintColor)

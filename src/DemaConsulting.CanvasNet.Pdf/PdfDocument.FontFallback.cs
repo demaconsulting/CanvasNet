@@ -51,9 +51,9 @@ public sealed partial class PdfDocument
     ///     appends a second, always-present, plain (non-serif, non-fixed-pitch, non-bold,
     ///     non-italic) bundled Liberation Sans candidate. The bundled Noto chain of
     ///     <see cref="GlyphFallback"/> - a per-character glyph-coverage fallback - is deliberately not
-    ///     listed here: <see cref="ResolvedSimpleFont.Resolve"/> consults it lazily, only for a
+    ///     listed here: <see cref="SubstituteFont.Resolve"/> consults it lazily, only for a
     ///     codepoint that neither listed font covers (see
-    ///     <see cref="ResolvedSimpleFont.UseGlyphFallbackChain"/>), so a document whose text the two
+    ///     <see cref="SubstituteFont.UseGlyphFallbackChain"/>), so a document whose text the two
     ///     Liberation fonts cover completely never loads the Noto fonts. This mirrors
     ///     <c>PptxDocument.TextLayout.cs</c>'s own per-character fallback for the parallel PPTX
     ///     text-rendering path.
@@ -128,7 +128,7 @@ public sealed partial class PdfDocument
     ///     brackets U+2329/U+232A); a <c>ZapfDingbats</c> <c>/BaseFont</c> tries
     ///     <c>NotoSansSymbols2-Regular.ttf</c> first, then <c>NotoSansSymbols-Regular.ttf</c> (which
     ///     covers the arrows, circled digits, and crosses Symbols 2 lacks). See
-    ///     <see cref="ResolvedSimpleFont.Resolve"/> for how a multi-font list is searched (first
+    ///     <see cref="SubstituteFont.Resolve"/> for how a multi-font list is searched (first
     ///     non-zero <see cref="Fonts.TrueTypeFont.GetGlyphIndex"/> wins).
     /// </summary>
     /// <param name="baseFontName">Either <c>"Symbol"</c> or <c>"ZapfDingbats"</c>.</param>

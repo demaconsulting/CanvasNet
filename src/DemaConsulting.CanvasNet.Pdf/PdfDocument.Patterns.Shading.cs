@@ -46,7 +46,7 @@ public sealed partial class PdfDocument
     ///     dictionary (or mesh stream), shared by both consumers of a <c>/Shading</c> dictionary: the
     ///     <c>scn</c>/<c>SCN</c> + <c>/Pattern</c> + <c>/PatternType 2</c> path
     ///     (<see cref="BuildShadingPattern"/>, which wraps a shading dictionary in a pattern's own
-    ///     <c>/Matrix</c>) and the <c>sh</c> operator (<see cref="OpPaintShading"/>, which paints
+    ///     <c>/Matrix</c>) and the <c>sh</c> operator (<see cref="PaintShadingObject"/>, which paints
     ///     the shading directly against the current CTM, with no pattern wrapper at all).
     /// </summary>
     /// <param name="ShadingType">The shading's <c>/ShadingType</c> (<c>2</c> axial or <c>3</c> radial).</param>
@@ -57,7 +57,7 @@ public sealed partial class PdfDocument
     /// <param name="BBox">
     ///     The shading's own optional <c>/BBox</c> (PDF 32000-1 &#xA7;8.7.4.3, <c>[llx lly urx ury]</c>
     ///     in the shading's target coordinate space), or <see langword="null"/> when absent. Only
-    ///     consulted by <see cref="OpPaintShading"/> (via <see cref="BuildShadingPaintRegion"/>) -
+    ///     consulted by <see cref="PaintShadingObject"/> (via <see cref="BuildShadingPaintRegion"/>) -
     ///     a shading *pattern*'s own fill region is instead whatever path it is painted onto, per
     ///     <see cref="PaintPatternFill"/>.
     /// </param>
@@ -83,7 +83,7 @@ public sealed partial class PdfDocument
     ///     Resolves an already-resolved <c>/Shading</c> dictionary (or stream - some
     ///     <c>/ShadingType</c>s are defined as streams, which <see cref="Resolve"/> handles
     ///     uniformly alongside plain dictionaries) into a <see cref="ShadingDescriptor"/>, shared
-    ///     identically by <see cref="BuildShadingPattern"/> and <see cref="OpPaintShading"/>.
+    ///     identically by <see cref="BuildShadingPattern"/> and <see cref="PaintShadingObject"/>.
     /// </summary>
     /// <param name="shading">The already-resolved <c>/Shading</c> dictionary (or stream).</param>
     /// <exception cref="InvalidDataException">
@@ -241,65 +241,19 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     Handles the <c>/name sh</c> operator (PDF 32000-1 &#xA7;8.7.4.2): paints a named
-    ///     <c>/Resources/Shading</c> dictionary's gradient directly onto the destination surface,
-    ///     restricted to the current clipping path (<see cref="GraphicsState.Clip"/>) - or, when
-    ///     no clip is active, to the shading's own <c>/BBox</c> (see
-    ///     <see cref="BuildShadingPaintRegion"/>) - without constructing/consuming "the current
-    ///     path" (<see cref="_pathBuilder"/> is untouched) and without any <c>/Pattern</c>
-    ///     color-space selection at all, unlike a shading *pattern*'s <c>scn</c>/<c>SCN</c> path.
-    /// </summary>
-    /// <param name="operands">The <c>sh</c> operator's accumulated operand stack.</param>
-    /// <remarks>
-    ///     Per PDF 32000-1 &#xA7;8.7.4.2, <c>sh</c>'s target coordinate space is the CTM in effect
-    ///     when <c>sh</c> executes (<see cref="GraphicsState.CurrentTransform"/>) - unlike a
-    ///     shading *pattern*'s own <c>/Matrix</c>, which is anchored against the page's default
-    ///     (initial) coordinate system via <see cref="PatternToDeviceTransform"/>. A shading
-    ///     dictionary has no <c>/Matrix</c> entry of its own in the specification's object model,
-    ///     so the transient <see cref="ResolvedPattern"/> built below always uses
-    ///     <see cref="Matrix3x2.Identity"/> - the current CTM supplies position directly.
-    /// </remarks>
-    /// <exception cref="InvalidDataException">
-    ///     Thrown when <paramref name="operands"/> is not exactly 1 name operand, or propagated
-    ///     from <see cref="ResolveShadingDescriptor"/> for its own documented malformed-input
-    ///     cases.
-    /// </exception>
-    /// <exception cref="UnsupportedImageFeatureException">
-    ///     Thrown when <paramref name="operands"/>' name is not declared in the current page's
-    ///     <c>/Resources/Shading</c> dictionary (feature <c>pdf-shading-not-declared</c>), or
-    ///     propagated from <see cref="ResolveShadingDescriptor"/> for its own documented
-    ///     unsupported-feature cases - the same exception the <c>scn</c>/<c>SCN</c> + <c>/Pattern</c>
-    ///     path already throws for the identical underlying condition.
-    /// </exception>
-    private void OpPaintShading(List<PdfObject> operands)
-    {
-        RequireOperandCount(operands, "sh", 1);
-        if (operands[0].Kind != PdfKind.Name)
-        {
-            throw new InvalidDataException("Operator 'sh' requires a name operand.");
-        }
-
-        var name = operands[0].Text;
-        var shadingDictionaryEntry = _resources?.Get("Shading");
-        var resolvedDictionary = shadingDictionaryEntry is null ? null : Resolve(shadingDictionaryEntry);
-        var entry = resolvedDictionary?.Get(name);
-        if (entry is null)
-        {
-            throw new UnsupportedImageFeatureException(
-                "pdf-shading-not-declared",
-                $"Undefined shading '/{name}' (not declared in the current page's /Resources/Shading).");
-        }
-
-        PaintShadingObject(Resolve(entry));
-    }
-
-    /// <summary>
     ///     Paints an already-resolved shading dictionary/stream the way the <c>sh</c> operator does
-    ///     (the part of <see cref="OpPaintShading"/> that follows the <c>/Resources/Shading</c> lookup).
+    ///     (PDF 32000-1 &#xA7;8.7.4.2): the shading's gradient (or mesh) is painted directly onto the
+    ///     destination surface, restricted to the current clipping path (<see cref="GraphicsState.Clip"/>)
+    ///     and, when the shading declares one, to its own <c>/BBox</c>, in the coordinate space of the
+    ///     current transformation matrix (<see cref="GraphicsState.CurrentTransform"/>) - unlike a shading
+    ///     <em>pattern</em>'s own <c>/Matrix</c>, which is anchored against the page's default coordinate
+    ///     system via <see cref="PatternToDeviceTransform"/>. A shading dictionary has no <c>/Matrix</c> entry
+    ///     of its own, so the transient <see cref="ResolvedPattern"/> built below always uses
+    ///     <see cref="Matrix3x2.Identity"/>.
     /// </summary>
     /// <param name="shading">The already-resolved shading dictionary or stream.</param>
-    /// <exception cref="InvalidDataException">See <see cref="OpPaintShading"/>.</exception>
-    /// <exception cref="UnsupportedImageFeatureException">See <see cref="OpPaintShading"/>.</exception>
+    /// <exception cref="InvalidDataException">Propagated from <see cref="ResolveShadingDescriptor"/> for its own documented malformed-input cases.</exception>
+    /// <exception cref="UnsupportedImageFeatureException">Propagated from <see cref="ResolveShadingDescriptor"/> for its own documented unsupported-feature cases.</exception>
     private void PaintShadingObject(PdfObject shading)
     {
         var descriptor = ResolveShadingDescriptor(shading);
@@ -341,9 +295,9 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     Builds the device-space region <see cref="OpPaintShading"/> paints a shading's own
-    ///     gradient onto: <paramref name="bbox"/>'s 4 corners (transformed by the current CTM via
-    ///     <see cref="Transform(double, double)"/>) when present, or a rectangle covering the
+    ///     Builds the device-space region <see cref="PaintShadingObject"/> paints a shading's own
+    ///     gradient onto: <paramref name="bbox"/>'s 4 corners (transformed by the current CTM) when
+    ///     present, or a rectangle covering the
     ///     full destination surface otherwise.
     /// </summary>
     /// <param name="bbox">
@@ -380,10 +334,11 @@ public sealed partial class PdfDocument
         var urx = bbox[2];
         var ury = bbox[3];
 
-        builder.MoveTo(Transform(llx, lly));
-        builder.LineTo(Transform(urx, lly));
-        builder.LineTo(Transform(urx, ury));
-        builder.LineTo(Transform(llx, ury));
+        var matrix = _gs.CurrentTransform;
+        builder.MoveTo(Vector2.Transform(new Vector2((float)llx, (float)lly), matrix));
+        builder.LineTo(Vector2.Transform(new Vector2((float)urx, (float)lly), matrix));
+        builder.LineTo(Vector2.Transform(new Vector2((float)urx, (float)ury), matrix));
+        builder.LineTo(Vector2.Transform(new Vector2((float)llx, (float)ury), matrix));
         builder.Close();
         return builder.Build();
     }
