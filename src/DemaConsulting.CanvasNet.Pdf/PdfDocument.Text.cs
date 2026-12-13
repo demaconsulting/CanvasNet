@@ -377,7 +377,7 @@ public sealed partial class PdfDocument
         {
             // Every non-Type3 IResolvedFont implementation's Resolve returns a non-null font -
             // see ResolvedSimpleFont/ResolvedCompositeFont - so this null-forgiving use is safe.
-            PaintOutlineGlyph(ttf!, glyphIndex);
+            PaintOutlineGlyph(ttf!, glyphIndex, ComputeTextRenderingMatrix(), accumulateTextClip: true);
         }
 
         var horizontalScale = _gs.HorizontalScaling / 100.0;
@@ -412,10 +412,23 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>Fills, strokes, and/or accumulates into the text clip the outline of a glyph, per the current render mode.</summary>
-    private void PaintOutlineGlyph(DemaConsulting.CanvasNet.Fonts.TrueTypeFont resolvedTtf, int glyphIndex)
+    /// <param name="resolvedTtf">The font the glyph belongs to.</param>
+    /// <param name="glyphIndex">The glyph index within <paramref name="resolvedTtf"/>.</param>
+    /// <param name="trm">The text-rendering matrix (text space to device space) for the glyph.</param>
+    /// <param name="accumulateTextClip">
+    ///     <see langword="true"/> to add the outline to the text clip applied by <c>ET</c> under a
+    ///     clipping render mode (the content-stream interpreter); <see langword="false"/> when the
+    ///     caller applies the text clip itself (the PdfKit-driven path, which receives the clip
+    ///     glyphs as one event).
+    /// </param>
+    private void PaintOutlineGlyph(
+        DemaConsulting.CanvasNet.Fonts.TrueTypeFont resolvedTtf,
+        int glyphIndex,
+        Matrix3x2 trm,
+        bool accumulateTextClip)
     {
         var outline = resolvedTtf.GetGlyphOutline(glyphIndex);
-        var clipMode = _gs.RenderMode >= 4;
+        var clipMode = accumulateTextClip && _gs.RenderMode >= 4;
         if (clipMode)
         {
             // Even an outline-less glyph (a space) marks the text object as clipping.
@@ -427,7 +440,6 @@ public sealed partial class PdfDocument
             return;
         }
 
-        var trm = ComputeTextRenderingMatrix();
         var glyphMatrix = Matrix3x2.CreateScale(1f / resolvedTtf.UnitsPerEm) * trm;
         var builder = new PathBuilder();
         builder.AppendPath(outline, glyphMatrix);

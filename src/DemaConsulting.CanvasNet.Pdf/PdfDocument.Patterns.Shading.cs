@@ -290,7 +290,18 @@ public sealed partial class PdfDocument
                 $"Undefined shading '/{name}' (not declared in the current page's /Resources/Shading).");
         }
 
-        var shading = Resolve(entry);
+        PaintShadingObject(Resolve(entry));
+    }
+
+    /// <summary>
+    ///     Paints an already-resolved shading dictionary/stream the way the <c>sh</c> operator does
+    ///     (the part of <see cref="OpPaintShading"/> that follows the <c>/Resources/Shading</c> lookup).
+    /// </summary>
+    /// <param name="shading">The already-resolved shading dictionary or stream.</param>
+    /// <exception cref="InvalidDataException">See <see cref="OpPaintShading"/>.</exception>
+    /// <exception cref="UnsupportedImageFeatureException">See <see cref="OpPaintShading"/>.</exception>
+    private void PaintShadingObject(PdfObject shading)
+    {
         var descriptor = ResolveShadingDescriptor(shading);
 
         var pattern = new ResolvedPattern

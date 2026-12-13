@@ -112,14 +112,16 @@ public sealed partial class PdfDocument
         }
         else if (entry is { Kind: PdfKind.Dictionary })
         {
-            _gs.SoftMask = TryCreateSoftMask(entry);
+            _gs.SoftMask = TryCreateSoftMask(entry, _gs.CurrentTransform, _resources);
         }
     }
 
-    /// <summary>Parses a soft-mask dictionary, capturing the current CTM and resources.</summary>
+    /// <summary>Parses a soft-mask dictionary, capturing the given CTM and resources.</summary>
     /// <param name="dictionary">The resolved <c>/SMask</c> dictionary.</param>
+    /// <param name="ctm">The CTM the mask group is rendered under (the CTM current when <c>gs</c> ran).</param>
+    /// <param name="resources">The resources current when <c>gs</c> ran.</param>
     /// <returns>The soft mask, or <see langword="null"/> when the dictionary is malformed.</returns>
-    private SoftMask? TryCreateSoftMask(PdfObject dictionary)
+    private SoftMask? TryCreateSoftMask(PdfObject dictionary, Matrix3x2 ctm, PdfObject? resources)
     {
         var type = TryResolve(dictionary.Get("S"));
         if (type is not { Kind: PdfKind.Name, Text: "Luminosity" or "Alpha" })
@@ -150,8 +152,8 @@ public sealed partial class PdfDocument
             IsLuminosity = isLuminosity,
             Backdrop = isLuminosity ? ReadSoftMaskBackdrop(dictionary, group) : new Rgba32(0, 0, 0, 255),
             Transfer = ReadSoftMaskTransfer(dictionary.Get("TR")),
-            Ctm = _gs.CurrentTransform,
-            Resources = _resources,
+            Ctm = ctm,
+            Resources = resources,
         };
     }
 

@@ -109,7 +109,20 @@ public sealed partial class PdfDocument
                 $"Undefined pattern '/{name}' (not declared in the current page's /Resources/Pattern).");
         }
 
-        var pattern = Resolve(entry);
+        return ResolvePatternObject(Resolve(entry));
+    }
+
+    /// <summary>
+    ///     Builds a <see cref="ResolvedPattern"/> from an already-resolved pattern dictionary/stream
+    ///     (the part of <see cref="ResolvePattern"/> that follows the <c>/Resources/Pattern</c>
+    ///     lookup), dispatching on its <c>/PatternType</c>.
+    /// </summary>
+    /// <param name="pattern">The already-resolved pattern dictionary (type 2) or stream (type 1).</param>
+    /// <returns>The resolved pattern.</returns>
+    /// <exception cref="InvalidDataException">See <see cref="ResolvePattern"/>.</exception>
+    /// <exception cref="UnsupportedImageFeatureException">See <see cref="ResolvePattern"/>.</exception>
+    internal ResolvedPattern ResolvePatternObject(PdfObject pattern)
+    {
         var patternType = RequireIntEntry(pattern, "PatternType");
         return patternType switch
         {
