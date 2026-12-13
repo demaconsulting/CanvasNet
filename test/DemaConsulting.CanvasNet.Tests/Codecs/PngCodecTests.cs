@@ -1398,6 +1398,79 @@ public class PngCodecTests
     }
 
     /// <summary>
+    ///     Pins the framing and body of the zlib stream the shared helper writes: the literal 2-byte header of the
+    ///     default compression level (<c>0x78 0x9C</c>), then the raw DEFLATE body that <see cref="DeflateStream"/>
+    ///     produces for the same input at the same level (computed here, so the test does not depend on a particular
+    ///     zlib build), then the big-endian Adler-32 of the input (literal for the empty and the short input).
+    /// </summary>
+    /// <param name="kind">The kind of input: <c>empty</c>, <c>short</c>, <c>repetitive</c> or <c>random</c>.</param>
+    /// <param name="expectedAdler">The literal Adler-32 of the input, or null to compute it in the test.</param>
+    [Theory]
+    [InlineData("empty", 0x00000001u)]
+    [InlineData("short", 0x11E60398u)]
+    [InlineData("repetitive", null)]
+    [InlineData("random", null)]
+    public void ZlibHelper_Compress_RepresentativeInputs_WritesHeaderDeflateBodyAndAdlerTrailer(string kind, uint? expectedAdler)
+    {
+        // Arrange
+        var raw = kind switch
+        {
+            "empty" => Array.Empty<byte>(),
+            "short" => "Wikipedia"u8.ToArray(),
+            "repetitive" => Enumerable.Range(0, 4096).Select(i => (byte)"canvas "[i % 7]).ToArray(),
+            _ => new byte[4096],
+        };
+        if (kind == "random")
+        {
+            new Random(20240607).NextBytes(raw);
+        }
+
+        byte[] expectedBody;
+        using (var body = new MemoryStream())
+        {
+            var options = new ZLibCompressionOptions { CompressionLevel = 6, CompressionStrategy = ZLibCompressionStrategy.Default };
+            using (var deflate = new DeflateStream(body, options, true))
+            {
+                deflate.Write(raw, 0, raw.Length);
+            }
+
+            expectedBody = body.ToArray();
+        }
+
+        var adler = expectedAdler ?? ComputeAdler32(raw);
+
+        // Act
+        var result = ZlibHelper.Compress(raw);
+
+        // Assert: header, DEFLATE body, big-endian Adler-32 trailer
+        Assert.Equal(2 + expectedBody.Length + 4, result.Length);
+        Assert.Equal(0x78, result[0]);
+        Assert.Equal(0x9C, result[1]);
+        Assert.True(result.AsSpan(2, expectedBody.Length).SequenceEqual(expectedBody));
+        Assert.Equal(
+            [(byte)(adler >> 24), (byte)(adler >> 16), (byte)(adler >> 8), (byte)adler],
+            result.AsSpan(result.Length - 4).ToArray());
+        Assert.Equal(adler, ZlibHelper.ComputeAdler32(raw));
+    }
+
+    /// <summary>
+    ///     Computes the Adler-32 checksum of a byte sequence independently of the helper under test.
+    /// </summary>
+    /// <param name="data">The data.</param>
+    /// <returns>The checksum.</returns>
+    private static uint ComputeAdler32(byte[] data)
+    {
+        uint a = 1, b = 0;
+        foreach (var value in data)
+        {
+            a = (a + value) % 65521;
+            b = (b + a) % 65521;
+        }
+
+        return (b << 16) | a;
+    }
+
+    /// <summary>
     ///     Proves the documented allocation bound of the shared zlib inflater on valid streams whose
     ///     output exactly fills the declared limit: the total output-buffer allocation, as reported
     ///     by the helper's own counter (independent of the runtime's inflater internals and of the

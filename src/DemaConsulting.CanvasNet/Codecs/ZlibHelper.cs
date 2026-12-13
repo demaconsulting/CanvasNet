@@ -52,6 +52,13 @@ internal static class ZlibHelper
     /// <returns>The complete zlib-wrapped byte sequence.</returns>
     internal static byte[] Compress(byte[] rawData)
     {
+        // ZLibStream writes nothing at all when no byte was written, so the frame of an empty input is spelled out:
+        // the default-level header and the Adler-32 of no data (1), exactly as the former hand-wrapped stream was
+        if (rawData.Length == 0)
+        {
+            return [0x78, 0x9C, 0x00, 0x00, 0x00, 0x01];
+        }
+
         // Level 6 with the default strategy is the zlib default (header 0x78 0x9C), pinned here so the stream does not
         // depend on what the runtime maps CompressionLevel.Optimal to
         var options = new ZLibCompressionOptions
