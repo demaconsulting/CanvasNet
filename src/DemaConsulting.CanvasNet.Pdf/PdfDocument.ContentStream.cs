@@ -69,6 +69,21 @@ public sealed partial class PdfDocument
     /// </exception>
     private void ExecuteContentStream(byte[] contentBytes, Surface surface, Matrix3x2 baseCtm, PdfObject? resources)
     {
+        ResetRenderState(surface, baseCtm, resources);
+        ExecuteOperators(contentBytes);
+    }
+
+    /// <summary>
+    ///     Resets every piece of per-render content-stream state (destination surface, resources,
+    ///     graphics state/stack, path-construction state, font cache, text matrices, and the nesting
+    ///     counters) ahead of a page's top-level content: shared by <see cref="ExecuteContentStream"/>
+    ///     and the PdfKit-driven path.
+    /// </summary>
+    /// <param name="surface">The destination surface every painting operator draws onto.</param>
+    /// <param name="baseCtm">The initial current transformation matrix.</param>
+    /// <param name="resources">The current page's resolved <c>/Resources</c> dictionary, or <see langword="null"/>.</param>
+    private void ResetRenderState(Surface surface, Matrix3x2 baseCtm, PdfObject? resources)
+    {
         _surface = surface;
         _resources = resources;
         _gsStack = new Stack<GraphicsState>();
@@ -88,8 +103,6 @@ public sealed partial class PdfDocument
         _type3NestingDepth = 0;
         _colorSpaceRecursionDepth = 0;
         _functionRecursionDepth = 0;
-
-        ExecuteOperators(contentBytes);
     }
 
     /// <summary>
@@ -112,6 +125,12 @@ public sealed partial class PdfDocument
     /// </exception>
     private void ExecuteOperators(byte[] contentBytes)
     {
+        if (_kit is not null)
+        {
+            ExecuteOperatorsWithPdfKit(contentBytes);
+            return;
+        }
+
         var tokenizer = new PdfTokenizer(contentBytes);
         var operands = new List<PdfObject>();
         while (true)

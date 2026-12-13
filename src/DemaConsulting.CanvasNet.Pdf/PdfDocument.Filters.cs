@@ -127,6 +127,11 @@ public sealed partial class PdfDocument
     /// </exception>
     private byte[] GetStreamDecodedBytes(PdfObject streamObject)
     {
+        if (streamObject.KitStream is { } kitStream && streamObject.KitData is null)
+        {
+            return DecodeKitStream(kitStream);
+        }
+
         var raw = GetStreamRawBytes(streamObject);
         var (names, parms) = ResolveFilterPipeline(streamObject);
 

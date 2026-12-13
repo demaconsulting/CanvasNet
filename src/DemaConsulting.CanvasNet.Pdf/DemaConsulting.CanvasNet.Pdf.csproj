@@ -77,6 +77,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Pdf.Tests" />
+    <!-- Lets the Viewer test assembly select the trial PdfKit-driven path (see PdfDocument.DefaultBackend) -->
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Viewer.Tests" />
   </ItemGroup>
 
   <ItemGroup>

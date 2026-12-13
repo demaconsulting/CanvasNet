@@ -174,6 +174,12 @@ public sealed partial class PdfDocument
     /// </exception>
     private void ExecuteFormContent(PdfObject formStream, bool asGroup)
     {
+        if (_kit is not null)
+        {
+            ExecuteFormContentWithPdfKit(formStream);
+            return;
+        }
+
         if (_formNestingDepth >= MaxFormNestingDepth)
         {
             throw new InvalidDataException(

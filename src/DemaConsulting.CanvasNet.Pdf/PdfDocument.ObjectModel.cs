@@ -88,6 +88,22 @@ public sealed partial class PdfDocument
         internal int StreamDataStart { get; private init; }
 
         /// <summary>
+        ///     Gets or sets the PdfKit stream this value was bridged from (see
+        ///     <c>PdfDocument.PdfKit.cs</c>), or <see langword="null"/> for a value parsed by this
+        ///     class. When set, the stream's data comes from PdfKit instead of from the buffered
+        ///     document bytes.
+        /// </summary>
+        internal DemaConsulting.PdfKit.Objects.PdfStream? KitStream { get; set; }
+
+        /// <summary>
+        ///     Gets or sets, for a bridged image stream, the data bytes after PdfKit removed every
+        ///     filter except the image-specific ones (the entries of <c>/Filter</c> and
+        ///     <c>/DecodeParms</c> on the bridged dictionary are the remaining ones). <see langword="null"/>
+        ///     for every other value.
+        /// </summary>
+        internal byte[]? KitData { get; set; }
+
+        /// <summary>
         ///     Gets or sets the indirect object number this value was parsed as the top-level
         ///     value of, or <c>-1</c> when this value was never parsed as a top-level indirect
         ///     object (for example a nested dictionary entry, or the single shared

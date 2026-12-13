@@ -1662,7 +1662,15 @@ public sealed partial class PdfDocument
         dictionary.Get(key) is { Kind: PdfKind.Name } name ? name.Text : null;
 
     /// <summary>Resolves an object, following one level of indirect reference if necessary.</summary>
-    private PdfObject Resolve(PdfObject value) => value.Kind == PdfKind.Reference ? GetObject(value.RefNumber) : value;
+    private PdfObject Resolve(PdfObject value)
+    {
+        if (value.Kind != PdfKind.Reference)
+        {
+            return value;
+        }
+
+        return _kit is not null ? ResolveKitReference(value) : GetObject(value.RefNumber);
+    }
 
     /// <summary>
     ///     Resolves an indirect object by number, using the cached value if this object number has
@@ -1937,6 +1945,16 @@ public sealed partial class PdfDocument
 
     private byte[] GetStreamRawBytes(PdfObject streamObject)
     {
+        if (streamObject.KitData is not null)
+        {
+            return streamObject.KitData;
+        }
+
+        if (streamObject.KitStream is { } kitStream)
+        {
+            return kitStream.EncodedData.ToArray();
+        }
+
         var length = GetStreamRawLength(streamObject);
 
         // Perform the bounds check in `long` arithmetic: with `int` arithmetic, a crafted huge

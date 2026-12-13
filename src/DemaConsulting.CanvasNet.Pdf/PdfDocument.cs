@@ -315,13 +315,25 @@ public sealed partial class PdfDocument : IDisposable
     ///     user or the owner password, or a non-ASCII password supplied for an <c>/R 2</c>-<c>4</c>
     ///     document).
     /// </exception>
-    public static PdfDocument Open(Stream stream, string? password = null)
+    public static PdfDocument Open(Stream stream, string? password = null) => Open(stream, password, DefaultBackend);
+
+    /// <summary>
+    ///     Opens and parses a PDF document from a stream with an explicit backend (the internal
+    ///     switch between the built-in parser and the trial PdfKit-driven path).
+    /// </summary>
+    /// <param name="stream">The stream to read the document from.</param>
+    /// <param name="password">See <see cref="Open(Stream, string?)"/>.</param>
+    /// <param name="backend">The backend that parses and interprets the document.</param>
+    /// <returns>A new <see cref="PdfDocument"/> instance representing the parsed document.</returns>
+    internal static PdfDocument Open(Stream stream, string? password, PdfBackend backend)
     {
         ArgumentNullException.ThrowIfNull(stream);
 
         using var buffered = new MemoryStream();
         stream.CopyTo(buffered);
-        return new PdfDocument(buffered.ToArray(), password);
+        return backend == PdfBackend.PdfKit
+            ? OpenWithPdfKit(buffered.ToArray(), password)
+            : new PdfDocument(buffered.ToArray(), password);
     }
 
     /// <summary>
@@ -459,6 +471,12 @@ public sealed partial class PdfDocument : IDisposable
             var pageInfo = _pages[pageIndex];
             var (pageNode, x0, y0, boxWidth, boxHeight, resources) = ResolvePageDetails(pageIndex);
             var baseCtm = BuildBaseCtm(x0, y0, boxWidth, boxHeight, pageInfo.Rotation, width, height);
+            if (_kit is not null)
+            {
+                ExecutePageWithPdfKit(pageIndex, surface, baseCtm);
+                return surface;
+            }
+
             var contentBytes = ResolvePageContentBytes(pageNode);
             var resolvedResources = resources is null ? null : Resolve(resources);
             ExecuteContentStream(contentBytes, surface, baseCtm, resolvedResources);
@@ -554,5 +572,6 @@ public sealed partial class PdfDocument : IDisposable
         }
 
         _disposed = true;
+        _kit?.Dispose();
     }
 }
