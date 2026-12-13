@@ -584,9 +584,10 @@ input:
   as zero instead of letting the core text renderer throw, and the miter limit of a stroke is clamped (4 by default,
   at least 1, at most 1,000).
 - **Defined numeric conversions (phase 14).** A C# cast of a `double` that is NaN or does not fit the integer is not
-  defined by the language: .NET 8 on x64 gives the smallest value and .NET 9 and later saturate, so one specification
-  could give two answers, or an unhandled `OverflowException` (a quantile step of `1e-300` made a negative count of
-  probabilities on .NET 8). Every conversion of a number that comes from a specification or its data to a count, size,
+  defined by the language and throws in a checked context; the runtime saturates it and maps NaN to zero, and the
+  conversion is kept in one named place so that a specification that steers a number out of range (a quantile step of
+  `1e-300`) can never become a negative count or an unhandled `OverflowException`. Every conversion of a number that
+  comes from a specification or its data to a count, size,
   step or index goes through `NumericConversions` (`ToInt32Saturating`, `ToInt64Saturating`: truncate toward zero,
   saturate at the range, NaN is zero), and the callers bound the saturated value (the row budget, the cell limit) before
   they allocate: a quantile checks the row budget, then `TableLayout.MaxCells`, before it creates the array of

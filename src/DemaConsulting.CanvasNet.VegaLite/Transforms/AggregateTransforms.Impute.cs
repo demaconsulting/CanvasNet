@@ -120,7 +120,7 @@ internal sealed partial class AggregateTransforms
 
         // Every key is one cell of the key domain, and the domain is materialized (a list and an index) before the combinations with the groups are bounded, so it is bounded here
         // by the cells that a derived table may have as well as by the row limit: a row limit above that is no use, and a count in the range of an int that no table could hold would
-        // be allocated (and, beyond the range, converted to an int below, which wrapped on .NET 8 and saturated on .NET 9 and later)
+        // be allocated (and, beyond the range, converted to an int below)
         var rowLimit = _context.Limits.MaxDataRows;
         var limit = Math.Min(rowLimit, TableLayout.MaxCells);
         var limitName = rowLimit <= TableLayout.MaxCells ? "MaxDataRows" : "TableLayout.MaxCells";
