@@ -141,7 +141,7 @@ public static class SystemFontCatalog
     ///     full lookup-or-populate critical section, so two threads requesting the same not-yet-
     ///     cached bundled style can never both load/parse that embedded font file.
     /// </summary>
-    private static readonly object BundledFontLock = new();
+    private static readonly Lock BundledFontLock = new();
 
     /// <summary>
     ///     The bounds of the scan behind <see cref="Fonts"/>: far more generous than
