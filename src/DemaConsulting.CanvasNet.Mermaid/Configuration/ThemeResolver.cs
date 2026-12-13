@@ -18,16 +18,13 @@ internal sealed class ThemeObject
     /// <summary>The JavaScript <c>undefined</c> value.</summary>
     public static readonly object Undefined = new();
 
-    /// <summary>The keys in insertion order.</summary>
-    private readonly List<string> _keys = [];
-
-    /// <summary>The values by key.</summary>
-    private readonly Dictionary<string, object?> _values = [with(StringComparer.Ordinal)];
+    /// <summary>The values by key, in insertion order.</summary>
+    private readonly OrderedDictionary<string, object?> _values = new(StringComparer.Ordinal);
 
     /// <summary>
     ///     Gets the keys in insertion order (JavaScript's <c>Object.keys</c>; theme keys are never integer-like).
     /// </summary>
-    public IReadOnlyList<string> Keys => _keys;
+    public IReadOnlyList<string> Keys => _values.Keys;
 
     /// <summary>
     ///     Gets or sets a property; reading a missing property gives <see cref="Undefined"/>.
@@ -37,15 +34,7 @@ internal sealed class ThemeObject
     public object? this[string key]
     {
         get => _values.TryGetValue(key, out var value) ? value : Undefined;
-        set
-        {
-            if (!_values.ContainsKey(key))
-            {
-                _keys.Add(key);
-            }
-
-            _values[key] = value;
-        }
+        set => _values[key] = value;
     }
 
     /// <summary>
@@ -74,9 +63,8 @@ internal sealed class ThemeObject
     public JsonObject ToJson()
     {
         var json = new JsonObject();
-        foreach (var key in _keys)
+        foreach (var (key, value) in _values)
         {
-            var value = _values[key];
             if (!ReferenceEquals(value, Undefined))
             {
                 json[key] = Js.ToJson(value);

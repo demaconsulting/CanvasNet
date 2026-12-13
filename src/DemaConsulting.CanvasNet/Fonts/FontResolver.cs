@@ -117,7 +117,7 @@ public sealed class FontResolver
     private readonly ConcurrentDictionary<(string FilePath, int FaceIndex), Lazy<TrueTypeFont?>> _directoryFonts = new();
 
     /// <summary>Guards the one-time scan of the additional directories.</summary>
-    private readonly object _scanLock = new();
+    private readonly Lock _scanLock = new();
 
     /// <summary>The faces of the additional directories; <see langword="null"/> until the first lookup that needs them.</summary>
     private IReadOnlyList<SystemFontInfo>? _directoryFaces;

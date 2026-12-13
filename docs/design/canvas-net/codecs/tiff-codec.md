@@ -151,8 +151,8 @@ is applied strictly after decompression (on load) or strictly before compression
 | Field | Size | Description |
 | ---------------- | ------------ | ----------------------------------------------------------------- |
 | CMF/FLG header | 2 bytes | Fixed `0x78 0x9C` on write; validated on read |
-| DEFLATE data | variable | Compressed strip bytes, via `System.IO.Compression.DeflateStream` |
-| Adler-32 trailer | 4 bytes (BE) | Checksum of the decompressed strip bytes, hand-computed |
+| DEFLATE data | variable | Compressed strip bytes, via `System.IO.Compression.ZLibStream` |
+| Adler-32 trailer | 4 bytes (BE) | Checksum of the decompressed strip bytes, written by `ZLibStream` |
 
 This is structurally identical to `PngCodec`'s own `IDAT` zlib wrapper, and both codecs use the
 same internal `ZlibHelper` (see *Zlib Helper* in the Codecs subsystem design, `../codecs.md`) for

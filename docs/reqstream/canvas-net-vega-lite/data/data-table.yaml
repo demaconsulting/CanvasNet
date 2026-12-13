@@ -117,8 +117,7 @@ sections:
                   every count, size, step and index of the package that comes from a specification or its data goes
                   through: the number is truncated toward zero, a number beyond the range of the integer and the
                   infinities saturate at its largest or smallest value, and NaN is zero, so that the result is the
-                  same on every runtime (a plain cast gives the smallest value for such a number on .NET 8 and
-                  saturates on .NET 9 and later) and an out-of-range number can never become a negative count.
+                  same on every runtime and an out-of-range number can never become a negative count.
                 justification: |
                   A specification can steer a number out of the range of an integer (a quantile step of 1e-300, a
                   pivot limit of 1e308, a scale exponent of 1e300); an undefined conversion would give a different

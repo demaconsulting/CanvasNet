@@ -612,17 +612,14 @@ internal static class SelectionTestSemantics
     /// <typeparam name="T">The value type.</typeparam>
     private sealed class Ordered<T>
     {
-        /// <summary>The values by key.</summary>
-        private readonly Dictionary<string, T> _values = [with(StringComparer.Ordinal)];
-
-        /// <summary>The keys in the order they were added.</summary>
-        private readonly List<string> _keys = [];
+        /// <summary>The values by key, in the order the keys were added.</summary>
+        private readonly OrderedDictionary<string, T> _values = new(StringComparer.Ordinal);
 
         /// <summary>Gets the keys in the order they were added.</summary>
-        public IReadOnlyList<string> Keys => _keys;
+        public IReadOnlyList<string> Keys => _values.Keys;
 
         /// <summary>Gets the values in the order of the keys.</summary>
-        public IEnumerable<T> Values => _keys.Select(k => _values[k]);
+        public IEnumerable<T> Values => _values.Values;
 
         /// <summary>
         ///     Gets a value, creating it when the key is new.
@@ -635,8 +632,7 @@ internal static class SelectionTestSemantics
             if (!_values.TryGetValue(key, out var value))
             {
                 value = create();
-                _values[key] = value;
-                _keys.Add(key);
+                _values.Add(key, value);
             }
 
             return value;

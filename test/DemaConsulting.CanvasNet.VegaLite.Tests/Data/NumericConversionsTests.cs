@@ -4,7 +4,7 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Data;
 
 /// <summary>
 ///     Unit tests for <see cref="NumericConversions"/>: the saturating, NaN-defined conversions from <see cref="double"/> to integers that replace the casts whose result for a value that does not fit
-///     differs between .NET 8 (the minimum value) and .NET 9 and later (saturation).
+///     is not defined by the language.
 /// </summary>
 public class NumericConversionsTests
 {

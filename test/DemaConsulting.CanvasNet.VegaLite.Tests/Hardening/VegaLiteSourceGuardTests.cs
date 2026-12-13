@@ -5,8 +5,8 @@ namespace DemaConsulting.CanvasNet.VegaLite.Tests.Hardening;
 
 /// <summary>
 ///     Source-text guards of the Vega-Lite package: a tripwire for the two classes of defect that make a result depend on the runtime, the operating system or the machine.
-///     (1) A narrowing cast of a <see cref="double"/> (<c>(int)x</c>, <c>(long)Math.Floor(x)</c>) is undefined in C# when the number is NaN or out of range: .NET 8 on x64 wraps to the minimum value, .NET 9 and
-///     later saturate, and a checked context throws, so a specification that steers a number out of range must go through <c>NumericConversions</c>; every other cast of a double is audited here with the reason
+///     (1) A narrowing cast of a <see cref="double"/> (<c>(int)x</c>, <c>(long)Math.Floor(x)</c>) is undefined in C# when the number is NaN or out of range (CoreCLR on x86/x64 saturates it since .NET 9, but Mono does not guarantee it, and a
+///     checked context throws), so a specification that steers a number out of range must go through <c>NumericConversions</c>; every other cast of a double is audited here with the reason
 ///     that the value is in range. (2) Reads of the clock, the local time zone, the culture, the environment, random numbers or the order of a hash are the inputs that make a rendering differ between two machines.
 /// </summary>
 /// <remarks>
@@ -60,7 +60,7 @@ public partial class VegaLiteSourceGuardTests
     /// <summary>The casts that the scan flags and that are audited: <c>file|type|operand</c> to the reason that the value cannot be NaN or out of range.</summary>
     private static readonly Dictionary<string, string> AuditedCasts = new(StringComparer.Ordinal)
     {
-        // The conversion helpers themselves: the range is tested on the lines above the cast
+        // The conversion helpers themselves: NaN and the range are tested on the lines above the cast
         ["Data/NumericConversions.cs|int|value"] = "The helper itself: NaN and the range are handled on the lines before the cast.",
         ["Data/NumericConversions.cs|long|value"] = "The helper itself: NaN and the range are handled on the lines before the cast.",
 

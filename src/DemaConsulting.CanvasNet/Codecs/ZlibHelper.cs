@@ -52,28 +52,28 @@ internal static class ZlibHelper
     /// <returns>The complete zlib-wrapped byte sequence.</returns>
     internal static byte[] Compress(byte[] rawData)
     {
-        byte[] deflateData;
-        using (var output = new MemoryStream())
+        // ZLibStream writes nothing at all when no byte was written, so the frame of an empty input is spelled out:
+        // the default-level header and the Adler-32 of no data (1), exactly as the former hand-wrapped stream was
+        if (rawData.Length == 0)
         {
-            using (var deflate = new DeflateStream(output, CompressionLevel.Optimal, true))
-            {
-                deflate.Write(rawData, 0, rawData.Length);
-            }
-
-            deflateData = output.ToArray();
+            return [0x78, 0x9C, 0x00, 0x00, 0x00, 0x01];
         }
 
-        var adler = ComputeAdler32(rawData);
-        var result = new byte[2 + deflateData.Length + 4];
-        result[0] = 0x78;
-        result[1] = 0x9C;
-        deflateData.CopyTo(result, 2);
-        var trailer = result.AsSpan(result.Length - 4);
-        trailer[0] = (byte)(adler >> 24);
-        trailer[1] = (byte)(adler >> 16);
-        trailer[2] = (byte)(adler >> 8);
-        trailer[3] = (byte)adler;
-        return result;
+        // Level 6 with the default strategy is the zlib default (header 0x78 0x9C), pinned here so the stream does not
+        // depend on what the runtime maps CompressionLevel.Optimal to
+        var options = new ZLibCompressionOptions
+        {
+            CompressionLevel = 6,
+            CompressionStrategy = ZLibCompressionStrategy.Default,
+        };
+
+        using var output = new MemoryStream();
+        using (var zlib = new ZLibStream(output, options, true))
+        {
+            zlib.Write(rawData, 0, rawData.Length);
+        }
+
+        return output.ToArray();
     }
 
     /// <summary>

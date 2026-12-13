@@ -164,7 +164,7 @@ public sealed class TrueTypeFont
     private readonly ConcurrentDictionary<int, Path> _outlineCache = new();
 
     /// <summary>Serializes cache admission so <see cref="MaxCachedOutlines"/> is a strict cap.</summary>
-    private readonly object _outlineCacheLock = new();
+    private readonly Lock _outlineCacheLock = new();
 
     /// <summary>
     ///     The number of font design units per em, from <c>head.unitsPerEm</c>.

@@ -63,7 +63,7 @@ internal sealed class SymbolPathParser
     private readonly List<(char Letter, double[] Params)> _commands;
 
     /// <summary>Guards the memo of the last drawing (the symbols of a chart mostly share one size).</summary>
-    private readonly object _memoLock = new();
+    private readonly Lock _memoLock = new();
 
     /// <summary>The size of the memoized drawing.</summary>
     private double _memoSize;
