@@ -9,32 +9,15 @@ using KitObjects = DemaConsulting.PdfKit.Objects;
 namespace DemaConsulting.CanvasNet.Pdf;
 
 /// <summary>
-///     The trial PdfKit-driven render path: opens the document with <c>DemaConsulting.PdfKit.Core</c>
-///     and lets its content interpreter drive this class's existing rasterizer (see
-///     <c>PdfDocument.PdfKit.Device.cs</c> for the event adapter). Everything here is internal and
-///     off by default.
+///     The PdfKit-driven render path: the document is opened with <c>DemaConsulting.PdfKit.Core</c>, whose
+///     content interpreter drives this class's rasterizer (see <c>PdfDocument.PdfKit.Device.cs</c> for the event
+///     adapter), and PdfKit objects are bridged into the small internal object model (see
+///     <c>PdfDocument.ObjectModel.cs</c>) the color, function, shading, pattern and image readers consume.
 /// </summary>
 public sealed partial class PdfDocument
 {
-    /// <summary>The backend that parses and interprets a document.</summary>
-    internal enum PdfBackend
-    {
-        /// <summary>This class's own parser and content-stream interpreter (the default).</summary>
-        Legacy,
-
-        /// <summary>The trial path: PdfKit parses and interprets, this class rasterizes.</summary>
-        PdfKit,
-    }
-
-    /// <summary>
-    ///     Gets or sets the backend the public <c>Open</c> overloads use. A test hook, never read
-    ///     from the environment and never changed by production code: the default is
-    ///     <see cref="PdfBackend.Legacy"/>.
-    /// </summary>
-    internal static PdfBackend DefaultBackend { get; set; } = PdfBackend.Legacy;
-
-    /// <summary>The PdfKit document of a document opened with <see cref="PdfBackend.PdfKit"/>, otherwise <see langword="null"/>.</summary>
-    private readonly Kit.PdfDocument? _kit;
+    /// <summary>The PdfKit document; owned (disposed) by this instance.</summary>
+    private readonly Kit.PdfDocument _kit;
 
     /// <summary>The shared font cache of every PdfKit interpreter run of this document (page, pattern cells, soft-mask groups).</summary>
     private readonly Kit.PdfInterpreterCache _kitCache = new();
@@ -50,85 +33,53 @@ public sealed partial class PdfDocument
 
     /// <summary>
     ///     The content issues PdfKit reported while rendering (all runs of the last render, cleared at the
-    ///     start of every render): the PdfKit path is lenient where the built-in path throws.
+    ///     start of every render). PdfKit tolerates malformed content and reports it; only the resource-limit
+    ///     issues fail the render (see <c>KitReportIssue</c>), and the rest are kept here for diagnostics.
     /// </summary>
-    internal List<Kit.PdfContentIssue> KitIssues { get; } = [];
-
-    /// <summary>
-    ///     Gets the number of inline images the last render skipped: the built-in path never painted inline
-    ///     images (<c>BI</c>/<c>ID</c>/<c>EI</c> are ignored), and the trial path keeps that behavior so the two
-    ///     are comparable; painting them is a decision for when PdfKit becomes the default.
-    /// </summary>
-    internal int KitInlineImagesSkipped { get; private set; }
+    internal List<Kit.PdfContentIssue> ContentIssues { get; } = [];
 
     /// <summary>
     ///     Initializes a new instance backed by an already-opened PdfKit document.
     /// </summary>
     /// <param name="kit">The PdfKit document; owned (disposed) by this instance.</param>
+    /// <exception cref="InvalidDataException">The document has no usable page, or PdfKit cannot build its page list.</exception>
     private PdfDocument(Kit.PdfDocument kit)
     {
-        _buffer = [];
-        _xref = [];
         _kit = kit;
-        _pages = BuildKitPageList(kit);
-    }
-
-    /// <summary>Opens a document with PdfKit, mapping its exceptions to this class's contract.</summary>
-    /// <param name="bytes">The document bytes.</param>
-    /// <param name="password">The password, or <see langword="null"/> for the empty user password.</param>
-    private static PdfDocument OpenWithPdfKit(byte[] bytes, string? password)
-    {
-        Kit.PdfDocument kit;
-        try
-        {
-            kit = Kit.PdfDocument.Open(bytes, password);
-        }
-        catch (Kit.PdfException ex)
-        {
-            throw MapKitException(ex, password);
-        }
-
-        try
-        {
-            return new PdfDocument(kit);
-        }
-        catch
-        {
-            kit.Dispose();
-            throw;
-        }
+        _pages = BuildPageList(kit);
     }
 
     /// <summary>
     ///     Maps a PdfKit exception to this class's documented contract:
-    ///     <see cref="InvalidDataException"/> for a malformed document and
+    ///     <see cref="InvalidDataException"/> for a malformed document (or an exhausted resource limit) and
     ///     <see cref="UnsupportedImageFeatureException"/> for a password problem or an unsupported feature.
     /// </summary>
     /// <param name="exception">The PdfKit exception.</param>
-    /// <param name="password">The password the document was opened with, if any.</param>
-    private static Exception MapKitException(Kit.PdfException exception, string? password = null) => exception switch
+    /// <param name="noPasswordSupplied">Whether the document was opened without a (non-empty) password.</param>
+    private static Exception MapKitException(Kit.PdfException exception, bool noPasswordSupplied = false) => exception switch
     {
         Kit.PdfPasswordException => new UnsupportedImageFeatureException(
-            password is null ? "pdf-encrypted-password-required" : "pdf-encrypted-incorrect-password",
+            noPasswordSupplied ? "pdf-encrypted-password-required" : "pdf-encrypted-incorrect-password",
             exception.Message),
         Kit.PdfUnsupportedFeatureException => new UnsupportedImageFeatureException("pdf-unsupported", exception.Message),
         _ => new InvalidDataException(exception.Message, exception),
     };
 
     /// <summary>
-    ///     Builds the page list of a PdfKit document: the displayed size comes from the raw
-    ///     <c>/MediaBox</c> (not the crop box), as for the built-in path.
+    ///     Builds the page list of a PdfKit document: the displayed size is that of the page's crop box
+    ///     (clipped to its media box), as viewers show it, swapped for a rotation of 90 or 270 degrees.
     /// </summary>
     /// <param name="kit">The PdfKit document.</param>
-    /// <returns>The pages, in document order; <see cref="_pageDetails"/> is filled in lock-step.</returns>
-    private List<PdfPageInfo> BuildKitPageList(Kit.PdfDocument kit)
+    /// <returns>The pages, in document order; <see cref="_pageBoxes"/> is filled in lock-step.</returns>
+    /// <exception cref="InvalidDataException">The document has no usable page, or PdfKit cannot build its page list.</exception>
+    private List<PdfPageInfo> BuildPageList(Kit.PdfDocument kit)
     {
         var pages = new List<PdfPageInfo>();
         try
         {
             foreach (var page in kit.Pages)
             {
-                var box = page.MediaBox;
+                var box = page.CropBox;
                 var x0 = Math.Min(box.Left, box.Right);
                 var y0 = Math.Min(box.Bottom, box.Top);
                 var width = Math.Abs(box.Right - box.Left);
@@ -136,7 +87,7 @@ public sealed partial class PdfDocument
                 var rotation = ((page.Rotation % 360) + 360) % 360;
                 var (displayWidth, displayHeight) = rotation is 90 or 270 ? (height, width) : (width, height);
                 pages.Add(new PdfPageInfo((int)Math.Round(displayWidth), (int)Math.Round(displayHeight), rotation));
-                _pageDetails.Add((PdfObject.NullValue, x0, y0, width, height, null));
+                _pageBoxes.Add((x0, y0, width, height));
             }
         }
         catch (Kit.PdfException ex)
@@ -144,7 +95,53 @@ public sealed partial class PdfDocument
             throw MapKitException(ex);
         }
 
-        return pages;
+        return pages.Count == 0 ? throw new InvalidDataException("The document has no usable pages.") : pages;
+    }
+
+    /// <summary>
+    ///     Builds the initial current transformation matrix (CTM) for a page, mapping PDF user-space points
+    ///     (relative to the un-rotated crop box) to device pixel-space points (origin top-left, x right, y down,
+    ///     extent <paramref name="width"/> x <paramref name="height"/> pixels).
+    /// </summary>
+    /// <param name="x0">The crop box's lower-left corner X coordinate.</param>
+    /// <param name="y0">The crop box's lower-left corner Y coordinate.</param>
+    /// <param name="boxWidth">The raw (pre-rotation-swap) crop box width.</param>
+    /// <param name="boxHeight">The raw (pre-rotation-swap) crop box height.</param>
+    /// <param name="rotation">The page's normalized effective rotation: <c>0</c>, <c>90</c>, <c>180</c>, or <c>270</c>.</param>
+    /// <param name="width">The caller-requested render width, in pixels.</param>
+    /// <param name="height">The caller-requested render height, in pixels.</param>
+    /// <returns>The base CTM, before any content-stream <c>cm</c> operator is composed onto it.</returns>
+    private static Matrix3x2 BuildBaseCtm(
+        double x0,
+        double y0,
+        double boxWidth,
+        double boxHeight,
+        int rotation,
+        int width,
+        int height)
+    {
+        // Step A: exact-multiples-of-90-degrees rotation+flip, built from literal {0, +-1}
+        // components rather than Matrix3x2.CreateRotation, to avoid floating-point trig noise
+        // (cos(90 degrees) ~ 6.12e-17) for an operation that must be exact. Each case also flips
+        // the PDF's y-up user space into device's y-down pixel space, and translates the rotated
+        // box into [0, displayWidth] x [0, displayHeight].
+        var (rotationFlip, displayWidth, displayHeight) = rotation switch
+        {
+            0 => (new Matrix3x2(1, 0, 0, -1, 0, (float)boxHeight), boxWidth, boxHeight),
+            90 => (new Matrix3x2(0, 1, 1, 0, 0, 0), boxHeight, boxWidth),
+            180 => (new Matrix3x2(-1, 0, 0, 1, (float)boxWidth, 0), boxWidth, boxHeight),
+            270 => (new Matrix3x2(0, -1, -1, 0, (float)boxHeight, (float)boxWidth), boxHeight, boxWidth),
+            _ => throw new InvalidOperationException($"Unreachable: unnormalized rotation {rotation}."),
+        };
+
+        // Step B: independent X/Y stretch mapping the page-point display size to the caller's
+        // requested pixel size - Render's own documented contract uses width/height exactly as
+        // given, never clamped or aspect-corrected.
+        var scaleX = displayWidth.Equals(0d) ? 1f : (float)(width / displayWidth);
+        var scaleY = displayHeight.Equals(0d) ? 1f : (float)(height / displayHeight);
+        var scale = Matrix3x2.CreateScale(scaleX, scaleY);
+
+        return Matrix3x2.CreateTranslation((float)-x0, (float)-y0) * rotationFlip * scale;
     }
 
     /// <summary>
@@ -220,7 +217,7 @@ public sealed partial class PdfDocument
     private PdfObject ToCnStream(KitObjects.PdfStream stream)
     {
         var entries = ToCnEntries(stream.Dictionary);
-        var bridged = PdfObject.FromStream(entries, 0);
+        var bridged = PdfObject.FromStream(entries);
         bridged.KitStream = stream;
         _kitDictionaries[bridged] = stream.Dictionary;
 
@@ -249,7 +246,7 @@ public sealed partial class PdfDocument
         return bridged;
     }
 
-    /// <summary>Resolves an indirect reference through PdfKit (the PdfKit counterpart of <see cref="GetObject(int)"/>).</summary>
+    /// <summary>Resolves an indirect reference through PdfKit.</summary>
     /// <param name="reference">The reference value.</param>
     private PdfObject ResolveKitReference(PdfObject reference)
     {
@@ -262,7 +259,7 @@ public sealed partial class PdfDocument
         KitObjects.PdfObject resolved;
         try
         {
-            resolved = _kit!.GetObject(id);
+            resolved = _kit.GetObject(id);
         }
         catch (Kit.PdfException ex)
         {
@@ -300,9 +297,10 @@ public sealed partial class PdfDocument
         new((float)m.A, (float)m.B, (float)m.C, (float)m.D, (float)m.E, (float)m.F);
 
     /// <summary>
-    ///     The options of every PdfKit interpreter run: the built-in path paints invisible-optional-content
-    ///     and everything else regardless of layers, interprets Type 3 glyph procedures, and resets
-    ///     transparency parameters at a transparency group.
+    ///     The options of every PdfKit interpreter run: content is painted regardless of optional-content
+    ///     layers (hidden layers are reported, not skipped), invisible text is reported (and ignored by the
+    ///     adapter), Type 3 glyph procedures are interpreted, and transparency parameters are reset at a
+    ///     transparency group. Operations are not reported (the adapter needs only the paint events).
     /// </summary>
     private static Kit.PdfInterpreterOptions KitInterpreterOptions { get; } = new()
     {
@@ -310,8 +308,25 @@ public sealed partial class PdfDocument
         SkipHiddenOptionalContent = false,
         InterpretType3Glyphs = true,
         ResetGroupTransparency = true,
-        ReportOperations = true,
+        ReportOperations = false,
     };
+
+    /// <summary>
+    ///     Resets every piece of per-render state (destination surface, resources, paint state, the Form
+    ///     nesting-depth and recursion counters) ahead of a page's top-level content.
+    /// </summary>
+    /// <param name="surface">The destination surface every painting event draws onto.</param>
+    /// <param name="baseCtm">The initial current transformation matrix.</param>
+    private void ResetRenderState(Surface surface, Matrix3x2 baseCtm)
+    {
+        _surface = surface;
+        _resources = null;
+        _gs = new GraphicsState { CurrentTransform = baseCtm };
+        _pageInitialCtm = baseCtm;
+        _formNestingDepth = 0;
+        _colorSpaceRecursionDepth = 0;
+        _functionRecursionDepth = 0;
+    }
 
     /// <summary>
     ///     Renders a page through PdfKit's interpreter and this class's rasterizer.
@@ -319,12 +334,11 @@ public sealed partial class PdfDocument
     /// <param name="pageIndex">The zero-based page index.</param>
     /// <param name="surface">The destination surface (already cleared).</param>
     /// <param name="baseCtm">The base CTM mapping page space to device pixels.</param>
-    private void ExecutePageWithPdfKit(int pageIndex, Surface surface, Matrix3x2 baseCtm)
+    private void ExecutePage(int pageIndex, Surface surface, Matrix3x2 baseCtm)
     {
-        KitIssues.Clear();
-        KitInlineImagesSkipped = 0;
-        ResetRenderState(surface, baseCtm, resources: null);
-        var page = _kit!.Pages[pageIndex];
+        ContentIssues.Clear();
+        ResetRenderState(surface, baseCtm);
+        var page = _kit.Pages[pageIndex];
         _resources = ToCn(page.Resources);
         _kitRun = new KitRunState();
         _kitDevice = new KitRenderDevice(this);
@@ -371,12 +385,13 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     The PdfKit counterpart of <see cref="ExecuteFormContent"/> for a soft-mask group: runs the
-    ///     group's Form through a nested interpreter at the CTM of <see cref="_gs"/> (PdfKit applies the
+    ///     Executes a soft-mask group's Form XObject as a nested interpreter run: runs the group's Form
+    ///     through a nested interpreter at the CTM of <see cref="_gs"/> (PdfKit applies the
     ///     form <c>/Matrix</c>, clips to the <c>/BBox</c> and resets the transparency parameters).
     /// </summary>
     /// <param name="formStream">The bridged Form XObject.</param>
-    private void ExecuteFormContentWithPdfKit(PdfObject formStream)
+    /// <exception cref="InvalidDataException">The nesting depth is exceeded, or PdfKit cannot read the Form.</exception>
+    private void ExecuteFormContent(PdfObject formStream)
     {
         if (_formNestingDepth >= MaxFormNestingDepth)
         {
@@ -390,7 +405,7 @@ public sealed partial class PdfDocument
         _formNestingDepth++;
         try
         {
-            RunKitNested(interpreter => interpreter.RunForm(kitForm, _kit!, matrix));
+            RunKitNested(interpreter => interpreter.RunForm(kitForm, _kit, matrix));
         }
         finally
         {
@@ -399,17 +414,17 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     The PdfKit counterpart of <see cref="ExecuteOperators"/> for a tiling pattern cell: parses the
-    ///     cell's content with PdfKit and runs it with the current resources at the CTM of
-    ///     <see cref="_gs"/> (no form <c>/Matrix</c> and no <c>/BBox</c> clip, exactly like the built-in path).
+    ///     Executes a tiling pattern cell's content: parses it with PdfKit and runs it with the current
+    ///     resources at the CTM of <see cref="_gs"/> in a nested interpreter (no form <c>/Matrix</c> and no
+    ///     <c>/BBox</c> clip).
     /// </summary>
     /// <param name="contentBytes">The decoded cell content.</param>
-    private void ExecuteOperatorsWithPdfKit(byte[] contentBytes)
+    private void ExecuteOperators(byte[] contentBytes)
     {
         var operations = Kit.PdfContentParser.Parse(contentBytes);
         var resources = ToKitDictionary(_resources);
         var matrix = ToKitMatrix(_gs.CurrentTransform);
-        RunKitNested(interpreter => interpreter.Run(operations, resources, _kit!, matrix));
+        RunKitNested(interpreter => interpreter.Run(operations, resources, _kit, matrix));
     }
 
     /// <summary>The state of one PdfKit interpreter run (the page, or a nested pattern cell / soft-mask group).</summary>

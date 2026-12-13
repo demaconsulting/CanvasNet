@@ -27,7 +27,7 @@ public sealed partial class PdfDocument
         internal bool GlyphByCode { get; init; }
 
         /// <summary>Gets the substitute fonts of a non-embedded font, resolved by Unicode code point.</summary>
-        internal ResolvedSimpleFont? Substitute { get; init; }
+        internal SubstituteFont? Substitute { get; init; }
     }
 
     /// <summary>
@@ -58,9 +58,7 @@ public sealed partial class PdfDocument
         if (font.Substitute is { } substitute)
         {
             var codePoint = string.IsNullOrEmpty(glyph.Unicode) ? 0 : char.ConvertToUtf32(glyph.Unicode, 0);
-            substitute.Encoding[glyph.Code] = codePoint;
-            var (substituteFont, substituteIndex, _) = substitute.Resolve(glyph.Code);
-            return (substituteFont, substituteIndex);
+            return substitute.Resolve(codePoint);
         }
 
         return (null, 0);
@@ -97,13 +95,10 @@ public sealed partial class PdfDocument
             ?? throw new InvalidDataException("Font dictionary is missing required /BaseFont.");
         return new KitFont
         {
-            Substitute = new ResolvedSimpleFont
+            Substitute = new SubstituteFont
             {
                 Fonts = ResolveFallbackFont(baseFont, descriptor),
                 UseGlyphFallbackChain = baseFont is not ("Symbol" or "ZapfDingbats"),
-                Encoding = [],
-                Widths = new Dictionary<int, double>(),
-                MissingWidth = 0,
             },
         };
     }

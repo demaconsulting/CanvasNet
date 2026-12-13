@@ -45,85 +45,30 @@ public sealed partial class PdfDocument
         public override void PaintShading(in Kit.PdfShadingEvent e) => owner.KitPaintShading(in e);
 
         /// <inheritdoc />
-        public override void Operation(in Kit.PdfOperationEvent e) => owner.KitOnOperation(in e);
-
-        /// <inheritdoc />
         public override void ReportIssue(Kit.PdfContentIssue issue) => owner.KitReportIssue(issue);
     }
 
     /// <summary>
-    ///     Records a content issue. PdfKit tolerates malformed content and reports it; this class's contract
-    ///     documents <see cref="InvalidDataException"/> for the issues below (a lexical error, a wrong operand
-    ///     count or type, a missing named resource, or an exceeded nesting limit) and
-    ///     <see cref="Codecs.UnsupportedImageFeatureException"/> for an undeclared pattern, shading or color
-    ///     space, so those throw here. <c>gs</c> and everything it names stay lenient, as in the built-in path.
+    ///     Records a content issue. PdfKit tolerates malformed content (a lexical error, a wrong operand count
+    ///     or type, a missing named resource, an unbalanced <c>Q</c>, an unreadable content stream, a
+    ///     self-referencing form) and reports it, and so does this class: the issue is kept in
+    ///     <see cref="ContentIssues"/> and rendering continues. Only an exhausted resource limit fails the
+    ///     render, with <see cref="InvalidDataException"/>: more operations, glyphs, images, shadings or path
+    ///     segments than the interpreter allows, graphics states or forms nested deeper than it allows, or a
+    ///     content stream that expands beyond the decoded-size budget (a decompression bomb). PdfKit has no
+    ///     typed reason for the last case, so an unreadable-content issue is recognized as a spent limit by its
+    ///     message naming a limit.
     /// </summary>
     private void KitReportIssue(Kit.PdfContentIssue issue)
     {
-        KitIssues.Add(issue);
-        var message = issue.Message;
-        if (message.Contains("ExtGState", StringComparison.OrdinalIgnoreCase)
-            || message.Contains("/SMask", StringComparison.Ordinal)
-            || message.StartsWith("gs ", StringComparison.Ordinal)
-            || message.Contains("of gs ", StringComparison.Ordinal))
-        {
-            return;
-        }
-
+        ContentIssues.Add(issue);
         switch (issue.Kind)
         {
-            case Kit.PdfContentIssueKind.MissingResource when message.Contains("Pattern named", StringComparison.Ordinal):
-                throw new Codecs.UnsupportedImageFeatureException("pdf-pattern-not-declared", message);
-            case Kit.PdfContentIssueKind.MissingResource when message.Contains("Shading named", StringComparison.Ordinal):
-                throw new Codecs.UnsupportedImageFeatureException("pdf-shading-not-declared", message);
-            case Kit.PdfContentIssueKind.MissingResource when message.Contains("ColorSpace named", StringComparison.Ordinal):
-                throw new Codecs.UnsupportedImageFeatureException("pdf-colorspace-undeclared", message);
-            case Kit.PdfContentIssueKind.FontError when message.Contains("before a font is selected", StringComparison.Ordinal):
-            case Kit.PdfContentIssueKind.OperatorOutOfContext when message.Contains("no current point", StringComparison.Ordinal):
-            case Kit.PdfContentIssueKind.SyntaxError:
-            case Kit.PdfContentIssueKind.UnexpectedToken:
-            case Kit.PdfContentIssueKind.OperandMismatch:
+            case Kit.PdfContentIssueKind.OperationLimitReached:
             case Kit.PdfContentIssueKind.StateDepthExceeded:
-            case Kit.PdfContentIssueKind.RecursiveForm:
             case Kit.PdfContentIssueKind.RecursionDepthExceeded:
-            case Kit.PdfContentIssueKind.MissingResource:
-            case Kit.PdfContentIssueKind.UnreadableContent:
-                throw new InvalidDataException($"[{issue.Kind}] {message}");
-        }
-    }
-
-    /// <summary>
-    ///     Validates the operands of the color operators exactly as the built-in interpreter does when it
-    ///     executes them (an unsupported or malformed color space, a wrong component count, a bad pattern
-    ///     operand): PdfKit reports an operation before it executes it, so the state is that before the
-    ///     operator, which is the color space a <c>sc</c>/<c>scn</c> operand list must match.
-    /// </summary>
-    private void KitOnOperation(in Kit.PdfOperationEvent e)
-    {
-        if (_kitRun!.SkipDepth > 0)
-        {
-            return;
-        }
-
-        var name = e.Operation.Operator;
-        switch (name)
-        {
-            case "cs" or "CS":
-                _ = ResolveColorSpaceOperand([.. e.Operation.Operands.Select(ToCn)], name);
-                break;
-            case "sc" or "scn" or "SC" or "SCN":
-                var space = ResolveKitColor(name is "sc" or "scn" ? e.State.FillColor : e.State.StrokeColor).Space;
-                List<PdfObject> operands = [.. e.Operation.Operands.Select(ToCn)];
-                if (space.Kind == PdfColorSpace.Family.Pattern)
-                {
-                    _ = ResolvePatternOperand(operands, name, space);
-                }
-                else
-                {
-                    _ = RequireColorComponents(operands, name, space);
-                }
-
-                break;
+            case Kit.PdfContentIssueKind.UnreadableContent when issue.Message.Contains("limit", StringComparison.OrdinalIgnoreCase):
+                throw new InvalidDataException($"[{issue.Kind}] {issue.Message}");
         }
     }
 
@@ -156,7 +101,7 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     Begins a transparency group: like <see cref="DrawTransparencyGroup"/>, its content is painted onto
+    ///     Begins a transparency group: its content is painted onto
     ///     a scratch layer that is composited with the opacity, blend mode and soft mask of the invoking state
     ///     when the scope ends.
     /// </summary>
@@ -261,12 +206,15 @@ public sealed partial class PdfDocument
 
         KitSyncState(e.State);
         var path = ToCnPath(e.Path, e.Close);
-        if (e.Fill)
+
+        // A Pattern color space whose pattern could not be selected (an undeclared name, or an operand list
+        // PdfKit rejected) paints nothing, as viewers do, rather than falling back to a flat color.
+        if (e.Fill && !(_gs.FillColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.FillPattern is null))
         {
             PaintFill(path, e.FillRule == Kit.PdfFillRule.EvenOdd ? FillRule.EvenOdd : FillRule.NonZero);
         }
 
-        if (e.Stroke)
+        if (e.Stroke && !(_gs.StrokeColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.StrokePattern is null))
         {
             PaintStroke(path);
         }
@@ -308,17 +256,11 @@ public sealed partial class PdfDocument
         _gs.Clip = ClipMask.Combine(_gs.Clip, mask);
     }
 
-    /// <summary>Paints an image XObject with the existing pixel decoders; inline images are not painted, as in the built-in path.</summary>
+    /// <summary>Paints an image XObject with the existing pixel decoders; inline images are not painted.</summary>
     private void KitPaintImage(in Kit.PdfImageEvent e)
     {
-        if (_kitRun!.SkipDepth > 0)
+        if (_kitRun!.SkipDepth > 0 || e.Stream is null || e.Operation?.IsInlineImage == true)
         {
-            return;
-        }
-
-        if (e.Stream is null || e.Operation?.IsInlineImage == true)
-        {
-            KitInlineImagesSkipped++;
             return;
         }
 
@@ -355,7 +297,7 @@ public sealed partial class PdfDocument
             return;
         }
 
-        PaintOutlineGlyph(font, glyphIndex, ToMatrix(e.TextRenderingMatrix), accumulateTextClip: false);
+        PaintOutlineGlyph(font, glyphIndex, ToMatrix(e.TextRenderingMatrix));
     }
 
     /// <summary>Appends a glyph's device-space outline to <paramref name="builder"/> (for a text clip).</summary>
@@ -601,13 +543,12 @@ public sealed partial class PdfDocument
         else
         {
             var components = KitComponents(state);
-            if (components.Length != 0 && components.Length != ComponentCount(space))
-            {
-                throw new InvalidDataException(
-                    $"A color in this color space requires {ComponentCount(space)} component(s); got {components.Length}.");
-            }
 
-            var value = components.Length == 0 ? InitialColor(space) : ColorFromComponents(space, components);
+            // A component count that does not match the color space is a malformed operand list that PdfKit
+            // tolerates: the color space's initial color applies instead.
+            var value = components.Length == 0 || components.Length != ComponentCount(space)
+                ? InitialColor(space)
+                : ColorFromComponents(space, components);
             color = new KitColor { Space = space, Color = value };
         }
 

@@ -65,7 +65,7 @@
     </PackageReference>
   </ItemGroup>
 
-  <!-- Trial: the PdfKit-driven render path (internal, off by default; see docs/design/canvas-net-pdf/pdf-document.md) -->
+  <!-- PDF parsing, decryption, stream filters, fonts and content-stream interpretation (see docs/design/shared/pdf-kit.md) -->
   <ItemGroup>
     <PackageReference Include="DemaConsulting.PdfKit.Core" Version="0.1.0-beta.4" />
   </ItemGroup>
@@ -77,8 +77,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Pdf.Tests" />
-    <!-- Lets the Viewer test assembly select the trial PdfKit-driven path (see PdfDocument.DefaultBackend) -->
-    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Viewer.Tests" />
   </ItemGroup>
 
   <ItemGroup>
