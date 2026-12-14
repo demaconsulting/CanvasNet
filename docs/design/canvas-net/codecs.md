@@ -123,6 +123,12 @@ two formerly copy-pasted private zlib implementations and provides Adler-32 chec
 zlib-stream compression (`Compress`), and **hard-bounded** zlib-stream decompression
 (`Decompress(byte[] zlibData, long maxOutputBytes, string formatName)`).
 
+`Compress` writes level 6 with the default strategy through `ZLibStream` (header `78 9C`). Empty
+input is special-cased because the runtimes disagree on what an unwritten stream emits (net10.0
+nothing, net11.0 an empty final block) and "nothing" is not a valid DEFLATE stream: it always
+returns the fixed, valid 8-byte stream `78 9C 03 00 00 00 00 01` (header, empty final fixed block,
+Adler-32 of no data), identical on every runtime.
+
 `Decompress` exists to defend the decoders against "decompression bombs" — a tiny crafted
 compressed payload that would otherwise inflate to gigabytes. The caller must supply
 `maxOutputBytes`, derived from the image's own declared dimensions (PNG: exactly
