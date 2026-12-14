@@ -174,6 +174,26 @@ parameter and semantics.
 - `InvalidDataException`: Thrown for the same conditions as `Open(Stream, string?)`.
 - `UnsupportedImageFeatureException`: Thrown for the same reasons as `Open(Stream, string?)`.
 
+##### PdfDocument.Open(DemaConsulting.PdfKit.PdfDocument document)
+
+```csharp
+public static PdfDocument Open(DemaConsulting.PdfKit.PdfDocument document)
+```
+
+Wraps a PdfKit document you have already opened, so a file that you also read with PdfKit (for text extraction, for
+example) is parsed once, and PdfKit and this package can never disagree about whether it is readable or how many pages
+it has. The returned `PdfDocument` renders the pages of `document`; **it does not own it**: `Dispose` leaves `document`
+open, and you dispose it yourself, after you have finished with the returned instance. Page numbers are zero-based like
+everywhere else in this class, and page `i` is PdfKit's `document.Pages[i]`. The page list is read once, so pages added
+to or removed from `document` afterwards are not reflected. PdfKit's rule of one thread per document applies: do not use
+`document` while a render is running.
+
+**Exceptions:**
+
+- `ArgumentNullException`: Thrown when `document` is null.
+- `ObjectDisposedException`: Thrown when `document` has been disposed.
+- `InvalidDataException`: Thrown when the document has no usable pages.
+
 ##### PdfDocument.PageCount
 
 ```csharp
@@ -261,6 +281,81 @@ public void Dispose()
 Releases the document's in-memory buffer and parsed state. Idempotent - safe to call more than
 once. Every other public member throws `ObjectDisposedException` once called.
 
+### PdfImageDecoder
+
+`PdfImageDecoder` decodes **one image of a PDF page into a file** - a PNG, or the image's own JPEG bytes - without
+rendering the page. PdfKit lists the images of a page (`PdfImageExtractor`: image XObjects and inline images) but never
+decodes pixels; `PdfImageDecoder.Decode` takes one such `PdfPageImage` and the PdfKit `PdfDocument` it came from (which
+resolves palettes, ICC profiles, function streams and masks), and runs the same decoders the page renderer uses.
+PdfKit's `PdfDocument` and `PdfPageImage` types are therefore part of this package's public API (the two packages'
+versions are tied together).
+
+```csharp
+public static PdfImageDecodeResult Decode(
+    DemaConsulting.PdfKit.PdfDocument document,
+    DemaConsulting.PdfKit.PdfPageImage image,
+    PdfImageDecodeOptions? options = null,
+    CancellationToken cancellationToken = default)
+```
+
+**It never throws for content.** A filter, color space or bit depth it cannot handle, corrupt data, an exceeded limit
+and a PdfKit error while resolving the image's objects come back as a result with a `Status`, a stable `ReasonCode` and
+a plain-language `Reason`; only a `null` argument (`ArgumentNullException`) and a canceled token
+(`OperationCanceledException`) throw. This differs on purpose from `PdfDocument.Render`.
+
+**The result** (`PdfImageDecodeResult`) has a `Status` (`Decoded`: a PNG; `Passthrough`: the original JPEG bytes;
+`Unsupported`; `Invalid`; `TooLarge`), `Data` (the complete file, `null` for a failure), `MediaType` (`image/png` or
+`image/jpeg`), the `Width` and `Height` of the produced image, `ReasonCode` and `Reason`, and `Conversions`: a list of
+`PdfImageConversion` (a stable `Code` and a `Text`) for every change that was made to deliver the image.
+
+| Reason code | Meaning |
+| --- | --- |
+| `unsupported-filter` | an image filter with no decoder, such as `JBIG2Decode` (`JBIG2Decode is not supported`) |
+| `unsupported-color-space`, `unsupported-bit-depth` | a color space or bit depth that cannot be handled |
+| `unsupported-jpeg` | CMYK or YCCK JPEG, a non-baseline encoding, or RGB components |
+| `unsupported-jpx`, `unsupported-ccitt` | an unsupported JPEG 2000 feature, CCITT Group 3 or `/EndOfLine` |
+| `unsupported-feature` | any other unsupported feature |
+| `invalid-image-data`, `invalid-pdf-data` | malformed image data, or an object PdfKit could not read |
+| `document-disposed` | the PdfKit document has been disposed |
+| `image-too-large`, `limit-exceeded`, `out-of-memory` | over `MaxPixels`, a limit was spent, or too little memory |
+
+| Conversion code | Meaning |
+| --- | --- |
+| `cmyk-to-rgb` | CMYK colors converted to RGB |
+| `cie-to-srgb` | CalGray, CalRGB or Lab colors converted to sRGB |
+| `tint-transform-to-rgb` | Separation or DeviceN colors converted through the tint transform |
+| `icc-profile-not-applied` | an ICC profile was approximated by its alternate or device space |
+| `icc-profile-dropped` | an ICC profile was lost because the JPEG was passed through |
+| `bit-depth-reduced` | 16-bit samples were reduced to 8 bits |
+| `stencil-drawn-black` | a stencil mask (`/ImageMask true`) was drawn black on transparent |
+| `mask-scaled` | a mask was scaled to the image's pixel grid |
+| `matte-removed` | a soft mask's `/Matte` color was removed from the image |
+| `soft-mask-ignored`, `mask-ignored` | a mask could not be read and was left out |
+| `color-key-mask-ignored` | a color key on JPEG 2000 or CCITT data cannot be applied |
+| `jpeg-colorspace-ignored` | the JPEG's components do not match `/ColorSpace`; its own were used |
+
+**Passthrough rule.** With `AllowJpegPassthrough` (the default) the image's own `DCTDecode` bytes are returned
+unchanged, as `image/jpeg`, only when that is faithful on its own: `DCTDecode` is the only image filter, there is no
+`/Decode` inversion, `/SMask`, `/Mask` or `/SMaskInData`, the color space is DeviceGray, DeviceRGB or ICCBased with `/N`
+1 or 3, the JPEG is baseline or progressive 8-bit data that is not CMYK or YCCK, a `/ColorTransform` decode parameter
+does not override the JPEG's own transform, and the JPEG's frame size equals `/Width` and `/Height`. Otherwise the image
+is decoded to a PNG. JPEG 2000 is always decoded to a PNG (`image/jp2` is not readable by most consumers).
+
+**Options** (`PdfImageDecodeOptions`): `AllowJpegPassthrough` (default `true`); `ApplyMasks` (default `true`: soft masks
+with `/Matte`, explicit `/Mask` streams, `/Mask` color keys and JPEG 2000 `/SMaskInData` become the PNG's alpha channel;
+`false` delivers the image opaque); `MaxPixels` (`null`, the default, is the renderer's limit of 8192 x 8192 pixels; an
+image or mask beyond it is `TooLarge`).
+
+**Determinism and threads.** For one version of this library and one .NET runtime the same input gives byte-identical
+output (fixed PNG settings, no timestamps). The compressed PNG bytes may differ across .NET versions or platforms,
+because the PNG encoder uses the runtime's zlib: deduplicate and golden-test on the decoded pixels (or the passthrough
+bytes), not on the PNG file bytes. The class is stateless: concurrent calls on different PdfKit documents are safe;
+calls on the same document follow PdfKit's rule of one thread per document. The decoder never disposes or modifies the
+document.
+
+**Not supported:** `JBIG2Decode` (reported as `unsupported-filter`), CCITT Group 3, CMYK and YCCK JPEG data, and a full
+ICC transform (the profile's `/Alternate` or `/N` is used).
+
 ### Using As An Embedded Image
 
 `PdfImageSource` is the image source of this package for `.pdf` files. With it a document that links to a PDF file draws
@@ -303,6 +398,39 @@ Console.WriteLine(pdf.PageCount);
 var options = new PdfRenderOptions { BackgroundColor = new Rgba32(0, 0, 0, 0) };
 using var page = pdf.Render(0, 150f, options);
 PngCodec.Save(page, "page1.png");
+```
+
+### Example 83: Extracting the Images of a PDF Page
+
+```csharp
+using DemaConsulting.CanvasNet.Pdf;
+using Kit = DemaConsulting.PdfKit;
+
+// Open the file once with PdfKit and list the images of the first page
+using var document = Kit.PdfDocument.Open(File.ReadAllBytes("document.pdf"));
+var images = Kit.PdfImageExtractor.Extract(document.Pages[0]);
+
+for (var i = 0; i < images.Count; i++)
+{
+    // Decode never throws for content: check the status instead
+    var result = PdfImageDecoder.Decode(document, images[i]);
+    if (result.Data is null)
+    {
+        Console.WriteLine($"image {i + 1} could not be delivered: {result.Reason} ({result.ReasonCode})");
+        continue;
+    }
+
+    var extension = result.MediaType == "image/jpeg" ? "jpg" : "png";
+    File.WriteAllBytes($"image-{i + 1}.{extension}", result.Data);
+    foreach (var conversion in result.Conversions)
+    {
+        Console.WriteLine($"image {i + 1}: {conversion.Text}");
+    }
+}
+
+// The same open document can also render the page: page indices are zero-based, as in PdfKit
+using var pdf = PdfDocument.Open(document);
+using var page = pdf.Render(0, 96f);
 ```
 
 ### Example 42: Drawing a PDF Page in a Pandoc Document

@@ -1407,11 +1407,42 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentImageColorConversionTests.cs"  # image color tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageResamplingTests.cs"  # image resampling grid unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentHairlineStrokeTests.cs"  # hairline stroke unit tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentOpenKitTests.cs"  # open-from-PdfKit unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Jpeg2000Fixtures/gray.jp2"  # gray JPX fixture
       - "test/DemaConsulting.CanvasNet.Tests/Jpeg2000Fixtures/source_gray.png"  # source pixels of gray.jp2
       - "test/DemaConsulting.CanvasNet.Tests/JpegFixtures/grayscale_baseline.jpg"  # gray DCT fixture
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfSystemIntegrationTests.cs"  # integration tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfFixtureTests.cs"   # fixture conformance tests
+
+  # CanvasNetPdf-PdfImageDecoder Review (one per direct unit)
+  - id: CanvasNetPdf-PdfImageDecoder
+    title: Review that CanvasNetPdf PdfImageDecoder Implementation is Correct
+    context:
+      - "docs/design/canvas-net-pdf.md"
+      - "docs/reqstream/canvas-net-pdf.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-pdf/pdf-image-decoder.yaml"        # unit requirements
+      - "docs/design/canvas-net-pdf/pdf-image-decoder.md"             # unit design
+      - "docs/verification/canvas-net-pdf/pdf-image-decoder.md"       # unit verification
+      - "docs/sysml2/model/canvas-net-pdf/pdf-image-decoder.sysml"    # unit SysML2 model
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfImageDecoder.cs"          # unit source (public API)
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfImageDecodeOptions.cs"    # options
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfImageDecodeResult.cs"     # result
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfImageDecodeStatus.cs"     # status
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfImageConversion.cs"       # reported conversion
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfJpegHeader.cs"            # JPEG header reader
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ImageExport.cs"  # decode-for-export part of the image pipeline
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.cs"  # contract tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Filters.cs"  # filter and bit-depth tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.ColorSpaces.cs"  # color space tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Masks.cs"  # mask and JPEG 2000 tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Jpeg.cs"  # JPEG passthrough and decode tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Inline.cs"  # inline image tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageLowBitDecodeTests.cs"  # low-bit /Decode tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageFixture.cs"   # synthetic image PDF helper
+      - "test/DemaConsulting.CanvasNet.Tests/JpegFixtures/progressive_420.jpg"  # progressive DCT fixture
+      - "test/DemaConsulting.CanvasNet.Tests/JpegFixtures/grayscale_baseline.jpg"  # gray DCT fixture
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfSystemIntegrationTests.cs"  # integration tests
 
   # CanvasNetPptx-Architecture Review (one per system)
   - id: CanvasNetPptx-Architecture

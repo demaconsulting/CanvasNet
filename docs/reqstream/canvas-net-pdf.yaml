@@ -1120,3 +1120,112 @@ sections:
         tests:
           - CanvasNetPdf_SystemIntegration_PdfImageSource_Render_FitsPageInsideTheRequestedBox
           - CanvasNetPdf_SystemIntegration_PdfImageSource_Render_UnreadableObject_ReportsANoteAndDrawsThePage
+
+      - id: CanvasNetPdf-OpenFromPdfKit
+        title: >-
+          The library shall render the pages of a PdfKit document the caller has already opened.
+        tags: [system]
+        justification: |
+          A caller that already parses the file with PdfKit (for text extraction, for example) must be able to
+          render pages from the same document, parsing the file once and never disagreeing with PdfKit about
+          whether it is readable or how many pages it has.
+        children:
+          - CanvasNetPdf-PdfDocument-OpenFromPdfKit
+          - CanvasNetPdf-PdfDocument-OpenFromPdfKitArgumentValidation
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfOpen_FromOpenPdfKitDocument_RendersAndLeavesItOpen
+
+      - id: CanvasNetPdf-OpenFromPdfKitNumbering
+        title: >-
+          The library shall number the pages of a wrapped PdfKit document from zero, page i being PdfKit's
+          page i, like every other document it opens.
+        tags: [system]
+        justification: |
+          Callers of both libraries must agree which page an index names.
+        children:
+          - CanvasNetPdf-PdfDocument-OpenFromPdfKit
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfOpen_FromOpenPdfKitDocument_RendersAndLeavesItOpen
+
+      - id: CanvasNetPdf-OpenFromPdfKitOwnership
+        title: >-
+          The library shall leave a PdfKit document it wraps open and undisposed when the wrapper is disposed.
+        tags: [system]
+        justification: |
+          The caller opened the document and keeps owning it; it may still need it for text extraction.
+        children:
+          - CanvasNetPdf-PdfDocument-OpenFromPdfKitOwnership
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfOpen_FromOpenPdfKitDocument_RendersAndLeavesItOpen
+
+      - id: CanvasNetPdf-ImageDecoder
+        title: >-
+          The library shall decode each image PdfKit lists on a page, an image XObject or an inline image, into
+          a PNG file.
+        tags: [system]
+        justification: |
+          Tools that extract the images of a PDF for a reader or a model need each embedded image as a file
+          without rendering the page.
+        children:
+          - CanvasNetPdf-PdfImageDecoder-Decode
+          - CanvasNetPdf-PdfImageDecoder-PredictorFilters
+          - CanvasNetPdf-PdfImageDecoder-SimpleFilters
+          - CanvasNetPdf-PdfImageDecoder-CcittGroup4
+          - CanvasNetPdf-PdfImageDecoder-BitDepths
+          - CanvasNetPdf-PdfImageDecoder-BitDepthReduction
+          - CanvasNetPdf-PdfImageDecoder-DeviceColorSpaces
+          - CanvasNetPdf-PdfImageDecoder-CieColorSpaces
+          - CanvasNetPdf-PdfImageDecoder-IccColorSpaces
+          - CanvasNetPdf-PdfImageDecoder-NamedColorSpaces
+          - CanvasNetPdf-PdfImageDecoder-DecodeArrays
+          - CanvasNetPdf-PdfImageDecoder-IndexedColorSpaces
+          - CanvasNetPdf-PdfImageDecoder-TintColorSpaces
+          - CanvasNetPdf-PdfImageDecoder-StencilMasks
+          - CanvasNetPdf-PdfImageDecoder-SoftMasks
+          - CanvasNetPdf-PdfImageDecoder-SoftMaskMatte
+          - CanvasNetPdf-PdfImageDecoder-ExplicitMasks
+          - CanvasNetPdf-PdfImageDecoder-ColorKeyMasks
+          - CanvasNetPdf-PdfImageDecoder-UnreadableMasks
+          - CanvasNetPdf-PdfImageDecoder-ApplyMasksOption
+          - CanvasNetPdf-PdfImageDecoder-Jpx
+          - CanvasNetPdf-PdfImageDecoder-JpxOpacity
+          - CanvasNetPdf-PdfImageDecoder-JpegColorSpaceRouting
+          - CanvasNetPdf-PdfImageDecoder-InlineImages
+          - CanvasNetPdf-PdfImageDecoder-Determinism
+          - CanvasNetPdf-PdfImageDecoder-ThreadSafety
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfImageDecoder_Decode_ImagesOfAPage_DeliverFilesOrReasons
+
+      - id: CanvasNetPdf-ImageDecoderPassthrough
+        title: >-
+          The library shall pass the JPEG bytes of an image that PdfKit lists through unchanged, as image/jpeg,
+          when they are already a faithful image file, and decode every other JPEG to a PNG.
+        tags: [system]
+        justification: |
+          A faithful JPEG needs no re-encoding, which would cost quality and size.
+        children:
+          - CanvasNetPdf-PdfImageDecoder-JpegPassthrough
+          - CanvasNetPdf-PdfImageDecoder-JpegPassthroughExclusions
+          - CanvasNetPdf-PdfImageDecoder-JpegIccProfileDropped
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfImageDecoder_Decode_ImagesOfAPage_DeliverFilesOrReasons
+
+      - id: CanvasNetPdf-ImageDecoderReasons
+        title: >-
+          The library shall report an image it cannot deliver as a status with a stable reason code and a reason,
+          never as an exception for content, and shall throw only for a null argument or a cancellation.
+        tags: [system]
+        justification: |
+          Tools that extract images need to say why an image could not be delivered, and one bad image must not
+          cost the others.
+        children:
+          - CanvasNetPdf-PdfImageDecoder-NeverThrowsForContent
+          - CanvasNetPdf-PdfImageDecoder-ArgumentValidation
+          - CanvasNetPdf-PdfImageDecoder-Cancellation
+          - CanvasNetPdf-PdfImageDecoder-Defaults
+          - CanvasNetPdf-PdfImageDecoder-UnsupportedFilters
+          - CanvasNetPdf-PdfImageDecoder-UnsupportedCcitt
+          - CanvasNetPdf-PdfImageDecoder-UnsupportedJpeg
+          - CanvasNetPdf-PdfImageDecoder-PixelLimit
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfImageDecoder_Decode_ImagesOfAPage_DeliverFilesOrReasons

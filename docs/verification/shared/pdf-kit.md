@@ -393,6 +393,35 @@ their use as content streams.
 **Expected**: The leading filter is decoded by PdfKit and the JPX data handed over still named, giving the same pixels
 as the unfiltered image.
 
+#### CanvasNet-Shared-PdfKit-ImageListing
+
+**Tests**: `PdfImageDecoder_Decode_InlineGrayWithAbbreviations_Decodes`,
+`PdfImageDecoder_Decode_InlineNamedColorSpace_ResolvesThroughPageResources`,
+`PdfImageDecoder_Decode_InlineImageInForm_ResolvesThroughFormResources`,
+`PdfImageDecoder_Decode_XObjectAndInlineOnOnePage_DecodeIndependently`,
+`CanvasNetPdf_SystemIntegration_PdfImageDecoder_Decode_ImagesOfAPage_DeliverFilesOrReasons`
+
+**Scenario**: Pages with image XObjects and inline images (written with abbreviated keys and names, and with a color
+space given by a resource name defined by the page or by the form that draws the image) are listed by PdfKit and each
+image is decoded.
+
+**Expected**: The expanded dictionary, the source resources and the data with only the non-image filters removed are
+enough to decode every image to its exact pixels.
+
+#### CanvasNet-Shared-PdfKit-ImageMaskModel
+
+**Tests**: `PdfImageDecoder_Decode_ImageMask_IsBlackOnTransparent`,
+`PdfImageDecoder_Decode_SoftMaskWithMatte_UnpremultipliesColors`,
+`PdfImageDecoder_Decode_ExplicitStencilMask_BecomesAlpha`,
+`PdfImageDecoder_Decode_ColorKeyMask_MakesMatchingPixelsTransparent`,
+`PdfImageDecoder_Decode_JpxSMaskInDataOne_AppliesOpacityChannel`
+
+**Scenario**: Images that are stencil masks, or have a soft mask with a matte, an explicit mask, a color key or a
+JPEG 2000 opacity setting, are listed and decoded.
+
+**Expected**: The masking entries PdfKit reports decide the passthrough rule and the mask objects it reads give the
+expected alpha.
+
 #### CanvasNet-Shared-PdfKit-ContentInterpretation
 
 **Tests**: `CanvasNetPdf_SystemIntegration_PdfRender_FilledRectangleAndStrokedLine_PaintsExpectedPixels`,
@@ -475,5 +504,6 @@ Every requirement in `docs/reqstream/shared/pdf-kit.yaml` has a heading of the s
 tests is listed under that heading: `CanvasNet-Shared-PdfKit-DocumentStructure`, `-DocumentRepair`, `-PageTree`,
 `-PageTreeInheritance`, `-PageTreeCropBox`, `-PageTreeCycleTolerance`, `-Encryption`, `-EncryptionEmptyPassword`,
 `-EncryptionPasswordRejection`, `-EncryptionUnsupportedHandler`, `-StreamFilters`, `-StreamPredictors`,
-`-StreamDecodedSizeBound`, `-StreamRemainingFilters`, `-ContentInterpretation`, `-ContentLeniency`, `-ContentLimits`,
+`-StreamDecodedSizeBound`, `-StreamRemainingFilters`, `-ImageListing`, `-ImageMaskModel`, `-ContentInterpretation`,
+`-ContentLeniency`, `-ContentLimits`,
 `-Fonts`, `-FontsGlyphNames`, `-FontsComposite`, `-FontsType3` and `-FontsMalformedTolerance`.

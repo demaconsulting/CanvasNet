@@ -12,7 +12,8 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///     <para>
 ///         An instance is created by <see cref="Open(System.IO.Stream, string?)"/> or
 ///         <see cref="Open(string, string?)"/>, which read the entire document exactly once and open it with
-///         the <c>DemaConsulting.PdfKit.Core</c> package (the page list and the object model are cached for
+///         the <c>DemaConsulting.PdfKit.Core</c> package, or by <see cref="Open(Kit.PdfDocument)"/>, which wraps a PdfKit
+///         document the caller has already opened (and still owns) (the page list and the object model are cached for
 ///         the lifetime of the instance, so <see cref="PageCount"/>/<see cref="GetPageInfo(int)"/>/
 ///         <see cref="Render(int, int, int, PdfRenderOptions?)"/> are cheap, repeatable operations against
 ///         the same instance).
@@ -214,6 +215,42 @@ public sealed partial class PdfDocument : IDisposable
     }
 
     /// <summary>
+    ///     Wraps a PdfKit document that is already open, so pages can be rendered from it without parsing the file a
+    ///     second time and without the two views of the file ever disagreeing about whether it is readable or how many
+    ///     pages it has.
+    /// </summary>
+    /// <param name="document">
+    ///     The open PdfKit document. <strong>It is not owned by the returned instance</strong>: <see cref="Dispose"/> never
+    ///     disposes it, and the caller must keep it open for as long as the returned instance is used and dispose it
+    ///     itself. The page list (count, sizes, rotations) is read once, now; pages added to or removed from
+    ///     <paramref name="document"/> afterwards are not reflected.
+    /// </param>
+    /// <returns>A new <see cref="PdfDocument"/> that renders the pages of <paramref name="document"/>.</returns>
+    /// <remarks>
+    ///     <para>
+    ///         <strong>Page numbering.</strong> Page indices are zero-based, exactly as in the rest of this class
+    ///         (<see cref="GetPageInfo(int)"/>, <see cref="Render(int, int, int, PdfRenderOptions?)"/>), and index
+    ///         <c>i</c> is PdfKit's page <c>document.Pages[i]</c>. The page list is in the document's page order.
+    ///     </para>
+    ///     <para>
+    ///         The returned instance keeps its own caches of bridged objects and decoded fonts, and, like every
+    ///         <see cref="PdfDocument"/>, is not thread-safe. PdfKit's rule applies to the wrapped document as well: one
+    ///         thread at a time may use it, so do not use <paramref name="document"/> (or another wrapper of it) while a
+    ///         render is running. Rendering reads the document and does not modify it.
+    ///     </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
+    /// <exception cref="ObjectDisposedException">Thrown when <paramref name="document"/> has been disposed.</exception>
+    /// <exception cref="System.IO.InvalidDataException">
+    ///     Thrown when the document has no usable page, or PdfKit cannot build its page list.
+    /// </exception>
+    public static PdfDocument Open(Kit.PdfDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return new PdfDocument(document, ownsKit: false);
+    }
+
+    /// <summary>
     ///     Gets the total number of pages in the document.
     /// </summary>
     /// <exception cref="ObjectDisposedException">Thrown when this document has been disposed.</exception>
@@ -387,7 +424,9 @@ public sealed partial class PdfDocument : IDisposable
     /// <remarks>
     ///     Idempotent: calling this method more than once has no additional effect. After this
     ///     method has been called, every other public member throws
-    ///     <see cref="ObjectDisposedException"/>. Disposing releases the underlying PdfKit document and drops
+    ///     <see cref="ObjectDisposedException"/>. Disposing releases the underlying PdfKit document (unless this instance
+    ///     wraps one the caller supplied to <see cref="Open(Kit.PdfDocument)"/>, which the caller still owns and which stays
+    ///     open) and drops
     ///     the PdfKit caches and bridged object graphs (decoded fonts, resolved objects) and the pooled layers,
     ///     so nothing of the document stays reachable from this instance.
     /// </remarks>
@@ -401,7 +440,10 @@ public sealed partial class PdfDocument : IDisposable
         _disposed = true;
         try
         {
-            _kit.Dispose();
+            if (_ownsKit)
+            {
+                _kit.Dispose();
+            }
         }
         finally
         {

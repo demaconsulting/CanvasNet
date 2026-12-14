@@ -154,27 +154,7 @@ public sealed partial class PdfDocument
 
         try
         {
-            var softMask = Resolve(softMaskEntry);
-            if (softMask.Kind != PdfKind.Stream)
-            {
-                throw new InvalidDataException("Image XObject /SMask must be an image XObject stream.");
-            }
-
-            if (GetNameValue(softMask, "Subtype") != "Image")
-            {
-                throw new InvalidDataException("Image XObject /SMask must be an image XObject (/Subtype /Image).");
-            }
-
-            // The soft-mask image is decoded through exactly the same sample pipeline (including
-            // JPXDecode and /Decode) but its own /SMask, if any, is never consulted (no nested masks).
-            var mask = DecodeImageSamples(softMask);
-            using var maskSurface = mask.Surface;
-            if (!mask.IsGray)
-            {
-                throw new InvalidDataException("Image XObject /SMask must be a single-component DeviceGray image.");
-            }
-
-            ApplySoftMask(surface, maskSurface);
+            ApplyImageSoftMask(surface, softMaskEntry);
             return surface;
         }
         catch (Exception ex) when (IsReaderFailure(ex))
@@ -190,6 +170,42 @@ public sealed partial class PdfDocument
             surface.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    ///     Reads an image's <c>/SMask</c> entry, decodes the soft-mask image and multiplies its luminosity into the
+    ///     alpha channel of <paramref name="surface"/>.
+    /// </summary>
+    /// <param name="surface">The decoded image; its alpha channel is modified in place.</param>
+    /// <param name="softMaskEntry">The image's <c>/SMask</c> entry (possibly an indirect reference).</param>
+    /// <exception cref="InvalidDataException">
+    ///     Thrown when the entry is not an image XObject stream or is not a single-component gray image, or
+    ///     propagated from <see cref="DecodeImageSamples"/>.
+    /// </exception>
+    /// <exception cref="UnsupportedImageFeatureException">Propagated from <see cref="DecodeImageSamples"/>.</exception>
+    private void ApplyImageSoftMask(Surface surface, PdfObject softMaskEntry)
+    {
+        var softMask = Resolve(softMaskEntry);
+        if (softMask.Kind != PdfKind.Stream)
+        {
+            throw new InvalidDataException("Image XObject /SMask must be an image XObject stream.");
+        }
+
+        if (GetNameValue(softMask, "Subtype") != "Image")
+        {
+            throw new InvalidDataException("Image XObject /SMask must be an image XObject (/Subtype /Image).");
+        }
+
+        // The soft-mask image is decoded through exactly the same sample pipeline (including
+        // JPXDecode and /Decode) but its own /SMask, if any, is never consulted (no nested masks).
+        var mask = DecodeImageSamples(softMask);
+        using var maskSurface = mask.Surface;
+        if (!mask.IsGray)
+        {
+            throw new InvalidDataException("Image XObject /SMask must be a single-component DeviceGray image.");
+        }
+
+        ApplySoftMask(surface, maskSurface);
     }
 
     /// <summary>
@@ -230,20 +246,27 @@ public sealed partial class PdfDocument
     ///     <see cref="DecodeImageXObject"/> documents except <c>/SMask</c> handling), applying the
     ///     stream's <c>/Decode</c> array to the samples for every encoding.
     /// </summary>
-    private DecodedImage DecodeImageSamples(PdfObject stream)
+    /// <param name="stream">The image stream (an image XObject or a bridged inline image).</param>
+    /// <param name="export">
+    ///     <see langword="null"/> when the renderer paints the image; otherwise the settings and report of an export for
+    ///     <c>PdfImageDecoder</c> (see <c>PdfDocument.ImageExport.cs</c>): sizes are checked against its limits, the
+    ///     token is observed between stages, lossy conversions are reported, and masks are applied only when it says so.
+    /// </param>
+    private DecodedImage DecodeImageSamples(PdfObject stream, ImageExportContext? export = null)
     {
         var width = RequireIntEntry(stream, "Width");
         var height = RequireIntEntry(stream, "Height");
         ValidateImageDimensions(width, height);
 
         var (filterNames, filterParms) = ResolveFilterPipeline(stream);
-        var special = TryDecodeSpecialFilterImage(stream, filterNames, filterParms, height);
+        var special = TryDecodeSpecialFilterImage(stream, filterNames, filterParms, height, export);
         if (special is not null)
         {
             return special.Value;
         }
 
         var decoded = GetStreamDecodedBytes(stream);
+        export?.ThrowIfCancelled();
 
         var colorSpaceObject = stream.Get("ColorSpace")
             ?? throw new InvalidDataException("Image XObject is missing required /ColorSpace.");
@@ -257,6 +280,8 @@ public sealed partial class PdfDocument
                 $"Image XObjects with {bitsPerComponent}-bit components are not supported; only 1, 2, 4, 8 and 16 are supported.");
         }
 
+        export?.ObserveBitDepth(bitsPerComponent);
+        export?.ObserveColorSpace(colorSpace);
         var componentCount = ComponentCount(colorSpace);
         var indexed = colorSpace.Kind == PdfColorSpace.Family.Indexed;
         RejectExplicitLabDecode(stream, colorSpace);
@@ -270,6 +295,7 @@ public sealed partial class PdfDocument
         // Normalize every depth to one byte per component (non-indexed samples scaled to 0-255,
         // /Indexed samples kept as raw palette indices) so /Decode and color conversion share one path.
         var samples = UnpackSamples(decoded, width, height, componentCount, bitsPerComponent, indexed);
+        export?.ThrowIfCancelled();
         var decodeRanges = ResolveDecodeArray(stream, componentCount, indexed, bitsPerComponent);
         if (decodeRanges is not null)
         {
@@ -286,7 +312,14 @@ public sealed partial class PdfDocument
         var surface = ConvertSamplesToSurface(colorSpace, samples, width, height, componentCount);
 
         // An explicit /SMask takes precedence over a /Mask color-key array (ISO 32000-1 8.9.6.3)
-        var colorKey = stream.Get("SMask") is null ? ResolveColorKeyMask(stream, componentCount) : null;
+        var colorKey = stream.Get("SMask") is null && (export?.ApplyMasks ?? true) ? ResolveColorKeyMask(stream, componentCount) : null;
+        if (export is null && colorKey is null && stream.Get("SMask") is null && stream.Get("Mask") is { } maskEntry
+            && Resolve(maskEntry).Kind != PdfKind.Stream)
+        {
+            // An unusable /Mask (not a color-key array of the right shape, and not a stencil stream) is left out of the
+            // render, and the omission is noted; a stencil stream is a documented unsupported feature of rendering
+            RecordMalformed("image-mask", "an image's /Mask was ignored and the image was painted without it", "/Mask is not a usable color-key array");
+        }
         if (colorKey is not null)
         {
             ApplyColorKeyMask(surface, decoded, width, height, componentCount, bitsPerComponent, colorKey);
@@ -414,11 +447,12 @@ public sealed partial class PdfDocument
         PdfObject stream,
         IReadOnlyList<string> filterNames,
         IReadOnlyList<PdfObject?> filterParms,
-        int height)
+        int height,
+        ImageExportContext? export)
     {
         if (filterNames.Count == 1 && filterNames[0] == "DCTDecode")
         {
-            return DecodeDctImageXObject(stream);
+            return DecodeDctImageXObject(stream, filterParms[0], export);
         }
 
         if (filterNames.Contains("DCTDecode"))
@@ -428,7 +462,7 @@ public sealed partial class PdfDocument
 
         if (filterNames.Count == 1 && filterNames[0] == "JPXDecode")
         {
-            return DecodeJpxImageXObject(stream);
+            return DecodeJpxImageXObject(stream, export);
         }
 
         if (filterNames.Contains("JPXDecode"))
@@ -438,7 +472,7 @@ public sealed partial class PdfDocument
 
         if (filterNames.Count == 1 && filterNames[0] == "CCITTFaxDecode")
         {
-            return DecodeCcittFaxImageXObject(stream, filterParms[0], height);
+            return DecodeCcittFaxImageXObject(stream, filterParms[0], height, export);
         }
 
         if (filterNames.Contains("CCITTFaxDecode"))
@@ -459,9 +493,22 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>Decodes a <c>/DCTDecode</c>-filtered image, applying its <c>/Decode</c> array.</summary>
-    private DecodedImage DecodeDctImageXObject(PdfObject stream)
+    /// <param name="stream">The image stream.</param>
+    /// <param name="filterParm">The <c>/DecodeParms</c> entry of the <c>DCTDecode</c> filter, or <see langword="null"/>.</param>
+    /// <param name="export">
+    ///     <see langword="null"/> when the renderer paints the image (the JPEG's own gray or RGB samples are used as they
+    ///     are decoded, whatever <c>/ColorSpace</c> says); otherwise the export settings, which additionally check the
+    ///     JPEG's size, color transform and component count, route the samples through <c>/ColorSpace</c> and apply a
+    ///     <c>/Mask</c> color key.
+    /// </param>
+    private DecodedImage DecodeDctImageXObject(PdfObject stream, PdfObject? filterParm, ImageExportContext? export)
     {
         var rawBytes = GetStreamRawBytes(stream);
+        if (export is not null)
+        {
+            CheckJpegForExport(rawBytes, filterParm, export);
+        }
+
         using var infoStream = new MemoryStream(rawBytes);
         var channels = JpegCodec.GetInfo(infoStream).Channels;
 
@@ -471,6 +518,21 @@ public sealed partial class PdfDocument
         var jpegDecodeRanges = ResolveDecodeArray(stream, channels, indexed: false);
         using var jpegStream = new MemoryStream(rawBytes);
         var jpegSurface = JpegCodec.Load(jpegStream);
+        if (export is not null)
+        {
+            // Release the decoded surface if finishing it fails; the caller never receives it in that case
+            try
+            {
+                export.ThrowIfCancelled();
+                return new DecodedImage(FinishDctForExport(jpegSurface, stream, channels, jpegDecodeRanges, export), channels == 1);
+            }
+            catch
+            {
+                jpegSurface.Dispose();
+                throw;
+            }
+        }
+
         if (jpegDecodeRanges is not null)
         {
             // Release the decoded surface if applying /Decode fails; the caller never receives it
@@ -486,6 +548,41 @@ public sealed partial class PdfDocument
         }
 
         return new DecodedImage(jpegSurface, channels == 1);
+    }
+
+    /// <summary>
+    ///     Checks what an export needs to know before it decodes a JPEG: that its frame header is readable, that its size is
+    ///     within the limits, and that it is an encoding the core JPEG codec can turn into the right colors.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The JPEG has no readable frame header.</exception>
+    /// <exception cref="UnsupportedImageFeatureException">
+    ///     The JPEG is CMYK or YCCK, is not baseline or progressive 8-bit Huffman DCT, or stores RGB components the
+    ///     decoder would treat as YCbCr (<c>pdf-jpeg-*</c> features).
+    /// </exception>
+    private void CheckJpegForExport(byte[] rawBytes, PdfObject? filterParm, ImageExportContext export)
+    {
+        var header = PdfJpegHeader.Read(rawBytes) ?? throw new InvalidDataException("The JPEG data has no readable frame header.");
+        export.CheckSize(header.Width, header.Height);
+        if (header.Components == 4)
+        {
+            throw new UnsupportedImageFeatureException(
+                "pdf-jpeg-cmyk", "CMYK and YCCK JPEG data is not supported.");
+        }
+
+        if (!header.IsCommonEncoding)
+        {
+            throw new UnsupportedImageFeatureException(
+                "pdf-jpeg-encoding", "Only baseline and progressive 8-bit Huffman JPEG data is supported.");
+        }
+
+        // The PDF /ColorTransform decode parameter (default: the JPEG's own) says whether three components are YCbCr or
+        // already RGB; the core decoder always assumes YCbCr, so RGB components would come out wrong
+        var requested = filterParm is null ? -1 : GetIntEntry(filterParm, "ColorTransform", -1);
+        if (header.Components == 3 && (requested >= 0 ? requested : header.OwnColorTransform) == 0)
+        {
+            throw new UnsupportedImageFeatureException(
+                "pdf-jpeg-rgb-components", "JPEG data whose three components are RGB rather than YCbCr is not supported.");
+        }
     }
 
     /// <summary>Converts normalized one-byte-per-component samples to a color surface.</summary>
@@ -700,7 +797,7 @@ public sealed partial class PdfDocument
     ///     Thrown for JPEG 2000 features the decoder does not support, an unsupported <c>/ColorSpace</c>,
     ///     a <c>/ColorSpace</c> override on palette-mapped JP2 data, or an <c>/Indexed</c> space over non-8-bit samples.
     /// </exception>
-    private DecodedImage DecodeJpxImageXObject(PdfObject stream)
+    private DecodedImage DecodeJpxImageXObject(PdfObject stream, ImageExportContext? export)
     {
         var smaskInData = GetIntEntry(stream, "SMaskInData", 0);
         if (smaskInData is < 0 or > 2)
@@ -712,10 +809,27 @@ public sealed partial class PdfDocument
         // the limits while parsing the header, before allocating any plane. The PDF /Width and
         // /Height are deliberately not used as the limit - like DCTDecode, the decoder's own
         // dimensions are trusted over a mismatching dictionary.
-        var jp2 = Jpeg2000Codec.Decode(GetStreamRawBytes(stream), JpxDecoderLimits);
+        // An export enforces its pixel limit from the codestream header (the same SIZ marker the decoder reads)
+        // before the decoder allocates any plane, so a small custom limit bounds the work of a large image
+        var jpxBytes = GetStreamRawBytes(stream);
+        if (export is not null)
+        {
+            using var headerStream = new MemoryStream(jpxBytes);
+            var header = Jpeg2000Codec.GetInfo(headerStream);
+            export.CheckSize(header.Width, header.Height);
+        }
+
+        var jp2 = Jpeg2000Codec.Decode(jpxBytes, JpxDecoderLimits);
+        if (export is not null)
+        {
+            export.CheckSize(jp2.Width, jp2.Height);
+            export.ThrowIfCancelled();
+            export.ObserveBitDepth(jp2.BitDepth);
+        }
 
         var colorSpaceObject = stream.Get("ColorSpace");
         var colorSpace = ResolveJpxColorSpace(colorSpaceObject, jp2);
+        export?.ObserveColorSpace(colorSpace);
 
         var componentCount = ComponentCount(colorSpace);
         if (componentCount != jp2.ColorChannelCount)
@@ -724,10 +838,16 @@ public sealed partial class PdfDocument
                 $"JPXDecode image has {jp2.ColorChannelCount} color channels but /ColorSpace has {componentCount} components.");
         }
 
+        if (export is not null)
+        {
+            NoteUnappliedColorKey(stream, colorSpace, export);
+        }
+
         var indexed = colorSpace.Kind == PdfColorSpace.Family.Indexed;
         RejectExplicitLabDecode(stream, colorSpace);
         var samples = jp2.ColorSamples;
-        var useAlpha = smaskInData != 0 && jp2.AlphaSamples is not null && stream.Get("SMask") is null;
+        var useAlpha = smaskInData != 0 && jp2.AlphaSamples is not null && stream.Get("SMask") is null
+            && (export?.ApplyMasks ?? true);
         if (useAlpha && smaskInData == 2)
         {
             // /SMaskInData 2 means the color samples are premultiplied by opacity: undo that on
@@ -924,6 +1044,20 @@ public sealed partial class PdfDocument
     /// </summary>
     private static void ApplyDecodeToSurface(Surface surface, int channels, double[] ranges)
     {
+        var samples = SurfaceToSamples(surface, channels);
+        ApplyDecodeArray(samples, channels, ranges, indexed: false);
+        SamplesToSurface(surface, samples, channels);
+    }
+
+    /// <summary>
+    ///     Reads the component samples of a decoded 1-channel (gray) or 3-channel (RGB) <see cref="Surface"/>
+    ///     (a JPEG whose decoder output is exactly its component samples) into interleaved one-byte samples.
+    /// </summary>
+    /// <param name="surface">The decoded surface.</param>
+    /// <param name="channels">The number of components: <c>1</c> (the red channel) or <c>3</c> (red, green, blue).</param>
+    /// <returns>The <c>width * height * channels</c> samples, row-major.</returns>
+    private static byte[] SurfaceToSamples(Surface surface, int channels)
+    {
         var samples = new byte[surface.Width * surface.Height * channels];
         var index = 0;
         for (var y = 0; y < surface.Height; y++)
@@ -940,8 +1074,16 @@ public sealed partial class PdfDocument
             }
         }
 
-        ApplyDecodeArray(samples, channels, ranges, indexed: false);
-        index = 0;
+        return samples;
+    }
+
+    /// <summary>
+    ///     Writes interleaved one-byte gray (<paramref name="channels"/> <c>1</c>) or RGB (<c>3</c>) samples back
+    ///     into <paramref name="surface"/> as opaque pixels; the inverse of <see cref="SurfaceToSamples"/>.
+    /// </summary>
+    private static void SamplesToSurface(Surface surface, byte[] samples, int channels)
+    {
+        var index = 0;
         for (var y = 0; y < surface.Height; y++)
         {
             for (var x = 0; x < surface.Width; x++)
@@ -1028,7 +1170,7 @@ public sealed partial class PdfDocument
     ///     from <see cref="DecodeCcittFax"/> when <c>/K</c> is <c>0</c> or greater or
     ///     <c>/EndOfLine</c> is <see langword="true"/>.
     /// </exception>
-    private DecodedImage DecodeCcittFaxImageXObject(PdfObject stream, PdfObject? parm, int imageHeight)
+    private DecodedImage DecodeCcittFaxImageXObject(PdfObject stream, PdfObject? parm, int imageHeight, ImageExportContext? export)
     {
         var rawBytes = GetStreamRawBytes(stream);
         var k = parm is null ? 0 : GetIntEntry(parm, "K", 0);
@@ -1051,7 +1193,9 @@ public sealed partial class PdfDocument
                 $"size of {Surface.MaxDimension}x{Surface.MaxDimension}.");
         }
 
+        export?.CheckSize(columns, rows);
         var decoded = DecodeCcittFax(rawBytes, k, columns, rows, blackIs1, encodedByteAlign, endOfLine);
+        export?.ThrowIfCancelled();
 
         var colorSpaceObject = stream.Get("ColorSpace");
         var colorSpace = colorSpaceObject is null
@@ -1064,6 +1208,12 @@ public sealed partial class PdfDocument
             throw new UnsupportedImageFeatureException(
                 "pdf-ccittfax-colorspace",
                 "CCITTFaxDecode images require a single-component /ColorSpace.");
+        }
+
+        if (export is not null)
+        {
+            export.ObserveColorSpace(colorSpace);
+            NoteUnappliedColorKey(stream, colorSpace, export);
         }
 
         var indexed = colorSpace.Kind == PdfColorSpace.Family.Indexed;

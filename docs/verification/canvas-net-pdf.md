@@ -617,6 +617,24 @@ page transparent. The full set of scenarios (natural size, transparency, page se
 invalid page value, notes, strict mode, the folder of the request, and invalid input) is in the unit verification design
 (`canvas-net-pdf/pdf-document.md`).
 
+### Integration: Pdf Image Decoder Decode Images Of A Page Deliver Files Or Reasons
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfImageDecoder_Decode_ImagesOfAPage_DeliverFilesOrReasons`
+
+Builds a one-page document that draws a gray image, a faithful JPEG, a JBIG2 image and an inline RGB image, opens it
+with PdfKit, lists the page's images and decodes each with `PdfImageDecoder`. Asserts four results and no exception: the
+gray image is `Decoded` at 2 x 1 pixels, the JPEG is `Passthrough` with the original bytes, the JBIG2 image is
+`Unsupported` with the code `unsupported-filter`, and the inline image is `Decoded` with its exact color. The full set
+of scenarios is in the unit verification design (`canvas-net-pdf/pdf-image-decoder.md`).
+
+### Integration: Pdf Open From Open PdfKit Document Renders And Leaves It Open
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfOpen_FromOpenPdfKitDocument_RendersAndLeavesItOpen`
+
+Opens a one-page document with PdfKit, wraps it with `PdfDocument.Open(PdfKit.PdfDocument)`, asserts the page count
+equals PdfKit's, renders the page and asserts the red square, then disposes the wrapper and asserts the PdfKit document
+is still open. The full set of scenarios is in the unit verification design (`canvas-net-pdf/pdf-document.md`).
+
 ### Integration: Pdf Open Encrypted Empty User Password Opens With Null And Empty Password
 
 **Test**: `CanvasNetPdf_SystemIntegration_PdfOpen_EncryptedEmptyUserPassword_OpensWithNullAndEmptyPassword`

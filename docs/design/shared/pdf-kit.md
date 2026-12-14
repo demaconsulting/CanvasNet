@@ -40,6 +40,11 @@ rasterizer, the pixel decoders and the readers that turn PDF objects into drawin
 - **Stream filters** (`CanvasNet-Shared-PdfKit-StreamFilters`, `-StreamPredictors`, `-StreamDecodedSizeBound`,
   `-StreamRemainingFilters`): `PdfStream.Decode` with its decoded-size budget, returning the partially decoded data
   and the `RemainingFilters` (DCT, JPX, CCITT, JBIG2) that CanvasNet's own pixel decoders handle.
+- **Image listing** (`CanvasNet-Shared-PdfKit-ImageListing`, `-ImageMaskModel`): `PdfImageExtractor` and `PdfPageImage`
+  — every image XObject and inline image of a page with its dictionary (an inline image's keys and names already
+  expanded), the resources of the content stream it came from (so a named color space resolves), the typed
+  `ColorSpaceInfo`, the data with only the non-image filters removed (`Decode`, `RemainingFilters`), and the masking
+  entries (`IsImageMask`, `SoftMask`, `Mask`, `SMaskInData`). `PdfImageDecoder` decodes one such image.
 - **Content interpretation** (`CanvasNet-Shared-PdfKit-ContentInterpretation`, `-ContentLeniency`, `-ContentLimits`):
   `PdfContentInterpreter` with `PdfInterpreterOptions` (operation, nesting and recursion limits) driving a
   `PdfContentDevice`, which reports path, paint, clip, image, shading, text and Type 3 glyph events, and the
@@ -52,15 +57,19 @@ rasterizer, the pixel decoders and the readers that turn PDF objects into drawin
 
 PdfKit is referenced as an ordinary `PackageReference` of `DemaConsulting.CanvasNet.Pdf` (`DemaConsulting.PdfKit.Core`
 0.1.0-beta.5, pinned in `src/DemaConsulting.CanvasNet.Pdf/DemaConsulting.CanvasNet.Pdf.csproj`), and flows to consumers
-as a transitive dependency. Its types are internal to the Pdf package: `PdfDocument` (the unit) opens the file with
-PdfKit and keeps it for the lifetime of the document. An adapter (the `PdfDocument.PdfKit*.cs` partial files) implements
+as a transitive dependency. Its types are internal to the Pdf package except in two places: `PdfDocument` (the unit)
+opens the file with PdfKit and keeps it for the lifetime of the document, and a PdfKit document the caller opened can be
+wrapped (`PdfDocument.Open(PdfKit.PdfDocument)`, not owned by the wrapper); `PdfImageDecoder` takes PdfKit's
+`PdfDocument` and `PdfPageImage` as arguments and decodes one listed image through a host that does not own the
+document. Putting PdfKit types on the public API ties the versions of the two packages together, which is accepted
+because PdfKit is the PDF foundation of the package. An adapter (the `PdfDocument.PdfKit*.cs` partial files) implements
 `PdfContentDevice` and converts each event into the rasterizer's existing drawing operations, and an object-model bridge
 presents PdfKit's objects as CanvasNet's own `PdfObject` model for the readers that remain CanvasNet's (color spaces,
 functions, shadings, patterns, image dictionaries, glyph outlines, font fallback). PdfKit exceptions are mapped to
 CanvasNet's documented exception contract (`InvalidDataException`, `UnsupportedImageFeatureException`), and issues
 PdfKit reports for tolerated defects are collected but never thrown, apart from the limit-exhaustion issues, which fail
-closed. No PdfKit type is exposed in the public API of the Pdf package. The exact exception and issue mapping is in the
-*Error Handling* table of the PdfDocument unit design (`../canvas-net-pdf/pdf-document.md`).
+closed. The two public members that take PdfKit types are described above. The exact exception and issue mapping is in
+the *Error Handling* table of the PdfDocument unit design (`../canvas-net-pdf/pdf-document.md`).
 
 ### Assumptions
 
@@ -89,7 +98,11 @@ CanvasNet.Pdf makes these assumptions about PdfKit; each is verified downstream 
 - **Codecs and readers stay with CanvasNet.** PdfKit does not decode `DCTDecode`, `JPXDecode`, `CCITTFaxDecode` or
   `JBIG2Decode` (they stay in `RemainingFilters`) and does not interpret color spaces, functions, shadings, patterns,
   image dictionaries or embedded font programs for painting; CanvasNet.Pdf owns those readers.
-- **No public PdfKit types.** PdfKit types appear only in the internal adapter and bridge; none is part of the public
-  API of the Pdf package.
+- **PdfKit types are on the public API, deliberately.** `PdfImageDecoder.Decode` takes PdfKit's `PdfDocument` and
+  `PdfPageImage`, and `PdfDocument.Open(PdfKit.PdfDocument)` takes a PdfKit `PdfDocument`; every other PdfKit type stays
+  in the internal adapter and bridge. This coupling is accepted because PdfKit is the PDF foundation of the package
+  (issue #235): CanvasNet.Pdf and PdfKit are versioned together, a breaking change of either of those two PdfKit types
+  is a breaking change of this package's API, and a consumer must reference the same PdfKit version CanvasNet.Pdf was
+  verified with (the version pinned in the project file, which flows to the consumer transitively).
 - **Package stability.** The version pinned in the project file is the one verified; an upgrade is re-verified by the
   downstream tests before it is adopted.

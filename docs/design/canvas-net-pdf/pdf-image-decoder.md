@@ -1,0 +1,124 @@
+## PdfImageDecoder
+
+`PdfImageDecoder` is distributed in the `DemaConsulting.CanvasNet.Pdf` NuGet package (namespace
+`DemaConsulting.CanvasNet.Pdf`), next to `PdfDocument`, and is the second software unit of the `CanvasNetPdf` system.
+It is a public static class that takes one image PdfKit lists on a page (`PdfPageImage`, an image XObject or an inline
+image) and the PdfKit `PdfDocument` it came from, and delivers the image as a PNG file or as its own JPEG bytes. It runs
+the sample, color-space and mask pipeline that `PdfDocument` paints images with (`PdfDocument.Images.cs`) instead of
+duplicating it, and puts PdfKit's `PdfDocument` and `PdfPageImage` types on the public API of the package (accepted,
+because PdfKit is the PDF foundation of the package; see *PdfKit Shared Package Integration Design*,
+`../shared/pdf-kit.md`).
+
+The unit consists of the static class `PdfImageDecoder` and its supporting types `PdfImageDecodeOptions`,
+`PdfImageDecodeResult`, `PdfImageDecodeStatus` and `PdfImageConversion` (the public contract), the internal JPEG header
+reader `PdfJpegHeader`, and the decode-for-export part of the shared pipeline, `PdfDocument.ImageExport.cs`, which is
+a partial file of the `PdfDocument` class but belongs to this unit.
+
+### Purpose
+
+Tools that extract the images of a PDF (for a reader or a multimodal model) need each embedded image as a file
+(PNG or JPEG) without rendering the page, and need to learn why an image could not be delivered. `PdfImageDecoder`
+provides exactly that, with a contract that differs on purpose from `PdfDocument.Render`: it never throws for content.
+
+### Data Model
+
+- **`PdfImageDecodeOptions`** — immutable options: `AllowJpegPassthrough` (default `true`), `ApplyMasks` (default
+  `true`) and `MaxPixels` (`long?`, `null` for the renderer's largest surface, 8192 x 8192 pixels).
+- **`PdfImageDecodeResult`** — immutable outcome: `Status` (`PdfImageDecodeStatus`: `Decoded`, `Passthrough`,
+  `Unsupported`, `Invalid`, `TooLarge`), `Data` (the complete file, only for `Decoded` and `Passthrough`), `MediaType`
+  (`image/png` or `image/jpeg`), `Width` and `Height` of the produced image, `ReasonCode` and `Reason` (only for a
+  failure) and `Conversions` (never `null`). Only the unit creates instances (internal factories).
+- **`PdfImageConversion`** — a record of a stable `Code` and a plain-language `Text`. The codes are `cmyk-to-rgb`,
+  `cie-to-srgb`, `tint-transform-to-rgb`, `icc-profile-not-applied`, `icc-profile-dropped`, `bit-depth-reduced`,
+  `stencil-drawn-black`, `mask-scaled`, `matte-removed`, `soft-mask-ignored`, `mask-ignored`,
+  `color-key-mask-ignored` and `jpeg-colorspace-ignored`.
+- **Reason codes** — `unsupported-filter`, `unsupported-color-space`, `unsupported-bit-depth`, `unsupported-jpeg`,
+  `unsupported-jpx`, `unsupported-ccitt`, `unsupported-feature`, `invalid-image-data`, `invalid-pdf-data`,
+  `document-disposed`, `image-too-large`, `limit-exceeded` and `out-of-memory`.
+- **`PdfJpegHeader`** — an internal record read from a JPEG without decoding any scan: the frame marker, precision,
+  width, height and component count, and the transform byte of an Adobe `APP14` marker; it derives
+  `IsCommonEncoding` (baseline or progressive Huffman DCT with 8-bit samples) and `OwnColorTransform` (the Adobe
+  marker's, else YCbCr for three components).
+- **`ImageExportContext`** — an internal, per-decode object (in `PdfDocument.ImageExport.cs`) holding the pixel limit,
+  the `ApplyMasks` setting, the cancellation token, the conversions reported so far (each code once) and the color
+  space of the image proper (needed to convert a `/Matte`). Nothing is shared between decodes; the unit has no static
+  mutable state.
+
+### Key Methods
+
+- **`PdfImageDecoder.Decode(document, image, options, cancellationToken)`** — validates the arguments (a `null` one
+  throws `ArgumentNullException`; an already canceled token throws `OperationCanceledException`), then:
+  1. decodes the image data through PdfKit (`PdfPageImage.Decode`), which undoes the general-purpose filters and
+     stops at the first image codec;
+  2. if passthrough is allowed and the JPEG is faithful on its own (see below), returns it unchanged as `image/jpeg`;
+  3. otherwise creates a throw-away **host**, a `PdfDocument` that wraps the caller's PdfKit document without owning
+     it (`PdfDocument.CreateImageHost`), bridges the image dictionary and its data into the pipeline's object model
+     (`BridgeImage`, with the image's source resources so a named color space resolves against the content that drew
+     the image) and runs `DecodeImageForExport`;
+  4. encodes the surface with `PngCodec.Save` (RGB when every pixel is opaque, otherwise RGBA; fixed settings, no
+     timestamps) and returns it with the reported conversions.
+  Any exception other than `OperationCanceledException` is mapped by `MapFailure` to a failed result.
+- **Passthrough rule** (`TryPassThrough`) — the JPEG bytes are returned unchanged only when `DCTDecode` is the only
+  remaining image filter; the image is not a stencil mask; there is no `/Decode` other than the identity; there is no
+  `/SMask`, `/Mask` or `/SMaskInData` (unless `ApplyMasks` is off); the color space is DeviceGray, DeviceRGB or ICCBased
+  with `/N` 1 or 3 and the JPEG has the matching component count; the JPEG is baseline or progressive 8-bit
+  (`PdfJpegHeader.IsCommonEncoding`); a `/ColorTransform` decode parameter does not differ from the JPEG's own transform
+  (`OwnColorTransform`, three-component data only); and the frame size equals `/Width` and `/Height`. An ICCBased JPEG
+  reports `icc-profile-dropped`. A passed-through image decodes no pixels, so `MaxPixels` does not apply to it.
+- **`DecodeImageForExport`** (`PdfDocument.ImageExport.cs`) — checks the declared size against the limits; decodes a
+  stencil mask (`/ImageMask true`) as a one-bit gray image forced to `DeviceGray` and paints it black on transparent;
+  decodes any other image with `DecodeImageSamples` (shared with the renderer; see below); then applies the masks:
+  `/SMask` (decoded through the same pipeline, scaled to the image grid by `ApplySoftMask`, then `/Matte` is removed by
+  `c = m + (c' - m) / alpha` with the matte converted to RGB through the image's color space), otherwise an explicit
+  `/Mask` stencil stream (scaled to the image grid with nearest-neighbor sampling). A mask that cannot be read is
+  left out and reported (`soft-mask-ignored`, `mask-ignored`); a mask beyond the limits fails the decode.
+- **Sharing with the renderer** — `DecodeImageSamples` (`PdfDocument.Images.cs`) takes an optional
+  `ImageExportContext`. Without it the renderer's behavior is unchanged. With it: sizes are checked against the limits
+  before pixels are allocated; the cancellation token is observed between stages; the color space and bit depth the
+  pipeline resolved are reported as conversions; the `/Mask` color key and JPEG 2000 opacity apply only when masks
+  apply; a JPEG is checked with `PdfJpegHeader` (CMYK/YCCK, non-baseline encodings and RGB components are `Unsupported`)
+  and its samples are routed through the image's `/ColorSpace` and color key (which the renderer's own JPEG path
+  skips); and a `/Mask` color key that cannot be applied to JPEG 2000 or CCITT data is reported as
+  `color-key-mask-ignored`. The renderer shares `ApplyImageSoftMask`, the PdfKit image-stream bridging
+  (`ApplyImageDecodeResult`) and the sample/surface conversions (`SurfaceToSamples`, `SamplesToSurface`) with the
+  decoder.
+- **`MapFailure`** — maps `PdfImageTooLargeException` to `TooLarge`/`image-too-large`, `PdfRenderLimitException` and
+  PdfKit limit codes to `TooLarge`/`limit-exceeded`, `OutOfMemoryException` to `TooLarge`/`out-of-memory`,
+  `ObjectDisposedException` to `Invalid`/`document-disposed`, `UnsupportedImageFeatureException` to `Unsupported` by
+  the prefix of its feature code (`pdf-filter-X` gives `unsupported-filter` with the reason `X is not supported`),
+  PdfKit's `FilterUnsupported` to `Unsupported`/`unsupported-filter`, any other PdfKit exception through the
+  `PdfDocument` exception mapping, `InvalidDataException` to `Invalid` (`invalid-pdf-data` with PdfKit's stable code
+  appended when PdfKit raised it, otherwise `invalid-image-data`), and any other exception a codec raises on hostile
+  data to `Invalid`/`invalid-image-data`.
+
+### Error Handling
+
+The unit never lets a content problem escape: the only exceptions are `ArgumentNullException` (a `null` document or
+image) and `OperationCanceledException` raised because the caller's own token is canceled. The token is checked before
+the call, right after PdfKit decoded the data (also on the JPEG passthrough path) and between the stages of the pixel
+pipeline. A cancellation raised by a component while the caller's token is not canceled is not the caller's request: it
+is mapped to an `Invalid` result (`invalid-image-data`). Every other
+failure becomes a failed `PdfImageDecodeResult` (see *Key Methods*, `MapFailure`); a spent limit is never retried or
+skipped. A soft mask or explicit mask that cannot be read does not fail the image: it is reported as a conversion and
+the image is delivered without it (the renderer does the same for a soft mask and notes it). The pixel limit is applied
+from the declared size, and for JPEG and JPEG 2000 data from the header of the data itself (`PdfJpegHeader` and
+`Jpeg2000Codec.GetInfo`), before any pixel plane is allocated. Surfaces and masks are
+released before the call returns, also on failure and cancellation. For deterministic tests the public `Decode`
+delegates to the internal `DecodeObserved`, which invokes a callback just before each cancellation check.
+
+### Dependencies
+
+- **PdfKit Shared Package** — `PdfDocument` (resolves the objects the image refers to), `PdfPageImage` (dictionary,
+  resources, typed color space, mask entries, `Decode`) and its exception types and `PdfErrorCodes`; see
+  *PdfKit Shared Package Integration Design*, `../shared/pdf-kit.md`.
+- **`PdfDocument` unit** — the pixel pipeline (`PdfDocument.Images.cs`, `PdfDocument.Color.cs`,
+  `PdfDocument.Functions*.cs`, `PdfDocument.CcittFax.cs`, `PdfDocument.ObjectModel.cs`, `PdfDocument.PdfKit.cs`) through
+  a host instance that does not own the PdfKit document.
+- **`CanvasNet` system** — `Canvas` (`Surface`, `Rgba32`) and `Codecs` (`PngCodec`, `JpegCodec`, `Jpeg2000Codec`,
+  `UnsupportedImageFeatureException`).
+
+### Callers
+
+None within this repository; the unit is a public entry point of the `DemaConsulting.CanvasNet.Pdf` package for
+external tools that extract images from PDF documents. The system test and the unit tests call it through a PdfKit
+document opened from synthetic PDFs.

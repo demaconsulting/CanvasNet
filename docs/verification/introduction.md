@@ -48,7 +48,7 @@ constituent software items, specifically:
   SVG (Scalable Vector Graphics) rasterization, containing a single unit, `SvgCodec` — see
   *CanvasNetSvg System Verification* (`canvas-net-svg.md`)
 - **CanvasNetPdf (System)** — A separate, independently-distributed software system providing
-  PDF page-rendering support, containing a single unit, `PdfDocument` — see
+  PDF page-rendering support, containing two units, `PdfDocument` and `PdfImageDecoder` — see
   *CanvasNetPdf System Verification* (`canvas-net-pdf.md`)
 - **CanvasNetCharts (System)** — A separate, independently-distributed software system providing
   chart support, being delivered incrementally. The current release ships two subsystems:
