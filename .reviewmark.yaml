@@ -1380,6 +1380,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.cs"  # PdfKit open, bridge, exception mapping, nested runs
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.Device.cs"  # PdfKit content-device adapter
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.Fonts.cs"  # PdfKit font glyph resolution
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.Budget.cs"  # render-wide resource budget
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.FontFallback.cs"  # phase 6 unit source (font fallback)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Text.cs"          # text-state painting helpers
       - "src/DemaConsulting.CanvasNet.Pdf/PdfPageInfo.cs"              # phase 1 unit source (supporting record struct)

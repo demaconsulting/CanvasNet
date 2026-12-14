@@ -1229,12 +1229,59 @@ public class PdfDocumentTransparencyTests
     }
 
     /// <summary>Renders <paramref name="pdf"/> with the per-render operation limit lowered to <paramref name="maxOperations"/>.</summary>
-    private static Surface RenderWithMaxOperations(byte[] pdf, long maxOperations)
+    private static Surface RenderWithMaxOperations(byte[] pdf, long maxOperations) =>
+        RenderWithLimits(pdf, limits => limits with { MaxOperations = maxOperations });
+
+    /// <summary>Renders <paramref name="pdf"/> with the per-render limits adjusted by <paramref name="adjust"/>.</summary>
+    private static Surface RenderWithLimits(
+        byte[] pdf,
+        Func<DemaConsulting.PdfKit.PdfInterpreterOptions, DemaConsulting.PdfKit.PdfInterpreterOptions> adjust)
     {
         using var stream = new MemoryStream(pdf);
         using var document = PdfDocument.Open(stream);
-        document.RenderLimits = document.RenderLimits with { MaxOperations = maxOperations };
+        document.RenderLimits = adjust(document.RenderLimits);
         return document.Render(0, 100, 100, new PdfRenderOptions { BackgroundColor = White });
+    }
+
+    /// <summary>Builds a page with 40 fills that each set a soft mask (the page content is about 1,320 bytes and 720 value units; each 20-byte, 11-unit mask group runs on its own).</summary>
+    private static byte[] BuildManySoftMaskFillsPdf() =>
+        BuildPdf(
+            string.Concat(Enumerable.Repeat("/GS gs 1 0 0 rg 0 0 100 100 re f ", 40)),
+            $"/ExtGState << /GS << {SoftMaskEntry()} >> >>",
+            MaskGroup("1 g 0 0 100 100 re f"));
+
+    /// <summary>
+    ///     The decoded-content limit bounds the whole render, not each interpreter run: many soft-mask groups that each
+    ///     decode a few bytes (as does the page, under the limit) together exceed it and fail the render.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Render_ManySoftMaskGroups_CombinedContentBytesExceedLimit_ThrowsInvalidDataException()
+    {
+        // Arrange
+        var pdf = BuildManySoftMaskFillsPdf();
+
+        // Act and assert: the page (about 1,320 bytes) and every group (20 bytes) fit the limit of 1,700, their sum (about 2,100) does not
+        var exception = Assert.Throws<InvalidDataException>(() => RenderWithLimits(pdf, limits => limits with { MaxContentBytes = 1_700 }));
+        Assert.Contains("content bytes", exception.Message);
+        using var surface = RenderWithLimits(pdf, limits => limits with { MaxContentBytes = 100_000 });
+        AssertPixel(surface, 50, 50, 255, 0, 0);
+    }
+
+    /// <summary>
+    ///     The parsed-content limit bounds the whole render, not each interpreter run: many soft-mask groups that each
+    ///     parse a few values (as does the page, under the limit) together exceed it and fail the render.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Render_ManySoftMaskGroups_CombinedContentValuesExceedLimit_ThrowsInvalidDataException()
+    {
+        // Arrange
+        var pdf = BuildManySoftMaskFillsPdf();
+
+        // Act and assert: the page (about 720 units) and every group (11 units) fit the limit of 1,000, their sum (about 1,160) does not
+        var exception = Assert.Throws<InvalidDataException>(() => RenderWithLimits(pdf, limits => limits with { MaxContentValues = 1_000 }));
+        Assert.Contains("content values", exception.Message);
+        using var surface = RenderWithLimits(pdf, limits => limits with { MaxContentValues = 100_000 });
+        AssertPixel(surface, 50, 50, 255, 0, 0);
     }
 
     /// <summary>The luminosity of a color group uses 0.30 R + 0.59 G + 0.11 B.</summary>

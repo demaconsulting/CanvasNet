@@ -61,10 +61,10 @@ caller typically renders several pages of the same document.
   resources, the page's initial transformation matrix (pattern matrices are anchored to it), the adapter-owned clip
   stack, the current paint state mirrored from PdfKit's graphics state (colors, opacities, blend mode, soft mask,
   line parameters) and the layer pool for blended objects. It is reset at the start of every `Render` call.
-- **Render budget** (`KitBudget`, internal) — the operations, glyphs, images, shadings and path segments consumed so
-  far by every interpreter run of the render in progress, counted from the events the device receives. It is created at
-  the start of each `Render` call and shared by the page run and every nested run, so nesting cannot multiply the
-  limits (see *Resource Limits*).
+- **Render budget** (`KitBudget`, internal, `PdfDocument.PdfKit.Budget.cs`) — the operations, glyphs, images,
+  shadings, path segments, decoded content bytes, parsed content values and font stream bytes consumed so far by every
+  interpreter run of the render in progress. It is created at the start of each `Render` call and shared by the page
+  run and every nested run, so nesting cannot multiply the limits (see *Resource Limits*).
 - **`_disposed` (`bool`)** — `false` until `Dispose()`, then permanently `true`; every other public member checks it
   with `ObjectDisposedException.ThrowIf`.
 - **Font cache** — resolved fonts (embedded program, glyph-name map, fallback substitute) are cached per document by
@@ -147,7 +147,8 @@ is tolerated.
 1. a missing or wrong password (`UnsupportedImageFeatureException`, features `pdf-encrypted-password-required` and
    `pdf-encrypted-incorrect-password`), and unsupported encryption (`pdf-unsupported`);
 2. an exhausted resource limit — PdfKit's operation, graphics-state depth and recursion-depth limits, the decoded-size
-   budget, the render-wide totals of operations, glyphs, images, shadings and path segments, and this unit's own form,
+   budget, the render-wide totals of operations, glyphs, images, shadings, path segments, content bytes and values and
+   font bytes, and this unit's own form,
    soft-mask and pattern nesting depth (see *Resource Limits*) — as `InvalidDataException`;
 3. data PdfKit cannot open at all (no `%PDF-` header, or no catalog even after repair) as `InvalidDataException`;
 4. a document with no usable page as `InvalidDataException`;
@@ -218,7 +219,8 @@ gives the signal, the CanvasNet exception and the feature token or message.
   `limit.nesting-depth`, or, for the decoded-size budget, whose code is the generic `content.unreadable` and whose
   message names a limit (PdfKit gives that issue neither a limit name nor a limit code; `IsDecodedSizeIssue`) →
   `InvalidDataException`, message `[UnreadableContent] {issue message}`.
-- **A render-wide total** (operations, glyphs, images, shadings or path segments) over its limit (`KitBudget`) →
+- **A render-wide total** (operations, glyphs, images, shadings, path segments, content bytes, content values or font
+  bytes) over its limit (`KitBudget`) →
   `InvalidDataException`, message `[OperationLimitReached] The render exceeded the limit of {limit} {what} across the
   page and its nested content.`
 - **Any other `PdfContentIssue`** (operand mismatch, undefined resource, malformed font, recursive form, and so on) →
@@ -239,11 +241,30 @@ Boundary*):
 
 - PdfKit bounds decoded stream size (decompression bombs), interpreter operations, graphics-state depth, form and
   pattern recursion and page-tree depth; the unit maps exhaustion to `InvalidDataException`.
-- **Render-wide budgets.** The operations, glyphs, images, shadings and path segments of one render are counted together
-  across the page run and every nested run (tiling cells and soft-mask groups) by one `KitBudget` created at the start
-  of `Render`. Each nested run is started with only what is left of the budget, and the device fails the render as soon
-  as any total exceeds its limit, so nesting cannot multiply the limits: a page with many pattern cells or mask groups
-  that is valid run by run is still refused when the whole render does too much work.
+- **Render-wide budgets.** PdfKit's limits bound one interpreter run, and a tiling cell or soft-mask group is a run of
+  its own, so one `KitBudget` created at the start of `Render` counts every total across the page run and every nested
+  run. Each nested run is started with only what is left of each limit, and the render fails as soon as any total
+  exceeds its limit, so nesting cannot multiply the limits: a page with many pattern cells or mask groups that is valid
+  run by run is still refused when the whole render does too much work. PdfKit reports no consumption, so each total is
+  measured on this side:
+  - *operations, glyphs, images, shadings, path segments* — counted from the device's events (`ReportOperations` is on,
+    so every operation is reported);
+  - *content bytes and values* — the decoded length and the parsed size (in the value units PdfKit documents for
+    `MaxContentValues`: two per operation, one per number, boolean, null, array or dictionary, three plus one per eight
+    bytes per name, two plus one per 32 bytes per string, one per 32 bytes of inline image data) of the page, of the
+    root of every nested run (a pattern cell's decoded bytes and parsed operations, a soft-mask group's Form) and of
+    every Form or Type 3 glyph procedure a run draws, once per run, as PdfKit decodes and parses each once per run. A
+    stream is decoded and parsed here once per document (cached by identity) to measure it; a stream that cannot be
+    decoded measures nothing, because PdfKit skips and reports it;
+  - *font bytes* — the decoded length of a font's embedded program, `/ToUnicode`, `/Encoding` and `/CIDToGIDMap`
+    streams (and those of a composite font's descendant), once per font and render, when the first glyph shown in that
+    font is reported. PdfKit loads each font once per document cache, so a font loaded by an earlier render is charged
+    again by the next one, which is conservative.
+
+  For these measures to be exact rather than estimates PdfKit would have to expose what a run consumed: per-run counters
+  of content bytes, parsed values and font bytes on `PdfContentInterpreter`, or a budget object that interpreters
+  sharing a `PdfInterpreterCache` also share. Until then a font stream that a run did not load (because its own limit
+  was spent) is still counted here.
 - This unit caps the Form XObject nesting it drives itself (`MaxFormNestingDepth`), soft-mask nesting
   (`MaxSoftMaskNestingDepth`), the scratch-layer pool (at most four idle layers, one per distinct target size), tiling
   pattern cell size (`MaxTileSurfaceDimension`), mesh shadings (1,048,576 vertices, 65,536 patches, 2^28 raster-work

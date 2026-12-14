@@ -11994,12 +11994,115 @@ public class PdfDocumentTests
     }
 
     /// <summary>Renders page 0 of an in-memory PDF with the per-render operation limit lowered to <paramref name="maxOperations"/>.</summary>
-    private static Canvas.Surface RenderPdfBytesWithMaxOperations(byte[] bytes, long maxOperations)
+    private static Canvas.Surface RenderPdfBytesWithMaxOperations(byte[] bytes, long maxOperations) =>
+        RenderPdfBytesWithLimits(bytes, limits => limits with { MaxOperations = maxOperations });
+
+    /// <summary>Renders page 0 of an in-memory PDF with the per-render limits adjusted by <paramref name="adjust"/>.</summary>
+    private static Canvas.Surface RenderPdfBytesWithLimits(
+        byte[] bytes,
+        Func<DemaConsulting.PdfKit.PdfInterpreterOptions, DemaConsulting.PdfKit.PdfInterpreterOptions> adjust)
     {
         using var stream = new MemoryStream(bytes);
         using var document = PdfDocument.Open(stream);
-        document.RenderLimits = document.RenderLimits with { MaxOperations = maxOperations };
+        document.RenderLimits = adjust(document.RenderLimits);
         return document.Render(0, 100, 100, Transparent);
+    }
+
+    /// <summary>Builds a page that fills with a tiling pattern <paramref name="fills"/> times (the page content is about 37 bytes and 18 value units per fill, the cell about 46 bytes and 26 value units).</summary>
+    private static byte[] BuildManyTilingFillsPdf(int fills) =>
+        BuildSinglePagePdfWithResources(
+            100,
+            100,
+            string.Concat(Enumerable.Repeat("/Pattern cs /P1 scn 0 0 100 100 re f ", fills)),
+            "/Pattern << /P1 5 0 R >>",
+            [BuildCheckerboardTilingPatternStream()]);
+
+    /// <summary>
+    ///     Proves that the decoded-content limit bounds the whole render rather than each interpreter run: many
+    ///     pattern cells that each decode far less than the limit (as does the page) together exceed it, and the render
+    ///     fails with the documented <see cref="InvalidDataException"/>.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Patterns_ManyTilingCells_CombinedContentBytesExceedLimit_ThrowsInvalidDataException()
+    {
+        // Arrange: 30 fills - the page content is about 1,100 bytes, and each of the 30 cell runs decodes about 46 more
+        var bytes = BuildManyTilingFillsPdf(30);
+
+        // Act and assert: neither the page nor any cell reaches the limit of 2,000 bytes, their sum (about 2,500) does
+        var exception = Assert.Throws<InvalidDataException>(
+            () => RenderPdfBytesWithLimits(bytes, limits => limits with { MaxContentBytes = 2_000 }));
+        Assert.Contains("OperationLimitReached", exception.Message);
+        Assert.Contains("content bytes", exception.Message);
+        using var surface = RenderPdfBytesWithLimits(bytes, limits => limits with { MaxContentBytes = 100_000 });
+        Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[2, 50]);
+    }
+
+    /// <summary>
+    ///     Proves that the parsed-content limit bounds the whole render rather than each interpreter run: many
+    ///     pattern cells that each parse far less than the limit (as does the page) together exceed it.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Patterns_ManyTilingCells_CombinedContentValuesExceedLimit_ThrowsInvalidDataException()
+    {
+        // Arrange: 30 fills - the page content is about 540 value units, and each of the 30 cell runs parses 26 more
+        var bytes = BuildManyTilingFillsPdf(30);
+
+        // Act and assert: neither the page nor any cell reaches the limit of 1,000 units, their sum (about 1,320) does
+        var exception = Assert.Throws<InvalidDataException>(
+            () => RenderPdfBytesWithLimits(bytes, limits => limits with { MaxContentValues = 1_000 }));
+        Assert.Contains("content values", exception.Message);
+        using var surface = RenderPdfBytesWithLimits(bytes, limits => limits with { MaxContentValues = 100_000 });
+        Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[2, 50]);
+    }
+
+    /// <summary>
+    ///     Proves that the font limit bounds the whole render rather than each interpreter run: many pattern cells
+    ///     that each load one small font together exceed it, while one such cell is far under it.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Patterns_ManyTilingCellsWithFonts_CombinedFontBytesExceedLimit_ThrowsInvalidDataException()
+    {
+        // Arrange: 20 distinct fonts, each with a 200-byte /ToUnicode CMap, each shown by a cell of its own pattern
+        var many = BuildTilingCellsWithFontsPdf(20);
+        var one = BuildTilingCellsWithFontsPdf(1);
+
+        // Act and assert: every cell loads 200 bytes of font streams, far under the limit of 1,500; the 20 together do not
+        using (var surface = RenderPdfBytesWithLimits(one, limits => limits with { MaxFontBytes = 1_500 }))
+        {
+            Assert.True(HasInk(surface));
+        }
+
+        var exception = Assert.Throws<InvalidDataException>(
+            () => RenderPdfBytesWithLimits(many, limits => limits with { MaxFontBytes = 1_500 }));
+        Assert.Contains("font bytes", exception.Message);
+        using var all = RenderPdfBytesWithLimits(many, limits => limits with { MaxFontBytes = 100_000 });
+        Assert.True(HasInk(all));
+    }
+
+    /// <summary>
+    ///     Builds a page that fills with <paramref name="count"/> tiling patterns, each of whose cells shows one glyph
+    ///     in a font of its own that has a 200-byte <c>/ToUnicode</c> CMap stream (objects: font 5+3i, CMap 6+3i,
+    ///     pattern 7+3i).
+    /// </summary>
+    private static byte[] BuildTilingCellsWithFontsPdf(int count)
+    {
+        var bodies = new List<byte[]>();
+        var patterns = new System.Text.StringBuilder();
+        var content = new System.Text.StringBuilder();
+        for (var i = 0; i < count; i++)
+        {
+            var font = 5 + (3 * i);
+            bodies.Add(System.Text.Encoding.ASCII.GetBytes(
+                $"<< /Type /Font /Subtype /TrueType /BaseFont /Helvetica /FirstChar 73 /LastChar 73 /Widths [278] /ToUnicode {font + 1} 0 R >>"));
+            bodies.Add(BuildStreamObjectBody(string.Empty, System.Text.Encoding.ASCII.GetBytes(new string(' ', 200))));
+            bodies.Add(BuildStreamObjectBody(
+                $"/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 100 100] /XStep 100 /YStep 100 /Resources << /Font << /F1 {font} 0 R >> >>",
+                "0 g BT /F1 80 Tf 10 10 Td (I) Tj ET"u8.ToArray()));
+            patterns.Append($"/P{i} {font + 2} 0 R ");
+            content.Append($"/Pattern cs /P{i} scn 0 0 100 100 re f ");
+        }
+
+        return BuildSinglePagePdfWithResources(100, 100, content.ToString(), $"/Pattern << {patterns} >>", bodies);
     }
 
     /// <summary>Proves that a tiling pattern with a malformed (zero) <c>/XStep</c> paints nothing and is noted as a malformed pattern, rather than being treated merely as unsupported or failing the page.</summary>

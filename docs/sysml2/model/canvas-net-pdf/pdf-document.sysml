@@ -30,6 +30,7 @@ package CanvasNetPdf_PdfDocument {
                 "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.Device.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.Fonts.cs",
+                "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.Budget.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfPageInfo.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/PdfRenderOptions.cs",
                 "src/DemaConsulting.CanvasNet.Pdf/NamespaceDoc.cs"

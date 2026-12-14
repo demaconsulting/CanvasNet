@@ -456,19 +456,25 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-RenderWideLimits
             title: >-
-              The PdfDocument class shall count the operations, glyphs, images, shadings and path
-              segments of one render across the page and every nested pattern and soft-mask run
-              together, and shall fail the render with InvalidDataException when a total exceeds
-              its limit.
+              The PdfDocument class shall count the operations, glyphs, images, shadings, path
+              segments, decoded content bytes, parsed content values and font stream bytes of one
+              render across the page and every nested pattern and soft-mask run together, and shall
+              fail the render with InvalidDataException when a total exceeds its limit.
             justification: |
               Nested pattern cells and mask groups each run their own content; limits that applied
-              to each run separately could be multiplied by nesting into unbounded work, so a hostile
-              document could still exhaust the renderer.
+              to each run separately could be multiplied by nesting into unbounded work (decoding,
+              parsing and font loading included), so a hostile document could still exhaust the
+              renderer.
             children:
               - CanvasNet-Shared-PdfKit-ContentLimits
             tests:
               - PdfDocument_Patterns_ManyTilingCells_CombinedOperationsExceedLimit_ThrowsInvalidDataException
               - PdfDocument_Render_ManySoftMaskGroups_CombinedOperationsExceedLimit_ThrowsInvalidDataException
+              - PdfDocument_Patterns_ManyTilingCells_CombinedContentBytesExceedLimit_ThrowsInvalidDataException
+              - PdfDocument_Patterns_ManyTilingCells_CombinedContentValuesExceedLimit_ThrowsInvalidDataException
+              - PdfDocument_Patterns_ManyTilingCellsWithFonts_CombinedFontBytesExceedLimit_ThrowsInvalidDataException
+              - PdfDocument_Render_ManySoftMaskGroups_CombinedContentBytesExceedLimit_ThrowsInvalidDataException
+              - PdfDocument_Render_ManySoftMaskGroups_CombinedContentValuesExceedLimit_ThrowsInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-UnreadableDocumentRejection
             title: >-

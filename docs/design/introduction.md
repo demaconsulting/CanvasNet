@@ -1084,6 +1084,7 @@ src/DemaConsulting.CanvasNet.Pdf/
 ├── PdfDocument.PdfKit.Device.cs      — `PdfContentDevice` adapter: paint/clip/glyph/image/shading/scope events
 │                                        painted onto the surface, issue handling, graphics-state sync
 ├── PdfDocument.PdfKit.Fonts.cs       — Outline fonts from PdfKit fonts (embedded programs, glyph names, substitutes)
+├── PdfDocument.PdfKit.Budget.cs      — Render-wide resource budget shared by the page run and every nested run
 ├── PdfDocument.ObjectModel.cs        — Internal `PdfObject` tagged union bridged from PdfKit objects, reference
 │                                        resolution, stream decoding
 ├── PdfDocument.GraphicsState.cs      — Paint state mirrored from PdfKit's graphics state

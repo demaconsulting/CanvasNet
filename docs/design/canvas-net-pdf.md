@@ -40,7 +40,8 @@ following exhaustive list of conditions, and tolerates every other defect:
 
 1. a missing or wrong password (and unsupported encryption);
 2. an exhausted resource limit (operation count, nesting depth, decoded size, and the render-wide totals of operations,
-   glyphs, images, shadings and path segments, which count the page and every nested pattern and mask run together);
+   glyphs, images, shadings, path segments, content bytes and values and font bytes, which count the page and every
+   nested pattern and mask run together);
 3. data PdfKit cannot open at all;
 4. a document with no usable page;
 5. a requested page that does not exist (`ArgumentOutOfRangeException`).

@@ -47,6 +47,7 @@ public sealed partial class PdfDocument
         public override void ShowGlyph(in Kit.PdfGlyphEvent e)
         {
             owner._kitBudget!.ChargeGlyph();
+            owner.KitChargeFont(e.Font);
             owner.KitShowGlyph(in e);
         }
 
@@ -110,10 +111,26 @@ public sealed partial class PdfDocument
         issue.Code == Kit.PdfErrorCodes.ContentUnreadable
         && issue.Message.Contains("limit", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    ///     Charges the content of a Form or Type 3 glyph procedure the run draws to the render budget, once per run
+    ///     (PdfKit decodes and parses each stream once per run, even when it is drawn again and when it is skipped
+    ///     for painting). The root of a nested run was charged by <see cref="RunKitNested"/> and the page by
+    ///     <see cref="ExecutePage"/>.
+    /// </summary>
+    private void ChargeKitScopeContent(in Kit.PdfContentScopeEvent e, KitRunState run, bool nestedRoot)
+    {
+        if (!nestedRoot && e.Scope.Stream is { } stream && run.ChargedStreams.Add(stream))
+        {
+            _kitBudget!.ChargeContent(MeasureKitStream(stream));
+        }
+    }
+
     /// <summary>Begins a content scope (the page, a Form, a Type 3 glyph procedure, or an operation list).</summary>
     private void KitBeginContent(in Kit.PdfContentScopeEvent e)
     {
         var run = _kitRun!;
+        var nestedRoot = run.NestedRoot;
+        ChargeKitScopeContent(in e, run, nestedRoot);
         var frame = new KitScopeFrame
         {
             SavedClip = _gs.Clip,
@@ -127,7 +144,6 @@ public sealed partial class PdfDocument
             return;
         }
 
-        var nestedRoot = run.NestedRoot;
         run.NestedRoot = false;
         _resources = ToCn(e.Scope.Resources);
 

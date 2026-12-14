@@ -209,15 +209,23 @@ to exceed the nesting guard each throw `InvalidDataException`. `..._ResourceLimi
 proves a limit is never mistaken for an unreadable object: a tiling pattern whose cell nests 400 graphics states is an
 object the render would otherwise skip, yet the render still throws `InvalidDataException` naming `StateDepthExceeded`.
 
-#### CanvasNetPdf-PdfDocument-RenderWideLimits: Operation Totals Count the Whole Render
+#### CanvasNetPdf-PdfDocument-RenderWideLimits: Totals Count the Whole Render
 
 **Tests**: `PdfDocument_Patterns_ManyTilingCells_CombinedOperationsExceedLimit_ThrowsInvalidDataException`,
-`PdfDocument_Render_ManySoftMaskGroups_CombinedOperationsExceedLimit_ThrowsInvalidDataException`
+`PdfDocument_Render_ManySoftMaskGroups_CombinedOperationsExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Patterns_ManyTilingCells_CombinedContentBytesExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Patterns_ManyTilingCells_CombinedContentValuesExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Patterns_ManyTilingCellsWithFonts_CombinedFontBytesExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Render_ManySoftMaskGroups_CombinedContentBytesExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Render_ManySoftMaskGroups_CombinedContentValuesExceedLimit_ThrowsInvalidDataException`
 
-With the render limits lowered, a page whose pattern has many cells, and a page that selects many mask groups, are each
-valid run by run but exceed the operation limit in total. Asserts `InvalidDataException` whose message names the limit
-across the page and its nested content, proving the totals are counted across the page run and every nested run rather
-than per run.
+With one render limit lowered at a time (operations, decoded content bytes, parsed content values, font stream bytes),
+a page whose pattern fills have many cells, and a page that selects many mask groups, are each valid run by run (the
+page and every cell or group stay under the limit; for fonts one cell with one font renders under the same limit) but
+exceed it in total. Asserts `InvalidDataException` whose message names the limit (`operations`, `content bytes`,
+`content values` or `font bytes`) across the page and its nested content, and that the same page renders with the limit
+raised, proving the totals are counted across the page run and every nested run rather than per run. The deterministic
+sizes involved (bytes and value units of the page and of each cell or group) are stated in each test.
 
 #### CanvasNetPdf-PdfDocument-UnreadableDocumentRejection: Data PdfKit Cannot Open Throws
 
