@@ -33,11 +33,11 @@ public enum PngColorType
 ///     Provides hand-rolled, dependency-free loading and saving of PNG files to and from
 ///     <see cref="Surface"/> pixel buffers. <see cref="Save(Surface, System.IO.Stream, PngColorType)"/>
 ///     writes only the two 8-bit-per-channel Truecolor variants named by <see cref="PngColorType"/>,
-///     but <see cref="Load(System.IO.Stream)"/> decodes every non-interlaced, spec-valid PNG
+///     but <see cref="Load(System.IO.Stream)"/> decodes every spec-valid PNG
 ///     color-type/bit-depth combination (grayscale, Truecolor, palette/indexed, grayscale-with-
 ///     alpha, and Truecolor-with-alpha, at bit depths 1, 2, 4, 8, and 16 as permitted for each
-///     color type), and <see cref="GetInfo(System.IO.Stream)"/> reports declared dimensions for
-///     every well-formed PNG, including Adam7-interlaced files that <c>Load</c> cannot decode.
+///     color type), both non-interlaced and Adam7-interlaced, and
+///     <see cref="GetInfo(System.IO.Stream)"/> reports declared dimensions for every well-formed PNG.
 /// </summary>
 /// <remarks>
 ///     <c>PngCodec</c> is the fourth software unit in CanvasNet, and depends on <see cref="Surface"/>
@@ -50,25 +50,21 @@ public enum PngColorType
 ///         <c>Load</c> decodes every color type defined by the PNG specification - grayscale (0),
 ///         Truecolor (2), palette/indexed (3), grayscale-with-alpha (4), and Truecolor-with-alpha
 ///         (6) - at every bit depth the specification permits for that color type (1, 2, 4, 8, or
-///         16 for grayscale and palette at depths up to 8 only; 8 or 16 for the other three), with
-///         the standard (non-interlaced) scanline order. Only one thing remains a hard refusal for
-///         <c>Load</c> that is not itself a well-formedness defect: Adam7 interlacing (interlace
-///         method 1), which this codec does not implement - a well-formed, spec-conforming file
-///         that <c>Load</c> simply cannot decode. A bit-depth/color-type combination that is
-///         itself invalid per the PNG specification (for example palette at 16-bit depth) is, by
-///         contrast, a genuine well-formedness defect: <see cref="ParseIhdr"/> rejects it
-///         unconditionally for both <c>Load</c> and <c>GetInfo</c>, exactly like any other
-///         malformed <c>IHDR</c> field, with a descriptive <see cref="System.IO.InvalidDataException"/>.
-///         Adam7 interlacing, being a well-formed-but-unsupported feature rather than a
-///         well-formedness defect, is instead rejected with the more specific
-///         <see cref="UnsupportedImageFeatureException"/> (which does <em>not</em> derive from
-///         <see cref="System.IO.InvalidDataException"/>, since that type is sealed in .NET - see
-///         <see cref="UnsupportedImageFeatureException"/>'s own remarks for the compatibility
-///         implications), letting a caller distinguish the two cases without string-matching the
-///         exception message; see <see cref="ImageInfo.CanDecode"/> for how a caller can detect
-///         this case before calling <c>Load</c> at all. Neither case silently produces incorrect
-///         pixels. <c>Save</c>'s output scope is unchanged - only the two 8-bit Truecolor variants
-///         named by <see cref="PngColorType"/>.
+///         16 for grayscale and palette at depths up to 8 only; 8 or 16 for the other three), in
+///         either the standard (non-interlaced) scanline order or Adam7 interlacing (interlace
+///         method 1). An Adam7 image is stored as seven passes, each a reduced image with its own
+///         rows, filter bytes, and previous-row context; the decoder computes the exact total
+///         decompressed size from the pass dimensions (empty passes, which occur for images
+///         narrower or shorter than 8 pixels, contribute no rows and no filter bytes), bounds
+///         inflation by it, and scatters each pass's pixels to their positions in the full image.
+///         A bit-depth/color-type combination that is itself invalid per the PNG specification
+///         (for example palette at 16-bit depth) is a genuine well-formedness defect:
+///         <see cref="ParseIhdr"/> rejects it unconditionally for both <c>Load</c> and
+///         <c>GetInfo</c>, exactly like any other malformed <c>IHDR</c> field, with a descriptive
+///         <see cref="System.IO.InvalidDataException"/>. Corrupt interlaced pixel data (truncated
+///         or oversized pass data, an invalid filter byte) is rejected exactly like corrupt
+///         non-interlaced data. <c>Save</c>'s output scope is unchanged - only the two 8-bit
+///         Truecolor variants named by <see cref="PngColorType"/>, always non-interlaced.
 ///     </para>
 ///     <para>
 ///         Design decision - refusing chunks the PNG specification itself forbids, not merely
@@ -115,17 +111,16 @@ public enum PngColorType
 ///         per-bit-depth special-casing beyond the divisor.
 ///     </para>
 ///     <para>
-///         Design decision - two independent boolean flags gate distinct concerns while parsing
-///         <c>IHDR</c>: <c>enforceMaxDimension</c> (unchanged from before this decode-widening)
-///         controls only whether a width/height above <see cref="Surface.MaxDimension"/> is
-///         rejected, and the newer <c>validateDecodability</c> controls only whether Adam7
-///         interlacing is rejected. Every other <c>IHDR</c> validation (bit depth in range, color
+///         Design decision - one boolean flag gates a distinct concern while parsing
+///         <c>IHDR</c>: <c>enforceMaxDimension</c> controls only whether a width/height above
+///         <see cref="Surface.MaxDimension"/> is rejected (<c>Load</c> enforces it, <c>GetInfo</c>
+///         reports the raw declared size). Every other <c>IHDR</c> validation (bit depth in range, color
 ///         type in range, the bit-depth/color-type combination being legal per the specification,
 ///         compression/filter method, interlace method in range) is a well-formedness check that
 ///         is always enforced by both <c>GetInfo</c> and <c>Load</c>, since a file that fails one
 ///         of those checks is not a well-formed PNG at all, regardless of whether the caller only
-///         wants its declared size. This is why <c>GetInfo</c> succeeds for every well-formed,
-///         non-interlaced-or-not PNG of any legal color-type/bit-depth combination, yet still
+///         wants its declared size. This is why <c>GetInfo</c> succeeds for every well-formed
+///         PNG of any legal color-type/bit-depth combination, yet still
 ///         rejects the same malformed inputs <c>Load</c> rejects (bad signature, wrong IHDR
 ///         length, non-positive dimensions, IHDR CRC-32 mismatch, out-of-range bit depth/color
 ///         type, or an illegal bit-depth/color-type pairing).
@@ -202,13 +197,12 @@ public static partial class PngCodec
     private const byte FilterMethodStandard = 0;
 
     /// <summary>
-    ///     The only PNG interlace method (no interlacing) this codec supports.
+    ///     The PNG interlace method byte for no interlacing (the only method <c>Save</c> writes).
     /// </summary>
     private const byte InterlaceNone = 0;
 
     /// <summary>
-    ///     The PNG interlace method byte for Adam7 interlacing, which this codec's <c>Load</c>
-    ///     does not implement (though <c>GetInfo</c> still reports dimensions for such a file).
+    ///     The PNG interlace method byte for Adam7 interlacing, which <c>Load</c> decodes.
     /// </summary>
     private const byte InterlaceAdam7 = 1;
 
@@ -264,8 +258,8 @@ public static partial class PngCodec
 
     /// <summary>
     ///     Loads a <see cref="Surface"/> from an open, readable stream containing a well-formed,
-    ///     non-interlaced PNG image of any color type and bit depth combination the PNG
-    ///     specification permits.
+    ///     containing a well-formed PNG image (non-interlaced or Adam7-interlaced) of any color
+    ///     type and bit depth combination the PNG specification permits.
     /// </summary>
     /// <param name="stream">
     ///     The stream to read the PNG image from. Reading begins at the stream's current position
@@ -303,12 +297,6 @@ public static partial class PngCodec
     ///     found in the stream after the <c>IEND</c> chunk; or the
     ///     stream ends before all header, chunk, or pixel data has been read.
     /// </exception>
-    /// <exception cref="UnsupportedImageFeatureException">
-    ///     Thrown when the file is a well-formed PNG that declares Adam7 interlacing, which this
-    ///     codec does not implement; use <see cref="GetInfo(Stream)"/>'s
-    ///     <see cref="ImageInfo.CanDecode"/> to detect this case beforehand without catching this
-    ///     exception.
-    /// </exception>
     /// <example>
     ///     <code>
     ///     using var stream = new MemoryStream();
@@ -343,17 +331,26 @@ public static partial class PngCodec
         var rowBytes = (header.Width * bitsPerPixel + 7) / 8;
         var bpp = Math.Max(1, (bitsPerPixel + 7) / 8);
 
-        // The exact decompressed size a legitimate non-interlaced image can occupy is fixed by
-        // IHDR (Adam7 is rejected in ReadChunks, so no per-pass sum is needed). It is used as a
-        // hard inflate limit so a tiny crafted IDAT cannot expand into a decompression bomb. The
-        // arithmetic is widened to long: width <= Surface.MaxDimension and bitsPerPixel <= 64, so
-        // it cannot overflow and is always below Array.MaxLength.
-        var expectedRawLength = (long)(rowBytes + 1) * header.Height;
+        // The exact decompressed size a legitimate image can occupy is fixed by IHDR: for a
+        // non-interlaced image one filter byte plus rowBytes per row, for an Adam7 image the sum
+        // over the seven passes (empty passes contribute nothing). It is used as a hard inflate
+        // limit so a tiny crafted IDAT cannot expand into a decompression bomb. The arithmetic is
+        // widened to long: width <= Surface.MaxDimension and bitsPerPixel <= 64, so it cannot
+        // overflow and is always below Array.MaxLength.
+        var adam7 = header.InterlaceMethod == InterlaceAdam7;
+        var expectedRawLength = adam7
+            ? Adam7RawLength(header.Width, header.Height, bitsPerPixel)
+            : (long)(rowBytes + 1) * header.Height;
         var rawData = ZlibHelper.Decompress(idatData, expectedRawLength, "PNG");
         if (rawData.Length != expectedRawLength)
         {
             throw new InvalidDataException(
                 "PNG scanline data has an unexpected length (corrupt or truncated image data).");
+        }
+
+        if (adam7)
+        {
+            return DecodeAdam7Scanlines(rawData.Span, header, bpp, samplesPerPixel, plteData, trns);
         }
 
         return DecodeScanlines(
@@ -378,9 +375,6 @@ public static partial class PngCodec
     /// <exception cref="ArgumentException">Thrown when <paramref name="path"/> is an empty string.</exception>
     /// <exception cref="System.IO.InvalidDataException">
     ///     Thrown for the same malformed-format conditions as <see cref="Load(Stream)"/>.
-    /// </exception>
-    /// <exception cref="UnsupportedImageFeatureException">
-    ///     Thrown for the same Adam7-interlacing condition as <see cref="Load(Stream)"/>.
     /// </exception>
     /// <remarks>
     ///     File-system exceptions (for example <see cref="FileNotFoundException"/>,
@@ -423,11 +417,9 @@ public static partial class PngCodec
     ///     produces after resolving each index through the <c>PLTE</c>/<c>tRNS</c> chunks, since
     ///     <c>GetInfo</c> deliberately never reads those chunks; grayscale-with-alpha (4) reports
     ///     2 channels, has alpha; Truecolor-with-alpha (6) reports 4 channels, has alpha.
-    ///     <see cref="ImageInfo.CanDecode"/> is <see langword="false"/> when the file declares
-    ///     Adam7 interlacing (the one well-formed PNG feature <see cref="Load(Stream)"/> does not
-    ///     implement) and <see langword="true"/> otherwise, letting a caller detect this case
-    ///     before calling <c>Load</c> instead of having to catch
-    ///     <see cref="UnsupportedImageFeatureException"/> from it.
+    ///     <see cref="ImageInfo.CanDecode"/> is always <see langword="true"/> for a well-formed
+    ///     PNG header, since <see cref="Load(Stream)"/> decodes both non-interlaced and Adam7
+    ///     interlaced files.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
     /// <exception cref="System.IO.InvalidDataException">
@@ -438,8 +430,7 @@ public static partial class PngCodec
     ///     dimensions, or it describes a bit depth, color type, or bit-depth/color-type
     ///     combination that is not defined by the PNG specification at all. Unlike
     ///     <see cref="Load(Stream)"/>, a width or height above <see cref="Surface.MaxDimension"/>
-    ///     is <em>not</em> rejected (see <see cref="ImageInfo"/> for why), and Adam7 interlacing
-    ///     is <em>not</em> rejected (see <see cref="ImageInfo.CanDecode"/> above instead). Any
+    ///     is <em>not</em> rejected (see <see cref="ImageInfo"/> for why). Any
     ///     corruption in a subsequent chunk (including <c>PLTE</c>, <c>tRNS</c>, <c>IDAT</c>, or
     ///     <c>IEND</c>) is never encountered by <c>GetInfo</c>.
     /// </exception>
@@ -447,7 +438,7 @@ public static partial class PngCodec
     {
         ArgumentNullException.ThrowIfNull(stream);
 
-        var header = ReadIhdrOnly(stream, enforceMaxDimension: false, validateDecodability: false);
+        var header = ReadIhdrOnly(stream, enforceMaxDimension: false);
         var (channels, hasAlpha) = header.ColorType switch
         {
             ColorTypeGrayscale => (1, false),
@@ -457,10 +448,7 @@ public static partial class PngCodec
             ColorTypeTruecolorAlpha => (4, true),
             _ => throw new InvalidDataException($"Unsupported PNG color type {header.ColorType}.")
         };
-        return new ImageInfo(header.Width, header.Height, channels, hasAlpha)
-        {
-            CanDecode = header.InterlaceMethod != InterlaceAdam7
-        };
+        return new ImageInfo(header.Width, header.Height, channels, hasAlpha);
     }
 
 

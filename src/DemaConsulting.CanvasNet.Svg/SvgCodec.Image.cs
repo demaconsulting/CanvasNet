@@ -637,7 +637,7 @@ public static partial class SvgCodec
     /// </summary>
     /// <remarks>
     ///     Any failure (malformed base64, malformed/truncated/oversized raster bytes, or a
-    ///     well-formed-but-unsupported raster feature such as PNG Adam7 interlacing - see
+    ///     well-formed-but-unsupported raster feature such as a JPEG 2000 feature the decoder lacks - see
     ///     UnsupportedImageFeatureException's own remarks on why that type is not an
     ///     <see cref="InvalidDataException"/> and would otherwise slip past this filter) is a
     ///     tolerant per-element no-op, matching this codec's existing dangling-reference tolerance

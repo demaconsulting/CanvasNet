@@ -166,6 +166,7 @@ sections:
               - CanvasNet-ImageSources-FolderImageResolver-Failures
               - CanvasNet-ImageSources-FolderImageResolver-NoCaching
               - CanvasNet-ImageSources-FolderImageResolver-DirectRender
+              - CanvasNet-ImageSources-FolderImageResolver-StreamContentSniffing
               - CanvasNet-ImageSources-FolderImageResolver-Configuration
               - CanvasNet-ImageSources-ImageSourceContract-FailureReporting
               - CanvasNet-ImageSources-ImageSourceContract-DiagnosticDetail

@@ -1802,8 +1802,8 @@ public class PngCodecTests
 
     /// <summary>
     ///     Proves that GetInfo also rejects a bit-depth/color-type combination that is invalid
-    ///     per the PNG specification - unlike Adam7 interlacing, this is a well-formedness defect,
-    ///     not merely a decode-capability limitation, so GetInfo must reject it exactly as Load
+    ///     per the PNG specification - this is a well-formedness defect, not a decode
+    ///     capability, so GetInfo must reject it exactly as Load
     ///     does.
     /// </summary>
     [Fact]
@@ -1818,30 +1818,27 @@ public class PngCodecTests
     }
 
     /// <summary>
-    ///     Proves that Load rejects an interlaced (Adam7, interlace method 1) IHDR with
-    ///     UnsupportedImageFeatureException, since Adam7 decoding is not implemented, while
-    ///     GetInfo on the same bytes still succeeds, reports the correct declared dimensions, and
-    ///     reports CanDecode as false.
+    ///     Proves that an interlaced (Adam7, interlace method 1) IHDR is no longer refused by
+    ///     Load: a header-only file fails only because its pixel data is missing, with
+    ///     InvalidDataException exactly like a non-interlaced one, while GetInfo on the same bytes
+    ///     reports the correct declared dimensions and CanDecode as true.
     /// </summary>
     [Fact]
-    public void PngCodec_Load_UnsupportedInterlaceAdam7_ThrowsUnsupportedImageFeatureException()
+    public void PngCodec_Load_InterlaceAdam7HeaderOnly_ThrowsInvalidDataException()
     {
-        // Arrange: a minimal PNG declaring Adam7 interlacing
+        // Arrange: a minimal PNG declaring Adam7 interlacing but carrying no chunks after IHDR
         var bytes = BuildMinimalPngHeaderOnly(colorType: (byte)PngColorType.Rgb, interlace: 1, width: 5, height: 7);
         using var stream = new MemoryStream(bytes);
 
-        // Act & Assert: the unsupported interlace method must be rejected by Load, with a
-        // Feature token identifying which feature was rejected
-        var exception = Assert.Throws<UnsupportedImageFeatureException>(() => PngCodec.Load(stream));
-        Assert.Equal("png-adam7-interlace", exception.Feature);
+        // Act & Assert: rejected as truncated data, not as an unsupported feature
+        Assert.Throws<InvalidDataException>(() => PngCodec.Load(stream));
 
-        // Assert: GetInfo on the same bytes still succeeds with the correct dimensions and
-        // reports that Load cannot decode this file
+        // Assert: GetInfo on the same bytes succeeds with the correct dimensions and CanDecode
         using var infoStream = new MemoryStream(bytes);
         var info = PngCodec.GetInfo(infoStream);
         Assert.Equal(5, info.Width);
         Assert.Equal(7, info.Height);
-        Assert.False(info.CanDecode);
+        Assert.True(info.CanDecode);
     }
 
     /// <summary>

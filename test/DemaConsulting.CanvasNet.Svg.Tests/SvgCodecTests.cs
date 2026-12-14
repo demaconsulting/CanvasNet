@@ -12782,51 +12782,46 @@ public class SvgCodecTests
     }
 
     /// <summary>
-    ///     Regression test for a High-severity bug: an Adam7-interlaced PNG is well-formed per
-    ///     the PNG specification - its base64 payload decodes cleanly - but
-    ///     <see cref="PngCodec.Load(Stream)"/> itself refuses to decode it, throwing
-    ///     <see cref="UnsupportedImageFeatureException"/> (see
-    ///     <c>PngSuiteTests.UnsupportedFiles</c> and that test class's own coverage of this
-    ///     exact fixture). <see cref="UnsupportedImageFeatureException"/> derives from
-    ///     <see cref="IOException"/>, not from any of <see cref="FormatException"/>,
-    ///     <see cref="InvalidDataException"/>, or <see cref="ArgumentOutOfRangeException"/> - see
-    ///     that type's own remarks explaining why an existing <c>catch (InvalidDataException)</c>
-    ///     does not catch it - so before this fix it propagated straight out of
-    ///     <c>RenderImageWithEffects</c>'s catch filter and out of <c>Load</c> entirely, aborting
-    ///     the whole document's render rather than tolerantly skipping just the one problematic
-    ///     <c>&lt;image&gt;</c> element (the same "tolerant per-element no-op" contract already
-    ///     proven by <see cref="SvgCodec_Load_ImageMalformedBase64_SkipsElementWithoutThrowing"/>
-    ///     and <see cref="SvgCodec_Load_ImageTruncatedPngData_SkipsElementWithoutThrowing"/>
-    ///     above). This test embeds PngSuite's own <c>basi0g01.png</c> fixture (see
-    ///     <c>PngSuite\PngSuite.README</c>) as a <c>data:image/png;base64,...</c> href between two
-    ///     sibling rects, so it proves not merely that <c>Load</c> completes without throwing, but
-    ///     that both the preceding and following sibling elements still render correctly around
-    ///     the skipped <c>&lt;image&gt;</c>.
+    ///     An Adam7-interlaced PNG embedded as a <c>data:image/png;base64,...</c> href is decoded
+    ///     by <see cref="PngCodec.Load(Stream)"/> like any other PNG: the rendered result is
+    ///     pixel-identical to rendering PngSuite's non-interlaced <c>basn0g01.png</c>, which holds
+    ///     the same image as the interlaced <c>basi0g01.png</c> fixture (see
+    ///     <c>PngSuite\PngSuite.README</c>), and is not a skipped element.
     /// </summary>
     [Fact]
-    public void SvgCodec_Load_ImageInterlacedPngData_SkipsElementWithoutThrowing()
+    public void SvgCodec_Load_ImageInterlacedPngData_RendersSameAsNonInterlaced()
     {
-        // Arrange: a red top-half rect, an interlaced-PNG <image> spanning the whole canvas
-        // (well-formed base64, but a raster feature PngCodec.Load refuses), then a blue
-        // bottom-half rect painted after it
-        var interlacedPngBytes = File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, "PngSuite", "basi0g01.png"));
-        var dataUri = "data:image/png;base64," + Convert.ToBase64String(interlacedPngBytes);
-        var svg = $"""
-            <svg viewBox='0 0 10 10'>
-              <rect x='0' y='0' width='10' height='5' fill='rgb(255,0,0)'/>
-              <image href='{dataUri}' x='0' y='0' width='10' height='10'/>
-              <rect x='0' y='5' width='10' height='5' fill='rgb(0,0,255)'/>
-            </svg>
-            """;
+        // Arrange: a red background and the same image in both PNG layouts, each spanning the canvas
+        static Surface Render(string fileName)
+        {
+            var bytes = File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, "PngSuite", fileName));
+            var dataUri = "data:image/png;base64," + Convert.ToBase64String(bytes);
+            var svg = $"""
+                <svg viewBox='0 0 10 10'>
+                  <rect x='0' y='0' width='10' height='10' fill='rgb(255,0,0)'/>
+                  <image href='{dataUri}' x='0' y='0' width='10' height='10'/>
+                </svg>
+                """;
+            using var stream = ToStream(svg);
+            return SvgCodec.Load(stream, 10, 10);
+        }
 
         // Act
-        using var stream = ToStream(svg);
-        var surface = SvgCodec.Load(stream, 10, 10);
+        var interlaced = Render("basi0g01.png");
+        var plain = Render("basn0g01.png");
 
-        // Assert: the interlaced image painted nothing at all - both the preceding red rect and
-        // the following blue rect remain visible around it - and no exception was thrown
-        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[5, 2]);
-        Assert.Equal(new Rgba32(0, 0, 255, 255), surface[5, 7]);
+        // Assert: identical output, and the image really painted over the red background
+        var painted = false;
+        for (var y = 0; y < 10; y++)
+        {
+            Assert.True(plain.GetRowSpanBytes(y).SequenceEqual(interlaced.GetRowSpanBytes(y)), $"Row {y} differs.");
+            for (var x = 0; x < 10; x++)
+            {
+                painted |= interlaced[x, y] != new Rgba32(255, 0, 0, 255);
+            }
+        }
+
+        Assert.True(painted);
     }
 
     /// <summary>

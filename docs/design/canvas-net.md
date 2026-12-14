@@ -20,7 +20,7 @@ DEMA Consulting best practices. The system consists of ten implemented subsystem
   `PngCodec`, `TiffCodec`, and `JpegCodec` convert to and from it; `GifCodec` and `Jpeg2000Codec`
   are decode-only loaders) —
   `BmpCodec` (uncompressed 24-bit/32-bit Windows BMP), `PngCodec` (saves 8-bit-per-channel
-  Truecolor and Truecolor-with-alpha, non-interlaced PNG; loads every non-interlaced, spec-valid
+  Truecolor and Truecolor-with-alpha, non-interlaced PNG; loads every spec-valid, non-interlaced or Adam7-interlaced
   PNG color type/bit depth combination), `TiffCodec` (8-bit-per-sample RGB, RGBA, and
   Grayscale, strip-based TIFF 6.0 with None/PackBits/LZW/Deflate compression, either byte order),
   `JpegCodec` (a common real-world subset of JPEG: baseline/progressive decode with
@@ -267,14 +267,13 @@ The system exposes the following public API to external consumers:
   `surface`/`stream`/`path`, `ArgumentException` for an empty `path`, and
   `ArgumentOutOfRangeException` for an undefined `bitDepth`.
 - **PngCodec.Load(Stream stream)** / **PngCodec.Load(string path)**: Loads a `Surface` from a
-  non-interlaced PNG stream or file of any color type/bit-depth combination the PNG
+  PNG stream or file (non-interlaced or Adam7-interlaced) of any color type/bit-depth combination the PNG
   specification defines (Grayscale, Truecolor, Palette, Grayscale-with-alpha, or
   Truecolor-with-alpha, at bit depths 1/2/4/8/16 as each color type permits), honoring `tRNS`
   key-color/per-palette-entry transparency where the specification defines it. Throws
   `ArgumentNullException` for a null `stream`/`path`, `ArgumentException` for an empty `path`,
   `InvalidDataException` for malformed PNG data or a bit-depth/color-type combination the PNG
-  specification does not define, and `UnsupportedImageFeatureException` (distinct from
-  `InvalidDataException`) for well-formed but Adam7-interlaced data (not decoded).
+  specification does not define.
 - **PngCodec.Save(Surface surface, Stream stream, PngColorType colorType)** /
   **PngCodec.Save(Surface surface, string path, PngColorType colorType)**: Saves a `Surface` as an
   8-bit-per-channel RGB or RGBA PNG stream or file. Throws `ArgumentNullException` for a null
@@ -644,8 +643,7 @@ segregation; they are described under *Design Constraints* (*File Access Threat 
    `path` with `ArgumentException`, and malformed or unsupported PNG data (bad signature, a bit
    depth/color type outside the values the PNG specification defines, a bit-depth/color-type
    combination the specification does not define, an unsupported compression method, filter
-   method, or interlace-method value, Adam7-interlaced data — the only remaining
-   decode-capability limitation — a Palette file missing its `PLTE` chunk or containing an
+   method, or interlace-method value, a Palette file missing its `PLTE` chunk or containing an
    out-of-range palette index, a malformed `tRNS` chunk, a chunk CRC-32 mismatch, a malformed or
    unsupported zlib header, an Adler-32 checksum mismatch, an unsupported scanline filter type, or
    a truncated stream) with `InvalidDataException`

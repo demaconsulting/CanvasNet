@@ -628,10 +628,9 @@ Unlike `Load`, `GetInfo` does not enforce `Surface.MaxDimension`, so callers sho
 returned dimensions against `Surface.MaxDimension` themselves when triaging untrusted input.
 
 `ImageInfo` also has a `CanDecode` property (`init`-only, defaulting to `true`), set by a codec's
-`GetInfo` to `false` when the probed file is well-formed but declares a feature that codec's
-`Load` does not implement (PNG Adam7 interlacing), or when its pixel data is corrupt in a way only
+`GetInfo` to `false` when the probed file is well-formed but its pixel data is corrupt in a way only
 detectable by attempting to decode it (GIF: the first frame's compressed data fails to LZW-decode).
-A caller can check `CanDecode` before calling `Load` to detect either case up front, instead of
+A caller can check `CanDecode` before calling `Load` to detect this case up front, instead of
 catching `UnsupportedImageFeatureException` or `InvalidDataException` from `Load` itself - see
 [Handling Unsupported Features](#handling-unsupported-features).
 
@@ -748,18 +747,17 @@ Saves a `Surface` to a file as an uncompressed BMP image, overwriting any existi
 ### PngCodec
 
 The `PngCodec` static class loads and saves `Surface` pixel buffers as PNG files. `Load` decodes
-any non-interlaced PNG whose color type and bit depth form a combination the PNG specification
+any PNG, non-interlaced or Adam7-interlaced, whose color type and bit depth form a combination the PNG specification
 defines: Grayscale, Truecolor, Palette/indexed, Grayscale-with-alpha, and Truecolor-with-alpha, at
 whichever bit depths (1, 2, 4, 8, or 16) each color type permits, honoring `tRNS`-chunk
 transparency for Grayscale, Truecolor, and Palette source data. `Save` writes only
 8-bit-per-channel Truecolor (RGB) or Truecolor-with-alpha (RGBA), non-interlaced. Any
 bit-depth/color-type combination the PNG specification itself does not define (for example
 Palette at bit depth 16) is malformed and is rejected by `Load` with `InvalidDataException`.
-Adam7-interlaced data is well-formed but not implemented by `Load`, which rejects it with the
-distinct `UnsupportedImageFeatureException` (see [Handling Unsupported
-Features](#handling-unsupported-features)) rather than `InvalidDataException` - callers that need
-to detect this case before calling `Load` at all should check `GetInfo`'s `CanDecode` result
-instead.
+Adam7-interlaced data is de-interlaced into the same pixels the image would have non-interlaced
+(the seven passes, each filtered separately, are decoded and placed; empty passes of images
+narrower or shorter than five pixels are handled), and corrupt interlaced pixel data is rejected
+with `InvalidDataException` exactly like corrupt non-interlaced data.
 
 #### PngColorType
 
@@ -779,8 +777,9 @@ public enum PngColorType
 public static Surface Load(Stream stream)
 ```
 
-Loads a `Surface` from an open, readable stream containing a PNG image whose color type and bit
-depth combination the PNG specification defines, and which is not Adam7-interlaced. Pixels decoded
+Loads a `Surface` from an open, readable stream containing a PNG image, non-interlaced or
+Adam7-interlaced, whose color type and bit
+depth combination the PNG specification defines. Pixels decoded
 from source data without an alpha channel (Grayscale, Truecolor, or Palette without a `tRNS`
 match) always have alpha 255 (fully opaque) unless a `tRNS`-chunk key-color or per-palette-entry
 value makes them fully transparent (alpha 0).
@@ -789,10 +788,8 @@ value makes them fully transparent (alpha 0).
 
 - `ArgumentNullException`: Thrown when `stream` is null.
 - `InvalidDataException`: Thrown when the stream does not contain a valid PNG image, or uses a
-  bit-depth/color-type combination the PNG specification does not define.
-- `UnsupportedImageFeatureException`: Thrown when the image is well-formed but Adam7-interlaced
-  (`Feature` is `"png-adam7-interlace"`). This is a distinct type from `InvalidDataException` -
-  see [Handling Unsupported Features](#handling-unsupported-features).
+  bit-depth/color-type combination the PNG specification does not define, or has corrupt pixel
+  data (including corrupt interlaced pass data).
 
 ##### PngCodec.Load(string path)
 
@@ -806,7 +803,7 @@ Loads a `Surface` from a PNG file at the specified path.
 
 - `ArgumentNullException`: Thrown when `path` is null.
 - `ArgumentException`: Thrown when `path` is an empty string.
-- `InvalidDataException`/`UnsupportedImageFeatureException`: Thrown for the same conditions as
+- `InvalidDataException`: Thrown for the same conditions as
   `Load(Stream)`.
 
 ##### PngCodec.GetInfo(Stream stream)
@@ -817,9 +814,8 @@ public static ImageInfo GetInfo(Stream stream)
 
 Reads only the PNG signature and `IHDR` chunk (never pixel data) from an open, readable stream
 and returns an `ImageInfo` describing the image. Succeeds for every well-formed `IHDR`, including
-Adam7-interlaced files and every color-type/bit-depth combination the PNG specification defines,
-even those `Load` refuses (Adam7) - for these, the returned `ImageInfo.CanDecode` is `false`,
-signaling that `Load` will throw `UnsupportedImageFeatureException` rather than decode the file.
+Adam7-interlaced files and every color-type/bit-depth combination the PNG specification defines;
+the returned `ImageInfo.CanDecode` is `true` for all of them.
 Does not enforce `Surface.MaxDimension`. For Palette (indexed) files, `Channels` and `HasAlpha`
 describe the raw file encoding (1 channel, no alpha) rather than the 4-channel RGBA result `Load`
 would produce after resolving palette indices.
@@ -2633,11 +2629,15 @@ caller-defined `IImageSourceOptions` (`Render(path, width, height, options)`), d
 `null` for a link, because an embedded file never inherits the options of the file that embeds it.
 
 The file name extension chooses the source (the longest claimed extension wins, ignoring case, so `.vl.json` beats
-`.json`; a file nobody claims is a warning). Nesting is limited to `MaxDepth` levels, a file that embeds itself is cut
-as
-a cycle, and at most `MaxImages` images are loaded; each is a warning and the render carries on. Notes of the sources
-are
-forwarded in `Diagnostics` with the link in front of each message.
+`.json`; a file nobody claims is a warning). One exception applies to a file given as a stream
+(`Render(Stream, fileName)`): when no source claims the extension (it is missing or unknown) and the bytes start with a
+raster signature (PNG, JPEG, GIF, BMP, TIFF, or JPEG 2000), the source that claims the usual extension of that format
+draws them, so a stream or a misnamed file still loads. Nothing but those raster signatures is sniffed (SVG, PDF, and
+text with an unknown name are still refused), and links and paths are always matched by their extension alone, before
+any file is read. The raster source itself always decides the format from the content, so a PNG named `.jpg` also loads.
+Nesting is limited to `MaxDepth` levels, a file that embeds itself is cut as a cycle, and at most `MaxImages` images are
+loaded; each is a warning and the render carries on. Notes of the sources are forwarded in `Diagnostics` with the link
+in front of each message.
 
 Every `ImageSourceDiagnostic` also has an `Origin`: the embedded files, outermost first, that the note is about. For a
 note a source reported it is the file that reported it preceded by the files that embedded it, and for a link that was
@@ -3182,23 +3182,25 @@ Console.WriteLine($"{surface.Width}x{surface.Height}, alpha: {info.HasAlpha}");
 
 #### Handling Unsupported Features
 
-`GetInfo`'s `CanDecode` property lets a caller detect a well-formed-but-unsupported file (for
-example an Adam7-interlaced PNG) before calling `Load` at all, instead of discovering it only via
-an exception from `Load`:
+`GetInfo`'s `CanDecode` property lets a caller detect a well-formed-but-undecodable file (for
+example a GIF whose first frame's compressed data is corrupt) before calling `Load` at all, instead
+of discovering it only via an exception from `Load`. Features a codec cannot decode at all, such
+as an unsupported JPEG 2000 coding feature, are reported by `Load` with
+`UnsupportedImageFeatureException`. (Adam7-interlaced PNGs are decoded by `PngCodec.Load`, so they
+are not such a case.)
 
 ```csharp
 using DemaConsulting.CanvasNet.Codecs;
 
-var info = PngCodec.GetInfo("untrusted.png");
+var info = GifCodec.GetInfo("untrusted.gif");
 if (!info.CanDecode)
 {
-    // Well-formed per the PNG specification, but declares a feature this library does not
-    // implement (currently: Adam7 interlacing) - deny without attempting to decode.
-    Console.WriteLine("This PNG uses a feature CanvasNet cannot decode.");
+    // Well-formed container, but the first frame's pixel data cannot be decoded.
+    Console.WriteLine("This GIF cannot be decoded.");
 }
 else
 {
-    using var surface = PngCodec.Load("untrusted.png");
+    using var surface = GifCodec.Load("untrusted.gif");
 }
 ```
 
@@ -3216,7 +3218,7 @@ using DemaConsulting.CanvasNet.Codecs;
 
 try
 {
-    using var surface = PngCodec.Load("untrusted.png");
+    using var surface = Jpeg2000Codec.Load("untrusted.jp2");
 }
 catch (UnsupportedImageFeatureException ex)
 {
@@ -3224,7 +3226,7 @@ catch (UnsupportedImageFeatureException ex)
 }
 catch (InvalidDataException ex)
 {
-    Console.WriteLine($"Malformed PNG: {ex.Message}");
+    Console.WriteLine($"Malformed JPEG 2000 file: {ex.Message}");
 }
 ```
 

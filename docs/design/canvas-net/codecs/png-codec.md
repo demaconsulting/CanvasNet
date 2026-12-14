@@ -5,8 +5,8 @@
 The `PngCodec` class is the fourth software unit in CanvasNet, and depends on `Surface` exactly as
 `BmpCodec` does. It provides hand-rolled saving of a restricted subset of PNG files (8-bit-per-channel
 Truecolor or Truecolor-with-alpha, non-interlaced) and hand-rolled loading of every
-non-interlaced, spec-valid PNG color type/bit depth combination, to and from `Surface` pixel
-buffers.
+spec-valid PNG color type/bit depth combination, non-interlaced or Adam7-interlaced, to and from
+`Surface` pixel buffers.
 
 #### Purpose
 
@@ -19,24 +19,19 @@ dependency.
 with alpha/RGBA), with standard (non-interlaced) scanline order — this is unchanged from earlier
 versions of `PngCodec` and remains its only encode capability.
 
-`Load` decodes every non-interlaced color type/bit depth combination the PNG specification
-defines: Grayscale (0) at bit depths 1/2/4/8/16, Truecolor (2) and Truecolor-with-alpha (6) at bit
+`Load` decodes every color type/bit depth combination the PNG specification
+defines, in either non-interlaced or Adam7-interlaced scanline order: Grayscale (0) at bit depths
+1/2/4/8/16, Truecolor (2) and Truecolor-with-alpha (6) at bit
 depths 8/16, Palette/indexed (3) at bit depths 1/2/4/8, and Grayscale-with-alpha (4) at bit depths
 8/16, including `tRNS`-chunk key-color/per-palette-entry transparency where the specification
-defines it (Grayscale, Truecolor, and Palette). Only two things remain outside `Load`'s decode
+defines it (Grayscale, Truecolor, and Palette). Only one thing remains outside `Load`'s decode
 capability: any color-type/bit-depth combination the PNG specification itself does not define (for
 example color type 3 with bit depth 16), which is malformed and is rejected with a descriptive
-`System.IO.InvalidDataException`; and Adam7-interlaced scanline order (`Load` has no interlacing
-reconstruction logic), which is well-formed but unsupported, and is rejected with the distinct
-`UnsupportedImageFeatureException` (see *Load(Stream stream)* below) rather than
-`InvalidDataException`, so a caller can tell the two cases apart without string-matching
-`Exception.Message`. `GetInfo`, by contrast, succeeds and
-reports width/height for **every** PNG whose `IHDR` chunk is well-formed, including
-Adam7-interlaced files and every bit-depth/color-type combination `Load` accepts — because
+`System.IO.InvalidDataException`. `GetInfo` succeeds and
+reports width/height for **every** PNG whose `IHDR` chunk is well-formed — because
 probing a file's declared size is a strictly weaker, always-safe operation than decoding its
-pixels; see *GetInfo(Stream stream)* below for the exact design rationale. For Adam7-interlaced
-files specifically, `GetInfo` also reports `ImageInfo.CanDecode = false`, letting a caller detect
-this case before ever calling `Load`.
+pixels; see *GetInfo(Stream stream)* below for the exact design rationale — and reports
+`ImageInfo.CanDecode = true` for every such file, interlaced or not.
 
 `PngCodec` is a `static` class: PNG encoding/decoding has no instance state to carry, so a static
 utility shape was chosen over an object with nothing to construct or configure, matching
@@ -86,7 +81,7 @@ utility shape was chosen over an object with nothing to construct or configure, 
 | 9 | Color type | 0, 2, 3, 4, or 6 — see _Data Model_ above |
 | 10 | Compression method | 0 (only value accepted) |
 | 11 | Filter method | 0 (only value accepted) |
-| 12 | Interlace method | 0 (none) or 1 (Adam7 — well-formed, but `Load` rejects it) |
+| 12 | Interlace method | 0 (none) or 1 (Adam7) |
 
 **Bit-depth/color-type combination validity** (per the PNG specification; any other pairing is
 rejected as malformed by both `Load` and `GetInfo`, since it is invalid regardless of decode
@@ -229,8 +224,7 @@ Reads a PNG image from an open stream. Validates the 8-byte PNG signature, then 
 until `IEND` is found: each chunk's CRC-32 is validated regardless of type; `IHDR` is parsed and
 validated (bit depth is 1, 2, 4, 8, or 16, and forms one of the combinations the color type
 permits; color type is 0, 2, 3, 4, or 6; compression method 0; filter method 0; interlace method
-0 or 1 — Adam7 (1) is well-formed but is separately rejected as a decode-capability limitation,
-below; width and height are positive and do not exceed `Surface.MaxDimension` (8192) — checked
+0 or 1 — both are decoded; width and height are positive and do not exceed `Surface.MaxDimension` (8192) — checked
 before any width/height arithmetic, including the row-byte-width computation performed both while
 decoding scanlines and by `Load` itself, now generalized to `ceil(width * samplesPerPixel *
 bitDepth / 8)` rather than the earlier `width * channels`); `PLTE` and `tRNS` chunks are parsed
@@ -257,8 +251,10 @@ mapped to an RGBA pixel per the color type's channel layout and any `tRNS` trans
 directly into the destination `Surface`'s rows via `Surface.GetRowSpanBytes`.
 
 **Design decision — bounded decompression (decompression-bomb defense)**: the exact decompressed
-size of a legitimate non-interlaced PNG is fixed by `IHDR` alone: `height * (1 + rowBytes)`, where
-`rowBytes = (width * bitsPerPixel + 7) / 8`. `Load` computes this figure (in `long` arithmetic;
+size of a legitimate PNG is fixed by `IHDR` alone. For a non-interlaced image it is
+`height * (1 + rowBytes)`, where `rowBytes = (width * bitsPerPixel + 7) / 8`; for an Adam7 image it
+is the sum over the seven passes of `passHeight * (1 + passRowBytes)`, counting only passes that are
+not empty (see the Adam7 design decision below). `Load` computes this figure (in `long` arithmetic;
 `width` has already been validated against `Surface.MaxDimension` and `bitsPerPixel` is at most
 64, so it cannot overflow and never exceeds the maximum .NET array length) and passes it to
 `ZlibHelper.Decompress` as a hard output limit. The helper grows its output buffer on demand, in
@@ -273,8 +269,7 @@ payload crafted to expand to gigabytes can never exhaust memory; output of exact
 accepted, and output shorter than the limit is still rejected afterwards as a corrupt/truncated
 image (the pre-existing "unexpected length" check). No tolerance for trailing excess data is
 provided: any data beyond the `IHDR`-implied size was already rejected by that length check
-before this change and remains rejected. Should Adam7 support ever be added, the limit becomes the
-sum of the seven passes' sizes.
+before this change and remains rejected.
 
 **Design decision — 16-bit `tRNS` comparison ordering**: for 16-bit Grayscale/Truecolor data, the
 raw 16-bit sample is compared against the `tRNS` chunk's 16-bit key value **before** the sample is
@@ -282,17 +277,24 @@ downshifted to 8 bits (see *Design Decisions* below) — comparing after downshi
 false-positive transparency matches for any two distinct 16-bit values that happen to share the
 same high byte.
 
-**Design decision — Adam7 remains a decode-capability limitation, not a well-formedness defect**:
-an Adam7-interlaced PNG is a completely valid PNG file; `Load` rejects it only because this codec
-has no interlaced-scanline reconstruction logic (deinterlacing 7 separate reduced images per the
-Adam7 pass pattern), not because the file itself is malformed. This is why `GetInfo` — which never
-attempts to decode any pixel data — succeeds and reports correct dimensions for these files even
-though `Load` refuses them (setting `ImageInfo.CanDecode = false`); see *GetInfo(Stream stream)*
-below. Because this is a decode-capability limitation rather than a well-formedness defect, `Load`
-signals it with the distinct `UnsupportedImageFeatureException` (`Feature` =
-`"png-adam7-interlace"`) rather than `InvalidDataException` — see
-`UnsupportedImageFeatureException`'s own unit design in *Shared Types* (`codecs.md`) for the full
-rationale, including why it derives from `IOException` rather than `InvalidDataException`.
+**Design decision — Adam7 de-interlacing**: interlace method 1 stores the image as seven passes,
+each a reduced image whose pixels sit at `x = xStart + i * xStep`, `y = yStart + j * yStep` of the
+full image (`xStart` 0,4,0,2,0,1,0; `yStart` 0,0,4,0,2,0,1; `xStep` 8,8,4,4,2,2,1; `yStep`
+8,8,8,4,4,2,2). Each pass has `passWidth = ceil((width - xStart) / xStep)` columns and
+`passHeight = ceil((height - yStart) / yStep)` rows (zero when the image does not reach the pass's
+first column or row). A pass with zero columns or zero rows is empty: it contributes no rows and no
+filter bytes, which happens for every image narrower or shorter than 5 pixels in some pass. Within a
+pass every row carries its own filter byte and is defiltered against the previous row of the **same
+pass** (zeros for the pass's first row), using the same whole-byte `bpp` as the non-interlaced
+case. `Load` computes the exact total decompressed length from the seven pass sizes before
+inflating, bounds `ZlibHelper.Decompress` by it, and rejects any other length as corrupt or
+truncated, exactly as for a non-interlaced image; every decoded pass row is mapped to RGBA by the
+same per-color-type code as a non-interlaced row and then scattered pixel by pixel into the
+destination `Surface`. Corrupt interlaced data (short or surplus pass data, an invalid filter byte,
+a palette index out of range) therefore fails with `InvalidDataException` like corrupt
+non-interlaced data. `Save` stays non-interlaced. Because Adam7 is a well-formed feature that
+`Load` now decodes, `GetInfo` always reports `ImageInfo.CanDecode = true` and `Load` throws no
+`UnsupportedImageFeatureException` (that type remains in use by other codecs).
 
 **Throws:**
 
@@ -327,9 +329,6 @@ rationale, including why it derives from `IOException` rather than `InvalidDataE
   Adler-32 checksum mismatch; an unexpected decompressed data length (including an `IDAT`
   payload that would inflate beyond the size implied by `IHDR`); an unsupported scanline
   filter type; or the stream ends before all header, chunk, or pixel data has been read
-- `UnsupportedImageFeatureException` — the file is well-formed but Adam7-interlaced (`Feature` =
-  `"png-adam7-interlace"`); this is a distinct type from `InvalidDataException` — see the design
-  decision above
 
 ##### Load(string path)
 
@@ -339,7 +338,7 @@ Opens `path` as a read-only `FileStream` and delegates to `Load(Stream)`.
 
 - `ArgumentNullException` — `path` is null
 - `ArgumentException` — `path` is an empty string
-- `InvalidDataException`/`UnsupportedImageFeatureException` — see `Load(Stream)`
+- `InvalidDataException` — see `Load(Stream)`
 - Underlying file-system exceptions (`FileNotFoundException`, `DirectoryNotFoundException`,
   `UnauthorizedAccessException`, `IOException`) propagate uncaught
 
@@ -385,7 +384,7 @@ Creates (or overwrites) `path` as a `FileStream` and delegates to `Save(Surface,
 
 Reads only the 8-byte PNG signature and the first (`IHDR`) chunk — never any subsequent chunk,
 and in particular never any `IDAT` chunk — and returns an `ImageInfo` describing the file. `Load`
-and `GetInfo` share a `ReadIhdrOnly(Stream, bool enforceMaxDimension, bool validateDecodability)`
+and `GetInfo` share a `ReadIhdrOnly(Stream, bool enforceMaxDimension)`
 helper, but the two use distinct chunk-frame readers: `Load` reuses the general `ReadChunkFrame`
 helper, while `ReadIhdrOnly` calls a dedicated `ReadIhdrChunkFrame` helper that validates the chunk
 type is `IHDR` **and** that the declared length is exactly 13 *before* allocating or reading any
@@ -502,27 +501,24 @@ are no longer a merely-loose safety net layered under a tighter `ProcessChunk` c
 `ValidateChunkLengthBeforeAllocation`'s 768-byte (256-entry) ceiling is now the only enforcement of
 that upper limit.
 
-**Design decision — two independent validation flags**: `enforceMaxDimension` and
-`validateDecodability` gate two orthogonal concerns, and `GetInfo` passes `false` for both while
-`Load` passes `true` for both:
+**Design decision — one validation flag**: `enforceMaxDimension` gates the
+`Surface.MaxDimension` check, and `GetInfo` passes `false` while `Load` passes `true`:
 
 - `enforceMaxDimension` gates only the `Surface.MaxDimension` check. `GetInfo` deliberately skips
   it so an oversized declared width or height is returned as-is rather than throwing, letting a
   caller triage a suspiciously large (or decompression-bomb-suspect) file by its declared size
   before deciding whether to call `Load` at all.
-- `validateDecodability` gates only the Adam7-interlacing rejection. Every other `IHDR` field
-  check (bit depth range, color type range, bit-depth/color-type combination legality,
-  compression/filter method, interlace method being 0 or 1) is a well-formedness check enforced
-  unconditionally by `ReadIhdrOnly`/`ParseIhdr`, regardless of either flag's value — because
-  `Load`'s decodable color-type/bit-depth space is now the PNG specification's *entire* legal
-  space, the only decode-capability gap left for `GetInfo` to bypass is Adam7 interlacing.
+- Every other `IHDR` field check (bit depth range, color type range, bit-depth/color-type
+  combination legality, compression/filter method, interlace method being 0 or 1) is a
+  well-formedness check enforced unconditionally by `ReadIhdrOnly`/`ParseIhdr`. An earlier
+  `validateDecodability` flag that rejected Adam7 interlacing was removed when Adam7 decoding was
+  added, since `Load`'s decodable space is now the PNG specification's entire legal space.
 
-This means `GetInfo` succeeds — reporting the file's true declared width and height — for every
-PNG whose `IHDR` chunk is well-formed: any of the five color types, any bit depth that color type
-permits, interlaced or not. A file with a malformed `IHDR` (bad signature, wrong chunk length,
-non-positive dimensions, a bad CRC-32, or a bit-depth/color-type combination the PNG
-specification itself does not define) is still rejected by `GetInfo`, since well-formedness — not
-decodability — is the boundary `GetInfo` enforces.
+This means `GetInfo` succeeds — reporting the file's true declared width and height — for every PNG whose `IHDR` chunk
+is well-formed: any of the five color types, any bit depth that color type permits, interlaced or not, and reports
+`CanDecode = true` for each. A file with a malformed `IHDR` (bad signature, wrong chunk length, non-positive dimensions,
+a bad CRC-32, or a bit-depth/color-type combination the PNG specification itself does not define) is still rejected by
+`GetInfo`, since well-formedness — not decodability — is the boundary `GetInfo` enforces.
 
 **Design decision — `Channels`/`HasAlpha` reflect the raw file encoding, not `Load`'s decoded
 output**: `GetInfo` maps `IHDR`'s color type directly to `(Channels, HasAlpha)` without any
@@ -545,8 +541,7 @@ fully-resolved 4-channel `Surface` regardless of source color type.
   bit-depth/color-type combination the PNG specification does not define; an unsupported
   compression method, filter method, or interlace-method value outside {0, 1}; non-positive width
   or height; the stream ends before the signature and `IHDR` chunk have been fully read (same
-  contract as `Load`, except the `Surface.MaxDimension` check is skipped and Adam7 interlacing is
-  not rejected — instead reported via the returned `ImageInfo.CanDecode = false`)
+  contract as `Load`, except the `Surface.MaxDimension` check is skipped)
 
 ##### GetInfo(string path)
 
@@ -593,9 +588,8 @@ checks precede any byte write.
 `Surface.GetRowSpanBytes` in `Save`), using only `Surface`'s existing public API exactly as
 `BmpCodec` does. No new public members were added to `Surface` or `Rgba32` to support this codec.
 `PngCodec` also depends on the `Codecs` subsystem's shared `ImageInfo` record struct as the
-return type of `GetInfo`, and its shared `UnsupportedImageFeatureException` type (thrown by
-`Load` for Adam7-interlaced files) — see *Codecs Subsystem Design* (`../codecs.md`). Beyond
-`Surface`, `ImageInfo`, and `UnsupportedImageFeatureException`, `PngCodec` uses only the .NET base
+return type of `GetInfo`. See *Codecs Subsystem Design* (`../codecs.md`). Beyond
+`Surface` and `ImageInfo`, `PngCodec` uses only the .NET base
 class library's `System.IO` namespace (`Stream`,
 `FileStream`, `InvalidDataException`) and `System.IO.Compression.DeflateStream` (available on
 every one of CanvasNet's target frameworks with no new runtime NuGet dependency); the zlib
@@ -606,22 +600,19 @@ bounded decompression) is provided by the `Codecs` subsystem's internal `ZlibHel
 
 #### Conformance Testing
 
-In addition to the hand-built positive/negative unit tests above, `PngCodec` is validated against
-the industry-standard [PngSuite](http://www.schaik.com/pngsuite/) conformance corpus (Willem van
-Schaik, 1996-2011; freeware, redistributed under `PngSuite.LICENSE`). Each of the corpus's 175
-test files' actual IHDR fields were verified directly against its raw bytes (not trusted from its
-filename) and classified into exactly one of four groups: 126 well-formed, non-interlaced files
-covering every color type and bit depth `Load` supports (must load successfully), 35
-Adam7-interlaced files (must be rejected by `Load` with `UnsupportedImageFeatureException`, but
-must still
-succeed and report correct dimensions and `CanDecode = false` via `GetInfo`), 12 files deliberately corrupt at or before
-their IHDR chunk (must be rejected by both `Load` and `GetInfo` with `InvalidDataException`), and
-2 files deliberately corrupt only after a well-formed IHDR chunk — a corrupt IDAT CRC-32, and a
-missing IDAT chunk (must be rejected by `Load` with `InvalidDataException`, but must still succeed
-and report correct dimensions via `GetInfo`, exactly like the Adam7-interlaced files, since
-`GetInfo` never reads past `IHDR`). See `CanvasNet-Codecs-PngCodec-PngSuiteSupported`,
-`CanvasNet-Codecs-PngCodec-PngSuiteUnsupported`, `CanvasNet-Codecs-PngCodec-PngSuiteCorrupt`, and
-`CanvasNet-Codecs-PngCodec-PngSuiteCorruptAfterIhdr` for the corresponding requirements.
+In addition to the hand-built positive/negative unit tests above, `PngCodec` is validated against the industry-standard
+[PngSuite](http://www.schaik.com/pngsuite/) conformance corpus (Willem van Schaik, 1996-2011; freeware, redistributed
+under `PngSuite.LICENSE`). Each of the corpus's 175 test files' actual IHDR fields were verified directly against its
+raw bytes (not trusted from its filename) and classified into exactly one of four groups: 126 well-formed,
+non-interlaced files covering every color type and bit depth `Load` supports (must load successfully), 35
+Adam7-interlaced files (must load to exactly the pixels of the non-interlaced file holding the identical image, and
+report correct dimensions and `CanDecode = true` via `GetInfo`), 12 files deliberately corrupt at or before their IHDR
+chunk (must be rejected by both `Load` and `GetInfo` with `InvalidDataException`), and 2 files deliberately corrupt only
+after a well-formed IHDR chunk — a corrupt IDAT CRC-32, and a missing IDAT chunk (must be rejected by `Load` with
+`InvalidDataException`, but must still succeed and report correct dimensions via `GetInfo`, since `GetInfo` never reads
+past `IHDR`). See `CanvasNet-Codecs-PngCodec-PngSuiteSupported`, `CanvasNet-Codecs-PngCodec-PngSuiteInterlaced`,
+`CanvasNet-Codecs-PngCodec-PngSuiteCorrupt`, and `CanvasNet-Codecs-PngCodec-PngSuiteCorruptAfterIhdr` for the
+corresponding requirements.
 
 #### Callers
 

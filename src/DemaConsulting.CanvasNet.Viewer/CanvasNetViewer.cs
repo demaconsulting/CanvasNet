@@ -281,7 +281,7 @@ public static class CanvasNetViewer
     /// <exception cref="ViewerException">
     ///     See <see cref="Render(string, ViewerRenderOptions?)"/>; a stream longer than 16 MiB, or whose reading fails, is
     ///     <c>input-unreadable</c>, and an extension of <paramref name="fileName"/> that no source claims is
-    ///     <c>unsupported-format</c>.
+    ///     <c>unsupported-format</c> (the stream is not read and its content is not sniffed).
     /// </exception>
     /// <exception cref="OperationCanceledException">Thrown when <see cref="ViewerRenderOptions.CancellationToken"/> is canceled.</exception>
     public static ViewerImage Render(Stream content, string fileName, ViewerRenderOptions? options = null)
@@ -299,7 +299,17 @@ public static class CanvasNetViewer
         var resolver = CreateResolver(settings.Folder, settings);
         var direct = CreateDirectOptions(settings);
         var result = RenderDirect(
-            () => resolver.Render(content, fileName, settings.Width, settings.Height, direct),
+            () =>
+            {
+                // The viewer does not sniff a stream: a name no source claims is unsupported-format before anything is read
+                if (!ClaimsExtension(resolver, fileName))
+                {
+                    throw new NotSupportedException(
+                        $"No image source draws '{fileName}'. The file name extensions that are handled: {string.Join(' ', resolver.Extensions)}.");
+                }
+
+                return resolver.Render(content, fileName, settings.Width, settings.Height, direct);
+            },
             fileName,
             resolver,
             readsStream: true);

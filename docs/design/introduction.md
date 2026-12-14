@@ -860,8 +860,8 @@ src/DemaConsulting.CanvasNet/
 │   └── NamespaceDoc.cs          — Namespace-level XML documentation
 ├── Codecs/
 │   ├── BmpCodec.cs               — Uncompressed 24-bit/32-bit Windows BMP loader/saver
-│   ├── PngCodec.cs               — PNG loader (any spec-valid, non-interlaced color type/bit
-│   │                                depth) and saver (8-bit Truecolor/Truecolor-with-alpha);
+│   ├── PngCodec.cs               — PNG loader (any spec-valid color type/bit
+│   │                                depth, non-interlaced or Adam7) and saver (8-bit Truecolor/Truecolor-with-alpha);
 │   │                                public API entry point, partial-class implementation
 │   │                                continues under `Png/`
 │   ├── Png/                      — `PngCodec` partial-class implementation files (chunk
@@ -888,8 +888,8 @@ src/DemaConsulting.CanvasNet/
 │   ├── ImageInfo.cs              — Shared `GetInfo` return type (dimensions, channels, alpha,
 │   │                                `CanDecode`, `FrameCount`) common to all six codecs
 │   ├── UnsupportedImageFeatureException.cs — Thrown by `Load` for a well-formed but
-│   │                                unsupported file feature (for example PNG Adam7
-│   │                                interlacing), distinct from `InvalidDataException`
+│   │                                unsupported file feature (for example a JPEG 2000
+│   │                                coding feature), distinct from `InvalidDataException`
 │   ├── ImageFormat.cs            — Public enum of the supported raster formats
 │   ├── ImageFormats.cs           — Public signature and media-type recognizer
 │   ├── ImageDecoder.cs           — Public decode-any-supported-format dispatcher

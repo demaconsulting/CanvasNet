@@ -29,9 +29,9 @@ codec's `Load(Stream)`.
 
 - **BmpCodec** — hand-rolled loader/saver for uncompressed 24-bit and 32-bit Windows BMP files;
   see *BmpCodec Unit Design* (`codecs/bmp-codec.md`)
-- **PngCodec** — hand-rolled saver for 8-bit-per-channel Truecolor and Truecolor-with-alpha,
-  non-interlaced PNG files, and hand-rolled loader for every non-interlaced, spec-valid PNG
-  color type/bit depth combination; see *PngCodec Unit Design* (`codecs/png-codec.md`)
+- **PngCodec** — hand-rolled saver for 8-bit-per-channel Truecolor and Truecolor-with-alpha, non-interlaced PNG files,
+  and hand-rolled loader for every spec-valid PNG color type/bit depth combination, non-interlaced or Adam7-interlaced;
+  see *PngCodec Unit Design* (`codecs/png-codec.md`)
 - **TiffCodec** — hand-rolled loader/saver for 8-bit-per-sample RGB, RGBA, and Grayscale,
   strip-based TIFF 6.0 files; see *TiffCodec Unit Design* (`codecs/tiff-codec.md`)
 - **JpegCodec** — hand-rolled loader/saver for a common real-world subset of JPEG files; see
@@ -62,31 +62,25 @@ public readonly record struct ImageInfo(int Width, int Height, int Channels, boo
 }
 ```
 
-It reports a candidate image's declared width, height, channel count, and alpha presence without
-requiring the caller to decode (or even fully read) the file. It is the return type of every
-`{Codec}.GetInfo(Stream)` / `{Codec}.GetInfo(string)` method across `BmpCodec`, `PngCodec`,
-`TiffCodec`, `JpegCodec`, `GifCodec`, and `Jpeg2000Codec` (the `CanvasNetSvg` system's `SvgCodec` unit also returns
-this same shared type, referencing this section rather than duplicating it). For each format
-`Channels`/`HasAlpha` report the file's declared encoding; for `Jpeg2000Codec` `Channels` is the
-number of color channels the decoder would return (after any JP2 palette or channel-definition
-box) plus one when an opacity channel is present, and `HasAlpha` is `true` only when the file
-declares an opacity channel. `CanDecode` and
-`FrameCount` are both
-declared as `init`-only properties outside the primary constructor (rather than positional
-parameters) specifically to avoid changing the compiler-emitted constructor/`Deconstruct`
-signature — a binary-compatibility concern, since an additional positional parameter would break
-any pre-compiled caller's IL even though source would still compile unchanged. `CanDecode`
-defaults to `true` and is set to `false` by `PngCodec.GetInfo` when the probed file is well-formed
-per the PNG specification but declares Adam7 interlacing (the one well-formed-but-unsupported
-case), and by `GifCodec.GetInfo` when the first Image Descriptor's compressed data fails the same
-LZW decode `Load` itself performs for that frame (a well-formed container with an undecodable
-payload) — see below and *GifCodec Unit Design* (`codecs/gif-codec.md`) for the exact rationale.
-`FrameCount` defaults to `1` and is overridden only by `GifCodec.GetInfo`, the only codec whose
-file format can legitimately declare more than one frame (an animation); it reports the file's
-true total Image Descriptor count by walking the file's block structure, never resolving any
-frame's decoded pixels into a `Surface` — see *GifCodec Unit Design* (`codecs/gif-codec.md`) for
-the exact walk. Because `ImageInfo` is a record struct, `CanDecode` and `FrameCount` both
-participate in its generated value equality like every other member.
+It reports a candidate image's declared width, height, channel count, and alpha presence without requiring the caller to
+decode (or even fully read) the file. It is the return type of every `{Codec}.GetInfo(Stream)` /
+`{Codec}.GetInfo(string)` method across `BmpCodec`, `PngCodec`, `TiffCodec`, `JpegCodec`, `GifCodec`, and
+`Jpeg2000Codec` (the `CanvasNetSvg` system's `SvgCodec` unit also returns this same shared type, referencing this
+section rather than duplicating it). For each format `Channels`/`HasAlpha` report the file's declared encoding; for
+`Jpeg2000Codec` `Channels` is the number of color channels the decoder would return (after any JP2 palette or
+channel-definition box) plus one when an opacity channel is present, and `HasAlpha` is `true` only when the file
+declares an opacity channel. `CanDecode` and `FrameCount` are both declared as `init`-only properties outside the
+primary constructor (rather than positional parameters) specifically to avoid changing the compiler-emitted
+constructor/`Deconstruct` signature — a binary-compatibility concern, since an additional positional parameter would
+break any pre-compiled caller's IL even though source would still compile unchanged. `CanDecode` defaults to `true` and
+is set to `false` by `GifCodec.GetInfo` when the first Image Descriptor's compressed data fails the same LZW decode
+`Load` itself performs for that frame (a well-formed container with an undecodable payload) — see below and *GifCodec
+Unit Design* (`codecs/gif-codec.md`) for the exact rationale. `FrameCount` defaults to `1` and is overridden only by
+`GifCodec.GetInfo`, the only codec whose file format can legitimately declare more than one frame (an animation); it
+reports the file's true total Image Descriptor count by walking the file's block structure, never resolving any frame's
+decoded pixels into a `Surface` — see *GifCodec Unit Design* (`codecs/gif-codec.md`) for the exact walk. Because
+`ImageInfo` is a record struct, `CanDecode` and `FrameCount` both participate in its generated value equality like every
+other member.
 
 #### PNG Filter and LZW Decoder (internal)
 
@@ -200,12 +194,12 @@ ordinary caller-supplied parameter, not a value decoded from the file.)
 Each of `BmpCodec`, `PngCodec`, `TiffCodec`, and `JpegCodec` shares a single internal
 header-parsing helper between `Load` and `GetInfo` (a `bool enforceMaxDimension` parameter selects
 whether the `Surface.MaxDimension` check is applied), so `GetInfo` can never drift out of sync
-with `Load`'s understanding of a well-formed header. `PngCodec` additionally threads a second,
-orthogonal `bool validateDecodability` parameter through the same shared helper, gating only its
-Adam7-interlacing rejection (every other header-validity check is unconditional, since `Load`'s
-decodable color-type/bit-depth space now spans the PNG specification's entire legal space) — see
+with `Load`'s understanding of a well-formed header. `PngCodec` formerly threaded a second,
+orthogonal `bool validateDecodability` parameter through the same shared helper to gate its
+Adam7-interlacing rejection; it was removed when Adam7 decoding was added, so every header-validity
+check is now unconditional — see
 *PngCodec Unit Design* (`codecs/png-codec.md`) for the exact rationale; the other three raster
-codecs still use only the single `enforceMaxDimension` flag, since none of them has a
+codecs likewise use only the single `enforceMaxDimension` flag, since none of them has a
 feature-based `Load` refusal that is independent of header well-formedness. `GifCodec` shares its
 per-frame structural-validation helpers (region bounds, minimum code size range, color table
 resolution) between `Load` and `GetInfo`'s frame-counting walk, but with no boolean flag at all:
@@ -233,32 +227,21 @@ rather than giving up) - see the
 *ImageInfo* section above for the cross-codec invariant these fallbacks exist to uphold: GetInfo
 never throws for an input Load would successfully decode.
 
-**Well-formed but unsupported/undecodable: `UnsupportedImageFeatureException` and
-`ImageInfo.CanDecode == false`.** Investigation across all six codecs found exactly one
-case where a codec's `Load` refuses a file that is well-formed per its own format specification —
-PNG's Adam7 interlacing (the other codecs conflate "unsupported" and "malformed" at `GetInfo`-time
-already, so this exception type is not currently thrown by them). `GifCodec` is a related, but
-distinct, second case: a multi-frame GIF is well-formed and `Load` never refuses it — it decodes
-only the first frame, by design, so a well-formed multi-frame GIF is not, by itself, a
-`CanDecode == false` case. However, `GifCodec.GetInfo` does report `CanDecode == false` when the
-first frame's compressed data is corrupt enough that `Load`'s LZW decoder would reject it — a
-well-formed container with an undecodable payload, detected by `GetInfo` attempting (and
-discarding the result of) that same first-frame LZW decode — see *GifCodec Unit Design*,
-`codecs/gif-codec.md`, for the full rationale.
-`PngCodec.Load` signals its specific case with `UnsupportedImageFeatureException`
-rather than `InvalidDataException`, so a caller can distinguish "well-formed but unsupported" from
-"malformed" without string-matching `Exception.Message`. This type derives from `IOException`
-rather than `InvalidDataException`, because `System.IO.InvalidDataException` is `sealed` in .NET.
-Note that `InvalidDataException` itself derives directly from `SystemException`, not
-`IOException` — `IOException` is **not** a common base a caller can catch to handle both
-"malformed" (`InvalidDataException`) and "well-formed but unsupported"
-(`UnsupportedImageFeatureException`) cases together. This is a deliberate, narrow, documented
-behavior change (an existing `catch (InvalidDataException)`
-around `PngCodec.Load` no longer catches the Adam7 case); a caller that wants to handle both
-cases must add two explicit catch clauses, one per type. `ImageInfo.CanDecode` (see
-above) lets a caller detect this case from `GetInfo` before ever calling `Load` at all — see
-*PngCodec Unit Design* (`codecs/png-codec.md`) for the exact throw site and `CanDecode`
-computation.
+**Well-formed but unsupported/undecodable: `UnsupportedImageFeatureException` and `ImageInfo.CanDecode == false`.**
+`Jpeg2000Codec` throws `UnsupportedImageFeatureException` for well-formed features it does not implement (the other
+codecs conflate "unsupported" and "malformed", so they do not throw it; PNG Adam7 interlacing, formerly the case that
+introduced this type, is now decoded). `GifCodec` is a related case: a multi-frame GIF is well-formed and `Load` never
+refuses it — it decodes only the first frame, by design, so a well-formed multi-frame GIF is not, by itself, a
+`CanDecode == false` case. However, `GifCodec.GetInfo` does report `CanDecode == false` when the first frame's
+compressed data is corrupt enough that `Load`'s LZW decoder would reject it — a well-formed container with an
+undecodable payload, detected by `GetInfo` attempting (and discarding the result of) that same first-frame LZW decode —
+see *GifCodec Unit Design*, `codecs/gif-codec.md`, for the full rationale. `UnsupportedImageFeatureException` lets a
+caller distinguish "well-formed but unsupported" from "malformed" without string-matching `Exception.Message`. This type
+derives from `IOException` rather than `InvalidDataException`, because `System.IO.InvalidDataException` is `sealed` in
+.NET. Note that `InvalidDataException` itself derives directly from `SystemException`, not `IOException` — `IOException`
+is **not** a common base a caller can catch to handle both "malformed" (`InvalidDataException`) and "well-formed but
+unsupported" (`UnsupportedImageFeatureException`) cases together; a caller that wants to handle both cases must add two
+explicit catch clauses, one per type.
 
 The `Codecs` subsystem depends on the `Canvas` subsystem's `Surface` unit (constructing surfaces
 when loading and reading/writing rows via `Surface.GetRowSpanBytes` when saving) — see *Canvas

@@ -2212,7 +2212,7 @@ only changes pixels at or beside a source-pixel boundary; interior pixels are st
 `SvgCodec_Load_ImageNestedSvgDataUri_RendersNothingWithoutRecursion`,
 `SvgCodec_Load_ImageMalformedBase64_SkipsElementWithoutThrowing`,
 `SvgCodec_Load_ImageTruncatedPngData_SkipsElementWithoutThrowing`,
-`SvgCodec_Load_ImageInterlacedPngData_SkipsElementWithoutThrowing`,
+`SvgCodec_Load_ImageInterlacedPngData_RendersSameAsNonInterlaced`,
 `SvgCodec_Load_ImageResolverNullByDefault_ExternalHrefStillRendersNothing`
 
 Asserts an `image` element whose `href` is a relative file path (never a `data:` URI) renders
@@ -2232,11 +2232,9 @@ document still renders - rather than an uncaught `FormatException` propagating o
 asserts a well-formed base64 payload encoding a truncated/corrupt PNG (valid base64, but an
 undecodable raster payload - a distinct failure path from malformed base64 itself) is likewise a
 tolerant per-element no-op; and asserts a well-formed base64 payload encoding PngSuite's own
-Adam7-interlaced fixture - a well-formed PNG that `PngCodec.Load` deliberately rejects with
-`UnsupportedImageFeatureException` rather than `InvalidDataException` - is likewise a
-tolerant per-element no-op, with sibling elements before and after the skipped `image` still
-rendering correctly, directly proving the well-formed-but-unsupported-raster-feature failure path
-is caught alongside the malformed-payload cases above rather than propagating out of `Load`.
+Adam7-interlaced fixture (`basi0g01.png`) is decoded like any other PNG - the rendered result is
+pixel-identical to rendering the non-interlaced `basn0g01.png` holding the same image, and it
+really paints over the background (it is not skipped).
 
 #### CanvasNetSvg-SvgCodec-ImageResolver: Opt-In `ImageResolver`
 

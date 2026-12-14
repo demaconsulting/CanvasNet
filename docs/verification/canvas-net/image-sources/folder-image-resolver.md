@@ -445,6 +445,24 @@ the folder, named relative or absolute, is drawn under a policy that denies ever
 `image-access-denied` warning; that a file that links itself stops at once; and for a stream the bytes, the name, the
 folder (none without a folder), the size, an unknown extension, and a stream larger than 16 MiB.
 
+##### CanvasNet-ImageSources-FolderImageResolver-StreamContentSniffing: Raster Sniffing For A Stream
+
+**Tests**: `FolderImageResolver_RenderStream_PngBytesWithUnclaimedName_DrawnByRasterSource`,
+`FolderImageResolver_RenderStream_InterlacedPngWithoutExtension_DrawnByRasterSource`,
+`FolderImageResolver_RenderStream_ClaimedExtension_StillChoosesSource_AndContentDecodesRaster`,
+`FolderImageResolver_RenderStream_NonRasterBytesWithUnclaimedName_NotSupported`,
+`FolderImageResolver_RenderStream_PngBytesWithoutRasterSource_NotSupported`,
+`FolderImageResolver_RenderStream_OversizeStreamWithUnclaimedName_ThrowsInvalidData`
+(`FolderImageResolverSniffTests.cs`)
+
+Asserts that PNG bytes given with a missing, unknown, or empty extension are drawn by the raster source with the format
+`png` and the right size (also an Adam7-interlaced PngSuite file without an extension), that a `.jpg` name with PNG
+bytes is still decoded by content, and that SVG markup, a PDF header, and plain text with an unclaimed name stay
+`NotSupportedException` (nothing but raster signatures is sniffed), as does PNG content when no source in the set
+claims `.png`. A stream of more than 16 MiB (a lazily produced stream of zero bytes, so the test allocates nothing
+large) with an unclaimed name keeps the documented size-limit error, `InvalidDataException`, rather than becoming a
+"no source" `NotSupportedException`.
+
 ##### CanvasNet-ImageSources-FolderImageResolver-Configuration: Lists And Arguments
 
 **Tests**: `FolderImageResolver_ExtensionsAndSchemes_AreSortedUnionOfSources`,
