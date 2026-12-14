@@ -2629,7 +2629,13 @@ caller-defined `IImageSourceOptions` (`Render(path, width, height, options)`), d
 `null` for a link, because an embedded file never inherits the options of the file that embeds it.
 
 The file name extension chooses the source (the longest claimed extension wins, ignoring case, so `.vl.json` beats
-`.json`; a file nobody claims is a warning). Nesting is limited to `MaxDepth` levels, a file that embeds itself is cut as a cycle, and at most `MaxImages` images are
+`.json`; a file nobody claims is a warning). One exception applies to a file given as a stream
+(`Render(Stream, fileName)`): when no source claims the extension (it is missing or unknown) and the bytes start with a
+raster signature (PNG, JPEG, GIF, BMP, TIFF, or JPEG 2000), the source that claims the usual extension of that format
+draws them, so a stream or a misnamed file still loads. Nothing but those raster signatures is sniffed (SVG, PDF, and
+text with an unknown name are still refused), and links and paths are always matched by their extension alone, before
+any file is read. The raster source itself always decides the format from the content, so a PNG named `.jpg` also loads.
+Nesting is limited to `MaxDepth` levels, a file that embeds itself is cut as a cycle, and at most `MaxImages` images are
 loaded; each is a warning and the render carries on. Notes of the sources are forwarded in `Diagnostics` with the link
 in front of each message.
 

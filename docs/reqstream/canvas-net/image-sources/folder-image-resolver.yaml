@@ -458,6 +458,26 @@ sections:
                   - FolderImageResolver_RenderStream_PassesBytesAndFolder_AndRejectsUnknownOrHuge
                   - FolderImageResolver_RenderStream_NoFolder_SourceHasNoDirectory
 
+              - id: CanvasNet-ImageSources-FolderImageResolver-StreamContentSniffing
+                title: >-
+                  When a file is given to the FolderImageResolver class as a stream and no source claims the extension
+                  of its name (it is missing or unknown), the resolver shall draw the bytes with the source that claims
+                  the usual extension of the raster format whose signature (PNG, JPEG, GIF, BMP, TIFF, or JPEG 2000)
+                  the bytes start with, and shall keep refusing every other content (SVG, PDF, or text) with
+                  NotSupportedException; the extension shall still choose the source whenever a source claims it, and
+                  a path or a link shall still be matched by its extension alone before any file is read.
+                justification: |
+                  A caller that passes a stream or a misnamed file has the bytes in hand, so recognizing a raster by
+                  its signature reads no file and asks no file-access policy. Sniffing is limited to raster formats and
+                  is never applied to a link of a document or to a file path, so it cannot widen what a document can
+                  make the resolver read or load.
+                tests:
+                  - FolderImageResolver_RenderStream_PngBytesWithUnclaimedName_DrawnByRasterSource
+                  - FolderImageResolver_RenderStream_InterlacedPngWithoutExtension_DrawnByRasterSource
+                  - FolderImageResolver_RenderStream_ClaimedExtension_StillChoosesSource_AndContentDecodesRaster
+                  - FolderImageResolver_RenderStream_NonRasterBytesWithUnclaimedName_NotSupported
+                  - FolderImageResolver_RenderStream_PngBytesWithoutRasterSource_NotSupported
+
               - id: CanvasNet-ImageSources-FolderImageResolver-Configuration
                 title: >-
                   The FolderImageResolver class shall list the extensions and schemes its sources claim, sorted and

@@ -1,4 +1,5 @@
 using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Files;
 using DemaConsulting.CanvasNet.Positions;
 
@@ -489,6 +490,8 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     /// <param name="content">The bytes of the file; read to the end, at most 16 MiB. It is not closed.</param>
     /// <param name="fileName">
     ///     The name of the file; its extension chooses the source and it is the source name in messages. It need not exist.
+    ///     When no source claims the extension (it is missing or unknown) and the bytes start with the signature of a raster
+    ///     format (PNG, JPEG, GIF, BMP, TIFF or JPEG 2000), the raster source draws them; other content is never sniffed.
     /// </param>
     /// <param name="pixelWidth">The requested width, or <see langword="null"/> for the natural width.</param>
     /// <param name="pixelHeight">The requested height, or <see langword="null"/> for the natural height.</param>
@@ -534,12 +537,34 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
         ArgumentNullException.ThrowIfNull(fileName);
         _options.CancellationToken.ThrowIfCancellationRequested();
 
-        var source = _sources.FindByExtension(fileName) ?? throw NoSource(fileName);
+        // The extension chooses the source. Only when no source claims it (a missing or unknown extension) are the bytes,
+        // which the caller has already handed over, sniffed for a raster signature: this reads no file, asks no policy
+        // and never reaches a non-raster source, so it cannot widen what a document can load
+        IImageSource? source = _sources.FindByExtension(fileName);
+        byte[] bytes;
+        if (source is null)
+        {
+            try
+            {
+                bytes = ReadBounded(content);
+            }
+            catch (InvalidDataException)
+            {
+                throw NoSource(fileName);
+            }
+
+            source = FindRasterSourceByContent(bytes) ?? throw NoSource(fileName);
+        }
+        else
+        {
+            bytes = ReadBounded(content);
+        }
+
         var (width, height) = PrepareDirect(pixelWidth, pixelHeight);
         var request = new ImageSourceRequest
         {
             Href = fileName,
-            Content = ReadBounded(content),
+            Content = bytes,
             FileName = fileName,
             Directory = _rootDirectory,
             PixelWidth = width,
@@ -1213,6 +1238,32 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     private string RelativeName(FileReference file)
     {
         return Path.GetRelativePath(_rootDirectory!, file.Key).Replace('\\', '/');
+    }
+
+    /// <summary>
+    ///     Finds the source that draws a raster picture by the signature of its bytes, for content whose name no source
+    ///     claims.
+    /// </summary>
+    /// <param name="content">The bytes of the file.</param>
+    /// <returns>
+    ///     The source that claims the usual extension of the detected raster format (so a source a caller placed after the
+    ///     raster source to replace a format is honored), or <see langword="null"/> when the bytes do not start with a
+    ///     PNG, JPEG, GIF, BMP, TIFF or JPEG 2000 signature. Non-raster formats (SVG, PDF and the like) are never sniffed.
+    /// </returns>
+    private IImageSource? FindRasterSourceByContent(byte[] content)
+    {
+        var format = ImageFormats.Detect(content.AsSpan(0, Math.Min(content.Length, ImageFormats.HeaderLength)));
+        var extension = format switch
+        {
+            ImageFormat.Png => ".png",
+            ImageFormat.Jpeg => ".jpg",
+            ImageFormat.Gif => ".gif",
+            ImageFormat.Bmp => ".bmp",
+            ImageFormat.Tiff => ".tif",
+            ImageFormat.Jpeg2000 => ".jp2",
+            _ => null
+        };
+        return extension is null ? null : _sources.FindByExtension(extension);
     }
 
     /// <summary>
