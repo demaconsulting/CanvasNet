@@ -53,6 +53,9 @@ public static partial class PngCodec
         /// <summary>The PNG bit depth, populated by the IHDR chunk.</summary>
         public int BitDepth { get; set; }
 
+        /// <summary>The PNG interlace method (0 = none, 1 = Adam7), populated by the IHDR chunk.</summary>
+        public int InterlaceMethod { get; set; }
+
         /// <summary>The raw PLTE chunk data (RGB triples), or null if no PLTE chunk was present.</summary>
         public byte[]? PlteData { get; set; }
 
@@ -113,7 +116,7 @@ public static partial class PngCodec
         idatData = idatStream.ToArray();
         plteData = state.PlteData;
         trnsData = state.TrnsData;
-        return new PngHeader(state.Width, state.Height, state.ColorType, state.BitDepth, InterlaceNone);
+        return new PngHeader(state.Width, state.Height, state.ColorType, state.BitDepth, state.InterlaceMethod);
     }
 
     /// <summary>
@@ -160,8 +163,8 @@ public static partial class PngCodec
 
         if (ChunkTypeIs(typeBytes, "IHDR"))
         {
-            (state.Width, state.Height, state.ColorType, state.BitDepth, _) =
-                ParseIhdr(data, enforceMaxDimension: true, validateDecodability: true);
+            (state.Width, state.Height, state.ColorType, state.BitDepth, state.InterlaceMethod) =
+                ParseIhdr(data, enforceMaxDimension: true);
             state.IhdrSeen = true;
         }
         else if (ChunkTypeIs(typeBytes, "PLTE"))
@@ -764,20 +767,17 @@ public static partial class PngCodec
     /// <param name="enforceMaxDimension">
     ///     Forwarded to <see cref="ParseIhdr"/>; see its documentation.
     /// </param>
-    /// <param name="validateDecodability">
-    ///     Forwarded to <see cref="ParseIhdr"/>; see its documentation.
-    /// </param>
     /// <returns>The parsed <c>IHDR</c> fields.</returns>
     /// <exception cref="System.IO.InvalidDataException">
     ///     Thrown when the signature does not match, the first chunk is not <c>IHDR</c>, or the
     ///     <c>IHDR</c> chunk itself is malformed (see <see cref="ParseIhdr"/>).
     /// </exception>
-    private static PngHeader ReadIhdrOnly(Stream stream, bool enforceMaxDimension, bool validateDecodability)
+    private static PngHeader ReadIhdrOnly(Stream stream, bool enforceMaxDimension)
     {
         ValidateSignature(stream);
 
         var (_, data) = ReadIhdrChunkFrame(stream);
-        var (width, height, colorType, bitDepth, interlaceMethod) = ParseIhdr(data, enforceMaxDimension, validateDecodability);
+        var (width, height, colorType, bitDepth, interlaceMethod) = ParseIhdr(data, enforceMaxDimension);
         return new PngHeader(width, height, colorType, bitDepth, interlaceMethod);
     }
 
@@ -842,19 +842,6 @@ public static partial class PngCodec
     ///     header-declared width and height are returned without comparison, as
     ///     <see cref="GetInfo(Stream)"/> requires. This flag gates only this one check.
     /// </param>
-    /// <param name="validateDecodability">
-    ///     When <see langword="true"/>, additionally rejects Adam7 interlacing (interlace method
-    ///     1) with an <see cref="UnsupportedImageFeatureException"/>, as
-    ///     <see cref="Load(Stream)"/> requires, since this codec does not implement Adam7
-    ///     decoding. When <see langword="false"/>, an
-    ///     Adam7-interlaced <c>IHDR</c> is accepted, as <see cref="GetInfo(Stream)"/> requires,
-    ///     since Adam7 interlacing does not affect the declared width/height it reports. This
-    ///     flag gates only this one check - every other check below (bit depth in range, color
-    ///     type in range, their combination being legal per the PNG specification, compression/
-    ///     filter method, interlace method in range) is a well-formedness check always enforced
-    ///     regardless of this flag's value, since this codec's decodable color-type/bit-depth
-    ///     space is now the PNG specification's entire legal space (see the type-level remarks).
-    /// </param>
     /// <returns>The parsed image width, height, PNG color type byte, bit depth, and interlace method.</returns>
     /// <exception cref="System.IO.InvalidDataException">
     ///     Thrown when <paramref name="data"/> is not 13 bytes, describes non-positive
@@ -865,15 +852,9 @@ public static partial class PngCodec
     ///     16-bit depth), describes an unsupported compression or filter method, or describes an
     ///     interlace method not defined by the specification.
     /// </exception>
-    /// <exception cref="UnsupportedImageFeatureException">
-    ///     Thrown when <paramref name="validateDecodability"/> is <see langword="true"/> and
-    ///     <paramref name="data"/> declares Adam7 interlacing - a well-formed PNG feature that
-    ///     <see cref="Load(Stream)"/> does not implement.
-    /// </exception>
     private static (int Width, int Height, int ColorType, int BitDepth, int InterlaceMethod) ParseIhdr(
         byte[] data,
-        bool enforceMaxDimension,
-        bool validateDecodability)
+        bool enforceMaxDimension)
     {
         if (data.Length != IhdrDataLength)
         {
@@ -906,14 +887,6 @@ public static partial class PngCodec
         }
 
         ValidateIhdrFieldValues(bitDepth, colorType, compressionMethod, filterMethod, interlaceMethod);
-
-        if (validateDecodability && interlaceMethod == InterlaceAdam7)
-        {
-            throw new UnsupportedImageFeatureException(
-                "png-adam7-interlace",
-                "Adam7 interlacing is not supported by Load; use GetInfo to obtain this file's " +
-                "declared dimensions without decoding its pixel data.");
-        }
 
         return (width, height, colorType, bitDepth, interlaceMethod);
     }

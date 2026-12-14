@@ -5,8 +5,8 @@ namespace DemaConsulting.CanvasNet.Codecs;
 /// <summary>
 ///     The exception thrown when a codec's <c>Load</c> method refuses to decode a file that is
 ///     otherwise well-formed per the file format's specification, because the file declares a
-///     feature the codec does not implement (for example PNG Adam7 interlacing - see
-///     <see cref="PngCodec.Load(System.IO.Stream)"/>'s remarks).
+///     feature the codec does not implement (for example a JPEG 2000 bit depth above 16 - see
+///     <see cref="Jpeg2000Codec.Load(System.IO.Stream)"/>'s remarks).
 /// </summary>
 /// <remarks>
 ///     This is a distinct type from <see cref="InvalidDataException"/> specifically so a caller
@@ -22,13 +22,11 @@ namespace DemaConsulting.CanvasNet.Codecs;
 ///     well-formed-but-unsupported cases together cannot do so with a single
 ///     <c>catch (IOException)</c> clause; it must add two explicit clauses, one per type
 ///     (<c>catch (UnsupportedImageFeatureException)</c> and
-///     <c>catch (InvalidDataException)</c>). This is a deliberate, narrow
-///     behavior change limited to the one throw site this type replaces (PNG Adam7 interlacing);
-///     it is the direct mechanism by which callers gain the ability to distinguish the two cases
-///     at all - a caller that does not need to distinguish them can simply catch both types
-///     explicitly instead of only <see cref="InvalidDataException"/>.
+///     <c>catch (InvalidDataException)</c>). A caller that does not need to distinguish the two
+///     cases can simply catch both types explicitly instead of only
+///     <see cref="InvalidDataException"/>.
 ///     <see cref="Feature"/> is a short, stable, machine-matchable token identifying which
-///     unsupported feature was encountered (for example <c>"png-adam7-interlace"</c>), distinct
+///     unsupported feature was encountered (for example <c>"jpeg2000-bit-depth"</c>), distinct
 ///     from the free-text, human-readable <see cref="Exception.Message"/>, so that branching on
 ///     the specific feature does not require parsing the message text.
 ///     <para>
@@ -43,7 +41,7 @@ public sealed class UnsupportedImageFeatureException : IOException
 {
     /// <summary>
     ///     A short, stable, machine-matchable token identifying which unsupported feature caused
-    ///     this exception to be thrown (for example <c>"png-adam7-interlace"</c>), or
+    ///     this exception to be thrown (for example <c>"jpeg2000-bit-depth"</c>), or
     ///     <see cref="string.Empty"/> when this exception was constructed via one of the standard
     ///     parameterless/message-only/inner-exception constructors rather than the two
     ///     feature-carrying constructors below.
@@ -86,7 +84,7 @@ public sealed class UnsupportedImageFeatureException : IOException
     /// </summary>
     /// <param name="feature">
     ///     A short, stable, machine-matchable token identifying the unsupported feature (for
-    ///     example <c>"png-adam7-interlace"</c>).
+    ///     example <c>"jpeg2000-bit-depth"</c>).
     /// </param>
     /// <param name="message">The message that describes the error.</param>
     public UnsupportedImageFeatureException(string feature, string message)
@@ -99,7 +97,7 @@ public sealed class UnsupportedImageFeatureException : IOException
     /// </summary>
     /// <param name="feature">
     ///     A short, stable, machine-matchable token identifying the unsupported feature (for
-    ///     example <c>"png-adam7-interlace"</c>).
+    ///     example <c>"jpeg2000-bit-depth"</c>).
     /// </param>
     /// <param name="message">The message that describes the error.</param>
     /// <param name="innerException">The exception that is the cause of this exception.</param>

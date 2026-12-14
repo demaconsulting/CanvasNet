@@ -2,7 +2,7 @@ package CanvasNet_PngCodec {
     private import SoftwareItemMetadata::*;
 
     part def PngCodec {
-        doc /* Hand-rolled loader for every non-interlaced, spec-valid PNG color type/bit depth combination, and saver for 8-bit-per-channel Truecolor and Truecolor-with-alpha, non-interlaced PNG files, converting to and from Surface pixel buffers. */
+        doc /* Hand-rolled loader for every spec-valid PNG color type/bit depth combination (non-interlaced or Adam7-interlaced), and saver for 8-bit-per-channel Truecolor and Truecolor-with-alpha, non-interlaced PNG files, converting to and from Surface pixel buffers. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (

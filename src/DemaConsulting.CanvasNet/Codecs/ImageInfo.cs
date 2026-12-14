@@ -73,9 +73,8 @@ namespace DemaConsulting.CanvasNet.Codecs;
 ///         <see cref="Surface"/> - specifically so a corrupt first-frame LZW payload can be
 ///         reported via <see cref="CanDecode"/> instead of silently accepted; see
 ///         <see cref="GifCodec.GetInfo(System.IO.Stream)"/>'s remarks for the full design, and
-///         <see cref="CanDecode"/>'s own remarks for this as its third documented
-///         well-formed-but-undecodable case, alongside <see cref="PngCodec"/>'s Adam7-interlacing
-///         case.
+///         <see cref="CanDecode"/>'s own remarks for this as a documented
+///         well-formed-but-undecodable case.
 ///     </para>
 ///     <para>
 ///         This type is a plain, immutable data carrier with no behavior beyond its record-struct
@@ -177,9 +176,6 @@ public readonly record struct ImageInfo(int Width, int Height, int Channels, boo
     ///     to <see langword="true"/> for every <see cref="ImageInfo"/> constructed via its primary
     ///     constructor (which is how every codec's <c>GetInfo</c> constructs its result), since
     ///     most codecs have no well-formed-but-unsupported/undecodable case at all - see
-    ///     <see cref="PngCodec.GetInfo(System.IO.Stream)"/>'s remarks for the case (Adam7
-    ///     interlacing) where this is <see langword="false"/> because <c>Load</c> does not
-    ///     implement a well-formed feature, and
     ///     <see cref="GifCodec.GetInfo(System.IO.Stream)"/>'s remarks for the case where this is
     ///     <see langword="false"/> because the first frame's compressed pixel data fails to
     ///     LZW-decode even though the file's block structure is otherwise entirely well-formed.

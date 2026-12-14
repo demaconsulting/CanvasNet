@@ -1592,7 +1592,7 @@ malformed/oversized-data exception), an out-of-range decoded dimension
 (`ArgumentOutOfRangeException` - defense-in-depth for `Surface`'s own constructor, normally
 preempted by each codec's own `Surface.MaxDimension` check), or a well-formed but unsupported
 raster feature (`IOException`, which also catches the sealed `UnsupportedImageFeatureException` -
-for example `PngCodec.Load`'s own Adam7-interlaced-PNG rejection; `UnsupportedImageFeatureException`'s
+for example `Jpeg2000Codec.Load`'s own unsupported-feature rejection; `UnsupportedImageFeatureException`'s
 own remarks explain why this case is not already covered by the `InvalidDataException` clause
 above: it deliberately derives from `IOException` rather than `InvalidDataException`, so a caller
 can distinguish "well-formed but unsupported" from "malformed" without string-matching

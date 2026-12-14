@@ -20,8 +20,7 @@ namespace DemaConsulting.CanvasNet.Codecs;
 ///         documented scope limitation, not a malformed-input condition, so a multi-frame GIF
 ///         never causes <c>Load</c> to throw, and <c>GetInfo</c>'s reported
 ///         <see cref="ImageInfo.FrameCount"/> can legitimately exceed 1 without that alone
-///         affecting <see cref="ImageInfo.CanDecode"/>: unlike <see cref="PngCodec"/>'s
-///         Adam7-interlacing case, a GIF file isn't malformed - nor is a subsequent <c>Load</c>
+///         affecting <see cref="ImageInfo.CanDecode"/>: a GIF file isn't malformed - nor is a subsequent <c>Load</c>
 ///         call expected to fail - merely because it has more than one frame; only its first
 ///         frame is ever decoded, by design. <see cref="GetInfo(Stream)"/> reports the file's true
 ///         total frame count via <see cref="ImageInfo.FrameCount"/> by walking every block in the
@@ -37,8 +36,7 @@ namespace DemaConsulting.CanvasNet.Codecs;
 ///         <see cref="Surface"/>, specifically so that a first-frame LZW corruption or an
 ///         out-of-range decoded index, either of which would make <c>Load</c> throw, is instead
 ///         reflected as <see cref="ImageInfo.CanDecode"/> equal to <see langword="false"/> - a
-///         third well-formed-but-undecodable case, alongside <see cref="PngCodec"/>'s
-///         Adam7-interlacing case; see <see cref="GetInfo(Stream)"/>'s own remarks for the full
+///         third well-formed-but-undecodable case; see <see cref="GetInfo(Stream)"/>'s own remarks for the full
 ///         reasoning.
 ///     </para>
 ///     <para>
@@ -414,7 +412,7 @@ public static partial class GifCodec
     ///         <c>GetInfo</c> itself throw or <c>Load</c> later throw for the same input: this is a
     ///         well-formed-but-undecodable-payload case - the file's block structure is entirely
     ///         valid, only its first frame's compressed pixel data is corrupt - precisely mirroring
-    ///         how <see cref="PngCodec.GetInfo(Stream)"/> reports Adam7 interlacing via
+    ///         how a codec's <c>GetInfo</c> reports a well-formed-but-undecodable file via
     ///         <see cref="ImageInfo.CanDecode"/> rather than throwing. This upholds both of
     ///         <see cref="ImageInfo"/>'s documented invariants at once: <c>GetInfo</c> never
     ///         throws for an input <c>Load</c> would accept (a structurally malformed input still

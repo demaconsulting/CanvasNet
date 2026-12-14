@@ -282,32 +282,40 @@ sections:
                 tests:
                   - PngCodec_Load_InvalidBitDepthColorTypeCombination_ThrowsInvalidDataException
 
-              - id: CanvasNet-Codecs-PngCodec-LoadUnsupportedInterlace
+              - id: CanvasNet-Codecs-PngCodec-LoadInterlaced
                 title: >-
-                  The PngCodec class shall reject an Adam7-interlaced PNG with
-                  UnsupportedImageFeatureException (Feature "png-adam7-interlace"), even though such a
-                  file is otherwise well-formed.
+                  The PngCodec class shall load an Adam7-interlaced PNG (interlace method 1) for every
+                  color type, bit depth, and transparency chunk it loads non-interlaced, producing
+                  exactly the pixels of the same image stored non-interlaced, and shall reject corrupt
+                  interlaced pixel data (truncated or surplus pass data, an invalid filter byte, or a
+                  decompression bomb) with InvalidDataException.
                 justification: |
-                  Adam7 interlacing reorders scanline data into seven sequential passes that this codec
-                  does not decode; failing clearly here prevents silently producing a scrambled image.
-                  This is the only remaining color-type/bit-depth/interlace combination Load refuses
-                  that is not itself malformed per the PNG specification, so it is rejected with the
-                  distinct UnsupportedImageFeatureException type rather than a generic
-                  InvalidDataException, letting a caller distinguish "well-formed but unsupported" from
-                  "malformed" without string-matching the exception message.
+                  Interlaced PNGs appear in older exports and web assets; callers need them decoded to
+                  the same pixels as their non-interlaced equivalents. The seven passes are separate
+                  reduced images with their own filter bytes and previous-row context, and a pass that
+                  has no columns or rows (images narrower or shorter than 8 pixels) contributes no
+                  data at all, so the exact total decompressed size is computed from the IHDR before
+                  inflating and bounds the inflation like the non-interlaced size does.
                 tests:
-                  - PngCodec_Load_UnsupportedInterlaceAdam7_ThrowsUnsupportedImageFeatureException
+                  - PngCodec_Load_InterlacedAdam7_MatchesNonInterlacedDecode
+                  - PngCodec_Load_InterlacedRgba8_ReturnsSourcePixels
+                  - PngCodec_Load_InterlacedWithTrns_AppliesTransparency
+                  - PngCodec_Load_InterlacedTruncatedPassData_ThrowsInvalidDataException
+                  - PngCodec_Load_InterlacedExtraData_ThrowsInvalidDataException
+                  - PngCodec_Load_InterlacedHeaderWithNonInterlacedData_ThrowsInvalidDataException
+                  - PngCodec_Load_InterlacedInvalidFilterByte_ThrowsInvalidDataException
+                  - PngCodec_Load_InterlacedDecompressionBomb_ThrowsInvalidDataException
+                  - PngCodec_Load_InterlaceAdam7HeaderOnly_ThrowsInvalidDataException
 
               - id: CanvasNet-Codecs-PngCodec-GetInfoCanDecode
                 title: >-
-                  The PngCodec class shall report ImageInfo.CanDecode as false via GetInfo for an
-                  Adam7-interlaced PNG, and true for every other well-formed PNG.
+                  The PngCodec class shall report ImageInfo.CanDecode as true via GetInfo for every
+                  well-formed PNG, including an Adam7-interlaced one.
                 justification: |
-                  A caller triaging a file via GetInfo before committing to Load needs to be able to
-                  detect the one well-formed-but-unsupported PNG feature (Adam7 interlacing) without
-                  having to call Load and catch UnsupportedImageFeatureException.
+                  Load decodes both interlace methods, so a caller triaging a file via GetInfo must not
+                  be told that an interlaced PNG cannot be decoded.
                 tests:
-                  - PngCodec_Load_UnsupportedInterlaceAdam7_ThrowsUnsupportedImageFeatureException
+                  - PngCodec_GetInfo_InterlacedAdam7_ReportsCanDecodeTrue
                   - PngCodec_GetInfo_NonInterlaced_ReportsCanDecodeTrue
 
               - id: CanvasNet-Codecs-PngCodec-LoadExceedsMaxDimension
@@ -558,8 +566,8 @@ sections:
                   - PngCodec_GetInfo_BitDepth16_ReturnsCorrectDimensions
                   - PngCodec_GetInfoAndLoad_InvalidBitDepth_BothThrowInvalidDataException
                   - PngCodec_GetInfoAndLoad_InvalidColorType_BothThrowInvalidDataException
-                  - PngCodec_Load_UnsupportedInterlaceAdam7_ThrowsUnsupportedImageFeatureException
-                  - PngSuiteUnsupportedFile_GetInfoReturnsCorrectDimensions
+                  - PngCodec_GetInfo_InterlacedAdam7_ReportsCanDecodeTrue
+                  - PngSuiteInterlacedFile_GetInfoReturnsCorrectDimensions
 
               - id: CanvasNet-Codecs-PngCodec-GetInfoValidation
                 title: >-
@@ -589,21 +597,19 @@ sections:
                 tests:
                   - PngCodec_Load_PngSuiteSupportedFile_ReturnsCanvas
 
-              - id: CanvasNet-Codecs-PngCodec-PngSuiteUnsupported
+              - id: CanvasNet-Codecs-PngCodec-PngSuiteInterlaced
                 title: >-
-                  The PngCodec class shall reject every Adam7-interlaced PngSuite conformance file with
-                  UnsupportedImageFeatureException, while still reporting its correct dimensions and
-                  CanDecode as false via GetInfo.
+                  The PngCodec class shall load every Adam7-interlaced PngSuite conformance file to
+                  exactly the pixels of its non-interlaced counterpart in the corpus, while reporting
+                  its correct dimensions and CanDecode as true via GetInfo.
                 justification: |
-                  Adam7-interlaced files are structurally valid PNG files this codec's Load does not
-                  reconstruct; the PngSuite corpus exercises every interlaced encoding this codec
-                  produces and confirms each is rejected by Load clearly (with the distinct
-                  UnsupportedImageFeatureException, not a generic InvalidDataException) rather than
-                  silently misinterpreted, while confirming GetInfo remains unaffected by the same
-                  limitation.
+                  The PngSuite corpus contains an interlaced encoding of every color type and bit depth
+                  it covers, plus interlaced palette images of varied sizes; matching each against the
+                  non-interlaced file holding the identical image proves the de-interlacing against
+                  independent, real-encoder output rather than only against hand-built streams.
                 tests:
-                  - PngCodec_Load_PngSuiteUnsupportedFile_ThrowsUnsupportedImageFeatureException
-                  - PngSuiteUnsupportedFile_GetInfoReturnsCorrectDimensions
+                  - PngCodec_Load_PngSuiteInterlacedFile_MatchesNonInterlacedCounterpart
+                  - PngSuiteInterlacedFile_GetInfoReturnsCorrectDimensions
 
               - id: CanvasNet-Codecs-PngCodec-PngSuiteCorrupt
                 title: >-
@@ -616,7 +622,7 @@ sections:
                   color-type/bit-depth combinations); confirming each is rejected clearly by both
                   entry points demonstrates robustness against malformed real-world input, since
                   these are well-formedness defects rather than merely a decode-capability
-                  limitation GetInfo is designed to tolerate (unlike Adam7 interlacing, above).
+                  limitation GetInfo is designed to tolerate.
                 tests:
                   - PngCodec_Load_PngSuiteCorruptFile_ThrowsInvalidDataException
                   - PngCodec_GetInfo_PngSuiteCorruptFile_ThrowsInvalidDataException
@@ -630,8 +636,8 @@ sections:
                   Two PngSuite files (a corrupt IDAT chunk CRC-32, and a missing IDAT chunk
                   entirely) have a well-formed IHDR chunk but are corrupt only in a later chunk;
                   since GetInfo reads only the signature and IHDR chunk, it never encounters
-                  either corruption and succeeds, exactly like the Adam7-interlaced files above -
-                  but Load, which must fully parse the IDAT chunk to decode pixel data, correctly
+                  either corruption and succeeds - but Load, which must fully parse the IDAT chunk to
+                  decode pixel data, correctly
                   rejects both as genuinely malformed files.
                 tests:
                   - PngCodec_PngSuiteCorruptAfterIhdrFile_GetInfoReturnsCorrectDimensions_ButLoadThrows

@@ -21,13 +21,10 @@ namespace DemaConsulting.CanvasNet.Tests.Codecs;
 ///             specification permits for that color type - and must load successfully.
 ///         </item>
 ///         <item>
-///             <see cref="UnsupportedFiles"/> - every Adam7-interlaced PngSuite file (35 of 175).
-///             These are structurally well-formed PNG files - <c>GetInfo</c> succeeds, reports
-///             their correct declared dimensions, and reports <see cref="ImageInfo.CanDecode"/> as
-///             <see langword="false"/> - but Adam7 decoding is not implemented, so <c>Load</c>
-///             rejects them with <see cref="UnsupportedImageFeatureException"/> rather than
-///             silently producing incorrect pixels. This is the only PNG feature <c>Load</c>
-///             still refuses that is not itself a well-formedness defect.
+///             <see cref="InterlacedFiles"/> - every Adam7-interlaced PngSuite file (35 of 175).
+///             Each is decoded by <c>Load</c> to exactly the same pixels as its non-interlaced
+///             counterpart in the corpus, and <c>GetInfo</c> reports its declared dimensions and
+///             <see cref="ImageInfo.CanDecode"/> as <see langword="true"/>.
 ///         </item>
 ///         <item>
 ///             <see cref="CorruptFiles"/> - deliberately corrupt at or before the IHDR chunk (bad
@@ -204,12 +201,38 @@ public class PngSuiteTests
     ];
 
     /// <summary>
-    ///     Every Adam7-interlaced PngSuite file (35 of 175) - structurally well-formed PNG files
-    ///     that <c>Load</c> still refuses, since Adam7 decoding is not implemented, but that
-    ///     <c>GetInfo</c> succeeds on (see
-    ///     <see cref="PngSuiteUnsupportedFile_GetInfoReturnsCorrectDimensions"/>).
+    ///     Every Adam7-interlaced PngSuite file (35 of 175), paired with the non-interlaced
+    ///     PngSuite file holding the identical image.
     /// </summary>
-    public static readonly TheoryData<string> UnsupportedFiles =
+    public static TheoryData<string, string> InterlacedPairs()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var name in InterlacedFileNames)
+        {
+            data.Add(name, NonInterlacedCounterpart(name));
+        }
+
+        return data;
+    }
+
+    /// <summary>
+    ///     Maps an interlaced PngSuite file name to its non-interlaced counterpart: the
+    ///     <c>basi</c>/<c>bgai</c> files pair with <c>basn</c>, and <c>sNNi</c> with <c>sNNn</c>.
+    /// </summary>
+    private static string NonInterlacedCounterpart(string name)
+    {
+        if (name.StartsWith("basi", StringComparison.Ordinal) || name.StartsWith("bgai", StringComparison.Ordinal))
+        {
+            return "basn" + name[4..];
+        }
+
+        return name.Replace("i3p", "n3p", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Every Adam7-interlaced PngSuite file name.
+    /// </summary>
+    private static string[] InterlacedFileNames =>
     [
         "basi0g01.png",
         "basi0g02.png",
@@ -249,6 +272,13 @@ public class PngSuiteTests
     ];
 
     /// <summary>
+    ///     Every Adam7-interlaced PngSuite file (35 of 175) - structurally well-formed PNG files
+    ///     that <c>Load</c> decodes and <c>GetInfo</c> reports on (see
+    ///     <see cref="PngSuiteInterlacedFile_GetInfoReturnsCorrectDimensions"/>).
+    /// </summary>
+    public static readonly TheoryData<string> InterlacedFiles = [.. InterlacedFileNames];
+
+    /// <summary>
     ///     PngSuite files that are deliberately corrupt at or before the IHDR chunk (bad
     ///     signature, bad IHDR CRC-32, or an invalid color-type/bit-depth combination), so the
     ///     corruption is always encountered by <c>GetInfo</c> (which reads only the signature and
@@ -281,7 +311,7 @@ public class PngSuiteTests
     ///     <c>xdtn0g01.png</c> has no IDAT chunk at all (its data was deleted, leaving only
     ///     IHDR, gAMA, and IEND). Since <c>GetInfo</c> reads only the signature and IHDR chunk, it
     ///     never encounters either corruption and succeeds, exactly like the Adam7-interlaced
-    ///     <see cref="UnsupportedFiles"/> above - but unlike those files, <c>Load</c> rejects
+    ///     <see cref="InterlacedFiles"/> above - but unlike those files, <c>Load</c> rejects
     ///     these two because they are genuinely malformed, not merely because of an
     ///     unimplemented decode feature.
     /// </summary>
@@ -295,7 +325,7 @@ public class PngSuiteTests
     ///     Reads a PNG file's declared width and height directly from its raw IHDR chunk bytes
     ///     (the file's bytes 16-19 and 20-23, each a 4-byte big-endian integer), independent of
     ///     <see cref="PngCodec"/>'s own IHDR parsing, so
-    ///     <see cref="PngSuiteUnsupportedFile_GetInfoReturnsCorrectDimensions"/> below has an
+    ///     <see cref="PngSuiteInterlacedFile_GetInfoReturnsCorrectDimensions"/> below has an
     ///     independent ground truth to compare <c>GetInfo</c>'s reported dimensions against - the
     ///     8-byte PNG signature is always immediately followed by a 4-byte chunk length, the
     ///     4-byte ASCII chunk type "IHDR", then the 4-byte width and 4-byte height fields.
@@ -325,45 +355,50 @@ public class PngSuiteTests
     }
 
     /// <summary>
-    ///     Proves that Load rejects every Adam7-interlaced PngSuite file with
-    ///     UnsupportedImageFeatureException, since Adam7 decoding is not implemented, rather than
-    ///     silently producing incorrect pixels.
+    ///     Proves that Load decodes every Adam7-interlaced PngSuite file to exactly the same
+    ///     pixels as the non-interlaced PngSuite file holding the identical image.
     /// </summary>
     [Theory]
-    [MemberData(nameof(UnsupportedFiles))]
-    public void PngCodec_Load_PngSuiteUnsupportedFile_ThrowsUnsupportedImageFeatureException(string fileName)
+    [MemberData(nameof(InterlacedPairs))]
+    public void PngCodec_Load_PngSuiteInterlacedFile_MatchesNonInterlacedCounterpart(
+        string interlacedName,
+        string plainName)
     {
-        // Act & Assert: the unsupported feature must be rejected, with a Feature token
-        // identifying which feature was rejected
-        var exception = Assert.Throws<UnsupportedImageFeatureException>(
-            () => PngCodec.Load(ResolveFixturePath(AssetsPath, fileName)));
-        Assert.Equal("png-adam7-interlace", exception.Feature);
+        // Act: load both layouts of the same image
+        var actual = PngCodec.Load(ResolveFixturePath(AssetsPath, interlacedName));
+        var expected = PngCodec.Load(ResolveFixturePath(AssetsPath, plainName));
+
+        // Assert: identical dimensions and pixels
+        Assert.Equal(expected.Width, actual.Width);
+        Assert.Equal(expected.Height, actual.Height);
+        for (var y = 0; y < expected.Height; y++)
+        {
+            Assert.True(expected.GetRowSpanBytes(y).SequenceEqual(actual.GetRowSpanBytes(y)), $"Row {y} differs.");
+        }
     }
 
     /// <summary>
-    ///     Proves that GetInfo still succeeds on every Adam7-interlaced PngSuite file that Load
-    ///     refuses, reporting the file's exact declared IHDR width and height (not merely
-    ///     positive values, which would pass even if the reported dimensions were wrong, for
-    ///     example swapped) and CanDecode as false - since Adam7 interlacing does not affect the
-    ///     declared dimensions GetInfo reports and is not itself a well-formedness defect.
+    ///     Proves that GetInfo succeeds on every Adam7-interlaced PngSuite file, reporting the
+    ///     file's exact declared IHDR width and height (not merely positive values, which would
+    ///     pass even if the reported dimensions were wrong, for example swapped) and CanDecode as
+    ///     true.
     /// </summary>
     [Theory]
-    [MemberData(nameof(UnsupportedFiles))]
-    public void PngSuiteUnsupportedFile_GetInfoReturnsCorrectDimensions(string fileName)
+    [MemberData(nameof(InterlacedFiles))]
+    public void PngSuiteInterlacedFile_GetInfoReturnsCorrectDimensions(string fileName)
     {
         // Arrange: the fixture's actual declared IHDR dimensions, read directly from its raw
         // bytes rather than trusted from GetInfo itself
         var path = ResolveFixturePath(AssetsPath, fileName);
         var (expectedWidth, expectedHeight) = ReadRawIhdrDimensions(path);
 
-        // Act: GetInfo succeeds even though Load would refuse this file
+        // Act
         var info = PngCodec.GetInfo(path);
 
-        // Assert: GetInfo reports the file's exact declared dimensions and that Load cannot
-        // decode this file
+        // Assert: GetInfo reports the file's exact declared dimensions and that it is decodable
         Assert.Equal(expectedWidth, info.Width);
         Assert.Equal(expectedHeight, info.Height);
-        Assert.False(info.CanDecode);
+        Assert.True(info.CanDecode);
     }
 
     /// <summary>
@@ -383,7 +418,7 @@ public class PngSuiteTests
     ///     InvalidDataException, exactly like Load, since these files (bad signature, bad IHDR
     ///     CRC-32, or an invalid color-type/bit-depth combination) are well-formedness defects,
     ///     not merely a decode-capability limitation GetInfo is designed to tolerate (unlike the
-    ///     Adam7-interlaced <see cref="UnsupportedFiles"/> above, which GetInfo still accepts).
+    ///     Adam7-interlaced <see cref="InterlacedFiles"/> above, which GetInfo still accepts).
     /// </summary>
     [Theory]
     [MemberData(nameof(CorruptFiles))]

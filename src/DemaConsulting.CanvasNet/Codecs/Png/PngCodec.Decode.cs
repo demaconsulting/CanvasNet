@@ -53,6 +53,128 @@ public static partial class PngCodec
     }
 
     /// <summary>
+    ///     The first column of each of the seven Adam7 passes, indexed by pass number minus one
+    ///     (PNG specification, section 8.2).
+    /// </summary>
+    private static readonly int[] Adam7XStart = [0, 4, 0, 2, 0, 1, 0];
+
+    /// <summary>The first row of each of the seven Adam7 passes.</summary>
+    private static readonly int[] Adam7YStart = [0, 0, 4, 0, 2, 0, 1];
+
+    /// <summary>The horizontal pixel spacing of each of the seven Adam7 passes.</summary>
+    private static readonly int[] Adam7XStep = [8, 8, 4, 4, 2, 2, 1];
+
+    /// <summary>The vertical pixel spacing of each of the seven Adam7 passes.</summary>
+    private static readonly int[] Adam7YStep = [8, 8, 8, 4, 4, 2, 2];
+
+    /// <summary>
+    ///     Gets the number of pixel columns an Adam7 pass of an image <paramref name="width"/>
+    ///     pixels wide contains; zero when the image is too narrow to reach the pass's first
+    ///     column, in which case the pass is empty (it has no rows and no filter bytes at all).
+    /// </summary>
+    private static int Adam7PassWidth(int width, int pass) =>
+        width > Adam7XStart[pass] ? (width - Adam7XStart[pass] + Adam7XStep[pass] - 1) / Adam7XStep[pass] : 0;
+
+    /// <summary>
+    ///     Gets the number of pixel rows an Adam7 pass of an image <paramref name="height"/>
+    ///     pixels tall contains; zero when the image is too short to reach the pass's first row.
+    /// </summary>
+    private static int Adam7PassHeight(int height, int pass) =>
+        height > Adam7YStart[pass] ? (height - Adam7YStart[pass] + Adam7YStep[pass] - 1) / Adam7YStep[pass] : 0;
+
+    /// <summary>
+    ///     Computes the exact decompressed size, in bytes, of an Adam7-interlaced image's scanline
+    ///     data: for each of the seven passes that is not empty, one filter byte plus the packed
+    ///     pixel bytes for every pass row. Empty passes (zero columns or zero rows) contribute
+    ///     nothing. The result is used as a hard inflate limit before any buffer is allocated.
+    /// </summary>
+    /// <param name="width">The image width in pixels.</param>
+    /// <param name="height">The image height in pixels.</param>
+    /// <param name="bitsPerPixel">The number of bits per pixel (samples per pixel times bit depth).</param>
+    private static long Adam7RawLength(int width, int height, int bitsPerPixel)
+    {
+        long total = 0;
+        for (var pass = 0; pass < 7; pass++)
+        {
+            var passWidth = Adam7PassWidth(width, pass);
+            var passHeight = Adam7PassHeight(height, pass);
+            if (passWidth == 0 || passHeight == 0)
+            {
+                continue;
+            }
+
+            var passRowBytes = ((long)passWidth * bitsPerPixel + 7) / 8;
+            total += (passRowBytes + 1) * passHeight;
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    ///     De-interlaces and decodes an Adam7-interlaced image's decompressed scanline data into a
+    ///     new <see cref="Surface"/>: the seven passes are stored back to back, each as its own
+    ///     reduced image whose rows each carry a filter byte and are filtered against the previous
+    ///     row of the <em>same pass</em> (the first row of every pass is filtered against zeros).
+    ///     Each pass pixel is scattered to its position in the full image.
+    /// </summary>
+    /// <param name="rawData">The decompressed scanline data, exactly <see cref="Adam7RawLength"/> bytes.</param>
+    /// <param name="header">The parsed IHDR fields.</param>
+    /// <param name="bpp">The number of whole bytes per pixel, used by the defilter algorithms (at least 1).</param>
+    /// <param name="samplesPerPixel">The number of samples per pixel for <paramref name="header"/>'s color type.</param>
+    /// <param name="palette">The raw PLTE chunk data (RGB triples), or null if absent.</param>
+    /// <param name="trns">The validated tRNS chunk data for this color type, or null if absent/not applicable.</param>
+    private static Surface DecodeAdam7Scanlines(
+        ReadOnlySpan<byte> rawData,
+        PngHeader header,
+        int bpp,
+        int samplesPerPixel,
+        byte[]? palette,
+        byte[]? trns)
+    {
+        var (width, height, colorType, bitDepth, _) = header;
+        var bitsPerPixel = samplesPerPixel * bitDepth;
+        var surface = new Surface(width, height);
+        var samples = new int[width * samplesPerPixel];
+        var passPixels = new byte[width * 4];
+        var offset = 0;
+        for (var pass = 0; pass < 7; pass++)
+        {
+            var passWidth = Adam7PassWidth(width, pass);
+            var passHeight = Adam7PassHeight(height, pass);
+            if (passWidth == 0 || passHeight == 0)
+            {
+                continue;
+            }
+
+            var passRowBytes = (passWidth * bitsPerPixel + 7) / 8;
+            var previousRow = new byte[passRowBytes];
+            var currentRow = new byte[passRowBytes];
+            for (var row = 0; row < passHeight; row++)
+            {
+                var filterType = rawData[offset];
+                offset++;
+                var filtered = rawData.Slice(offset, passRowBytes);
+                offset += passRowBytes;
+
+                PngFilter.DefilterRow(filterType, filtered, previousRow, currentRow, bpp);
+                ExtractSamples(currentRow, passWidth, bitDepth, samplesPerPixel, samples);
+                MapSamplesToRgba(samples, passWidth, colorType, bitDepth, palette, trns, passPixels);
+
+                var destination = surface.GetRowSpanBytes(Adam7YStart[pass] + row * Adam7YStep[pass]);
+                for (var column = 0; column < passWidth; column++)
+                {
+                    var d = (Adam7XStart[pass] + column * Adam7XStep[pass]) * 4;
+                    passPixels.AsSpan(column * 4, 4).CopyTo(destination.Slice(d, 4));
+                }
+
+                (previousRow, currentRow) = (currentRow, previousRow);
+            }
+        }
+
+        return surface;
+    }
+
+    /// <summary>
     ///     Unpacks one defiltered PNG scanline's raw bytes into one integer sample per source
     ///     channel, handling every bit depth the PNG specification defines.
     /// </summary>

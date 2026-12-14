@@ -237,7 +237,7 @@ are available to all of these commands too, and `inspect` accepts them as well.
 
 | Input | Extensions | Notes |
 | --- | --- | --- |
-| PNG | `.png` | Non-interlaced (Adam7 is refused as `unsupported-feature`) |
+| PNG | `.png` | Non-interlaced and Adam7-interlaced; every color type and bit depth |
 | JPEG | `.jpg`, `.jpeg` | Baseline and progressive, gray and YCbCr; CMYK and arithmetic-coded files are refused |
 | BMP | `.bmp` | Uncompressed 24-bit and 32-bit |
 | TIFF | `.tif`, `.tiff` | 8-bit RGB, RGBA, and gray; tiled files, palettes, and CMYK are refused |
@@ -2506,7 +2506,7 @@ Each code, its cause, and what to do:
 - **`corrupt-input`**: The content is damaged or is not what its extension says (a truncated or garbage file), or a
   model, chart, diagram, or equation file is longer than the library reads. An SVG file that is not well-formed XML is
   named with the line and column of the error. What to do: Repair or replace the file.
-- **`unsupported-feature`**: The file is valid but uses a feature the library cannot draw or decode (an interlaced PNG,
+- **`unsupported-feature`**: The file is valid but uses a feature the library cannot draw or decode (a CMYK JPEG,
   a PPTX shape the library lacks, or any skipped feature with `--strict`). What to do: Remove the feature, or drop
   `--strict` if it is only a skipped picture.
 - **`page-out-of-range`**: `--page`, or a `page=` or `slide=` fragment of the input, is beyond the last page of the
