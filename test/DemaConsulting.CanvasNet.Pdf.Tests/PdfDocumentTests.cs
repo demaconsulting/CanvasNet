@@ -232,20 +232,27 @@ public class PdfDocumentTests
     ///     exact byte it expects <c>GetStreamDecodedBytes</c> to have produced at index
     ///     <c>i</c>, exactly like the existing predictor tests already do for 2x2 images.
     /// </summary>
-    private static Canvas.Surface RenderGrayscaleImage(int width, byte[] streamData, string filterAndParams)
+    private static Canvas.Surface RenderGrayscaleImage(int width, byte[] streamData, string filterAndParams) =>
+        RenderPdfBytes(BuildGrayscaleImagePdf(width, streamData, filterAndParams), width, 1);
+
+    /// <summary>
+    ///     Builds the PDF <see cref="RenderGrayscaleImage"/> renders: one page of <paramref name="width"/>x1 points
+    ///     showing a <paramref name="width"/>x1 <c>DeviceGray</c> image XObject that declares
+    ///     <paramref name="filterAndParams"/>. Split out so a test can render it with
+    ///     <see cref="PdfRenderOutcome.Render"/> and see the notes of an image that could not be decoded.
+    /// </summary>
+    private static byte[] BuildGrayscaleImagePdf(int width, byte[] streamData, string filterAndParams)
     {
         var imageStream = BuildStreamObjectBody(
             $"/Type /XObject /Subtype /Image /Width {width} /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 {filterAndParams}",
             streamData);
 
-        var bytes = BuildSinglePagePdfWithResources(
+        return BuildSinglePagePdfWithResources(
             width,
             1,
             $"{width} 0 0 1 0 0 cm /Im0 Do",
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
-
-        return RenderPdfBytes(bytes, width, 1);
     }
 
     /// <summary>
@@ -367,6 +374,18 @@ public class PdfDocumentTests
         int rows,
         byte[] encodedData,
         string extraDecodeParms = "",
+        string extraImageEntries = "") =>
+        RenderPdfBytes(BuildCcittFaxImagePdf(columns, rows, encodedData, extraDecodeParms, extraImageEntries), columns, rows);
+
+    /// <summary>
+    ///     Builds the PDF <see cref="RenderCcittFaxImage"/> renders, so a test can render it with
+    ///     <see cref="PdfRenderOutcome.Render"/> and see the notes of an image that could not be decoded.
+    /// </summary>
+    private static byte[] BuildCcittFaxImagePdf(
+        int columns,
+        int rows,
+        byte[] encodedData,
+        string extraDecodeParms = "",
         string extraImageEntries = "")
     {
         var imageStream = BuildStreamObjectBody(
@@ -375,14 +394,12 @@ public class PdfDocumentTests
             + $"/DecodeParms << /K -1 /Columns {columns} /Rows {rows}{extraDecodeParms} >>",
             encodedData);
 
-        var bytes = BuildSinglePagePdfWithResources(
+        return BuildSinglePagePdfWithResources(
             columns,
             rows,
             $"{columns} 0 0 {rows} 0 0 cm /Im0 Do",
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
-
-        return RenderPdfBytes(bytes, columns, rows);
     }
 
     /// <summary>
@@ -5411,12 +5428,11 @@ public class PdfDocumentTests
 
     /// <summary>
     ///     Proves that painting after <c>/CS0 cs</c> naming a <c>[/Pattern /DeviceRGB /DeviceGray]</c> array
-    ///     (3 array elements) declared in <c>/Resources/ColorSpace</c> throws
-    ///     <see cref="UnsupportedImageFeatureException"/> with feature <c>pdf-colorspace-Pattern</c>
-    ///     (a color space is resolved when it is first painted with).
+    ///     (3 array elements) declared in <c>/Resources/ColorSpace</c> paints nothing and notes the unsupported
+    ///     feature <c>pdf-colorspace-Pattern</c> (a color space is resolved when it is first painted with).
     /// </summary>
     [Fact]
-    public void PdfDocument_Color_PatternColorSpace_TooManyArrayElements_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Color_PatternColorSpace_TooManyArrayElements_SkipsPaintAndNotesUnsupportedFeature()
     {
         // Arrange
         var bytes = BuildSinglePagePdfWithResources(
@@ -5426,24 +5442,24 @@ public class PdfDocumentTests
             "/ColorSpace << /CS0 [/Pattern /DeviceRGB /DeviceGray] >>",
             []);
 
-        // Act & Assert
-        var exception = Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
-        Assert.Equal("pdf-colorspace-Pattern", exception.Feature);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-colorspace-Pattern", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     /// <summary>
     ///     Proves that painting after <c>/CS0 cs</c> naming a nested <c>[/Pattern /Pattern]</c> array (a
     ///     <c>/Pattern</c> color space whose own declared base is itself another <c>/Pattern</c>
-    ///     color space) declared in <c>/Resources/ColorSpace</c> throws
-    ///     <see cref="UnsupportedImageFeatureException"/> with feature
-    ///     <c>pdf-colorspace-Pattern-nested</c> - not a raw/undocumented
-    ///     <see cref="InvalidOperationException"/>. The nesting is rejected when the color space is
-    ///     resolved (inside <c>ResolvePatternColorSpace</c>), following this
-    ///     unit's established "well-formed but unsupported PDF feature"
-    ///     <see cref="UnsupportedImageFeatureException"/> contract consistently.
+    ///     color space) declared in <c>/Resources/ColorSpace</c> paints nothing and notes the unsupported feature
+    ///     <c>pdf-colorspace-Pattern-nested</c>. The nesting is rejected when the color space is
+    ///     resolved (inside <c>ResolvePatternColorSpace</c>), and the page is still rendered.
     /// </summary>
     [Fact]
-    public void PdfDocument_Color_PatternColorSpace_NestedPatternBase_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Color_PatternColorSpace_NestedPatternBase_SkipsPaintAndNotesUnsupportedFeature()
     {
         // Arrange: a /Pattern color space array whose own 2nd element is itself a /Pattern array.
         var bytes = BuildSinglePagePdfWithResources(
@@ -5453,9 +5469,13 @@ public class PdfDocumentTests
             "/ColorSpace << /CS0 [/Pattern /Pattern] >>",
             []);
 
-        // Act & Assert
-        var exception = Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
-        Assert.Equal("pdf-colorspace-Pattern-nested", exception.Feature);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-colorspace-Pattern-nested", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     /// <summary>Proves that <c>/P1 scn</c> (colored pattern operand, name alone, no base space) resolves a declared pattern successfully.</summary>
@@ -5570,9 +5590,9 @@ public class PdfDocumentTests
         Assert.Equal(default, surface[50, 50]);
     }
 
-    /// <summary>Proves that painting with an unsupported <c>/PatternType</c> (regression guard: only 1/2 are supported) throws <see cref="UnsupportedImageFeatureException"/> with feature <c>pdf-pattern-type-{n}</c>.</summary>
+    /// <summary>Proves that painting with an unsupported <c>/PatternType</c> (regression guard: only 1/2 are supported) paints nothing and notes the unsupported feature <c>pdf-pattern-type-{n}</c>, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Color_Scn_PatternOperand_UnsupportedPatternType_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Color_Scn_PatternOperand_UnsupportedPatternType_SkipsFillAndNotesUnsupportedFeature()
     {
         // Arrange
         var bytes = BuildSinglePagePdfWithResources(
@@ -5582,16 +5602,20 @@ public class PdfDocumentTests
             "/Pattern << /P1 5 0 R >>",
             ["<< /PatternType 3 >>"u8.ToArray()]);
 
-        // Act & Assert
-        var exception = Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
-        Assert.Equal("pdf-pattern-type-3", exception.Feature);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-pattern-type-3", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
-    /// <summary>Proves that an unsupported named color space (resolved via <c>/Resources/ColorSpace</c>) throws <see cref="UnsupportedImageFeatureException"/> when painted with after <c>cs</c>.</summary>
+    /// <summary>Proves that painting with an unsupported named color space (resolved via <c>/Resources/ColorSpace</c>) after <c>cs</c> paints nothing and notes an unsupported feature, rather than failing the page.</summary>
     [Theory]
     [InlineData("[/Bogus /Spot]")]
     [InlineData("[/ICCBased 4 0 R]")]
-    public void PdfDocument_Color_UnsupportedNamedColorSpace_ThrowsUnsupportedImageFeatureException(string colorSpaceArray)
+    public void PdfDocument_Color_UnsupportedNamedColorSpace_SkipsPaintAndNotesUnsupportedFeature(string colorSpaceArray)
     {
         // Arrange: an unknown color-space family, and an /ICCBased stream with neither a usable
         // /N nor /Alternate (object 4 is the page content stream).
@@ -5602,20 +5626,25 @@ public class PdfDocumentTests
             $"/ColorSpace << /CS0 {colorSpaceArray} >>",
             []);
 
-        // Act & Assert
-        Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.NotEmpty(outcome.Notes);
     }
 
     /// <summary>
     ///     Proves that a color-space name that resolves back to itself (directly, or via a cycle
-    ///     of several names) throws <see cref="InvalidDataException"/> when painted with, instead of recursing until
+    ///     of several names) paints nothing and notes malformed data when painted with, instead of recursing until
     ///     the process' call stack is exhausted (a regression test for a real-world malformed PDF
-    ///     that crashed the whole process with an unrecoverable <see cref="StackOverflowException"/>).
+    ///     that crashed the whole process with an unrecoverable <see cref="StackOverflowException"/>) and instead of
+    ///     failing the page.
     /// </summary>
     [Theory]
     [InlineData("/ColorSpace << /CS0 /CS0 >>")]
     [InlineData("/ColorSpace << /CS0 /CS1 /CS1 /CS0 >>")]
-    public void PdfDocument_Color_SelfReferentialNamedColorSpace_ThrowsInvalidDataException(string colorSpaceDictionary)
+    public void PdfDocument_Color_SelfReferentialNamedColorSpace_SkipsPaintAndNotesMalformedData(string colorSpaceDictionary)
     {
         // Arrange
         var bytes = BuildSinglePagePdfWithResources(
@@ -5625,8 +5654,12 @@ public class PdfDocumentTests
             colorSpaceDictionary,
             []);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-color-space-malformed", outcome.FirstCode);
     }
 
     /// <summary>Proves that an <c>/ICCBased</c> color space with <c>/N 3</c> (and no <c>/Alternate</c>) resolves/paints identically to <c>DeviceRGB</c>.</summary>
@@ -5699,9 +5732,9 @@ public class PdfDocumentTests
         Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[50, 50]);
     }
 
-    /// <summary>Proves that an <c>/ICCBased</c> color space with an unsupported <c>/N</c> and no usable <c>/Alternate</c> throws <see cref="UnsupportedImageFeatureException"/>.</summary>
+    /// <summary>Proves that painting with an <c>/ICCBased</c> color space with an unsupported <c>/N</c> and no usable <c>/Alternate</c> paints nothing and notes an unsupported feature, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Color_IccBasedUnsupportedN_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Color_IccBasedUnsupportedN_SkipsPaintAndNotesUnsupportedFeature()
     {
         // Arrange: object 5 declares /N 2, which maps to no device color space, and no /Alternate.
         var iccStream = BuildStreamObjectBody("/N 2", [0x00]);
@@ -5712,8 +5745,12 @@ public class PdfDocumentTests
             "/ColorSpace << /CS0 [/ICCBased 5 0 R] >>",
             [iccStream]);
 
-        // Act & Assert
-        Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert: the color space cannot be read and no color was set, so there is nothing to paint with
+        Assert.True(outcome.IsBlank);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     /// <summary>Proves that an <c>/Indexed</c> color space selected via <c>scn</c> paints the expected palette entry.</summary>
@@ -5754,9 +5791,9 @@ public class PdfDocumentTests
         Assert.Equal(new Canvas.Rgba32(0, 255, 0, 255), surface[50, 50]);
     }
 
-    /// <summary>Proves that an <c>/Indexed</c> color space whose base color space is itself unsupported throws <see cref="UnsupportedImageFeatureException"/>.</summary>
+    /// <summary>Proves that painting with an <c>/Indexed</c> color space whose base color space is itself unsupported paints nothing and notes an unsupported feature, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Color_IndexedColorSpace_UnsupportedBase_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Color_IndexedColorSpace_UnsupportedBase_SkipsPaintAndNotesUnsupportedFeature()
     {
         // Arrange: the base color space (an unknown family) is unsupported, and is rejected before the
         // /Hival/lookup table are ever consulted.
@@ -5767,13 +5804,18 @@ public class PdfDocumentTests
             "/ColorSpace << /CS0 [/Indexed [/Bogus /Spot] 1 <00>] >>",
             []);
 
-        // Act & Assert
-        Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-colorspace-Bogus", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
-    /// <summary>Proves that an <c>/Indexed</c> color space's <c>/Hival</c> exceeding the spec's 8-bit index maximum (255) throws <see cref="InvalidDataException"/> rather than silently corrupting the palette-length validation via <c>int</c> overflow.</summary>
+    /// <summary>Proves that painting with an <c>/Indexed</c> color space whose <c>/Hival</c> exceeds the spec's 8-bit index maximum (255) paints nothing and notes malformed data, rather than silently corrupting the palette-length validation via <c>int</c> overflow or failing the page.</summary>
     [Fact]
-    public void PdfDocument_Color_IndexedColorSpace_HivalExceeds255_ThrowsInvalidDataException()
+    public void PdfDocument_Color_IndexedColorSpace_HivalExceeds255_SkipsPaintAndNotesMalformedData()
     {
         // Arrange: /Hival 999999999 is far outside the 8-bit index range (0-255) /Hival must stay
         // within per the PDF specification.
@@ -5784,8 +5826,13 @@ public class PdfDocumentTests
             "/ColorSpace << /CS0 [/Indexed /DeviceRGB 999999999 <00>] >>",
             []);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-color-space-malformed", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Warning, outcome.FirstSeverity);
     }
 
     #endregion
@@ -6048,12 +6095,12 @@ public class PdfDocumentTests
 
     /// <summary>
     ///     Proves that a <c>FlateDecode</c>+PNG fixed-predictor (<c>/Predictor 11</c>, "Sub")
-    ///     stream whose decoded length is not an exact multiple of the row stride (one filter-type
-    ///     tag byte plus <c>rowBytes</c>) throws <see cref="InvalidDataException"/>
+    ///     image whose decoded length is not an exact multiple of the row stride (one filter-type
+    ///     tag byte plus <c>rowBytes</c>) is not drawn and is noted as malformed
     ///     rather than silently truncating the incomplete trailing row via integer-division.
     /// </summary>
     [Fact]
-    public void PdfDocument_Images_FlateDecodePngFixedPredictor_LengthNotMultipleOfRowStride_ThrowsInvalidDataException()
+    public void PdfDocument_Images_FlateDecodePngFixedPredictor_LengthNotMultipleOfRowStride_SkipsImageAndNotesMalformedData()
     {
         // Arrange: rowBytes is 2 (1 colors * 8 bits * 2 columns / 8) so the stride is 3 with the tag
         // byte, but only 4 bytes of decoded payload are supplied - not a multiple of the stride.
@@ -6071,8 +6118,12 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
     /// <summary>Proves that a <c>FlateDecode</c>+TIFF-predictor image XObject decodes the expected raw pixels.</summary>
@@ -6111,15 +6162,15 @@ public class PdfDocumentTests
     }
 
     /// <summary>
-    ///     Proves that a <c>FlateDecode</c>+TIFF-predictor (<c>/Predictor 2</c>) stream whose
-    ///     decoded length is not an exact multiple of the row stride (<c>rowBytes</c>) throws
-    ///     <see cref="InvalidDataException"/> rather than silently truncating the incomplete
+    ///     Proves that a <c>FlateDecode</c>+TIFF-predictor (<c>/Predictor 2</c>) image whose
+    ///     decoded length is not an exact multiple of the row stride (<c>rowBytes</c>) is not drawn
+    ///     and is noted as malformed rather than silently truncating the incomplete
     ///     trailing row via integer-division - the same validation
-    ///     <see cref="PdfDocument_Images_FlateDecodePngFixedPredictor_LengthNotMultipleOfRowStride_ThrowsInvalidDataException"/>
+    ///     <see cref="PdfDocument_Images_FlateDecodePngFixedPredictor_LengthNotMultipleOfRowStride_SkipsImageAndNotesMalformedData"/>
     ///     already proves for the sibling PNG predictor path.
     /// </summary>
     [Fact]
-    public void PdfDocument_Images_FlateDecodeTiffPredictor_LengthNotMultipleOfRowStride_ThrowsInvalidDataException()
+    public void PdfDocument_Images_FlateDecodeTiffPredictor_LengthNotMultipleOfRowStride_SkipsImageAndNotesMalformedData()
     {
         // Arrange: rowBytes is 2 (1 colors * 8 bits * 2 columns / 8), but only 3 bytes of decoded
         // payload are supplied for a 2x2 image (needs 4) - not a multiple of the stride.
@@ -6137,20 +6188,24 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
     /// <summary>
-    ///     Proves that a <c>/DecodeParms /Colors 0</c> predictor declaration throws
-    ///     <see cref="InvalidDataException"/> instead of being silently accepted (defense-in-depth:
+    ///     Proves that an image with a <c>/DecodeParms /Colors 0</c> predictor declaration is not drawn and is
+    ///     noted as malformed instead of being silently accepted (defense-in-depth:
     ///     <see cref="PdfDocument"/>'s own TIFF/PNG predictor row/stride arithmetic already guards
     ///     its internal divisors via <c>Math.Max(1, ...)</c>/ternary zero-checks, so this input
-    ///     does not currently reproduce a raw CLR crash - this test instead proves the new
+    ///     does not currently reproduce a raw CLR crash - this test instead proves the
     ///     upfront validation rejects a spec-illegal value outright).
     /// </summary>
     [Fact]
-    public void PdfDocument_Images_FlateDecodeTiffPredictor_ZeroColors_ThrowsInvalidDataException()
+    public void PdfDocument_Images_FlateDecodeTiffPredictor_ZeroColors_SkipsImageAndNotesMalformedData()
     {
         // Arrange: /Colors 0 is not a legal PDF /DecodeParms value (must be a positive integer).
         var imageStream = BuildStreamObjectBody(
@@ -6165,18 +6220,22 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
     /// <summary>
-    ///     Proves that a <c>/DecodeParms /Columns 0</c> predictor declaration throws
-    ///     <see cref="InvalidDataException"/> (the same "must be a positive integer" guard
+    ///     Proves that an image with a <c>/DecodeParms /Columns 0</c> predictor declaration is not drawn and is
+    ///     noted as malformed (the same "must be a positive integer" guard
     ///     already applied to <c>/Colors</c>, exercised here for <c>/Columns</c>'s own
     ///     independent check).
     /// </summary>
     [Fact]
-    public void PdfDocument_Images_FlateDecodeTiffPredictor_ZeroColumns_ThrowsInvalidDataException()
+    public void PdfDocument_Images_FlateDecodeTiffPredictor_ZeroColumns_SkipsImageAndNotesMalformedData()
     {
         // Arrange: /Columns 0 is not a legal PDF /DecodeParms value (must be a positive integer).
         var imageStream = BuildStreamObjectBody(
@@ -6191,20 +6250,24 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
     /// <summary>
-    ///     Proves that a <c>/DecodeParms /Columns</c> declaration so large that
+    ///     Proves that an image with a <c>/DecodeParms /Columns</c> declaration so large that
     ///     <c>/Colors * /BitsPerComponent * /Columns</c> would overflow plain <c>int32</c>
     ///     arithmetic (wrapping the computed row stride to a small or negative value and
     ///     defeating the positivity checks already applied to <c>/Colors</c>/<c>/Columns</c>
-    ///     themselves) throws <see cref="InvalidDataException"/> instead of corrupting the
-    ///     downstream TIFF/PNG predictor row/stride allocation.
+    ///     themselves) is not drawn and is noted as malformed instead of corrupting the
+    ///     downstream TIFF/PNG predictor row/stride allocation or failing the page.
     /// </summary>
     [Fact]
-    public void PdfDocument_Images_FlateDecodeTiffPredictor_ColumnsOverflowsRowStride_ThrowsInvalidDataException()
+    public void PdfDocument_Images_FlateDecodeTiffPredictor_ColumnsOverflowsRowStride_SkipsImageAndNotesMalformedData()
     {
         // Arrange: /Colors 1, /BitsPerComponent 16, /Columns int.MaxValue - the row-stride product
         // (1 * 16 * 2147483647 + 7) / 8 overflows int32 but is still rejected safely via the
@@ -6221,19 +6284,23 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        var exception = Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
-        Assert.Contains("predictor row size", exception.Message, StringComparison.Ordinal);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
+        Assert.Contains("predictor row size", outcome.Notes[0].Message, StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Proves that a <c>/DecodeParms</c> declaring huge <c>/Colors</c> and <c>/Columns</c> whose
+    ///     Proves that an image with a <c>/DecodeParms</c> declaring huge <c>/Colors</c> and <c>/Columns</c> whose
     ///     bits-per-pixel x columns product overflows even <c>int64</c> arithmetic (and would wrap to a
-    ///     negative value that slips under the row-size cap) is rejected with
-    ///     <see cref="InvalidDataException"/> exactly like any other oversized predictor row.
+    ///     negative value that slips under the row-size cap) is not drawn and is noted as malformed exactly like any
+    ///     other oversized predictor row.
     /// </summary>
     [Fact]
-    public void PdfDocument_Images_FlateDecodePngPredictor_HugeColorsAndColumns_ThrowsInvalidDataException()
+    public void PdfDocument_Images_FlateDecodePngPredictor_HugeColorsAndColumns_SkipsImageAndNotesMalformedData()
     {
         // Arrange: 2147483647 * 16 bits * 2147483647 columns is about 2^66 bits, which wraps to a
         // negative number of bits in 64-bit arithmetic
@@ -6250,14 +6317,18 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        var exception = Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
-        Assert.Contains("predictor row size", exception.Message, StringComparison.Ordinal);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
+        Assert.Contains("predictor row size", outcome.Notes[0].Message, StringComparison.Ordinal);
     }
 
-    /// <summary>Proves that an image XObject declaring an unsupported filter throws <see cref="UnsupportedImageFeatureException"/>.</summary>
+    /// <summary>Proves that an image XObject declaring an unsupported filter is not drawn and the unsupported feature is noted, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Images_UnsupportedFilter_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Images_UnsupportedFilter_SkipsImageAndNotesUnsupportedFeature()
     {
         // Arrange: /JBIG2Decode remains genuinely unsupported (unlike /LZWDecode,
         // /CCITTFaxDecode and /JPXDecode, all of which this library implements - see
@@ -6273,8 +6344,12 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     /// <summary>Proves that an image XObject declaring an <c>LZWDecode</c>+PNG-predictor filter decodes the expected raw pixels.</summary>
@@ -6375,8 +6450,8 @@ public class PdfDocumentTests
     ///     Proves that the default (<c>/EarlyChange</c> absent, meaning <c>1</c>) code-width
     ///     growth timing decodes a synthetic vector deliberately long enough to cross the 9-to-10
     ///     bit boundary, and that decoding the very same bytes with <c>/EarlyChange 0</c> instead
-    ///     (the wrong timing for how they were encoded) is rejected - proving the two timings are
-    ///     genuinely different, not merely two names for the same behavior.
+    ///     (the wrong timing for how they were encoded) cannot be decoded and the image is skipped - proving
+    ///     the two timings are genuinely different, not merely two names for the same behavior.
     /// </summary>
     [Fact]
     public void PdfDocument_Filters_LzwDecode_EarlyChangeDefault_GrowsCodeWidthOneCodeEarly()
@@ -6395,15 +6470,17 @@ public class PdfDocumentTests
             Assert.Equal(new Canvas.Rgba32(data[i], data[i], data[i], 255), correctSurface[i, 0]);
         }
 
-        // Assert: decoding the same bytes with the opposite (late) timing desyncs and fails closed.
-        Assert.Throws<InvalidDataException>(
-            () => RenderGrayscaleImage(data.Length, encoded, "/Filter /LZWDecode /DecodeParms << /EarlyChange 0 >>"));
+        // Assert: decoding the same bytes with the opposite (late) timing does not decode, so the image is skipped.
+        using var oppositeTiming = PdfRenderOutcome.Render(
+            BuildGrayscaleImagePdf(data.Length, encoded, "/Filter /LZWDecode /DecodeParms << /EarlyChange 0 >>"), data.Length, 1);
+        Assert.True(oppositeTiming.IsBlank);
+        Assert.Equal("pdf-image-malformed", oppositeTiming.FirstCode);
     }
 
     /// <summary>
     ///     Proves that <c>/EarlyChange 0</c> code-width growth timing decodes a synthetic vector
     ///     encoded with that same (later) timing, and that decoding the very same bytes with the
-    ///     default (early) timing instead is rejected.
+    ///     default (early) timing instead cannot be decoded and the image is skipped.
     /// </summary>
     [Fact]
     public void PdfDocument_Filters_LzwDecode_EarlyChangeZero_GrowsCodeWidthOneCodeLater()
@@ -6422,8 +6499,10 @@ public class PdfDocumentTests
             Assert.Equal(new Canvas.Rgba32(data[i], data[i], data[i], 255), correctSurface[i, 0]);
         }
 
-        // Assert: decoding the same bytes with the default (early) timing instead desyncs.
-        Assert.Throws<InvalidDataException>(() => RenderGrayscaleImage(data.Length, encoded, "/Filter /LZWDecode"));
+        // Assert: decoding the same bytes with the default (early) timing instead does not decode, so the image is skipped.
+        using var oppositeTiming = PdfRenderOutcome.Render(BuildGrayscaleImagePdf(data.Length, encoded, "/Filter /LZWDecode"), data.Length, 1);
+        Assert.True(oppositeTiming.IsBlank);
+        Assert.Equal("pdf-image-malformed", oppositeTiming.FirstCode);
     }
 
     /// <summary>
@@ -6458,16 +6537,20 @@ public class PdfDocumentTests
         Assert.NotNull(surface);
     }
 
-    /// <summary>Proves that an out-of-range code (not yet present in the table, and not the very next code) throws <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves that an <c>LZWDecode</c> image with an out-of-range code (not yet present in the table, and not the very next code) is not drawn and is noted as malformed, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Filters_LzwDecode_InvalidCode_ThrowsInvalidDataException()
+    public void PdfDocument_Filters_LzwDecode_InvalidCode_SkipsImageAndNotesMalformedData()
     {
         // Arrange: 9-bit codes [256 (Clear), 300] - 300 is not a valid code before any table
         // entry exists (only 0-257 are), hand-packed MSB-first.
         byte[] data = [0x80, 0x4B, 0x00];
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderGrayscaleImage(1, data, "/Filter /LZWDecode"));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(BuildGrayscaleImagePdf(1, data, "/Filter /LZWDecode"), 1, 1);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
     /// <summary>Proves that an <c>LZWDecode</c> stream whose decoded output would exceed the decoder's output-size cap (a decompression-bomb-style crafted stream: a tiny, highly repetitive, well-compressed input expanding into tens of megabytes) throws <see cref="InvalidDataException"/> instead of exhausting memory.</summary>
@@ -6604,27 +6687,35 @@ public class PdfDocumentTests
         }
     }
 
-    /// <summary>Proves that a <c>z</c> character occurring in the middle of a group throws <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves that an <c>ASCII85Decode</c> image with a <c>z</c> character in the middle of a group is not drawn and is noted as malformed, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Filters_Ascii85Decode_ZInMiddleOfGroup_ThrowsInvalidDataException()
+    public void PdfDocument_Filters_Ascii85Decode_ZInMiddleOfGroup_SkipsImageAndNotesMalformedData()
     {
         // Arrange: 'z' after one already-accumulated group character is invalid.
         var data = "!z~>"u8.ToArray();
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderGrayscaleImage(1, data, "/Filter /ASCII85Decode"));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(BuildGrayscaleImagePdf(1, data, "/Filter /ASCII85Decode"), 1, 1);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
-    /// <summary>Proves that a 5-character group whose base-85 value exceeds <c>2^32 - 1</c> throws <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves that an <c>ASCII85Decode</c> image with a 5-character group whose base-85 value exceeds <c>2^32 - 1</c> is not drawn and is noted as malformed, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Filters_Ascii85Decode_ValueExceedsRange_ThrowsInvalidDataException()
+    public void PdfDocument_Filters_Ascii85Decode_ValueExceedsRange_SkipsImageAndNotesMalformedData()
     {
         // Arrange: five 'u' (84) digits: 84*85^4 + 84*85^3 + 84*85^2 + 84*85 + 84 = 85^5 - 1,
         // which exceeds uint.MaxValue (2^32 - 1 = 4294967295 < 85^5 - 1 = 4437053124).
         var data = "uuuuu~>"u8.ToArray();
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderGrayscaleImage(1, data, "/Filter /ASCII85Decode"));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(BuildGrayscaleImagePdf(1, data, "/Filter /ASCII85Decode"), 1, 1);
+
+        // Assert: malformed data (not a spent limit, though PdfKit words it as a value out of range) is skipped
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
     /// <summary>Proves that a missing <c>~&gt;</c> EOD marker is tolerated (PdfKit's ASCII85 decoder treats the end of the data as the end): the image renders without throwing.</summary>
@@ -6724,15 +6815,19 @@ public class PdfDocumentTests
         Assert.Equal(new Canvas.Rgba32(0x2C, 0x2C, 0x2C, 255), surface[2, 0]);
     }
 
-    /// <summary>Proves that a non-hexadecimal, non-whitespace character throws <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves that an <c>ASCIIHexDecode</c> image with a non-hexadecimal, non-whitespace character is not drawn and is noted as malformed, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Filters_AsciiHexDecode_InvalidCharacter_ThrowsInvalidDataException()
+    public void PdfDocument_Filters_AsciiHexDecode_InvalidCharacter_SkipsImageAndNotesMalformedData()
     {
         // Arrange: 'G' is not a valid hex digit.
         var data = "0AG1>"u8.ToArray();
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderGrayscaleImage(2, data, "/Filter /ASCIIHexDecode"));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(BuildGrayscaleImagePdf(2, data, "/Filter /ASCIIHexDecode"), 2, 1);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
     /// <summary>Proves that a missing <c>&gt;</c> EOD marker is tolerated (PdfKit's ASCIIHex decoder treats the end of the data as the end): the image renders without throwing.</summary>
@@ -7536,9 +7631,9 @@ public class PdfDocumentTests
         Assert.Equal(white, surface[7, 1]);
     }
 
-    /// <summary>Proves that <c>CCITTFaxDecode</c> with a non-negative <c>/K</c> (Group 3) throws <see cref="UnsupportedImageFeatureException"/> with a clear message.</summary>
+    /// <summary>Proves that a <c>CCITTFaxDecode</c> image with a non-negative <c>/K</c> (Group 3) is not drawn and the unsupported feature is noted with a clear message.</summary>
     [Fact]
-    public void PdfDocument_Images_CcittFaxGroup3K_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Images_CcittFaxGroup3K_SkipsImageAndNotesUnsupportedFeature()
     {
         // Arrange
         var imageStream = BuildStreamObjectBody(
@@ -7553,20 +7648,24 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        var exception = Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
-        Assert.Contains("Group 3", exception.Message, StringComparison.Ordinal);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
+        Assert.Contains("Group 3", outcome.Notes[0].Message, StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Proves that <c>CCITTFaxDecode</c> with an oversized <c>/Columns</c>/<c>/Rows</c> is
-    ///     rejected with <see cref="InvalidDataException"/> before <c>DecodeCcittFax</c> ever
+    ///     Proves that a <c>CCITTFaxDecode</c> image with an oversized <c>/Columns</c>/<c>/Rows</c> is
+    ///     not drawn and is noted as malformed before <c>DecodeCcittFax</c> ever
     ///     allocates its internal output buffer sized by those attacker-controlled values - the
     ///     bounds-check must run before the decode call, not merely before the later
-    ///     <c>new Surface(...)</c> call.
+    ///     <c>new Surface(...)</c> call - and the page is still rendered.
     /// </summary>
     [Fact]
-    public void PdfDocument_Images_CcittFaxOversizedDimensions_ThrowsInvalidDataExceptionBeforeDecoding()
+    public void PdfDocument_Images_CcittFaxOversizedDimensions_SkipsImageBeforeDecoding()
     {
         // Arrange: /Columns and /Rows both declare a value far beyond Surface.MaxDimension; the
         // stream bytes themselves can be tiny/garbage since the decoder must never be reached.
@@ -7582,18 +7681,22 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        var exception = Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
-        Assert.Contains("exceed the maximum supported size", exception.Message, StringComparison.Ordinal);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
+        Assert.Contains("exceed the maximum supported size", outcome.Notes[0].Message, StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Proves that <c>CCITTFaxDecode</c> with <c>/Columns 0</c> is rejected with
-    ///     <see cref="InvalidDataException"/> before <c>DecodeCcittFax</c> ever allocates its
+    ///     Proves that a <c>CCITTFaxDecode</c> image with <c>/Columns 0</c> is not drawn and is noted as
+    ///     malformed before <c>DecodeCcittFax</c> ever allocates its
     ///     internal output buffer (sized <c>rowBytes * rows</c>) using that invalid dimension.
     /// </summary>
     [Fact]
-    public void PdfDocument_Images_CcittFaxZeroColumns_ThrowsInvalidDataException()
+    public void PdfDocument_Images_CcittFaxZeroColumns_SkipsImageAndNotesMalformedData()
     {
         // Arrange: /Columns 0 is neither oversized nor negative, but still an invalid dimension
         // that must be rejected before DecodeCcittFax's buffer allocation and row-decoding loop.
@@ -7609,20 +7712,24 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
     /// <summary>
-    ///     Proves that <c>CCITTFaxDecode</c> with a negative <c>/Columns</c> is rejected with
-    ///     <see cref="InvalidDataException"/> before <c>DecodeCcittFax</c> ever allocates its
+    ///     Proves that a <c>CCITTFaxDecode</c> image with a negative <c>/Columns</c> is not drawn and is noted as
+    ///     malformed before <c>DecodeCcittFax</c> ever allocates its
     ///     internal output buffer using that invalid dimension. (A negative <c>/Rows</c> cannot
     ///     reach this check as a negative value: unlike <c>/Columns</c>, an absent-or-non-positive
     ///     <c>/Rows</c> falls back to the already-validated-positive <c>/Height</c> before this
     ///     check runs, so only <c>/Columns</c> can carry a crafted negative value this far.)
     /// </summary>
     [Fact]
-    public void PdfDocument_Images_CcittFaxNegativeColumns_ThrowsInvalidDataException()
+    public void PdfDocument_Images_CcittFaxNegativeColumns_SkipsImageAndNotesMalformedData()
     {
         // Arrange: a negative /Columns value reaches this check unchanged via GetIntEntry.
         var imageStream = BuildStreamObjectBody(
@@ -7637,13 +7744,17 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
-    /// <summary>Proves that <c>CCITTFaxDecode</c> combined with another filter throws <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves that an image XObject with <c>CCITTFaxDecode</c> combined with another filter is not drawn and is noted as malformed, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Images_CcittFaxCombinedWithAnotherFilter_ThrowsInvalidDataException()
+    public void PdfDocument_Images_CcittFaxCombinedWithAnotherFilter_SkipsImageAndNotesMalformedData()
     {
         // Arrange
         var imageStream = BuildStreamObjectBody(
@@ -7658,13 +7769,17 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
-    /// <summary>Proves that <c>CCITTFaxDecode</c> with <c>/EndOfLine true</c> throws <see cref="UnsupportedImageFeatureException"/>.</summary>
+    /// <summary>Proves that a <c>CCITTFaxDecode</c> image with <c>/EndOfLine true</c> is not drawn and the unsupported feature is noted.</summary>
     [Fact]
-    public void PdfDocument_Images_CcittFaxEndOfLineTrue_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Images_CcittFaxEndOfLineTrue_SkipsImageAndNotesUnsupportedFeature()
     {
         // Arrange
         var pixels = new bool[8, 1];
@@ -7675,15 +7790,18 @@ public class PdfDocumentTests
 
         var encoded = EncodeCcittGroup4ForTest(pixels);
 
-        // Act & Assert
-        var exception = Assert.Throws<UnsupportedImageFeatureException>(
-            () => RenderCcittFaxImage(8, 1, encoded, " /EndOfLine true"));
-        Assert.Contains("EndOfLine", exception.Message, StringComparison.Ordinal);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(BuildCcittFaxImagePdf(8, 1, encoded, " /EndOfLine true"), 8, 1);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
+        Assert.Contains("EndOfLine", outcome.Notes[0].Message, StringComparison.Ordinal);
     }
 
-    /// <summary>Proves that an unsupported <c>/BitsPerComponent</c> throws <see cref="UnsupportedImageFeatureException"/>.</summary>
+    /// <summary>Proves that an image XObject with an unsupported <c>/BitsPerComponent</c> is not drawn and the unsupported feature <c>pdf-image-bitdepth-3</c> is noted, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Images_UnsupportedBitsPerComponent_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Images_UnsupportedBitsPerComponent_SkipsImageAndNotesUnsupportedFeature()
     {
         // Arrange
         var imageStream = BuildStreamObjectBody(
@@ -7697,13 +7815,18 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-bitdepth-3", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
-    /// <summary>Proves that an image XObject with an unsupported <c>/ColorSpace</c> throws <see cref="UnsupportedImageFeatureException"/>.</summary>
+    /// <summary>Proves that an image XObject with an unsupported <c>/ColorSpace</c> is not drawn and the unsupported feature is noted, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Images_UnsupportedColorSpace_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Images_UnsupportedColorSpace_SkipsImageAndNotesUnsupportedFeature()
     {
         // Arrange: an unknown color-space family is unsupported (unlike /CalRGB, /CalGray, /Lab,
         // /Separation and /DeviceN - see PdfDocumentColorSpaceTests).
@@ -7718,8 +7841,13 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-colorspace-Bogus", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     /// <summary>Proves that <c>Do</c> with a name not declared in <c>/Resources/XObject</c> is tolerated (PdfKit reports a missing resource): the page renders without throwing.</summary>
@@ -8021,9 +8149,9 @@ public class PdfDocumentTests
         Assert.Contains(document.ContentIssues, issue => issue.Kind == DemaConsulting.PdfKit.PdfContentIssueKind.RecursiveForm);
     }
 
-    /// <summary>Proves that an image XObject declaring <c>/Width</c>/<c>/Height</c> beyond <see cref="Canvas.Surface.MaxDimension"/> throws <see cref="InvalidDataException"/> instead of allocating an unbounded decode buffer.</summary>
+    /// <summary>Proves that an image XObject declaring <c>/Width</c>/<c>/Height</c> beyond <see cref="Canvas.Surface.MaxDimension"/> is not drawn and is noted as malformed, instead of allocating an unbounded decode buffer.</summary>
     [Fact]
-    public void PdfDocument_Images_DoOperator_WidthExceedsMaxDimension_ThrowsInvalidDataException()
+    public void PdfDocument_Images_DoOperator_WidthExceedsMaxDimension_SkipsImageAndNotesMalformedData()
     {
         // Arrange: /Width is declared far beyond Surface.MaxDimension; the stream itself can be
         // empty/tiny, since the dimension guard must fire before any pixel data is read.
@@ -8038,13 +8166,17 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
-    /// <summary>Proves that an image XObject whose decoded sample data is shorter than its declared <c>/Width</c>/<c>/Height</c>/<c>/ColorSpace</c> require (a truncated stream) throws <see cref="InvalidDataException"/> instead of a raw <see cref="IndexOutOfRangeException"/>.</summary>
+    /// <summary>Proves that an image XObject whose decoded sample data is shorter than its declared <c>/Width</c>/<c>/Height</c>/<c>/ColorSpace</c> require (a truncated stream) is not drawn and is noted as malformed, instead of failing the page with a raw <see cref="IndexOutOfRangeException"/>.</summary>
     [Fact]
-    public void PdfDocument_Images_DoOperator_TruncatedSampleData_ThrowsInvalidDataException()
+    public void PdfDocument_Images_DoOperator_TruncatedSampleData_SkipsImageAndNotesMalformedData()
     {
         // Arrange: a 2x2 DeviceRGB image (needs 12 raw bytes) whose uncompressed stream supplies
         // only a single byte.
@@ -8059,8 +8191,12 @@ public class PdfDocumentTests
             "/XObject << /Im0 5 0 R >>",
             [imageStream]);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
     /// <summary>Proves that <c>Do</c> with a malformed (non-1, non-name) operand count/type is tolerated: the page renders without throwing.</summary>
@@ -8698,13 +8834,14 @@ public class PdfDocumentTests
     }
 
     /// <summary>
-    ///     Proves that a non-Standard-14 font whose <c>/FontDescriptor/Flags</c> declares the
+    ///     Proves that text in a non-Standard-14 font whose <c>/FontDescriptor/Flags</c> declares the
     ///     <c>Symbolic</c> bit (bit 3, value 4) without also declaring <c>Nonsymbolic</c> (bit 6,
-    ///     value 32) fails closed exactly like <c>Symbol</c>/<c>ZapfDingbats</c>, even though its
-    ///     <c>/BaseFont</c> name is not one of those two reserved names.
+    ///     value 32) is skipped exactly like text in an unsupported embedded font (an unrelated font is never
+    ///     substituted for it): nothing is painted and the render notes <c>pdf-font-symbolic-not-embedded</c>, even
+    ///     though its <c>/BaseFont</c> name is not one of the reserved <c>Symbol</c>/<c>ZapfDingbats</c> names.
     /// </summary>
     [Fact]
-    public void PdfDocument_BuildResolvedFont_SymbolicFlagWithoutEmbeddedFont_ThrowsSymbolicNotEmbeddedException()
+    public void PdfDocument_BuildResolvedFont_SymbolicFlagWithoutEmbeddedFont_SkipsTextAndNotesIt()
     {
         // Arrange: Flags = 4 (Symbolic bit only, no Nonsymbolic bit)
         var descriptorObj = "<< /Type /FontDescriptor /Flags 4 >>"u8.ToArray();
@@ -8714,9 +8851,13 @@ public class PdfDocumentTests
             100, 100, "BT /F1 20 Tf (A) Tj ET", "/Font << /F1 5 0 R >>",
             [fontDictObj, descriptorObj]);
 
-        // Act & Assert
-        var ex = Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
-        Assert.Equal("pdf-font-symbolic-not-embedded", ex.Feature);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert: the text is not painted, and the unsupported feature is noted
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-font-symbolic-not-embedded", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     /// <summary>Proves that an <c>/Encoding</c> base-encoding name this library had no table for (<c>/PDFDocEncoding</c>) is tolerated (PdfKit resolves the encoding): the page renders without throwing.</summary>
@@ -9511,14 +9652,14 @@ public class PdfDocumentTests
     }
 
     /// <summary>
-    ///     Proves that a <c>CIDFontType0</c> descendant's <c>/FontFile3</c> stream whose decoded
+    ///     Proves that text in a <c>CIDFontType0</c> descendant whose <c>/FontFile3</c> stream's decoded
     ///     bytes match neither a recognized SFNT container nor a structurally plausible bare CFF
-    ///     header still throws <see cref="UnsupportedImageFeatureException"/> - the
+    ///     header is not drawn and the unsupported font program is noted - the
     ///     shape-sniffing dispatch in <c>LoadCidFontType0Font</c> is lenient about the declared
-    ///     <c>/Subtype</c> name, never about the bytes themselves.
+    ///     <c>/Subtype</c> name, never about the bytes themselves - while the rest of the page is still rendered.
     /// </summary>
     [Fact]
-    public void PdfDocument_Fonts_Type0_CidFontType0_UnrecognizedFontFile3Bytes_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Fonts_Type0_CidFontType0_UnrecognizedFontFile3Bytes_SkipsTextAndNotesUnsupportedFont()
     {
         // Arrange: a short, synthetic, non-corpus byte array that is neither a recognized SFNT
         // version/collection tag nor a plausible bare-CFF header (major version byte != 1).
@@ -9528,13 +9669,18 @@ public class PdfDocumentTests
         var bytes = BuildSinglePagePdfWithResources(
             100, 100, $"BT /F1 20 Tf {BuildIdentityHHexString(1)} Tj ET", resourcesBody, extraObjects);
 
-        // Act & Assert
-        Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-font-fontfile3-unrecognized-shape", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
-    /// <summary>Proves that a <c>CIDFontType0</c> descendant's <c>/OpenType</c>-wrapped <c>/FontFile3</c> whose embedded CFF program's Top DICT declares <c>ROS</c> (CID-keyed CFF) throws <see cref="InvalidDataException"/> - <c>Fonts.CffTable.Parse</c>'s existing CID-keyed rejection surfaces uncaught through this new path, with no new translation code.</summary>
+    /// <summary>Proves that text in a <c>CIDFontType0</c> descendant whose <c>/OpenType</c>-wrapped <c>/FontFile3</c> embeds a CFF program whose Top DICT declares <c>ROS</c> (CID-keyed CFF) is not drawn and the font is noted as malformed - <c>Fonts.CffTable.Parse</c>'s existing CID-keyed rejection surfaces through this path, and the page is still rendered.</summary>
     [Fact]
-    public void PdfDocument_Fonts_Type0_CidFontType0_CidKeyedCff_ThrowsInvalidDataException()
+    public void PdfDocument_Fonts_Type0_CidFontType0_CidKeyedCff_SkipsTextAndNotesMalformedFont()
     {
         // Arrange
         var fontBytes = BuildEmbeddedCffFontBytes(glyphCount: 3, includeRos: true);
@@ -9543,8 +9689,12 @@ public class PdfDocumentTests
         var bytes = BuildSinglePagePdfWithResources(
             100, 100, $"BT /F1 20 Tf {BuildIdentityHHexString(1)} Tj ET", resourcesBody, extraObjects);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-font-malformed", outcome.FirstCode);
     }
 
     /// <summary>Proves that a <c>/Type0</c> font dictionary with no <c>/DescendantFonts</c> entry is tolerated (PdfKit reports a font error and the text is not drawn): the page renders without throwing.</summary>
@@ -9932,15 +10082,15 @@ public class PdfDocumentTests
     }
 
     /// <summary>
-    ///     Proves that a <c>/Subtype /Type1</c> descriptor's <c>/FontFile3</c> stream whose
-    ///     decoded bytes match neither a recognized SFNT container nor a structurally plausible
-    ///     bare CFF header still throws <see cref="UnsupportedImageFeatureException"/> - the
+    ///     Proves that text in a <c>/Subtype /Type1</c> font whose descriptor's <c>/FontFile3</c> stream has
+    ///     decoded bytes that match neither a recognized SFNT container nor a structurally plausible
+    ///     bare CFF header is not drawn and the unsupported font program is noted - the
     ///     shape-sniffing dispatch in <c>LoadType1CFont</c> is lenient about the declared
     ///     <c>/Subtype</c> name, never about the bytes themselves - the simple-font counterpart
-    ///     of <see cref="PdfDocument_Fonts_Type0_CidFontType0_UnrecognizedFontFile3Bytes_ThrowsUnsupportedImageFeatureException"/>.
+    ///     of <see cref="PdfDocument_Fonts_Type0_CidFontType0_UnrecognizedFontFile3Bytes_SkipsTextAndNotesUnsupportedFont"/>.
     /// </summary>
     [Fact]
-    public void PdfDocument_Fonts_Type1_UnrecognizedFontFile3Bytes_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Fonts_Type1_UnrecognizedFontFile3Bytes_SkipsTextAndNotesUnsupportedFont()
     {
         // Arrange: a short, synthetic, non-corpus byte array that is neither a recognized SFNT
         // version/collection tag nor a plausible bare-CFF header (major version byte != 1).
@@ -9950,17 +10100,22 @@ public class PdfDocumentTests
         var bytes = BuildSinglePagePdfWithResources(
             100, 100, "BT /F1 20 Tf (A) Tj ET", resourcesBody, extraObjects);
 
-        // Act & Assert
-        Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-font-fontfile3-unrecognized-shape", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     /// <summary>
-    ///     Proves that an embedded <c>/FontFile</c> stream missing its own required <c>/Length1</c>
-    ///     entry throws <see cref="InvalidDataException"/> (read from the stream itself, not the
-    ///     <c>/FontDescriptor</c>).
+    ///     Proves that text in a font whose embedded <c>/FontFile</c> stream is missing its own required
+    ///     <c>/Length1</c> entry (read from the stream itself, not the <c>/FontDescriptor</c>) is not drawn and the
+    ///     font is noted as malformed, rather than failing the page.
     /// </summary>
     [Fact]
-    public void PdfDocument_Fonts_Type1_FontFileMissingLength1_ThrowsInvalidDataException()
+    public void PdfDocument_Fonts_Type1_FontFileMissingLength1_SkipsTextAndNotesMalformedFont()
     {
         // Arrange: a /FontFile stream declaring only /Length2 (no /Length1 at all).
         var (fontFileBytes, _, length2) = SyntheticFontBuilder.Type1(
@@ -9974,17 +10129,21 @@ public class PdfDocumentTests
             100, 100, "BT /F1 20 Tf (A) Tj ET", "/Font << /F1 5 0 R >>",
             [fontDictObj, descriptorObj, fontFileObj]);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-font-malformed", outcome.FirstCode);
     }
 
     /// <summary>
-    ///     Proves that an embedded <c>/FontFile</c> stream missing its own required <c>/Length2</c>
-    ///     entry throws <see cref="InvalidDataException"/> (read from the stream itself, not the
-    ///     <c>/FontDescriptor</c>).
+    ///     Proves that text in a font whose embedded <c>/FontFile</c> stream is missing its own required
+    ///     <c>/Length2</c> entry (read from the stream itself, not the <c>/FontDescriptor</c>) is not drawn and the
+    ///     font is noted as malformed.
     /// </summary>
     [Fact]
-    public void PdfDocument_Fonts_Type1_FontFileMissingLength2_ThrowsInvalidDataException()
+    public void PdfDocument_Fonts_Type1_FontFileMissingLength2_SkipsTextAndNotesMalformedFont()
     {
         // Arrange: BuildEmbeddedType1FontResources(omitLength2: true) declares only /Length1.
         var (resourcesBody, extraObjects) = BuildEmbeddedType1FontResources(omitLength2: true);
@@ -9992,16 +10151,20 @@ public class PdfDocumentTests
         var bytes = BuildSinglePagePdfWithResources(
             100, 100, "BT /F1 20 Tf (A) Tj ET", resourcesBody, extraObjects);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-font-malformed", outcome.FirstCode);
     }
 
     /// <summary>
-    ///     Proves that an embedded <c>/FontFile</c> stream whose <c>/Length2</c> entry is present
-    ///     but not a number throws <see cref="InvalidDataException"/>.
+    ///     Proves that text in a font whose embedded <c>/FontFile</c> stream has a <c>/Length2</c> entry that is
+    ///     present but not a number is not drawn and the font is noted as malformed.
     /// </summary>
     [Fact]
-    public void PdfDocument_Fonts_Type1_FontFileNonNumericLength2_ThrowsInvalidDataException()
+    public void PdfDocument_Fonts_Type1_FontFileNonNumericLength2_SkipsTextAndNotesMalformedFont()
     {
         // Arrange
         var (fontFileBytes, length1, _) = SyntheticFontBuilder.Type1(
@@ -10015,8 +10178,12 @@ public class PdfDocumentTests
             100, 100, "BT /F1 20 Tf (A) Tj ET", "/Font << /F1 5 0 R >>",
             [fontDictObj, descriptorObj, fontFileObj]);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-font-malformed", outcome.FirstCode);
     }
 
     /// <summary>
@@ -11423,12 +11590,12 @@ public class PdfDocumentTests
         Assert.InRange(surface[97, 50].R, 185, 215);
     }
 
-    /// <summary>Proves that an unsupported <c>/ShadingType</c> (<c>0</c>, <c>1</c> or <c>8</c>) throws <see cref="UnsupportedImageFeatureException"/> with feature <c>pdf-shading-type-{n}</c>.</summary>
+    /// <summary>Proves that a shading pattern with an unsupported <c>/ShadingType</c> (<c>0</c>, <c>1</c> or <c>8</c>) paints nothing and notes the unsupported feature <c>pdf-shading-type-{n}</c>, rather than failing the page.</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(8)]
-    public void PdfDocument_Patterns_ShadingPattern_UnsupportedShadingType_ThrowsUnsupportedImageFeatureException(int shadingType)
+    public void PdfDocument_Patterns_ShadingPattern_UnsupportedShadingType_SkipsFillAndNotesUnsupportedFeature(int shadingType)
     {
         // Arrange: 5 = patternDict, 6 = shadingDict.
         var patternDict = "<< /PatternType 2 /Shading 6 0 R >>"u8.ToArray();
@@ -11440,14 +11607,18 @@ public class PdfDocumentTests
             "/Pattern << /P1 5 0 R >>",
             [patternDict, shadingDict]);
 
-        // Act & Assert
-        var exception = Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
-        Assert.Equal($"pdf-shading-type-{shadingType}", exception.Feature);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal($"pdf-shading-type-{shadingType}", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
-    /// <summary>Proves that a shading pattern whose <c>/Function</c> is an unknown <c>/FunctionType</c> (5) throws <see cref="UnsupportedImageFeatureException"/> with feature <c>pdf-functiontype-5</c> (regression guard: still rejected even when reached through a shading pattern).</summary>
+    /// <summary>Proves that a shading pattern whose <c>/Function</c> is an unknown <c>/FunctionType</c> (5) paints nothing and notes the unsupported feature <c>pdf-functiontype-5</c> (regression guard: still reported even when reached through a shading pattern), rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Patterns_ShadingPattern_UnsupportedFunctionType_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Patterns_ShadingPattern_UnsupportedFunctionType_SkipsFillAndNotesUnsupportedFeature()
     {
         // Arrange: 5 = patternDict, 6 = shadingDict, 7 = functionStream.
         var patternDict = "<< /PatternType 2 /Shading 6 0 R >>"u8.ToArray();
@@ -11460,9 +11631,13 @@ public class PdfDocumentTests
             "/Pattern << /P1 5 0 R >>",
             [patternDict, shadingDict, functionStream]);
 
-        // Act & Assert
-        var exception = Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
-        Assert.Equal("pdf-functiontype-5", exception.Feature);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-functiontype-5", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     /// <summary>Proves that a shading pattern's <c>/Function</c> array-of-1-output-functions form (3 separate <c>/FunctionType 2</c> functions, one per RGB component) builds a working gradient.</summary>
@@ -11502,19 +11677,30 @@ public class PdfDocumentTests
         string shadingEntries,
         byte[][] functionObjects,
         int width = 100,
+        int height = 100) =>
+        RenderPdfBytes(BuildShadingPatternFillPdf(shadingEntries, functionObjects, width, height), width, height);
+
+    /// <summary>
+    ///     Builds the PDF <see cref="RenderShadingPatternFill"/> renders (a shading pattern with the given shading
+    ///     dictionary entries filling the whole page), so a test can render it with
+    ///     <see cref="PdfRenderOutcome.Render"/> and see the notes of a pattern that could not be read.
+    /// </summary>
+    private static byte[] BuildShadingPatternFillPdf(
+        string shadingEntries,
+        byte[][] functionObjects,
+        int width = 100,
         int height = 100)
     {
         var patternDict = "<< /PatternType 2 /Shading 6 0 R >>"u8.ToArray();
         var shadingDict = System.Text.Encoding.ASCII.GetBytes($"<< {shadingEntries} >>");
         var objects = new List<byte[]> { patternDict, shadingDict };
         objects.AddRange(functionObjects);
-        var bytes = BuildSinglePagePdfWithResources(
+        return BuildSinglePagePdfWithResources(
             width,
             height,
             $"/Pattern cs /P1 scn 0 0 {width} {height} re f",
             "/Pattern << /P1 5 0 R >>",
             [.. objects]);
-        return RenderPdfBytes(bytes, width, height);
     }
 
     /// <summary>A black (0) to white (1) linear <c>/FunctionType 2</c> function stream object body.</summary>
@@ -11618,17 +11804,19 @@ public class PdfDocumentTests
         Assert.Equal(0, surface[2, 2].A);
     }
 
-    /// <summary>Proves that a malformed <c>/Extend</c> throws <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves that a shading pattern with a malformed <c>/Extend</c> (not two booleans) paints nothing and is noted as a malformed pattern, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Patterns_ShadingPattern_MalformedExtend_ThrowsInvalidDataException()
+    public void PdfDocument_Patterns_ShadingPattern_MalformedExtend_SkipsFillAndNotesMalformedPattern()
     {
         var functions = new[] { BuildBlackToWhiteFunction() };
-        Assert.Throws<InvalidDataException>(() => RenderShadingPatternFill(
-            "/ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] /Extend [true] /Function 7 0 R",
-            functions).Dispose());
-        Assert.Throws<InvalidDataException>(() => RenderShadingPatternFill(
-            "/ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] /Extend [1 0] /Function 7 0 R",
-            functions).Dispose());
+        foreach (var extend in new[] { "[true]", "[1 0]" })
+        {
+            using var outcome = PdfRenderOutcome.Render(BuildShadingPatternFillPdf(
+                $"/ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] /Extend {extend} /Function 7 0 R",
+                functions));
+            Assert.True(outcome.IsBlank);
+            Assert.Equal("pdf-pattern-malformed", outcome.FirstCode);
+        }
     }
 
     /// <summary>
@@ -11757,9 +11945,9 @@ public class PdfDocumentTests
         Assert.Equal(default, surface[1, 99]);
     }
 
-    /// <summary>Proves that a pathological <c>/XStep</c>/<c>/YStep</c> combined with an extreme CTM scale (that would otherwise allocate a tile surface exceeding <c>MaxTileSurfaceDimension</c>) throws <see cref="UnsupportedImageFeatureException"/> with feature <c>pdf-pattern-tile-too-large</c>.</summary>
+    /// <summary>Proves that a pathological <c>/XStep</c>/<c>/YStep</c> combined with an extreme CTM scale (that would otherwise allocate a tile surface exceeding <c>MaxTileSurfaceDimension</c>) paints nothing and notes the unsupported feature <c>pdf-pattern-tile-too-large</c>, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Patterns_TilingPattern_OversizedTileDimensions_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Patterns_TilingPattern_OversizedTileDimensions_SkipsFillAndNotesUnsupportedFeature()
     {
         // Arrange: a tiny 0.01x0.01 pattern-space cell, but the pattern's own /Matrix scales it
         // up 1,000,000x - the resulting tile would need a 10,000x10,000 device-pixel surface,
@@ -11775,9 +11963,13 @@ public class PdfDocumentTests
             "/Pattern << /P1 5 0 R >>",
             [patternStream]);
 
-        // Act & Assert
-        var exception = Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
-        Assert.Equal("pdf-pattern-tile-too-large", exception.Feature);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-pattern-tile-too-large", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     /// <summary>
@@ -11812,9 +12004,9 @@ public class PdfDocumentTests
         return document.Render(0, 100, 100, Transparent);
     }
 
-    /// <summary>Proves that a malformed (zero) <c>/XStep</c> throws <see cref="InvalidDataException"/> rather than being treated merely as unsupported.</summary>
+    /// <summary>Proves that a tiling pattern with a malformed (zero) <c>/XStep</c> paints nothing and is noted as a malformed pattern, rather than being treated merely as unsupported or failing the page.</summary>
     [Fact]
-    public void PdfDocument_Patterns_TilingPattern_ZeroXStep_ThrowsInvalidDataException()
+    public void PdfDocument_Patterns_TilingPattern_ZeroXStep_SkipsFillAndNotesMalformedPattern()
     {
         // Arrange
         var patternStream = BuildStreamObjectBody(
@@ -11827,8 +12019,13 @@ public class PdfDocumentTests
             "/Pattern << /P1 5 0 R >>",
             [patternStream]);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-pattern-malformed", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Warning, outcome.FirstSeverity);
     }
 
     /// <summary>
@@ -12016,17 +12213,15 @@ public class PdfDocumentTests
 
     /// <summary>
     ///     Proves that <c>sh</c> naming a shading dictionary with an unsupported
-    ///     <c>/ShadingType</c> throws <see cref="UnsupportedImageFeatureException"/> with feature
-    ///     <c>pdf-shading-type-{n}</c> - the exact same exception (not a second implementation) the
-    ///     <c>scn</c>/<c>SCN</c> + <c>/Pattern</c> path already throws, directly proving the bug
-    ///     report's "no exception thrown for an unsupported case" complaint is fixed for this
-    ///     category.
+    ///     <c>/ShadingType</c> paints nothing and notes the unsupported feature
+    ///     <c>pdf-shading-type-{n}</c> - the same code the <c>scn</c>/<c>SCN</c> + <c>/Pattern</c> path
+    ///     notes (not a second implementation) - while the page is still rendered.
     /// </summary>
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(8)]
-    public void PdfDocument_ShadingOperator_UnsupportedShadingType_ThrowsUnsupportedImageFeatureException(int shadingType)
+    public void PdfDocument_ShadingOperator_UnsupportedShadingType_SkipsShadingAndNotesUnsupportedFeature(int shadingType)
     {
         // Arrange: 5 = shadingDict.
         var shadingDict = System.Text.Encoding.ASCII.GetBytes($"<< /ShadingType {shadingType} >>");
@@ -12037,9 +12232,13 @@ public class PdfDocumentTests
             "/Shading << /Sh1 5 0 R >>",
             [shadingDict]);
 
-        // Act & Assert
-        var exception = Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
-        Assert.Equal($"pdf-shading-type-{shadingType}", exception.Feature);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal($"pdf-shading-type-{shadingType}", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     /// <summary>

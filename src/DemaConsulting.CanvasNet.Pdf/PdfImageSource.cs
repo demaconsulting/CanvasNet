@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.ImageSources;
 
 namespace DemaConsulting.CanvasNet.Pdf;
@@ -23,9 +24,19 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         at the largest size of its aspect ratio that fits inside the requested box
 ///         (<see cref="ImageSourceRequest.SizeFor(int, int, bool)"/> with <c>fitInside</c>), so it is sharp at the size of
 ///         the placement and never distorted, over a <b>transparent</b> background so the document that embeds it shows
-///         through. A document without pages, a password-protected file and a corrupt file throw the
-///         <see cref="PdfDocument"/> exceptions; the source returns no notes because the PDF library has no diagnostics
-///         channel (<see cref="ImageSourceRequest.ThrowOnUnsupportedFeature"/> has no effect).
+///         through. A document without pages, a password-protected file, a corrupt file and a page whose resource limit
+///         is exhausted throw the <see cref="PdfDocument"/> exceptions.
+///     </para>
+///     <para>
+///         <b>Notes.</b> The page is drawn as well as it can be: an object the PDF library cannot read (an image with an
+///         unsupported filter, an embedded font that cannot be loaded, a shading or pattern it cannot evaluate, a soft
+///         mask) is left out, or a color space replaced, and the rest of the page is still drawn. Each such object is a
+///         note in <see cref="ImageSourceResult.Diagnostics"/> with the 1-based <see cref="ImageSourceDiagnostic.Page"/>:
+///         <see cref="ImageDiagnosticSeverity.Unsupported"/> with the feature code (for example
+///         <c>pdf-image-bitdepth-3</c>) for a feature the readers do not support, and
+///         <see cref="ImageDiagnosticSeverity.Warning"/> with the code <c>pdf-{kind}-malformed</c> for malformed data.
+///         With <see cref="ImageSourceRequest.ThrowOnUnsupportedFeature"/> the source throws, after drawing, at the first
+///         <see cref="ImageDiagnosticSeverity.Unsupported"/> note instead; malformed data is never an error.
 ///     </para>
 ///     <para>
 ///         The source is stateless and thread-safe and claims no URI scheme. The PDF library cannot be canceled while it
@@ -82,7 +93,8 @@ public sealed class PdfImageSource : IImageSource, IFragmentImageSource
     /// <exception cref="ImageSourceBudgetException">Thrown, before drawing, when the surface to allocate does not fit in the pixel budget (see <see cref="ImageSourceRequest"/>).</exception>
     /// <exception cref="ImageSourceRefusedException">Thrown when the page does not exist (<see cref="FolderImageResolver.PageOutOfRangeCode"/>) or the <c>page</c> value is not a whole number of 1 or more (<see cref="FolderImageResolver.FragmentInvalidCode"/>).</exception>
     /// <exception cref="InvalidOperationException">Thrown when the request has no file content (it was handed over by scheme).</exception>
-    /// <exception cref="InvalidDataException">Thrown when the file is not a readable PDF (see <see cref="PdfDocument.Open(Stream, string?)"/>).</exception>
+    /// <exception cref="InvalidDataException">Thrown when the file is not a readable PDF or a resource limit is exhausted while drawing (see <see cref="PdfDocument.Open(Stream, string?)"/>).</exception>
+    /// <exception cref="UnsupportedImageFeatureException">Thrown when the file is encrypted and the password is missing or wrong (see <see cref="PdfDocument.Open(Stream, string?)"/>), or, after drawing, when <see cref="ImageSourceRequest.ThrowOnUnsupportedFeature"/> is set and an object used a feature the PDF library does not support.</exception>
     /// <exception cref="OperationCanceledException">Thrown when the request is canceled.</exception>
     public ImageSourceResult Render(ImageSourceRequest request)
     {
@@ -112,6 +124,18 @@ public sealed class PdfImageSource : IImageSource, IFragmentImageSource
 
         request.CancellationToken.ThrowIfCancellationRequested();
         var surface = document.Render(index, width, height, new PdfRenderOptions { BackgroundColor = new Rgba32(0, 0, 0, 0) });
-        return new ImageSourceResult(surface);
+
+        // The objects the render could not read were skipped; they are reported as notes of the page that was drawn,
+        // or, for a caller that asked to stop at an unsupported feature, they fail the request after drawing
+        var diagnostics = document.RenderNotes
+            .Select(note => new ImageSourceDiagnostic(Name, note.Severity, note.Code, note.Message) { Page = number })
+            .ToList();
+        if (request.ThrowOnUnsupportedFeature && diagnostics.Find(d => d.Severity == ImageDiagnosticSeverity.Unsupported) is { } first)
+        {
+            surface.Dispose();
+            throw new UnsupportedImageFeatureException(first.Code, first.Message);
+        }
+
+        return new ImageSourceResult(surface) { Diagnostics = diagnostics };
     }
 }

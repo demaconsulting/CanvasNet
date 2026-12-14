@@ -145,7 +145,7 @@ public sealed partial class PdfDocument
         {
             return Resolve(value);
         }
-        catch (InvalidDataException)
+        catch (Exception ex) when (IsReaderFailure(ex))
         {
             return null;
         }

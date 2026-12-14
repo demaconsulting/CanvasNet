@@ -12,7 +12,8 @@ public sealed partial class PdfDocument
 
     /// <summary>
     ///     A PdfKit font prepared for outline painting: either the embedded program loaded into the
-    ///     rasterizer's font model, or the substitute fonts of a non-embedded font.
+    ///     rasterizer's font model, or the substitute fonts of a non-embedded font. A font with neither (a Type 3
+    ///     font, or a font that could not be loaded) paints no outlines.
     /// </summary>
     private sealed class KitFont
     {
@@ -35,7 +36,7 @@ public sealed partial class PdfDocument
     ///     PdfKit's glyph id (or name), or a substitute font by the glyph's Unicode value.
     /// </summary>
     /// <param name="glyph">The glyph event.</param>
-    /// <returns>The font (<see langword="null"/> when the glyph has no outline) and the glyph index within it.</returns>
+    /// <returns>The font (<see langword="null"/> when the glyph has no outline or its font cannot be loaded) and the glyph index within it.</returns>
     private (TrueTypeFont? Font, int GlyphIndex) ResolveKitGlyph(in Kit.PdfGlyphEvent glyph)
     {
         if (glyph.Font is null)
@@ -43,9 +44,21 @@ public sealed partial class PdfDocument
             return (null, 0);
         }
 
+        // The font is built once per document font. A font whose program cannot be loaded (malformed, an unsupported
+        // container, or a symbolic font that is not embedded) is remembered as unusable, so its text is left out
+        // without trying again for every glyph, and the page carries on
         if (!_kitFonts.TryGetValue(glyph.Font, out var font))
         {
-            font = BuildKitFont(glyph.Font);
+            try
+            {
+                font = BuildKitFont(glyph.Font);
+            }
+            catch (Exception ex) when (IsReaderFailure(ex))
+            {
+                RecordSkipped("font", $"text in font '{glyph.Font.BaseFontName}' was not drawn", ex);
+                font = new KitFont();
+            }
+
             _kitFonts[glyph.Font] = font;
         }
 
@@ -84,7 +97,7 @@ public sealed partial class PdfDocument
             }
             catch (Kit.PdfException ex)
             {
-                throw MapKitException(ex);
+                throw MapKitRenderException(ex);
             }
 
             return LoadKitProgram(font, program, bytes);

@@ -94,7 +94,7 @@ public sealed partial class PdfDocument
             case Kit.PdfContentIssueKind.RecursionDepthExceeded:
             case Kit.PdfContentIssueKind.UnreadableContent
                 when issue.LimitName is not null || issue.Message.Contains("limit", StringComparison.OrdinalIgnoreCase):
-                throw new InvalidDataException($"[{issue.Kind}] {issue.Message}");
+                throw new PdfRenderLimitException($"[{issue.Kind}] {issue.Message}");
         }
     }
 
@@ -148,10 +148,22 @@ public sealed partial class PdfDocument
 
         _gs.CurrentTransform = ToMatrix(invoking.Transform);
         var form = ToCn(e.Scope.Stream);
-        if (!TryGetGroupRegion(form, out var region))
+
+        // A group whose geometry cannot be read (a malformed /Matrix) is still painted, as plain content without
+        // the isolation, opacity, blend mode and soft mask of a group: the content is what matters
+        LayerRegion region;
+        try
         {
-            run.SkipDepth = 1;
-            frame.StartedSkip = true;
+            if (!TryGetGroupRegion(form, out region))
+            {
+                run.SkipDepth = 1;
+                frame.StartedSkip = true;
+                return;
+            }
+        }
+        catch (Exception ex) when (IsReaderFailure(ex))
+        {
+            RecordSkipped("group", "a transparency group was painted without its group effects", ex);
             return;
         }
 
@@ -294,11 +306,27 @@ public sealed partial class PdfDocument
         }
 
         KitSyncState(e.State);
-        using var image = DecodeImageXObject(ToCn(e.Stream));
-        PaintImageWithState(image);
+
+        // An image that cannot be read is left out and the page carries on; the image owns its pixels while it is
+        // painted, so it is released as soon as it has been drawn
+        Surface image;
+        try
+        {
+            image = DecodeImageXObject(ToCn(e.Stream));
+        }
+        catch (Exception ex) when (IsReaderFailure(ex))
+        {
+            RecordSkipped("image", "an image was not drawn", ex);
+            return;
+        }
+
+        using (image)
+        {
+            PaintImageWithState(image);
+        }
     }
 
-    /// <summary>Paints a shading (<c>sh</c>) within the current clip.</summary>
+    /// <summary>Paints a shading (<c>sh</c>) within the current clip; a shading that cannot be read is left out.</summary>
     private void KitPaintShading(in Kit.PdfShadingEvent e)
     {
         if (_kitRun!.SkipDepth > 0)
@@ -307,11 +335,21 @@ public sealed partial class PdfDocument
         }
 
         KitSyncState(e.State);
-        var shading = ToCn(e.Shading);
-        PaintShadingObject(shading.Kind is PdfKind.Reference ? Resolve(shading) : shading);
+        try
+        {
+            var shading = ToCn(e.Shading);
+            PaintShadingObject(shading.Kind is PdfKind.Reference ? Resolve(shading) : shading);
+        }
+        catch (Exception ex) when (IsReaderFailure(ex))
+        {
+            RecordSkipped("shading", "a shading was not drawn", ex);
+        }
     }
 
-    /// <summary>Paints a glyph's outline; Type 3 glyph procedures arrive as their own content scope.</summary>
+    /// <summary>
+    ///     Paints a glyph's outline; Type 3 glyph procedures arrive as their own content scope. A glyph whose font or
+    ///     outline cannot be read is left out.
+    /// </summary>
     private void KitShowGlyph(in Kit.PdfGlyphEvent e)
     {
         if (_kitRun!.SkipDepth > 0 || e.IsType3 || e.RenderingMode == Kit.PdfTextRenderingMode.Invisible)
@@ -320,16 +358,23 @@ public sealed partial class PdfDocument
         }
 
         KitSyncState(e.State);
-        var (font, glyphIndex) = ResolveKitGlyph(e);
-        if (font is null)
+        try
         {
-            return;
-        }
+            var (font, glyphIndex) = ResolveKitGlyph(e);
+            if (font is null)
+            {
+                return;
+            }
 
-        PaintOutlineGlyph(font, glyphIndex, ToMatrix(e.TextRenderingMatrix));
+            PaintOutlineGlyph(font, glyphIndex, ToMatrix(e.TextRenderingMatrix));
+        }
+        catch (Exception ex) when (IsReaderFailure(ex))
+        {
+            RecordSkipped("font", $"a glyph of font '{e.Font?.BaseFontName}' was not drawn", ex);
+        }
     }
 
-    /// <summary>Appends a glyph's device-space outline to <paramref name="builder"/> (for a text clip).</summary>
+    /// <summary>Appends a glyph's device-space outline to <paramref name="builder"/> (for a text clip); a glyph that cannot be read adds nothing.</summary>
     private void AppendKitGlyphOutline(PathBuilder builder, in Kit.PdfGlyphEvent glyph)
     {
         if (glyph.IsType3)
@@ -337,16 +382,23 @@ public sealed partial class PdfDocument
             return;
         }
 
-        var (font, glyphIndex) = ResolveKitGlyph(glyph);
-        if (font is null)
+        try
         {
-            return;
-        }
+            var (font, glyphIndex) = ResolveKitGlyph(glyph);
+            if (font is null)
+            {
+                return;
+            }
 
-        var outline = font.GetGlyphOutline(glyphIndex);
-        if (outline.Subpaths.Count > 0)
+            var outline = font.GetGlyphOutline(glyphIndex);
+            if (outline.Subpaths.Count > 0)
+            {
+                builder.AppendPath(outline, Matrix3x2.CreateScale(1f / font.UnitsPerEm) * ToMatrix(glyph.TextRenderingMatrix));
+            }
+        }
+        catch (Exception ex) when (IsReaderFailure(ex))
         {
-            builder.AppendPath(outline, Matrix3x2.CreateScale(1f / font.UnitsPerEm) * ToMatrix(glyph.TextRenderingMatrix));
+            RecordSkipped("font", $"a glyph of font '{glyph.Font?.BaseFontName}' was left out of a text clip", ex);
         }
     }
 
@@ -486,10 +538,12 @@ public sealed partial class PdfDocument
         gs.FillColorSpace = fill.Space;
         gs.FillColor = fill.Color;
         gs.FillPattern = fill.Pattern;
+        gs.FillPaintable = fill.Paintable;
         var stroke = ResolveKitColor(state.StrokeColor);
         gs.StrokeColorSpace = stroke.Space;
         gs.StrokeColor = stroke.Color;
         gs.StrokePattern = stroke.Pattern;
+        gs.StrokePaintable = stroke.Paintable;
     }
 
     /// <summary>Maps the <c>/BM</c> entry (a name, or an array of names of which the first recognized one applies).</summary>
@@ -524,11 +578,23 @@ public sealed partial class PdfDocument
 
         if (!_kitSoftMasks.TryGetValue(softMask, out var box))
         {
-            var dictionary = ToCn(softMask.Dictionary);
-            box = new KitSoftMaskBox(
-                dictionary.Kind == PdfKind.Dictionary
-                    ? TryCreateSoftMask(dictionary, ToMatrix(softMask.Transform), _resources)
-                    : null);
+            // A soft mask whose dictionary cannot be read is ignored: the content it would have limited is painted
+            // as if no mask were set (a soft mask has no other fallback; the specification gives none)
+            SoftMask? created = null;
+            try
+            {
+                var dictionary = ToCn(softMask.Dictionary);
+                if (dictionary.Kind == PdfKind.Dictionary)
+                {
+                    created = TryCreateSoftMask(dictionary, ToMatrix(softMask.Transform), _resources);
+                }
+            }
+            catch (Exception ex) when (IsReaderFailure(ex))
+            {
+                RecordSkipped("soft-mask", "a soft mask was ignored and the content was painted as if no mask were set", ex);
+            }
+
+            box = new KitSoftMaskBox(created);
             _kitSoftMasks.Add(softMask, box);
         }
 
@@ -537,7 +603,10 @@ public sealed partial class PdfDocument
 
     /// <summary>
     ///     Resolves a PdfKit color state into the rasterizer's color space, color and pattern (cached per state:
-    ///     PdfKit color states are immutable and shared).
+    ///     PdfKit color states are immutable and shared). Whatever cannot be read degrades instead of failing:
+    ///     a color space that cannot be read is replaced by the device space with the same number of components
+    ///     (<see cref="FallbackKitColor"/>); a pattern that cannot be read is dropped, so painting with it paints
+    ///     nothing; a color a tint transform cannot convert paints nothing.
     /// </summary>
     private KitColor ResolveKitColor(Kit.PdfColorState state)
     {
@@ -546,25 +615,48 @@ public sealed partial class PdfDocument
             return cached;
         }
 
-        var space = state.ColorSpace switch
+        // The color space first: when it cannot be read, a device space of the same component count stands in
+        PdfColorSpace space;
+        try
         {
-            null => PdfColorSpace.DeviceGray,
-            KitObjects.PdfName name => ResolveColorSpaceByName(name.Value),
-            var other => ResolveColorSpaceValue(ToCn(other)),
-        };
+            space = state.ColorSpace switch
+            {
+                null => PdfColorSpace.DeviceGray,
+                KitObjects.PdfName name => ResolveColorSpaceByName(name.Value),
+                var other => ResolveColorSpaceValue(ToCn(other)),
+            };
+        }
+        catch (Exception ex) when (IsReaderFailure(ex))
+        {
+            var fallback = FallbackKitColor(state, ex);
+            _kitColors.Add(state, fallback);
+            return fallback;
+        }
 
         KitColor color;
         if (space.Kind == PdfColorSpace.Family.Pattern)
         {
-            var pattern = state.Pattern is null ? null : ResolvePatternObject(ToCn(state.Pattern));
+            // A pattern that cannot be read is dropped (the space stays a pattern space, so nothing is painted
+            // with it, as for a pattern that was never selected)
+            ResolvedPattern? pattern = null;
             Rgba32? tint = null;
-            if (pattern is { Kind: ResolvedPattern.PatternKind.Tiling, PaintType: 2 } && space.PatternBase is { } baseSpace)
+            try
             {
-                var components = KitComponents(state);
-                if (components.Length == ComponentCount(baseSpace))
+                pattern = state.Pattern is null ? null : ResolvePatternObject(ToCn(state.Pattern));
+                if (pattern is { Kind: ResolvedPattern.PatternKind.Tiling, PaintType: 2 } && space.PatternBase is { } baseSpace)
                 {
-                    tint = ColorFromComponents(baseSpace, components);
+                    var components = KitComponents(state);
+                    if (components.Length == ComponentCount(baseSpace))
+                    {
+                        tint = ColorFromComponents(baseSpace, components);
+                    }
                 }
+            }
+            catch (Exception ex) when (IsReaderFailure(ex))
+            {
+                RecordSkipped("pattern", "a pattern was not painted", ex);
+                pattern = null;
+                tint = null;
             }
 
             color = new KitColor { Space = space, Color = tint ?? new Rgba32(0, 0, 0, 255), Pattern = pattern };
@@ -574,15 +666,80 @@ public sealed partial class PdfDocument
             var components = KitComponents(state);
 
             // A component count that does not match the color space is a malformed operand list that PdfKit
-            // tolerates: the color space's initial color applies instead.
-            var value = components.Length == 0 || components.Length != ComponentCount(space)
-                ? InitialColor(space)
-                : ColorFromComponents(space, components);
-            color = new KitColor { Space = space, Color = value };
+            // tolerates: the color space's initial color applies instead. A color the space cannot convert (a
+            // tint transform that fails when evaluated) leaves nothing to paint with, so painting is skipped.
+            try
+            {
+                var value = components.Length == 0 || components.Length != ComponentCount(space)
+                    ? InitialColor(space)
+                    : ColorFromComponents(space, components);
+                color = new KitColor { Space = space, Color = value };
+            }
+            catch (Exception ex) when (IsReaderFailure(ex))
+            {
+                RecordSkipped("color-space", "painting with a color a color space could not convert was skipped", ex);
+                color = new KitColor { Space = space, Color = new Rgba32(0, 0, 0, 255), Paintable = false };
+            }
         }
 
         _kitColors.Add(state, color);
         return color;
+    }
+
+    /// <summary>
+    ///     Builds the color that stands in for a color space that could not be read: the device space with the same
+    ///     number of components as the color has (1 gray, 3 RGB, 4 CMYK) when the unreadable space is one whose
+    ///     components are device-like (an <c>ICCBased</c> or <c>CalGray</c>/<c>CalRGB</c> space, or one that is
+    ///     not known at all), or, when there is no such space (no components, or another count) or the components are not
+    ///     colors (a palette index of <c>Indexed</c>, the tints of <c>Separation</c>/<c>DeviceN</c>, the <c>Lab</c>
+    ///     axes), a color that paints nothing, because there is no honest default to paint with: a tint of 1 read as
+    ///     gray would be white instead of full ink.
+    /// </summary>
+    /// <param name="state">The PdfKit color state whose color space failed.</param>
+    /// <param name="exception">The reader failure, for the note.</param>
+    private KitColor FallbackKitColor(Kit.PdfColorState state, Exception exception)
+    {
+        var components = KitComponents(state);
+        PdfColorSpace? device = components.Length switch
+        {
+            1 => PdfColorSpace.DeviceGray,
+            3 => PdfColorSpace.DeviceRGB,
+            4 => PdfColorSpace.DeviceCMYK,
+            _ => null,
+        };
+
+        if (device is null || ColorSpaceFamilyOf(state.ColorSpace) is "Indexed" or "Separation" or "DeviceN" or "Lab" or "Pattern")
+        {
+            RecordSkipped("color-space", "painting with a color in a color space that could not be read was skipped", exception);
+            return new KitColor { Space = PdfColorSpace.DeviceGray, Color = new Rgba32(0, 0, 0, 255), Paintable = false };
+        }
+
+        RecordSkipped("color-space", $"a color space that could not be read was replaced by {device.Kind}", exception);
+        return new KitColor { Space = device, Color = ColorFromComponents(device, components) };
+    }
+
+    /// <summary>
+    ///     Gets the family name (<c>Indexed</c>, <c>ICCBased</c>, ...) of a color space as the content stream selected
+    ///     it: the first element of an array, or, for a name that is not a device space, the first element of the
+    ///     array the current resources declare under that name.
+    /// </summary>
+    /// <param name="colorSpace">The PdfKit color space value of the color state.</param>
+    /// <returns>The family name, or <see langword="null"/> when it cannot be told (a device name, an undeclared name).</returns>
+    private string? ColorSpaceFamilyOf(KitObjects.PdfObject? colorSpace)
+    {
+        try
+        {
+            var value = colorSpace is KitObjects.PdfName name && name.Value is not ("DeviceGray" or "DeviceRGB" or "DeviceCMYK")
+                ? TryResolve(TryResolve(_resources?.Get("ColorSpace"))?.Get(name.Value))
+                : ToCn(colorSpace);
+            return value is { Kind: PdfKind.Array, Items.Count: > 0 } && TryResolve(value.Items[0]) is { Kind: PdfKind.Name } first
+                ? first.Text
+                : null;
+        }
+        catch (Exception ex) when (IsReaderFailure(ex))
+        {
+            return null;
+        }
     }
 
     /// <summary>Reads the numeric components of a PdfKit color state.</summary>

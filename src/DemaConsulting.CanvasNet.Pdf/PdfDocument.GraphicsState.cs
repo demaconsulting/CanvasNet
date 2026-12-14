@@ -76,6 +76,15 @@ public sealed partial class PdfDocument
         /// <summary>Gets or sets the selected stroke pattern, or <see langword="null"/> when the stroke color space is not a pattern space.</summary>
         internal ResolvedPattern? StrokePattern { get; set; }
 
+        /// <summary>
+        ///     Gets or sets a value indicating whether the fill color could be resolved. <see langword="false"/> when its
+        ///     color space could not be read and has no device space to stand in for it: filling then paints nothing.
+        /// </summary>
+        internal bool FillPaintable { get; set; } = true;
+
+        /// <summary>Gets or sets a value indicating whether the stroke color could be resolved; see <see cref="FillPaintable"/>.</summary>
+        internal bool StrokePaintable { get; set; } = true;
+
         /// <summary>Gets or sets the text-rendering mode (<c>0</c> fill, <c>1</c> stroke, <c>2</c> both, <c>3</c> invisible, <c>4</c>-<c>7</c> with clip).</summary>
         internal int RenderMode { get; set; }
 

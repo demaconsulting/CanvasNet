@@ -85,6 +85,43 @@ public sealed partial class PdfDocument
     };
 
     /// <summary>
+    ///     Maps a PdfKit exception raised <em>while rendering</em> (reading an object, decoding a stream, running
+    ///     content) like <see cref="MapKitException"/>, except that a spent resource limit - PdfKit reports it as an
+    ///     ordinary <see cref="Kit.PdfFormatException"/> whose message names the limit, for example a stream that
+    ///     decodes beyond the decoded-size bound - becomes a <see cref="PdfRenderLimitException"/>, which no skip
+    ///     site swallows (see <see cref="IsReaderFailure"/>). Any other PdfKit failure maps as usual and is data the
+    ///     skip site may leave out.
+    /// </summary>
+    /// <param name="exception">The PdfKit exception.</param>
+    private static Exception MapKitRenderException(Kit.PdfException exception) =>
+        exception is not Kit.PdfUnsupportedFeatureException && IsLimitMessage(exception.Message)
+            ? new PdfRenderLimitException(exception.Message, exception)
+            : MapKitException(exception);
+
+    /// <summary>
+    ///     Determines whether a PdfKit message reports a spent resource limit. PdfKit has no typed reason for the
+    ///     object-model and decoded-size limits, only a message that says so (its filters report a stream that decodes
+    ///     to more than the decoded-size bound as "decodes to more than"/"cannot be decoded within", the object model
+    ///     as "resource limit"). The phrases are specific on purpose: a malformed stream also reports a "range" or "exceeds" in its own words
+    ///     (an ASCII85 group value out of range, for example), and that is data to skip, not a limit.
+    /// </summary>
+    /// <param name="message">The exception or issue message.</param>
+    private static bool IsLimitMessage(string message) =>
+        LimitPhrases.Any(phrase => message.Contains(phrase, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The phrases with which PdfKit reports a spent resource limit (see <see cref="IsLimitMessage"/>).</summary>
+    private static readonly string[] LimitPhrases =
+    [
+        "resource limit",
+        "decodes to more than",
+        "cannot be decoded within",
+        "limit of",
+        "nested too deeply",
+        "nested more than",
+        "is spent",
+    ];
+
+    /// <summary>
     ///     Builds the page list of a PdfKit document: the displayed size is that of the page's crop box
     ///     (clipped to its media box), as viewers show it, swapped for a rotation of 90 or 270 degrees.
     /// </summary>
@@ -249,7 +286,7 @@ public sealed partial class PdfDocument
             }
             catch (Kit.PdfException ex)
             {
-                throw MapKitException(ex);
+                throw MapKitRenderException(ex);
             }
 
             bridged.KitData = decoded.Data.ToArray();
@@ -282,7 +319,7 @@ public sealed partial class PdfDocument
         }
         catch (Kit.PdfException ex)
         {
-            throw MapKitException(ex);
+            throw MapKitRenderException(ex);
         }
 
         var bridged = ToCn(resolved);
@@ -300,7 +337,7 @@ public sealed partial class PdfDocument
         }
         catch (Kit.PdfException ex)
         {
-            throw MapKitException(ex);
+            throw MapKitRenderException(ex);
         }
     }
 
@@ -390,7 +427,7 @@ public sealed partial class PdfDocument
             used += amount;
             if (used > limit)
             {
-                throw new InvalidDataException(
+                throw new PdfRenderLimitException(
                     $"[{Kit.PdfContentIssueKind.OperationLimitReached}] The render exceeded the limit of {limit} {what} across the page and its nested content.");
             }
         }
@@ -422,6 +459,7 @@ public sealed partial class PdfDocument
     private void ExecutePage(int pageIndex, Surface surface, Matrix3x2 baseCtm)
     {
         ContentIssues.Clear();
+        _renderNotes.Clear();
         ResetRenderState(surface, baseCtm);
         var page = _kit.Pages[pageIndex];
         _resources = ToCn(page.Resources);
@@ -435,7 +473,7 @@ public sealed partial class PdfDocument
         }
         catch (Kit.PdfException ex)
         {
-            throw MapKitException(ex);
+            throw MapKitRenderException(ex);
         }
         finally
         {
@@ -463,7 +501,7 @@ public sealed partial class PdfDocument
         }
         catch (Kit.PdfException ex)
         {
-            throw MapKitException(ex);
+            throw MapKitRenderException(ex);
         }
         finally
         {
@@ -478,12 +516,13 @@ public sealed partial class PdfDocument
     ///     form <c>/Matrix</c>, clips to the <c>/BBox</c> and resets the transparency parameters).
     /// </summary>
     /// <param name="formStream">The bridged Form XObject.</param>
-    /// <exception cref="InvalidDataException">The nesting depth is exceeded, or PdfKit cannot read the Form.</exception>
+    /// <exception cref="PdfRenderLimitException">The nesting depth is exceeded (a resource limit, so it is never skipped).</exception>
+    /// <exception cref="InvalidDataException">PdfKit cannot read the Form, or the value is not a stream.</exception>
     private void ExecuteFormContent(PdfObject formStream)
     {
         if (_formNestingDepth >= MaxFormNestingDepth)
         {
-            throw new InvalidDataException(
+            throw new PdfRenderLimitException(
                 $"Form XObject nesting exceeds the maximum supported depth of {MaxFormNestingDepth}.");
         }
 
@@ -536,7 +575,16 @@ public sealed partial class PdfDocument
     /// <param name="contentBytes">The decoded cell content.</param>
     private void ExecuteOperators(byte[] contentBytes)
     {
-        var operations = Kit.PdfContentParser.Parse(contentBytes);
+        List<Kit.PdfContentOperation> operations;
+        try
+        {
+            operations = Kit.PdfContentParser.Parse(contentBytes);
+        }
+        catch (Kit.PdfException ex)
+        {
+            throw MapKitRenderException(ex);
+        }
+
         var resources = ToKitDictionary(_resources);
         var matrix = ToKitMatrix(_gs.CurrentTransform);
         RunKitNested(interpreter => interpreter.Run(operations, resources, _kit, matrix));
@@ -633,6 +681,9 @@ public sealed partial class PdfDocument
 
         /// <summary>Gets the resolved pattern, for a pattern space.</summary>
         internal ResolvedPattern? Pattern { get; init; }
+
+        /// <summary>Gets a value indicating whether the color can be painted with; <see langword="false"/> when it could not be resolved and nothing stands in for it.</summary>
+        internal bool Paintable { get; init; } = true;
     }
 
     /// <summary>Holds a possibly-null soft mask in a <see cref="ConditionalWeakTable{TKey, TValue}"/>.</summary>

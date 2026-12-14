@@ -35,13 +35,20 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         PdfKit repairs a damaged cross-reference table or page tree, decodes damaged filter data as far as
 ///         it goes, and tolerates malformed content (a bad operand, an unknown operator, a missing resource,
 ///         an unbalanced <c>Q</c>), a malformed or unsupported font (a substitute font is used), and a
-///         self-referencing form (skipped); none of these throws. The documented fail-closed cases are: a
-///         wrong or missing password; an exhausted resource limit or budget (the document object model, a
-///         content stream's operation, nesting or decoded-size limits, a decompression bound);
-///         a file PdfKit cannot open at all (no <c>%PDF-</c> header, or no catalog even after repair); a
-///         document with no usable pages; a page index that does not exist; and data this class's own
-///         readers reject (a malformed or unsupported image, color space, function, shading, pattern, or embedded
-///         font program).
+///         self-referencing form (skipped); none of these throws. This class is just as lenient about data its
+///         own readers cannot handle: the single object concerned is left out and the rest of the page is still
+///         painted. An image, shading or pattern fill that cannot be read is not drawn; text in an embedded
+///         font program that cannot be loaded (or a symbolic font that is not embedded) is not drawn; a color space that
+///         cannot be read is replaced by the device space with the same number of components (gray, RGB or CMYK) or,
+///         when there is none, paints nothing; and a soft mask that cannot be read (an image's <c>/SMask</c>, or an
+///         <c>ExtGState</c> soft mask) is ignored, so the content is painted as if no mask were set. Each such object
+///         is noted internally (<c>RenderNotes</c>; <see cref="PdfImageSource"/> reports the notes as diagnostics),
+///         because the public <c>Render</c> methods have no diagnostics channel. Exactly five cases fail closed
+///         instead: a wrong or missing password; an exhausted resource limit or budget (the document object model, a
+///         content stream's operation, glyph, image, shading or path-segment counts, nesting or decoded-size limits, a
+///         decompression bound), which bounds the whole render and is never skipped object by object; a file PdfKit
+///         cannot open at all (no <c>%PDF-</c> header, or no catalog even after repair); a document with no usable
+///         pages; and a page index that does not exist.
 ///     </para>
 ///     <para>
 ///         <strong>Page size.</strong> A page is displayed the way viewers show it: its size is that of its
@@ -270,16 +277,12 @@ public sealed partial class PdfDocument : IDisposable
     ///     the <see cref="Surface(int, int)"/> constructor).
     /// </exception>
     /// <exception cref="System.IO.InvalidDataException">
-    ///     Thrown when a content resource limit is exhausted (more operations, glyphs, images or path segments
-    ///     than the interpreter allows, or graphics states, forms or soft masks nested too deeply), when
-    ///     PdfKit cannot read an object the page needs, or when one of this class's own readers rejects
-    ///     malformed data (an image, color space, function, shading, pattern or embedded font program).
-    ///     Malformed content that PdfKit tolerates does not throw.
-    /// </exception>
-    /// <exception cref="UnsupportedImageFeatureException">
-    ///     Thrown when the page uses a feature this class's own readers do not support (an unsupported color
-    ///     space, image encoding or bit depth, shading, or embedded font container), or a stream filter PdfKit
-    ///     does not support.
+    ///     Thrown when a content resource limit is exhausted (more operations, glyphs, images, shadings or path
+    ///     segments than the interpreter allows across the page and its nested content, graphics states, forms or
+    ///     soft masks nested too deeply, or a stream that decodes beyond the decoded-size bound), or when PdfKit
+    ///     cannot interpret the page at all. Malformed content that PdfKit tolerates, and an object this class's
+    ///     own readers cannot read (an image, font, color space, function, shading, pattern or soft mask), do not
+    ///     throw: that object is skipped and the rest of the page is painted (see the class remarks).
     /// </exception>
     /// <exception cref="ObjectDisposedException">Thrown when this document has been disposed.</exception>
     public Surface Render(int pageIndex, int width, int height, PdfRenderOptions? options = null)
@@ -291,8 +294,8 @@ public sealed partial class PdfDocument : IDisposable
         }
 
         // The surface is owned by this method until it is returned; content execution can throw
-        // (a limit, or a malformed image), so a failure after allocation must release the surface
-        // before the original exception propagates unchanged
+        // (an exhausted resource limit), so a failure after allocation must release the surface
+        // before the exception propagates
         var surface = new Surface(width, height);
         try
         {
@@ -301,6 +304,13 @@ public sealed partial class PdfDocument : IDisposable
             var baseCtm = BuildBaseCtm(x0, y0, boxWidth, boxHeight, _pages[pageIndex].Rotation, width, height);
             ExecutePage(pageIndex, surface, baseCtm);
             return surface;
+        }
+        catch (PdfRenderLimitException ex)
+        {
+            // The marker type only tells the skip sites that this failure is a spent limit; the caller gets the
+            // plain, documented InvalidDataException
+            surface.Dispose();
+            throw new InvalidDataException(ex.Message, ex);
         }
         catch
         {
@@ -355,9 +365,6 @@ public sealed partial class PdfDocument : IDisposable
     /// <exception cref="System.IO.InvalidDataException">
     ///     See <see cref="Render(int, int, int, PdfRenderOptions?)"/>.
     /// </exception>
-    /// <exception cref="UnsupportedImageFeatureException">
-    ///     See <see cref="Render(int, int, int, PdfRenderOptions?)"/>.
-    /// </exception>
     /// <exception cref="ObjectDisposedException">Thrown when this document has been disposed.</exception>
     public Surface Render(int pageIndex, float dpi, PdfRenderOptions? options = null)
     {
@@ -403,6 +410,7 @@ public sealed partial class PdfDocument : IDisposable
             _pageBoxes.Clear();
             _pages.Clear();
             ContentIssues.Clear();
+            _renderNotes.Clear();
             _resources = null;
             _gs = null!;
             _surface = null!;

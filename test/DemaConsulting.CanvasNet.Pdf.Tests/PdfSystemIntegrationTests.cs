@@ -379,6 +379,71 @@ public class PdfSystemIntegrationTests
         Assert.Equal("pdf-encrypted-incorrect-password", wrong.Feature);
     }
 
+    /// <summary>
+    ///     Proves a PDF page with objects the library cannot read (an image with an unsupported bit depth and a shading of
+    ///     an unsupported type) still renders through the public API: the unreadable objects are left out and every other
+    ///     object of the page is drawn, instead of the page failing.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_UnreadableObjects_AreSkippedAndTheRestOfThePageIsDrawn()
+    {
+        // Arrange: a red square, an unreadable image, a blue square, an unreadable shading and a green square; object
+        // 5 is an image with a 3-bit component (unsupported) and object 6 a shading of type 8 (unsupported)
+        var image = "<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 3 /Length 4 >>\nstream\nabcd\nendstream"u8.ToArray();
+        var shading = "<< /ShadingType 8 >>"u8.ToArray();
+        var bytes = BuildSyntheticPatternPdf(
+            "1 0 0 rg 0 0 20 20 re f q 20 0 0 20 30 0 cm /Im0 Do Q 0 0 1 rg 60 0 20 20 re f /Sh1 sh 0 1 0 rg 0 70 20 20 re f",
+            "/XObject << /Im0 5 0 R >> /Shading << /Sh1 6 0 R >>",
+            [image, shading]);
+
+        // Act
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+        using var surface = document.Render(0, 100, 100, new PdfRenderOptions { BackgroundColor = new Canvas.Rgba32(0, 0, 0, 0) });
+
+        // Assert: the three squares are painted (pixel y = 100 - point y); the image's area and the rest of the page,
+        // where the shading would have painted, are untouched
+        Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[10, 90]);
+        Assert.Equal(new Canvas.Rgba32(0, 0, 255, 255), surface[70, 90]);
+        Assert.Equal(new Canvas.Rgba32(0, 255, 0, 255), surface[10, 20]);
+        Assert.Equal(default, surface[40, 90]);
+        Assert.Equal(default, surface[50, 50]);
+    }
+
+    /// <summary>
+    ///     Proves the PDF image source reports each object the PDF library could not read as a note of the page it
+    ///     drew, with the feature code for an unsupported feature, and still returns the drawn page.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfImageSource_Render_UnreadableObject_ReportsANoteAndDrawsThePage()
+    {
+        // Arrange: a one-page document whose bottom-right quarter is an image with an unsupported bit depth
+        var image = "<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 3 /Length 4 >>\nstream\nabcd\nendstream"u8.ToArray();
+        var bytes = BuildSyntheticPatternPdf(
+            "1 0 0 rg 0 50 50 50 re f q 50 0 0 50 50 0 cm /Im0 Do Q",
+            "/XObject << /Im0 5 0 R >>",
+            [image]);
+        var request = new ImageSourceRequest
+        {
+            Href = "page.pdf",
+            FileName = "page.pdf",
+            Content = bytes,
+            Budget = new ImageBudget(long.MaxValue),
+        };
+
+        // Act
+        var result = new PdfImageSource().Render(request);
+        using var surface = result.Surface;
+
+        // Assert: 100 points are 133 pixels at 96 dpi; the red quarter is drawn, the unreadable image's quarter is not
+        Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[30, 30]);
+        Assert.Equal(0, surface[100, 100].A);
+        var note = Assert.Single(result.Diagnostics);
+        Assert.Equal(ImageDiagnosticSeverity.Unsupported, note.Severity);
+        Assert.Equal("pdf-image-bitdepth-3", note.Code);
+        Assert.Equal(1, note.Page);
+    }
+
     /// <summary>Proves the PDF image source draws a page fitted inside the size its placement asks for.</summary>
     [Fact]
     public void CanvasNetPdf_SystemIntegration_PdfImageSource_Render_FitsPageInsideTheRequestedBox()
@@ -1254,28 +1319,32 @@ public class PdfSystemIntegrationTests
     }
 
     /// <summary>
-    ///     Regression guard: proves <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/> still fails closed end to
-    ///     end (Phase 6) for a non-Symbol/ZapfDingbats font whose <c>/FontDescriptor/Flags</c>
+    ///     Proves <see cref="PdfDocument.Render(int, int, int, PdfRenderOptions?)"/> skips (rather than fails closed on) a
+    ///     non-Symbol/ZapfDingbats font whose <c>/FontDescriptor/Flags</c>
     ///     declares the <c>Symbolic</c> bit without also declaring <c>Nonsymbolic</c>, and has no
-    ///     embedded <c>/FontFile2</c> - proving the new Symbol/ZapfDingbats Noto-substitution
-    ///     path introduced by this feature did not loosen the fail-closed policy for any other
-    ///     symbolic font.
+    ///     embedded <c>/FontFile2</c> end to end: its text is not drawn and the rest of the page still is, so the
+    ///     Symbol/ZapfDingbats Noto-substitution path does not loosen what is drawn for any other symbolic font (an
+    ///     unrelated font is never substituted for it).
     /// </summary>
     [Fact]
-    public void CanvasNetPdf_SystemIntegration_RenderOtherSymbolicFontWithoutEmbeddedFont_ThrowsUnsupportedImageFeatureException()
+    public void CanvasNetPdf_SystemIntegration_RenderOtherSymbolicFontWithoutEmbeddedFont_SkipsTheTextAndDrawsTheRest()
     {
         // Arrange: a synthetic single-page PDF with a non-Symbol/ZapfDingbats symbolic font
-        // resource (Flags = 4, Symbolic bit only) and no /FontFile2
+        // resource (Flags = 4, Symbolic bit only) and no /FontFile2, then a filled square after the text
         var bytes = BuildSyntheticFontFallbackPdf(
             "/Type /FontDescriptor /Flags 4",
             "/Type /Font /Subtype /TrueType /BaseFont /SomeCustomSymbolFont",
-            "BT /F1 20 Tf (A) Tj ET");
+            "BT /F1 20 Tf (A) Tj ET 0 0 1 rg 60 60 30 30 re f");
 
-        // Act & Assert
+        // Act
         using var stream = new MemoryStream(bytes);
         using var document = PdfDocument.Open(stream);
-        var exception = Assert.Throws<UnsupportedImageFeatureException>(() => document.Render(0, 100, 100));
-        Assert.Equal("pdf-font-symbolic-not-embedded", exception.Feature);
+        using var surface = document.Render(0, 100, 100, new PdfRenderOptions { BackgroundColor = new Canvas.Rgba32(0, 0, 0, 0) });
+
+        // Assert: the text left no ink (the lower-left of the page, where it would be, is untouched) and the
+        // blue square after it was still painted
+        Assert.Equal(default, surface[10, 85]);
+        Assert.Equal(new Canvas.Rgba32(0, 0, 255, 255), surface[75, 25]);
     }
 
     /// <summary>

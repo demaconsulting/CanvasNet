@@ -155,6 +155,121 @@ public class PdfImageSourceTests
     }
 
     /// <summary>
+    ///     Creates a one-page PDF document of 144 by 96 points (192 by 128 pixels at 96 dpi) with a red rectangle in the
+    ///     top-left quarter and, in the bottom-right quarter, an image the PDF library cannot read.
+    /// </summary>
+    /// <param name="imageDictionary">The entries of the image XObject that follow <c>/Subtype /Image</c>; its data is 4 bytes.</param>
+    /// <returns>The bytes of the document.</returns>
+    private static byte[] CreatePdfWithUnreadableImage(string imageDictionary)
+    {
+        const string content = "1 0 0 rg 0 48 72 48 re f q 72 0 0 48 72 0 cm /Im0 Do Q";
+        var objects = new[]
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 144 96] /Contents 4 0 R /Resources << /XObject << /Im0 5 0 R >> >> >>",
+            $"<< /Length {content.Length} >>\nstream\n{content}\nendstream",
+            $"<< /Type /XObject /Subtype /Image {imageDictionary} /Length 4 >>\nstream\nabcd\nendstream"
+        };
+        var builder = new StringBuilder("%PDF-1.4\n");
+        var offsets = new List<int>();
+        for (var i = 0; i < objects.Length; i++)
+        {
+            offsets.Add(builder.Length);
+            builder.Append($"{i + 1} 0 obj\n{objects[i]}\nendobj\n");
+        }
+
+        var xref = builder.Length;
+        builder.Append($"xref\n0 {objects.Length + 1}\n0000000000 65535 f \n");
+        foreach (var offset in offsets)
+        {
+            builder.Append($"{offset:D10} 00000 n \n");
+        }
+
+        builder.Append($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        return Encoding.ASCII.GetBytes(builder.ToString());
+    }
+
+    /// <summary>
+    ///     Test that an object the PDF library cannot read is left out and reported as a note of the page, while the rest
+    ///     of the page is drawn: the unsupported feature keeps its code, and the note names the (1-based) page.
+    /// </summary>
+    [Fact]
+    public void PdfImageSource_Render_UnreadableObject_ReportsNoteAndDrawsTheRest()
+    {
+        // Arrange: an image with an unsupported bit depth, in the bottom-right quarter
+        var bytes = CreatePdfWithUnreadableImage("/Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 3");
+        var source = new PdfImageSource();
+
+        // Act
+        var result = source.Render(Request(bytes));
+        using var surface = result.Surface;
+
+        // Assert: the red rectangle is drawn, the image left its quarter transparent, and one note says why
+        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[20, 20]);
+        Assert.Equal(0, surface[170, 110].A);
+        var note = Assert.Single(result.Diagnostics);
+        Assert.Equal("pdf", note.Source);
+        Assert.Equal(ImageDiagnosticSeverity.Unsupported, note.Severity);
+        Assert.Equal("pdf-image-bitdepth-3", note.Code);
+        Assert.Equal(1, note.Page);
+        Assert.Contains("an image was not drawn", note.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that malformed data is a <see cref="ImageDiagnosticSeverity.Warning"/> note with the code
+    ///     <c>pdf-image-malformed</c>, and that it is never an error, even for a request that asks to throw at an unsupported
+    ///     feature.
+    /// </summary>
+    [Fact]
+    public void PdfImageSource_Render_MalformedObjectWithThrowOnUnsupportedFeature_ReportsWarningAndDraws()
+    {
+        // Arrange: a 3 by 3 gray image needs 9 sample bytes but the stream supplies 4 (truncated data is malformed, not unsupported)
+        var bytes = CreatePdfWithUnreadableImage("/Width 3 /Height 3 /ColorSpace /DeviceGray /BitsPerComponent 8");
+        var request = new ImageSourceRequest
+        {
+            Href = "page.pdf",
+            FileName = "page.pdf",
+            Content = bytes,
+            Budget = new ImageBudget(long.MaxValue),
+            ThrowOnUnsupportedFeature = true
+        };
+
+        // Act
+        var result = new PdfImageSource().Render(request);
+        using var surface = result.Surface;
+
+        // Assert
+        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[20, 20]);
+        var note = Assert.Single(result.Diagnostics);
+        Assert.Equal(ImageDiagnosticSeverity.Warning, note.Severity);
+        Assert.Equal("pdf-image-malformed", note.Code);
+    }
+
+    /// <summary>
+    ///     Test that a request that asks to throw at an unsupported feature does so, after drawing, with the feature code
+    ///     of the object that was left out.
+    /// </summary>
+    [Fact]
+    public void PdfImageSource_Render_UnsupportedObjectWithThrowOnUnsupportedFeature_Throws()
+    {
+        // Arrange
+        var bytes = CreatePdfWithUnreadableImage("/Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 3");
+        var request = new ImageSourceRequest
+        {
+            Href = "page.pdf",
+            FileName = "page.pdf",
+            Content = bytes,
+            Budget = new ImageBudget(long.MaxValue),
+            ThrowOnUnsupportedFeature = true
+        };
+
+        // Act / Assert
+        var exception = Assert.Throws<Codecs.UnsupportedImageFeatureException>(() => new PdfImageSource().Render(request));
+        Assert.Equal("pdf-image-bitdepth-3", exception.Feature);
+    }
+
+    /// <summary>
     ///     Creates a two-page PDF document: page 1 is 144 by 96 points with a red rectangle in the top-left quarter; page 2
     ///     is rotated by 90 degrees, so it is displayed 96 by 144 points (128 by 192 pixels), and is filled with green.
     /// </summary>

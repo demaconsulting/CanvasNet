@@ -123,7 +123,9 @@ public sealed partial class PdfDocument
     ///     <c>/Matte</c> are never consulted, a documented limitation. JPEG 2000 is never
     ///     decoded from an inline image because inline images (<c>BI</c>/<c>ID</c>/<c>EI</c>)
     ///     are not supported at all (the operators are ignored), which also satisfies the
-    ///     specification's restriction of <c>JPXDecode</c> to image XObjects.
+    ///     specification's restriction of <c>JPXDecode</c> to image XObjects. An <c>/SMask</c> that cannot be read
+    ///     (not an image, an unsupported encoding, not single-component gray) does not fail the image: it is ignored,
+    ///     noted in <see cref="RenderNotes"/>, and the image is returned fully opaque.
     /// </remarks>
     /// <exception cref="InvalidDataException">
     ///     Thrown when <c>/Width</c>/<c>/Height</c> is missing, not a number, or not positive,
@@ -173,6 +175,14 @@ public sealed partial class PdfDocument
             }
 
             ApplySoftMask(surface, maskSurface);
+            return surface;
+        }
+        catch (Exception ex) when (IsReaderFailure(ex))
+        {
+            // An /SMask that cannot be read (not an image, an unsupported encoding, not single-component gray) is
+            // ignored: the image is painted fully opaque, as if it had no mask (the specification gives no other
+            // fallback). The base image is untouched, since the mask is multiplied in only as the last step.
+            RecordSkipped("image-mask", "an image's soft mask was ignored and the image was painted without it", ex);
             return surface;
         }
         catch

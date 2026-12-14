@@ -110,9 +110,13 @@ public sealed partial class PdfDocument
     ///     already-allocated <c>tileSurface</c> is disposed before the exception propagates (no
     ///     <see cref="TilePaint"/> is ever constructed on that path, so nothing else owns it).
     /// </remarks>
+    /// <exception cref="PdfRenderLimitException">
+    ///     Thrown when the current nesting depth already equals <see cref="MaxFormNestingDepth"/> (a resource
+    ///     limit, so a skip site lets it propagate), or propagated from nested execution of the pattern's own
+    ///     content stream when a resource limit is exhausted there.
+    /// </exception>
     /// <exception cref="InvalidDataException">
-    ///     Thrown when the current nesting depth already equals <see cref="MaxFormNestingDepth"/>,
-    ///     or propagated from nested execution of the pattern's own content stream.
+    ///     Propagated from nested execution of the pattern's own content stream (the caller skips the pattern fill).
     /// </exception>
     /// <exception cref="UnsupportedImageFeatureException">
     ///     Thrown when the computed tile surface dimensions exceed <see cref="MaxTileSurfaceDimension"/>
@@ -137,7 +141,7 @@ public sealed partial class PdfDocument
 
         if (_formNestingDepth >= MaxFormNestingDepth)
         {
-            throw new InvalidDataException(
+            throw new PdfRenderLimitException(
                 $"Tiling pattern nesting exceeds the maximum supported depth of {MaxFormNestingDepth}.");
         }
 

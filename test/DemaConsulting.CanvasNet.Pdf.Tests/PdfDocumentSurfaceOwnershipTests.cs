@@ -153,16 +153,20 @@ public class PdfDocumentSurfaceOwnershipTests
         Assert.Equal(new Rgba32(255, 0, 0, 255), surface[75, 25]);
     }
 
-    /// <summary>Proves an image whose sample data is truncated fails with <see cref="InvalidDataException"/> through <c>Render</c>.</summary>
+    /// <summary>Proves an image whose sample data is truncated is skipped (and its decode buffers released) through <c>Render</c>: the page still renders, the image area stays background, and the image is noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Render_TruncatedImageSamples_ThrowsInvalidDataException()
+    public void PdfDocument_Render_TruncatedImageSamples_SkipsImageAndNotesMalformedData()
     {
         // Arrange: a 4 x 4 RGB image needs 48 sample bytes but supplies 3
         var image = RawImage(4, 4, "/DeviceRGB", [1, 2, 3]);
         var pdf = BuildPdf("q 40 0 0 40 5 5 cm /Im0 Do Q", "/XObject << /Im0 5 0 R >>", image);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => Render(pdf));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
     /// <summary>Proves the one-component sample conversion rethrows <see cref="InvalidDataException"/> (unwrapped) for truncated samples.</summary>

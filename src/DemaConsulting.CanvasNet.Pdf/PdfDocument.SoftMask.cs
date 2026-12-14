@@ -113,7 +113,7 @@ public sealed partial class PdfDocument
         {
             ReadFormMatrix(group);
         }
-        catch (InvalidDataException)
+        catch (Exception ex) when (IsReaderFailure(ex))
         {
             return null;
         }
@@ -170,7 +170,7 @@ public sealed partial class PdfDocument
             var color = ColorFromComponents(colorSpace, components);
             return new Rgba32(color.R, color.G, color.B, 255);
         }
-        catch (Exception ex) when (ex is InvalidDataException or UnsupportedImageFeatureException)
+        catch (Exception ex) when (IsReaderFailure(ex))
         {
             // A Separation/DeviceN tint transform that fails when evaluated is as unusable as a bad space.
             return black;
@@ -203,7 +203,7 @@ public sealed partial class PdfDocument
             {
                 return ResolveColorSpaceValue(cs);
             }
-            catch (Exception ex) when (ex is InvalidDataException or UnsupportedImageFeatureException)
+            catch (Exception ex) when (IsReaderFailure(ex))
             {
                 return null;
             }
@@ -258,7 +258,7 @@ public sealed partial class PdfDocument
 
             return table;
         }
-        catch (Exception ex) when (ex is InvalidDataException or UnsupportedImageFeatureException)
+        catch (Exception ex) when (IsReaderFailure(ex))
         {
             return null;
         }
@@ -325,6 +325,13 @@ public sealed partial class PdfDocument
             _resources = mask.Resources;
             _gs = new GraphicsState { CurrentTransform = mask.Ctm };
             layer = RenderGroupToLayer(mask.Group, mask.IsLuminosity ? mask.Backdrop : null, out region);
+        }
+        catch (Exception ex) when (IsReaderFailure(ex))
+        {
+            // A mask group that cannot be rendered leaves the mask unusable, so the content it was meant to limit
+            // is painted as if no mask were set (a spent resource limit is not caught here and still fails the render)
+            RecordSkipped("soft-mask", "a soft mask was ignored and the content was painted as if no mask were set", ex);
+            return;
         }
         finally
         {

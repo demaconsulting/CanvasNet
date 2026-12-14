@@ -77,6 +77,11 @@ public sealed partial class PdfDocument
     /// <param name="path">The already device-space path (or glyph outline) to stroke.</param>
     private void PaintStroke(Geometry.Path path)
     {
+        // A stroke color that could not be resolved (see KitColor.Paintable) leaves nothing to paint with
+        if (!_gs.StrokePaintable)
+        {
+            return;
+        }
         var style = new StrokeStyle(
             DeviceLineWidth(),
             _gs.LineCap,
@@ -113,6 +118,12 @@ public sealed partial class PdfDocument
     /// <param name="fillRule">The fill rule to apply.</param>
     private void PaintFill(Geometry.Path path, FillRule fillRule)
     {
+        // A fill color that could not be resolved (see KitColor.Paintable) leaves nothing to paint with
+        if (!_gs.FillPaintable)
+        {
+            return;
+        }
+
         if (_gs.FillColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.FillPattern is not null)
         {
             var pattern = _gs.FillPattern;
@@ -153,7 +164,29 @@ public sealed partial class PdfDocument
     ///     The paint state's own fill/stroke color - for an uncolored (<c>/PaintType 2</c>) tiling pattern,
     ///     the tint color; unused for a colored (<c>/PaintType 1</c>) tiling pattern or a shading pattern.
     /// </param>
+    /// <remarks>
+    ///     A pattern that cannot be painted (a shading whose function or mesh cannot be evaluated, a tile too large,
+    ///     a cell whose content cannot be read) is left out: the fill is skipped and noted, and the rest of the page
+    ///     is still painted. A spent resource limit inside the cell is not skipped (see <see cref="IsReaderFailure"/>).
+    /// </remarks>
     private void PaintPatternFill(Geometry.Path path, FillRule fillRule, ResolvedPattern pattern, Rgba32 currentColor)
+    {
+        try
+        {
+            PaintPatternFillCore(path, fillRule, pattern, currentColor);
+        }
+        catch (Exception ex) when (IsReaderFailure(ex))
+        {
+            RecordSkipped("pattern", "a pattern fill was not drawn", ex);
+        }
+    }
+
+    /// <summary>The pattern painting of <see cref="PaintPatternFill"/>, which skips a pattern that fails.</summary>
+    /// <param name="path">The already device-space path (or stroke outline) to paint.</param>
+    /// <param name="fillRule">The fill rule to apply when rasterizing <paramref name="path"/>.</param>
+    /// <param name="pattern">The resolved pattern to paint with.</param>
+    /// <param name="currentColor">The paint state's own color (the tint of an uncolored tiling pattern).</param>
+    private void PaintPatternFillCore(Geometry.Path path, FillRule fillRule, ResolvedPattern pattern, Rgba32 currentColor)
     {
         var patternToDevice = PatternToDeviceTransform(pattern);
 
