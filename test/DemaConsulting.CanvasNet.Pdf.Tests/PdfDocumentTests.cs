@@ -11958,6 +11958,113 @@ public class PdfDocumentTests
         Assert.True(surface[95, 50].R > surface[55, 50].R + 50);
     }
 
+    /// <summary>
+    ///     Renders an axial shading pattern fill whose <c>/Function</c> is object 7 (followed by any further function
+    ///     objects) and asserts the fill was skipped: nothing is painted and the first note has the given severity.
+    /// </summary>
+    private static void AssertShadingSkippedForFunction(ImageSources.ImageDiagnosticSeverity severity, params byte[][] functionObjects)
+    {
+        var bytes = BuildShadingPatternFillPdf(
+            "/ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] /Function 7 0 R",
+            functionObjects);
+
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        Assert.True(outcome.IsBlank);
+        Assert.Equal(severity, outcome.FirstSeverity);
+    }
+
+    /// <summary>Proves that a shading whose sampled function has a fractional <c>/Size</c> is skipped and noted as malformed, rather than reading the wrong samples.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_FunctionFractionalSize_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 0 /Domain [0 1] /Range [0 1 0 1 0 1] /Size [1.5] /BitsPerSample 8",
+                [0, 0, 0, 255, 255, 255]));
+
+    /// <summary>Proves that a shading whose sampled function has a fractional <c>/BitsPerSample</c> is skipped and noted as malformed.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_FunctionFractionalBitsPerSample_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 0 /Domain [0 1] /Range [0 1 0 1 0 1] /Size [2] /BitsPerSample 8.5",
+                [0, 0, 0, 255, 255, 255]));
+
+    /// <summary>Proves that a shading whose stitching function has bounds outside its domain is skipped and noted as malformed.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_StitchingBoundsOutsideDomain_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 3 /Domain [0 1] /Functions [8 0 R 9 0 R] /Bounds [2] /Encode [0 1 0 1]",
+                []),
+            BuildStreamObjectBody("/FunctionType 2 /Domain [0 1] /C0 [0 0 0] /C1 [1 1 1] /N 1", []),
+            BuildStreamObjectBody("/FunctionType 2 /Domain [0 1] /C0 [1 1 1] /C1 [0 0 0] /N 1", []));
+
+    /// <summary>Proves that a shading whose stitching function joins sub-functions with different output counts is skipped and noted as malformed.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_StitchingMismatchedOutputCounts_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 3 /Domain [0 1] /Functions [8 0 R 9 0 R] /Bounds [0.5] /Encode [0 1 0 1]",
+                []),
+            BuildStreamObjectBody("/FunctionType 2 /Domain [0 1] /C0 [0 0 0] /C1 [1 1 1] /N 1", []),
+            BuildStreamObjectBody("/FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1", []));
+
+    /// <summary>Proves that a shading whose stitching function refers to itself is skipped and noted as malformed, rather than recursing until the stack is exhausted.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_SelfReferencingStitching_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 3 /Domain [0 1] /Functions [7 0 R] /Bounds [] /Encode [0 1]",
+                []));
+
+    /// <summary>Proves that a shading whose PostScript function is not a stream is skipped and noted as malformed.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_PostScriptFunctionNotAStream_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            "<< /FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1] >>"u8.ToArray());
+
+    /// <summary>Proves that a shading whose PostScript function program is malformed (here, one that underflows its stack) is skipped and noted as malformed.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_PostScriptMalformedProgram_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody("/FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1]", "{ add add }"u8.ToArray()));
+
+    /// <summary>Proves that a shading whose PostScript function yields a non-finite result is skipped and noted as malformed.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_PostScriptNonFiniteResult_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1]",
+                System.Text.Encoding.ASCII.GetBytes(
+                    "{ pop 1000000000.0" + string.Concat(Enumerable.Repeat(" dup mul", 12)) + " dup dup }")));
+
+    /// <summary>Proves that a shading whose PostScript function program is far longer than the supported limit is skipped and noted.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_PostScriptProgramBeyondLimits_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1]",
+                System.Text.Encoding.ASCII.GetBytes("{ pop 0 0 0" + string.Concat(Enumerable.Repeat(" 1 pop", 6000)) + " }")));
+
+    /// <summary>Proves that a shading whose sampled function has more than one input is skipped and noted, rather than evaluated as if it had one.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_MultiInputSampledFunction_SkipsFillAndNotes() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Unsupported,
+            BuildStreamObjectBody(
+                "/FunctionType 0 /Domain [0 1 0 1] /Range [0 1 0 1 0 1] /Size [2 2] /BitsPerSample 8",
+                new byte[12]));
+
     /// <summary>Proves that a shading pattern fill whose shading <c>/ColorSpace</c> is unsupported paints nothing and notes the unsupported color-space feature, rather than failing the page.</summary>
     [Fact]
     public void PdfDocument_Patterns_ShadingPattern_UnsupportedColorSpace_SkipsFillAndNotesUnsupportedFeature()

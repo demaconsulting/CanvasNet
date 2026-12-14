@@ -89,12 +89,32 @@ sections:
               damage it must survive.
             children:
               - CanvasNet-Shared-PdfKit-DocumentRepair
-              - CanvasNet-Shared-PdfKit-DocumentRepairObjectMarkerDecoys
-              - CanvasNet-Shared-PdfKit-DocumentRepairTrailerDecoys
-              - CanvasNet-Shared-PdfKit-DocumentRepairStartxrefDecoys
-              - CanvasNet-Shared-PdfKit-DocumentRepairStreamBoundaries
-              - CanvasNet-Shared-PdfKit-DocumentRepairObjectHeaderVariants
-              - CanvasNet-Shared-PdfKit-DocumentRepairObjectStreams
+              - CanvasNet-Shared-PdfKit-DocumentRepairObjHeaderInStreamPayload
+              - CanvasNet-Shared-PdfKit-DocumentRepairObjHeaderInDictionaryValue
+              - CanvasNet-Shared-PdfKit-DocumentRepairStreamKeywordInDictionaryValue
+              - CanvasNet-Shared-PdfKit-DocumentRepairObjHeaderInMultilineString
+              - CanvasNet-Shared-PdfKit-DocumentRepairObjNumberTokenSuffix
+              - CanvasNet-Shared-PdfKit-DocumentRepairObjNumberNameToken
+              - CanvasNet-Shared-PdfKit-DocumentRepairHexStringAngleBracket
+              - CanvasNet-Shared-PdfKit-DocumentRepairTrailerInStreamPayload
+              - CanvasNet-Shared-PdfKit-DocumentRepairTrailerInComment
+              - CanvasNet-Shared-PdfKit-DocumentRepairTrailerAsName
+              - CanvasNet-Shared-PdfKit-DocumentRepairTrailerAfterHashByte
+              - CanvasNet-Shared-PdfKit-DocumentRepairManyStreamPayloadsBeforeTrailer
+              - CanvasNet-Shared-PdfKit-DocumentRepairStartxrefTokenSuffix
+              - CanvasNet-Shared-PdfKit-DocumentRepairStartxrefNameToken
+              - CanvasNet-Shared-PdfKit-DocumentRepairEarlyEndstreamInPayload
+              - CanvasNet-Shared-PdfKit-DocumentRepairEarlyEndstreamIndirectLength
+              - CanvasNet-Shared-PdfKit-DocumentRepairCommentBeforeEndstream
+              - CanvasNet-Shared-PdfKit-DocumentRepairCommentBeforeEndobj
+              - CanvasNet-Shared-PdfKit-DocumentRepairUnterminatedCommentAtScanBound
+              - CanvasNet-Shared-PdfKit-DocumentRepairObjHeaderNotAtLineStart
+              - CanvasNet-Shared-PdfKit-DocumentRepairCommentInObjHeader
+              - CanvasNet-Shared-PdfKit-DocumentRepairUnterminatedStringBeforeHeader
+              - CanvasNet-Shared-PdfKit-DocumentRepairLongUnterminatedStringRun
+              - CanvasNet-Shared-PdfKit-DocumentRepairEncryptedObjectStream
+              - CanvasNet-Shared-PdfKit-DocumentRepairUnsupportedFilterObjectStream
+              - CanvasNet-Shared-PdfKit-DocumentRepairLaterCompressedRedefinition
             tests:
               - PdfDocument_Open_MalformedStartxref_FallsBackToLinearScan
 
@@ -548,18 +568,26 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-UnreadableColorSpaceSkipsPaint
             title: >-
-              The PdfDocument class shall paint nothing with a color whose color space it cannot
-              read and for which no device space can stand in (no components, another component
-              count, an Indexed, Separation, DeviceN or Lab space, a self-referencing space, or a
-              color its space cannot convert), and note the skipped paint.
+              The PdfDocument class shall paint nothing with a color whose color space is an
+              unsupported family (or an /ICCBased space with no usable /N or /Alternate) when no
+              device space of the color's component count can stand in, and note the unsupported
+              feature.
             justification: |
               For a palette index or a tint a device default is wrong (a tint of 1 read as gray is
               white instead of full ink), so painting nothing is honest where no reasonable default
               exists; the rest of the page is still shown.
             tests:
               - PdfDocument_Color_UnsupportedNamedColorSpace_SkipsPaintAndNotesUnsupportedFeature
-              - PdfDocument_ColorSpace_MalformedLabDictionary_SkipsPaintAndNotesMalformedData
-              - PdfDocument_Color_IndexedColorSpace_HivalExceeds255_SkipsPaintAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-ColorSpaceSelfReferenceSkipsPaint
+            title: >-
+              The PdfDocument class shall paint nothing with a color whose named color space
+              refers back to itself, directly or through a cycle of names, and note it as malformed
+              data, without failing the render.
+            justification: |
+              A self-referencing name has no color space to read; following it forever would
+              exhaust the call stack, so the paint is skipped and the rest of the page is shown.
+            tests:
               - PdfDocument_Color_SelfReferentialNamedColorSpace_SkipsPaintAndNotesMalformedData
 
           - id: CanvasNetPdf-PdfDocument-TransparencyGroupMalformedGeometry
@@ -1105,15 +1133,24 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-CalibratedColorSpaceMalformed
             title: >-
-              The PdfDocument class shall treat a /CalGray, /CalRGB or /Lab color space with a
-              malformed dictionary (a missing /WhitePoint, an invalid /Gamma, /Matrix or /Range)
-              as unreadable, so it is replaced or skipped per
-              CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback and noted as malformed data.
+              The PdfDocument class shall treat a /CalGray or /CalRGB color space with a malformed
+              dictionary (a missing /WhitePoint, an invalid /Gamma, /Matrix or /Range) as
+              unreadable, replacing it per CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback
+              and noting malformed data.
             justification: |
               Converting through a guessed calibration would paint a wrong color; only the paint
               that needs the space is affected, so the rest of the page is still shown.
             tests:
               - PdfDocument_ColorSpace_MalformedCalibratedDictionary_FallsBackToDeviceSpaceAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-LabColorSpaceMalformed
+            title: >-
+              The PdfDocument class shall paint nothing with a /Lab color space whose dictionary is
+              malformed (a missing /WhitePoint, an invalid /Range), noting malformed data.
+            justification: |
+              A Lab color has no device default; painting nothing is honest, and the rest of the
+              page is still shown.
+            tests:
               - PdfDocument_ColorSpace_MalformedLabDictionary_SkipsPaintAndNotesMalformedData
 
           - id: CanvasNetPdf-PdfDocument-CalibratedColorSpaceImages
@@ -1230,15 +1267,22 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-SeparationDeviceNMalformed
             title: >-
-              The PdfDocument class shall treat a /Separation or /DeviceN color space whose
-              tint-transform output count differs from the alternate space's component count, or
-              that has more than 32 colorants, as malformed, so nothing is painted with it and the
-              malformed data is noted.
+              The PdfDocument class shall paint nothing with a /Separation or /DeviceN color space
+              whose tint-transform output count differs from the alternate space's component
+              count, and note malformed data.
             justification: |
-              Converting through a mismatched transform would paint a wrong color, and an
-              unbounded colorant count is an allocation vector; only that paint is lost.
+              Converting through a mismatched transform would paint a wrong color; only that paint
+              is lost.
             tests:
               - PdfDocument_Tint_TransformOutputMismatch_SkipsPaintAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-DeviceNTooManyColorants
+            title: >-
+              The PdfDocument class shall paint nothing with a /DeviceN color space that has more
+              than 32 colorants, and note malformed data.
+            justification: |
+              An unbounded colorant count is an allocation vector; only that paint is lost.
+            tests:
               - PdfDocument_Tint_DeviceNTooManyColorants_SkipsPaintAndNotesMalformedData
 
           - id: CanvasNetPdf-PdfDocument-SeparationDeviceNImages
@@ -1264,42 +1308,15 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-TintImageWorkBound
             title: >-
-              The PdfDocument class shall charge every uncached tint-transform evaluation of a
-              multi-component /DeviceN image XObject its estimated cost against a per-image budget
-              of 2^30 cost units, and shall make the image unreadable when the budget is exceeded
-              (UnsupportedImageFeatureException, feature pdf-image-tint-budget, from the reader),
-              so the image is skipped and noted rather than failing the page.
+              The PdfDocument class shall skip, and note as the unsupported feature
+              pdf-image-tint-budget, a multi-component /DeviceN image XObject whose tint conversion
+              would need more than a bounded amount of work, rather than failing the page.
             justification: |
-              A hostile image with a costly tint transform (an 8192-instruction type 4 program or a
-              multi-input sampled function) and noisy samples would otherwise perform an unbounded
-              amount of synchronous work per pixel; a deterministic work budget ends the work on
-              that one image instead.
+              A hostile image with a costly tint transform and noisy samples would otherwise perform
+              an unbounded amount of synchronous work per pixel; a deterministic work budget (see the
+              design) ends the work on that one image instead.
             tests:
               - PdfDocument_Tint_NoisyDeviceNImage_ExceedsBudget_ThrowsUnsupportedImageFeatureException
-
-          - id: CanvasNetPdf-PdfDocument-TintImageCache
-            title: >-
-              The PdfDocument class shall memoize the tint-transform results of a multi-component
-              /DeviceN image XObject per distinct raw sample tuple in a cache capped at 65536
-              entries, with output identical to uncached evaluation.
-            justification: |
-              Ordinary images repeat sample tuples; the cache keeps them fast, while the cap bounds
-              memory for noisy images and identical output keeps the colors exact.
-            tests:
-              - PdfDocument_Tint_DeviceNImageCache_MatchesUncachedConversion
-              - PdfDocument_Tint_DeviceNImageCache_IsBounded
-              - PdfDocument_Tint_DeviceNImage_EvaluatesTransform
-
-          - id: CanvasNetPdf-PdfDocument-SampledFunctionByteAlignedSamples
-            title: >-
-              The PdfDocument class shall read the samples (8, 12, 16, 24 and 32 bits) of a sampled
-              (/FunctionType 0) function with the same values through its byte-aligned read as
-              through a bit-by-bit read.
-            justification: |
-              A faster read of byte-aligned samples must not change any function output, or a tint
-              or gradient would change color depending on the sample width.
-            tests:
-              - PdfDocument_Tint_SampledFunctionReadSample_FastPathMatchesBitwise
 
           - id: CanvasNetPdf-PdfDocument-IndexedColorSpace
             title: >-
@@ -1327,16 +1344,32 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-IndexedColorSpaceUnreadable
             title: >-
-              The PdfDocument class shall treat an /Indexed color space whose base color space is
-              unsupported, or whose /Hival is malformed (fractional or above 255), as unreadable,
-              so the paint that needs it is skipped per
-              CanvasNetPdf-PdfDocument-UnreadableColorSpaceSkipsPaint and the problem is noted.
+              The PdfDocument class shall paint nothing with an /Indexed color space whose base
+              color space is unsupported, and note the unsupported feature.
             justification: |
-              A palette over an unreadable base, or with an unreadable size, cannot be interpreted
-              faithfully; only the paint that needs it is lost.
+              A palette over an unreadable base cannot be interpreted faithfully; only the paint
+              that needs it is lost.
             tests:
               - PdfDocument_Color_IndexedColorSpace_UnsupportedBase_SkipsPaintAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-IndexedHivalFractional
+            title: >-
+              The PdfDocument class shall paint nothing with an /Indexed color space whose /Hival
+              is fractional, and note malformed data.
+            justification: |
+              A fractional palette size cannot be interpreted faithfully; only the paint that needs
+              it is lost.
+            tests:
               - PdfDocument_ColorSpace_Indexed_FractionalHival_SkipsPaintAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-IndexedHivalTooLarge
+            title: >-
+              The PdfDocument class shall paint nothing with an /Indexed color space whose /Hival
+              exceeds 255, and note malformed data.
+            justification: |
+              A palette index is a single byte; a larger size cannot be interpreted faithfully, and
+              only the paint that needs it is lost.
+            tests:
               - PdfDocument_Color_IndexedColorSpace_HivalExceeds255_SkipsPaintAndNotesMalformedData
 
           - id: CanvasNetPdf-PdfDocument-IndexedBaseColorSpaceConversion
@@ -1424,21 +1457,44 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-FilterPredictorMalformed
             title: >-
-              The PdfDocument class shall treat an image whose predictor parameters are
-              inconsistent with the data (a length that is not a multiple of the row stride,
-              columns that overflow the row stride, a zero color or column count, or an oversized
-              color or column count) as malformed: the image shall not be drawn and shall be
-              noted, without failing the render.
+              The PdfDocument class shall skip an image whose decoded data length is not a multiple
+              of the row stride its predictor parameters imply, noting it as malformed data, without
+              failing the render.
             justification: |
-              Decoding with inconsistent predictor parameters would silently produce wrong pixels,
-              and oversized parameters are an allocation-based denial-of-service vector; the damage
-              is confined to that one image, so the rest of the page is still shown.
+              Decoding with inconsistent predictor parameters would silently produce wrong pixels;
+              the damage is confined to that one image, so the rest of the page is still shown.
             tests:
               - PdfDocument_Images_FlateDecodePngFixedPredictor_LengthNotMultipleOfRowStride_SkipsImageAndNotesMalformedData
               - PdfDocument_Images_FlateDecodeTiffPredictor_LengthNotMultipleOfRowStride_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-FilterPredictorColumnsOverflow
+            title: >-
+              The PdfDocument class shall skip an image whose predictor /Columns overflows the row
+              stride, noting it as malformed data, without failing the render.
+            justification: |
+              Decoding with inconsistent predictor parameters would silently produce wrong pixels;
+              the damage is confined to that one image.
+            tests:
               - PdfDocument_Images_FlateDecodeTiffPredictor_ColumnsOverflowsRowStride_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-FilterPredictorZeroParameters
+            title: >-
+              The PdfDocument class shall skip an image whose predictor /Colors or /Columns is
+              zero, noting it as malformed data, without failing the render.
+            justification: |
+              A zero count describes no pixels; the damage is confined to that one image.
+            tests:
               - PdfDocument_Images_FlateDecodeTiffPredictor_ZeroColors_SkipsImageAndNotesMalformedData
               - PdfDocument_Images_FlateDecodeTiffPredictor_ZeroColumns_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-FilterPredictorOversizedParameters
+            title: >-
+              The PdfDocument class shall skip an image whose predictor /Colors and /Columns are
+              oversized, noting it as malformed data, without failing the render.
+            justification: |
+              Oversized parameters are an allocation-based denial-of-service vector; the damage is
+              confined to that one image.
+            tests:
               - PdfDocument_Images_FlateDecodePngPredictor_HugeColorsAndColumns_SkipsImageAndNotesMalformedData
 
           - id: CanvasNetPdf-PdfDocument-UnsupportedFilterSkipped
@@ -1711,15 +1767,24 @@ sections:
           - id: CanvasNetPdf-PdfDocument-CcittFaxInvalidDimensions
             title: >-
               The PdfDocument class shall skip a CCITTFaxDecode image whose /Columns is zero or
-              negative, or whose /Columns or /Rows exceeds the maximum supported size, before
-              allocating the decode buffer, noting it as malformed data, without failing the
-              render.
+              negative, before allocating the decode buffer, noting it as malformed data, without
+              failing the render.
+            justification: |
+              An invalid dimension must be rejected before it drives an allocation, and only that
+              one image is lost.
+            tests:
+              - PdfDocument_Images_CcittFaxZeroColumns_SkipsImageAndNotesMalformedData
+              - PdfDocument_Images_CcittFaxNegativeColumns_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-CcittFaxOversizedDimensions
+            title: >-
+              The PdfDocument class shall skip a CCITTFaxDecode image whose /Columns or /Rows
+              exceeds the maximum supported size, before allocating the decode buffer, noting it as
+              malformed data, without failing the render.
             justification: |
               The dimensions are attacker-controlled; rejecting them before the allocation closes
               an allocation-based denial of service, and only that one image is lost.
             tests:
-              - PdfDocument_Images_CcittFaxZeroColumns_SkipsImageAndNotesMalformedData
-              - PdfDocument_Images_CcittFaxNegativeColumns_SkipsImageAndNotesMalformedData
               - PdfDocument_Images_CcittFaxOversizedDimensions_SkipsImageBeforeDecoding
 
           - id: CanvasNetPdf-PdfDocument-ImageXObjects
@@ -2161,13 +2226,21 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-JpxMalformedData
             title: >-
-              The PdfDocument class shall skip a JPXDecode image whose data is malformed or
-              truncated, noting it as malformed data, without failing the render.
+              The PdfDocument class shall skip a JPXDecode image whose data is not JPEG 2000 data,
+              noting it as malformed data, without failing the render.
             justification: |
               Malformed JPEG 2000 input must be rejected, and only that image is lost: the rest of
               the page is still shown.
             tests:
               - PdfDocument_Images_Jpx_GarbageData_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-JpxTruncatedData
+            title: >-
+              The PdfDocument class shall skip a JPXDecode image whose JPEG 2000 data is
+              truncated, noting it as malformed data, without failing the render.
+            justification: |
+              Truncated JPEG 2000 data cannot describe a complete image; only that image is lost.
+            tests:
               - PdfDocument_Images_Jpx_TruncatedData_SkipsImageAndNotesMalformedData
 
           - id: CanvasNetPdf-PdfDocument-JpxOversizedDimensions
@@ -3023,42 +3096,63 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-FunctionType0MultiInputUnsupported
             title: >-
-              The PdfDocument class shall make the single-input function resolver reject a
-              multi-input /FunctionType 0 function (a /Domain with more than 2 elements) with
-              UnsupportedImageFeatureException, so the shading or color space that uses it is
-              skipped and noted rather than silently mis-evaluated.
+              The PdfDocument class shall skip a shading whose /Function is a sampled function with
+              more than one input, noting it as an unsupported feature, rather than evaluating it
+              as if it had one input.
             justification: |
-              Evaluating several inputs as one would paint a wrong color; a distinguishable
-              exception keeps the damage to the object that uses the function.
+              Evaluating several inputs as one would paint a wrong color; only the shading that
+              uses the function is skipped.
             tests:
+              - PdfDocument_Patterns_ShadingPattern_MultiInputSampledFunction_SkipsFillAndNotes
               - PdfDocument_Functions_Type0_MultiInputDomain_ThrowsUnsupportedImageFeatureException
 
-          - id: CanvasNetPdf-PdfDocument-FunctionType0Malformed
+          - id: CanvasNetPdf-PdfDocument-FunctionType0InvalidSize
             title: >-
-              The PdfDocument class shall reject a sampled function with a fractional or
-              non-finite /Size, a fractional /BitsPerSample, or a sample table whose dimensions
-              overflow the bit offset, with InvalidDataException, accepting an integral real
-              /Size.
+              The PdfDocument class shall skip a shading or color space whose sampled function has
+              a fractional or non-finite /Size, noting malformed data, while accepting an integral
+              real /Size (such as 2.0).
             justification: |
-              Truncating a fractional size or overflowing the table would read the wrong samples;
-              the function reader rejects it so only the object that uses it is skipped.
+              Truncating a fractional size would read the wrong samples; only the object that uses
+              the function is skipped.
             tests:
+              - PdfDocument_Patterns_ShadingPattern_FunctionFractionalSize_SkipsFillAndNotesMalformedData
               - PdfDocument_Functions_Type0_FractionalSize_ThrowsInvalidDataException
               - PdfDocument_Functions_Type0_IntegralRealSize_StillAccepted
-              - PdfDocument_Functions_Type0_FractionalBitsPerSample_ThrowsInvalidDataException
               - PdfDocument_Functions_Type0_SizeElementNonFinite_ThrowsInvalidDataException
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType0FractionalBitsPerSample
+            title: >-
+              The PdfDocument class shall skip a shading or color space whose sampled function has
+              a fractional /BitsPerSample, noting malformed data.
+            justification: |
+              Truncating a fractional sample width would read the wrong samples; only the object
+              that uses the function is skipped.
+            tests:
+              - PdfDocument_Patterns_ShadingPattern_FunctionFractionalBitsPerSample_SkipsFillAndNotesMalformedData
+              - PdfDocument_Functions_Type0_FractionalBitsPerSample_ThrowsInvalidDataException
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType0SampleTableOverflow
+            title: >-
+              The PdfDocument class shall skip a shading or color space whose sampled function
+              declares a sample table whose dimensions overflow the addressable sample range,
+              noting malformed data.
+            justification: |
+              Overflowing dimensions would address samples outside the data; only the object that
+              uses the function is skipped.
+            tests:
               - PdfDocument_Functions_Type0_SampleTableDimensionsOverflowBitOffset_ThrowsInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-FunctionTypeUnsupported
             title: >-
-              The PdfDocument class shall reject a /FunctionType other than 0, 2, 3 or 4 with
-              UnsupportedImageFeatureException whose feature is pdf-functiontype-{n}.
+              The PdfDocument class shall skip a shading or color space whose /Function has a
+              /FunctionType other than 0, 2, 3 or 4, noting the unsupported feature
+              pdf-functiontype-{n}.
             justification: |
               A function type the library cannot evaluate must be reported, not evaluated to a
               wrong color; the object that uses it is skipped and noted.
             tests:
-              - PdfDocument_Functions_Type0_UnsupportedFunctionType_ThrowsUnsupportedImageFeatureException
               - PdfDocument_Functions_UnknownFunctionType_ThrowsUnsupportedImageFeatureException
+              - PdfDocument_Patterns_ShadingPattern_UnsupportedFunctionType_SkipsFillAndNotesUnsupportedFeature
 
           - id: CanvasNetPdf-PdfDocument-FunctionType2
             title: >-
@@ -3088,27 +3182,47 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-FunctionType3Malformed
             title: >-
-              The PdfDocument class shall reject a /FunctionType 3 function with invalid /Bounds or
-              /Domain, a non-finite bound or /Encode entry, or sub-functions with differing output
-              counts, with InvalidDataException.
+              The PdfDocument class shall skip a shading or color space whose /FunctionType 3
+              function has invalid /Bounds or /Domain (non-finite, decreasing or outside the
+              domain), noting malformed data.
             justification: |
-              Such a function has no defined value; the reader rejects it so only the object that
-              uses it is skipped.
+              Such a function has no defined value; only the object that uses it is skipped.
             tests:
+              - PdfDocument_Patterns_ShadingPattern_StitchingBoundsOutsideDomain_SkipsFillAndNotesMalformedData
               - PdfDocument_Functions_Type3_Stitching_InvalidBoundsOrDomain_ThrowsInvalidDataException
               - PdfDocument_Functions_Type3_Stitching_NonFiniteBound_ThrowsInvalidDataException
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType3NonFiniteEncode
+            title: >-
+              The PdfDocument class shall skip a shading or color space whose /FunctionType 3
+              function has a non-finite /Encode entry, noting malformed data.
+            justification: |
+              A non-finite encoding has no defined value; only the object that uses the function is
+              skipped.
+            tests:
               - PdfDocument_Functions_Type3_Stitching_NonFiniteEncode_ThrowsInvalidDataException
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType3MismatchedOutputs
+            title: >-
+              The PdfDocument class shall skip a shading or color space whose /FunctionType 3
+              function joins sub-functions with differing output counts, noting malformed data.
+            justification: |
+              A stitched function must have one output count; only the object that uses it is
+              skipped.
+            tests:
+              - PdfDocument_Patterns_ShadingPattern_StitchingMismatchedOutputCounts_SkipsFillAndNotesMalformedData
               - PdfDocument_Functions_Type3_Stitching_MismatchedOutputCounts_ThrowsInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-FunctionType3NestingLimit
             title: >-
-              The PdfDocument class shall reject a /FunctionType 3 function whose /Functions chain
-              is self-referencing or nested more than 32 levels deep with InvalidDataException
-              rather than recursing without bound.
+              The PdfDocument class shall skip a shading or color space whose /FunctionType 3
+              function refers to itself or nests stitching functions more than 32 levels deep,
+              noting malformed data, rather than exhausting the call stack.
             justification: |
               An unbounded recursion on a crafted function would overflow the stack; a bounded one
               keeps such a document from becoming a denial of service.
             tests:
+              - PdfDocument_Patterns_ShadingPattern_SelfReferencingStitching_SkipsFillAndNotesMalformedData
               - PdfDocument_Functions_Type3_Stitching_NestingDepthExceeded_ThrowsInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-FunctionType4AndMultiInput
@@ -3130,61 +3244,69 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-FunctionType4Unreadable
             title: >-
-              The PdfDocument class shall reject a /FunctionType 4 function that is not a stream
-              with InvalidDataException from the function reader, so that the shading or color
-              space using it is unreadable and skipped (see
-              CanvasNetPdf-PdfDocument-UnreadableObjectSkipped) rather than failing the page.
+              The PdfDocument class shall skip a shading or color space whose /FunctionType 4
+              function is not a stream, noting malformed data, so the rest of the page is still
+              painted (see CanvasNetPdf-PdfDocument-UnreadableObjectSkipped).
             justification: |
               A function with no program cannot be evaluated; the damage is confined to the object
               that uses the function.
             tests:
+              - PdfDocument_Patterns_ShadingPattern_PostScriptFunctionNotAStream_SkipsFillAndNotesMalformedData
               - PdfDocument_Functions_Type4_NotAStream_ThrowsInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-FunctionType4MalformedProgram
             title: >-
-              The PdfDocument class shall reject a /FunctionType 4 function whose program is
-              malformed or whose evaluation underflows or overflows its stack with
-              InvalidDataException from the function reader.
+              The PdfDocument class shall skip a shading or color space whose /FunctionType 4
+              program is malformed (including one that underflows or overflows its stack), noting
+              malformed data.
             justification: |
               A malformed program must not be evaluated to a wrong color; the damage is confined to
               the object that uses the function.
             tests:
+              - PdfDocument_Patterns_ShadingPattern_PostScriptMalformedProgram_SkipsFillAndNotesMalformedData
               - PdfDocument_Functions_Type4_MalformedProgram_ThrowsInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-FunctionType4NonFiniteResult
             title: >-
-              The PdfDocument class shall reject a /FunctionType 4 function whose evaluation
-              yields a non-finite result with InvalidDataException from the function reader.
+              The PdfDocument class shall skip a shading or color space whose /FunctionType 4
+              program yields a non-finite result, noting malformed data.
             justification: |
               A non-finite value has no color; the damage is confined to the object that uses the
               function.
             tests:
+              - PdfDocument_Patterns_ShadingPattern_PostScriptNonFiniteResult_SkipsFillAndNotesMalformedData
               - PdfDocument_Functions_Type4_NonFiniteArithmeticResult_ThrowsInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-FunctionType4ProgramLimits
             title: >-
-              The PdfDocument class shall reject a /FunctionType 4 function that exceeds the
-              program limits (operand stack 100, 8192 instructions, 16 nesting levels, 65536
-              executed instructions, 256 KiB of source) with InvalidDataException from the
-              function reader.
+              The PdfDocument class shall skip a shading or color space whose /FunctionType 4
+              program exceeds the supported limits on program size, nesting, stack depth or
+              executed instructions (see the design), noting malformed data.
             justification: |
               Hard limits keep an untrusted program from consuming unbounded time or memory; the
               damage is confined to the object that uses the function.
             tests:
+              - PdfDocument_Patterns_ShadingPattern_PostScriptProgramBeyondLimits_SkipsFillAndNotesMalformedData
               - PdfDocument_Functions_Type4_ResourceCaps_ThrowInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-FunctionMultiInputSampled
             title: >-
               The PdfDocument class shall evaluate a multi-input /FunctionType 0 sampled function
-              (up to 8 inputs, 1/2/4/8/12/16/24/32 bits per sample) by multilinear interpolation,
-              and shall make a function with a fractional /Size or one that exceeds the sample
-              and output limits (2^22 samples, 32 outputs) unreadable, so that the color space or
-              shading using it is skipped and noted as malformed.
+              (as used by /DeviceN tint transforms) by multilinear interpolation between the
+              samples nearest its inputs.
             justification: |
-              Multi-input sampled functions are the usual tint transforms of DeviceN spaces; hard
-              limits keep an untrusted function from consuming unbounded memory.
+              Multi-input sampled functions are the usual tint transforms of DeviceN spaces.
             tests:
               - PdfDocument_Tint_DeviceNMultiInputSampled_InterpolatesMultilinearly
+
+          - id: CanvasNetPdf-PdfDocument-FunctionMultiInputSampledFractionalSize
+            title: >-
+              The PdfDocument class shall skip a color space whose multi-input sampled function has
+              a fractional /Size, noting malformed data.
+            justification: |
+              Truncating a fractional size would read the wrong samples; only the paint that needs
+              the color space is lost.
+            tests:
               - PdfDocument_Tint_DeviceNMultiInputSampledFractionalSize_SkipsPaintAndNotesMalformedData
 
           - id: CanvasNetPdf-PdfDocument-PatternColorSpace
@@ -3202,14 +3324,23 @@ sections:
           - id: CanvasNetPdf-PdfDocument-PatternColorSpaceMalformed
             title: >-
               The PdfDocument class shall paint nothing with a /Pattern array color space whose
-              element count is other than 1 or 2, or whose base is itself a /Pattern space, and
-              shall note the unsupported feature pdf-colorspace-Pattern (pdf-colorspace-Pattern-nested
-              for a nested base), without failing the render.
+              element count is other than 1 or 2, and shall note the unsupported feature
+              pdf-colorspace-Pattern, without failing the render.
             justification: |
               Such a color space has no defined meaning; a pattern that cannot be read must not
               take the rest of the page down with it.
             tests:
               - PdfDocument_Color_PatternColorSpace_TooManyArrayElements_SkipsPaintAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-PatternColorSpaceNestedBase
+            title: >-
+              The PdfDocument class shall paint nothing with a /Pattern color space whose base is
+              itself a /Pattern space, and shall note the unsupported feature
+              pdf-colorspace-Pattern-nested, without failing the render.
+            justification: |
+              A pattern over a pattern has no defined meaning; the rest of the page must still be
+              shown.
+            tests:
               - PdfDocument_Color_PatternColorSpace_NestedPatternBase_SkipsPaintAndNotesUnsupportedFeature
 
           - id: CanvasNetPdf-PdfDocument-PatternOperandResolution
@@ -3614,48 +3745,98 @@ sections:
           - id: CanvasNetPdf-PdfDocument-MeshShadingMalformedParameters
             title: >-
               The PdfDocument class shall skip a mesh shading (through sh or as a shading pattern)
-              whose /BitsPerCoordinate, /BitsPerComponent, /BitsPerFlag, /Decode or /VerticesPerRow
-              is missing or illegal, or that is not a stream, noting it as malformed data and
-              painting the rest of the page.
+              that lacks a required entry (/BitsPerCoordinate, /BitsPerComponent, /BitsPerFlag or
+              /Decode), noting it as malformed data and painting the rest of the page.
             justification: |
               Mesh data is untrusted input; without its parameters the vertex data cannot be read,
               and only that one mesh is lost.
             tests:
               - PdfDocument_MeshShading_MissingEntry_SkipsShadingAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingIllegalParameters
+            title: >-
+              The PdfDocument class shall skip a mesh shading with an illegal bit size or /Decode
+              array, noting it as malformed data and painting the rest of the page.
+            justification: |
+              Illegal parameters cannot be used to read the vertex data; only that one mesh is
+              lost.
+            tests:
               - PdfDocument_MeshShading_IllegalBitSizeOrDecode_SkipsShadingAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingBadLattice
+            title: >-
+              The PdfDocument class shall skip a type 5 mesh shading whose /VerticesPerRow is
+              missing or too small to form a lattice, noting it as malformed data and painting the
+              rest of the page.
+            justification: |
+              Without a row length the vertices cannot form cells; only that one mesh is lost.
+            tests:
               - PdfDocument_MeshShading_Type5_BadLattice_SkipsShadingAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingNotAStream
+            title: >-
+              The PdfDocument class shall skip a mesh shading that is a plain dictionary rather
+              than a stream, noting it as malformed data and painting the rest of the page.
+            justification: |
+              A mesh without vertex data cannot be painted; only that one mesh is lost.
+            tests:
               - PdfDocument_MeshShading_NotAStream_SkipsShadingAndNotesMalformedData
 
           - id: CanvasNetPdf-PdfDocument-MeshShadingTruncatedSkipped
             title: >-
-              The PdfDocument class shall skip a mesh shading whose vertex or patch data is
-              truncated, noting it as malformed data and painting the rest of the page.
+              The PdfDocument class shall skip a mesh shading whose vertex data is truncated,
+              noting it as malformed data and painting the rest of the page.
             justification: |
-              Truncated mesh data cannot describe a complete mesh; only that mesh is lost.
+              Truncated vertex data cannot describe a complete mesh; only that mesh is lost.
             tests:
               - PdfDocument_MeshShading_TruncatedData_SkipsShadingAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingPatchCutShort
+            title: >-
+              The PdfDocument class shall skip a mesh shading whose last patch is cut short,
+              noting it as malformed data and painting the rest of the page.
+            justification: |
+              A partial patch cannot be painted faithfully; only that mesh is lost.
+            tests:
               - PdfDocument_MeshShading_PatchCutShort_SkipsShadingAndNotesMalformedData
 
           - id: CanvasNetPdf-PdfDocument-MeshShadingInvalidFlagsSkipped
             title: >-
-              The PdfDocument class shall skip a mesh shading with an invalid edge flag (including
-              a continuation flag on the first triangle or patch), noting it as malformed data and
-              painting the rest of the page.
+              The PdfDocument class shall skip a mesh shading with an invalid edge flag, noting it
+              as malformed data and painting the rest of the page.
             justification: |
               An invalid edge flag leaves the following vertices without a defined place in the
               mesh; only that mesh is lost.
             tests:
               - PdfDocument_MeshShading_BadFlags_SkipsShadingAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingReservedFlagInInitialTriangle
+            title: >-
+              The PdfDocument class shall skip a type 4 mesh shading whose first triangle carries a
+              continuation flag on its second or third vertex, noting it as malformed data and
+              painting the rest of the page.
+            justification: |
+              A continuation flag needs a previous triangle to continue; only that mesh is lost.
+            tests:
               - PdfDocument_MeshShading_Type4_ReservedFlagInInitialTriangleVertices_SkipsShadingAndNotesMalformedData
 
           - id: CanvasNetPdf-PdfDocument-MeshShadingFunctionUnreadableSkipped
             title: >-
               The PdfDocument class shall skip a mesh shading whose /Function has the wrong output
-              count (noted as malformed data) or an unsupported function type (noted as that
-              function's unsupported feature), painting the rest of the page.
+              count, noting it as malformed data and painting the rest of the page.
             justification: |
               A function that cannot produce the shading's colors leaves the mesh without colors;
               only that mesh is lost.
+            tests:
+              - PdfDocument_MeshShading_FunctionProblems_SkipShadingAndNoteIt
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingFunctionTypeUnsupported
+            title: >-
+              The PdfDocument class shall skip a mesh shading whose /Function type is unsupported,
+              noting that function's unsupported feature and painting the rest of the page.
+            justification: |
+              A function the library cannot evaluate leaves the mesh without colors; only that mesh
+              is lost.
             tests:
               - PdfDocument_MeshShading_FunctionProblems_SkipShadingAndNoteIt
 
@@ -3719,13 +3900,21 @@ sections:
           - id: CanvasNetPdf-PdfDocument-TilingPatternMalformed
             title: >-
               The PdfDocument class shall skip a tiling pattern fill whose /XStep or /YStep is
-              zero, or whose /PaintType is other than 1 or 2, noting it as a malformed pattern,
-              without failing the render.
+              zero, noting it as a malformed pattern, without failing the render.
             justification: |
-              Such a pattern has no defined tile; a pattern that cannot be read must not take the
-              rest of the page down with it.
+              A zero step has no defined tile; a pattern that cannot be read must not take the rest
+              of the page down with it.
             tests:
               - PdfDocument_Patterns_TilingPattern_ZeroXStep_SkipsFillAndNotesMalformedPattern
+
+          - id: CanvasNetPdf-PdfDocument-TilingPatternInvalidPaintType
+            title: >-
+              The PdfDocument class shall skip a tiling pattern fill whose /PaintType is other than
+              1 or 2, noting it as a malformed pattern, without failing the render.
+            justification: |
+              An undefined paint type cannot be interpreted; a pattern that cannot be read must not
+              take the rest of the page down with it.
+            tests:
               - PdfDocument_Patterns_TilingPattern_InvalidPaintType_SkipsFillAndNotesMalformedPattern
 
           - id: CanvasNetPdf-PdfDocument-TilingPatternTileTooLarge

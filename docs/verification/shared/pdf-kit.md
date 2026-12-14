@@ -68,76 +68,214 @@ object's header, are opened.
 **Expected**: The page count and size match the document's known content, proving the objects were recovered from the
 file itself.
 
-#### CanvasNet-Shared-PdfKit-DocumentRepairObjectMarkerDecoys
+#### CanvasNet-Shared-PdfKit-DocumentRepairObjHeaderInStreamPayload
 
-**Tests**: `PdfDocument_Open_LinearScanFallback_ObjMarkerInsideStreamPayload_DoesNotCorruptOffsets`,
-`..._ObjMarkerInsideNonStreamDictionaryValue_DoesNotCorruptOffset`,
-`..._ObjectHeaderDecoyInsideMultilineString_DoesNotCorruptOffsets`,
-`..._ObjectNumberAsTokenSuffix_DoesNotCorruptOffset`, `..._ObjectNumberAsNameToken_DoesNotCorruptOffset`,
-`..._SecondAngleBracketAsHexStringStart_DoesNotCorruptOffset`,
-`..._StreamWordInsideDictionaryValue_DoesNotSkipFollowingObject` (all `PdfDocument_Open_LinearScanFallback_*`)
+**Test**: `PdfDocument_Open_LinearScanFallback_ObjMarkerInsideStreamPayload_DoesNotCorruptOffsets`
 
-**Scenario**: Each test builds a document without cross-reference data in which an object header (or the `stream`
-keyword) appears only as text inside a stream payload, string, name, hex string or dictionary value, and opens it.
+**Scenario**: A document without cross-reference data holds an object header only as text inside a stream payload.
 
-**Expected**: The page count and size match the real objects, not a decoy.
+**Expected**: The page count and size match the real objects, not the decoy.
 
-#### CanvasNet-Shared-PdfKit-DocumentRepairTrailerDecoys
+#### CanvasNet-Shared-PdfKit-DocumentRepairObjHeaderInDictionaryValue
 
-**Tests**: `PdfDocument_Open_LinearScanFallback_TrailerKeywordInsideStreamPayload_DoesNotReplaceRealTrailer`,
-`..._TrailerKeywordInCommentOutsideStream_DoesNotReplaceRealTrailer`,
-`..._TrailerKeywordAsNameToken_DoesNotReplaceRealTrailer`,
-`..._TrailerKeywordAfterHashByte_DoesNotReplaceRealTrailer`,
-`..._ManyStreamPayloadRangesBeforeTrailer_StillResolvesTrailer`
+**Test**: `PdfDocument_Open_LinearScanFallback_ObjMarkerInsideNonStreamDictionaryValue_DoesNotCorruptOffset`
 
-**Scenario**: A damaged document holds the `trailer` keyword as text in a payload, comment or name (and many stream
-payloads before the real trailer) and is opened.
+**Scenario**: An object header appears only as text inside a dictionary value of a non-stream object.
+
+**Expected**: The real objects resolve at the right offsets.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairStreamKeywordInDictionaryValue
+
+**Test**: `PdfDocument_Open_LinearScanFallback_StreamWordInsideDictionaryValue_DoesNotSkipFollowingObject`
+
+**Scenario**: The word `stream` appears only inside a dictionary value.
+
+**Expected**: The object after it is still found.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairObjHeaderInMultilineString
+
+**Test**: `PdfDocument_Open_LinearScanFallback_ObjectHeaderDecoyInsideMultilineString_DoesNotCorruptOffsets`
+
+**Scenario**: A string spanning lines contains a line that looks like an object header.
+
+**Expected**: The decoy is ignored and the real objects resolve.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairObjNumberTokenSuffix
+
+**Test**: `PdfDocument_Open_LinearScanFallback_ObjectNumberAsTokenSuffix_DoesNotCorruptOffset`
+
+**Scenario**: An object number that is only the suffix of a longer token precedes an `obj` keyword.
+
+**Expected**: The decoy is ignored and the real objects resolve.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairObjNumberNameToken
+
+**Test**: `PdfDocument_Open_LinearScanFallback_ObjectNumberAsNameToken_DoesNotCorruptOffset`
+
+**Scenario**: An object number that is only part of a name precedes an `obj` keyword.
+
+**Expected**: The decoy is ignored and the real objects resolve.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairHexStringAngleBracket
+
+**Test**: `PdfDocument_Open_LinearScanFallback_SecondAngleBracketAsHexStringStart_DoesNotCorruptOffset`
+
+**Scenario**: A hex string starts right after a second angle bracket and contains object-header-like text.
+
+**Expected**: The text is treated as string content and the real objects resolve.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairTrailerInStreamPayload
+
+**Test**: `PdfDocument_Open_LinearScanFallback_TrailerKeywordInsideStreamPayload_DoesNotReplaceRealTrailer`
+
+**Scenario**: The `trailer` keyword appears as text inside a stream payload.
 
 **Expected**: The real trailer is used: the catalog resolves and the page size matches.
 
-#### CanvasNet-Shared-PdfKit-DocumentRepairStartxrefDecoys
+#### CanvasNet-Shared-PdfKit-DocumentRepairTrailerInComment
 
-**Tests**: `PdfDocument_Open_ClassicXref_StartxrefAsTokenSuffix_DoesNotRedirectToBogusOffset`,
-`PdfDocument_Open_ClassicXref_StartxrefAsNameToken_DoesNotRedirectToBogusOffset`
+**Test**: `PdfDocument_Open_LinearScanFallback_TrailerKeywordInCommentOutsideStream_DoesNotReplaceRealTrailer`
 
-**Scenario**: A classic document holds `startxref` as text in a token suffix or name and is opened.
+**Scenario**: The `trailer` keyword appears as text inside a comment.
+
+**Expected**: The real trailer is used.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairTrailerAsName
+
+**Test**: `PdfDocument_Open_LinearScanFallback_TrailerKeywordAsNameToken_DoesNotReplaceRealTrailer`
+
+**Scenario**: The `trailer` keyword appears only as part of a name.
+
+**Expected**: The real trailer is used.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairTrailerAfterHashByte
+
+**Test**: `PdfDocument_Open_LinearScanFallback_TrailerKeywordAfterHashByte_DoesNotReplaceRealTrailer`
+
+**Scenario**: The `trailer` keyword follows a hash byte in a name.
+
+**Expected**: The real trailer is used.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairManyStreamPayloadsBeforeTrailer
+
+**Test**: `PdfDocument_Open_LinearScanFallback_ManyStreamPayloadRangesBeforeTrailer_StillResolvesTrailer`
+
+**Scenario**: Many stream payloads precede the real trailer.
+
+**Expected**: The real trailer is still found.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairStartxrefTokenSuffix
+
+**Test**: `PdfDocument_Open_ClassicXref_StartxrefAsTokenSuffix_DoesNotRedirectToBogusOffset`
+
+**Scenario**: A classic document holds `startxref` as the suffix of a longer token.
 
 **Expected**: The document is not redirected to a bogus revision; its real objects resolve.
 
-#### CanvasNet-Shared-PdfKit-DocumentRepairStreamBoundaries
+#### CanvasNet-Shared-PdfKit-DocumentRepairStartxrefNameToken
 
-**Tests**: `PdfDocument_Open_LinearScanFallback_EarlyFalseEndstreamInPayload_DoesNotCorruptOffsets`,
-`..._EarlyFalseEndstreamWithIndirectLength_DoesNotCorruptOffsets`,
-`..._CommentBeforeDeclaredLengthEndstream_DoesNotCorruptOffsets`, `..._CommentBeforeEndobj_DoesNotCorruptOffsets`,
-`..._UnterminatedCommentAtForwardScanBound_DoesNotCorruptOffsets`
+**Test**: `PdfDocument_Open_ClassicXref_StartxrefAsNameToken_DoesNotRedirectToBogusOffset`
 
-**Scenario**: A damaged document has a false `endstream` in a payload, or a comment before `endobj` or before the
-`endstream` that follows a declared length, and is opened.
+**Scenario**: A classic document holds `startxref` as part of a name.
 
-**Expected**: Every object after the stream still resolves at the right offset.
+**Expected**: The document is not redirected to a bogus revision; its real objects resolve.
 
-#### CanvasNet-Shared-PdfKit-DocumentRepairObjectHeaderVariants
+#### CanvasNet-Shared-PdfKit-DocumentRepairEarlyEndstreamInPayload
 
-**Tests**: `PdfDocument_Open_LinearScanFallback_ObjectHeaderNotAtLineStart_StillResolves`,
-`..._CommentInObjectHeader_ResolvesObject`,
-`..._UnrelatedUnterminatedLiteralStringBeforeObjectHeader_StillResolvesDocument`,
-`..._LongUnterminatedLiteralStringRun_OpensAndRenders`
+**Test**: `PdfDocument_Open_LinearScanFallback_EarlyFalseEndstreamInPayload_DoesNotCorruptOffsets`
 
-**Scenario**: A damaged document has an object header that does not start a line, a comment inside a header, or an
-unrelated unterminated string before a header, and is opened (the long-string case is also rendered).
+**Scenario**: A stream payload contains an early false `endstream` keyword.
 
-**Expected**: The object resolves and the page size (or the rendered content) matches.
+**Expected**: Every object after the stream resolves at the right offset.
 
-#### CanvasNet-Shared-PdfKit-DocumentRepairObjectStreams
+#### CanvasNet-Shared-PdfKit-DocumentRepairEarlyEndstreamIndirectLength
 
-**Tests**: `PdfDocument_Open_Encrypted_LinearScanFallback_RecoversObjectsCompressedInObjectStream`,
-`PdfDocument_Open_LinearScanFallback_UnsupportedFilterObjectStream_DoesNotAbortRecovery`,
-`PdfDocument_Open_LinearScanFallback_LaterCompressedRedefinitionOverridesEarlierDirectObject`
+**Test**: `PdfDocument_Open_LinearScanFallback_EarlyFalseEndstreamWithIndirectLength_DoesNotCorruptOffsets`
 
-**Scenario**: A document without cross-reference data keeps objects in object streams (one encrypted, one with an
-unsupported filter beside a readable one, and one redefining an earlier direct object) and is opened.
+**Scenario**: A stream with an indirect `/Length` contains an early false `endstream` keyword.
 
-**Expected**: The objects of the readable streams resolve, and the later compressed definition wins.
+**Expected**: Every object after the stream resolves at the right offset.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairCommentBeforeEndstream
+
+**Test**: `PdfDocument_Open_LinearScanFallback_CommentBeforeDeclaredLengthEndstream_DoesNotCorruptOffsets`
+
+**Scenario**: A comment sits between a stream's declared length and its `endstream` keyword.
+
+**Expected**: Every object after the stream resolves at the right offset.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairCommentBeforeEndobj
+
+**Test**: `PdfDocument_Open_LinearScanFallback_CommentBeforeEndobj_DoesNotCorruptOffsets`
+
+**Scenario**: A comment precedes an object's `endobj` keyword.
+
+**Expected**: Every object after it resolves at the right offset.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairUnterminatedCommentAtScanBound
+
+**Test**: `PdfDocument_Open_LinearScanFallback_UnterminatedCommentAtForwardScanBound_DoesNotCorruptOffsets`
+
+**Scenario**: A comment is still unterminated where the scan for the end of a stream stops.
+
+**Expected**: Every object resolves at the right offset.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairObjHeaderNotAtLineStart
+
+**Test**: `PdfDocument_Open_LinearScanFallback_ObjectHeaderNotAtLineStart_StillResolves`
+
+**Scenario**: An object header does not start a line.
+
+**Expected**: The object resolves.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairCommentInObjHeader
+
+**Test**: `PdfDocument_Open_LinearScanFallback_CommentInObjectHeader_ResolvesObject`
+
+**Scenario**: A comment separates an object header from its `obj` keyword.
+
+**Expected**: The object resolves.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairUnterminatedStringBeforeHeader
+
+**Test**:
+`PdfDocument_Open_LinearScanFallback_UnrelatedUnterminatedLiteralStringBeforeObjectHeader_StillResolvesDocument`
+
+**Scenario**: An unrelated unterminated string precedes an object header.
+
+**Expected**: The document still resolves.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairLongUnterminatedStringRun
+
+**Test**: `PdfDocument_Open_LinearScanFallback_LongUnterminatedLiteralStringRun_OpensAndRenders`
+
+**Scenario**: A document contains a long run of unterminated literal strings; it is opened and rendered.
+
+**Expected**: The document opens and its content renders.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairEncryptedObjectStream
+
+**Test**: `PdfDocument_Open_Encrypted_LinearScanFallback_RecoversObjectsCompressedInObjectStream`
+
+**Scenario**: An encrypted document without cross-reference data keeps its page in an object stream.
+
+**Expected**: The compressed objects are recovered and the content renders.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairUnsupportedFilterObjectStream
+
+**Test**: `PdfDocument_Open_LinearScanFallback_UnsupportedFilterObjectStream_DoesNotAbortRecovery`
+
+**Scenario**: One object stream uses an unsupported filter beside a readable one.
+
+**Expected**: The objects of the readable stream still resolve.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairLaterCompressedRedefinition
+
+**Test**: `PdfDocument_Open_LinearScanFallback_LaterCompressedRedefinitionOverridesEarlierDirectObject`
+
+**Scenario**: A compressed object redefines an earlier direct object.
+
+**Expected**: The later compressed definition wins.
 
 #### CanvasNet-Shared-PdfKit-PageTree
 
