@@ -26,7 +26,8 @@ rasterizer, the pixel decoders and the readers that turn PDF objects into drawin
   password (an empty password accepted when it authenticates as either), `PdfPasswordException` for a missing or
   wrong password and `PdfUnsupportedFeatureException` for an unsupported handler, revision or crypt filter — two
   distinct PdfKit exception types, which CanvasNet.Pdf maps to `UnsupportedImageFeatureException` with the distinct
-  features `pdf-encrypted-password-required` / `pdf-encrypted-incorrect-password` and `pdf-unsupported`.
+  features `pdf-encrypted-password-required` / `pdf-encrypted-incorrect-password` (told apart by the exception's
+  `Code`) and `pdf-unsupported`.
 - **Stream filters** (`CanvasNet-Shared-PdfKit-StreamFilters`, `-StreamPredictors`, `-StreamDecodedSizeBound`,
   `-StreamRemainingFilters`): `PdfStream.Decode` with its decoded-size budget, returning the partially decoded data
   and the `RemainingFilters` (DCT, JPX, CCITT, JBIG2) that CanvasNet's own pixel decoders handle.
@@ -40,17 +41,16 @@ rasterizer, the pixel decoders and the readers that turn PDF objects into drawin
 
 ### Integration Pattern
 
-PdfKit is referenced as an ordinary `PackageReference` of `DemaConsulting.CanvasNet.Pdf`
-(`DemaConsulting.PdfKit.Core`, pinned in `src/DemaConsulting.CanvasNet.Pdf/DemaConsulting.CanvasNet.Pdf.csproj`),
-and flows to consumers as a transitive dependency. Its types are internal to the Pdf package: `PdfDocument`
-(the unit) opens the file with PdfKit and keeps it for the lifetime of the document. An adapter (the
-`PdfDocument.PdfKit*.cs` partial files) implements `PdfContentDevice` and converts each event into the
-rasterizer's existing drawing operations, and an object-model bridge presents PdfKit's objects as CanvasNet's
-own `PdfObject` model for the readers that remain CanvasNet's (color spaces, functions, shadings, patterns,
-image dictionaries, glyph outlines, font fallback). PdfKit exceptions are mapped to CanvasNet's documented
-exception contract (`InvalidDataException`, `UnsupportedImageFeatureException`), and issues PdfKit reports for
-tolerated defects are collected but never thrown, apart from the limit-exhaustion issues, which fail closed.
-No PdfKit type is exposed in the public API of the Pdf package. The exact exception and issue mapping is in the
+PdfKit is referenced as an ordinary `PackageReference` of `DemaConsulting.CanvasNet.Pdf` (`DemaConsulting.PdfKit.Core`
+0.1.0-beta.5, pinned in `src/DemaConsulting.CanvasNet.Pdf/DemaConsulting.CanvasNet.Pdf.csproj`), and flows to consumers
+as a transitive dependency. Its types are internal to the Pdf package: `PdfDocument` (the unit) opens the file with
+PdfKit and keeps it for the lifetime of the document. An adapter (the `PdfDocument.PdfKit*.cs` partial files) implements
+`PdfContentDevice` and converts each event into the rasterizer's existing drawing operations, and an object-model bridge
+presents PdfKit's objects as CanvasNet's own `PdfObject` model for the readers that remain CanvasNet's (color spaces,
+functions, shadings, patterns, image dictionaries, glyph outlines, font fallback). PdfKit exceptions are mapped to
+CanvasNet's documented exception contract (`InvalidDataException`, `UnsupportedImageFeatureException`), and issues
+PdfKit reports for tolerated defects are collected but never thrown, apart from the limit-exhaustion issues, which fail
+closed. No PdfKit type is exposed in the public API of the Pdf package. The exact exception and issue mapping is in the
 *Error Handling* table of the PdfDocument unit design (`../canvas-net-pdf/pdf-document.md`).
 
 ### Assumptions
@@ -65,8 +65,13 @@ CanvasNet.Pdf makes these assumptions about PdfKit; each is verified downstream 
   there is no crop box), so CanvasNet.Pdf does not clip it again; the `Rotation` it reports is 0, 90, 180 or 270.
 - **Passwords.** `PdfDocument.Open` is given no password for an omitted or empty one and opens when the empty password
   authenticates as either the user or the owner password; a missing or wrong password is reported as
-  `PdfPasswordException` and an unsupported handler, revision or crypt filter as `PdfUnsupportedFeatureException`, two
-  distinct types; all other failures are `PdfException`s.
+  `PdfPasswordException` (its `Code` is `encryption.password-required` or `encryption.password-incorrect`) and an
+  unsupported handler, revision or crypt filter as `PdfUnsupportedFeatureException`, two distinct types; all other
+  failures are `PdfException`s.
+- **Error codes.** Every `PdfException` and every `PdfContentIssue` carries a stable `Code`, a `PdfErrorCodes`
+  constant; CanvasNet.Pdf classifies failures by it (and by the exception type or issue kind), not by message text.
+  A spent resource limit is reported with `limit.exceeded` or `limit.nesting-depth`. The remaining message-text
+  dependencies are listed in the *Error Handling* section of the PdfDocument unit design.
 - **Leniency.** PdfKit tolerates a defective operator, operand list, resource name, font dictionary or filter stream
   and a damaged cross-reference table, reporting a `PdfContentIssue` instead of throwing, and a spent limit is reported
   with a limit-specific issue kind (or, for the decoded-size budget, an unreadable-content issue that names the limit).

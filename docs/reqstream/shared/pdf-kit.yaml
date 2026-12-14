@@ -124,13 +124,15 @@ sections:
           - id: CanvasNet-Shared-PdfKit-EncryptionPasswordRejection
             title: >-
               PdfKit shall report a missing password and a wrong password with a password-specific
-              exception (PdfPasswordException), distinct from the exception it reports for an
-              unsupported security handler.
+              exception (PdfPasswordException) whose stable code tells them apart
+              (encryption.password-required and encryption.password-incorrect), distinct from the
+              exception it reports for an unsupported security handler.
             justification: |
               CanvasNet.Pdf maps PdfKit's password exception to UnsupportedImageFeatureException with
-              the feature "pdf-encrypted-password-required" when no non-empty password was supplied
-              and "pdf-encrypted-incorrect-password" when one was; it needs PdfKit to tell a password
-              problem from unsupported encryption.
+              the feature "pdf-encrypted-password-required" for the code encryption.password-required
+              and "pdf-encrypted-incorrect-password" for encryption.password-incorrect, never from the
+              exception message; it needs PdfKit to tell a password problem from unsupported
+              encryption.
             tags: [shared]
             tests:
               - PdfDocument_Open_Encrypted_IncorrectPassword_ThrowsUnsupportedImageFeatureException

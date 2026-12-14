@@ -162,7 +162,7 @@ public sealed partial class PdfDocument : IDisposable
         }
         catch (Kit.PdfException ex)
         {
-            throw MapKitException(ex, string.IsNullOrEmpty(password));
+            throw MapKitException(ex);
         }
 
         try

@@ -187,26 +187,37 @@ while at least one page is reachable; when none is, the document has no usable p
 ### Error Handling
 
 The documented exception contract (see the XML documentation of `Open` and `Render`) maps each PdfKit exception or
-content issue to a CanvasNet exception as follows. `MapKitException` implements the exception entries and
+content issue to a CanvasNet exception as follows. The mapping reads PdfKit's stable machine-readable codes
+(`PdfException.Code` and `PdfContentIssue.Code`, constants of `PdfErrorCodes`) and the issue kind, never the text of a
+message, with one documented exception (below). `MapKitException` implements the exception entries and
 `KitReportIssue` and `KitBudget` the issue and budget entries; an issue kind that is not listed is tolerated. Each entry
 gives the signal, the CanvasNet exception and the feature token or message.
 
 - **Argument checks** (before PdfKit is used): a `null` stream or path throws `ArgumentNullException`; an empty or
   whitespace path throws `ArgumentException`; a page index out of range throws `ArgumentOutOfRangeException`.
-- **`PdfPasswordException`, no non-empty password supplied** → `UnsupportedImageFeatureException`, feature
-  `pdf-encrypted-password-required`, PdfKit's message.
-- **`PdfPasswordException`, non-empty password supplied** → `UnsupportedImageFeatureException`, feature
+- **`PdfPasswordException` with code `encryption.password-required`** (no password, or only an empty one, was
+  supplied) → `UnsupportedImageFeatureException`, feature `pdf-encrypted-password-required`, PdfKit's message.
+- **`PdfPasswordException` with code `encryption.password-incorrect`** (a non-empty password was supplied and
+  authenticates as neither the user nor the owner password) → `UnsupportedImageFeatureException`, feature
   `pdf-encrypted-incorrect-password`, PdfKit's message.
-- **`PdfUnsupportedFeatureException`** (security handler, revision or crypt filter) →
-  `UnsupportedImageFeatureException`, feature `pdf-unsupported`, PdfKit's message.
-- **Any other `PdfException`** from `Open`, an object lookup or a stream decode (not a PDF, no catalog after repair, a
-  stream beyond the decoded-size budget) → `InvalidDataException`, PdfKit's message, the PdfKit exception as
-  `InnerException`.
+- **`PdfUnsupportedFeatureException`** (codes `encryption.unsupported-handler`, `encryption.unsupported-version`,
+  `encryption.unsupported-method`: security handler, revision or crypt filter) → `UnsupportedImageFeatureException`,
+  feature `pdf-unsupported`, PdfKit's message.
+- **Any other `PdfException`** from `Open`, an object lookup or a stream decode (not a PDF, no catalog after repair) →
+  `InvalidDataException`, PdfKit's message, the PdfKit exception as `InnerException`.
+- **A `PdfException` raised while rendering with code `limit.exceeded` or `limit.nesting-depth`** (a stream beyond the
+  decoded-size budget, a spent object-model limit, structures nested too deeply) → `InvalidDataException`, PdfKit's
+  message, as a `PdfRenderLimitException` that no skip site swallows (`MapKitRenderException`, `IsLimitCode`). The one
+  exception: PdfKit reports the bound on the row size of a stream's predictor parameters with `limit.exceeded` as well,
+  and `IsPredictorBound` tells that malformed parameter (rejected at once, no work spent) from a budget by its message;
+  it is skipped like any unreadable object.
 - **Empty page list** → `InvalidDataException`, message `The document has no usable pages.`
 - **`PdfContentIssueKind.OperationLimitReached`, `StateDepthExceeded` or `RecursionDepthExceeded`** →
   `InvalidDataException`, message `[{Kind}] {issue message}`.
-- **`PdfContentIssueKind.UnreadableContent`** whose `LimitName` is set, or whose message names a limit (the decoded-size
-  budget has no typed reason) → `InvalidDataException`, message `[UnreadableContent] {issue message}`.
+- **`PdfContentIssueKind.UnreadableContent`** whose `LimitName` is set or whose code is `limit.exceeded` or
+  `limit.nesting-depth`, or, for the decoded-size budget, whose code is the generic `content.unreadable` and whose
+  message names a limit (PdfKit gives that issue neither a limit name nor a limit code; `IsDecodedSizeIssue`) →
+  `InvalidDataException`, message `[UnreadableContent] {issue message}`.
 - **A render-wide total** (operations, glyphs, images, shadings or path segments) over its limit (`KitBudget`) →
   `InvalidDataException`, message `[OperationLimitReached] The render exceeded the limit of {limit} {what} across the
   page and its nested content.`
@@ -217,9 +228,8 @@ gives the signal, the CanvasNet exception and the feature token or message.
 - **An image, color space, function, shading, pattern or font program this unit's readers cannot interpret** → no
   exception; the object is skipped and an `Unsupported` note (the reader's feature token: `pdf-colorspace-*`,
   `pdf-shading-*`, `pdf-pattern-*`, `pdf-functiontype-*`, `pdf-font-*`, `pdf-jpx-*`, `pdf-ccittfax-*`, and so on) or a
-  `Warning` note `pdf-{kind}-malformed` is recorded.
-- **A limit PdfKit raises as an exception** (decoded size, nesting) is told from a malformed stream by the phrases its
-  messages use (`MapKitRenderException`, `LimitPhrases`) and reported as `InvalidDataException`.
+  `Warning` note `pdf-{kind}-malformed` is recorded. When PdfKit raised the failure, the note's message ends with
+  PdfKit's code in brackets (for example `[format.stream-invalid]`).
 
 ### Resource Limits
 

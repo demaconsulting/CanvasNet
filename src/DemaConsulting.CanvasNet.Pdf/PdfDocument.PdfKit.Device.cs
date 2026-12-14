@@ -79,8 +79,9 @@ public sealed partial class PdfDocument
     ///     render, with <see cref="InvalidDataException"/>: more operations, glyphs, images, shadings or path
     ///     segments than the interpreter allows, graphics states or forms nested deeper than it allows, or a
     ///     content stream that expands beyond the decoded-size budget (a decompression bomb). Unreadable content
-    ///     is a spent limit when the issue names a limit (<see cref="Kit.PdfContentIssue.LimitName"/>), or, for
-    ///     the decoded-size budget, which has no typed reason, when its message names one. The operation, glyph,
+    ///     is a spent limit when the issue names a limit (<see cref="Kit.PdfContentIssue.LimitName"/>) or carries a
+    ///     limit code (<see cref="Kit.PdfErrorCodes"/>), or, for the decoded-size budget, whose issue has neither,
+    ///     when its message names a limit (see <see cref="IsDecodedSizeIssue"/>). The operation, glyph,
     ///     image, shading and path-segment limits also bound the whole render, not just one interpreter run
     ///     (see <see cref="KitBudget"/>).
     /// </summary>
@@ -93,10 +94,21 @@ public sealed partial class PdfDocument
             case Kit.PdfContentIssueKind.StateDepthExceeded:
             case Kit.PdfContentIssueKind.RecursionDepthExceeded:
             case Kit.PdfContentIssueKind.UnreadableContent
-                when issue.LimitName is not null || issue.Message.Contains("limit", StringComparison.OrdinalIgnoreCase):
+                when issue.LimitName is not null || IsLimitCode(issue.Code) || IsDecodedSizeIssue(issue):
                 throw new PdfRenderLimitException($"[{issue.Kind}] {issue.Message}");
         }
     }
+
+    /// <summary>
+    ///     Determines whether an unreadable-content issue reports the decoded-size budget being spent. PdfKit gives
+    ///     that issue the generic code <see cref="Kit.PdfErrorCodes.ContentUnreadable"/> and no
+    ///     <see cref="Kit.PdfContentIssue.LimitName"/> (only its message says that the limit is spent), so this is the
+    ///     one place that still reads message text; it can go when PdfKit gives the issue a limit code.
+    /// </summary>
+    /// <param name="issue">The unreadable-content issue.</param>
+    private static bool IsDecodedSizeIssue(Kit.PdfContentIssue issue) =>
+        issue.Code == Kit.PdfErrorCodes.ContentUnreadable
+        && issue.Message.Contains("limit", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Begins a content scope (the page, a Form, a Type 3 glyph procedure, or an operation list).</summary>
     private void KitBeginContent(in Kit.PdfContentScopeEvent e)

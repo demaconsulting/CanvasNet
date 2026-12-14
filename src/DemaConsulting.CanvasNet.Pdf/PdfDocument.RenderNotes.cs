@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.ImageSources;
+using Kit = DemaConsulting.PdfKit;
 
 namespace DemaConsulting.CanvasNet.Pdf;
 
@@ -79,9 +80,11 @@ public sealed partial class PdfDocument
             ? (unsupported.Feature, ImageDiagnosticSeverity.Unsupported)
             : ($"pdf-{kind}-malformed", ImageDiagnosticSeverity.Warning);
 
-        // The message is one line, so a consumer can print it as is
+        // The message is one line, so a consumer can print it as is; when PdfKit raised the failure, its stable
+        // code names the reason (for example format.stream-invalid) without the consumer parsing the message
         var reason = string.Join(' ', exception.Message.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)).Trim();
-        var note = new PdfRenderNote(code, severity, $"{consequence}: {reason}");
+        var kitCode = exception.InnerException is Kit.PdfException kit ? $" [{kit.Code}]" : string.Empty;
+        var note = new PdfRenderNote(code, severity, $"{consequence}: {reason}{kitCode}");
 
         // An identical note adds nothing, and the list is bounded
         if (_renderNotes.Count < MaxRenderNotes && !_renderNotes.Contains(note))

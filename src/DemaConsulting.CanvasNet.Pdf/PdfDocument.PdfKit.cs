@@ -71,14 +71,19 @@ public sealed partial class PdfDocument
     /// <summary>
     ///     Maps a PdfKit exception to this class's documented contract:
     ///     <see cref="InvalidDataException"/> for a malformed document (or an exhausted resource limit) and
-    ///     <see cref="UnsupportedImageFeatureException"/> for a password problem or an unsupported feature.
+    ///     <see cref="UnsupportedImageFeatureException"/> for a password problem or an unsupported feature. The
+    ///     mapping reads the stable <see cref="Kit.PdfException.Code"/> (a <see cref="Kit.PdfErrorCodes"/> constant),
+    ///     never the message text: a missing password
+    ///     (<see cref="Kit.PdfErrorCodes.EncryptionPasswordRequired"/>) and a wrong one
+    ///     (<see cref="Kit.PdfErrorCodes.EncryptionPasswordIncorrect"/>) are told apart by their codes.
     /// </summary>
     /// <param name="exception">The PdfKit exception.</param>
-    /// <param name="noPasswordSupplied">Whether the document was opened without a (non-empty) password.</param>
-    private static Exception MapKitException(Kit.PdfException exception, bool noPasswordSupplied = false) => exception switch
+    private static Exception MapKitException(Kit.PdfException exception) => exception switch
     {
         Kit.PdfPasswordException => new UnsupportedImageFeatureException(
-            noPasswordSupplied ? "pdf-encrypted-password-required" : "pdf-encrypted-incorrect-password",
+            exception.Code == Kit.PdfErrorCodes.EncryptionPasswordIncorrect
+                ? "pdf-encrypted-incorrect-password"
+                : "pdf-encrypted-password-required",
             exception.Message),
         Kit.PdfUnsupportedFeatureException => new UnsupportedImageFeatureException("pdf-unsupported", exception.Message),
         _ => new InvalidDataException(exception.Message, exception),
@@ -87,39 +92,41 @@ public sealed partial class PdfDocument
     /// <summary>
     ///     Maps a PdfKit exception raised <em>while rendering</em> (reading an object, decoding a stream, running
     ///     content) like <see cref="MapKitException"/>, except that a spent resource limit - PdfKit reports it as an
-    ///     ordinary <see cref="Kit.PdfFormatException"/> whose message names the limit, for example a stream that
-    ///     decodes beyond the decoded-size bound - becomes a <see cref="PdfRenderLimitException"/>, which no skip
-    ///     site swallows (see <see cref="IsReaderFailure"/>). Any other PdfKit failure maps as usual and is data the
-    ///     skip site may leave out.
+    ///     ordinary <see cref="Kit.PdfFormatException"/> whose <see cref="Kit.PdfException.Code"/> is a limit code
+    ///     (<see cref="Kit.PdfErrorCodes.LimitExceeded"/> for a stream that decodes beyond the decoded-size bound or a
+    ///     spent object-model limit, <see cref="Kit.PdfErrorCodes.LimitNestingDepth"/> for structures nested too deeply)
+    ///     - becomes a <see cref="PdfRenderLimitException"/>, which no skip site swallows (see
+    ///     <see cref="IsReaderFailure"/>). Any other PdfKit failure maps as usual and is data the skip site may leave
+    ///     out.
     /// </summary>
     /// <param name="exception">The PdfKit exception.</param>
     private static Exception MapKitRenderException(Kit.PdfException exception) =>
-        exception is not Kit.PdfUnsupportedFeatureException && IsLimitMessage(exception.Message)
+        IsLimitCode(exception.Code) && !IsPredictorBound(exception)
             ? new PdfRenderLimitException(exception.Message, exception)
             : MapKitException(exception);
 
     /// <summary>
-    ///     Determines whether a PdfKit message reports a spent resource limit. PdfKit has no typed reason for the
-    ///     object-model and decoded-size limits, only a message that says so (its filters report a stream that decodes
-    ///     to more than the decoded-size bound as "decodes to more than"/"cannot be decoded within", the object model
-    ///     as "resource limit"). The phrases are specific on purpose: a malformed stream also reports a "range" or "exceeds" in its own words
-    ///     (an ASCII85 group value out of range, for example), and that is data to skip, not a limit.
+    ///     Determines whether a PdfKit limit exception is the bound on the row size of one stream's predictor
+    ///     parameters rather than a budget of work. PdfKit reports both with <see cref="Kit.PdfErrorCodes.LimitExceeded"/>,
+    ///     but a predictor whose <c>/Columns</c> or <c>/Colors</c> make the row absurdly large is one malformed object
+    ///     that is rejected at once, without spending any work, so it is skipped like any other unreadable object
+    ///     instead of failing the render. This is the one limit exception told apart by its message, because PdfKit has
+    ///     no finer code for it yet.
     /// </summary>
-    /// <param name="message">The exception or issue message.</param>
-    private static bool IsLimitMessage(string message) =>
-        LimitPhrases.Any(phrase => message.Contains(phrase, StringComparison.OrdinalIgnoreCase));
+    /// <param name="exception">A PdfKit exception whose code is a limit code.</param>
+    private static bool IsPredictorBound(Kit.PdfException exception) =>
+        exception.Message.Contains("predictor", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The phrases with which PdfKit reports a spent resource limit (see <see cref="IsLimitMessage"/>).</summary>
-    private static readonly string[] LimitPhrases =
-    [
-        "resource limit",
-        "decodes to more than",
-        "cannot be decoded within",
-        "limit of",
-        "nested too deeply",
-        "nested more than",
-        "is spent",
-    ];
+    /// <summary>
+    ///     Determines whether a PdfKit error code reports a spent resource limit: a size or count limit
+    ///     (<see cref="Kit.PdfErrorCodes.LimitExceeded"/>) or a nesting-depth limit
+    ///     (<see cref="Kit.PdfErrorCodes.LimitNestingDepth"/>). The more-issues-than-allowed code
+    ///     (<see cref="Kit.PdfErrorCodes.LimitIssues"/>) is not a limit on the work a document can demand, and is
+    ///     tolerated.
+    /// </summary>
+    /// <param name="code">The code of a PdfKit exception or content issue.</param>
+    private static bool IsLimitCode(string code) =>
+        code is Kit.PdfErrorCodes.LimitExceeded or Kit.PdfErrorCodes.LimitNestingDepth;
 
     /// <summary>
     ///     Builds the page list of a PdfKit document: the displayed size is that of the page's crop box

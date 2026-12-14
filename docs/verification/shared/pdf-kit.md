@@ -27,20 +27,22 @@ Each requirement names the tests that evidence it; every test below is an execut
 
 ### Exception Contract
 
-PdfKit reports three kinds of failure, and CanvasNet.Pdf maps each to its documented exception:
+PdfKit reports three kinds of failure, and CanvasNet.Pdf maps each to its documented exception by the exception type and
+its stable `PdfException.Code` (a `PdfErrorCodes` constant), never by the message text:
 
 - `PdfPasswordException` (missing or wrong password) → `UnsupportedImageFeatureException`, feature
-  `pdf-encrypted-password-required` when no non-empty password was supplied and `pdf-encrypted-incorrect-password` when
-  one was.
+  `pdf-encrypted-incorrect-password` for the code `encryption.password-incorrect` and `pdf-encrypted-password-required`
+  otherwise (`encryption.password-required`).
 - `PdfUnsupportedFeatureException` (security handler, revision or crypt filter) → `UnsupportedImageFeatureException`,
   feature `pdf-unsupported`.
-- Any other `PdfException` → `InvalidDataException`.
+- Any other `PdfException` → `InvalidDataException`; while rendering, the codes `limit.exceeded` and
+  `limit.nesting-depth` (a spent resource limit) → `PdfRenderLimitException`, reported as `InvalidDataException`.
 
 PdfKit's two exception types are distinct, which is what `CanvasNet-Shared-PdfKit-EncryptionPasswordRejection` and
 `CanvasNet-Shared-PdfKit-EncryptionUnsupportedHandler` require of it; CanvasNet.Pdf deliberately maps both to one
 exception type of its own (`UnsupportedImageFeatureException`) and keeps them apart through the `Feature` token. The
 downstream tests assert the CanvasNet exception type and the token, which can only be correct if PdfKit told the two
-apart.
+apart (and, for the password, told a missing one from a wrong one by its code).
 
 ### Test Scenarios
 
