@@ -98,11 +98,14 @@
     </None>
   </ItemGroup>
 
-  <!-- Real-encoder grayscale baseline JPEG reused from the core test project (single source of
-       truth; see DemaConsulting.CanvasNet.Tests\JpegFixtures\README.md for provenance), used by
-       the 1-channel DCTDecode /Decode PDF test -->
+  <!-- Real-encoder grayscale baseline and progressive JPEGs reused from the core test project (single
+       source of truth; see DemaConsulting.CanvasNet.Tests\JpegFixtures\README.md for provenance), used by
+       the 1-channel DCTDecode /Decode PDF test and the PdfImageDecoder passthrough tests -->
   <ItemGroup>
     <None Include="..\DemaConsulting.CanvasNet.Tests\JpegFixtures\grayscale_baseline.jpg" Link="JpegFixtures\grayscale_baseline.jpg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\DemaConsulting.CanvasNet.Tests\JpegFixtures\progressive_420.jpg" Link="JpegFixtures\progressive_420.jpg">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

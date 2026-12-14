@@ -469,6 +469,44 @@ public class PdfSystemIntegrationTests
     }
 
     /// <summary>
+    ///     Proves the PDF image decoder delivers each image PdfKit lists on a page as a file or a stable reason, never
+    ///     throwing for content: a plain image and an inline image decode to PNG, a faithful JPEG passes through, and a
+    ///     JBIG2 image is reported as unsupported.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfImageDecoder_Decode_ImagesOfAPage_DeliverFilesOrReasons()
+    {
+        // Arrange: four images on one page: gray (5), JPEG (6), JBIG2 (7) and an inline RGB image
+        var jpeg = PdfImageFixture.SolidJpeg(8, 8, new Canvas.Rgba32(10, 200, 30, 255));
+        var content = "q 10 0 0 10 0 0 cm /Gray Do Q q 10 0 0 10 10 0 cm /Jpeg Do Q q 10 0 0 10 20 0 cm /Jbig Do Q "
+            + "q 10 0 0 10 30 0 cm BI /W 1 /H 1 /CS /RGB /BPC 8 /F /AHx ID\nFF8000>\nEI Q";
+        var bytes = PdfImageFixture.Pdf(
+            content,
+            "<< /XObject << /Gray 5 0 R /Jpeg 6 0 R /Jbig 7 0 R >> >>",
+            PdfImageFixture.GrayImage(2, 1, [0, 255]),
+            PdfImageFixture.Image("/Width 8 /Height 8 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode", jpeg),
+            PdfImageFixture.Image("/Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /JBIG2Decode", [1, 2, 3]));
+
+        // Act
+        using var document = DemaConsulting.PdfKit.PdfDocument.Open(bytes);
+        var results = PdfImageFixture.ListImages(document)
+            .Select(image => PdfImageDecoder.Decode(document, image, null, TestContext.Current.CancellationToken))
+            .ToArray();
+
+        // Assert
+        Assert.Equal(4, results.Length);
+        Assert.Equal(PdfImageDecodeStatus.Decoded, results[0].Status);
+        Assert.Equal((2, 1), (results[0].Width, results[0].Height));
+        Assert.Equal(PdfImageDecodeStatus.Passthrough, results[1].Status);
+        Assert.Equal(jpeg, results[1].Data);
+        Assert.Equal(PdfImageDecodeStatus.Unsupported, results[2].Status);
+        Assert.Equal("unsupported-filter", results[2].ReasonCode);
+        Assert.Equal(PdfImageDecodeStatus.Decoded, results[3].Status);
+        using var inline = PngCodec.Load(new MemoryStream(results[3].Data!));
+        Assert.Equal(new Canvas.Rgba32(255, 128, 0, 255), inline[0, 0]);
+    }
+
+    /// <summary>
     ///     Builds a one-page document (no cross-reference table: PdfKit repairs it) whose page dictionary carries
     ///     <paramref name="pageEntries"/> and whose content is <paramref name="content"/>.
     /// </summary>

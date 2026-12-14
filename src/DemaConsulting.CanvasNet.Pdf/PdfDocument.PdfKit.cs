@@ -16,8 +16,15 @@ namespace DemaConsulting.CanvasNet.Pdf;
 /// </summary>
 public sealed partial class PdfDocument
 {
-    /// <summary>The PdfKit document; owned (disposed) by this instance.</summary>
+    /// <summary>The PdfKit document; owned (disposed) by this instance only when <see cref="_ownsKit"/> is set.</summary>
     private readonly Kit.PdfDocument _kit;
+
+    /// <summary>
+    ///     Whether this instance disposes <see cref="_kit"/>: <see langword="true"/> for a document opened from bytes
+    ///     (<see cref="Open(Stream, string?)"/>), <see langword="false"/> for one that wraps a PdfKit document the caller
+    ///     opened and owns (<c>Open(DemaConsulting.PdfKit.PdfDocument)</c>, and the decoding host of <c>PdfImageDecoder</c>).
+    /// </summary>
+    private readonly bool _ownsKit;
 
     /// <summary>The shared font cache of every PdfKit interpreter run of this document (page, pattern cells, soft-mask groups); dropped on dispose.</summary>
     private Kit.PdfInterpreterCache _kitCache = new();
@@ -41,13 +48,30 @@ public sealed partial class PdfDocument
     /// <summary>
     ///     Initializes a new instance backed by an already-opened PdfKit document.
     /// </summary>
-    /// <param name="kit">The PdfKit document; owned (disposed) by this instance.</param>
-    /// <exception cref="InvalidDataException">The document has no usable page, or PdfKit cannot build its page list.</exception>
-    private PdfDocument(Kit.PdfDocument kit)
+    /// <param name="kit">The PdfKit document.</param>
+    /// <param name="ownsKit">Whether this instance disposes <paramref name="kit"/> when it is disposed.</param>
+    /// <param name="readPages">
+    ///     Whether to build the page list. <see langword="false"/> for the host of a single image decode, which never
+    ///     renders a page and must not fail on a document without usable pages.
+    /// </param>
+    /// <exception cref="InvalidDataException">
+    ///     <paramref name="readPages"/> is set and the document has no usable page, or PdfKit cannot build its page list.
+    /// </exception>
+    private PdfDocument(Kit.PdfDocument kit, bool ownsKit = true, bool readPages = true)
     {
         _kit = kit;
-        _pages = BuildPageList(kit);
+        _ownsKit = ownsKit;
+        _pages = readPages ? BuildPageList(kit) : [];
     }
+
+    /// <summary>
+    ///     Creates the throw-away host the public image decoder runs the renderer's image pipeline on: it wraps a PdfKit
+    ///     document it does not own, reads no page list, and keeps its own bridged-object caches, so a decode neither
+    ///     shares state with another decode nor leaves any behind.
+    /// </summary>
+    /// <param name="kit">The caller's PdfKit document; never disposed by the host.</param>
+    /// <returns>The host.</returns>
+    internal static PdfDocument CreateImageHost(Kit.PdfDocument kit) => new(kit, ownsKit: false, readPages: false);
 
     /// <summary>
     ///     Drops every PdfKit cache and bridged object graph (decoded fonts, resolved objects, bridged colors and

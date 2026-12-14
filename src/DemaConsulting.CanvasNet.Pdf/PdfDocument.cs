@@ -401,7 +401,10 @@ public sealed partial class PdfDocument : IDisposable
         _disposed = true;
         try
         {
-            _kit.Dispose();
+            if (_ownsKit)
+            {
+                _kit.Dispose();
+            }
         }
         finally
         {
