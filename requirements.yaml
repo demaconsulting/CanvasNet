@@ -376,5 +376,6 @@ includes:
   - docs/reqstream/ots/tools/lintmark.yaml
   - docs/reqstream/ots/tools/sonarscanner.yaml
   - docs/reqstream/ots/system-numerics-tensors.yaml
+  - docs/reqstream/shared/pdf-kit.yaml
   - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/ots/help-cards.yaml

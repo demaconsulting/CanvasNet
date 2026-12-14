@@ -10,8 +10,11 @@ see-also:
   - limits
 ---
 
-Multi-page documents; a page is drawn as an image. There is no diagnostics
-channel.
+Multi-page documents; a page is drawn as an image, as large as the page's crop
+box (clipped to its media box), the area a viewer shows. There is no
+diagnostics channel. A damaged document or content is rendered as far as it can
+be: a malformed operator, an undefined font, or a damaged stream is skipped, not
+an error.
 
 ## Supported
 
@@ -44,17 +47,20 @@ channel.
 ## Unsupported
 
 - These make the page fail with unsupported-feature, with or without strict
-  mode, and no partial picture is written: MMType1 fonts, function-based
-  shadings (type 1), Type 3 glyphs under a text clip mode, and symbolic fonts
-  that are not embedded and have no substitute.
+  mode, and no partial picture is written: function-based shadings (type 1),
+  JBIG2 and other image filters no decoder supports, and symbolic fonts that are
+  not embedded and have no substitute.
 - `pdf-image-lab-decode`: An image in a Lab color space with a Decode array.
 - `pdf-image-tint-budget`: A DeviceN image with more distinct pixels than the
   tint-evaluation budget allows.
 - ICC profile data is ignored silently.
 - Knockout (`/K`) and non-isolated (`/I false`) transparency groups and masks
   are drawn as non-knockout and isolated, and a page-level `/Group` is ignored.
+- Inline images and `/UserUnit` are not drawn or applied.
 - There is no option to supply a password, a font folder, or a page range other
-  than one page or all pages.
+  than one page or all pages; an encrypted document opens when its empty
+  password works as the user or the owner password, else it is an
+  unsupported-feature error.
 
 ## Options
 
@@ -79,7 +85,8 @@ the operations of the Imaging namespace.
   A feature the renderer cannot draw is an error instead.
 - `unsupported-feature`: Error code: the message names the feature, for example
   pdf-image-lab-decode or pdf-image-tint-budget.
-- `corrupt-input`: Error code: a damaged or truncated document.
+- `corrupt-input`: Error code: a file that is not a readable PDF, a document
+  without any page, or content that exceeds a limit.
 - `page-out-of-range`: Error code: the page is beyond the last page.
 
 ## Known differences

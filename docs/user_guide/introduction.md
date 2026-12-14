@@ -231,6 +231,11 @@ licensed under the SIL Open Font License, Version 1.1; see
 `src/DemaConsulting.CanvasNet/Fonts/BundledFonts/NotoFonts-OFL.txt` and the "Noto Substitute Fonts" section of
 `src/DemaConsulting.CanvasNet/Fonts/BundledFonts/README.md` for the full license text and sourcing/provenance details.
 
+The `DemaConsulting.CanvasNet.Pdf` package depends on the `DemaConsulting.PdfKit.Core` NuGet package (PdfKit, MIT
+licensed, produced by a sibling repository of the same program), which it uses as its PDF parser. PdfKit is an
+ordinary package dependency restored by NuGet, not code ported into this repository, so its license and the notices of
+the Adobe font-metric and glyph-list data it bundles ship with that package; the PdfKit license is not repeated here.
+
 The `DemaConsulting.CanvasNet.VegaLite` package (and the `canvasnet` tool, which bundles it) implements the public
 Vega-Lite specification language and contains a small number of values and algorithms that were ported, with
 attribution, from the Vega and Vega-Lite projects (BSD-3-Clause, Copyright (c) University of Washington Interactive

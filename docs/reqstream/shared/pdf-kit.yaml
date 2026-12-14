@@ -1,0 +1,135 @@
+---
+# PdfKit Shared Package Requirements
+#
+# Requirements for the advertised features of the DemaConsulting.PdfKit NuGet package
+# (DemaConsulting.PdfKit.Core, MIT licensed) that DemaConsulting.CanvasNet.Pdf consumes. PdfKit is
+# produced by a different repository within the same program, so only its advertised features are
+# stated here; they are verified through CanvasNet.Pdf's downstream tests, which exercise each
+# feature through the public PdfDocument API (see docs/verification/shared/pdf-kit.md).
+
+sections:
+  - title: Shared Package Requirements
+    sections:
+      - title: PdfKit Requirements
+        requirements:
+          - id: CanvasNet-Shared-PdfKit-DocumentStructure
+            title: >-
+              PdfKit shall open a PDF document from its bytes, resolving classic, stream, object-
+              stream and hybrid cross-reference data and the trailer, and repairing a damaged or
+              missing cross-reference table by scanning the file, so that the document's objects
+              are reachable.
+            justification: |
+              CanvasNet.Pdf delegates all document-structure parsing to PdfKit; real-world PDFs
+              use every cross-reference form and are frequently damaged, so the library must
+              provide this to render them at all.
+            tags: [shared]
+            tests:
+              - PdfDocument_Open_ClassicXref_ResolvesRootAndPage
+              - PdfDocument_Open_XrefStream_ResolvesRootAndPage
+              - PdfDocument_Open_ObjectStream_DecompressesAndResolvesCompressedPage
+              - PdfDocument_Open_HybridXref_ResolvesCompressedEntryViaXRefStm
+              - PdfDocument_Open_MalformedStartxref_FallsBackToLinearScan
+              - PdfDocument_Open_ClassicXref_EntryPointingAtWrongObjectHeader_IsRepaired
+
+          - id: CanvasNet-Shared-PdfKit-PageTree
+            title: >-
+              PdfKit shall enumerate a document's pages in order from its page tree, resolving the
+              inheritable /MediaBox, /CropBox, /Rotate and /Resources attributes, and tolerating a
+              cyclic or excessively deep tree without hanging or overflowing the stack.
+            justification: |
+              CanvasNet.Pdf reports page count, size and rotation and renders pages from PdfKit's
+              page list; a wrong order, missing inheritance or an unbounded traversal would
+              produce wrong pages or a denial of service.
+            tags: [shared]
+            tests:
+              - PdfDocument_PageTree_Traversal_ReportsAllPagesInDocumentOrder
+              - PdfDocument_PageTree_Inheritance_MediaBoxInheritedFromPagesNodeWhenPageOmitsIt
+              - PdfDocument_PageTree_CropBox_DeterminesThePageSize
+              - PdfDocument_PageTree_CycleRejection_ThrowsInvalidDataException
+              - PdfDocument_PageTree_NestingDepth_OpensWithinTheLimitAndFailsClosedBeyondIt
+
+          - id: CanvasNet-Shared-PdfKit-Encryption
+            title: >-
+              PdfKit shall open documents protected by the Standard security handler (RC4 40/128
+              bit, AES-128 and AES-256 revisions 5 and 6) given the user or owner password, shall
+              accept an empty or omitted password when it authenticates as either, and shall
+              report a missing or wrong password and an unsupported security handler through
+              distinct exception types.
+            justification: |
+              CanvasNet.Pdf supports encrypted documents and maps PdfKit's password and
+              unsupported-feature exceptions to its own documented exception contract; it relies
+              on PdfKit for all key derivation and decryption.
+            tags: [shared]
+            tests:
+              - PdfDocument_Open_EncryptedRc4_128Bit_DecryptsAndRenders
+              - PdfDocument_Open_EncryptedAesV2_128Bit_DecryptsAndRenders
+              - PdfDocument_Open_EncryptedAesV3_R5_DecryptsAndRenders
+              - PdfDocument_Open_EncryptedAesV3_R6_CorrectOwnerPassword_DecryptsAndRenders
+              - PdfDocument_Open_Encrypted_EmptyOwnerPassword_OpensWithEmptyPassword
+              - PdfDocument_Open_Encrypted_IncorrectPassword_ThrowsUnsupportedImageFeatureException
+              - PdfDocument_Open_Encrypted_NoUsableEmptyPassword_ThrowsPasswordRequired
+              - PdfDocument_Open_EncryptedTrailer_ThrowsUnsupportedImageFeatureException
+
+          - id: CanvasNet-Shared-PdfKit-StreamFilters
+            title: >-
+              PdfKit shall decode streams through their /Filter and /DecodeParms pipeline -
+              FlateDecode, LZWDecode, ASCII85Decode, ASCIIHexDecode and RunLengthDecode with PNG
+              and TIFF predictors - tolerating truncated data, bounding the decoded size, and
+              leaving the image codecs it does not decode (DCT, JPX, CCITT, JBIG2) as remaining
+              filters with the partially decoded data.
+            justification: |
+              CanvasNet.Pdf decodes every content, image and font stream through PdfKit and
+              supplies the remaining image codecs itself; a decoding error would silently
+              corrupt painted output, and an unbounded expansion is a denial-of-service vector.
+            tags: [shared]
+            tests:
+              - PdfDocument_Images_FlateDecodePngPredictor_DecodesExpectedPixels
+              - PdfDocument_Images_FlateDecodeTiffPredictor_DecodesExpectedPixels
+              - PdfDocument_Filters_LzwDecode_SpecExampleTable7_DecodesExpectedBytes
+              - PdfDocument_Filters_Ascii85Decode_FullGroup_DecodesExpectedBytes
+              - PdfDocument_Filters_AsciiHexDecode_HexDigitPairs_DecodesExpectedBytes
+              - PdfDocument_Filters_RunLengthDecode_RepeatRun_RepeatsSingleByte
+              - PdfDocument_Filters_FlateDecode_OutputExceedsMaxSize_ThrowsInvalidDataException
+              - PdfDocument_Images_Jpx_CombinedWithAnotherFilter_DecodesAfterLeadingFilters
+
+          - id: CanvasNet-Shared-PdfKit-ContentInterpretation
+            title: >-
+              PdfKit shall tokenize and interpret page, Form XObject, tiling pattern and Type 3
+              glyph content streams, maintaining the graphics-state stack and the current
+              transformation matrix and reporting path, paint, clip, image, shading and text
+              events with their operands validated, tolerating malformed operators, and
+              enforcing operation-count and nesting-depth limits.
+            justification: |
+              CanvasNet.Pdf paints from PdfKit's interpreter events; the interpreter's operator
+              semantics, its leniency and its limits therefore determine what CanvasNet.Pdf
+              renders and when it fails closed.
+            tags: [shared]
+            tests:
+              - CanvasNetPdf_SystemIntegration_PdfRender_FilledRectangleAndStrokedLine_PaintsExpectedPixels
+              - PdfDocument_Images_DoOperator_FormXObject_PaintsNestedContentStream
+              - PdfDocument_Images_DoOperator_SelfReferencingFormXObject_IsSkipped
+              - PdfDocument_Text_ShowText_PaintsGlyphAtComposedTextRenderingMatrix
+              - PdfDocument_PathOps_MalformedOperandCount_IsTolerated
+              - PdfDocument_GraphicsState_ExcessiveQNestingDepth_ThrowsInvalidDataException
+
+          - id: CanvasNet-Shared-PdfKit-Fonts
+            title: >-
+              PdfKit shall resolve font dictionaries - simple TrueType and Type 1 fonts, Type 0
+              composite fonts with their CID descendants, CMaps, /W widths and /ToUnicode maps,
+              and Type 3 fonts - into encodings, glyph names, character codes, CIDs and advance
+              widths, using the Adobe Glyph List and the standard-14 metrics, and tolerating
+              malformed font dictionaries.
+            justification: |
+              CanvasNet.Pdf draws each glyph from the character codes, glyph names and widths
+              PdfKit produces; incorrect encodings or widths would misplace or mis-select
+              glyphs.
+            tags: [shared]
+            tests:
+              - PdfDocument_Fonts_Differences_OverridesBaseEncodingCode
+              - PdfDocument_Fonts_Differences_LigatureUnderscoreName_ResolvesViaEnrichedEmbeddedFontGlyphMap
+              - PdfDocument_Fonts_Widths_ExplicitEntry_DeterminesAdvance
+              - PdfDocument_ShowText_Type0_TwoByteCodes_ShowsEachGlyphAtCorrectPosition
+              - PdfDocument_Fonts_Type0_Widths_WArrayRangeForm_DeterminesAdvance
+              - PdfDocument_Fonts_Type3_Widths_ScaledViaFontMatrix_DeterminesAdvance
+              - PdfDocument_Fonts_ZapfDingbatsDifferencesGlyphName_PaintsSameGlyphAsBuiltInEncoding
+              - PdfDocument_Fonts_Type3_MalformedFontDictionary_IsTolerated

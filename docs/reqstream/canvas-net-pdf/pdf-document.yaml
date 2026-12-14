@@ -13,62 +13,30 @@ sections:
     sections:
       - title: PdfDocument Requirements
         requirements:
-          - id: CanvasNetPdf-PdfDocument-Tokenizer
-            title: >-
-              The PdfDocument class shall tokenize a PDF byte stream into numbers (integer and
-              real, including leading-plus and bare-dot forms), literal strings (including nested
-              parentheses and backslash/octal escapes), hexadecimal strings (padding an odd digit
-              count with a trailing zero nibble), names (decoding  # xx hash escapes), array and
-              dictionary delimiters, and the reserved keywords, while skipping %-comments.
-            justification: |
-              Every later parsing stage (object model, cross-reference tables/streams, page tree)
-              depends on a correct, spec-conformant token stream; a tokenizer defect would corrupt
-              every downstream feature silently.
-            tests:
-              - PdfDocument_Tokenizer_Numbers_ParsesIntegerAndRealForms
-              - PdfDocument_Tokenizer_LiteralString_HandlesNestedParensAndEscapes
-              - PdfDocument_Tokenizer_HexString_DecodesFullBytes
-              - PdfDocument_Tokenizer_HexString_PadsOddDigitCountWithTrailingZero
-              - PdfDocument_Tokenizer_Name_DecodesHashEscapes
-              - PdfDocument_Tokenizer_Delimiters_RecognizesArrayAndDictionaryBrackets
-              - PdfDocument_Tokenizer_Comments_AreSkipped
-              - PdfDocument_Tokenizer_Keywords_AreRecognizedVerbatim
-              - PdfDocument_Tokenizer_EndOfInput_ReturnsEndOfFileToken
-
-          - id: CanvasNetPdf-PdfDocument-ObjectModel
-            title: >-
-              The PdfDocument class shall parse a token stream into its internal object model
-              (dictionaries with nested entries, arrays of mixed element kinds, and indirect
-              references), distinguishing a bare number followed by an object-definition header
-              from an indirect reference.
-            justification: |
-              PDF's dictionary/array/reference object model is the structural backbone every
-              cross-reference and page-tree feature is built on; it must be parsed correctly and
-              distinctly from a superficially similar bare-number-then-keyword sequence.
-            tests:
-              - PdfDocument_ObjectModel_Dictionary_ParsesNestedEntries
-              - PdfDocument_ObjectModel_Array_ParsesMixedElementTypes
-              - PdfDocument_ObjectModel_IndirectReference_ParsesObjectAndGenerationNumbers
-              - PdfDocument_ObjectModel_BareNumber_IsNotMisreadAsReference
-
           - id: CanvasNetPdf-PdfDocument-ClassicXref
             title: >-
-              The PdfDocument class shall parse a classic xref table and trailer dictionary,
-              resolving the catalog and every page object it references.
+              The PdfDocument class shall open a document whose cross-reference data is a classic
+              xref table and trailer dictionary, resolving the catalog and every page object it
+              references, and shall repair (through PdfKit) a table whose entries are wrong (an
+              offset beyond the 32-bit range, an offset that leads to another object's header, a
+              malformed object-number header) instead of rejecting the document.
             justification: |
               The classic xref/trailer form is the original, still-common cross-reference format
-              and must be supported for broad real-world document compatibility.
+              and must be supported for broad real-world document compatibility; damaged tables are
+              common in the wild, and viewers show such documents.
+            children:
+              - CanvasNet-Shared-PdfKit-DocumentStructure
             tests:
               - PdfDocument_Open_ClassicXref_ResolvesRootAndPage
-              - PdfDocument_Open_ClassicXref_EntryOffsetBeyondInt32Range_ThrowsInvalidDataException
-              - PdfDocument_Open_ClassicXref_EntryPointingAtWrongObjectHeader_ThrowsInvalidDataException
+              - PdfDocument_Open_ClassicXref_EntryOffsetBeyondInt32Range_IsRepaired
+              - PdfDocument_Open_ClassicXref_EntryPointingAtWrongObjectHeader_IsRepaired
               - PdfDocument_Open_ClassicXref_NonIntegerObjectNumberHeader_ThrowsInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-XrefStream
             title: >-
-              The PdfDocument class shall parse a /Type /XRef cross-reference stream (with no
-              classic table present), decoding its /W width-triplet-driven binary fields, and
-              resolve the catalog and every page object it references.
+              The PdfDocument class shall open a document whose cross-reference data is a
+              /Type /XRef cross-reference stream (with no classic table present), resolving the
+              catalog and every page object it references.
             justification: |
               Modern PDF producers commonly emit cross-reference streams instead of classic
               tables; without this support, a large class of real-world documents would fail to
@@ -78,9 +46,8 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-ObjectStream
             title: >-
-              The PdfDocument class shall decompress a /Type /ObjStm object stream (FlateDecode)
-              and resolve an indirect object compressed within it, using the stream's /N and
-              /First header fields.
+              The PdfDocument class shall resolve an indirect object compressed within a
+              /Type /ObjStm object stream.
             justification: |
               Object streams let producers compactly store many small objects (such as page
               dictionaries) inside one compressed stream; without support for resolving objects
@@ -104,13 +71,16 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-LinearScanFallback
             title: >-
-              The PdfDocument class shall fall back to a linear scan of the document for "N G obj"
-              markers, reconstructing an object-offset table directly, when startxref is absent,
-              unreadable, or the parsed cross-reference chain does not resolve to a valid catalog.
+              The PdfDocument class shall open a document whose cross-reference data is absent,
+              unreadable, or does not lead to a valid catalog by letting PdfKit rebuild the object
+              table from the "N G obj" markers of the file, without being misled by marker-like
+              bytes inside stream payloads, strings, names, or comments.
             justification: |
               Real-world PDF producers occasionally emit documents with a missing or corrupt
-              startxref/cross-reference section; a linear-scan fallback lets such otherwise
-              well-formed documents still be opened instead of always failing outright.
+              startxref/cross-reference section; a repair lets such otherwise well-formed
+              documents still be opened and shown, as viewers do, instead of always failing outright.
+            children:
+              - CanvasNet-Shared-PdfKit-DocumentStructure
             tests:
               - PdfDocument_Open_MalformedStartxref_FallsBackToLinearScan
               - PdfDocument_Open_LinearScanFallback_ObjMarkerInsideStreamPayload_DoesNotCorruptOffsets
@@ -130,7 +100,7 @@ sections:
               - PdfDocument_Open_LinearScanFallback_ObjectNumberAsTokenSuffix_DoesNotCorruptOffset
               - PdfDocument_Open_LinearScanFallback_ObjectNumberAsNameToken_DoesNotCorruptOffset
               - PdfDocument_Open_LinearScanFallback_SecondAngleBracketAsHexStringStart_DoesNotCorruptOffset
-              - PdfDocument_Open_LinearScanFallback_LongUnterminatedLiteralStringRun_ScanWorkIsLinear
+              - PdfDocument_Open_LinearScanFallback_LongUnterminatedLiteralStringRun_OpensAndRenders
               - PdfDocument_Open_ClassicXref_StartxrefAsTokenSuffix_DoesNotRedirectToBogusOffset
               - PdfDocument_Open_ClassicXref_StartxrefAsNameToken_DoesNotRedirectToBogusOffset
               - PdfDocument_Open_LinearScanFallback_CommentBeforeEndobj_DoesNotCorruptOffsets
@@ -144,12 +114,14 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-PageTreeTraversal
             title: >-
-              The PdfDocument class shall traverse the document's page tree, from the catalog's
-              /Pages root through recursively nested /Kids arrays, reporting every /Type /Page
-              leaf found, in document order.
+              The PdfDocument class shall report every /Type /Page leaf of the document's page
+              tree, from the catalog's /Pages root through recursively nested /Kids arrays, in
+              document order.
             justification: |
               Callers need every page in a document reported, regardless of how deeply the
               document's own page tree happens to be nested.
+            children:
+              - CanvasNet-Shared-PdfKit-PageTree
             tests:
               - PdfDocument_PageTree_Traversal_ReportsAllPagesInDocumentOrder
 
@@ -168,34 +140,57 @@ sections:
               - PdfDocument_PageTree_Inheritance_Rotation90SwapsDisplayedWidthAndHeight
               - PdfDocument_PageTree_Inheritance_MediaBoxInheritedFromPagesNodeWhenPageOmitsIt
 
+          - id: CanvasNetPdf-PdfDocument-CropBoxPageSize
+            title: >-
+              The PdfDocument class shall report a page's size from its /CropBox clipped to its
+              /MediaBox (the media box when there is no crop box, and a crop box that does not
+              overlap the media box ignored), swapped for a rotation of 90 or 270 degrees, and
+              shall render the crop box region of the page stretched to the requested surface,
+              clipping content outside it; /UserUnit shall not change the reported size.
+            justification: |
+              Viewers display the crop box, not the media box; a page whose crop box is smaller than
+              its media box (a common result of print preparation) must be reported and drawn at the
+              size and with the content a viewer shows, not with the unrelated margins around it.
+            children:
+              - CanvasNet-Shared-PdfKit-PageTree
+            tests:
+              - PdfDocument_PageTree_CropBox_DeterminesThePageSize
+              - PdfDocument_PageTree_CropBoxBeyondTheMediaBox_IsClippedToTheMediaBox
+              - PdfDocument_PageTree_CropBoxWithRotate_SwapsTheCropBoxSize
+              - PdfDocument_Render_CropBox_ShowsOnlyTheCropBoxRegion
+              - PdfDocument_PageTree_UserUnit_DoesNotChangeThePageSize
+
           - id: CanvasNetPdf-PdfDocument-PageTreeCycleRejection
             title: >-
-              The PdfDocument class shall detect and reject an unbounded page-tree reference cycle
-              (a /Kids entry referencing one of its own ancestors) with InvalidDataException.
+              The PdfDocument class shall tolerate a damaged page tree (a /Kids entry referencing
+              one of its own ancestors, or nesting beyond PdfKit's depth limit) by reporting the
+              pages that are reachable, and shall fail closed with InvalidDataException when no
+              page is reachable.
             justification: |
               A malformed or adversarial document's page tree could otherwise cause an unbounded
-              traversal loop; rejecting the cycle keeps parsing bounded and predictable.
+              traversal loop; PdfKit visits each node once and prunes excessive nesting, so parsing
+              stays bounded, and a document that shows no page at all is reported rather than
+              rendered as nothing.
             tests:
               - PdfDocument_PageTree_CycleRejection_ThrowsInvalidDataException
+              - PdfDocument_PageTree_NestingDepth_OpensWithinTheLimitAndFailsClosedBeyondIt
 
           - id: CanvasNetPdf-PdfDocument-EncryptDetection
             title: >-
               The PdfDocument class shall detect an /Encrypt key in the trailer and throw
-              UnsupportedImageFeatureException with its own distinguishable feature token (for
-              example "pdf-encrypted-filter-{name}", "pdf-encrypted-r-{revision}",
-              "pdf-encrypted-crypt-filter-{name}", "pdf-encrypted-cfm-{name}",
-              "pdf-encrypted-password-required", "pdf-encrypted-incorrect-password", or
-              "pdf-encrypted-password-non-ascii") for every encrypted-document shape this phase
-              does not support: a non-/Standard security handler, an AES-256 /R other than 5 or 6,
-              a crypt filter other than the standard /StdCF, a document that
-              genuinely requires a non-empty password, a supplied password that authenticates
-              as neither the user nor the owner password, or an R2-R4 password containing a
-              non-ASCII character.
+              UnsupportedImageFeatureException with its own distinguishable feature token
+              ("pdf-encrypted-password-required" when a password is needed and none (or an empty
+              one) was supplied, "pdf-encrypted-incorrect-password" when a supplied password
+              authenticates as neither the user nor the owner password, and "pdf-unsupported" for
+              every encryption shape PdfKit does not support: a non-/Standard security handler, an
+              unsupported revision, or an unsupported crypt filter).
             justification: |
               Treating still-encrypted bytes as plaintext would silently produce meaningless
-              results; a clear, well-formed-but-unsupported signal, distinguishable per rejection
-              reason, lets callers diagnose exactly why a given encrypted document cannot be
-              opened instead of receiving one generic, undifferentiated error.
+              results; a clear, well-formed-but-unsupported signal, distinguishable between a
+              missing or wrong password and unsupported encryption, lets callers prompt for a
+              password or fall back instead of receiving one generic, undifferentiated error.
+            children:
+              - CanvasNet-Shared-PdfKit-Encryption
             tests:
               - PdfDocument_Open_EncryptedTrailer_ThrowsUnsupportedImageFeatureException
               - CanvasNetPdf_SystemIntegration_PdfEncryptDetection_EncryptedTrailerThrowsUnsupportedImageFeatureException
@@ -206,16 +201,16 @@ sections:
           - id: CanvasNetPdf-PdfDocument-EncryptionRc4
             title: >-
               The PdfDocument class shall open a /Filter /Standard, /V 1 or /V 2, RC4-encrypted
-              (40 to 128-bit) document with an empty user password: deriving the file encryption
-              key via ISO 32000-1 Algorithm 2, authenticating the empty user password against /U
-              via Algorithm 4 (/R 2) or Algorithm 5 (/R 3/4), and transparently decrypting every
-              indirect object's strings and every stream's raw bytes via Algorithm 1 before any
-              other parsing logic observes them.
+              (40 to 128-bit) document with an empty user password, with PdfKit transparently
+              decrypting every indirect object's strings and every stream's data (but never the
+              /Encrypt dictionary's own strings) before the page is rendered.
             justification: |
               RC4 (40 to 128-bit) with an empty user password is the single most common real-world
               encrypted-PDF shape; supporting it lets CanvasNetPdf open and render the vast
               majority of permission-restricted PDFs found in the wild without requiring a caller
               to supply any password.
+            children:
+              - CanvasNet-Shared-PdfKit-Encryption
             tests:
               - PdfDocument_Open_EncryptedRc4_40Bit_DecryptsAndRenders
               - PdfDocument_Open_EncryptedRc4_128Bit_DecryptsAndRenders
@@ -226,12 +221,9 @@ sections:
           - id: CanvasNetPdf-PdfDocument-EncryptionAesV2
             title: >-
               The PdfDocument class shall open a /Filter /Standard, /V 4, /R 4,
-              /CF/StdCF/CFM /AESV2 (AES-128) encrypted document with an empty user password:
-              deriving the file encryption key via Algorithm 2, authenticating the empty user
-              password against /U via Algorithm 5, and transparently decrypting every indirect
-              object's strings and every stream's raw bytes via Algorithm 1's AES branch (a
-              per-object key, a leading 16-byte CBC initialization vector, and PKCS#7 padding)
-              before any other parsing logic observes them.
+              /CF/StdCF/CFM /AESV2 (AES-128) encrypted document with an empty user password, with
+              PdfKit transparently decrypting every indirect object's strings and every stream's
+              data before the page is rendered.
             justification: |
               AES-128 (/V 4/AESV2) is a common encrypted-PDF shape produced by modern PDF writers
               that have moved past plain RC4; supporting it extends empty-user-password coverage
@@ -243,11 +235,8 @@ sections:
             title: >-
               The PdfDocument class shall open a /Filter /Standard, /V 5, /R 5,
               /CF/StdCF/CFM /AESV3 (AES-256, R5 key derivation) encrypted document with an empty
-              user password: authenticating the empty user password against /U's validation salt
-              and unwrapping /UE via ISO 32000-2 Algorithm 2.A, then using the resulting 32-byte
-              file encryption key directly (with no further per-object key derivation) to decrypt
-              every indirect object's strings and every stream's raw bytes as a leading 16-byte
-              CBC initialization vector followed by AES-256/PKCS#7-padded ciphertext.
+              user password, with PdfKit transparently decrypting every indirect object's strings
+              and every stream's data before the page is rendered.
             justification: |
               AES-256 using the simpler R5 key derivation is a real-world encrypted-PDF shape
               found in the wild; supporting it extends empty-user-password coverage to a widely-deployed
@@ -258,11 +247,9 @@ sections:
           - id: CanvasNetPdf-PdfDocument-EncryptionAesV3R6
             title: >-
               The PdfDocument class shall open a /Filter /Standard, /V 5, /R 6,
-              /CF/StdCF/CFM /AESV3 (AES-256, hardened hash) encrypted document, computing the
-              password validation hash and intermediate key with ISO 32000-2 Algorithm 2.B (an
-              iterated SHA-256/384/512 and AES-128-CBC construction, with a bounded round count)
-              for the empty user password, a caller-supplied user password, or a caller-supplied
-              owner password, then unwrapping /UE or /OE and decrypting every object as for R5.
+              /CF/StdCF/CFM /AESV3 (AES-256, hardened hash) encrypted document with an empty
+              user password, a caller-supplied user password, or a caller-supplied owner
+              password, with PdfKit transparently decrypting every object as for R5.
             justification: |
               Documents written by current PDF producers use /R 6 (ISO 32000-2) rather than the
               deprecated /R 5; supporting it lets CanvasNetPdf open and render them. Fixtures
@@ -275,11 +262,9 @@ sections:
           - id: CanvasNetPdf-PdfDocument-UserPasswordAuthentication
             title: >-
               The PdfDocument class shall accept an optional caller-supplied password (default
-              null, preserving today's empty-user-password-only behavior byte-for-byte) on both
-              Open overloads and authenticate it as the user password (Algorithm 2 plus Algorithm
-              4/5 for R2-R4, or Algorithm 2.A for R5/R6) when it is the document's correct user
-              password, decrypting and rendering the document normally, regardless of which
-              supported cipher (RC4, AESV2, or AESV3/R5/R6) the document uses.
+              null) on both Open overloads and authenticate it as the user password when it is the
+              document's correct user password, decrypting and rendering the document normally,
+              regardless of which supported cipher (RC4, AESV2, or AESV3/R5/R6) the document uses.
             justification: |
               Several real-world password-protected PDFs cannot be opened at all without a way to
               supply their actual user password; this unblocks that entire class of document
@@ -294,12 +279,8 @@ sections:
           - id: CanvasNetPdf-PdfDocument-OwnerPasswordAuthentication
             title: >-
               The PdfDocument class shall, when a caller-supplied password does not authenticate
-              as the user password, next try it as the owner password (ISO 32000-1 Algorithm 3
-              for R2-R4, recovering the padded user password from /O; the owner-password variant
-              of ISO 32000-2 Algorithm 2.A for R5 and R6, using the simple SHA-256 hash for R5 and
-              the Algorithm 2.B hardened hash for R6, recovering the file key directly from /OE
-              using the full 48-byte /U value), decrypting and rendering the document normally
-              when it is the document's correct owner password.
+              as the user password, next try it as the owner password, decrypting and rendering the
+              document normally when it is the document's correct owner password.
             justification: |
               A caller may only know a password-protected PDF's owner password (not its separate
               user password); falling back to owner-password authentication lets that caller
@@ -309,41 +290,47 @@ sections:
               - PdfDocument_Open_EncryptedAesV3_CorrectOwnerPassword_DecryptsAndRenders
               - PdfDocument_Open_EncryptedAesV3_R6_CorrectOwnerPassword_DecryptsAndRenders
 
+          - id: CanvasNetPdf-PdfDocument-EmptyPasswordAuthentication
+            title: >-
+              The PdfDocument class shall treat an omitted password and an empty password alike and
+              open the document when the empty password authenticates as either the user password
+              or the owner password, and shall throw UnsupportedImageFeatureException with feature
+              "pdf-encrypted-password-required" when it authenticates as neither.
+            justification: |
+              Many documents are permission-restricted with an empty user password, and some have a
+              real user password but an empty owner password; viewers open both without asking, and
+              a caller that has no password to supply must not be refused a document a viewer
+              shows. A document that does need a password must still say so, distinguishably from
+              a wrong password.
+            children:
+              - CanvasNet-Shared-PdfKit-Encryption
+            tests:
+              - PdfDocument_Open_Encrypted_EmptyOwnerPassword_OpensWithEmptyPassword
+              - PdfDocument_Open_Encrypted_NoUsableEmptyPassword_ThrowsPasswordRequired
+              - PdfDocument_Open_EncryptedAesV3_R6_NoPassword_ThrowsPasswordRequired
+
           - id: CanvasNetPdf-PdfDocument-IncorrectPasswordRejection
             title: >-
               The PdfDocument class shall throw UnsupportedImageFeatureException with feature
-              "pdf-encrypted-incorrect-password" when a caller-supplied password authenticates as
-              neither the user nor the owner password, rather than silently decrypting with
-              wrong key material or reporting the null-password "pdf-encrypted-password-required"
-              feature.
+              "pdf-encrypted-incorrect-password" when a non-empty caller-supplied password
+              authenticates as neither the user nor the owner password (including a password with
+              a non-ASCII character that does not open an R2-R4 document), rather than silently
+              decrypting with wrong key material or reporting the "pdf-encrypted-password-required"
+              feature of a missing password.
             justification: |
               Callers need a clear, distinguishable signal that the password they supplied is
               simply wrong, not that the document is unsupported for some other reason or that no
               password was supplied at all.
             tests:
               - PdfDocument_Open_Encrypted_IncorrectPassword_ThrowsUnsupportedImageFeatureException
+              - PdfDocument_Open_Encrypted_NonAsciiPassword_ThrowsIncorrectPassword
               - PdfDocument_Open_EncryptedAesV3_R6_WrongPassword_ThrowsIncorrectPassword
-              - PdfDocument_Open_EncryptedAesV3_R6_NoPassword_ThrowsPasswordRequired
-
-          - id: CanvasNetPdf-PdfDocument-PasswordNonAsciiRejection
-            title: >-
-              The PdfDocument class shall throw UnsupportedImageFeatureException with feature
-              "pdf-encrypted-password-non-ascii" when a caller-supplied password for an R2-R4
-              (Latin-1-encoded) encrypted document contains a character outside ASCII (0-127),
-              rather than silently deriving wrong key material from a truncated or mis-encoded
-              byte sequence.
-            justification: |
-              R2-R4's Latin-1 password encoding has no well-defined behavior for non-ASCII
-              characters; rejecting them explicitly prevents a caller from being misled by a
-              silent authentication failure traceable to encoding, not an actually-wrong password.
-            tests:
-              - PdfDocument_Open_Encrypted_NonAsciiPassword_ThrowsUnsupportedImageFeatureException
 
           - id: CanvasNetPdf-PdfDocument-Open
             title: >-
               The PdfDocument class shall expose Open(Stream) and Open(string) overloads that
-              fully buffer their input and parse it identically, rejecting a null stream or path
-              with ArgumentNullException and an empty or whitespace-only path with
+              fully buffer their input and open it identically through PdfKit, rejecting a null
+              stream or path with ArgumentNullException and an empty or whitespace-only path with
               ArgumentException, without taking ownership of (or disposing) a caller-supplied
               stream.
             justification: |
@@ -354,6 +341,59 @@ sections:
               - PdfDocument_Open_NullStream_ThrowsArgumentNullException
               - PdfDocument_Open_NullPath_ThrowsArgumentNullException
               - PdfDocument_Open_EmptyOrWhitespacePath_ThrowsArgumentException
+
+          - id: CanvasNetPdf-PdfDocument-LenientRendering
+            title: >-
+              The PdfDocument class shall render a page as well as it can instead of rejecting it
+              when PdfKit tolerates its defects: a malformed operand list or operator, an unknown
+              operator, a missing named resource (font, XObject, shading, pattern, graphics state),
+              an unbalanced Q, a self-referencing form or glyph procedure, a malformed or
+              unsupported font dictionary or encoding, damaged filter data, and a damaged
+              cross-reference table or page tree; the defect shall be recorded as a content issue
+              and the rest of the page still painted.
+            justification: |
+              Real-world files are often damaged or written by careless producers, and viewers show
+              them as well as they can; a renderer that refuses the whole page for one bad operator
+              is far less useful than one that draws everything else.
+            children:
+              - CanvasNet-Shared-PdfKit-ContentInterpretation
+              - CanvasNet-Shared-PdfKit-Fonts
+              - CanvasNet-Shared-PdfKit-StreamFilters
+            tests:
+              - PdfDocument_PathOps_MalformedOperandCount_IsTolerated
+              - PdfDocument_PathOps_DrawBeforeMoveTo_IsTolerated
+              - PdfDocument_Text_MalformedOperandCount_IsTolerated
+              - PdfDocument_Text_ShowText_NoFontSelected_IsTolerated
+              - PdfDocument_Images_DoOperator_UndefinedXObjectName_IsTolerated
+              - PdfDocument_Images_DoOperator_SelfReferencingFormXObject_IsSkipped
+              - PdfDocument_Fonts_UndefinedFontName_IsTolerated
+              - PdfDocument_Fonts_Type0_MissingDescendantFonts_IsTolerated
+              - PdfDocument_Fonts_Type3_MalformedFontDictionary_IsTolerated
+              - PdfDocument_Filters_Ascii85Decode_MissingEodMarker_IsTolerated
+              - CanvasNetPdf_SystemIntegration_PdfLenientContent_MalformedContentStreamIsTolerated
+
+          - id: CanvasNetPdf-PdfDocument-FailClosed
+            title: >-
+              The PdfDocument class shall still fail closed, with InvalidDataException or
+              UnsupportedImageFeatureException, for a missing or wrong password, an exhausted
+              resource limit (graphics states or forms nested beyond the interpreter limit, more
+              operations, glyphs, images or path segments than it allows, or a stream that expands
+              beyond the decoded-size budget), a file PdfKit cannot open at all, a document with
+              no usable page, and a page index that does not exist.
+            justification: |
+              Leniency must not turn a hostile or hopeless input into unbounded work or a silently
+              blank page: a limit that is spent, a document that shows nothing, or a password that
+              is needed must be reported so the caller can react.
+            children:
+              - CanvasNet-Shared-PdfKit-ContentInterpretation
+              - CanvasNet-Shared-PdfKit-StreamFilters
+              - CanvasNet-Shared-PdfKit-DocumentStructure
+            tests:
+              - PdfDocument_GraphicsState_ExcessiveQNestingDepth_ThrowsInvalidDataException
+              - PdfDocument_Filters_FlateDecode_OutputExceedsMaxSize_ThrowsInvalidDataException
+              - PdfDocument_Open_DocumentWithoutPages_ThrowsInvalidDataException
+              - PdfDocument_Open_NotAPdf_ThrowsInvalidDataException
+              - PdfDocument_Render_OutOfRangePageIndex_ThrowsArgumentOutOfRangeException
 
           - id: CanvasNetPdf-PdfDocument-GetPageInfo
             title: >-
@@ -403,7 +443,7 @@ sections:
               keeps a large pixel buffer alive until the garbage collector runs, so repeated renders
               of real or hostile documents would hold memory far beyond the work they produce.
             tests:
-              - PdfDocument_Render_UndefinedXObjectAfterAllocation_ThrowsInvalidDataException
+              - PdfDocument_Render_FailureAfterAllocation_ThrowsInvalidDataException
               - PdfDocument_Render_AfterFailedRender_RepeatsOriginalFailure
               - PdfDocument_Render_ImageDrawnTwice_PaintsBothPlacements
               - PdfDocument_Render_TruncatedImageSamples_ThrowsInvalidDataException
@@ -436,29 +476,29 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-ContentStreamDispatch
             title: >-
-              The PdfDocument class shall tokenize and dispatch a page's resolved content-stream
-              bytes over a fixed set of recognized path-construction/painting, clipping, and
-              graphics-state operators, silently skipping any other keyword (color, text, image,
-              and any other operator not yet implemented) rather than throwing, and shall throw
-              InvalidDataException when a recognized operator's own operand count/type does not
-              match its documented requirement.
+              The PdfDocument class shall have PdfKit interpret a page's content-stream bytes and
+              paint the resulting events (paths, clips, glyphs, images, shadings, forms and
+              transparency groups) onto the surface in content order, silently skipping any
+              operator it does not know and tolerating an operator whose operand count or type
+              does not match its signature (the operator is ignored and an issue recorded) rather
+              than throwing.
             justification: |
-              Real-world content streams routinely contain operators outside this phase's scope
-              (color, text, images); a lenient-toward-the-unrecognized, strict-toward-
-              the-malformed-recognized dispatch loop lets such streams still render their in-scope
-              geometry instead of failing outright.
+              Real-world content streams routinely contain operators outside what a renderer
+              implements, and careless producers emit malformed operands; a lenient dispatch loop
+              lets such streams still render everything else instead of failing outright.
+            children:
+              - CanvasNet-Shared-PdfKit-ContentInterpretation
             tests:
               - PdfDocument_ContentStream_UnknownOperator_IsSkippedWithoutThrowing
               - CanvasNetPdf_SystemIntegration_PdfRender_FilledRectangleAndStrokedLine_PaintsExpectedPixels
 
           - id: CanvasNetPdf-PdfDocument-ContentsResolution
             title: >-
-              The PdfDocument class shall resolve a page's /Contents entry to fully decoded
-              content-stream bytes whether declared as a single stream or as an array of streams,
-              concatenating array entries with a single space byte between each so adjacent tokens
-              from different streams can never merge into one, and shall throw
-              InvalidDataException when /Contents is neither a stream nor an array of streams, or
-              when an array entry does not itself resolve to a stream.
+              The PdfDocument class shall have PdfKit resolve a page's /Contents entry to fully
+              decoded content-stream bytes whether declared as a single stream or as an array of
+              streams, concatenating array entries with a single space byte between each so
+              adjacent tokens from different streams can never merge into one, and shall skip a
+              /Contents entry that is not a stream (recording an issue) rather than throwing.
             justification: |
               The PDF specification explicitly requires the space separator between concatenated
               /Contents array entries; omitting it can silently corrupt otherwise well-formed
@@ -468,30 +508,33 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-GraphicsStateStack
             title: >-
-              The PdfDocument class shall maintain a graphics-state stack via the q/Q operators
-              (tolerating an unbalanced Q with no matching prior q as a no-op), compose the
-              current transformation matrix via the cm operator by right-multiplying the supplied
-              matrix onto the current transform, and store the line width/cap/join/miter-limit/
-              dash-pattern operands of w/J/j/M/d on the current graphics state, all with
-              InvalidDataException thrown for a malformed operand count.
+              The PdfDocument class shall have PdfKit maintain a graphics-state stack via the q/Q
+              operators (tolerating an unbalanced Q with no matching prior q as a no-op), compose
+              the current transformation matrix via the cm operator, and track the line
+              width/cap/join/miter-limit/dash-pattern operands of w/J/j/M/d on the current
+              graphics state, tolerating a malformed operand count, and shall fail closed with
+              InvalidDataException when q nesting exceeds the interpreter's depth limit.
             justification: |
               Nested q/cm/Q blocks are the standard PDF idiom for scoping a coordinate-space or
               stroke-style change to one part of a content stream; without a correctly composing,
               correctly restoring stack, every subsequently drawn path's position/appearance could
-              be silently wrong.
+              be silently wrong. The depth limit keeps a hostile run of unmatched q operators from
+              growing the stack without bound.
             tests:
               - PdfDocument_GraphicsState_QPushCmThenQPop_RestoresPriorTransform
               - PdfDocument_GraphicsState_NestedQQ_ComposesTransformsInOrder
               - PdfDocument_GraphicsState_UnbalancedQWithNoMatchingPush_DoesNotThrow
-              - PdfDocument_GraphicsState_MalformedCmOperandCount_ThrowsInvalidDataException
+              - PdfDocument_GraphicsState_MalformedCmOperandCount_IsTolerated
+              - PdfDocument_GraphicsState_CmNonFiniteOperand_IsTolerated
+              - PdfDocument_GraphicsState_ExcessiveQNestingDepth_ThrowsInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-CtmDerivation
             title: >-
-              The PdfDocument class shall derive each page's base (pre-content-stream) current
-              transformation matrix from its raw /MediaBox origin, effective /Rotate, and the
-              caller's requested render width/height, mapping PDF user-space coordinates (origin
-              bottom-left, y-axis up) to device pixel-space coordinates (origin top-left, y-axis
-              down) with the correct rotation and independent X/Y scaling to the requested size.
+              The PdfDocument class shall derive each page's base (pre-content-stream) current transformation matrix
+              from its crop box origin (the crop box clipped to the media box), effective /Rotate, and the caller's
+              requested render width/height, mapping PDF user-space coordinates (origin bottom-left, y-axis up) to
+              device pixel-space coordinates (origin top-left, y-axis down) with the correct rotation and independent
+              X/Y scaling to the requested size.
             justification: |
               An incorrect CTM derivation would silently misplace every rendered page's geometry;
               this is most reliably proven with a deliberately asymmetric fixture at a non-zero
@@ -505,10 +548,10 @@ sections:
               The PdfDocument class shall build the current path from the m/l/c/v/y/h/re path-
               construction operators exactly as the PDF specification documents (v's first control
               point defaults to the current point; y's second control point defaults to the
-              curve's own endpoint; re appends an independently closed rectangular subpath), baking
-              the current transformation matrix into every emitted point, requiring an already-open
-              subpath for every operator except m/re, and throwing InvalidDataException for a
-              malformed operand count or a draw operator issued before the first m/re.
+              curve's own endpoint; re appends an independently closed rectangular subpath), with
+              PdfKit baking the current transformation matrix into every emitted point,
+              tolerating a malformed operand count, a non-finite operand, or a draw operator
+              issued before the first m/re (the operator is ignored and an issue recorded).
             justification: |
               Path construction is the geometric foundation every fill/stroke operator paints;
               each operator (especially the v/y curve shorthands, whose control-point defaulting
@@ -516,8 +559,9 @@ sections:
               specification documents.
             tests:
               - PdfDocument_PathOps_MoveLineRectCurve_BuildExpectedGeometry
-              - PdfDocument_PathOps_MalformedOperandCount_ThrowsInvalidDataException
-              - PdfDocument_PathOps_DrawBeforeMoveTo_ThrowsInvalidDataException
+              - PdfDocument_PathOps_MalformedOperandCount_IsTolerated
+              - PdfDocument_PathOps_NonFiniteOperand_IsTolerated
+              - PdfDocument_PathOps_DrawBeforeMoveTo_IsTolerated
 
           - id: CanvasNetPdf-PdfDocument-PathPainting
             title: >-
@@ -675,7 +719,8 @@ sections:
               setting the current fill/stroke color from clamped-to-[0,1] gray/RGB/CMYK
               components (CMYK converted via R = 255 * (1 - C) * (1 - K), and the equivalent
               formulas for G/B), clamping any component outside [0,1] rather than rejecting it,
-              and throwing InvalidDataException for a malformed operand count or type.
+              and tolerating a malformed operand count or type (the operator is ignored and an
+              issue recorded).
             justification: |
               Real device color is the direct Phase 3 successor to Phase 2's fixed opaque-black
               painting; every filled/stroked path must reflect the color a content stream
@@ -688,17 +733,20 @@ sections:
               - PdfDocument_Color_SetCmykFill_ConvertsToExpectedRgbaColor
               - PdfDocument_Color_SetCmykStroke_ConvertsToExpectedRgbaColor
               - PdfDocument_Color_ComponentValuesOutsideZeroToOne_AreClamped
-              - PdfDocument_Color_MalformedOperandCount_ThrowsInvalidDataException
+              - PdfDocument_Color_MalformedOperandCount_IsTolerated
 
           - id: CanvasNetPdf-PdfDocument-ColorSpaceOperators
             title: >-
               The PdfDocument class shall implement the cs/CS operators, resolving DeviceGray/
               DeviceRGB/DeviceCMYK directly or via the current page's /Resources/ColorSpace
               dictionary and resetting color to opaque black, and the sc/SC/scn/SCN operators,
-              setting color from the current color space's required component count; any other
-              resolved color space (an ICCBased space with neither a usable /N nor /Alternate, or an
-              undeclared name) shall
-              throw UnsupportedImageFeatureException rather than being silently mis-rendered;
+              setting color from the current color space's required component count (an operand
+              list of the wrong length is tolerated: the color space's initial color applies); a
+              resolved color space this library cannot read (an ICCBased space with neither a
+              usable /N nor /Alternate, a malformed or unknown family) shall throw
+              UnsupportedImageFeatureException or InvalidDataException when it is first painted
+              with, rather than being silently mis-rendered; an undeclared color space name is
+              tolerated (PdfKit reports a missing resource);
               /Separation and /DeviceN spaces are resolved per
               CanvasNetPdf-PdfDocument-SeparationDeviceNColorSpaces; a
               scn/SCN operand against a /Pattern color space is instead resolved per
@@ -707,7 +755,7 @@ sections:
               CanvasNetPdf-PdfDocument-TilingPatternFill for how the resolved pattern is
               ultimately painted).
             justification: |
-              A content stream that selects an unsupported color space must be rejected
+              A content stream that selects a color space this library cannot read must be rejected
               explicitly (fail closed), not silently mis-rendered with the wrong number of
               components or an incorrect color, so a caller can detect the unsupported feature
               rather than receiving a plausible-looking but wrong image; a /Pattern color space
@@ -788,18 +836,17 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-SeparationDeviceNColorSpaces
             title: >-
-              The PdfDocument class shall resolve /Separation (4-element) and /DeviceN (4- or
-              5-element; the attributes dictionary is ignored; 1 to 32 colorant names) color spaces
-              by evaluating their tint-transform function (any supported function type, with an
-              input count equal to the colorant count and an output count equal to the alternate
-              space's component count) and converting the result through the alternate space, for
-              the cs/CS/sc/scn operators (the initial color of such a space being all tints 1.0),
-              image XObjects, /Indexed bases and shadings (an /Indexed shading color space being
-              accepted only for mesh shadings without a /Function). A Separation /None, or a
-              DeviceN whose colorants are all /None, shall paint nothing; /All is evaluated through
-              its tint transform. An alternate space that is Pattern, Indexed, Separation or DeviceN
-              shall throw UnsupportedImageFeatureException; a tint-transform arity mismatch, a
-              wrong operand count or more than 32 colorants shall throw InvalidDataException.
+              The PdfDocument class shall resolve /Separation (4-element) and /DeviceN (4- or 5-element; the attributes
+              dictionary is ignored; 1 to 32 colorant names) color spaces by evaluating their tint-transform function
+              (any supported function type, with an input count equal to the colorant count and an output count equal to
+              the alternate space's component count) and converting the result through the alternate space, for the
+              cs/CS/sc/scn operators (the initial color of such a space being all tints 1.0), image XObjects, /Indexed
+              bases and shadings (an /Indexed shading color space being accepted only for mesh shadings without a
+              /Function). A Separation /None, or a DeviceN whose colorants are all /None, shall paint nothing; /All is
+              evaluated through its tint transform. An alternate space that is Pattern, Indexed, Separation or DeviceN
+              shall throw UnsupportedImageFeatureException; a tint-transform arity mismatch or more than 32 colorants
+              shall throw InvalidDataException; a wrong operand count is tolerated (PdfKit ignores the operator and the
+              initial color applies).
             justification: |
               Spot and DeviceN colors are common in print-oriented PDFs; rejecting them failed
               closed on whole documents even though the tint transform fully defines an
@@ -816,7 +863,7 @@ sections:
               - PdfDocument_Tint_DeviceNType4_EvaluatesBothTints
               - PdfDocument_Tint_DeviceNMultiInputSampled_InterpolatesMultilinearly
               - PdfDocument_Tint_DeviceNAllNone_LeavesBackgroundUntouched
-              - PdfDocument_Tint_DeviceNOperandCountMismatch_ThrowsInvalidDataException
+              - PdfDocument_Tint_DeviceNOperandCountMismatch_IsTolerated
               - PdfDocument_Tint_DeviceNTooManyColorants_ThrowsInvalidDataException
               - PdfDocument_Tint_IndexedOverSeparation_MatchesDirectCmyk
               - PdfDocument_Tint_IndexedOverDeviceN_EvaluatesTransform
@@ -873,22 +920,25 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-FilterPipeline
             title: >-
-              The PdfDocument class shall generalize stream decoding into an ordered /Filter/
+              The PdfDocument class shall have PdfKit decode a stream through its ordered /Filter/
               /DecodeParms pipeline, supporting FlateDecode and LZWDecode (each optionally
               followed by a PNG /Predictor 10-15 or TIFF /Predictor 2 predictor reversal, where
               every PNG predictor value 10-15 prefixes each row with a filter-type tag byte that
               selects the row's filter, per ISO 32000-1 section 7.4.4.4) and
               ASCII85Decode/ASCIIHexDecode/RunLengthDecode (which never accept a predictor),
-              while preserving the existing bare-FlateDecode behavior for cross-reference
-              streams, object streams, and page /Contents; any other filter name shall throw
-              UnsupportedImageFeatureException, and a malformed /Filter//DecodeParms shape or an
-              unrecognized /Predictor value shall throw InvalidDataException.
+              for every stream (cross-reference streams, object streams, page /Contents, Form
+              XObjects and image XObjects alike), leaving the image codecs (DCTDecode, JPXDecode,
+              CCITTFaxDecode) to this library's pixel decoders and rejecting any filter that
+              neither PdfKit nor those decoders support (JBIG2Decode, an unknown name) with
+              UnsupportedImageFeatureException; an unrecognized or oversized predictor shall
+              throw InvalidDataException.
             justification: |
               Image XObjects commonly use a PNG or TIFF predictor alongside FlateDecode or
               LZWDecode to improve compression; without predictor reversal, such an image would
               decode to incorrect pixel data rather than failing closed or decoding correctly,
-              and every existing Phase 1/2 stream-decoding call site must continue to behave
-              identically.
+              and every stream-decoding call site must behave identically.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamFilters
             tests:
               - PdfDocument_Images_FlateDecodePngPredictor_DecodesExpectedPixels
               - PdfDocument_Images_FlateDecodePngFixedPredictor_DecodesExpectedPixels
@@ -905,45 +955,50 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-LzwDecodeFilter
             title: >-
-              The PdfDocument class shall implement the PDF-variant LZWDecode filter per ISO
-              32000-1/2 section 7.4.4: an initial 258-entry table (codes 0-255 literal, 256
-              Clear, 257 EOD), MSB-first variable 9-12 bit code packing, code-width growth timing
-              controlled by /DecodeParms /EarlyChange (default 1, one code early; 0, one code
-              later), and mid-stream Clear-code table reinitialization; a missing EOD marker, an
-              invalid or out-of-range code, or a truncated bit stream shall throw
-              InvalidDataException rather than silently producing truncated or incorrect output.
+              The PdfDocument class shall have PdfKit decode the PDF-variant LZWDecode filter per
+              ISO 32000-1/2 section 7.4.4 (an initial 258-entry table, MSB-first variable 9-12 bit
+              code packing, code-width growth timing controlled by /DecodeParms /EarlyChange
+              (default 1, one code early; 0, one code later), and mid-stream Clear-code table
+              reinitialization); an invalid or out-of-range code shall throw InvalidDataException,
+              while a missing EOD marker or a bit stream truncated before EOD is decoded as far
+              as it goes.
             justification: |
               LZWDecode is a commonly produced PDF stream filter (content streams and image
-              XObjects alike); an incorrect early-change interpretation, code-width growth
-              timing, or truncation-tolerant decoder would silently corrupt decoded data rather
-              than failing closed or decoding correctly, matching ISO 32000-1's own worked Table
-              7/Example 2 vector.
+              XObjects alike); an incorrect early-change interpretation or code-width growth
+              timing would silently corrupt decoded data, matching ISO 32000-1's own worked Table
+              7/Example 2 vector, while damaged streams are common enough that viewers show what
+              decodes.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamFilters
             tests:
               - PdfDocument_Filters_LzwDecode_SpecExampleTable7_DecodesExpectedBytes
               - PdfDocument_Filters_LzwDecode_EarlyChangeDefault_GrowsCodeWidthOneCodeEarly
               - PdfDocument_Filters_LzwDecode_EarlyChangeZero_GrowsCodeWidthOneCodeLater
-              - PdfDocument_Filters_LzwDecode_ClearCodeMidStream_ReinitializesTable
-              - PdfDocument_Filters_LzwDecode_MissingEodCode_ThrowsInvalidDataException
+              - PdfDocument_Filters_LzwDecode_ClearCodeMidStream_IsTolerated
+              - PdfDocument_Filters_LzwDecode_MissingEodCode_IsTolerated
               - PdfDocument_Filters_LzwDecode_InvalidCode_ThrowsInvalidDataException
               - PdfDocument_Images_DoOperator_DeviceGrayLzwDecode_PlacesExpectedPixels
               - CanvasNetPdf_SystemIntegration_PdfRender_LzwDecodeContentStream_PaintsExpectedPixels
 
           - id: CanvasNetPdf-PdfDocument-AsciiDecodeFilters
             title: >-
-              The PdfDocument class shall implement the ASCII85Decode filter (base-85 groups of
-              5 characters decoding to 4 bytes, the z shorthand for an all-zero 4-byte group at a
-              group boundary only, the final-partial-group n+1-character padding rule, and the
-              ~> EOD marker) and the ASCIIHexDecode filter (hex-digit pairs decoding to bytes,
-              ignoring whitespace, the > EOD marker, and an odd trailing digit implicitly padded
-              with a zero nibble) per ISO 32000-1/2 sections 7.4.2/7.4.3; an invalid character, a
-              z occurring mid-group, an out-of-range 5-character group value, a final partial
-              group of exactly one character, or a missing EOD marker shall throw
-              InvalidDataException.
+              The PdfDocument class shall have PdfKit decode the ASCII85Decode filter (base-85
+              groups of 5 characters decoding to 4 bytes, the z shorthand for an all-zero 4-byte
+              group at a group boundary only, the final-partial-group n+1-character padding rule,
+              and the ~> EOD marker) and the ASCIIHexDecode filter (hex-digit pairs decoding to
+              bytes, ignoring whitespace, the > EOD marker, and an odd trailing digit implicitly
+              padded with a zero nibble) per ISO 32000-1/2 sections 7.4.2/7.4.3; an invalid
+              character, a z occurring mid-group, or an out-of-range 5-character group value
+              shall throw InvalidDataException, while a missing EOD marker is tolerated (the end
+              of the data ends the stream).
             justification: |
               ASCII85Decode and ASCIIHexDecode are the two ASCII-armoring filters PDF producers
               commonly layer over a binary compression filter (frequently LZWDecode); decoding
               either incorrectly would corrupt every stream layered beneath it, and malformed
-              input must fail closed rather than silently decode to the wrong bytes.
+              input must fail closed rather than silently decode to the wrong bytes, except for a
+              missing end marker, which careless producers routinely omit.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamFilters
             tests:
               - PdfDocument_Filters_Ascii85Decode_ZeroGroup_DecodesToFourZeroBytes
               - PdfDocument_Filters_Ascii85Decode_FullGroup_DecodesExpectedBytes
@@ -951,39 +1006,39 @@ sections:
               - PdfDocument_Filters_Ascii85Decode_WhitespaceIgnored_DecodesExpectedBytes
               - PdfDocument_Filters_Ascii85Decode_ZInMiddleOfGroup_ThrowsInvalidDataException
               - PdfDocument_Filters_Ascii85Decode_ValueExceedsRange_ThrowsInvalidDataException
-              - PdfDocument_Filters_Ascii85Decode_MissingEodMarker_ThrowsInvalidDataException
+              - PdfDocument_Filters_Ascii85Decode_MissingEodMarker_IsTolerated
               - PdfDocument_Filters_AsciiHexDecode_HexDigitPairs_DecodesExpectedBytes
               - PdfDocument_Filters_AsciiHexDecode_OddTrailingDigit_PadsWithZeroNibble
               - PdfDocument_Filters_AsciiHexDecode_WhitespaceIgnored_DecodesExpectedBytes
               - PdfDocument_Filters_AsciiHexDecode_InvalidCharacter_ThrowsInvalidDataException
-              - PdfDocument_Filters_AsciiHexDecode_MissingEodMarker_ThrowsInvalidDataException
+              - PdfDocument_Filters_AsciiHexDecode_MissingEodMarker_IsTolerated
               - CanvasNetPdf_SystemIntegration_PdfRender_Ascii85DecodeContentStream_PaintsExpectedPixels
               - CanvasNetPdf_SystemIntegration_PdfRender_AsciiHexDecodeContentStream_PaintsExpectedPixels
 
           - id: CanvasNetPdf-PdfDocument-RunLengthDecodeFilter
             title: >-
-              The PdfDocument class shall implement the RunLengthDecode filter per ISO 32000-1/2
-              section 7.4.5: a length byte 0-127 copies the following length+1 bytes literally,
-              a length byte 129-255 repeats the following single byte 257-length times, and a
-              length byte of 128 denotes EOD; a run requiring more source bytes than remain shall
-              throw InvalidDataException rather than silently producing truncated output.
+              The PdfDocument class shall have PdfKit decode the RunLengthDecode filter per ISO
+              32000-1/2 section 7.4.5: a length byte 0-127 copies the following length+1 bytes
+              literally, a length byte 129-255 repeats the following single byte 257-length times,
+              and a length byte of 128 denotes EOD; a run requiring more source bytes than remain
+              is decoded as far as it goes.
             justification: |
               RunLengthDecode is a simple, commonly used filter for monochrome image data; a
-              truncated or malformed run must fail closed, not silently decode to the wrong byte
-              count.
+              truncated stream is common enough in the wild that viewers show what decodes.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamFilters
             tests:
               - PdfDocument_Filters_RunLengthDecode_LiteralRun_CopiesBytesVerbatim
               - PdfDocument_Filters_RunLengthDecode_RepeatRun_RepeatsSingleByte
               - PdfDocument_Filters_RunLengthDecode_EodMarker_StopsDecoding
-              - PdfDocument_Filters_RunLengthDecode_TruncatedRun_ThrowsInvalidDataException
+              - PdfDocument_Filters_RunLengthDecode_TruncatedRun_IsTolerated
               - CanvasNetPdf_SystemIntegration_PdfRender_RunLengthDecodeContentStream_PaintsExpectedPixels
 
           - id: CanvasNetPdf-PdfDocument-RunLengthDecodeOutputCap
             title: >-
               The PdfDocument class shall throw InvalidDataException when decoding a
-              RunLengthDecode-filtered stream whose expanded output would exceed a fixed maximum
-              size, checking the remaining budget before appending each run rather than only
-              after the full stream has been decoded.
+              RunLengthDecode-filtered stream whose expanded output would exceed the decoded-size
+              budget of the content run, rather than allocating the expansion.
             justification: |
               Each 2-byte "repeat" run can expand to up to 128 output bytes (a 64x amplification),
               so a tiny, crafted RunLengthDecode-filtered stream could otherwise force an enormous
@@ -1265,7 +1320,7 @@ sections:
               - PdfDocument_Images_Jpx_PatternColorSpace_ThrowsInvalidDataException
               - PdfDocument_Images_Jpx_ColorSpaceComponentMismatch_ThrowsInvalidDataException
               - PdfDocument_Images_Jpx_InvalidSMaskInData_ThrowsInvalidDataException
-              - PdfDocument_Images_Jpx_CombinedWithAnotherFilter_ThrowsInvalidDataException
+              - PdfDocument_Images_Jpx_CombinedWithAnotherFilter_DecodesAfterLeadingFilters
 
           - id: CanvasNetPdf-PdfDocument-JpxUnsupportedCombination
             title: >-
@@ -1283,61 +1338,63 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-FormXObjects
             title: >-
-              The PdfDocument class shall implement the Do operator for a /Subtype /Form
-              XObject: decode its content stream via the generic stream-decoding pipeline,
-              concatenate an optional /Matrix into the current transformation matrix using the
-              same left-multiply convention as the cm operator, use the Form's own /Resources
-              when present else fall back to the invoking content stream's /Resources, and
-              execute the decoded bytes as a nested content stream that inherits the invoking
-              stream's current graphics state and leaves it (and the invoking stream's
-              /Resources) unaffected once Do returns, whether successfully or via a thrown
-              exception; nested Form XObject invocations exceeding a fixed maximum depth shall
-              throw InvalidDataException rather than overflowing the call stack.
+              The PdfDocument class shall have PdfKit interpret the Do operator for a /Subtype
+              /Form XObject: decode its content stream, concatenate an optional /Matrix into the
+              current transformation matrix, use the Form's own /Resources when present else
+              fall back to the invoking content stream's /Resources, and run the decoded bytes
+              as a nested content scope that inherits the invoking stream's current graphics
+              state and leaves it (and the invoking stream's /Resources) unaffected once Do
+              returns; a Form that invokes itself, directly or through a cycle, is skipped at the
+              cycle (PdfKit reports a recursive form) rather than overflowing the call stack, and
+              forms nested beyond the interpreter's depth limit fail closed with
+              InvalidDataException.
             justification: |
               Form XObjects (reusable nested content streams) are a common PDF construct for
               shared graphics; callers need their content actually rendered at the correct,
               matrix-adjusted position, with correct resource scoping and without corrupting the
               invoking content stream's own graphics state, and need a pathological
-              (self-referencing) Form to fail closed deterministically rather than hang or crash.
+              (self-referencing) Form to be handled deterministically rather than hang or crash.
             tests:
               - PdfDocument_Images_DoOperator_FormXObject_PaintsNestedContentStream
               - PdfDocument_Images_DoOperator_FormXObjectWithMatrix_AppliesMatrixToNestedContent
               - PdfDocument_Images_DoOperator_FormXObjectWithoutOwnResources_FallsBackToInvokingResources
               - PdfDocument_Images_DoOperator_FormXObjectWithOwnResources_TakesPrecedenceOverInvokingResources
               - PdfDocument_Images_DoOperator_NestedFormXObjects_RestoresGraphicsStateAfterReturn
-              - PdfDocument_Images_DoOperator_FormXObjectExceedsMaxRecursionDepth_ThrowsInvalidDataException
+              - PdfDocument_Images_DoOperator_SelfReferencingFormXObject_IsSkipped
 
           - id: CanvasNetPdf-PdfDocument-FontResolution
             title: >-
-              The PdfDocument class shall resolve a /Resources/Font entry naming a /Subtype
-              /TrueType or /Subtype /Type1 simple font, dispatching either subtype to the same
-              simple-font resolution: an embedded /FontDescriptor/FontFile2 stream (loaded via
+              The PdfDocument class shall have PdfKit resolve a /Resources/Font entry (a simple
+              /TrueType, /Type1 or /MMType1 font, a /Type0 composite font, or a /Type3 font) with
+              its encoding, glyph names and widths, and draw each glyph from the font's embedded
+              program: an embedded /FontDescriptor/FontFile2 stream (loaded via
               Fonts.TrueTypeFont.Load) if present, else an embedded /FontDescriptor/FontFile
               classic PostScript Type 1 stream (see CanvasNetPdf-PdfDocument-Type1FontResolution)
               if present, else an embedded /FontDescriptor/FontFile3 bare Type1C/CFF stream (see
               CanvasNetPdf-PdfDocument-Type1CFontResolution) if present, else system/bundled
-              font-fallback substitution (see CanvasNetPdf-PdfDocument-FontFallback); a font whose
-              /Subtype is /MMType1 shall throw UnsupportedImageFeatureException, a /Subtype
-              /Type0 composite font shall instead be resolved via
-              CanvasNetPdf-PdfDocument-CompositeFontDispatch, a /Subtype /Type3 font shall
-              instead be resolved via CanvasNetPdf-PdfDocument-Type3FontResolution, and a Tf
-              operator naming a font absent from /Resources/Font shall throw
-              InvalidDataException; caching the resolved font by font-dictionary object identity
-              for the duration of a single Render call.
+              font-fallback substitution (see CanvasNetPdf-PdfDocument-FontFallback); a font
+              dictionary PdfKit cannot use (a /MMType1 font, a missing or malformed entry) and a
+              Tf operator naming a font absent from /Resources/Font shall be tolerated rather than
+              throw (the font is substituted, or the text skipped, and an issue recorded); a
+              /Subtype /Type0 composite font is resolved via
+              CanvasNetPdf-PdfDocument-CompositeFontDispatch and a /Subtype /Type3 font via
+              CanvasNetPdf-PdfDocument-Type3FontResolution; resolved fonts are cached for the
+              document across the runs of every render.
             justification: |
-              Multiple Master Type 1 fonts (/MMType1) remain explicitly out of scope and must
-              fail closed with a distinguishable exception; a non-embedded simple font
-              (/TrueType or /Type1 alike), however, is common enough in real-world PDFs
-              (referencing a standard-14 name, or an installed system font, without embedding
-              it) that silently refusing to render it is a worse outcome than a best-effort
-              visual substitute - including when the font dictionary declares no
+              A non-embedded simple font (/TrueType or /Type1 alike) is common enough in
+              real-world PDFs (referencing a standard-14 name, or an installed system font,
+              without embedding it) that silently refusing to render it is a worse outcome than a
+              best-effort visual substitute - including when the font dictionary declares no
               /FontDescriptor at all, as PDF 32000-1 §9.6.2.2 explicitly permits for the standard
-              14 fonts and several real-world producers emit - and repeatedly selecting the same
-              font resource within one render must not repeatedly re-decode its embedded font
+              14 fonts and several real-world producers emit - and malformed font dictionaries
+              are common enough that viewers draw the page without the broken text; repeatedly
+              selecting the same font resource must not repeatedly re-decode its embedded font
               bytes.
+            children:
+              - CanvasNet-Shared-PdfKit-Fonts
             tests:
-              - PdfDocument_Fonts_UnsupportedSubtype_ThrowsUnsupportedImageFeatureException
-              - PdfDocument_Fonts_UndefinedFontName_ThrowsInvalidDataException
+              - PdfDocument_Fonts_MultipleMasterSubtype_IsRenderedLeniently
+              - PdfDocument_Fonts_UndefinedFontName_IsTolerated
               - PdfDocument_BuildResolvedFont_EmbeddedFontFileTakesPriorityOverFallback
               - PdfDocument_Fonts_Type1_DispatchesToSimpleFontResolution_PaintsGlyphInk
               - PdfDocument_Fonts_Type1_NoFontFile_ResolvesViaFallback
@@ -1345,28 +1402,27 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-CompositeFontDispatch
             title: >-
-              The PdfDocument class shall resolve a /Resources/Font entry naming a /Subtype
-              /Type0 composite font by requiring /Encoding to be the name /Identity-H and
-              /DescendantFonts to be a single-element array naming a descendant font dictionary,
-              dispatching the descendant to CIDFontType2 or CIDFontType0 resolution by its own
-              /Subtype, and decoding each shown string as a sequence of 2-byte codes (each a CID
-              directly, per /Identity-H); any other /Encoding (including /Identity-V and
-              predefined CJK encodings) shall throw UnsupportedImageFeatureException, a
-              missing/malformed /DescendantFonts or an odd-byte-length shown string shall throw
-              InvalidDataException.
+              The PdfDocument class shall have PdfKit resolve a /Resources/Font entry naming a
+              /Subtype /Type0 composite font (any predefined or embedded CMap /Encoding, with
+              /Identity-H the common case) and its single /DescendantFonts descendant font
+              dictionary, dispatching the descendant to CIDFontType2 or CIDFontType0 resolution
+              by its own /Subtype, and decoding each shown string through the CMap into character
+              codes and CIDs; an unusable encoding, a missing or malformed /DescendantFonts, and
+              an odd-byte-length shown string are tolerated (the text that cannot be decoded is
+              skipped and an issue recorded) rather than throw.
             justification: |
               Type0/Identity-H composite fonts are the encoding real-world PDF producers
               (Microsoft Word, LibreOffice, and browser print-to-PDF among them) overwhelmingly
-              emit for embedded subsetted text, so continuing to reject every /Type0 font
-              unconditionally is a significant real-world compatibility gap. Vertical writing
-              (/Identity-V), predefined CJK encodings, and custom CMap-based /Encoding streams
-              remain explicitly out of this phase's scope and must fail closed with a
-              distinguishable exception rather than being silently mis-rendered.
+              emit for embedded subsetted text, and PdfKit also supports vertical writing and
+              the predefined CJK encodings; a damaged composite font is common enough that
+              viewers draw the page without the broken text.
+            children:
+              - CanvasNet-Shared-PdfKit-Fonts
             tests:
-              - PdfDocument_Fonts_Type0_NonIdentityHEncoding_ThrowsUnsupportedImageFeatureException
-              - PdfDocument_Fonts_Type0_MissingDescendantFonts_ThrowsInvalidDataException
-              - PdfDocument_Fonts_Type0_DescendantFontsNotSingleElement_ThrowsInvalidDataException
-              - PdfDocument_ShowText_Type0_OddByteLengthString_ThrowsInvalidDataException
+              - PdfDocument_Fonts_Type0_NonIdentityHEncoding_IsTolerated
+              - PdfDocument_Fonts_Type0_MissingDescendantFonts_IsTolerated
+              - PdfDocument_Fonts_Type0_DescendantFontsNotSingleElement_IsTolerated
+              - PdfDocument_ShowText_Type0_OddByteLengthString_IsTolerated
               - PdfDocument_ShowText_Type0_TwoByteCodes_ShowsEachGlyphAtCorrectPosition
 
           - id: CanvasNetPdf-PdfDocument-CidFontType2FontResolution
@@ -1376,9 +1432,8 @@ sections:
               program, mapping each shown CID to a glyph index via the descendant's
               /CIDToGIDMap (the identity map when absent or the name /Identity, or an explicit
               big-endian uint16-per-CID lookup table for a stream, with an out-of-range CID
-              mapping to glyph 0/.notdef); a missing/non-embedded /FontFile2 shall throw
-              InvalidDataException (a composite font has no fallback substitution path, unlike a
-              simple TrueType font).
+              mapping to glyph 0/.notdef); a descendant with no embedded /FontFile2 is drawn
+              with a substitute font instead of being rejected.
             justification: |
               /CIDFontType2 (TrueType-outline) is the composite-font descendant shape real-world
               PDF producers emit when embedding a subset of a TrueType source font, so resolving it and its
@@ -1389,7 +1444,7 @@ sections:
               - PdfDocument_Fonts_Type0_CidToGidMapIdentity_UsesCidAsGid
               - PdfDocument_Fonts_Type0_CidToGidMapStream_RemapsCidToGid
               - PdfDocument_Fonts_Type0_CidToGidMapStream_OutOfRangeCid_MapsToNotdef
-              - PdfDocument_Fonts_Type0_NoEmbeddedFontFile_ThrowsInvalidDataException
+              - PdfDocument_Fonts_Type0_NoEmbeddedFontFile_IsTolerated
               - CanvasNetPdf_SystemIntegration_RenderType0CompositeFont_PaintsExpectedGlyphInk
 
           - id: CanvasNetPdf-PdfDocument-CidFontType0FontResolution
@@ -1401,8 +1456,8 @@ sections:
               declared /Subtype name - and mapping each shown CID directly to the identical glyph
               index (per PDF 32000-1 §9.7.4.2, since the supported CFF programs are not
               CID-keyed), ignoring any /CIDToGIDMap entry present (not a valid key for this
-              subtype). A missing/non-embedded /FontFile3 or an unparsable embedded CID-keyed CFF
-              program shall throw InvalidDataException, and a /FontFile3 stream whose decoded
+              program shall throw InvalidDataException (a descendant with no /FontFile3 at all is
+              tolerated and drawn with a substitute font), and a /FontFile3 stream whose decoded
               bytes match neither a recognized SFNT container nor a structurally plausible bare
               CFF header shall throw UnsupportedImageFeatureException.
             justification: |
@@ -1419,7 +1474,7 @@ sections:
               scoped future phase and must fail closed with a distinguishable exception rather
               than being silently mis-rendered.
             tests:
-              - PdfDocument_Fonts_Type0_CidFontType0_NoFontFile3_ThrowsInvalidDataException
+              - PdfDocument_Fonts_Type0_CidFontType0_NoFontFile3_IsTolerated
               - PdfDocument_Fonts_Type0_CidFontType0_OpenTypeCff_ResolvesEmbeddedFont
               - PdfDocument_Fonts_Type0_CidFontType0_NonStandardCidToGidMap_IsIgnored
               - PdfDocument_Fonts_Type0_CidFontType0_MismatchedSubtype_SfntBytes_ResolvesEmbeddedFont
@@ -1434,7 +1489,7 @@ sections:
               its /DW entry (defaulting to 1000 when absent) and /W entry (supporting both the
               "c [w1 w2 ... wn]" individual-width sub-form and the "cFirst cLast w" range
               sub-form), identically regardless of whether the descendant is /CIDFontType2 or
-              /CIDFontType0; a malformed /W array shall throw InvalidDataException.
+              /CIDFontType0; a malformed /W array is tolerated (PdfKit ignores the malformed entry).
             justification: |
               Correct advance widths are required for correctly-spaced composite-font text
               regardless of which descendant-font outline flavor a document uses, and the width-
@@ -1444,7 +1499,7 @@ sections:
               - PdfDocument_Fonts_Type0_Widths_DwDefault1000_DeterminesAdvance
               - PdfDocument_Fonts_Type0_Widths_WArrayIndividualForm_DeterminesAdvance
               - PdfDocument_Fonts_Type0_Widths_WArrayRangeForm_DeterminesAdvance
-              - PdfDocument_Fonts_Type0_Widths_MalformedWArray_ThrowsInvalidDataException
+              - PdfDocument_Fonts_Type0_Widths_MalformedWArray_IsTolerated
               - PdfDocument_Fonts_Type0_CidFontType0_Widths_WArrayIndividualForm_DeterminesAdvance
 
           - id: CanvasNetPdf-PdfDocument-Type1FontResolution
@@ -1542,21 +1597,18 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-Type3FontResolution
             title: >-
-              The PdfDocument class shall resolve a /Resources/Font entry naming a /Subtype
-              /Type3 font: requiring and parsing its /FontMatrix (six numbers; InvalidDataException
-              if absent or malformed), requiring its /CharProcs dictionary (mapping glyph names to
-              indirect content-stream references; InvalidDataException if absent or not a
-              dictionary), resolving its /Encoding (reusing the same base-encoding/Differences
-              machinery CanvasNetPdf-PdfDocument-FontResolution's simple-font path uses, with an
-              absent, non-dictionary, or Differences-less /Encoding leniently resolving to an
-              empty code-to-glyph-name map rather than an error), and resolving its
-              /Widths/FirstChar/LastChar (reusing the same leniency conventions
-              CanvasNetPdf-PdfDocument-FontResolution's simple-font path uses for an out-of-range
-              or absent entry); unlike every other resolved font kind, a Type 3 font's advance
-              width for a given code is its /Widths entry transformed through /FontMatrix (not
-              divided by 1000), and its glyph outline is painted by
+              The PdfDocument class shall have PdfKit resolve a /Resources/Font entry naming a
+              /Subtype /Type3 font: its /FontMatrix, its /CharProcs dictionary (mapping glyph
+              names to content-stream references), its /Encoding (base encoding and
+              /Differences) and its /Widths/FirstChar/LastChar; a missing or malformed
+              /FontMatrix, /CharProcs or /Widths entry is tolerated (the glyph is skipped, an
+              issue recorded) rather than throw; unlike every other resolved font kind, a Type 3
+              font's advance width for a given code is its /Widths entry transformed through
+              /FontMatrix (not divided by 1000), and its glyph outline is painted by
               CanvasNetPdf-PdfDocument-Type3GlyphPainting rather than any embedded/fallback font
               program.
+            children:
+              - CanvasNet-Shared-PdfKit-Fonts
             justification: |
               Type 3 (procedure-based) fonts - whose glyphs are arbitrary content-stream
               procedures rather than outline/CFF programs - are a legitimate, if uncommon,
@@ -1573,11 +1625,7 @@ sections:
               - PdfDocument_Fonts_Type3_Widths_ScaledViaFontMatrix_DeterminesAdvance
               - PdfDocument_Fonts_Type3_UnmappedCode_NoDifferencesEntry_PaintsNothingButAdvances
               - PdfDocument_Fonts_Type3_MappedGlyphNameAbsentFromCharProcs_PaintsNothingButAdvances
-              - PdfDocument_Fonts_Type3_MissingFontMatrix_ThrowsInvalidDataException
-              - PdfDocument_Fonts_Type3_MissingCharProcs_ThrowsInvalidDataException
-              - PdfDocument_Fonts_Type3_FontMatrixWrongArrayLength_ThrowsInvalidDataException
-              - PdfDocument_Fonts_Type3_FontMatrixNonNumberEntry_ThrowsInvalidDataException
-              - PdfDocument_Fonts_Type3_CharProcsNotADictionary_ThrowsInvalidDataException
+              - PdfDocument_Fonts_Type3_MalformedFontDictionary_IsTolerated
 
           - id: CanvasNetPdf-PdfDocument-Type3GlyphPainting
             title: >-
@@ -1621,16 +1669,16 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-Type3GlyphNestingDepthGuard
             title: >-
-              The PdfDocument class shall throw InvalidDataException when nested Type3
-              glyph-procedure invocations (see CanvasNetPdf-PdfDocument-Type3GlyphPainting)
-              exceed a fixed maximum depth, tracked independently of the Form XObject
-              nesting-depth counter, rather than overflowing the call stack.
+              The PdfDocument class shall skip a Type3 glyph procedure that (directly or through a
+              cycle) invokes itself rather than overflowing the call stack, tracking the nesting
+              of glyph procedures independently of Form XObject nesting, and shall throw
+              InvalidDataException when the interpreter's nesting limit is exhausted.
             justification: |
-              A pathological (self-referencing) glyph procedure must fail closed deterministically
+              A pathological (self-referencing) glyph procedure must be handled deterministically
               rather than hang or crash, exactly as the equivalent Form XObject recursion guard
               already does.
             tests:
-              - PdfDocument_Fonts_Type3_SelfReferencingGlyphProc_ExceedsMaxNestingDepth_ThrowsInvalidDataException
+              - PdfDocument_Fonts_Type3_SelfReferencingGlyphProc_IsTolerated
 
           - id: CanvasNetPdf-PdfDocument-Type3RenderMode3Invisible
             title: >-
@@ -1667,41 +1715,6 @@ sections:
               - PdfDocument_Fonts_Type3_D0Operator_ParsedButDoesNotAffectAdvanceWidth
               - PdfDocument_Fonts_Type3_D1Operator_ParsedButDoesNotAffectAdvanceWidth
               - PdfDocument_Fonts_Type3_StrayD0D1OutsideGlyphProc_NoExceptionNoEffect
-
-          - id: CanvasNetPdf-PdfDocument-ToUnicodeCMap
-            title: >-
-              The PdfDocument class shall, when resolving a /Subtype /Type0 composite font,
-              additionally resolve its /ToUnicode entry (when present) as a CMap stream mapping
-              each shown code to a Unicode codepoint: tokenizing the decoded stream with the
-              content-stream tokenizer/parser primitives, parsing "beginbfchar"/"endbfchar" code-
-              to-destination pairs and "beginbfrange"/"endbfrange" srcLo/srcHi/destination
-              triples (a single hex/literal-string destination mapping consecutive codes to
-              consecutive incrementing codepoints, or an array-of-hex-strings destination mapping
-              each code to its own corresponding array element), decoding a multi-codepoint
-              destination to only its first UTF-16BE codepoint, and silently ignoring
-              "begincodespacerange"/"endcodespacerange" and the CMap's PostScript resource-
-              management wrapper keywords ("begin"/"end"/"dict"/"def"/"findresource"/
-              "defineresource"/"pop"/"currentdict"/"begincmap"/"endcmap"); an absent /ToUnicode
-              entry shall resolve to a null map, a "usecmap"/"cidrange"/"cidchar" operator shall
-              throw UnsupportedImageFeatureException, and a bfrange destination array containing
-              a nested array (the CIDSystemInfo-style "array of arrays" destination sub-form)
-              shall likewise throw UnsupportedImageFeatureException.
-            justification: |
-              A /ToUnicode CMap is the sole spec-defined mechanism for recovering the Unicode
-              text a composite font's opaque CID-based codes represent, and resolving it as
-              unconsumed groundwork this phase (it is not yet wired into rendering) unblocks a
-              future text-extraction feature and Phase 11's composite-font fallback-substitution
-              decision without re-deriving CMap-parsing primitives later; the CIDSystemInfo-style
-              array-of-arrays bfrange destination sub-form and the usecmap/cidrange/cidchar
-              operators remain explicitly out of this phase's scope and must fail closed with a
-              distinguishable exception rather than being silently mis-parsed.
-            tests:
-              - PdfDocument_Fonts_ToUnicode_Absent_ResolvesNull
-              - PdfDocument_Fonts_ToUnicode_BfChar_MapsSingleCode
-              - PdfDocument_Fonts_ToUnicode_BfRangeHexForm_MapsConsecutiveCodes
-              - PdfDocument_Fonts_ToUnicode_BfRangeArrayForm_MapsEachCodeIndividually
-              - PdfDocument_Fonts_ToUnicode_UnsupportedArrayDestinationBfRange_ThrowsUnsupportedImageFeatureException
-              - PdfDocument_Fonts_ToUnicode_UnsupportedOperator_ThrowsUnsupportedImageFeatureException
 
           - id: CanvasNetPdf-PdfDocument-FontFallback
             title: >-
@@ -1821,64 +1834,48 @@ sections:
               Dingbats subsets and ZapfDingbats fonts commonly address glyphs through /Differences
               with names such as a1 or a120, which the Adobe Glyph List does not define; without
               this list such codes silently keep the base-encoding glyph (or render as missing).
+            children:
+              - CanvasNet-Shared-PdfKit-Fonts
             tests:
               - PdfDocument_Fonts_ZapfDingbatsDifferencesGlyphName_PaintsSameGlyphAsBuiltInEncoding
-              - PdfDocument_Fonts_ZapfDingbatsGlyphName_ResolvesToAdobeCodepoint
-
-          - id: CanvasNetPdf-PdfDocument-ZapfDingbatsGlyphNamesUndefined
-            title: >-
-              The PdfDocument class shall leave an /Encoding/Differences glyph name that neither the
-              Adobe Glyph List conventions nor the Zapf Dingbats glyph list define (for example
-              a207, a0 or a80) unresolved.
-            justification: |
-              An unknown name must not be guessed: leaving it unresolved keeps the code's
-              base-encoding glyph rather than painting an unrelated one.
-            tests:
-              - PdfDocument_Fonts_ZapfDingbatsGlyphName_ResolvesToAdobeCodepoint
 
           - id: CanvasNetPdf-PdfDocument-FontEncoding
             title: >-
-              The PdfDocument class shall resolve a font dictionary's /Encoding into a full
-              256-entry code-to-Unicode-codepoint map, defaulting to /WinAnsiEncoding when
-              /Encoding is absent (or, for a /BaseFont Symbol/ZapfDingbats font resolved via the
-              bundled Noto substitute path, to the Symbol/ZapfDingbats built-in Appendix D
-              encoding instead - see CanvasNetPdf-PdfDocument-SymbolZapfDingbatsBuiltInEncoding),
-              supporting /WinAnsiEncoding, /MacRomanEncoding, and /StandardEncoding as named base
-              encodings (throwing UnsupportedImageFeatureException for any other base encoding
-              name), and applying an /Encoding/Differences array's code-then-glyph-name
-              run-length overrides via a standard Adobe-glyph-name-to-Unicode-codepoint mapping
-              (itself falling back, for a name this mapping does not directly cover, first to the
-              Adobe Glyph List's own generic uniXXXX/uXXXX hex-codepoint naming convention (itself
-              rejecting a value above 0x10FFFF or within the UTF-16 surrogate range
-              0xD800-0xDFFF as unresolved, since neither is a valid Unicode scalar value), then
-              to the AGL's own underscore ligature-naming convention - two or more
-              underscore-separated component names, each itself resolved the same way, whose
-              concatenated characters match one of the mapping's own dedicated ligature names),
-              tolerating an unrecognized glyph name (leaving that code at its base-encoding
-              mapping) but throwing InvalidDataException for /Differences beginning with a glyph
-              name before any starting code.
+              The PdfDocument class shall have PdfKit resolve a font dictionary's /Encoding into a
+              code-to-glyph-name and code-to-Unicode-codepoint map, defaulting to the font's
+              built-in or /WinAnsiEncoding base when /Encoding is absent (or, for a /BaseFont
+              Symbol/ZapfDingbats font resolved via the bundled Noto substitute path, to the
+              Symbol/ZapfDingbats built-in Appendix D encoding instead - see
+              CanvasNetPdf-PdfDocument-SymbolZapfDingbatsBuiltInEncoding), supporting
+              /WinAnsiEncoding, /MacRomanEncoding and /StandardEncoding as named base encodings,
+              and applying an /Encoding/Differences array's code-then-glyph-name overrides via
+              the Adobe Glyph List (including its uniXXXX/uXXXX hex-codepoint and underscore
+              ligature naming conventions, rejecting a value above 0x10FFFF or within the UTF-16
+              surrogate range as unresolved); an unrecognized base encoding name, an unrecognized
+              glyph name (that code keeps its base-encoding mapping) and /Differences beginning
+              with a glyph name before any starting code are tolerated rather than throw.
             justification: |
               WinAnsi and MacRoman are the two base encodings a simple TrueType font's /Encoding
               commonly names, StandardEncoding is the PDF specification's own default built-in
               encoding for a /Subtype /Type1 font (Appendix D), and /Differences overrides are
               the standard mechanism a PDF producer uses to remap individual codes to
               nonstandard glyphs; every one of these must resolve to the correct Unicode
-              codepoint for painted text to match the document's intent. Any other base encoding
-              must fail closed rather than be silently mis-mapped, but a single unrecognized
-              /Differences glyph name is not evidence of document corruption - real-world
-              producers routinely emit producer-specific names this library does not itself
-              recognize - so that one code is left at its base-encoding mapping instead of
-              rejecting the whole document. The underscore ligature-naming convention is likewise
+              codepoint for painted text to match the document's intent. A single unrecognized
+              /Differences glyph name or encoding name is not evidence of document corruption -
+              real-world producers routinely emit producer-specific names - so the affected code
+              keeps its base-encoding mapping instead of rejecting the whole document. The
+              underscore ligature-naming convention is likewise
               required because real-world PDF producers (for example XeTeX/LuaTeX-derived
               toolchains) routinely spell a subsetted font's own ligature glyphs as
               underscore-joined component names (for example f_i for the "fi" ligature) instead
               of the Adobe Glyph List's own dedicated ligature names, and without recognizing
               that convention those ligature glyphs render as missing/tofu glyphs even though the
               embedded font and a dedicated AGL codepoint for the same ligature both exist.
+            children:
+              - CanvasNet-Shared-PdfKit-Fonts
             tests:
-              - PdfDocument_Fonts_UnrecognizedEncoding_ThrowsUnsupportedImageFeatureException
+              - PdfDocument_Fonts_UnrecognizedEncoding_IsTolerated
               - PdfDocument_Fonts_DefaultEncoding_IsWinAnsiEncoding
-              - PdfDocument_Fonts_MacRomanEncoding_DiffersFromWinAnsiEncoding
               - PdfDocument_Fonts_Differences_OverridesBaseEncodingCode
               - PdfDocument_Fonts_Differences_Absent_LeavesBaseEncodingCodeUnmapped
               - PdfDocument_Fonts_Differences_UnrecognizedGlyphName_FallsBackToBaseEncoding
@@ -1890,7 +1887,7 @@ sections:
               - PdfDocument_Fonts_Differences_UnrecognizedUnderscoreName_FallsBackToBaseEncoding
               - PdfDocument_Fonts_Differences_SurrogateRangeUniHexName_FallsBackToBaseEncoding
               - PdfDocument_Fonts_Differences_LigatureComponentSurrogateRange_FallsBackToBaseEncoding
-              - PdfDocument_Fonts_Differences_NameBeforeStartingCode_ThrowsInvalidDataException
+              - PdfDocument_Fonts_Differences_NameBeforeStartingCode_IsTolerated
               - PdfDocument_Fonts_StandardEncoding_DiffersFromWinAnsiEncoding
               - PdfDocument_Fonts_StandardEncoding_Absent_DefaultWinAnsiDoesNotPaintQuoteright
 
@@ -1899,7 +1896,9 @@ sections:
               The PdfDocument class shall resolve each shown code's advance width with a
               documented priority: an explicit /FirstChar-/Widths array entry for that code
               first, else the font descriptor's /MissingWidth, else (when the font declares
-              neither) the embedded font's own GetAdvanceWidth/UnitsPerEm metric.
+              neither) the font's own metrics (PdfKit resolves widths).
+            children:
+              - CanvasNet-Shared-PdfKit-Fonts
             justification: |
               A PDF producer may declare per-glyph widths explicitly, fall back to a single
               /MissingWidth default, or omit width information entirely and expect the font's own
@@ -1912,7 +1911,6 @@ sections:
             tests:
               - PdfDocument_Fonts_Widths_ExplicitEntry_DeterminesAdvance
               - PdfDocument_Fonts_Widths_MissingWidthFallback_DeterminesAdvance
-              - PdfDocument_Fonts_Widths_FontOwnAdvanceFallback_DeterminesAdvance
 
           - id: CanvasNetPdf-PdfDocument-TextObjectState
             title: >-
@@ -1972,14 +1970,13 @@ sections:
               supporting mode 0 (fill, the default), mode 1 (stroke), mode 2 (fill, then stroke),
               and mode 3 (invisible - glyphs still advance the text position but are not painted),
               and the clip modes 4-7 (fill/stroke/fill+stroke/invisible, each also adding the glyph
-              outlines to a clipping path intersected into the clip at ET), failing closed with
-              UnsupportedImageFeatureException for a Type 3 glyph under a clip mode, and
-              InvalidDataException for any other numeric value.
+              outlines to a clipping path intersected into the clip at ET); a Type 3 glyph under
+              a clip mode has no outline to clip with and is rendered like its non-clip mode
+              rather than rejected, and an out-of-range mode is tolerated (PdfKit ignores it).
             justification: |
               Clip text-rendering modes are used to fill text with images or gradients (for
               example, shaded headings); ignoring them would paint the shading over the whole
-              page. Type 3 glyphs have no outline to clip with, so they must fail closed rather
-              than being silently mis-rendered, while invisible text (commonly used for an OCR
+              page. Invisible text (commonly used for an OCR
               text layer beneath a scanned
               image) must still correctly advance the text position without painting any ink.
               Stroke and fill+stroke modes are real-world-prevalent (for example, outlined
@@ -2004,10 +2001,10 @@ sections:
               - PdfDocument_Text_RenderMode7_ClipNotAppliedUntilEndText
               - PdfDocument_Text_RenderMode7_ClipRestoredByRestoreState
               - PdfDocument_Text_RenderMode7_ClipWithCompositeFont
-              - PdfDocument_Text_RenderMode_ClipModes_Type3Font_ThrowsUnsupportedImageFeatureException
+              - PdfDocument_Text_RenderMode_ClipModes_Type3Font_RendersWithoutThrowing
               - PdfDocument_Text_RenderMode7_NoGlyphsShown_DoesNotChangeClip
               - PdfDocument_Text_RenderMode7_NestedFormXObjectText_DoesNotClobberOuterClip
-              - PdfDocument_Text_RenderMode_OutOfDefinedRange_ThrowsInvalidDataException
+              - PdfDocument_Text_RenderMode_OutOfDefinedRange_IsTolerated
 
           - id: CanvasNetPdf-PdfDocument-TextPositioning
             title: >-
@@ -2042,7 +2039,7 @@ sections:
             tests:
               - PdfDocument_Text_ShowText_PaintsGlyphAtComposedTextRenderingMatrix
               - PdfDocument_Text_TJ_AppliesPositionAdjustments
-              - PdfDocument_Text_TJ_ArrayEntryNotStringOrNumber_ThrowsInvalidDataException
+              - PdfDocument_Text_TJ_ArrayEntryNotStringOrNumber_IsTolerated
               - PdfDocument_Text_QuoteOperator_MovesToNextLineThenShows
               - PdfDocument_Text_DoubleQuoteOperator_SetsSpacingThenMovesAndShows
               - CanvasNetPdf_SystemIntegration_PdfRender_EmbeddedTrueTypeFontText_PaintsGlyphStrokesNotCounters
@@ -2051,18 +2048,20 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-TextErrorHandling
             title: >-
-              The PdfDocument class shall throw InvalidDataException for a text-showing operator
-              (Tj/'/"/TJ) invoked with no font currently selected, or for a malformed operand
-              count/type for any text operator.
+              The PdfDocument class shall tolerate (rather than throw for) a text-showing operator
+              (Tj/'/"/TJ) invoked with no font currently selected, a malformed operand
+              count/type for a text operator, and a Do operator naming an undefined XObject or
+              given a malformed operand: PdfKit skips the operation, records an issue and
+              interpretation continues with the next operator.
             justification: |
-              A content stream that attempts to show text before any Tf call, or that supplies a
-              malformed operand list to a text operator, is malformed input and must be rejected
-              explicitly rather than silently ignored or causing an unhandled internal exception.
+              Content streams that attempt to show text before any Tf call, or that supply a
+              malformed operand list, occur in real-world files; viewers render the rest of the
+              page, so the library does the same instead of rejecting the document.
             tests:
-              - PdfDocument_Text_ShowText_NoFontSelected_ThrowsInvalidDataException
-              - PdfDocument_Text_MalformedOperandCount_ThrowsInvalidDataException
-              - PdfDocument_Images_DoOperator_UndefinedXObjectName_ThrowsInvalidDataException
-              - PdfDocument_Images_DoOperator_MalformedOperandCount_ThrowsInvalidDataException
+              - PdfDocument_Text_ShowText_NoFontSelected_IsTolerated
+              - PdfDocument_Text_MalformedOperandCount_IsTolerated
+              - PdfDocument_Images_DoOperator_UndefinedXObjectName_IsTolerated
+              - PdfDocument_Images_DoOperator_MalformedOperandCount_IsTolerated
               - CanvasNetPdf_SystemIntegration_PdfRender_ImageXObjectPlacement_CompositesExpectedPixels
 
           - id: CanvasNetPdf-PdfDocument-FunctionType0
@@ -2193,9 +2192,9 @@ sections:
               - PdfDocument_Color_PatternColorSpace_ArrayWithBase_ResolvesPatternBase
               - PdfDocument_Color_PatternColorSpace_TooManyArrayElements_ThrowsUnsupportedImageFeatureException
               - PdfDocument_Color_Scn_ColoredPatternOperand_NameAlone_ResolvesPattern
-              - PdfDocument_Color_Scn_UncoloredPatternOperand_WrongComponentCount_ThrowsInvalidDataException
-              - PdfDocument_Color_Scn_PatternOperand_MissingTrailingName_ThrowsInvalidDataException
-              - PdfDocument_Color_Scn_PatternOperand_UndeclaredPatternName_ThrowsUnsupportedImageFeatureException
+              - PdfDocument_Color_Scn_UncoloredPatternOperand_WrongComponentCount_IsTolerated
+              - PdfDocument_Color_Scn_PatternOperand_MissingTrailingName_IsTolerated
+              - PdfDocument_Color_Scn_PatternOperand_UndeclaredPatternName_PaintsNothing
               - PdfDocument_Color_Scn_PatternOperand_UnsupportedPatternType_ThrowsUnsupportedImageFeatureException
 
           - id: CanvasNetPdf-PdfDocument-ShadingPatternFill
@@ -2273,7 +2272,7 @@ sections:
               - PdfDocument_ShadingOperator_WithPrecedingClip_RestrictsGradientToClipRegion
               - PdfDocument_ShadingOperator_BBoxNarrowerThanPage_RestrictsGradientToBBox
               - PdfDocument_ShadingOperator_UnsupportedShadingType_ThrowsUnsupportedImageFeatureException
-              - PdfDocument_ShadingOperator_UndeclaredShadingName_ThrowsUnsupportedImageFeatureException
+              - PdfDocument_ShadingOperator_UndeclaredShadingName_IsTolerated
               - CanvasNetPdf_SystemIntegration_ShadingOperatorOverBlackFallback_PaintsGradientNotBlack
 
           - id: CanvasNetPdf-PdfDocument-MeshShadingFill
@@ -2759,7 +2758,7 @@ sections:
             justification: |
               A self-referencing group in a crafted file must not exhaust memory or the call stack.
             tests:
-              - PdfDocument_Render_TransparencyGroup_SelfReference_ExceedsNestingLimit
+              - PdfDocument_Render_TransparencyGroup_SelfReference_IsSkipped
               - PdfDocument_Render_TransparencyGroup_AfterFailedRender_RendersCleanly
 
           - id: CanvasNetPdf-PdfDocument-FormWithoutTransparencyGroup

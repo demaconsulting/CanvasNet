@@ -189,13 +189,13 @@ on the left half and black on the right) inside `q`/`Q`, then fills the lower ha
 fill reads red on the left and white on the right while the lower fill reads red on both sides, through the system's own
 public entry point.
 
-### Integration: Pdf Render Self Referencing Form X Object Throws Invalid Data Exception
+### Integration: Pdf Render Self Referencing Form X Object Is Skipped
 
-**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_SelfReferencingFormXObject_ThrowsInvalidDataException`
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_SelfReferencingFormXObject_IsSkipped`
 
-Exercises the Form XObject recursion limit end-to-end: calls the public `Render` API against a synthetic, in-memory
-fixture whose page invokes a transparency-group Form that invokes itself. Asserts `Render` throws
-`InvalidDataException` rather than overflowing the stack, through the system's own public entry point.
+Exercises the Form XObject recursion handling end-to-end: calls the public `Render` API against a synthetic, in-memory
+fixture whose page invokes a transparency-group Form that invokes itself. Asserts `Render` returns normally (PdfKit
+skips the recursive form) rather than overflowing the stack, through the system's own public entry point.
 
 ### Integration: Pdf Render Form X Object BBox Clips Content
 
@@ -515,18 +515,32 @@ Exercises end-to-end system behavior for empty-path-argument validation: calls t
 documented validation contract is honored at the system's own public entry point, before any
 file access is attempted.
 
-### Integration: Pdf Unsupported Format Validation Malformed Content Stream Throws Invalid Data Exception
+### Integration: Pdf Lenient Content Malformed Content Stream Is Tolerated
 
-**Test**:
-`CanvasNetPdf_SystemIntegration_PdfUnsupportedFormatValidation_MalformedContentStreamThrowsInvalidDataException`
+**Test**: `CanvasNetPdf_SystemIntegration_PdfLenientContent_MalformedContentStreamIsTolerated`
 
-Exercises end-to-end system behavior for content-stream-level malformed-data validation: calls
-the public `Render` API against a hand-authored fixture whose otherwise well-formed
-document/xref/page-tree structure has a `/Contents` stream containing a lexically malformed
-operator (a `re` given only 2 of its 4 required operands). Asserts `InvalidDataException` is
-thrown, confirming a content-stream-level malformation (distinct from the structural
-malformations already covered by `malformed-startxref.pdf`/`cyclic-page-tree.pdf`) is rejected at
-the system's own public entry point.
+Exercises end-to-end system behavior for content-stream-level leniency: calls the public `Render` API against a
+hand-authored fixture whose otherwise well-formed document/xref/page-tree structure has a `/Contents` stream
+containing a lexically malformed operator (a `re` given only 2 of its 4 required operands). Asserts `Render` returns a
+surface of the requested size and that PdfKit's `OperandMismatch` issue is recorded in `ContentIssues`, confirming the
+defective operator is skipped and reported rather than thrown at the system's own public entry point.
+
+### Integration: Pdf Get Page Info Reports Crop Box Size
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfGetPageInfo_ReportsCropBoxSize`
+
+Exercises end-to-end page sizing from the crop box: opens an in-memory document whose page has a 200 by 200
+`/MediaBox` and a `/CropBox` of `[50 50 150 100]` and asserts `GetPageInfo` reports a width of 100, a height of 50 and
+a rotation of 0.
+
+### Integration: Pdf Open Encrypted Empty User Password Opens With Null And Empty Password
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfOpen_EncryptedEmptyUserPassword_OpensWithNullAndEmptyPassword`
+(`[Theory]`: a `null` and an empty password)
+
+Opens the independently generated AES-256 R6 fixture with an empty user password through `Open(string, string?)` with
+a `null` and with an empty password, renders page 0 and asserts the fixture's blue rectangle is painted, confirming
+both an omitted and an empty password open the document and decrypt its content.
 
 ### Integration: Pdf Get Page Info Validation Out Of Range Page Index Throws Argument Out Of Range Exception
 
