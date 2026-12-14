@@ -85,8 +85,9 @@ not own the caller's PdfKit document, and is stateless, so concurrent calls on d
 
 ## External Interfaces
 
-The system exposes the following public API to external consumers, all on the sealed
-`PdfDocument` class:
+The system exposes its public API to external consumers on two types: the sealed `PdfDocument` class (page rendering)
+and the static `PdfImageDecoder` class (single-image decoding, listed after the `PdfDocument` members below, with its
+options and result types). The `PdfDocument` members are:
 
 - **PdfDocument.Open(Stream stream, string? password = null)** / **PdfDocument.Open(string path,
   string? password = null)**: Opens a PDF document exactly once, from a stream or a

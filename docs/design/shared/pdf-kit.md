@@ -98,7 +98,11 @@ CanvasNet.Pdf makes these assumptions about PdfKit; each is verified downstream 
 - **Codecs and readers stay with CanvasNet.** PdfKit does not decode `DCTDecode`, `JPXDecode`, `CCITTFaxDecode` or
   `JBIG2Decode` (they stay in `RemainingFilters`) and does not interpret color spaces, functions, shadings, patterns,
   image dictionaries or embedded font programs for painting; CanvasNet.Pdf owns those readers.
-- **No public PdfKit types.** PdfKit types appear only in the internal adapter and bridge; none is part of the public
-  API of the Pdf package.
+- **PdfKit types are on the public API, deliberately.** `PdfImageDecoder.Decode` takes PdfKit's `PdfDocument` and
+  `PdfPageImage`, and `PdfDocument.Open(PdfKit.PdfDocument)` takes a PdfKit `PdfDocument`; every other PdfKit type stays
+  in the internal adapter and bridge. This coupling is accepted because PdfKit is the PDF foundation of the package
+  (issue #235): CanvasNet.Pdf and PdfKit are versioned together, a breaking change of either of those two PdfKit types
+  is a breaking change of this package's API, and a consumer must reference the same PdfKit version CanvasNet.Pdf was
+  verified with (the version pinned in the project file, which flows to the consumer transitively).
 - **Package stability.** The version pinned in the project file is the one verified; an upgrade is re-verified by the
   downstream tests before it is adopted.

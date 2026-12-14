@@ -1438,6 +1438,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Masks.cs"  # mask and JPEG 2000 tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Jpeg.cs"  # JPEG passthrough and decode tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Inline.cs"  # inline image tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageLowBitDecodeTests.cs"  # low-bit /Decode tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageFixture.cs"   # synthetic image PDF helper
       - "test/DemaConsulting.CanvasNet.Tests/JpegFixtures/progressive_420.jpg"  # progressive DCT fixture
       - "test/DemaConsulting.CanvasNet.Tests/JpegFixtures/grayscale_baseline.jpg"  # gray DCT fixture

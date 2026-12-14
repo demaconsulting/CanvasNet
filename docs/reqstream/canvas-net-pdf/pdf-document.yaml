@@ -406,21 +406,36 @@ sections:
           - id: CanvasNetPdf-PdfDocument-OpenFromPdfKit
             title: >-
               The PdfDocument class shall provide an Open(PdfKit.PdfDocument) overload that wraps a PdfKit
-              document the caller has already opened, reports and renders its pages with the same zero-based
-              indices as PdfKit's page list, rejects a null or disposed document, and never disposes the
-              caller's document.
+              document the caller has already opened and reports and renders its pages with the same zero-based
+              indices as PdfKit's page list.
             justification: |
               Callers that already parse the file with PdfKit must render from that one parse, so the two views
-              of the file cannot disagree, and keep the lifetime of their own document.
+              of the file cannot disagree.
             children:
               - CanvasNet-Shared-PdfKit-PageTree
             tests:
-              - PdfDocument_OpenKit_NullDocument_ThrowsArgumentNullException
               - PdfDocument_OpenKit_ReportsPagesWithZeroBasedIndices
               - PdfDocument_OpenKit_Render_MatchesOpeningTheBytes
-              - PdfDocument_OpenKit_Dispose_DoesNotDisposeTheCallersDocument
-              - PdfDocument_OpenKit_DisposedDocument_ThrowsObjectDisposedException
               - PdfDocument_OpenKit_SharedWithImageDecoder_BothWorkOnTheOneDocument
+
+          - id: CanvasNetPdf-PdfDocument-OpenFromPdfKitArgumentValidation
+            title: >-
+              The Open(PdfKit.PdfDocument) overload shall reject a null document with ArgumentNullException and
+              a disposed document with ObjectDisposedException.
+            justification: |
+              Callers must be able to tell a programming error from a document problem.
+            tests:
+              - PdfDocument_OpenKit_NullDocument_ThrowsArgumentNullException
+              - PdfDocument_OpenKit_DisposedDocument_ThrowsObjectDisposedException
+
+          - id: CanvasNetPdf-PdfDocument-OpenFromPdfKitOwnership
+            title: >-
+              The PdfDocument class shall never dispose a PdfKit document it wraps through
+              Open(PdfKit.PdfDocument).
+            justification: |
+              The caller opened the document and keeps its lifetime.
+            tests:
+              - PdfDocument_OpenKit_Dispose_DoesNotDisposeTheCallersDocument
           - id: CanvasNetPdf-PdfDocument-LenientRendering
             title: >-
               The PdfDocument class shall render a page as well as it can, recording each defect as

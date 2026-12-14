@@ -222,20 +222,29 @@ sizes.
 Opens a document from a `MemoryStream` and asserts the stream is still readable after `Open` and after the document is
 disposed.
 
-#### CanvasNetPdf-PdfDocument-OpenFromPdfKit: A PdfKit Document the Caller Opened Is Wrapped, Not Owned
+#### CanvasNetPdf-PdfDocument-OpenFromPdfKit: A PdfKit Document the Caller Opened Is Wrapped
 
-**Tests**: `PdfDocument_OpenKit_NullDocument_ThrowsArgumentNullException`,
-`PdfDocument_OpenKit_ReportsPagesWithZeroBasedIndices`, `PdfDocument_OpenKit_Render_MatchesOpeningTheBytes`,
-`PdfDocument_OpenKit_Dispose_DoesNotDisposeTheCallersDocument`,
-`PdfDocument_OpenKit_DisposedDocument_ThrowsObjectDisposedException`,
+**Tests**: `PdfDocument_OpenKit_ReportsPagesWithZeroBasedIndices`, `PdfDocument_OpenKit_Render_MatchesOpeningTheBytes`,
 `PdfDocument_OpenKit_SharedWithImageDecoder_BothWorkOnTheOneDocument`
 
 `PdfDocumentOpenKitTests.cs` opens a two-page document (100 x 50 and 40 x 80 points, a red square on the second) with
-PdfKit and wraps it. Asserts that a null document is `ArgumentNullException` and a disposed one
-`ObjectDisposedException`; that the page count and each page's size equal the PdfKit document's, with index `i` being
+PdfKit and wraps it. Asserts that the page count and each page's size equal the PdfKit document's, with index `i` being
 PdfKit's `Pages[i]`; that rendering page 1 gives pixels identical to rendering the same page of a document opened from
-the same bytes; that disposing the wrapper leaves the PdfKit document open and usable (its pages are still reachable
-and a second wrapper renders from it); and that `PdfImageDecoder` and the wrapper work on the one document in turn.
+the same bytes; and that `PdfImageDecoder` and the wrapper work on the one document in turn.
+
+#### CanvasNetPdf-PdfDocument-OpenFromPdfKitArgumentValidation: Null and Disposed Documents Are Rejected
+
+**Tests**: `PdfDocument_OpenKit_NullDocument_ThrowsArgumentNullException`,
+`PdfDocument_OpenKit_DisposedDocument_ThrowsObjectDisposedException`
+
+A null document is `ArgumentNullException` and a disposed one `ObjectDisposedException`.
+
+#### CanvasNetPdf-PdfDocument-OpenFromPdfKitOwnership: The Caller's Document Stays Open
+
+**Test**: `PdfDocument_OpenKit_Dispose_DoesNotDisposeTheCallersDocument`
+
+Disposing the wrapper leaves the PdfKit document open and usable: its pages are still reachable and a second wrapper
+renders from it.
 
 #### CanvasNetPdf-PdfDocument-OpenArgumentValidation: Null and Empty Arguments Are Rejected
 

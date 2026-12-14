@@ -94,11 +94,17 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
 ### Error Handling
 
 The unit never lets a content problem escape: the only exceptions are `ArgumentNullException` (a `null` document or
-image) and `OperationCanceledException` (a token canceled before the call or between decode stages). Every other
+image) and `OperationCanceledException` raised because the caller's own token is canceled. The token is checked before
+the call, right after PdfKit decoded the data (also on the JPEG passthrough path) and between the stages of the pixel
+pipeline. A cancellation raised by a component while the caller's token is not canceled is not the caller's request: it
+is mapped to an `Invalid` result (`invalid-image-data`). Every other
 failure becomes a failed `PdfImageDecodeResult` (see *Key Methods*, `MapFailure`); a spent limit is never retried or
 skipped. A soft mask or explicit mask that cannot be read does not fail the image: it is reported as a conversion and
-the image is delivered without it (the renderer does the same for a soft mask and notes it). Surfaces and masks are
-released before the call returns, also on failure and cancellation.
+the image is delivered without it (the renderer does the same for a soft mask and notes it). The pixel limit is applied
+from the declared size, and for JPEG and JPEG 2000 data from the header of the data itself (`PdfJpegHeader` and
+`Jpeg2000Codec.GetInfo`), before any pixel plane is allocated. Surfaces and masks are
+released before the call returns, also on failure and cancellation. For deterministic tests the public `Decode`
+delegates to the internal `DecodeObserved`, which invokes a callback just before each cancellation check.
 
 ### Dependencies
 

@@ -21,6 +21,7 @@ package CanvasNetPdf_PdfImageDecoder {
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Masks.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Jpeg.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Inline.cs",
+                "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageLowBitDecodeTests.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageFixture.cs"
             );
             designFiles = ("docs/design/canvas-net-pdf/pdf-image-decoder.md");
