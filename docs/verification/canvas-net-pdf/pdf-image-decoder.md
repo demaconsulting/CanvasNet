@@ -299,10 +299,14 @@ as `color-key-mask-ignored` while the image is delivered opaque.
 #### CanvasNetPdf-PdfImageDecoder-UnreadableMasks: A Damaged Mask Does Not Cost the Image
 
 **Tests**: `PdfImageDecoder_Decode_UnreadableSoftMask_IsIgnoredAndReported`,
-`PdfImageDecoder_Decode_UnreadableExplicitMask_IsIgnoredAndReported`
+`PdfImageDecoder_Decode_UnreadableExplicitMask_IsIgnoredAndReported`,
+`PdfImageDecoder_Decode_UnusableMaskEntry_IsDeliveredAndReportedAsIgnored`,
+`PdfDocument_Render_UnusableMaskEntry_IsNotedAndImageIsPainted`
 
 A soft mask that is a color image and an explicit mask without a width are left out and reported as
-`soft-mask-ignored` and `mask-ignored` while the image is delivered.
+`soft-mask-ignored` and `mask-ignored` while the image is delivered. A `/Mask` that is a scalar, a name, a plain
+dictionary or a color-key array of the wrong length is delivered opaque with `mask-ignored`; the page renderer records
+the `pdf-image-mask-malformed` note for a scalar or name and still paints the image.
 
 #### CanvasNetPdf-PdfImageDecoder-ApplyMasksOption: Masks Can Be Turned Off
 
@@ -340,12 +344,19 @@ codestream's own color space is used when `/ColorSpace` is absent.
 `PdfImageDecoder_Decode_JpegWithAdobeYCbCr_PassesThrough`,
 `PdfImageDecoder_Decode_JpegWithAdobeRgbMarker_PassesThrough`,
 `PdfImageDecoder_Decode_JpegWithSoftMaskAndMasksOff_PassesThrough`,
+`PdfImageDecoder_Decode_JpegWithTrailingZeroPadding_PassesThroughUnchanged`,
+`PdfImageDecoder_Decode_JpegTruncatedAfterStartOfScan_IsNotPassedThrough`,
+`PdfImageDecoder_Decode_JpegWithoutEndOfImage_IsNotPassedThrough`,
+`PdfImageDecoder_Decode_JpegWithTrailingGarbage_IsNotPassedThrough`,
+`PdfJpegHeader_IsComplete_RequiresScanAndEndOfImage`,
 `PdfImageDecoder_Decode_PassthroughJpegOverMaxPixels_StillPassesThrough`,
 `PdfJpegHeader_Read_ReportsFrameAndAdobeMarker`, `PdfJpegHeader_Read_NotAJpegOrNoFrame_ReturnsNull`
 
 Baseline RGB, gray and progressive JPEGs are returned byte for byte with the delivered size and `image/jpeg`; an
 identity `/Decode`, a matching `/ColorTransform` and Adobe markers do not prevent passthrough; masks off allow it; the
-pixel limit does not apply to it. The header reader is checked on frame, Adobe marker and malformed input.
+pixel limit does not apply to it. A JPEG with only zero padding after its end-of-image marker is passed through
+(padding included); one cut off inside its scan, without the end-of-image marker, or with other trailing bytes is not
+(the decode path then decides). The header reader is checked on frame, Adobe marker, completeness and malformed input.
 
 #### CanvasNetPdf-PdfImageDecoder-JpegPassthroughExclusions: Otherwise the JPEG Is Decoded
 

@@ -364,14 +364,16 @@ sections:
 
           - id: CanvasNetPdf-PdfImageDecoder-UnreadableMasks
             title: >-
-              The PdfImageDecoder class shall leave out a soft mask or explicit mask that cannot be read, deliver
-              the image without it and report the soft-mask-ignored or mask-ignored conversion, instead of failing
-              the image.
+              The PdfImageDecoder class shall leave out a soft mask, an explicit mask or a color key that cannot be
+              read (a /Mask that is not a stream or a usable color-key array included), deliver the image without it
+              and report the soft-mask-ignored or mask-ignored conversion, instead of failing the image.
             justification: |
               A damaged mask must not cost the image itself.
             tests:
               - PdfImageDecoder_Decode_UnreadableSoftMask_IsIgnoredAndReported
               - PdfImageDecoder_Decode_UnreadableExplicitMask_IsIgnoredAndReported
+              - PdfImageDecoder_Decode_UnusableMaskEntry_IsDeliveredAndReportedAsIgnored
+              - PdfDocument_Render_UnusableMaskEntry_IsNotedAndImageIsPainted
 
           - id: CanvasNetPdf-PdfImageDecoder-ApplyMasksOption
             title: >-
@@ -413,7 +415,9 @@ sections:
               The PdfImageDecoder class shall return the image's own JPEG bytes unchanged as image/jpeg, with the
               JPEG's own size, when DCTDecode is the only image filter, the color space is DeviceGray, DeviceRGB or
               ICCBased with /N 1 or 3 and matches the JPEG's components, the JPEG is baseline or progressive 8-bit,
-              and none of the exclusions of CanvasNetPdf-PdfImageDecoder-JpegPassthroughExclusions applies.
+              and none of the exclusions of CanvasNetPdf-PdfImageDecoder-JpegPassthroughExclusions applies, and the
+              JPEG is complete: a scan follows its header and it ends with an end-of-image marker, with only zero
+              padding allowed after it.
             justification: |
               Re-encoding a JPEG loses quality and size; passing it through is correct when nothing in the PDF
               changes how the pixels look.
@@ -427,6 +431,11 @@ sections:
               - PdfImageDecoder_Decode_JpegWithAdobeYCbCr_PassesThrough
               - PdfImageDecoder_Decode_JpegWithAdobeRgbMarker_PassesThrough
               - PdfImageDecoder_Decode_JpegWithSoftMaskAndMasksOff_PassesThrough
+              - PdfImageDecoder_Decode_JpegWithTrailingZeroPadding_PassesThroughUnchanged
+              - PdfImageDecoder_Decode_JpegTruncatedAfterStartOfScan_IsNotPassedThrough
+              - PdfImageDecoder_Decode_JpegWithoutEndOfImage_IsNotPassedThrough
+              - PdfImageDecoder_Decode_JpegWithTrailingGarbage_IsNotPassedThrough
+              - PdfJpegHeader_IsComplete_RequiresScanAndEndOfImage
               - PdfImageDecoder_Decode_PassthroughJpegOverMaxPixels_StillPassesThrough
               - PdfJpegHeader_Read_ReportsFrameAndAdobeMarker
               - PdfJpegHeader_Read_NotAJpegOrNoFrame_ReturnsNull

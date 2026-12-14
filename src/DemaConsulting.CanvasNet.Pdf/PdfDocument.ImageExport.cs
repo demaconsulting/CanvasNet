@@ -253,9 +253,25 @@ public sealed partial class PdfDocument
             {
                 ApplyExportSoftMask(surface, softMaskEntry, export);
             }
-            else if (Resolve(explicitMask!) is { Kind: PdfKind.Stream } stencil)
+            else
             {
-                ApplyExportStencilMask(surface, stencil, export);
+                switch (Resolve(explicitMask!))
+                {
+                    case { Kind: PdfKind.Stream } stencil:
+                        ApplyExportStencilMask(surface, stencil, export);
+                        break;
+                    case { Kind: PdfKind.Array }:
+                        // A usable color key was applied by the sample pipeline; a malformed one was not, and says so
+                        if (export.ColorSpace is { Kind: not PdfColorSpace.Family.Pattern } space
+                            && ResolveColorKeyMask(image, ComponentCount(space)) is null)
+                        {
+                            throw new InvalidDataException("The /Mask color-key array is malformed.");
+                        }
+
+                        break;
+                    default:
+                        throw new InvalidDataException("/Mask must be a stencil mask stream or a color-key array.");
+                }
             }
         }
         catch (Exception ex) when (IsReaderFailure(ex))

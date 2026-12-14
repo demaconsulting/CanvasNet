@@ -17,6 +17,35 @@ namespace DemaConsulting.CanvasNet.Pdf;
 internal sealed record PdfJpegHeader(int Marker, int Precision, int Width, int Height, int Components, int? AdobeTransform)
 {
     /// <summary>
+    ///     Gets a value indicating whether a start-of-scan marker follows the header segments, so that entropy-coded data
+    ///     is present at all.
+    /// </summary>
+    internal bool HasScan { get; init; }
+
+    /// <summary>
+    ///     Determines whether JPEG data is complete enough to be handed on unchanged: its header segments are consistent
+    ///     up to a start-of-scan marker, and it ends with an end-of-image marker (<c>FF D9</c>). Zero bytes after the
+    ///     end-of-image marker are tolerated as padding (some writers pad the file to a block size); any other trailing
+    ///     byte, a missing marker or data that stops inside a scan is not complete.
+    /// </summary>
+    /// <param name="data">The JPEG file bytes.</param>
+    /// <returns><see langword="true"/> when the data has a readable frame, a scan and a closing end-of-image marker.</returns>
+    internal static bool IsComplete(ReadOnlySpan<byte> data)
+    {
+        if (Read(data) is not { HasScan: true })
+        {
+            return false;
+        }
+
+        var end = data.Length;
+        while (end > 0 && data[end - 1] == 0x00)
+        {
+            end--;
+        }
+
+        return end >= 2 && data[end - 2] == 0xFF && data[end - 1] == 0xD9;
+    }
+    /// <summary>
     ///     Gets a value indicating whether the frame is baseline or progressive Huffman DCT with 8-bit samples, the
     ///     encodings every JPEG reader (and the core <see cref="Codecs.JpegCodec"/>) handles.
     /// </summary>
@@ -46,6 +75,7 @@ internal sealed record PdfJpegHeader(int Marker, int Precision, int Width, int H
         var position = 2;
         PdfJpegHeader? frame = null;
         int? adobe = null;
+        var sawScan = false;
         while (position < data.Length)
         {
             // Markers are 0xFF followed by a code; any number of 0xFF fill bytes may precede the code
@@ -73,6 +103,7 @@ internal sealed record PdfJpegHeader(int Marker, int Precision, int Width, int H
             if (marker is 0xD9 or 0xDA)
             {
                 // End of image, or the start of the entropy-coded scan: no header segment follows
+                sawScan = marker == 0xDA;
                 break;
             }
 
@@ -112,6 +143,6 @@ internal sealed record PdfJpegHeader(int Marker, int Precision, int Width, int H
 
         return frame is null || frame.Width <= 0 || frame.Height <= 0 || frame.Components <= 0
             ? null
-            : frame with { AdobeTransform = adobe };
+            : frame with { AdobeTransform = adobe, HasScan = sawScan };
     }
 }

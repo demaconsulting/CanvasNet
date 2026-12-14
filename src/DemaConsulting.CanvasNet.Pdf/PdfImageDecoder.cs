@@ -40,7 +40,9 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         <see langword="false"/>); the color space is DeviceGray, DeviceRGB, or ICCBased with <c>/N</c> 1 or 3, with a
 ///         matching JPEG component count; the JPEG is baseline or progressive 8-bit Huffman data; the JPEG is not
 ///         Adobe-inverted CMYK or YCCK (it has one or three components), and <c>/DecodeParms /ColorTransform</c> does not
-///         override the JPEG's own color transform; and the JPEG's frame size equals <c>/Width</c> and <c>/Height</c>.
+///         override the JPEG's own color transform; the JPEG's frame size equals <c>/Width</c> and <c>/Height</c>; and the
+///         JPEG is complete (a scan follows its header and it ends with an end-of-image marker, only zero padding being
+///         tolerated after it).
 ///         Otherwise the image is decoded to a PNG. An ICCBased JPEG that is passed through loses its profile, which is
 ///         reported as the <c>icc-profile-dropped</c> conversion. A passed-through image is not subject to
 ///         <see cref="PdfImageDecodeOptions.MaxPixels"/>, because no pixels are decoded.
@@ -202,6 +204,7 @@ public static class PdfImageDecoder
 
         var components = PassthroughComponents(image.ColorSpaceInfo);
         if (components is null
+            || !PdfJpegHeader.IsComplete(data.Data.Span)
             || PdfJpegHeader.Read(data.Data.Span) is not { IsCommonEncoding: true } header
             || header.Components != components
             || header.Width != image.Width

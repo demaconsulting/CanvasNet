@@ -352,6 +352,43 @@ public partial class PdfImageDecoderTests
         PdfImageFixture.AssertConversion(result, "mask-ignored");
     }
 
+    /// <summary>Proves that a <c>/Mask</c> that is neither a stream nor a color-key array is reported as an ignored mask.</summary>
+    [Theory]
+    [InlineData("/Mask 5")]
+    [InlineData("/Mask /Foo")]
+    [InlineData("/Mask << /A 1 >>")]
+    [InlineData("/Mask [1 2]")]
+    public void PdfImageDecoder_Decode_UnusableMaskEntry_IsDeliveredAndReportedAsIgnored(string maskEntry)
+    {
+        // Arrange: an RGB image whose /Mask is a scalar, a name, a plain dictionary or a color key of the wrong length
+        var image = PdfImageFixture.RgbImage(1, 1, [5, 6, 7], maskEntry);
+
+        // Act
+        var result = PdfImageFixture.DecodeXObject(image);
+
+        // Assert
+        using var png = PdfImageFixture.LoadPng(result);
+        PdfImageFixture.AssertPixel(png, 0, 0, 5, 6, 7, 255);
+        PdfImageFixture.AssertConversion(result, "mask-ignored");
+    }
+
+    /// <summary>Proves that the page renderer notes an unusable <c>/Mask</c> and still paints the image.</summary>
+    [Theory]
+    [InlineData("/Mask 5")]
+    [InlineData("/Mask /Foo")]
+    public void PdfDocument_Render_UnusableMaskEntry_IsNotedAndImageIsPainted(string maskEntry)
+    {
+        // Arrange
+        var pdf = PdfImageFixture.ImagePdf(PdfImageFixture.RgbImage(1, 1, [5, 6, 7], maskEntry));
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.Equal("pdf-image-mask-malformed", outcome.FirstCode);
+        Assert.Equal(new Rgba32(5, 6, 7, 255), outcome.Surface[50, 50]);
+    }
+
     private static J2kImage FlatJ2k(int width, int height, params int[] values)
     {
         var image = Jpeg2000TestEncoder.MakeImage(width, height, values.Length);

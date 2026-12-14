@@ -313,6 +313,13 @@ public sealed partial class PdfDocument
 
         // An explicit /SMask takes precedence over a /Mask color-key array (ISO 32000-1 8.9.6.3)
         var colorKey = stream.Get("SMask") is null && (export?.ApplyMasks ?? true) ? ResolveColorKeyMask(stream, componentCount) : null;
+        if (export is null && colorKey is null && stream.Get("SMask") is null && stream.Get("Mask") is { } maskEntry
+            && Resolve(maskEntry).Kind != PdfKind.Stream)
+        {
+            // An unusable /Mask (not a color-key array of the right shape, and not a stencil stream) is left out of the
+            // render, and the omission is noted; a stencil stream is a documented unsupported feature of rendering
+            RecordMalformed("image-mask", "an image's /Mask was ignored and the image was painted without it", "/Mask is not a usable color-key array");
+        }
         if (colorKey is not null)
         {
             ApplyColorKeyMask(surface, decoded, width, height, componentCount, bitsPerComponent, colorKey);

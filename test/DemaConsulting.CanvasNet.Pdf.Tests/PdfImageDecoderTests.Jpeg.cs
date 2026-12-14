@@ -37,6 +37,80 @@ public partial class PdfImageDecoderTests
         Assert.Empty(result.Conversions);
     }
 
+    /// <summary>Proves that a JPEG cut off inside its scan is not passed through, even though its frame header matches.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_JpegTruncatedAfterStartOfScan_IsNotPassedThrough()
+    {
+        // Arrange: keep the header segments and the start of the scan, but not the rest
+        var jpeg = RgbJpeg8();
+        var scan = Array.FindIndex(jpeg, 2, i => i == 0xDA) - 1;
+        var truncated = jpeg[..Math.Min(jpeg.Length - 4, scan + 12)];
+
+        // Act
+        var result = DecodeDct(truncated, "/ColorSpace /DeviceRGB");
+
+        // Assert: the decode path decides (it reports the damage when it cannot decode)
+        Assert.NotEqual(PdfImageDecodeStatus.Passthrough, result.Status);
+    }
+
+    /// <summary>Proves that a JPEG without its end-of-image marker is not passed through.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_JpegWithoutEndOfImage_IsNotPassedThrough()
+    {
+        // Arrange
+        var jpeg = RgbJpeg8();
+
+        // Act
+        var result = DecodeDct(jpeg[..^2], "/ColorSpace /DeviceRGB");
+
+        // Assert
+        Assert.NotEqual(PdfImageDecodeStatus.Passthrough, result.Status);
+    }
+
+    /// <summary>Proves that zero padding after the end-of-image marker is tolerated and passed through unchanged.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_JpegWithTrailingZeroPadding_PassesThroughUnchanged()
+    {
+        // Arrange
+        byte[] jpeg = [.. RgbJpeg8(), 0, 0, 0, 0];
+
+        // Act
+        var result = DecodeDct(jpeg, "/ColorSpace /DeviceRGB");
+
+        // Assert
+        Assert.Equal(PdfImageDecodeStatus.Passthrough, result.Status);
+        Assert.Equal(jpeg, result.Data);
+    }
+
+    /// <summary>Proves that other trailing bytes after the end-of-image marker are not tolerated.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_JpegWithTrailingGarbage_IsNotPassedThrough()
+    {
+        // Arrange
+        byte[] jpeg = [.. RgbJpeg8(), 1, 2, 3];
+
+        // Act
+        var result = DecodeDct(jpeg, "/ColorSpace /DeviceRGB");
+
+        // Assert
+        Assert.NotEqual(PdfImageDecodeStatus.Passthrough, result.Status);
+    }
+
+    /// <summary>Proves that the completeness check accepts whole files and rejects incomplete ones.</summary>
+    [Fact]
+    public void PdfJpegHeader_IsComplete_RequiresScanAndEndOfImage()
+    {
+        // Arrange
+        var jpeg = RgbJpeg8();
+
+        // Act / Assert
+        Assert.True(PdfJpegHeader.IsComplete(jpeg));
+        Assert.True(PdfJpegHeader.IsComplete(PdfImageFixture.GrayJpeg()));
+        Assert.False(PdfJpegHeader.IsComplete(jpeg[..^2]));
+        Assert.False(PdfJpegHeader.IsComplete(jpeg[..20]));
+        Assert.False(PdfJpegHeader.IsComplete([]));
+    }
+
     /// <summary>Proves that a faithful gray JPEG is passed through byte for byte.</summary>
     [Fact]
     public void PdfImageDecoder_Decode_GrayJpeg_PassesThroughUnchanged()
