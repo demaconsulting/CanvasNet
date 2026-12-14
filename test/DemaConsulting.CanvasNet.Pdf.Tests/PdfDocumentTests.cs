@@ -5,8 +5,9 @@ using DemaConsulting.CanvasNet.Tests.TestSupport;
 namespace DemaConsulting.CanvasNet.Pdf.Tests;
 
 /// <summary>
-///     Unit-level tests for the <see cref="PdfDocument"/> parsing internals (tokenizer, object
-///     model, cross-reference resolution, page-tree traversal) and public API surface.
+///     Unit-level tests for the <see cref="PdfDocument"/> public API surface and the rendering it performs on
+///     top of PdfKit (document opening and repair, page list, content-event painting, color spaces, functions,
+///     shadings, patterns, images, fonts, transparency and soft masks).
 ///     Complements <see cref="PdfSystemIntegrationTests"/>, which proves the same behaviors
 ///     end-to-end through the public API only.
 /// </summary>
@@ -3768,6 +3769,59 @@ public class PdfDocumentTests
         Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 75]);
         Assert.Equal(default, surface[75, 25]);
         Assert.Equal(default, surface[75, 75]);
+    }
+
+    /// <summary>Proves that a <c>/Rotate 90</c> page maps its geometry to the correct device pixel (not the mirrored one a rotation-sign error would give).</summary>
+    [Fact]
+    public void PdfDocument_Render_RotatedPage_MapsGeometryToCorrectPixelPosition()
+    {
+        // Arrange: a 200 x 100 media box rotated 90 degrees, with an asymmetric rectangle near its raw lower-left corner
+        var bytes = BuildSinglePagePdf(200, 100, "10 10 30 20 re f", rotate: 90);
+        using var document = PdfDocument.Open(new MemoryStream(bytes));
+
+        // Act: the displayed size swaps to 100 x 200
+        using var surface = document.Render(0, 100, 200, Transparent);
+
+        // Assert: the rectangle lands inside px [10,30) x py [10,40); a 270-degree error would put it near (80, 175)
+        Assert.Equal(Black, surface[20, 25]);
+        Assert.Equal(default, surface[80, 175]);
+    }
+
+    /// <summary>Proves that the stream and path overloads of <c>Open</c> open the same document.</summary>
+    [Fact]
+    public void PdfDocument_Open_StreamAndPath_OpenTheSameDocument()
+    {
+        // Arrange
+        var path = Fixture("multi-page-mixed-mediabox-rotate.pdf");
+        using var stream = new MemoryStream(File.ReadAllBytes(path));
+
+        // Act
+        using var fromStream = PdfDocument.Open(stream);
+        using var fromPath = PdfDocument.Open(path);
+
+        // Assert
+        Assert.Equal(fromPath.PageCount, fromStream.PageCount);
+        for (var page = 0; page < fromPath.PageCount; page++)
+        {
+            Assert.Equal(fromPath.GetPageInfo(page), fromStream.GetPageInfo(page));
+        }
+    }
+
+    /// <summary>Proves that <c>Open(Stream)</c> leaves a caller-supplied stream open, also after the document is disposed.</summary>
+    [Fact]
+    public void PdfDocument_Open_Stream_LeavesCallerStreamOpen()
+    {
+        // Arrange
+        using var stream = new MemoryStream(File.ReadAllBytes(Fixture("classic-xref-single-page.pdf")));
+
+        // Act
+        var document = PdfDocument.Open(stream);
+        var openAfterOpen = stream.CanRead;
+        document.Dispose();
+
+        // Assert
+        Assert.True(openAfterOpen);
+        Assert.True(stream.CanRead);
     }
 
     /// <summary>Proves that <c>/UserUnit</c> does not change the reported size: sizes stay in default user space units (1/72 inch).</summary>

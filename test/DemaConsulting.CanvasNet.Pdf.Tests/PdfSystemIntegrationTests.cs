@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Fonts;
+using DemaConsulting.CanvasNet.ImageSources;
 
 namespace DemaConsulting.CanvasNet.Pdf.Tests;
 
@@ -198,6 +199,256 @@ public class PdfSystemIntegrationTests
         Assert.Equal(100, info.Width);
         Assert.Equal(50, info.Height);
         Assert.Equal(0, info.Rotation);
+    }
+
+    /// <summary>
+    ///     Proves a page whose crop box extends beyond its media box reports the crop box clipped to the media box,
+    ///     not the raw crop box (PdfKit owns this clipping; CanvasNet.Pdf only reads the box it reports).
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfGetPageInfo_CropBoxBeyondMediaBox_ReportsClippedSize()
+    {
+        // Arrange: a 200 x 200 media box and a crop box [-50 20 300 300] that extends beyond it on three sides,
+        // so the clipped crop box is [0 20 200 200]
+        using var document = PdfDocument.Open(
+            new MemoryStream(BuildPageEntriesPdf("/MediaBox [0 0 200 200] /CropBox [-50 20 300 300]", "BT ET")));
+
+        // Act
+        var info = document.GetPageInfo(0);
+
+        // Assert: 200 x 180, not the raw 350 x 280
+        Assert.Equal(new PdfPageInfo(200, 180, 0), info);
+    }
+
+    /// <summary>Proves rendering shows only the crop box region of the page, stretched to the requested surface.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_CropBox_ShowsOnlyTheCropBoxRegion()
+    {
+        // Arrange: a 200 x 200 media box cropped to [50 50 150 150]; a red square in the lower-left quarter of the crop
+        // box and a blue square entirely outside it
+        using var document = PdfDocument.Open(new MemoryStream(BuildPageEntriesPdf(
+            "/MediaBox [0 0 200 200] /CropBox [50 50 150 150]",
+            "1 0 0 rg 50 50 50 50 re f 0 0 1 rg 0 0 40 40 re f")));
+
+        // Act
+        using var surface = document.Render(0, 100, 100, Transparent);
+
+        // Assert: only the red quarter is painted
+        Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[25, 75]);
+        Assert.Equal(default, surface[75, 25]);
+        Assert.Equal(default, surface[75, 75]);
+    }
+
+    /// <summary>Proves rendering at a resolution sizes the surface from the page's point size at 72 points per inch.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_Dpi_SizesSurfaceFromThePageSize()
+    {
+        // Arrange: a 100 x 50 point page
+        using var document = PdfDocument.Open(new MemoryStream(BuildPageEntriesPdf("/MediaBox [0 0 100 50]", "BT ET")));
+
+        // Act
+        using var surface = document.Render(0, 144f);
+
+        // Assert: 144 dpi is twice 72, with the aspect ratio kept; a resolution that is not positive is rejected
+        Assert.Equal((200, 100), (surface.Width, surface.Height));
+        Assert.Throws<ArgumentOutOfRangeException>(() => document.Render(0, 0f));
+    }
+
+    /// <summary>Proves every cross-reference form (and a document with none) opens and reports its page size.</summary>
+    /// <param name="fixture">The fixture file name.</param>
+    /// <param name="width">The expected page width.</param>
+    /// <param name="height">The expected page height.</param>
+    [Theory]
+    [InlineData("classic-xref-single-page.pdf", 200, 300)]
+    [InlineData("xref-stream-single-page.pdf", 200, 300)]
+    [InlineData("object-stream.pdf", 220, 320)]
+    [InlineData("hybrid-xref.pdf", 250, 350)]
+    [InlineData("malformed-startxref.pdf", 180, 260)]
+    public void CanvasNetPdf_SystemIntegration_PdfOpen_EveryCrossReferenceForm_OpensAndReportsThePageSize(string fixture, int width, int height)
+    {
+        // Arrange & Act
+        using var document = PdfDocument.Open(Fixture(fixture));
+
+        // Assert
+        Assert.Equal(1, document.PageCount);
+        var info = document.GetPageInfo(0);
+        Assert.Equal((width, height), (info.Width, info.Height));
+    }
+
+    /// <summary>Proves the stream and path overloads open the same document and a caller's stream stays open.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfOpen_StreamAndPath_OpenTheSameDocumentAndLeaveTheStreamOpen()
+    {
+        // Arrange
+        var path = Fixture("multi-page-mixed-mediabox-rotate.pdf");
+        using var stream = new MemoryStream(File.ReadAllBytes(path));
+
+        // Act
+        var fromStream = PdfDocument.Open(stream);
+        var fromPath = PdfDocument.Open(path);
+
+        // Assert: the same pages, and the caller's stream is neither closed by Open nor by disposing the document
+        Assert.Equal(fromPath.PageCount, fromStream.PageCount);
+        for (var page = 0; page < fromPath.PageCount; page++)
+        {
+            Assert.Equal(fromPath.GetPageInfo(page), fromStream.GetPageInfo(page));
+        }
+
+        Assert.True(stream.CanRead);
+        fromStream.Dispose();
+        fromPath.Dispose();
+        Assert.True(stream.CanRead);
+    }
+
+    /// <summary>Proves a page whose <c>/Contents</c> is an array of streams renders as one content stream.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfRender_ContentsArray_ConcatenatesStreamsIntoOneContent()
+    {
+        // Arrange: stream 4 holds "10 10 40" and stream 5 holds "40 re f", so only a space-separated concatenation
+        // reconstructs "10 10 40 40 re f" (a filled 40 x 40 square)
+        using var document = PdfDocument.Open(Fixture("contents-array-two-streams.pdf"));
+
+        // Act
+        using var surface = document.Render(0, 100, 100, Transparent);
+
+        // Assert
+        Assert.Equal(new Canvas.Rgba32(0, 0, 0, 255), surface[30, 70]);
+        Assert.Equal(default, surface[90, 90]);
+    }
+
+    /// <summary>
+    ///     Proves defects that are not on the fail-closed list are tolerated: an undefined font, an undefined XObject and an
+    ///     unknown operator are skipped and the rest of the page is still painted.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfLenient_UndefinedResourcesAndUnknownOperators_StillPaintTheRest()
+    {
+        // Arrange: text in a font that is not declared, a Do of an XObject that is not declared, an unknown operator and
+        // an unbalanced Q, followed by a red square
+        using var document = PdfDocument.Open(new MemoryStream(BuildPageEntriesPdf(
+            "/MediaBox [0 0 100 100]",
+            "BT /NoSuchFont 12 Tf (x) Tj ET /NoSuchXObject Do 1 2 3 frobnicate Q 1 0 0 rg 10 10 40 40 re f")));
+
+        // Act
+        using var surface = document.Render(0, 100, 100, Transparent);
+
+        // Assert: nothing threw, the defects were recorded, and the square after them is painted
+        Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[30, 70]);
+        Assert.NotEmpty(document.ContentIssues);
+    }
+
+    /// <summary>
+    ///     Proves each condition on the fail-closed list throws its documented exception: data that cannot be opened, a
+    ///     document with no usable page, a page that does not exist, an exhausted resource limit, and a missing and a wrong
+    ///     password.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfFailClosed_ListedConditionsThrowTheDocumentedExceptions()
+    {
+        // Data that cannot be opened at all
+        Assert.Throws<InvalidDataException>(() => PdfDocument.Open(new MemoryStream("this is not a PDF document"u8.ToArray())));
+
+        // A document with no usable page
+        const string noPages = "%PDF-1.7\n"
+            + "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+            + "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n"
+            + "trailer\n<< /Root 1 0 R /Size 3 >>\n%%EOF\n";
+        Assert.Throws<InvalidDataException>(
+            () => PdfDocument.Open(new MemoryStream(System.Text.Encoding.ASCII.GetBytes(noPages))));
+
+        // A page that does not exist
+        using (var document = PdfDocument.Open(Fixture("classic-xref-single-page.pdf")))
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => document.GetPageInfo(7));
+            Assert.Throws<ArgumentOutOfRangeException>(() => document.Render(7, 10, 10));
+        }
+
+        // An exhausted resource limit: graphics states nested far beyond the supported depth
+        using (var document = PdfDocument.Open(new MemoryStream(BuildPageEntriesPdf(
+            "/MediaBox [0 0 100 100]",
+            string.Concat(Enumerable.Repeat("q ", 400))))))
+        {
+            Assert.Throws<InvalidDataException>(() => document.Render(0, 50, 50));
+        }
+
+        // A missing and a wrong password, each with its own feature
+        var encrypted = BuildRc4PdfRequiringPassword("secret");
+        var missing = Assert.Throws<UnsupportedImageFeatureException>(() => PdfDocument.Open(new MemoryStream(encrypted)));
+        Assert.Equal("pdf-encrypted-password-required", missing.Feature);
+        var wrong = Assert.Throws<UnsupportedImageFeatureException>(() => PdfDocument.Open(new MemoryStream(encrypted), "wrong"));
+        Assert.Equal("pdf-encrypted-incorrect-password", wrong.Feature);
+    }
+
+    /// <summary>Proves the PDF image source draws a page fitted inside the size its placement asks for.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfImageSource_Render_FitsPageInsideTheRequestedBox()
+    {
+        // Arrange: a 100 x 100 point page (128 x 128 pixels at 96 dpi) with a black square, placed in a 50 x 25 box
+        var request = new ImageSourceRequest
+        {
+            Href = "page.pdf",
+            FileName = "page.pdf",
+            Content = File.ReadAllBytes(Fixture("path-construction-rect-and-line.pdf")),
+            PixelWidth = 50,
+            PixelHeight = 25,
+            Budget = new ImageBudget(long.MaxValue),
+        };
+
+        // Act
+        using var surface = new PdfImageSource().Render(request).Surface;
+
+        // Assert: the square page fits the box as 25 x 25 without distortion, with its square drawn on a transparent page
+        Assert.Equal((25, 25), (surface.Width, surface.Height));
+        Assert.Equal(new Canvas.Rgba32(0, 0, 0, 255), surface[7, 17]);
+        Assert.Equal(0, surface[22, 2].A);
+    }
+
+    /// <summary>
+    ///     Builds a one-page document (no cross-reference table: PdfKit repairs it) whose page dictionary carries
+    ///     <paramref name="pageEntries"/> and whose content is <paramref name="content"/>.
+    /// </summary>
+    /// <param name="pageEntries">The extra page dictionary entries.</param>
+    /// <param name="content">The page's content stream.</param>
+    /// <returns>The bytes of the document.</returns>
+    private static byte[] BuildPageEntriesPdf(string pageEntries, string content)
+    {
+        var bodies = new[]
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            $"<< /Type /Page /Parent 2 0 R /Contents 4 0 R {pageEntries} >>",
+            $"<< /Length {content.Length} >>\nstream\n{content}\nendstream",
+        };
+
+        var text = new System.Text.StringBuilder("%PDF-1.7\n");
+        for (var i = 0; i < bodies.Length; i++)
+        {
+            text.Append(i + 1).Append(" 0 obj\n").Append(bodies[i]).Append("\nendobj\n");
+        }
+
+        text.Append("trailer\n<< /Root 1 0 R /Size 5 >>\n%%EOF\n");
+        return System.Text.Encoding.ASCII.GetBytes(text.ToString());
+    }
+
+    /// <summary>Builds an RC4 128-bit encrypted document whose user password is <paramref name="userPassword"/>.</summary>
+    /// <param name="userPassword">The user password the document requires.</param>
+    /// <returns>The bytes of the document.</returns>
+    private static byte[] BuildRc4PdfRequiringPassword(string userPassword)
+    {
+        const int keyLengthBytes = 16;
+        const int revision = 3;
+        const int permissions = -3904;
+        byte[] idBytes = [.. Enumerable.Range(0, 16).Select(i => (byte)(0x10 + i))];
+
+        var paddedUserPassword = EncodeAndPadRc4Password(userPassword);
+        var oBytes = ComputeOwnerEntryRc4Algorithm3(keyLengthBytes, revision, EncodeAndPadRc4Password("owner-secret"), paddedUserPassword);
+        var fileKey = ComputeFileKeyRc4Algorithm2(paddedUserPassword, oBytes, permissions, idBytes, keyLengthBytes, revision);
+        var uBytes = ComputeUserEntryRc4Algorithm45(fileKey, idBytes);
+        var encryptedContent = Rc4(ComputeObjectKeyRc4Algorithm1(fileKey, 4, 0), "10 10 40 40 re f"u8.ToArray());
+
+        var encryptDictBody =
+            $"<< /Filter /Standard /V 2 /R {revision} /Length 128 /O <{Convert.ToHexString(oBytes)}> /U <{Convert.ToHexString(uBytes)}> /P {permissions} >>";
+        return BuildEncryptedPdf(encryptDictBody, idBytes, encryptedContent);
     }
 
     /// <summary>Proves an AES-256 document whose user password is empty opens for both an omitted and an empty password.</summary>
