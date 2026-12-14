@@ -145,6 +145,12 @@ public sealed partial class PdfDocument
         }
 
         run.NestedRoot = false;
+
+        // A soft mask in effect here was set by a `gs` of this scope or of one that encloses it, so the resources
+        // still current (those of the invoking scope) are the ones its group inherits; remember them before the
+        // Form's own resources replace them
+        NoteKitSoftMaskScope(e.InvokingState?.SoftMaskInfo);
+        NoteKitSoftMaskScope(e.State.SoftMaskInfo);
         _resources = ToCn(e.Scope.Resources);
 
         // (A nested run's root Form that has no /Resources of its own was given the invoking resources
@@ -302,9 +308,10 @@ public sealed partial class PdfDocument
         if (e.Kind == Kit.PdfClipKind.Text)
         {
             var builder = new PathBuilder();
+            var type3Shapes = new Dictionary<(Kit.PdfDocumentFont Font, int Code), Path?>();
             foreach (var glyph in e.Glyphs ?? [])
             {
-                AppendKitGlyphOutline(builder, glyph);
+                AppendKitGlyphOutline(builder, glyph, type3Shapes);
             }
 
             path = builder.Build();
@@ -402,11 +409,21 @@ public sealed partial class PdfDocument
         }
     }
 
-    /// <summary>Appends a glyph's device-space outline to <paramref name="builder"/> (for a text clip); a glyph that cannot be read adds nothing.</summary>
-    private void AppendKitGlyphOutline(PathBuilder builder, in Kit.PdfGlyphEvent glyph)
+    /// <summary>
+    ///     Appends a glyph's device-space outline to <paramref name="builder"/> (for a text clip); a glyph that cannot be
+    ///     read adds nothing. A Type 3 glyph contributes the shapes its glyph procedure fills.
+    /// </summary>
+    /// <param name="builder">The clip path being built.</param>
+    /// <param name="glyph">The glyph.</param>
+    /// <param name="type3Shapes">The shapes of the Type 3 glyphs met so far in this clip, so a glyph shown again is not run again.</param>
+    private void AppendKitGlyphOutline(
+        PathBuilder builder,
+        in Kit.PdfGlyphEvent glyph,
+        Dictionary<(Kit.PdfDocumentFont Font, int Code), Path?> type3Shapes)
     {
         if (glyph.IsType3)
         {
+            AppendKitType3Outline(builder, glyph, type3Shapes);
             return;
         }
 
@@ -428,6 +445,110 @@ public sealed partial class PdfDocument
         {
             RecordSkipped("font", $"a glyph of font '{glyph.Font?.BaseFontName}' was left out of a text clip", ex);
         }
+    }
+
+    /// <summary>
+    ///     Appends the shapes a Type 3 glyph's procedure fills to a text clip (ISO 32000-2 9.3.6: the glyph's painted
+    ///     area is what clips). PdfKit does not run the procedure of a glyph that only clips (mode 7) and has already
+    ///     run it for painting in the other clip modes, so it is run here against a device that collects the filled
+    ///     paths instead of painting them. The shape is collected once in text space (the font matrix applied) and
+    ///     placed by each glyph's text rendering matrix.
+    /// </summary>
+    private void AppendKitType3Outline(
+        PathBuilder builder,
+        in Kit.PdfGlyphEvent glyph,
+        Dictionary<(Kit.PdfDocumentFont Font, int Code), Path?> type3Shapes)
+    {
+        if (glyph.Font is not { } font)
+        {
+            return;
+        }
+
+        if (!type3Shapes.TryGetValue((font, glyph.Code), out var shape))
+        {
+            shape = CollectKitType3Shape(font, glyph.Code);
+            type3Shapes.Add((font, glyph.Code), shape);
+        }
+
+        if (shape is { Subpaths.Count: > 0 })
+        {
+            builder.AppendPath(shape, ToMatrix(glyph.TextRenderingMatrix));
+        }
+    }
+
+    /// <summary>
+    ///     Runs a Type 3 glyph's procedure and collects the paths it fills, in text space; <see langword="null"/> when
+    ///     the font has no procedure for the code or the procedure cannot be read (noted).
+    /// </summary>
+    private Path? CollectKitType3Shape(Kit.PdfDocumentFont font, int code)
+    {
+        var procedure = font.GetType3CharProc(code);
+        if (procedure is null)
+        {
+            return null;
+        }
+
+        // The procedure uses the font's resources, or else those of the content that shows the glyph
+        var resources = font.Type3Resources ?? ToKitDictionary(_resources);
+        var run = WithResources(procedure, resources);
+        var collector = new KitClipCollector(this);
+        try
+        {
+            _kitBudget!.ChargeContent(MeasureKitStream(procedure));
+            var interpreter = new Kit.PdfContentInterpreter(collector, _kitBudget.Remaining(), _kitCache);
+            interpreter.RunForm(run, _kit, font.FontMatrix);
+        }
+        catch (Kit.PdfException ex)
+        {
+            var mapped = MapKitRenderException(ex);
+            if (!IsReaderFailure(mapped))
+            {
+                throw mapped;
+            }
+
+            RecordSkipped("font", $"a Type 3 glyph of font '{font.BaseFontName}' was left out of a text clip", mapped);
+            return null;
+        }
+
+        return collector.Build();
+    }
+
+    /// <summary>
+    ///     The device that collects the filled shapes of a Type 3 glyph procedure for a text clip: it paints nothing, only
+    ///     keeps the paths of fills and charges the work to the render budget like the painting device does.
+    /// </summary>
+    /// <param name="owner">The document whose budget is charged and which receives the content issues.</param>
+    private sealed class KitClipCollector(PdfDocument owner) : Kit.PdfContentDevice
+    {
+        private readonly PathBuilder _builder = new();
+
+        /// <summary>Builds the collected shape.</summary>
+        internal Path Build() => _builder.Build();
+
+        /// <inheritdoc />
+        public override void PaintPath(in Kit.PdfPathEvent e)
+        {
+            owner._kitBudget!.ChargePathSegments(e.Path.Segments.Count);
+            if (e.Fill)
+            {
+                _builder.AppendPath(ToCnPath(e.Path, e.Close), Matrix3x2.Identity);
+            }
+        }
+
+        /// <inheritdoc />
+        public override void ShowGlyph(in Kit.PdfGlyphEvent e) => owner._kitBudget!.ChargeGlyph();
+
+        /// <inheritdoc />
+        public override void PaintImage(in Kit.PdfImageEvent e) => owner._kitBudget!.ChargeImage();
+
+        /// <inheritdoc />
+        public override void PaintShading(in Kit.PdfShadingEvent e) => owner._kitBudget!.ChargeShading();
+
+        /// <inheritdoc />
+        public override void Operation(in Kit.PdfOperationEvent e) => owner._kitBudget!.ChargeOperation();
+
+        /// <inheritdoc />
+        public override void ReportIssue(Kit.PdfContentIssue issue) => owner.KitReportIssue(issue);
     }
 
     /// <summary>Converts a PdfKit path (already in device space) to a rasterizer path.</summary>
@@ -596,6 +717,20 @@ public sealed partial class PdfDocument
         }
     }
 
+    /// <summary>
+    ///     Remembers the resources in effect when a soft mask is first met, unless that is already known. The soft
+    ///     mask is set by <c>gs</c> in some scope, and its group inherits that scope's resources (when it has none of its
+    ///     own); a Form entered afterwards has resources of its own, which must not stand in for them.
+    /// </summary>
+    /// <param name="softMask">The soft mask in effect, or <see langword="null"/> when there is none.</param>
+    private void NoteKitSoftMaskScope(Kit.PdfSoftMask? softMask)
+    {
+        if (softMask is not null && !_kitSoftMaskScopes.TryGetValue(softMask, out _))
+        {
+            _kitSoftMaskScopes.Add(softMask, new KitSoftMaskScope(_resources));
+        }
+    }
+
     /// <summary>Creates (once) the rasterizer's soft mask for a PdfKit soft mask, with the CTM PdfKit captured at <c>gs</c>.</summary>
     private SoftMask? KitSoftMask(Kit.PdfSoftMask? softMask)
     {
@@ -606,6 +741,13 @@ public sealed partial class PdfDocument
 
         if (!_kitSoftMasks.TryGetValue(softMask, out var box))
         {
+            // The mask group inherits the resources in effect where the mask was set, not those of a Form entered
+            // since (see NoteKitSoftMaskScope)
+            NoteKitSoftMaskScope(softMask);
+            var setIn = _kitSoftMaskScopes.TryGetValue(softMask, out var scope) ? scope.Resources : _resources;
+            var current = _resources;
+            _resources = setIn;
+
             // A soft mask whose dictionary cannot be read is ignored: the content it would have limited is painted
             // as if no mask were set (a soft mask has no other fallback; the specification gives none)
             SoftMask? created = null;
@@ -614,12 +756,24 @@ public sealed partial class PdfDocument
                 var dictionary = ToCn(softMask.Dictionary);
                 if (dictionary.Kind == PdfKind.Dictionary)
                 {
-                    created = TryCreateSoftMask(dictionary, ToMatrix(softMask.Transform), _resources);
+                    created = TryCreateSoftMask(dictionary, ToMatrix(softMask.Transform), setIn);
+                }
+
+                if (created is null)
+                {
+                    RecordMalformed(
+                        "soft-mask",
+                        "a soft mask was ignored and the content was painted as if no mask were set",
+                        "the soft-mask dictionary has no usable /S (Luminosity or Alpha) and /G (a Form XObject)");
                 }
             }
             catch (Exception ex) when (IsReaderFailure(ex))
             {
                 RecordSkipped("soft-mask", "a soft mask was ignored and the content was painted as if no mask were set", ex);
+            }
+            finally
+            {
+                _resources = current;
             }
 
             box = new KitSoftMaskBox(created);

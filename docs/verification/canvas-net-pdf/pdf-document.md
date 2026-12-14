@@ -280,13 +280,17 @@ fonts).
 **Tests**: `PdfDocument_Render_SeveralUnreadableObjects_AreSkippedAndEveryOtherObjectIsPainted`,
 `PdfDocument_Render_UnreadableFontShownManyTimes_IsNotedOnce`,
 `PdfDocument_Render_Twice_NotesAreClearedForTheNextRender`, `PdfDocument_Render_NothingUnreadable_RecordsNoNotes`,
-`PdfDocument_Render_MoreDistinctProblemsThanTheCap_KeepsOnlyTheFirstHundredNotes`
+`PdfDocument_Render_MoreDistinctProblemsThanTheCap_KeepsOnlyTheFirstHundredNotes`,
+`PdfDocument_Render_UnsupportedFeatureAfterTheCapIsFull_IsStillNotedAndStopsAStrictRequest`
 
 `PdfRenderOutcome` (a test helper) renders a page and returns the surface with the internal `RenderNotes` of that
 render. The tests assert the code and severity of each note (`Unsupported` with the feature code, `Warning` with
 `pdf-{kind}-malformed`), that a font shown by three text runs is noted once, that the notes are cleared when the next
 render starts (the same single problem is noted for each of two renders, not two for the second), that a page with
 nothing unreadable has no notes, and that 150 images each with its own unsupported bit depth produce exactly 100 notes.
+A further test shows 120 fonts, each with its own name and an unreadable program (so 100 distinct warnings fill the
+list), followed by an image with an unsupported bit depth: the unsupported note is still recorded (the one note kept
+beyond the bound), and a `PdfImageSource` request with `ThrowOnUnsupportedFeature` throws with that feature code.
 The list is internal (`internal`, read through `InternalsVisibleTo`), so no public API is asserted.
 
 #### CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback: An Unreadable Color Space Becomes a Device Space or Paints Nothing
@@ -2272,6 +2276,7 @@ against the real rasterizer before being fixed into every position-dependent tes
 `PdfDocument_Text_RenderMode7_ClipRestoredByRestoreState`,
 `PdfDocument_Text_RenderMode7_ClipWithCompositeFont`,
 `PdfDocument_Text_RenderMode_ClipModes_Type3Font_RendersWithoutThrowing`,
+`PdfDocument_Text_RenderMode_ClipModes_Type3Font_ClipsSubsequentFillToGlyphShape`,
 `PdfDocument_Text_RenderMode7_NoGlyphsShown_DoesNotChangeClip`,
 `PdfDocument_Text_RenderMode7_NestedFormXObjectText_DoesNotClobberOuterClip`,
 `PdfDocument_Text_RenderMode_OutOfDefinedRange_IsTolerated`
@@ -2295,7 +2300,10 @@ several glyphs, intersects an existing `W n` clip, is not applied until `ET`, is
 font, and is unchanged when no glyph is shown. A test invokes a Form XObject mid-`BT` of an outer mode `7` block, the
 Form running its own mode `7` `BT`...`ET`, asserting the outer accumulation is not clobbered (only the outer glyph
 survives as the clip). A `[Theory]` shows a Type 3 glyph under each clip mode, asserting `Render` completes without
-throwing (the glyph has no outline to clip with and renders like its non-clip mode); a separate `[Theory]` sets `Tr` to
+throwing (the glyph renders like its non-clip mode); a second `[Theory]` shows a Type 3 glyph whose procedure fills a
+square under each clip mode and then fills the page with red, asserting red appears only inside the glyph's square (the
+shapes the glyph procedure fills are added to the text clip; an empty clip would hide the fill everywhere); a separate
+`[Theory]` sets `Tr` to
 a value outside the specification's defined `0`-`7` range, asserting the operator is tolerated (ignored) and `Render`
 completes without throwing.
 
@@ -3000,8 +3008,10 @@ Mask dictionaries with an unknown `/S`, no `/S`, no `/G`, a `/G` that is a conte
 `/G` that does not resolve, a Form with a malformed `/Matrix`, or no entries at all leave the page painted unmasked
 without error. After a valid mask, a malformed dictionary clears it, while an `/SMask` that is neither a name nor a
 dictionary leaves it unchanged. A group the library cannot read (for example a mask Form whose color-space dictionary
-is malformed) paints the content as if no mask were set, with a `pdf-soft-mask-malformed` note;
-`PdfDocument_Render_SoftMaskWithUnusableGroup_PaintsContentAsIfNoMask` asserts the content's pixels are fully painted.
+is malformed) paints the content as if no mask were set, with a `pdf-soft-mask-malformed` note; a dictionary that is
+readable but unusable (here a `/G` that is not a Form) is noted the same way:
+`PdfDocument_Render_SoftMaskWithUnusableGroup_PaintsContentAsIfNoMask` asserts the content's pixels are fully painted
+and that the single `pdf-soft-mask-malformed` warning is present.
 The ISO 32000 specification has no fallback for an unreadable mask, so the unmasked paint is the documented choice: it
 keeps the readable content visible.
 
@@ -3023,13 +3033,17 @@ half only.
 #### CanvasNetPdf-PdfDocument-SoftMaskResourceInheritance: A Mask Group Without Resources Uses the Invoking Resources
 
 **Tests**: `PdfDocument_Render_SoftMaskGroupWithoutResources_InheritsExtGStateFromInvokingResources`,
-`PdfDocument_Render_SoftMaskGroupWithoutResources_InheritsXObjectFromInvokingResources`
+`PdfDocument_Render_SoftMaskGroupWithoutResources_InheritsXObjectFromInvokingResources`,
+`PdfDocument_Render_SoftMaskWithoutResourcesSetInPageScope_UsesPageResourcesNotTheFormsOwn`
 
 Each test selects an alpha or luminosity soft mask whose group has no `/Resources` entry at all and names a resource
 that exists only in the invoking page's `/Resources`. In the first, the mask group applies a page ExtGState (`/H`, half
 opacity) with `gs`, and the masked red fill reads `(255,127,127)` on the mask's covered half and white elsewhere. In the
 second, the mask group paints the page's `/Fm` form with `Do`, and the fill shows on the left half and not on the right.
 Both outcomes are only possible if the mask group resolved the name through the invoking resources.
+A third test sets the mask with `gs` in the page scope and then draws a transparency-group Form that defines the same
+color-space name differently from the page; the mask group (no `/Resources`) must resolve the name through the page,
+where it is white, so the Form's red square is painted rather than hidden by the Form's own definition.
 
 #### CanvasNetPdf-PdfDocument-ExtGStateLineWidth: /LW Sets the Line Width
 

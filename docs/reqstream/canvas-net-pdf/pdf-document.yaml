@@ -537,7 +537,8 @@ sections:
               way, in an internal list of render notes (a code, a severity and a one-line
               message: Unsupported with the feature code for an unsupported feature, Warning with
               the code pdf-{kind}-malformed for malformed data), record an identical note once,
-              keep at most 100 notes, clear the list when the next render starts, and add no
+              keep at most 100 notes (and always the first unsupported-feature note, even when the
+              list is full), clear the list when the next render starts, and add no
               public API for it.
             justification: |
               A skipped object must not be silent, but the public Render methods have no
@@ -550,6 +551,7 @@ sections:
               - PdfDocument_Render_Twice_NotesAreClearedForTheNextRender
               - PdfDocument_Render_NothingUnreadable_RecordsNoNotes
               - PdfDocument_Render_MoreDistinctProblemsThanTheCap_KeepsOnlyTheFirstHundredNotes
+              - PdfDocument_Render_UnsupportedFeatureAfterTheCapIsFull_IsStillNotedAndStopsAStrictRequest
 
           - id: CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback
             title: >-
@@ -2266,6 +2268,7 @@ sections:
               - PdfDocument_Text_RenderMode7_ClipRestoredByRestoreState
               - PdfDocument_Text_RenderMode7_ClipWithCompositeFont
               - PdfDocument_Text_RenderMode_ClipModes_Type3Font_RendersWithoutThrowing
+              - PdfDocument_Text_RenderMode_ClipModes_Type3Font_ClipsSubsequentFillToGlyphShape
               - PdfDocument_Text_RenderMode7_NoGlyphsShown_DoesNotChangeClip
               - PdfDocument_Text_RenderMode7_NestedFormXObjectText_DoesNotClobberOuterClip
               - PdfDocument_Text_RenderMode_OutOfDefinedRange_IsTolerated
@@ -3240,7 +3243,8 @@ sections:
           - id: CanvasNetPdf-PdfDocument-SoftMaskResourceInheritance
             title: >-
               The PdfDocument class shall resolve the named ExtGState and XObject resources used by
-              a soft mask's group from the resources in effect where the mask is selected when the
+              a soft mask's group from the resources in effect where the mask is selected (by the
+              gs operator, not those of a Form entered afterwards) when the
               group declares no /Resources of its own.
             justification: |
               Producers commonly write a mask group without its own /Resources and rely on the
@@ -3249,6 +3253,7 @@ sections:
             tests:
               - PdfDocument_Render_SoftMaskGroupWithoutResources_InheritsExtGStateFromInvokingResources
               - PdfDocument_Render_SoftMaskGroupWithoutResources_InheritsXObjectFromInvokingResources
+              - PdfDocument_Render_SoftMaskWithoutResourcesSetInPageScope_UsesPageResourcesNotTheFormsOwn
 
           - id: CanvasNetPdf-PdfDocument-ExtGStateLineWidth
             title: >-

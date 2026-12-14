@@ -50,13 +50,14 @@ caller typically renders several pages of the same document.
   (operand mismatches, missing resources, malformed fonts, and so on), kept for diagnostics and tests; they never
   cause an exception unless they are one of the limit issues described under *Error Handling*.
 - **`RenderNotes`** (internal, `PdfDocument.RenderNotes.cs`, `PdfRenderNote`) — the objects this unit's own readers
-  could not read during the most recent render, each skipped alone: a severity (`Unsupported` with the reader's
-  feature token as the code, or `Warning` with `pdf-{kind}-malformed`, the kind being `font`, `image`, `image-mask`,
-  `shading`, `pattern`, `color-space`, `soft-mask` or `group`) and a message. The list is cleared when a render starts,
-  has each distinct note once and holds at most 100. It is read through `InternalsVisibleTo` and by `PdfImageSource`;
-  `PdfDocument` has no public diagnostics API. `PdfRenderLimitException` (internal) marks a limit raised inside the
-  adapter so that the skip sites, which catch only reader failures, let it through to `Render`, which reports it as a
-  plain `InvalidDataException`.
+  could not read during the most recent render, each skipped alone: a severity (`Unsupported` with the reader's feature
+  token as the code, or `Warning` with `pdf-{kind}-malformed`, the kind being `font`, `image`, `image-mask`, `shading`,
+  `pattern`, `color-space`, `soft-mask` or `group`) and a message. The list is cleared when a render starts, has each
+  distinct note once and holds at most 100, besides the first `Unsupported` note, which is kept even when the list is
+  full so a strict `PdfImageSource` request still stops at it. It is read through `InternalsVisibleTo` and by
+  `PdfImageSource`; `PdfDocument` has no public diagnostics API. `PdfRenderLimitException` (internal) marks a limit
+  raised inside the adapter so that the skip sites, which catch only reader failures, let it through to `Render`, which
+  reports it as a plain `InvalidDataException`.
 - **Render state** (`PdfDocument.Paint.cs`, `PdfDocument.GraphicsState.cs`) — the destination surface, the current
   resources, the page's initial transformation matrix (pattern matrices are anchored to it), the adapter-owned clip
   stack, the current paint state mirrored from PdfKit's graphics state (colors, opacities, blend mode, soft mask,
@@ -109,7 +110,10 @@ exactly this region to the surface, so content outside the crop box is not shown
 
 - `PaintPath` fills and strokes the device-space path with the event's graphics state (`KitPaintPath`); an undeclared
   or unselectable pattern paints nothing.
-- `Clip` intersects a path, a form `/BBox` or the glyph outlines of a text clip into the clip.
+- `Clip` intersects a path, a form `/BBox` or the glyph outlines of a text clip into the clip. A Type 3 glyph in a text
+  clip contributes the shapes its glyph procedure fills: the procedure is run once per distinct glyph and clip against a
+  collecting device (PdfKit never runs the procedure of a glyph that only clips) and placed by the glyph's text
+  rendering matrix.
 - `SaveState` and `RestoreState` save and restore the clip, and `KitSyncState` mirrors PdfKit's graphics state
   (colors resolved lazily at the first paint, opacities, blend mode, soft mask, line parameters) into the paint state.
 - `ShowGlyph` draws the glyph outline — from the embedded font program (`TrueTypeFont`, Type 1, Type 1C or CFF,
@@ -315,7 +319,9 @@ PdfKit's graphics state carries the constant opacities (`/ca`, `/CA`), the blend
   bounded by `MaxFormNestingDepth`.
 - **Soft masks** (`PdfDocument.SoftMask.cs`) — a luminosity or alpha mask group renders lazily, once, to one byte per
   pixel of its region (`/BC` backdrop, `/TR` transfer table), shared by every copy of the graphics state, and is
-  nested at most `MaxSoftMaskNestingDepth` levels. A mask group that cannot be used leaves the mask unapplied.
+  nested at most `MaxSoftMaskNestingDepth` levels. A mask group that cannot be used leaves the mask unapplied (noted).
+  The mask group inherits the resources in effect where `gs` set the mask: the adapter remembers them when the mask is
+  first met (at the latest when a Form is entered), so a Form drawn afterwards cannot supply its own.
 - Approximations: knockout (`/K`) and non-isolated (`/I false`) group semantics, `/Matte`, stencil `/Mask` streams,
   overprint, transfer functions and ICC profile data are not implemented.
 

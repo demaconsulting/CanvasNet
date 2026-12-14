@@ -217,6 +217,58 @@ public class PdfDocumentRenderNotesTests
     }
 
     /// <summary>
+    ///     Proves the first unsupported-feature note survives a full list: when more than <c>100</c> distinct warnings come
+    ///     first, a later unsupported feature is still noted, so <see cref="PdfImageSource"/> with
+    ///     <see cref="ImageSourceRequest.ThrowOnUnsupportedFeature"/> still stops at it instead of succeeding.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Render_UnsupportedFeatureAfterTheCapIsFull_IsStillNotedAndStopsAStrictRequest()
+    {
+        // Arrange: 120 fonts, each with its own name and an embedded program that is not a font at all (shown once each,
+        // so each adds a warning of its own that names it), then one image with an unsupported bit depth
+        const int count = 120;
+        var content = new StringBuilder();
+        var resources = new StringBuilder("/Font << ");
+        var bodies = new List<byte[]>();
+        for (var i = 0; i < count; i++)
+        {
+            content.Append(System.Globalization.CultureInfo.InvariantCulture, $"BT /F{i} 12 Tf 10 50 Td (A) Tj ET ");
+            resources.Append(System.Globalization.CultureInfo.InvariantCulture, $"/F{i} {5 + (2 * i)} 0 R ");
+            bodies.Add(Encoding.ASCII.GetBytes(
+                $"<< /Type /Font /Subtype /TrueType /BaseFont /Broken{i} /FontDescriptor << /Type /FontDescriptor /FontFile2 {6 + (2 * i)} 0 R >> >>"));
+            bodies.Add(Stream("<< /Length 8 >>", "NOTAFONT"u8.ToArray()));
+        }
+
+        content.Append("q 20 0 0 20 0 0 cm /Im0 Do Q");
+        resources.Append(System.Globalization.CultureInfo.InvariantCulture, $">> /XObject << /Im0 {5 + (2 * count)} 0 R >>");
+        bodies.Add(UnsupportedImage());
+        var pdf = BuildPdf(content.ToString(), resources.ToString(), [.. bodies]);
+        using var stream = new MemoryStream(pdf);
+        using var document = PdfDocument.Open(stream);
+
+        // Act
+        using var surface = document.Render(0, PageSize, PageSize, Transparent);
+
+        // Assert: the list is full of warnings, and the unsupported feature is kept besides them
+        var notes = document.RenderNotes;
+        Assert.Equal(100, notes.Count(n => n.Severity == ImageDiagnosticSeverity.Warning));
+        var unsupported = Assert.Single(notes, n => n.Severity == ImageDiagnosticSeverity.Unsupported);
+        Assert.Equal("pdf-image-bitdepth-3", unsupported.Code);
+
+        // ... so a caller that stops at an unsupported feature is told
+        var request = new ImageSourceRequest
+        {
+            Href = "page.pdf",
+            FileName = "page.pdf",
+            Content = pdf,
+            Budget = new ImageBudget(long.MaxValue),
+            ThrowOnUnsupportedFeature = true,
+        };
+        var exception = Assert.Throws<Codecs.UnsupportedImageFeatureException>(() => new PdfImageSource().Render(request));
+        Assert.Equal("pdf-image-bitdepth-3", exception.Feature);
+    }
+
+    /// <summary>
     ///     Proves an image soft mask that cannot be read is ignored (the image is painted as if it had no mask) and noted, while
     ///     a readable soft mask still limits the image.
     /// </summary>
@@ -267,6 +319,46 @@ public class PdfDocumentRenderNotesTests
         using var surface = document.Render(0, PageSize, PageSize, Transparent);
 
         // Assert
+        Assert.Equal(new Rgba32(255, 0, 0, 255), SquareCenter(surface, 0, 0));
+        var note = Assert.Single(document.RenderNotes);
+        Assert.Equal("pdf-soft-mask-malformed", note.Code);
+        Assert.Equal(ImageDiagnosticSeverity.Warning, note.Severity);
+        Assert.Contains("soft mask was ignored", note.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves a soft mask is resolved against the resources in effect where <c>gs</c> set it, not those of a transparency-group
+    ///     Form drawn afterwards: the mask group has no <c>/Resources</c> and names a color space the page and the Form define
+    ///     differently, so only the page's definition (a gray space, in which the mask group paints white) lets the Form's
+    ///     content through.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMaskWithoutResourcesSetInPageScope_UsesPageResourcesNotTheFormsOwn()
+    {
+        // Arrange: the Form (object 5) defines /CS1 as RGB, where the one-component color `1 sc` of the mask group (object 6) is
+        // not a valid color (black, so the mask would hide the Form); the page defines /CS1 as gray, where it is white
+        var formContent = "1 0 0 rg 0 0 20 20 re f";
+        var form = Stream(
+            "<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Group << /S /Transparency >> " +
+            $"/Resources << /ColorSpace << /CS1 /DeviceRGB >> >> /Length {formContent.Length} >>",
+            Encoding.ASCII.GetBytes(formContent));
+        var maskContent = "/CS1 cs 1 sc 0 0 100 100 re f";
+        var maskGroup = Stream(
+            $"<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Group << /S /Transparency >> /Length {maskContent.Length} >>",
+            Encoding.ASCII.GetBytes(maskContent));
+        var pdf = BuildPdf(
+            "/GS1 gs /Fm0 Do",
+            "/ExtGState << /GS1 << /SMask << /Type /Mask /S /Luminosity /G 6 0 R >> >> >> " +
+            "/ColorSpace << /CS1 /DeviceGray >> /XObject << /Fm0 5 0 R >>",
+            form,
+            maskGroup);
+        using var stream = new MemoryStream(pdf);
+        using var document = PdfDocument.Open(stream);
+
+        // Act
+        using var surface = document.Render(0, PageSize, PageSize, Transparent);
+
+        // Assert: the mask is white everywhere, so the red square is painted
         Assert.Equal(new Rgba32(255, 0, 0, 255), SquareCenter(surface, 0, 0));
     }
 

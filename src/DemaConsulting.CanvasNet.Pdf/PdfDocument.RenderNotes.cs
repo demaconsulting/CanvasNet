@@ -10,7 +10,8 @@ public sealed partial class PdfDocument
     /// <summary>
     ///     The most notes one render keeps. A page of thousands of unreadable objects would otherwise grow the list
     ///     without bound; the first notes are the ones that identify the kinds of problems, and an identical note is
-    ///     recorded only once anyway (see <see cref="RecordSkipped"/>).
+    ///     recorded only once anyway (see <see cref="RecordSkipped"/>). The first unsupported-feature note is kept even
+    ///     when the list is full (see <see cref="AddRenderNote"/>).
     /// </summary>
     private const int MaxRenderNotes = 100;
 
@@ -71,7 +72,7 @@ public sealed partial class PdfDocument
     ///     <see cref="ImageDiagnosticSeverity.Unsupported"/> note, so a strict caller can recognize it; anything else is
     ///     malformed data and an <see cref="ImageDiagnosticSeverity.Warning"/>. A note identical to one already
     ///     recorded is dropped (one broken font is noted once, not once for every glyph), and no more than
-    ///     <see cref="MaxRenderNotes"/> are kept.
+    ///     <see cref="MaxRenderNotes"/> are kept (plus the first unsupported-feature note, which is always kept).
     /// </remarks>
     private void RecordSkipped(string kind, string consequence, Exception exception)
     {
@@ -84,10 +85,37 @@ public sealed partial class PdfDocument
         // code names the reason (for example format.stream-invalid) without the consumer parsing the message
         var reason = string.Join(' ', exception.Message.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)).Trim();
         var kitCode = exception.InnerException is Kit.PdfException kit ? $" [{kit.Code}]" : string.Empty;
-        var note = new PdfRenderNote(code, severity, $"{consequence}: {reason}{kitCode}");
+        AddRenderNote(new PdfRenderNote(code, severity, $"{consequence}: {reason}{kitCode}"));
+    }
 
-        // An identical note adds nothing, and the list is bounded
-        if (_renderNotes.Count < MaxRenderNotes && !_renderNotes.Contains(note))
+    /// <summary>
+    ///     Records that an object was skipped, or painted in a simpler way, because its data is malformed, when
+    ///     there is no reader exception to take the reason from (for example a soft-mask dictionary that
+    ///     lacks a required entry).
+    /// </summary>
+    /// <param name="kind">What kind of object it was (see <see cref="RecordSkipped"/>); the code is <c>pdf-{kind}-malformed</c>.</param>
+    /// <param name="consequence">What the render did instead.</param>
+    /// <param name="reason">Why the object could not be used.</param>
+    private void RecordMalformed(string kind, string consequence, string reason) =>
+        AddRenderNote(new PdfRenderNote($"pdf-{kind}-malformed", ImageDiagnosticSeverity.Warning, $"{consequence}: {reason}"));
+
+    /// <summary>
+    ///     Adds a note unless an identical one is already recorded or the list is full. The list is full at
+    ///     <see cref="MaxRenderNotes"/> notes, but a render that met an unsupported feature always keeps the first
+    ///     such note (one beyond the cap), so a strict caller (see <see cref="PdfImageSource"/>) is never told that
+    ///     everything was supported just because many warnings came first.
+    /// </summary>
+    /// <param name="note">The note.</param>
+    private void AddRenderNote(PdfRenderNote note)
+    {
+        if (_renderNotes.Contains(note))
+        {
+            return;
+        }
+
+        if (_renderNotes.Count < MaxRenderNotes
+            || (note.Severity == ImageDiagnosticSeverity.Unsupported
+                && !_renderNotes.Exists(n => n.Severity == ImageDiagnosticSeverity.Unsupported)))
         {
             _renderNotes.Add(note);
         }

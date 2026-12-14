@@ -65,6 +65,7 @@ public sealed partial class PdfDocument
         _kitFontSizes.Clear();
         _kitColors.Clear();
         _kitSoftMasks.Clear();
+        _kitSoftMaskScopes.Clear();
         _kitRun = null;
         _kitDevice = null;
         _kitBudget = null;
@@ -508,21 +509,28 @@ public sealed partial class PdfDocument
     /// </summary>
     /// <param name="form">The Form XObject stream.</param>
     /// <returns>The form to run.</returns>
-    private KitObjects.PdfStream WithInheritedResources(KitObjects.PdfStream form)
+    private KitObjects.PdfStream WithInheritedResources(KitObjects.PdfStream form) =>
+        form.Dictionary.ContainsKey("Resources") ? form : WithResources(form, ToKitDictionary(_resources));
+
+    /// <summary>Returns a copy of a stream that carries the given resources, or the stream itself when there are none.</summary>
+    /// <param name="stream">The content stream.</param>
+    /// <param name="resources">The resources to give it, or <see langword="null"/>.</param>
+    /// <returns>The stream to run.</returns>
+    private static KitObjects.PdfStream WithResources(KitObjects.PdfStream stream, KitObjects.PdfDictionary? resources)
     {
-        if (form.Dictionary.ContainsKey("Resources") || ToKitDictionary(_resources) is not { } inherited)
+        if (resources is null)
         {
-            return form;
+            return stream;
         }
 
         var dictionary = new KitObjects.PdfDictionary();
-        foreach (var (key, value) in form.Dictionary)
+        foreach (var (key, value) in stream.Dictionary)
         {
             dictionary[key] = value;
         }
 
-        dictionary["Resources"] = inherited;
-        return new KitObjects.PdfStream(dictionary, form.EncodedData);
+        dictionary["Resources"] = resources;
+        return new KitObjects.PdfStream(dictionary, stream.EncodedData);
     }
 
     /// <summary>
@@ -631,6 +639,16 @@ public sealed partial class PdfDocument
 
     /// <summary>The soft masks created from PdfKit soft masks (a <see langword="null"/> mask is remembered too).</summary>
     private readonly ConditionalWeakTable<Kit.PdfSoftMask, KitSoftMaskBox> _kitSoftMasks = [];
+
+    /// <summary>The resources in effect where each PdfKit soft mask was set (see <see cref="NoteKitSoftMaskScope"/>).</summary>
+    private readonly ConditionalWeakTable<Kit.PdfSoftMask, KitSoftMaskScope> _kitSoftMaskScopes = [];
+
+    /// <summary>Holds the possibly-null resources of the scope that set a soft mask in a <see cref="ConditionalWeakTable{TKey, TValue}"/>.</summary>
+    private sealed class KitSoftMaskScope(PdfObject? resources)
+    {
+        /// <summary>Gets the resources, or <see langword="null"/> when the scope had none.</summary>
+        internal PdfObject? Resources { get; } = resources;
+    }
 
     /// <summary>A resolved PdfKit color state.</summary>
     private sealed class KitColor

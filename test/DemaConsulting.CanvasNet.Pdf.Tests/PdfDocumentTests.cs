@@ -11072,6 +11072,35 @@ public class PdfDocumentTests
         Assert.Equal(default, surface[50, 50]);
     }
 
+    /// <summary>Proves that a Type 3 glyph shown under a clipping mode adds the shape its glyph procedure fills to the clip: a later fill is painted only inside that shape, not suppressed by an empty clip and not left unclipped.</summary>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void PdfDocument_Text_RenderMode_ClipModes_Type3Font_ClipsSubsequentFillToGlyphShape(int mode)
+    {
+        // Arrange: the glyph procedure fills a square of 0.1 to 0.5 em, i.e. [7, 15) in both axes at 20 points from (5, 5)
+        var (resourcesBody, extraObjects) = BuildType3FontResources(
+            [("Square", "100 100 400 400 re f"u8.ToArray())],
+            "65 /Square");
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            $"BT /F1 20 Tf {mode} Tr 5 5 Td (A) Tj ET 1 0 0 rg 0 0 100 100 re f",
+            resourcesBody,
+            extraObjects);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert: red inside the glyph's square, nothing elsewhere
+        Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[11, 89]);
+        Assert.Equal(default, surface[50, 50]);
+        Assert.Equal(default, surface[3, 89]);
+        Assert.Equal(default, surface[11, 60]);
+    }
+
     /// <summary>Proves that a Type 3 glyph shown under a clipping mode is rendered (PdfKit interprets the glyph procedure) rather than rejected: the page renders without throwing.</summary>
     [Theory]
     [InlineData(4)]
