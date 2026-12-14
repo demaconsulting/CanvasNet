@@ -14,10 +14,12 @@ page tree, encryption, stream filters, content streams and font dictionaries, an
 (rotation-adjusted) size and its page count. **Page size**: a page's size is its `/CropBox` clipped to its `/MediaBox` -
 the area a viewer displays - and `Render` shows exactly that region. **Leniency**: `PdfDocument` renders whatever can be
 rendered; a malformed operator or operand, an undefined font, XObject or ExtGState, a damaged or truncated stream, a
-malformed font dictionary or a self-referencing form is skipped instead of failing the whole page. It still throws for a
-missing or wrong password, an exhausted limit (a decompression bomb, excessive nesting or an operation budget), a file
+malformed font dictionary or a self-referencing form is skipped instead of failing the whole page. It throws **only**
+for a missing or wrong password, an exhausted limit (a decompression bomb, excessive nesting, or an operation, glyph,
+image, shading or path-segment budget, which counts the whole render including nested pattern and mask content), a file
 that cannot be opened at all, a document with no usable pages, a page index that does not exist, and an image, color
-space, function, shading, pattern or embedded font program it cannot interpret. `Render` interprets a page's content
+space, function, shading, pattern, image filter or embedded font program it cannot interpret; every other defect is
+tolerated. `Render` interprets a page's content
 stream, painting real path geometry, device color (`rg`/ `g`/`k`/`cs`/`sc` and related operators, including
 `/Pattern`-color-space shading and tiling pattern fills/strokes - axial/radial/mesh (`/ShadingType 2`-`7`) shading
 patterns driven by `/FunctionType 0` (including multi-input), `2`, `3` and `4` (PostScript calculator) functions, and

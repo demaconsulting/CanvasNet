@@ -34,16 +34,27 @@ that turn PDF objects into pixels: color spaces, functions, shadings, tiling pat
 decoders (raw samples, `DCTDecode`, `JPXDecode`, `CCITTFaxDecode` Group 4), glyph outlines of embedded font programs,
 font fallback, opacity and blend modes, transparency groups and soft masks.
 
-**Leniency and fail-closed behavior.** CanvasNetPdf renders whatever can be rendered. A malformed operator, an
-undefined resource, a missing or malformed font, a damaged stream, a self-referencing form and similar defects that
-PdfKit tolerates are skipped rather than reported as an exception. It still fails closed, with
-`InvalidDataException` or `Codecs.UnsupportedImageFeatureException`, for a missing or wrong password, an exhausted
-limit (operations, nesting depth, decoded size), a file PdfKit cannot open, a document with no usable pages, a
-requested page that does not exist (`ArgumentOutOfRangeException`), and any image, color space, function, shading,
-pattern or font program its own readers cannot interpret.
+**Leniency and fail-closed behavior.** CanvasNetPdf renders whatever can be rendered. It fails closed — with
+`InvalidDataException`, `Codecs.UnsupportedImageFeatureException` or `ArgumentOutOfRangeException` — only for the
+following exhaustive list of conditions, and tolerates every other defect:
+
+1. a missing or wrong password (and unsupported encryption);
+2. an exhausted resource limit (operation count, nesting depth, decoded size, and the render-wide totals of operations,
+   glyphs, images, shadings and path segments, which count the page and every nested pattern and mask run together);
+3. data PdfKit cannot open at all;
+4. a document with no usable page;
+5. a requested page that does not exist (`ArgumentOutOfRangeException`);
+6. an image, color space, function, shading, pattern, image filter or embedded font program that CanvasNetPdf's own
+   readers cannot interpret.
+
+Everything else — a malformed operator or operand list, an unknown operator, an undefined resource, a missing or
+malformed font, a damaged stream filter, an unbalanced `Q`, a self-referencing form, a damaged cross-reference table —
+is skipped and recorded rather than reported as an exception, and the rest of the page is drawn.
 
 **Page size.** A page's size is its `/CropBox` clipped to its `/MediaBox`, the area viewers display, swapped for a
-`/Rotate` of 90 or 270; `PdfPageInfo` reports it and `Render` maps exactly that region to the surface.
+`/Rotate` of 90 or 270; PdfKit owns the clipping (the crop box it reports for a page is already limited to the media
+box, and a crop box that does not overlap the media box is ignored), CanvasNetPdf reads that box. `PdfPageInfo`
+reports the size and `Render` maps exactly that region to the surface.
 
 **Encryption.** Documents protected by the Standard security handler (RC4, AES-128, AES-256 R5/R6) are decrypted by
 PdfKit. An omitted or empty password opens the document when the empty password works as either the user or the owner
@@ -159,14 +170,15 @@ format whose cross-reference tables, object offsets, page-tree references, strea
 inconsistent, or adversarially constructed). Risk control is segregated within the single `PdfDocument` unit and the
 PdfKit Shared Package it uses, and falls into two categories:
 
-- **Tolerated defects** — damaged cross-reference data is repaired by PdfKit's scan; malformed content (operators,
-  operands, names, fonts, filters, self-referencing forms) is skipped and recorded rather than thrown, so a partly
-  damaged document still renders what it can.
-- **Failing closed** — a missing or wrong password, an unsupported security handler, an exhausted limit (PdfKit's
-  operation budget, graphics-state and recursion depth, decoded-size budget, and this unit's own form, soft-mask,
-  tile, mesh and function limits), a file PdfKit cannot open, and a document without usable pages all throw. The
-  still-encrypted bytes of a document are never interpreted as content: authentication happens before any content is
-  read, and a failed authentication throws.
+- **Tolerated defects** — damaged cross-reference data is repaired by PdfKit's scan; every defect that is not on the
+  fail-closed list below (operators, operands, names, fonts, filters, self-referencing forms, an unbalanced `Q`) is
+  skipped and recorded rather than thrown, so a partly damaged document still renders what it can.
+- **Failing closed** — exactly the list under *Leniency and fail-closed behavior*: a missing or wrong password, an
+  unsupported security handler, an exhausted limit (PdfKit's operation budget, graphics-state and recursion depth,
+  decoded-size budget, the render-wide totals, and this unit's own form, soft-mask, tile, mesh and function limits), a
+  file PdfKit cannot open, a document without usable pages, a page that does not exist, and a construct the unit's own
+  readers cannot interpret all throw. The still-encrypted bytes of a document are never interpreted as content:
+  authentication happens before any content is read, and a failed authentication throws.
 
 Out-of-scope constructs that CanvasNetPdf's own readers meet are rejected with
 `Codecs.UnsupportedImageFeatureException` rather than silently mis-rendered. Each carries a distinct, descriptive

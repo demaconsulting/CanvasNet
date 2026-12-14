@@ -35,8 +35,9 @@ caller typically renders several pages of the same document.
 
 - **`_kit` (PdfKit document)** — the opened PdfKit document, kept for the lifetime of this instance; indirect
   objects are resolved through it on demand.
-- **`_kitCache` (`PdfInterpreterCache`)** — one cache for every interpreter run of the document, so fonts, parsed
-  content and resolved resources are shared between pages and nested runs.
+- **`_kitCache` (`PdfInterpreterCache`)** — one PdfKit font and font-stream cache shared by every interpreter run of
+  the document (the page run and every nested run), so a font used on several pages or in a tiling cell is decoded
+  once. It does not hold parsed content or resolved resources.
 - **`_pages` (`IReadOnlyList<PdfPageInfo>`)** and **`_pageBoxes`** — each page's reported size and rotation (the
   CropBox clipped to the MediaBox, rotation-swapped) and the box origin and size `Render` needs to derive the base
   transformation matrix. Both are built once by `BuildPageList` during `Open`; a document with no page fails `Open`.
@@ -52,10 +53,15 @@ caller typically renders several pages of the same document.
   resources, the page's initial transformation matrix (pattern matrices are anchored to it), the adapter-owned clip
   stack, the current paint state mirrored from PdfKit's graphics state (colors, opacities, blend mode, soft mask,
   line parameters) and the layer pool for blended objects. It is reset at the start of every `Render` call.
+- **Render budget** (`KitBudget`, internal) — the operations, glyphs, images, shadings and path segments consumed so
+  far by every interpreter run of the render in progress, counted from the events the device receives. It is created at
+  the start of each `Render` call and shared by the page run and every nested run, so nesting cannot multiply the
+  limits (see *Resource Limits*).
 - **`_disposed` (`bool`)** — `false` until `Dispose()`, then permanently `true`; every other public member checks it
   with `ObjectDisposedException.ThrowIf`.
 - **Font cache** — resolved fonts (embedded program, glyph-name map, fallback substitute) are cached per document by
-  PdfKit font identity, so selecting the same font repeatedly does not re-parse its program.
+  PdfKit font identity, so selecting the same font repeatedly does not re-parse its program. The PdfKit caches, the
+  bridged object graphs and these caches are dropped by `Dispose`.
 
 ### Key Methods
 
@@ -75,7 +81,11 @@ caller typically renders several pages of the same document.
 - **`BuildBaseCtm`** — maps the page's box (the CropBox clipped to the MediaBox, origin at its lower-left corner)
   to the surface: a scale of `width / boxWidth` and `height / boxHeight`, a vertical flip (PDF's y axis points up), and
   the page's rotation. `/UserUnit` is not applied: sizes are in points (1/72 inch), as before.
-- **`Dispose`** — idempotent; releases the PdfKit document and cached state.
+- **`Dispose`** — idempotent; marks the document disposed, releases the PdfKit document, then drops the PdfKit caches,
+  the bridged object graphs (`_kitResolved`, `_kitDictionaries`, `_kitBridged`), the resolved-font, color and soft-mask
+  caches, the render budget, the pooled layers, the page list and the recorded content issues, so nothing of the
+  document stays reachable from the instance. A second call is a no-op, and every other public member throws
+  `ObjectDisposedException` afterwards, also for a document that has rendered pages.
 
 ### Page Size from the CropBox
 
@@ -105,8 +115,10 @@ exactly this region to the surface, so content outside the crop box is not shown
   scratch layer and is composited with the opacity, blend mode and soft mask of the invoking state.
 - `ReportIssue` records the issue and, for a limit issue, throws (see *Error Handling*).
 
-A tiling-pattern cell and a soft-mask group run in a second interpreter over the same cache and device with their own
-run state (`RunKitNested`).
+A tiling-pattern cell and a soft-mask group run in a second interpreter over the same cache, device and render budget
+with their own run state (`RunKitNested`). A soft-mask group or nested Form that declares no `/Resources` of its own is
+given the resources in effect where it was selected (`WithInheritedResources`), so the names it uses (ExtGState,
+XObject, and so on) resolve against the invoking resources instead of an empty set.
 
 ### Object-Model Bridge (`PdfDocument.ObjectModel.cs`)
 
@@ -116,37 +128,70 @@ patterns and image dictionaries operate as before. A stream keeps its PdfKit str
 PdfKit's decoded bytes, and an image stream is bridged with the partially decoded bytes and its `/Filter` and
 `/DecodeParms` rewritten to the remaining image-specific filters.
 
-### Leniency
+### Leniency and the Fail-Closed Boundary
 
-The unit renders whatever can be rendered. Defects PdfKit tolerates — a lexical error or malformed operand list, an
-operator out of sequence, an undefined font, XObject or ExtGState name, a malformed font dictionary, a damaged or
-truncated filter stream, a self-referencing Form XObject, glyph procedure or transparency group, a cyclic page tree
-below a usable page — are skipped and recorded in `ContentIssues`; the rest of the page is drawn. Where PdfKit
-supplies no value, a defined default applies: a color whose component count does not match its color space takes the
-space's initial color, and an undeclared pattern paints nothing.
+The unit renders whatever can be rendered, and fails closed only for the conditions on a single, exhaustive list. The
+two sets are disjoint: a condition on the fail-closed list is never tolerated, and every condition that is not on it
+is tolerated.
+
+**Fail-closed list (exhaustive).** These, and only these, make `Open`, `GetPageInfo` or `Render` throw:
+
+1. a missing or wrong password (`UnsupportedImageFeatureException`, features `pdf-encrypted-password-required` and
+   `pdf-encrypted-incorrect-password`), and unsupported encryption (`pdf-unsupported`);
+2. an exhausted resource limit — PdfKit's operation, graphics-state depth and recursion-depth limits, the decoded-size
+   budget, the render-wide totals of operations, glyphs, images, shadings and path segments, and this unit's own limits
+   (see *Resource Limits*) — as `InvalidDataException`;
+3. data PdfKit cannot open at all (no `%PDF-` header, or no catalog even after repair) as `InvalidDataException`;
+4. a document with no usable page as `InvalidDataException`;
+5. a page index that does not exist as `ArgumentOutOfRangeException`;
+6. a construct that this unit's own readers cannot interpret — an image, color space, function, shading, pattern,
+   remaining image filter or embedded font program that is malformed (`InvalidDataException`) or unsupported
+   (`UnsupportedImageFeatureException`, with the feature tokens listed in the system design). These readers belong to
+   this unit, not to PdfKit, and a construct they do not support is a documented boundary of the library.
+
+**Tolerated (everything else).** Defects PdfKit tolerates — a lexical error or malformed operand list, an operator out
+of sequence, an unknown operator, an undefined font, XObject, shading, pattern or ExtGState name, a malformed or
+unusable font dictionary or encoding, a damaged or truncated filter stream, an unbalanced `Q`, a self-referencing Form
+XObject, glyph procedure or transparency group, a damaged cross-reference table, a cyclic or over-deep page tree below
+a usable page — are skipped and recorded in `ContentIssues`; the rest of the page is drawn. Where PdfKit supplies no
+value, a defined default applies: a color whose component count does not match its color space takes the space's
+initial color, and an undeclared pattern or shading paints nothing. A cyclic or over-deep page tree is tolerated only
+while at least one page is reachable; when none is, the document has no usable page (item 4).
 
 ### Error Handling
 
-The documented exception contract (see the XML documentation of `Open` and `Render`) is kept, with leniency in place
-of the former strict content errors:
+The documented exception contract (see the XML documentation of `Open` and `Render`) maps each PdfKit exception or
+content issue to a CanvasNet exception as follows. `MapKitException` implements the exception entries and
+`KitReportIssue` and `KitBudget` the issue and budget entries; an issue kind that is not listed is tolerated. Each entry
+gives the signal, the CanvasNet exception and the feature token or message.
 
-| Condition | Exception |
-| --- | --- |
-| `null` stream or path | `ArgumentNullException` |
-| empty or whitespace path | `ArgumentException` |
-| Password missing (no usable empty one) | `UnsupportedImageFeatureException` (`pdf-encrypted-password-required`) |
-| Password supplied but wrong | `UnsupportedImageFeatureException` (`pdf-encrypted-incorrect-password`) |
-| Unsupported feature PdfKit reports (security handler) | `UnsupportedImageFeatureException` (`pdf-unsupported`) |
-| Any other PdfKit failure (not a PDF, unreadable structure) | `InvalidDataException` |
-| Document with no usable pages | `InvalidDataException` |
-| Page index out of range | `ArgumentOutOfRangeException` |
-| PdfKit limit issue (operations, state depth, recursion depth) | `InvalidDataException` |
-| PdfKit unreadable content that names a limit (decoded size) | `InvalidDataException` |
-| Image, color space, function, shading, pattern or font unreadable | As documented per feature |
-| Image filter no decoder supports (JBIG2, unknown) | `UnsupportedImageFeatureException`, `pdf-filter-{name}` |
-
-`MapKitException` implements the PdfKit rows and `KitReportIssue` the limit rows. Everything else PdfKit reports is
-tolerated.
+- **Argument checks** (before PdfKit is used): a `null` stream or path throws `ArgumentNullException`; an empty or
+  whitespace path throws `ArgumentException`; a page index out of range throws `ArgumentOutOfRangeException`.
+- **`PdfPasswordException`, no non-empty password supplied** → `UnsupportedImageFeatureException`, feature
+  `pdf-encrypted-password-required`, PdfKit's message.
+- **`PdfPasswordException`, non-empty password supplied** → `UnsupportedImageFeatureException`, feature
+  `pdf-encrypted-incorrect-password`, PdfKit's message.
+- **`PdfUnsupportedFeatureException`** (security handler, revision or crypt filter) →
+  `UnsupportedImageFeatureException`, feature `pdf-unsupported`, PdfKit's message.
+- **Any other `PdfException`** from `Open`, an object lookup or a stream decode (not a PDF, no catalog after repair, a
+  stream beyond the decoded-size budget) → `InvalidDataException`, PdfKit's message, the PdfKit exception as
+  `InnerException`.
+- **Empty page list** → `InvalidDataException`, message `The document has no usable pages.`
+- **`PdfContentIssueKind.OperationLimitReached`, `StateDepthExceeded` or `RecursionDepthExceeded`** →
+  `InvalidDataException`, message `[{Kind}] {issue message}`.
+- **`PdfContentIssueKind.UnreadableContent`** whose `LimitName` is set, or whose message names a limit (the decoded-size
+  budget has no typed reason) → `InvalidDataException`, message `[UnreadableContent] {issue message}`.
+- **A render-wide total** (operations, glyphs, images, shadings or path segments) over its limit (`KitBudget`) →
+  `InvalidDataException`, message `[OperationLimitReached] The render exceeded the limit of {limit} {what} across the
+  page and its nested content.`
+- **Any other `PdfContentIssue`** (operand mismatch, undefined resource, malformed font, recursive form, and so on) →
+  no exception; tolerated and recorded in `ContentIssues`.
+- **An image filter left in `RemainingFilters` that no decoder supports** (JBIG2, unknown) →
+  `UnsupportedImageFeatureException`, feature `pdf-filter-{name}`.
+- **An image, color space, function, shading, pattern or font program this unit's readers cannot interpret** →
+  `InvalidDataException` (malformed) or `UnsupportedImageFeatureException` (unsupported), with the feature tokens
+  listed in the system design (`pdf-colorspace-*`, `pdf-shading-*`, `pdf-pattern-*`, `pdf-functiontype-*`, `pdf-font-*`,
+  `pdf-jpx-*`, `pdf-ccittfax-*`, and so on).
 
 ### Resource Limits
 
@@ -155,6 +200,11 @@ fails closed:
 
 - PdfKit bounds decoded stream size (decompression bombs), interpreter operations, graphics-state depth, form and
   pattern recursion and page-tree depth; the unit maps exhaustion to `InvalidDataException`.
+- **Render-wide budgets.** The operations, glyphs, images, shadings and path segments of one render are counted together
+  across the page run and every nested run (tiling cells and soft-mask groups) by one `KitBudget` created at the start
+  of `Render`. Each nested run is started with only what is left of the budget, and the device fails the render as soon
+  as any total exceeds its limit, so nesting cannot multiply the limits: a page with many pattern cells or mask groups
+  that is valid run by run is still refused when the whole render does too much work.
 - This unit caps the Form XObject nesting it drives itself (`MaxFormNestingDepth`), soft-mask nesting
   (`MaxSoftMaskNestingDepth`), the scratch-layer pool (at most four idle layers, one per distinct target size), tiling
   pattern cell size (`MaxTileSurfaceDimension`), mesh shadings (1,048,576 vertices, 65,536 patches, 2^28 raster-work

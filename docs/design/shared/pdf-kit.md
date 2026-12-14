@@ -9,25 +9,34 @@ rasterizer, the pixel decoders and the readers that turn PDF objects into drawin
 
 ### Features Used
 
-- **Document structure** (`CanvasNet-Shared-PdfKit-DocumentStructure`): `PdfDocument.Open` with classic,
-  stream, object-stream and hybrid cross-references, and repair of damaged or missing cross-reference data;
+- **Document structure** (`CanvasNet-Shared-PdfKit-DocumentStructure`, `-DocumentRepair`): `PdfDocument.Open` with
+  classic, stream, object-stream and hybrid cross-references, and repair of damaged or missing cross-reference data;
   `GetObject` for indirect-object access; `PdfException`, `PdfFormatException` and
   `PdfUnsupportedFeatureException` for failures.
-- **Page tree** (`CanvasNet-Shared-PdfKit-PageTree`): `Pages` with the inherited `MediaBox`, `CropBox`,
-  `Rotation` and `Resources`.
-- **Encryption** (`CanvasNet-Shared-PdfKit-Encryption`): the Standard security handler (RC4, AES-128, AES-256
-  R5/R6), the user or owner password (an empty password accepted when it authenticates as either), and
-  `PdfPasswordException` for a missing or wrong password.
-- **Stream filters** (`CanvasNet-Shared-PdfKit-StreamFilters`): `PdfStream.Decode` with its decoded-size
-  budget, returning the partially decoded data and the `RemainingFilters` (DCT, JPX, CCITT, JBIG2) that
-  CanvasNet's own pixel decoders handle.
-- **Content interpretation** (`CanvasNet-Shared-PdfKit-ContentInterpretation`): `PdfContentInterpreter` with
-  `PdfInterpreterOptions` (operation, nesting and recursion limits) driving a `PdfContentDevice`, which reports
-  path, paint, clip, image, shading, text and Type 3 glyph events, and the `PdfContentIssue` records for
-  tolerated defects.
-- **Fonts** (`CanvasNet-Shared-PdfKit-Fonts`): font dictionary resolution (simple, Type 0, CID and Type 3
-  fonts, encodings, the Adobe Glyph List, CMaps, widths and `/ToUnicode`), exposed through the interpreter's
-  text events.
+- **Page tree** (`CanvasNet-Shared-PdfKit-PageTree`, `-PageTreeInheritance`, `-PageTreeCropBox`,
+  `-PageTreeCycleTolerance`): `Pages` with the inherited `MediaBox`, `Rotation` and `Resources`, and the effective
+  `CropBox`. **Ownership of the crop box:** PdfKit owns the clipping of a page's `/CropBox` to its `/MediaBox` — the
+  `CropBox` it reports defaults to the media box, is limited to its overlap with the media box, and is ignored when it
+  does not overlap — and CanvasNet.Pdf only reads that box and swaps its width and height for a rotation of 90 or 270.
+  CanvasNet.Pdf does not clip a second time. The boundary is evidenced downstream by
+  `PdfDocument_PageTree_CropBoxBeyondTheMediaBox_IsClippedToTheMediaBox` and the system test
+  `CanvasNetPdf_SystemIntegration_PdfGetPageInfo_CropBoxBeyondMediaBox_ReportsClippedSize`.
+- **Encryption** (`CanvasNet-Shared-PdfKit-Encryption`, `-EncryptionEmptyPassword`, `-EncryptionPasswordRejection`,
+  `-EncryptionUnsupportedHandler`): the Standard security handler (RC4, AES-128, AES-256 R5/R6), the user or owner
+  password (an empty password accepted when it authenticates as either), `PdfPasswordException` for a missing or
+  wrong password and `PdfUnsupportedFeatureException` for an unsupported handler, revision or crypt filter — two
+  distinct PdfKit exception types, which CanvasNet.Pdf maps to `UnsupportedImageFeatureException` with the distinct
+  features `pdf-encrypted-password-required` / `pdf-encrypted-incorrect-password` and `pdf-unsupported`.
+- **Stream filters** (`CanvasNet-Shared-PdfKit-StreamFilters`, `-StreamPredictors`, `-StreamDecodedSizeBound`,
+  `-StreamRemainingFilters`): `PdfStream.Decode` with its decoded-size budget, returning the partially decoded data
+  and the `RemainingFilters` (DCT, JPX, CCITT, JBIG2) that CanvasNet's own pixel decoders handle.
+- **Content interpretation** (`CanvasNet-Shared-PdfKit-ContentInterpretation`, `-ContentLeniency`, `-ContentLimits`):
+  `PdfContentInterpreter` with `PdfInterpreterOptions` (operation, nesting and recursion limits) driving a
+  `PdfContentDevice`, which reports path, paint, clip, image, shading, text and Type 3 glyph events, and the
+  `PdfContentIssue` records for tolerated defects and spent limits.
+- **Fonts** (`CanvasNet-Shared-PdfKit-Fonts`, `-FontsGlyphNames`, `-FontsComposite`, `-FontsType3`,
+  `-FontsMalformedTolerance`): font dictionary resolution (simple, Type 0, CID and Type 3 fonts, encodings, the Adobe
+  Glyph List, CMaps, widths and `/ToUnicode`), exposed through the interpreter's text events.
 
 ### Integration Pattern
 
@@ -41,4 +50,32 @@ own `PdfObject` model for the readers that remain CanvasNet's (color spaces, fun
 image dictionaries, glyph outlines, font fallback). PdfKit exceptions are mapped to CanvasNet's documented
 exception contract (`InvalidDataException`, `UnsupportedImageFeatureException`), and issues PdfKit reports for
 tolerated defects are collected but never thrown, apart from the limit-exhaustion issues, which fail closed.
-No PdfKit type is exposed in the public API of the Pdf package.
+No PdfKit type is exposed in the public API of the Pdf package. The exact exception and issue mapping is in the
+*Error Handling* table of the PdfDocument unit design (`../canvas-net-pdf/pdf-document.md`).
+
+### Assumptions
+
+CanvasNet.Pdf makes these assumptions about PdfKit; each is verified downstream (see
+`../../verification/shared/pdf-kit.md`):
+
+- **Advertised behavior only.** CanvasNet.Pdf relies only on the features stated in
+  `docs/reqstream/shared/pdf-kit.yaml`, and PdfKit is the only PDF parser: the repository carries no second parser or
+  scanner to fall back on.
+- **Page boxes.** The `CropBox` PdfKit reports for a page is already limited to its `MediaBox` (and the media box when
+  there is no crop box), so CanvasNet.Pdf does not clip it again; the `Rotation` it reports is 0, 90, 180 or 270.
+- **Passwords.** `PdfDocument.Open` is given no password for an omitted or empty one and opens when the empty password
+  authenticates as either the user or the owner password; a missing or wrong password is reported as
+  `PdfPasswordException` and an unsupported handler, revision or crypt filter as `PdfUnsupportedFeatureException`, two
+  distinct types; all other failures are `PdfException`s.
+- **Leniency.** PdfKit tolerates a defective operator, operand list, resource name, font dictionary or filter stream
+  and a damaged cross-reference table, reporting a `PdfContentIssue` instead of throwing, and a spent limit is reported
+  with a limit-specific issue kind (or, for the decoded-size budget, an unreadable-content issue that names the limit).
+- **Limits.** The limits in `PdfInterpreterOptions` apply to one interpreter run; CanvasNet.Pdf applies them across the
+  whole render by handing each nested run only what is left.
+- **Codecs and readers stay with CanvasNet.** PdfKit does not decode `DCTDecode`, `JPXDecode`, `CCITTFaxDecode` or
+  `JBIG2Decode` (they stay in `RemainingFilters`) and does not interpret color spaces, functions, shadings, patterns,
+  image dictionaries or embedded font programs for painting; CanvasNet.Pdf owns those readers.
+- **No public PdfKit types.** PdfKit types appear only in the internal adapter and bridge; none is part of the public
+  API of the Pdf package.
+- **Package stability.** The version pinned in the project file is the one verified; an upgrade is re-verified by the
+  downstream tests before it is adopted.
