@@ -10,21 +10,27 @@ CanvasNetPdf is a .NET library providing PDF page-rendering support, distributed
 NuGet package (`DemaConsulting.CanvasNet.Pdf`, namespace `DemaConsulting.CanvasNet.Pdf`),
 independent of, but depending on, the core `CanvasNet` system (its own separate package,
 `DemaConsulting.CanvasNet`) and on the PdfKit Shared Package (`DemaConsulting.PdfKit.Core`) — see the
-Dependencies section below. The system consists of a single implemented unit:
+Dependencies section below. The system consists of two implemented units:
 
 - **PdfDocument** (namespace `DemaConsulting.CanvasNet.Pdf`, folder
   `src/DemaConsulting.CanvasNet.Pdf/`, flat — no further nesting): a PDF page-rendering codec that opens a
-  PDF document once through PdfKit and reports its page count/size/rotation, then rasterizes a requested page into a
+  PDF document once through PdfKit (or wraps a PdfKit document the caller already opened) and reports its page
+  count/size/rotation, then rasterizes a requested page into a
   `DemaConsulting.CanvasNet.Canvas.Surface` pixel buffer. See *PdfDocument Unit Design*
   (`canvas-net-pdf/pdf-document.md`).
+- **PdfImageDecoder** (same namespace and folder): a public static class that decodes one image PdfKit lists on a page
+  (an image XObject or an inline image) into a PNG file, or passes faithful JPEG bytes through, running the pixel
+  pipeline `PdfDocument` paints images with and reporting every problem as a result instead of an exception. See
+  *PdfImageDecoder Unit Design* (`canvas-net-pdf/pdf-image-decoder.md`).
 
 `CanvasNetPdf` is modeled as its own top-level software system (rather than as a further unit of
 the `CanvasNet` system's `Codecs` subsystem) because it is distributed as its own
 independently-versioned NuGet package — per `software-items.md`'s rule that a software package
 contains exactly one software system, a system whose entire content ships in a distinct package
 must itself be modeled as a distinct system, not folded into the package it depends on.
-`CanvasNetPdf` contains exactly one unit, so no Subsystem tier is interposed between the system
-and `PdfDocument`, mirroring `CanvasNetSvg`'s own single-unit precedent (see
+`CanvasNetPdf` contains two units that are peers (the decoder runs the document unit's image pipeline through a
+host instance, and neither is a part of the other), so no Subsystem tier is interposed between the system and its
+units, mirroring `CanvasNetSvg`'s own flat precedent (see
 *CanvasNetSvg System Design*, `docs/design/canvas-net-svg.md`).
 
 **Division of labor.** PdfKit is the only PDF parser. It opens the file (every cross-reference form, with repair
@@ -64,11 +70,18 @@ reports the size and `Render` maps exactly that region to the surface.
 PdfKit. An omitted or empty password opens the document when the empty password works as either the user or the owner
 password; a non-empty password is tried as the user password and then as the owner password.
 
-**Current limitations.** Inline images, `/Mask` stencil-mask streams, `/Matte`, knockout (`/K`) and non-isolated
-(`/I false`) group semantics, a page-level `/Group`, overprint, transfer functions, `/UserUnit` and ICC profile data are
-not applied; function-based shadings (`/ShadingType 1`), Group 3 CCITT, `JBIG2Decode` and a CID-keyed CFF font program
-are unsupported, so the shading, image or text that needs them is skipped and noted; annotations and AcroForms are not
-rendered.
+**Current limitations of rendering.** Inline images, `/Mask` stencil-mask streams, `/Matte`, knockout (`/K`) and
+non-isolated (`/I false`) group semantics, a page-level `/Group`, overprint, transfer functions, `/UserUnit` and ICC
+profile data are not applied when a page is rendered; function-based shadings (`/ShadingType 1`), Group 3 CCITT,
+`JBIG2Decode` and a CID-keyed CFF font program are unsupported, so the shading, image or text that needs them is skipped
+and noted; annotations and AcroForms are not rendered. `PdfImageDecoder` handles inline images, stencil and explicit
+masks and `/Matte` for the images it extracts (see *PdfImageDecoder Unit Design*); the page renderer does not.
+
+**Image decoding.** `PdfImageDecoder` is the only part of the system that exposes PdfKit types (`PdfDocument` and
+`PdfPageImage`) on its public API, which ties the versions of the two packages together; this is accepted because PdfKit
+is the PDF foundation of the package. It never throws for content (a status, a stable reason code and a reason are
+returned instead), shares the renderer's sample, color-space and mask pipeline through a host `PdfDocument` that does
+not own the caller's PdfKit document, and is stateless, so concurrent calls on different PdfKit documents are safe.
 
 ## External Interfaces
 
@@ -87,6 +100,17 @@ The system exposes the following public API to external consumers, all on the se
   not a readable PDF or has no usable pages, and `Codecs.UnsupportedImageFeatureException` for an
   encrypted document using an unsupported security handler, or whose correct password was not
   supplied (see *PdfDocument Unit Design* for the exception mapping).
+- **PdfDocument.Open(DemaConsulting.PdfKit.PdfDocument document)**: Wraps a PdfKit document the caller has already
+  opened, reading its page list once. The wrapper never owns the document: `Dispose` leaves it open, and the caller
+  disposes it. Page indices are zero-based and index `i` is PdfKit's `Pages[i]`. Throws `ArgumentNullException` for a
+  null document, `ObjectDisposedException` for a disposed one and `InvalidDataException` for a document with no usable
+  page.
+- **PdfImageDecoder.Decode(PdfKit.PdfDocument document, PdfKit.PdfPageImage image, PdfImageDecodeOptions? options =
+  null, CancellationToken cancellationToken = default)**: Decodes one image PdfKit lists on a page into a
+  `PdfImageDecodeResult` (a PNG file, or the image's own JPEG bytes when faithful, or a status with a stable reason code
+  and reason). Throws only `ArgumentNullException` for a null `document` or `image` and `OperationCanceledException`
+  for a canceled token; every content problem is returned in the result. See *PdfImageDecoder Unit Design*
+  (`canvas-net-pdf/pdf-image-decoder.md`) for the options, the result, the conversions and the reason codes.
 - **PdfDocument.PageCount**: Reports the document's page count. Throws
   `ObjectDisposedException` once the document has been disposed.
 - **PdfDocument.GetPageInfo(int pageIndex)**: Reports the given page's display
@@ -113,7 +137,10 @@ The system exposes the following public API to external consumers, all on the se
 Each interface, with its direction and format, and its constraints:
 
 - **`PdfDocument.Open(...)`** (Inbound/Outbound; Method call / `PdfDocument` return): Valid PDF stream or path; optional
-  `password` for an encrypted document.
+  `password` for an encrypted document; or an open PdfKit document, which stays owned by the caller.
+- **`PdfImageDecoder.Decode(...)`** (Inbound/Outbound; Method call / `PdfImageDecodeResult` return): A PdfKit document
+  that is still open and one of its `PdfPageImage` objects; optional options and a cancellation token; one thread per
+  PdfKit document.
 - **`PdfDocument.PageCount`** (Outbound; Property read / `int` return): Not disposed.
 - **`PdfDocument.GetPageInfo(...)`** (Inbound/Outbound; Method call / `PdfPageInfo` return):
   `0 <= pageIndex < PageCount`; not disposed.
@@ -136,8 +163,8 @@ method's full parameter and exception detail.
 - The `Codecs` subsystem's shared `UnsupportedImageFeatureException` type — reused, unmodified,
   to signal a well-formed-but-unsupported encrypted-document shape, color space, stream filter,
   pattern/shading shape, function type, or font program (see Risk Control Measures below)
-- The `Codecs` subsystem's `JpegCodec` and `Jpeg2000Codec` units — decode an image XObject's `DCTDecode` (JPEG) and
-  `JPXDecode` (JPEG 2000) data
+- The `Codecs` subsystem's `JpegCodec`, `Jpeg2000Codec` and `PngCodec` units — decode an image XObject's `DCTDecode`
+  (JPEG) and `JPXDecode` (JPEG 2000) data, and encode the PNG files `PdfImageDecoder` delivers
 - The `Geometry` subsystem's `PathBuilder`/`Path` — accumulates each painted path and glyph outline
 - The `Drawing` subsystem's `PathFiller`/`PathStroker`/`StrokeStyle`/`FillRule`/`LineCap`/
   `LineJoin` — rasterizes each finished path onto the destination `Surface` for every
@@ -173,8 +200,8 @@ in this package refers to it.
 
 `PdfDocument.Open` and `Render` process an externally-supplied, potentially untrusted PDF document (a binary
 format whose cross-reference tables, object offsets, page-tree references, streams and content may be malformed,
-inconsistent, or adversarially constructed). Risk control is segregated within the single `PdfDocument` unit and the
-PdfKit Shared Package it uses, and falls into two categories:
+inconsistent, or adversarially constructed). Risk control is segregated within the `PdfDocument` and `PdfImageDecoder`
+units and the PdfKit Shared Package they use, and falls into two categories:
 
 - **Tolerated defects** — damaged cross-reference data is repaired by PdfKit's scan; every defect that is not on the
   fail-closed list below (operators, operands, names, fonts, filters, self-referencing forms, an unbalanced `Q`) is
@@ -206,8 +233,11 @@ non-`/Standard` security handler), `pdf-colorspace-{name}` (an unrecognized or u
 descriptor flags without an embedded font program, other than the bundled Symbol and ZapfDingbats substitutes),
 `pdf-font-fontfile3-unrecognized-shape`, `pdf-ccittfax-group3`, `pdf-ccittfax-endofline` and
 `pdf-ccittfax-colorspace`. `/Annots` (annotations) and AcroForms are simply not processed — page rendering silently
-ignores them — since this is an unimplemented feature, not a skipped unreadable object. `CanvasNetPdf` contains
-exactly one unit, so this risk control is inherently contained within it (IEC 62304 §5.3.3).
+ignores them — since this is an unimplemented feature, not a skipped unreadable object. `PdfImageDecoder` applies the
+same discipline to the single images it decodes, with a different outcome: it reports an unsupported feature, a
+malformed object or a spent limit as a result with a stable reason code (never an exception), and it checks the size of
+every image and mask against a pixel limit before decoding pixels. The risk control of each unit is contained within
+it (IEC 62304 §5.3.3).
 
 Beyond skipping out-of-scope constructs, every unbounded resource is capped (see *Resource Limits* in
 `PdfDocument`'s own unit design), closing a class of decompression-bomb and resource-exhaustion risks without

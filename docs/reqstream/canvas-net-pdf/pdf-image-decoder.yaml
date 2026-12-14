@@ -1,0 +1,361 @@
+---
+# Software Unit Requirements for PdfImageDecoder
+#
+# These requirements describe the design-level behavior of the PdfImageDecoder unit: the public static class that
+# decodes one PDF image, as listed by PdfKit (an image XObject or an inline image), into a PNG file, or hands its
+# own JPEG bytes through when those are already a faithful image file. The result types it returns
+# (PdfImageDecodeResult, PdfImageDecodeStatus, PdfImageDecodeOptions, PdfImageConversion) are part of the unit.
+#
+# Packaging note: PdfImageDecoder is distributed in the DemaConsulting.CanvasNet.Pdf NuGet package (namespace
+# DemaConsulting.CanvasNet.Pdf), next to the PdfDocument unit, and runs the same sample, color and mask pipeline
+# that PdfDocument paints images with (PdfDocument.Images.cs); it takes PdfKit's PdfDocument and PdfPageImage
+# types on its public API.
+
+sections:
+  - title: CanvasNetPdf Requirements
+    sections:
+      - title: PdfImageDecoder Requirements
+        requirements:
+          - id: CanvasNetPdf-PdfImageDecoder-Decode
+            title: >-
+              The PdfImageDecoder class shall decode one image listed by PdfKit, an image XObject or an inline
+              image, into a PNG file of the image's pixels, with an alpha channel only when the image has
+              transparency.
+            justification: |
+              Consumers that extract the images of a PDF need each embedded image as a file a person or a model can
+              read, without rendering the whole page.
+            children:
+              - CanvasNet-Shared-PdfKit-ImageListing
+            tests:
+              - PdfImageDecoder_Decode_DeviceGray8_ProducesExactOpaquePng
+              - PdfImageDecoder_Decode_DeviceRgb_CopiesSamples
+              - PdfImageDecoder_Decode_XObjectAndInlineOnOnePage_DecodeIndependently
+              - PdfImageDecoder_Decode_LeavesDocumentOpenForFurtherUse
+
+          - id: CanvasNetPdf-PdfImageDecoder-NeverThrowsForContent
+            title: >-
+              The PdfImageDecoder class shall report a filter, color space or bit depth it cannot handle, corrupt
+              data, an exceeded limit and a PdfKit error as a result with a status, a stable reason code and a
+              plain-language reason, never as an exception, and shall throw only for a null argument or a
+              cancellation.
+            justification: |
+              Callers turn the reason into a note for the reader of their output; an exception would lose the other
+              images of the document, so every content problem must be data, with a code programs can match.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamDecodedSizeBound
+            tests:
+              - PdfImageDecoder_Decode_TruncatedSamples_ReportsInvalid
+              - PdfImageDecoder_Decode_MissingColorSpace_ReportsInvalid
+              - PdfImageDecoder_Decode_MissingWidth_ReportsInvalid
+              - PdfImageDecoder_Decode_OversizedPredictorRow_ReportsInvalidWithPdfKitCode
+              - PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalid
+              - PdfImageDecoder_Decode_UnknownFilter_ReportsUnsupportedFilter
+              - PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter
+              - PdfImageDecoder_Decode_UnsupportedBitDepth_ReportsUnsupportedBitDepth
+              - PdfImageDecoder_Decode_UnknownColorSpace_ReportsUnsupportedColorSpace
+              - PdfImageDecoder_Decode_UndefinedNamedColorSpace_ReportsUnsupportedColorSpace
+              - PdfImageDecoder_Decode_DisposedDocument_ReportsInvalid
+              - PdfImageDecoder_Decode_FailedResult_HasEmptyConversions
+              - PdfImageDecoder_MapFailure_LimitsAndResourceFailures_MapToTooLarge
+              - PdfImageDecoder_MapFailure_PdfKitAndCodecFailures_MapToUnsupportedAndInvalid
+              - PdfImageDecoder_Decode_CorruptJpeg_ReportsInvalid
+              - PdfImageDecoder_Decode_TruncatedJpeg_ReportsInvalid
+
+          - id: CanvasNetPdf-PdfImageDecoder-ArgumentsAndCancellation
+            title: >-
+              The PdfImageDecoder class shall throw ArgumentNullException for a null document or image and
+              OperationCanceledException when its cancellation token is canceled, and shall expose defaults that
+              allow JPEG passthrough, apply masks and use the renderer's pixel limit.
+            justification: |
+              A null argument is a programming error and a cancellation is the caller's own request; both must be
+              told apart from a problem with the image.
+            tests:
+              - PdfImageDecoder_Decode_NullDocument_ThrowsArgumentNullException
+              - PdfImageDecoder_Decode_NullImage_ThrowsArgumentNullException
+              - PdfImageDecoder_Decode_CanceledToken_ThrowsOperationCanceledException
+              - PdfImageDecodeOptions_Defaults_AllowPassthroughApplyMasksNoPixelLimit
+
+          - id: CanvasNetPdf-PdfImageDecoder-Filters
+            title: >-
+              The PdfImageDecoder class shall decode image data compressed with FlateDecode and LZWDecode (with
+              PNG and TIFF predictors), RunLengthDecode, ASCII85Decode and ASCIIHexDecode, alone or chained, and
+              CCITTFaxDecode Group 4 with its /Columns, /Rows, /BlackIs1 and /EncodedByteAlign parameters.
+            justification: |
+              Embedded images use any of these filters; an extraction that handled only some would silently lose
+              images.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamRemainingFilters
+              - CanvasNet-Shared-PdfKit-StreamPredictors
+            tests:
+              - PdfImageDecoder_Decode_Flate_DecodesSamples
+              - PdfImageDecoder_Decode_FlateWithPngPredictors_UndoesEveryFilterType
+              - PdfImageDecoder_Decode_FlateWithPngPredictorsOnRgb_UndoesEveryFilterType
+              - PdfImageDecoder_Decode_FlateWithTiffPredictor_UndoesDifferencing
+              - PdfImageDecoder_Decode_Lzw_DecodesSamples
+              - PdfImageDecoder_Decode_LzwWithPredictor_DecodesSamples
+              - PdfImageDecoder_Decode_RunLength_DecodesSamples
+              - PdfImageDecoder_Decode_AsciiHex_DecodesSamples
+              - PdfImageDecoder_Decode_Ascii85_DecodesSamples
+              - PdfImageDecoder_Decode_FilterChain_DecodesInOrder
+              - PdfImageDecoder_Decode_CcittGroup4_DecodesRows
+              - PdfImageDecoder_Decode_CcittBlackIs1_InvertsPolarity
+              - PdfImageDecoder_Decode_CcittEncodedByteAlign_AlignsRows
+              - PdfImageDecoder_Decode_CcittWithoutRows_UsesImageHeight
+
+          - id: CanvasNetPdf-PdfImageDecoder-UnsupportedCodecs
+            title: >-
+              The PdfImageDecoder class shall report JBIG2Decode, CCITTFaxDecode Group 3, a CCITT image with a
+              multi-component color space, and CMYK, YCCK, non-baseline or RGB-component JPEG data as
+              Unsupported, with the codes unsupported-filter, unsupported-ccitt, unsupported-color-space and
+              unsupported-jpeg.
+            justification: |
+              An image the decoder cannot decode faithfully must be reported with a clear reason rather than
+              delivered wrongly.
+            tests:
+              - PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter
+              - PdfImageDecoder_Decode_CcittGroup3_ReportsUnsupportedCcitt
+              - PdfImageDecoder_Decode_CcittWithRgbColorSpace_ReportsUnsupportedColorSpace
+              - PdfImageDecoder_Decode_CmykJpeg_ReportsUnsupportedJpeg
+              - PdfImageDecoder_Decode_JpegWithAdobeRgbMarkerAndNoPassthrough_ReportsUnsupportedJpeg
+              - PdfImageDecoder_Decode_JpegWithOverridingColorTransform_IsNotPassedThrough
+
+          - id: CanvasNetPdf-PdfImageDecoder-BitDepths
+            title: >-
+              The PdfImageDecoder class shall decode samples of 1, 2, 4, 8 and 16 bits per component, reduce
+              16-bit samples to 8 bits and report the reduction as the bit-depth-reduced conversion.
+            justification: |
+              A surface holds 8 bits per channel; a reduction the consumer is not told about would hide a loss of
+              precision.
+            tests:
+              - PdfImageDecoder_Decode_OneBit_UnpacksAndScales
+              - PdfImageDecoder_Decode_TwoBit_UnpacksAndScales
+              - PdfImageDecoder_Decode_FourBit_UnpacksScalesAndPadsRows
+              - PdfImageDecoder_Decode_SixteenBit_ReducesToEightBitsAndReportsIt
+              - PdfImageDecoder_Decode_SixteenBitRgb_KeepsHighBytes
+              - PdfImageDecoder_Decode_EightBit_ReportsNoBitDepthConversion
+
+          - id: CanvasNetPdf-PdfImageDecoder-DeviceAndCieColorSpaces
+            title: >-
+              The PdfImageDecoder class shall convert DeviceGray, DeviceRGB, DeviceCMYK, CalGray, CalRGB and Lab
+              images to RGB, ICCBased images through their /N and /Alternate (without applying the profile), and
+              /Decode arrays on images, and report the CMYK, CIE and ICC approximations as conversions.
+            justification: |
+              These are the color spaces of real-world images; the approximations are reported so a consumer
+              knows the colors are not profile-exact.
+            children:
+              - CanvasNet-Shared-PdfKit-ImageListing
+            tests:
+              - PdfImageDecoder_Decode_DeviceRgb_CopiesSamples
+              - PdfImageDecoder_Decode_DeviceCmyk_ConvertsToRgbAndReportsIt
+              - PdfImageDecoder_Decode_CalGray_ConvertsAndReportsIt
+              - PdfImageDecoder_Decode_CalRgb_ConvertsAndReportsIt
+              - PdfImageDecoder_Decode_Lab_ConvertsAndReportsIt
+              - PdfImageDecoder_Decode_IccBasedRgb_UsesAlternateAndReportsIt
+              - PdfImageDecoder_Decode_IccBasedGray_DecodesAsGray
+              - PdfImageDecoder_Decode_IccBasedCmyk_DecodesAsCmykAndReportsIt
+              - PdfImageDecoder_Decode_DecodeArrayOnGray_InvertsSamples
+              - PdfImageDecoder_Decode_DecodeArrayOnRgb_MapsEachComponent
+              - PdfImageDecoder_Decode_DecodeArrayOnLab_ReportsUnsupported
+              - PdfImageDecoder_Decode_NamedColorSpaceInPageResources_Resolves
+
+          - id: CanvasNetPdf-PdfImageDecoder-IndexedAndTintColorSpaces
+            title: >-
+              The PdfImageDecoder class shall decode Indexed images over any base color space with the palette as
+              a string or a stream, and Separation and DeviceN images through their tint transform functions of
+              types 0, 2, 3 and 4.
+            justification: |
+              Palette images and spot-color images are common in scanned and print-production documents.
+            children:
+              - CanvasNet-Shared-PdfKit-ImageListing
+            tests:
+              - PdfImageDecoder_Decode_IndexedPaletteString_LooksUpEntries
+              - PdfImageDecoder_Decode_IndexedPaletteStream_LooksUpEntries
+              - PdfImageDecoder_Decode_IndexedOverCmyk_ConvertsPalette
+              - PdfImageDecoder_Decode_IndexedTwoBit_UsesRawIndices
+              - PdfImageDecoder_Decode_DecodeArrayOnIndexed_RemapsIndices
+              - PdfImageDecoder_Decode_SeparationType2_AppliesTintTransform
+              - PdfImageDecoder_Decode_SeparationType0_AppliesTintTransform
+              - PdfImageDecoder_Decode_SeparationType3_AppliesTintTransform
+              - PdfImageDecoder_Decode_SeparationType4_AppliesTintTransform
+              - PdfImageDecoder_Decode_DeviceNType4_AppliesTintTransform
+
+          - id: CanvasNetPdf-PdfImageDecoder-StencilMasks
+            title: >-
+              The PdfImageDecoder class shall decode an image mask (/ImageMask true), with its /Decode array and
+              CCITT or Flate data, as black where it paints and fully transparent elsewhere, and report that as
+              the stencil-drawn-black conversion.
+            justification: |
+              The paint color of a stencil exists only when it is drawn; black on transparent is the faithful
+              stand-alone file, and the consumer is told the color was chosen.
+            children:
+              - CanvasNet-Shared-PdfKit-ImageMaskModel
+            tests:
+              - PdfImageDecoder_Decode_ImageMask_IsBlackOnTransparent
+              - PdfImageDecoder_Decode_ImageMaskWithInvertedDecode_PaintsTheOtherSamples
+              - PdfImageDecoder_Decode_CcittImageMask_IsBlackOnTransparent
+              - PdfImageDecoder_Decode_ImageMaskWithoutApplyMasks_StaysAStencil
+
+          - id: CanvasNetPdf-PdfImageDecoder-SoftMasks
+            title: >-
+              The PdfImageDecoder class shall apply an image's /SMask as its alpha channel, with its own /Decode
+              array, scaled to the image's pixel grid when the sizes differ, and shall remove the /Matte color of
+              a premultiplied image.
+            justification: |
+              Transparent images (logos, cut-outs) are unusable without their soft mask, and a premultiplied
+              image shows a halo unless its matte is removed.
+            children:
+              - CanvasNet-Shared-PdfKit-ImageMaskModel
+            tests:
+              - PdfImageDecoder_Decode_SoftMask_BecomesAlpha
+              - PdfImageDecoder_Decode_SoftMaskWithDecodeArray_InvertsAlpha
+              - PdfImageDecoder_Decode_SoftMaskOfDifferentSize_IsScaledToImageGrid
+              - PdfImageDecoder_Decode_SoftMaskWithMatte_UnpremultipliesColors
+              - PdfImageDecoder_Decode_SoftMaskWithWhiteMatte_UnpremultipliesAgainstMatte
+              - PdfImageDecoder_Decode_JpxSoftMask_BecomesAlpha
+              - PdfImageDecoder_Decode_JpegWithSoftMask_DecodesWithAlpha
+
+          - id: CanvasNetPdf-PdfImageDecoder-ExplicitAndColorKeyMasks
+            title: >-
+              The PdfImageDecoder class shall apply an explicit /Mask stencil stream (scaled to the image's grid)
+              and a /Mask color-key array to the alpha channel, give an /SMask precedence over a color key, and
+              report a mask that cannot be read or applied as a conversion instead of failing the image.
+            justification: |
+              Masked images are delivered with their transparency; a damaged mask must not cost the image
+              itself.
+            children:
+              - CanvasNet-Shared-PdfKit-ImageMaskModel
+            tests:
+              - PdfImageDecoder_Decode_ExplicitStencilMask_BecomesAlpha
+              - PdfImageDecoder_Decode_ExplicitStencilMaskOfDifferentSize_IsScaledToImageGrid
+              - PdfImageDecoder_Decode_ColorKeyMask_MakesMatchingPixelsTransparent
+              - PdfImageDecoder_Decode_ColorKeyMaskOnIndexed_ComparesIndices
+              - PdfImageDecoder_Decode_SoftMaskAndColorKey_SoftMaskWins
+              - PdfImageDecoder_Decode_UnreadableSoftMask_IsIgnoredAndReported
+              - PdfImageDecoder_Decode_UnreadableExplicitMask_IsIgnoredAndReported
+              - PdfImageDecoder_Decode_JpxWithColorKey_ReportsItIsNotApplied
+              - PdfImageDecoder_Decode_JpegWithColorKeyMask_MakesMatchingPixelsTransparent
+
+          - id: CanvasNetPdf-PdfImageDecoder-ApplyMasksOption
+            title: >-
+              The PdfImageDecoder class shall deliver an image opaque when the ApplyMasks option is off, ignoring
+              /SMask, /Mask and the JPEG 2000 opacity channel, while an image mask stays a stencil.
+            justification: |
+              Some consumers want the color content alone; the option must be honored for every kind of mask.
+            tests:
+              - PdfImageDecoder_Decode_SoftMaskWithoutApplyMasks_IsOpaque
+              - PdfImageDecoder_Decode_ColorKeyMaskWithoutApplyMasks_IsOpaque
+              - PdfImageDecoder_Decode_JpxSMaskInDataWithoutApplyMasks_IsOpaque
+              - PdfImageDecoder_Decode_ImageMaskWithoutApplyMasks_StaysAStencil
+
+          - id: CanvasNetPdf-PdfImageDecoder-Jpx
+            title: >-
+              The PdfImageDecoder class shall always deliver JPEG 2000 data as a PNG, using the codestream's own
+              color space when /ColorSpace is absent and the opacity channel as alpha for /SMaskInData 1 and
+              (un-premultiplied) 2.
+            justification: |
+              image/jp2 is not readable by most consumers, so JPEG 2000 images must be decoded rather than passed
+              through.
+            tests:
+              - PdfImageDecoder_Decode_Jpx_DeliversPng
+              - PdfImageDecoder_Decode_JpxWithoutColorSpace_UsesOwnColorSpace
+              - PdfImageDecoder_Decode_JpxSMaskInDataOne_AppliesOpacityChannel
+              - PdfImageDecoder_Decode_JpxSMaskInDataTwo_UnpremultipliesColors
+              - PdfImageDecoder_Decode_JpxSMaskInDataZero_IgnoresOpacityChannel
+              - PdfImageDecoder_Decode_JpxWithPassthroughAllowed_StillDecodesToPng
+
+          - id: CanvasNetPdf-PdfImageDecoder-JpegPassthrough
+            title: >-
+              The PdfImageDecoder class shall return the image's own JPEG bytes unchanged as image/jpeg only when
+              they are faithful on their own: DCTDecode is the only image filter, there is no /Decode inversion,
+              mask or /SMaskInData, the color space is DeviceGray, DeviceRGB or ICCBased with /N 1 or 3 and
+              matches the JPEG's components, the JPEG is baseline or progressive 8-bit, /ColorTransform does not
+              override the JPEG's own transform, and the frame size equals /Width and /Height; and shall report a
+              dropped ICC profile as a conversion.
+            justification: |
+              Re-encoding a JPEG loses quality and size; passing it through is only correct when nothing in the
+              PDF changes how the pixels look.
+            tests:
+              - PdfImageDecoder_Decode_RgbJpeg_PassesThroughUnchanged
+              - PdfImageDecoder_Decode_GrayJpeg_PassesThroughUnchanged
+              - PdfImageDecoder_Decode_ProgressiveJpeg_PassesThroughUnchanged
+              - PdfImageDecoder_Decode_IccBasedJpeg_PassesThroughAndReportsDroppedProfile
+              - PdfImageDecoder_Decode_IccBasedGrayJpeg_PassesThrough
+              - PdfImageDecoder_Decode_JpegWithIdentityDecode_PassesThrough
+              - PdfImageDecoder_Decode_JpegWithMatchingColorTransform_PassesThrough
+              - PdfImageDecoder_Decode_JpegWithAdobeYCbCr_PassesThrough
+              - PdfImageDecoder_Decode_JpegWithAdobeRgbMarker_PassesThrough
+              - PdfImageDecoder_Decode_JpegWithSoftMaskAndMasksOff_PassesThrough
+              - PdfImageDecoder_Decode_PassthroughJpegOverMaxPixels_StillPassesThrough
+              - PdfJpegHeader_Read_ReportsFrameAndAdobeMarker
+              - PdfJpegHeader_Read_NotAJpegOrNoFrame_ReturnsNull
+
+          - id: CanvasNetPdf-PdfImageDecoder-JpegDecode
+            title: >-
+              The PdfImageDecoder class shall decode to a PNG a JPEG that is not passed through, applying its
+              /Decode array, color key and color space (including CIE-based and tint-transform spaces), using the
+              JPEG's own frame size when it differs from /Width and /Height, and report a color space that does
+              not match the JPEG's components.
+            justification: |
+              Whenever passthrough would not be faithful, the delivered PNG must show what a viewer shows.
+            tests:
+              - PdfImageDecoder_Decode_JpegWithPassthroughDisabled_DecodesToPng
+              - PdfImageDecoder_Decode_JpegWithInvertedDecode_DecodesInverted
+              - PdfImageDecoder_Decode_JpegWithSizeMismatch_DecodesAtJpegSize
+              - PdfImageDecoder_Decode_GrayJpegWithRgbColorSpace_IsDecodedAndReported
+              - PdfImageDecoder_Decode_GrayJpegInSeparation_AppliesTintTransform
+              - PdfImageDecoder_Decode_JpegInCalRgb_IsConverted
+
+          - id: CanvasNetPdf-PdfImageDecoder-InlineImages
+            title: >-
+              The PdfImageDecoder class shall decode inline images as PdfKit reports them, with abbreviated keys
+              and names already expanded, resolving a named color space against the resources of the content
+              stream the image came from (the page's, or a form's).
+            justification: |
+              Inline images carry their color space by resource name, which only the content that draws them can
+              resolve.
+            children:
+              - CanvasNet-Shared-PdfKit-ImageListing
+            tests:
+              - PdfImageDecoder_Decode_InlineGrayWithAbbreviations_Decodes
+              - PdfImageDecoder_Decode_InlineRgb_Decodes
+              - PdfImageDecoder_Decode_InlineCmyk_DecodesAndReportsConversion
+              - PdfImageDecoder_Decode_InlineIndexedWithAbbreviations_Decodes
+              - PdfImageDecoder_Decode_InlineNamedColorSpace_ResolvesThroughPageResources
+              - PdfImageDecoder_Decode_InlineImageInForm_ResolvesThroughFormResources
+              - PdfImageDecoder_Decode_InlineUndefinedNamedColorSpace_ReportsUnsupportedColorSpace
+              - PdfImageDecoder_Decode_InlineImageMask_IsBlackOnTransparent
+              - PdfImageDecoder_Decode_InlineDecodeAbbreviation_InvertsSamples
+              - PdfImageDecoder_Decode_InlineColorKeyMask_MakesMatchingPixelsTransparent
+
+          - id: CanvasNetPdf-PdfImageDecoder-PixelLimit
+            title: >-
+              The PdfImageDecoder class shall report an image, or a mask of an image, with more pixels than the
+              MaxPixels option (by default the renderer's largest surface), or wider or taller than a surface,
+              as TooLarge before decoding its pixels.
+            justification: |
+              A hostile or oversized image must not be able to allocate unbounded memory.
+            tests:
+              - PdfImageDecoder_Decode_OverMaxPixels_ReportsTooLarge
+              - PdfImageDecoder_Decode_ExactlyMaxPixels_Decodes
+              - PdfImageDecoder_Decode_BeyondSurfaceDimension_ReportsTooLarge
+              - PdfImageDecoder_Decode_SoftMaskOverMaxPixels_ReportsTooLarge
+              - PdfImageDecoder_Decode_JpegOverMaxPixels_ReportsTooLarge
+
+          - id: CanvasNetPdf-PdfImageDecoder-Determinism
+            title: >-
+              The PdfImageDecoder class shall give byte-identical output for the same input within one library
+              version and .NET runtime, with fixed PNG settings and no timestamps.
+            justification: |
+              Callers deduplicate and golden-test on the delivered files; nondeterministic output would defeat
+              both.
+            tests:
+              - PdfImageDecoder_Decode_SameInput_IsByteIdentical
+
+          - id: CanvasNetPdf-PdfImageDecoder-ThreadSafety
+            title: >-
+              The PdfImageDecoder class shall be stateless, so that concurrent calls on different PdfKit
+              documents are safe and give the same results.
+            justification: |
+              Extraction of many documents is naturally parallel.
+            tests:
+              - PdfImageDecoder_Decode_ConcurrentOnDifferentDocuments_AreDeterministic

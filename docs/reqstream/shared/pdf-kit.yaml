@@ -466,6 +466,41 @@ sections:
             tests:
               - PdfDocument_Images_Jpx_CombinedWithAnotherFilter_DecodesAfterLeadingFilters
 
+          - id: CanvasNet-Shared-PdfKit-ImageListing
+            title: >-
+              PdfKit shall list the images of a page (image XObjects and inline images, with
+              their abbreviated keys and names expanded) as objects that carry the image
+              dictionary, the resources of the content stream they came from, a typed color
+              space, and their data with only the non-image filters removed.
+            justification: |
+              CanvasNet.Pdf decodes a single image from PdfKit's listing; resolving an inline
+              image's named color space needs the resources of the content that drew it, and the
+              pixel decoders need the data with the image codec still named.
+            tags: [shared]
+            tests:
+              - PdfImageDecoder_Decode_InlineGrayWithAbbreviations_Decodes
+              - PdfImageDecoder_Decode_InlineNamedColorSpace_ResolvesThroughPageResources
+              - PdfImageDecoder_Decode_InlineImageInForm_ResolvesThroughFormResources
+              - PdfImageDecoder_Decode_XObjectAndInlineOnOnePage_DecodeIndependently
+              - CanvasNetPdf_SystemIntegration_PdfImageDecoder_Decode_ImagesOfAPage_DeliverFilesOrReasons
+
+          - id: CanvasNet-Shared-PdfKit-ImageMaskModel
+            title: >-
+              PdfKit shall report an image's masking entries as readable values: whether it is a
+              stencil mask, its soft mask and explicit /Mask (a stencil stream or a color-key
+              array), and its JPEG 2000 opacity setting.
+            justification: |
+              CanvasNet.Pdf decides from these whether a JPEG is faithful on its own and turns
+              the masks into the alpha channel of the delivered file, reading the mask objects
+              through PdfKit.
+            tags: [shared]
+            tests:
+              - PdfImageDecoder_Decode_ImageMask_IsBlackOnTransparent
+              - PdfImageDecoder_Decode_SoftMaskWithMatte_UnpremultipliesColors
+              - PdfImageDecoder_Decode_ExplicitStencilMask_BecomesAlpha
+              - PdfImageDecoder_Decode_ColorKeyMask_MakesMatchingPixelsTransparent
+              - PdfImageDecoder_Decode_JpxSMaskInDataOne_AppliesOpacityChannel
+
           - id: CanvasNet-Shared-PdfKit-ContentInterpretation
             title: >-
               PdfKit shall interpret page, Form XObject, tiling pattern and Type 3 glyph content

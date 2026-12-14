@@ -6,7 +6,8 @@
 `DemaConsulting.CanvasNet.Pdf`), which references the core `DemaConsulting.CanvasNet` package and the PdfKit Shared
 Package (`DemaConsulting.PdfKit.Core`).
 
-The `PdfDocument` class is the sole software unit of the `CanvasNetPdf` system. It is divided between PdfKit and
+The `PdfDocument` class is one of the two software units of the `CanvasNetPdf` system (the other is `PdfImageDecoder`,
+see *PdfImageDecoder Unit Design*, `pdf-image-decoder.md`). It is divided between PdfKit and
 this unit as follows:
 
 - **PdfKit** (see *PdfKit Shared Package Integration Design*, `../shared/pdf-kit.md`) is the only PDF parser: it
@@ -20,9 +21,10 @@ this unit as follows:
   dictionaries and pixel decoders (raw samples, DCT, JPX, CCITT Group 4), glyph outlines from embedded font programs,
   font fallback, blend modes, transparency groups and soft masks.
 
-The unit's public surface is `Open` (stream and path overloads), `PageCount`, `GetPageInfo`, `Render` and `Dispose`,
-plus `PdfPageInfo` and `PdfRenderOptions`; `PdfImageSource` is the `IImageSource` for `.pdf` files (see *Image
-Source*). No PdfKit type appears in the public API.
+The unit's public surface is `Open` (stream, path and open-PdfKit-document overloads), `PageCount`, `GetPageInfo`,
+`Render` and `Dispose`, plus `PdfPageInfo` and `PdfRenderOptions`; `PdfImageSource` is the `IImageSource` for `.pdf`
+files (see *Image Source*). The only PdfKit type on the public API is the argument of
+`Open(PdfKit.PdfDocument)`, which wraps a PdfKit document the caller keeps owning.
 
 ### Purpose
 
@@ -33,8 +35,11 @@ caller typically renders several pages of the same document.
 
 ### Data Model
 
-- **`_kit` (PdfKit document)** — the opened PdfKit document, kept for the lifetime of this instance; indirect
-  objects are resolved through it on demand.
+- **`_kit` (PdfKit document)** — the PdfKit document, kept for the lifetime of this instance; indirect
+  objects are resolved through it on demand. **`_ownsKit` (`bool`)** — whether `Dispose` disposes it: `true` for a
+  document opened from bytes (`Open(Stream, ...)`, `Open(string, ...)`), `false` for one the caller opened and keeps
+  owning (`Open(PdfKit.PdfDocument)`, and the throw-away host `PdfImageDecoder` creates with `CreateImageHost`, which
+  also reads no page list).
 - **`_kitCache` (`PdfInterpreterCache`)** — one PdfKit font and font-stream cache shared by every interpreter run of
   the document (the page run and every nested run), so a font used on several pages or in a tiling cell is decoded
   once. It does not hold parsed content or resolved resources.
@@ -81,6 +86,13 @@ caller typically renders several pages of the same document.
   same document opens whether or not the caller supplies `""`). A non-empty password is tried as the user password
   and then as the owner password. PdfKit exceptions are mapped as described under *Error Handling*, and a document
   with no usable pages is rejected.
+- **`Open(PdfKit.PdfDocument)`** — validates the argument (`ArgumentNullException`) and wraps a PdfKit document the
+  caller has already opened, building the page list from it exactly as the other overloads do (a disposed document
+  surfaces PdfKit's `ObjectDisposedException`; a document without usable pages is `InvalidDataException`). The wrapper
+  does not own the PdfKit document (`_ownsKit` is `false`), so `Dispose` leaves it open and the caller disposes it. Page
+  indices are zero-based and index `i` is PdfKit's `Pages[i]`, the page order every overload reports. The page list is
+  read once: pages added to or removed from the PdfKit document afterwards are not reflected. PdfKit's rule of one
+  thread per document applies to the wrapped document as well.
 - **`PageCount` / `GetPageInfo(int)`** — O(1) lookups into `_pages`; an out-of-range index throws
   `ArgumentOutOfRangeException`.
 - **`Render(int, int, int, PdfRenderOptions?)` and `Render(int, float, PdfRenderOptions?)`** — allocate the surface
@@ -90,7 +102,8 @@ caller typically renders several pages of the same document.
 - **`BuildBaseCtm`** — maps the page's box (the CropBox clipped to the MediaBox, origin at its lower-left corner)
   to the surface: a scale of `width / boxWidth` and `height / boxHeight`, a vertical flip (PDF's y axis points up), and
   the page's rotation. `/UserUnit` is not applied: sizes are in points (1/72 inch), as before.
-- **`Dispose`** — idempotent; marks the document disposed, releases the PdfKit document, then drops the PdfKit caches,
+- **`Dispose`** — idempotent; marks the document disposed, releases the PdfKit document (only when `_ownsKit` is set; a
+  document wrapped by `Open(PdfKit.PdfDocument)` stays open and owned by the caller), then drops the PdfKit caches,
   the bridged object graphs (`_kitResolved`, `_kitDictionaries`, `_kitBridged`), the resolved-font, color and soft-mask
   caches, the render budget, the pooled layers, the page list and the recorded content issues, so nothing of the
   document stays reachable from the instance. A second call is a no-op, and every other public member throws
@@ -360,8 +373,9 @@ PdfKit's graphics state carries the constant opacities (`/ca`, `/CA`), the blend
 
 ### Callers
 
-None yet — `PdfDocument` is `CanvasNetPdf`'s sole unit and its system's only public entry point, apart from
-`PdfImageSource`, which uses it.
+None within this repository apart from `PdfImageSource`, which uses it, and `PdfImageDecoder`, which runs the image
+pipeline of this unit on a throw-away host instance (`CreateImageHost`; see *PdfImageDecoder Unit Design*,
+`pdf-image-decoder.md`). `PdfDocument` is otherwise a public entry point of the package for external callers.
 
 ### Image Source
 

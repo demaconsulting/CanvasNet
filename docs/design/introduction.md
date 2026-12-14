@@ -127,18 +127,21 @@ software items, specifically:
   `CanvasNetSvg` depends on this `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`
   (including `SystemFontCatalog`, which resolves the font of SVG text when the caller registers
   none), `Codecs`, and `Packaging` subsystems — see *CanvasNetSvg System Design* (`canvas-net-svg.md`)
-- **CanvasNetPdf (System)** — A separate, independently-distributed software system providing PDF page-rendering
-  support, containing a single unit, `PdfDocument`, which opens a PDF document through the PdfKit Shared Package
-  (cross-references, trailer, page tree, decryption of the PDF `/Standard` security handler, stream filters,
-  content-stream interpretation and font resolution), reports its page count/CropBox size/rotation, then renders each
-  page's content end to end: path construction/painting with real device color (including axial/radial shading and
-  tiling `/Pattern` fills), image XObjects (decoded through PdfKit's filter pipeline and the
-  `DCTDecode`/`JPXDecode`/`CCITTFaxDecode` pixel decoders) and nested `/Subtype /Form` XObjects (clipped to their
-  `/BBox`, with transparency groups composited as one object and ExtGState `/SMask` soft masks), and text drawn with an
-  embedded TrueType, Type 1, Type 1C, Type 3, or Type 0/CID-keyed font, or an automatically substituted system/bundled
-  fallback font when none is embedded; damaged content is tolerated and the page is rendered as far as it can be.
-  `CanvasNetPdf` depends on this `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, and `Codecs` subsystems
-  and on the PdfKit Shared Package — see *CanvasNetPdf System Design* (`canvas-net-pdf.md`)
+- **CanvasNetPdf (System)** — A separate, independently-distributed software system providing PDF page-rendering and
+  single-image extraction support, containing two units, `PdfDocument` and `PdfImageDecoder`. `PdfDocument` opens a PDF
+  document through the PdfKit Shared Package (cross-references, trailer, page tree, decryption of the PDF `/Standard`
+  security handler, stream filters, content-stream interpretation and font resolution), reports its page count/CropBox
+  size/rotation, then renders each page's content end to end: path construction/painting with real device color
+  (including axial/radial shading and tiling `/Pattern` fills), image XObjects (decoded through PdfKit's filter pipeline
+  and the `DCTDecode`/`JPXDecode`/`CCITTFaxDecode` pixel decoders) and nested `/Subtype /Form` XObjects (clipped to
+  their `/BBox`, with transparency groups composited as one object and ExtGState `/SMask` soft masks), and text drawn
+  with an embedded TrueType, Type 1, Type 1C, Type 3, or Type 0/CID-keyed font, or an automatically substituted
+  system/bundled fallback font when none is embedded; damaged content is tolerated and the page is rendered as far as it
+  can be. `PdfImageDecoder` decodes one image PdfKit lists on a page (an image XObject or an inline image) into a PNG
+  file or passes faithful JPEG bytes through, with a never-throw contract for content problems (see *PdfImageDecoder
+  Unit Design*, `canvas-net-pdf/pdf-image-decoder.md`). `CanvasNetPdf` depends on this `CanvasNet` system's `Canvas`,
+  `Geometry`, `Drawing`, `Fonts`, and `Codecs` subsystems and on the PdfKit Shared Package — see *CanvasNetPdf System
+  Design* (`canvas-net-pdf.md`)
 - **CanvasNetPptx (System)** — A separate, independently-distributed software system providing
   PowerPoint (`.pptx`) presentation-rendering support, containing a single unit, `PptxDocument`.
   This feature was delivered incrementally across Phases 1a–1f, each additive to the last: Phase
@@ -606,7 +609,7 @@ the `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, `Codecs`, and
 the Folder Layout section below and *CanvasNetSvg System Design* (`canvas-net-svg.md`).
 
 A second sibling top-level system, `CanvasNetPdf`, likewise lives in this same repository
-alongside `CanvasNet`: its sole unit, `PdfDocument`, namespace `DemaConsulting.CanvasNet.Pdf`, is
+alongside `CanvasNet`: its units, `PdfDocument` and `PdfImageDecoder`, namespace `DemaConsulting.CanvasNet.Pdf`, are
 distributed as its own separate NuGet package and depends on the `CanvasNet` system's `Canvas`,
 `Geometry`, `Drawing`, `Fonts`, and `Codecs` subsystems (`Render` rasterizes real page-content
 geometry, device color (including shading/tiling pattern fills), image XObjects and nested Form
@@ -1068,10 +1071,10 @@ system's sole unit, `SvgCodec`, depends on the `CanvasNet` system's `Geometry`, 
 `Fonts`, and `Codecs` subsystems (not only `Canvas`) to build and rasterize the vector paths and
 text it decodes from SVG documents — see *CanvasNetSvg System Design* (`canvas-net-svg.md`).
 
-`PdfDocument` lives in the second sibling `src/DemaConsulting.CanvasNet.Pdf/` project folder
+`PdfDocument` and `PdfImageDecoder` live in the second sibling `src/DemaConsulting.CanvasNet.Pdf/` project folder
 (namespace `DemaConsulting.CanvasNet.Pdf`, distributed as the separate
 `DemaConsulting.CanvasNet.Pdf` NuGet package). Like `SvgCodec`'s own folder, this is the source
-folder of a separate, sibling system's sole unit (see *CanvasNetPdf System Design*,
+folder of a separate, sibling system's units (see *CanvasNetPdf System Design*,
 `canvas-net-pdf.md`), a flat structure with no further nesting:
 
 ```text
@@ -1113,16 +1116,25 @@ src/DemaConsulting.CanvasNet.Pdf/
 ├── PdfDocument.SoftMask.cs           — ExtGState `/SMask` soft masks (luminosity and alpha, `/BC` backdrop, `/TR`
 │                                        transfer function) computed lazily from the mask group
 ├── PdfImageSource.cs                 — `IImageSource` for `.pdf` files
+├── PdfImageDecoder.cs                — Public static `PdfImageDecoder`: one PdfKit-listed image to a PNG (or faithful
+│                                        JPEG passthrough), never throwing for content (unit `PdfImageDecoder`)
+├── PdfImageDecodeOptions.cs          — Decoder options (passthrough, masks, pixel limit)
+├── PdfImageDecodeResult.cs           — Decoder result (status, data, media type, size, reason code, conversions)
+├── PdfImageDecodeStatus.cs           — Decoder outcome classes
+├── PdfImageConversion.cs             — A reported conversion (stable code and text)
+├── PdfJpegHeader.cs                  — JPEG frame and Adobe-marker reader for the passthrough rule
+├── PdfDocument.ImageExport.cs        — Decode-for-export part of the image pipeline (masks, matte, limits, report);
+│                                        belongs to the `PdfImageDecoder` unit
 ├── PdfPageInfo.cs                    — Standalone supporting record struct (resolved page size/rotation)
 ├── PdfRenderOptions.cs               — Page-rendering options (background color)
 └── NamespaceDoc.cs                   — Namespace-level XML documentation
 ```
 
-`PdfDocument`'s dependencies span the `CanvasNet` system's `Canvas` (`Surface`/`Rgba32`),
-`Geometry` (`PathBuilder`/`Path`), `Drawing` (`PathFiller`/`PathStroker`/`StrokeStyle`/
-`Gradient`/`LinearGradient`/`RadialGradient`/`GradientStop`/`GradientSpread`/`TilePaint`),
-`Fonts` (`TrueTypeFont`, `SystemFontCatalog`), and `Codecs` (`UnsupportedImageFeatureException`,
-`JpegCodec`) subsystems, and the PdfKit Shared Package — see *CanvasNetPdf System Design* (`canvas-net-pdf.md`).
+`PdfDocument`'s dependencies span the `CanvasNet` system's `Canvas` (`Surface`/`Rgba32`), `Geometry`
+(`PathBuilder`/`Path`), `Drawing` (`PathFiller`/`PathStroker`/`StrokeStyle`/
+`Gradient`/`LinearGradient`/`RadialGradient`/`GradientStop`/`GradientSpread`/`TilePaint`), `Fonts` (`TrueTypeFont`,
+`SystemFontCatalog`), and `Codecs` (`UnsupportedImageFeatureException`, `JpegCodec`, `Jpeg2000Codec`, `PngCodec`)
+subsystems, and the PdfKit Shared Package — see *CanvasNetPdf System Design* (`canvas-net-pdf.md`).
 
 `VsdxDocument` lives in the `src/DemaConsulting.CanvasNet.Vsdx/` project folder (namespace
 `DemaConsulting.CanvasNet.Vsdx`, distributed as the separate `DemaConsulting.CanvasNet.Vsdx`

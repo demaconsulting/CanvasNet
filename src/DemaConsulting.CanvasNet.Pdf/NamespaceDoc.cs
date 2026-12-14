@@ -43,7 +43,10 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///     <see cref="DemaConsulting.CanvasNet.Codecs"/> for saving the result. Page numbers here are <b>0-based</b>
 ///     (<c>pageIndex</c>); the <c>DemaConsulting.CanvasNet.Viewer</c> package, which reads PDF through the same code,
 ///     numbers pages from 1. To let an SVG document embed a PDF page, see <c>PdfImageSource</c> and
-///     <see cref="DemaConsulting.CanvasNet.ImageSources"/>.
+///     <see cref="DemaConsulting.CanvasNet.ImageSources"/>. To get one embedded image of a page as a file (a PNG, or the
+///     image's own JPEG bytes) without rendering the page, see <see cref="PdfImageDecoder"/>, which takes the images
+///     PdfKit lists on a page and never throws for content; <see cref="PdfDocument.Open(DemaConsulting.PdfKit.PdfDocument)"/>
+///     renders pages from a PdfKit document the caller has already opened and keeps owning.
 /// </remarks>
 /// <example>
 ///     Rendering every page of a PDF document to a 300 DPI PNG file, using

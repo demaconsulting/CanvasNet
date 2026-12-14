@@ -71,6 +71,7 @@ includes:
   - docs/reqstream/canvas-net-svg/platform-requirements.yaml
   - docs/reqstream/canvas-net-pdf.yaml
   - docs/reqstream/canvas-net-pdf/pdf-document.yaml
+  - docs/reqstream/canvas-net-pdf/pdf-image-decoder.yaml
   - docs/reqstream/canvas-net-pdf/platform-requirements.yaml
   - docs/reqstream/canvas-net-pptx.yaml
   - docs/reqstream/canvas-net-pptx/pptx-document.yaml

@@ -1120,3 +1120,49 @@ sections:
         tests:
           - CanvasNetPdf_SystemIntegration_PdfImageSource_Render_FitsPageInsideTheRequestedBox
           - CanvasNetPdf_SystemIntegration_PdfImageSource_Render_UnreadableObject_ReportsANoteAndDrawsThePage
+
+      - id: CanvasNetPdf-OpenFromPdfKit
+        title: >-
+          The library shall render the pages of a PdfKit document the caller has already opened, with the same
+          zero-based page numbering as PdfKit's page list, without disposing that document.
+        tags: [system]
+        justification: |
+          A caller that already parses the file with PdfKit (for text extraction, for example) must be able to
+          render pages from the same document, parsing the file once and never disagreeing with PdfKit about
+          whether it is readable or how many pages it has.
+        children:
+          - CanvasNetPdf-PdfDocument-OpenFromPdfKit
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfOpen_FromOpenPdfKitDocument_RendersAndLeavesItOpen
+
+      - id: CanvasNetPdf-ImageDecoder
+        title: >-
+          The library shall decode each image PdfKit lists on a page, an image XObject or an inline image, into a
+          PNG file or, when the JPEG bytes are already a faithful image file, pass them through unchanged, and
+          report an image it cannot deliver as a status with a stable reason code and reason instead of throwing.
+        tags: [system]
+        justification: |
+          Tools that extract the images of a PDF for a reader or a model need each embedded image as a PNG or JPEG
+          file without rendering the page, and need to say why an image could not be delivered.
+        children:
+          - CanvasNetPdf-PdfImageDecoder-Decode
+          - CanvasNetPdf-PdfImageDecoder-NeverThrowsForContent
+          - CanvasNetPdf-PdfImageDecoder-ArgumentsAndCancellation
+          - CanvasNetPdf-PdfImageDecoder-Filters
+          - CanvasNetPdf-PdfImageDecoder-UnsupportedCodecs
+          - CanvasNetPdf-PdfImageDecoder-BitDepths
+          - CanvasNetPdf-PdfImageDecoder-DeviceAndCieColorSpaces
+          - CanvasNetPdf-PdfImageDecoder-IndexedAndTintColorSpaces
+          - CanvasNetPdf-PdfImageDecoder-StencilMasks
+          - CanvasNetPdf-PdfImageDecoder-SoftMasks
+          - CanvasNetPdf-PdfImageDecoder-ExplicitAndColorKeyMasks
+          - CanvasNetPdf-PdfImageDecoder-ApplyMasksOption
+          - CanvasNetPdf-PdfImageDecoder-Jpx
+          - CanvasNetPdf-PdfImageDecoder-JpegPassthrough
+          - CanvasNetPdf-PdfImageDecoder-JpegDecode
+          - CanvasNetPdf-PdfImageDecoder-InlineImages
+          - CanvasNetPdf-PdfImageDecoder-PixelLimit
+          - CanvasNetPdf-PdfImageDecoder-Determinism
+          - CanvasNetPdf-PdfImageDecoder-ThreadSafety
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfImageDecoder_Decode_ImagesOfAPage_DeliverFilesOrReasons

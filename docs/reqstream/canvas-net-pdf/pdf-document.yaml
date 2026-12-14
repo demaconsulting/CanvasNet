@@ -6,7 +6,8 @@
 #
 # Packaging note: PdfDocument is distributed as the separate DemaConsulting.CanvasNet.Pdf NuGet
 # package (namespace DemaConsulting.CanvasNet.Pdf), which references the core
-# DemaConsulting.CanvasNet package. PdfDocument is the sole unit of the CanvasNetPdf system.
+# DemaConsulting.CanvasNet package. PdfDocument is one of the two units of the CanvasNetPdf system (the other is
+# PdfImageDecoder, see pdf-image-decoder.yaml).
 
 sections:
   - title: CanvasNetPdf Requirements
@@ -402,6 +403,24 @@ sections:
             tests:
               - PdfDocument_Open_Stream_LeavesCallerStreamOpen
 
+          - id: CanvasNetPdf-PdfDocument-OpenFromPdfKit
+            title: >-
+              The PdfDocument class shall provide an Open(PdfKit.PdfDocument) overload that wraps a PdfKit
+              document the caller has already opened, reports and renders its pages with the same zero-based
+              indices as PdfKit's page list, rejects a null or disposed document, and never disposes the
+              caller's document.
+            justification: |
+              Callers that already parse the file with PdfKit must render from that one parse, so the two views
+              of the file cannot disagree, and keep the lifetime of their own document.
+            children:
+              - CanvasNet-Shared-PdfKit-PageTree
+            tests:
+              - PdfDocument_OpenKit_NullDocument_ThrowsArgumentNullException
+              - PdfDocument_OpenKit_ReportsPagesWithZeroBasedIndices
+              - PdfDocument_OpenKit_Render_MatchesOpeningTheBytes
+              - PdfDocument_OpenKit_Dispose_DoesNotDisposeTheCallersDocument
+              - PdfDocument_OpenKit_DisposedDocument_ThrowsObjectDisposedException
+              - PdfDocument_OpenKit_SharedWithImageDecoder_BothWorkOnTheOneDocument
           - id: CanvasNetPdf-PdfDocument-LenientRendering
             title: >-
               The PdfDocument class shall render a page as well as it can, recording each defect as
