@@ -472,6 +472,20 @@ public class PdfDocumentTintTests
         AssertNear(new Rgba32(51, 204, 128, 255), pixel, 1);
     }
 
+    /// <summary>Proves a DeviceN with more than four colorants takes all of its operands from <c>sc</c> (not only from <c>scn</c>): PdfKit reads as many <c>sc</c> operands as the color space has components.</summary>
+    [Fact]
+    public void PdfDocument_Tint_DeviceNFiveColorants_ScTakesAllFiveOperands()
+    {
+        // Arrange: 5 colorants; the program drops the last two so the first three become R G B.
+        var fn = PsFunction("[0 1 0 1 0 1 0 1 0 1]", "[0 1 0 1 0 1]", "{ pop pop }");
+
+        // Act
+        var pixel = PaintCenter("[/DeviceN [/A /B /C /D /E] /DeviceRGB 5 0 R]", "/CS0 cs 0.2 0.8 0.5 0 0 sc", fn);
+
+        // Assert
+        AssertNear(new Rgba32(51, 204, 128, 255), pixel, 1);
+    }
+
     /// <summary>Proves that DeviceN with all colorants /None paints nothing.</summary>
     [Fact]
     public void PdfDocument_Tint_DeviceNAllNone_LeavesBackgroundUntouched()

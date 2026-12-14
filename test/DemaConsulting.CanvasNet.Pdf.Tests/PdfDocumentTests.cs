@@ -9039,15 +9039,13 @@ public class PdfDocumentTests
     }
 
     /// <summary>
-    ///     Proves that a ligature-underscore glyph name whose component resolves to a UTF-16
-    ///     surrogate-range value (for example <c>uniD800_i</c>, a deliberately pathological name
-    ///     whose first component names a lone surrogate) does not throw
-    ///     <see cref="ArgumentOutOfRangeException"/>: <c>TryResolveLigatureUnderscoreName</c>
-    ///     resolves each component via <c>TryResolveGlyphNameToCodepoint</c>, which (via
-    ///     <c>TryParseUppercaseHexDigits</c>'s surrogate-range rejection) now fails closed for that
-    ///     component instead of handing an invalid scalar value to <c>char.ConvertFromUtf32</c>,
-    ///     so the whole ligature name is left unresolved and the affected code falls back to its
-    ///     base encoding - exactly like any other unrecognized <c>/Differences</c> name.
+    ///     Proves that a ligature-underscore glyph name whose components are all unresolvable (for example
+    ///     <c>uniD800_uniD801</c>, a deliberately pathological name whose components each name a lone UTF-16
+    ///     surrogate) does not throw <see cref="ArgumentOutOfRangeException"/>: no component resolves to a valid
+    ///     scalar value, so the whole name is left unresolved and the affected code falls back to its
+    ///     base encoding - exactly like any other unrecognized <c>/Differences</c> name. (PdfKit follows the Adobe
+    ///     glyph-list algorithm, so a name with one resolvable component, such as <c>uniD800_i</c>, resolves to
+    ///     that component's character instead.)
     /// </summary>
     [Fact]
     public void PdfDocument_Fonts_Differences_LigatureComponentSurrogateRange_FallsBackToBaseEncoding()
@@ -9057,7 +9055,7 @@ public class PdfDocumentTests
         var (resourcesBody, extraObjects) = BuildSimpleTrueTypeFontResources(
             fontBytes,
             fontDictExtra: "/FirstChar 65 /LastChar 66 /Widths [600 600] " +
-                           "/Encoding << /Differences [65 /uniD800_i] >>");
+                           "/Encoding << /Differences [65 /uniD800_uniD801] >>");
 
         var bytes = BuildSinglePagePdfWithResources(100, 100, "BT /F1 20 Tf 5 50 Td (A) Tj ET", resourcesBody, extraObjects);
 
@@ -9152,13 +9150,13 @@ public class PdfDocumentTests
     }
 
     /// <summary>
-    ///     Proves that a glyph name with underscore-separated components that do not themselves
-    ///     resolve to a recognized ligature (for example <c>"foo_bar"</c>, whose concatenation
-    ///     "foobar" is not any AGL ligature name) is tolerated exactly like any other unrecognized
-    ///     <c>/Differences</c> name - left at whatever its base encoding already assigned it -
-    ///     rather than throwing or otherwise failing: <c>TryResolveLigatureUnderscoreName</c> must
-    ///     fail closed (return <see langword="false"/>) rather than guess or fabricate a codepoint
-    ///     when the concatenated candidate name is not in <c>StandardGlyphNames</c>.
+    ///     Proves that a glyph name with underscore-separated components none of which resolves to a
+    ///     character (for example <c>"xyzzy_plugh"</c>: neither component is an Adobe glyph-list name) is
+    ///     tolerated exactly like any other unrecognized <c>/Differences</c> name - left at whatever its
+    ///     base encoding already assigned it - rather than throwing or otherwise failing: the name fails
+    ///     closed rather than guessing or fabricating a codepoint. (PdfKit follows the Adobe glyph-list
+    ///     algorithm, so a name such as <c>foo_bar</c>, whose component <c>bar</c> is the glyph name of U+007C,
+    ///     resolves to that character instead.)
     /// </summary>
     [Fact]
     public void PdfDocument_Fonts_Differences_UnrecognizedUnderscoreName_FallsBackToBaseEncoding()
@@ -9168,7 +9166,7 @@ public class PdfDocumentTests
         var (resourcesBody, extraObjects) = BuildSimpleTrueTypeFontResources(
             fontBytes,
             fontDictExtra: "/FirstChar 65 /LastChar 66 /Widths [600 600] " +
-                           "/Encoding << /Differences [65 /foo_bar] >>");
+                           "/Encoding << /Differences [65 /xyzzy_plugh] >>");
 
         var bytes = BuildSinglePagePdfWithResources(100, 100, "BT /F1 20 Tf 5 50 Td (A) Tj ET", resourcesBody, extraObjects);
 

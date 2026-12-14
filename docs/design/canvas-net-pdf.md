@@ -149,9 +149,9 @@ method's full parameter and exception detail.
   (`/FontFile`) or Type1C/CFF (`/FontFile3`) program and resolves each shown glyph to an outline
 - The `Fonts` subsystem's `SystemFontCatalog` and `GlyphFallback` units — locate the closest-matching installed font
   (or bundled Liberation or Noto fallback) when a font declares no embedded font program, and fall back per character
-- `DemaConsulting.PdfKit.Core` (a package of the separate PdfKit repository, referenced as a NuGet package and
-  modeled as a Shared Package; see *PdfKit Shared Package Integration Design*, `docs/design/shared/pdf-kit.md`) — the
-  only PDF parser: document structure and repair, page tree, encryption, stream filters, content-stream
+- `DemaConsulting.PdfKit.Core` 0.1.0-beta.5 (a package of the separate PdfKit repository, referenced as a NuGet package
+  and modeled as a Shared Package; see *PdfKit Shared Package Integration Design*, `docs/design/shared/pdf-kit.md`) —
+  the only PDF parser: document structure and repair, page tree, encryption, stream filters, content-stream
   interpretation and font resolution
 
 The dependency on `CanvasNet` is an ordinary, same-repository, system-to-system dependency: both `CanvasNet` and

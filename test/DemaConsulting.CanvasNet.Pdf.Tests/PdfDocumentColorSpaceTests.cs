@@ -545,15 +545,17 @@ public class PdfDocumentColorSpaceTests
     }
 
     /// <summary>
-    ///     Proves an <c>/ICCBased</c> color space the reader cannot use (<c>/N 2</c>, no <c>/Alternate</c>) is replaced by
+    ///     Proves an <c>/ICCBased</c> color space the reader cannot use (<c>/N 5</c>, no <c>/Alternate</c>) is replaced by
     ///     the device space with the same number of components as the color operands (here three: RGB), so the page
     ///     is painted with the color the content asked for, and the replacement is noted as an unsupported feature.
+    ///     A profile PdfKit reads as having fewer components than the operands (<c>/N 2</c> with three operands) has
+    ///     its color trimmed to the last two operands by PdfKit, so there is no operand count left to fall back on.
     /// </summary>
     [Fact]
     public void PdfDocument_ColorSpace_IccBased_UnusableSpaceWithRgbOperands_FallsBackToDeviceRgb()
     {
-        // Arrange: /N 2 maps to no device space; three operands select red
-        var pdf = BuildPdf(100, 100, "/CS0 cs 1 0 0 sc 0 0 10 10 re f", "/ColorSpace << /CS0 [/ICCBased 5 0 R] >>", Icc("/N 2"));
+        // Arrange: /N 5 maps to no device space; three operands select red
+        var pdf = BuildPdf(100, 100, "/CS0 cs 1 0 0 sc 0 0 10 10 re f", "/ColorSpace << /CS0 [/ICCBased 5 0 R] >>", Icc("/N 5"));
 
         // Act
         using var outcome = PdfRenderOutcome.Render(pdf);
