@@ -68,6 +68,77 @@ object's header, are opened.
 **Expected**: The page count and size match the document's known content, proving the objects were recovered from the
 file itself.
 
+#### CanvasNet-Shared-PdfKit-DocumentRepairObjectMarkerDecoys
+
+**Tests**: `PdfDocument_Open_LinearScanFallback_ObjMarkerInsideStreamPayload_DoesNotCorruptOffsets`,
+`..._ObjMarkerInsideNonStreamDictionaryValue_DoesNotCorruptOffset`,
+`..._ObjectHeaderDecoyInsideMultilineString_DoesNotCorruptOffsets`,
+`..._ObjectNumberAsTokenSuffix_DoesNotCorruptOffset`, `..._ObjectNumberAsNameToken_DoesNotCorruptOffset`,
+`..._SecondAngleBracketAsHexStringStart_DoesNotCorruptOffset`,
+`..._StreamWordInsideDictionaryValue_DoesNotSkipFollowingObject` (all `PdfDocument_Open_LinearScanFallback_*`)
+
+**Scenario**: Each test builds a document without cross-reference data in which an object header (or the `stream`
+keyword) appears only as text inside a stream payload, string, name, hex string or dictionary value, and opens it.
+
+**Expected**: The page count and size match the real objects, not a decoy.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairTrailerDecoys
+
+**Tests**: `PdfDocument_Open_LinearScanFallback_TrailerKeywordInsideStreamPayload_DoesNotReplaceRealTrailer`,
+`..._TrailerKeywordInCommentOutsideStream_DoesNotReplaceRealTrailer`,
+`..._TrailerKeywordAsNameToken_DoesNotReplaceRealTrailer`,
+`..._TrailerKeywordAfterHashByte_DoesNotReplaceRealTrailer`,
+`..._ManyStreamPayloadRangesBeforeTrailer_StillResolvesTrailer`
+
+**Scenario**: A damaged document holds the `trailer` keyword as text in a payload, comment or name (and many stream
+payloads before the real trailer) and is opened.
+
+**Expected**: The real trailer is used: the catalog resolves and the page size matches.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairStartxrefDecoys
+
+**Tests**: `PdfDocument_Open_ClassicXref_StartxrefAsTokenSuffix_DoesNotRedirectToBogusOffset`,
+`PdfDocument_Open_ClassicXref_StartxrefAsNameToken_DoesNotRedirectToBogusOffset`
+
+**Scenario**: A classic document holds `startxref` as text in a token suffix or name and is opened.
+
+**Expected**: The document is not redirected to a bogus revision; its real objects resolve.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairStreamBoundaries
+
+**Tests**: `PdfDocument_Open_LinearScanFallback_EarlyFalseEndstreamInPayload_DoesNotCorruptOffsets`,
+`..._EarlyFalseEndstreamWithIndirectLength_DoesNotCorruptOffsets`,
+`..._CommentBeforeDeclaredLengthEndstream_DoesNotCorruptOffsets`, `..._CommentBeforeEndobj_DoesNotCorruptOffsets`,
+`..._UnterminatedCommentAtForwardScanBound_DoesNotCorruptOffsets`
+
+**Scenario**: A damaged document has a false `endstream` in a payload, or a comment before `endobj` or before the
+`endstream` that follows a declared length, and is opened.
+
+**Expected**: Every object after the stream still resolves at the right offset.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairObjectHeaderVariants
+
+**Tests**: `PdfDocument_Open_LinearScanFallback_ObjectHeaderNotAtLineStart_StillResolves`,
+`..._CommentInObjectHeader_ResolvesObject`,
+`..._UnrelatedUnterminatedLiteralStringBeforeObjectHeader_StillResolvesDocument`,
+`..._LongUnterminatedLiteralStringRun_OpensAndRenders`
+
+**Scenario**: A damaged document has an object header that does not start a line, a comment inside a header, or an
+unrelated unterminated string before a header, and is opened (the long-string case is also rendered).
+
+**Expected**: The object resolves and the page size (or the rendered content) matches.
+
+#### CanvasNet-Shared-PdfKit-DocumentRepairObjectStreams
+
+**Tests**: `PdfDocument_Open_Encrypted_LinearScanFallback_RecoversObjectsCompressedInObjectStream`,
+`PdfDocument_Open_LinearScanFallback_UnsupportedFilterObjectStream_DoesNotAbortRecovery`,
+`PdfDocument_Open_LinearScanFallback_LaterCompressedRedefinitionOverridesEarlierDirectObject`
+
+**Scenario**: A document without cross-reference data keeps objects in object streams (one encrypted, one with an
+unsupported filter beside a readable one, and one redefining an earlier direct object) and is opened.
+
+**Expected**: The objects of the readable streams resolve, and the later compressed definition wins.
+
 #### CanvasNet-Shared-PdfKit-PageTree
 
 **Tests**: `PdfDocument_PageTree_Traversal_ReportsAllPagesInDocumentOrder`

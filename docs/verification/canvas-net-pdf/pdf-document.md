@@ -77,41 +77,95 @@ allocated and call the private sample-conversion helper via the same reflection 
 
 ### Unit-Level Test Scenarios
 
-#### CanvasNetPdf-PdfDocument-ImageSource: The Image Source For `.pdf` Files
+#### CanvasNetPdf-PdfDocument-ImageSource: The Image Source Claims .pdf Files
 
-**Tests**: `PdfImageSource_Render_NoRequestedSize_DrawsNaturalSizeOnTransparentBackground`,
-`PdfImageSource_Render_RequestedSize_FitsPageInsideBoxKeepingAspectRatio`,
-`PdfImageSource_Render_SizeBeyondRemainingPixels_IsRefusedBeforeDrawing`, `PdfImageSource_Render_InvalidInput_Throws`,
-`PdfImageSource_Properties_NameExtensionAndNoSchemes`, `PdfImageSource_Render_PageFragment_DrawsTheChosenPage`,
-`PdfImageSource_Render_PageBeyondTheLast_IsRefusedWithPageOutOfRange`,
-`PdfImageSource_Render_InvalidPageValue_IsRefusedWithInvalidFragmentBeforeReading`,
-`PdfImageSource_FragmentParameters_DeclaresPage`,
-`PdfImageSource_Render_UnreadableObject_ReportsNoteAndDrawsTheRest`,
-`PdfImageSource_Render_MalformedObjectWithThrowOnUnsupportedFeature_ReportsWarningAndDraws`,
-`PdfImageSource_Render_UnsupportedObjectWithThrowOnUnsupportedFeature_Throws`
+**Test**: `PdfImageSource_Properties_NameExtensionAndNoSchemes`
 
 `PdfImageSourceTests.cs` calls `PdfImageSource.Render` with requests built by hand over a one-page PDF written by the
-test (144 by
-96 points, a red rectangle top-left and a blue one bottom-right, no text and no font). Asserts the natural size of 192
-by 128
-pixels (96 dots per inch), the red and blue pixels and a transparent pixel, that a requested 96 by 96 box gives 96 by 64
-and so does
-a requested width of 96, that a 4000 by 4000 box against a budget of 1000 pixels is refused with
-`ImageSourceBudgetException` (the pixels of the fitted size and the remainder on the exception) before drawing, with
-an allocation far below the 64 MB of the picture, while a budget of exactly 96 by 64 pixels draws, that content that is
-not a PDF file is `InvalidDataException`, a request without a file
-`InvalidOperationException`, a null request `ArgumentNullException`, a canceled request `OperationCanceledException`,
-and the name,
-extension, and absence of schemes. The fragment tests build a two-page document and assert that no fragment draws page 1
-and `page=2` draws page 2 at the size of that page, that `page=3` is refused with `ImageSourceRefusedException` (code
-`image-page-out-of-range`), that `0`, `abc`, `2.5`, and an empty value are refused with `image-fragment-invalid`
-before the
-document is read, and that the source declares exactly `page`. The notes tests build a page whose bottom-right quarter
-is an image the PDF library cannot draw and assert that the page is still returned (the red rectangle drawn, the image's
-quarter transparent) with exactly one note: `Unsupported`, source `pdf`, code `pdf-image-bitdepth-3`, `Page` 1 and a
-message that says an image was not drawn; that truncated image data is a `Warning` with the code `pdf-image-malformed`
-that is never an error, even with `ThrowOnUnsupportedFeature`; and that an unsupported feature with
-`ThrowOnUnsupportedFeature` throws `UnsupportedImageFeatureException` (after drawing) with the feature code.
+test (144 by 96 points, a red rectangle top-left and a blue one bottom-right, no text and no font); the scenarios
+that follow describe what each image-source requirement's tests assert. This one asserts the name, the extension `.pdf`
+and the absence of URI schemes.
+
+#### CanvasNetPdf-PdfDocument-ImageSourceNaturalSize: The Page Is Drawn at Its Natural Size
+
+**Test**: `PdfImageSource_Render_NoRequestedSize_DrawsNaturalSizeOnTransparentBackground`
+
+Asserts the natural size of 192 by 128 pixels (96 dots per inch), the red and blue pixels and a transparent pixel, and
+no diagnostics.
+
+#### CanvasNetPdf-PdfDocument-ImageSourceFit: The Page Is Fitted Inside the Requested Box
+
+**Test**: `PdfImageSource_Render_RequestedSize_FitsPageInsideBoxKeepingAspectRatio`
+
+A requested 96 by 96 box gives 96 by 64 and so does a requested width of 96.
+
+#### CanvasNetPdf-PdfDocument-ImageSourcePageFragment: page=N Chooses the Page
+
+**Tests**: `PdfImageSource_Render_PageFragment_DrawsTheChosenPage`, `PdfImageSource_FragmentParameters_DeclaresPage`
+
+The fragment tests build a two-page document and assert that no fragment draws page 1 and `page=2` draws page 2 at the
+size of that page, and that the source declares exactly `page`.
+
+#### CanvasNetPdf-PdfDocument-ImageSourceBudgetRefusal: An Oversized Request Is Refused Before Drawing
+
+**Test**: `PdfImageSource_Render_SizeBeyondRemainingPixels_IsRefusedBeforeDrawing`
+
+A 4000 by 4000 box against a budget of 1000 pixels is refused with `ImageSourceBudgetException` (the pixels of the
+fitted size and the remainder on the exception) before drawing, with an allocation far below the 64 MB of the picture,
+while a budget of exactly 96 by 64 pixels draws.
+
+#### CanvasNetPdf-PdfDocument-ImageSourcePageOutOfRange: A Missing Page Is Refused
+
+**Test**: `PdfImageSource_Render_PageBeyondTheLast_IsRefusedWithPageOutOfRange`
+
+`page=3` of a two-page document is refused with `ImageSourceRefusedException` (code `image-page-out-of-range`).
+
+#### CanvasNetPdf-PdfDocument-ImageSourceInvalidPageValue: An Invalid Page Value Is Refused Before Reading
+
+**Test**: `PdfImageSource_Render_InvalidPageValue_IsRefusedWithInvalidFragmentBeforeReading`
+
+`0`, `abc`, `2.5`, and an empty value are refused with `image-fragment-invalid` before the document is read.
+
+#### CanvasNetPdf-PdfDocument-ImageSourceUnreadableContent: Content That Is Not a PDF Fails
+
+**Test**: `PdfImageSource_Render_NotAPdf_ThrowsInvalidDataException`
+
+Four arbitrary bytes are rejected with `InvalidDataException`.
+
+#### CanvasNetPdf-PdfDocument-ImageSourceNoFile: A Request Without a File Fails
+
+**Test**: `PdfImageSource_Render_RequestWithoutFile_ThrowsInvalidOperationException`
+
+A request with only an `Href` and no file content is rejected with `InvalidOperationException`. The related
+`PdfImageSource_Render_InvalidInput_Throws` test also covers the null request (`ArgumentNullException`).
+
+#### CanvasNetPdf-PdfDocument-ImageSourceCanceled: A Canceled Request Fails
+
+**Test**: `PdfImageSource_Render_CanceledRequest_ThrowsOperationCanceledException`
+
+A request with an already canceled token is rejected with `OperationCanceledException`.
+
+#### CanvasNetPdf-PdfDocument-ImageSourceUnsupportedNote: An Unsupported Object Is Reported as a Note
+
+**Test**: `PdfImageSource_Render_UnreadableObject_ReportsNoteAndDrawsTheRest`
+
+The test builds a page whose bottom-right quarter is an image with an unsupported bit depth and asserts that the page
+is still returned (the red rectangle drawn, the image's quarter transparent) with exactly one note: `Unsupported`,
+source `pdf`, code `pdf-image-bitdepth-3`, `Page` 1 and a message that says an image was not drawn.
+
+#### CanvasNetPdf-PdfDocument-ImageSourceMalformedNote: Malformed Data Is Reported as a Warning
+
+**Test**: `PdfImageSource_Render_MalformedObjectWithThrowOnUnsupportedFeature_ReportsWarningAndDraws`
+
+Truncated image data is a `Warning` with the code `pdf-image-malformed` that is never an error, even with
+`ThrowOnUnsupportedFeature`.
+
+#### CanvasNetPdf-PdfDocument-ImageSourceThrowOnUnsupported: A Strict Request Throws at an Unsupported Feature
+
+**Test**: `PdfImageSource_Render_UnsupportedObjectWithThrowOnUnsupportedFeature_Throws`
+
+An unsupported feature with `ThrowOnUnsupportedFeature` throws `UnsupportedImageFeatureException` (after drawing) with
+the feature code `pdf-image-bitdepth-3`.
 
 #### CanvasNetPdf-PdfDocument-CropBoxPageSize: Page Size Is the CropBox Clipped to the MediaBox
 
@@ -375,17 +429,12 @@ public API. Asserts `PageCount` and the page's `GetPageInfo` size match the fixt
 content, confirming the linear-scan fallback successfully reconstructs an object-offset table and
 locates the catalog without any cross-reference section present.
 
-The `PdfDocument_Open_LinearScanFallback_*`, `PdfDocument_Open_Encrypted_LinearScanFallback_*` and
-`..._ClassicXref_*Startxref*` tests are regression tests of PdfKit's repair behavior observed through the public API:
-each builds the damaged document shape its name gives and asserts that the document opens, reports the expected page
-count and size (or, for the encrypted and `LongUnterminatedLiteralStringRun` cases, renders its content), and resolves
-the real objects rather than a decoy. The shapes are: an object header, `trailer` keyword, `startxref` marker or
-`endstream` keyword that is only text inside a stream payload, string, comment, name or dictionary value (so it must not
-redirect an object's offset, replace the real trailer, or redirect to a bogus revision); an object header that does not
-start a line, is separated from its `obj` keyword by a comment, or is preceded by an unrelated unterminated string; a
-stream whose payload contains an early false `endstream`, or whose declared length is followed by a comment before its
-`endstream`; many stream objects before the trailer; a later compressed definition that supersedes an earlier direct
-one; and an object stream with an unsupported filter that must not stop recovery of the others. A document whose
+The recovery is PdfKit's, so the regression tests of the damaged shapes it must survive (the
+`PdfDocument_Open_LinearScanFallback_*`, `PdfDocument_Open_Encrypted_LinearScanFallback_*` and
+`..._ClassicXref_*Startxref*` tests) are evidence of the shared requirements
+`CanvasNet-Shared-PdfKit-DocumentRepairObjectMarkerDecoys`, `-DocumentRepairTrailerDecoys`,
+`-DocumentRepairStartxrefDecoys`, `-DocumentRepairStreamBoundaries`, `-DocumentRepairObjectHeaderVariants` and
+`-DocumentRepairObjectStreams`, which are described in `../shared/pdf-kit.md`. A document whose
 objects cannot be recovered at all is the `CanvasNetPdf-PdfDocument-UnreadableDocumentRejection` scenario below.
 
 #### CanvasNetPdf-PdfDocument-PageTreeTraversal: Page Tree Traversal Reports All Pages
@@ -2732,95 +2781,145 @@ to each text operator in turn (including a trailing garbage-operand `ET`, a wron
 out-of-range operand counts for `Td`/`Tm`), asserting `Render` completes without throwing in every case; `Do` with an
 undefined XObject name or a malformed operand is likewise tolerated.
 
-#### CanvasNetPdf-PdfDocument-FunctionType0: /FunctionType 0 Sampled Function Resolves and Evaluates Correctly
+#### CanvasNetPdf-PdfDocument-FunctionType0: A Single-Input Sampled Function Interpolates Between Samples
 
-**Tests**: `PdfDocument_Functions_Type0_InputOutsideDomain_ClampsToBoundary`,
-`PdfDocument_Functions_Type0_EncodeAbsent_DefaultsToZeroToSizeMinusOne`,
-`PdfDocument_Functions_Type0_ExplicitEncode_MapsDomainToCustomSampleIndexRange`,
-`PdfDocument_Functions_Type0_Decode_MapsRawSampleToCustomOutputRange`,
-`PdfDocument_Functions_Type0_NonIntegerSampleIndex_InterpolatesBetweenAdjacentSamples`,
-`PdfDocument_Functions_Type0_EightBitSamples_EvaluatesCorrectly`,
-`PdfDocument_Functions_Type0_SixteenBitSamples_EvaluatesCorrectly`,
-`PdfDocument_Functions_Type0_UnsupportedFunctionType_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Functions_Type0_MultiInputDomain_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Functions_Type0_FractionalSize_ThrowsInvalidDataException`,
-`PdfDocument_Functions_Type0_IntegralRealSize_StillAccepted`,
-`PdfDocument_Functions_Type0_FractionalBitsPerSample_ThrowsInvalidDataException`
+**Test**: `PdfDocument_Functions_Type0_NonIntegerSampleIndex_InterpolatesBetweenAdjacentSamples`
 
-Every test resolves a hand-built `/FunctionType 0` function stream (an indirect object appended to
+Every `/FunctionType 0` test resolves a hand-built function stream (an indirect object appended to
 a minimal single-page document, mirroring the `/ToUnicode` CMap tests' own "build a minimal
 document, open it, resolve a reference into it" convention) via `ResolveFunction`, then calls
-`SampledFunction.Evaluate` directly (unit-level, not through the content-stream interpreter - this
-phase's own `Evaluate` is resolved-but-unconsumed groundwork, see the design documentation).
-Asserts an input below/above `/Domain` clamps to the domain boundary before sample-index mapping.
-Asserts an absent `/Encode` defaults to `[0, Size - 1]`, correctly mapping a domain midpoint to a
-fractional sample index. Asserts an explicit `/Encode` overrides that default, selecting a
-different (non-zero-valued) pair of samples than the default would have selected. Asserts
-`/Decode` linearly remaps a raw sample value into its own declared range, distinct from (though
-still clipped to) a wider `/Range`. Asserts a sample-index position that falls between two samples
-linearly interpolates between them. Asserts both 8-bit and 16-bit `/BitsPerSample` widths read
-their raw sample values correctly (16-bit via 2-byte big-endian packing). A `[Theory]` resolves a
-`/FunctionType` `2`/`3`/`4` function, asserting `Codecs.UnsupportedImageFeatureException` (feature
-`pdf-functiontype-{n}`) in every case - this is the narrow, single-input `/FunctionType 0`
-resolver (`ResolveFunction`) only; the general resolver (`ResolveFunctionGeneric`) evaluates types
-2, 3 and 4 and the multi-input resolver evaluates multi-input type 0, as verified under
-`CanvasNetPdf-PdfDocument-FunctionType2And3` and `CanvasNetPdf-PdfDocument-FunctionType4AndMultiInput`.
-Resolves a 2-input `/FunctionType 0` function (a 4-element
-`/Domain`) through that same narrow resolver, asserting `Codecs.UnsupportedImageFeatureException` (feature
-`pdf-function-multiinput`). A fractional `/Size` (`1.5`) and a fractional `/BitsPerSample` (`8.5`)
-throw `InvalidDataException` instead of being truncated, while an integral real `/Size` (`2.0`) is
-still accepted.
+`SampledFunction.Evaluate` directly (unit-level, not through the content-stream interpreter).
+This test asserts a sample-index position that falls between two samples linearly interpolates between them.
 
-#### CanvasNetPdf-PdfDocument-FunctionType2And3: /FunctionType 2/3 Evaluate Correctly, Unknown Types Are Unreadable
+#### CanvasNetPdf-PdfDocument-FunctionType0DomainClamp: Inputs Are Clamped Into the Domain
 
-**Tests**: `PdfDocument_Functions_Type2_Exponential_EvaluatesExpectedInterpolatedOutput`,
-`PdfDocument_Functions_Type3_Stitching_EvaluatesExpectedSubFunctionOutput`,
-`PdfDocument_Functions_UnknownFunctionType_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Functions_Type3_Stitching_NestingDepthExceeded_ThrowsInvalidDataException`,
-`PdfDocument_Functions_Type3_Stitching_InvalidBoundsOrDomain_ThrowsInvalidDataException`,
-`PdfDocument_Functions_Type3_Stitching_NonFiniteBound_ThrowsInvalidDataException`,
+**Test**: `PdfDocument_Functions_Type0_InputOutsideDomain_ClampsToBoundary`
+
+An input below/above `/Domain` clamps to the domain boundary before sample-index mapping.
+
+#### CanvasNetPdf-PdfDocument-FunctionType0Encode: /Encode Maps the Input Into Sample-Index Space
+
+**Tests**: `PdfDocument_Functions_Type0_EncodeAbsent_DefaultsToZeroToSizeMinusOne`,
+`PdfDocument_Functions_Type0_ExplicitEncode_MapsDomainToCustomSampleIndexRange`
+
+An absent `/Encode` defaults to `[0, Size - 1]`, correctly mapping a domain midpoint to a fractional sample index; an
+explicit `/Encode` overrides that default, selecting a different (non-zero-valued) pair of samples than the default
+would have selected.
+
+#### CanvasNetPdf-PdfDocument-FunctionType0Decode: /Decode Maps the Interpolated Sample to the Output
+
+**Test**: `PdfDocument_Functions_Type0_Decode_MapsRawSampleToCustomOutputRange`
+
+`/Decode` linearly remaps a raw sample value into its own declared range, distinct from (though still clipped to) a
+wider `/Range`.
+
+#### CanvasNetPdf-PdfDocument-FunctionType0SampleWidths: Samples Are Read at 8 and 16 Bits
+
+**Tests**: `PdfDocument_Functions_Type0_EightBitSamples_EvaluatesCorrectly`,
+`PdfDocument_Functions_Type0_SixteenBitSamples_EvaluatesCorrectly`
+
+Both widths read their raw sample values correctly (16-bit via 2-byte big-endian packing).
+
+#### CanvasNetPdf-PdfDocument-FunctionType0MultiInputUnsupported: The Single-Input Resolver Rejects Multi-Input Functions
+
+**Test**: `PdfDocument_Functions_Type0_MultiInputDomain_ThrowsUnsupportedImageFeatureException`
+
+Resolves a 2-input `/FunctionType 0` function (a 4-element `/Domain`) through the narrow single-input resolver
+(`ResolveFunction`), asserting `Codecs.UnsupportedImageFeatureException` (feature `pdf-function-multiinput`). The
+multi-input resolver evaluates multi-input type 0, as verified under
+`CanvasNetPdf-PdfDocument-FunctionMultiInputSampled`.
+
+#### CanvasNetPdf-PdfDocument-FunctionType0Malformed: A Malformed Sampled Function Is Rejected
+
+**Tests**: `PdfDocument_Functions_Type0_FractionalSize_ThrowsInvalidDataException`,
+`PdfDocument_Functions_Type0_IntegralRealSize_StillAccepted`,
+`PdfDocument_Functions_Type0_FractionalBitsPerSample_ThrowsInvalidDataException`,
+`PdfDocument_Functions_Type0_SizeElementNonFinite_ThrowsInvalidDataException`,
+`PdfDocument_Functions_Type0_SampleTableDimensionsOverflowBitOffset_ThrowsInvalidDataException`
+
+A fractional `/Size` (`1.5`), a non-finite `/Size` element, a fractional `/BitsPerSample` (`8.5`) and a sample table
+whose dimensions overflow the bit offset throw `InvalidDataException` instead of being truncated, while an integral
+real `/Size` (`2.0`) is still accepted.
+
+#### CanvasNetPdf-PdfDocument-FunctionTypeUnsupported: An Unsupported Function Type Is Rejected
+
+**Tests**: `PdfDocument_Functions_Type0_UnsupportedFunctionType_ThrowsUnsupportedImageFeatureException` (`[Theory]`),
+`PdfDocument_Functions_UnknownFunctionType_ThrowsUnsupportedImageFeatureException`
+
+A `[Theory]` resolves a `/FunctionType` `2`/`3`/`4` function through the narrow single-input `/FunctionType 0`
+resolver (`ResolveFunction`), asserting `Codecs.UnsupportedImageFeatureException` (feature `pdf-functiontype-{n}`) in
+every case (the general resolver evaluates types 2, 3 and 4). A further test resolves a `/FunctionType 5` function
+through `ResolveFunctionGeneric`, asserting `Codecs.UnsupportedImageFeatureException` (feature `pdf-functiontype-5`);
+the shading or color space that uses such a function is then skipped, see
+`CanvasNetPdf-PdfDocument-ShadingFunctionUnsupported`.
+
+#### CanvasNetPdf-PdfDocument-FunctionType2: /FunctionType 2 Evaluates the Exponential Formula
+
+**Test**: `PdfDocument_Functions_Type2_Exponential_EvaluatesExpectedInterpolatedOutput` (`[Theory]`)
+
+The type 2 and 3 tests resolve a hand-built function stream via `ResolveFunctionGeneric` (through a
+`ResolveTestFunctionGeneric` helper mirroring `ResolveTestFunction`'s convention), then call `Evaluate` directly. The
+`[Theory]` resolves a `/FunctionType 2` function with `C0=[0]`/`C1=[1]` at both a linear (`N=1`) and a quadratic
+(`N=2`) exponent, asserting the literal spec formula's expected interpolated output at a known input.
+
+#### CanvasNetPdf-PdfDocument-FunctionType3Stitching: /FunctionType 3 Stitches Sub-Functions
+
+**Tests**: `PdfDocument_Functions_Type3_Stitching_EvaluatesExpectedSubFunctionOutput` (`[Theory]`),
 `PdfDocument_Functions_Type3_Stitching_EqualBounds_AreAcceptedAndEvaluateAsHardStop`,
-`PdfDocument_Functions_Type3_Stitching_MismatchedOutputCounts_ThrowsInvalidDataException`,
-`PdfDocument_Functions_Type3_Stitching_MatchingOutputCounts_AreAccepted`,
-`PdfDocument_Functions_Type3_Stitching_NonFiniteEncode_ThrowsInvalidDataException`
+`PdfDocument_Functions_Type3_Stitching_MatchingOutputCounts_AreAccepted`
 
-Every test resolves a hand-built function stream via the new `ResolveFunctionGeneric` entry point
-(through a new `ResolveTestFunctionGeneric` helper mirroring `ResolveTestFunction`'s own "build a
-minimal document, open it, resolve a reference into it" convention), then calls `Evaluate`
-directly. A `[Theory]` resolves a `/FunctionType 2` function with `C0=[0]`/`C1=[1]` at both a
-linear (`N=1`) and a quadratic (`N=2`) exponent, asserting the literal spec formula's expected
-interpolated output at a known input. A `[Theory]` resolves a `/FunctionType 3` stitching
-function with 2 `/FunctionType 2` sub-functions split at a single `/Bounds` partition point,
-asserting the correct sub-function is selected (and its own `/Encode` remap applied) for inputs
-falling in each of the 2 partitions. A `[Theory]` and a `[Fact]` resolve stitching functions whose
-`/Bounds` are non-finite, decreasing or outside `/Domain` (or whose `/Domain` is reversed) and assert
-`InvalidDataException`; a further `[Theory]` proves equal consecutive bounds (a hard color stop) are
-still accepted and evaluate to the sub-function starting at the shared bound. Further tests prove
-sub-functions with differing output counts are rejected (message mentioning the output count) while
-matching multi-component counts are accepted and return every component, and that a non-finite
-`/Encode` element is rejected (message mentioning "finite"). A further test resolves
-a `/FunctionType 5` function through
-`ResolveFunctionGeneric`, asserting `Codecs.UnsupportedImageFeatureException` (feature
-`pdf-functiontype-5`) is thrown by the reader (regression guard for unknown types; type 4 is now supported, see
-below); the shading or color space that uses such a function is then skipped, see
-`CanvasNetPdf-PdfDocument-ShadingPatternUnsupportedSkipped`. A final regression test resolves a self-referencing
-`/FunctionType 3` object (its own `/Functions` array references itself) through
-`ResolveFunctionGeneric`, asserting `InvalidDataException` is thrown once the new
-`MaxFunctionRecursionDepth` (32) bound is reached, rather than the process' call stack being
-exhausted.
+A `[Theory]` resolves a stitching function with 2 `/FunctionType 2` sub-functions split at a single `/Bounds`
+partition point, asserting the correct sub-function is selected (and its own `/Encode` remap applied) for inputs
+falling in each of the 2 partitions. Equal consecutive bounds (a hard color stop) are accepted and evaluate to the
+sub-function starting at the shared bound; matching multi-component counts are accepted and return every component.
 
-#### CanvasNetPdf-PdfDocument-FunctionType4Unreadable: A Malformed or Oversized PostScript Function Is Unreadable
+#### CanvasNetPdf-PdfDocument-FunctionType3Malformed: A Malformed Stitching Function Is Rejected
 
-**Tests**: `PdfDocument_Functions_Type4_NonFiniteArithmeticResult_ThrowsInvalidDataException`,
-`PdfDocument_Functions_Type4_MalformedProgram_ThrowsInvalidDataException`,
-`PdfDocument_Functions_Type4_ResourceCaps_ThrowInvalidDataException`,
-`PdfDocument_Functions_Type4_NotAStream_ThrowsInvalidDataException`
+**Tests**: `PdfDocument_Functions_Type3_Stitching_InvalidBoundsOrDomain_ThrowsInvalidDataException`,
+`PdfDocument_Functions_Type3_Stitching_NonFiniteBound_ThrowsInvalidDataException`,
+`PdfDocument_Functions_Type3_Stitching_NonFiniteEncode_ThrowsInvalidDataException`,
+`PdfDocument_Functions_Type3_Stitching_MismatchedOutputCounts_ThrowsInvalidDataException`
 
-A non-stream function, a malformed program, a program that yields a non-finite result and programs that exceed the
-stack, instruction, nesting and source-size caps each make the function reader throw `InvalidDataException`. The reader
-is tested directly; through `Render`, the shading or color space that uses the function is skipped with a note (see
+Stitching functions whose `/Bounds` are non-finite, decreasing or outside `/Domain` (or whose `/Domain` is reversed),
+whose `/Encode` has a non-finite element (message mentioning "finite"), or whose sub-functions have differing output
+counts (message mentioning the output count) each throw `InvalidDataException`.
+
+#### CanvasNetPdf-PdfDocument-FunctionType3NestingLimit: A Self-Referencing or Too-Deep Stitching Chain Is Rejected
+
+**Test**: `PdfDocument_Functions_Type3_Stitching_NestingDepthExceeded_ThrowsInvalidDataException`
+
+A self-referencing `/FunctionType 3` object (its own `/Functions` array references itself) resolved through
+`ResolveFunctionGeneric` throws `InvalidDataException` once the `MaxFunctionRecursionDepth` (32) bound is reached,
+rather than the process' call stack being exhausted.
+
+#### CanvasNetPdf-PdfDocument-FunctionType4Unreadable: A Non-Stream PostScript Function Is Unreadable
+
+**Test**: `PdfDocument_Functions_Type4_NotAStream_ThrowsInvalidDataException`
+
+A non-stream function makes the function reader throw `InvalidDataException`. The reader is tested directly; through
+`Render`, the shading or color space that uses the function is skipped with a note (see
 `CanvasNetPdf-PdfDocument-UnreadableObjectSkipped` and `CanvasNetPdf-PdfDocument-MeshShadingFunctionUnreadableSkipped`),
 and the rest of the page is painted.
+
+#### CanvasNetPdf-PdfDocument-FunctionType4MalformedProgram: A Malformed PostScript Program Is Unreadable
+
+**Test**: `PdfDocument_Functions_Type4_MalformedProgram_ThrowsInvalidDataException` (`[Theory]`)
+
+Underflow, division by zero, domain error, unknown token, missing or extra brace and a block without `if`/`ifelse`
+each make the function reader throw `InvalidDataException`.
+
+#### CanvasNetPdf-PdfDocument-FunctionType4NonFiniteResult: A Non-Finite PostScript Result Is Unreadable
+
+**Test**: `PdfDocument_Functions_Type4_NonFiniteArithmeticResult_ThrowsInvalidDataException`
+
+A program that yields a non-finite result makes the function reader throw `InvalidDataException`.
+
+#### CanvasNetPdf-PdfDocument-FunctionType4ProgramLimits: An Oversized PostScript Program Is Unreadable
+
+**Test**: `PdfDocument_Functions_Type4_ResourceCaps_ThrowInvalidDataException`
+
+Programs that exceed the stack, instruction, nesting and source-size caps each make the function reader throw
+`InvalidDataException`.
 
 #### CanvasNetPdf-PdfDocument-FunctionMultiInputSampled: Multi-Input Sampled Functions Interpolate Multilinearly
 
@@ -2883,24 +2982,39 @@ regression guard against any future `/PatternType` other than 1/2).
 #### CanvasNetPdf-PdfDocument-ShadingPatternFill: Axial/Radial Shading Patterns Paint a Gradient
 
 **Tests**: `PdfDocument_Patterns_ShadingPattern_AxialFunctionType2_FillsVisiblyVaryingGradient`,
-`PdfDocument_Patterns_ShadingPattern_RadialFunctionType2_FillsVisiblyVaryingGradient`,
-`PdfDocument_Patterns_ShadingPattern_FunctionArrayForm_ThreeOneOutputFunctions_BuildsRgbGradient`,
-`PdfDocument_Patterns_ShadingPattern_LongGradient_UsesAdaptiveSampleCount`,
-`PdfDocument_Patterns_ShadingPattern_FunctionArraySubFunctionDomain_ClampsInputToOwnDomain`,
-`PdfDocument_Patterns_ShadingPattern_FunctionArrayWithWideDomain_ShadingDomainMapsToFunctionInput`,
-`PdfDocument_Shading_FunctionArrayWithDifferentDomains_ClampsEachElementIndependently`
+`PdfDocument_Patterns_ShadingPattern_RadialFunctionType2_FillsVisiblyVaryingGradient`
 
-The long-gradient test uses a hard-step stitching function over a 1000 px gradient and asserts the step is resolved
-within a few pixels (only possible with more than 32 stops); no timing is asserted. The function-array tests assert a
-sub-function narrower than the shading `/Domain` clamps its input and that a wider shading
-`/Domain` maps onto the function input. Every unit test builds a minimal single-page PDF with a declared `/Pattern`
+Every unit test builds a minimal single-page PDF with a declared `/Pattern`
 resource (`/PatternType 2`) and renders a filled rectangle. Asserts an axial (`/ShadingType 2`) pattern
 driven by a single `/FunctionType 2` black-to-white function paints near-black at one axis
 endpoint and near-white at the other. Asserts a radial (`/ShadingType 3`) pattern with the same
-function shape paints a visibly different color at the center versus the edge. Asserts
-the `/Function [fn0 fn1 fn2]` array-of-1-output-functions form builds a correct RGB gradient. The system scenario that
+function shape paints a visibly different color at the center versus the edge. The system scenario that
 proves the same axial-gradient fill through the public `Render` API with a fully synthetic, in-memory PDF is in
 `../canvas-net-pdf.md`.
+
+#### CanvasNetPdf-PdfDocument-ShadingFunctionArray: A /Function Array Gives One Function per Component
+
+**Tests**: `PdfDocument_Patterns_ShadingPattern_FunctionArrayForm_ThreeOneOutputFunctions_BuildsRgbGradient`,
+`PdfDocument_Patterns_ShadingPattern_FunctionArraySubFunctionDomain_ClampsInputToOwnDomain`,
+`PdfDocument_Shading_FunctionArrayWithDifferentDomains_ClampsEachElementIndependently`
+
+The `/Function [fn0 fn1 fn2]` array-of-1-output-functions form builds a correct RGB gradient, and a sub-function
+narrower than the shading `/Domain` clamps its input to its own domain, each element independently.
+
+#### CanvasNetPdf-PdfDocument-ShadingDomain: /Domain Maps Onto the Function Input
+
+**Tests**: `PdfDocument_Patterns_ShadingPattern_NonDefaultDomain_RespectsDomainBoundsWhenSampling`,
+`PdfDocument_Patterns_ShadingPattern_FunctionArrayWithWideDomain_ShadingDomainMapsToFunctionInput`
+
+A non-default `/Domain [0.2 0.8]` makes both ends of the gradient less extreme than the default would; a wider shading
+`/Domain` maps linearly onto the function input.
+
+#### CanvasNetPdf-PdfDocument-ShadingPatternMatrix: A Shading Pattern Is Positioned by Its /Matrix
+
+**Test**: `PdfDocument_Patterns_ShadingPattern_PatternMatrix_ShiftsTheGradient`
+
+A pattern `/Matrix` translating by 50 moves the start of an unextended axial gradient from the page's left edge to
+x = 50: nothing is painted left of it, the gradient is dark just after it and brightens to the right.
 
 #### CanvasNetPdf-PdfDocument-ShadingExtend: /Extend Is Honored Per End
 
@@ -2926,50 +3040,80 @@ A malformed `/Extend` skips the fill with a `pdf-pattern-malformed` warning.
 #### CanvasNetPdf-PdfDocument-ShadingStitchingBounds: Stitching Bounds Are Exact Hard Transitions
 
 **Tests**: `PdfDocument_Shading_StitchingBound_IsAnExactHardTransition`,
-`PdfDocument_Shading_NestedStitchingBound_IsAnExactHardTransition`
+`PdfDocument_Shading_NestedStitchingBound_IsAnExactHardTransition`,
+`PdfDocument_Patterns_ShadingPattern_LongGradient_UsesAdaptiveSampleCount`
 
-The stitching-bound tests render a 1000 px gradient (uniform sample spacing of about 3.9 px) whose black/white switch
-falls between two uniform samples and assert the last pixel before the bound is pure black and the first after
-is pure white, also for a nested stitching function's inner bound.
+The long-gradient test uses a hard-step stitching function over a 1000 px gradient and asserts the step is resolved
+within a few pixels (only possible with more than 32 stops); no timing is asserted. The stitching-bound tests render a
+1000 px gradient (uniform sample spacing of about 3.9 px) whose black/white switch falls between two uniform samples and
+assert the last pixel before the bound is pure black and the first after is pure white, also for a nested stitching
+function's inner bound.
 
-#### CanvasNetPdf-PdfDocument-ShadingPatternUnsupportedSkipped: Shading Pattern Fills With Unsupported Shadings or Functions Are Skipped
+#### CanvasNetPdf-PdfDocument-ShadingPatternUnsupportedSkipped: An Unsupported Shading Type Skips the Pattern Fill
 
-**Tests**: `PdfDocument_Patterns_ShadingPattern_UnsupportedShadingType_SkipsFillAndNotesUnsupportedFeature`,
-`PdfDocument_Patterns_ShadingPattern_UnsupportedFunctionType_SkipsFillAndNotesUnsupportedFeature`
+**Test**: `PdfDocument_Patterns_ShadingPattern_UnsupportedShadingType_SkipsFillAndNotesUnsupportedFeature` (`[Theory]`)
 
 A `[Theory]` asserts `/ShadingType 0`/`1`/`8` each leave the filled rectangle unpainted, with an `Unsupported` note
-(feature `pdf-shading-type-{n}`) and no exception from `Render`, and a `/Function` entry resolving to an unknown
-`/FunctionType` (5) does the same with the feature `pdf-functiontype-5` when reached through a shading pattern, not
-only through a direct function-resolution call. A square painted before the fill is still painted.
+(feature `pdf-shading-type-{n}`) and no exception from `Render`. A square painted before the fill is still painted.
 
-#### CanvasNetPdf-PdfDocument-ShadingOperator: sh Paints a Named Shading, Composing Clip/BBox, Unsupported Shadings Skipped
+#### CanvasNetPdf-PdfDocument-ShadingColorSpaceUnsupported: An Unsupported Shading Color Space Skips the Pattern Fill
+
+**Test**: `PdfDocument_Patterns_ShadingPattern_UnsupportedColorSpace_SkipsFillAndNotesUnsupportedFeature`
+
+A shading whose `/ColorSpace` is the unknown family `[/Bogus /Spot]` leaves the fill unpainted with an `Unsupported`
+note (`pdf-colorspace-Bogus`) and no exception from `Render`.
+
+#### CanvasNetPdf-PdfDocument-ShadingFunctionUnsupported: An Unsupported Shading Function Skips the Pattern Fill
+
+**Test**: `PdfDocument_Patterns_ShadingPattern_UnsupportedFunctionType_SkipsFillAndNotesUnsupportedFeature`
+
+A `/Function` entry resolving to an unknown `/FunctionType` (5) leaves the fill unpainted with an `Unsupported` note
+(feature `pdf-functiontype-5`) when reached through a shading pattern, not only through a direct function-resolution
+call.
+
+#### CanvasNetPdf-PdfDocument-ShadingOperator: sh Paints a Named Shading Directly
 
 **Tests**: `PdfDocument_ShadingOperator_Axial_NoPrecedingPath_PaintsGradientAcrossFullPage`,
-`PdfDocument_ShadingOperator_Radial_NoPrecedingPath_PaintsGradientAcrossFullPage`,
-`PdfDocument_ShadingOperator_WithPrecedingClip_RestrictsGradientToClipRegion`,
-`PdfDocument_ShadingOperator_BBoxNarrowerThanPage_RestrictsGradientToBBox`,
-`PdfDocument_ShadingOperator_UnsupportedShadingType_SkipsShadingAndNotesUnsupportedFeature`,
-`PdfDocument_ShadingOperator_UndeclaredShadingName_IsTolerated`
+`PdfDocument_ShadingOperator_Radial_NoPrecedingPath_PaintsGradientAcrossFullPage`
 
 Asserts `sh`, issued with no preceding path/fill operator and no `/Pattern` color-space selection at all (content stream
 is just `/Sh1 sh`), paints an axial (`/ShadingType 2`) shading's gradient directly, near-black at one end and near-white
 at the other - proving the operator paints without constructing or consuming "the current path", unlike the
 `scn`/`SCN` + `/Pattern` + `/PatternType 2` path `CanvasNetPdf-PdfDocument-ShadingPatternFill` already covers. A second
-test proves the same for a radial (`/ShadingType 3`) shading (center color differs from edge color). A third test proves
-`sh` composes with a preceding `W`/`W* n` clip exactly like an ordinary fill already does: a pixel inside the clipped
-region shows gradient-varied color while a pixel outside it (even though the gradient's own `/Coords` span the full
-page) remains the background sentinel - directly confirming the fix reuses the existing `W`/`W*` clip-mask mechanism
-(`Drawing.ClipMask`, from the clipping-path feature) with zero new clip-related source code, rather than inventing a
-parallel clip concept. A fourth test proves that `sh`, issued with no active clip at all, falls back to bounding the
-painted region to the shading's own `/BBox` (narrower than the full page) rather than ever painting unboundedly across
-the whole page/surface: a pixel outside the declared `/BBox` remains background while a pixel inside it shows the
-gradient. An unsupported shading type reached through `sh` paints nothing and records an `Unsupported` note (feature
-`pdf-shading-type-{n}`) - the same note (not a second implementation) the `scn`/`SCN` + `/Pattern` path records for the
-identical condition, so an unsupported shading is never replaced by a silent solid-color fallback. A further defensive
-test asserts an undeclared shading name is tolerated: nothing is painted and `Render` completes without throwing. The
+test proves the same for a radial (`/ShadingType 3`) shading (center color differs from edge color). The
 system scenario reproduces the reported bug shape through the public `Render` API (see `../canvas-net-pdf.md`): a solid
 black fallback rectangle painted first across the whole page, then a light-blue-to-white axial gradient painted directly
 over the identical region via `sh`, asserting the resulting pixels show the gradient and not solid black.
+
+#### CanvasNetPdf-PdfDocument-ShadingOperatorClip: sh Honors the Clipping Path
+
+**Test**: `PdfDocument_ShadingOperator_WithPrecedingClip_RestrictsGradientToClipRegion`
+
+`sh` composes with a preceding `W`/`W* n` clip exactly like an ordinary fill already does: a pixel inside the clipped
+region shows gradient-varied color while a pixel outside it (even though the gradient's own `/Coords` span the full
+page) remains the background sentinel.
+
+#### CanvasNetPdf-PdfDocument-ShadingOperatorBBox: sh Honors the Shading /BBox
+
+**Test**: `PdfDocument_ShadingOperator_BBoxNarrowerThanPage_RestrictsGradientToBBox`
+
+`sh`, issued with no active clip at all, falls back to bounding the painted region to the shading's own `/BBox`
+(narrower than the full page) rather than ever painting unboundedly across the whole page/surface: a pixel outside the
+declared `/BBox` remains background while a pixel inside it shows the gradient.
+
+#### CanvasNetPdf-PdfDocument-ShadingOperatorUndeclaredName: An Undeclared sh Shading Name Is Tolerated
+
+**Test**: `PdfDocument_ShadingOperator_UndeclaredShadingName_IsTolerated`
+
+An undeclared shading name paints nothing and `Render` completes without throwing.
+
+#### CanvasNetPdf-PdfDocument-ShadingOperatorUnsupported: An Unsupported Shading Reached Through sh Is Noted
+
+**Test**: `PdfDocument_ShadingOperator_UnsupportedShadingType_SkipsShadingAndNotesUnsupportedFeature`
+
+An unsupported shading type reached through `sh` paints nothing and records an `Unsupported` note (feature
+`pdf-shading-type-{n}`) - the same note (not a second implementation) the `scn`/`SCN` + `/Pattern` path records for the
+identical condition, so an unsupported shading is never replaced by a silent solid-color fallback.
 
 #### CanvasNetPdf-PdfDocument-MeshShadingFill: A Mesh Shading Pattern Paints Where Path and Mesh Overlap
 

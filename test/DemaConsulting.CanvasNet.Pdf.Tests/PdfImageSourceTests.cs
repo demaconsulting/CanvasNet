@@ -135,6 +135,41 @@ public class PdfImageSourceTests
         Assert.Equal((96, 64), (fits.Width, fits.Height));
     }
 
+    /// <summary>Test that content that is not a PDF file is rejected with <see cref="InvalidDataException"/>.</summary>
+    [Fact]
+    public void PdfImageSource_Render_NotAPdf_ThrowsInvalidDataException()
+    {
+        // Arrange
+        var source = new PdfImageSource();
+
+        // Act / Assert
+        Assert.Throws<InvalidDataException>(() => source.Render(Request([1, 2, 3, 4])));
+    }
+
+    /// <summary>Test that a request without file content is rejected with <see cref="InvalidOperationException"/>.</summary>
+    [Fact]
+    public void PdfImageSource_Render_RequestWithoutFile_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        var source = new PdfImageSource();
+
+        // Act / Assert
+        Assert.Throws<InvalidOperationException>(() => source.Render(new ImageSourceRequest { Href = "camera:front" }));
+    }
+
+    /// <summary>Test that a request whose token is already canceled is rejected with <see cref="OperationCanceledException"/>.</summary>
+    [Fact]
+    public void PdfImageSource_Render_CanceledRequest_ThrowsOperationCanceledException()
+    {
+        // Arrange
+        var source = new PdfImageSource();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        // Act / Assert
+        Assert.Throws<OperationCanceledException>(() => source.Render(new ImageSourceRequest { Href = "a", FileName = "a.pdf", CancellationToken = cts.Token }));
+    }
+
     /// <summary>
     ///     Test that content that is not a PDF file, a request without file content, a null request and a canceled request
     ///     are rejected.

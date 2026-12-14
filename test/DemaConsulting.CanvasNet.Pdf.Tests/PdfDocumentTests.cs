@@ -11934,6 +11934,49 @@ public class PdfDocumentTests
         Assert.Equal(255, surface[510, 10].R);
     }
 
+    /// <summary>Proves that a shading pattern's own <c>/Matrix</c> positions the gradient: translating it by 50 moves the start of the (unextended) axial gradient from the page's left edge to x = 50.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_PatternMatrix_ShiftsTheGradient()
+    {
+        // Arrange: axis (0,0)-(100,0) black -> white, pattern /Matrix translating by (50, 0), no extension
+        var function = BuildStreamObjectBody("/FunctionType 2 /Domain [0 1] /C0 [0 0 0] /C1 [1 1 1] /N 1", []);
+        var patternDict = "<< /PatternType 2 /Matrix [1 0 0 1 50 0] /Shading 6 0 R >>"u8.ToArray();
+        var shadingDict = "<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] /Function 7 0 R >>"u8.ToArray();
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "/Pattern cs /P1 scn 0 0 100 100 re f",
+            "/Pattern << /P1 5 0 R >>",
+            [patternDict, shadingDict, function]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert: left of the shifted start nothing is painted; just after it the gradient is dark; it brightens to the right
+        Assert.Equal(0, surface[25, 50].A);
+        Assert.True(surface[55, 50].R < 60);
+        Assert.True(surface[95, 50].R > surface[55, 50].R + 50);
+    }
+
+    /// <summary>Proves that a shading pattern fill whose shading <c>/ColorSpace</c> is unsupported paints nothing and notes the unsupported color-space feature, rather than failing the page.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_UnsupportedColorSpace_SkipsFillAndNotesUnsupportedFeature()
+    {
+        // Arrange
+        var function = BuildStreamObjectBody("/FunctionType 2 /Domain [0 1] /C0 [0 0 0] /C1 [1 1 1] /N 1", []);
+        var bytes = BuildShadingPatternFillPdf(
+            "/ShadingType 2 /ColorSpace [/Bogus /Spot] /Coords [0 0 100 0] /Function 7 0 R",
+            [function]);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-colorspace-Bogus", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
+    }
+
     /// <summary>
     ///     Proves that each <c>/Function</c>-array sub-function clamps its input to its own
     ///     <c>/Domain</c> (here narrower than the shading's own <c>/Domain</c>) and that the

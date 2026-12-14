@@ -80,42 +80,23 @@ sections:
             title: >-
               The PdfDocument class shall open a document whose cross-reference data is absent,
               unreadable, or does not lead to a valid catalog by recovering its objects from the
-              file's own object markers, without being misled by marker-like bytes inside stream
-              payloads, strings, names, or comments.
+              file's own object markers.
             justification: |
               Real-world PDF producers occasionally emit documents with a missing or corrupt
               startxref/cross-reference section; a repair lets such otherwise well-formed
               documents still be opened and shown, as viewers do, instead of always failing outright.
+              The recovery itself is PdfKit's; the shared requirements below state the shapes of
+              damage it must survive.
             children:
               - CanvasNet-Shared-PdfKit-DocumentRepair
+              - CanvasNet-Shared-PdfKit-DocumentRepairObjectMarkerDecoys
+              - CanvasNet-Shared-PdfKit-DocumentRepairTrailerDecoys
+              - CanvasNet-Shared-PdfKit-DocumentRepairStartxrefDecoys
+              - CanvasNet-Shared-PdfKit-DocumentRepairStreamBoundaries
+              - CanvasNet-Shared-PdfKit-DocumentRepairObjectHeaderVariants
+              - CanvasNet-Shared-PdfKit-DocumentRepairObjectStreams
             tests:
               - PdfDocument_Open_MalformedStartxref_FallsBackToLinearScan
-              - PdfDocument_Open_LinearScanFallback_ObjMarkerInsideStreamPayload_DoesNotCorruptOffsets
-              - PdfDocument_Open_Encrypted_LinearScanFallback_RecoversObjectsCompressedInObjectStream
-              - PdfDocument_Open_LinearScanFallback_StreamWordInsideDictionaryValue_DoesNotSkipFollowingObject
-              - PdfDocument_Open_LinearScanFallback_TrailerKeywordInsideStreamPayload_DoesNotReplaceRealTrailer
-              - PdfDocument_Open_LinearScanFallback_ObjMarkerInsideNonStreamDictionaryValue_DoesNotCorruptOffset
-              - PdfDocument_Open_LinearScanFallback_EarlyFalseEndstreamInPayload_DoesNotCorruptOffsets
-              - PdfDocument_Open_LinearScanFallback_TrailerKeywordInCommentOutsideStream_DoesNotReplaceRealTrailer
-              - PdfDocument_Open_LinearScanFallback_EarlyFalseEndstreamWithIndirectLength_DoesNotCorruptOffsets
-              - PdfDocument_Open_LinearScanFallback_ObjectHeaderNotAtLineStart_StillResolves
-              - PdfDocument_Open_LinearScanFallback_ObjectHeaderDecoyInsideMultilineString_DoesNotCorruptOffsets
-              - PdfDocument_Open_LinearScanFallback_UnsupportedFilterObjectStream_DoesNotAbortRecovery
-              - PdfDocument_Open_LinearScanFallback_TrailerKeywordAsNameToken_DoesNotReplaceRealTrailer
-              - PdfDocument_Open_LinearScanFallback_ManyStreamPayloadRangesBeforeTrailer_StillResolvesTrailer
-              - PdfDocument_Open_LinearScanFallback_TrailerKeywordAfterHashByte_DoesNotReplaceRealTrailer
-              - PdfDocument_Open_LinearScanFallback_ObjectNumberAsTokenSuffix_DoesNotCorruptOffset
-              - PdfDocument_Open_LinearScanFallback_ObjectNumberAsNameToken_DoesNotCorruptOffset
-              - PdfDocument_Open_LinearScanFallback_SecondAngleBracketAsHexStringStart_DoesNotCorruptOffset
-              - PdfDocument_Open_LinearScanFallback_LongUnterminatedLiteralStringRun_OpensAndRenders
-              - PdfDocument_Open_ClassicXref_StartxrefAsTokenSuffix_DoesNotRedirectToBogusOffset
-              - PdfDocument_Open_ClassicXref_StartxrefAsNameToken_DoesNotRedirectToBogusOffset
-              - PdfDocument_Open_LinearScanFallback_CommentBeforeEndobj_DoesNotCorruptOffsets
-              - PdfDocument_Open_LinearScanFallback_CommentInObjectHeader_ResolvesObject
-              - PdfDocument_Open_LinearScanFallback_CommentBeforeDeclaredLengthEndstream_DoesNotCorruptOffsets
-              - PdfDocument_Open_LinearScanFallback_UnterminatedCommentAtForwardScanBound_DoesNotCorruptOffsets
-              - PdfDocument_Open_LinearScanFallback_LaterCompressedRedefinitionOverridesEarlierDirectObject
-              - PdfDocument_Open_LinearScanFallback_UnrelatedUnterminatedLiteralStringBeforeObjectHeader_StillResolvesDocument
 
           - id: CanvasNetPdf-PdfDocument-PageTreeTraversal
             title: >-
@@ -2990,72 +2971,144 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-FunctionType0
             title: >-
-              The PdfDocument class shall resolve a /Function entry restricted to /FunctionType 0
-              (sampled function) with exactly 1 input (a 2-element /Domain) into an Evaluate(input)
-              method that clamps the input into /Domain, maps it into sample-index space via
-              /Encode (defaulting to [0, Size[0] - 1] when /Encode is absent), linearly
-              interpolates between the two nearest samples, and maps each interpolated output
-              through /Decode (defaulting to /Range when /Decode is absent), clipped to /Range;
-              8-bit and 16-bit /BitsPerSample sample widths shall both be supported, decoding the
-              function stream's bytes via the existing filter-aware stream-decoding helper. A
-              /FunctionType other than 0, 2, 3 or 4, and (through the single-input resolver) a
-              multi-input /FunctionType 0 function (a /Domain with more than 2 elements) shall
-              both throw UnsupportedImageFeatureException; multi-input sampled functions are
-              resolved by CanvasNetPdf-PdfDocument-FunctionType4AndMultiInput.
+              The PdfDocument class shall evaluate a single-input /FunctionType 0 (sampled) function
+              (a 2-element /Domain) by linearly interpolating between the two nearest samples.
             justification: |
               Axial/radial (/ShadingType 2/3) shading patterns in real-world PDFs sample a
-              /FunctionType 0 function to derive a gradient's per-position color, and resolving
-              this evaluator unblocks the shading-pattern-fill phase of the /Pattern color-space
-              roadmap (see CanvasNetPdf-PdfDocument-ShadingPatternFill) without re-deriving
-              sampled-function evaluation later; /FunctionType 2 (exponential interpolation) and
-              3 (stitching) are now also supported (see
-              CanvasNetPdf-PdfDocument-FunctionType2And3), as are /FunctionType 4 (PostScript
-              calculator) and multi-input sampled functions (see
-              CanvasNetPdf-PdfDocument-FunctionType4AndMultiInput); the single-input resolver
-              rejects a multi-input /FunctionType 0 with a distinguishable exception (the shading
-              or color space that uses the function is then skipped and noted) rather than
-              silently mis-evaluating it.
+              /FunctionType 0 function to derive a gradient's per-position color; multi-input
+              sampled functions are resolved by CanvasNetPdf-PdfDocument-FunctionMultiInputSampled.
+            tests:
+              - PdfDocument_Functions_Type0_NonIntegerSampleIndex_InterpolatesBetweenAdjacentSamples
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType0DomainClamp
+            title: >-
+              The PdfDocument class shall clamp the input of a sampled function into its /Domain.
+            justification: |
+              Inputs outside the domain are undefined by the function; clamping gives the boundary
+              value a viewer shows.
             tests:
               - PdfDocument_Functions_Type0_InputOutsideDomain_ClampsToBoundary
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType0Encode
+            title: >-
+              The PdfDocument class shall map the input of a sampled function into sample-index
+              space via /Encode, defaulting to [0, Size[0] - 1] when /Encode is absent.
+            justification: |
+              /Encode decides which samples a domain position selects; ignoring it would shift the
+              whole function.
+            tests:
               - PdfDocument_Functions_Type0_EncodeAbsent_DefaultsToZeroToSizeMinusOne
               - PdfDocument_Functions_Type0_ExplicitEncode_MapsDomainToCustomSampleIndexRange
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType0Decode
+            title: >-
+              The PdfDocument class shall map each interpolated output of a sampled function through
+              /Decode (defaulting to /Range when /Decode is absent), clipped to /Range.
+            justification: |
+              /Decode maps raw sample values to the function's output range; ignoring it would
+              scale every output wrongly.
+            tests:
               - PdfDocument_Functions_Type0_Decode_MapsRawSampleToCustomOutputRange
-              - PdfDocument_Functions_Type0_NonIntegerSampleIndex_InterpolatesBetweenAdjacentSamples
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType0SampleWidths
+            title: >-
+              The PdfDocument class shall read the samples of a sampled function at 8 and 16 bits
+              per sample.
+            justification: |
+              Producers store samples at the width their precision needs; reading a sample at the
+              wrong width would corrupt every output.
+            tests:
               - PdfDocument_Functions_Type0_EightBitSamples_EvaluatesCorrectly
               - PdfDocument_Functions_Type0_SixteenBitSamples_EvaluatesCorrectly
-              - PdfDocument_Functions_Type0_UnsupportedFunctionType_ThrowsUnsupportedImageFeatureException
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType0MultiInputUnsupported
+            title: >-
+              The PdfDocument class shall make the single-input function resolver reject a
+              multi-input /FunctionType 0 function (a /Domain with more than 2 elements) with
+              UnsupportedImageFeatureException, so the shading or color space that uses it is
+              skipped and noted rather than silently mis-evaluated.
+            justification: |
+              Evaluating several inputs as one would paint a wrong color; a distinguishable
+              exception keeps the damage to the object that uses the function.
+            tests:
               - PdfDocument_Functions_Type0_MultiInputDomain_ThrowsUnsupportedImageFeatureException
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType0Malformed
+            title: >-
+              The PdfDocument class shall reject a sampled function with a fractional or
+              non-finite /Size, a fractional /BitsPerSample, or a sample table whose dimensions
+              overflow the bit offset, with InvalidDataException, accepting an integral real
+              /Size.
+            justification: |
+              Truncating a fractional size or overflowing the table would read the wrong samples;
+              the function reader rejects it so only the object that uses it is skipped.
+            tests:
               - PdfDocument_Functions_Type0_FractionalSize_ThrowsInvalidDataException
               - PdfDocument_Functions_Type0_IntegralRealSize_StillAccepted
               - PdfDocument_Functions_Type0_FractionalBitsPerSample_ThrowsInvalidDataException
+              - PdfDocument_Functions_Type0_SizeElementNonFinite_ThrowsInvalidDataException
+              - PdfDocument_Functions_Type0_SampleTableDimensionsOverflowBitOffset_ThrowsInvalidDataException
 
-          - id: CanvasNetPdf-PdfDocument-FunctionType2And3
+          - id: CanvasNetPdf-PdfDocument-FunctionTypeUnsupported
+            title: >-
+              The PdfDocument class shall reject a /FunctionType other than 0, 2, 3 or 4 with
+              UnsupportedImageFeatureException whose feature is pdf-functiontype-{n}.
+            justification: |
+              A function type the library cannot evaluate must be reported, not evaluated to a
+              wrong color; the object that uses it is skipped and noted.
+            tests:
+              - PdfDocument_Functions_Type0_UnsupportedFunctionType_ThrowsUnsupportedImageFeatureException
+              - PdfDocument_Functions_UnknownFunctionType_ThrowsUnsupportedImageFeatureException
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType2
             title: >-
               The PdfDocument class shall evaluate /FunctionType 2 (exponential interpolation:
-              Domain, C0/C1 defaulting to [0.0]/[1.0] when absent, and N, computing
-              C0[i] + (input^N * (C1[i] - C0[i])) component-wise after clamping input to Domain)
-              and /FunctionType 3 (stitching: Domain, Functions - an array of independently
-              resolved sub-functions of any supported type, including a nested /FunctionType 3 -
-              Bounds,               and Encode) functions, and shall throw InvalidDataException when a self-referencing
-              or excessively deep (more than 32 levels) /Functions chain would otherwise recurse
-              without bound. /FunctionType 4 (PostScript calculator functions) is covered by
-              CanvasNetPdf-PdfDocument-FunctionType4AndMultiInput; any other type shall throw
-              UnsupportedImageFeatureException with feature pdf-functiontype-{n}.
+              Domain, C0, C1 and N) functions as C0[i] + (input^N * (C1[i] - C0[i])) component-wise
+              after clamping the input to Domain.
             justification: |
               Axial/radial shading patterns commonly drive their color ramp with a /FunctionType
-              2 exponential function (optionally combined via a /FunctionType 3 stitching
-              function for multi-segment gradients); without evaluating these function types,
-              the majority of real-world shading patterns could not be rendered at all.
+              2 exponential function; without it, the majority of real-world shading patterns
+              could not be rendered at all.
             tests:
               - PdfDocument_Functions_Type2_Exponential_EvaluatesExpectedInterpolatedOutput
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType3Stitching
+            title: >-
+              The PdfDocument class shall evaluate /FunctionType 3 (stitching: Domain, an array of
+              independently resolved sub-functions of any supported type including a nested
+              stitching function, Bounds and Encode) functions, applying each sub-function over its
+              own bounds (equal bounds are accepted and act as a hard stop).
+            justification: |
+              Multi-segment gradients combine sub-functions through a stitching function; without
+              it they could not be rendered.
+            tests:
               - PdfDocument_Functions_Type3_Stitching_EvaluatesExpectedSubFunctionOutput
+              - PdfDocument_Functions_Type3_Stitching_EqualBounds_AreAcceptedAndEvaluateAsHardStop
+              - PdfDocument_Functions_Type3_Stitching_MatchingOutputCounts_AreAccepted
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType3Malformed
+            title: >-
+              The PdfDocument class shall reject a /FunctionType 3 function with invalid /Bounds or
+              /Domain, a non-finite bound or /Encode entry, or sub-functions with differing output
+              counts, with InvalidDataException.
+            justification: |
+              Such a function has no defined value; the reader rejects it so only the object that
+              uses it is skipped.
+            tests:
               - PdfDocument_Functions_Type3_Stitching_InvalidBoundsOrDomain_ThrowsInvalidDataException
               - PdfDocument_Functions_Type3_Stitching_NonFiniteBound_ThrowsInvalidDataException
-              - PdfDocument_Functions_Type3_Stitching_EqualBounds_AreAcceptedAndEvaluateAsHardStop
-              - PdfDocument_Functions_Type3_Stitching_MismatchedOutputCounts_ThrowsInvalidDataException
-              - PdfDocument_Functions_Type3_Stitching_MatchingOutputCounts_AreAccepted
               - PdfDocument_Functions_Type3_Stitching_NonFiniteEncode_ThrowsInvalidDataException
-              - PdfDocument_Functions_UnknownFunctionType_ThrowsUnsupportedImageFeatureException
+              - PdfDocument_Functions_Type3_Stitching_MismatchedOutputCounts_ThrowsInvalidDataException
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType3NestingLimit
+            title: >-
+              The PdfDocument class shall reject a /FunctionType 3 function whose /Functions chain
+              is self-referencing or nested more than 32 levels deep with InvalidDataException
+              rather than recursing without bound.
+            justification: |
+              An unbounded recursion on a crafted function would overflow the stack; a bounded one
+              keeps such a document from becoming a denial of service.
+            tests:
               - PdfDocument_Functions_Type3_Stitching_NestingDepthExceeded_ThrowsInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-FunctionType4AndMultiInput
@@ -3077,22 +3130,48 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-FunctionType4Unreadable
             title: >-
-              The PdfDocument class shall reject a /FunctionType 4 function that is not a stream,
-              whose program is malformed, whose evaluation underflows or overflows its stack,
-              yields a non-finite result or exceeds the program limits (operand stack 100, 8192
-              instructions, 16 nesting levels, 65536 executed instructions, 256 KiB of source)
+              The PdfDocument class shall reject a /FunctionType 4 function that is not a stream
               with InvalidDataException from the function reader, so that the shading or color
               space using it is unreadable and skipped (see
               CanvasNetPdf-PdfDocument-UnreadableObjectSkipped) rather than failing the page.
             justification: |
-              Hard limits keep an untrusted program from consuming unbounded time or memory, and a
-              malformed program must not be evaluated to a wrong color; the damage is confined to
+              A function with no program cannot be evaluated; the damage is confined to the object
+              that uses the function.
+            tests:
+              - PdfDocument_Functions_Type4_NotAStream_ThrowsInvalidDataException
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType4MalformedProgram
+            title: >-
+              The PdfDocument class shall reject a /FunctionType 4 function whose program is
+              malformed or whose evaluation underflows or overflows its stack with
+              InvalidDataException from the function reader.
+            justification: |
+              A malformed program must not be evaluated to a wrong color; the damage is confined to
               the object that uses the function.
             tests:
-              - PdfDocument_Functions_Type4_NonFiniteArithmeticResult_ThrowsInvalidDataException
               - PdfDocument_Functions_Type4_MalformedProgram_ThrowsInvalidDataException
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType4NonFiniteResult
+            title: >-
+              The PdfDocument class shall reject a /FunctionType 4 function whose evaluation
+              yields a non-finite result with InvalidDataException from the function reader.
+            justification: |
+              A non-finite value has no color; the damage is confined to the object that uses the
+              function.
+            tests:
+              - PdfDocument_Functions_Type4_NonFiniteArithmeticResult_ThrowsInvalidDataException
+
+          - id: CanvasNetPdf-PdfDocument-FunctionType4ProgramLimits
+            title: >-
+              The PdfDocument class shall reject a /FunctionType 4 function that exceeds the
+              program limits (operand stack 100, 8192 instructions, 16 nesting levels, 65536
+              executed instructions, 256 KiB of source) with InvalidDataException from the
+              function reader.
+            justification: |
+              Hard limits keep an untrusted program from consuming unbounded time or memory; the
+              damage is confined to the object that uses the function.
+            tests:
               - PdfDocument_Functions_Type4_ResourceCaps_ThrowInvalidDataException
-              - PdfDocument_Functions_Type4_NotAStream_ThrowsInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-FunctionMultiInputSampled
             title: >-
@@ -3184,10 +3263,7 @@ sections:
             title: >-
               The PdfDocument class shall fill or stroke a path using a /PatternType 2 (shading)
               pattern whose /ShadingType is 2 (axial) or 3 (radial), painting a smoothly varying
-              color gradient from the shading's /Function (or array of 1-output-component
-              functions, each clamping its input to its own /Domain) across /Domain, converted
-              through the shading's own /ColorSpace, and positioned by the pattern's own /Matrix
-              composed with the page's initial (pre-cm) coordinate transform (mesh types 4-7 are
+              color gradient from the shading's /Function across its geometry (mesh types 4-7 are
               covered by CanvasNetPdf-PdfDocument-MeshShadingFill).
             justification: |
               Axial and radial shading-pattern fills are a common way real-world PDFs render
@@ -3196,11 +3272,40 @@ sections:
             tests:
               - PdfDocument_Patterns_ShadingPattern_AxialFunctionType2_FillsVisiblyVaryingGradient
               - PdfDocument_Patterns_ShadingPattern_RadialFunctionType2_FillsVisiblyVaryingGradient
+
+          - id: CanvasNetPdf-PdfDocument-ShadingFunctionArray
+            title: >-
+              The PdfDocument class shall accept a shading's /Function as an array of
+              1-output-component functions, one per color component, each clamping its input to its
+              own /Domain.
+            justification: |
+              Producers write one function per color component; each function has its own domain,
+              so a shared clamp would paint the wrong color.
+            tests:
               - PdfDocument_Patterns_ShadingPattern_FunctionArrayForm_ThreeOneOutputFunctions_BuildsRgbGradient
-              - PdfDocument_Patterns_ShadingPattern_LongGradient_UsesAdaptiveSampleCount
               - PdfDocument_Patterns_ShadingPattern_FunctionArraySubFunctionDomain_ClampsInputToOwnDomain
-              - PdfDocument_Patterns_ShadingPattern_FunctionArrayWithWideDomain_ShadingDomainMapsToFunctionInput
               - PdfDocument_Shading_FunctionArrayWithDifferentDomains_ClampsEachElementIndependently
+
+          - id: CanvasNetPdf-PdfDocument-ShadingDomain
+            title: >-
+              The PdfDocument class shall map a shading's /Domain linearly onto the function input
+              along its geometry, honoring a non-default /Domain.
+            justification: |
+              /Domain selects which part of the function's color ramp the gradient uses; assuming
+              [0, 1] would shift the gradient's colors.
+            tests:
+              - PdfDocument_Patterns_ShadingPattern_NonDefaultDomain_RespectsDomainBoundsWhenSampling
+              - PdfDocument_Patterns_ShadingPattern_FunctionArrayWithWideDomain_ShadingDomainMapsToFunctionInput
+
+          - id: CanvasNetPdf-PdfDocument-ShadingPatternMatrix
+            title: >-
+              The PdfDocument class shall position a shading pattern by the pattern's own /Matrix
+              composed with the page's initial (pre-cm) coordinate transform.
+            justification: |
+              Patterns are placed in pattern space; ignoring the matrix would paint the gradient at
+              the wrong position.
+            tests:
+              - PdfDocument_Patterns_ShadingPattern_PatternMatrix_ShiftsTheGradient
 
           - id: CanvasNetPdf-PdfDocument-ShadingExtend
             title: >-
@@ -3240,46 +3345,96 @@ sections:
             tests:
               - PdfDocument_Shading_StitchingBound_IsAnExactHardTransition
               - PdfDocument_Shading_NestedStitchingBound_IsAnExactHardTransition
+              - PdfDocument_Patterns_ShadingPattern_LongGradient_UsesAdaptiveSampleCount
 
           - id: CanvasNetPdf-PdfDocument-ShadingPatternUnsupportedSkipped
             title: >-
               The PdfDocument class shall skip a shading pattern fill whose /ShadingType is
-              outside 2-7, whose /ColorSpace is unsupported or whose /Function type is
-              unsupported, and note it as an unsupported feature (pdf-shading-type-{n},
-              pdf-shading-colorspace-{family} or the function feature), without failing the
+              outside 2-7, noting the unsupported feature pdf-shading-type-{n}, without failing the
               render.
             justification: |
               A shading the library cannot paint must be reported, not painted as a wrong or empty
               fill, and must not take the rest of the page down with it.
             tests:
               - PdfDocument_Patterns_ShadingPattern_UnsupportedShadingType_SkipsFillAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-ShadingColorSpaceUnsupported
+            title: >-
+              The PdfDocument class shall skip a shading pattern fill whose /ColorSpace is
+              unsupported, noting the unsupported color-space feature, without failing the render.
+            justification: |
+              A shading the library cannot convert to RGB must be reported, not painted in a wrong
+              color, and must not take the rest of the page down with it.
+            tests:
+              - PdfDocument_Patterns_ShadingPattern_UnsupportedColorSpace_SkipsFillAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-ShadingFunctionUnsupported
+            title: >-
+              The PdfDocument class shall skip a shading pattern fill whose /Function type is
+              unsupported, noting the function's unsupported feature, without failing the render.
+            justification: |
+              A shading whose colors the library cannot evaluate must be reported, not painted as a
+              wrong or empty fill, and must not take the rest of the page down with it.
+            tests:
               - PdfDocument_Patterns_ShadingPattern_UnsupportedFunctionType_SkipsFillAndNotesUnsupportedFeature
 
           - id: CanvasNetPdf-PdfDocument-ShadingOperator
             title: >-
-              The PdfDocument class shall paint the sh operator's named shading directly onto the destination surface -
-              restricted to the current clipping path when one is active, or to the shading's own /BBox (clipped to the
-              destination surface) otherwise, never painting unboundedly -               without requiring a path to be
-              constructed/painted first and without any /Pattern color-space selection, and resolving the shading
-              exactly as a /PatternType 2 shading-pattern fill does for the same /ShadingType/ColorSpace. An undeclared
-              shading name shall be tolerated (nothing is painted); an unsupported /ShadingType or /ColorSpace reached
-              through sh shall skip the shading and note the same
-              pdf-shading-type-{n}/pdf-shading-colorspace-{family} features the shading-pattern-fill path notes for the
-              identical condition, rather than being silently skipped or failing the render.
+              The PdfDocument class shall paint the sh operator's named shading directly onto the
+              destination surface, without requiring a path to be constructed or painted first and
+              without any /Pattern color-space selection.
             justification: |
               Some real-world producers paint a solid-color fallback shape first, then overlay a
-              gradient directly via sh (not via a second path fill with a /Pattern color space).
-              Before this requirement, sh was silently skipped by DispatchOperator's default case,
-              leaving the solid fallback visibly solid underneath the intended gradient, with no
-              note even for an otherwise-unsupported shading - a silent rendering
-              defect rather than a documented, noted unsupported-feature skip.
+              gradient directly via sh (not via a second path fill with a /Pattern color space);
+              skipping sh would leave the solid fallback visibly solid underneath the intended
+              gradient.
             tests:
               - PdfDocument_ShadingOperator_Axial_NoPrecedingPath_PaintsGradientAcrossFullPage
               - PdfDocument_ShadingOperator_Radial_NoPrecedingPath_PaintsGradientAcrossFullPage
+
+          - id: CanvasNetPdf-PdfDocument-ShadingOperatorClip
+            title: >-
+              The PdfDocument class shall restrict a shading painted by the sh operator to the
+              current clipping path when one is active.
+            justification: |
+              A clipped sh must not paint outside the clip, or the gradient would cover content the
+              producer meant to keep.
+            tests:
               - PdfDocument_ShadingOperator_WithPrecedingClip_RestrictsGradientToClipRegion
+
+          - id: CanvasNetPdf-PdfDocument-ShadingOperatorBBox
+            title: >-
+              The PdfDocument class shall restrict a shading painted by the sh operator to the
+              shading's own /BBox (clipped to the destination surface), never painting
+              unboundedly.
+            justification: |
+              The /BBox bounds the shading in its own space; ignoring it would paint the gradient
+              beyond the area the producer defined.
+            tests:
               - PdfDocument_ShadingOperator_BBoxNarrowerThanPage_RestrictsGradientToBBox
-              - PdfDocument_ShadingOperator_UnsupportedShadingType_SkipsShadingAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-ShadingOperatorUndeclaredName
+            title: >-
+              The PdfDocument class shall tolerate an sh operator whose shading name is not
+              declared in the page's /Resources/Shading dictionary, painting nothing, without
+              failing the render.
+            justification: |
+              A missing named resource is a damaged-file defect; the rest of the page must still be
+              shown.
+            tests:
               - PdfDocument_ShadingOperator_UndeclaredShadingName_IsTolerated
+
+          - id: CanvasNetPdf-PdfDocument-ShadingOperatorUnsupported
+            title: >-
+              The PdfDocument class shall skip a shading reached through the sh operator whose
+              /ShadingType is unsupported, noting the same pdf-shading-type-{n} feature the
+              shading-pattern-fill path notes, rather than skipping it silently or failing the
+              render.
+            justification: |
+              Before sh was handled, an unsupported shading was skipped without a note - a silent
+              rendering defect rather than a documented, noted unsupported-feature skip.
+            tests:
+              - PdfDocument_ShadingOperator_UnsupportedShadingType_SkipsShadingAndNotesUnsupportedFeature
 
           - id: CanvasNetPdf-PdfDocument-MeshShadingFill
             title: >-
@@ -3641,39 +3796,134 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-ImageSource
             title: >-
-              The Pdf package shall provide an image source for .pdf files (claiming that extension and no URI
-              scheme) that opens the document from the bytes of the request and draws a page over a
-              transparent background (page 1, or the page the fragment of the link names with page=N, counted from
-              1; the source declares the parameter page through IFragmentImageSource) at its natural size (the
-              displayed page size at 96 dots per inch), or fitted
-              inside the requested box keeping the aspect ratio, refuses with ImageSourceBudgetException, before
-              drawing anything, a size that exceeds the pixels the request allows, refuses with
-              ImageSourceRefusedException a page that does not exist (code image-page-out-of-range) and a page value
-              that is not a whole number from 1 (code image-fragment-invalid) before it reads the document, fails
-              with
-              InvalidDataException for content that is not a readable PDF file, InvalidOperationException for a
-              request without a file, and OperationCanceledException for a canceled request, and reports each
-              object of the page that the PDF library could not read (and so left out) as a note of that page in
-              ImageSourceResult.Diagnostics - Unsupported with the feature code for an unsupported feature, Warning
-              with the code pdf-{kind}-malformed for malformed data - while still returning the page, throwing
-              UnsupportedImageFeatureException after drawing, at the first Unsupported note, only when the request
-              sets ThrowOnUnsupportedFeature.
+              The Pdf package shall provide an image source for .pdf files, claiming that extension
+              and no URI scheme.
             justification: |
-              A diagram links a document to show one of its pages; fitting without distortion keeps the page
-              recognizable at any placement size, and a page with one unreadable object is still worth showing,
-              with the omission reported to the host instead of failing the whole link.
+              A diagram links a document by its file name; the source must claim .pdf files and no
+              URI scheme so the host picks it for exactly those links.
+            tests:
+              - PdfImageSource_Properties_NameExtensionAndNoSchemes
+
+          - id: CanvasNetPdf-PdfDocument-ImageSourceNaturalSize
+            title: >-
+              The Pdf package image source shall open the document from the bytes of the request
+              and draw page 1 over a transparent background at its natural size (the displayed page
+              size at 96 dots per inch) when no size is requested.
+            justification: |
+              A diagram links a document to show a page; the natural size is the size the page
+              would have when printed at screen resolution.
             tests:
               - PdfImageSource_Render_NoRequestedSize_DrawsNaturalSizeOnTransparentBackground
+
+          - id: CanvasNetPdf-PdfDocument-ImageSourceFit
+            title: >-
+              The Pdf package image source shall fit the page inside a requested box keeping the
+              aspect ratio, and scale the other dimension when only one is requested.
+            justification: |
+              Fitting without distortion keeps the page recognizable at any placement size.
+            tests:
               - PdfImageSource_Render_RequestedSize_FitsPageInsideBoxKeepingAspectRatio
-              - PdfImageSource_Render_SizeBeyondRemainingPixels_IsRefusedBeforeDrawing
-              - PdfImageSource_Render_InvalidInput_Throws
-              - PdfImageSource_Properties_NameExtensionAndNoSchemes
+
+          - id: CanvasNetPdf-PdfDocument-ImageSourcePageFragment
+            title: >-
+              The Pdf package image source shall draw the page the fragment of the link names with
+              page=N (counted from 1), declaring the parameter page through IFragmentImageSource.
+            justification: |
+              A link names the one page of a document it wants shown.
+            tests:
               - PdfImageSource_Render_PageFragment_DrawsTheChosenPage
-              - PdfImageSource_Render_PageBeyondTheLast_IsRefusedWithPageOutOfRange
-              - PdfImageSource_Render_InvalidPageValue_IsRefusedWithInvalidFragmentBeforeReading
               - PdfImageSource_FragmentParameters_DeclaresPage
+
+          - id: CanvasNetPdf-PdfDocument-ImageSourceBudgetRefusal
+            title: >-
+              The Pdf package image source shall refuse a size that exceeds the pixels the request
+              allows with ImageSourceBudgetException before drawing anything.
+            justification: |
+              The size is attacker-influenced; refusing before the allocation keeps a link from
+              exhausting memory.
+            tests:
+              - PdfImageSource_Render_SizeBeyondRemainingPixels_IsRefusedBeforeDrawing
+
+          - id: CanvasNetPdf-PdfDocument-ImageSourcePageOutOfRange
+            title: >-
+              The Pdf package image source shall refuse a page that does not exist with
+              ImageSourceRefusedException, code image-page-out-of-range.
+            justification: |
+              A link to a missing page must be reported rather than shown as a blank or wrong page.
+            tests:
+              - PdfImageSource_Render_PageBeyondTheLast_IsRefusedWithPageOutOfRange
+
+          - id: CanvasNetPdf-PdfDocument-ImageSourceInvalidPageValue
+            title: >-
+              The Pdf package image source shall refuse a page value that is not a whole number
+              from 1 with ImageSourceRefusedException, code image-fragment-invalid, before it reads
+              the document.
+            justification: |
+              A malformed fragment must be reported without spending the work of opening the
+              document.
+            tests:
+              - PdfImageSource_Render_InvalidPageValue_IsRefusedWithInvalidFragmentBeforeReading
+
+          - id: CanvasNetPdf-PdfDocument-ImageSourceUnreadableContent
+            title: >-
+              The Pdf package image source shall fail with InvalidDataException for content that is
+              not a readable PDF file.
+            justification: |
+              Content that is not a PDF must be reported rather than shown as an empty picture.
+            tests:
+              - PdfImageSource_Render_NotAPdf_ThrowsInvalidDataException
+
+          - id: CanvasNetPdf-PdfDocument-ImageSourceNoFile
+            title: >-
+              The Pdf package image source shall fail with InvalidOperationException for a request
+              without a file.
+            justification: |
+              A request without file content is a caller error that must not be answered with a
+              blank picture.
+            tests:
+              - PdfImageSource_Render_RequestWithoutFile_ThrowsInvalidOperationException
+
+          - id: CanvasNetPdf-PdfDocument-ImageSourceCanceled
+            title: >-
+              The Pdf package image source shall fail with OperationCanceledException for a
+              canceled request.
+            justification: |
+              A host that cancels a request must not wait for a page to be drawn.
+            tests:
+              - PdfImageSource_Render_CanceledRequest_ThrowsOperationCanceledException
+
+          - id: CanvasNetPdf-PdfDocument-ImageSourceUnsupportedNote
+            title: >-
+              The Pdf package image source shall report each object of the page that the PDF
+              library could not read because of an unsupported feature as an Unsupported note of
+              that page in ImageSourceResult.Diagnostics, carrying the feature code, while still
+              returning the page.
+            justification: |
+              A page with one unreadable object is still worth showing, with the omission reported
+              to the host instead of failing the whole link.
+            tests:
               - PdfImageSource_Render_UnreadableObject_ReportsNoteAndDrawsTheRest
+
+          - id: CanvasNetPdf-PdfDocument-ImageSourceMalformedNote
+            title: >-
+              The Pdf package image source shall report each object of the page that the PDF
+              library could not read because of malformed data as a Warning note with the code
+              pdf-{kind}-malformed, never as an error, while still returning the page.
+            justification: |
+              Malformed data in one object is a damaged-file defect; the page is still worth
+              showing.
+            tests:
               - PdfImageSource_Render_MalformedObjectWithThrowOnUnsupportedFeature_ReportsWarningAndDraws
+
+          - id: CanvasNetPdf-PdfDocument-ImageSourceThrowOnUnsupported
+            title: >-
+              The Pdf package image source shall, only when the request sets
+              ThrowOnUnsupportedFeature, throw UnsupportedImageFeatureException after drawing, at
+              the first Unsupported note.
+            justification: |
+              A host that wants strict rendering needs the unsupported feature raised, while other
+              hosts keep the page with its notes.
+            tests:
               - PdfImageSource_Render_UnsupportedObjectWithThrowOnUnsupportedFeature_Throws
 
           - id: CanvasNetPdf-PdfDocument-ExtGStateFillOpacity

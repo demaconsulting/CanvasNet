@@ -45,6 +45,95 @@ sections:
               - PdfDocument_Open_MalformedStartxref_FallsBackToLinearScan
               - PdfDocument_Open_ClassicXref_EntryPointingAtWrongObjectHeader_IsRepaired
 
+          - id: CanvasNet-Shared-PdfKit-DocumentRepairObjectMarkerDecoys
+            title: >-
+              PdfKit shall, when recovering a document's objects, not take an object header that
+              is only text inside a stream payload, a string, a name, a hex string or a dictionary
+              value for a real object.
+            justification: |
+              Marker-like bytes inside payloads are common in real documents; taking them for
+              objects would corrupt every object offset after them.
+            tags: [shared]
+            tests:
+              - PdfDocument_Open_LinearScanFallback_ObjMarkerInsideStreamPayload_DoesNotCorruptOffsets
+              - PdfDocument_Open_LinearScanFallback_ObjMarkerInsideNonStreamDictionaryValue_DoesNotCorruptOffset
+              - PdfDocument_Open_LinearScanFallback_ObjectHeaderDecoyInsideMultilineString_DoesNotCorruptOffsets
+              - PdfDocument_Open_LinearScanFallback_ObjectNumberAsTokenSuffix_DoesNotCorruptOffset
+              - PdfDocument_Open_LinearScanFallback_ObjectNumberAsNameToken_DoesNotCorruptOffset
+              - PdfDocument_Open_LinearScanFallback_SecondAngleBracketAsHexStringStart_DoesNotCorruptOffset
+              - PdfDocument_Open_LinearScanFallback_StreamWordInsideDictionaryValue_DoesNotSkipFollowingObject
+
+          - id: CanvasNet-Shared-PdfKit-DocumentRepairTrailerDecoys
+            title: >-
+              PdfKit shall, when recovering a document's objects, not let a trailer keyword that is
+              only text inside a stream payload, a comment or a name replace the document's real
+              trailer, however many stream payloads precede it.
+            justification: |
+              Replacing the real trailer would lose the catalog and make the document unreadable.
+            tags: [shared]
+            tests:
+              - PdfDocument_Open_LinearScanFallback_TrailerKeywordInsideStreamPayload_DoesNotReplaceRealTrailer
+              - PdfDocument_Open_LinearScanFallback_TrailerKeywordInCommentOutsideStream_DoesNotReplaceRealTrailer
+              - PdfDocument_Open_LinearScanFallback_TrailerKeywordAsNameToken_DoesNotReplaceRealTrailer
+              - PdfDocument_Open_LinearScanFallback_TrailerKeywordAfterHashByte_DoesNotReplaceRealTrailer
+              - PdfDocument_Open_LinearScanFallback_ManyStreamPayloadRangesBeforeTrailer_StillResolvesTrailer
+
+          - id: CanvasNet-Shared-PdfKit-DocumentRepairStartxrefDecoys
+            title: >-
+              PdfKit shall not follow a startxref marker that is only text inside a token or a name
+              to a bogus cross-reference revision.
+            justification: |
+              Following such a marker would redirect the document to offsets that hold no
+              cross-reference data.
+            tags: [shared]
+            tests:
+              - PdfDocument_Open_ClassicXref_StartxrefAsTokenSuffix_DoesNotRedirectToBogusOffset
+              - PdfDocument_Open_ClassicXref_StartxrefAsNameToken_DoesNotRedirectToBogusOffset
+
+          - id: CanvasNet-Shared-PdfKit-DocumentRepairStreamBoundaries
+            title: >-
+              PdfKit shall, when recovering a document's objects, find the end of a stream and of
+              an object correctly despite an early false endstream keyword in the payload, a
+              comment before endobj, or a comment between a declared length and endstream.
+            justification: |
+              A wrong stream or object end corrupts the offsets of the objects after it.
+            tags: [shared]
+            tests:
+              - PdfDocument_Open_LinearScanFallback_EarlyFalseEndstreamInPayload_DoesNotCorruptOffsets
+              - PdfDocument_Open_LinearScanFallback_EarlyFalseEndstreamWithIndirectLength_DoesNotCorruptOffsets
+              - PdfDocument_Open_LinearScanFallback_CommentBeforeDeclaredLengthEndstream_DoesNotCorruptOffsets
+              - PdfDocument_Open_LinearScanFallback_CommentBeforeEndobj_DoesNotCorruptOffsets
+              - PdfDocument_Open_LinearScanFallback_UnterminatedCommentAtForwardScanBound_DoesNotCorruptOffsets
+
+          - id: CanvasNet-Shared-PdfKit-DocumentRepairObjectHeaderVariants
+            title: >-
+              PdfKit shall, when recovering a document's objects, resolve an object whose header
+              does not start a line, is separated from its obj keyword by a comment, or follows an
+              unrelated unterminated string.
+            justification: |
+              Careless producers write such headers; viewers still show the objects.
+            tags: [shared]
+            tests:
+              - PdfDocument_Open_LinearScanFallback_ObjectHeaderNotAtLineStart_StillResolves
+              - PdfDocument_Open_LinearScanFallback_CommentInObjectHeader_ResolvesObject
+              - PdfDocument_Open_LinearScanFallback_UnrelatedUnterminatedLiteralStringBeforeObjectHeader_StillResolvesDocument
+              - PdfDocument_Open_LinearScanFallback_LongUnterminatedLiteralStringRun_OpensAndRenders
+
+          - id: CanvasNet-Shared-PdfKit-DocumentRepairObjectStreams
+            title: >-
+              PdfKit shall, when recovering a document's objects, recover the objects compressed in
+              object streams (also in an encrypted document), keep recovering when one object
+              stream uses an unsupported filter, and let a later compressed definition supersede
+              an earlier direct one.
+            justification: |
+              Modern documents keep their pages in object streams; one unreadable stream must not
+              hide the rest.
+            tags: [shared]
+            tests:
+              - PdfDocument_Open_Encrypted_LinearScanFallback_RecoversObjectsCompressedInObjectStream
+              - PdfDocument_Open_LinearScanFallback_UnsupportedFilterObjectStream_DoesNotAbortRecovery
+              - PdfDocument_Open_LinearScanFallback_LaterCompressedRedefinitionOverridesEarlierDirectObject
+
           - id: CanvasNet-Shared-PdfKit-PageTree
             title: >-
               PdfKit shall enumerate a document's pages in document order from its page tree.

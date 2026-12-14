@@ -156,7 +156,13 @@ sections:
           - CanvasNetPdf-PdfDocument-UnsupportedFilterSkipped
           - CanvasNetPdf-PdfDocument-SymbolicFontSkipped
           - CanvasNetPdf-PdfDocument-ShadingPatternUnsupportedSkipped
+          - CanvasNetPdf-PdfDocument-ShadingColorSpaceUnsupported
+          - CanvasNetPdf-PdfDocument-ShadingFunctionUnsupported
+          - CanvasNetPdf-PdfDocument-ShadingOperatorUnsupported
           - CanvasNetPdf-PdfDocument-FunctionType4Unreadable
+          - CanvasNetPdf-PdfDocument-FunctionType4MalformedProgram
+          - CanvasNetPdf-PdfDocument-FunctionType4NonFiniteResult
+          - CanvasNetPdf-PdfDocument-FunctionType4ProgramLimits
           - CanvasNetPdf-PdfDocument-Type1FontMalformedSkipped
           - CanvasNetPdf-PdfDocument-Type1CFontUnrecognizedSkipped
         tests:
@@ -480,7 +486,17 @@ sections:
           fills and separation colors could not be painted.
         children:
           - CanvasNetPdf-PdfDocument-FunctionType0
-          - CanvasNetPdf-PdfDocument-FunctionType2And3
+          - CanvasNetPdf-PdfDocument-FunctionType0DomainClamp
+          - CanvasNetPdf-PdfDocument-FunctionType0Encode
+          - CanvasNetPdf-PdfDocument-FunctionType0Decode
+          - CanvasNetPdf-PdfDocument-FunctionType0SampleWidths
+          - CanvasNetPdf-PdfDocument-FunctionType0MultiInputUnsupported
+          - CanvasNetPdf-PdfDocument-FunctionType0Malformed
+          - CanvasNetPdf-PdfDocument-FunctionTypeUnsupported
+          - CanvasNetPdf-PdfDocument-FunctionType2
+          - CanvasNetPdf-PdfDocument-FunctionType3Stitching
+          - CanvasNetPdf-PdfDocument-FunctionType3Malformed
+          - CanvasNetPdf-PdfDocument-FunctionType3NestingLimit
           - CanvasNetPdf-PdfDocument-FunctionType4AndMultiInput
           - CanvasNetPdf-PdfDocument-FunctionMultiInputSampled
         tests:
@@ -727,10 +743,16 @@ sections:
           - CanvasNetPdf-PdfDocument-PatternUndeclaredName
           - CanvasNetPdf-PdfDocument-PatternTypeUnsupported
           - CanvasNetPdf-PdfDocument-ShadingPatternFill
+          - CanvasNetPdf-PdfDocument-ShadingFunctionArray
+          - CanvasNetPdf-PdfDocument-ShadingDomain
+          - CanvasNetPdf-PdfDocument-ShadingPatternMatrix
           - CanvasNetPdf-PdfDocument-ShadingExtend
           - CanvasNetPdf-PdfDocument-ShadingExtendMalformed
           - CanvasNetPdf-PdfDocument-ShadingStitchingBounds
           - CanvasNetPdf-PdfDocument-ShadingOperator
+          - CanvasNetPdf-PdfDocument-ShadingOperatorClip
+          - CanvasNetPdf-PdfDocument-ShadingOperatorBBox
+          - CanvasNetPdf-PdfDocument-ShadingOperatorUndeclaredName
           - CanvasNetPdf-PdfDocument-MeshShadingFill
           - CanvasNetPdf-PdfDocument-MeshShadingType4FreeForm
           - CanvasNetPdf-PdfDocument-MeshShadingType5Lattice
@@ -1062,6 +1084,18 @@ sections:
           the pluggable sources of the shared image resolver, and needs to learn what was left out of the page.
         children:
           - CanvasNetPdf-PdfDocument-ImageSource
+          - CanvasNetPdf-PdfDocument-ImageSourceNaturalSize
+          - CanvasNetPdf-PdfDocument-ImageSourceFit
+          - CanvasNetPdf-PdfDocument-ImageSourcePageFragment
+          - CanvasNetPdf-PdfDocument-ImageSourceBudgetRefusal
+          - CanvasNetPdf-PdfDocument-ImageSourcePageOutOfRange
+          - CanvasNetPdf-PdfDocument-ImageSourceInvalidPageValue
+          - CanvasNetPdf-PdfDocument-ImageSourceUnreadableContent
+          - CanvasNetPdf-PdfDocument-ImageSourceNoFile
+          - CanvasNetPdf-PdfDocument-ImageSourceCanceled
+          - CanvasNetPdf-PdfDocument-ImageSourceUnsupportedNote
+          - CanvasNetPdf-PdfDocument-ImageSourceMalformedNote
+          - CanvasNetPdf-PdfDocument-ImageSourceThrowOnUnsupported
         tests:
           - CanvasNetPdf_SystemIntegration_PdfImageSource_Render_FitsPageInsideTheRequestedBox
           - CanvasNetPdf_SystemIntegration_PdfImageSource_Render_UnreadableObject_ReportsANoteAndDrawsThePage
