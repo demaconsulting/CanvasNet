@@ -4260,6 +4260,32 @@ public class PdfDocumentTests
         Assert.Throws<ObjectDisposedException>(() => document.Render(0, 10, 10));
     }
 
+    /// <summary>
+    ///     Proves that a document that has rendered (so its PdfKit caches are populated) can be disposed twice
+    ///     without error, and that afterwards every member rejects use with <see cref="ObjectDisposedException"/>.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Dispose_AfterRender_IsIdempotentAndRejectsFurtherUse()
+    {
+        // Arrange: render once so fonts, resolved objects and layers have been created
+        var document = PdfDocument.Open(Fixture("classic-xref-single-page.pdf"));
+        document.Render(0, 20, 20).Dispose();
+
+        // Act
+        var exception = Record.Exception(() =>
+        {
+            document.Dispose();
+            document.Dispose();
+        });
+
+        // Assert
+        Assert.Null(exception);
+        Assert.Throws<ObjectDisposedException>(() => document.Render(0, 20, 20));
+        Assert.Throws<ObjectDisposedException>(() => document.Render(0, 72f));
+        Assert.Throws<ObjectDisposedException>(() => document.PageCount);
+        Assert.Throws<ObjectDisposedException>(() => document.GetPageInfo(0));
+    }
+
     #endregion
 
     #region ContentStream
@@ -11698,6 +11724,38 @@ public class PdfDocumentTests
         // Act & Assert
         var exception = Assert.Throws<UnsupportedImageFeatureException>(() => RenderPdfBytes(bytes));
         Assert.Equal("pdf-pattern-tile-too-large", exception.Feature);
+    }
+
+    /// <summary>
+    ///     Proves that the operation limit bounds the whole render rather than each interpreter run: many pattern
+    ///     fills whose cells each stay far under the limit (as does the page) together exceed it, and the render
+    ///     fails with the documented <see cref="InvalidDataException"/>.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Patterns_ManyTilingCells_CombinedOperationsExceedLimit_ThrowsInvalidDataException()
+    {
+        // Arrange: 30 pattern fills - 4 operations each in the page run (about 120), 3 in each cell run (90 more)
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            string.Concat(Enumerable.Repeat("/Pattern cs /P1 scn 0 0 100 100 re f ", 30)),
+            "/Pattern << /P1 5 0 R >>",
+            [BuildCheckerboardTilingPatternStream()]);
+
+        // Act and assert: neither the page run nor any cell run reaches the limit of 150, their sum does
+        var exception = Assert.Throws<InvalidDataException>(() => RenderPdfBytesWithMaxOperations(bytes, 150));
+        Assert.Contains("OperationLimitReached", exception.Message);
+        using var surface = RenderPdfBytesWithMaxOperations(bytes, 100_000);
+        Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[2, 50]);
+    }
+
+    /// <summary>Renders page 0 of an in-memory PDF with the per-render operation limit lowered to <paramref name="maxOperations"/>.</summary>
+    private static Canvas.Surface RenderPdfBytesWithMaxOperations(byte[] bytes, long maxOperations)
+    {
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+        document.RenderLimits = document.RenderLimits with { MaxOperations = maxOperations };
+        return document.Render(0, 100, 100, Transparent);
     }
 
     /// <summary>Proves that a malformed (zero) <c>/XStep</c> throws <see cref="InvalidDataException"/> rather than being treated merely as unsupported.</summary>

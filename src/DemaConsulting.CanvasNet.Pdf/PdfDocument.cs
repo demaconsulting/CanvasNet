@@ -380,7 +380,9 @@ public sealed partial class PdfDocument : IDisposable
     /// <remarks>
     ///     Idempotent: calling this method more than once has no additional effect. After this
     ///     method has been called, every other public member throws
-    ///     <see cref="ObjectDisposedException"/>.
+    ///     <see cref="ObjectDisposedException"/>. Disposing releases the underlying PdfKit document and drops
+    ///     the PdfKit caches and bridged object graphs (decoded fonts, resolved objects) and the pooled layers,
+    ///     so nothing of the document stays reachable from this instance.
     /// </remarks>
     public void Dispose()
     {
@@ -390,6 +392,20 @@ public sealed partial class PdfDocument : IDisposable
         }
 
         _disposed = true;
-        _kit.Dispose();
+        try
+        {
+            _kit.Dispose();
+        }
+        finally
+        {
+            ReleaseKitCaches();
+            DisposeLayerPool();
+            _pageBoxes.Clear();
+            _pages.Clear();
+            ContentIssues.Clear();
+            _resources = null;
+            _gs = null!;
+            _surface = null!;
+        }
     }
 }

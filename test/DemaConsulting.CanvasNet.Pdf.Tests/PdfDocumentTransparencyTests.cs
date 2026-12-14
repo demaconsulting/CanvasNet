@@ -1157,6 +1157,86 @@ public class PdfDocumentTransparencyTests
         AssertPixel(surface, 50, 50, 255, 127, 127);
     }
 
+    /// <summary>
+    ///     A soft-mask group with no <c>/Resources</c> of its own uses the resources in effect where the mask was
+    ///     set (here the page's <c>/ExtGState</c>): its <c>/H gs</c> halves the alpha of the mask's fill.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMaskGroupWithoutResources_InheritsExtGStateFromInvokingResources()
+    {
+        // Arrange: object 5 is an alpha-mask group with no /Resources entry at all; /H exists only on the page
+        var group = FormXObjectWithoutResources("/H gs 0.2 g 0 0 50 100 re f");
+
+        // Act
+        using var surface = RenderWithExtGState(
+            "/GS gs " + RedPage,
+            $"/GS << {SoftMaskEntry("Alpha")} >> /H << /ca 0.5 >>",
+            string.Empty,
+            group);
+
+        // Assert: same coverage as an alpha mask whose group owns the /H resource
+        AssertPixel(surface, 25, 50, 255, 127, 127);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>
+    ///     A soft-mask group with no <c>/Resources</c> of its own resolves an XObject by the invoking resources:
+    ///     the page's <c>/Fm</c> form paints the mask's white half.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Render_SoftMaskGroupWithoutResources_InheritsXObjectFromInvokingResources()
+    {
+        // Arrange: object 5 (no /Resources) paints object 6 by the name /Fm, defined only on the page
+        var group = FormXObjectWithoutResources("/Fm Do");
+        var painted = FormXObject("1 g 0 0 50 100 re f", groupEntries: null);
+
+        // Act
+        using var surface = RenderMasked("/GS gs " + RedPage, group, SoftMaskEntry(), more: [painted]);
+
+        // Assert: the inherited /Fm is found, so the left half is shown and the right half (black backdrop) is not
+        AssertPixel(surface, 25, 50, 255, 0, 0);
+        AssertPixel(surface, 75, 50, 255, 255, 255);
+    }
+
+    /// <summary>Builds a transparency-group Form XObject with no <c>/Resources</c> entry (it inherits those of its invoker).</summary>
+    private static byte[] FormXObjectWithoutResources(string content)
+    {
+        var bytes = Encoding.ASCII.GetBytes(content);
+        return Stream(
+            $"<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Group << /S /Transparency /I true /CS /DeviceGray >> /Length {bytes.Length} >>",
+            bytes);
+    }
+
+    /// <summary>
+    ///     The operation limit bounds the whole render, not each interpreter run: many soft-mask groups that each
+    ///     stay under the limit (as does the page) together exceed it and fail the render.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Render_ManySoftMaskGroups_CombinedOperationsExceedLimit_ThrowsInvalidDataException()
+    {
+        // Arrange: 40 fills, each setting a soft mask (3 operations in the page run, 3 in the mask group)
+        var pdf = BuildPdf(
+            string.Concat(Enumerable.Repeat("/GS gs 1 0 0 rg 0 0 100 100 re f ", 40)),
+            $"/ExtGState << /GS << {SoftMaskEntry()} >> >>",
+            MaskGroup("1 g 0 0 100 100 re f"));
+
+        // Act and assert: the page run alone (about 160 operations) and every mask group alone (a handful) fit
+        // the limit of 250, but together they do not; with room for both the render succeeds
+        var exception = Assert.Throws<InvalidDataException>(() => RenderWithMaxOperations(pdf, 250));
+        Assert.Contains("OperationLimitReached", exception.Message);
+        using var surface = RenderWithMaxOperations(pdf, 100_000);
+        AssertPixel(surface, 50, 50, 255, 0, 0);
+    }
+
+    /// <summary>Renders <paramref name="pdf"/> with the per-render operation limit lowered to <paramref name="maxOperations"/>.</summary>
+    private static Surface RenderWithMaxOperations(byte[] pdf, long maxOperations)
+    {
+        using var stream = new MemoryStream(pdf);
+        using var document = PdfDocument.Open(stream);
+        document.RenderLimits = document.RenderLimits with { MaxOperations = maxOperations };
+        return document.Render(0, 100, 100, new PdfRenderOptions { BackgroundColor = White });
+    }
+
     /// <summary>The luminosity of a color group uses 0.30 R + 0.59 G + 0.11 B.</summary>
     [Fact]
     public void PdfDocument_Render_LuminosityMask_UsesLumFormula()

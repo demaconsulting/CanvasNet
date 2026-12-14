@@ -1389,6 +1389,8 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/DemaConsulting.CanvasNet.Pdf.Tests.csproj"  # test project
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentSymbolicEncodingTests.cs"  # Symbol/Zapf encoding tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentEncryptionTests.cs"  # encrypted-document unit tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentSurfaceOwnershipTests.cs"  # surface ownership unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageSourceTests.cs"  # unit tests (image source)
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentMeshShadingTests.cs"  # mesh shading unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentColorSpaceTests.cs"  # calibrated color tests

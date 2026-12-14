@@ -30,19 +30,42 @@ public sealed partial class PdfDocument
         public override void RestoreState(in Kit.PdfStateEvent e) => owner.KitRestoreState(in e);
 
         /// <inheritdoc />
-        public override void PaintPath(in Kit.PdfPathEvent e) => owner.KitPaintPath(in e);
+        public override void PaintPath(in Kit.PdfPathEvent e)
+        {
+            owner._kitBudget!.ChargePathSegments(e.Path.Segments.Count);
+            owner.KitPaintPath(in e);
+        }
 
         /// <inheritdoc />
-        public override void Clip(in Kit.PdfClipEvent e) => owner.KitClip(in e);
+        public override void Clip(in Kit.PdfClipEvent e)
+        {
+            owner._kitBudget!.ChargePathSegments(e.Path.Segments.Count);
+            owner.KitClip(in e);
+        }
 
         /// <inheritdoc />
-        public override void ShowGlyph(in Kit.PdfGlyphEvent e) => owner.KitShowGlyph(in e);
+        public override void ShowGlyph(in Kit.PdfGlyphEvent e)
+        {
+            owner._kitBudget!.ChargeGlyph();
+            owner.KitShowGlyph(in e);
+        }
 
         /// <inheritdoc />
-        public override void PaintImage(in Kit.PdfImageEvent e) => owner.KitPaintImage(in e);
+        public override void PaintImage(in Kit.PdfImageEvent e)
+        {
+            owner._kitBudget!.ChargeImage();
+            owner.KitPaintImage(in e);
+        }
 
         /// <inheritdoc />
-        public override void PaintShading(in Kit.PdfShadingEvent e) => owner.KitPaintShading(in e);
+        public override void PaintShading(in Kit.PdfShadingEvent e)
+        {
+            owner._kitBudget!.ChargeShading();
+            owner.KitPaintShading(in e);
+        }
+
+        /// <inheritdoc />
+        public override void Operation(in Kit.PdfOperationEvent e) => owner._kitBudget!.ChargeOperation();
 
         /// <inheritdoc />
         public override void ReportIssue(Kit.PdfContentIssue issue) => owner.KitReportIssue(issue);
@@ -55,9 +78,11 @@ public sealed partial class PdfDocument
     ///     <see cref="ContentIssues"/> and rendering continues. Only an exhausted resource limit fails the
     ///     render, with <see cref="InvalidDataException"/>: more operations, glyphs, images, shadings or path
     ///     segments than the interpreter allows, graphics states or forms nested deeper than it allows, or a
-    ///     content stream that expands beyond the decoded-size budget (a decompression bomb). PdfKit has no
-    ///     typed reason for the last case, so an unreadable-content issue is recognized as a spent limit by its
-    ///     message naming a limit.
+    ///     content stream that expands beyond the decoded-size budget (a decompression bomb). Unreadable content
+    ///     is a spent limit when the issue names a limit (<see cref="Kit.PdfContentIssue.LimitName"/>), or, for
+    ///     the decoded-size budget, which has no typed reason, when its message names one. The operation, glyph,
+    ///     image, shading and path-segment limits also bound the whole render, not just one interpreter run
+    ///     (see <see cref="KitBudget"/>).
     /// </summary>
     private void KitReportIssue(Kit.PdfContentIssue issue)
     {
@@ -67,7 +92,8 @@ public sealed partial class PdfDocument
             case Kit.PdfContentIssueKind.OperationLimitReached:
             case Kit.PdfContentIssueKind.StateDepthExceeded:
             case Kit.PdfContentIssueKind.RecursionDepthExceeded:
-            case Kit.PdfContentIssueKind.UnreadableContent when issue.Message.Contains("limit", StringComparison.OrdinalIgnoreCase):
+            case Kit.PdfContentIssueKind.UnreadableContent
+                when issue.LimitName is not null || issue.Message.Contains("limit", StringComparison.OrdinalIgnoreCase):
                 throw new InvalidDataException($"[{issue.Kind}] {issue.Message}");
         }
     }
@@ -92,6 +118,9 @@ public sealed partial class PdfDocument
         var nestedRoot = run.NestedRoot;
         run.NestedRoot = false;
         _resources = ToCn(e.Scope.Resources);
+
+        // (A nested run's root Form that has no /Resources of its own was given the invoking resources
+        // before the run - see WithInheritedResources - so PdfKit and this class resolve the same names.)
 
         // A page-level /Group is ignored, and a nested run's root is the group the caller already rendered into a layer.
         if (e.Scope.Kind == Kit.PdfContentScopeKind.Form && e.Scope.IsTransparencyGroup && !nestedRoot)

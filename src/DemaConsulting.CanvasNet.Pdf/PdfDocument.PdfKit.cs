@@ -19,8 +19,8 @@ public sealed partial class PdfDocument
     /// <summary>The PdfKit document; owned (disposed) by this instance.</summary>
     private readonly Kit.PdfDocument _kit;
 
-    /// <summary>The shared font cache of every PdfKit interpreter run of this document (page, pattern cells, soft-mask groups).</summary>
-    private readonly Kit.PdfInterpreterCache _kitCache = new();
+    /// <summary>The shared font cache of every PdfKit interpreter run of this document (page, pattern cells, soft-mask groups); dropped on dispose.</summary>
+    private Kit.PdfInterpreterCache _kitCache = new();
 
     /// <summary>The PdfKit objects already bridged to this class's object model, by reference identity.</summary>
     private readonly Dictionary<object, PdfObject> _kitBridged = new(ReferenceEqualityComparer.Instance);
@@ -47,6 +47,25 @@ public sealed partial class PdfDocument
     {
         _kit = kit;
         _pages = BuildPageList(kit);
+    }
+
+    /// <summary>
+    ///     Drops every PdfKit cache and bridged object graph (decoded fonts, resolved objects, bridged colors and
+    ///     soft masks) so nothing of the PdfKit document stays reachable from this instance; called by
+    ///     <see cref="Dispose"/>.
+    /// </summary>
+    private void ReleaseKitCaches()
+    {
+        _kitCache = null!;
+        _kitBridged.Clear();
+        _kitResolved.Clear();
+        _kitDictionaries.Clear();
+        _kitFonts.Clear();
+        _kitColors.Clear();
+        _kitSoftMasks.Clear();
+        _kitRun = null;
+        _kitDevice = null;
+        _kitBudget = null;
     }
 
     /// <summary>
@@ -302,14 +321,80 @@ public sealed partial class PdfDocument
     ///     adapter), Type 3 glyph procedures are interpreted, and transparency parameters are reset at a
     ///     transparency group. Operations are not reported (the adapter needs only the paint events).
     /// </summary>
-    private static Kit.PdfInterpreterOptions KitInterpreterOptions { get; } = new()
+    private static Kit.PdfInterpreterOptions DefaultKitInterpreterOptions { get; } = new()
     {
         SkipInvisibleText = false,
         SkipHiddenOptionalContent = false,
         InterpretType3Glyphs = true,
         ResetGroupTransparency = true,
-        ReportOperations = false,
+        ReportOperations = true,
     };
+
+    /// <summary>
+    ///     The resource limits of one render (operations, glyphs, images, shadings and path segments), applied to
+    ///     the page and to every nested run together (see <see cref="KitBudget"/>). Defaults to PdfKit's own
+    ///     limits; settable so tests can lower them.
+    /// </summary>
+    internal Kit.PdfInterpreterOptions RenderLimits { get; set; } = DefaultKitInterpreterOptions;
+
+    /// <summary>
+    ///     The resource budget of the render in progress, shared by the page run and every nested run (tiling
+    ///     cells, soft-mask groups): the limits bound the whole render, so nesting cannot multiply them.
+    /// </summary>
+    private KitBudget? _kitBudget;
+
+    /// <summary>
+    ///     The operations, glyphs, images, shadings and path segments consumed so far by every interpreter run of
+    ///     one render, counted from the events the device receives. A run is given only what is left, and the
+    ///     device fails the render (<see cref="InvalidDataException"/>, as for a single exhausted run) once any
+    ///     total exceeds its limit.
+    /// </summary>
+    /// <param name="limits">The per-render limits.</param>
+    private sealed class KitBudget(Kit.PdfInterpreterOptions limits)
+    {
+        private long _operations;
+        private long _glyphs;
+        private long _images;
+        private long _shadings;
+        private long _pathSegments;
+
+        /// <summary>Charges one executed operation.</summary>
+        internal void ChargeOperation() => Charge(ref _operations, 1, limits.MaxOperations, "operations");
+
+        /// <summary>Charges one shown glyph.</summary>
+        internal void ChargeGlyph() => Charge(ref _glyphs, 1, limits.MaxGlyphs, "glyphs");
+
+        /// <summary>Charges one painted image.</summary>
+        internal void ChargeImage() => Charge(ref _images, 1, limits.MaxImages, "images");
+
+        /// <summary>Charges one painted shading.</summary>
+        internal void ChargeShading() => Charge(ref _shadings, 1, limits.MaxShadings, "shadings");
+
+        /// <summary>Charges the segments of one painted or clipping path.</summary>
+        /// <param name="count">The number of segments.</param>
+        internal void ChargePathSegments(int count) =>
+            Charge(ref _pathSegments, count, limits.MaxPathSegments, "path segments");
+
+        /// <summary>Gets the limits a run started now may use: the render's limits less what is already consumed.</summary>
+        internal Kit.PdfInterpreterOptions Remaining() => limits with
+        {
+            MaxOperations = Math.Max(1, limits.MaxOperations - _operations),
+            MaxGlyphs = Math.Max(1, limits.MaxGlyphs - _glyphs),
+            MaxImages = Math.Max(1, limits.MaxImages - _images),
+            MaxShadings = Math.Max(1, limits.MaxShadings - _shadings),
+            MaxPathSegments = Math.Max(1, limits.MaxPathSegments - _pathSegments),
+        };
+
+        private static void Charge(ref long used, long amount, long limit, string what)
+        {
+            used += amount;
+            if (used > limit)
+            {
+                throw new InvalidDataException(
+                    $"[{Kit.PdfContentIssueKind.OperationLimitReached}] The render exceeded the limit of {limit} {what} across the page and its nested content.");
+            }
+        }
+    }
 
     /// <summary>
     ///     Resets every piece of per-render state (destination surface, resources, paint state, the Form
@@ -342,9 +427,10 @@ public sealed partial class PdfDocument
         _resources = ToCn(page.Resources);
         _kitRun = new KitRunState();
         _kitDevice = new KitRenderDevice(this);
+        _kitBudget = new KitBudget(RenderLimits);
         try
         {
-            var interpreter = new Kit.PdfContentInterpreter(_kitDevice, KitInterpreterOptions, _kitCache);
+            var interpreter = new Kit.PdfContentInterpreter(_kitDevice, _kitBudget.Remaining(), _kitCache);
             interpreter.Run(page, ToKitMatrix(baseCtm));
         }
         catch (Kit.PdfException ex)
@@ -356,12 +442,14 @@ public sealed partial class PdfDocument
             _kitRun.DisposeGroups();
             _kitRun = null;
             _kitDevice = null;
+            _kitBudget = null;
         }
     }
 
     /// <summary>
     ///     Runs content in a fresh PdfKit interpreter nested inside the current event (a pattern cell or a
-    ///     soft-mask group), sharing the font cache and the device but not the run state.
+    ///     soft-mask group), sharing the font cache, the device and the render-wide budget (the nested run is
+    ///     given only what the render has left) but not the run state.
     /// </summary>
     /// <param name="run">Starts the nested run on the interpreter.</param>
     private void RunKitNested(Action<Kit.PdfContentInterpreter> run)
@@ -371,7 +459,7 @@ public sealed partial class PdfDocument
         _kitRun = nested;
         try
         {
-            run(new Kit.PdfContentInterpreter(_kitDevice!, KitInterpreterOptions, _kitCache));
+            run(new Kit.PdfContentInterpreter(_kitDevice!, _kitBudget!.Remaining(), _kitCache));
         }
         catch (Kit.PdfException ex)
         {
@@ -401,6 +489,7 @@ public sealed partial class PdfDocument
 
         var kitForm = formStream.KitStream
             ?? throw new InvalidDataException("A Form XObject must be a stream.");
+        kitForm = WithInheritedResources(kitForm);
         var matrix = ToKitMatrix(_gs.CurrentTransform);
         _formNestingDepth++;
         try
@@ -411,6 +500,32 @@ public sealed partial class PdfDocument
         {
             _formNestingDepth--;
         }
+    }
+
+    /// <summary>
+    ///     Gives a Form XObject that has no <c>/Resources</c> of its own the resources in effect where it is
+    ///     invoked (ISO 32000-1 8.10.2: such a form uses the resources of the content stream that invokes it; for
+    ///     a soft mask's group, those in effect at the <c>gs</c> that set the mask). PdfKit's direct
+    ///     <c>RunForm</c> uses no resources for such a form, so a copy of the form carrying the inherited
+    ///     resources is run instead; a form with its own <c>/Resources</c> is returned unchanged.
+    /// </summary>
+    /// <param name="form">The Form XObject stream.</param>
+    /// <returns>The form to run.</returns>
+    private KitObjects.PdfStream WithInheritedResources(KitObjects.PdfStream form)
+    {
+        if (form.Dictionary.ContainsKey("Resources") || ToKitDictionary(_resources) is not { } inherited)
+        {
+            return form;
+        }
+
+        var dictionary = new KitObjects.PdfDictionary();
+        foreach (var (key, value) in form.Dictionary)
+        {
+            dictionary[key] = value;
+        }
+
+        dictionary["Resources"] = inherited;
+        return new KitObjects.PdfStream(dictionary, form.EncodedData);
     }
 
     /// <summary>
