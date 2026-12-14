@@ -978,13 +978,13 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-DeviceColorOperandTolerance
             title: >-
-              The PdfDocument class shall tolerate a device color operator (g/G/rg/RG/k/K) with a
-              malformed operand count or type by ignoring the operator and recording an issue,
-              without failing the render.
+              The PdfDocument class shall tolerate a device color operator (g/G/rg/RG/k/K) with too
+              few operands or a non-numeric operand by ignoring the operator (the color stays what
+              it was) and recording an operand-mismatch issue, without failing the render.
             justification: |
               A single malformed color operator must not take the rest of the page down with it.
             tests:
-              - PdfDocument_Color_MalformedOperandCount_IsTolerated
+              - PdfDocument_Color_TooFewOrNonNumericOperands_AreIgnoredAndReported
 
           - id: CanvasNetPdf-PdfDocument-ColorSpaceOperators
             title: >-
@@ -1015,14 +1015,15 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-ColorOperandCountTolerance
             title: >-
-              The PdfDocument class shall tolerate a cs/CS/sc/SC/scn/SCN operator whose operand
-              list has the wrong length for the current color space by ignoring the operator, so
-              the color space's initial color applies, without failing the render.
+              The PdfDocument class shall tolerate a cs/CS/sc/SC/scn/SCN operator with too few
+              operands for the current color space by ignoring the operator (the color stays what
+              it was, so right after cs/CS selects a space its initial color applies) and
+              recording an operand-mismatch issue, without failing the render.
             justification: |
               A single malformed color operator must not take the rest of the page down with it,
               and the initial color is what a viewer paints when the color was never set.
             tests:
-              - PdfDocument_Color_MalformedOperandCount_IsTolerated
+              - PdfDocument_Color_TooFewOrNonNumericOperands_AreIgnoredAndReported
               - PdfDocument_Tint_DeviceNOperandCountMismatch_IsTolerated
               - PdfDocument_Tint_DeviceNOperandCountMismatch_PaintsInitialColor
 

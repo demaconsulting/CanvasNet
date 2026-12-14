@@ -5286,27 +5286,47 @@ public class PdfDocumentTests
         Assert.Equal(new Canvas.Rgba32(r, g, b, 255), surface[50, 50]);
     }
 
-    /// <summary>Proves that a malformed operand count for every device color operator is tolerated: PdfKit ignores the operator and reports an issue, so the page still renders (and paints) without throwing.</summary>
+    /// <summary>
+    ///     Proves that a device color or color operator with too few operands, or a device color operator with a
+    ///     non-numeric operand, is ignored (the paint that follows keeps the prior color) and that PdfKit's
+    ///     operand-mismatch issue is recorded in the content issues; the render does not throw. (Surplus operands
+    ///     are not part of this guarantee: PdfKit applies, for example, <c>0.5 0.5 g</c>.)
+    /// </summary>
     [Theory]
-    [InlineData("0.5 0.5 g")]
-    [InlineData("0.5 0.5 G")]
-    [InlineData("1 0 rg")]
-    [InlineData("1 0 RG")]
-    [InlineData("1 0 0 k")]
-    [InlineData("1 0 0 K")]
-    [InlineData("/DeviceRGB /DeviceGray cs")]
-    [InlineData("/DeviceRGB /DeviceGray CS")]
-    [InlineData("1 0 sc")]
-    [InlineData("1 0 SC")]
-    [InlineData("1 0 scn")]
-    [InlineData("1 0 SCN")]
-    public void PdfDocument_Color_MalformedOperandCount_IsTolerated(string content)
+    [InlineData(" g", false)]
+    [InlineData(" G", true)]
+    [InlineData("1 0 rg", false)]
+    [InlineData("1 0 RG", true)]
+    [InlineData("1 0 0 k", false)]
+    [InlineData("1 0 0 K", true)]
+    [InlineData(" cs", false)]
+    [InlineData(" CS", true)]
+    [InlineData(" sc", false)]
+    [InlineData(" SC", true)]
+    [InlineData(" scn", false)]
+    [InlineData(" SCN", true)]
+    [InlineData("/A g", false)]
+    [InlineData("/A G", true)]
+    [InlineData("(a) 0 0 rg", false)]
+    [InlineData("(a) 0 0 RG", true)]
+    [InlineData("1 /B 0 0 k", false)]
+    [InlineData("1 /B 0 0 K", true)]
+    public void PdfDocument_Color_TooFewOrNonNumericOperands_AreIgnoredAndReported(string malformed, bool stroke)
     {
-        // Act: the rectangle after the malformed color operator is still painted
-        using var surface = RenderContent($"{content} 20 20 60 60 re f S");
+        // Arrange: set a known blue fill (or stroke) color, then the malformed operator, then paint
+        var content = stroke
+            ? $"0 0 1 RG 10 w {malformed} 10 50 m 90 50 l S"
+            : $"0 0 1 rg {malformed} 20 20 60 60 re f";
+        var bytes = BuildSinglePagePdf(100, 100, content);
 
-        // Assert
-        Assert.Equal(100, surface.Width);
+        // Act
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+        using var surface = document.Render(0, 100, 100, Transparent);
+
+        // Assert: the operator was ignored, so the paint keeps the prior color, and the mismatch was reported
+        Assert.Equal(new Canvas.Rgba32(0, 0, 255, 255), surface[50, 50]);
+        Assert.Contains(document.ContentIssues, issue => issue.Kind == DemaConsulting.PdfKit.PdfContentIssueKind.OperandMismatch);
     }
 
     /// <summary>Proves that <c>cs</c> accepts the three device color-space names and resets the fill color to black.</summary>
@@ -7895,7 +7915,7 @@ public class PdfDocumentTests
     {
         // Arrange: Group 4 data (a valid all-white row) declared as DeviceRGB, which has 3 components.
         var imageStream = BuildStreamObjectBody(
-            "/Type /XObject /Subtype /Image /Width 8 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 "
+            "/Type /XObject /Subtype /Image /Width 8 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 1 "
             + "/Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns 8 /Rows 1 >>",
             EncodeCcittGroup4ForTest(new bool[8, 1]));
 
@@ -7911,6 +7931,7 @@ public class PdfDocumentTests
 
         // Assert
         Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-ccittfax-colorspace", outcome.FirstCode);
         Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 

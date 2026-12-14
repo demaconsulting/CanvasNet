@@ -1015,12 +1015,13 @@ rejected) result.
 
 #### CanvasNetPdf-PdfDocument-DeviceColorOperandTolerance: A Malformed Color Operator Is Ignored
 
-**Test**: `PdfDocument_Color_MalformedOperandCount_IsTolerated` (`[Theory]`, one case per
-`g`/`G`/`rg`/`RG`/`k`/`K`/`cs`/`CS`/`sc`/`SC`/`scn`/`SCN`)
+**Test**: `PdfDocument_Color_TooFewOrNonNumericOperands_AreIgnoredAndReported` (`[Theory]`: `g`/`G`/`rg`/`RG`/`k`/`K`
+with too few operands, and with a name or string operand)
 
-Renders each operator with a malformed operand count, asserting `Render` completes without throwing and the
-following rectangle is still painted. The same test proves *CanvasNetPdf-PdfDocument-ColorOperandCountTolerance*
-for the color-space operators.
+Sets a blue fill (or stroke) color, applies the malformed operator, then paints, asserting the paint is still blue (the
+operator was ignored) and that `PdfDocument.ContentIssues` holds a PdfKit `OperandMismatch` issue; `Render` does not
+throw. Surplus operands are not asserted (PdfKit applies, for example, `0.5 0.5 g`). The same test proves
+*CanvasNetPdf-PdfDocument-ColorOperandCountTolerance* for too few operands to the color-space operators.
 
 #### CanvasNetPdf-PdfDocument-ColorSpaceOperators: cs/CS Select the Color Space and Reset the Color
 
@@ -1042,13 +1043,14 @@ Sets color via `sc`/`SC` against the current (`DeviceRGB`) color space, assertin
 `scn` against an `/Indexed` space, asserting the palette entry the single operand selects. The system scenario that
 renders `rg` over a real fixture is in `../canvas-net-pdf.md`.
 
-#### CanvasNetPdf-PdfDocument-ColorOperandCountTolerance: A Wrong Operand Count Leaves the Initial Color
+#### CanvasNetPdf-PdfDocument-ColorOperandCountTolerance: Too Few Operands Leave the Color Unchanged
 
-**Tests**: `PdfDocument_Color_MalformedOperandCount_IsTolerated` (`[Theory]`),
+**Tests**: `PdfDocument_Color_TooFewOrNonNumericOperands_AreIgnoredAndReported` (`[Theory]`),
 `PdfDocument_Tint_DeviceNOperandCountMismatch_IsTolerated`,
 `PdfDocument_Tint_DeviceNOperandCountMismatch_PaintsInitialColor`
 
-The shared `[Theory]` shows `cs`/`CS`/`sc`/`SC`/`scn`/`SCN` with a wrong operand count do not throw. A `/DeviceN` space
+The shared `[Theory]` shows `cs`/`CS`/`sc`/`SC`/`scn`/`SCN` with no operands are ignored (the prior color paints) and
+recorded as an operand mismatch. A `/DeviceN` space
 with two colorants and a one-operand `sc` is rendered twice: once asserting only that `Render` completes, and once
 asserting the painted pixel is the initial color (all tints 1.0, which the tint program maps to yellow), proving the
 operator was ignored.
