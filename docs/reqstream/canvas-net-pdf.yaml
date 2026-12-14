@@ -151,6 +151,7 @@ sections:
           - CanvasNetPdf-PdfDocument-UnreadableObjectSkipped
           - CanvasNetPdf-PdfDocument-RenderNotes
           - CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback
+          - CanvasNetPdf-PdfDocument-UnreadableColorSpaceSkipsPaint
           - CanvasNetPdf-PdfDocument-TransparencyGroupMalformedGeometry
           - CanvasNetPdf-PdfDocument-UnsupportedFilterSkipped
           - CanvasNetPdf-PdfDocument-SymbolicFontSkipped
@@ -430,12 +431,42 @@ sections:
           document.
         children:
           - CanvasNetPdf-PdfDocument-DeviceColorOperators
+          - CanvasNetPdf-PdfDocument-DeviceColorCmykConversion
+          - CanvasNetPdf-PdfDocument-DeviceColorComponentClamping
+          - CanvasNetPdf-PdfDocument-DeviceColorOperandTolerance
           - CanvasNetPdf-PdfDocument-ColorSpaceOperators
+          - CanvasNetPdf-PdfDocument-ColorComponentOperators
+          - CanvasNetPdf-PdfDocument-ColorOperandCountTolerance
+          - CanvasNetPdf-PdfDocument-ColorSpaceUndeclaredNameTolerated
           - CanvasNetPdf-PdfDocument-IccBasedColorSpace
-          - CanvasNetPdf-PdfDocument-CalibratedColorSpaces
-          - CanvasNetPdf-PdfDocument-SeparationDeviceNColorSpaces
+          - CanvasNetPdf-PdfDocument-IccBasedAlternate
+          - CanvasNetPdf-PdfDocument-IccBasedUnusable
+          - CanvasNetPdf-PdfDocument-CalGrayColorSpace
+          - CanvasNetPdf-PdfDocument-CalRgbColorSpace
+          - CanvasNetPdf-PdfDocument-LabColorSpace
+          - CanvasNetPdf-PdfDocument-CalibratedColorSpaceInitialColor
+          - CanvasNetPdf-PdfDocument-CalibratedColorSpaceMalformed
+          - CanvasNetPdf-PdfDocument-CalibratedColorSpaceImages
+          - CanvasNetPdf-PdfDocument-LabImageExplicitDecodeSkipped
+          - CanvasNetPdf-PdfDocument-CalibratedShadingColorSpace
+          - CanvasNetPdf-PdfDocument-SeparationColorSpace
+          - CanvasNetPdf-PdfDocument-DeviceNColorSpace
+          - CanvasNetPdf-PdfDocument-SeparationDeviceNInitialColor
+          - CanvasNetPdf-PdfDocument-SeparationNonePaintsNothing
+          - CanvasNetPdf-PdfDocument-SeparationAllTintTransform
+          - CanvasNetPdf-PdfDocument-SeparationDeviceNUnsupportedAlternate
+          - CanvasNetPdf-PdfDocument-SeparationDeviceNMalformed
+          - CanvasNetPdf-PdfDocument-SeparationDeviceNImages
+          - CanvasNetPdf-PdfDocument-SeparationShadingColorSpace
           - CanvasNetPdf-PdfDocument-TintImageWorkBound
+          - CanvasNetPdf-PdfDocument-TintImageCache
+          - CanvasNetPdf-PdfDocument-SampledFunctionByteAlignedSamples
           - CanvasNetPdf-PdfDocument-IndexedColorSpace
+          - CanvasNetPdf-PdfDocument-IndexedOutOfRangeIndexClamped
+          - CanvasNetPdf-PdfDocument-IndexedColorSpaceUnreadable
+          - CanvasNetPdf-PdfDocument-IndexedBaseColorSpaceConversion
+          - CanvasNetPdf-PdfDocument-IndexedMeshShadingPalette
+          - CanvasNetPdf-PdfDocument-IndexedShadingWithFunctionSkipped
         tests:
           - CanvasNetPdf_SystemIntegration_PdfRender_ColoredRectangleFill_PaintsExpectedRgbPixels
 
@@ -469,9 +500,17 @@ sections:
         children:
           - CanvasNetPdf-PdfDocument-FilterPipeline
           - CanvasNetPdf-PdfDocument-LzwDecodeFilter
+          - CanvasNetPdf-PdfDocument-LzwEarlyChange
+          - CanvasNetPdf-PdfDocument-LzwMissingEodTolerated
+          - CanvasNetPdf-PdfDocument-LzwInvalidCodeSkipped
           - CanvasNetPdf-PdfDocument-AsciiDecodeFilters
+          - CanvasNetPdf-PdfDocument-Ascii85Malformed
+          - CanvasNetPdf-PdfDocument-Ascii85MissingEodTolerated
           - CanvasNetPdf-PdfDocument-AsciiHexDecodeFilter
+          - CanvasNetPdf-PdfDocument-AsciiHexMalformed
+          - CanvasNetPdf-PdfDocument-AsciiHexMissingEodTolerated
           - CanvasNetPdf-PdfDocument-RunLengthDecodeFilter
+          - CanvasNetPdf-PdfDocument-RunLengthTruncatedTolerated
           - CanvasNetPdf-PdfDocument-RunLengthDecodeOutputCap
         tests:
           - CanvasNetPdf_SystemIntegration_PdfRender_LzwDecodeContentStream_PaintsExpectedPixels
@@ -490,12 +529,40 @@ sections:
           position/size in the rendered output, not merely be silently skipped.
         children:
           - CanvasNetPdf-PdfDocument-ImageXObjects
+          - CanvasNetPdf-PdfDocument-ImageDctDecode
+          - CanvasNetPdf-PdfDocument-ImageRawBitDepths
+          - CanvasNetPdf-PdfDocument-ImageRowPadding
+          - CanvasNetPdf-PdfDocument-ImageUnsupportedBitDepth
+          - CanvasNetPdf-PdfDocument-ImageUnsupportedColorSpace
+          - CanvasNetPdf-PdfDocument-ImageMissingColorSpace
+          - CanvasNetPdf-PdfDocument-ImageTruncatedSamples
+          - CanvasNetPdf-PdfDocument-ImageOversizedDimensions
+          - CanvasNetPdf-PdfDocument-ImageDoOperandTolerance
+          - CanvasNetPdf-PdfDocument-ImageAlphaCompositing
           - CanvasNetPdf-PdfDocument-FilterPredictors
+          - CanvasNetPdf-PdfDocument-FilterPredictorTiff
           - CanvasNetPdf-PdfDocument-FilterPredictorMalformed
           - CanvasNetPdf-PdfDocument-CcittFaxDecodeFilter
+          - CanvasNetPdf-PdfDocument-CcittFaxBlackIs1
+          - CanvasNetPdf-PdfDocument-CcittFaxEncodedByteAlign
+          - CanvasNetPdf-PdfDocument-CcittFaxGroup3Unsupported
+          - CanvasNetPdf-PdfDocument-CcittFaxEndOfLineUnsupported
+          - CanvasNetPdf-PdfDocument-CcittFaxCombinedFilterMalformed
+          - CanvasNetPdf-PdfDocument-CcittFaxMultiComponentColorSpace
+          - CanvasNetPdf-PdfDocument-CcittFaxInvalidDimensions
           - CanvasNetPdf-PdfDocument-ImageSoftMask
-          - CanvasNetPdf-PdfDocument-ImageSoftMaskInvalid
+          - CanvasNetPdf-PdfDocument-ImageSoftMaskBitDepths
+          - CanvasNetPdf-PdfDocument-ImageSoftMaskOwnSMaskIgnored
+          - CanvasNetPdf-PdfDocument-ImageSoftMaskNotAStream
+          - CanvasNetPdf-PdfDocument-ImageSoftMaskNotImageSubtype
+          - CanvasNetPdf-PdfDocument-ImageSoftMaskNotDeviceGray
           - CanvasNetPdf-PdfDocument-ImageDecodeArray
+          - CanvasNetPdf-PdfDocument-ImageDecodeArrayIndexed
+          - CanvasNetPdf-PdfDocument-ImageDecodeArraySoftMask
+          - CanvasNetPdf-PdfDocument-ImageDecodeArrayJpx
+          - CanvasNetPdf-PdfDocument-ImageDecodeArrayCcitt
+          - CanvasNetPdf-PdfDocument-ImageDecodeArrayDct
+          - CanvasNetPdf-PdfDocument-ImageDecodeArrayDctFourChannelSkipped
           - CanvasNetPdf-PdfDocument-ImageDecodeArrayInvalid
           - CanvasNetPdf-PdfDocument-ImageColorKeyMask
           - CanvasNetPdf-PdfDocument-ImageColorKeyMaskRawUnits
@@ -507,9 +574,20 @@ sections:
           - CanvasNetPdf-PdfDocument-ImageColorConversion
           - CanvasNetPdf-PdfDocument-JpxDecode
           - CanvasNetPdf-PdfDocument-JpxColorSpace
-          - CanvasNetPdf-PdfDocument-JpxSMaskInData
-          - CanvasNetPdf-PdfDocument-JpxInvalidInput
+          - CanvasNetPdf-PdfDocument-JpxOwnColorSpace
+          - CanvasNetPdf-PdfDocument-JpxSMaskInDataAlpha
+          - CanvasNetPdf-PdfDocument-JpxSMaskInDataIgnored
+          - CanvasNetPdf-PdfDocument-JpxSMaskInDataUnpremultiply
+          - CanvasNetPdf-PdfDocument-JpxSMaskPrecedence
+          - CanvasNetPdf-PdfDocument-JpxLeadingFilters
+          - CanvasNetPdf-PdfDocument-JpxMalformedData
+          - CanvasNetPdf-PdfDocument-JpxOversizedDimensions
+          - CanvasNetPdf-PdfDocument-JpxPatternColorSpace
+          - CanvasNetPdf-PdfDocument-JpxColorSpaceComponentMismatch
+          - CanvasNetPdf-PdfDocument-JpxInvalidSMaskInData
           - CanvasNetPdf-PdfDocument-JpxUnsupportedCombination
+          - CanvasNetPdf-PdfDocument-JpxIndexedNonEightBit
+          - CanvasNetPdf-PdfDocument-JpxIndexedSMaskInDataUnpremultiply
         tests:
           - CanvasNetPdf_SystemIntegration_PdfRender_ImageXObjectPlacement_CompositesExpectedPixels
 
@@ -643,13 +721,38 @@ sections:
           be rendered at all.
         children:
           - CanvasNetPdf-PdfDocument-PatternColorSpace
+          - CanvasNetPdf-PdfDocument-PatternColorSpaceMalformed
+          - CanvasNetPdf-PdfDocument-PatternOperandResolution
+          - CanvasNetPdf-PdfDocument-PatternOperandMalformedTolerated
+          - CanvasNetPdf-PdfDocument-PatternUndeclaredName
+          - CanvasNetPdf-PdfDocument-PatternTypeUnsupported
           - CanvasNetPdf-PdfDocument-ShadingPatternFill
           - CanvasNetPdf-PdfDocument-ShadingExtend
+          - CanvasNetPdf-PdfDocument-ShadingExtendMalformed
           - CanvasNetPdf-PdfDocument-ShadingStitchingBounds
           - CanvasNetPdf-PdfDocument-ShadingOperator
           - CanvasNetPdf-PdfDocument-MeshShadingFill
+          - CanvasNetPdf-PdfDocument-MeshShadingType4FreeForm
+          - CanvasNetPdf-PdfDocument-MeshShadingType5Lattice
+          - CanvasNetPdf-PdfDocument-MeshShadingType6Coons
+          - CanvasNetPdf-PdfDocument-MeshShadingType7Tensor
+          - CanvasNetPdf-PdfDocument-MeshShadingPatchContinuation
+          - CanvasNetPdf-PdfDocument-MeshShadingBitSizes
+          - CanvasNetPdf-PdfDocument-MeshShadingFunction
+          - CanvasNetPdf-PdfDocument-MeshShadingDeviceColorSpaces
+          - CanvasNetPdf-PdfDocument-MeshShadingLabColorSpace
+          - CanvasNetPdf-PdfDocument-MeshShadingBackground
+          - CanvasNetPdf-PdfDocument-MeshShadingPatternMatrix
           - CanvasNetPdf-PdfDocument-MeshShadingOperator
-          - CanvasNetPdf-PdfDocument-MeshShadingUnreadableSkipped
+          - CanvasNetPdf-PdfDocument-MeshShadingOperatorClip
+          - CanvasNetPdf-PdfDocument-MeshShadingOperatorBBox
+          - CanvasNetPdf-PdfDocument-MeshShadingMalformedParameters
+          - CanvasNetPdf-PdfDocument-MeshShadingTruncatedSkipped
+          - CanvasNetPdf-PdfDocument-MeshShadingInvalidFlagsSkipped
+          - CanvasNetPdf-PdfDocument-MeshShadingFunctionUnreadableSkipped
+          - CanvasNetPdf-PdfDocument-MeshShadingTooManyVertices
+          - CanvasNetPdf-PdfDocument-MeshShadingTooManyPatches
+          - CanvasNetPdf-PdfDocument-MeshShadingTooComplex
         tests:
           - CanvasNetPdf_SystemIntegration_AxialShadingPatternFill_PaintsVisiblyVaryingColors
           - CanvasNetPdf_SystemIntegration_ShadingOperatorOverBlackFallback_PaintsGradientNotBlack
@@ -667,6 +770,10 @@ sections:
           backgrounds.
         children:
           - CanvasNetPdf-PdfDocument-TilingPatternFill
+          - CanvasNetPdf-PdfDocument-TilingPatternUncolored
+          - CanvasNetPdf-PdfDocument-TilingPatternMalformed
+          - CanvasNetPdf-PdfDocument-TilingPatternTileTooLarge
+          - CanvasNetPdf-PdfDocument-TilingPatternNestingLimit
         tests:
           - CanvasNetPdf_SystemIntegration_ColoredTilingPatternFill_PaintsRepeatingTileColors
 

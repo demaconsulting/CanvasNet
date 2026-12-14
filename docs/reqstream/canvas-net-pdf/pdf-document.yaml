@@ -555,20 +555,28 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback
             title: >-
-              The PdfDocument class shall replace a color space it cannot read by the DeviceGray,
-              DeviceRGB or DeviceCMYK space with the same number of components when that space
-              is an ICCBased, CalGray, CalRGB or unknown one, and shall otherwise (no components,
-              another component count, or an Indexed, Separation, DeviceN or Lab space whose
-              components are not device colors, or a color that its space cannot convert) paint
-              nothing with that color, noting the replacement or the skipped paint.
+              The PdfDocument class shall replace an ICCBased, CalGray, CalRGB or unknown color
+              space it cannot read by the DeviceGray, DeviceRGB or DeviceCMYK space with the same
+              number of components as the color being set, and note the replacement.
             justification: |
               The default for the component count is what viewers use for an unreadable
-              device-like space, so the page keeps its colors; for a palette index or a tint it is
-              wrong (a tint of 1 read as gray is white instead of full ink), so painting nothing is
-              honest where no reasonable default exists.
+              device-like space, so the page keeps its colors rather than losing the paint.
             tests:
               - PdfDocument_ColorSpace_IccBased_UnusableSpaceWithRgbOperands_FallsBackToDeviceRgb
               - PdfDocument_ColorSpace_MalformedCalibratedDictionary_FallsBackToDeviceSpaceAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-UnreadableColorSpaceSkipsPaint
+            title: >-
+              The PdfDocument class shall paint nothing with a color whose color space it cannot
+              read and for which no device space can stand in (no components, another component
+              count, an Indexed, Separation, DeviceN or Lab space, a self-referencing space, or a
+              color its space cannot convert), and note the skipped paint.
+            justification: |
+              For a palette index or a tint a device default is wrong (a tint of 1 read as gray is
+              white instead of full ink), so painting nothing is honest where no reasonable default
+              exists; the rest of the page is still shown.
+            tests:
+              - PdfDocument_Color_UnsupportedNamedColorSpace_SkipsPaintAndNotesUnsupportedFeature
               - PdfDocument_ColorSpace_MalformedLabDictionary_SkipsPaintAndNotesMalformedData
               - PdfDocument_Color_IndexedColorSpace_HivalExceeds255_SkipsPaintAndNotesMalformedData
               - PdfDocument_Color_SelfReferentialNamedColorSpace_SkipsPaintAndNotesMalformedData
@@ -926,215 +934,464 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-DeviceColorOperators
             title: >-
-              The PdfDocument class shall implement the g/G/rg/RG/k/K device color operators,
-              setting the current fill/stroke color from clamped-to-[0,1] gray/RGB/CMYK
-              components (CMYK converted via R = 255 * (1 - C) * (1 - K), and the equivalent
-              formulas for G/B), clamping any component outside [0,1] rather than rejecting it,
-              and tolerating a malformed operand count or type (the operator is ignored and an
-              issue recorded).
+              The PdfDocument class shall implement the g/G/rg/RG operators, setting the current
+              fill/stroke color from gray or RGB components in the 0 to 1 range.
             justification: |
-              Real device color is the direct Phase 3 successor to Phase 2's fixed opaque-black
-              painting; every filled/stroked path must reflect the color a content stream
-              actually requests, converted per the PDF specification's own documented formulas.
+              Real device color is the direct successor to fixed opaque-black painting; every
+              filled or stroked path must reflect the color a content stream actually requests.
             tests:
               - PdfDocument_Color_SetGrayFill_SetsExpectedRgbaColor
               - PdfDocument_Color_SetGrayStroke_SetsExpectedRgbaColor
               - PdfDocument_Color_SetRgbFill_SetsExpectedRgbaColor
               - PdfDocument_Color_SetRgbStroke_SetsExpectedRgbaColor
+
+          - id: CanvasNetPdf-PdfDocument-DeviceColorCmykConversion
+            title: >-
+              The PdfDocument class shall implement the k/K operators, converting CMYK components
+              to the current fill/stroke RGB color with R = 255 * (1 - C) * (1 - K) and the
+              equivalent formulas for G and B.
+            justification: |
+              CMYK is the common print color model; the conversion must follow the formulas the PDF
+              specification documents so a CMYK color paints the color the producer intended.
+            tests:
               - PdfDocument_Color_SetCmykFill_ConvertsToExpectedRgbaColor
               - PdfDocument_Color_SetCmykStroke_ConvertsToExpectedRgbaColor
+
+          - id: CanvasNetPdf-PdfDocument-DeviceColorComponentClamping
+            title: >-
+              The PdfDocument class shall clamp a device color component outside [0, 1] to that
+              range rather than rejecting the operator.
+            justification: |
+              Careless producers write out-of-range components; viewers clamp them, and rejecting
+              the operator would leave the path in the wrong color.
+            tests:
               - PdfDocument_Color_ComponentValuesOutsideZeroToOne_AreClamped
+
+          - id: CanvasNetPdf-PdfDocument-DeviceColorOperandTolerance
+            title: >-
+              The PdfDocument class shall tolerate a device color operator (g/G/rg/RG/k/K) with a
+              malformed operand count or type by ignoring the operator and recording an issue,
+              without failing the render.
+            justification: |
+              A single malformed color operator must not take the rest of the page down with it.
+            tests:
               - PdfDocument_Color_MalformedOperandCount_IsTolerated
 
           - id: CanvasNetPdf-PdfDocument-ColorSpaceOperators
             title: >-
-              The PdfDocument class shall implement the cs/CS operators, resolving DeviceGray/
-              DeviceRGB/DeviceCMYK directly or via the current page's /Resources/ColorSpace
-              dictionary and resetting color to opaque black, and the sc/SC/scn/SCN operators,
-              setting color from the current color space's required component count (an operand
-              list of the wrong length is tolerated: the color space's initial color applies); a
-              color space this library cannot read (an ICCBased space with neither a usable /N nor
-              /Alternate, a malformed or unknown family) shall not fail the render: it is replaced
-              or its paint is skipped per CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback
-              when it is first painted with; an undeclared color space name is
-              tolerated (PdfKit reports a missing resource);
-              /Separation and /DeviceN spaces are resolved per
-              CanvasNetPdf-PdfDocument-SeparationDeviceNColorSpaces; a
-              scn/SCN operand against a /Pattern color space is instead resolved per
-              CanvasNetPdf-PdfDocument-PatternColorSpace (see also
-              CanvasNetPdf-PdfDocument-ShadingPatternFill and
-              CanvasNetPdf-PdfDocument-TilingPatternFill for how the resolved pattern is
-              ultimately painted).
+              The PdfDocument class shall implement the cs/CS operators, selecting DeviceGray,
+              DeviceRGB or DeviceCMYK directly or a named color space from the current page's
+              /Resources/ColorSpace dictionary as the fill/stroke color space and resetting the
+              color to that space's initial color (opaque black for the device spaces).
             justification: |
-              A content stream that selects a color space this library cannot read must never be
-              mis-rendered with the wrong number of components or an incorrect color, but it must not
-              fail the whole page either: only the paint that needs the color space is affected, so
-              the rest of the page is still shown; a /Pattern color space
-              selection, by contrast, is a fully supported fill/stroke source (shading and
-              tiling pattern fills).
+              A content stream selects a color space before it sets colors in it; the selection
+              and the reset to the initial color must match what the producer expects, or every
+              following color would be read in the wrong space.
             tests:
               - PdfDocument_Color_SetColorSpaceFill_DeviceNames_ResetsColorToBlack
               - PdfDocument_Color_SetColorSpaceStroke_DeviceNames_ResetsColorToBlack
+
+          - id: CanvasNetPdf-PdfDocument-ColorComponentOperators
+            title: >-
+              The PdfDocument class shall implement the sc/SC/scn/SCN operators, setting the
+              current fill/stroke color from as many numeric operands as the current color space
+              has components.
+            justification: |
+              Once a color space is selected, the components a content stream supplies must be read
+              in that space (not as RGB), or every non-device color would be painted wrongly.
+            tests:
               - PdfDocument_Color_SetColorFillUsingCurrentColorSpace_Sc_PaintsExpectedColor
               - PdfDocument_Color_SetColorStrokeUsingCurrentColorSpace_SC_PaintsExpectedColor
-              - PdfDocument_Color_Scn_ColoredPatternOperand_NameAlone_ResolvesPattern
-              - PdfDocument_Color_UnsupportedNamedColorSpace_SkipsPaintAndNotesUnsupportedFeature
+              - PdfDocument_Color_IndexedColorSpace_Scn_PaintsExpectedPaletteColor
+
+          - id: CanvasNetPdf-PdfDocument-ColorOperandCountTolerance
+            title: >-
+              The PdfDocument class shall tolerate a cs/CS/sc/SC/scn/SCN operator whose operand
+              list has the wrong length for the current color space by ignoring the operator, so
+              the color space's initial color applies, without failing the render.
+            justification: |
+              A single malformed color operator must not take the rest of the page down with it,
+              and the initial color is what a viewer paints when the color was never set.
+            tests:
+              - PdfDocument_Color_MalformedOperandCount_IsTolerated
+              - PdfDocument_Tint_DeviceNOperandCountMismatch_IsTolerated
+              - PdfDocument_Tint_DeviceNOperandCountMismatch_PaintsInitialColor
+
+          - id: CanvasNetPdf-PdfDocument-ColorSpaceUndeclaredNameTolerated
+            title: >-
+              The PdfDocument class shall tolerate a cs/CS operator whose color-space name is not
+              declared in the page's /Resources/ColorSpace dictionary (PdfKit reports a missing
+              resource) without failing the render, so the rest of the page is still painted.
+            justification: |
+              A missing named resource is a damaged-file defect that viewers show through; the
+              rest of the page must not be lost for one undeclared name.
+            tests:
+              - PdfDocument_Color_UndeclaredColorSpaceName_IsTolerated
 
           - id: CanvasNetPdf-PdfDocument-IccBasedColorSpace
             title: >-
-              The PdfDocument class shall resolve an /ICCBased color space by treating its
-              stream's /N component count (1/3/4) as authoritative: its /Alternate is used only
-              when it is a usable non-Indexed, non-Pattern color space whose component count
-              equals /N (or when /N is absent or invalid); otherwise /N maps to
-              DeviceGray/DeviceRGB/DeviceCMYK. When neither is usable the color space is
-              unsupported (UnsupportedImageFeatureException from the reader), so the paint that
-              needs it is replaced or skipped per
-              CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback. The ICC profile data itself
-              is not applied.
+              The PdfDocument class shall resolve an /ICCBased color space by mapping its stream's
+              /N component count (1, 3 or 4) to DeviceGray, DeviceRGB or DeviceCMYK, without
+              applying the ICC profile data.
             justification: |
-              ICC-managed color is out of scope for this phase, but /ICCBased is the most common
-              way real-world PDF producers declare an otherwise ordinary device color space;
-              rejecting it outright would needlessly lose the paint of a vast class of well-formed,
-              common PDFs that this phase can render correctly using the device-color
-              approximation it already implements elsewhere.
+              /ICCBased is the most common way real-world PDF producers declare an otherwise
+              ordinary device color space; ICC-managed color is out of scope, so the component
+              count selects the device space and such documents keep their colors.
             tests:
               - PdfDocument_Color_IccBasedN3_ResolvesAsDeviceRgb
-              - PdfDocument_Color_IccBasedWithAlternate_PrefersAlternateOverN
-              - PdfDocument_Color_IccBasedUnsupportedN_SkipsPaintAndNotesUnsupportedFeature
-              - PdfDocument_ColorSpace_IccBased_BogusN_SkipsPaintAndNotesUnsupportedFeature
               - PdfDocument_ColorSpace_IccBased_N1AndN4_ResolveAsDeviceSpaces
+
+          - id: CanvasNetPdf-PdfDocument-IccBasedAlternate
+            title: >-
+              The PdfDocument class shall use an /ICCBased color space's /Alternate in place of
+              the /N mapping only when the alternate is a usable non-Indexed, non-Pattern color
+              space whose component count equals /N (or when /N is absent or invalid), and
+              otherwise treat /N as authoritative.
+            justification: |
+              A producer's /Alternate (for example Lab or CalGray) carries more faithful color than
+              a bare device space, but a mismatching component count would mis-read every operand,
+              so the component count stays authoritative.
+            tests:
+              - PdfDocument_Color_IccBasedWithAlternate_PrefersAlternateOverN
               - PdfDocument_ColorSpace_IccBased_NMismatchesAlternate_PrefersN
               - PdfDocument_ColorSpace_IccBased_LabAlternateWithN3_UsesLab
-              - PdfDocument_ColorSpace_IccBased_FractionalN_NotedAsUnsupportedAndIntegralRealAccepted
               - PdfDocument_ColorSpace_IccBased_CalGrayAlternateWithN1_UsesCalGray
 
-          - id: CanvasNetPdf-PdfDocument-CalibratedColorSpaces
+          - id: CanvasNetPdf-PdfDocument-IccBasedUnusable
             title: >-
-              The PdfDocument class shall resolve /CalGray, /CalRGB and /Lab color spaces
-              (requiring a /WhitePoint; /Gamma, /Matrix and /Range defaulted per the PDF
-              specification) and convert their colors to sRGB through a CIE XYZ pipeline with
-              Bradford white-point adaptation, for the cs/CS/sc/scn operators, image XObjects,
-              Indexed bases and axial/radial shadings; a malformed calibrated dictionary shall
-              make the color space unreadable (replaced or skipped per
-              CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback), and an image in a /Lab color
-              space carrying an explicit /Decode array shall not be drawn (noted as the unsupported
-              feature pdf-image-lab-decode).
+              The PdfDocument class shall treat an /ICCBased color space with neither a usable /N
+              (1, 3 or 4, an integral number) nor a usable /Alternate as unsupported, so the paint
+              that needs it is replaced or skipped per
+              CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback and the feature is noted.
             justification: |
-              Calibrated spaces were previously ignored or rejected, producing wrong or missing
-              colors for common real-world documents. Lab's default image /Decode is not
-              the identity mapping, so honoring an explicit /Decode incorrectly would silently
-              mis-render; leaving that one image out is safer.
+              Guessing the component count of an unreadable ICC space would mis-read every operand;
+              only the paint that needs the space is affected, so the rest of the page is shown.
             tests:
-              - PdfDocument_Color_CalRgbColorSpace_AppliesCalibration
+              - PdfDocument_Color_IccBasedUnsupportedN_SkipsPaintAndNotesUnsupportedFeature
+              - PdfDocument_ColorSpace_IccBased_BogusN_SkipsPaintAndNotesUnsupportedFeature
+              - PdfDocument_ColorSpace_IccBased_FractionalN_NotedAsUnsupportedAndIntegralRealAccepted
+
+          - id: CanvasNetPdf-PdfDocument-CalGrayColorSpace
+            title: >-
+              The PdfDocument class shall convert a /CalGray color to sRGB through its /Gamma, with
+              black and white mapping exactly to opaque black and white, for the cs/CS/sc/SC
+              operators.
+            justification: |
+              CalGray is a common calibrated gray; the endpoints must stay exact and the midtones
+              must follow the declared gamma, or gray ramps would shift.
+            tests:
               - PdfDocument_ColorSpace_CalGray_EndpointsExactAndMidFollowsGamma
               - PdfDocument_ColorSpace_CalGray_StrokeOperators_UseConversion
+              - PdfDocument_Load_CalibratedColorSpacesFixture_PaintsConvertedSwatches
+
+          - id: CanvasNetPdf-PdfDocument-CalRgbColorSpace
+            title: >-
+              The PdfDocument class shall convert a /CalRGB color to sRGB through its /Gamma,
+              /Matrix and /WhitePoint, so a calibration with sRGB primaries paints as DeviceRGB
+              would.
+            justification: |
+              CalRGB is a common calibrated color space; converting it through its calibration
+              keeps documents that declare it the colors their producers intended.
+            tests:
+              - PdfDocument_Color_CalRgbColorSpace_AppliesCalibration
               - PdfDocument_ColorSpace_CalRgb_SrgbPrimaries_MatchDeviceRgb
               - PdfDocument_ColorSpace_CalRgb_LinearGamma_AppliesSrgbTransferFunction
+              - PdfDocument_Load_CalibratedColorSpacesFixture_PaintsConvertedSwatches
+
+          - id: CanvasNetPdf-PdfDocument-LabColorSpace
+            title: >-
+              The PdfDocument class shall convert a /Lab color (L*, a*, b* in natural units, a* and
+              b* clamped to /Range) to sRGB, with white and black mapping exactly to opaque white
+              and black.
+            justification: |
+              Lab is the perceptual space print-oriented documents use; its colors must convert
+              to the sRGB values the CIE definition gives, not to a device-space approximation.
+            tests:
               - PdfDocument_ColorSpace_Lab_WhiteAndBlack_MapExactly
               - PdfDocument_ColorSpace_Lab_ChromaticColor_MatchesReference
               - PdfDocument_ColorSpace_Lab_OutOfRangeAB_ClampsToRange
-              - PdfDocument_ColorSpace_CalibratedSpaces_InitialColorIsBlack
-              - PdfDocument_ColorSpace_MalformedCalibratedDictionary_FallsBackToDeviceSpaceAndNotesMalformedData
-              - PdfDocument_ColorSpace_MalformedLabDictionary_SkipsPaintAndNotesMalformedData
-              - PdfDocument_ColorSpace_LabImage_DefaultDecode_MapsNormalizedSamples
-              - PdfDocument_ColorSpace_LabImage_ChromaticSample_MatchesReference
-              - PdfDocument_ColorSpace_LabImage_ExplicitDecode_SkipsImageAndNotesUnsupportedFeature
-              - PdfDocument_ColorSpace_CalGrayImage_ConvertsSamplesLikeOperator
-              - PdfDocument_ColorSpace_CalRgbImage_SrgbPrimaries_MatchesDeviceRgbEndpoints
-              - PdfDocument_ColorSpace_CalGrayImage_AsSoftMask_IgnoresMaskAndNotesMalformedData
-              - PdfDocument_ColorSpace_DeviceGrayImage_AsSoftMask_StillApplies
-              - PdfDocument_ColorSpace_IndexedOverLab_Scn_NormalizesPaletteBytes
-              - PdfDocument_ColorSpace_IndexedOverCalRgb_Image_ConvertsPalette
-              - PdfDocument_ColorSpace_AxialShadingInLab_InterpolatesNaturalUnits
-              - PdfDocument_ColorSpace_AxialShadingInLab_StaysNearDirectConversionOfInterpolatedComponents
               - PdfDocument_Load_CalibratedColorSpacesFixture_PaintsConvertedSwatches
 
-          - id: CanvasNetPdf-PdfDocument-SeparationDeviceNColorSpaces
+          - id: CanvasNetPdf-PdfDocument-CalibratedColorSpaceInitialColor
             title: >-
-              The PdfDocument class shall resolve /Separation (4-element) and /DeviceN (4- or 5-element; the attributes
-              dictionary is ignored; 1 to 32 colorant names) color spaces by evaluating their tint-transform function
-              (any supported function type, with an input count equal to the colorant count and an output count equal to
-              the alternate space's component count) and converting the result through the alternate space, for the
-              cs/CS/sc/scn operators (the initial color of such a space being all tints 1.0), image XObjects, /Indexed
-              bases and shadings (an /Indexed shading color space being accepted only for mesh shadings without a
-              /Function). A Separation /None, or a DeviceN whose colorants are all /None, shall paint nothing; /All is
-              evaluated through its tint transform. An alternate space that is Pattern, Indexed, Separation or DeviceN
-              is unsupported, and a tint-transform arity mismatch or more than 32 colorants is malformed: either makes
-              the color space unreadable, so nothing is painted with it (a Separation or DeviceN has no device default;
-              see CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback); a wrong operand count is tolerated (PdfKit
-              ignores the operator and the initial color applies).
+              The PdfDocument class shall use opaque black as the initial color of a /CalGray,
+              /CalRGB or /Lab color space after cs/CS selects it.
             justification: |
-              Spot and DeviceN colors are common in print-oriented PDFs; rejecting them lost
-              whole documents even though the tint transform fully defines an
-              alternate-space rendering.
+              The initial color is what a viewer paints when the content stream never sets a color
+              in the selected space.
+            tests:
+              - PdfDocument_ColorSpace_CalibratedSpaces_InitialColorIsBlack
+
+          - id: CanvasNetPdf-PdfDocument-CalibratedColorSpaceMalformed
+            title: >-
+              The PdfDocument class shall treat a /CalGray, /CalRGB or /Lab color space with a
+              malformed dictionary (a missing /WhitePoint, an invalid /Gamma, /Matrix or /Range)
+              as unreadable, so it is replaced or skipped per
+              CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback and noted as malformed data.
+            justification: |
+              Converting through a guessed calibration would paint a wrong color; only the paint
+              that needs the space is affected, so the rest of the page is still shown.
+            tests:
+              - PdfDocument_ColorSpace_MalformedCalibratedDictionary_FallsBackToDeviceSpaceAndNotesMalformedData
+              - PdfDocument_ColorSpace_MalformedLabDictionary_SkipsPaintAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-CalibratedColorSpaceImages
+            title: >-
+              The PdfDocument class shall convert the samples of an image XObject in a /CalGray,
+              /CalRGB or /Lab color space to sRGB exactly as the corresponding operator path does
+              (a /Lab image mapping its normalized samples through the /Range by default).
+            justification: |
+              Images in calibrated spaces are common in print-oriented documents; their pixels must
+              match the colors the same space paints through the operators.
+            tests:
+              - PdfDocument_ColorSpace_LabImage_DefaultDecode_MapsNormalizedSamples
+              - PdfDocument_ColorSpace_LabImage_ChromaticSample_MatchesReference
+              - PdfDocument_ColorSpace_CalGrayImage_ConvertsSamplesLikeOperator
+              - PdfDocument_ColorSpace_CalRgbImage_SrgbPrimaries_MatchesDeviceRgbEndpoints
+
+          - id: CanvasNetPdf-PdfDocument-LabImageExplicitDecodeSkipped
+            title: >-
+              The PdfDocument class shall not draw an image XObject in a /Lab color space that
+              carries an explicit /Decode array, and shall note it as the unsupported feature
+              pdf-image-lab-decode.
+            justification: |
+              Lab's default image /Decode is not the identity mapping, so honoring an explicit
+              /Decode incorrectly would silently mis-render; leaving that one image out is safer.
+            tests:
+              - PdfDocument_ColorSpace_LabImage_ExplicitDecode_SkipsImageAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-CalibratedShadingColorSpace
+            title: >-
+              The PdfDocument class shall interpolate an axial shading's colors in the natural
+              units of a /Lab color space and convert each interpolated color to sRGB.
+            justification: |
+              Interpolating Lab components before conversion is what the specification defines;
+              converting the endpoints first would shift the gradient's midtones.
+            tests:
+              - PdfDocument_ColorSpace_AxialShadingInLab_InterpolatesNaturalUnits
+              - PdfDocument_ColorSpace_AxialShadingInLab_StaysNearDirectConversionOfInterpolatedComponents
+
+          - id: CanvasNetPdf-PdfDocument-SeparationColorSpace
+            title: >-
+              The PdfDocument class shall resolve a /Separation (4-element) color space by
+              evaluating its tint-transform function (any supported function type, one input,
+              with an output count equal to the alternate space's component count) and converting
+              the result through the alternate space, for the cs/CS/sc/SC/scn/SCN operators.
+            justification: |
+              Spot colors are common in print-oriented PDFs; rejecting them lost whole documents
+              even though the tint transform fully defines an alternate-space rendering.
             tests:
               - PdfDocument_Tint_SeparationType2ToCmyk_MatchesDirectCmyk
-              - PdfDocument_Tint_SetColorSpace_InitialTintIsOne
               - PdfDocument_Tint_SeparationStroke_MatchesDirectCmyk
               - PdfDocument_Tint_SeparationType4ToRgb_EvaluatesProgram
-              - PdfDocument_Tint_SeparationNone_LeavesBackgroundUntouched
-              - PdfDocument_Tint_SeparationAll_UsesTintTransform
-              - PdfDocument_Tint_TransformOutputMismatch_SkipsPaintAndNotesMalformedData
-              - PdfDocument_Tint_UnsupportedAlternate_SkipsPaintAndNotesUnsupportedFeature
+              - PdfDocument_Load_SeparationDeviceNFixture_PaintsTintsAndSkipsNone
+
+          - id: CanvasNetPdf-PdfDocument-DeviceNColorSpace
+            title: >-
+              The PdfDocument class shall resolve a /DeviceN (4- or 5-element, the attributes
+              dictionary ignored, 1 to 32 colorant names) color space by evaluating its
+              tint-transform function (an input count equal to the colorant count, any supported
+              function type) and converting the result through the alternate space, for the
+              cs/CS/sc/SC/scn/SCN operators.
+            justification: |
+              DeviceN colors are common in print-oriented PDFs; the tint transform fully defines
+              an alternate-space rendering, so such documents keep their colors.
+            tests:
               - PdfDocument_Tint_DeviceNType4_EvaluatesBothTints
               - PdfDocument_Tint_DeviceNMultiInputSampled_InterpolatesMultilinearly
-              - PdfDocument_Tint_DeviceNAllNone_LeavesBackgroundUntouched
-              - PdfDocument_Tint_DeviceNOperandCountMismatch_IsTolerated
-              - PdfDocument_Tint_DeviceNTooManyColorants_SkipsPaintAndNotesMalformedData
-              - PdfDocument_Tint_IndexedOverSeparation_MatchesDirectCmyk
-              - PdfDocument_Tint_IndexedOverDeviceN_EvaluatesTransform
               - PdfDocument_Tint_DeviceNTwelveColorants_ConvertsThroughTintTransform
+              - PdfDocument_Tint_DeviceNFiveColorants_ScTakesAllFiveOperands
+              - PdfDocument_Load_SeparationDeviceNFixture_PaintsTintsAndSkipsNone
+
+          - id: CanvasNetPdf-PdfDocument-SeparationDeviceNInitialColor
+            title: >-
+              The PdfDocument class shall use all tints 1.0 as the initial color of a /Separation
+              or /DeviceN color space after cs/CS selects it.
+            justification: |
+              The initial color is what a viewer paints when the content stream never sets a tint
+              in the selected space.
+            tests:
+              - PdfDocument_Tint_SetColorSpace_InitialTintIsOne
+
+          - id: CanvasNetPdf-PdfDocument-SeparationNonePaintsNothing
+            title: >-
+              The PdfDocument class shall paint nothing with a /Separation /None color space or a
+              /DeviceN color space whose colorants are all /None.
+            justification: |
+              /None marks a colorant that produces no mark on the page; painting it would add ink
+              the producer asked not to apply.
+            tests:
+              - PdfDocument_Tint_SeparationNone_LeavesBackgroundUntouched
+              - PdfDocument_Tint_DeviceNAllNone_LeavesBackgroundUntouched
+              - PdfDocument_Load_SeparationDeviceNFixture_PaintsTintsAndSkipsNone
+
+          - id: CanvasNetPdf-PdfDocument-SeparationAllTintTransform
+            title: >-
+              The PdfDocument class shall evaluate a /Separation /All color space through its
+              tint transform like any other colorant.
+            justification: |
+              /All applies to every colorant, which a viewer shows through the alternate space's
+              rendering of the tint.
+            tests:
+              - PdfDocument_Tint_SeparationAll_UsesTintTransform
+
+          - id: CanvasNetPdf-PdfDocument-SeparationDeviceNUnsupportedAlternate
+            title: >-
+              The PdfDocument class shall treat a /Separation or /DeviceN color space whose
+              alternate space is Pattern, Indexed, Separation or DeviceN as unsupported, so
+              nothing is painted with it and the feature is noted (a Separation or DeviceN has no
+              device default; see CanvasNetPdf-PdfDocument-UnreadableColorSpaceSkipsPaint).
+            justification: |
+              Such an alternate cannot be converted faithfully; painting nothing is honest where no
+              reasonable default exists, and the rest of the page is still shown.
+            tests:
+              - PdfDocument_Tint_UnsupportedAlternate_SkipsPaintAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-SeparationDeviceNMalformed
+            title: >-
+              The PdfDocument class shall treat a /Separation or /DeviceN color space whose
+              tint-transform output count differs from the alternate space's component count, or
+              that has more than 32 colorants, as malformed, so nothing is painted with it and the
+              malformed data is noted.
+            justification: |
+              Converting through a mismatched transform would paint a wrong color, and an
+              unbounded colorant count is an allocation vector; only that paint is lost.
+            tests:
+              - PdfDocument_Tint_TransformOutputMismatch_SkipsPaintAndNotesMalformedData
+              - PdfDocument_Tint_DeviceNTooManyColorants_SkipsPaintAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-SeparationDeviceNImages
+            title: >-
+              The PdfDocument class shall convert the samples of an image XObject in a /Separation
+              or /DeviceN color space through the tint transform and the alternate space.
+            justification: |
+              Spot-color images appear in print-oriented documents; their pixels must match the
+              colors the same space paints through the operators.
+            tests:
               - PdfDocument_Tint_SeparationImage_MatchesDirectCmyk
               - PdfDocument_Tint_DeviceNImage_EvaluatesTransform
-              - PdfDocument_Tint_SeparationImageAsSoftMask_IgnoresMaskAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-SeparationShadingColorSpace
+            title: >-
+              The PdfDocument class shall paint an axial shading in a /Separation color space by
+              converting its colors through the tint transform and the alternate space.
+            justification: |
+              Spot-color gradients are common in print-oriented documents; their colors must match
+              the colors the same space paints through the operators.
+            tests:
               - PdfDocument_Tint_AxialShadingInSeparation_MatchesDirectCmyk
-              - PdfDocument_Tint_AxialShadingInIndexed_SkipsShadingAndNotesUnsupportedFeature
-              - PdfDocument_MeshShading_IndexedColorSpaceWithoutFunction_PaintsPaletteEntry
-              - PdfDocument_MeshShading_IndexedColorSpaceWithFunction_SkipsShadingAndNotesUnsupportedFeature
-              - PdfDocument_Load_SeparationDeviceNFixture_PaintsTintsAndSkipsNone
 
           - id: CanvasNetPdf-PdfDocument-TintImageWorkBound
             title: >-
-              The PdfDocument class shall bound the tint-transform work of a multi-component
-              /DeviceN image XObject: results shall be memoized per distinct raw sample tuple in a
-              cache capped at 65536 entries (with output identical to uncached evaluation), every
-              uncached evaluation shall be charged its estimated cost against a per-image budget
-              of 2^30 cost units, and exceeding that budget shall make the image unreadable
+              The PdfDocument class shall charge every uncached tint-transform evaluation of a
+              multi-component /DeviceN image XObject its estimated cost against a per-image budget
+              of 2^30 cost units, and shall make the image unreadable when the budget is exceeded
               (UnsupportedImageFeatureException, feature pdf-image-tint-budget, from the reader),
-              so the image is skipped and noted rather than failing the page; sampled
-              (/FunctionType 0) functions shall read byte-aligned samples through a fast path
-              that returns the same values as the bitwise reader.
+              so the image is skipped and noted rather than failing the page.
             justification: |
-              A hostile image with a costly tint transform (a 8192-instruction type 4 program or a
-              multi-input sampled function) and noisy samples would otherwise perform an
-              unbounded amount of synchronous work per pixel; a deterministic work budget ends
-              the work on that one image instead, while the cache keeps ordinary images fast.
+              A hostile image with a costly tint transform (an 8192-instruction type 4 program or a
+              multi-input sampled function) and noisy samples would otherwise perform an unbounded
+              amount of synchronous work per pixel; a deterministic work budget ends the work on
+              that one image instead.
             tests:
               - PdfDocument_Tint_NoisyDeviceNImage_ExceedsBudget_ThrowsUnsupportedImageFeatureException
+
+          - id: CanvasNetPdf-PdfDocument-TintImageCache
+            title: >-
+              The PdfDocument class shall memoize the tint-transform results of a multi-component
+              /DeviceN image XObject per distinct raw sample tuple in a cache capped at 65536
+              entries, with output identical to uncached evaluation.
+            justification: |
+              Ordinary images repeat sample tuples; the cache keeps them fast, while the cap bounds
+              memory for noisy images and identical output keeps the colors exact.
+            tests:
               - PdfDocument_Tint_DeviceNImageCache_MatchesUncachedConversion
               - PdfDocument_Tint_DeviceNImageCache_IsBounded
-              - PdfDocument_Tint_SampledFunctionReadSample_FastPathMatchesBitwise
               - PdfDocument_Tint_DeviceNImage_EvaluatesTransform
+
+          - id: CanvasNetPdf-PdfDocument-SampledFunctionByteAlignedSamples
+            title: >-
+              The PdfDocument class shall read the samples (8, 12, 16, 24 and 32 bits) of a sampled
+              (/FunctionType 0) function with the same values through its byte-aligned read as
+              through a bit-by-bit read.
+            justification: |
+              A faster read of byte-aligned samples must not change any function output, or a tint
+              or gradient would change color depending on the sample width.
+            tests:
+              - PdfDocument_Tint_SampledFunctionReadSample_FastPathMatchesBitwise
 
           - id: CanvasNetPdf-PdfDocument-IndexedColorSpace
             title: >-
-              The PdfDocument class shall resolve an /Indexed color space (base color space,
-              Hival, and a string- or stream-sourced lookup table) as a single-component palette
-              index, usable both as an image XObject's /ColorSpace and via cs/CS/sc/scn, clamping
-              an out-of-range index to the nearest valid (highest) palette entry rather than
-              rejecting it, and shall treat an /Indexed color space whose base color space is
-              itself unsupported, or whose /Hival is malformed, as unreadable (so the paint that
-              needs it is skipped per CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback).
+              The PdfDocument class shall resolve an /Indexed color space (base color space, Hival,
+              and a string- or stream-sourced lookup table) as a single-component palette index
+              that selects a palette entry, both as an image XObject's /ColorSpace and through
+              cs/CS/sc/scn.
             justification: |
               Indexed-color images (palette-based, akin to GIF/indexed PNG) are common in
-              real-world PDF content; without /Indexed support such images would be lost
-              entirely rather than rendering their already-decodable palette colors.
+              real-world PDF content; without /Indexed support such images would be lost entirely
+              rather than rendering their already-decodable palette colors.
             tests:
               - PdfDocument_Images_DoOperator_IndexedColorSpace_PlacesExpectedPaletteColors
               - PdfDocument_Color_IndexedColorSpace_Scn_PaintsExpectedPaletteColor
+
+          - id: CanvasNetPdf-PdfDocument-IndexedOutOfRangeIndexClamped
+            title: >-
+              The PdfDocument class shall clamp an out-of-range /Indexed palette index to the
+              highest valid palette entry rather than rejecting it.
+            justification: |
+              Careless producers write indices past Hival; viewers show the highest entry, and
+              rejecting the color would lose the paint.
+            tests:
               - PdfDocument_Color_IndexedColorSpace_OutOfRangeIndex_ClampsToHighestPaletteEntry
+
+          - id: CanvasNetPdf-PdfDocument-IndexedColorSpaceUnreadable
+            title: >-
+              The PdfDocument class shall treat an /Indexed color space whose base color space is
+              unsupported, or whose /Hival is malformed (fractional or above 255), as unreadable,
+              so the paint that needs it is skipped per
+              CanvasNetPdf-PdfDocument-UnreadableColorSpaceSkipsPaint and the problem is noted.
+            justification: |
+              A palette over an unreadable base, or with an unreadable size, cannot be interpreted
+              faithfully; only the paint that needs it is lost.
+            tests:
               - PdfDocument_Color_IndexedColorSpace_UnsupportedBase_SkipsPaintAndNotesUnsupportedFeature
               - PdfDocument_ColorSpace_Indexed_FractionalHival_SkipsPaintAndNotesMalformedData
+              - PdfDocument_Color_IndexedColorSpace_HivalExceeds255_SkipsPaintAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-IndexedBaseColorSpaceConversion
+            title: >-
+              The PdfDocument class shall convert an /Indexed palette entry through its base color
+              space when that base is a /Lab, /CalRGB, /Separation or /DeviceN space.
+            justification: |
+              Palettes over calibrated and spot spaces occur in print-oriented documents; their
+              entries must paint the same colors the base space gives through the operators.
+            tests:
+              - PdfDocument_ColorSpace_IndexedOverLab_Scn_NormalizesPaletteBytes
+              - PdfDocument_ColorSpace_IndexedOverCalRgb_Image_ConvertsPalette
+              - PdfDocument_Tint_IndexedOverSeparation_MatchesDirectCmyk
+              - PdfDocument_Tint_IndexedOverDeviceN_EvaluatesTransform
+
+          - id: CanvasNetPdf-PdfDocument-IndexedMeshShadingPalette
+            title: >-
+              The PdfDocument class shall paint a mesh shading whose color space is /Indexed and
+              that has no /Function by painting the palette entry its vertex index selects.
+            justification: |
+              Palette-colored meshes occur in producer output; without a function, the index is
+              the color, so the palette entry is what the producer asked for.
+            tests:
+              - PdfDocument_MeshShading_IndexedColorSpaceWithoutFunction_PaintsPaletteEntry
+
+          - id: CanvasNetPdf-PdfDocument-IndexedShadingWithFunctionSkipped
+            title: >-
+              The PdfDocument class shall skip a shading in an /Indexed color space that has a
+              /Function (an axial shading, or a mesh with a function), and note it as an
+              unsupported feature.
+            justification: |
+              Interpolating a palette index through a function has no defined color; skipping the
+              shading is honest and keeps the rest of the page.
+            tests:
+              - PdfDocument_Tint_AxialShadingInIndexed_SkipsShadingAndNotesUnsupportedFeature
+              - PdfDocument_MeshShading_IndexedColorSpaceWithFunction_SkipsShadingAndNotesUnsupportedFeature
 
           - id: CanvasNetPdf-PdfDocument-FilterPipeline
             title: >-
@@ -1154,39 +1411,53 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-FilterPredictors
             title: >-
-              The PdfDocument class shall reverse a PNG (/Predictor 10-15) or TIFF (/Predictor 2)
-              predictor applied after FlateDecode or LZWDecode, selecting each PNG row's filter
-              from the row's own filter-type tag byte.
+              The PdfDocument class shall reverse a PNG (/Predictor 10-15) predictor applied after
+              FlateDecode or LZWDecode, selecting each row's filter from the row's own filter-type
+              tag byte (whatever predictor number is declared).
             justification: |
-              Image XObjects commonly use a PNG or TIFF predictor alongside FlateDecode or
-              LZWDecode to improve compression; without predictor reversal, such an image would
-              decode to incorrect pixel data.
+              Image XObjects commonly use a PNG predictor alongside FlateDecode or LZWDecode to
+              improve compression; without predictor reversal, such an image would decode to
+              incorrect pixel data.
             children:
               - CanvasNet-Shared-PdfKit-StreamPredictors
             tests:
               - PdfDocument_Images_FlateDecodePngPredictor_DecodesExpectedPixels
               - PdfDocument_Images_FlateDecodePngFixedPredictor_DecodesExpectedPixels
               - PdfDocument_Images_FlateDecodePngFixedPredictor_RowTagOverridesDeclaredPredictor
-              - PdfDocument_Images_FlateDecodeTiffPredictor_DecodesExpectedPixels
               - PdfDocument_Images_FlateDecodePngFixedPredictor_SubByteMultiComponent_RoundsBytesPerPixelUp
               - PdfDocument_Images_FlateDecodePngFixedPredictor_OneBitGray_DecodesExpectedPixels
               - PdfDocument_Images_FlateDecodePngFixedPredictor_SixteenBitGray_DecodesExpectedPixels
               - PdfDocument_Images_LzwDecodePngPredictor_DecodesExpectedPixels
 
+          - id: CanvasNetPdf-PdfDocument-FilterPredictorTiff
+            title: >-
+              The PdfDocument class shall reverse a TIFF (/Predictor 2) predictor applied after
+              FlateDecode.
+            justification: |
+              Image XObjects also use the TIFF predictor to improve compression; without reversal,
+              such an image would decode to incorrect pixel data.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamPredictors
+            tests:
+              - PdfDocument_Images_FlateDecodeTiffPredictor_DecodesExpectedPixels
+
           - id: CanvasNetPdf-PdfDocument-FilterPredictorMalformed
             title: >-
               The PdfDocument class shall treat an image whose predictor parameters are
               inconsistent with the data (a length that is not a multiple of the row stride,
-              columns that overflow the row stride, or an oversized color or column count) as
-              malformed: the image shall not be drawn and shall be noted, without failing the
-              render.
+              columns that overflow the row stride, a zero color or column count, or an oversized
+              color or column count) as malformed: the image shall not be drawn and shall be
+              noted, without failing the render.
             justification: |
               Decoding with inconsistent predictor parameters would silently produce wrong pixels,
               and oversized parameters are an allocation-based denial-of-service vector; the damage
               is confined to that one image, so the rest of the page is still shown.
             tests:
               - PdfDocument_Images_FlateDecodePngFixedPredictor_LengthNotMultipleOfRowStride_SkipsImageAndNotesMalformedData
+              - PdfDocument_Images_FlateDecodeTiffPredictor_LengthNotMultipleOfRowStride_SkipsImageAndNotesMalformedData
               - PdfDocument_Images_FlateDecodeTiffPredictor_ColumnsOverflowsRowStride_SkipsImageAndNotesMalformedData
+              - PdfDocument_Images_FlateDecodeTiffPredictor_ZeroColors_SkipsImageAndNotesMalformedData
+              - PdfDocument_Images_FlateDecodeTiffPredictor_ZeroColumns_SkipsImageAndNotesMalformedData
               - PdfDocument_Images_FlateDecodePngPredictor_HugeColorsAndColumns_SkipsImageAndNotesMalformedData
 
           - id: CanvasNetPdf-PdfDocument-UnsupportedFilterSkipped
@@ -1204,40 +1475,63 @@ sections:
           - id: CanvasNetPdf-PdfDocument-LzwDecodeFilter
             title: >-
               The PdfDocument class shall decode the LZWDecode filter per ISO 32000-1/2 section
-              7.4.4, honoring /DecodeParms /EarlyChange (default 1; 0 grows the code width one code
-              later) and Clear codes within the data, decoding as far as it goes a stream with a
-              missing EOD marker or a bit stream truncated before EOD, and skipping an image whose
-              data holds an invalid code (noted as malformed).
+              7.4.4, including Clear codes within the data.
             justification: |
               LZWDecode is a commonly produced PDF stream filter (content streams and image
-              XObjects alike); an incorrect early-change interpretation or code-width growth
-              timing would silently corrupt decoded data, matching ISO 32000-1's own worked Table
-              7/Example 2 vector, while damaged streams are common enough that viewers show what
-              decodes.
+              XObjects alike); an incorrect decode would silently corrupt the data, so it must
+              match ISO 32000-1's own worked Table 7/Example 2 vector.
             children:
               - CanvasNet-Shared-PdfKit-StreamFilters
             tests:
               - PdfDocument_Filters_LzwDecode_SpecExampleTable7_DecodesExpectedBytes
+              - PdfDocument_Filters_LzwDecode_ClearCodeMidStream_IsTolerated
+              - PdfDocument_Images_DoOperator_DeviceGrayLzwDecode_PlacesExpectedPixels
+
+          - id: CanvasNetPdf-PdfDocument-LzwEarlyChange
+            title: >-
+              The PdfDocument class shall honor /DecodeParms /EarlyChange for the LZWDecode filter
+              (default 1: the code width grows one code early; 0: one code later).
+            justification: |
+              An incorrect early-change interpretation grows the code width at the wrong time and
+              silently corrupts every following code.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamFilters
+            tests:
               - PdfDocument_Filters_LzwDecode_EarlyChangeDefault_GrowsCodeWidthOneCodeEarly
               - PdfDocument_Filters_LzwDecode_EarlyChangeZero_GrowsCodeWidthOneCodeLater
-              - PdfDocument_Filters_LzwDecode_ClearCodeMidStream_IsTolerated
+
+          - id: CanvasNetPdf-PdfDocument-LzwMissingEodTolerated
+            title: >-
+              The PdfDocument class shall decode as far as it goes an LZWDecode stream with a
+              missing EOD marker or a bit stream truncated before EOD.
+            justification: |
+              Damaged streams are common enough that viewers show what decodes.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamFilters
+            tests:
               - PdfDocument_Filters_LzwDecode_MissingEodCode_IsTolerated
+
+          - id: CanvasNetPdf-PdfDocument-LzwInvalidCodeSkipped
+            title: >-
+              The PdfDocument class shall skip an image whose LZWDecode data holds an invalid code,
+              noting it as malformed data, without failing the render.
+            justification: |
+              Malformed input must not be silently decoded to the wrong bytes; the image is left
+              out instead and the rest of the page is shown.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamFilters
+            tests:
               - PdfDocument_Filters_LzwDecode_InvalidCode_SkipsImageAndNotesMalformedData
-              - PdfDocument_Images_DoOperator_DeviceGrayLzwDecode_PlacesExpectedPixels
 
           - id: CanvasNetPdf-PdfDocument-AsciiDecodeFilters
             title: >-
               The PdfDocument class shall decode the ASCII85Decode filter per ISO 32000-1/2 section
-              7.4.3 (including the z shorthand for four zero bytes and the final-partial-group
-              rule), skipping an image whose data holds an invalid character, a z in the middle of
-              a group or an out-of-range group value (noted as malformed), and treating the end of
-              the data as the end of the stream when the ~> EOD marker is missing.
+              7.4.3, including the z shorthand for four zero bytes, the final-partial-group rule
+              and ignored whitespace.
             justification: |
               ASCII85Decode is an ASCII-armoring filter PDF producers commonly layer over a binary
-              compression filter (frequently LZWDecode); decoding it incorrectly would corrupt every
-              stream layered beneath it, and malformed input must not be silently decoded to the
-              wrong bytes (the image is left out instead), except for a missing end marker, which
-              careless producers routinely omit.
+              compression filter (frequently LZWDecode); decoding it incorrectly would corrupt
+              every stream layered beneath it.
             children:
               - CanvasNet-Shared-PdfKit-StreamFilters
             tests:
@@ -1245,46 +1539,95 @@ sections:
               - PdfDocument_Filters_Ascii85Decode_FullGroup_DecodesExpectedBytes
               - PdfDocument_Filters_Ascii85Decode_PartialFinalGroup_AppliesPaddingRule
               - PdfDocument_Filters_Ascii85Decode_WhitespaceIgnored_DecodesExpectedBytes
+
+          - id: CanvasNetPdf-PdfDocument-Ascii85Malformed
+            title: >-
+              The PdfDocument class shall skip an image whose ASCII85Decode data holds an invalid
+              character, a z in the middle of a group or an out-of-range group value, noting it as
+              malformed data, without failing the render.
+            justification: |
+              Malformed input must not be silently decoded to the wrong bytes; the image is left
+              out instead and the rest of the page is shown.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamFilters
+            tests:
               - PdfDocument_Filters_Ascii85Decode_ZInMiddleOfGroup_SkipsImageAndNotesMalformedData
               - PdfDocument_Filters_Ascii85Decode_ValueExceedsRange_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-Ascii85MissingEodTolerated
+            title: >-
+              The PdfDocument class shall treat the end of the data as the end of an ASCII85Decode
+              stream when the ~> EOD marker is missing.
+            justification: |
+              Careless producers routinely omit the end marker; viewers show the data that is
+              there.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamFilters
+            tests:
               - PdfDocument_Filters_Ascii85Decode_MissingEodMarker_IsTolerated
 
           - id: CanvasNetPdf-PdfDocument-AsciiHexDecodeFilter
             title: >-
               The PdfDocument class shall decode the ASCIIHexDecode filter per ISO 32000-1/2
               section 7.4.2 (hex-digit pairs, whitespace ignored, an odd trailing digit padded with
-              a zero nibble), skipping an image whose data holds an invalid character (noted as
-              malformed) and treating the end of the data as the end of the stream when the > EOD
-              marker is missing.
+              a zero nibble).
             justification: |
               ASCIIHexDecode is the simplest ASCII-armoring filter; decoding it incorrectly would
-              corrupt every stream layered beneath it, and malformed input must not be silently
-              decoded to the wrong bytes (the image is left out instead), except for a missing end
-              marker.
+              corrupt every stream layered beneath it.
             children:
               - CanvasNet-Shared-PdfKit-StreamFilters
             tests:
               - PdfDocument_Filters_AsciiHexDecode_HexDigitPairs_DecodesExpectedBytes
               - PdfDocument_Filters_AsciiHexDecode_OddTrailingDigit_PadsWithZeroNibble
               - PdfDocument_Filters_AsciiHexDecode_WhitespaceIgnored_DecodesExpectedBytes
+
+          - id: CanvasNetPdf-PdfDocument-AsciiHexMalformed
+            title: >-
+              The PdfDocument class shall skip an image whose ASCIIHexDecode data holds an invalid
+              character, noting it as malformed data, without failing the render.
+            justification: |
+              Malformed input must not be silently decoded to the wrong bytes; the image is left
+              out instead and the rest of the page is shown.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamFilters
+            tests:
               - PdfDocument_Filters_AsciiHexDecode_InvalidCharacter_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-AsciiHexMissingEodTolerated
+            title: >-
+              The PdfDocument class shall treat the end of the data as the end of an
+              ASCIIHexDecode stream when the > EOD marker is missing.
+            justification: |
+              Careless producers omit the end marker; viewers show the data that is there.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamFilters
+            tests:
               - PdfDocument_Filters_AsciiHexDecode_MissingEodMarker_IsTolerated
 
           - id: CanvasNetPdf-PdfDocument-RunLengthDecodeFilter
             title: >-
               The PdfDocument class shall decode the RunLengthDecode filter per ISO 32000-1/2
               section 7.4.5 (a length byte 0-127 copies the following length+1 bytes, 129-255
-              repeats the following byte 257-length times, 128 ends the data), decoding as far as
-              it goes a run that needs more source bytes than remain.
+              repeats the following byte 257-length times, 128 ends the data).
             justification: |
-              RunLengthDecode is a simple, commonly used filter for monochrome image data; a
-              truncated stream is common enough in the wild that viewers show what decodes.
+              RunLengthDecode is a simple, commonly used filter for monochrome image data; an
+              incorrect decode would corrupt the image.
             children:
               - CanvasNet-Shared-PdfKit-StreamFilters
             tests:
               - PdfDocument_Filters_RunLengthDecode_LiteralRun_CopiesBytesVerbatim
               - PdfDocument_Filters_RunLengthDecode_RepeatRun_RepeatsSingleByte
               - PdfDocument_Filters_RunLengthDecode_EodMarker_StopsDecoding
+
+          - id: CanvasNetPdf-PdfDocument-RunLengthTruncatedTolerated
+            title: >-
+              The PdfDocument class shall decode as far as it goes a RunLengthDecode stream with a
+              run that needs more source bytes than remain.
+            justification: |
+              A truncated stream is common enough in the wild that viewers show what decodes.
+            children:
+              - CanvasNet-Shared-PdfKit-StreamFilters
+            tests:
               - PdfDocument_Filters_RunLengthDecode_TruncatedRun_IsTolerated
 
           - id: CanvasNetPdf-PdfDocument-RunLengthDecodeOutputCap
@@ -1303,123 +1646,305 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-CcittFaxDecodeFilter
             title: >-
-              The PdfDocument class shall implement the CCITTFaxDecode image filter's ITU-T T.6
-              Group 4 (two-dimensional MMR) coding only: a prefix-free two-dimensional mode code
-              (Pass/Horizontal/vertical V0/VR1-3/VL1-3) per coding element, White/Black Modified
-              Huffman run-length codes (terminating 0-63, makeup 64-1728, and the shared extended
-              makeup 1792-2560) per ITU-T T.4, and a reference-line changing-element (b1/b2)
-              decode loop, honoring /DecodeParms /Columns (default 1728), /Rows (defaulting to
-              the image's own /Height when 0 or absent), /BlackIs1 (default false, per ISO
-              32000-1/2 Table 11's bit-to-color mapping), and /EncodedByteAlign (default false);
-              /K 0 or greater (Group 3) and /EndOfLine true shall make the image unreadable
-              (an unsupported feature), and CCITTFaxDecode combined with any other filter, or a
-              resolved /ColorSpace with more than 1 component, shall likewise make it unreadable
-              (the latter as an unsupported feature, the former as malformed data): the image is
-              then skipped and noted, never failing the render.
+              The PdfDocument class shall decode the CCITTFaxDecode image filter's ITU-T T.6
+              Group 4 (two-dimensional MMR) coding: Pass, Horizontal and vertical (V0, VR1-3,
+              VL1-3) mode codes and White/Black Modified Huffman run-length codes (terminating,
+              makeup and extended makeup) per ITU-T T.4, relative to the reference line, producing
+              the image's /Columns by /Rows pixels.
             justification: |
               CCITTFaxDecode (Group 4) is a common, highly compact encoding for monochrome
-              scanned-document images; without it, such images would either be lost
-              unnecessarily or (if misinterpreted) silently render incorrect pixel data - the
-              mode/run-length code tables and reference-line algorithm must be implemented
-              exactly per the ITU-T recommendations, and remain explicitly scoped to Group 4 only
-              (Group 3 and explicit /EndOfLine leave the image out rather than being silently
-              misdecoded).
+              scanned-document images; the mode and run-length code tables and the reference-line
+              algorithm must follow the ITU-T recommendations exactly, or the image would silently
+              render incorrect pixels.
             tests:
               - PdfDocument_Images_DoOperator_CcittFaxGroup4_PlacesExpectedPixels
-              - PdfDocument_Images_DoOperator_CcittFaxBlackIs1Default_MapsZeroBitToBlack
-              - PdfDocument_Images_DoOperator_CcittFaxBlackIs1True_InvertsPolarity
               - PdfDocument_Images_DoOperator_CcittFaxNonByteAlignedColumns_DecodesExpectedRowPadding
-              - PdfDocument_Images_CcittFaxGroup3K_SkipsImageAndNotesUnsupportedFeature
-              - PdfDocument_Images_CcittFaxCombinedWithAnotherFilter_SkipsImageAndNotesMalformedData
-              - PdfDocument_Images_CcittFaxEndOfLineTrue_SkipsImageAndNotesUnsupportedFeature
+              - PdfDocument_Images_DoOperator_CcittFaxPassModeElement_PlacesExpectedPixels
               - PdfDocument_Filters_CcittFaxRunLengthTables_RoundTripEveryCode
               - PdfDocument_Filters_CcittFaxModeCodeTable_RoundTripEveryCode
-              - PdfDocument_Images_DoOperator_CcittFaxPassModeElement_PlacesExpectedPixels
+
+          - id: CanvasNetPdf-PdfDocument-CcittFaxBlackIs1
+            title: >-
+              The PdfDocument class shall map CCITTFaxDecode bits to colors per /DecodeParms
+              /BlackIs1 (default false: a 0 bit is black; true: the polarity is inverted), per ISO
+              32000-1/2 Table 11.
+            justification: |
+              Producers write both polarities; reading the wrong one would render the whole image
+              inverted.
+            tests:
+              - PdfDocument_Images_DoOperator_CcittFaxBlackIs1Default_MapsZeroBitToBlack
+              - PdfDocument_Images_DoOperator_CcittFaxBlackIs1True_InvertsPolarity
+
+          - id: CanvasNetPdf-PdfDocument-CcittFaxEncodedByteAlign
+            title: >-
+              The PdfDocument class shall, when /DecodeParms /EncodedByteAlign is true, skip the
+              padding bits that begin each CCITTFaxDecode row on a byte boundary.
+            justification: |
+              Byte-aligned encodings pad each row; decoding the padding as data would corrupt every
+              following row.
+            tests:
               - PdfDocument_Images_DoOperator_CcittFaxEncodedByteAlignTrue_SkipsRowPaddingBits
+
+          - id: CanvasNetPdf-PdfDocument-CcittFaxGroup3Unsupported
+            title: >-
+              The PdfDocument class shall skip an image whose CCITTFaxDecode /DecodeParms /K is 0
+              or greater (Group 3 coding), noting it as an unsupported feature, without failing
+              the render.
+            justification: |
+              Group 3 is outside the supported Group 4 coding; decoding it wrongly would paint garbage,
+              so that one image is left out.
+            tests:
+              - PdfDocument_Images_CcittFaxGroup3K_SkipsImageAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-CcittFaxEndOfLineUnsupported
+            title: >-
+              The PdfDocument class shall skip an image whose CCITTFaxDecode /DecodeParms
+              /EndOfLine is true, noting it as an unsupported feature, without failing the render.
+            justification: |
+              Explicit end-of-line codes are outside the supported coding; decoding them wrongly would
+              paint garbage, so that one image is left out.
+            tests:
+              - PdfDocument_Images_CcittFaxEndOfLineTrue_SkipsImageAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-CcittFaxCombinedFilterMalformed
+            title: >-
+              The PdfDocument class shall skip an image whose CCITTFaxDecode filter is combined
+              with another filter, noting it as malformed data, without failing the render.
+            justification: |
+              The pixel decoder takes the encoded bytes directly; decoding them after another
+              filter would not match what the producer wrote, so that one image is left out.
+            tests:
+              - PdfDocument_Images_CcittFaxCombinedWithAnotherFilter_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-CcittFaxMultiComponentColorSpace
+            title: >-
+              The PdfDocument class shall skip a CCITTFaxDecode image whose resolved /ColorSpace
+              has more than one component, noting it as an unsupported feature, without failing the
+              render.
+            justification: |
+              CCITTFaxDecode produces one bit per pixel; reading it in a multi-component space
+              would mis-read the data, so that one image is left out.
+            tests:
+              - PdfDocument_Images_CcittFaxMultiComponentColorSpace_SkipsImageAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-CcittFaxInvalidDimensions
+            title: >-
+              The PdfDocument class shall skip a CCITTFaxDecode image whose /Columns is zero or
+              negative, or whose /Columns or /Rows exceeds the maximum supported size, before
+              allocating the decode buffer, noting it as malformed data, without failing the
+              render.
+            justification: |
+              The dimensions are attacker-controlled; rejecting them before the allocation closes
+              an allocation-based denial of service, and only that one image is lost.
+            tests:
+              - PdfDocument_Images_CcittFaxZeroColumns_SkipsImageAndNotesMalformedData
+              - PdfDocument_Images_CcittFaxNegativeColumns_SkipsImageAndNotesMalformedData
+              - PdfDocument_Images_CcittFaxOversizedDimensions_SkipsImageBeforeDecoding
 
           - id: CanvasNetPdf-PdfDocument-ImageXObjects
             title: >-
-              The PdfDocument class shall implement the Do operator for a /Subtype /Image
-              XObject, decoding a bare /Filter /DCTDecode image via Codecs.JpegCodec.Load, or interpreting
-              raw DeviceGray/DeviceRGB/DeviceCMYK/Indexed samples of 1, 2, 4, 8 or 16 bits per
-              component, and compositing the
+              The PdfDocument class shall implement the Do operator for a /Subtype /Image XObject,
+              interpreting raw DeviceGray, DeviceRGB or DeviceCMYK samples and compositing the
               decoded image onto the destination surface through the current transformation
-              matrix (resampled once per draw: area averaging when shrinking, bicubic when enlarging,
-               and a bilinear fallback for rotated or skewed placements; treating every image as fully opaque unless it
-              carries alpha via /SMask, and
-              alpha-blending each sampled source pixel over the existing destination pixel via
-              standard Porter-Duff "over" compositing rather than overwriting it outright); an
-              unsupported /ColorSpace or an unsupported /BitsPerComponent shall leave that image
-              out and note it as an unsupported feature rather than being mis-rendered, and a
-              malformed image (truncated samples, a missing /ColorSpace, an oversized /Width or
-              /Height) shall likewise be left out and noted as malformed data, never failing the
-              render (see CanvasNetPdf-PdfDocument-UnreadableObjectSkipped); a malformed operand
-              count/type or an undeclared XObject name is tolerated (PdfKit reports it).
+              matrix, fully opaque unless the image carries alpha via /SMask (resampling is
+              covered by CanvasNetPdf-PdfDocument-ImageSmoothResample).
             justification: |
               Image XObjects are a common, visually significant PDF content type; callers need
-              them decoded and correctly positioned, and need every explicitly out-of-scope
-              construct (unsupported color spaces/bit depths) to be left out and noted rather
-              than silently mis-rendered or taking the rest of the page down with it.
-              Alpha-blending (rather than raw-overwriting) a sampled source pixel over the
-              existing destination pixel is required so a source pixel with a non-opaque alpha
-              channel lets existing destination content show through correctly instead of being
-              replaced by whatever RGB value happens to be stored alongside that non-opaque
-              alpha - the same shared compositing helper DemaConsulting.CanvasNet.Pptx's own
-              PaintPicture reuses.
+              them decoded and correctly positioned.
             tests:
               - PdfDocument_Images_DoOperator_DeviceGrayFlateDecode_PlacesExpectedPixels
               - PdfDocument_Images_DoOperator_DeviceRgbFlateDecode_PlacesExpectedPixels
               - PdfDocument_Images_DoOperator_DeviceCmykFlateDecode_PlacesExpectedPixels
+
+          - id: CanvasNetPdf-PdfDocument-ImageDctDecode
+            title: >-
+              The PdfDocument class shall decode a bare /Filter /DCTDecode image XObject as a JPEG
+              and composite it like any other image XObject.
+            justification: |
+              JPEG is the most common compressed image encoding in PDF documents; callers need
+              those images rendered.
+            tests:
               - PdfDocument_Images_DoOperator_DctDecodeJpeg_PlacesExpectedPixels
-              - PdfDocument_Images_UnsupportedBitsPerComponent_SkipsImageAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-ImageRawBitDepths
+            title: >-
+              The PdfDocument class shall interpret raw image samples of 1, 2, 4, 8 or 16 bits per
+              component (a 16-bit sample using its high byte), scaling each to the full range, for
+              DeviceGray, DeviceRGB and Indexed images.
+            justification: |
+              Producers store images at the bit depth their content needs; reading a sample at the
+              wrong width would scramble the whole image.
+            tests:
               - PdfDocument_Images_RawOneBitGray_UnpacksSamples
-              - PdfDocument_Images_RawOneBitMultiRowPadding_UnpacksEachRowFromItsOwnByte
               - PdfDocument_Images_RawFourBitRgb_UnpacksComponents
-              - PdfDocument_Images_RawTwoBitRgbTwoRows_PadsEachRow
               - PdfDocument_Images_RawSixteenBit_UsesHighBytes
               - PdfDocument_Images_RawFourBitIndexed_LooksUpPalette
-              - PdfDocument_Images_RawOneBitTruncated_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-ImageRowPadding
+            title: >-
+              The PdfDocument class shall begin each row of raw image samples on a byte boundary,
+              ignoring the padding bits at the end of a row.
+            justification: |
+              The PDF image data format pads each row to whole bytes; reading rows contiguously
+              would shear every sub-byte image.
+            tests:
+              - PdfDocument_Images_RawOneBitMultiRowPadding_UnpacksEachRowFromItsOwnByte
+              - PdfDocument_Images_RawTwoBitRgbTwoRows_PadsEachRow
+
+          - id: CanvasNetPdf-PdfDocument-ImageUnsupportedBitDepth
+            title: >-
+              The PdfDocument class shall skip an image whose /BitsPerComponent it does not
+              support (including 16 bits per component with an /Indexed color space), noting it as
+              an unsupported feature (pdf-image-bitdepth-{n}), without failing the render.
+            justification: |
+              Reading an unsupported bit depth would mis-render the image; leaving that one image
+              out is honest and keeps the rest of the page.
+            tests:
+              - PdfDocument_Images_UnsupportedBitsPerComponent_SkipsImageAndNotesUnsupportedFeature
               - PdfDocument_Images_IndexedSixteenBit_SkipsImageAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-ImageUnsupportedColorSpace
+            title: >-
+              The PdfDocument class shall skip an image whose /ColorSpace it does not support,
+              noting it as an unsupported feature (pdf-colorspace-{family}), without failing the
+              render.
+            justification: |
+              Reading an unsupported color space would mis-render the image; leaving that one image
+              out is honest and keeps the rest of the page.
+            tests:
               - PdfDocument_Images_UnsupportedColorSpace_SkipsImageAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-ImageMissingColorSpace
+            title: >-
+              The PdfDocument class shall skip a raw image XObject that has no /ColorSpace, noting
+              it as malformed data, without failing the render.
+            justification: |
+              Without a color space the samples cannot be interpreted; guessing one would mis-render
+              the image, so that one image is left out.
+            tests:
+              - PdfDocument_Images_MissingColorSpace_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-ImageTruncatedSamples
+            title: >-
+              The PdfDocument class shall skip an image whose sample data is shorter than its
+              /Width, /Height, /BitsPerComponent and color space require, noting it as malformed
+              data, without failing the render.
+            justification: |
+              Padding missing samples would paint invented pixels; leaving that one image out is
+              honest and keeps the rest of the page.
+            tests:
               - PdfDocument_Images_DoOperator_TruncatedSampleData_SkipsImageAndNotesMalformedData
+              - PdfDocument_Images_RawOneBitTruncated_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-ImageOversizedDimensions
+            title: >-
+              The PdfDocument class shall skip an image whose /Width or /Height exceeds the
+              maximum supported surface size, noting it as malformed data, without failing the
+              render.
+            justification: |
+              The dimensions are attacker-controlled; rejecting them before any allocation closes an
+              allocation-based denial of service, and only that one image is lost.
+            tests:
               - PdfDocument_Images_DoOperator_WidthExceedsMaxDimension_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-ImageDoOperandTolerance
+            title: >-
+              The PdfDocument class shall tolerate a Do operator with a malformed operand count or
+              type, or with an XObject name that is not declared in the page's /Resources/XObject
+              dictionary (PdfKit reports it), without failing the render.
+            justification: |
+              A single malformed or dangling Do must not take the rest of the page down with it.
+            tests:
+              - PdfDocument_Images_DoOperator_MalformedOperandCount_IsTolerated
+              - PdfDocument_Images_DoOperator_UndefinedXObjectName_IsTolerated
+
+          - id: CanvasNetPdf-PdfDocument-ImageAlphaCompositing
+            title: >-
+              The PdfDocument class shall composite each sampled image pixel over the existing
+              destination pixel with standard Porter-Duff "over" alpha blending rather than
+              overwriting it, so a pixel with a non-opaque alpha lets the destination show
+              through.
+            justification: |
+              Overwriting would replace the destination with whatever RGB value is stored beside a
+              non-opaque alpha; blending is also what the shared compositing helper that
+              DemaConsulting.CanvasNet.Pptx's PaintPicture reuses does.
+            tests:
               - CompositeImageOntoSurface_SourceImageWithAlphaChannel_AlphaBlendsOntoExistingBackground
 
           - id: CanvasNetPdf-PdfDocument-ImageSoftMask
             title: >-
               The PdfDocument class shall apply an explicit /SMask image of an image XObject
               (whatever the base image's encoding: raw samples, DCTDecode or JPXDecode) as the
-              base image's alpha channel, multiplying the mask's single-component luminance
-              into the base alpha               (resampling the mask to the base image bilinearly when
-              the sizes differ; the mask may use any supported bit depth - 1, 2, 4, 8 or 16 bits per
-              component) and ignoring the mask's own /SMask.
+              base image's alpha channel, multiplying the mask's single-component DeviceGray
+              luminance into the base alpha.
             justification: |
               Soft-masked images are the common way PDF producers store transparent raster
-              content (including 1-bit stencil-style and 16-bit masks); ignoring or rejecting
-              the mask would render the opaque base image or abort the page.
+              content; ignoring the mask would render the opaque base image.
             tests:
               - PdfDocument_Images_SMaskOnRawImage_AppliesLuminanceAsAlpha
               - PdfDocument_Images_SMaskOnDctImage_AppliesLuminanceAsAlpha
               - PdfDocument_Images_Jpx_JpxSMask_AppliesLuminanceAsAlpha
+              - PdfDocument_ColorSpace_DeviceGrayImage_AsSoftMask_StillApplies
+
+          - id: CanvasNetPdf-PdfDocument-ImageSoftMaskBitDepths
+            title: >-
+              The PdfDocument class shall accept a soft-mask image of 1, 2, 4, 8 or 16 bits per
+              component, reading a 16-bit mask through its high byte.
+            justification: |
+              Producers store masks at the bit depth they need, including 1-bit stencil-style and
+              16-bit masks; reading a mask at the wrong width would produce a wrong alpha.
+            tests:
               - PdfDocument_Images_SMaskOneBit_AppliesBinaryAlpha
               - PdfDocument_Images_SMaskSixteenBit_AppliesHighByteAsAlpha
               - PdfDocument_Images_SMaskFourBitWithDecode_InvertsMask
 
-          - id: CanvasNetPdf-PdfDocument-ImageSoftMaskInvalid
+          - id: CanvasNetPdf-PdfDocument-ImageSoftMaskOwnSMaskIgnored
             title: >-
-              The PdfDocument class shall ignore an image XObject /SMask that is not a stream
-              with /Subtype /Image or whose image is not a single-component, non-Indexed (gray)
-              image, painting the image fully opaque as if it had no mask and noting it as
-              malformed, rather than failing the render.
+              The PdfDocument class shall ignore the /SMask entry of a soft-mask image itself,
+              taking the base image's alpha from the mask's luminance alone.
             justification: |
-              A soft mask is defined as a DeviceGray image; reading the red channel of an
-              arbitrary color mask would silently produce an unrelated alpha channel, so the
-              unusable mask is left out. The specification names no other fallback, so the image
-              is painted as if it had no mask, which keeps the image the page asked for.
+              A mask of a mask has no defined meaning for the base image; honoring it would change
+              the alpha the producer defined.
+            tests:
+              - PdfDocument_Images_SMaskWithOwnSMask_IgnoresTheMasksOwnSMask
+
+          - id: CanvasNetPdf-PdfDocument-ImageSoftMaskNotAStream
+            title: >-
+              The PdfDocument class shall ignore an image XObject /SMask that is not a stream,
+              painting the image fully opaque as if it had no mask and noting it as malformed,
+              rather than failing the render.
+            justification: |
+              A soft mask that is not a stream cannot supply an alpha channel; the specification
+              names no other fallback, so the image is painted as if it had no mask, which keeps
+              the image the page asked for.
             tests:
               - PdfDocument_Images_SMaskNotAStream_IgnoresMaskAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-ImageSoftMaskNotImageSubtype
+            title: >-
+              The PdfDocument class shall ignore an image XObject /SMask stream whose /Subtype is
+              not /Image, painting the image fully opaque as if it had no mask and noting it as
+              malformed, rather than failing the render.
+            justification: |
+              A soft mask is defined as an image; the specification names no other fallback, so the
+              image is painted as if it had no mask, which keeps the image the page asked for.
+            tests:
               - PdfDocument_Images_SMaskNotImageSubtype_IgnoresMaskAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-ImageSoftMaskNotDeviceGray
+            title: >-
+              The PdfDocument class shall ignore an image XObject /SMask image that is not a
+              DeviceGray image (a color-space other than DeviceGray, such as DeviceRGB, CalGray or
+              Separation), painting the image fully opaque as if it had no mask and noting it as
+              malformed, rather than failing the render.
+            justification: |
+              A soft mask is defined as a DeviceGray image; reading the red channel of an arbitrary
+              color mask would silently produce an unrelated alpha channel, so the unusable mask is
+              left out and the image the page asked for is kept.
+            tests:
               - PdfDocument_Images_SMaskNotGray_IgnoresMaskAndNotesMalformedData
+              - PdfDocument_ColorSpace_CalGrayImage_AsSoftMask_IgnoresMaskAndNotesMalformedData
+              - PdfDocument_Tint_SeparationImageAsSoftMask_IgnoresMaskAndNotesMalformedData
               - PdfDocument_Render_UnreadableImageSoftMask_PaintsImageWithoutMask
 
           - id: CanvasNetPdf-PdfDocument-ImageColorKeyMask
@@ -1487,24 +2012,74 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-ImageDecodeArray
             title: >-
-              The PdfDocument class shall apply an image XObject's /Decode array to the
-              samples of every encoding (raw samples of any supported bit depth including
-              /Indexed, CCITTFaxDecode, JPXDecode, and 1- or 3-channel DCTDecode images,
-              including /SMask images) before color-space conversion; a 4-component JPEG, which
-              the JPEG codec rejects, is skipped and noted rather than ignoring /Decode.
+              The PdfDocument class shall apply an image XObject's /Decode array to the raw
+              samples of a non-Indexed image before color-space conversion (for example [1 0]
+              inverts a gray image).
             justification: |
-              /Decode inverts or remaps samples (for example [1 0] on a mask or a negative
-              image); silently ignoring it for some encodings renders them inverted, so where it
-              cannot be applied faithfully the image is left out instead.
+              /Decode inverts or remaps samples (for example a negative image); ignoring it renders
+              the image inverted.
             tests:
               - PdfDocument_Images_RawWithDecode_InvertsSamples
+
+          - id: CanvasNetPdf-PdfDocument-ImageDecodeArrayIndexed
+            title: >-
+              The PdfDocument class shall apply an /Indexed image XObject's /Decode array to its
+              palette indices, remapping them.
+            justification: |
+              /Decode on an Indexed image remaps the indices; ignoring it would select the wrong
+              palette entries.
+            tests:
+              - PdfDocument_Images_DoOperator_IndexedWithDecode_RemapsIndices
+
+          - id: CanvasNetPdf-PdfDocument-ImageDecodeArraySoftMask
+            title: >-
+              The PdfDocument class shall apply a soft-mask image's own /Decode array to the mask
+              samples (for example [1 0] inverts the mask), whatever the mask's bit depth.
+            justification: |
+              /Decode [1 0] on a mask is how producers invert it; ignoring it would invert the
+              transparency.
+            tests:
               - PdfDocument_Images_SMaskRawWithDecode_InvertsMask
+              - PdfDocument_Images_SMaskFourBitWithDecode_InvertsMask
+
+          - id: CanvasNetPdf-PdfDocument-ImageDecodeArrayJpx
+            title: >-
+              The PdfDocument class shall apply /Decode to the samples of a JPXDecode image
+              (and of a JPXDecode soft-mask image) before color-space conversion.
+            justification: |
+              Silently ignoring /Decode for JPEG 2000 data would render it inverted.
+            tests:
               - PdfDocument_Images_Jpx_DecodeArray_InvertsSamples
               - PdfDocument_Images_Jpx_JpxSMaskWithDecode_InvertsMask
+
+          - id: CanvasNetPdf-PdfDocument-ImageDecodeArrayCcitt
+            title: >-
+              The PdfDocument class shall apply /Decode to the pixels of a CCITTFaxDecode image.
+            justification: |
+              /Decode [1 0] is how producers invert a monochrome scan; ignoring it renders the scan
+              inverted.
+            tests:
               - PdfDocument_Images_DoOperator_CcittFaxWithDecode_InvertsPixels
-              - PdfDocument_Images_DoOperator_IndexedWithDecode_RemapsIndices
+
+          - id: CanvasNetPdf-PdfDocument-ImageDecodeArrayDct
+            title: >-
+              The PdfDocument class shall apply /Decode to the samples of a 1-channel (gray) or
+              3-channel DCTDecode image.
+            justification: |
+              Silently ignoring /Decode for JPEG data would render it inverted.
+            tests:
               - PdfDocument_Images_DctRgbWithDecode_InvertsSamples
               - PdfDocument_Images_DctGrayWithDecode_InvertsSamples
+
+          - id: CanvasNetPdf-PdfDocument-ImageDecodeArrayDctFourChannelSkipped
+            title: >-
+              The PdfDocument class shall skip a 4-component (CMYK) DCTDecode image that carries a
+              /Decode array (the JPEG codec rejects it), noting it as malformed data, rather than
+              ignoring /Decode.
+            justification: |
+              Where /Decode cannot be applied faithfully the image is left out, because ignoring it
+              would render the image inverted.
+            tests:
               - PdfDocument_Images_DctFourChannelWithDecode_SkipsImageAndNotesMalformedData
 
           - id: CanvasNetPdf-PdfDocument-ImageDecodeArrayInvalid
@@ -1520,82 +2095,168 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-JpxDecode
             title: >-
-              The PdfDocument class shall decode a bare /Filter /JPXDecode image XObject via
-              Codecs.Jpeg2000Codec.Decode, bounded by explicit Jpeg2000DecoderLimits derived from
-              Surface.MaxDimension, and composite it like any other image XObject; JPXDecode is
-              never decoded from an inline image because inline images are not supported.
+              The PdfDocument class shall decode a bare /Filter /JPXDecode image XObject as a JPEG
+              2000 image and composite it like any other image XObject.
             justification: |
               JPEG 2000 is the standard compressed image encoding for many scanned and
               photographic PDF documents; callers need those images rendered.
             tests:
               - PdfDocument_Images_Jpx_RealEncoderFixture_RendersCloseToSourcePixels
-              - PdfDocument_Images_Jpx_GrayWithoutColorSpace_UsesJp2ColorSpace
 
           - id: CanvasNetPdf-PdfDocument-JpxColorSpace
             title: >-
-              The PdfDocument class shall use the JPEG 2000 data's own color space for a
-              JPXDecode image without /ColorSpace and otherwise honor /ColorSpace
-              (DeviceGray/RGB/CMYK, Indexed, ICCBased by component count).
+              The PdfDocument class shall honor the /ColorSpace of a JPXDecode image
+              (DeviceGray, DeviceRGB, DeviceCMYK, Indexed, or ICCBased by component count) in
+              preference to the JPEG 2000 data's own color space.
             justification: |
-              The PDF specification makes /ColorSpace optional for JPXDecode and, when present,
-              authoritative; both cases occur in real documents.
+              The PDF specification makes an explicit /ColorSpace authoritative for JPXDecode.
             tests:
-              - PdfDocument_Images_Jpx_RgbWithoutColorSpace_UsesJp2ColorSpace
-              - PdfDocument_Images_Jpx_CmykWithoutColorSpace_UsesJp2ColorSpace
               - PdfDocument_Images_Jpx_ExplicitDeviceRgb_HonorsColorSpace
               - PdfDocument_Images_Jpx_ExplicitDeviceCmyk_HonorsColorSpace
               - PdfDocument_Images_Jpx_IccBasedColorSpace_ResolvesByComponentCount
               - PdfDocument_Images_Jpx_IndexedColorSpace_OverridesJp2ColorSpace
 
-          - id: CanvasNetPdf-PdfDocument-JpxSMaskInData
+          - id: CanvasNetPdf-PdfDocument-JpxOwnColorSpace
             title: >-
-              The PdfDocument class shall apply the JPEG 2000 codestream's opacity channel to a
-              JPXDecode image per /SMaskInData (0 ignores it, 1 uses it as alpha, 2 additionally
-              un-premultiplies the component samples before /Decode and color-space conversion),
-              with an explicit /SMask taking precedence.
+              The PdfDocument class shall use the JPEG 2000 data's own color space (gray, RGB or
+              CMYK) for a JPXDecode image that has no /ColorSpace.
+            justification: |
+              The PDF specification makes /ColorSpace optional for JPXDecode; documents that omit
+              it occur in the wild.
+            tests:
+              - PdfDocument_Images_Jpx_GrayWithoutColorSpace_UsesJp2ColorSpace
+              - PdfDocument_Images_Jpx_RgbWithoutColorSpace_UsesJp2ColorSpace
+              - PdfDocument_Images_Jpx_CmykWithoutColorSpace_UsesJp2ColorSpace
+
+          - id: CanvasNetPdf-PdfDocument-JpxSMaskInDataAlpha
+            title: >-
+              The PdfDocument class shall, for a JPXDecode image with /SMaskInData 1, use the JPEG
+              2000 codestream's opacity channel as the image's alpha.
+            justification: |
+              The codestream's opacity channel is how JPEG 2000 documents carry transparency;
+              ignoring it would paint a transparent image opaque.
+            tests:
+              - PdfDocument_Images_Jpx_SMaskInDataOne_AppliesAlphaChannel
+
+          - id: CanvasNetPdf-PdfDocument-JpxSMaskInDataIgnored
+            title: >-
+              The PdfDocument class shall, for a JPXDecode image with /SMaskInData 0 (or absent),
+              ignore the JPEG 2000 codestream's opacity channel and paint the image opaque.
+            justification: |
+              /SMaskInData 0 tells the reader to disregard the codestream's opacity channel.
+            tests:
+              - PdfDocument_Images_Jpx_SMaskInDataZero_IgnoresAlphaChannel
+
+          - id: CanvasNetPdf-PdfDocument-JpxSMaskInDataUnpremultiply
+            title: >-
+              The PdfDocument class shall, for a JPXDecode image with /SMaskInData 2, use the
+              opacity channel as alpha and additionally un-premultiply the component samples
+              before /Decode and color-space conversion.
             justification: |
               Un-premultiplying must happen on the component samples, because color conversion
               (notably CMYK to RGB) is not linear in the premultiplied values.
             tests:
-              - PdfDocument_Images_Jpx_SMaskInDataZero_IgnoresAlphaChannel
-              - PdfDocument_Images_Jpx_SMaskInDataOne_AppliesAlphaChannel
               - PdfDocument_Images_Jpx_SMaskInDataTwo_UnpremultipliesColor
               - PdfDocument_Images_Jpx_SMaskInDataTwoCmyk_UnpremultipliesBeforeConversion
+
+          - id: CanvasNetPdf-PdfDocument-JpxSMaskPrecedence
+            title: >-
+              The PdfDocument class shall give an explicit /SMask of a JPXDecode image precedence
+              over its /SMaskInData opacity channel.
+            justification: |
+              The specification makes the explicit soft mask override the codestream's opacity.
+            tests:
               - PdfDocument_Images_Jpx_SMaskAndSMaskInData_SMaskWins
 
-          - id: CanvasNetPdf-PdfDocument-JpxInvalidInput
+          - id: CanvasNetPdf-PdfDocument-JpxLeadingFilters
             title: >-
-              The PdfDocument class shall skip a JPXDecode image whose data is malformed,
-              truncated or declares dimensions above Surface.MaxDimension, whose /ColorSpace is
-              /Pattern or has a component count that differs from the decoded data, or whose
-              /SMaskInData is not 0, 1 or 2, noting it as malformed data and without failing the
-              render; a JPXDecode image combined with another filter is decoded after the leading
-              filters.
+              The PdfDocument class shall decode a JPXDecode image that is combined with other
+              filters after applying the leading filters.
             justification: |
-              Malformed or hostile JPEG 2000 input must be rejected before any oversized
-              allocation, and only that image is lost: the rest of the page is still shown.
+              Producers occasionally armor JPEG 2000 data with a general-purpose filter such as
+              ASCIIHexDecode.
+            tests:
+              - PdfDocument_Images_Jpx_CombinedWithAnotherFilter_DecodesAfterLeadingFilters
+
+          - id: CanvasNetPdf-PdfDocument-JpxMalformedData
+            title: >-
+              The PdfDocument class shall skip a JPXDecode image whose data is malformed or
+              truncated, noting it as malformed data, without failing the render.
+            justification: |
+              Malformed JPEG 2000 input must be rejected, and only that image is lost: the rest of
+              the page is still shown.
             tests:
               - PdfDocument_Images_Jpx_GarbageData_SkipsImageAndNotesMalformedData
               - PdfDocument_Images_Jpx_TruncatedData_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-JpxOversizedDimensions
+            title: >-
+              The PdfDocument class shall skip a JPXDecode image whose data declares dimensions
+              above the maximum supported surface size, before any oversized allocation, noting it
+              as malformed data, without failing the render.
+            justification: |
+              Hostile JPEG 2000 input must be rejected before any oversized allocation, and only
+              that image is lost.
+            tests:
               - PdfDocument_Images_Jpx_OversizedHeader_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-JpxPatternColorSpace
+            title: >-
+              The PdfDocument class shall skip a JPXDecode image whose /ColorSpace is /Pattern,
+              noting it as malformed data, without failing the render.
+            justification: |
+              A pattern color space has no samples to interpret; only that image is lost.
+            tests:
               - PdfDocument_Images_Jpx_PatternColorSpace_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-JpxColorSpaceComponentMismatch
+            title: >-
+              The PdfDocument class shall skip a JPXDecode image whose /ColorSpace has a component
+              count that differs from the decoded data, noting it as malformed data, without
+              failing the render.
+            justification: |
+              Reading the data in a space with a different component count would mis-render it;
+              only that image is lost.
+            tests:
               - PdfDocument_Images_Jpx_ColorSpaceComponentMismatch_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-JpxInvalidSMaskInData
+            title: >-
+              The PdfDocument class shall skip a JPXDecode image whose /SMaskInData is not 0, 1 or
+              2, noting it as malformed data, without failing the render.
+            justification: |
+              An undefined /SMaskInData value cannot be interpreted; only that image is lost.
+            tests:
               - PdfDocument_Images_Jpx_InvalidSMaskInData_SkipsImageAndNotesMalformedData
-              - PdfDocument_Images_Jpx_CombinedWithAnotherFilter_DecodesAfterLeadingFilters
 
           - id: CanvasNetPdf-PdfDocument-JpxUnsupportedCombination
             title: >-
               The PdfDocument class shall skip a JPXDecode image with a /ColorSpace override on
-              JPEG 2000 data that carries its own palette, with an Indexed /ColorSpace over
-              non-8-bit samples, or with an Indexed /ColorSpace and /SMaskInData 2, noting it as
-              an unsupported feature, without failing the render.
+              JPEG 2000 data that carries its own palette, noting it as an unsupported feature,
+              without failing the render.
             justification: |
-              The decoder has already expanded palettes and scaled samples to 8 bits, so these
-              combinations cannot be interpreted faithfully and must not be silently mis-rendered;
-              only that image is left out.
+              The decoder has already expanded the palette, so the override cannot be interpreted
+              faithfully and must not be silently mis-rendered; only that image is left out.
             tests:
               - PdfDocument_Images_Jpx_ColorSpaceOverJp2Palette_SkipsImageAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-JpxIndexedNonEightBit
+            title: >-
+              The PdfDocument class shall skip a JPXDecode image with an Indexed /ColorSpace over
+              non-8-bit samples, noting it as an unsupported feature, without failing the render.
+            justification: |
+              The decoder has already scaled the samples to 8 bits, so the palette indices cannot
+              be recovered faithfully; only that image is left out.
+            tests:
               - PdfDocument_Images_Jpx_IndexedColorSpaceNonEightBit_SkipsImageAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-JpxIndexedSMaskInDataUnpremultiply
+            title: >-
+              The PdfDocument class shall skip a JPXDecode image with an Indexed /ColorSpace and
+              /SMaskInData 2, noting it as an unsupported feature, without failing the render.
+            justification: |
+              Un-premultiplying palette indices has no defined result; only that image is left out.
+            tests:
               - PdfDocument_Images_Jpx_SMaskInDataTwoIndexed_SkipsImageAndNotesUnsupportedFeature
 
           - id: CanvasNetPdf-PdfDocument-FormXObjects
@@ -2449,31 +3110,74 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-PatternColorSpace
             title: >-
-              The PdfDocument class shall recognize /Pattern (bare name, or a 2-element
-              [/Pattern baseSpace] array form carrying an underlying color space) as a selectable
-              cs/CS color space, and shall parse scn/SCN operands against an active /Pattern
-              color space as zero or more leading numeric components (exactly matching the
-              declared base color space's component count, or zero when no base space was
-              declared) followed by a trailing pattern Name operand, resolving the named pattern
-              from the current page's /Resources/Pattern dictionary. A malformed operand shape
-              (wrong leading numeric count, or a missing trailing Name) is tolerated (PdfKit
-              ignores the operator); an undeclared pattern name, an unsupported /PatternType
-              (other than 1 or 2; feature pdf-pattern-type-{n}), a malformed pattern, and an array
-              color space with an element count other than 1 or 2 (feature
-              pdf-colorspace-Pattern) shall leave nothing painted with that pattern and be noted,
-              without failing the render.
+              The PdfDocument class shall recognize /Pattern, as a bare name or as a 2-element
+              [/Pattern baseSpace] array carrying an underlying color space, as a selectable cs/CS
+              color space.
             justification: |
               Real-world PDFs commonly use the /Pattern color space to select shading or tiling
-              pattern fills for backgrounds and vector art; a pattern that cannot be read must
-              not take the rest of the page down with it.
+              pattern fills for backgrounds and vector art.
             tests:
               - PdfDocument_Color_PatternColorSpace_Cs_ResolvesToPatternFamily
               - PdfDocument_Color_PatternColorSpace_ArrayWithBase_ResolvesPatternBase
+
+          - id: CanvasNetPdf-PdfDocument-PatternColorSpaceMalformed
+            title: >-
+              The PdfDocument class shall paint nothing with a /Pattern array color space whose
+              element count is other than 1 or 2, or whose base is itself a /Pattern space, and
+              shall note the unsupported feature pdf-colorspace-Pattern (pdf-colorspace-Pattern-nested
+              for a nested base), without failing the render.
+            justification: |
+              Such a color space has no defined meaning; a pattern that cannot be read must not
+              take the rest of the page down with it.
+            tests:
               - PdfDocument_Color_PatternColorSpace_TooManyArrayElements_SkipsPaintAndNotesUnsupportedFeature
+              - PdfDocument_Color_PatternColorSpace_NestedPatternBase_SkipsPaintAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-PatternOperandResolution
+            title: >-
+              The PdfDocument class shall parse scn/SCN operands against an active /Pattern color
+              space as zero or more leading numeric components (exactly matching the declared base
+              color space's component count, or zero when no base space was declared) followed by a
+              trailing pattern Name operand, and resolve the named pattern from the current page's
+              /Resources/Pattern dictionary.
+            justification: |
+              The operand shape is how a content stream names the pattern (and, for an uncolored
+              pattern, its tint); reading it wrongly would paint with the wrong pattern or color.
+            tests:
               - PdfDocument_Color_Scn_ColoredPatternOperand_NameAlone_ResolvesPattern
+              - PdfDocument_Color_Scn_ColoredPatternOperand_DeclaredBaseIgnored_ResolvesPattern
+
+          - id: CanvasNetPdf-PdfDocument-PatternOperandMalformedTolerated
+            title: >-
+              The PdfDocument class shall tolerate a scn/SCN operand list against a /Pattern color
+              space with a wrong leading numeric count or a missing trailing Name by ignoring the
+              operator (PdfKit reports it), without failing the render.
+            justification: |
+              A malformed operand list must not take the rest of the page down with it.
+            tests:
               - PdfDocument_Color_Scn_UncoloredPatternOperand_WrongComponentCount_IsTolerated
               - PdfDocument_Color_Scn_PatternOperand_MissingTrailingName_IsTolerated
+
+          - id: CanvasNetPdf-PdfDocument-PatternUndeclaredName
+            title: >-
+              The PdfDocument class shall paint nothing with a scn/SCN pattern name that is not
+              declared in the page's /Resources/Pattern dictionary (PdfKit reports a missing
+              resource), without failing the render.
+            justification: |
+              A missing named resource is a damaged-file defect; the rest of the page must still be
+              shown.
+            tests:
               - PdfDocument_Color_Scn_PatternOperand_UndeclaredPatternName_PaintsNothing
+
+          - id: CanvasNetPdf-PdfDocument-PatternTypeUnsupported
+            title: >-
+              The PdfDocument class shall skip a fill or stroke with a pattern whose /PatternType is
+              other than 1 or 2, noting the unsupported feature pdf-pattern-type-{n}, without
+              failing the render.
+            justification: |
+              A pattern type the library cannot paint must be reported, not painted as a wrong or
+              empty fill, and must not take the rest of the page down with it.
+            tests:
               - PdfDocument_Color_Scn_PatternOperand_UnsupportedPatternType_SkipsFillAndNotesUnsupportedFeature
 
           - id: CanvasNetPdf-PdfDocument-ShadingPatternFill
@@ -2502,8 +3206,7 @@ sections:
             title: >-
               The PdfDocument class shall honor a shading's /Extend per end (default [false
               false]: nothing is painted beyond an unextended end; an extended end holds its end
-              color), and shall skip the shading pattern fill, noting it as malformed, for a
-              malformed /Extend.
+              color).
             justification: |
               Producers rely on /Extend to continue a gradient's end colors past its geometry, and
               on its absence to leave the area outside unpainted.
@@ -2514,8 +3217,17 @@ sections:
               - PdfDocument_ShadingOperator_Axial_ExtendHonored
               - PdfDocument_Patterns_ShadingPattern_RadialExtendEnd_PaintsOutsideOuterCircleOnlyWhenExtended
               - PdfDocument_Patterns_ShadingPattern_RadialExtendStart_FillsInsideStartCircle
-              - PdfDocument_Patterns_ShadingPattern_MalformedExtend_SkipsFillAndNotesMalformedPattern
               - PdfDocument_Shading_RadialShrinkingRadius_ExtendsPerEnd
+
+          - id: CanvasNetPdf-PdfDocument-ShadingExtendMalformed
+            title: >-
+              The PdfDocument class shall skip a shading pattern fill with a malformed /Extend,
+              noting it as malformed, without failing the render.
+            justification: |
+              A malformed /Extend cannot be interpreted; guessing would paint the gradient in the
+              wrong area, so that fill is left out.
+            tests:
+              - PdfDocument_Patterns_ShadingPattern_MalformedExtend_SkipsFillAndNotesMalformedPattern
 
           - id: CanvasNetPdf-PdfDocument-ShadingStitchingBounds
             title: >-
@@ -2572,115 +3284,315 @@ sections:
           - id: CanvasNetPdf-PdfDocument-MeshShadingFill
             title: >-
               The PdfDocument class shall fill or stroke a path using a /PatternType 2 pattern
-              whose shading is a mesh (/ShadingType 4 free-form triangles, 5 lattice triangles,
-              6 Coons patches, or 7 tensor-product patches), decoding the shading stream per its
-              /BitsPerCoordinate, /BitsPerComponent, /BitsPerFlag (types 4, 6, 7), /VerticesPerRow
-              (type 5) and /Decode, honoring edge flags 0-3 (including patch continuation and the
-              Coons-derived interior points of type 6), mapping a single parametric color through
-              the optional /Function (the parametric value t is interpolated across each triangle
-              or patch and the function - which may be nonlinear - is applied to the interpolated
-              t through a 4096-entry color table whose entries are each the color-space conversion of the
-              function evaluated at that entry's exact t, so converted colors are never blended),
-              converting colors through any resolvable non-Pattern color space (including
-              DeviceGray/DeviceRGB/DeviceCMYK and Lab; CalGray/CalRGB/Lab components are interpolated and converted
-              per pixel, other spaces are converted per vertex and blended in RGB), and painting the interpolated mesh
-              (patches tessellated at a
-              fixed 16x16 subdivision, no anti-aliasing) positioned by the pattern /Matrix; the
-              pattern's /Background shall be painted beneath the mesh for pattern use only.
+              whose shading is a mesh (/ShadingType 4, 5, 6 or 7), painting the mesh only where
+              both the path and the mesh cover.
             justification: |
               Mesh shadings are produced by vector-art tools for smooth multi-color gradients;
               previously every such fill failed closed and the document could not be rendered.
             tests:
               - PdfDocument_MeshShading_Type4_Pattern_PaintsOnlyInsideFillAndMesh
+              - PdfDocument_MeshShading_PatternStroke_PaintsThroughMesh
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingType4FreeForm
+            title: >-
+              The PdfDocument class shall paint a /ShadingType 4 (free-form triangle) mesh as
+              triangles with vertex colors interpolated across each triangle, honoring edge flag 1
+              (continue the strip with the previous triangle's second and third vertices) and edge
+              flag 2 (continue the fan with the previous triangle's first and third vertices).
+            justification: |
+              Free-form triangle meshes are the simplest mesh gradients; the edge flags let a
+              producer share vertices between triangles, and misreading them would misplace every
+              following triangle.
+            tests:
+              - PdfDocument_MeshShading_Type4_ShOperator_InterpolatesVertexColors
               - PdfDocument_MeshShading_Type4_Flag1_ContinuesStrip
               - PdfDocument_MeshShading_Type4_Flag2_ContinuesFan
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingType5Lattice
+            title: >-
+              The PdfDocument class shall paint a /ShadingType 5 (lattice-form triangle) mesh by
+              reading /VerticesPerRow vertices per row, each vertex starting on a byte boundary,
+              and painting two interpolated triangles for every cell between adjacent rows.
+            justification: |
+              Lattice meshes describe regular grids of colors compactly; the row length and the
+              per-vertex alignment decide which vertices form each cell.
+            tests:
+              - PdfDocument_MeshShading_Type5_Lattice_RendersAllCells
+              - PdfDocument_MeshShading_Type5_NonByteAlignedVertices_AreByteAligned
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingType6Coons
+            title: >-
+              The PdfDocument class shall paint a /ShadingType 6 (Coons patch) mesh as patches
+              whose edges are Bezier curves and whose four corner colors blend bilinearly across
+              the patch.
+            justification: |
+              Coons patches are the common curved-gradient primitive of vector-art tools; their
+              edges must follow the curves, not the chords between the corners.
+            tests:
+              - PdfDocument_MeshShading_Type6_FlatPatch_BilinearCornerColors
+              - PdfDocument_MeshShading_Type6_CurvedEdge_CoversAreaBeyondChord
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingType7Tensor
+            title: >-
+              The PdfDocument class shall paint a /ShadingType 7 (tensor-product patch) mesh using
+              the patch's four interior control points, so that interior points equal to the
+              Coons-derived ones paint like the equivalent type 6 patch and moving an interior
+              point changes the painted patch.
+            justification: |
+              Tensor-product patches add interior control points to the Coons patch; ignoring them
+              would paint every type 7 patch as a type 6 one.
+            tests:
+              - PdfDocument_MeshShading_Type7_CoonsInteriorPoints_EqualsType6
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingPatchContinuation
+            title: >-
+              The PdfDocument class shall paint a type 6 or 7 patch with edge flag 1, 2 or 3 by
+              inheriting the shared edge's points and its two corner colors from the previous
+              patch.
+            justification: |
+              Edge flags let a producer chain patches that share an edge; misreading them would
+              misplace or recolor every following patch.
+            tests:
+              - PdfDocument_MeshShading_PatchContinuation_InheritsEdgeAndColors
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingBitSizes
+            title: >-
+              The PdfDocument class shall decode a mesh shading stream per its /BitsPerCoordinate,
+              /BitsPerComponent, /BitsPerFlag and /Decode, so the same mesh painted at different
+              bit sizes (including vertex records that are not byte aligned) renders the same.
+            justification: |
+              Producers choose the bit sizes of the vertex data freely; reading them wrongly would
+              scramble every coordinate and color of the mesh.
+            tests:
+              - PdfDocument_MeshShading_Type4_BitSizeMatrix_RendersSame
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingFunction
+            title: >-
+              The PdfDocument class shall, for a mesh with a /Function, interpolate the vertices'
+              single parametric value across each triangle or patch and apply the function
+              (which may be nonlinear) to the interpolated value, converting the function's output
+              through the shading's color space, rather than blending already-converted vertex
+              colors.
+            justification: |
+              Blending converted colors would give a different gradient than the function defines
+              (the midpoint of a squared ramp is 0.25, not 0.5), so the function must be applied
+              per pixel.
+            tests:
               - PdfDocument_MeshShading_Type4_Function_MapsParametricValue
               - PdfDocument_MeshShading_Function_NonlinearFunctionAppliedToInterpolatedParameter
               - PdfDocument_MeshShading_Function_LookupTableTracksSteepRampClosely
               - PdfDocument_MeshShading_Function_NonlinearCalGray_ConvertsFunctionOutputAtParameter
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingDeviceColorSpaces
+            title: >-
+              The PdfDocument class shall paint a function-less mesh shading in the DeviceGray,
+              DeviceRGB and DeviceCMYK color spaces by interpolating the vertex colors and
+              converting them to RGB.
+            justification: |
+              Gray and CMYK meshes are common in print-oriented documents; their colors must be
+              converted like the same color set through the operators.
+            tests:
+              - PdfDocument_MeshShading_GrayAndCmykColorSpaces_Render
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingLabColorSpace
+            title: >-
+              The PdfDocument class shall read the vertex colors of a function-less mesh in a /Lab
+              color space in natural Lab units and interpolate the components in that space before
+              converting each pixel to sRGB, rather than blending converted vertex colors.
+            justification: |
+              Lab is not linear in sRGB, so blending converted colors would shift the gradient's
+              midtones away from the color the producer defined.
+            tests:
               - PdfDocument_MeshShading_LabColorSpace_VertexColorsAreNaturalUnits
               - PdfDocument_MeshShading_LabColorSpace_InterpolatesComponentsBeforeConversion
-              - PdfDocument_MeshShading_Type4_BitSizeMatrix_RendersSame
-              - PdfDocument_MeshShading_GrayAndCmykColorSpaces_Render
-              - PdfDocument_MeshShading_Type5_Lattice_RendersAllCells
-              - PdfDocument_MeshShading_Type5_NonByteAlignedVertices_AreByteAligned
-              - PdfDocument_MeshShading_Type6_FlatPatch_BilinearCornerColors
-              - PdfDocument_MeshShading_Type6_CurvedEdge_CoversAreaBeyondChord
-              - PdfDocument_MeshShading_Type7_CoonsInteriorPoints_EqualsType6
-              - PdfDocument_MeshShading_PatchContinuation_InheritsEdgeAndColors
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingBackground
+            title: >-
+              The PdfDocument class shall paint a mesh shading pattern's /Background color beneath
+              the mesh for pattern use only, never for the sh operator.
+            justification: |
+              The specification applies /Background only when the shading is used as a pattern;
+              painting it for sh would cover the page content the producer meant to keep.
+            tests:
               - PdfDocument_MeshShading_Background_AppliesToPatternsOnly
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingPatternMatrix
+            title: >-
+              The PdfDocument class shall position a mesh shading pattern by the pattern's own
+              /Matrix.
+            justification: |
+              Patterns are placed in pattern space; ignoring the matrix would paint the mesh at the
+              wrong position.
+            tests:
               - PdfDocument_MeshShading_PatternMatrix_ShiftsMesh
-              - PdfDocument_MeshShading_PatternStroke_PaintsThroughMesh
 
           - id: CanvasNetPdf-PdfDocument-MeshShadingOperator
             title: >-
               The PdfDocument class shall paint a mesh shading (/ShadingType 4-7) named by the sh
-              operator directly onto the destination surface, restricted to the current clipping
-              path or the shading's /BBox, with the same decoding as the pattern path but without
-              painting /Background.
+              operator directly onto the destination surface, decoded the same way as the pattern
+              path.
             justification: |
               Producers also paint gradient meshes via sh rather than via a pattern fill.
             tests:
               - PdfDocument_MeshShading_Type4_ShOperator_InterpolatesVertexColors
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingOperatorClip
+            title: >-
+              The PdfDocument class shall restrict a mesh shading painted by the sh operator to
+              the current clipping path.
+            justification: |
+              A clipped sh must not paint outside the clip, or the gradient would cover content the
+              producer meant to keep.
+            tests:
               - PdfDocument_MeshShading_ShOperator_HonorsBBoxAndClip
 
-          - id: CanvasNetPdf-PdfDocument-MeshShadingUnreadableSkipped
+          - id: CanvasNetPdf-PdfDocument-MeshShadingOperatorBBox
+            title: >-
+              The PdfDocument class shall restrict a mesh shading painted by the sh operator to
+              the shading's /BBox.
+            justification: |
+              The /BBox bounds the shading in its own space; ignoring it would paint the mesh
+              beyond the area the producer defined.
+            tests:
+              - PdfDocument_MeshShading_ShOperator_HonorsBBoxAndClip
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingMalformedParameters
             title: >-
               The PdfDocument class shall skip a mesh shading (through sh or as a shading pattern)
-              that it cannot read, painting the rest of the page: missing or illegal
-              /BitsPerCoordinate, /BitsPerComponent, /BitsPerFlag, /Decode or /VerticesPerRow,
-              a non-stream shading, truncated vertex or patch data, and invalid edge flags are
-              noted as malformed data; an unsupported color space or function is noted as an
-              unsupported feature (pdf-shading-colorspace-{family} or a function feature); and a
-              mesh exceeding the vertex, patch or rasterization-work limits is noted as the
-              unsupported feature pdf-shading-mesh-too-many-vertices,
-              pdf-shading-mesh-too-many-patches or pdf-shading-mesh-too-complex.
+              whose /BitsPerCoordinate, /BitsPerComponent, /BitsPerFlag, /Decode or /VerticesPerRow
+              is missing or illegal, or that is not a stream, noting it as malformed data and
+              painting the rest of the page.
             justification: |
-              Mesh data is untrusted input that can be malformed or sized to exhaust memory/CPU;
-              the per-mesh limits end the work on that one mesh, and the render-wide shading budget
-              (CanvasNetPdf-PdfDocument-RenderWideLimits) still bounds how many meshes a page can
-              ask for.
+              Mesh data is untrusted input; without its parameters the vertex data cannot be read,
+              and only that one mesh is lost.
             tests:
               - PdfDocument_MeshShading_MissingEntry_SkipsShadingAndNotesMalformedData
               - PdfDocument_MeshShading_IllegalBitSizeOrDecode_SkipsShadingAndNotesMalformedData
-              - PdfDocument_MeshShading_TruncatedData_SkipsShadingAndNotesMalformedData
-              - PdfDocument_MeshShading_PatchCutShort_SkipsShadingAndNotesMalformedData
-              - PdfDocument_MeshShading_BadFlags_SkipsShadingAndNotesMalformedData
-              - PdfDocument_MeshShading_Type4_ReservedFlagInInitialTriangleVertices_SkipsShadingAndNotesMalformedData
               - PdfDocument_MeshShading_Type5_BadLattice_SkipsShadingAndNotesMalformedData
               - PdfDocument_MeshShading_NotAStream_SkipsShadingAndNotesMalformedData
-              - PdfDocument_MeshShading_IndexedColorSpaceWithFunction_SkipsShadingAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingTruncatedSkipped
+            title: >-
+              The PdfDocument class shall skip a mesh shading whose vertex or patch data is
+              truncated, noting it as malformed data and painting the rest of the page.
+            justification: |
+              Truncated mesh data cannot describe a complete mesh; only that mesh is lost.
+            tests:
+              - PdfDocument_MeshShading_TruncatedData_SkipsShadingAndNotesMalformedData
+              - PdfDocument_MeshShading_PatchCutShort_SkipsShadingAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingInvalidFlagsSkipped
+            title: >-
+              The PdfDocument class shall skip a mesh shading with an invalid edge flag (including
+              a continuation flag on the first triangle or patch), noting it as malformed data and
+              painting the rest of the page.
+            justification: |
+              An invalid edge flag leaves the following vertices without a defined place in the
+              mesh; only that mesh is lost.
+            tests:
+              - PdfDocument_MeshShading_BadFlags_SkipsShadingAndNotesMalformedData
+              - PdfDocument_MeshShading_Type4_ReservedFlagInInitialTriangleVertices_SkipsShadingAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingFunctionUnreadableSkipped
+            title: >-
+              The PdfDocument class shall skip a mesh shading whose /Function has the wrong output
+              count (noted as malformed data) or an unsupported function type (noted as that
+              function's unsupported feature), painting the rest of the page.
+            justification: |
+              A function that cannot produce the shading's colors leaves the mesh without colors;
+              only that mesh is lost.
+            tests:
               - PdfDocument_MeshShading_FunctionProblems_SkipShadingAndNoteIt
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingTooManyVertices
+            title: >-
+              The PdfDocument class shall skip a mesh shading that exceeds the vertex limit, noting
+              the unsupported feature pdf-shading-mesh-too-many-vertices.
+            justification: |
+              Mesh data is untrusted input sized to exhaust memory; the limit ends the work on that
+              one mesh.
+            tests:
               - PdfDocument_MeshShading_TooManyVertices_SkipsShadingAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingTooManyPatches
+            title: >-
+              The PdfDocument class shall skip a mesh shading that exceeds the patch limit, noting
+              the unsupported feature pdf-shading-mesh-too-many-patches.
+            justification: |
+              Mesh data is untrusted input sized to exhaust memory; the limit ends the work on that
+              one mesh.
+            tests:
               - PdfDocument_MeshShading_TooManyPatches_SkipsShadingAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-MeshShadingTooComplex
+            title: >-
+              The PdfDocument class shall skip a mesh shading that exceeds the rasterization-work
+              limit, noting the unsupported feature pdf-shading-mesh-too-complex; the render-wide
+              shading budget (CanvasNetPdf-PdfDocument-RenderWideLimits) still bounds how many
+              meshes a page can ask for.
+            justification: |
+              Mesh data is untrusted input sized to exhaust CPU; the limit ends the work on that
+              one mesh.
+            tests:
               - PdfDocument_MeshShading_TooMuchRasterWork_SkipsShadingAndNotesUnsupportedFeature
 
           - id: CanvasNetPdf-PdfDocument-TilingPatternFill
             title: >-
               The PdfDocument class shall fill or stroke a path using a /PatternType 1 (tiling)
-              pattern, rendering the pattern's own content stream once into an offscreen tile
-              surface (sized from /XStep/YStep scaled by the pattern-to-device transform) and
-              repeating that tile across the painted region (exact at about one device pixel per tile pixel, smoothed
-               otherwise). A
-              /PaintType 1 (colored) pattern paints its own content stream's colors unmodified; a
-              /PaintType 2 (uncolored) pattern recolors every painted pixel to the scn/SCN-supplied
-              tint while preserving each pixel's own painted alpha. A zero or non-finite
-              /XStep/YStep, or a /PaintType other than 1 or 2, shall make the pattern fill skipped
-              and noted as malformed; a device-pixel tile surface that would exceed the safety bound
-              shall make it skipped and noted as the unsupported feature pdf-pattern-tile-too-large;
-              nested tiling-pattern-cell rendering shares the existing Form-XObject nesting-depth
-              guard and shall fail the render with InvalidDataException when that bound is exceeded
-              (a resource limit, see CanvasNetPdf-PdfDocument-ResourceLimitFailure).
+              /PaintType 1 (colored) pattern, rendering the pattern's own content stream once into
+              an offscreen tile surface (sized from /XStep/YStep scaled by the pattern-to-device
+              transform) and repeating that tile across the painted region (exact at about one
+              device pixel per tile pixel, smoothed otherwise), with the content stream's own
+              colors unmodified.
             justification: |
               Tiling pattern fills are a common way real-world PDFs render repeating textures,
-              hatching, and decorative backgrounds; a pattern that cannot be read must not take
-              the rest of the page down with it, whereas a spent nesting limit must still stop a
-              hostile document.
+              hatching, and decorative backgrounds.
             tests:
               - PdfDocument_Patterns_TilingPattern_ColoredPaintType1_FillsRepeatingTile
+
+          - id: CanvasNetPdf-PdfDocument-TilingPatternUncolored
+            title: >-
+              The PdfDocument class shall paint a /PaintType 2 (uncolored) tiling pattern by
+              recoloring every painted pixel to the scn/SCN-supplied tint while preserving each
+              pixel's own painted alpha.
+            justification: |
+              Uncolored patterns let a producer reuse one tile shape in many colors; ignoring the
+              tint would paint the cell in the wrong color.
+            tests:
               - PdfDocument_Patterns_TilingPattern_UncoloredPaintType2_AppliesSuppliedTintPreservingAlpha
-              - PdfDocument_Patterns_TilingPattern_OversizedTileDimensions_SkipsFillAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-TilingPatternMalformed
+            title: >-
+              The PdfDocument class shall skip a tiling pattern fill whose /XStep or /YStep is
+              zero, or whose /PaintType is other than 1 or 2, noting it as a malformed pattern,
+              without failing the render.
+            justification: |
+              Such a pattern has no defined tile; a pattern that cannot be read must not take the
+              rest of the page down with it.
+            tests:
               - PdfDocument_Patterns_TilingPattern_ZeroXStep_SkipsFillAndNotesMalformedPattern
+              - PdfDocument_Patterns_TilingPattern_InvalidPaintType_SkipsFillAndNotesMalformedPattern
+
+          - id: CanvasNetPdf-PdfDocument-TilingPatternTileTooLarge
+            title: >-
+              The PdfDocument class shall skip a tiling pattern fill whose device-pixel tile
+              surface would exceed the safety bound, noting the unsupported feature
+              pdf-pattern-tile-too-large, without failing the render.
+            justification: |
+              The tile size is derived from attacker-controlled steps; the bound closes an
+              allocation-based denial of service, and only that pattern fill is lost.
+            tests:
+              - PdfDocument_Patterns_TilingPattern_OversizedTileDimensions_SkipsFillAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-TilingPatternNestingLimit
+            title: >-
+              The PdfDocument class shall fail the render with InvalidDataException when nested
+              tiling-pattern-cell rendering exceeds the Form-XObject nesting-depth bound (a
+              resource limit, see CanvasNetPdf-PdfDocument-ResourceLimitFailure).
+            justification: |
+              A spent nesting limit must still stop a hostile document rather than being mistaken
+              for an unreadable pattern that is merely skipped.
+            tests:
               - PdfDocument_Patterns_TilingPattern_NestingDepthExceeded_ThrowsInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-ImageDownscale
