@@ -802,7 +802,17 @@ public sealed partial class PdfDocument
         // the limits while parsing the header, before allocating any plane. The PDF /Width and
         // /Height are deliberately not used as the limit - like DCTDecode, the decoder's own
         // dimensions are trusted over a mismatching dictionary.
-        var jp2 = Jpeg2000Codec.Decode(GetStreamRawBytes(stream), JpxDecoderLimits);
+        // An export enforces its pixel limit from the codestream header (the same SIZ marker the decoder reads)
+        // before the decoder allocates any plane, so a small custom limit bounds the work of a large image
+        var jpxBytes = GetStreamRawBytes(stream);
+        if (export is not null)
+        {
+            using var headerStream = new MemoryStream(jpxBytes);
+            var header = Jpeg2000Codec.GetInfo(headerStream);
+            export.CheckSize(header.Width, header.Height);
+        }
+
+        var jp2 = Jpeg2000Codec.Decode(jpxBytes, JpxDecoderLimits);
         if (export is not null)
         {
             export.CheckSize(jp2.Width, jp2.Height);

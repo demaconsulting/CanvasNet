@@ -188,6 +188,22 @@ internal static class PdfImageFixture
     internal static byte[] WithAdobeTransform(byte[] jpeg, byte transform) =>
         InsertSegment(jpeg, 0xEE, [.. "Adobe"u8.ToArray(), 0x00, 0x64, 0x00, 0x00, 0x00, 0x00, transform]);
 
+    /// <summary>Rewrites the frame marker of a baseline JPEG (for example to <c>0xC1</c>, extended sequential DCT).</summary>
+    internal static byte[] WithFrameMarker(byte[] jpeg, byte marker)
+    {
+        var copy = (byte[])jpeg.Clone();
+        for (var i = 2; i < copy.Length - 1; i++)
+        {
+            if (copy[i] == 0xFF && copy[i + 1] == 0xC0)
+            {
+                copy[i + 1] = marker;
+                return copy;
+            }
+        }
+
+        throw new InvalidOperationException("The JPEG has no baseline frame header.");
+    }
+
     /// <summary>Rewrites the component count in the frame header of a JPEG (leaving the rest unchanged).</summary>
     internal static byte[] WithComponentCount(byte[] jpeg, byte components)
     {

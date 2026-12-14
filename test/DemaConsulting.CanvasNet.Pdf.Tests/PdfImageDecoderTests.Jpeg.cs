@@ -272,6 +272,22 @@ public partial class PdfImageDecoderTests
         PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-jpeg");
     }
 
+    /// <summary>Proves that a non-baseline (extended sequential) JPEG is neither passed through nor decodable.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PdfImageDecoder_Decode_NonBaselineJpeg_ReportsUnsupportedJpeg(bool allowPassthrough)
+    {
+        // Arrange: the frame marker says SOF1 (extended sequential), which the passthrough rule and the codec exclude
+        var jpeg = PdfImageFixture.WithFrameMarker(RgbJpeg8(), 0xC1);
+
+        // Act
+        var result = DecodeDct(jpeg, "/ColorSpace /DeviceRGB", new PdfImageDecodeOptions { AllowJpegPassthrough = allowPassthrough });
+
+        // Assert
+        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-jpeg");
+    }
+
     /// <summary>Proves that a four-component (CMYK or YCCK) JPEG is reported as unsupported.</summary>
     [Fact]
     public void PdfImageDecoder_Decode_CmykJpeg_ReportsUnsupportedJpeg()

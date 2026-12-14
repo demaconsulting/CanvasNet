@@ -196,6 +196,23 @@ public partial class PdfImageDecoderTests
         PdfImageFixture.AssertPixel(png, 0, 0, 0, 0, 0, 128, tolerance: 2);
     }
 
+    /// <summary>Proves that a non-black RGB matte is removed per component, around the matte color.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_SoftMaskWithRgbMatte_UnpremultipliesEachComponent()
+    {
+        // Arrange: true color (0, 200, 100) over a red matte at alpha 128 is stored as (127, 100, 50)
+        var image = PdfImageFixture.RgbImage(1, 1, [127, 100, 50], "/SMask 6 0 R");
+        var mask = PdfImageFixture.GrayImage(1, 1, [128], "/Matte [1 0 0]");
+
+        // Act
+        var result = PdfImageFixture.DecodeXObject(image, null, mask);
+
+        // Assert
+        using var png = PdfImageFixture.LoadPng(result);
+        PdfImageFixture.AssertPixel(png, 0, 0, 0, 199, 99, 128, tolerance: 2);
+        PdfImageFixture.AssertConversion(result, "matte-removed");
+    }
+
     /// <summary>Proves that a soft mask that is not an image is left out and the omission is reported.</summary>
     [Fact]
     public void PdfImageDecoder_Decode_UnreadableSoftMask_IsIgnoredAndReported()
@@ -492,5 +509,30 @@ public partial class PdfImageDecoderTests
 
         // Assert
         PdfImageFixture.AssertConversion(result, "color-key-mask-ignored");
+    }
+
+    /// <summary>
+    ///     Proves that a custom pixel limit is enforced from the JPEG 2000 header, before any decoding: a codestream that
+    ///     cannot be decoded (its tile data is corrupted) is <c>TooLarge</c> under a small limit, while the same data under
+    ///     the default limit proceeds to decoding and fails as <c>Invalid</c>. The dictionary declares a size within the
+    ///     limit, so only the codestream's own size can trigger the limit.
+    /// </summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_JpxHeaderOverMaxPixels_IsTooLargeBeforeDecoding()
+    {
+        // Arrange: an 8 x 8 codestream whose body is corrupted, declared as 2 x 2 in the image dictionary
+        var jpx = Jp2(FlatJ2k(8, 8, 200, 100, 50), new J2kJp2Options { EnumCs = 16 });
+        var cut = (byte[])jpx.Clone();
+        Array.Fill(cut, (byte)0xFF, cut.Length - 16, 12);
+        var image = PdfImageFixture.Image(
+            "/Width 2 /Height 2 /BitsPerComponent 8 /Filter /JPXDecode /ColorSpace /DeviceRGB", cut);
+
+        // Act
+        var limited = PdfImageFixture.DecodeXObject(image, new PdfImageDecodeOptions { MaxPixels = 10 });
+        var unlimited = PdfImageFixture.DecodeXObject(image);
+
+        // Assert
+        PdfImageFixture.AssertFailure(limited, PdfImageDecodeStatus.TooLarge, "image-too-large");
+        Assert.NotEqual(PdfImageDecodeStatus.TooLarge, unlimited.Status);
     }
 }

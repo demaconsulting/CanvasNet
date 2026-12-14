@@ -440,6 +440,39 @@ public partial class PdfImageDecoderTests
         PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-color-space");
     }
 
+    /// <summary>Proves that CCITT Group 4 with <c>/EndOfLine true</c> is reported as unsupported.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_CcittEndOfLine_ReportsUnsupportedCcitt()
+    {
+        // Arrange
+        var image = CcittImage("/K -1 /Columns 8 /Rows 2 /EndOfLine true", [0x93, 0x51, 0x40]);
+
+        // Act
+        var result = PdfImageFixture.DecodeXObject(image);
+
+        // Assert
+        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-ccitt");
+    }
+
+    /// <summary>Proves that a color key on CCITT data (not applied) is reported rather than silently dropped.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_CcittWithColorKey_ReportsItIsNotApplied()
+    {
+        // Arrange
+        var image = PdfImageFixture.Image(
+            "/Width 8 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 1 /Mask [0 0] /Filter /CCITTFaxDecode "
+            + "/DecodeParms << /K -1 /Columns 8 /Rows 2 >>",
+            [0x93, 0x51, 0x40]);
+
+        // Act
+        var result = PdfImageFixture.DecodeXObject(image);
+
+        // Assert: still decoded, opaque, with the omission reported
+        using var png = PdfImageFixture.LoadPng(result);
+        PdfImageFixture.AssertPixel(png, 0, 1, 0, 0, 0, 255);
+        PdfImageFixture.AssertConversion(result, "color-key-mask-ignored");
+    }
+
     private static byte[] CcittImage(string decodeParms, byte[] data) =>
         PdfImageFixture.Image(
             $"/Width 8 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /CCITTFaxDecode /DecodeParms << {decodeParms} >>",

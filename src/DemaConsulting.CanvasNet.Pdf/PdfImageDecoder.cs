@@ -106,7 +106,25 @@ public static class PdfImageDecoder
         Kit.PdfDocument document,
         Kit.PdfPageImage image,
         PdfImageDecodeOptions? options = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        DecodeObserved(document, image, options, cancellationToken, checkpoint: null);
+
+    /// <summary>
+    ///     Decodes like <see cref="Decode"/>, calling <paramref name="checkpoint"/> at every point where the cancellation
+    ///     token is observed, so a test can cancel (or fail) deterministically from inside the work, without timing.
+    /// </summary>
+    /// <param name="document">The PdfKit document.</param>
+    /// <param name="image">The image to decode.</param>
+    /// <param name="options">The options, or <see langword="null"/> for the defaults.</param>
+    /// <param name="cancellationToken">The token of the caller.</param>
+    /// <param name="checkpoint">The action invoked just before each cancellation check, or <see langword="null"/>.</param>
+    /// <returns>The result.</returns>
+    internal static PdfImageDecodeResult DecodeObserved(
+        Kit.PdfDocument document,
+        Kit.PdfPageImage image,
+        PdfImageDecodeOptions? options,
+        CancellationToken cancellationToken,
+        Action? checkpoint)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(image);
@@ -114,10 +132,12 @@ public static class PdfImageDecoder
 
         try
         {
-            return DecodeCore(document, image, options ?? DefaultOptions, cancellationToken);
+            return DecodeCore(document, image, options ?? DefaultOptions, cancellationToken, checkpoint);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            // Only the caller's own cancellation escapes; a cancellation raised by a component without the caller's
+            // token having been canceled is not the caller's request and is reported as a result (MapFailure)
             throw;
         }
         catch (Exception ex)
@@ -130,18 +150,24 @@ public static class PdfImageDecoder
 
     /// <summary>Decodes the image; every failure surfaces as an exception for <see cref="Decode"/> to map.</summary>
     private static PdfImageDecodeResult DecodeCore(
-        Kit.PdfDocument document, Kit.PdfPageImage image, PdfImageDecodeOptions options, CancellationToken cancellationToken)
+        Kit.PdfDocument document,
+        Kit.PdfPageImage image,
+        PdfImageDecodeOptions options,
+        CancellationToken cancellationToken,
+        Action? checkpoint)
     {
         // PdfKit failures (malformed filter data, an unknown filter, a spent limit) surface as PdfException and are
         // mapped to a result by Failure
         var data = image.Decode();
+        checkpoint?.Invoke();
+        cancellationToken.ThrowIfCancellationRequested();
         if (options.AllowJpegPassthrough && TryPassThrough(image, data, options) is { } passedThrough)
         {
             return passedThrough;
         }
 
         var maxPixels = options.MaxPixels ?? ((long)Surface.MaxDimension * Surface.MaxDimension);
-        var export = new PdfDocument.ImageExportContext(maxPixels, options.ApplyMasks, cancellationToken);
+        var export = new PdfDocument.ImageExportContext(maxPixels, options.ApplyMasks, cancellationToken, checkpoint);
         if (!image.IsImageMask && IsIccBased(image.ColorSpaceInfo))
         {
             export.Add("icc-profile-not-applied", "The ICC profile was approximated by its alternate or device color space");
@@ -282,6 +308,10 @@ public static class PdfImageDecoder
                 return PdfImageDecodeResult.Failed(PdfImageDecodeStatus.TooLarge, "limit-exceeded", reason);
             case OutOfMemoryException:
                 return PdfImageDecodeResult.Failed(PdfImageDecodeStatus.TooLarge, "out-of-memory", "There is not enough memory to decode the image");
+            case OperationCanceledException:
+                // Not the caller's cancellation (that one is rethrown by DecodeObserved): a component gave up by itself
+                return PdfImageDecodeResult.Failed(
+                    PdfImageDecodeStatus.Invalid, "invalid-image-data", "The decoding was canceled by a component, not by the caller");
             case ObjectDisposedException:
                 return PdfImageDecodeResult.Failed(PdfImageDecodeStatus.Invalid, "document-disposed", "The PDF document has been disposed");
             case UnsupportedImageFeatureException unsupported:

@@ -20,7 +20,9 @@ public sealed partial class PdfDocument
     /// <param name="maxPixels">The largest pixel count a decoded image or mask may have.</param>
     /// <param name="applyMasks">Whether soft masks, explicit masks, color-key masks and JPX opacity channels become alpha.</param>
     /// <param name="cancellation">The token observed between the stages of the decode.</param>
-    internal sealed class ImageExportContext(long maxPixels, bool applyMasks, CancellationToken cancellation)
+    /// <param name="checkpoint">An action invoked just before each cancellation check (a test seam), or <see langword="null"/>.</param>
+    internal sealed class ImageExportContext(
+        long maxPixels, bool applyMasks, CancellationToken cancellation, Action? checkpoint = null)
     {
         private readonly List<PdfImageConversion> _conversions = [];
 
@@ -40,10 +42,14 @@ public sealed partial class PdfDocument
         internal PdfColorSpace? ColorSpace { get; private set; }
 
         /// <summary>Creates the context for decoding a mask of the image: same limits and token, no masks, own report.</summary>
-        internal ImageExportContext ForMask() => new(MaxPixels, applyMasks: false, Cancellation);
+        internal ImageExportContext ForMask() => new(MaxPixels, applyMasks: false, Cancellation, checkpoint);
 
         /// <summary>Throws <see cref="OperationCanceledException"/> when cancellation has been requested.</summary>
-        internal void ThrowIfCancelled() => Cancellation.ThrowIfCancellationRequested();
+        internal void ThrowIfCancelled()
+        {
+            checkpoint?.Invoke();
+            Cancellation.ThrowIfCancellationRequested();
+        }
 
         /// <summary>Reports a conversion unless one with the same code is already reported.</summary>
         /// <param name="code">The stable code.</param>

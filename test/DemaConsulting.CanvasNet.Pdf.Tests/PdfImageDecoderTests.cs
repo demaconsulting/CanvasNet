@@ -52,6 +52,65 @@ public partial class PdfImageDecoderTests
         Assert.Throws<OperationCanceledException>(() => PdfImageDecoder.Decode(document, image, null, source.Token));
     }
 
+    /// <summary>Proves that a token canceled right after PdfKit decoded the data stops a JPEG that would pass through.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_CanceledAfterPdfKitDecode_PassthroughThrowsOperationCanceledException()
+    {
+        // Arrange: a faithful JPEG, which is otherwise returned straight away; the hook cancels at the first checkpoint
+        using var document = Kit.PdfDocument.Open(PdfImageFixture.ImagePdf(DctImage(8, 8, "/ColorSpace /DeviceRGB", RgbJpeg8())));
+        var image = PdfImageFixture.ListImages(document)[0];
+        using var source = new CancellationTokenSource();
+
+        // Act / Assert
+        Assert.Throws<OperationCanceledException>(
+            () => PdfImageDecoder.DecodeObserved(document, image, null, source.Token, source.Cancel));
+    }
+
+    /// <summary>Proves that a token canceled from inside the pixel pipeline (at a later checkpoint) throws.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_CanceledInsidePipeline_ThrowsOperationCanceledException()
+    {
+        // Arrange: cancel at the third checkpoint, after the PdfKit decode and the size checks
+        using var document = Kit.PdfDocument.Open(PdfImageFixture.ImagePdf(Gray2x2()));
+        var image = PdfImageFixture.ListImages(document)[0];
+        using var source = new CancellationTokenSource();
+        var checkpoints = 0;
+
+        // Act
+        var thrown = Assert.Throws<OperationCanceledException>(() => PdfImageDecoder.DecodeObserved(
+            document,
+            image,
+            null,
+            source.Token,
+            () =>
+            {
+                if (++checkpoints == 3)
+                {
+                    source.Cancel();
+                }
+            }));
+
+        // Assert: the pipeline reached the cancellation point it was canceled at, and no further
+        Assert.NotNull(thrown);
+        Assert.Equal(3, checkpoints);
+    }
+
+    /// <summary>Proves that a cancellation raised by a component while the caller's token is not canceled is a result.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_ComponentCancellationWithoutCallerCancel_ReportsInvalidResult()
+    {
+        // Arrange
+        using var document = Kit.PdfDocument.Open(PdfImageFixture.ImagePdf(Gray2x2()));
+        var image = PdfImageFixture.ListImages(document)[0];
+
+        // Act: the hook throws a cancellation that does not belong to the caller's (default, never canceled) token
+        var result = PdfImageDecoder.DecodeObserved(
+            document, image, null, CancellationToken.None, () => throw new OperationCanceledException());
+
+        // Assert
+        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Invalid, "invalid-image-data");
+    }
+
     /// <summary>Proves that the default options pass JPEG through, apply masks and use the renderer's pixel limit.</summary>
     [Fact]
     public void PdfImageDecodeOptions_Defaults_AllowPassthroughApplyMasksNoPixelLimit()
