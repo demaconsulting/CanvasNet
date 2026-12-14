@@ -607,6 +607,26 @@ public class PdfDocumentJpxTests
         Assert.Equal(128, surface[50, 50].A);
     }
 
+    /// <summary>Proves a soft-mask image's own /SMask is ignored: the base image's alpha comes from the mask's luminance alone.</summary>
+    [Fact]
+    public void PdfDocument_Images_SMaskWithOwnSMask_IgnoresTheMasksOwnSMask()
+    {
+        // Arrange: the mask (luminance 128) carries its own /SMask that would make it fully transparent (0) if honored.
+        var image = RawGrayImage("/SMask 6 0 R", [255]);
+        var mask = StreamObject(
+            "/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 7 0 R",
+            [128]);
+        var maskOfMask = StreamObject(
+            "/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8",
+            [0]);
+
+        // Act
+        using var surface = Render(image, mask, maskOfMask);
+
+        // Assert
+        Assert.Equal(128, surface[50, 50].A);
+    }
+
     /// <summary>Proves a 4-bit /SMask honors /Decode and row padding.</summary>
     [Fact]
     public void PdfDocument_Images_SMaskFourBitWithDecode_InvertsMask()

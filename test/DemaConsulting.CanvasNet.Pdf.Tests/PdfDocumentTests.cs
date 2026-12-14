@@ -5611,6 +5611,20 @@ public class PdfDocumentTests
         Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
+    /// <summary>Proves that <c>cs</c> naming a color space that is not declared in <c>/Resources/ColorSpace</c> is tolerated (PdfKit reports a missing resource): the render completes and a later paint is still drawn.</summary>
+    [Fact]
+    public void PdfDocument_Color_UndeclaredColorSpaceName_IsTolerated()
+    {
+        // Arrange: no /ColorSpace resource declares /Nope; a rectangle painted afterwards sets its own color.
+        const string content = "/Nope cs 0 0 10 10 re f 1 0 0 rg 40 40 20 20 re f";
+
+        // Act
+        using var surface = RenderContent(content);
+
+        // Assert: the later red rectangle is painted (user y 40-60 is device y 40-60).
+        Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[50, 50]);
+    }
+
     /// <summary>Proves that painting with an unsupported named color space (resolved via <c>/Resources/ColorSpace</c>) after <c>cs</c> paints nothing and notes an unsupported feature, rather than failing the page.</summary>
     [Theory]
     [InlineData("[/Bogus /Spot]")]
@@ -7847,6 +7861,56 @@ public class PdfDocumentTests
         // Assert
         Assert.True(outcome.IsBlank);
         Assert.Equal("pdf-colorspace-Bogus", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
+    }
+
+    /// <summary>Proves that a raw image XObject with no <c>/ColorSpace</c> is not drawn and is noted as malformed data, rather than failing the page.</summary>
+    [Fact]
+    public void PdfDocument_Images_MissingColorSpace_SkipsImageAndNotesMalformedData()
+    {
+        // Arrange: a 1x1 raw image whose dictionary has no /ColorSpace.
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /Filter /FlateDecode",
+            ZlibCompress([0x00]));
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Warning, outcome.FirstSeverity);
+    }
+
+    /// <summary>Proves that a <c>CCITTFaxDecode</c> image whose <c>/ColorSpace</c> has more than one component is not drawn and the unsupported feature is noted.</summary>
+    [Fact]
+    public void PdfDocument_Images_CcittFaxMultiComponentColorSpace_SkipsImageAndNotesUnsupportedFeature()
+    {
+        // Arrange: Group 4 data (a valid all-white row) declared as DeviceRGB, which has 3 components.
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 8 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 "
+            + "/Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns 8 /Rows 1 >>",
+            EncodeCcittGroup4ForTest(new bool[8, 1]));
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
         Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
@@ -12141,6 +12205,30 @@ public class PdfDocumentTests
         // Arrange
         var patternStream = BuildStreamObjectBody(
             "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 0 /YStep 10",
+            "1 0 0 rg 0 0 10 10 re f"u8.ToArray());
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "/Pattern cs /P1 scn 0 0 100 100 re f",
+            "/Pattern << /P1 5 0 R >>",
+            [patternStream]);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-pattern-malformed", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Warning, outcome.FirstSeverity);
+    }
+
+    /// <summary>Proves that a tiling pattern with a <c>/PaintType</c> other than 1 or 2 paints nothing and is noted as a malformed pattern, rather than failing the page.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_TilingPattern_InvalidPaintType_SkipsFillAndNotesMalformedPattern()
+    {
+        // Arrange
+        var patternStream = BuildStreamObjectBody(
+            "/PatternType 1 /PaintType 3 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10",
             "1 0 0 rg 0 0 10 10 re f"u8.ToArray());
         var bytes = BuildSinglePagePdfWithResources(
             100,
