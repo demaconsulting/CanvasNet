@@ -178,6 +178,43 @@ public class PdfSystemIntegrationTests
         Assert.Throws<ArgumentException>(() => PdfDocument.Open(string.Empty));
     }
 
+    /// <summary>Proves a page reports the size of its <c>/CropBox</c> (clipped to its <c>/MediaBox</c>), not its raw media box.</summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfGetPageInfo_ReportsCropBoxSize()
+    {
+        // Arrange: a 200 x 200 media box cropped to 100 x 50; the document has no cross-reference table
+        // (PdfKit repairs it), so the file is just its objects.
+        const string pdf = "%PDF-1.7\n"
+            + "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+            + "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+            + "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /CropBox [50 50 150 100] >>\nendobj\n"
+            + "trailer\n<< /Root 1 0 R /Size 4 >>\n%%EOF\n";
+        using var document = PdfDocument.Open(new MemoryStream(System.Text.Encoding.ASCII.GetBytes(pdf)));
+
+        // Act
+        var info = document.GetPageInfo(0);
+
+        // Assert
+        Assert.Equal(100, info.Width);
+        Assert.Equal(50, info.Height);
+        Assert.Equal(0, info.Rotation);
+    }
+
+    /// <summary>Proves an AES-256 document whose user password is empty opens for both an omitted and an empty password.</summary>
+    /// <param name="password">The password supplied to <see cref="PdfDocument.Open(string, string?)"/>.</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void CanvasNetPdf_SystemIntegration_PdfOpen_EncryptedEmptyUserPassword_OpensWithNullAndEmptyPassword(string? password)
+    {
+        // Arrange, Act
+        using var document = PdfDocument.Open(Fixture("encrypted-aes256-r6-empty-user-password.pdf"), password);
+        using var surface = document.Render(0, 100, 100, Transparent);
+
+        // Assert: the content stream decrypted and painted the fixture's blue rectangle
+        Assert.Equal(new Canvas.Rgba32(0, 0, 255, 255), surface[50, 50]);
+    }
+
     /// <summary>
     ///     Proves a well-formed document/xref/page-tree whose <c>/Contents</c> stream is itself
     ///     malformed (a <c>re</c> operator given only 2 of its 4 required operands) is
