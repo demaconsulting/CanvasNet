@@ -363,30 +363,38 @@ public class PdfDocumentTintTests
         AssertNear(new Rgba32(0, 0, 0, 255), pixel, 0);
     }
 
-    /// <summary>Proves that a tint transform with the wrong output arity is rejected.</summary>
+    /// <summary>Proves that a tint transform with the wrong output arity paints nothing and is noted as malformed, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Tint_TransformOutputMismatch_ThrowsInvalidDataException()
+    public void PdfDocument_Tint_TransformOutputMismatch_SkipsPaintAndNotesMalformedData()
     {
         // Arrange: 1 output for a 3-component alternate.
         var space = "[/Separation /Spot /DeviceRGB << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >>]";
         var bytes = BuildPdf("/CS0 cs 10 10 80 80 re f", $"/ColorSpace << /CS0 {space} >>");
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => Render(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-color-space-malformed", outcome.FirstCode);
     }
 
-    /// <summary>Proves that unsupported alternate spaces (Indexed, Separation, DeviceN, Pattern) are reported as unsupported.</summary>
+    /// <summary>Proves that a Separation with an unsupported alternate space (Indexed, Pattern) paints nothing and notes an unsupported feature, rather than failing the page.</summary>
     [Theory]
     [InlineData("[/Indexed /DeviceRGB 1 <000000FFFFFF>]")]
     [InlineData("/Pattern")]
-    public void PdfDocument_Tint_UnsupportedAlternate_ThrowsUnsupportedImageFeatureException(string alternate)
+    public void PdfDocument_Tint_UnsupportedAlternate_SkipsPaintAndNotesUnsupportedFeature(string alternate)
     {
         // Arrange
         var space = $"[/Separation /Spot {alternate} << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >>]";
         var bytes = BuildPdf("/CS0 cs 10 10 80 80 re f", $"/ColorSpace << /CS0 {space} >>");
 
-        // Act & Assert
-        Assert.Throws<UnsupportedImageFeatureException>(() => Render(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     // ---- DeviceN ----
@@ -425,9 +433,9 @@ public class PdfDocumentTintTests
         AssertNear(new Rgba32((byte)r, (byte)g, 0, 255), pixel, 1);
     }
 
-    /// <summary>Proves that a multi-input Type 0 sampled function with a fractional /Size entry (1.5 2) is rejected as malformed instead of being truncated to (1 2).</summary>
+    /// <summary>Proves that a multi-input Type 0 sampled function with a fractional /Size entry (1.5 2) is rejected as malformed instead of being truncated to (1 2): the paint that uses it is skipped and noted.</summary>
     [Fact]
-    public void PdfDocument_Tint_DeviceNMultiInputSampledFractionalSize_ThrowsInvalidDataException()
+    public void PdfDocument_Tint_DeviceNMultiInputSampledFractionalSize_SkipsPaintAndNotesMalformedData()
     {
         // Arrange
         byte[] samples = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -437,9 +445,13 @@ public class PdfDocumentTintTests
         var bytes = BuildPdf(
             "/CS0 cs 0.5 0.5 sc 10 10 80 80 re f", "/ColorSpace << /CS0 [/DeviceN [/A /B] /DeviceRGB 5 0 R] >>", fn);
 
-        // Act & Assert
-        var exception = Assert.Throws<InvalidDataException>(() => Render(bytes));
-        Assert.Contains("/Size", exception.Message, StringComparison.Ordinal);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-color-space-malformed", outcome.FirstCode);
+        Assert.Contains("/Size", outcome.Notes[0].Message, StringComparison.Ordinal);
     }
 
     /// <summary>Proves a DeviceN with more than eight colorants (beyond the old stack-scratch size) converts correctly through its tint transform.</summary>
@@ -454,7 +466,21 @@ public class PdfDocumentTintTests
         var names = string.Join(' ', Enumerable.Range(1, 12).Select(i => $"/C{i}"));
 
         // Act
-        var pixel = PaintCenter($"[/DeviceN [{names}] /DeviceRGB 5 0 R]", "/CS0 cs 0.2 0.8 0.5 0 0 0 0 0 0 0 0 0 sc", fn);
+        var pixel = PaintCenter($"[/DeviceN [{names}] /DeviceRGB 5 0 R]", "/CS0 cs 0.2 0.8 0.5 0 0 0 0 0 0 0 0 0 scn", fn);
+
+        // Assert
+        AssertNear(new Rgba32(51, 204, 128, 255), pixel, 1);
+    }
+
+    /// <summary>Proves a DeviceN with more than four colorants takes all of its operands from <c>sc</c> (not only from <c>scn</c>): PdfKit reads as many <c>sc</c> operands as the color space has components.</summary>
+    [Fact]
+    public void PdfDocument_Tint_DeviceNFiveColorants_ScTakesAllFiveOperands()
+    {
+        // Arrange: 5 colorants; the program drops the last two so the first three become R G B.
+        var fn = PsFunction("[0 1 0 1 0 1 0 1 0 1]", "[0 1 0 1 0 1]", "{ pop pop }");
+
+        // Act
+        var pixel = PaintCenter("[/DeviceN [/A /B /C /D /E] /DeviceRGB 5 0 R]", "/CS0 cs 0.2 0.8 0.5 0 0 sc", fn);
 
         // Assert
         AssertNear(new Rgba32(51, 204, 128, 255), pixel, 1);
@@ -474,22 +500,25 @@ public class PdfDocumentTintTests
         Assert.Equal(Background, pixel);
     }
 
-    /// <summary>Proves that a DeviceN with a wrong number of operands is rejected.</summary>
+    /// <summary>Proves that a DeviceN with a wrong number of operands is tolerated (PdfKit ignores the operator and reports an issue): the page renders without throwing.</summary>
     [Fact]
-    public void PdfDocument_Tint_DeviceNOperandCountMismatch_ThrowsInvalidDataException()
+    public void PdfDocument_Tint_DeviceNOperandCountMismatch_IsTolerated()
     {
         // Arrange
         var fn = PsFunction("[0 1 0 1]", "[0 1 0 1 0 1]", "{ 0 }");
         var bytes = BuildPdf(
             "/CS0 cs 1 sc 10 10 80 80 re f", "/ColorSpace << /CS0 [/DeviceN [/A /B] /DeviceRGB 5 0 R] >>", fn);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => Render(bytes));
+        // Act
+        using var surface = Render(bytes);
+
+        // Assert
+        Assert.Equal(100, surface.Width);
     }
 
-    /// <summary>Proves that a DeviceN with more than the supported number of colorants is rejected.</summary>
+    /// <summary>Proves that a DeviceN with more than the supported number of colorants paints nothing and is noted as malformed, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_Tint_DeviceNTooManyColorants_ThrowsInvalidDataException()
+    public void PdfDocument_Tint_DeviceNTooManyColorants_SkipsPaintAndNotesMalformedData()
     {
         // Arrange
         var names = string.Join(' ', Enumerable.Range(0, 40).Select(i => $"/C{i}"));
@@ -497,8 +526,12 @@ public class PdfDocumentTintTests
         var bytes = BuildPdf(
             "/CS0 cs 10 10 80 80 re f", $"/ColorSpace << /CS0 [/DeviceN [{names}] /DeviceRGB 5 0 R] >>", fn);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => Render(bytes));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-color-space-malformed", outcome.FirstCode);
     }
 
     // ---- Indexed over tint spaces / images ----
@@ -562,17 +595,21 @@ public class PdfDocumentTintTests
         AssertNear(new Rgba32(51, 204, 0, 255), surface[50, 50], 1);
     }
 
-    /// <summary>Proves that a Separation image cannot serve as a soft mask (only DeviceGray qualifies).</summary>
+    /// <summary>Proves that a Separation image cannot serve as a soft mask (only DeviceGray qualifies): the mask is ignored, so the image is painted fully opaque, and the mask is noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Tint_SeparationImageAsSoftMask_ThrowsInvalidDataException()
+    public void PdfDocument_Tint_SeparationImageAsSoftMask_IgnoresMaskAndNotesMalformedData()
     {
         // Arrange
         var mask = ImageObject(1, 1, SpotCmyk, [255]);
         var image = ImageObject(1, 1, "/DeviceRGB", [255, 0, 0], "/SMask 5 0 R");
         var pdf = BuildPdf("q 80 0 0 80 10 10 cm /Im0 Do Q", "/XObject << /Im0 6 0 R >>", mask, image);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => Render(pdf));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert: the red image is fully opaque, not limited by the unusable mask
+        Assert.Equal(new Rgba32(255, 0, 0, 255), outcome.Surface[50, 50]);
+        Assert.Equal("pdf-image-mask-malformed", outcome.FirstCode);
     }
 
     // ---- Shadings ----
@@ -595,9 +632,9 @@ public class PdfDocumentTintTests
         AssertNear(direct, surface[50, 50], 2);
     }
 
-    /// <summary>Proves that an axial shading in an Indexed color space is rejected.</summary>
+    /// <summary>Proves that an axial shading in an Indexed color space is skipped and the unsupported feature is noted.</summary>
     [Fact]
-    public void PdfDocument_Tint_AxialShadingInIndexed_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Tint_AxialShadingInIndexed_SkipsShadingAndNotesUnsupportedFeature()
     {
         // Arrange
         var shading =
@@ -605,9 +642,13 @@ public class PdfDocumentTintTests
         var fn = "<< /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >>"u8.ToArray();
         var pdf = BuildPdf("/Sh1 sh", "/Shading << /Sh1 5 0 R >>", shading, fn);
 
-        // Act & Assert
-        var ex = Assert.Throws<UnsupportedImageFeatureException>(() => Render(pdf));
-        Assert.Equal("pdf-shading-colorspace-Indexed", ex.Feature);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-shading-colorspace-Indexed", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     /// <summary>Proves that a Type 4 function drives an axial shading.</summary>

@@ -170,6 +170,9 @@ The following OTS items are also covered (see *OTS Verification Evidence* (`ots.
   - **DemaConsulting.TestResults** — self-validation result recording and TRX/JUnit serialization library of the
     tool package
   - **DemaConsulting.HelpCards** — help-card library of the Viewer and tool packages
+- Shared Packages, produced by other repositories of the same program (see *Shared Package Verification Evidence*
+  (`shared.md`)):
+  - **PdfKit** (`DemaConsulting.PdfKit.Core`) — the PDF reading library the Pdf package uses as its only PDF parser
 - OTS tools, parts of the Toolchain (never shipped):
   - **BuildMark** — build-notes documentation tool
   - **FileAssert** — document assertion tool

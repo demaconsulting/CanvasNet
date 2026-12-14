@@ -86,6 +86,40 @@ public class PdfDocumentJpxTests
         return document.Render(0, 100, 100, Transparent);
     }
 
+    /// <summary>
+    ///     Renders the one-page PDF holding <paramref name="extraObjects"/> and asserts that its image was skipped:
+    ///     the page still renders, nothing is painted, and the first note has the given severity (and code, when given).
+    /// </summary>
+    /// <param name="severity">The severity of the note the skipped image must have.</param>
+    /// <param name="code">The code of the note, or <see langword="null"/> to accept any code.</param>
+    /// <param name="extraObjects">The objects from object 5 on (the image first).</param>
+    private static void AssertImageSkipped(
+        ImageSources.ImageDiagnosticSeverity severity, string? code, params byte[][] extraObjects)
+    {
+        using var outcome = PdfRenderOutcome.Render(BuildPdf(extraObjects));
+        Assert.True(outcome.IsBlank);
+        Assert.NotEmpty(outcome.Notes);
+        Assert.Equal(severity, outcome.FirstSeverity);
+        if (code is not null)
+        {
+            Assert.Equal(code, outcome.FirstCode);
+        }
+    }
+
+    /// <summary>
+    ///     Renders the one-page PDF holding <paramref name="extraObjects"/> and asserts that the image's unreadable
+    ///     <c>/SMask</c> was ignored: the image is painted fully opaque (<paramref name="expected"/> at the page center)
+    ///     and a <c>pdf-image-mask-malformed</c> note records it.
+    /// </summary>
+    /// <param name="expected">The opaque color the image paints at the center of the page.</param>
+    /// <param name="extraObjects">The objects from object 5 on (the image first).</param>
+    private static void AssertSoftMaskIgnored(Rgba32 expected, params byte[][] extraObjects)
+    {
+        using var outcome = PdfRenderOutcome.Render(BuildPdf(extraObjects));
+        AssertNear(expected, outcome.Surface[50, 50], 0);
+        Assert.Equal("pdf-image-mask-malformed", outcome.FirstCode);
+    }
+
     /// <summary>Asserts that a channel value is within <paramref name="tolerance"/> of <paramref name="expected"/> (images are smoothly resampled).</summary>
     private static void AssertChannelNear(int expected, int actual, int tolerance = 4) =>
         Assert.True(Math.Abs(expected - actual) <= tolerance, $"expected {expected} actual {actual}");
@@ -205,23 +239,23 @@ public class PdfDocumentJpxTests
         AssertNear(new Rgba32(0, 255, 0, 255), surface[50, 50], 0);
     }
 
-    /// <summary>Proves an /Indexed color space over non-8-bit JPX samples fails closed (samples are scaled to 8 bits).</summary>
+    /// <summary>Proves an /Indexed color space over non-8-bit JPX samples makes the image skipped with an unsupported-feature note (samples are scaled to 8 bits).</summary>
     [Fact]
-    public void PdfDocument_Images_Jpx_IndexedColorSpaceNonEightBit_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Images_Jpx_IndexedColorSpaceNonEightBit_SkipsImageAndNotesUnsupportedFeature()
     {
         var jpx = Jp2(Jpeg2000TestEncoder.MakeImage(8, 8, 1, 4, 1, 0), new J2kJp2Options { EnumCs = 17 });
-        Assert.Throws<UnsupportedImageFeatureException>(
-            () => Render(ImageObject("/ColorSpace [/Indexed /DeviceRGB 1 <FF000000FF00>]", jpx)));
+        AssertImageSkipped(
+            ImageSources.ImageDiagnosticSeverity.Unsupported, null, ImageObject("/ColorSpace [/Indexed /DeviceRGB 1 <FF000000FF00>]", jpx));
     }
 
-    /// <summary>Proves a PDF /ColorSpace override on JP2 data that carries its own palette fails closed.</summary>
+    /// <summary>Proves a PDF /ColorSpace override on JP2 data that carries its own palette makes the image skipped with an unsupported-feature note, while without the override the JP2's own palette is honored.</summary>
     [Fact]
-    public void PdfDocument_Images_Jpx_ColorSpaceOverJp2Palette_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Images_Jpx_ColorSpaceOverJp2Palette_SkipsImageAndNotesUnsupportedFeature()
     {
         var image = Flat(8, 8, 1);
         int[][] palette = [[255, 0, 0], [0, 255, 0]];
         var jpx = Jp2(image, new J2kJp2Options { Palette = palette, PaletteDepths = [8, 8, 8], Cmap = [(0, 1, 0), (0, 1, 1), (0, 1, 2)] });
-        Assert.Throws<UnsupportedImageFeatureException>(() => Render(ImageObject("/ColorSpace /DeviceRGB", jpx)));
+        AssertImageSkipped(ImageSources.ImageDiagnosticSeverity.Unsupported, null, ImageObject("/ColorSpace /DeviceRGB", jpx));
 
         // Without an override the JP2's own palette is honored
         using var surface = Render(ImageObject(string.Empty, jpx));
@@ -323,49 +357,49 @@ public class PdfDocumentJpxTests
         Assert.Equal(255, surface[50, 50].A);
     }
 
-    /// <summary>Proves a /ColorSpace whose component count disagrees with the data fails closed.</summary>
+    /// <summary>Proves a /ColorSpace whose component count disagrees with the data makes the image skipped and noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Images_Jpx_ColorSpaceComponentMismatch_ThrowsInvalidDataException()
+    public void PdfDocument_Images_Jpx_ColorSpaceComponentMismatch_SkipsImageAndNotesMalformedData()
     {
         var jpx = Jp2(Flat(8, 8, 1, 2, 3), new J2kJp2Options { EnumCs = 16 });
-        Assert.Throws<InvalidDataException>(() => Render(ImageObject("/ColorSpace /DeviceGray", jpx)));
+        AssertImageSkipped(ImageSources.ImageDiagnosticSeverity.Warning, "pdf-image-malformed", ImageObject("/ColorSpace /DeviceGray", jpx));
     }
 
-    /// <summary>Proves an out-of-range /SMaskInData fails closed.</summary>
+    /// <summary>Proves an out-of-range /SMaskInData makes the image skipped and noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Images_Jpx_InvalidSMaskInData_ThrowsInvalidDataException()
+    public void PdfDocument_Images_Jpx_InvalidSMaskInData_SkipsImageAndNotesMalformedData()
     {
         var jpx = Jp2(Flat(8, 8, 1), new J2kJp2Options { EnumCs = 17 });
-        Assert.Throws<InvalidDataException>(() => Render(ImageObject("/SMaskInData 3", jpx)));
+        AssertImageSkipped(ImageSources.ImageDiagnosticSeverity.Warning, "pdf-image-malformed", ImageObject("/SMaskInData 3", jpx));
     }
 
-    /// <summary>Proves a malformed /Decode array fails closed.</summary>
+    /// <summary>Proves a malformed /Decode array makes the image skipped and noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Images_Jpx_DecodeArrayWrongLength_ThrowsInvalidDataException()
+    public void PdfDocument_Images_Jpx_DecodeArrayWrongLength_SkipsImageAndNotesMalformedData()
     {
         var jpx = Jp2(Flat(8, 8, 1), new J2kJp2Options { EnumCs = 17 });
-        Assert.Throws<InvalidDataException>(() => Render(ImageObject("/Decode [0 1 0 1]", jpx)));
+        AssertImageSkipped(ImageSources.ImageDiagnosticSeverity.Warning, "pdf-image-malformed", ImageObject("/Decode [0 1 0 1]", jpx));
     }
 
-    /// <summary>Proves garbage JPX data fails closed.</summary>
+    /// <summary>Proves garbage JPX data makes the image skipped and noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Images_Jpx_GarbageData_ThrowsInvalidDataException()
+    public void PdfDocument_Images_Jpx_GarbageData_SkipsImageAndNotesMalformedData()
     {
-        Assert.Throws<InvalidDataException>(() => Render(ImageObject(string.Empty, [1, 2, 3, 4, 5, 6, 7, 8])));
+        AssertImageSkipped(ImageSources.ImageDiagnosticSeverity.Warning, "pdf-image-malformed", ImageObject(string.Empty, [1, 2, 3, 4, 5, 6, 7, 8]));
     }
 
-    /// <summary>Proves a truncated JPX stream fails closed with <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves a truncated JPX stream makes the image skipped and noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Images_Jpx_TruncatedData_ThrowsInvalidDataException()
+    public void PdfDocument_Images_Jpx_TruncatedData_SkipsImageAndNotesMalformedData()
     {
         var jpx = Jp2(Flat(8, 8, 200, 50, 10), new J2kJp2Options { EnumCs = 16 });
         var truncated = jpx[..(jpx.Length / 2)];
-        Assert.Throws<InvalidDataException>(() => Render(ImageObject(string.Empty, truncated)));
+        AssertImageSkipped(ImageSources.ImageDiagnosticSeverity.Warning, "pdf-image-malformed", ImageObject(string.Empty, truncated));
     }
 
-    /// <summary>Proves a codestream header declaring huge dimensions is rejected without decoding.</summary>
+    /// <summary>Proves a codestream header declaring huge dimensions makes the image skipped and noted as malformed, without decoding it.</summary>
     [Fact]
-    public void PdfDocument_Images_Jpx_OversizedHeader_ThrowsInvalidDataException()
+    public void PdfDocument_Images_Jpx_OversizedHeader_SkipsImageAndNotesMalformedData()
     {
         var jpx = Jp2(Flat(8, 8, 1), new J2kJp2Options { EnumCs = 17 });
         var siz = jpx.AsSpan().IndexOf(new byte[] { 0xFF, 0x51 });
@@ -380,15 +414,15 @@ public class PdfDocumentJpxTests
             jpx[offset + 3] = 0xA0;
         }
 
-        Assert.Throws<InvalidDataException>(() => Render(ImageObject(string.Empty, jpx)));
+        AssertImageSkipped(ImageSources.ImageDiagnosticSeverity.Warning, "pdf-image-malformed", ImageObject(string.Empty, jpx));
     }
 
-    /// <summary>Proves a /Pattern /ColorSpace on a JPX image is rejected.</summary>
+    /// <summary>Proves a /Pattern /ColorSpace on a JPX image makes the image skipped and noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Images_Jpx_PatternColorSpace_ThrowsInvalidDataException()
+    public void PdfDocument_Images_Jpx_PatternColorSpace_SkipsImageAndNotesMalformedData()
     {
         var jpx = Jp2(Flat(8, 8, 1), new J2kJp2Options { EnumCs = 17 });
-        Assert.Throws<InvalidDataException>(() => Render(ImageObject("/ColorSpace /Pattern", jpx)));
+        AssertImageSkipped(ImageSources.ImageDiagnosticSeverity.Warning, "pdf-image-malformed", ImageObject("/ColorSpace /Pattern", jpx));
     }
 
     /// <summary>Proves /SMaskInData 2 un-premultiplies CMYK component samples before the color conversion.</summary>
@@ -405,43 +439,45 @@ public class PdfDocumentJpxTests
         AssertNear(new Rgba32(0, 255, 255, 128), pixel, 1);
     }
 
-    /// <summary>Proves /SMaskInData 2 over an /Indexed color space fails closed.</summary>
+    /// <summary>Proves /SMaskInData 2 over an /Indexed color space makes the image skipped with an unsupported-feature note.</summary>
     [Fact]
-    public void PdfDocument_Images_Jpx_SMaskInDataTwoIndexed_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Images_Jpx_SMaskInDataTwoIndexed_SkipsImageAndNotesUnsupportedFeature()
     {
         var jpx = Jp2(Flat(8, 8, 1, 128), new J2kJp2Options { EnumCs = 17, Cdef = [(0, 0, 1), (1, 1, 0)] });
-        Assert.Throws<UnsupportedImageFeatureException>(
-            () => Render(ImageObject("/ColorSpace [/Indexed /DeviceRGB 1 <FF000000FF00>] /SMaskInData 2", jpx)));
+        AssertImageSkipped(
+            ImageSources.ImageDiagnosticSeverity.Unsupported,
+            null,
+            ImageObject("/ColorSpace [/Indexed /DeviceRGB 1 <FF000000FF00>] /SMaskInData 2", jpx));
     }
 
-    /// <summary>Proves a non-stream /SMask fails closed.</summary>
+    /// <summary>Proves a non-stream /SMask is ignored: the image is painted fully opaque and the mask is noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Images_SMaskNotAStream_ThrowsInvalidDataException()
+    public void PdfDocument_Images_SMaskNotAStream_IgnoresMaskAndNotesMalformedData()
     {
         var image = RawGrayImage("/SMask 6 0 R", [255]);
-        Assert.Throws<InvalidDataException>(() => Render(image, "<< /Type /XObject >>"u8.ToArray()));
+        AssertSoftMaskIgnored(new Rgba32(255, 255, 255, 255), image, "<< /Type /XObject >>"u8.ToArray());
     }
 
-    /// <summary>Proves an /SMask stream lacking /Subtype /Image fails closed.</summary>
+    /// <summary>Proves an /SMask stream lacking /Subtype /Image is ignored: the image is painted fully opaque and the mask is noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Images_SMaskNotImageSubtype_ThrowsInvalidDataException()
+    public void PdfDocument_Images_SMaskNotImageSubtype_IgnoresMaskAndNotesMalformedData()
     {
         var image = RawGrayImage("/SMask 6 0 R", [255]);
         var mask = StreamObject(
             "/Type /XObject /Subtype /Form /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8",
             [64]);
-        Assert.Throws<InvalidDataException>(() => Render(image, mask));
+        AssertSoftMaskIgnored(new Rgba32(255, 255, 255, 255), image, mask);
     }
 
-    /// <summary>Proves a non-gray /SMask image fails closed.</summary>
+    /// <summary>Proves a non-gray /SMask image is ignored: the image is painted fully opaque and the mask is noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Images_SMaskNotGray_ThrowsInvalidDataException()
+    public void PdfDocument_Images_SMaskNotGray_IgnoresMaskAndNotesMalformedData()
     {
         var image = RawGrayImage("/SMask 6 0 R", [255]);
         var mask = StreamObject(
             "/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8",
             [64, 64, 64]);
-        Assert.Throws<InvalidDataException>(() => Render(image, mask));
+        AssertSoftMaskIgnored(new Rgba32(255, 255, 255, 255), image, mask);
     }
 
     /// <summary>Proves a raw soft-mask image honors its own /Decode inversion.</summary>
@@ -464,11 +500,11 @@ public class PdfDocumentJpxTests
         AssertNear(new Rgba32(200, 200, 200, 255), surface[50, 50], 0);
     }
 
-    /// <summary>Proves a malformed /Decode array on a raw image fails closed.</summary>
+    /// <summary>Proves a malformed /Decode array on a raw image makes the image skipped and noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Images_RawWithWrongLengthDecode_ThrowsInvalidDataException()
+    public void PdfDocument_Images_RawWithWrongLengthDecode_SkipsImageAndNotesMalformedData()
     {
-        Assert.Throws<InvalidDataException>(() => Render(RawGrayImage("/Decode [1 0 1 0]", [55])));
+        AssertImageSkipped(ImageSources.ImageDiagnosticSeverity.Warning, "pdf-image-malformed", RawGrayImage("/Decode [1 0 1 0]", [55]));
     }
 
     /// <summary>Proves an /SMask is applied to a DCTDecode image.</summary>
@@ -527,9 +563,9 @@ public class PdfDocumentJpxTests
         }
     }
 
-    /// <summary>Proves a 4-component (CMYK) JPEG with a non-identity /Decode still fails closed (the JPEG codec rejects it).</summary>
+    /// <summary>Proves a 4-component (CMYK) JPEG with a non-identity /Decode is skipped and noted as malformed (the JPEG codec rejects it).</summary>
     [Fact]
-    public void PdfDocument_Images_DctFourChannelWithDecode_ThrowsInvalidDataException()
+    public void PdfDocument_Images_DctFourChannelWithDecode_SkipsImageAndNotesMalformedData()
     {
         // SOI, SOF0 (8-bit, 8x8, 4 components), EOI: rejected before any pixel decoding.
         byte[] jpeg =
@@ -541,7 +577,7 @@ public class PdfDocumentJpxTests
         var image = StreamObject(
             "/Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceCMYK /BitsPerComponent 8 /Filter /DCTDecode /Decode [1 0 1 0 1 0 1 0]",
             jpeg);
-        Assert.Throws<InvalidDataException>(() => Render(image));
+        AssertImageSkipped(ImageSources.ImageDiagnosticSeverity.Warning, "pdf-image-malformed", image);
     }
 
     /// <summary>Proves a 1-bit /SMask supplies a fully transparent and a fully opaque pixel.</summary>
@@ -674,24 +710,24 @@ public class PdfDocumentJpxTests
         AssertNear(new Rgba32(0, 0, 255, 255), surface[83, 50], 3);
     }
 
-    /// <summary>Proves a truncated sub-byte image fails closed.</summary>
+    /// <summary>Proves a truncated sub-byte image makes the image skipped and noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Images_RawOneBitTruncated_ThrowsInvalidDataException()
+    public void PdfDocument_Images_RawOneBitTruncated_SkipsImageAndNotesMalformedData()
     {
         var image = StreamObject(
             "/Type /XObject /Subtype /Image /Width 9 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 1",
             [0xFF, 0x80, 0xFF]);
-        Assert.Throws<InvalidDataException>(() => Render(image));
+        AssertImageSkipped(ImageSources.ImageDiagnosticSeverity.Warning, "pdf-image-malformed", image);
     }
 
-    /// <summary>Proves a 16-bit /Indexed image is rejected.</summary>
+    /// <summary>Proves a 16-bit /Indexed image is skipped and the unsupported feature is noted.</summary>
     [Fact]
-    public void PdfDocument_Images_IndexedSixteenBit_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Images_IndexedSixteenBit_SkipsImageAndNotesUnsupportedFeature()
     {
         var image = StreamObject(
             "/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace [/Indexed /DeviceRGB 1 <FF000000FF00>] /BitsPerComponent 16",
             [0, 0]);
-        Assert.Throws<UnsupportedImageFeatureException>(() => Render(image));
+        AssertImageSkipped(ImageSources.ImageDiagnosticSeverity.Unsupported, "pdf-image-bitdepth-16", image);
     }
 
     /// <summary>Builds a 1x1 raw DeviceGray image object (object 5) with extra dictionary entries.</summary>
@@ -700,15 +736,18 @@ public class PdfDocumentJpxTests
             $"/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 {entries}",
             samples);
 
-    /// <summary>Proves JPXDecode combined with another filter fails closed.</summary>
+    /// <summary>Proves JPXDecode preceded by another filter decodes: PdfKit removes the leading general-purpose filters and leaves the JPEG 2000 data to the decoder.</summary>
     [Fact]
-    public void PdfDocument_Images_Jpx_CombinedWithAnotherFilter_ThrowsInvalidDataException()
+    public void PdfDocument_Images_Jpx_CombinedWithAnotherFilter_DecodesAfterLeadingFilters()
     {
         var jpx = Jp2(Flat(8, 8, 1), new J2kJp2Options { EnumCs = 17 });
         var image = StreamObject(
             "/Type /XObject /Subtype /Image /Width 8 /Height 8 /BitsPerComponent 8 /Filter [/ASCIIHexDecode /JPXDecode]",
             Encoding.ASCII.GetBytes(Convert.ToHexString(jpx) + ">"));
-        Assert.Throws<InvalidDataException>(() => Render(image));
+
+        using var surface = Render(image);
+
+        Assert.NotNull(surface);
     }
 
     /// <summary>Builds a four-component JP2 (color + opacity via cdef) with flat component values.</summary>

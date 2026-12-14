@@ -8,78 +8,10 @@ namespace DemaConsulting.CanvasNet.Pdf;
 public sealed partial class PdfDocument
 {
     /// <summary>
-    ///     Determines whether a Form XObject is a transparency group: its <c>/Group</c> entry is a
-    ///     dictionary whose <c>/S</c> is the name <c>Transparency</c> (ISO 32000-1 &#xA7;11.6.6).
-    /// </summary>
-    /// <param name="formStream">The already-resolved <c>/Subtype /Form</c> stream object.</param>
-    /// <returns><see langword="true"/> when the Form is a transparency group.</returns>
-    private bool IsTransparencyGroup(PdfObject formStream)
-    {
-        var group = TryResolve(formStream.Get("Group"));
-        if (group is not { Kind: PdfKind.Dictionary })
-        {
-            return false;
-        }
-
-        var subtype = TryResolve(group.Get("S"));
-        return subtype is { Kind: PdfKind.Name, Text: "Transparency" };
-    }
-
-    /// <summary>
-    ///     Paints a transparency-group Form XObject (<c>Do</c> on a Form with a
-    ///     <c>/Group &lt;&lt; /S /Transparency &gt;&gt;</c> entry) as one object: its content is
-    ///     rendered into a separate transparent layer by <see cref="RenderGroupToLayer"/>, which is
-    ///     then composited onto the current surface with the constant fill opacity <c>/ca</c> and
-    ///     the blend mode <c>/BM</c> in effect at the <c>Do</c> (ISO 32000-1 &#xA7;11.4, &#xA7;11.6.6),
-    ///     after multiplying the layer's alpha by the active soft mask, if any.
-    /// </summary>
-    /// <param name="formStream">The already-resolved transparency-group Form stream object.</param>
-    /// <remarks>
-    ///     <para>
-    ///         Approximations: every group is rendered as an <em>isolated</em> group (the layer starts
-    ///         fully transparent and never sees the backdrop), which for a non-isolated group
-    ///         (<c>/I false</c>) is a close approximation for Normal-blended content; a knockout
-    ///         group (<c>/K true</c>) is rendered as a non-knockout group; and the group color space
-    ///         <c>/CS</c> is not consulted because all blending happens in device RGB.
-    ///     </para>
-    ///     <para>
-    ///         A group painted with a fill opacity of <c>0</c>, or lying wholly outside the surface or
-    ///         the clip, paints nothing, allocates no layer, and never evaluates the active soft mask.
-    ///     </para>
-    /// </remarks>
-    private void DrawTransparencyGroup(PdfObject formStream)
-    {
-        var alpha = _gs.FillAlpha;
-        var mode = _gs.BlendMode;
-        if (alpha <= 0f)
-        {
-            return;
-        }
-
-        // Decide whether the group can paint at all before touching the soft mask: a group outside
-        // the surface or the clip must not render (or fail on) its mask group.
-        if (!TryGetGroupRegion(formStream, out var region))
-        {
-            return;
-        }
-
-        var mask = ActiveSoftMask();
-        var layer = RenderGroupIntoLayer(formStream, null, region);
-
-        if (mask is not null)
-        {
-            ApplyGsSoftMask(mask, layer, region);
-        }
-
-        CompositeLayer(layer, _surface, region, alpha, mode);
-        ReturnLayer(layer);
-    }
-
-    /// <summary>
     ///     Renders a transparency-group Form XObject into a fresh, transparent scratch layer: the
-    ///     reusable group-rendering entry point shared by group painting
-    ///     (<see cref="DrawTransparencyGroup"/>) and soft-mask rendering
-    ///     (<see cref="ComputeSoftMask"/>).
+    ///     reusable group-rendering entry point of soft-mask rendering (<see cref="ComputeSoftMask"/>).
+    ///     (A group painted by <c>Do</c> is rendered by the PdfKit adapter's scope handling, see
+    ///     <c>PdfDocument.PdfKit.Device.cs</c>'s <c>BeginKitGroup</c>.)
     /// </summary>
     /// <param name="formStream">The already-resolved Form stream object to render as a group.</param>
     /// <param name="backdrop">
@@ -190,7 +122,7 @@ public sealed partial class PdfDocument
             }
 
             _surface = layer;
-            ExecuteFormContent(formStream, asGroup: true);
+            ExecuteFormContent(formStream);
             rendered = true;
         }
         finally
@@ -268,50 +200,5 @@ public sealed partial class PdfDocument
         var minY = Math.Min(Math.Min(a.Y, b.Y), Math.Min(c.Y, d.Y));
         var maxY = Math.Max(Math.Max(a.Y, b.Y), Math.Max(c.Y, d.Y));
         return new Rect(minX, minY, maxX - minX, maxY - minY);
-    }
-
-    /// <summary>
-    ///     Starts a transparency group's own graphics state: resets the constant opacities and the
-    ///     blend mode to <c>1</c> and Normal and drops the soft mask (ISO 32000-1 &#xA7;11.6.6: the
-    ///     group's content is composed with its own, initial transparency parameters). The
-    ///     <c>/BBox</c> clip is applied by <see cref="ClipToFormBBox"/> for every Form.
-    /// </summary>
-    /// <param name="groupGs">The group's starting graphics state (a clone).</param>
-    private static void BeginGroupGraphicsState(GraphicsState groupGs)
-    {
-        groupGs.FillAlpha = 1f;
-        groupGs.StrokeAlpha = 1f;
-        groupGs.BlendMode = PdfBlendMode.Normal;
-        groupGs.SoftMask = null;
-    }
-
-    /// <summary>
-    ///     Intersects a Form XObject's starting clip with its <c>/BBox</c> (ISO 32000-1 &#xA7;8.10.1:
-    ///     the bounding box is used to clip the Form's content), as a path under the Form's
-    ///     <c>/Matrix</c> and the CTM at the <c>Do</c>, so a rotated or skewed Form clips to the
-    ///     transformed parallelogram. Shared by every Form XObject, group or not.
-    /// </summary>
-    /// <param name="formStream">The already-resolved Form stream object.</param>
-    /// <param name="formGs">
-    ///     The Form's starting graphics state (a clone); its CTM already includes the Form's
-    ///     <c>/Matrix</c>. Its <c>Clip</c> is replaced by the intersection. A missing or malformed
-    ///     <c>/BBox</c> leaves the clip unchanged (lenient: no extra clip).
-    /// </param>
-    private void ClipToFormBBox(PdfObject formStream, GraphicsState formGs)
-    {
-        if (!TryReadFormBBox(formStream, out var bbox))
-        {
-            return;
-        }
-
-        var matrix = formGs.CurrentTransform;
-        var builder = new PathBuilder();
-        builder.MoveTo(Vector2.Transform(new Vector2(bbox.Left, bbox.Top), matrix));
-        builder.LineTo(Vector2.Transform(new Vector2(bbox.Right, bbox.Top), matrix));
-        builder.LineTo(Vector2.Transform(new Vector2(bbox.Right, bbox.Bottom), matrix));
-        builder.LineTo(Vector2.Transform(new Vector2(bbox.Left, bbox.Bottom), matrix));
-        builder.Close();
-        var mask = ClipMask.FromPathOrNull(builder.Build(), FillRule.NonZero, _surface.Width, _surface.Height);
-        formGs.Clip = ClipMask.Combine(formGs.Clip, mask);
     }
 }

@@ -82,12 +82,12 @@ public class PdfDocumentSurfaceOwnershipTests
         return document.Render(0, 100, 100);
     }
 
-    /// <summary>Proves an undefined XObject (a failure after the output surface was allocated) still throws <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves a render that fails after the output surface was allocated (graphics states nested beyond the limit) still throws <see cref="InvalidDataException"/>.</summary>
     [Fact]
-    public void PdfDocument_Render_UndefinedXObjectAfterAllocation_ThrowsInvalidDataException()
+    public void PdfDocument_Render_FailureAfterAllocation_ThrowsInvalidDataException()
     {
         // Arrange
-        var pdf = BuildPdf("/Missing Do", "/XObject << >>");
+        var pdf = BuildPdf(FailingContent, string.Empty);
 
         // Act & Assert
         Assert.Throws<InvalidDataException>(() => Render(pdf));
@@ -101,7 +101,7 @@ public class PdfDocumentSurfaceOwnershipTests
         var field = typeof(PdfDocument).GetField("_surface", BindingFlags.Instance | BindingFlags.NonPublic)!;
         using var goodStream = new MemoryStream(BuildPdf("0 0 1 rg 10 10 50 50 re f", string.Empty));
         using var good = PdfDocument.Open(goodStream);
-        using var badStream = new MemoryStream(BuildPdf("/Missing Do", "/XObject << >>"));
+        using var badStream = new MemoryStream(BuildPdf(FailingContent, string.Empty));
         using var bad = PdfDocument.Open(badStream);
 
         // Act
@@ -118,7 +118,7 @@ public class PdfDocumentSurfaceOwnershipTests
     public void PdfDocument_Render_AfterFailedRender_RepeatsOriginalFailure()
     {
         // Arrange: a document whose content stream fails after the output surface is allocated
-        var failing = BuildPdf("/Missing Do", "/XObject << >>");
+        var failing = BuildPdf(FailingContent, string.Empty);
         using var stream = new MemoryStream(failing);
         using var document = PdfDocument.Open(stream);
         Assert.Throws<InvalidDataException>(() => document.Render(0, 100, 100));
@@ -128,8 +128,11 @@ public class PdfDocumentSurfaceOwnershipTests
 
         // Assert: the document is not left in a broken state - the failure is repeatable, not an
         // ObjectDisposedException or invalid-state error
-        Assert.Contains("Missing", ex.Message);
+        Assert.Contains("StateDepthExceeded", ex.Message, StringComparison.Ordinal);
     }
+
+    /// <summary>Content whose graphics states nest beyond the interpreter's limit: it fails after the output surface exists.</summary>
+    private static readonly string FailingContent = string.Concat(Enumerable.Repeat("q ", 300));
 
     /// <summary>Proves an image that is drawn repeatedly (each decode disposed after compositing) paints the expected color every time.</summary>
     [Fact]
@@ -150,16 +153,20 @@ public class PdfDocumentSurfaceOwnershipTests
         Assert.Equal(new Rgba32(255, 0, 0, 255), surface[75, 25]);
     }
 
-    /// <summary>Proves an image whose sample data is truncated fails with <see cref="InvalidDataException"/> through <c>Render</c>.</summary>
+    /// <summary>Proves an image whose sample data is truncated is skipped (and its decode buffers released) through <c>Render</c>: the page still renders, the image area stays background, and the image is noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_Render_TruncatedImageSamples_ThrowsInvalidDataException()
+    public void PdfDocument_Render_TruncatedImageSamples_SkipsImageAndNotesMalformedData()
     {
         // Arrange: a 4 x 4 RGB image needs 48 sample bytes but supplies 3
         var image = RawImage(4, 4, "/DeviceRGB", [1, 2, 3]);
         var pdf = BuildPdf("q 40 0 0 40 5 5 cm /Im0 Do Q", "/XObject << /Im0 5 0 R >>", image);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => Render(pdf));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
     /// <summary>Proves the one-component sample conversion rethrows <see cref="InvalidDataException"/> (unwrapped) for truncated samples.</summary>

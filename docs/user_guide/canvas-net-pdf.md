@@ -8,94 +8,114 @@
 (namespace `DemaConsulting.CanvasNet.Pdf`), which references the core `DemaConsulting.CanvasNet`
 package - see the Installation section of the project README.
 
-The `PdfDocument` sealed class opens a PDF document, parses its cross-reference table/stream and page tree, and reports
-each page's displayed (rotation-adjusted) size and its page count. `Render` interprets a page's content stream, painting
-real path geometry, device color (`rg`/ `g`/`k`/`cs`/`sc` and related operators, including `/Pattern`-color-space
-shading and tiling pattern fills/strokes - axial/radial/mesh (`/ShadingType 2`-`7`) shading patterns driven by
-`/FunctionType 0` (including multi-input), `2`, `3` and `4` (PostScript calculator) functions, and colored/uncolored
-(`/PaintType 1`/`2`) tiling patterns rendering a repeating tile), placed image XObjects (`Do`), and text shown with a
-(`Tf`/`Td`/`Tj` and the other `BT`/`ET` text operators) in simple `/TrueType` and `/Type1` (embedded classic or Type
-1C), composite `/Type0` (`/Identity-H` with a `/CIDFontType2` or `/CIDFontType0` descendant) and procedure-painted
-`/Type3` fonts onto the returned `Surface`. A font with an embedded font program (`/FontDescriptor` `/FontFile`,
-`/FontFile2` or `/FontFile3`) is always used directly; a font with no embedded font data is instead automatically
-substituted, fully silently (no new API, no "fallback occurred" indicator): first with the closest-matching font
-actually installed on the host operating system (matched by family name and bold/italic/serif/fixed-pitch style), and,
-when nothing on the host machine matches, with a bundled Liberation Sans/Serif/Mono font that ships with the
-`DemaConsulting.CanvasNet` package and is therefore always available. A recognized Standard-14 name (`Helvetica`,
-`Times-Roman`, `Courier`, and their bold/italic variants, and so on) is classified by a fixed, built-in table; any other
-non-embedded font's style is derived from its `/FontDescriptor` flags/weight/angle. `Symbol` and `ZapfDingbats` (matched
-by exact `/BaseFont` name) instead resolve via a dedicated, bundled Noto substitute font: `Symbol` tries
-`NotoSans-Regular.ttf` (Greek letters and general symbols), then `NotoSansMath-Regular.ttf` (mathematical operators),
-then `NotoSansSymbols2-Regular.ttf` (Private-Use-Area-adjacent/rare symbols), then `NotoSansSymbols-Regular.ttf` (angle
-brackets), in that priority order; `ZapfDingbats` tries `NotoSansSymbols2-Regular.ttf` and then
-`NotoSansSymbols-Regular.ttf` (arrows, circled digits, and crosses) - using the Symbol/ZapfDingbats built-in encoding
-(PDF 32000-1 Appendix D) rather than treating them like any other Latin-text font. Together these fonts cover every
-mapped codepoint of both encodings (163 for Symbol, 202 for ZapfDingbats). Zapf Dingbats glyph names (`a1`-`a206`,
-Adobe's published glyph list) are also resolved in an `/Encoding/Differences` array, for any font. Any other font whose
-`/FontDescriptor` marks it as a symbolic, non-Latin-text glyph set is never substituted this way, since a symbol/dingbat
-glyph set with no bundled substitute has no meaningful generic-family equivalent - it still fails closed with
-`UnsupportedImageFeatureException`, exactly as a non-embedded font of any kind did before this fallback behavior
-existed. A character that neither the matched font nor the bundled Liberation Sans covers (for example `∝`, U+221D, via
-`/Differences /uni221D`) is then taken from the bundled Noto Sans, Noto Sans Math, or Noto Sans Symbols 2 of the core
-`GlyphFallback` (an addition to the candidate list of a non-embedded, non-Symbol font; the first font that covers the
-character wins) instead of painting the font's missing-glyph box; a character nothing covers still paints it, silently.
-A shading pattern's `/Extend` is honored per end (PDF 32000-1 §8.7.4.5.2): an extended end repeats its end color beyond
-the defining geometry, while a non-extended end (the default) paints nothing past it; stitching-function boundaries
-render as sharp transitions, and a mesh shading's `/Function` is applied to the interpolated parametric value (through a
-4096-entry color table whose entries are each converted from the function output at their exact parameter, so nonlinear
-color spaces are converted after evaluation). A function-less mesh in `/CalGray`, `/CalRGB` or `/Lab` interpolates the
-vertex components in that space and converts per pixel; other mesh color spaces (including `/DeviceCMYK`, `/Separation`,
-`/DeviceN`) convert each vertex first and blend the RGB result, an approximation. Axial and radial shadings convert up
-to 256 samples exactly and blend only between adjacent samples (within about 3 color levels of direct conversion for
-`/Lab`). A non-integral `/N` of an `/ICCBased` space or `/Hival` of an `/Indexed` space is rejected as malformed. The
-`sh` operator and generic path clipping (`W`/`W*`) are supported. A clip made only of axis-aligned rectangles (including
-the union of several) is applied geometrically, so a fill or image whose edge coincides with a clip edge keeps its full
-ink; any other clip is applied as an antialiased coverage mask. Placed images are resampled once to the device window
-they cover (area averaging when shrinking, bicubic when enlarging), so thin features such as one-pixel rules are
-attenuated rather than dropped. An image's `/Mask` color-key array (ranges compared against the raw samples in the
-image's own `/BitsPerComponent` units, or the palette index for an `/Indexed` image) makes the matching pixels
-transparent (an `/SMask` takes precedence; a malformed array is ignored; a `/Mask` stencil-mask stream and `/Matte` are
-not consulted; the color key is applied to images decoded from raw samples - uncompressed or through the `FlateDecode`,
-`LZWDecode`, ASCII and `RunLengthDecode` filters - and is ignored, so the image renders unmasked, for `DCTDecode`,
-`JPXDecode` and `CCITTFaxDecode` images), and a PNG predictor (`/Predictor 10`-`15`) honors the filter-type tag byte at
-the start of every row. Device, `/CalGray`, `/CalRGB`, `/Lab`, `/ICCBased`, `/Indexed`, `/Separation`, `/DeviceN` and
-`/Pattern` color spaces are supported; `/CalGray`, `/CalRGB` and `/Lab` color spaces are converted to sRGB through a CIE
-XYZ pipeline. `/ICCBased` spaces are resolved by their `/N` component count (or a matching `/Alternate`); the ICC
-profile data itself is not applied. An image in a `/Lab` color space with an explicit `/Decode` array fails closed
-(feature `pdf-image-lab-decode`). `/Separation` and `/DeviceN` colors (operators, images, `/Indexed` palettes and
+The `PdfDocument` sealed class opens a PDF document through the PdfKit package (`DemaConsulting.PdfKit.Core`, MIT
+licensed, a dependency that is restored automatically), which reads its cross-references (repairing a damaged file),
+page tree, encryption, stream filters, content streams and font dictionaries, and reports each page's displayed
+(rotation-adjusted) size and its page count. **Page size**: a page's size is its `/CropBox` clipped to its `/MediaBox` -
+the area a viewer displays - and `Render` shows exactly that region. **Leniency**: `PdfDocument` renders whatever can be
+rendered; a malformed operator or operand, an undefined font, XObject or ExtGState, a damaged or truncated stream, a
+malformed font dictionary or a self-referencing form is skipped instead of failing the whole page. The same goes for
+data this library's own readers cannot handle: **only the single object concerned is left out** and the rest of the page
+is still painted. An image (an unsupported filter, color space or bit depth, or malformed or truncated samples), a
+shading, a pattern fill or a run of text in an embedded font program that cannot be loaded (or in a symbolic font that
+is not embedded) is not drawn; a color space that cannot be read is replaced by the device space with the same number of
+components (gray, RGB or CMYK) when its components are device colors (`/ICCBased`, `/CalGray`, `/CalRGB`) and otherwise
+paints nothing; and a soft mask that cannot be read - an image's `/SMask` or an ExtGState `/SMask` - is ignored, so the
+content is painted as if there were no mask (the specification names no other fallback). A transparency group whose
+geometry cannot be read is painted as plain content, without its group effects. Each skipped object is **noted
+internally**: the public `Render` methods have no diagnostics channel, so the notes are kept in an internal list per
+render that a future diagnostics API can read, and `PdfImageSource` already reports them (see *Using As An Embedded
+Image*). `PdfDocument` throws **only** for the five fail-closed cases: a missing or wrong password, an exhausted limit
+(a decompression bomb, excessive nesting, or an operation, glyph, image, shading or path-segment budget, which counts
+the whole render including nested pattern and mask content), a file that cannot be opened at all, a document with no
+usable pages, and a page index that does not exist; every other defect is tolerated. `Render` interprets a page's
+content stream, painting real path geometry, device color (`rg`/ `g`/`k`/`cs`/`sc` and related operators, including
+`/Pattern`-color-space shading and tiling pattern fills/strokes - axial/radial/mesh (`/ShadingType 2`-`7`) shading
+patterns driven by `/FunctionType 0` (including multi-input), `2`, `3` and `4` (PostScript calculator) functions, and
+colored/uncolored (`/PaintType 1`/`2`) tiling patterns rendering a repeating tile), placed image XObjects (`Do`), and
+text shown with a (`Tf`/`Td`/`Tj` and the other `BT`/`ET` text operators) in simple `/TrueType` and `/Type1` (embedded
+classic or Type 1C), composite `/Type0` (`/Identity-H` with a `/CIDFontType2` or `/CIDFontType0` descendant) and
+procedure-painted `/Type3` fonts onto the returned `Surface`. A font with an embedded font program (`/FontDescriptor`
+`/FontFile`, `/FontFile2` or `/FontFile3`) is always used directly; a font with no embedded font data is instead
+automatically substituted, fully silently (no new API, no "fallback occurred" indicator): first with the
+closest-matching font actually installed on the host operating system (matched by family name and
+bold/italic/serif/fixed-pitch style), and, when nothing on the host machine matches, with a bundled Liberation
+Sans/Serif/Mono font that ships with the `DemaConsulting.CanvasNet` package and is therefore always available. A
+recognized Standard-14 name (`Helvetica`, `Times-Roman`, `Courier`, and their bold/italic variants, and so on) is
+classified by a fixed, built-in table; any other non-embedded font's style is derived from its `/FontDescriptor`
+flags/weight/angle. `Symbol` and `ZapfDingbats` (matched by exact `/BaseFont` name) instead resolve via a dedicated,
+bundled Noto substitute font: `Symbol` tries `NotoSans-Regular.ttf` (Greek letters and general symbols), then
+`NotoSansMath-Regular.ttf` (mathematical operators), then `NotoSansSymbols2-Regular.ttf` (Private-Use-Area-adjacent/rare
+symbols), then `NotoSansSymbols-Regular.ttf` (angle brackets), in that priority order; `ZapfDingbats` tries
+`NotoSansSymbols2-Regular.ttf` and then `NotoSansSymbols-Regular.ttf` (arrows, circled digits, and crosses) - using the
+Symbol/ZapfDingbats built-in encoding (PDF 32000-1 Appendix D) rather than treating them like any other Latin-text font.
+Together these fonts cover every mapped codepoint of both encodings (163 for Symbol, 202 for ZapfDingbats). Zapf
+Dingbats glyph names (`a1`-`a206`, Adobe's published glyph list) are also resolved in an `/Encoding/Differences` array,
+for any font. Any other font whose `/FontDescriptor` marks it as a symbolic, non-Latin-text glyph set is never
+substituted this way, since a symbol/dingbat glyph set with no bundled substitute has no meaningful generic-family
+equivalent - its text is not drawn (and noted as `pdf-font-symbolic-not-embedded`), exactly as for a font program that
+cannot be loaded, rather than being painted with an unrelated font. A character that neither the matched font nor the
+bundled Liberation Sans covers (for example `∝`, U+221D, via `/Differences /uni221D`) is then taken from the bundled
+Noto Sans, Noto Sans Math, or Noto Sans Symbols 2 of the core `GlyphFallback` (an addition to the candidate list of a
+non-embedded, non-Symbol font; the first font that covers the character wins) instead of painting the font's
+missing-glyph box; a character nothing covers still paints it, silently. A shading pattern's `/Extend` is honored per
+end (PDF 32000-1 §8.7.4.5.2): an extended end repeats its end color beyond the defining geometry, while a non-extended
+end (the default) paints nothing past it; stitching-function boundaries render as sharp transitions, and a mesh
+shading's `/Function` is applied to the interpolated parametric value (through a 4096-entry color table whose entries
+are each converted from the function output at their exact parameter, so nonlinear color spaces are converted after
+evaluation). A function-less mesh in `/CalGray`, `/CalRGB` or `/Lab` interpolates the vertex components in that space
+and converts per pixel; other mesh color spaces (including `/DeviceCMYK`, `/Separation`, `/DeviceN`) convert each vertex
+first and blend the RGB result, an approximation. Axial and radial shadings convert up to 256 samples exactly and blend
+only between adjacent samples (within about 3 color levels of direct conversion for `/Lab`). A non-integral `/N` of an
+`/ICCBased` space or `/Hival` of an `/Indexed` space is rejected as malformed. The `sh` operator and generic path
+clipping (`W`/`W*`) are supported. A clip made only of axis-aligned rectangles (including the union of several) is
+applied geometrically, so a fill or image whose edge coincides with a clip edge keeps its full ink; any other clip is
+applied as an antialiased coverage mask. Placed images are resampled once to the device window they cover (area
+averaging when shrinking, bicubic when enlarging), so thin features such as one-pixel rules are attenuated rather than
+dropped. An image's `/Mask` color-key array (ranges compared against the raw samples in the image's own
+`/BitsPerComponent` units, or the palette index for an `/Indexed` image) makes the matching pixels transparent (an
+`/SMask` takes precedence; a malformed array is ignored; a `/Mask` stencil-mask stream and `/Matte` are not consulted;
+the color key is applied to images decoded from raw samples - uncompressed or through the `FlateDecode`, `LZWDecode`,
+ASCII and `RunLengthDecode` filters - and is ignored, so the image renders unmasked, for `DCTDecode`, `JPXDecode` and
+`CCITTFaxDecode` images), and a PNG predictor (`/Predictor 10`-`15`) honors the filter-type tag byte at the start of
+every row. Device, `/CalGray`, `/CalRGB`, `/Lab`, `/ICCBased`, `/Indexed`, `/Separation`, `/DeviceN` and `/Pattern`
+color spaces are supported; `/CalGray`, `/CalRGB` and `/Lab` color spaces are converted to sRGB through a CIE XYZ
+pipeline. `/ICCBased` spaces are resolved by their `/N` component count (or a matching `/Alternate`); the ICC profile
+data itself is not applied. An image in a `/Lab` color space with an explicit `/Decode` array is not drawn (noted with
+feature `pdf-image-lab-decode`). `/Separation` and `/DeviceN` colors (operators, images, `/Indexed` palettes and
 shadings) are evaluated through their tint-transform function (types 0 including multi-input, 2, 3 and 4 PostScript
 calculator, under hard resource limits) and converted via the alternate space; `/None` colorants paint nothing, and an
-alternate that is itself Pattern/Indexed/Separation/DeviceN fails closed. A multi-component `/DeviceN` image has a
-bounded per-image tint-evaluation budget; an image whose distinct pixels would exceed it fails closed (feature
-`pdf-image-tint-budget`). ICC profile data is never applied - only `/N`/`/Alternate` are used - and this is silent (no
-exception is thrown). The `gs` operator applies a named `/ExtGState` entry: the constant opacities `/ca` (fills, text,
-images, shadings and patterns) and `/CA` (strokes), clamped to 0-1 and saved and restored by `q`/`Q`; the blend mode
-`/BM` (a name, or an array of which the first recognized name is used) with all of `Normal`/`Compatible`, `Multiply`,
-`Screen`, `Overlay`, `Darken`, `Lighten`, `ColorDodge`, `ColorBurn`, `HardLight`, `SoftLight`, `Difference`,
-`Exclusion`, `Hue`, `Saturation`, `Color` and `Luminosity` (an unknown name means `Normal`); and the line parameters
-`/LW`, `/LC`, `/LJ`, `/ML` and `/D`. A malformed entry, or a name with no `/ExtGState` entry, is ignored without an
-error. **Transparency groups**: a Form XObject whose `/Group` dictionary has `/S /Transparency` is rendered into a
-separate transparent layer, clipped to its `/BBox`, and composited onto the page (or the enclosing group) as one object
-with the `/ca` opacity and `/BM` blend mode in effect where the form is drawn; inside the group the opacity and blend
-mode start at 1 and `Normal`, and groups may nest. Overlapping content in a group therefore does not show through
-itself. Every group is treated as isolated and non-knockout and blending happens in device RGB, so the `/I`
-(non-isolated), `/K` (knockout) and `/CS` entries are accepted but not honored, and a page-level `/Group` is ignored. A
-Form XObject without a transparency `/Group` is painted directly onto the page, and every Form XObject, group or not, is
-clipped to its `/BBox` (a missing or malformed `/BBox` adds no clip). **Soft masks**: an ExtGState `/SMask` dictionary
-with `/S /Luminosity` or `/S /Alpha` and a `/G` transparency-group form multiplies the alpha of everything painted while
-it is in effect - fills, strokes, text, images, shadings, patterns and groups - by the mask value, on top of the
-`/ca`/`/CA` opacity and the blend mode. The mask group is rendered under the matrix current when the `gs` ran (not at
-paint time), the mask is saved and restored by `q`/`Q`, and `/SMask /None` clears it. A luminosity mask is the
-`0.30 R + 0.59 G + 0.11 B` luminosity of the group composited over its `/BC` backdrop color (in the group's color space,
-black by default), which also fills the area outside the group's `/BBox`; an alpha mask is the group's alpha and is zero
-outside it. An optional `/TR` transfer function (type 0, 2, 3 or 4) is applied; `/Identity` or a function that cannot be
-evaluated means no transfer. A malformed mask dictionary (unknown `/S`, missing or non-Form `/G`) is ignored and treated
-as no mask. **Transparency limitations**: a knockout (`/K`) mask or group renders as non-knockout, and a non-isolated
-one (`/I false`) as isolated, and masks are evaluated in device RGB; the other ExtGState entries (`/AIS`, overprint,
-transfer functions, `/Font`) are ignored. **Documented scope boundaries**: `/MMType1` fonts, function-based shadings
-(`/ShadingType 1`), and Type 3 glyphs shown under a clip text-rendering mode (`Tr 4`-`7`; clip modes with outline-based
-fonts are supported) all fail closed with `UnsupportedImageFeatureException` rather than being silently skipped or
-mis-rendered.
+alternate that is itself Pattern/Indexed/Separation/DeviceN is unsupported, so nothing is painted with that color space.
+A multi-component `/DeviceN` image has a bounded per-image tint-evaluation budget; an image whose distinct pixels would
+exceed it is not drawn (noted with feature `pdf-image-tint-budget`). ICC profile data is never applied - only
+`/N`/`/Alternate` are used - and this is silent (nothing is noted). The `gs` operator applies a named `/ExtGState`
+entry: the constant opacities `/ca` (fills, text, images, shadings and patterns) and `/CA` (strokes), clamped to 0-1 and
+saved and restored by `q`/`Q`; the blend mode `/BM` (a name, or an array of which the first recognized name is used)
+with all of `Normal`/`Compatible`, `Multiply`, `Screen`, `Overlay`, `Darken`, `Lighten`, `ColorDodge`, `ColorBurn`,
+`HardLight`, `SoftLight`, `Difference`, `Exclusion`, `Hue`, `Saturation`, `Color` and `Luminosity` (an unknown name
+means `Normal`); and the line parameters `/LW`, `/LC`, `/LJ`, `/ML` and `/D`. A malformed entry, or a name with no
+`/ExtGState` entry, is ignored without an error. **Transparency groups**: a Form XObject whose `/Group` dictionary has
+`/S /Transparency` is rendered into a separate transparent layer, clipped to its `/BBox`, and composited onto the page
+(or the enclosing group) as one object with the `/ca` opacity and `/BM` blend mode in effect where the form is drawn;
+inside the group the opacity and blend mode start at 1 and `Normal`, and groups may nest. Overlapping content in a group
+therefore does not show through itself. Every group is treated as isolated and non-knockout and blending happens in
+device RGB, so the `/I` (non-isolated), `/K` (knockout) and `/CS` entries are accepted but not honored, and a page-level
+`/Group` is ignored. A Form XObject without a transparency `/Group` is painted directly onto the page, and every Form
+XObject, group or not, is clipped to its `/BBox` (a missing or malformed `/BBox` adds no clip). **Soft masks**: an
+ExtGState `/SMask` dictionary with `/S /Luminosity` or `/S /Alpha` and a `/G` transparency-group form multiplies the
+alpha of everything painted while it is in effect - fills, strokes, text, images, shadings, patterns and groups - by the
+mask value, on top of the `/ca`/`/CA` opacity and the blend mode. The mask group is rendered under the matrix current
+when the `gs` ran (not at paint time), the mask is saved and restored by `q`/`Q`, and `/SMask /None` clears it. A
+luminosity mask is the `0.30 R + 0.59 G + 0.11 B` luminosity of the group composited over its `/BC` backdrop color (in
+the group's color space, black by default), which also fills the area outside the group's `/BBox`; an alpha mask is the
+group's alpha and is zero outside it. An optional `/TR` transfer function (type 0, 2, 3 or 4) is applied; `/Identity` or
+a function that cannot be evaluated means no transfer. A malformed mask dictionary (unknown `/S`, missing or non-Form
+`/G`) is ignored and treated as no mask. **Transparency limitations**: a knockout (`/K`) mask or group renders as
+non-knockout, and a non-isolated one (`/I false`) as isolated, and masks are evaluated in device RGB; the other
+ExtGState entries (`/AIS`, overprint, transfer functions, `/Font`) are ignored. **Documented scope boundaries**:
+function-based shadings (`/ShadingType 1`), `JBIG2Decode` images, Group 3 CCITT images and CID-keyed CFF fonts are not
+drawn (each is skipped and noted as an unsupported feature) rather than being mis-rendered; inline images, `/UserUnit`,
+annotations and AcroForms are not rendered or applied.
 
 ```csharp
 using var doc = PdfDocument.Open("file.pdf");
@@ -114,31 +134,25 @@ public static PdfDocument Open(Stream stream, string? password = null)
 Reads the entirety of an open, readable stream into an in-memory buffer and parses it into a new
 `PdfDocument`. Does not take ownership of, and does not dispose, the caller's `stream`.
 
-The optional `password` parameter defaults to `null`, which preserves the library's original
-empty-user-password-only behavior byte-for-byte. When a non-`null` password is supplied, it is
-tried first as the **user password**, then - if that does not authenticate - as the **owner
-password** (ISO 32000-1 Algorithm 3 for RC4/AES-128 documents; the owner-password variant of
-ISO 32000-2 Algorithm 2.A for AES-256/R5/R6 documents). R2-R4 (RC4/AES-128) passwords are encoded as
-Latin-1 (the ASCII range of PDFDocEncoding); R5/R6 (AES-256) passwords are encoded as UTF-8 with no
-SASLprep/Unicode normalization applied - both are intentional scope boundaries. Both encodings
-truncate the password's encoded bytes to a maximum of 127 bytes before any hashing.
+The optional `password` parameter defaults to `null`. A `null` or empty password opens a document whose **empty password
+works as either the user password or the owner password** (so a document protected only by an owner password or by
+permission flags opens without a password). A non-empty password is tried first as the **user password**, then - if that
+does not authenticate - as the **owner password** (ISO 32000-1 Algorithm 3 for RC4/AES-128 documents; the owner-password
+variant of ISO 32000-2 Algorithm 2.A for AES-256/R5/R6 documents). Decryption (RC4 40-128 bit, AES-128, AES-256 R5/R6)
+is performed by PdfKit. A password that is not valid for the document's encryption revision (for example one with
+characters PdfKit cannot encode) simply fails to authenticate.
 
 **Exceptions:**
 
 - `ArgumentNullException`: Thrown when `stream` is null.
-- `InvalidDataException`: Thrown when the stream does not contain valid, supported PDF content
-  (including when normal cross-reference parsing fails and the linear-scan fallback also cannot
-  resolve the document catalog).
-- `UnsupportedImageFeatureException`: Thrown when the document's trailer declares an `/Encrypt`
-  entry that this library cannot open: a security handler other than the PDF "Standard" handler,
-  an AES-256 document using an `/R` other than 5 or 6, a crypt filter other than
-  the standard `/StdCF` filter (RC4, AES-128/`AESV2`, or AES-256-R5/R6/`AESV3`), a document that
-  requires a password but `password` was not supplied (`null`), or a supplied `password` that
-  does not authenticate as either the user or the owner password (feature
-  `pdf-encrypted-incorrect-password`), or - for an R2-R4 document - contains a character outside
-  ASCII 0-127 (feature `pdf-encrypted-password-non-ascii`). A document encrypted with the Standard
-  security handler using RC4 (40-128 bit), AES-128, or AES-256 (R5/R6) and an empty user password -
-  the vast majority of "owner password"/permission-restricted real-world PDFs - opens and renders
+- `InvalidDataException`: Thrown when the stream does not contain a PDF PdfKit can open (it is not a PDF, or its
+  structure cannot be read even after repair), or when the document has no usable pages.
+- `UnsupportedImageFeatureException`: Thrown when the document is encrypted and cannot be opened: the document requires
+  a password and none (or only an empty one) was supplied (feature `pdf-encrypted-password-required`), a supplied
+  `password` does not authenticate as either the user or the owner password (feature
+  `pdf-encrypted-incorrect-password`), or the security handler is not supported (feature `pdf-unsupported`). A document
+  encrypted with the Standard security handler and an empty user or owner password - the vast majority of
+  "owner password"/permission-restricted real-world PDFs - opens and renders
   normally with `password` left at its default `null`; its permission flags are not enforced (this
   library only ever reads for rendering, so copy/print restrictions do not apply).
 
@@ -179,9 +193,9 @@ public PdfPageInfo GetPageInfo(int pageIndex)
 ```
 
 Returns the specified page's displayed (rotation-adjusted) width/height, plus its normalized
-clockwise rotation (0/90/180/270). Width and height are swapped relative to the page's raw
-`/MediaBox` when rotation is 90 or 270. A leaf page inherits `/MediaBox`/`/Rotate` from its
-page-tree ancestors when it does not declare its own.
+clockwise rotation (0/90/180/270). The size is that of the page's `/CropBox` clipped to its `/MediaBox` (the media box
+when there is no crop box), swapped when rotation is 90 or 270; `/UserUnit` is not applied. A leaf page inherits
+`/MediaBox`/`/CropBox`/`/Rotate` from its page-tree ancestors when it does not declare its own.
 
 **Exceptions:**
 
@@ -201,7 +215,7 @@ color, placed image XObjects, and text shown with a resolved font - `/TrueType`,
 or `/Type3`; an embedded font program is used directly and a non-embedded simple font is automatically substituted,
 see *PdfDocument* above). A page with no
 `/Contents` simply returns the cleared, unpainted background surface. The `width`/`height` used
-is exactly as given - it is not clamped or derived from the page's own `/MediaBox` size. To
+is exactly as given - it is not clamped or derived from the page's own crop box size. To
 reproduce the pre-`PdfRenderOptions` fully transparent background, pass
 `new PdfRenderOptions { BackgroundColor = new(0, 0, 0, 0) }`.
 
@@ -209,15 +223,13 @@ reproduce the pre-`PdfRenderOptions` fully transparent background, pass
 
 - `ArgumentOutOfRangeException`: Thrown when `pageIndex` is negative or `>= PageCount`, or when
   `width`/`height` is not a valid `Surface` size (propagates from `new Surface(width, height)`).
-- `InvalidDataException`: Thrown for malformed `/Contents`, a malformed recognized operator's
-  operand count/type, an unresolvable font resource name, or a text-showing operator invoked with
-  no font selected.
-- `UnsupportedImageFeatureException`: Thrown for a well-formed but unsupported color space,
-  stream filter, font subtype (`/MMType1`; `/TrueType`, `/Type0`, `/Type1`, and `/Type3` are all
-  supported), an otherwise-symbolic font (other than `Symbol`/`ZapfDingbats`, which resolve via a
-  bundled Noto substitute instead) with no embedded font data, font encoding, or
-  Type 3 glyph under a clip text-rendering mode (`pdf-text-render-mode-type3-clip`).
-- `ObjectDisposedException`: Thrown when called after `Dispose()` has been called.
+- `InvalidDataException`: Thrown for an exhausted limit (an operation, glyph, image, shading or path-segment budget
+  across the page and its nested content, excessive graphics-state or form nesting, or a decompression bomb) and when
+  PdfKit cannot interpret the page at all. An object this library's own readers cannot read (an image, color space,
+  function, shading, pattern, embedded font program or soft mask) does **not** throw, and neither does malformed content
+  that PdfKit tolerates - a bad operator or operand list, an undefined font or XObject name, a damaged filter stream, a
+  malformed font dictionary, a self-referencing form: the defective part is skipped and the rest of the page is
+  rendered.: Thrown when called after `Dispose()` has been called.
 
 ##### PdfDocument.Render(int pageIndex, float dpi, PdfRenderOptions? options = null)
 
@@ -253,12 +265,20 @@ once. Every other public member throws `ObjectDisposedException` once called.
 
 `PdfImageSource` is the image source of this package for `.pdf` files. With it a document that links to a PDF file draws
 **page 1, or the page the fragment of the link names** (`report.pdf#page=3`, counted from 1), through a
-`FolderImageResolver` of the core package (or `CanvasNetViewer.CreateImageResolver` of the
-Viewer package). The page is fitted, without distortion, inside the size of its placement (its natural size is the
-displayed page size of that page at 96 dots per inch) over a transparent background. The source implements
-`IFragmentImageSource` and declares `page`; a page that does not exist is reported as `image-page-out-of-range` and a
-value that is not a whole number from 1 as `image-fragment-invalid` (nothing is drawn), and any other parameter is the
-warning `image-fragment-unknown-parameter` (see the core user guide, *Linked Images*).
+`FolderImageResolver` of the core package (or `CanvasNetViewer.CreateImageResolver` of the Viewer package). The page is
+fitted, without distortion, inside the size of its placement (its natural size is the displayed page size of that page
+at 96 dots per inch) over a transparent background. The source implements `IFragmentImageSource` and declares `page`; a
+page that does not exist is reported as `image-page-out-of-range` and a value that is not a whole number from 1 as
+`image-fragment-invalid` (nothing is drawn), and any other parameter is the warning `image-fragment-unknown-parameter`
+(see the core user guide, *Linked Images*). The page is drawn as well as it can be: an object the PDF library cannot
+read (an image with an unsupported filter, an embedded font that cannot be loaded, a shading or pattern it cannot
+evaluate, a soft mask) is left out and the rest of the page is still drawn, and each such object is reported as a note
+of the page in `ImageSourceResult.Diagnostics` (with the 1-based `Page`): an unsupported feature is an `Unsupported`
+note whose `Code` is the feature (for example `pdf-image-bitdepth-3`), and malformed data is a `Warning` note with the
+code `pdf-{kind}-malformed` (`kind` is `font`, `image`, `image-mask`, `shading`, `pattern`, `color-space`, `soft-mask`
+or `group`). With `ImageSourceRequest.ThrowOnUnsupportedFeature` the source throws `UnsupportedImageFeatureException`
+after drawing, at the first unsupported feature; malformed data is never an error. A missing or wrong password, a file
+that cannot be opened, a document without pages and an exhausted limit still throw.
 
 ```csharp
 // An SVG document that links to files of this kind, drawn through the resolver

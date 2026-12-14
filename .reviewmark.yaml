@@ -1325,6 +1325,7 @@ reviews:
       - "docs/design/introduction.md"                                 # design introduction
       - "docs/design/canvas-net-pdf.md"                               # system design
       - "docs/design/canvas-net-pdf/**/*.md"                          # all system design documents
+      - "docs/design/shared.md"                                       # Shared Package overview
 
   # CanvasNetPdf-Verification Review (one per system)
   - id: CanvasNetPdf-Verification
@@ -1335,6 +1336,7 @@ reviews:
       - "docs/verification/introduction.md"                           # verification introduction
       - "docs/verification/canvas-net-pdf.md"                         # system verification
       - "docs/verification/canvas-net-pdf/**/*.md"                    # all verification documents
+      - "docs/verification/shared.md"                                 # Shared Package overview
 
   # CanvasNetPdf-AllRequirements Review (one per system)
   - id: CanvasNetPdf-AllRequirements
@@ -1358,39 +1360,29 @@ reviews:
       - "docs/sysml2/model/canvas-net-pdf/pdf-document.sysml"         # unit SysML2 model
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.cs"              # phase 1 unit source (public API)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfImageSource.cs"           # unit source (image source)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Tokenizer.cs"    # phase 1 unit source (tokenizer)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ObjectModel.cs"  # phase 1 unit source (object model)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Xref.cs"         # phase 1 unit source (xref resolution)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PageTree.cs"     # phase 1 unit source (page-tree traversal)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ContentStream.cs"  # phase 2 unit source (content stream)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.GraphicsState.cs"  # phase 2 unit source (graphics state)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PathOps.cs"        # phase 2 unit source (path ops)
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ObjectModel.cs"  # PdfKit-to-CanvasNet object-model bridge
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.GraphicsState.cs"  # graphics state snapshots
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Paint.cs"          # paint surface state and paint helpers
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Color.cs"          # phase 3 unit source (device color)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ColorKernel.cs"    # CIE color kernel (CalGray/CalRGB/Lab)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Filters.cs"        # phase 3 unit source (filter pipeline)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Filters.Lzw.cs"       # phase 7 unit source (filters)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Filters.Ascii.cs"     # phase 7 unit source (filters)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Filters.RunLength.cs"  # phase 7 unit source (filters)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Images.cs"         # phase 3 unit source (image XObjects)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.CcittFax.cs"      # phase 15 unit source (CCITT G4 fax)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Fonts.cs"          # phase 4 unit source (font resolution)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Fonts.Type0.cs"  # phase 9 unit source (composite fonts)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Fonts.Type1.cs"  # phase B unit source (Type 1 simple fonts)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Fonts.Type3.cs"  # Type 3 glyph-procedure fonts
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Fonts.ToUnicode.cs"  # phase 10 unit source (ToUnicode CMap)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Encryption.cs"  # encryption/decryption (RC4, AESV2, AESV3 R5/R6)
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Fonts.cs"          # font substitution and font-file sniffing
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Functions.cs"  # pattern phase 1 (sampled function)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Functions.PostScript.cs"  # FunctionType 4 calculator
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Patterns.cs"         # pattern phase (shared /Pattern dispatch)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Patterns.Shading.cs"  # pattern phase (shading patterns)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Patterns.Shading.Mesh.cs"  # mesh shadings (types 4-7)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Patterns.Tiling.cs"   # pattern phase (tiling patterns)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ExtGState.cs"     # ExtGState (gs) opacity/blend/line parameters
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Blend.cs"          # blend modes and layer compositing
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.TransparencyGroup.cs"  # transparency group rendering
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.SoftMask.cs"  # ExtGState soft masks
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.cs"  # PdfKit open, bridge, exception mapping, nested runs
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.Device.cs"  # PdfKit content-device adapter
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.Fonts.cs"  # PdfKit font glyph resolution
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.PdfKit.Budget.cs"  # render-wide resource budget
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.FontFallback.cs"  # phase 6 unit source (font fallback)
-      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Text.cs"          # phase 4 unit source (text rendering)
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Text.cs"          # text-state painting helpers
       - "src/DemaConsulting.CanvasNet.Pdf/PdfPageInfo.cs"              # phase 1 unit source (supporting record struct)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfRenderOptions.cs"         # supporting options type (background color)
       - "src/DemaConsulting.CanvasNet.Pdf/NamespaceDoc.cs"             # Pdf namespace documentation
@@ -1398,6 +1390,9 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/DemaConsulting.CanvasNet.Pdf.Tests.csproj"  # test project
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentSymbolicEncodingTests.cs"  # Symbol/Zapf encoding tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentEncryptionTests.cs"  # encrypted-document unit tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentSurfaceOwnershipTests.cs"  # surface ownership unit tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentImageCompositingTests.cs"  # image compositing tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageSourceTests.cs"  # unit tests (image source)
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentMeshShadingTests.cs"  # mesh shading unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentColorSpaceTests.cs"  # calibrated color tests
@@ -7029,6 +7024,14 @@ reviews:
       - "docs/reqstream/ots/system-numerics-tensors.yaml"                  # OTS requirements
       - "docs/design/ots/system-numerics-tensors.md"                       # OTS integration design
       - "docs/verification/ots/system-numerics-tensors.md"                # OTS verification
+
+  # Shared-PdfKit Review (one per Shared Package)
+  - id: Shared-PdfKit
+    title: Review that PdfKit Provides Required Functionality
+    paths:
+      - "docs/reqstream/shared/pdf-kit.yaml"                               # Shared Package requirements
+      - "docs/design/shared/pdf-kit.md"                                    # Shared Package integration design
+      - "docs/verification/shared/pdf-kit.md"                              # Shared Package verification
 
   # OTS-TestResults Review (one per OTS item)
   - id: OTS-TestResults

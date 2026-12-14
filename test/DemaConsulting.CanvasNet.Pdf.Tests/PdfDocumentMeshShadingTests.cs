@@ -5,8 +5,8 @@ namespace DemaConsulting.CanvasNet.Pdf.Tests;
 /// <summary>
 ///     Unit-level tests for PDF mesh shadings (<c>/ShadingType 4</c> free-form Gouraud, <c>5</c>
 ///     lattice Gouraud, <c>6</c> Coons patch, <c>7</c> tensor patch), exercised through both the
-///     <c>sh</c> operator and <c>/PatternType 2</c> shading patterns, plus fail-closed behavior
-///     and DoS limits. Mesh streams are packed bit-exactly by the test-local helpers below.
+///     <c>sh</c> operator and <c>/PatternType 2</c> shading patterns, plus skip-and-continue behavior for
+///     unreadable meshes and the mesh DoS limits. Mesh streams are packed bit-exactly by the test-local helpers below.
 /// </summary>
 public class PdfDocumentMeshShadingTests
 {
@@ -236,6 +236,32 @@ public class PdfDocumentMeshShadingTests
     private static Canvas.Surface RenderMesh(
         int type, byte[] data, bool pattern = false, string? entries = null, string? content = null, string patternEntries = "") =>
         Render(BuildPdf(entries ?? Entries(type), data, pattern, content, patternEntries));
+
+    /// <summary>
+    ///     Renders a mesh shading like <see cref="RenderMesh"/> and asserts that the unreadable shading was skipped:
+    ///     the page still renders, nothing is painted, and one note of the given severity (and code, when given) records
+    ///     what was left out.
+    /// </summary>
+    /// <param name="pdf">The bytes of the PDF built by <see cref="BuildMeshPdf"/>.</param>
+    /// <param name="severity">The severity of the note the skipped shading must have (<c>Warning</c> for malformed data, <c>Unsupported</c> for an unsupported feature).</param>
+    /// <param name="code">The code of the note, or <see langword="null"/> to accept any code.</param>
+    private static void AssertMeshSkipped(
+        byte[] pdf, ImageSources.ImageDiagnosticSeverity severity, string? code = null)
+    {
+        using var outcome = PdfRenderOutcome.Render(pdf);
+        Assert.True(outcome.IsBlank);
+        Assert.NotEmpty(outcome.Notes);
+        Assert.Equal(severity, outcome.FirstSeverity);
+        if (code is not null)
+        {
+            Assert.Equal(code, outcome.FirstCode);
+        }
+    }
+
+    /// <summary>Builds a mesh shading PDF like <see cref="RenderMesh"/> renders it, for <see cref="AssertMeshSkipped"/>.</summary>
+    private static byte[] BuildMeshPdf(
+        int type, byte[] data, bool pattern = false, string? entries = null, string? content = null, string patternEntries = "") =>
+        BuildPdf(entries ?? Entries(type), data, pattern, content, patternEntries);
 
     /// <summary>The pixel covering the PDF point (x, y) (PDF y points up, the surface's y points down).</summary>
     private static Canvas.Rgba32 At(Canvas.Surface s, double x, double y) => s[(int)x, 99 - (int)y];
@@ -661,7 +687,7 @@ public class PdfDocumentMeshShadingTests
 
     private static string? Omit(string missing, string key, string value) => missing == key ? null : value;
 
-    /// <summary>Proves that a missing required mesh entry throws <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves that a mesh shading with a missing required entry is skipped (through <c>sh</c> and as a shading pattern) and noted as malformed, rather than failing the page.</summary>
     [Theory]
     [InlineData(4, "BitsPerCoordinate")]
     [InlineData(4, "BitsPerComponent")]
@@ -675,14 +701,14 @@ public class PdfDocumentMeshShadingTests
     [InlineData(6, "Decode")]
     [InlineData(7, "BitsPerFlag")]
     [InlineData(7, "BitsPerCoordinate")]
-    public void PdfDocument_MeshShading_MissingEntry_ThrowsInvalidData(int type, string missing)
+    public void PdfDocument_MeshShading_MissingEntry_SkipsShadingAndNotesMalformedData(int type, string missing)
     {
         var entries = MissingEntryEntries(type, missing);
-        Assert.Throws<InvalidDataException>(() => RenderMesh(type, ValidData(type), entries: entries));
-        Assert.Throws<InvalidDataException>(() => RenderMesh(type, ValidData(type), pattern: true, entries: entries));
+        AssertMeshSkipped(BuildMeshPdf(type, ValidData(type), entries: entries), ImageSources.ImageDiagnosticSeverity.Warning, "pdf-shading-malformed");
+        AssertMeshSkipped(BuildMeshPdf(type, ValidData(type), pattern: true, entries: entries), ImageSources.ImageDiagnosticSeverity.Warning, "pdf-pattern-malformed");
     }
 
-    /// <summary>Proves that spec-illegal bit sizes and a wrong-length <c>/Decode</c> throw <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves that a mesh shading with spec-illegal bit sizes or a wrong-length <c>/Decode</c> is skipped and noted as malformed.</summary>
     [Theory]
     [InlineData("3", "8", "8", DefaultDecode)]
     [InlineData("33", "8", "8", DefaultDecode)]
@@ -692,15 +718,15 @@ public class PdfDocumentMeshShadingTests
     [InlineData("16", "8", "16", DefaultDecode)]
     [InlineData("16", "8", "8", "[0 100 0 100 0 1 0 1]")]
     [InlineData("16", "8", "8", "[0 100 0 100 0 1 0 1 0 1 0 1]")]
-    public void PdfDocument_MeshShading_IllegalBitSizeOrDecode_ThrowsInvalidData(
+    public void PdfDocument_MeshShading_IllegalBitSizeOrDecode_SkipsShadingAndNotesMalformedData(
         string coordBits, string compBits, string flagBits, string decode)
     {
         var entries = Entries(4, coordBits, compBits, flagBits, decode);
 
-        Assert.Throws<InvalidDataException>(() => RenderMesh(4, RgbTriangleData(Std), entries: entries));
+        AssertMeshSkipped(BuildMeshPdf(4, RgbTriangleData(Std), entries: entries), ImageSources.ImageDiagnosticSeverity.Warning, "pdf-shading-malformed");
     }
 
-    /// <summary>Proves that truncated or empty mesh data throws <see cref="InvalidDataException"/> for every type.</summary>
+    /// <summary>Proves that a mesh shading with truncated or empty data is skipped and noted as malformed for every type.</summary>
     [Theory]
     [InlineData(4, "partial")]
     [InlineData(4, "empty")]
@@ -711,7 +737,7 @@ public class PdfDocumentMeshShadingTests
     [InlineData(6, "empty")]
     [InlineData(7, "partial")]
     [InlineData(7, "empty")]
-    public void PdfDocument_MeshShading_TruncatedData_ThrowsInvalidData(int type, string kind)
+    public void PdfDocument_MeshShading_TruncatedData_SkipsShadingAndNotesMalformedData(int type, string kind)
     {
         var data = ValidData(type);
         data = kind switch
@@ -721,21 +747,21 @@ public class PdfDocumentMeshShadingTests
             _ => data[..(data.Length / 3 * 2)],
         };
 
-        Assert.Throws<InvalidDataException>(() => RenderMesh(type, data, entries: ValidEntries(type)));
+        AssertMeshSkipped(BuildMeshPdf(type, data, entries: ValidEntries(type)), ImageSources.ImageDiagnosticSeverity.Warning, "pdf-shading-malformed");
     }
 
-    /// <summary>Proves that patch data cut inside a patch throws <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves that a patch mesh whose data is cut inside a patch is skipped and noted as malformed.</summary>
     [Theory]
     [InlineData(6)]
     [InlineData(7)]
-    public void PdfDocument_MeshShading_PatchCutShort_ThrowsInvalidData(int type)
+    public void PdfDocument_MeshShading_PatchCutShort_SkipsShadingAndNotesMalformedData(int type)
     {
         var data = ValidData(type);
 
-        Assert.Throws<InvalidDataException>(() => RenderMesh(type, data[..(data.Length - 3)]));
+        AssertMeshSkipped(BuildMeshPdf(type, data[..(data.Length - 3)]), ImageSources.ImageDiagnosticSeverity.Warning, "pdf-shading-malformed");
     }
 
-    /// <summary>Proves that illegal or first-record edge flags throw <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves that illegal or first-record edge flags make a mesh shading skipped and noted as malformed.</summary>
     [Theory]
     [InlineData(4, 3, false)]
     [InlineData(4, 1, true)]
@@ -743,7 +769,7 @@ public class PdfDocumentMeshShadingTests
     [InlineData(6, 1, true)]
     [InlineData(7, 4, false)]
     [InlineData(7, 2, true)]
-    public void PdfDocument_MeshShading_BadFlags_ThrowInvalidData(int type, int flag, bool first)
+    public void PdfDocument_MeshShading_BadFlags_SkipsShadingAndNotesMalformedData(int type, int flag, bool first)
     {
         byte[] data;
         if (type == 4)
@@ -764,44 +790,46 @@ public class PdfDocumentMeshShadingTests
             data = p.ToArray();
         }
 
-        Assert.Throws<InvalidDataException>(() => RenderMesh(type, data));
+        AssertMeshSkipped(BuildMeshPdf(type, data), ImageSources.ImageDiagnosticSeverity.Warning, "pdf-shading-malformed");
     }
 
-    /// <summary>Proves that a reserved edge flag on the 2nd or 3rd vertex of a flag-0 type 4 record throws <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves that a type 4 mesh with a reserved edge flag on the 2nd or 3rd vertex of a flag-0 record is skipped and noted as malformed.</summary>
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public void PdfDocument_MeshShading_Type4_ReservedFlagInInitialTriangleVertices_ThrowsInvalidData(int position)
+    public void PdfDocument_MeshShading_Type4_ReservedFlagInInitialTriangleVertices_SkipsShadingAndNotesMalformedData(int position)
     {
         var second = position == 1 ? 3 : 0;
         var third = position == 2 ? 3 : 0;
         var data = Type4(Std, (0, 10, 10, 1, 0, 0), (second, 90, 10, 0, 1, 0), (third, 50, 90, 0, 0, 1));
 
-        Assert.Throws<InvalidDataException>(() => RenderMesh(4, data));
+        AssertMeshSkipped(BuildMeshPdf(4, data), ImageSources.ImageDiagnosticSeverity.Warning, "pdf-shading-malformed");
     }
 
-    /// <summary>Proves that invalid type 5 lattice shapes throw <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves that a type 5 mesh with an invalid lattice shape is skipped and noted as malformed.</summary>
     [Theory]
     [InlineData(1, 4)]
     [InlineData(0, 4)]
     [InlineData(3, 4)]
     [InlineData(4, 4)]
-    public void PdfDocument_MeshShading_Type5_BadLattice_ThrowsInvalidData(int verticesPerRow, int vertexCount)
+    public void PdfDocument_MeshShading_Type5_BadLattice_SkipsShadingAndNotesMalformedData(int verticesPerRow, int vertexCount)
     {
         var vertices = Enumerable.Range(0, vertexCount).Select(i => (10.0 + i, 10.0, 1.0, 0.0, 0.0)).ToArray();
         var data = Type5(Std, vertices);
 
-        Assert.Throws<InvalidDataException>(() => RenderMesh(
-            5, data, entries: Entries(5, extra: $"/VerticesPerRow {verticesPerRow}")));
+        AssertMeshSkipped(
+            BuildMeshPdf(5, data, entries: Entries(5, extra: $"/VerticesPerRow {verticesPerRow}")),
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            "pdf-shading-malformed");
     }
 
-    /// <summary>Proves that a mesh shading given as a plain dictionary (no stream data) throws <see cref="InvalidDataException"/>.</summary>
+    /// <summary>Proves that a mesh shading given as a plain dictionary (no stream data) is skipped and noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_MeshShading_NotAStream_ThrowsInvalidData()
+    public void PdfDocument_MeshShading_NotAStream_SkipsShadingAndNotesMalformedData()
     {
         var body = "<< /ShadingType 4 /ColorSpace /DeviceRGB /BitsPerCoordinate 16 /BitsPerComponent 8 /BitsPerFlag 8 /Decode [0 100 0 100 0 1 0 1 0 1] >>";
 
-        Assert.Throws<InvalidDataException>(() => Render(BuildPdf(string.Empty, [], false, shadingBody: body)));
+        AssertMeshSkipped(BuildPdf(string.Empty, [], false, shadingBody: body), ImageSources.ImageDiagnosticSeverity.Warning, "pdf-shading-malformed");
     }
 
     /// <summary>Proves that a type 4 mesh in an <c>/Indexed</c> color space without a <c>/Function</c> is accepted and paints the palette entry.</summary>
@@ -822,19 +850,21 @@ public class PdfDocumentMeshShadingTests
         AssertNear(At(surface, 50, 40), 255, 255, 255, 1);
     }
 
-    /// <summary>Proves that an <c>/Indexed</c> mesh <c>/ColorSpace</c> combined with a <c>/Function</c> throws <see cref="UnsupportedImageFeatureException"/>.</summary>
+    /// <summary>Proves that an <c>/Indexed</c> mesh <c>/ColorSpace</c> combined with a <c>/Function</c> is skipped and the unsupported feature is noted.</summary>
     [Fact]
-    public void PdfDocument_MeshShading_IndexedColorSpaceWithFunction_ThrowsUnsupported()
+    public void PdfDocument_MeshShading_IndexedColorSpaceWithFunction_SkipsShadingAndNotesUnsupportedFeature()
     {
         var entries = Entries(4, colorSpace: "[/Indexed /DeviceRGB 1 <000000FFFFFF>]", decode: "[0 100 0 100 0 1]", extra: "/Function 6 0 R");
 
-        var ex = Assert.Throws<UnsupportedImageFeatureException>(() => RenderMesh(4, RgbTriangleData(Std), entries: entries));
-        Assert.Equal("pdf-shading-colorspace-Indexed", ex.Feature);
+        AssertMeshSkipped(
+            BuildMeshPdf(4, RgbTriangleData(Std), entries: entries),
+            ImageSources.ImageDiagnosticSeverity.Unsupported,
+            "pdf-shading-colorspace-Indexed");
     }
 
-    /// <summary>Proves that a <c>/Function</c> with the wrong output arity throws <see cref="InvalidDataException"/> and an unknown function type stays unsupported.</summary>
+    /// <summary>Proves that a mesh <c>/Function</c> with the wrong output arity is skipped and noted as malformed, and that an unknown function type is skipped and noted as an unsupported feature.</summary>
     [Fact]
-    public void PdfDocument_MeshShading_FunctionProblems_FailClosed()
+    public void PdfDocument_MeshShading_FunctionProblems_SkipShadingAndNoteIt()
     {
         var arity = Entries(4, decode: "[0 100 0 100 0 1]", extra: "/Function {FN} 0 R");
         var p = new BitPacker();
@@ -849,7 +879,7 @@ public class PdfDocumentMeshShadingTests
                 BuildStream(arity.Replace("{FN}", "6", StringComparison.Ordinal), data),
                 BuildStream("/FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1", []),
             ]);
-        Assert.Throws<InvalidDataException>(() => Render(bytes));
+        AssertMeshSkipped(bytes, ImageSources.ImageDiagnosticSeverity.Warning, "pdf-shading-malformed");
 
         var type4 = BuildSinglePage(
             "/Sh1 sh",
@@ -858,8 +888,7 @@ public class PdfDocumentMeshShadingTests
                 BuildStream(arity.Replace("{FN}", "6", StringComparison.Ordinal), data),
                 BuildStream("/FunctionType 5", "{ }"u8.ToArray()),
             ]);
-        var ex = Assert.Throws<UnsupportedImageFeatureException>(() => Render(type4));
-        Assert.Equal("pdf-functiontype-5", ex.Feature);
+        AssertMeshSkipped(type4, ImageSources.ImageDiagnosticSeverity.Unsupported, "pdf-functiontype-5");
     }
 
     /// <summary>Proves that a mesh without a <c>/Function</c> in a <c>/Lab</c> color space reads its vertex colors in natural Lab units (L 0-100 via <c>/Decode</c>) and converts them to sRGB.</summary>
@@ -1027,33 +1056,33 @@ public class PdfDocumentMeshShadingTests
         Assert.InRange(gray, 213, 225);
     }
 
-    /// <summary>Proves that exceeding the vertex limit throws <see cref="UnsupportedImageFeatureException"/> (<c>pdf-shading-mesh-too-many-vertices</c>).</summary>
+    /// <summary>Proves that a mesh exceeding the vertex limit is skipped and the unsupported feature <c>pdf-shading-mesh-too-many-vertices</c> is noted.</summary>
     [Fact]
-    public void PdfDocument_MeshShading_TooManyVertices_ThrowsUnsupported()
+    public void PdfDocument_MeshShading_TooManyVertices_SkipsShadingAndNotesUnsupportedFeature()
     {
         // 1-bit coordinates/components and 2-bit flags: 7 bits per vertex, padded to 1 byte.
         var data = new byte[PdfDocument.MaxMeshVertices + 1];
         var entries = Entries(4, "1", "1", "2");
 
-        var ex = Assert.Throws<UnsupportedImageFeatureException>(() => RenderMesh(4, data, entries: entries));
-        Assert.Equal("pdf-shading-mesh-too-many-vertices", ex.Feature);
+        AssertMeshSkipped(
+            BuildMeshPdf(4, data, entries: entries), ImageSources.ImageDiagnosticSeverity.Unsupported, "pdf-shading-mesh-too-many-vertices");
     }
 
-    /// <summary>Proves that exceeding the patch limit throws <see cref="UnsupportedImageFeatureException"/> (<c>pdf-shading-mesh-too-many-patches</c>).</summary>
+    /// <summary>Proves that a mesh exceeding the patch limit is skipped and the unsupported feature <c>pdf-shading-mesh-too-many-patches</c> is noted.</summary>
     [Fact]
-    public void PdfDocument_MeshShading_TooManyPatches_ThrowsUnsupported()
+    public void PdfDocument_MeshShading_TooManyPatches_SkipsShadingAndNotesUnsupportedFeature()
     {
         // 2-bit flag + 12 points x 2 bits + 4 colors x 3 bits = 38 bits = 5 bytes per patch.
         var data = new byte[5 * (PdfDocument.MaxMeshPatches + 1)];
         var entries = Entries(6, "1", "1", "2");
 
-        var ex = Assert.Throws<UnsupportedImageFeatureException>(() => RenderMesh(6, data, entries: entries));
-        Assert.Equal("pdf-shading-mesh-too-many-patches", ex.Feature);
+        AssertMeshSkipped(
+            BuildMeshPdf(6, data, entries: entries), ImageSources.ImageDiagnosticSeverity.Unsupported, "pdf-shading-mesh-too-many-patches");
     }
 
-    /// <summary>Proves that a mesh exceeding the rasterization work budget throws <see cref="UnsupportedImageFeatureException"/> (<c>pdf-shading-mesh-too-complex</c>).</summary>
+    /// <summary>Proves that a mesh exceeding the rasterization work budget is skipped and the unsupported feature <c>pdf-shading-mesh-too-complex</c> is noted.</summary>
     [Fact]
-    public void PdfDocument_MeshShading_TooMuchRasterWork_ThrowsUnsupported()
+    public void PdfDocument_MeshShading_TooMuchRasterWork_SkipsShadingAndNotesUnsupportedFeature()
     {
         // Each page-covering triangle costs ~10,000 pixels of work on the 100x100 surface.
         var triangles = (int)(PdfDocument.MaxMeshRasterPixels / 10_000) + 2_000;
@@ -1068,8 +1097,8 @@ public class PdfDocumentMeshShadingTests
 
         var entries = Entries(4, "8", "1", "2");
 
-        var ex = Assert.Throws<UnsupportedImageFeatureException>(() => RenderMesh(4, p.ToArray(), entries: entries));
-        Assert.Equal("pdf-shading-mesh-too-complex", ex.Feature);
+        AssertMeshSkipped(
+            BuildMeshPdf(4, p.ToArray(), entries: entries), ImageSources.ImageDiagnosticSeverity.Unsupported, "pdf-shading-mesh-too-complex");
     }
 
     #endregion

@@ -7,9 +7,11 @@ namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 ///     PDF sources of <see cref="SourceLoader"/>.
 /// </summary>
 /// <remarks>
-///     The PDF library has no diagnostics channel: a feature it cannot draw makes the page fail with an
-///     unsupported-feature error instead of being skipped, so a rendered PDF page never carries diagnostics and
-///     <see cref="SourceOptions.Strict"/> has nothing to change.
+///     The PDF library has no diagnostics channel on its public <c>Render</c> path: an object it cannot read (an image
+///     with an unsupported filter, an embedded font that cannot be loaded, an unsupported shading) is left out and the
+///     rest of the page is still drawn, so a page rendered here never carries diagnostics and
+///     <see cref="SourceOptions.Strict"/> has nothing to change. (A PDF embedded by an image link goes through
+///     <see cref="PdfImageSource"/>, which does report them.)
 /// </remarks>
 public static partial class SourceLoader
 {

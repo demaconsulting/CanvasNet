@@ -917,13 +917,79 @@ public class PdfDocumentEncryptionTests
     }
 
     /// <summary>
+    ///     Proves that a document whose user password is non-empty but whose owner password is empty opens
+    ///     without a password (and with an empty one): the empty password authenticates as the owner password,
+    ///     and the document renders. Both an omitted and an empty password behave the same.
+    /// </summary>
+    /// <param name="password">The password supplied: none, or the empty string.</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void PdfDocument_Open_Encrypted_EmptyOwnerPassword_OpensWithEmptyPassword(string? password)
+    {
+        const int keyLengthBytes = 16;
+        const int revision = 3;
+        const int permissions = -3904;
+
+        // The owner password is empty (padding only); the user password is a real secret
+        var paddedOwnerPassword = EncodeAndPadPassword(string.Empty);
+        var paddedUserPassword = EncodeAndPadPassword("user-secret");
+        var oBytes = ComputeOwnerEntryAlgorithm3(keyLengthBytes, revision, paddedOwnerPassword, paddedUserPassword);
+        var fileKey = ComputeFileKeyAlgorithm2(paddedUserPassword, oBytes, permissions, TestIdBytes, keyLengthBytes, revision);
+        var uBytes = ComputeUserEntryAlgorithm45(fileKey, TestIdBytes, revision);
+        var contentObjectKey = ComputeObjectKeyAlgorithm1(fileKey, 4, 0, isAes: false);
+        var encryptedContent = Rc4(contentObjectKey, Encoding.ASCII.GetBytes(PlaintextContent));
+
+        var encryptDictBody =
+            $"<< /Filter /Standard /V 2 /R {revision} /Length 128 /O <{ToHex(oBytes)}> /U <{ToHex(uBytes)}> /P {permissions} >>";
+        var pdfBytes = BuildEncryptedPdf(encryptDictBody, TestIdBytes, encryptedContent);
+
+        using var stream = new MemoryStream(pdfBytes);
+        using var document = PdfDocument.Open(stream, password);
+        using var surface = document.Render(0, 100, 100, Transparent);
+
+        Assert.Equal(Black, surface[30, 70]);
+        Assert.Equal(default, surface[5, 5]);
+    }
+
+    /// <summary>
+    ///     Proves that a document with a non-empty user password and a non-empty owner password still fails
+    ///     closed with the <c>pdf-encrypted-password-required</c> feature token when no password (or an empty
+    ///     one) is supplied: the empty password authenticates as neither.
+    /// </summary>
+    /// <param name="password">The password supplied: none, or the empty string.</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void PdfDocument_Open_Encrypted_NoUsableEmptyPassword_ThrowsPasswordRequired(string? password)
+    {
+        const int keyLengthBytes = 16;
+        const int revision = 3;
+        const int permissions = -3904;
+
+        var paddedOwnerPassword = EncodeAndPadPassword("owner-secret");
+        var paddedUserPassword = EncodeAndPadPassword("user-secret");
+        var oBytes = ComputeOwnerEntryAlgorithm3(keyLengthBytes, revision, paddedOwnerPassword, paddedUserPassword);
+        var fileKey = ComputeFileKeyAlgorithm2(paddedUserPassword, oBytes, permissions, TestIdBytes, keyLengthBytes, revision);
+        var uBytes = ComputeUserEntryAlgorithm45(fileKey, TestIdBytes, revision);
+
+        var encryptDictBody =
+            $"<< /Filter /Standard /V 2 /R {revision} /Length 128 /O <{ToHex(oBytes)}> /U <{ToHex(uBytes)}> /P {permissions} >>";
+        var pdfBytes = BuildEncryptedPdf(encryptDictBody, TestIdBytes, Encoding.ASCII.GetBytes(PlaintextContent));
+
+        using var stream = new MemoryStream(pdfBytes);
+        var exception = Assert.Throws<UnsupportedImageFeatureException>(() => PdfDocument.Open(stream, password));
+        Assert.Equal("pdf-encrypted-password-required", exception.Feature);
+    }
+
+    /// <summary>
     ///     Proves that supplying a password containing a character outside ASCII (0-127) for an
-    ///     <c>/R 2</c>-<c>4</c> document throws <see cref="UnsupportedImageFeatureException"/>
-    ///     with the distinguishable <c>pdf-encrypted-password-non-ascii</c> feature token, before
-    ///     any RC4/MD5 authentication work is attempted.
+    ///     <c>/R 2</c>-<c>4</c> document that it does not open is a wrong password: it throws
+    ///     <see cref="UnsupportedImageFeatureException"/> with the <c>pdf-encrypted-incorrect-password</c>
+    ///     feature token (PdfKit encodes the password itself, so there is no separate non-ASCII rejection).
     /// </summary>
     [Fact]
-    public void PdfDocument_Open_Encrypted_NonAsciiPassword_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_Open_Encrypted_NonAsciiPassword_ThrowsIncorrectPassword()
     {
         const int keyLengthBytes = 5;
         const int revision = 2;
@@ -939,10 +1005,10 @@ public class PdfDocumentEncryptionTests
         using var stream = new MemoryStream(pdfBytes);
         var exception = Assert.Throws<UnsupportedImageFeatureException>(
             () => PdfDocument.Open(stream, "caf\u00e9"));
-        Assert.Equal("pdf-encrypted-password-non-ascii", exception.Feature);
+        Assert.Equal("pdf-encrypted-incorrect-password", exception.Feature);
     }
 
-    /// <summary>Proves an unsupported AES-256 revision (<c>/V 5</c> with <c>/R 7</c>) throws <see cref="UnsupportedImageFeatureException"/> with the <c>pdf-encrypted-r-{revision}</c> feature token.</summary>
+    /// <summary>Proves an unsupported AES-256 revision (<c>/V 5</c> with <c>/R 7</c>) throws <see cref="UnsupportedImageFeatureException"/> with the <c>pdf-unsupported</c> feature token (PdfKit reports an unsupported feature).</summary>
     [Fact]
     public void PdfDocument_Open_EncryptedAesV3_UnknownRevision_ThrowsUnsupportedImageFeatureException()
     {
@@ -955,7 +1021,7 @@ public class PdfDocumentEncryptionTests
 
         using var stream = new MemoryStream(pdfBytes);
         var exception = Assert.Throws<UnsupportedImageFeatureException>(() => PdfDocument.Open(stream));
-        Assert.Equal("pdf-encrypted-r-7", exception.Feature);
+        Assert.Equal("pdf-unsupported", exception.Feature);
     }
 
     /// <summary>Resolves a pypdf-generated AES-256 <c>/R 6</c> fixture file.</summary>
@@ -1227,8 +1293,8 @@ public class PdfDocumentEncryptionTests
         // (b) the Catalog's own /Lang string is correctly decrypted, proving the object cache
         // entry cached pre-key by IsValidCatalogRoot was invalidated and the Catalog re-resolved
         // (and, this time, decrypted) after InitializeEncryption established _encryptionKey.
-        var getObject = typeof(PdfDocument).GetMethod("GetObject", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        var catalog = (PdfDocument.PdfObject)getObject.Invoke(document, [1])!;
+        var resolve = typeof(PdfDocument).GetMethod("Resolve", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var catalog = (PdfDocument.PdfObject)resolve.Invoke(document, [PdfDocument.PdfObject.FromReference(1, 0)])!;
         Assert.Equal(Encoding.ASCII.GetBytes("en-US"), catalog.Get("Lang")!.Bytes);
     }
 
@@ -1293,8 +1359,8 @@ public class PdfDocumentEncryptionTests
         // Object 6's own /Greeting string, reached only via LoadCompressedObject's decompression
         // of object 7's already-decrypted container bytes, is correct - proving exactly one
         // decrypt pass (the container stream's own), not a second, erroneous per-object pass.
-        var getObject = typeof(PdfDocument).GetMethod("GetObject", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        var compressedObject = (PdfDocument.PdfObject)getObject.Invoke(document, [6])!;
+        var resolve = typeof(PdfDocument).GetMethod("Resolve", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var compressedObject = (PdfDocument.PdfObject)resolve.Invoke(document, [PdfDocument.PdfObject.FromReference(6, 0)])!;
         Assert.Equal(Encoding.ASCII.GetBytes(greeting), compressedObject.Get("Greeting")!.Bytes);
     }
 
@@ -1355,8 +1421,8 @@ public class PdfDocumentEncryptionTests
         // Object 7's own /Greeting string, reached only via decompression of object 6's
         // encryption-dependent container bytes, is correct - proving the fallback established
         // the file decryption key before attempting to decode that container.
-        var getObject = typeof(PdfDocument).GetMethod("GetObject", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        var compressedObject = (PdfDocument.PdfObject)getObject.Invoke(document, [7])!;
+        var resolve = typeof(PdfDocument).GetMethod("Resolve", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var compressedObject = (PdfDocument.PdfObject)resolve.Invoke(document, [PdfDocument.PdfObject.FromReference(7, 0)])!;
         Assert.Equal(Encoding.ASCII.GetBytes(greeting), compressedObject.Get("Greeting")!.Bytes);
     }
 

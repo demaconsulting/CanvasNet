@@ -819,23 +819,22 @@ project.)
 **SourceLoader_Load_DamagedFile_ThrowsToolExceptionOrLoads**,
 **SourceLoader_Load_DamagedDocument_ThrowsToolExceptionOrLoads**,
 **SourceLoader_Load_GarbageWithKnownExtension_ThrowsCorruptInput**,
-**SourceLoader_Load_MalformedSvg_ThrowsCorruptInput**,
-**SourceLoader_Load_PdfWithBadContentOrEncryption_ThrowsExpectedErrors**,
-**SourceLoader_Load_PackageWithBrokenPart_ThrowsCorruptInput**,
+**SourceLoader_Load_MalformedSvg_ThrowsCorruptInput**, **SourceLoader_Load_PackageWithBrokenPart_ThrowsCorruptInput**,
 **SourceLoader_Read_AllowListedExceptions_AreMappedToErrorCodes**,
-**SourceLoader_Read_MultiLineMessage_IsReducedToOneLine**,
-and **SourceLoader_Read_UnexpectedExceptions_Propagate**: the error-mapping checks described above; in addition a PDF
-whose rectangle operator has too few operands is `corrupt-input`, one that declares an unsupported encryption handler
-is `unsupported-feature`, and a valid archive whose slide, page, or presentation part is not valid is `corrupt-input`.
-Garbage in a file named `.scad` is a `scad-error` rather than `corrupt-input`, and garbage or a truncation of a chart
-is a
-`vega-lite-error`, garbage in a file named `.mmd` a `mermaid-error`, garbage in a file named `.puml` a
-`plantuml-error`, and garbage in a file named `.mml` a `mathml-error`, the kinds whose damage is a syntax error (a
-diagram and an equation are left out of the shared truncation sweep, as a model is, because a cut one is usually still
-valid; each has its own sweep);
-**SourceLoader_OpenPages_UnhandledKind_IsNotAToolException**:
-facts that name a kind the loader has no case for
-raise an `InvalidOperationException`, which is a defect and not an expected error.
+**SourceLoader_Read_MultiLineMessage_IsReducedToOneLine**, and **SourceLoader_Read_UnexpectedExceptions_Propagate**: the
+error-mapping checks described above; in addition a valid archive whose slide, page, or presentation part is not valid
+is `corrupt-input`. For a PDF the damage sweep distinguishes input PdfKit repairs from input it cannot open: a PDF that
+lost only its tail (a longer cut) or whose cross-reference data is damaged is repaired and loads, while a PDF cut inside
+its header and first objects is `corrupt-input`.
+**SourceLoader_Load_PdfWithBadContentOrEncryption_ToleratesContentAndRejectsEncryption**: a PDF whose page has a
+rectangle operator with too few operands is tolerated by PdfKit and loads (nothing is painted for the damaged operator),
+while a PDF that declares an unsupported encryption handler is `unsupported-feature`. Garbage in a file named `.scad` is
+a `scad-error` rather than `corrupt-input`, and garbage or a truncation of a chart is a `vega-lite-error`, garbage in a
+file named `.mmd` a `mermaid-error`, garbage in a file named `.puml` a `plantuml-error`, and garbage in a file named
+`.mml` a `mathml-error`, the kinds whose damage is a syntax error (a diagram and an equation are left out of the shared
+truncation sweep, as a model is, because a cut one is usually still valid; each has its own sweep);
+**SourceLoader_OpenPages_UnhandledKind_IsNotAToolException**: facts that name a kind the loader has no case for raise an
+`InvalidOperationException`, which is a defect and not an expected error.
 
 **SourceLoader_Load_SourceErrors_CarryLocationAndDetailCode**: the shared mapping fills in the location and the detail
 code of a source error for a file the command-line tool loads: a Mermaid syntax error (`mermaid-error`,

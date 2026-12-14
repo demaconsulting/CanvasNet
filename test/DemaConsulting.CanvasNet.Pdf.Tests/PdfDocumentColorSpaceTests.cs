@@ -267,23 +267,51 @@ public class PdfDocumentColorSpaceTests
 
     // ---- malformed dictionaries ----
 
-    /// <summary>Proves malformed CIE-based dictionaries throw <see cref="InvalidDataException"/>.</summary>
+    /// <summary>
+    ///     Proves a malformed <c>CalGray</c>/<c>CalRGB</c> dictionary is noted as malformed and its color space replaced by the
+    ///     device space with the same number of components, so the page is still painted (here with the initial color,
+    ///     black), rather than failing.
+    /// </summary>
     [Theory]
-    [InlineData("[/Lab << >>]")]
     [InlineData("[/CalGray << >>]")]
     [InlineData("[/CalRGB << /WhitePoint [0.95 1.0] >>]")]
     [InlineData("[/CalRGB << /WhitePoint [0.95 1.0 1.09] /Gamma [-1 1 1] >>]")]
     [InlineData("[/CalRGB << /WhitePoint [0.95 1.0 1.09] /Matrix [1 0 0] >>]")]
     [InlineData("[/CalGray << /WhitePoint [0.95 1.0 1.09] /Gamma 0 >>]")]
-    [InlineData("[/Lab << /WhitePoint [0.95 1.0 1.09] /Range [10 -10 0 0] >>]")]
-    [InlineData("[/Lab]")]
-    public void PdfDocument_ColorSpace_MalformedCalibratedDictionary_ThrowsInvalidDataException(string space)
+    public void PdfDocument_ColorSpace_MalformedCalibratedDictionary_FallsBackToDeviceSpaceAndNotesMalformedData(string space)
     {
         // Arrange
-        var pdf = BuildPdf(100, 100, "/CS0 cs", $"/ColorSpace << /CS0 {space} >>");
+        var pdf = BuildPdf(100, 100, "/CS0 cs 0 0 10 10 re f", $"/ColorSpace << /CS0 {space} >>");
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => Render(pdf));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert: the square is painted with the device color of the same component count
+        Assert.Equal(new Rgba32(0, 0, 0, 255), outcome.Surface[5, 95]);
+        Assert.Equal("pdf-color-space-malformed", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Warning, outcome.FirstSeverity);
+    }
+
+    /// <summary>
+    ///     Proves a malformed <c>Lab</c> dictionary paints nothing and is noted as malformed: its components are not
+    ///     device colors, so no device space can stand in for it.
+    /// </summary>
+    [Theory]
+    [InlineData("[/Lab << >>]")]
+    [InlineData("[/Lab << /WhitePoint [0.95 1.0 1.09] /Range [10 -10 0 0] >>]")]
+    [InlineData("[/Lab]")]
+    public void PdfDocument_ColorSpace_MalformedLabDictionary_SkipsPaintAndNotesMalformedData(string space)
+    {
+        // Arrange
+        var pdf = BuildPdf(100, 100, "/CS0 cs 0 0 10 10 re f", $"/ColorSpace << /CS0 {space} >>");
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-color-space-malformed", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Warning, outcome.FirstSeverity);
     }
 
     // ---- images ----
@@ -329,9 +357,9 @@ public class PdfDocumentColorSpaceTests
         AssertNear(ReferenceLabD50(200 / 255.0 * 100, 127, -128), surface[0, 0], 2);
     }
 
-    /// <summary>Proves an explicit /Decode array on a Lab image fails closed with feature pdf-image-lab-decode.</summary>
+    /// <summary>Proves an explicit /Decode array on a Lab image makes the image skipped with the unsupported-feature note pdf-image-lab-decode.</summary>
     [Fact]
-    public void PdfDocument_ColorSpace_LabImage_ExplicitDecode_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_ColorSpace_LabImage_ExplicitDecode_SkipsImageAndNotesUnsupportedFeature()
     {
         // Arrange
         var pdf = BuildPdf(
@@ -341,9 +369,13 @@ public class PdfDocumentColorSpaceTests
             "/XObject << /Im0 5 0 R >>",
             ImageObject(1, 1, $"[/Lab << /WhitePoint {D50} >>]", [128, 128, 128], "/Decode [0 100 -100 100 -100 100]"));
 
-        // Act & Assert
-        var exception = Assert.Throws<UnsupportedImageFeatureException>(() => Render(pdf, 1, 1));
-        Assert.Equal("pdf-image-lab-decode", exception.Feature);
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf, 1, 1);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-lab-decode", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     /// <summary>Proves a 1-component CalGray image converts each sample exactly like the equivalent sc operand.</summary>
@@ -398,9 +430,9 @@ public class PdfDocumentColorSpaceTests
         Assert.Equal(surface[3, 0], surface[4, 0]);
     }
 
-    /// <summary>Proves a CalGray image is not accepted as an /SMask (only DeviceGray is).</summary>
+    /// <summary>Proves a CalGray image is not accepted as an /SMask (only DeviceGray is): the mask is ignored, the image is painted fully opaque, and the mask is noted as malformed.</summary>
     [Fact]
-    public void PdfDocument_ColorSpace_CalGrayImage_AsSoftMask_ThrowsInvalidDataException()
+    public void PdfDocument_ColorSpace_CalGrayImage_AsSoftMask_IgnoresMaskAndNotesMalformedData()
     {
         // Arrange: object 5 = base image with /SMask 6 0 R; object 6 = CalGray mask
         var pdf = BuildPdf(
@@ -411,8 +443,12 @@ public class PdfDocumentColorSpaceTests
             ImageObject(1, 1, "/DeviceRGB", [255, 0, 0], "/SMask 6 0 R"),
             ImageObject(1, 1, $"[/CalGray << /WhitePoint {D65} >>]", [255]));
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => Render(pdf, 1, 1));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf, 1, 1);
+
+        // Assert: the red image is fully opaque (not limited by the unusable mask)
+        Assert.Equal(new Rgba32(255, 0, 0, 255), outcome.Surface[0, 0]);
+        Assert.Equal("pdf-image-mask-malformed", outcome.FirstCode);
     }
 
     /// <summary>Proves a DeviceGray image is still accepted as an /SMask.</summary>
@@ -492,42 +528,73 @@ public class PdfDocumentColorSpaceTests
         Assert.Equal(new Rgba32(0, 0, 0, 255), cmykBlack);
     }
 
-    /// <summary>Proves a fractional /N (1.5) is malformed and never truncated to 1: with no usable /Alternate it fails closed, and an integral real /N (3.0) is still accepted.</summary>
+    /// <summary>Proves a fractional /N (1.5) is malformed and never truncated to 1 by the reader: with no usable /Alternate the color space is noted as unsupported, and an integral real /N (3.0) is still accepted.</summary>
     [Fact]
-    public void PdfDocument_ColorSpace_IccBased_FractionalN_RejectedAndIntegralRealAccepted()
+    public void PdfDocument_ColorSpace_IccBased_FractionalN_NotedAsUnsupportedAndIntegralRealAccepted()
     {
         // Arrange
-        var pdf = BuildPdf(100, 100, "/CS0 cs", "/ColorSpace << /CS0 [/ICCBased 5 0 R] >>", Icc("/N 1.5"));
+        var pdf = BuildPdf(100, 100, "/CS0 cs 0 0 10 10 re f", "/ColorSpace << /CS0 [/ICCBased 5 0 R] >>", Icc("/N 1.5"));
 
         // Act
         var rgb = PaintCenter("[/ICCBased 5 0 R]", "/CS0 cs 0 0 1 sc", Icc("/N 3.0"));
+        using var outcome = PdfRenderOutcome.Render(pdf);
 
         // Assert
-        Assert.Throws<UnsupportedImageFeatureException>(() => Render(pdf));
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
         Assert.Equal(new Rgba32(0, 0, 255, 255), rgb);
     }
 
-    /// <summary>Proves a fractional /Indexed /Hival (1.5) is rejected instead of being truncated to 1.</summary>
+    /// <summary>
+    ///     Proves an <c>/ICCBased</c> color space the reader cannot use (<c>/N 5</c>, no <c>/Alternate</c>) is replaced by
+    ///     the device space with the same number of components as the color operands (here three: RGB), so the page
+    ///     is painted with the color the content asked for, and the replacement is noted as an unsupported feature.
+    ///     A profile PdfKit reads as having fewer components than the operands (<c>/N 2</c> with three operands) has
+    ///     its color trimmed to the last two operands by PdfKit, so there is no operand count left to fall back on.
+    /// </summary>
     [Fact]
-    public void PdfDocument_ColorSpace_Indexed_FractionalHival_ThrowsInvalidDataException()
+    public void PdfDocument_ColorSpace_IccBased_UnusableSpaceWithRgbOperands_FallsBackToDeviceRgb()
+    {
+        // Arrange: /N 5 maps to no device space; three operands select red
+        var pdf = BuildPdf(100, 100, "/CS0 cs 1 0 0 sc 0 0 10 10 re f", "/ColorSpace << /CS0 [/ICCBased 5 0 R] >>", Icc("/N 5"));
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.Equal(new Rgba32(255, 0, 0, 255), outcome.Surface[5, 95]);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
+        Assert.Contains("DeviceRGB", outcome.Notes[0].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Proves a fractional /Indexed /Hival (1.5) paints nothing and is noted as malformed instead of being truncated to 1.</summary>
+    [Fact]
+    public void PdfDocument_ColorSpace_Indexed_FractionalHival_SkipsPaintAndNotesMalformedData()
     {
         // Arrange
         var pdf = BuildPdf(
-            100, 100, "/CS0 cs 0 sc", "/ColorSpace << /CS0 [/Indexed /DeviceRGB 1.5 <FF000000FF00>] >>", []);
+            100, 100, "/CS0 cs 0 sc 0 0 10 10 re f", "/ColorSpace << /CS0 [/Indexed /DeviceRGB 1.5 <FF000000FF00>] >>", []);
 
-        // Act & Assert
-        Assert.Throws<InvalidDataException>(() => Render(pdf));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-color-space-malformed", outcome.FirstCode);
     }
 
-    /// <summary>Proves a bogus /N with no usable /Alternate fails closed.</summary>
+    /// <summary>Proves a bogus /N with no usable /Alternate paints nothing and notes an unsupported feature, rather than failing the page.</summary>
     [Fact]
-    public void PdfDocument_ColorSpace_IccBased_BogusN_ThrowsUnsupportedImageFeatureException()
+    public void PdfDocument_ColorSpace_IccBased_BogusN_SkipsPaintAndNotesUnsupportedFeature()
     {
         // Arrange
-        var pdf = BuildPdf(100, 100, "/CS0 cs", "/ColorSpace << /CS0 [/ICCBased 5 0 R] >>", Icc("/N 2"));
+        var pdf = BuildPdf(100, 100, "/CS0 cs 0 0 10 10 re f", "/ColorSpace << /CS0 [/ICCBased 5 0 R] >>", Icc("/N 2"));
 
-        // Act & Assert
-        Assert.Throws<UnsupportedImageFeatureException>(() => Render(pdf));
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
     /// <summary>Proves /N is authoritative: an /Alternate with a different component count is ignored.</summary>

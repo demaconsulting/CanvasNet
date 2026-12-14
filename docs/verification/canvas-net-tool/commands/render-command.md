@@ -129,8 +129,9 @@ output is refused and untouched; a missing directory is created.
 **RenderCommand_Run_CommandLineMistakes_ThrowUsageError**, and
 **RenderCommand_Run_NullArguments_ThrowsArgumentNullException**:
 a missing file, a truncated PNG, a text file, and a directory are `input-not-found`, `corrupt-input`,
-`unsupported-format`, and `input-unreadable` with no output; a PDF, a presentation, and a drawing cut after 300 bytes
-are `corrupt-input` with no output; a missing output, a missing or second input, an unknown
+`unsupported-format`, and `input-unreadable` with no output; a PDF cut after 40 bytes (inside its header and first
+objects, which PdfKit cannot repair; a longer PDF cut is repaired and still renders), and a presentation and a drawing
+cut after 300 bytes, are `corrupt-input` with no output; a missing output, a missing or second input, an unknown
 option with a suggestion, a flag with a value, and a missing value are usage errors; null arguments throw.
 
 **RenderCommand_Run_MalformedSvg_ReportsTheLineAndColumn**: an SVG with `<!-- a -- b -->` on line 2 fails with

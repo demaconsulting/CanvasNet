@@ -8,52 +8,48 @@ package; its unit tests live in the sibling `DemaConsulting.CanvasNet.Pdf.Tests`
 
 ### Verification Approach
 
-The `PdfDocument` unit is verified through unit tests that exercise its tokenizer, object model,
-content-stream interpreter, and public API in isolation. Tokenizer and object-model tests
-(`PdfDocumentTests.cs`) construct small, hand-written byte sequences directly (using the
-`internal`, `InternalsVisibleTo`-exposed `PdfTokenizer`/`PdfObject` types) for controlled,
-targeted coverage of individual lexical and structural rules without needing a full, valid PDF
-file for every case. Content-stream interpreter tests (graphics-state stack, path-construction,
-path-painting) build small, in-memory, single-page PDFs via a private test helper
-(`BuildSinglePagePdf`) parameterized by `/MediaBox` size, optional `/Rotate`, and an arbitrary
-content-stream string, then call `Render` through the public API and assert specific pixel
-colors at specific `Surface` coordinates - every expected coordinate was independently confirmed
-against the real rasterizer (not merely hand-derived) before being fixed into an assertion, since
-stroke/curve antialiasing and the PDF-to-device y-axis flip make hand derivation error-prone.
-Device-color, stream-filter-pipeline, and image-XObject tests (Phase 3) additionally use a
-second private test helper, `BuildSinglePagePdfWithResources`, extending the same in-memory
-construction with a page `/Resources` dictionary and 0 or more extra indirect objects (color-space
-arrays, image-XObject streams) the resources reference by number - used whenever a test needs a
-named `/Resources/ColorSpace` or `/Resources/XObject` entry that a bare content-stream string
-cannot express.
-Cross-reference form, linear-scan fallback, page-tree traversal/inheritance/cycle-rejection,
-`/Encrypt` detection, and public-API (`Open`/`PageCount`/`GetPageInfo`/`Render`/`Dispose`) tests
-exercise the same hand-authored, byte-exact fixture files under `PdfFixtures/` (see
-`PdfFixtures/README.md` for provenance) through the public API only. Font-resolution/encoding/
-text-operator tests (Phase 4) build a minimal synthetic embedded TrueType font in-memory (via the
-shared `SyntheticFontBuilder` test helper, linked from `DemaConsulting.CanvasNet.Tests`) whenever
-a test only needs controlled glyph outlines/`cmap` mappings; the one required end-to-end,
-real-font pixel-level test instead reuses the shared, unmodified `OpenSans-Regular.ttf` fixture
-(the same file `DemaConsulting.CanvasNet.Svg.Tests` links in), re-deriving its expected
-device-pixel positions from the font's own outline/metrics rather than hardcoded numbers. Because
-`PdfDocument`'s dependencies (`Canvas.Surface`, `Codecs.UnsupportedImageFeatureException`,
-`Geometry.PathBuilder`, `Drawing.PathFiller`/`PathStroker`, and, as of Phase 4, `Fonts.TrueTypeFont`)
-are all sibling in-house types, not external services, no mocking or stubbing is required. Tests
-assert on parsed token/object field values, on `PageCount`/`PdfPageInfo` field values, on
-`Surface` pixel/dimension values, and on thrown exception types (and, for
-`UnsupportedImageFeatureException`, its `Feature` token) - never on "no exception thrown" alone,
-so every test can actually fail if the implementation is wrong. Encrypted-document tests
-(`PdfDocumentEncryptionTests.cs`, Phase 16/17) build minimal, valid, encrypted single-page PDFs
-entirely in-memory using test-only helper methods that independently re-derive the ISO 32000-1
-Algorithm 1/2/3/4/5 and ISO 32000-2 Algorithm 2.A steps directly from the specification text
-(a hand-rolled RC4 KSA/PRGA, since RC4 is symmetric and so the same helper both "encrypts" these
-fixtures and is what production decryption itself implements, plus `Aes.Create()`-based AES-CBC
-encryption) - deliberately not copy-pasted from `PdfDocument.Encryption.cs`'s own implementation,
-so that a shared bug could not silently mask itself by passing against its own mirrored mistake.
-Most fixtures still use the empty user password (Phase 16's original scope), but Phase 17 added
-sibling fixture variants built from real, non-empty, and - for the two owner-password tests -
-distinct user/owner passwords, exercising the production try-user-then-owner authentication order
-end-to-end rather than only the empty-password shortcut.
+The `PdfDocument` unit is verified through unit tests that exercise its PdfKit adapter, readers and public API. PdfKit
+(a Shared Package, verified through these same tests - see `../shared/pdf-kit.md`) does the parsing, so there are no
+tests of a tokenizer, object parser, cross-reference reader or filter decoder in this repository; the tests drive the
+public API and observe pixels and exceptions. Content tests (graphics-state stack, path-construction, path-painting)
+build small, in-memory, single-page PDFs via a private test helper (`BuildSinglePagePdf`) parameterized by `/MediaBox`
+size, optional `/Rotate`, and an arbitrary content-stream string, then call `Render` through the public API and assert
+specific pixel colors at specific `Surface` coordinates - every expected coordinate was independently confirmed against
+the real rasterizer (not merely hand-derived) before being fixed into an assertion, since stroke/curve antialiasing and
+the PDF-to-device y-axis flip make hand derivation error-prone. Tests of damaged documents use a helper,
+`BuildPdfWithPageEntries`, that writes a document without a cross-reference table (PdfKit repairs it) so a page's
+entries (`/CropBox`, `/Rotate`) can be varied. Device-color, stream-filter, and image-XObject tests additionally use a
+second private test helper, `BuildSinglePagePdfWithResources`, extending the same in-memory construction with a page
+`/Resources` dictionary and 0 or more extra indirect objects (color-space arrays, image-XObject streams) the resources
+reference by number - used whenever a test needs a named `/Resources/ColorSpace` or `/Resources/XObject` entry that a
+bare content-stream string cannot express. Cross-reference form, repair, page-tree
+traversal/inheritance/cycle-rejection, `/Encrypt` detection, and public-API
+(`Open`/`PageCount`/`GetPageInfo`/`Render`/`Dispose`) tests exercise the same hand-authored, byte-exact fixture files
+under `PdfFixtures/` (see `PdfFixtures/README.md` for provenance) through the public API only. Font-resolution/encoding/
+text-operator tests build a minimal synthetic embedded TrueType font in-memory (via the shared `SyntheticFontBuilder`
+test helper, linked from `DemaConsulting.CanvasNet.Tests`) whenever a test only needs controlled glyph outlines/`cmap`
+mappings; the one required end-to-end, real-font pixel-level test instead reuses the shared, unmodified
+`OpenSans-Regular.ttf` fixture (the same file `DemaConsulting.CanvasNet.Svg.Tests` links in), re-deriving its expected
+device-pixel positions from the font's own outline/metrics rather than hardcoded numbers. Because `PdfDocument`'s
+dependencies (`Canvas.Surface`, `Codecs.UnsupportedImageFeatureException`, `Geometry.PathBuilder`,
+`Drawing.PathFiller`/`PathStroker`, `Fonts.TrueTypeFont` and PdfKit) are all in-house or package types, not external
+services, no mocking or stubbing is required. Tests assert on `PageCount`/`PdfPageInfo` field values, on `Surface`
+pixel/dimension values, and on thrown exception types for the five fail-closed cases. A test of tolerated behavior
+asserts that `Render` returns, and - where it can - what was still painted, or the issue recorded in `ContentIssues`, so
+every test can actually fail if the implementation is wrong. A test of an object the library's own readers cannot read
+(an unsupported image, font, color space, shading, pattern or function, or malformed data in one) renders the object
+beside other content through the test helper `PdfRenderOutcome` (`PdfRenderOutcome.cs`), which returns the surface and
+the internal `RenderNotes` of that render, and asserts that the object's area is unpainted, that the other content is
+painted, and the note's severity and code (an `Unsupported` note carries the feature token); the notes are internal
+(read through `InternalsVisibleTo`) and are public only through `PdfImageSource`'s diagnostics. Encrypted-document tests
+(`PdfDocumentEncryptionTests.cs`) build minimal, valid, encrypted single-page PDFs entirely in-memory using test-only
+helper methods that independently re-derive the ISO 32000-1 Algorithm 1/2/3/4/5 and ISO 32000-2 Algorithm 2.A steps
+directly from the specification text (a hand-rolled RC4 KSA/PRGA, plus `Aes.Create()`-based AES-CBC encryption) -
+deliberately independent of PdfKit's own implementation, so that a shared bug could not silently mask itself by passing
+against its own mirrored mistake. Some fixtures use the empty user password, others real, non-empty, and - for the
+owner-password tests - distinct user/owner passwords, exercising the user-then-owner authentication order and the
+empty-password rule (an empty or omitted password opens a document whose empty password is its owner password)
+end-to-end.
 
 Unit tests reside in `PdfDocumentTests.cs` within the `DemaConsulting.CanvasNet.Pdf.Tests`
 project; encryption-specific tests reside in the sibling `PdfDocumentEncryptionTests.cs`.
@@ -72,9 +68,9 @@ allocated and call the private sample-conversion helper via the same reflection 
 
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
-- **Mocking**: None required; `PdfDocument`'s dependencies are all in-house types
+- **Mocking**: None required; `PdfDocument`'s dependencies are all in-house or package types
   (`Canvas.Surface`, `Codecs.UnsupportedImageFeatureException`, `Geometry.PathBuilder`,
-  `Drawing.PathFiller`/`PathStroker`)
+  `Drawing.PathFiller`/`PathStroker`, PdfKit)
 - **Isolation**: Each test method builds its own byte sequence, its own in-memory single-page PDF
   (content-stream interpreter tests), or opens its own fixture file from `PdfFixtures/`; no shared
   state between tests
@@ -89,7 +85,10 @@ allocated and call the private sample-conversion helper via the same reflection 
 `PdfImageSource_Properties_NameExtensionAndNoSchemes`, `PdfImageSource_Render_PageFragment_DrawsTheChosenPage`,
 `PdfImageSource_Render_PageBeyondTheLast_IsRefusedWithPageOutOfRange`,
 `PdfImageSource_Render_InvalidPageValue_IsRefusedWithInvalidFragmentBeforeReading`,
-`PdfImageSource_FragmentParameters_DeclaresPage`
+`PdfImageSource_FragmentParameters_DeclaresPage`,
+`PdfImageSource_Render_UnreadableObject_ReportsNoteAndDrawsTheRest`,
+`PdfImageSource_Render_MalformedObjectWithThrowOnUnsupportedFeature_ReportsWarningAndDraws`,
+`PdfImageSource_Render_UnsupportedObjectWithThrowOnUnsupportedFeature_Throws`
 
 `PdfImageSourceTests.cs` calls `PdfImageSource.Render` with requests built by hand over a one-page PDF written by the
 test (144 by
@@ -107,34 +106,213 @@ extension, and absence of schemes. The fragment tests build a two-page document 
 and `page=2` draws page 2 at the size of that page, that `page=3` is refused with `ImageSourceRefusedException` (code
 `image-page-out-of-range`), that `0`, `abc`, `2.5`, and an empty value are refused with `image-fragment-invalid`
 before the
-document is read, and that the source declares exactly `page`.
+document is read, and that the source declares exactly `page`. The notes tests build a page whose bottom-right quarter
+is an image the PDF library cannot draw and assert that the page is still returned (the red rectangle drawn, the image's
+quarter transparent) with exactly one note: `Unsupported`, source `pdf`, code `pdf-image-bitdepth-3`, `Page` 1 and a
+message that says an image was not drawn; that truncated image data is a `Warning` with the code `pdf-image-malformed`
+that is never an error, even with `ThrowOnUnsupportedFeature`; and that an unsupported feature with
+`ThrowOnUnsupportedFeature` throws `UnsupportedImageFeatureException` (after drawing) with the feature code.
 
-#### CanvasNetPdf-PdfDocument-Tokenizer: Tokenizer Recognizes Every Lexical Construct
+#### CanvasNetPdf-PdfDocument-CropBoxPageSize: Page Size Is the CropBox Clipped to the MediaBox
 
-**Tests**: `PdfDocument_Tokenizer_Numbers_ParsesIntegerAndRealForms`,
-`PdfDocument_Tokenizer_LiteralString_HandlesNestedParensAndEscapes`,
-`PdfDocument_Tokenizer_HexString_DecodesFullBytes`,
-`PdfDocument_Tokenizer_HexString_PadsOddDigitCountWithTrailingZero`,
-`PdfDocument_Tokenizer_Name_DecodesHashEscapes`,
-`PdfDocument_Tokenizer_Delimiters_RecognizesArrayAndDictionaryBrackets`,
-`PdfDocument_Tokenizer_Comments_AreSkipped`, `PdfDocument_Tokenizer_Keywords_AreRecognizedVerbatim`,
-`PdfDocument_Tokenizer_EndOfInput_ReturnsEndOfFileToken`
+**Tests**: `PdfDocument_PageTree_CropBox_DeterminesThePageSize`,
+`PdfDocument_PageTree_CropBoxBeyondTheMediaBox_IsClippedToTheMediaBox`
 
-Feeds small, hand-written byte sequences directly to `PdfTokenizer`, asserting the returned
-token's `Kind` and decoded value (number, string bytes, name text, or keyword text) for every
-lexical construct the tokenizer must recognize, including edge cases (odd hex-digit count
-padding, `#xx` name escapes, nested-parenthesis literal strings, comment skipping).
+Builds small in-memory documents whose pages declare a `/CropBox` inside, and extending beyond, the `/MediaBox` and
+asserts `GetPageInfo` reports the crop box size clipped to the media box. PdfKit owns the clipping (see
+`../shared/pdf-kit.md`); these tests are its downstream evidence. The system-level scenarios (a crop box inside and a
+crop box beyond the media box) are in `../canvas-net-pdf.md`.
 
-#### CanvasNetPdf-PdfDocument-ObjectModel: Object Model Parses Dictionaries, Arrays, and References
+#### CanvasNetPdf-PdfDocument-PageRotationSwap: Width and Height Swap for a Quarter-Turn Rotation
 
-**Tests**: `PdfDocument_ObjectModel_Dictionary_ParsesNestedEntries`,
-`PdfDocument_ObjectModel_Array_ParsesMixedElementTypes`,
-`PdfDocument_ObjectModel_IndirectReference_ParsesObjectAndGenerationNumbers`,
-`PdfDocument_ObjectModel_BareNumber_IsNotMisreadAsReference`
+**Tests**: `PdfDocument_PageTree_Inheritance_Rotation90SwapsDisplayedWidthAndHeight`,
+`PdfDocument_PageTree_CropBoxWithRotate_SwapsTheCropBoxSize`
 
-Feeds small, hand-written token sequences to `PdfDocument.ParseValue`, asserting the resulting
-`PdfObject` tree's `Kind`/field values for nested dictionaries, mixed-kind arrays, indirect
-references, and the bare-number-vs-reference disambiguation.
+Opens a `/Rotate 90` page and a cropped `/Rotate 90` page and asserts the reported width and height are exchanged
+relative to the media box and to the crop box respectively, with `Rotation` 90.
+
+#### CanvasNetPdf-PdfDocument-CropBoxRender: Rendering Shows Only the CropBox Region
+
+**Test**: `PdfDocument_Render_CropBox_ShowsOnlyTheCropBoxRegion`
+
+Renders a page whose crop box is the middle of a 200 by 200 media box that holds a red square in the crop box's
+lower-left quarter and a blue square outside it; asserts the red square lands in the lower-left quarter of the surface
+and nothing else is painted.
+
+#### CanvasNetPdf-PdfDocument-UserUnitIgnored: UserUnit Does Not Change the Page Size
+
+**Test**: `PdfDocument_PageTree_UserUnit_DoesNotChangeThePageSize`
+
+Opens a page with `/UserUnit 4` and asserts the reported size is that of the media box.
+
+#### CanvasNetPdf-PdfDocument-CtmDerivation: Base Matrix From the Crop Box Origin and Rotation
+
+**Tests**: `PdfDocument_Render_RotatedPage_MapsGeometryToCorrectPixelPosition`,
+`PdfDocument_Render_CropBox_ShowsOnlyTheCropBoxRegion`
+
+Renders a `/Rotate 90` page holding an asymmetric rectangle and asserts the rectangle's interior pixel is black at the
+mathematically rotated position while the pixel a 270-degree error would paint is untouched; the crop box scenario above
+proves the origin offset.
+
+#### CanvasNetPdf-PdfDocument-Open: The Two Overloads Open the Same Document
+
+**Test**: `PdfDocument_Open_StreamAndPath_OpenTheSameDocument`
+
+Opens the same multi-page fixture through `Open(Stream)` and `Open(string)` and asserts equal page counts and page
+sizes.
+
+#### CanvasNetPdf-PdfDocument-OpenStreamOwnership: A Caller's Stream Stays Open
+
+**Test**: `PdfDocument_Open_Stream_LeavesCallerStreamOpen`
+
+Opens a document from a `MemoryStream` and asserts the stream is still readable after `Open` and after the document is
+disposed.
+
+#### CanvasNetPdf-PdfDocument-OpenArgumentValidation: Null and Empty Arguments Are Rejected
+
+**Tests**: `PdfDocument_Open_NullStream_ThrowsArgumentNullException`,
+`PdfDocument_Open_NullPath_ThrowsArgumentNullException`,
+`PdfDocument_Open_EmptyOrWhitespacePath_ThrowsArgumentException`
+
+Calls `Open` with a null stream, a null path, and an empty and a whitespace path and asserts `ArgumentNullException`
+and `ArgumentException` respectively, before any parsing.
+
+#### CanvasNetPdf-PdfDocument-LenientRendering: Defects Not on the Fail-Closed List Are Skipped, Not Thrown
+
+**Tests**: `PdfDocument_PathOps_MalformedOperandCount_IsTolerated`, `PdfDocument_PathOps_DrawBeforeMoveTo_IsTolerated`,
+`PdfDocument_Text_MalformedOperandCount_IsTolerated`, `PdfDocument_Text_ShowText_NoFontSelected_IsTolerated`,
+`PdfDocument_Images_DoOperator_UndefinedXObjectName_IsTolerated`,
+`PdfDocument_Images_DoOperator_SelfReferencingFormXObject_IsSkipped`, `PdfDocument_Fonts_UndefinedFontName_IsTolerated`,
+`PdfDocument_Fonts_Type0_MissingDescendantFonts_IsTolerated`,
+`PdfDocument_Fonts_Type3_MalformedFontDictionary_IsTolerated`, and
+`PdfDocument_Filters_Ascii85Decode_MissingEodMarker_IsTolerated`
+
+Each test renders a page containing one defect (a malformed operand list, a path operator before any `m`, text before
+any `Tf`, an undefined XObject or font, a composite font without descendants, a malformed Type 3 dictionary, a
+self-referencing form, an ASCII85 stream without its end marker) and asserts that `Render` returns without throwing;
+the helper `AssertToleratedAndBlank` also asserts a page whose only content is the defect renders blank, and the tests
+that pair the defect with valid content assert that content still paints. The fail-closed list is exhaustive (five
+cases, the scenarios that follow), so every defect not on it is tolerated, including an object the library's own readers
+cannot read (see `CanvasNetPdf-PdfDocument-UnreadableObjectSkipped`); the system-level lenient and fail-closed scenarios
+are in `../canvas-net-pdf.md`.
+
+#### CanvasNetPdf-PdfDocument-ResourceLimitFailure: A Spent Nesting or Decoded-Size Limit Throws
+
+**Tests**: `PdfDocument_GraphicsState_ExcessiveQNestingDepth_ThrowsInvalidDataException`,
+`PdfDocument_Filters_FlateDecode_OutputExceedsMaxSize_ThrowsInvalidDataException`,
+`PdfDocument_Patterns_TilingPattern_NestingDepthExceeded_ThrowsInvalidDataException`,
+`PdfDocument_Render_ResourceLimitInsideAPatternCell_StillFailsTheRender`
+
+A `q` nesting beyond the limit (PdfKit's `StateDepthExceeded`), a decompression bomb (the decoded-size budget, reported
+as unreadable content that names a limit) and a tiling pattern whose cell content selects another pattern deeply enough
+to exceed the nesting guard each throw `InvalidDataException`. `..._ResourceLimitInsideAPatternCell_StillFailsTheRender`
+proves a limit is never mistaken for an unreadable object: a tiling pattern whose cell nests 400 graphics states is an
+object the render would otherwise skip, yet the render still throws `InvalidDataException` naming `StateDepthExceeded`.
+
+#### CanvasNetPdf-PdfDocument-RenderWideLimits: Totals Count the Whole Render
+
+**Tests**: `PdfDocument_Patterns_ManyTilingCells_CombinedOperationsExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Render_ManySoftMaskGroups_CombinedOperationsExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Patterns_ManyTilingCells_CombinedContentBytesExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Patterns_ManyTilingCells_CombinedContentValuesExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Patterns_ManyTilingCellsWithFonts_CombinedFontBytesExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Render_ManySoftMaskGroups_CombinedContentBytesExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Render_ManySoftMaskGroups_CombinedContentValuesExceedLimit_ThrowsInvalidDataException`
+
+With one render limit lowered at a time (operations, decoded content bytes, parsed content values, font stream bytes),
+a page whose pattern fills have many cells, and a page that selects many mask groups, are each valid run by run (the
+page and every cell or group stay under the limit; for fonts one cell with one font renders under the same limit) but
+exceed it in total. Asserts `InvalidDataException` whose message names the limit (`operations`, `content bytes`,
+`content values` or `font bytes`) across the page and its nested content, and that the same page renders with the limit
+raised, proving the totals are counted across the page run and every nested run rather than per run. The deterministic
+sizes involved (bytes and value units of the page and of each cell or group) are stated in each test.
+
+#### CanvasNetPdf-PdfDocument-UnreadableDocumentRejection: Data PdfKit Cannot Open Throws
+
+**Tests**: `PdfDocument_Open_NotAPdf_ThrowsInvalidDataException`,
+`PdfDocument_Open_ClassicXref_NonIntegerObjectNumberHeader_ThrowsInvalidDataException`,
+`PdfDocument_Open_CompressedObjectNonIntegerNumber_ThrowsInvalidDataException`,
+`PdfDocument_Open_LinearScanFallback_CompressedObjectNonIntegerNumber_ThrowsInvalidDataException`,
+`PdfDocument_Open_LinearScanFallback_ObjectStreamNonIntegerCount_ThrowsInvalidDataException`
+
+Data without a PDF header, and documents whose object headers, compressed-object numbers or object-stream counts are
+not integers (so no catalog can be recovered, with or without repair), throw `InvalidDataException` from `Open`.
+
+#### CanvasNetPdf-PdfDocument-NoUsablePagesRejection: A Document Without a Page Throws
+
+**Tests**: `PdfDocument_Open_DocumentWithoutPages_ThrowsInvalidDataException`,
+`PdfDocument_PageTree_CycleRejection_ThrowsInvalidDataException`
+
+A catalog whose page tree is empty, and `PdfFixtures/cyclic-page-tree.pdf` (a `/Kids` entry that references an
+ancestor, so no page is reachable), throw `InvalidDataException` from `Open`.
+
+#### CanvasNetPdf-PdfDocument-MissingPageRejection: A Page That Does Not Exist Throws
+
+**Tests**: `PdfDocument_Render_OutOfRangePageIndex_ThrowsArgumentOutOfRangeException`,
+`PdfDocument_RenderWithDpi_OutOfRangePageIndex_ThrowsArgumentOutOfRangeException`,
+`PdfDocument_GetPageInfo_OutOfRangeIndex_ThrowsArgumentOutOfRangeException`
+
+A negative index and an index at or beyond `PageCount` throw `ArgumentOutOfRangeException` from `GetPageInfo`, `Render`
+and the dpi overload.
+
+#### CanvasNetPdf-PdfDocument-UnreadableObjectSkipped: An Object the Library's Own Readers Cannot Read Is Skipped Alone
+
+**Tests**: `PdfDocument_Color_UnsupportedNamedColorSpace_SkipsPaintAndNotesUnsupportedFeature`,
+`PdfDocument_Images_UnsupportedFilter_SkipsImageAndNotesUnsupportedFeature`,
+`PdfDocument_Patterns_ShadingPattern_UnsupportedShadingType_SkipsFillAndNotesUnsupportedFeature`,
+`PdfDocument_Patterns_ShadingPattern_UnsupportedFunctionType_SkipsFillAndNotesUnsupportedFeature`,
+`PdfDocument_Render_SeveralUnreadableObjects_AreSkippedAndEveryOtherObjectIsPainted`
+
+An unrecognized color space, an image filter no decoder handles, a shading type outside 2-7 and a function type outside
+0, 2, 3 and 4 each leave nothing painted where the object would have been, with an `Unsupported` note carrying the
+feature token of the construct; `Render` does not throw.
+`..._SeveralUnreadableObjects_AreSkippedAndEveryOtherObjectIsPainted` renders a page of a red, a blue and a green square
+around an image with an unsupported bit depth, a shading of type 8 and text in a font whose program cannot be loaded,
+and asserts that the three squares are painted at their expected pixels, that the image's area and the pixels where the
+text and the shading would have painted are still `default`, and that three notes were recorded. The password cases are
+asserted by `CanvasNetPdf-PdfDocument-MissingPasswordRejection` and
+`CanvasNetPdf-PdfDocument-IncorrectPasswordRejection`. The reader-level behavior behind each skip (what makes an object
+unreadable) is verified under the requirement of that object (images, color spaces, functions, shadings, patterns,
+fonts).
+
+#### CanvasNetPdf-PdfDocument-RenderNotes: Each Skipped Object Is Noted Internally, Once, Within a Bound
+
+**Tests**: `PdfDocument_Render_SeveralUnreadableObjects_AreSkippedAndEveryOtherObjectIsPainted`,
+`PdfDocument_Render_UnreadableFontShownManyTimes_IsNotedOnce`,
+`PdfDocument_Render_Twice_NotesAreClearedForTheNextRender`, `PdfDocument_Render_NothingUnreadable_RecordsNoNotes`,
+`PdfDocument_Render_MoreDistinctProblemsThanTheCap_KeepsOnlyTheFirstHundredNotes`,
+`PdfDocument_Render_UnsupportedFeatureAfterTheCapIsFull_IsStillNotedAndStopsAStrictRequest`
+
+`PdfRenderOutcome` (a test helper) renders a page and returns the surface with the internal `RenderNotes` of that
+render. The tests assert the code and severity of each note (`Unsupported` with the feature code, `Warning` with
+`pdf-{kind}-malformed`), that a font shown by three text runs is noted once, that the notes are cleared when the next
+render starts (the same single problem is noted for each of two renders, not two for the second), that a page with
+nothing unreadable has no notes, and that 150 images each with its own unsupported bit depth produce exactly 100 notes.
+A further test shows 120 fonts, each with its own name and an unreadable program (so 100 distinct warnings fill the
+list), followed by an image with an unsupported bit depth: the unsupported note is still recorded (the one note kept
+beyond the bound), and a `PdfImageSource` request with `ThrowOnUnsupportedFeature` throws with that feature code.
+The list is internal (`internal`, read through `InternalsVisibleTo`), so no public API is asserted.
+
+#### CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback: An Unreadable Color Space Becomes a Device Space or Paints Nothing
+
+**Tests**: `PdfDocument_ColorSpace_IccBased_UnusableSpaceWithRgbOperands_FallsBackToDeviceRgb`,
+`PdfDocument_ColorSpace_MalformedCalibratedDictionary_FallsBackToDeviceSpaceAndNotesMalformedData`,
+`PdfDocument_ColorSpace_MalformedLabDictionary_SkipsPaintAndNotesMalformedData`,
+`PdfDocument_Color_IndexedColorSpace_HivalExceeds255_SkipsPaintAndNotesMalformedData`,
+`PdfDocument_Color_SelfReferentialNamedColorSpace_SkipsPaintAndNotesMalformedData`
+
+An `/ICCBased` space with an unusable `/N` and three color operands paints the red the operands name (the space is
+replaced by `DeviceRGB`, noted as unsupported); a malformed `CalGray`/`CalRGB` dictionary paints the square in the
+device color of the same component count (black for the initial color) with a `pdf-color-space-malformed` warning; a
+malformed `Lab` dictionary, an `/Indexed` space with an impossible `/Hival` and a self-referencing space name paint
+nothing, because their components are not device colors, and are noted as malformed.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupMalformedGeometry: A Group With an Unreadable Matrix Is Painted Plainly
+
+**Test**: `PdfDocument_Render_TransparencyGroupWithMalformedMatrix_PaintsContentWithoutGroupEffects`
+
+A transparency-group Form XObject with a `/Matrix` of two numbers paints its red square (the content is not lost) and
+records one `pdf-group-malformed` note.
 
 #### CanvasNetPdf-PdfDocument-ClassicXref: Classic Xref Table Resolves Root and Page
 
@@ -144,26 +322,16 @@ Opens `PdfFixtures/classic-xref-single-page.pdf` (a classic `xref` table + `trai
 public API. Asserts `PageCount` and the single page's `GetPageInfo` size/rotation match the
 fixture's known content.
 
-`PdfDocument_Open_ClassicXref_EntryOffsetBeyondInt32Range_ThrowsInvalidDataException` confirms
-that a cross-reference entry's declared offset is validated against its original 64-bit value
-before ever being narrowed to `int`: the test entry declares the real page object's genuine
-offset plus 2^32 (still representable in the ten fixed-width digits the classic cross-reference
-format allows), chosen specifically because narrowing it to `int` via an unchecked, wraparound
-cast recovers the exact original, in-bounds offset - a bug that validated the already-narrowed
-value would wrongly accept and use.
-`PdfDocument_Open_ClassicXref_EntryPointingAtWrongObjectHeader_ThrowsInvalidDataException`
-confirms that an entry's declared offset must lead to a header whose own declared object number
-matches the number being resolved: the test corrupts the page object's entry to point at a
-second, independently well-formed and shape-compatible `/Type /Page` object appended after the
-document's own `%%EOF` (never reachable through any genuine `xref`/`trailer` path), proving the
-mismatch is rejected outright rather than silently accepted and relabeled with the requested
-object number - which would otherwise render the wrong page without any error.
-`PdfDocument_Open_ClassicXref_NonIntegerObjectNumberHeader_ThrowsInvalidDataException` confirms
-that an object header's declared number token is validated as representable by a non-negative
-`int` before being compared against the number being resolved: the parsed token value is a
-floating-point `double`, so a bare narrowing cast (for example `(int)value`) would silently
-truncate a non-integer value such as `1.5` to `1`, wrongly treating a malformed header as a match
-for object 1 instead of rejecting it outright.
+#### CanvasNetPdf-PdfDocument-ClassicXrefRepair: A Table With Wrong Entries Is Repaired
+
+**Tests**: `PdfDocument_Open_ClassicXref_EntryOffsetBeyondInt32Range_IsRepaired`,
+`PdfDocument_Open_ClassicXref_EntryPointingAtWrongObjectHeader_IsRepaired`
+
+`..._EntryOffsetBeyondInt32Range_IsRepaired` corrupts an entry's declared offset (the real offset plus 2^32, still
+representable in the ten fixed-width digits of the format) and asserts the document still opens with the page's known
+size. `..._EntryPointingAtWrongObjectHeader_IsRepaired` points the page object's entry at a second, independently
+well-formed `/Type /Page` object appended after the document's own `%%EOF` and asserts the real page (not the decoy) is
+the one reported.
 
 #### CanvasNetPdf-PdfDocument-XrefStream: Xref Stream Resolves Root and Page
 
@@ -181,28 +349,6 @@ Opens `PdfFixtures/object-stream.pdf` (a `/Type /ObjStm` compressed-object strea
 dictionary) through the public API. Asserts `PageCount` and the compressed page's `GetPageInfo`
 size match the fixture's known content, confirming FlateDecode decompression and per-object
 resolution within the stream both work correctly.
-
-`PdfDocument_Open_CompressedObjectNonIntegerNumber_ThrowsInvalidDataException` confirms that a
-compressed object's own declared object number (read from inside the decompressed `/Type /ObjStm`
-body) is likewise validated as a non-negative `int` before use as a dictionary key and before
-comparison against the number being resolved, for the same reason as the classic-xref header
-check above: the parsed token is a `double`, and an unchecked narrowing cast would silently
-truncate a non-integer value rather than reject it.
-
-An object stream's own declared `/N` (entry count) and `/First` (header length) are validated the
-same way, as non-negative `int` values, before being used to bound the header-reading loop and to
-locate compressed object bodies: an unchecked narrowing cast on either would silently truncate a
-non-integer declaration (for example `/N 1.5`) instead of rejecting a container the PDF grammar
-does not actually permit. This mirrors the already-tested validation
-`PdfDocument_Open_ObjectStream_DeclaredCountExceedsDecodedLength_ThrowsInvalidDataException`
-exercises for the eager, fallback-only object-stream pre-scan; here the equivalent check guards
-the separate, primary (non-fallback) compressed-object resolution path reached by ordinary
-`/Type /XRef` documents, which is reachable far more often in practice. No dedicated fixture
-targets a fractional `/N`/`/First` on this specific path: constructing one that fails only because
-of that value (and not for an unrelated reason, such as the minimal test document's catalog having
-no `/Pages` to resolve) proved to require a disproportionate amount of hand-built binary
-cross-reference-stream scaffolding for a fix that is otherwise a direct, low-risk mirror of an
-already-verified sibling check; the fix is covered by direct reasoning instead.
 
 #### CanvasNetPdf-PdfDocument-HybridXref: Hybrid Xref Resolves Compressed Entry via XRefStm
 
@@ -223,168 +369,18 @@ public API. Asserts `PageCount` and the page's `GetPageInfo` size match the fixt
 content, confirming the linear-scan fallback successfully reconstructs an object-offset table and
 locates the catalog without any cross-reference section present.
 
-Further fixture-backed tests (`PdfDocument_Open_LinearScanFallback_*` and
-`PdfDocument_Open_Encrypted_LinearScanFallback_*`, listed in full in the requirements
-traceability data) exercise the fallback's resilience against decoy byte sequences that coincide
-with its "N G obj"/`stream`/`endstream`/`trailer` keyword matches - inside stream payloads,
-dictionary values, PDF comments, and multi-line string literals - as well as its handling of
-compressed-object recovery when an unrelated object stream declares a filter this library does
-not support for generic stream decoding. In particular,
-`PdfDocument_Open_LinearScanFallback_ObjectHeaderNotAtLineStart_StillResolves` and
-`PdfDocument_Open_LinearScanFallback_ObjectHeaderDecoyInsideMultilineString_DoesNotCorruptOffsets`
-confirm that object-header detection is governed by genuine PDF lexical structure (comments and
-string literals are skipped structurally before any keyword match is attempted) rather than a
-line-start convention, which is neither required by the PDF grammar nor sufficient to reject a
-decoy lexically embedded inside a multi-line string; and
-`PdfDocument_Open_LinearScanFallback_UnsupportedFilterObjectStream_DoesNotAbortRecovery` confirms
-that an unsupported stream filter on one object stream does not abort recovery of objects
-compressed in other, decodable object streams. The raw-byte search for a stream payload's
-terminating `endstream` keyword (used when no trustworthy `/Length` is available) remains an
-acknowledged, inherent limitation of the PDF format itself - binary payload data can
-legitimately, coincidentally contain a byte-exact `endstream` sequence of its own, which no
-finite pattern-matching rule can fully distinguish from the genuine terminator - matching the
-documented behavior of other mainstream recovery implementations (for example qpdf and mutool); a
-worst-case false match here can at most cause partial or no recovery of an already-malformed
-document, never a crash.
-`PdfDocument_Open_LinearScanFallback_TrailerKeywordAsNameToken_DoesNotReplaceRealTrailer` further
-confirms that a `/trailer` PDF *name* token (introduced by a literal `/` immediately before text
-that happens to read "trailer") is never mistaken for the bare `trailer` keyword - only the
-latter denotes a genuine trailer dictionary - and
-`PdfDocument_Open_LinearScanFallback_ManyStreamPayloadRangesBeforeTrailer_StillResolvesTrailer`
-confirms the trailer scan still locates the real trailer correctly when preceded by many
-unrelated stream objects, exercising its stream-payload-range membership check (a
-monotonically-advancing index into the ranges `ScanObjectOffsets` already discovered in
-increasing order, keeping the overall scan linear in document size rather than quadratic in
-stream-object count) across many entries.
-`PdfDocument_Open_LinearScanFallback_TrailerKeywordAfterHashByte_DoesNotReplaceRealTrailer`
-confirms that a `trailer` suffix embedded inside a longer regular-byte run such as
-`foo#trailer` is never mistaken for a standalone keyword match: keyword-boundary detection
-recognizes exactly the same "regular byte" rule (any byte that is neither PDF whitespace nor a
-PDF delimiter) that `PdfTokenizer` itself uses to decide where a keyword token ends, rather than
-the narrower "ASCII letter or digit" check an earlier version relied on, which under-approximated
-the tokenizer's own notion of a token boundary and could be defeated by a byte such as `#`.
-`PdfDocument_Open_LinearScanFallback_ObjectNumberAsTokenSuffix_DoesNotCorruptOffset` confirms the
-same regular-byte boundary rule is also applied when parsing an object header's `N G obj` number
-backward from a matched `obj` keyword: a decoy such as `decoy3 0 obj` is rejected because the
-object-number digit `3` is only the suffix of the larger regular-byte token `decoy3`, not a
-standalone number token with a genuine boundary immediately before it.
-`PdfDocument_Open_LinearScanFallback_ObjectNumberAsNameToken_DoesNotCorruptOffset` confirms the
-analogous PDF name-token exclusion for the same backward parse: a decoy such as `/3 0 obj` is
-rejected because `/3` is lexically a PDF name token whose text happens to read "3", never a
-standalone object-number token, even though `/` is itself a delimiter (not a regular byte) and so
-is not caught by the regular-byte boundary check alone.
-`PdfDocument_Open_LinearScanFallback_SecondAngleBracketAsHexStringStart_DoesNotCorruptOffset`
-confirms that both characters of a dictionary's opening `<<` are excluded from hex-string
-detection, not just the first: a decoy `3 0 obj` embedded inside a hex-string-shaped run
-immediately following a genuine `<<` is never reached, because the second `<` is itself
-recognized as dictionary syntax (by also checking the *preceding* byte, not only the following
-one) rather than mistaken for the start of a `<...>` hex string whose premature, early-closing
-`>` would otherwise expose the decoy to keyword matching.
-`PdfDocument_Open_LinearScanFallback_LongUnterminatedLiteralStringRun_ScanWorkIsLinear` confirms
-the fallback scan performs work bounded linearly by the buffer size even when fed a long run of
-unmatched `(` bytes. The test asserts a deterministic work counter (`LinearScanStepCount`: scan
-iterations plus bytes examined while skipping strings/comments) stays within a small constant
-multiple of the buffer length, with no timing assertion: rather than re-scanning the entire
-remaining buffer from every failed literal/hex-string
-open position (which is quadratic in a crafted file's size and so a CPU/timeout
-denial-of-service), the scan permanently stops attempting further string opens for the remainder
-of a single pass once any one string scan fails to find its close before EOF. This is a
-deliberate, documented heuristic trade-off - a legitimate recovery opportunity immediately after
-such a degenerate byte run could in principle be missed - accepted because the project's
-established policy treats a heuristic fallback scanner's incompleteness as acceptable as long as
-it never hangs or crashes.
-`PdfDocument_Open_ClassicXref_StartxrefAsTokenSuffix_DoesNotRedirectToBogusOffset` confirms that
-the fallback search for a `startxref` marker (used when a genuine marker could not already be
-located) applies the same regular-byte boundary rule as every other keyword match in this file:
-a byte-exact `startxref` sequence that is only the suffix of a larger regular-byte token (for
-example `xstartxref`) is never mistaken for a standalone marker, even when it is physically
-positioned later in the file, byte-identical, and points at an independently valid second
-cross-reference section - which would otherwise cause the wrong document revision to be silently
-resolved instead of the genuine one.
-`PdfDocument_Open_LinearScanFallback_CompressedObjectNonIntegerNumber_ThrowsInvalidDataException`
-confirms the same non-negative-`int` validation applied to a compressed object's declared number
-(see `CanvasNetPdf-PdfDocument-ObjectStream` above) is also enforced when an object stream is
-reached only through this fallback's own eager object-stream registration pass, rather than
-through the primary cross-reference path - both call sites share the same validation helper, but
-each is independently reachable and so independently verified.
-`PdfDocument_Open_LinearScanFallback_ObjectStreamNonIntegerCount_ThrowsInvalidDataException`
-confirms the fallback's own eager object-stream registration pass applies the same non-negative-`int`
-validation to a declared `/N` (entry count) before narrowing it: an object stream declaring
-`/N 1.5` is rejected outright even though an unchecked `(int)` cast would have truncated it to `1`
-and coincidentally matched the real single-entry content that follows.
-`PdfDocument_Open_LinearScanFallback_LaterCompressedRedefinitionOverridesEarlierDirectObject`
-confirms the fallback's eager object-stream registration pass applies the same "a later physical
-occurrence overrides an earlier one" rule `ScanObjectOffsets` already applies to direct `N G obj`
-headers: when an object number is first defined directly, earlier in the file, and then
-redefined later via a compressed `/Type /ObjStm` entry - a realistic shape for an incrementally
-updated document - the later, compressed definition is resolved, not the earlier direct one. An
-earlier revision instead refused to overwrite any already-registered entry regardless of physical
-position, silently keeping the stale direct definition; this test would have failed against that
-behavior.
-`PdfDocument_Open_LinearScanFallback_UnrelatedUnterminatedLiteralStringBeforeObjectHeader_StillResolvesDocument`
-confirms the deliberate trade-off documented on `AdvancePastNonSyntax` (see its remarks) holds in
-practice: a run of unmatched, never-closing `(` bytes that is unrelated binary noise - not a
-crafted decoy - appearing *before* a document's genuine object headers does not abandon recovery
-of the rest of an otherwise perfectly valid document. An earlier revision of this fallback instead
-stopped scanning entirely the first time such a failed string-open was detected, which this test
-would have failed against; that stricter approach was reverted because it was measured to turn
-any incidental unmatched delimiter anywhere in the file into total recovery failure for documents
-that otherwise resolve correctly - a worse outcome than the narrow, byte-perfect decoy scenario it
-closed. No fixture targets that narrower decoy scenario directly (a genuine `obj`/`trailer`
-keyword appearing immediately after such a run, redefining an earlier object): accepting it as
-reachable, ordinary syntax is this trade-off's intentional, documented behavior, not a defect to
-regress-test against.
-
-The stream-payload-range membership check in the trailer-keyword scan (used by this fallback to
-locate an explicit `trailer` dictionary when no trustworthy cross-reference chain is available)
-is ordered to run *before* any comment/string-literal tracking is attempted at a given scan
-position, mirroring the proven-safe pattern `ScanObjectOffsets` already uses for the same ranges:
-a stream payload beginning with an unescaped `(` or `<` byte must never be treated as the start of
-real PDF string syntax, since the literal/hex-string skip tracks a matching close byte only
-against the whole buffer's end, not the payload's own end, and so could in principle carry the
-scan arbitrarily far - including past a genuine `trailer` keyword - before a check running only
-*after* that attempt ever gets a chance to redirect it. No dedicated fixture reproduces this
-ordering actually changing behavior: `streamPayloadRanges` always begins immediately after an
-object's `obj` keyword match, at a position that is reached one byte at a time by the scan and is
-always a few bytes of guaranteed-safe dictionary-header text (which `AdvancePastNonSyntax` never
-treats specially) before any payload content proper, so the range check applied either before or
-after already catches the position deterministically at that safe boundary in every construction
-attempted. The reordering is kept regardless, both because it is strictly safer with no
-behavioral downside and because it removes the dependency on this incidental property, which is
-not guaranteed by anything the PDF format itself requires.
-`PdfDocument_Open_ClassicXref_StartxrefAsNameToken_DoesNotRedirectToBogusOffset` confirms the
-analogous PDF name-token exclusion for that same `startxref` marker search: a decoy
-`/startxref` is rejected because it is lexically a PDF name token whose text happens to read
-"startxref", never a standalone keyword, mirroring the existing `/trailer` name-token exclusion
-`IsKeywordAt` already applies when scanning forward.
-`PdfDocument_Open_LinearScanFallback_CommentBeforeEndobj_DoesNotCorruptOffsets` confirms that a
-genuine `endstream` keyword separated from the `endobj` keyword that follows it by ordinary
-whitespace and a PDF comment (not merely an optional CRLF sequence) is still recognized as
-structurally valid: the PDF grammar permits any amount of whitespace, and comments, between
-tokens, and treating such a layout as coincidental payload noise would leave the stream's payload
-unprotected, exposing a false, embedded object header to corrupt an earlier, genuine object's
-offset.
-`PdfDocument_Open_LinearScanFallback_CommentInObjectHeader_ResolvesObject` confirms that a PDF
-comment separating an object header's generation number from its `obj` keyword - valid per the
-PDF grammar, since a comment is whitespace-equivalent token separation - does not make the
-backward object-header scan miss that object entirely; fallback recovery must recognize the same
-header a real forward parser would find.
-`PdfDocument_Open_LinearScanFallback_CommentBeforeDeclaredLengthEndstream_DoesNotCorruptOffsets`
-confirms that whitespace and a PDF comment between the end of a stream's correctly declared
-`/Length` payload and its terminating `endstream` keyword - valid per the PDF grammar, not merely
-an optional CRLF sequence - do not cause that genuinely correct declared length to be distrusted.
-Distrusting it would fall through to the much weaker raw fallback scan, which accepts an early,
-coincidental `endstream`/`endobj` pair embedded within the payload itself, ending the protected
-payload range too soon and exposing a false object header within it to corrupt an earlier,
-genuine object's offset.
-`PdfDocument_Open_LinearScanFallback_UnterminatedCommentAtForwardScanBound_DoesNotCorruptOffsets`
-confirms that when the bounded forward whitespace-and-comment scan runs out before an in-progress
-comment reaches its own end-of-line terminator, the bytes sitting exactly at that bound are never
-mistaken for a genuine keyword even when they spell one exactly - because, per the PDF comment
-grammar, they may in fact still be part of the comment's own (longer than the bound) body.
-Accepting them regardless would let an early, coincidental `endstream` be mistaken for the
-stream's real terminator, ending the protected payload range too soon and exposing a false object
-header to corrupt an earlier, genuine object's offset.
+The `PdfDocument_Open_LinearScanFallback_*`, `PdfDocument_Open_Encrypted_LinearScanFallback_*` and
+`..._ClassicXref_*Startxref*` tests are regression tests of PdfKit's repair behavior observed through the public API:
+each builds the damaged document shape its name gives and asserts that the document opens, reports the expected page
+count and size (or, for the encrypted and `LongUnterminatedLiteralStringRun` cases, renders its content), and resolves
+the real objects rather than a decoy. The shapes are: an object header, `trailer` keyword, `startxref` marker or
+`endstream` keyword that is only text inside a stream payload, string, comment, name or dictionary value (so it must not
+redirect an object's offset, replace the real trailer, or redirect to a bogus revision); an object header that does not
+start a line, is separated from its `obj` keyword by a comment, or is preceded by an unrelated unterminated string; a
+stream whose payload contains an early false `endstream`, or whose declared length is followed by a comment before its
+`endstream`; many stream objects before the trailer; a later compressed definition that supersedes an earlier direct
+one; and an object stream with an unsupported filter that must not stop recovery of the others. A document whose
+objects cannot be recovered at all is the `CanvasNetPdf-PdfDocument-UnreadableDocumentRejection` scenario below.
 
 #### CanvasNetPdf-PdfDocument-PageTreeTraversal: Page Tree Traversal Reports All Pages
 
@@ -393,89 +389,82 @@ header to corrupt an earlier, genuine object's offset.
 Opens `PdfFixtures/multi-page-mixed-mediabox-rotate.pdf` (three pages) through the public API.
 Asserts `PageCount` equals 3, confirming every `/Type /Page` leaf in the page tree is reported.
 
-#### CanvasNetPdf-PdfDocument-PageTreeInheritance: MediaBox/Rotate Inheritance and Rotation Swap
+#### CanvasNetPdf-PdfDocument-PageTreeInheritance: MediaBox/Rotate Inheritance
 
 **Tests**: `PdfDocument_PageTree_Inheritance_ExplicitMediaBoxAndNoRotationIsUnchanged`,
-`PdfDocument_PageTree_Inheritance_Rotation90SwapsDisplayedWidthAndHeight`,
 `PdfDocument_PageTree_Inheritance_MediaBoxInheritedFromPagesNodeWhenPageOmitsIt`
 
 Opens `PdfFixtures/multi-page-mixed-mediabox-rotate.pdf` through the public API and calls
-`GetPageInfo` for each of its three pages. Asserts: a page with its own explicit `/MediaBox` and
-no `/Rotate` reports that box unchanged; a `/Rotate 90` page reports swapped width/height relative
-to its raw `/MediaBox`; a page declaring no `/MediaBox` of its own inherits its ancestor `/Pages`
-node's box.
+`GetPageInfo` for its pages. Asserts: a page with its own explicit `/MediaBox` and
+no `/Rotate` reports that box unchanged; a page declaring no `/MediaBox` of its own inherits its ancestor `/Pages`
+node's box. The quarter-turn swap is verified by `CanvasNetPdf-PdfDocument-PageRotationSwap`.
 
-#### CanvasNetPdf-PdfDocument-PageTreeCycleRejection: Page Tree Cycle Throws InvalidDataException
+#### CanvasNetPdf-PdfDocument-PageTreeCycleRejection: A Damaged Page Tree Is Traversed Within Bounds
 
-**Test**: `PdfDocument_PageTree_CycleRejection_ThrowsInvalidDataException`
+**Tests**: `PdfDocument_PageTree_CycleRejection_ThrowsInvalidDataException`,
+`PdfDocument_PageTree_NestingDepth_OpensWithinTheLimitAndFailsClosedBeyondIt`
 
-Opens `PdfFixtures/cyclic-page-tree.pdf` (a `/Kids` entry referencing an ancestor) through the
-public API. Asserts `InvalidDataException` is thrown, confirming the unbounded-cycle guard stops
-traversal rather than looping forever.
+Opens `PdfFixtures/cyclic-page-tree.pdf` (a `/Kids` entry referencing an ancestor, so no page is reachable) and
+asserts the traversal ends with `InvalidDataException` (the no-usable-page rule) instead of looping. Builds trees of
+distinct, never-repeated `/Pages` nodes nested within and beyond the supported depth and asserts the first opens and
+the second ends the same way, without overflowing the stack.
 
-#### CanvasNetPdf-PdfDocument-EncryptDetection: Unsupported Encrypted-Document Shapes Throw Distinguishable UnsupportedImageFeatureException
+#### CanvasNetPdf-PdfDocument-EncryptDetection: Unsupported Encryption Throws the pdf-unsupported Feature
 
 **Tests**: `PdfDocument_Open_EncryptedTrailer_ThrowsUnsupportedImageFeatureException`,
-`CanvasNetPdf_SystemIntegration_PdfEncryptDetection_EncryptedTrailerThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Open_EncryptedAesV3_UnknownRevision_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Open_EncryptedRc4_WrongUserPasswordHash_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Open_EncryptedAesV3_WrongValidationHash_ThrowsUnsupportedImageFeatureException`
+`PdfDocument_Open_EncryptedAesV3_UnknownRevision_ThrowsUnsupportedImageFeatureException`
 
 Opens `PdfFixtures/encrypted-trailer.pdf` (a trailer containing an `/Encrypt` key whose `/Filter`
 is `/Adobe.PubSec`, not `/Standard`) through the public API and asserts
-`UnsupportedImageFeatureException` is thrown with `Feature == "pdf-encrypted-filter-Adobe.PubSec"`
-(both from `PdfDocumentTests.cs` and, identically, from `PdfSystemIntegrationTests.cs`'s own
-end-to-end copy of the same assertion). Separately builds an in-memory `/V 5`/`/R 7` document and
-asserts `Feature == "pdf-encrypted-r-7"` (only AES-256 `/R 5` and `/R 6` are supported).
-Separately builds an in-memory RC4 document with a well-formed `/O` but a
-deliberately wrong `/U`, and an in-memory AESV3/R5 document with a deliberately wrong `/U`
-validation hash, asserting both throw with `Feature == "pdf-encrypted-password-required"` when no
-password is supplied (a real, non-empty password is genuinely required to open either document;
-see `CanvasNetPdf-PdfDocument-IncorrectPasswordRejection` and
-`CanvasNetPdf-PdfDocument-PasswordNonAsciiRejection` below for the distinguishable
-`"pdf-encrypted-incorrect-password"`/`"pdf-encrypted-password-non-ascii"` tokens thrown when a
-password *is* supplied but still fails to authenticate, or is malformed).
+`UnsupportedImageFeatureException` is thrown with `Feature == "pdf-unsupported"` (the system-level copy of this
+assertion is in `../canvas-net-pdf.md`). Separately builds an in-memory `/V 5`/`/R 7` document and
+asserts the same feature (only AES-256 `/R 5` and `/R 6` are supported).
+
+#### CanvasNetPdf-PdfDocument-MissingPasswordRejection: A Document That Needs a Password Throws pdf-encrypted-password-required
+
+**Tests**: `PdfDocument_Open_Encrypted_NoUsableEmptyPassword_ThrowsPasswordRequired`,
+`PdfDocument_Open_EncryptedAesV3_R6_NoPassword_ThrowsPasswordRequired`,
+`PdfDocument_Open_EncryptedRc4_WrongUserPasswordHash_ThrowsUnsupportedImageFeatureException`,
+`PdfDocument_Open_EncryptedAesV3_WrongValidationHash_ThrowsUnsupportedImageFeatureException`
+
+Builds documents whose empty password authenticates as neither user nor owner password (an RC4 document with a
+well-formed `/O` but a deliberately wrong `/U`, an AESV3/R5 document with a wrong `/U` validation hash, an RC4 document
+with distinct non-empty user and owner passwords, and an independently generated AES-256 R6 fixture) and opens them with
+no password; asserts `UnsupportedImageFeatureException` with `Feature == "pdf-encrypted-password-required"` (see
+`CanvasNetPdf-PdfDocument-IncorrectPasswordRejection` below for the distinct feature thrown when a password *is*
+supplied but fails).
 
 #### CanvasNetPdf-PdfDocument-EncryptionRc4: RC4-Encrypted Documents With an Empty User Password Open and Render
 
 **Tests**: `PdfDocument_Open_EncryptedRc4_40Bit_DecryptsAndRenders`,
-`PdfDocument_Open_EncryptedRc4_128Bit_DecryptsAndRenders`,
-`PdfDocument_Open_Encrypted_EncryptDictionaryStringsAreNeverDecrypted`,
-`PdfDocument_Open_Encrypted_CatalogOwnStringIsDecrypted`,
-`PdfDocument_Open_Encrypted_ObjStmContainedObjects_AreNeverDoubleDecrypted_DocumentedByDesign`
+`PdfDocument_Open_EncryptedRc4_128Bit_DecryptsAndRenders`
 
 Builds minimal, in-memory, `/Filter /Standard` encrypted single-page PDFs for `/V 1`/`/R 2`
 (40-bit) and `/V 2`/`/R 3` (128-bit) RC4, each with a test-computed `/O`/`/U` (the `/R 3` case's
 `/U` deliberately carries non-zero, arbitrary trailing padding bytes in its last 16 of 32 bytes,
-proving production authentication compares only the first 16) and an RC4-encrypted `/Contents`
+proving authentication compares only the first 16) and an RC4-encrypted `/Contents`
 stream. Opens each through the public API with no password supplied and asserts `Render` produces
 the expected opaque-black/transparent pixels for the plaintext content stream's filled rectangle,
-proving the empty user password authenticated and every string/stream decrypted correctly.
-`PdfDocument_Open_Encrypted_EncryptDictionaryStringsAreNeverDecrypted` re-asserts the same
-RC4 40-bit scenario standalone as a dedicated regression anchor for the invariant that the
-`/Encrypt` dictionary's own `/O`/`/U` strings are never mistakenly decrypted (relying on
-`InitializeEncryption` resolving, and thereby caching, that object before any encryption key is
-ever set - if this ordering were ever broken, the corrupted `/O`/`/U` bytes would make every
-positive encryption test, including this one, fail authentication).
-`PdfDocument_Open_Encrypted_CatalogOwnStringIsDecrypted` embeds an RC4-encrypted `/Lang (en-US)`
-literal string directly in the Catalog's own body (object 1, encrypted with its own per-object
-key exactly like every other string in the document), confirms the document still opens and
-renders correctly, then - via reflection into the private `GetObject` method - re-fetches the
-cached Catalog object and asserts its `/Lang` bytes are the plaintext `"en-US"`, proving that the
-Catalog, resolved and cached pre-key by the constructor's own `IsValidCatalogRoot` check before
-`InitializeEncryption` ever runs, is still correctly decrypted once `InitializeEncryption`'s own
-`InvalidateObjectCacheExceptEncryptDictionary` step discards and forces re-resolution of every
-object cached before the key existed (except the `/Encrypt` dictionary's own).
+proving the empty user password authenticated and the content decrypted correctly.
+
+#### CanvasNetPdf-PdfDocument-EncryptedStringHandling: Strings Are Read Decrypted Except in the Encrypt Dictionary
+
+**Tests**: `PdfDocument_Open_Encrypted_EncryptDictionaryStringsAreNeverDecrypted`,
+`PdfDocument_Open_Encrypted_CatalogOwnStringIsDecrypted`,
 `PdfDocument_Open_Encrypted_ObjStmContainedObjects_AreNeverDoubleDecrypted_DocumentedByDesign`
-constructs a synthetic `/Type /XRef` cross-reference-stream-based encrypted PDF whose compressed
-object 6 (`<< /Greeting (Hello, Encrypted World!) >>`) lives inside object 7's `/Type /ObjStm`
-container, itself RC4-encrypted as a whole (never re-encrypted per contained object), and asserts
-both that the document still renders correctly (object 4's own encrypted `/Contents` stream
-decrypts correctly) and - via the same reflection technique - that the compressed object's own
-`/Greeting` string decompresses/decrypts to the correct plaintext, proving `GetObject`'s two
-mutually exclusive code paths (`ParseIndirectObjectAt`, which decrypts strings, for a direct
-cross-reference entry; `LoadCompressedObject`, which never does, for a compressed entry, relying
-instead on the container stream's own single decrypt pass) produce a correct, single-pass result.
+
+`..._EncryptDictionaryStringsAreNeverDecrypted` re-asserts the RC4 40-bit scenario standalone as a dedicated regression
+anchor: the `/Encrypt` dictionary's own `/O`/`/U` strings are never decrypted (corrupted key material would make every
+positive encryption test fail authentication). `..._CatalogOwnStringIsDecrypted` embeds an RC4-encrypted `/Lang
+(en-US)` literal string in the Catalog, confirms the document opens and renders, and asserts the Catalog's `/Lang` reads
+as the plaintext `"en-US"`.
+
+`..._ObjStmContainedObjects_AreNeverDoubleDecrypted_DocumentedByDesign` constructs a synthetic `/Type /XRef`
+cross-reference-stream-based encrypted PDF whose compressed object 6 (`<< /Greeting (Hello, Encrypted World!) >>`)
+lives inside object 7's `/Type /ObjStm` container, itself RC4-encrypted as a whole (never re-encrypted per contained
+object), and asserts both that the document still renders correctly (object 4's own encrypted `/Contents` stream
+decrypts) and that the compressed object's own `/Greeting` string reads as the correct plaintext, proving a compressed
+object is decrypted once, through its container, and not a second time.
 
 #### CanvasNetPdf-PdfDocument-EncryptionAesV2: AES-128 (AESV2) Documents With an Empty Password
 
@@ -556,10 +545,13 @@ document then renders correctly.
 
 **Tests**: `PdfDocument_Open_Encrypted_IncorrectPassword_ThrowsUnsupportedImageFeatureException`,
 `PdfDocument_Open_EncryptedAesV3_R6_WrongPassword_ThrowsIncorrectPassword`,
-`PdfDocument_Open_EncryptedAesV3_R6_NoPassword_ThrowsPasswordRequired`
+`PdfDocument_Open_EncryptedAesV3_R6_NoPassword_ThrowsPasswordRequired`,
+`PdfDocument_Open_Encrypted_NonAsciiPassword_ThrowsIncorrectPassword`
 
 (The two R6 tests use the pypdf user-password fixture: a wrong password throws
-`pdf-encrypted-incorrect-password`; no password throws `pdf-encrypted-password-required`.)
+`pdf-encrypted-incorrect-password`; no password throws `pdf-encrypted-password-required`. The non-ASCII test supplies
+a password containing a non-ASCII character to an R2 document and asserts it is reported as incorrect, not as an
+encoding error.)
 
 Builds a well-formed `/R 3` RC4 fixture with real, distinct, correct owner and user passwords,
 then calls `Open(stream, "wrong-password")` and asserts `UnsupportedImageFeatureException` is
@@ -567,27 +559,15 @@ thrown with `Feature == "pdf-encrypted-incorrect-password"` - proving that a pas
 authenticates as neither role is rejected with the new, distinguishable token (not the
 null-password `"pdf-encrypted-password-required"` token, and not a silent wrong-key decrypt).
 
-#### CanvasNetPdf-PdfDocument-PasswordNonAsciiRejection: Non-ASCII R2-R4 Password Rejected Before Authentication
+#### CanvasNetPdf-PdfDocument-EmptyPasswordAuthentication: An Empty Password Opens a Document When It Works as User or Owner Password
 
-**Test**: `PdfDocument_Open_Encrypted_NonAsciiPassword_ThrowsUnsupportedImageFeatureException`
+**Test**: `PdfDocument_Open_Encrypted_EmptyOwnerPassword_OpensWithEmptyPassword` (`[Theory]`: a `null` and an empty
+password)
 
-Builds a well-formed `/R 2` RC4 fixture (empty-user-password `/O`/`/U`, irrelevant to this test)
-and calls `Open(stream, "caf\u00e9")` (containing `é`, outside ASCII 0-127), asserting
-`UnsupportedImageFeatureException` is thrown with `Feature == "pdf-encrypted-password-non-ascii"`
-
-- proving `EncodeR2R4PasswordBytes` rejects non-ASCII R2-R4 passwords before any RC4/MD5
-authentication work is attempted, rather than silently deriving wrong key material from a
-truncated or mis-encoded byte sequence.
-
-#### CanvasNetPdf-PdfDocument-Open: Open Validates Null and Empty/Whitespace Arguments
-
-**Tests**: `PdfDocument_Open_NullStream_ThrowsArgumentNullException`,
-`PdfDocument_Open_NullPath_ThrowsArgumentNullException`,
-`PdfDocument_Open_EmptyOrWhitespacePath_ThrowsArgumentException`
-
-Calls `Open(Stream)`/`Open(string)` with a null stream, a null path, and an empty/whitespace-only
-path. Asserts `ArgumentNullException`/`ArgumentException` respectively, confirming argument
-validation precedes any parsing attempt.
+Builds an encrypted document whose empty password is its owner password (and whose user password is non-empty) and
+opens it with a `null` and with an empty password, asserting it opens and renders. The empty-user-password AES-256 R6
+fixture is opened with `null` and `""` by the system-level scenario in `../canvas-net-pdf.md`. The cases where the empty
+password works as neither role are `CanvasNetPdf-PdfDocument-MissingPasswordRejection`.
 
 #### CanvasNetPdf-PdfDocument-GetPageInfo: GetPageInfo Validates Page Index Range
 
@@ -597,11 +577,9 @@ validation precedes any parsing attempt.
 Opens a single-page fixture and calls `GetPageInfo` with an out-of-range index. Asserts
 `ArgumentOutOfRangeException` for both a negative index and one at/beyond `PageCount`.
 
-#### CanvasNetPdf-PdfDocument-Render: Render Paints Content-Stream Geometry and Validates Arguments
+#### CanvasNetPdf-PdfDocument-Render: Render Returns a Correctly Sized Surface Over the Configured Background
 
 **Tests**: `PdfDocument_Render_ValidPageIndex_ReturnsCorrectlySizedOpaqueWhiteSurface`,
-`PdfDocument_Render_OutOfRangePageIndex_ThrowsArgumentOutOfRangeException`,
-`PdfDocument_Render_InvalidWidth_PropagatesSurfaceArgumentOutOfRangeException`,
 `PdfDocument_ContentStream_NoContents_RendersWithoutThrowing`,
 `PdfDocument_Render_NoOptions_DefaultsToOpaqueWhiteBackground`,
 `PdfDocument_Render_CustomBackgroundColor_ClearsSurfaceToThatColor`,
@@ -610,73 +588,74 @@ Opens a single-page fixture and calls `GetPageInfo` with an out-of-range index. 
 Calls `Render` with a valid page index and caller-chosen size against a fixture with no
 `/Contents`, asserting the returned `Surface` has exactly the requested dimensions and, with no
 `options` argument supplied, every pixel is opaque white (`PdfRenderOptions.Default`'s
-`BackgroundColor`) - the surface is cleared to that color before any content-stream geometry is
-painted over it. Calls `Render` with an out-of-range page index and a non-positive width,
-asserting `ArgumentOutOfRangeException` in both cases (the latter propagated unwrapped from
-`Surface`'s own constructor). A dedicated custom-color test passes a `PdfRenderOptions` with a
-distinct, non-white opaque `BackgroundColor` and asserts every pixel matches it exactly, and a
-dedicated transparent-override test passes `new PdfRenderOptions { BackgroundColor = new(0, 0, 0,
-0) }` and asserts every pixel reproduces the fully transparent behavior `Render` had before this
-options parameter was added.
+`BackgroundColor`) - the surface is cleared to that color before any content is painted over it. A dedicated
+custom-color test passes a `PdfRenderOptions` with a distinct, non-white opaque `BackgroundColor` and asserts every
+pixel matches it exactly, and a dedicated transparent-override test passes `new PdfRenderOptions { BackgroundColor =
+new(0, 0, 0, 0) }` and asserts every pixel reproduces the fully transparent behavior `Render` had before this options
+parameter was added.
+
+#### CanvasNetPdf-PdfDocument-RenderSizeValidation: Surface's Own Size Validation Is Propagated
+
+**Test**: `PdfDocument_Render_InvalidWidth_PropagatesSurfaceArgumentOutOfRangeException`
+
+Calls `Render` with a non-positive width and asserts the `ArgumentOutOfRangeException` of `Surface`'s own constructor
+propagates unwrapped.
 
 #### CanvasNetPdf-PdfDocument-SurfaceOwnership: Surfaces Are Released on Every Path
 
-**Tests**: `PdfDocument_Render_UndefinedXObjectAfterAllocation_ThrowsInvalidDataException`,
+**Tests**: `PdfDocument_Render_FailureAfterAllocation_ThrowsInvalidDataException`,
 `PdfDocument_Render_AfterFailedRender_RepeatsOriginalFailure`,
 `PdfDocument_Render_ImageDrawnTwice_PaintsBothPlacements`,
-`PdfDocument_Render_TruncatedImageSamples_ThrowsInvalidDataException`,
+`PdfDocument_Render_TruncatedImageSamples_SkipsImageAndNotesMalformedData`,
 `PdfDocument_ConvertSamplesToSurface_TruncatedGraySamples_ThrowsInvalidDataException`,
 `PdfDocument_ConvertSamplesToSurface_TruncatedDeviceNSamples_ThrowsInvalidDataException`,
 `PdfDocument_ConvertSamplesToSurface_CompleteGraySamples_ReturnsConvertedSurface`,
 `PdfDocument_Render_AfterSuccessOrFailure_KeepsNoReferenceToTheSurface`
 
-Exercise the paths on which `Render` releases a surface it allocated: a content stream that fails
-after the output surface is allocated (an undefined XObject) must throw `InvalidDataException`
-unwrapped, and a second render of the same document must repeat that failure rather than an
-`ObjectDisposedException` or invalid-state error; truncated image samples must throw
-`InvalidDataException` through `Render`; an image drawn twice must paint both placements (each
-decoded image is released after compositing); and the private sample-conversion helper, invoked via
-reflection, must rethrow `InvalidDataException` unwrapped for truncated gray and DeviceN samples
-while still converting complete samples; and after both a successful and a failed render the
-document's private per-render surface field, read via reflection, must be null, so neither the
-caller's surface nor a released one stays reachable through the document. `Surface` exposes no
-disposed indicator, so the release
-itself is verified by code review; these tests pin the observable behavior around the release
-handlers.
+Exercise the paths on which `Render` releases a surface it allocated: a content stream that fails after the output
+surface is allocated (graphics states nested beyond the limit) must throw `InvalidDataException` unwrapped, and a second
+render of the same document must repeat that failure rather than an `ObjectDisposedException` or invalid-state error;
+truncated image samples must skip the image with a note and still return a surface; an image drawn twice must paint both
+placements (each decoded image is released after compositing); and the private sample-conversion helper, invoked via
+reflection, must rethrow `InvalidDataException` unwrapped for truncated gray and DeviceN samples while still converting
+complete samples; and after both a successful and a failed render the document's private per-render surface field, read
+via reflection, must be null, so neither the caller's surface nor a released one stays reachable through the document.
+`Surface` exposes no disposed indicator, so the release itself is verified by code review; these tests pin the
+observable behavior around the release handlers.
 
 #### CanvasNetPdf-PdfDocument-RenderWithDpi: Render(int, float, PdfRenderOptions?) Scales by DPI/72
 
 **Tests**: `PdfDocument_RenderWithDpi_ScalesPageSizeByDpiOver72`,
-`PdfDocument_RenderWithDpi_InvalidDpi_ThrowsArgumentOutOfRangeException`,
-`PdfDocument_RenderWithDpi_OutOfRangePageIndex_ThrowsArgumentOutOfRangeException`,
-`PdfDocument_RenderWithDpi_AfterDispose_ThrowsObjectDisposedException`,
 `PdfDocument_RenderWithDpi_PropagatesOptionsBackgroundColor`
 
 Calls `Render(int, float, PdfRenderOptions?)` with several DPI values (`[Theory]`: 72, 36, and 144)
 against a single-page fixture and asserts the returned `Surface`'s width/height exactly match the
 page's own point-space size scaled by `dpi / 72` and rounded to the nearest pixel, confirming the
 overload preserves the page's aspect ratio rather than requiring the caller to compute pixel
-dimensions itself. Calls `Render(int, float, PdfRenderOptions?)` with a non-positive and a
-non-finite (`NaN`, `PositiveInfinity`) DPI (`[Theory]`), an out-of-range page index, and after the
-document has been disposed, asserting `ArgumentOutOfRangeException` for the first two cases and
-`ObjectDisposedException` for the last, matching the validation contract already proven for
-`Render(int, int, int, PdfRenderOptions?)`. Renders a blank single-page fixture via
+dimensions itself. Renders a blank single-page fixture via
 `Render(int, float, PdfRenderOptions?)` with a custom `PdfRenderOptions.BackgroundColor` and
 asserts every pixel equals that custom color rather than the opaque-white default, proving the
 overload actually forwards its own `options` parameter through to
 `Render(int, int, int, PdfRenderOptions?)` instead of silently dropping it.
 
-#### CanvasNetPdf-PdfDocument-ContentStreamDispatch: Unknown Operators Are Skipped, Malformed Recognized Operators Throw
+#### CanvasNetPdf-PdfDocument-RenderDpiValidation: A Non-Positive or Non-Finite DPI Is Rejected
 
-**Tests**: `PdfDocument_ContentStream_UnknownOperator_IsSkippedWithoutThrowing`,
-`CanvasNetPdf_SystemIntegration_PdfRender_FilledRectangleAndStrokedLine_PaintsExpectedPixels`
+**Test**: `PdfDocument_RenderWithDpi_InvalidDpi_ThrowsArgumentOutOfRangeException`
+
+Calls `Render(int, float, PdfRenderOptions?)` with a non-positive and a non-finite (`NaN`, `PositiveInfinity`) DPI
+(`[Theory]`) and asserts `ArgumentOutOfRangeException`. The out-of-range page index and use-after-dispose cases of the
+overload are verified under `CanvasNetPdf-PdfDocument-MissingPageRejection` and
+`CanvasNetPdf-PdfDocument-ObjectDisposedException`.
+
+#### CanvasNetPdf-PdfDocument-ContentStreamDispatch: Unknown Operators Are Skipped
+
+**Test**: `PdfDocument_ContentStream_UnknownOperator_IsSkippedWithoutThrowing`
 
 Renders a content stream containing a `gs` operator that names an ExtGState resource the page does not declare (ignored
 leniently, see *CanvasNetPdf-PdfDocument-ExtGStateUnknownName*) immediately followed by a recognized stroke operator,
 asserting the stroke still painted its expected pixel (proving the ignored operator did not abort the whole stream). The
-end-to-end system-integration test independently proves the same dispatch loop against a real, hand-authored fixture
-containing both a filled rectangle and a stroked line, asserting specific opaque-black and transparent pixels at
-specific coordinates.
+system scenario that renders a real fixture containing a filled rectangle and a stroked line is in
+`../canvas-net-pdf.md`.
 
 #### CanvasNetPdf-PdfDocument-ContentsResolution: Contents Array Concatenates With a Space Separator
 
@@ -684,9 +663,8 @@ specific coordinates.
 
 Opens `PdfFixtures/contents-array-two-streams.pdf`, whose `/Contents` is a two-entry array (one
 stream holding `"10 10 40"`, the other holding `"40 re f"`) deliberately chosen so an
-omitted-separator regression would merge the two `"40"` tokens into `"4040"`, reducing `re`'s
-operand count and (in this specific fixture) throwing `InvalidDataException` instead of rendering
-the expected filled square. Asserts the expected filled-square pixel is opaque black and a pixel
+omitted-separator regression would merge the two `"40"` tokens into `"4040"`, leaving `re` with too few operands (the
+operator is then ignored and the page is blank). Asserts the expected filled-square pixel is opaque black and a pixel
 outside it remains transparent, confirming the required space-separator concatenation.
 
 #### CanvasNetPdf-PdfDocument-GraphicsStateStack: q/Q/cm Compose and Restore the Current Transform
@@ -694,7 +672,8 @@ outside it remains transparent, confirming the required space-separator concaten
 **Tests**: `PdfDocument_GraphicsState_QPushCmThenQPop_RestoresPriorTransform`,
 `PdfDocument_GraphicsState_NestedQQ_ComposesTransformsInOrder`,
 `PdfDocument_GraphicsState_UnbalancedQWithNoMatchingPush_DoesNotThrow`,
-`PdfDocument_GraphicsState_MalformedCmOperandCount_ThrowsInvalidDataException`
+`PdfDocument_GraphicsState_MalformedCmOperandCount_IsTolerated`,
+`PdfDocument_GraphicsState_CmNonFiniteOperand_IsTolerated`
 
 Renders a content stream that draws an identical line segment both inside a `q`/`cm`/`Q` block
 and after the matching `Q`, asserting the post-`Q` segment lands at its unscaled device position
@@ -703,34 +682,32 @@ whose two `cm`s each scale a different single axis, asserting the drawn segment 
 position both axes' composed scale produces, and explicitly asserting the two single-axis-only
 positions a partial-composition bug would instead produce are *not* painted. Renders a stray `Q`
 with no matching prior `q`, asserting no exception is thrown (a documented no-op leniency).
-Renders a malformed `cm` (wrong operand count), asserting `InvalidDataException`.
-
-#### CanvasNetPdf-PdfDocument-CtmDerivation: Base CTM Correctly Incorporates MediaBox/Rotate/Requested Size
-
-**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_RotatedPage_MapsGeometryToCorrectPixelPosition`
-
-Opens `PdfFixtures/path-construction-rotated-page.pdf` (`/MediaBox [0 0 200 100]`,
-`/Rotate 90`, a deliberately asymmetric filled rectangle near the raw MediaBox's bottom-left
-corner) and renders it at its rotation-swapped display size (100x200). Asserts the rectangle's
-interior is opaque black at its mathematically correct rotated device position, and asserts a
-specific pixel where a 270-instead-of-90 rotation-sign regression would incorrectly paint it
-instead remains transparent - a fixture and assertion pair specifically designed so a
-rotation-sign or origin-offset defect produces a detectably wrong result rather than a merely
-shifted-but-still-plausible one.
+Renders a `cm` with a wrong operand count or a non-finite operand, asserting `Render` completes without throwing and
+the transform is left unchanged. The `q` nesting limit is verified under
+`CanvasNetPdf-PdfDocument-ResourceLimitFailure`.
 
 #### CanvasNetPdf-PdfDocument-PathConstruction: Path-Construction Operators Build Documented Geometry
 
 **Tests**: `PdfDocument_PathOps_MoveLineRectCurve_BuildExpectedGeometry`,
-`PdfDocument_PathOps_MalformedOperandCount_ThrowsInvalidDataException` (`[Theory]`, one case per
-`m`/`l`/`c`/`v`/`y`/`re`), `PdfDocument_PathOps_DrawBeforeMoveTo_ThrowsInvalidDataException`
+`PdfDocument_PathOps_MalformedOperandCount_IsTolerated` (`[Theory]`, one case per
+`m`/`l`/`c`/`v`/`y`/`re`), `PdfDocument_PathOps_NonFiniteOperand_IsTolerated`,
+`PdfDocument_PathOps_DrawBeforeMoveTo_IsTolerated`
 
 Renders, in turn: an explicit `m`/`l`/`h`-built square (filled), a `re`-built rectangle (filled),
 a full `c` cubic Bezier (stroked), a `v` shorthand curve (whose first control point defaults to
 the current point, stroked), and a `y` shorthand curve (whose second control point defaults to
 the endpoint, stroked) - asserting the mathematically exact Bezier-midpoint (or interior/exterior)
 pixel each construction is expected to paint. A `[Theory]` exercises a too-few/too-many operand
-count for each path-construction operator, asserting `InvalidDataException` in every case.
-Renders a bare `l` with no preceding `m`/`re`, asserting `InvalidDataException`.
+count for each path-construction operator, and a non-finite operand, asserting `Render` completes without throwing and
+the malformed operator paints nothing. Renders a bare `l` with no preceding `m`/`re`, asserting the same.
+
+#### CanvasNetPdf-PdfDocument-LineStyleOperators: Line Width and Dash Pattern Operators Apply to Strokes
+
+**Tests**: `PdfDocument_PathOps_Stroke_PaintsExpectedPixels`,
+`PdfDocument_PathOps_DashDotPattern_RendersDistinctDotBetweenDashesAndGaps`
+
+Strokes a line with a `w` width and asserts the covered pixels, and strokes a line with a `d` dash-dot pattern and
+asserts a distinct dot lies between the dashes and the gaps.
 
 #### CanvasNetPdf-PdfDocument-PathPainting: Path-Painting Operators Fill/Stroke/Clear as Documented
 
@@ -937,6 +914,15 @@ coverage product (edge pixels only).
 
 Calls `Dispose()` twice on the same instance. Asserts neither call throws.
 
+#### CanvasNetPdf-PdfDocument-DisposeAfterRender: Dispose After a Render Is Idempotent and Rejects Further Use
+
+**Test**: `PdfDocument_Dispose_AfterRender_IsIdempotentAndRejectsFurtherUse`
+
+Renders a page (so the document holds decoded fonts and object caches), disposes the document twice, and asserts the
+second `Dispose` does not throw and that `Render` (both overloads), `PageCount` and `GetPageInfo` throw
+`ObjectDisposedException`; the caches are dropped by `Dispose` (see the design), and what is observable is that
+releasing them leaves the contract intact.
+
 #### CanvasNetPdf-PdfDocument-ObjectDisposedException: Every Other Public Member Throws After Dispose
 
 **Tests**: `PdfDocument_PageCount_AfterDispose_ThrowsObjectDisposedException`,
@@ -955,7 +941,7 @@ throws `ObjectDisposedException`.
 `PdfDocument_Color_SetCmykFill_ConvertsToExpectedRgbaColor`,
 `PdfDocument_Color_SetCmykStroke_ConvertsToExpectedRgbaColor`,
 `PdfDocument_Color_ComponentValuesOutsideZeroToOne_AreClamped` (`[Theory]`),
-`PdfDocument_Color_MalformedOperandCount_ThrowsInvalidDataException` (`[Theory]`, one case per
+`PdfDocument_Color_MalformedOperandCount_IsTolerated` (`[Theory]`, one case per
 `g`/`G`/`rg`/`RG`/`k`/`K`/`cs`/`CS`/`sc`/`SC`/`scn`/`SCN`)
 
 Renders a filled rectangle/stroked line after each of `g`/`G`/`rg`/`RG`/`k`/`K`, asserting the
@@ -963,7 +949,7 @@ painted pixel matches the exact expected RGBA conversion (including the CMYK
 `R = 255 * (1 - C) * (1 - K)` formula, hand-verified). A `[Theory]` renders `rg` with several
 component values outside `[0, 1]`, asserting the painted color matches the clamped (not
 rejected) result. A second `[Theory]` renders each operator with a malformed operand count,
-asserting `InvalidDataException` in every case.
+asserting `Render` completes without throwing and the operator is ignored.
 
 #### CanvasNetPdf-PdfDocument-ColorSpaceOperators: cs/CS/sc/scn Track and Apply the Current Color Space
 
@@ -971,45 +957,42 @@ asserting `InvalidDataException` in every case.
 `PdfDocument_Color_SetColorSpaceStroke_DeviceNames_ResetsColorToBlack` (`[Theory]`),
 `PdfDocument_Color_SetColorFillUsingCurrentColorSpace_Sc_PaintsExpectedColor`,
 `PdfDocument_Color_SetColorStrokeUsingCurrentColorSpace_SC_PaintsExpectedColor`,
-`PdfDocument_Color_UnsupportedNamedColorSpace_ThrowsUnsupportedImageFeatureException` (`[Theory]`:
+`PdfDocument_Color_UnsupportedNamedColorSpace_SkipsPaintAndNotesUnsupportedFeature` (`[Theory]`:
 unknown family/ICCBased without `/N`),
-`PdfDocument_Color_CalRgbColorSpace_AppliesCalibration`,
-`CanvasNetPdf_SystemIntegration_PdfRender_ColoredRectangleFill_PaintsExpectedRgbPixels`
+`PdfDocument_Color_CalRgbColorSpace_AppliesCalibration`
 
 Renders a red-filled rectangle, then a `cs`/`CS` device-name switch (asserted, for all three
 device names, to reset color to opaque black), then a second rectangle - proving the reset. Sets
 color via `sc`/`SC` against the current (`DeviceRGB`) color space, asserting the expected painted
 color. A `[Theory]` selects each unsupported named color
 space (declared inline in a `/Resources/ColorSpace` dictionary built via
-`BuildSinglePagePdfWithResources`) via `cs`, asserting
-`Codecs.UnsupportedImageFeatureException` in every case - including an `/ICCBased` array
+`BuildSinglePagePdfWithResources`) via `cs`, asserting that `Render` does not throw, a following fill is skipped
+(its area is unpainted) and an `Unsupported` note is recorded in every case - including an `/ICCBased` array
 referencing object `4` (the page's own content stream, reused as a convenient already-present
-stream object), whose dictionary has neither `/N` nor `/Alternate`. The end-to-end
-system-integration test independently
-proves `rg` painting a real, hand-authored fixture, asserting a specific interior pixel is opaque
-red and an exterior pixel remains transparent. `scn`/`SCN` with a trailing pattern name is no
+stream object), whose dictionary has neither `/N` nor `/Alternate`. The system scenario that renders `rg` over a real
+fixture is in `../canvas-net-pdf.md`. `scn`/`SCN` with a trailing pattern name is no
 longer a fail-closed case - a `/Pattern` color space resolves and paints the named pattern; see
 *CanvasNetPdf-PdfDocument-PatternColorSpace*, *CanvasNetPdf-PdfDocument-ShadingPatternFill*, and
-*CanvasNetPdf-PdfDocument-TilingPatternFill* below for that coverage (including the still-rejected
+*CanvasNetPdf-PdfDocument-TilingPatternFill* below for that coverage (including the skipped
 malformed/undeclared/unsupported-pattern-type shapes).
 
 #### CanvasNetPdf-PdfDocument-IccBasedColorSpace: /ICCBased Resolves via /N (Matching /Alternate Kept)
 
 **Tests**: `PdfDocument_Color_IccBasedN3_ResolvesAsDeviceRgb`,
 `PdfDocument_Color_IccBasedWithAlternate_PrefersAlternateOverN`,
-`PdfDocument_Color_IccBasedUnsupportedN_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_ColorSpace_IccBased_BogusN_ThrowsUnsupportedImageFeatureException`,
+`PdfDocument_Color_IccBasedUnsupportedN_SkipsPaintAndNotesUnsupportedFeature`,
+`PdfDocument_ColorSpace_IccBased_BogusN_SkipsPaintAndNotesUnsupportedFeature`,
 `PdfDocument_ColorSpace_IccBased_N1AndN4_ResolveAsDeviceSpaces`,
 `PdfDocument_ColorSpace_IccBased_NMismatchesAlternate_PrefersN`,
 `PdfDocument_ColorSpace_IccBased_LabAlternateWithN3_UsesLab`,
-`PdfDocument_ColorSpace_IccBased_FractionalN_RejectedAndIntegralRealAccepted`,
+`PdfDocument_ColorSpace_IccBased_FractionalN_NotedAsUnsupportedAndIntegralRealAccepted`,
 `PdfDocument_ColorSpace_IccBased_CalGrayAlternateWithN1_UsesCalGray`
 
 The first three tests below were written for the pre-M2 rule; since M2 `/N` is authoritative and
 an `/Alternate` is honored only when its component count matches (the `/N 3 /Alternate /DeviceRGB`
 case still resolves via the alternate; a mismatching alternate is ignored, covered by
 `..._NMismatchesAlternate_PrefersN`). The M2 tests cover `/N 1`/`/N 4` with no alternate, a bogus
-`/N 2` (fails closed), and Lab/CalGray alternates whose component count matches `/N`.
+`/N 2` (the paint is skipped), and Lab/CalGray alternates whose component count matches `/N`.
 
 Declares `/CS0 [/ICCBased 5 0 R]` in `/Resources/ColorSpace`, where object `5` is a stream whose
 dictionary is `<< /N 3 >>` (no `/Alternate`); selects it via `cs` and paints via `scn` with 3
@@ -1019,10 +1002,11 @@ operands, asserting the painted pixel matches exactly what `DeviceRGB` would pai
 object `5`'s dictionary as `<< /N 3 /Alternate /DeviceRGB >>` (matching component count):
 `scn` with 3 operands succeeds and paints red via the alternate. Declares object `5`'s dictionary as `<< /N 2 >>` (no
 `/Alternate`,
-and `2` maps to no device color space); asserts `cs` throws
-`Codecs.UnsupportedImageFeatureException`.
+and `2` maps to no device color space); asserts the fill after `cs` is skipped and an `Unsupported` note is recorded
+(without operands the space has nothing to fall back to; with three operands it falls back to `DeviceRGB`, see
+`CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback`).
 
-#### CanvasNetPdf-PdfDocument-CalibratedColorSpaces: CalGray/CalRGB/Lab Convert to sRGB, Lab /Decode Fails Closed
+#### CanvasNetPdf-PdfDocument-CalibratedColorSpaces: CalGray/CalRGB/Lab Convert to sRGB, an Unreadable One Falls Back or Skips
 
 **Tests**: `PdfDocument_Color_CalRgbColorSpace_AppliesCalibration`,
 `PdfDocument_ColorSpace_CalGray_EndpointsExactAndMidFollowsGamma`,
@@ -1033,19 +1017,20 @@ and `2` maps to no device color space); asserts `cs` throws
 `PdfDocument_ColorSpace_Lab_ChromaticColor_MatchesReference`,
 `PdfDocument_ColorSpace_Lab_OutOfRangeAB_ClampsToRange`,
 `PdfDocument_ColorSpace_CalibratedSpaces_InitialColorIsBlack`,
-`PdfDocument_ColorSpace_MalformedCalibratedDictionary_ThrowsInvalidDataException`,
+`PdfDocument_ColorSpace_MalformedCalibratedDictionary_FallsBackToDeviceSpaceAndNotesMalformedData`,
 `PdfDocument_ColorSpace_LabImage_DefaultDecode_MapsNormalizedSamples`,
 `PdfDocument_ColorSpace_LabImage_ChromaticSample_MatchesReference`,
-`PdfDocument_ColorSpace_LabImage_ExplicitDecode_ThrowsUnsupportedImageFeatureException`,
+`PdfDocument_ColorSpace_MalformedLabDictionary_SkipsPaintAndNotesMalformedData`,
 `PdfDocument_ColorSpace_CalGrayImage_ConvertsSamplesLikeOperator`,
 `PdfDocument_ColorSpace_CalRgbImage_SrgbPrimaries_MatchesDeviceRgbEndpoints`,
-`PdfDocument_ColorSpace_CalGrayImage_AsSoftMask_ThrowsInvalidDataException`,
+`PdfDocument_ColorSpace_LabImage_ExplicitDecode_SkipsImageAndNotesUnsupportedFeature`,
 `PdfDocument_ColorSpace_DeviceGrayImage_AsSoftMask_StillApplies`,
 `PdfDocument_ColorSpace_IndexedOverLab_Scn_NormalizesPaletteBytes`,
 `PdfDocument_ColorSpace_IndexedOverCalRgb_Image_ConvertsPalette`,
 `PdfDocument_ColorSpace_AxialShadingInLab_InterpolatesNaturalUnits`,
 `PdfDocument_ColorSpace_AxialShadingInLab_StaysNearDirectConversionOfInterpolatedComponents`,
-`PdfDocument_Load_CalibratedColorSpacesFixture_PaintsConvertedSwatches`
+`PdfDocument_Load_CalibratedColorSpacesFixture_PaintsConvertedSwatches`,
+`PdfDocument_ColorSpace_CalGrayImage_AsSoftMask_IgnoresMaskAndNotesMalformedData`
 
 All tests are in `PdfDocumentColorSpaceTests.cs` except the CalRgb test (`PdfDocumentTests.cs`) and
 the fixture test (`PdfFixtureTests.cs`, using `color-spaces-calibrated.pdf`). Lab white/black and
@@ -1053,10 +1038,11 @@ CalGray endpoints are asserted exactly; chromatic Lab colors are compared (withi
 independent reference computed from published (Lindbloom) constants; CalRGB with sRGB primaries is
 compared (±1) with DeviceRGB, and linear gamma 0.5 yields 188. Raw image paths are checked against
 the operator path, including the 1-component lookup table and the CalRGB/Lab previous-pixel memo.
-A Lab image with any explicit `/Decode` throws `UnsupportedImageFeatureException` (feature
+A Lab image with any explicit `/Decode` is skipped with an `Unsupported` note (feature
 `pdf-image-lab-decode`); malformed dictionaries (missing `/WhitePoint`, bad `/Gamma`, `/Matrix`,
-`/Range`) throw `InvalidDataException`; a CalGray image used as an `/SMask` is rejected while a
-DeviceGray one is still applied. No timing assertions are used.
+`/Range`) make a `CalGray`/`CalRGB` paint fall back to the device color of the same component count and a `Lab` paint
+skipped, each with a malformed-data note; a CalGray image used as an `/SMask` is ignored (the image is
+drawn opaque, with a note) while a DeviceGray one is still applied. No timing assertions are used.
 
 #### CanvasNetPdf-PdfDocument-SeparationDeviceNColorSpaces: Separation/DeviceN Evaluate Their Tint Transform
 
@@ -1066,35 +1052,34 @@ DeviceGray one is still applied. No timing assertions are used.
 `PdfDocument_Tint_SeparationType4ToRgb_EvaluatesProgram`,
 `PdfDocument_Tint_SeparationNone_LeavesBackgroundUntouched`,
 `PdfDocument_Tint_SeparationAll_UsesTintTransform`,
-`PdfDocument_Tint_TransformOutputMismatch_ThrowsInvalidDataException`,
-`PdfDocument_Tint_UnsupportedAlternate_ThrowsUnsupportedImageFeatureException`,
+`PdfDocument_Tint_TransformOutputMismatch_SkipsPaintAndNotesMalformedData`,
+`PdfDocument_Tint_UnsupportedAlternate_SkipsPaintAndNotesUnsupportedFeature`,
 `PdfDocument_Tint_DeviceNType4_EvaluatesBothTints`,
 `PdfDocument_Tint_DeviceNMultiInputSampled_InterpolatesMultilinearly`,
 `PdfDocument_Tint_DeviceNAllNone_LeavesBackgroundUntouched`,
-`PdfDocument_Tint_DeviceNOperandCountMismatch_ThrowsInvalidDataException`,
-`PdfDocument_Tint_DeviceNTooManyColorants_ThrowsInvalidDataException`,
+`PdfDocument_Tint_DeviceNOperandCountMismatch_IsTolerated`,
+`PdfDocument_Tint_DeviceNTooManyColorants_SkipsPaintAndNotesMalformedData`,
 `PdfDocument_Tint_IndexedOverSeparation_MatchesDirectCmyk`,
 `PdfDocument_Tint_IndexedOverDeviceN_EvaluatesTransform`,
 `PdfDocument_Tint_DeviceNTwelveColorants_ConvertsThroughTintTransform`,
 `PdfDocument_Tint_SeparationImage_MatchesDirectCmyk`,
 `PdfDocument_Tint_DeviceNImage_EvaluatesTransform`,
-`PdfDocument_Tint_SeparationImageAsSoftMask_ThrowsInvalidDataException`,
+`PdfDocument_Tint_SeparationImageAsSoftMask_IgnoresMaskAndNotesMalformedData`,
 `PdfDocument_Tint_AxialShadingInSeparation_MatchesDirectCmyk`,
-`PdfDocument_Tint_AxialShadingInIndexed_ThrowsUnsupportedImageFeatureException`,
+`PdfDocument_Tint_AxialShadingInIndexed_SkipsShadingAndNotesUnsupportedFeature`,
 `PdfDocument_MeshShading_IndexedColorSpaceWithoutFunction_PaintsPaletteEntry`,
-`PdfDocument_MeshShading_IndexedColorSpaceWithFunction_ThrowsUnsupported`,
+`PdfDocument_MeshShading_IndexedColorSpaceWithFunction_SkipsShadingAndNotesUnsupportedFeature`,
 `PdfDocument_Load_SeparationDeviceNFixture_PaintsTintsAndSkipsNone`
 
-All tests but the mesh and fixture ones are in `PdfDocumentTintTests.cs`. Expected colors are
-obtained by painting the same color through the alternate space directly (for example a Separation
-with a Type 2 tint to CMYK against `k`), or from the spec formula of the tint program (a Type 4
-program, a hand-built 2x2 two-input Type 0 grid interpolated multilinearly, within ±1). `/None`
-Separation and all-`/None` DeviceN are asserted to leave the background pixel untouched; `/All` uses
-its tint transform; the initial color after `cs` equals tint 1.0. Arity mismatches, wrong operand
-counts and more than 32 colorants throw `InvalidDataException`; Pattern/Indexed alternates and an
-axial shading in an Indexed space throw `UnsupportedImageFeatureException`; a Separation image used
-as `/SMask` is rejected. The fixture `color-separation-devicen.pdf` is synthetic. No timing
-assertions are used.
+All tests but the mesh and fixture ones are in `PdfDocumentTintTests.cs`. Expected colors are obtained by painting the
+same color through the alternate space directly (for example a Separation with a Type 2 tint to CMYK against `k`), or
+from the spec formula of the tint program (a Type 4 program, a hand-built 2x2 two-input Type 0 grid interpolated
+multilinearly, within ±1). `/None` Separation and all-`/None` DeviceN are asserted to leave the background pixel
+untouched; `/All` uses its tint transform; the initial color after `cs` equals tint 1.0. Arity mismatches, wrong operand
+counts and more than 32 colorants skip the paint with a malformed-data note; Pattern/Indexed alternates and an axial
+shading in an Indexed space are skipped with an `Unsupported` note; a Separation image used as `/SMask` is ignored with
+a note (the image is drawn opaque). The fixture `color-separation-devicen.pdf` is synthetic. No timing assertions are
+used.
 
 #### CanvasNetPdf-PdfDocument-TintImageWorkBound: DeviceN Image Tint Evaluation Is Memoized and Budgeted
 
@@ -1106,7 +1091,8 @@ assertions are used.
 
 The tests drive `TintImageConverter` directly with a Type 4 tint function. The budget test grants
 exactly ten evaluations' worth of cost and feeds distinct noisy pixels: the converter must throw
-feature `pdf-image-tint-budget` with `EvaluationCount` equal to 10 (a counter, not timing). The cache
+feature `pdf-image-tint-budget` with `EvaluationCount` equal to 10 (a counter, not timing); through `Render` that
+exception skips the one image and notes it. The cache
 test converts repeated palette pixels with and without the cache and asserts identical colors and a
 bounded evaluation count; the bound test feeds more distinct pixels than the 65536-entry cap and
 asserts the cache stops growing. The reader test compares `ReadSample` with `ReadSampleBitwise` for
@@ -1142,8 +1128,8 @@ No timing assertions are used.
 **Tests**: `PdfDocument_Images_DoOperator_IndexedColorSpace_PlacesExpectedPaletteColors`,
 `PdfDocument_Color_IndexedColorSpace_Scn_PaintsExpectedPaletteColor`,
 `PdfDocument_Color_IndexedColorSpace_OutOfRangeIndex_ClampsToHighestPaletteEntry`,
-`PdfDocument_Color_IndexedColorSpace_UnsupportedBase_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_ColorSpace_Indexed_FractionalHival_ThrowsInvalidDataException`
+`PdfDocument_Color_IndexedColorSpace_UnsupportedBase_SkipsPaintAndNotesUnsupportedFeature`,
+`PdfDocument_ColorSpace_Indexed_FractionalHival_SkipsPaintAndNotesMalformedData`
 
 Places a 2x2 image XObject whose `/ColorSpace` is `[/Indexed /DeviceRGB 2 <...>]` (a 3-entry
 red/green/blue palette) with `/BitsPerComponent 8` raw index samples (`0, 1, 2, 2`) via `Do`,
@@ -1156,23 +1142,30 @@ palette entry - proving the same `/Indexed` resolution is shared identically bet
 XObject and `cs`/`scn` paths. Repeats with `scn 5` (an index past `Hival = 1`), asserting the
 painted color is still the green (highest valid, `Hival`) palette entry rather than throwing.
 Declares `/CS0 [/Indexed [/Bogus /Spot] 1 <...>]` (an unsupported base
-color space); asserts `cs` throws `Codecs.UnsupportedImageFeatureException`, propagated from the
-base color space's own resolution before `/Hival`/the lookup table are ever consulted.
+color space); asserts the paint that needs it is skipped with an `Unsupported` note, from the
+base color space's own resolution before `/Hival`/the lookup table are ever consulted. A fractional `/Hival` is
+likewise skipped, with a malformed-data note.
 
-#### CanvasNetPdf-PdfDocument-FilterPipeline: Filter Pipeline Reverses PNG/TIFF Predictors, Fails Closed Otherwise
+#### CanvasNetPdf-PdfDocument-FilterPipeline: Every Stream Is Decoded Through Its Filter Chain
+
+**Tests**: `PdfDocument_Images_FlateDecodePngPredictor_DecodesExpectedPixels`,
+`PdfDocument_Images_LzwDecodePngPredictor_DecodesExpectedPixels`
+
+Places image XObjects whose data goes through a `FlateDecode` and an `LZWDecode` filter chain and asserts the decoded
+pixels; the same pipeline decodes page contents (see the filter scenarios below and `../canvas-net-pdf.md`). The image
+codecs (`DCTDecode`, `JPXDecode`, `CCITTFaxDecode`) are left to the pixel decoders, verified under their own
+requirements.
+
+#### CanvasNetPdf-PdfDocument-FilterPredictors: PNG and TIFF Predictors Are Reversed
 
 **Tests**: `PdfDocument_Images_FlateDecodePngPredictor_DecodesExpectedPixels`,
 `PdfDocument_Images_FlateDecodePngFixedPredictor_DecodesExpectedPixels`,
 `PdfDocument_Images_FlateDecodePngFixedPredictor_RowTagOverridesDeclaredPredictor`,
-`PdfDocument_Images_FlateDecodePngFixedPredictor_LengthNotMultipleOfRowStride_ThrowsInvalidDataException`,
 `PdfDocument_Images_FlateDecodePngFixedPredictor_SubByteMultiComponent_RoundsBytesPerPixelUp`,
 `PdfDocument_Images_FlateDecodePngFixedPredictor_OneBitGray_DecodesExpectedPixels`,
 `PdfDocument_Images_FlateDecodePngFixedPredictor_SixteenBitGray_DecodesExpectedPixels`,
 `PdfDocument_Images_FlateDecodeTiffPredictor_DecodesExpectedPixels`,
-`PdfDocument_Images_FlateDecodeTiffPredictor_ColumnsOverflowsRowStride_ThrowsInvalidDataException`,
-`PdfDocument_Images_FlateDecodePngPredictor_HugeColorsAndColumns_ThrowsInvalidDataException`,
-`PdfDocument_Images_LzwDecodePngPredictor_DecodesExpectedPixels`,
-`PdfDocument_Images_UnsupportedFilter_ThrowsUnsupportedImageFeatureException`
+`PdfDocument_Images_LzwDecodePngPredictor_DecodesExpectedPixels`
 
 Builds a small (2x2 pixel), hand-computed `FlateDecode` stream with a PNG predictor (mixed
 `None`/`Up` filter-type rows) and, separately, a TIFF predictor (per-row horizontal-difference
@@ -1183,96 +1176,116 @@ PNG predictor value `10`-`15` prefixes each row with a filter-type tag byte (ISO
 §7.4.4.4): a `/Predictor 12` (`Up`) stream decodes with tagged rows, a `/Predictor 10` stream
 whose five rows carry the `None`/`Sub`/`Up`/`Average`/`Paeth` tags (hand-encoded in the test)
 decodes to the raw pixels - the tag byte, not the declared value, selects each row's filter - and
-a decoded length that is not a multiple of the tagged row stride throws `InvalidDataException`. Three further
+a decoded length that is not a multiple of the tagged row stride skips the image (see the next scenario). Three further
 cases prove the bytes-per-pixel step is rounded up from the bits per pixel (never down) for images below or above
 8 bits per component: a 2x1 4-bit `DeviceRGB` image (12 bits per pixel, so a two-byte step) tagged `Sub` decodes to a
 red and a green pixel (a floor-division one-byte step decodes it wrongly), a 2x1 1-bit gray image decodes to white and
 black pixels, and a 2x1 16-bit gray image tagged `Sub` (a two-byte step) decodes to white and black pixels.
 A `/DecodeParms` declaring `/Colors` and `/Columns` of `2147483647` (whose bits-per-pixel x columns product
-overflows even 64-bit arithmetic) is rejected with `InvalidDataException` like any other oversized row stride.
+overflows even 64-bit arithmetic) is treated like any other oversized row stride: the image is skipped.
 Repeats the PNG-predictor case with the raw
 bytes compressed via `LZWDecode` instead of `FlateDecode` (using a test-only classic-LZW encoder,
 never shipped in `src/`), proving predictor reversal is gated on filter name (`FlateDecode` or
-`LZWDecode`) rather than merely on `/DecodeParms` presence. Renders an image XObject declaring an
-unsupported filter (`/JBIG2Decode` - still genuinely unsupported, unlike `/LZWDecode`/
-`/CCITTFaxDecode`/`/JPXDecode`, all of which are implemented), asserting
-`Codecs.UnsupportedImageFeatureException`.
+`LZWDecode`) rather than merely on `/DecodeParms` presence.
 
-#### CanvasNetPdf-PdfDocument-LzwDecodeFilter: LZWDecode Decodes the PDF-Variant Algorithm, Fails Closed on Malformed Input
+#### CanvasNetPdf-PdfDocument-FilterPredictorMalformed: Inconsistent Predictor Parameters Skip the Image
+
+**Tests**:
+`PdfDocument_Images_FlateDecodePngFixedPredictor_LengthNotMultipleOfRowStride_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_FlateDecodeTiffPredictor_ColumnsOverflowsRowStride_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_FlateDecodePngPredictor_HugeColorsAndColumns_SkipsImageAndNotesMalformedData`
+
+A tagged PNG stream whose decoded length is not a multiple of the row stride, a TIFF predictor whose columns overflow
+the row stride, and a `/DecodeParms` declaring `/Colors` and `/Columns` of `2147483647` each leave the image's area
+unpainted, with a `pdf-image-malformed` warning, while the content around the image is painted; `Render` does not
+throw.
+
+#### CanvasNetPdf-PdfDocument-UnsupportedFilterSkipped: An Image With a Filter No Decoder Supports Is Skipped
+
+**Test**: `PdfDocument_Images_UnsupportedFilter_SkipsImageAndNotesUnsupportedFeature`
+
+Renders an image XObject declaring an unsupported filter (`/JBIG2Decode`, still genuinely unsupported, unlike
+`/LZWDecode`/`/CCITTFaxDecode`/`/JPXDecode`, all of which are implemented) beside a painted square and asserts that
+`Render` does not throw, the image's area is unpainted, the square is painted, and one `Unsupported` note with feature
+`pdf-filter-JBIG2Decode` was recorded.
+
+#### CanvasNetPdf-PdfDocument-LzwDecodeFilter: LZWDecode Decodes the PDF-Variant Algorithm, an Invalid Code Skips the Image
 
 **Tests**: `PdfDocument_Filters_LzwDecode_SpecExampleTable7_DecodesExpectedBytes`,
 `PdfDocument_Filters_LzwDecode_EarlyChangeDefault_GrowsCodeWidthOneCodeEarly`,
 `PdfDocument_Filters_LzwDecode_EarlyChangeZero_GrowsCodeWidthOneCodeLater`,
-`PdfDocument_Filters_LzwDecode_ClearCodeMidStream_ReinitializesTable`,
-`PdfDocument_Filters_LzwDecode_MissingEodCode_ThrowsInvalidDataException`,
-`PdfDocument_Filters_LzwDecode_InvalidCode_ThrowsInvalidDataException`,
-`PdfDocument_Images_DoOperator_DeviceGrayLzwDecode_PlacesExpectedPixels`,
-`CanvasNetPdf_SystemIntegration_PdfRender_LzwDecodeContentStream_PaintsExpectedPixels`
+`PdfDocument_Filters_LzwDecode_ClearCodeMidStream_IsTolerated`,
+`PdfDocument_Filters_LzwDecode_MissingEodCode_IsTolerated`,
+`PdfDocument_Filters_LzwDecode_InvalidCode_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_DoOperator_DeviceGrayLzwDecode_PlacesExpectedPixels`
 
-Every unit test renders a `width`x1 `DeviceGray` image XObject scaled to exactly fill a
-`width`x1 device surface (a 1:1 nearest-neighbor byte-to-pixel mapping), so each decoded byte is
-directly inspectable as one device pixel. Decodes the ISO 32000-1/2 section 7.4.4.2 `Table
-7`/`EXAMPLE 2` worked vector (`80 0B 60 50 22 0C 0C 85 01`), asserting the exact expected
-`"-----A---B"` bytes. Decodes a synthetic (not spec-provided), deterministically generated
-320-byte vector - long enough for the dictionary to cross dynamic code 511, the 9-to-10-bit
-code-width growth boundary - encoded once with the default (`EarlyChange` absent, meaning `1`)
-timing and once with `/EarlyChange 0`, asserting each round-trips correctly with its matching
-timing and that decoding the same bytes with the opposite timing throws `InvalidDataException`
-(proving the two timings are genuinely different, not merely two names for the same behavior).
+Every unit test renders a `width`x1 `DeviceGray` image XObject scaled to exactly fill a `width`x1 device surface (a 1:1
+nearest-neighbor byte-to-pixel mapping), so each decoded byte is directly inspectable as one device pixel. Decodes the
+ISO 32000-1/2 section 7.4.4.2 `Table 7`/`EXAMPLE 2` worked vector (`80 0B 60 50 22 0C 0C 85 01`), asserting the exact
+expected `"-----A---B"` bytes. Decodes a synthetic (not spec-provided), deterministically generated 320-byte vector -
+long enough for the dictionary to cross dynamic code 511, the 9-to-10-bit code-width growth boundary - encoded once with
+the default (`EarlyChange` absent, meaning `1`) timing and once with `/EarlyChange 0`, asserting each round-trips
+correctly with its matching timing and that decoding the same bytes with the opposite timing throws
+`InvalidDataException` (proving the two timings are genuinely different, not merely two names for the same behavior).
 Proves a mid-stream Clear code actually reinitializes the dictionary: a hand-packed vector
-(`CLEAR, 'A', 'A', 'A', CLEAR, 'B', 260`) asserts `InvalidDataException`, since code `260` (which
-would still mean `"AA"` if the table were *not* reset) is not yet present in a properly reset
-table. Asserts `InvalidDataException` for a bit stream truncated before an EOD code, and for an
-invalid/out-of-range code. Places a plain (unpredicted) `LZWDecode` `DeviceGray` image via `Do`,
-asserting the composited pixels. The end-to-end system-integration test independently proves
-`LZWDecode` decoding a real page `/Contents` stream, asserting a specific interior pixel of the
-resulting filled rectangle is opaque red and an exterior pixel remains transparent.
+(`CLEAR, 'A', 'A', 'A', CLEAR, 'B', 260`) asserts `InvalidDataException`, since code `260` (which would still mean
+`"AA"` if the table were *not* reset) is not yet present in a properly reset table. Asserts a bit stream truncated
+before an EOD code is decoded as far as it goes without throwing, and that an invalid/out-of-range code in an image
+leaves the image unpainted with a `pdf-image-malformed` warning. Places a plain (unpredicted) `LZWDecode` `DeviceGray`
+image via `Do`, asserting the composited pixels. The system scenario that decodes a real page `/Contents` stream is in
+`../canvas-net-pdf.md`.
 
-#### CanvasNetPdf-PdfDocument-AsciiDecodeFilters: ASCII85Decode/ASCIIHexDecode Decode Per Spec, Fail Closed
+#### CanvasNetPdf-PdfDocument-AsciiDecodeFilters: ASCII85Decode/ASCIIHexDecode Decode Per Spec, Malformed Data Skips the Image
 
 **Tests**: `PdfDocument_Filters_Ascii85Decode_ZeroGroup_DecodesToFourZeroBytes`,
 `PdfDocument_Filters_Ascii85Decode_FullGroup_DecodesExpectedBytes`,
 `PdfDocument_Filters_Ascii85Decode_PartialFinalGroup_AppliesPaddingRule`,
 `PdfDocument_Filters_Ascii85Decode_WhitespaceIgnored_DecodesExpectedBytes`,
-`PdfDocument_Filters_Ascii85Decode_ZInMiddleOfGroup_ThrowsInvalidDataException`,
-`PdfDocument_Filters_Ascii85Decode_ValueExceedsRange_ThrowsInvalidDataException`,
-`PdfDocument_Filters_Ascii85Decode_MissingEodMarker_ThrowsInvalidDataException`,
+`PdfDocument_Filters_Ascii85Decode_ZInMiddleOfGroup_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Filters_Ascii85Decode_ValueExceedsRange_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Filters_Ascii85Decode_MissingEodMarker_IsTolerated`,
 `PdfDocument_Filters_AsciiHexDecode_HexDigitPairs_DecodesExpectedBytes`,
 `PdfDocument_Filters_AsciiHexDecode_OddTrailingDigit_PadsWithZeroNibble`,
 `PdfDocument_Filters_AsciiHexDecode_WhitespaceIgnored_DecodesExpectedBytes`,
 `PdfDocument_Filters_AsciiHexDecode_InvalidCharacter_ThrowsInvalidDataException`,
-`PdfDocument_Filters_AsciiHexDecode_MissingEodMarker_ThrowsInvalidDataException`,
-`CanvasNetPdf_SystemIntegration_PdfRender_Ascii85DecodeContentStream_PaintsExpectedPixels`,
-`CanvasNetPdf_SystemIntegration_PdfRender_AsciiHexDecodeContentStream_PaintsExpectedPixels`
+`PdfDocument_Filters_AsciiHexDecode_MissingEodMarker_IsTolerated`
 
-Using the same `width`x1 `DeviceGray`-image inspection technique as the LZWDecode tests above,
-decodes the `z` all-zero-group shorthand; a full 5-character group and the self-derived (per the
-spec's own section 7.4.3 formula, since the ISO 32000-1 text has no isolated numbered ASCII85
-example) `00 01 02 03` → `!!*-'` vector; the final-partial-group padding rule via the self-derived
-2-byte (`4D 61` → `9jn`) and 3-byte (`4D 61 6E` → `9jqo`) vectors; and that interspersed PDF
-white-space characters are ignored. Asserts `InvalidDataException` for a `z` occurring mid-group,
-a 5-character group whose base-85 value exceeds `2^32 - 1` (`uuuuu`, all-`u` digits), and a
-missing `~>` EOD marker. Decodes ASCIIHexDecode hex-digit pairs, an odd trailing digit (implicitly
-padded with a zero nibble), and interspersed whitespace; asserts `InvalidDataException` for an
-invalid character and a missing `>` EOD marker. The two end-to-end system-integration tests
-independently prove each filter decoding a real page `/Contents` stream, asserting the expected
-filled-rectangle pixels.
+Using the same `width`x1 `DeviceGray`-image inspection technique as the LZWDecode tests above, decodes the `z`
+all-zero-group shorthand; a full 5-character group and the self-derived (per the spec's own section 7.4.3 formula, since
+the ISO 32000-1 text has no isolated numbered ASCII85 example) `00 01 02 03` → `!!*-'` vector; the final-partial-group
+padding rule via the self-derived 2-byte (`4D 61` → `9jn`) and 3-byte (`4D 61 6E` → `9jqo`) vectors; and that
+interspersed PDF white-space characters are ignored. Asserts that an image whose data has a `z` occurring mid-group, or
+a 5-character group whose base-85 value exceeds `2^32 - 1` (`uuuuu`, all-`u` digits), is skipped with a
+`pdf-image-malformed` warning, and asserts a missing `~>` EOD marker is tolerated (the end of the data ends the stream).
+Decodes ASCIIHexDecode hex-digit pairs, an odd trailing digit (implicitly padded with a zero nibble), and interspersed
+whitespace; asserts that an image with an invalid character is skipped and notes tolerance of a missing `>` EOD marker.
+The system scenarios that decode a real page `/Contents` stream with each filter are in `../canvas-net-pdf.md`.
 
-#### CanvasNetPdf-PdfDocument-RunLengthDecodeFilter: RunLengthDecode Implements the PackBits Scheme, Fails Closed on Truncation
+#### CanvasNetPdf-PdfDocument-AsciiHexDecodeFilter: ASCIIHexDecode Decodes Hex-Digit Pairs
+
+**Tests**: `PdfDocument_Filters_AsciiHexDecode_HexDigitPairs_DecodesExpectedBytes`,
+`PdfDocument_Filters_AsciiHexDecode_OddTrailingDigit_PadsWithZeroNibble`,
+`PdfDocument_Filters_AsciiHexDecode_WhitespaceIgnored_DecodesExpectedBytes`,
+`PdfDocument_Filters_AsciiHexDecode_InvalidCharacter_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Filters_AsciiHexDecode_MissingEodMarker_IsTolerated`
+
+The ASCIIHexDecode cases are described with the ASCII85 cases above (same inspection technique): digit pairs, an odd
+trailing digit padded with a zero nibble, ignored whitespace, a skipped image for an invalid character, and a
+missing `>` marker tolerated.
+
+#### CanvasNetPdf-PdfDocument-RunLengthDecodeFilter: RunLengthDecode Implements the PackBits Scheme, Tolerates Truncation
 
 **Tests**: `PdfDocument_Filters_RunLengthDecode_LiteralRun_CopiesBytesVerbatim`,
 `PdfDocument_Filters_RunLengthDecode_RepeatRun_RepeatsSingleByte`,
 `PdfDocument_Filters_RunLengthDecode_EodMarker_StopsDecoding`,
-`PdfDocument_Filters_RunLengthDecode_TruncatedRun_ThrowsInvalidDataException`,
-`CanvasNetPdf_SystemIntegration_PdfRender_RunLengthDecodeContentStream_PaintsExpectedPixels`
+`PdfDocument_Filters_RunLengthDecode_TruncatedRun_IsTolerated`
 
 Using the same `width`x1 `DeviceGray`-image inspection technique, decodes a literal run (length
 byte 0-127 copies the following `length + 1` bytes verbatim) and a repeat run (length byte
 129-255 repeats the following single byte `257 - length` times), asserts the `128` EOD length
-byte stops decoding and ignores any trailing bytes after it, and asserts `InvalidDataException`
-for a literal run that declares more bytes than remain (truncated, no EOD reached). The
-end-to-end system-integration test independently proves `RunLengthDecode` decoding a real page
-`/Contents` stream, asserting the expected filled-rectangle pixels.
+byte stops decoding and ignores any trailing bytes after it, and asserts a literal run that declares more bytes than
+remain (truncated, no EOD reached) is decoded as far as it goes without throwing. The system scenario that decodes a
+real page `/Contents` stream is in `../canvas-net-pdf.md`.
 
 #### CanvasNetPdf-PdfDocument-RunLengthDecodeOutputCap: Oversized Expansion Fails Closed Before Full Decode
 
@@ -1284,15 +1297,15 @@ proving the output-size budget is checked before appending each run (not only af
 stream has already been expanded into memory), closing the decompression-bomb-style resource-exhaustion
 attack surface a 64x-amplifying filter like RunLengthDecode would otherwise expose.
 
-#### CanvasNetPdf-PdfDocument-CcittFaxDecodeFilter: CCITTFaxDecode Implements T.6 Group 4 MMR, Fails Closed Otherwise
+#### CanvasNetPdf-PdfDocument-CcittFaxDecodeFilter: CCITTFaxDecode Implements T.6 Group 4 MMR, Skips the Image Otherwise
 
 **Tests**: `PdfDocument_Images_DoOperator_CcittFaxGroup4_PlacesExpectedPixels`,
 `PdfDocument_Images_DoOperator_CcittFaxBlackIs1Default_MapsZeroBitToBlack`,
 `PdfDocument_Images_DoOperator_CcittFaxBlackIs1True_InvertsPolarity`,
 `PdfDocument_Images_DoOperator_CcittFaxNonByteAlignedColumns_DecodesExpectedRowPadding`,
-`PdfDocument_Images_CcittFaxGroup3K_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Images_CcittFaxCombinedWithAnotherFilter_ThrowsInvalidDataException`,
-`PdfDocument_Images_CcittFaxEndOfLineTrue_ThrowsUnsupportedImageFeatureException`,
+`PdfDocument_Images_CcittFaxGroup3K_SkipsImageAndNotesUnsupportedFeature`,
+`PdfDocument_Images_CcittFaxCombinedWithAnotherFilter_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_CcittFaxEndOfLineTrue_SkipsImageAndNotesUnsupportedFeature`,
 `PdfDocument_Filters_CcittFaxRunLengthTables_RoundTripEveryCode`,
 `PdfDocument_Filters_CcittFaxModeCodeTable_RoundTripEveryCode`,
 `PdfDocument_Images_DoOperator_CcittFaxPassModeElement_PlacesExpectedPixels`,
@@ -1313,14 +1326,14 @@ bit stream, proving `/BlackIs1` is honored rather than ignored.
 `..._CcittFaxNonByteAlignedColumns_DecodesExpectedRowPadding` uses `/Columns` values (`10`, `20`)
 that do not divide evenly into whole bytes, asserting every decoded row is still exactly
 `(Columns + 7) / 8` packed bytes and that the unused trailing padding bits of the final byte do
-not leak into the next row's pixels. `..._CcittFaxGroup3K_ThrowsUnsupportedImageFeatureException`
+not leak into the next row's pixels. `..._CcittFaxGroup3K_SkipsImageAndNotesUnsupportedFeature`
 asserts a non-negative `/K` (Group 3, including the `/K` default of `0` when `/DecodeParms` omits
-it entirely) throws `UnsupportedImageFeatureException` with a clear message rather than being
-misdecoded as Group 4. `..._CcittFaxCombinedWithAnotherFilter_ThrowsInvalidDataException` asserts
-a `/Filter` array naming `CCITTFaxDecode` alongside another filter throws `InvalidDataException`,
+it entirely) skips the image with an `Unsupported` note rather than decoding it wrongly as Group 4.
+`..._CcittFaxCombinedWithAnotherFilter_SkipsImageAndNotesMalformedData` asserts
+a `/Filter` array naming `CCITTFaxDecode` alongside another filter skips the image with a malformed-data note,
 mirroring the equivalent `DCTDecode`-combined-with-another-filter check.
-`..._CcittFaxEndOfLineTrue_ThrowsUnsupportedImageFeatureException` asserts an explicit
-`/EndOfLine true` is rejected rather than silently ignored (this implementation never scans for
+`..._CcittFaxEndOfLineTrue_SkipsImageAndNotesUnsupportedFeature` asserts an explicit
+`/EndOfLine true` skips the image rather than being silently ignored (this implementation never scans for
 EOL/EOFB/RTC bit patterns at all). `PdfDocument_Filters_CcittFaxRunLengthTables_RoundTripEveryCode`
 is an internals-only table self-consistency test (enabled by `InternalsVisibleTo`): for every
 (run length, code bits, code length) entry in both the White and Black Modified Huffman
@@ -1385,26 +1398,27 @@ asserts that no line is missing and that the ink per line stays within a band ar
 area-proportional value; the rotated case exercises the inverse-mapped bilinear fallback. No timing is
 asserted.
 
-#### CanvasNetPdf-PdfDocument-ImageXObjects: Do Composites Images, Fails Closed on Unsupported Features
+#### CanvasNetPdf-PdfDocument-ImageXObjects: Do Composites Images, Skips Unreadable Ones
 
 **Tests**: `PdfDocument_Images_DoOperator_DeviceGrayFlateDecode_PlacesExpectedPixels`,
 `PdfDocument_Images_DoOperator_DeviceRgbFlateDecode_PlacesExpectedPixels`,
 `PdfDocument_Images_DoOperator_DeviceCmykFlateDecode_PlacesExpectedPixels`,
 `PdfDocument_Images_DoOperator_DctDecodeJpeg_PlacesExpectedPixels`,
-`PdfDocument_Images_UnsupportedBitsPerComponent_ThrowsUnsupportedImageFeatureException`,
+`PdfDocument_Images_UnsupportedBitsPerComponent_SkipsImageAndNotesUnsupportedFeature`,
 `PdfDocument_Images_RawOneBitGray_UnpacksSamples`,
 `PdfDocument_Images_RawOneBitMultiRowPadding_UnpacksEachRowFromItsOwnByte` (width 9, height 2),
 `PdfDocument_Images_RawFourBitRgb_UnpacksComponents`,
 `PdfDocument_Images_RawTwoBitRgbTwoRows_PadsEachRow`,
 `PdfDocument_Images_RawSixteenBit_UsesHighBytes` (16-bit gray and RGB base images),
 `PdfDocument_Images_RawFourBitIndexed_LooksUpPalette`,
-`PdfDocument_Images_RawOneBitTruncated_ThrowsInvalidDataException`,
-`PdfDocument_Images_IndexedSixteenBit_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Images_UnsupportedColorSpace_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Images_DoOperator_UndefinedXObjectName_ThrowsInvalidDataException`,
-`PdfDocument_Images_DoOperator_MalformedOperandCount_ThrowsInvalidDataException`,
-`CanvasNetPdf_SystemIntegration_PdfRender_ImageXObjectPlacement_CompositesExpectedPixels`,
-`CompositeImageOntoSurface_SourceImageWithAlphaChannel_AlphaBlendsOntoExistingBackground`
+`PdfDocument_Images_RawOneBitTruncated_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_IndexedSixteenBit_SkipsImageAndNotesUnsupportedFeature`,
+`PdfDocument_Images_UnsupportedColorSpace_SkipsImageAndNotesUnsupportedFeature`,
+`PdfDocument_Images_DoOperator_UndefinedXObjectName_IsTolerated`,
+`PdfDocument_Images_DoOperator_MalformedOperandCount_IsTolerated`,
+`CompositeImageOntoSurface_SourceImageWithAlphaChannel_AlphaBlendsOntoExistingBackground`,
+`PdfDocument_Images_DoOperator_TruncatedSampleData_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_DoOperator_WidthExceedsMaxDimension_SkipsImageAndNotesMalformedData`
 
 Places a small, raw 8-bit `DeviceGray`/`DeviceRGB`/`DeviceCMYK` `FlateDecode` image XObject via
 `cm`/`Do`, asserting the four composited device pixels match the image's four known source
@@ -1414,16 +1428,15 @@ XObject (an 8x8 solid-color surface encoded via `Codecs.JpegCodec.Save` at test-
 100 - a flat color block's DCT has only a DC coefficient, so the round-trip reproduces it within
 a small per-channel tolerance), asserting the decoded/composited pixel matches within that
 tolerance. Renders an image XObject with an unsupported `/BitsPerComponent` (`3`) and, separately,
-an unsupported `/ColorSpace` (`/Lab`), each asserting
-`Codecs.UnsupportedImageFeatureException`. A 1-bit gray image proves MSB-first unpacking and
-full-range scaling, a short sub-byte buffer asserts `InvalidDataException`, and a 16-bit
-`/Indexed` image asserts `UnsupportedImageFeatureException`. Renders `Do` with a name undeclared in
-`/Resources/XObject`, asserting `InvalidDataException`. A `[Theory]`
-renders `Do` with a malformed operand count/type, asserting `InvalidDataException` in every case.
-The end-to-end system-integration test independently proves the same `Do` compositing against a
-real, hand-authored fixture, asserting specific composited pixel colors at specific coordinates
-matching the fixture's known 2x2 source image, and a pixel outside the placed image's
-device-space footprint remains transparent. A dedicated regression test (regression guard for a
+an unsupported `/ColorSpace` (`/Lab`), each asserting that `Render` does not throw, the image's area is unpainted,
+and an `Unsupported` note names the feature. A 1-bit gray image proves MSB-first unpacking and
+full-range scaling, a short sub-byte buffer and truncated sample data skip the image with a `pdf-image-malformed`
+warning, a width beyond the dimension limit does the same, and a 16-bit
+`/Indexed` image is skipped with an `Unsupported` note. Renders `Do` with a name undeclared in
+`/Resources/XObject`, asserting `Render` completes without throwing and paints nothing for it. A `[Theory]`
+renders `Do` with a malformed operand count/type, asserting the same.
+The system scenario that places a real, hand-authored fixture's 2x2 image is in `../canvas-net-pdf.md`. A dedicated
+regression test (regression guard for a
 confirmed real-world raw-overwrite alpha-compositing bug, invoking the private
 `CompositeImageOntoSurface` method directly via reflection, which isolates the compositing
 formula from image decoding) proves each sampled source pixel is alpha-blended "over" the existing destination
@@ -1448,14 +1461,18 @@ resampling of the mask). A 1-bit 2x1 mask yields alpha `0` and `255`, a 16-bit m
 its high byte (`0x8000` gives alpha `128`), and a 4-bit mask with `/Decode [1 0]` yields `204`,
 proving every bit depth flows through the shared sample path instead of failing the page.
 
-#### CanvasNetPdf-PdfDocument-ImageSoftMaskInvalid: Invalid /SMask Entries Fail Closed
+#### CanvasNetPdf-PdfDocument-ImageSoftMaskInvalid: Unreadable /SMask Entries Are Ignored
 
-**Tests**: `PdfDocument_Images_SMaskNotAStream_ThrowsInvalidDataException`,
-`PdfDocument_Images_SMaskNotImageSubtype_ThrowsInvalidDataException`,
-`PdfDocument_Images_SMaskNotGray_ThrowsInvalidDataException`
+**Tests**: `PdfDocument_Images_SMaskNotAStream_IgnoresMaskAndNotesMalformedData`,
+`PdfDocument_Images_SMaskNotImageSubtype_IgnoresMaskAndNotesMalformedData`,
+`PdfDocument_Images_SMaskNotGray_IgnoresMaskAndNotesMalformedData`,
+`PdfDocument_Render_UnreadableImageSoftMask_PaintsImageWithoutMask`
 
 An `/SMask` referring to a plain dictionary, an `/SMask` stream whose `/Subtype` is not `/Image`
-(a gray `/Form` stream), and an `/SMask` image in `DeviceRGB` each assert `InvalidDataException`.
+(a gray `/Form` stream), and an `/SMask` image in `DeviceRGB` each render the base image as if it had no mask
+(opaque; the spec has no fallback for an unreadable mask, and dropping the whole image would lose readable content),
+with a `pdf-image-mask-malformed` warning. `PdfDocument_Render_UnreadableImageSoftMask_PaintsImageWithoutMask` asserts
+the image's pixels are fully opaque and the content around it is painted.
 
 #### CanvasNetPdf-PdfDocument-ImageDecodeArray: /Decode Applies to Every Sample Encoding
 
@@ -1467,23 +1484,23 @@ An `/SMask` referring to a plain dictionary, an `/SMask` stream whose `/Subtype`
 `PdfDocument_Images_DoOperator_IndexedWithDecode_RemapsIndices`,
 `PdfDocument_Images_DctRgbWithDecode_InvertsSamples`,
 `PdfDocument_Images_DctGrayWithDecode_InvertsSamples`,
-`PdfDocument_Images_DctFourChannelWithDecode_ThrowsInvalidDataException`
+`PdfDocument_Images_DctFourChannelWithDecode_SkipsImageAndNotesMalformedData`
 
 `/Decode [1 0]` inverts a raw gray image, a raw soft-mask image (alpha `255 - 64`), a JPX image
 and a JPX soft-mask image, and a CCITT image (black and white swap). `/Decode [2 0]` over a 2-bit
 `/Indexed` image maps raw indices `0`/`3` to palette entries `2`/`0`. A 3-channel JPEG
 (`/Decode [1 0 1 0 1 0]`, compared with the undecoded render and the exact expected inverted color)
 and a 1-channel real-encoder grayscale JPEG fixture (`/Decode [1 0]`) are remapped exactly. A
-hand-built 4-component JPEG header with a `/Decode` asserts `InvalidDataException` (the JPEG codec
+hand-built 4-component JPEG header with a `/Decode` skips the image with a malformed-data note (the JPEG codec
 rejects CMYK/YCCK), proving the decode is never silently ignored.
 
-#### CanvasNetPdf-PdfDocument-ImageDecodeArrayInvalid: Malformed /Decode Fails Closed
+#### CanvasNetPdf-PdfDocument-ImageDecodeArrayInvalid: Malformed /Decode Skips the Image
 
-**Tests**: `PdfDocument_Images_RawWithWrongLengthDecode_ThrowsInvalidDataException`,
-`PdfDocument_Images_Jpx_DecodeArrayWrongLength_ThrowsInvalidDataException`
+**Tests**: `PdfDocument_Images_RawWithWrongLengthDecode_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_Jpx_DecodeArrayWrongLength_SkipsImageAndNotesMalformedData`
 
-A `/Decode` array of the wrong length on a raw and on a JPX image each asserts
-`InvalidDataException`.
+A `/Decode` array of the wrong length on a raw and on a JPX image each skip the image with a `pdf-image-malformed`
+warning.
 
 #### CanvasNetPdf-PdfDocument-ImageColorKeyMask: /Mask Color-Key Arrays Make Matching Pixels Transparent
 
@@ -1565,30 +1582,30 @@ CMYK case premultiplies a full-strength cyan by alpha 128 and asserts the result
 of the unpremultiplied sample, which would not hold if the un-premultiply ran after the CMYK to
 RGB conversion. An explicit `/SMask` is asserted to win over `/SMaskInData`.
 
-#### CanvasNetPdf-PdfDocument-JpxInvalidInput: Invalid JPXDecode Input Fails Closed with InvalidDataException
+#### CanvasNetPdf-PdfDocument-JpxInvalidInput: Invalid JPXDecode Input Skips the Image
 
-**Tests**: `PdfDocument_Images_Jpx_GarbageData_ThrowsInvalidDataException`,
-`PdfDocument_Images_Jpx_TruncatedData_ThrowsInvalidDataException`,
-`PdfDocument_Images_Jpx_OversizedHeader_ThrowsInvalidDataException`,
-`PdfDocument_Images_Jpx_PatternColorSpace_ThrowsInvalidDataException`,
-`PdfDocument_Images_Jpx_ColorSpaceComponentMismatch_ThrowsInvalidDataException`,
-`PdfDocument_Images_Jpx_InvalidSMaskInData_ThrowsInvalidDataException`,
-`PdfDocument_Images_Jpx_CombinedWithAnotherFilter_ThrowsInvalidDataException`
+**Tests**: `PdfDocument_Images_Jpx_GarbageData_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_Jpx_TruncatedData_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_Jpx_OversizedHeader_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_Jpx_PatternColorSpace_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_Jpx_ColorSpaceComponentMismatch_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_Jpx_InvalidSMaskInData_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_Jpx_CombinedWithAnotherFilter_DecodesAfterLeadingFilters`
 
 Garbage and truncated JPEG 2000 data, a codestream header patched to 100000x100000 (rejected by
 the explicit decoder limits before any plane is allocated), a `/Pattern` `/ColorSpace`, a
-component-count mismatch, an invalid `/SMaskInData` and `JPXDecode` combined with another filter
-each assert `InvalidDataException` (an exact type, not a set of acceptable types).
+component-count mismatch and an invalid `/SMaskInData` each skip the image with a `pdf-image-malformed` warning and
+paint the rest of the page; `JPXDecode` combined with a leading filter still decodes.
 
-#### CanvasNetPdf-PdfDocument-JpxUnsupportedCombination: Unrepresentable JPXDecode Combinations Fail Closed
+#### CanvasNetPdf-PdfDocument-JpxUnsupportedCombination: Unrepresentable JPXDecode Combinations Skip the Image
 
-**Tests**: `PdfDocument_Images_Jpx_ColorSpaceOverJp2Palette_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Images_Jpx_IndexedColorSpaceNonEightBit_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Images_Jpx_SMaskInDataTwoIndexed_ThrowsUnsupportedImageFeatureException`
+**Tests**: `PdfDocument_Images_Jpx_ColorSpaceOverJp2Palette_SkipsImageAndNotesUnsupportedFeature`,
+`PdfDocument_Images_Jpx_IndexedColorSpaceNonEightBit_SkipsImageAndNotesUnsupportedFeature`,
+`PdfDocument_Images_Jpx_SMaskInDataTwoIndexed_SkipsImageAndNotesUnsupportedFeature`
 
 A `/ColorSpace` over JP2 data with its own palette, an `Indexed` space over 4-bit samples (the
 decoder scales samples to 8 bits) and an `Indexed` space with `/SMaskInData 2` (premultiplied
-indices are meaningless) each assert `UnsupportedImageFeatureException`; the palette alone (no
+indices are meaningless) each skip the image with an `Unsupported` note; the palette alone (no
 override) renders.
 
 #### CanvasNetPdf-PdfDocument-FormXObjects: Do Executes Nested Form XObject Content Streams
@@ -1598,7 +1615,7 @@ override) renders.
 `PdfDocument_Images_DoOperator_FormXObjectWithoutOwnResources_FallsBackToInvokingResources`,
 `PdfDocument_Images_DoOperator_FormXObjectWithOwnResources_TakesPrecedenceOverInvokingResources`,
 `PdfDocument_Images_DoOperator_NestedFormXObjects_RestoresGraphicsStateAfterReturn`,
-`PdfDocument_Images_DoOperator_FormXObjectExceedsMaxRecursionDepth_ThrowsInvalidDataException`
+`PdfDocument_Images_DoOperator_SelfReferencingFormXObject_IsSkipped`
 
 Places a `/Subtype /Form` XObject whose own content stream fills a rectangle, asserting the
 rectangle's device footprint is painted and a pixel outside it remains blank - proving the Form's
@@ -1610,66 +1627,64 @@ its own that references a `/ColorSpace` name declared only in the invoking page'
 asserting the expected color is painted - proving resource-scope fallback. Places a Form XObject
 whose own `/Resources` declares the same color-space name differently (a different
 component-count color space) than the invoking page's `/Resources`, asserting the Form's own
-definition is used (a wrong-arity `sc` would otherwise throw `InvalidDataException`) - proving
+definition is used (a wrong-arity `sc` would otherwise be ignored) - proving
 resource-scope precedence. Places a two-level-deep nested Form XObject (an outer Form invoked by
 the page, itself invoking an inner Form, with a `cm` scale applied along the way), asserting the
 inner Form's content paints at the correctly compounded transform and that the invoking page's own
 painting performed after the outer `Do` returns lands at its own normal, unscaled position -
-proving the nested CTM mutations do not leak back out. Renders a Form XObject that invokes itself
-by name (falling back to the invoking page's `/Resources/XObject`), asserting
-`InvalidDataException` once nesting exceeds the maximum supported depth, rather than hanging or
-crashing the test process.
+proving the nested CTM mutations do not leak back out.
 
-#### CanvasNetPdf-PdfDocument-FontResolution: Font Resolution Dispatches TrueType/Type1 Simple Fonts
+#### CanvasNetPdf-PdfDocument-FormSelfReferenceSkipped: A Self-Referencing Form Is Skipped
 
-**Tests**: `PdfDocument_Fonts_UnsupportedSubtype_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Fonts_UndefinedFontName_ThrowsInvalidDataException`,
-`PdfDocument_BuildResolvedFont_EmbeddedFontFileTakesPriorityOverFallback`,
+**Test**: `PdfDocument_Images_DoOperator_SelfReferencingFormXObject_IsSkipped`
+
+Renders a Form XObject that invokes itself by name (falling back to the invoking page's `/Resources/XObject`) and
+asserts `Render` returns normally, with the form's own content before the cycle painted, rather than hanging, crashing
+the test process or throwing (PdfKit reports the recursive form and CanvasNet.Pdf records it).
+
+#### CanvasNetPdf-PdfDocument-FontResolution: Font Resolution Prefers the Embedded Program, Substitutes Otherwise
+
+**Tests**: `PdfDocument_BuildResolvedFont_EmbeddedFontFileTakesPriorityOverFallback`,
 `PdfDocument_Fonts_Type1_DispatchesToSimpleFontResolution_PaintsGlyphInk`,
 `PdfDocument_Fonts_Type1_NoFontFile_ResolvesViaFallback`,
 `PdfDocument_Fonts_SimpleFont_NoFontDescriptorAtAll_ResolvesViaFallback`
 
-A `[Theory]` builds a `/Resources/Font` dictionary declaring each excluded subtype
-(`/MMType1`) in turn and selects it via `Tf`, asserting
-`Codecs.UnsupportedImageFeatureException` in every case. Selects a font name absent from
-`/Resources/Font` via `Tf`, asserting `InvalidDataException`. Builds a `/Subtype /TrueType` font
-dictionary with both an embedded `/FontFile2` stream and a deliberately unmatched `/BaseFont`
-name, asserting the embedded synthetic font's own known glyph shape is what gets rendered - not a
-fallback font's differently-shaped glyph - proving an embedded font always wins over fallback
-substitution. As of Phase 6, a `/Subtype /TrueType` font lacking an embedded `/FontFile2` no
-longer fails closed here at all; see `CanvasNetPdf-PdfDocument-FontFallback` below for its
-resolution. As of Phase 9, a `/Subtype /Type0` composite font no longer fails closed here either;
-see `CanvasNetPdf-PdfDocument-CompositeFontDispatch` immediately below for its own resolution
-and remaining fail-closed cases. As of Phase B, `/Subtype /Type1` is no longer listed among the
-excluded subtypes at all: a dedicated test proves a `/Type1`
-font dictionary dispatches to `BuildResolvedSimpleFont` and paints its embedded Type 1 program's
-own glyph ink, and a second proves a `/Type1` font with no `/FontFile` resolves via
-`ResolveFallbackFont` exactly like an equivalent `/TrueType` font - see
-`CanvasNetPdf-PdfDocument-Type1FontResolution` below for the full embedded-`/FontFile`
-resolution and its own fail-closed cases. A further test builds a font dictionary with no
-`/FontDescriptor` entry at all (as PDF 32000-1 §9.6.2.2 permits for the standard 14 fonts, and
-several real-world producers - for example ReportLab - emit), asserting it resolves via
-`ResolveFallbackFont` rather than throwing `InvalidDataException`. As of Phase D, `/Subtype
-/Type3` is likewise no longer listed among the excluded subtypes (only `/MMType1` remains) - see
-`CanvasNetPdf-PdfDocument-Type3FontResolution`/`CanvasNetPdf-PdfDocument-Type3GlyphPainting`
-below for its own resolution and glyph-painting tests.
+Builds a `/Subtype /TrueType` font dictionary with both an embedded `/FontFile2` stream and a deliberately unmatched
+`/BaseFont` name, asserting the embedded synthetic font's own known glyph shape is what gets rendered - not a fallback
+font's differently-shaped glyph - proving an embedded font always wins over fallback substitution. A `/Type1` font
+dictionary paints its embedded Type 1 program's own glyph ink, and a `/Type1` font with no `/FontFile` is substituted
+exactly like an equivalent `/TrueType` font (see `CanvasNetPdf-PdfDocument-Type1FontResolution` and
+`CanvasNetPdf-PdfDocument-FontFallback`). A font dictionary with no `/FontDescriptor` entry at all (as PDF 32000-1
+§9.6.2.2 permits for the standard 14 fonts, and several real-world producers - for example ReportLab - emit) is
+substituted rather than rejected.
 
-#### CanvasNetPdf-PdfDocument-CompositeFontDispatch: Type0/Identity-H Dispatch and Encoding Validation
+#### CanvasNetPdf-PdfDocument-FontResolutionTolerance: Unusable or Undeclared Fonts Do Not Fail the Page
 
-**Tests**: `PdfDocument_Fonts_Type0_NonIdentityHEncoding_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Fonts_Type0_MissingDescendantFonts_ThrowsInvalidDataException`,
-`PdfDocument_Fonts_Type0_DescendantFontsNotSingleElement_ThrowsInvalidDataException`,
-`PdfDocument_ShowText_Type0_OddByteLengthString_ThrowsInvalidDataException`,
-`PdfDocument_ShowText_Type0_TwoByteCodes_ShowsEachGlyphAtCorrectPosition`
+**Tests**: `PdfDocument_Fonts_MultipleMasterSubtype_IsRenderedLeniently`,
+`PdfDocument_Fonts_UndefinedFontName_IsTolerated`
 
-A `[Theory]` declares `/Encoding` as an arbitrary other name and, separately, `/Identity-V`,
-asserting `Codecs.UnsupportedImageFeatureException` in both cases. Declares a Type0 font
-dictionary with no `/DescendantFonts` and, separately, a `/DescendantFonts` array with two
-elements, asserting `InvalidDataException` in both cases. Shows an odd-byte-length string
-against a composite font via `Tj`, asserting `InvalidDataException`. Shows two 2-byte codes via
-`Tj`, asserting each glyph is painted at the position its own declared/default width determines -
-proving the shared `/Identity-H` 2-byte decode and descendant-font dispatch is validated and
-exercised independently of which descendant font subtype is ultimately resolved.
+A `/MMType1` font, and a `Tf` that names a font absent from `/Resources/Font`, are rendered; asserts `Render` completes
+without throwing (the font is substituted, or the text skipped) and the rest of the page still paints.
+
+#### CanvasNetPdf-PdfDocument-CompositeFontDispatch: Type0/Identity-H Text Is Drawn Through Its Descendant
+
+**Test**: `PdfDocument_ShowText_Type0_TwoByteCodes_ShowsEachGlyphAtCorrectPosition`
+
+Shows two 2-byte codes via `Tj` and asserts each glyph is painted at the position its own declared/default width
+determines - proving the shared 2-byte decode and descendant-font dispatch is validated and exercised independently of
+which descendant font subtype is ultimately resolved.
+
+#### CanvasNetPdf-PdfDocument-CompositeFontTolerance: A Damaged Composite Font Is Skipped, Not Thrown
+
+**Tests**: `PdfDocument_Fonts_Type0_NonIdentityHEncoding_IsTolerated`,
+`PdfDocument_Fonts_Type0_MissingDescendantFonts_IsTolerated`,
+`PdfDocument_Fonts_Type0_DescendantFontsNotSingleElement_IsTolerated`,
+`PdfDocument_ShowText_Type0_OddByteLengthString_IsTolerated`
+
+A `[Theory]` declares `/Encoding` as an arbitrary other name and, separately, `/Identity-V`; a Type0 font with no
+`/DescendantFonts` and one with a two-element `/DescendantFonts` array are declared; and an odd-byte-length string is
+shown against a composite font via `Tj`. In every case `Render` completes without throwing and the text that cannot be
+decoded is skipped.
 
 #### CanvasNetPdf-PdfDocument-CidFontType2FontResolution: CIDFontType2 TrueType Descendant Resolves via CIDToGIDMap
 
@@ -1677,8 +1692,7 @@ exercised independently of which descendant font subtype is ultimately resolved.
 `PdfDocument_Fonts_Type0_CidToGidMapIdentity_UsesCidAsGid`,
 `PdfDocument_Fonts_Type0_CidToGidMapStream_RemapsCidToGid`,
 `PdfDocument_Fonts_Type0_CidToGidMapStream_OutOfRangeCid_MapsToNotdef`,
-`PdfDocument_Fonts_Type0_NoEmbeddedFontFile_ThrowsInvalidDataException`,
-`CanvasNetPdf_SystemIntegration_RenderType0CompositeFont_PaintsExpectedGlyphInk`
+`PdfDocument_Fonts_Type0_NoEmbeddedFontFile_IsTolerated`
 
 Builds a `/Subtype /Type0`/`/Encoding /Identity-H` font dictionary naming a single
 `/Subtype /CIDFontType2` descendant font with an embedded `/FontFile2`, asserting resolution
@@ -1687,129 +1701,115 @@ name `/Identity`, asserting a shown CID maps to the identical glyph index; separ
 `/CIDToGIDMap` stream remapping a CID to a different glyph index, asserting the remapped (not
 identical) glyph index is used, and that a CID beyond the stream's own table length maps to glyph
 `0`/`.notdef`. Declares a descendant font with no embedded `/FontFile2` (still `/CIDFontType2`),
-asserting `InvalidDataException` (not `UnsupportedImageFeatureException` - a composite font has
-no fallback substitution path). The system-integration test opens a hand-authored fixture
-(`text-composite-truetype-identity-h.pdf`) declaring a real embedded Open Sans descendant font
-with a deliberately non-identity `/CIDToGIDMap`, independently reloads the same font, and asserts
-specific stroke/counter/corner pixels - proving the full 2-byte Identity-H code → CID → GID (via
-the non-identity `/CIDToGIDMap`) → TrueType glyph outline → painted-pixel pipeline end to end.
+asserting `Render` completes without throwing (the descendant is drawn with a substitute font). The system scenario
+opens a hand-authored fixture (`text-composite-truetype-identity-h.pdf`) declaring a real embedded Open Sans descendant
+font with a deliberately non-identity `/CIDToGIDMap`, independently reloads the same font, and asserts specific
+stroke/counter/corner pixels (see `../canvas-net-pdf.md`).
 
 #### CanvasNetPdf-PdfDocument-CidFontType0FontResolution: CIDFontType0 CFF Descendant Resolves via Shape Sniffing
 
-**Tests**: `PdfDocument_Fonts_Type0_CidFontType0_NoFontFile3_ThrowsInvalidDataException`,
+**Tests**: `PdfDocument_Fonts_Type0_CidFontType0_NoFontFile3_IsTolerated`,
 `PdfDocument_Fonts_Type0_CidFontType0_OpenTypeCff_ResolvesEmbeddedFont`,
 `PdfDocument_Fonts_Type0_CidFontType0_NonStandardCidToGidMap_IsIgnored`,
 `PdfDocument_Fonts_Type0_CidFontType0_MismatchedSubtype_SfntBytes_ResolvesEmbeddedFont`,
 `PdfDocument_Fonts_Type0_CidFontType0_MissingFontFile3Subtype_ResolvesEmbeddedFont`,
-`PdfDocument_Fonts_Type0_CidFontType0_UnrecognizedFontFile3Bytes_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Fonts_Type0_CidFontType0_CidKeyedCff_ThrowsInvalidDataException`,
-`CanvasNetPdf_SystemIntegration_RenderCidFontType0CompositeFont_PaintsExpectedGlyphInk`
+`PdfDocument_Fonts_Type0_CidFontType0_UnrecognizedFontFile3Bytes_SkipsTextAndNotesUnsupportedFont`,
+`PdfDocument_Fonts_Type0_CidFontType0_CidKeyedCff_SkipsTextAndNotesMalformedFont`
 
-Declares a `/Subtype /CIDFontType0` descendant whose `/FontDescriptor` has only `/FontFile2` (no
-`/FontFile3`), asserting `InvalidDataException` (not `UnsupportedImageFeatureException` - the
-subtype itself is supported; only the missing embedded font program fails). Builds a synthetic,
-non-CID-keyed, `/OpenType`-wrapped CFF `/FontFile3` (via `SyntheticFontBuilder.Cff`) on a
-`/CIDFontType0` descendant, asserting resolution succeeds and real glyph ink paints via identity
-CID-to-glyph-index; separately declares a non-standard `/CIDToGIDMap /Identity` entry on such a
-descendant, asserting it is ignored (the identity map is used regardless, since `/CIDToGIDMap`
-is not a valid key for this subtype). `LoadCidFontType0Font` sniffs the `/FontFile3` stream's own
-decoded bytes for a recognized SFNT container or a structurally plausible bare CFF header rather
-than gating on the stream's declared `/Subtype`: a `[Theory]` builds a well-formed, SFNT-wrapped
-(`'OTTO'`) CFF program and declares the `/FontFile3` stream's own `/Subtype` as `/Type1C` and,
-separately, `/CIDFontType0C` - a deliberate mismatch between the declared name and the stream's
-actual SFNT-wrapped shape - asserting resolution still succeeds and real glyph ink paints; a
-further test omits the `/Subtype` key from the `/FontFile3` stream entirely (same SFNT-wrapped
-bytes), asserting the same successful resolution (a missing `/Subtype` is no longer treated any
-differently than a mismatched one, since the declared name is never consulted for dispatch). A
-separate test supplies decoded bytes that are neither a recognized SFNT container nor a
-structurally plausible bare CFF header (a short synthetic literal byte sequence, not derived from
-any real-world font), asserting `Codecs.UnsupportedImageFeatureException` - the one shape
-genuinely still rejected. Builds an `/OpenType`-wrapped `/FontFile3` whose embedded CFF program's
-Top DICT declares `ROS` (CID-keyed CFF, via `SyntheticFontBuilder.Cff(..., includeRos: true)`),
-asserting `InvalidDataException` (surfaced uncaught from `Fonts.CffTable.Parse`'s own existing
-CID-keyed rejection, with no new translation code in the `Pdf` subsystem). The
-system-integration test opens an entirely synthetic fixture
-(`text-composite-cff-cidfonttype0-identity-h.pdf`) whose `/CIDFontType0` descendant embeds a
-synthetic, non-CID-keyed, `/OpenType`-wrapped CFF program with no `/CIDToGIDMap` declared, and
-asserts real glyph ink paints at the analytically-known position of its hand-designed square
-glyph - proving the full end-to-end pipeline for the `/CIDFontType0` shape; this is the
-dedicated `/CIDFontType0` composite-font requirement closing the previously undocumented
-`/CIDFontType0` gap.
+Declares a `/Subtype /CIDFontType0` descendant whose `/FontDescriptor` has only `/FontFile2` (no `/FontFile3`),
+asserting `Render` completes without throwing (a substitute font is used; the subtype itself is supported and only the
+missing embedded font program is tolerated). Builds a synthetic, non-CID-keyed, `/OpenType`-wrapped CFF `/FontFile3`
+(via `SyntheticFontBuilder.Cff`) on a `/CIDFontType0` descendant, asserting resolution succeeds and real glyph ink
+paints via identity CID-to-glyph-index; separately declares a non-standard `/CIDToGIDMap /Identity` entry on such a
+descendant, asserting it is ignored (the identity map is used regardless, since `/CIDToGIDMap` is not a valid key for
+this subtype). `LoadCidFontType0Font` sniffs the `/FontFile3` stream's own decoded bytes for a recognized SFNT container
+or a structurally plausible bare CFF header rather than gating on the stream's declared `/Subtype`: a `[Theory]` builds
+a well-formed, SFNT-wrapped (`'OTTO'`) CFF program and declares the `/FontFile3` stream's own `/Subtype` as `/Type1C`
+and, separately, `/CIDFontType0C` - a deliberate mismatch between the declared name and the stream's actual SFNT-wrapped
+shape - asserting resolution still succeeds and real glyph ink paints; a further test omits the `/Subtype` key from the
+`/FontFile3` stream entirely (same SFNT-wrapped bytes), asserting the same successful resolution (a missing `/Subtype`
+is no longer treated any differently than a mismatched one, since the declared name is never consulted for dispatch). A
+separate test supplies decoded bytes that are neither a recognized SFNT container nor a structurally plausible bare CFF
+header (a short synthetic literal byte sequence, not derived from any real-world font), asserting the text is skipped
+(its area is unpainted) with an `Unsupported` note - the one shape genuinely still unreadable. Builds an
+`/OpenType`-wrapped `/FontFile3` whose embedded CFF program's Top DICT declares `ROS` (CID-keyed CFF, via
+`SyntheticFontBuilder.Cff(..., includeRos: true)`), asserting the text is skipped with a `pdf-font-malformed` warning
+(the loader's `InvalidDataException`, from `Fonts.CffTable.Parse`'s own existing CID-keyed rejection, is caught once per
+font by the font cache). The system scenario opens an entirely synthetic fixture
+(`text-composite-cff-cidfonttype0-identity-h.pdf`) whose `/CIDFontType0` descendant embeds a synthetic, non-CID-keyed,
+`/OpenType`-wrapped CFF program with no `/CIDToGIDMap` declared, and asserts real glyph ink paints at the
+analytically-known position of its hand-designed square glyph (see `../canvas-net-pdf.md`).
 
 #### CanvasNetPdf-PdfDocument-CompositeFontWidths: Shared /DW//W Width Resolution Across Descendant Subtypes
 
 **Tests**: `PdfDocument_Fonts_Type0_Widths_DwDefault1000_DeterminesAdvance`,
 `PdfDocument_Fonts_Type0_Widths_WArrayIndividualForm_DeterminesAdvance`,
 `PdfDocument_Fonts_Type0_Widths_WArrayRangeForm_DeterminesAdvance`,
-`PdfDocument_Fonts_Type0_Widths_MalformedWArray_ThrowsInvalidDataException`,
+`PdfDocument_Fonts_Type0_Widths_MalformedWArray_IsTolerated`,
 `PdfDocument_Fonts_Type0_CidFontType0_Widths_WArrayIndividualForm_DeterminesAdvance`
 
-Declares a descendant font with no `/W` array, asserting the shown code's advance matches the
-default `/DW` of `1000`; separately declares a `/W` array using the `c [w1 w2 ... wn]`
-individual-width sub-form and, separately, the `cFirst cLast w` range sub-form, asserting the
-shown code's advance matches the declared width in each case; declares a malformed `/W` array
-shape, asserting `InvalidDataException`. A further test repeats the individual-width sub-form
-assertion against a `/CIDFontType0` descendant - proving the same `/DW`/`/W` width-resolution
-logic applies identically regardless of which descendant-font outline flavor is resolved.
+Declares a descendant font with no `/W` array, asserting the shown code's advance matches the default `/DW` of `1000`;
+separately declares a `/W` array using the `c [w1 w2 ... wn]` individual-width sub-form and, separately, the
+`cFirst cLast w` range sub-form, asserting the shown code's advance matches the declared width in each case; declares a
+malformed `/W` array shape, asserting `Render` completes without throwing (the malformed entry is ignored). A further
+test repeats the individual-width sub-form assertion against a `/CIDFontType0` descendant - proving the same `/DW`/`/W`
+width-resolution logic applies identically regardless of which descendant-font outline flavor is resolved.
 
-#### CanvasNetPdf-PdfDocument-Type1FontResolution: Embedded Classic Type 1 FontFile Resolves, Fails Closed Otherwise
+#### CanvasNetPdf-PdfDocument-Type1FontResolution: Embedded Classic Type 1 FontFile Resolves, a Malformed One Is Skipped
 
 **Tests**: `PdfDocument_Fonts_Type1_DispatchesToSimpleFontResolution_PaintsGlyphInk`,
 `PdfDocument_Fonts_Type1_EmbeddedFontFileTakesPriorityOverFallback`,
 `PdfDocument_Fonts_Type1_NoFontFile_ResolvesViaFallback`,
-`PdfDocument_Fonts_Type1_FontFileMissingLength1_ThrowsInvalidDataException`,
-`PdfDocument_Fonts_Type1_FontFileMissingLength2_ThrowsInvalidDataException`,
-`PdfDocument_Fonts_Type1_FontFileNonNumericLength2_ThrowsInvalidDataException`,
 `PdfDocument_Fonts_Differences_Uni03BCName_ResolvesViaEnrichedEmbeddedType1FontGlyphMap`,
 `PdfDocument_Load_TextEmbeddedType1FontFixture_PaintsVisibleGlyphInk`,
-`PdfDocument_Load_TextStandard14Type1NoFontFileFixture_PaintsVisibleSubstituteGlyphInk`,
-`CanvasNetPdf_SystemIntegration_RenderEmbeddedType1Font_PaintsExpectedGlyphInk`
+`PdfDocument_Load_TextStandard14Type1NoFontFileFixture_PaintsVisibleSubstituteGlyphInk`
 
-Builds a `/Subtype /Type1` font dictionary with an embedded, entirely synthetic, classic
-PostScript `/FontDescriptor/FontFile` program (via `SyntheticFontBuilder.Type1`, declaring
-`.notdef`/`space`/`A` glyphs, `A` a filled square outline), asserting the embedded font's own
-square glyph paints at the position its font-design-space coordinates and text-space
-placement determine - proving `LoadType1Font`'s decode/`Fonts.TrueTypeFont.LoadType1`/
-`ResolveEncoding`-via-`CodepointToStandardGlyphName` pipeline resolves end to end. A second test
-builds the same embedded program under a deliberately unmatched `/BaseFont` family name,
-asserting the embedded font's own known glyph shape (not a fallback font's differently-shaped
-glyph) is what gets painted - proving an embedded `/FontFile` always wins over fallback
-substitution, exactly like the `/FontFile2` precedent. A `/Subtype /Type1` font dictionary with a
-recognized Standard-14 `/BaseFont` and no `/FontFile`/`/FontFile2`/`/FontFile3` at all asserts
-resolution succeeds via `ResolveFallbackFont` and paints visible substitute glyph ink, mirroring
-the `/TrueType` equivalent in `CanvasNetPdf-PdfDocument-FontFallback`. As of Phase C, a `/Subtype
-/Type1` descriptor declaring only `/FontFile3` (no `/FontFile`/`/FontFile2`) no longer fails
-closed here at all; see `CanvasNetPdf-PdfDocument-Type1CFontResolution` immediately below for its
-own resolution and fail-closed cases. An embedded `/FontFile` stream declaring only `/Length2` (no
-`/Length1` at all) asserts
-`InvalidDataException`; separately, a `BuildEmbeddedType1FontResources(omitLength2: true)`
-stream declaring only `/Length1` asserts `InvalidDataException` too; separately, a stream
-declaring a non-numeric `/Length2` value (`/NotANumber`) asserts `InvalidDataException` as well -
-proving all three malformed-length cases fail closed, and that both lengths are read from the
-`/FontFile` stream's own dictionary (never the descriptor's). A further test,
-`PdfDocument_Fonts_Differences_Uni03BCName_ResolvesViaEnrichedEmbeddedType1FontGlyphMap`, proves
-this classic `/FontFile` path's own call into `LoadType1Font` also receives the font dictionary's
-enriched codepoint-to-glyph-name map: a `/Differences` array names a code `/uni03BC`, and the
-embedded classic Type 1 program's own charstrings spell their one non-`.notdef` glyph with that
-exact literal name, so the glyph paints only because `LoadType1Font` is passed (and consults) the
-enriched map rather than the generic `CodepointToStandardGlyphName` reverse map alone - the same
-enrichment proven for the Type1C/CFF path by
-`CanvasNetPdf-PdfDocument-Type1CFontResolution`'s own matching test below, now proven for the
-classic `/FontFile` path too. Two fixture-conformance tests open
-the new hand-authored, entirely synthetic `text-embedded-type1-font.pdf` and
-`text-standard14-type1-no-fontfile.pdf` fixtures (see `PdfFixtures\README.md`) and assert visible
-painted ink from each. The end-to-end system-integration test opens
-`text-embedded-type1-font.pdf` and asserts the analytically-known painted-pixel position of its
-hand-designed square glyph (matching `CanvasNetPdf-PdfDocument-CidFontType0FontResolution`'s own
-`CIDFontType0` system-integration test's pixel-assertion convention exactly, since both fixtures
-share the identical glyph design/placement), plus fully-transparent canvas corners.
+Builds a `/Subtype /Type1` font dictionary with an embedded, entirely synthetic, classic PostScript
+`/FontDescriptor/FontFile` program (via `SyntheticFontBuilder.Type1`, declaring `.notdef`/`space`/`A` glyphs, `A` a
+filled square outline), asserting the embedded font's own square glyph paints at the position its font-design-space
+coordinates and text-space placement determine - proving `LoadType1Font`'s decode/`Fonts.TrueTypeFont.LoadType1`/
+`ResolveEncoding`-via-`CodepointToStandardGlyphName` pipeline resolves end to end. A second test builds the same
+embedded program under a deliberately unmatched `/BaseFont` family name, asserting the embedded font's own known glyph
+shape (not a fallback font's differently-shaped glyph) is what gets painted - proving an embedded `/FontFile` always
+wins over fallback substitution, exactly like the `/FontFile2` precedent. A `/Subtype /Type1` font dictionary with a
+recognized Standard-14 `/BaseFont` and no `/FontFile`/`/FontFile2`/`/FontFile3` at all asserts resolution succeeds via
+`ResolveFallbackFont` and paints visible substitute glyph ink, mirroring the `/TrueType` equivalent in
+`CanvasNetPdf-PdfDocument-FontFallback`. As of Phase C, a `/Subtype /Type1` descriptor declaring only `/FontFile3` (no
+`/FontFile`/`/FontFile2`) is no longer unreadable here at all; see `CanvasNetPdf-PdfDocument-Type1CFontResolution`
+immediately below for its own resolution and skipped cases. An embedded `/FontFile` stream declaring only `/Length2` (no
+`/Length1` at all) asserts the text is skipped with a malformed-font note; separately, a
+`BuildEmbeddedType1FontResources(omitLength2: true)` stream declaring only `/Length1` does the same; separately, a
+stream declaring a non-numeric `/Length2` value (`/NotANumber`) does as well - proving all three malformed-length cases
+skip the font, and that both lengths are read from the `/FontFile` stream's own dictionary (never the descriptor's). A
+further test, `PdfDocument_Fonts_Differences_Uni03BCName_ResolvesViaEnrichedEmbeddedType1FontGlyphMap`, proves this
+classic `/FontFile` path's own call into `LoadType1Font` also receives the font dictionary's enriched
+codepoint-to-glyph-name map: a `/Differences` array names a code `/uni03BC`, and the embedded classic Type 1 program's
+own charstrings spell their one non-`.notdef` glyph with that exact literal name, so the glyph paints only because
+`LoadType1Font` is passed (and consults) the enriched map rather than the generic `CodepointToStandardGlyphName` reverse
+map alone - the same enrichment proven for the Type1C/CFF path by `CanvasNetPdf-PdfDocument-Type1CFontResolution`'s own
+matching test below, now proven for the classic `/FontFile` path too. Two fixture-conformance tests open the new
+hand-authored, entirely synthetic `text-embedded-type1-font.pdf` and `text-standard14-type1-no-fontfile.pdf` fixtures
+(see `PdfFixtures\README.md`) and assert visible painted ink from each. The system scenario opens a synthetic Type 1
+fixture and asserts the analytically-known painted-pixel position of its hand-designed square glyph (see
+`../canvas-net-pdf.md`).
 
-#### CanvasNetPdf-PdfDocument-Type1CFontResolution: Type1C/CFF FontFile3 Resolves via Shape Sniffing, Fails Closed
+#### CanvasNetPdf-PdfDocument-Type1FontMalformedSkipped: A Malformed Type 1 Program's Text Is Skipped
+
+**Tests**: `PdfDocument_Fonts_Type1_FontFileMissingLength1_SkipsTextAndNotesMalformedFont`,
+`PdfDocument_Fonts_Type1_FontFileMissingLength2_SkipsTextAndNotesMalformedFont`,
+`PdfDocument_Fonts_Type1_FontFileNonNumericLength2_SkipsTextAndNotesMalformedFont`
+
+An embedded `/FontFile` stream declaring only `/Length2`, one declaring only `/Length1`, and one declaring a non-numeric
+`/Length2` (`/NotANumber`) each leave the text unpainted, with one `pdf-font-malformed` warning, while a square painted
+beside the text is still painted; both lengths are read from the `/FontFile` stream's own
+dictionary (never the descriptor's).
+
+#### CanvasNetPdf-PdfDocument-Type1CFontResolution: Type1C/CFF FontFile3 Resolves via Shape Sniffing, Unrecognized Bytes Skip the Text
 
 **Tests**: `PdfDocument_Fonts_Type1_FontFile3Type1C_ResolvesEmbeddedFont_PaintsGlyphInk`,
 `PdfDocument_Fonts_Type1_MismatchedSubtype_BareCffBytes_ResolvesEmbeddedFont`,
 `PdfDocument_Fonts_Type1_MissingFontFile3Subtype_ResolvesEmbeddedFont`,
-`PdfDocument_Fonts_Type1_UnrecognizedFontFile3Bytes_ThrowsUnsupportedImageFeatureException`,
+`PdfDocument_Fonts_Type1_UnrecognizedFontFile3Bytes_SkipsTextAndNotesUnsupportedFont`,
 `PdfDocument_Fonts_Differences_ThinspaceName_ResolvesAndPaintsEmbeddedGlyph`,
 `PdfDocument_Fonts_Differences_Uni03BCName_ResolvesViaEnrichedEmbeddedFontGlyphMap`,
 `PdfDocument_Load_TextType1CDifferencesAglLigaturesFixture_PaintsVisibleGlyphInk`
@@ -1834,9 +1834,8 @@ differently than a mismatched one, since the declared name is never consulted fo
 mirroring `CanvasNetPdf-PdfDocument-CidFontType0FontResolution`'s own shape-sniffing tests for
 `/CIDFontType0`. A separate test supplies decoded bytes that are neither a recognized SFNT
 container nor a structurally plausible bare CFF header (a short synthetic literal byte sequence,
-not derived from any real-world font), asserting
-`Codecs.UnsupportedImageFeatureException` with `Feature ==
-"pdf-font-fontfile3-unrecognized-shape"` - the one shape genuinely still rejected, regardless of
+not derived from any real-world font), asserting the text is skipped with an `Unsupported` note whose feature is
+`pdf-font-fontfile3-unrecognized-shape` - the one shape genuinely still unreadable, regardless of
 the stream's declared `/Subtype`.
 
 A later pair of tests, `PdfDocument_Fonts_Differences_ThinspaceName_ResolvesAndPaintsEmbeddedGlyph`
@@ -1870,17 +1869,20 @@ is `PdfDocument_Fonts_Differences_LigatureUnderscoreName_ResolvesViaEnrichedEmbe
 above, which pixel-asserts the specific glyph position against a synthetic embedded font built
 for exactly that purpose.
 
-#### CanvasNetPdf-PdfDocument-Type3FontResolution: Type3 Fonts Resolve Required Fields, Fail Closed on Malformed Ones
+#### CanvasNetPdf-PdfDocument-Type1CFontUnrecognizedSkipped: Unrecognized FontFile3 Bytes Skip the Text
+
+**Test**: `PdfDocument_Fonts_Type1_UnrecognizedFontFile3Bytes_SkipsTextAndNotesUnsupportedFont`
+
+Supplies `/FontFile3` bytes that are neither a recognized SFNT container nor a structurally plausible bare CFF header
+and asserts the text is not drawn and one `Unsupported` note is recorded, whatever the stream's declared `/Subtype`;
+`Render` does not throw.
+
+#### CanvasNetPdf-PdfDocument-Type3FontResolution: Type3 Fonts Resolve Required Fields, Widths Scale Through FontMatrix
 
 **Tests**: `PdfDocument_Fonts_Type3_MinimalFont_DifferencesAndCharProcs_PaintsGlyphInk`,
 `PdfDocument_Fonts_Type3_Widths_ScaledViaFontMatrix_DeterminesAdvance`,
 `PdfDocument_Fonts_Type3_UnmappedCode_NoDifferencesEntry_PaintsNothingButAdvances`,
-`PdfDocument_Fonts_Type3_MappedGlyphNameAbsentFromCharProcs_PaintsNothingButAdvances`,
-`PdfDocument_Fonts_Type3_MissingFontMatrix_ThrowsInvalidDataException`,
-`PdfDocument_Fonts_Type3_MissingCharProcs_ThrowsInvalidDataException`,
-`PdfDocument_Fonts_Type3_FontMatrixWrongArrayLength_ThrowsInvalidDataException`,
-`PdfDocument_Fonts_Type3_FontMatrixNonNumberEntry_ThrowsInvalidDataException`,
-`PdfDocument_Fonts_Type3_CharProcsNotADictionary_ThrowsInvalidDataException`
+`PdfDocument_Fonts_Type3_MappedGlyphNameAbsentFromCharProcs_PaintsNothingButAdvances`
 
 Builds a minimal synthetic `/Subtype /Type3` font (via the new `BuildType3FontResources` helper,
 mirroring `BuildEmbeddedType1CFontResources`'s own established pattern) declaring a single glyph
@@ -1902,18 +1904,18 @@ absent from `/Differences`, one via a code mapped to a glyph name absent from `/
 followed by a second, correctly-mapped glyph, asserting no exception is thrown, nothing paints
 for the unmapped glyph, and the second glyph's device position still reflects the unmapped code's
 own declared `/Widths` advance - proving both missing-glyph leniency cases advance correctly
-without painting. Two further tests each build a `/Subtype /Type3` font dictionary missing (one)
-`/FontMatrix` or (the other) `/CharProcs` entirely, asserting `InvalidDataException` in both
-cases - proving these two required fields fail closed, unlike every other resolved font kind's
-embedded-font-absent fallback-substitution path (a Type 3 font has no such fallback at all). A
-further `[Theory]` test supplies a `/FontMatrix` array of the wrong length (5 or 7 elements
-instead of exactly 6), and a companion test supplies a `/FontMatrix` array whose entries include a
-name (`/Foo`) in place of a number, each asserting `InvalidDataException` - distinct from the
-"entirely absent" case above, proving `ReadFontMatrix`'s own length and per-entry-type validation
-both fail closed independently. A final test supplies `/CharProcs 42` (a number, not a
-dictionary), asserting `InvalidDataException` - distinct from the "entirely absent" `/CharProcs`
-case above, proving `BuildResolvedType3Font`'s own `charProcs.Kind != PdfKind.Dictionary` check
-fails closed.
+without painting. The malformed-dictionary cases are verified by `CanvasNetPdf-PdfDocument-Type3FontTolerance` below
+(a `[Theory]` over a missing `/FontMatrix`, a missing `/CharProcs`, a `/FontMatrix` of the wrong length or with a
+non-number entry, and a `/CharProcs` that is not a dictionary: `Render` returns without throwing and the glyph is not
+painted).
+
+#### CanvasNetPdf-PdfDocument-Type3FontTolerance: A Malformed Type 3 Dictionary Skips the Glyph
+
+**Test**: `PdfDocument_Fonts_Type3_MalformedFontDictionary_IsTolerated`
+
+Builds `/Subtype /Type3` fonts with a missing `/FontMatrix`, a missing `/CharProcs`, a `/FontMatrix` of the wrong length
+(5 or 7 elements) or with a name in place of a number, and `/CharProcs 42` (not a dictionary); in every case `Render`
+returns without throwing and the affected glyph is not painted.
 
 #### CanvasNetPdf-PdfDocument-Type3GlyphPainting: Glyph Procedures Paint via FontMatrix and Font-Scoped Resources
 
@@ -1956,15 +1958,14 @@ procedure's `cm`/`rg` mutations, mirroring
 `PdfDocument_Images_DoOperator_NestedFormXObjects_RestoresGraphicsStateAfterReturn`'s own Form-XObject
 state-isolation proof applied to `PaintType3Glyph`'s re-entrant execution instead.
 
-#### CanvasNetPdf-PdfDocument-Type3GlyphNestingDepthGuard: Self-Referencing Glyph Procedures Fail Closed
+#### CanvasNetPdf-PdfDocument-Type3GlyphNestingDepthGuard: Self-Referencing Glyph Procedures Are Skipped
 
-**Test**: `PdfDocument_Fonts_Type3_SelfReferencingGlyphProc_ExceedsMaxNestingDepth_ThrowsInvalidDataException`
+**Test**: `PdfDocument_Fonts_Type3_SelfReferencingGlyphProc_IsTolerated`
 
 Declares a glyph procedure for code 65 that itself re-shows code 65 via a bare `(A) Tj` (legal,
 since the nested graphics-state clone inherits the outer `Tf`-selected font), asserting
-`InvalidDataException` once the fixed maximum Type3 glyph-procedure nesting depth is exceeded -
-proving the bounded-recursion guard fails closed rather than overflowing the call stack or
-hanging.
+`Render` returns without throwing - PdfKit skips the recursive glyph procedure at the cycle and CanvasNet.Pdf records
+it, so the bounded recursion neither overflows the call stack nor hangs.
 
 #### CanvasNetPdf-PdfDocument-Type3RenderMode3Invisible: Render Mode 3 Skips Painting but Still Advances
 
@@ -1996,59 +1997,35 @@ selected), asserting no exception and that a subsequent filled rectangle paints 
 proving `ExecuteOperators`' shared `d0`/`d1` dispatch is unconditional, not gated on "currently
 inside a Type3 glyph procedure".
 
-#### CanvasNetPdf-PdfDocument-ToUnicodeCMap: /ToUnicode CMap Resolves to a Code-to-Codepoint Map
-
-**Tests**: `PdfDocument_Fonts_ToUnicode_Absent_ResolvesNull`,
-`PdfDocument_Fonts_ToUnicode_BfChar_MapsSingleCode`,
-`PdfDocument_Fonts_ToUnicode_BfRangeHexForm_MapsConsecutiveCodes`,
-`PdfDocument_Fonts_ToUnicode_BfRangeArrayForm_MapsEachCodeIndividually`,
-`PdfDocument_Fonts_ToUnicode_UnsupportedArrayDestinationBfRange_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Fonts_ToUnicode_UnsupportedOperator_ThrowsUnsupportedImageFeatureException`
-
-Builds a font dictionary with no `/ToUnicode` entry at all, asserting `ResolveToUnicodeMap`
-resolves a null map. Builds a `/ToUnicode` CMap stream (wrapped in the standard Adobe CMap/
-PostScript resource-management boilerplate, proving that boilerplate is tolerated rather than
-merely a bare `bfchar`/`bfrange` block) declaring a single `beginbfchar`/`endbfchar` pair,
-asserting the source code resolves to its destination's codepoint. Declares a
-`beginbfrange`/`endbfrange` triple with a single hex-string destination, asserting consecutive
-codes across the declared `[srcLo, srcHi]` range resolve to consecutive incrementing codepoints
-starting at that destination's codepoint. Declares a `beginbfrange`/`endbfrange` triple with an
-array-of-hex-strings destination, asserting each code in the range resolves to its own
-corresponding array element. Declares a `beginbfrange`/`endbfrange` triple whose destination
-array contains a nested array (the out-of-scope CIDSystemInfo-style "array of arrays"
-destination sub-form), asserting `Codecs.UnsupportedImageFeatureException` (unlike the in-scope
-array-of-hex-strings destination form, which succeeds). A `[Theory]` declares each of the
-explicitly out-of-scope `usecmap`/`cidrange`/`cidchar` operators, asserting
-`Codecs.UnsupportedImageFeatureException` in every case, rather than those operators being
-silently ignored like the CMap's own PostScript resource-management wrapper keywords.
-
-#### CanvasNetPdf-PdfDocument-FontFallback: Non-Embedded TrueType Fonts Are Substituted, Other Symbolic Fonts Fail Closed
+#### CanvasNetPdf-PdfDocument-FontFallback: Non-Embedded TrueType Fonts Are Substituted
 
 **Tests**: `PdfDocument_BuildResolvedFont_Standard14NoEmbeddedFont_ResolvesViaFallback`,
-`PdfDocument_BuildResolvedFont_NonStandard14FlagsOnlyUnmatchedFamily_ResolvesViaBundledFallback`,
-`PdfDocument_BuildResolvedFont_SymbolicFlagWithoutEmbeddedFont_ThrowsSymbolicNotEmbeddedException`,
-`PdfDocument_BuildResolvedFont_PrimaryMatchMissesCodepoint_FallsBackToBundledLiberationSans`,
-`PdfDocument_BuildResolvedFont_CharacterOutsideLiberation_FallsBackToBundledNotoMath`,
-`PdfDocument_ResolveFallbackFont_OrdinaryFont_DoesNotMaterializeNotoChain`,
-`CanvasNetPdf_SystemIntegration_RenderStandard14HelveticaWithoutEmbeddedFont_PaintsVisibleGlyphInk`,
-`CanvasNetPdf_SystemIntegration_RenderOtherSymbolicFontWithoutEmbeddedFont_ThrowsUnsupportedImageFeatureException`
+`PdfDocument_BuildResolvedFont_NonStandard14FlagsOnlyUnmatchedFamily_ResolvesViaBundledFallback`
 
 Builds a `/Subtype /TrueType` font dictionary with a recognized Standard-14 `/BaseFont` (for example `Helvetica`) and no
 `/FontFile2`, asserting `BuildResolvedFont` returns a resolved font whose underlying `Fonts.TrueTypeFont` is non-null
 rather than throwing. Builds a font dictionary with a `/BaseFont` unmatched by any Standard-14 name or any plausible
 system font, relying only on `/FontDescriptor/Flags`, asserting resolution still succeeds via the bundled Liberation
-fallback. Builds a font dictionary whose `/FontDescriptor/Flags` declares the `Symbolic` bit without the `Nonsymbolic`
-bit (and whose `/BaseFont` is deliberately not `Symbol`/`ZapfDingbats`, so it cannot divert to the Noto substitution
-path below), asserting `Codecs.UnsupportedImageFeatureException` with `Feature == "pdf-font-symbolic-not-embedded"` -
-the sole remaining fail-closed case this requirement covers, since `Symbol`/`ZapfDingbats` themselves now resolve via
-`CanvasNetPdf-PdfDocument-SymbolFallbackFonts` and `CanvasNetPdf-PdfDocument-ZapfDingbatsFallbackFonts` below instead.
-The two `CanvasNetPdf_SystemIntegration_*` end-to-end tests render a full synthetic single-page PDF whose font resource
-has no `/FontFile2`: the Standard-14 Helvetica case asserts at least one non-default (non-transparent) pixel was painted
-somewhere in the glyph's expected device-space region (a weak, OS-independent assertion, since the actual system/bundled
-font substituted varies by CI operating system), and the other-symbolic-font case asserts the render throws
-`Codecs.UnsupportedImageFeatureException` rather than silently painting an unrelated glyph shape - a regression guard
-proving the new Symbol/ZapfDingbats substitution path did not loosen this fail-closed policy for any other symbolic
-font.
+fallback. The system scenario (a Standard-14 Helvetica with no embedded font paints visible ink) is in
+`../canvas-net-pdf.md`.
+
+#### CanvasNetPdf-PdfDocument-SymbolicFontSkipped: Other Symbolic Fonts Without an Embedded Program Are Not Drawn
+
+**Test**: `PdfDocument_BuildResolvedFont_SymbolicFlagWithoutEmbeddedFont_SkipsTextAndNotesIt`
+
+Builds a font dictionary whose `/FontDescriptor/Flags` declares the `Symbolic` bit without the `Nonsymbolic` bit (and
+whose `/BaseFont` is deliberately not `Symbol`/`ZapfDingbats`, so it cannot divert to the Noto substitution path) and
+that the font's text is not drawn, that `Render` does not throw and that one `Unsupported` note with the feature
+`pdf-font-symbolic-not-embedded` is recorded (no unrelated font is substituted); the system scenario in
+`../canvas-net-pdf.md` asserts the same with other content on the page still painted. `Symbol` and `ZapfDingbats`
+themselves resolve via `CanvasNetPdf-PdfDocument-SymbolFallbackFonts` and
+`CanvasNetPdf-PdfDocument-ZapfDingbatsFallbackFonts`.
+
+#### CanvasNetPdf-PdfDocument-FontFallbackGlyphCoverage: A Character the Substitute Does Not Cover Falls Through
+
+**Tests**: `PdfDocument_BuildResolvedFont_PrimaryMatchMissesCodepoint_FallsBackToBundledLiberationSans`,
+`PdfDocument_BuildResolvedFont_CharacterOutsideLiberation_FallsBackToBundledNotoMath`,
+`PdfDocument_ResolveFallbackFont_OrdinaryFont_DoesNotMaterializeNotoChain`
 
 `PdfDocument_BuildResolvedFont_PrimaryMatchMissesCodepoint_FallsBackToBundledLiberationSans`
 proves the ordinary (non-Symbol/non-ZapfDingbats) substitution path's extended candidate
@@ -2093,88 +2070,65 @@ created process-wide chain, so it is deterministic whatever tests ran before it 
 
 #### CanvasNetPdf-PdfDocument-SymbolFallbackFonts: Symbol Resolves via the Bundled Noto Priority List
 
-**Tests**: `SymbolEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts`,
-`PdfDocument_BuildResolvedFont_SymbolFont_ResolvesViaNotoSubstituteWithoutThrowing`,
-`CanvasNetPdf_SystemIntegration_RenderSymbolFontWithoutEmbeddedFont_PaintsVisibleGlyphInk`,
-`CanvasNetPdf_SystemIntegration_NotoSansRegularBundledFont_ResolvesSymbolAlphaToNonzeroGlyphIndex`,
-`BundledFonts_AllFourNotoVariants_LoadSuccessfullyAndExposeExpectedName`
+**Tests**: `PdfDocument_BuildResolvedFont_SymbolFont_ResolvesViaNotoSubstituteWithoutThrowing`,
+`PdfDocument_Symbol_Codes_DrawGlyphInk`
 
-A reflection-based test asserts that, for every distinct codepoint the `SymbolEncodingTable` defines, at least one of
-the ordered substitute fonts `ResolveSymbolicNotoFallback` returns (`NotoSans-Regular.ttf`, `NotoSansMath-Regular.ttf`,
-`NotoSansSymbols2-Regular.ttf`, `NotoSansSymbols-Regular.ttf`) maps it to a non-zero glyph index (the uncovered list
-must be empty), so no Symbol code paints the missing-glyph box. A unit-level `PdfDocument_BuildResolvedFont_*` test
-builds a `/BaseFont /Symbol` font dictionary with no embedded `/FontFile2` and asserts the render no longer throws
-(replacing the prior fail-closed test this requirement moved from `CanvasNetPdf-PdfDocument-FontFallback` above). The
-`CanvasNetPdf_SystemIntegration_RenderSymbolFontWithoutEmbeddedFont_PaintsVisibleGlyphInk` end-to-end test renders a
-synthetic single-page PDF with a `/BaseFont /Symbol` font resource, no `/FontFile2`, and no `/FontDescriptor` entries
-at all (PDF 32000-1 §9.6.2.2 permits an entirely absent/empty descriptor), asserting at least one visibly-painted
-pixel - proving the fallback path genuinely renders rather than merely not throwing. The
-`CanvasNetPdf_SystemIntegration_NotoSansRegularBundledFont_ResolvesSymbolAlphaToNonzeroGlyphIndex` test proves the full
-production round-trip by loading the exact same embedded resource (`NotoSans-Regular.ttf`) `ResolveSymbolicNotoFallback`
-itself loads, and asserting Symbol code `0x61` ('alpha', which the Symbol encoding table maps to Unicode U+03B1)
-resolves to a nonzero, valid glyph index via `Fonts.TrueTypeFont.GetGlyphIndex`. Finally,
-`BundledFonts_AllFourNotoVariants_LoadSuccessfullyAndExposeExpectedName` (`BundledNotoFontsTests`, in
-`DemaConsulting.CanvasNet.Tests`) exercises all 4 bundled Noto embedded-resource font files through
-`Fonts.TrueTypeFont.Load` (via `Fonts.SystemFontCatalog.LoadBundledFallbackCore`, the same embedded-resource-loading
-path production code uses), proving each is a genuine, well-formed, loadable TrueType font exposing a sane, expected
-family name - mirroring `BundledLiberationFontsTests`'s own theory-per-file test shape for the 12 pre-existing
-Liberation files.
+`PdfDocument_BuildResolvedFont_SymbolFont_ResolvesViaNotoSubstituteWithoutThrowing` builds a `/BaseFont /Symbol` font
+dictionary with no embedded `/FontFile2` and asserts it resolves via the bundled Noto substitutes without throwing.
+`PdfDocument_Symbol_Codes_DrawGlyphInk` (`PdfDocumentSymbolicEncodingTests.cs`, a `[Theory]` over `a`, `A` and `S`)
+shows alpha, Alpha and Sigma through the Symbol font and asserts ink is painted, so those codes do not paint nothing or
+a missing-glyph box. The system scenarios (a Symbol font with no descriptor paints visible ink, and the bundled Noto
+Sans font resolves Symbol alpha to a non-zero glyph index) are in `../canvas-net-pdf.md`.
 
 #### CanvasNetPdf-PdfDocument-ZapfDingbatsFallbackFonts: ZapfDingbats Resolves via Noto Sans Symbols 2 Then Noto Sans Symbols
 
-**Tests**: `ZapfDingbatsEncodingTable_EveryCodepoint_ResolvesToGlyphInSubstituteFonts`,
+**Tests**: `PdfDocument_ZapfDingbats_Codes_DrawGlyphInk`,
 `PdfDocument_Fonts_ZapfDingbatsCircledDigits_PaintDistinctGlyphs`,
-`PdfDocument_BuildResolvedFont_ZapfDingbatsFont_ResolvesViaNotoSubstituteWithoutThrowing`,
-`BundledFonts_AllFourNotoVariants_LoadSuccessfullyAndExposeExpectedName`
+`PdfDocument_BuildResolvedFont_ZapfDingbatsFont_ResolvesViaNotoSubstituteWithoutThrowing`
 
-A reflection-based test asserts that, for every distinct codepoint the `ZapfDingbatsEncodingTable` defines, at least
-one of the substitute fonts `ResolveSymbolicNotoFallback` returns for ZapfDingbats (`NotoSansSymbols2-Regular.ttf`,
-then `NotoSansSymbols-Regular.ttf`) maps it to a non-zero glyph index.
+`PdfDocument_ZapfDingbats_Codes_DrawGlyphInk` (a `[Theory]` over `!`, `4` and `l`) shows a1, a checkmark and a black
+circle through the ZapfDingbats font and asserts ink is painted.
 `PdfDocument_Fonts_ZapfDingbatsCircledDigits_PaintDistinctGlyphs` renders `a120` and `a150`, which only
 `NotoSansSymbols-Regular.ttf` covers, and asserts that both paint ink and differ from each other (two missing-glyph
-boxes would be identical). A unit-level `PdfDocument_BuildResolvedFont_*` test builds a `/BaseFont /ZapfDingbats` font
-dictionary with no embedded `/FontFile2` and asserts the render no longer throws. The bundled-font test is described
-under `CanvasNetPdf-PdfDocument-SymbolFallbackFonts` above: it proves the fourth Noto file
-(`NotoSansSymbols-Regular.ttf`) that the ZapfDingbats chain depends on loads as a well-formed TrueType font.
+boxes would be identical). `PdfDocument_BuildResolvedFont_ZapfDingbatsFont_ResolvesViaNotoSubstituteWithoutThrowing`
+builds a `/BaseFont /ZapfDingbats` font dictionary with no embedded `/FontFile2` and asserts it resolves without
+throwing.
 
 #### CanvasNetPdf-PdfDocument-SymbolZapfDingbatsBuiltInEncoding: Symbol/ZapfDingbats Use Their Built-In Encodings
 
-**Tests**: `SymbolEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints`,
-`ZapfDingbatsEncodingTable_RepresentativeSample_MapsToKnownCorrectCodepoints`
+**Tests**: `PdfDocument_Symbol_Codes_DrawGlyphInk`, `PdfDocument_ZapfDingbats_Codes_DrawGlyphInk`
 
-Two reflection-based unit tests (`PdfDocumentSymbolicEncodingTests`) spot-check representative, known-correct entries of
-the `SymbolEncodingTable`/`ZapfDingbatsEncodingTable` 256-entry code-to-Unicode-codepoint tables, rather than
-re-asserting the entire table verbatim: Symbol's `alpha` (code `0x61`) to U+03B1, `Alpha` (code `0x41`) to U+0391, the
-Private-Use-Area-fallback glyph name `registerserif` (code `0xD2`) to the plain/generic U+00AE rather than a
-Private-Use-Area codepoint, and the deliberately unmapped extensible-delimiter-piece glyph name `radicalex` (code
-`0x60`) to `0`; ZapfDingbats' `space` (code `0x20`) to U+0020, `a1` (code `0x21`) to U+2701, and `a120` (circled digit
-one, code `0xAC`) to U+2460.
+The two theories show codes of the Symbol and ZapfDingbats built-in (Appendix D) encodings with no `/Encoding` entry and
+assert ink is painted: a decoding through `/WinAnsiEncoding` would select Latin glyphs the substitute fonts do not carry
+at those codes (or none), so painted ink at these codes is evidence that the built-in encoding was applied.
 
-#### CanvasNetPdf-PdfDocument-FontEncoding: Base Encodings and Differences Overrides Resolve Correctly
+#### CanvasNetPdf-PdfDocument-FontEncoding, -FontEncodingDifferences and -FontEncodingTolerance: Base Encodings, Differences Overrides and Tolerated Names
 
-**Tests**: `PdfDocument_Fonts_UnrecognizedEncoding_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Fonts_DefaultEncoding_IsWinAnsiEncoding`,
-`PdfDocument_Fonts_MacRomanEncoding_DiffersFromWinAnsiEncoding`,
+**Tests**: `PdfDocument_Fonts_DefaultEncoding_IsWinAnsiEncoding`,
+`PdfDocument_Fonts_StandardEncoding_DiffersFromWinAnsiEncoding`,
+`PdfDocument_Fonts_StandardEncoding_Absent_DefaultWinAnsiDoesNotPaintQuoteright` (`-FontEncoding`);
 `PdfDocument_Fonts_Differences_OverridesBaseEncodingCode`,
 `PdfDocument_Fonts_Differences_Absent_LeavesBaseEncodingCodeUnmapped`,
-`PdfDocument_Fonts_Differences_UnrecognizedGlyphName_FallsBackToBaseEncoding`,
 `PdfDocument_Fonts_Differences_FfFfiFflLigatureNames_DoNotThrow`,
 `PdfDocument_Fonts_Differences_NacuteName_DoesNotThrow`,
-`PdfDocument_Fonts_Differences_LigatureUnderscoreName_ResolvesViaEnrichedEmbeddedFontGlyphMap`,
+`PdfDocument_Fonts_Differences_ThinspaceName_ResolvesAndPaintsEmbeddedGlyph`,
+`PdfDocument_Fonts_Differences_Uni03BCName_ResolvesViaEnrichedEmbeddedFontGlyphMap`,
+`PdfDocument_Fonts_Differences_LigatureUnderscoreName_ResolvesViaEnrichedEmbeddedFontGlyphMap`
+(`-FontEncodingDifferences`); `PdfDocument_Fonts_UnrecognizedEncoding_IsTolerated`,
+`PdfDocument_Fonts_Differences_UnrecognizedGlyphName_FallsBackToBaseEncoding`,
 `PdfDocument_Fonts_Differences_UnrecognizedUnderscoreName_FallsBackToBaseEncoding`,
 `PdfDocument_Fonts_Differences_SurrogateRangeUniHexName_FallsBackToBaseEncoding`,
 `PdfDocument_Fonts_Differences_LigatureComponentSurrogateRange_FallsBackToBaseEncoding`,
-`PdfDocument_Fonts_Differences_NameBeforeStartingCode_ThrowsInvalidDataException`,
-`PdfDocument_Fonts_StandardEncoding_DiffersFromWinAnsiEncoding`,
-`PdfDocument_Fonts_StandardEncoding_Absent_DefaultWinAnsiDoesNotPaintQuoteright`
+`PdfDocument_Fonts_Differences_NameBeforeStartingCode_IsTolerated` (`-FontEncodingTolerance`)
 
-Selects a font declaring an unrecognized `/Encoding` base-encoding name, asserting
-`Codecs.UnsupportedImageFeatureException`. Selects a font with no `/Encoding` key at all and,
-separately, a font explicitly declaring `/MacRomanEncoding`, showing the byte code `0xE0` (which
-diverges between the two base encodings - `WinAnsiEncoding` maps it to U+00E0, `MacRomanEncoding`
-to U+2021) through a synthetic font whose `cmap` maps only U+00E0 to a real glyph, asserting the
-default-encoding case paints ink and the MacRoman case does not (resolving to `.notdef`/no
-paint) - proving the correct table is actually consulted, not merely that some table exists.
+The three requirements share their fixtures. The `-FontEncoding` tests, `-FontEncodingDifferences` tests and
+`-FontEncodingTolerance` tests are the groups above; the prose below describes the scenarios.
+
+Selects a font declaring an unrecognized `/Encoding` base-encoding name, asserting it is tolerated (the font renders
+with its default encoding). Selects a font with no `/Encoding` key at all, showing the byte code `0xE0`
+through a synthetic font whose `cmap` maps only U+00E0 to a real glyph, asserting the
+default-encoding case paints ink (`WinAnsiEncoding` maps `0xE0` to U+00E0; the MacRoman table is PdfKit's) - proving the
+default table is actually consulted.
 Declares an `/Encoding/Differences` array remapping a code to glyph name `agrave` (U+00E0) and
 shows that code through a font whose `cmap` maps only U+00E0, asserting ink is painted where the
 base encoding alone would not have resolved to that codepoint; separately shows a code with no
@@ -2186,8 +2140,8 @@ test declares a
 `/Differences` array naming the `ff`/`ffi`/`ffl` Latin ligature glyphs (found via a real-world
 pdfLaTeX Computer Modern font - previously only `fi`/`fl` were present in `StandardGlyphNames`),
 asserting no exception; separately declares a
-`/Differences` array beginning with a glyph name before any starting code number, asserting
-`InvalidDataException` for that malformed array shape too. A further test declares a
+`/Differences` array beginning with a glyph name before any starting code number, asserting it
+is tolerated (no exception). A further test declares a
 `/Differences` array naming the `nacute` (Polish/Czech "ń") Latin Extended-A accented letter
 (found via the same real-world pdfLaTeX Computer Modern font), asserting no exception. A
 `/Differences` array naming a glyph via the Adobe Glyph List's own generic `uniXXXX`/`uXXXX`
@@ -2241,35 +2195,24 @@ differently, not merely that some encoding resolved.
 
 #### CanvasNetPdf-PdfDocument-ZapfDingbatsGlyphNames: Zapf Dingbats Glyph Names Resolve in /Differences
 
-**Tests**: `PdfDocument_Fonts_ZapfDingbatsDifferencesGlyphName_PaintsSameGlyphAsBuiltInEncoding`,
-`PdfDocument_Fonts_ZapfDingbatsGlyphName_ResolvesToAdobeCodepoint`
+**Tests**: `PdfDocument_Fonts_ZapfDingbatsDifferencesGlyphName_PaintsSameGlyphAsBuiltInEncoding`
 
 Renders a standard-14 `/BaseFont /ZapfDingbats` glyph three ways: through the built-in encoding at the glyph's own code
 (for example `!` for `a1`), through `/Encoding << /Differences [65 /a1] >>` on code 65, and code 65 through the built-in
 encoding (U+2721, which only the bundled Noto Sans Symbols font covers). The test asserts the first two are
 pixel-identical and paint ink, and that the named glyph differs from the code-65 base-encoding glyph, for `a1`, `a35`,
-`a71`, `a120`, and `a150`. A second theory calls the name resolver directly and asserts the codepoints Adobe's published
-glyph list defines (for example `a120` to U+2460, `a130` to U+2776, `a150` to U+278A, `a206` to U+2770).
-
-#### CanvasNetPdf-PdfDocument-ZapfDingbatsGlyphNamesUndefined: Undefined Zapf Dingbats Glyph Names Stay Unresolved
-
-**Tests**: `PdfDocument_Fonts_ZapfDingbatsGlyphName_ResolvesToAdobeCodepoint`
-
-The same name-resolver theory asserts that names neither the Adobe Glyph List conventions nor Adobe's Zapf Dingbats
-glyph list define (`a80`, `a207`, `a0`) stay unresolved (the resolver returns `false` and codepoint `0`).
+`a71`, `a120`, and `a150`. The glyph-name list itself is PdfKit's.
 
 #### CanvasNetPdf-PdfDocument-FontWidths: Advance-Width Resolution Follows the Documented Priority
 
 **Tests**: `PdfDocument_Fonts_Widths_ExplicitEntry_DeterminesAdvance`,
-`PdfDocument_Fonts_Widths_MissingWidthFallback_DeterminesAdvance`,
-`PdfDocument_Fonts_Widths_FontOwnAdvanceFallback_DeterminesAdvance`
+`PdfDocument_Fonts_Widths_MissingWidthFallback_DeterminesAdvance`
 
 Shows two glyphs from a font declaring an explicit `/Widths` entry for the first code, asserting
 the second glyph's painted device-x position matches the explicit width, not the font's own
 metric. Declares a font whose `/Widths` array omits a shown code but whose `/FontDescriptor`
 declares `/MissingWidth`, asserting the second glyph's position matches the `/MissingWidth`
-value. Declares a font with neither `/Widths` nor `/MissingWidth` for a shown code, asserting the
-second glyph's position matches the embedded font's own `GetAdvanceWidth`/`UnitsPerEm` metric.
+value. The widths a font declares neither of (the font's own metrics) are resolved by PdfKit.
 
 #### CanvasNetPdf-PdfDocument-TextObjectState: BT/ET Reset Only Tm/Tlm; q/Q Save/Restore Text State
 
@@ -2332,36 +2275,37 @@ against the real rasterizer before being fixed into every position-dependent tes
 `PdfDocument_Text_RenderMode7_ClipNotAppliedUntilEndText`,
 `PdfDocument_Text_RenderMode7_ClipRestoredByRestoreState`,
 `PdfDocument_Text_RenderMode7_ClipWithCompositeFont`,
-`PdfDocument_Text_RenderMode_ClipModes_Type3Font_ThrowsUnsupportedImageFeatureException`,
+`PdfDocument_Text_RenderMode_ClipModes_Type3Font_RendersWithoutThrowing`,
+`PdfDocument_Text_RenderMode_ClipModes_Type3Font_ClipsSubsequentFillToGlyphShape`,
 `PdfDocument_Text_RenderMode7_NoGlyphsShown_DoesNotChangeClip`,
 `PdfDocument_Text_RenderMode7_NestedFormXObjectText_DoesNotClobberOuterClip`,
-`PdfDocument_Text_RenderMode_OutOfDefinedRange_ThrowsInvalidDataException`
+`PdfDocument_Text_RenderMode_OutOfDefinedRange_IsTolerated`
 
-Sets `Tr 3` (invisible) and shows a glyph, asserting no ink is painted at its expected position.
-Sets `Tr 3`, shows a first glyph, then shows a second glyph with `Tr 0` (fill), asserting the
-second glyph's position reflects the first (invisible) glyph's own advance - proving invisible
-text still moves the text position. Sets `Tr 1` (stroke) with distinct fill/stroke colors and
-shows a glyph, asserting a stroke-colored pixel appears along the outline's edge while the
-glyph's geometric center (which fill would otherwise paint) remains unpainted - proving mode `1`
-strokes without filling. Sets `Tr 2` (fill, then stroke) with distinct fill/stroke colors and
-shows a glyph, asserting the center is filled and the edge is stroked on top of the fill,
-matching the path-painting operators' own fill-then-stroke paint order. Sets `Tr 1` with a
-`/Pattern` stroke color space resolving to a colored tiling pattern and shows a glyph, asserting
-the stroked edge takes the pattern's own tile color rather than a flat stroke color - proving the
-glyph stroke step shares the path-painting operators' own `/Pattern`-aware stroke-paint logic. A
-`[Theory]` shows a Type3 glyph under `Tr 1` and `Tr 2` in turn, asserting its own content-stream
-procedure's ink paints identically to `Tr 0` - proving Type3 glyphs (which have no outline and so
-no fill/stroke distinction) are unaffected by the new mode-aware outline paint logic. A
-`[Theory]` sets `Tr` to each clip mode (`4`/`5`/`6`/`7`) alone, asserting it is accepted. Mode `7`
-tests show a glyph then fill the page, asserting only the glyph area receives the later fill and
-that mode `7` itself paints nothing; modes `4`/`5`/`6` assert their fill/stroke ink plus the clip.
-Further tests assert the clip accumulates the union of several glyphs, intersects an existing
-`W n` clip, is not applied until `ET`, is undone by `Q`, works with a composite font, and is
-unchanged when no glyph is shown. A test invokes a Form XObject mid-`BT` of an outer mode `7`
-block, the Form running its own mode `7` `BT`...`ET`, asserting the outer accumulation is not
-clobbered (only the outer glyph survives as the clip). A `[Theory]` shows a Type 3 glyph under each clip mode,
-asserting `Codecs.UnsupportedImageFeatureException`; a separate `[Theory]` sets `Tr` to a
-value outside the specification's defined `0`-`7` range, asserting `InvalidDataException`.
+Sets `Tr 3` (invisible) and shows a glyph, asserting no ink is painted at its expected position. Sets `Tr 3`, shows a
+first glyph, then shows a second glyph with `Tr 0` (fill), asserting the second glyph's position reflects the first
+(invisible) glyph's own advance - proving invisible text still moves the text position. Sets `Tr 1` (stroke) with
+distinct fill/stroke colors and shows a glyph, asserting a stroke-colored pixel appears along the outline's edge while
+the glyph's geometric center (which fill would otherwise paint) remains unpainted - proving mode `1` strokes without
+filling. Sets `Tr 2` (fill, then stroke) with distinct fill/stroke colors and shows a glyph, asserting the center is
+filled and the edge is stroked on top of the fill, matching the path-painting operators' own fill-then-stroke paint
+order. Sets `Tr 1` with a `/Pattern` stroke color space resolving to a colored tiling pattern and shows a glyph,
+asserting the stroked edge takes the pattern's own tile color rather than a flat stroke color - proving the glyph stroke
+step shares the path-painting operators' own `/Pattern`-aware stroke-paint logic. A `[Theory]` shows a Type3 glyph under
+`Tr 1` and `Tr 2` in turn, asserting its own content-stream procedure's ink paints identically to `Tr 0` - proving Type3
+glyphs (which have no outline and so no fill/stroke distinction) are unaffected by the new mode-aware outline paint
+logic. A `[Theory]` sets `Tr` to each clip mode (`4`/`5`/`6`/`7`) alone, asserting it is accepted. Mode `7` tests show a
+glyph then fill the page, asserting only the glyph area receives the later fill and that mode `7` itself paints nothing;
+modes `4`/`5`/`6` assert their fill/stroke ink plus the clip. Further tests assert the clip accumulates the union of
+several glyphs, intersects an existing `W n` clip, is not applied until `ET`, is undone by `Q`, works with a composite
+font, and is unchanged when no glyph is shown. A test invokes a Form XObject mid-`BT` of an outer mode `7` block, the
+Form running its own mode `7` `BT`...`ET`, asserting the outer accumulation is not clobbered (only the outer glyph
+survives as the clip). A `[Theory]` shows a Type 3 glyph under each clip mode, asserting `Render` completes without
+throwing (the glyph renders like its non-clip mode); a second `[Theory]` shows a Type 3 glyph whose procedure fills a
+square under each clip mode and then fills the page with red, asserting red appears only inside the glyph's square (the
+shapes the glyph procedure fills are added to the text clip; an empty clip would hide the fill everywhere); a separate
+`[Theory]` sets `Tr` to
+a value outside the specification's defined `0`-`7` range, asserting the operator is tolerated (ignored) and `Render`
+completes without throwing.
 
 #### CanvasNetPdf-PdfDocument-TextPositioning: Td/TD/Tm/T* Compose the Text and Line Matrices Correctly
 
@@ -2382,25 +2326,22 @@ glyph, asserting its position matches exactly `0 -TL Td`'s own effect.
 
 **Tests**: `PdfDocument_Text_ShowText_PaintsGlyphAtComposedTextRenderingMatrix`,
 `PdfDocument_Text_TJ_AppliesPositionAdjustments`,
-`PdfDocument_Text_TJ_ArrayEntryNotStringOrNumber_ThrowsInvalidDataException`,
+`PdfDocument_Text_TJ_ArrayEntryNotStringOrNumber_IsTolerated`,
 `PdfDocument_Text_QuoteOperator_MovesToNextLineThenShows`,
 `PdfDocument_Text_DoubleQuoteOperator_SetsSpacingThenMovesAndShows`,
-`CanvasNetPdf_SystemIntegration_PdfRender_EmbeddedTrueTypeFontText_PaintsGlyphStrokesNotCounters`,
-`PdfDocument_Load_CombinedVectorTextImageFixture_RendersHoTextInItsOwnRegion`,
-`CanvasNetPdf_SystemIntegration_RenderTextAfterScalingCm_OnlyPaintsWhenScaleIsScopedByQ`
+`PdfDocument_Load_CombinedVectorTextImageFixture_RendersHoTextInItsOwnRegion`
 
 Shows a string via `Tj`, asserting the painted glyph's device-pixel position/size matches the
 composed text-rendering matrix. Shows a `TJ` array containing a numeric position adjustment
 between two strings, asserting the second string's glyphs are shifted by exactly that
 adjustment's thousandths-of-text-space amount (scaled by `Tfs`/`Th`), beyond the preceding
 glyph's own advance. A `TJ` array containing an element that is neither a string nor a number
-asserts `InvalidDataException`. Issues `Td` then `'`, asserting the shown text is positioned
+is tolerated (the page renders without throwing). Issues `Td` then `'`, asserting the shown text is positioned
 exactly as `T*` followed by `Tj` would place it. Issues `"` with explicit word/character spacing
 operands, asserting both spacing parameters are applied to the subsequently shown text exactly as
-setting `Tw`/`Tc` then issuing `'` would. The end-to-end system-integration test independently
-proves the same glyph-painting pipeline against a real, hand-authored fixture embedding the real
-`OpenSans-Regular.ttf` production font, re-deriving expected ink/counter/background pixel
-positions from the font's own outline metrics rather than hardcoded numbers.
+setting `Tw`/`Tc` then issuing `'` would. The system scenario that renders a real, hand-authored fixture embedding the
+real `OpenSans-Regular.ttf` production font, re-deriving the expected ink/counter/background pixel positions from the
+font's own outline metrics, is in `../canvas-net-pdf.md`.
 
 The combined-fixture test renders `combined-vector-text-image.pdf` (rect, line, image and `"HO"`
 text) and asserts the text band above every other construct holds only black ink (at least 100
@@ -2408,21 +2349,21 @@ painted and 20 fully opaque pixels, none left of the text origin), re-derives fr
 own outline that `'H'`'s left stem is painted and `'O'`'s counter is not, and that the rect and
 image remain painted. It guards against a text draw silently landing off the page: the fixture's
 image-placement `cm` is scoped by `q`/`Q`, because an unscoped `cm` legitimately persists in the
-graphics state (PDF 32000-1 §8.4.2) and scales/translates all later text out of the page. A
-`[Theory]` regression test shows the same text after a scaling `cm` both scoped by `q`/`Q`
-(ink painted in the text band) and unscoped (no ink in the text band), proving the renderer
-honors that graphics-state rule exactly.
+graphics state (PDF 32000-1 §8.4.2) and scales/translates all later text out of the page. The system scenario that
+shows text after a scaling `cm`, scoped by `q`/`Q` and unscoped, is in `../canvas-net-pdf.md`.
 
-#### CanvasNetPdf-PdfDocument-TextErrorHandling: No-Font-Selected and Malformed-Operand Text Operators Fail Closed
+#### CanvasNetPdf-PdfDocument-TextErrorHandling: No-Font-Selected and Malformed-Operand Text Operators Are Tolerated
 
-**Tests**: `PdfDocument_Text_ShowText_NoFontSelected_ThrowsInvalidDataException`,
-`PdfDocument_Text_MalformedOperandCount_ThrowsInvalidDataException`
+**Tests**: `PdfDocument_Text_ShowText_NoFontSelected_IsTolerated`,
+`PdfDocument_Text_MalformedOperandCount_IsTolerated`,
+`PdfDocument_Images_DoOperator_UndefinedXObjectName_IsTolerated`,
+`PdfDocument_Images_DoOperator_MalformedOperandCount_IsTolerated`
 
-A `[Theory]` shows text via each of `Tj`/`'`/`"` with no preceding `Tf` call, asserting
-`InvalidDataException` in every case. A large `[Theory]` supplies a malformed operand count/type
+A `[Theory]` shows text via each of `Tj`/`'`/`"` with no preceding `Tf` call, asserting `Render` completes without
+throwing and paints nothing. A large `[Theory]` supplies a malformed operand count/type
 to each text operator in turn (including a trailing garbage-operand `ET`, a wrong-arity `Tf`, and
-out-of-range operand counts for `Td`/`Tm`), asserting `InvalidDataException` in every case,
-matching every other operator family's own established convention.
+out-of-range operand counts for `Td`/`Tm`), asserting `Render` completes without throwing in every case; `Do` with an
+undefined XObject name or a malformed operand is likewise tolerated.
 
 #### CanvasNetPdf-PdfDocument-FunctionType0: /FunctionType 0 Sampled Function Resolves and Evaluates Correctly
 
@@ -2463,7 +2404,7 @@ Resolves a 2-input `/FunctionType 0` function (a 4-element
 throw `InvalidDataException` instead of being truncated, while an integral real `/Size` (`2.0`) is
 still accepted.
 
-#### CanvasNetPdf-PdfDocument-FunctionType2And3: /FunctionType 2/3 Evaluate Correctly, Unknown Types Fail Closed
+#### CanvasNetPdf-PdfDocument-FunctionType2And3: /FunctionType 2/3 Evaluate Correctly, Unknown Types Are Unreadable
 
 **Tests**: `PdfDocument_Functions_Type2_Exponential_EvaluatesExpectedInterpolatedOutput`,
 `PdfDocument_Functions_Type3_Stitching_EvaluatesExpectedSubFunctionOutput`,
@@ -2493,23 +2434,45 @@ matching multi-component counts are accepted and return every component, and tha
 `/Encode` element is rejected (message mentioning "finite"). A further test resolves
 a `/FunctionType 5` function through
 `ResolveFunctionGeneric`, asserting `Codecs.UnsupportedImageFeatureException` (feature
-`pdf-functiontype-5`) is thrown (regression guard for unknown types; type 4 is now supported, see
-below). A final regression test resolves a self-referencing
+`pdf-functiontype-5`) is thrown by the reader (regression guard for unknown types; type 4 is now supported, see
+below); the shading or color space that uses such a function is then skipped, see
+`CanvasNetPdf-PdfDocument-ShadingPatternUnsupportedSkipped`. A final regression test resolves a self-referencing
 `/FunctionType 3` object (its own `/Functions` array references itself) through
 `ResolveFunctionGeneric`, asserting `InvalidDataException` is thrown once the new
 `MaxFunctionRecursionDepth` (32) bound is reached, rather than the process' call stack being
 exhausted.
 
-#### CanvasNetPdf-PdfDocument-PatternColorSpace: /Pattern Color Space and scn/SCN Operands, Fail Closed Otherwise
+#### CanvasNetPdf-PdfDocument-FunctionType4Unreadable: A Malformed or Oversized PostScript Function Is Unreadable
+
+**Tests**: `PdfDocument_Functions_Type4_NonFiniteArithmeticResult_ThrowsInvalidDataException`,
+`PdfDocument_Functions_Type4_MalformedProgram_ThrowsInvalidDataException`,
+`PdfDocument_Functions_Type4_ResourceCaps_ThrowInvalidDataException`,
+`PdfDocument_Functions_Type4_NotAStream_ThrowsInvalidDataException`
+
+A non-stream function, a malformed program, a program that yields a non-finite result and programs that exceed the
+stack, instruction, nesting and source-size caps each make the function reader throw `InvalidDataException`. The
+reader is tested directly; through `Render`, the shading or color space that uses the function is skipped with a note
+(see `CanvasNetPdf-PdfDocument-UnreadableObjectSkipped` and `CanvasNetPdf-PdfDocument-MeshShadingUnreadableSkipped`),
+and the rest of the page is painted.
+
+#### CanvasNetPdf-PdfDocument-FunctionMultiInputSampled: Multi-Input Sampled Functions Interpolate Multilinearly
+
+**Tests**: `PdfDocument_Tint_DeviceNMultiInputSampled_InterpolatesMultilinearly`,
+`PdfDocument_Tint_DeviceNMultiInputSampledFractionalSize_SkipsPaintAndNotesMalformedData`
+
+A multi-input sampled tint transform is evaluated by multilinear interpolation, and a fractional `/Size` makes the
+paint that needs it skip, with a malformed-data note, rather than being truncated.
+
+#### CanvasNetPdf-PdfDocument-PatternColorSpace: /Pattern Color Space and scn/SCN Operands, Unreadable Shapes Are Skipped
 
 **Tests**: `PdfDocument_Color_PatternColorSpace_Cs_ResolvesToPatternFamily`,
 `PdfDocument_Color_PatternColorSpace_ArrayWithBase_ResolvesPatternBase`,
-`PdfDocument_Color_PatternColorSpace_TooManyArrayElements_ThrowsUnsupportedImageFeatureException`,
+`PdfDocument_Color_PatternColorSpace_TooManyArrayElements_SkipsPaintAndNotesUnsupportedFeature`,
 `PdfDocument_Color_Scn_ColoredPatternOperand_NameAlone_ResolvesPattern`,
-`PdfDocument_Color_Scn_UncoloredPatternOperand_WrongComponentCount_ThrowsInvalidDataException`,
-`PdfDocument_Color_Scn_PatternOperand_MissingTrailingName_ThrowsInvalidDataException`,
-`PdfDocument_Color_Scn_PatternOperand_UndeclaredPatternName_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Color_Scn_PatternOperand_UnsupportedPatternType_ThrowsUnsupportedImageFeatureException`
+`PdfDocument_Color_Scn_UncoloredPatternOperand_WrongComponentCount_IsTolerated`,
+`PdfDocument_Color_Scn_PatternOperand_MissingTrailingName_IsTolerated`,
+`PdfDocument_Color_Scn_PatternOperand_UndeclaredPatternName_PaintsNothing`,
+`PdfDocument_Color_Scn_PatternOperand_UnsupportedPatternType_SkipsFillAndNotesUnsupportedFeature`
 
 Every test builds a minimal single-page PDF (via `BuildSinglePagePdfWithResources`) with a
 content stream selecting the `/Pattern` color space (`cs`, or a named `/CS0` resource entry for
@@ -2517,103 +2480,100 @@ the 2-element array form, since `cs`/`CS` only accept a single `Name` operand - 
 is not legal content-stream syntax), then calls `scn` and renders. Asserts bare `/Pattern cs`
 resolves without throwing. Asserts a declared `/DeviceRGB` base space accepts exactly 3 leading
 numeric operands before the pattern name and resolves successfully. Asserts a 3-element array
-color space throws `Codecs.UnsupportedImageFeatureException` (feature `pdf-colorspace-Pattern`).
+color space skips the paint with an `Unsupported` note (feature `pdf-colorspace-Pattern`).
 Asserts a bare pattern name (no base space, 0 leading numeric operands) resolves successfully.
-Asserts a declared base space with the wrong leading numeric operand count throws
-`InvalidDataException`. Asserts an all-numeric-operand `scn` call (no trailing pattern name)
-throws `InvalidDataException`. Asserts an undeclared pattern name throws
-`Codecs.UnsupportedImageFeatureException` (feature `pdf-pattern-not-declared`). Asserts a
-`/PatternType 3` pattern throws `Codecs.UnsupportedImageFeatureException` (feature
+Asserts a declared base space with the wrong leading numeric operand count is tolerated (the operator is ignored and
+the initial color applies). Asserts an all-numeric-operand `scn` call (no trailing pattern name)
+is tolerated the same way. Asserts an undeclared pattern name is tolerated: nothing is painted. Asserts a
+`/PatternType 3` pattern skips the fill with an `Unsupported` note (feature
 `pdf-pattern-type-3`, a regression guard against any future `/PatternType` other than 1/2).
 
-#### CanvasNetPdf-PdfDocument-ShadingPatternFill: Axial/Radial Shading Patterns Paint a Gradient, Fail Closed Otherwise
+#### CanvasNetPdf-PdfDocument-ShadingPatternFill: Axial/Radial Shading Patterns Paint a Gradient
 
 **Tests**: `PdfDocument_Patterns_ShadingPattern_AxialFunctionType2_FillsVisiblyVaryingGradient`,
 `PdfDocument_Patterns_ShadingPattern_RadialFunctionType2_FillsVisiblyVaryingGradient`,
-`PdfDocument_Patterns_ShadingPattern_UnsupportedShadingType_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Patterns_ShadingPattern_UnsupportedFunctionType_ThrowsUnsupportedImageFeatureException`,
 `PdfDocument_Patterns_ShadingPattern_FunctionArrayForm_ThreeOneOutputFunctions_BuildsRgbGradient`,
-`PdfDocument_Patterns_ShadingPattern_AxialNoExtend_LeavesOutsideUnpainted`,
+`PdfDocument_Patterns_ShadingPattern_LongGradient_UsesAdaptiveSampleCount`,
+`PdfDocument_Patterns_ShadingPattern_FunctionArraySubFunctionDomain_ClampsInputToOwnDomain`,
+`PdfDocument_Patterns_ShadingPattern_FunctionArrayWithWideDomain_ShadingDomainMapsToFunctionInput`,
+`PdfDocument_Shading_FunctionArrayWithDifferentDomains_ClampsEachElementIndependently`
+
+The long-gradient test uses a hard-step stitching function over a 1000 px gradient and asserts the step is resolved
+within a few pixels (only possible with more than 32 stops); no timing is asserted. The function-array tests assert a
+sub-function narrower than the shading `/Domain` clamps its input and that a wider shading
+`/Domain` maps onto the function input. Every unit test builds a minimal single-page PDF with a declared `/Pattern`
+resource (`/PatternType 2`) and renders a filled rectangle. Asserts an axial (`/ShadingType 2`) pattern
+driven by a single `/FunctionType 2` black-to-white function paints near-black at one axis
+endpoint and near-white at the other. Asserts a radial (`/ShadingType 3`) pattern with the same
+function shape paints a visibly different color at the center versus the edge. Asserts
+the `/Function [fn0 fn1 fn2]` array-of-1-output-functions form builds a correct RGB gradient. The system scenario that
+proves the same axial-gradient fill through the public `Render` API with a fully synthetic, in-memory PDF is in
+`../canvas-net-pdf.md`.
+
+#### CanvasNetPdf-PdfDocument-ShadingExtend: /Extend Is Honored Per End
+
+**Tests**: `PdfDocument_Patterns_ShadingPattern_AxialNoExtend_LeavesOutsideUnpainted`,
 `PdfDocument_Patterns_ShadingPattern_AxialExtendBoth_HoldsEndColors`,
 `PdfDocument_Patterns_ShadingPattern_AxialExtendOneEnd_ExtendsOnlyThatEnd`,
 `PdfDocument_ShadingOperator_Axial_ExtendHonored`,
 `PdfDocument_Patterns_ShadingPattern_RadialExtendEnd_PaintsOutsideOuterCircleOnlyWhenExtended`,
 `PdfDocument_Patterns_ShadingPattern_RadialExtendStart_FillsInsideStartCircle`,
-`PdfDocument_Patterns_ShadingPattern_MalformedExtend_ThrowsInvalidDataException`,
-`PdfDocument_Patterns_ShadingPattern_LongGradient_UsesAdaptiveSampleCount`,
-`PdfDocument_Patterns_ShadingPattern_FunctionArraySubFunctionDomain_ClampsInputToOwnDomain`,
-`PdfDocument_Patterns_ShadingPattern_FunctionArrayWithWideDomain_ShadingDomainMapsToFunctionInput`,
-`PdfDocument_Shading_RadialShrinkingRadius_ExtendsPerEnd`,
-`PdfDocument_Shading_StitchingBound_IsAnExactHardTransition`,
-`PdfDocument_Shading_NestedStitchingBound_IsAnExactHardTransition`,
-`PdfDocument_Shading_FunctionArrayWithDifferentDomains_ClampsEachElementIndependently`,
-`CanvasNetPdf_SystemIntegration_AxialShadingPatternFill_PaintsVisiblyVaryingColors`
+`PdfDocument_Patterns_ShadingPattern_MalformedExtend_SkipsFillAndNotesMalformedPattern`,
+`PdfDocument_Shading_RadialShrinkingRadius_ExtendsPerEnd`
 
 The `/Extend` tests assert that an unextended axial/radial shading leaves pixels outside its
 geometry transparent, that `[true true]` (and each single-end variant, also through `sh`) holds
 the end colors, that a radial start extension fills down to the cone vertex, that a radial
 shading whose radius shrinks extends its start outward and its end inward independently, and that
-a malformed `/Extend` throws `InvalidDataException`. The stitching-bound tests render a
-1000 px gradient (uniform sample spacing of about 3.9 px) whose black/white switch falls between
-two uniform samples and assert the last pixel before the bound is pure black and the first after
-is pure white, also for a nested stitching function's inner bound. The long-gradient test uses a hard-step stitching
-function over a 1000 px gradient and asserts the step is resolved within a few pixels (only
-possible with more than 32 stops); no timing is asserted. The function-array tests assert a
-sub-function narrower than the shading `/Domain` clamps its input and that a wider shading
-`/Domain` maps onto the function input.
+a malformed `/Extend` skips the fill with a `pdf-pattern-malformed` warning.
 
-Every unit test builds a minimal single-page PDF with a declared `/Pattern` resource
-(`/PatternType 2`) and renders a filled rectangle. Asserts an axial (`/ShadingType 2`) pattern
-driven by a single `/FunctionType 2` black-to-white function paints near-black at one axis
-endpoint and near-white at the other. Asserts a radial (`/ShadingType 3`) pattern with the same
-function shape paints a visibly different color at the center versus the edge. A `[Theory]`
-asserts `/ShadingType 0`/`1`/`8` all throw `Codecs.UnsupportedImageFeatureException` (feature
-`pdf-shading-type-{n}`). Asserts a `/Function` entry resolving to an unknown `/FunctionType` (5)
-still throws `Codecs.UnsupportedImageFeatureException` (feature `pdf-functiontype-5`) when
-reached through a shading pattern, not only through a direct function-resolution call. Asserts
-the `/Function [fn0 fn1 fn2]` array-of-1-output-functions form builds a correct RGB gradient. The
-system-integration test additionally proves the same axial-gradient fill end-to-end through the
-public `Render` API using a fully synthetic, in-memory PDF (no binary fixture), asserting
-near-black/near-white at the expected device pixel positions.
+#### CanvasNetPdf-PdfDocument-ShadingStitchingBounds: Stitching Bounds Are Exact Hard Transitions
 
-#### CanvasNetPdf-PdfDocument-ShadingOperator: sh Paints a Named Shading, Composing Clip/BBox, Fail Closed Otherwise
+**Tests**: `PdfDocument_Shading_StitchingBound_IsAnExactHardTransition`,
+`PdfDocument_Shading_NestedStitchingBound_IsAnExactHardTransition`
+
+The stitching-bound tests render a 1000 px gradient (uniform sample spacing of about 3.9 px) whose black/white switch
+falls between two uniform samples and assert the last pixel before the bound is pure black and the first after
+is pure white, also for a nested stitching function's inner bound.
+
+#### CanvasNetPdf-PdfDocument-ShadingPatternUnsupportedSkipped: Shading Pattern Fills With Unsupported Shadings or Functions Are Skipped
+
+**Tests**: `PdfDocument_Patterns_ShadingPattern_UnsupportedShadingType_SkipsFillAndNotesUnsupportedFeature`,
+`PdfDocument_Patterns_ShadingPattern_UnsupportedFunctionType_SkipsFillAndNotesUnsupportedFeature`
+
+A `[Theory]` asserts `/ShadingType 0`/`1`/`8` each leave the filled rectangle unpainted, with an `Unsupported` note
+(feature `pdf-shading-type-{n}`) and no exception from `Render`, and a `/Function` entry resolving to an unknown
+`/FunctionType` (5) does the same with the feature `pdf-functiontype-5` when reached through a shading pattern, not
+only through a direct function-resolution call. A square painted before the fill is still painted.
+
+#### CanvasNetPdf-PdfDocument-ShadingOperator: sh Paints a Named Shading, Composing Clip/BBox, Unsupported Shadings Skipped
 
 **Tests**: `PdfDocument_ShadingOperator_Axial_NoPrecedingPath_PaintsGradientAcrossFullPage`,
 `PdfDocument_ShadingOperator_Radial_NoPrecedingPath_PaintsGradientAcrossFullPage`,
 `PdfDocument_ShadingOperator_WithPrecedingClip_RestrictsGradientToClipRegion`,
 `PdfDocument_ShadingOperator_BBoxNarrowerThanPage_RestrictsGradientToBBox`,
-`PdfDocument_ShadingOperator_UnsupportedShadingType_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_ShadingOperator_UndeclaredShadingName_ThrowsUnsupportedImageFeatureException`,
-`CanvasNetPdf_SystemIntegration_ShadingOperatorOverBlackFallback_PaintsGradientNotBlack`
+`PdfDocument_ShadingOperator_UnsupportedShadingType_SkipsShadingAndNotesUnsupportedFeature`,
+`PdfDocument_ShadingOperator_UndeclaredShadingName_IsTolerated`
 
-Asserts `sh`, issued with no preceding path/fill operator and no `/Pattern` color-space selection
-at all (content stream is just `/Sh1 sh`), paints an axial (`/ShadingType 2`) shading's gradient
-directly, near-black at one end and near-white at the other - proving the operator paints without
-constructing or consuming "the current path", unlike the `scn`/`SCN` + `/Pattern` +
-`/PatternType 2` path `CanvasNetPdf-PdfDocument-ShadingPatternFill` already covers. A second test
-proves the same for a radial (`/ShadingType 3`) shading (center color differs from edge color).
-A third test proves `sh` composes with a preceding `W`/`W* n` clip exactly like an ordinary fill
-already does: a pixel inside the clipped region shows gradient-varied color while a pixel outside
-it (even though the gradient's own `/Coords` span the full page) remains the background
-sentinel - directly confirming the fix reuses the existing `W`/`W*` clip-mask mechanism
-(`Drawing.ClipMask`, from the clipping-path feature) with zero new clip-related source code,
-rather than inventing a parallel clip concept. A fourth test proves that `sh`, issued with no
-active clip at all, falls back to bounding the painted region to the shading's own `/BBox`
-(narrower than the full page) rather than ever painting unboundedly across the whole
-page/surface: a pixel outside the declared `/BBox` remains background while a pixel inside it
-shows the gradient. A `[Theory]` asserts `/ShadingType 1`/`4` reached through `sh` both throw
-`Codecs.UnsupportedImageFeatureException` (feature `pdf-shading-type-{n}`) - the exact same
-exception (not a second implementation) the `scn`/`SCN` + `/Pattern` path already throws for the
-identical condition, directly proving the bug report's "no exception thrown for an unsupported
-case, silent solid-color fallback" complaint is fixed for this category. A further defensive test
-asserts an undeclared shading name throws `Codecs.UnsupportedImageFeatureException` (feature
-`pdf-shading-not-declared`, mirroring the existing `pdf-pattern-not-declared` precedent exactly).
-The system-integration test reproduces the reported bug shape end-to-end through the public
-`Render` API: a solid black fallback rectangle painted first across the whole page, then a
-light-blue-to-white axial gradient painted directly over the identical region via `sh` (no
-intervening `scn`/Pattern selection at all) - asserting the resulting pixels are not solid black
-and instead show the expected light-blue/white gradient progression, proving the gradient now
-actually overlays the fallback rather than remaining invisibly skipped underneath it.
+Asserts `sh`, issued with no preceding path/fill operator and no `/Pattern` color-space selection at all (content stream
+is just `/Sh1 sh`), paints an axial (`/ShadingType 2`) shading's gradient directly, near-black at one end and near-white
+at the other - proving the operator paints without constructing or consuming "the current path", unlike the
+`scn`/`SCN` + `/Pattern` + `/PatternType 2` path `CanvasNetPdf-PdfDocument-ShadingPatternFill` already covers. A second
+test proves the same for a radial (`/ShadingType 3`) shading (center color differs from edge color). A third test proves
+`sh` composes with a preceding `W`/`W* n` clip exactly like an ordinary fill already does: a pixel inside the clipped
+region shows gradient-varied color while a pixel outside it (even though the gradient's own `/Coords` span the full
+page) remains the background sentinel - directly confirming the fix reuses the existing `W`/`W*` clip-mask mechanism
+(`Drawing.ClipMask`, from the clipping-path feature) with zero new clip-related source code, rather than inventing a
+parallel clip concept. A fourth test proves that `sh`, issued with no active clip at all, falls back to bounding the
+painted region to the shading's own `/BBox` (narrower than the full page) rather than ever painting unboundedly across
+the whole page/surface: a pixel outside the declared `/BBox` remains background while a pixel inside it shows the
+gradient. An unsupported shading type reached through `sh` paints nothing and records an `Unsupported` note (feature
+`pdf-shading-type-{n}`) - the same note (not a second implementation) the `scn`/`SCN` + `/Pattern` path records for the
+identical condition, so an unsupported shading is never replaced by a silent solid-color fallback. A further defensive
+test asserts an undeclared shading name is tolerated: nothing is painted and `Render` completes without throwing. The
+system scenario reproduces the reported bug shape through the public `Render` API (see `../canvas-net-pdf.md`): a solid
+black fallback rectangle painted first across the whole page, then a light-blue-to-white axial gradient painted directly
+over the identical region via `sh`, asserting the resulting pixels show the gradient and not solid black.
 
 #### CanvasNetPdf-PdfDocument-MeshShadingFill: Mesh Shadings (Types 4-7) Paint Interpolated Colors
 
@@ -2625,7 +2585,6 @@ actually overlays the fallback rather than remaining invisibly skipped underneat
 `PdfDocument_MeshShading_Function_NonlinearCalGray_ConvertsFunctionOutputAtParameter`,
 `PdfDocument_MeshShading_LabColorSpace_VertexColorsAreNaturalUnits`,
 `PdfDocument_MeshShading_LabColorSpace_InterpolatesComponentsBeforeConversion`,
-`CanvasNetPdf_SystemIntegration_MeshShadingWithNonlinearFunction_AppliesFunctionToInterpolatedParameter`,
 `PdfDocument_MeshShading_Type4_BitSizeMatrix_RendersSame`,
 `PdfDocument_MeshShading_GrayAndCmykColorSpaces_Render`,
 `PdfDocument_MeshShading_Type5_Lattice_RendersAllCells`,
@@ -2647,7 +2606,7 @@ interpolate bilinear corner colors and bulge along curved edges, that type 7 wit
 interior points matches type 6 (and differs when an interior point moves), and that patch
 continuation flags 1-3 inherit the previous edge and colors. Asserts `/Background` paints beneath
 a pattern fill, and that `/Matrix` and stroking apply to the mesh. A nonlinear function
-(`f(t) = t^2`) test, in both a unit and a system-integration form, asserts the function is applied
+(`f(t) = t^2`) test, in both a unit and a system form (see `../canvas-net-pdf.md`), asserts the function is applied
 to the interpolated parameter (midpoint maps to about 0.25, not the 0.5 of a vertex-color blend).
 A steep stitched ramp, probed at a parameter halfway between two table entries, asserts the
 4096-entry color table still lands within one level of the exact function value. A nonlinear
@@ -2658,50 +2617,49 @@ mesh asserts vertex components are read in natural Lab units (L 0-100) and conve
 #### CanvasNetPdf-PdfDocument-MeshShadingOperator: sh Paints Mesh Shadings
 
 **Tests**: `PdfDocument_MeshShading_Type4_ShOperator_InterpolatesVertexColors`,
-`PdfDocument_MeshShading_ShOperator_HonorsBBoxAndClip`,
-`CanvasNetPdf_SystemIntegration_ShOperatorMeshShadingTypes4To7_PaintsExpectedCornerColors`
+`PdfDocument_MeshShading_ShOperator_HonorsBBoxAndClip`
 
 Asserts `sh` paints a type 4 mesh directly with interpolated vertex colors and honors both the
-shading `/BBox` and a preceding clip path. The system-integration test opens
+shading `/BBox` and a preceding clip path. The system scenario opens
 `PdfFixtures/shading-mesh-types-4-5-6-7.pdf` (one quadrant per shading type 4, 5, 6 and 7) and
 asserts the expected corner/vertex colors in every quadrant, unpainted pixels outside the type 4
 triangle, and that the type 7 interior control points change the interior color relative to the
-type 6 patch with the same boundary.
+type 6 patch with the same boundary (see `../canvas-net-pdf.md`).
 
-#### CanvasNetPdf-PdfDocument-MeshShadingFailClosed: Malformed or Oversized Mesh Shadings Fail Closed
+#### CanvasNetPdf-PdfDocument-MeshShadingUnreadableSkipped: Malformed or Oversized Mesh Shadings Are Skipped
 
-**Tests**: `PdfDocument_MeshShading_MissingEntry_ThrowsInvalidData`,
-`PdfDocument_MeshShading_IllegalBitSizeOrDecode_ThrowsInvalidData`,
-`PdfDocument_MeshShading_TruncatedData_ThrowsInvalidData`,
-`PdfDocument_MeshShading_PatchCutShort_ThrowsInvalidData`,
-`PdfDocument_MeshShading_BadFlags_ThrowInvalidData`,
-`PdfDocument_MeshShading_Type4_ReservedFlagInInitialTriangleVertices_ThrowsInvalidData`,
-`PdfDocument_MeshShading_Type5_BadLattice_ThrowsInvalidData`,
-`PdfDocument_MeshShading_NotAStream_ThrowsInvalidData`,
-`PdfDocument_MeshShading_IndexedColorSpaceWithFunction_ThrowsUnsupported`,
+**Tests**: `PdfDocument_MeshShading_MissingEntry_SkipsShadingAndNotesMalformedData`,
+`PdfDocument_MeshShading_IllegalBitSizeOrDecode_SkipsShadingAndNotesMalformedData`,
+`PdfDocument_MeshShading_TruncatedData_SkipsShadingAndNotesMalformedData`,
+`PdfDocument_MeshShading_PatchCutShort_SkipsShadingAndNotesMalformedData`,
+`PdfDocument_MeshShading_BadFlags_SkipsShadingAndNotesMalformedData`,
+`PdfDocument_MeshShading_Type4_ReservedFlagInInitialTriangleVertices_SkipsShadingAndNotesMalformedData`,
+`PdfDocument_MeshShading_Type5_BadLattice_SkipsShadingAndNotesMalformedData`,
+`PdfDocument_MeshShading_NotAStream_SkipsShadingAndNotesMalformedData`,
+`PdfDocument_MeshShading_IndexedColorSpaceWithFunction_SkipsShadingAndNotesUnsupportedFeature`,
 `PdfDocument_MeshShading_IndexedColorSpaceWithoutFunction_PaintsPaletteEntry`,
-`PdfDocument_MeshShading_FunctionProblems_FailClosed`,
-`PdfDocument_MeshShading_TooManyVertices_ThrowsUnsupported`,
-`PdfDocument_MeshShading_TooManyPatches_ThrowsUnsupported`,
-`PdfDocument_MeshShading_TooMuchRasterWork_ThrowsUnsupported`
+`PdfDocument_MeshShading_FunctionProblems_SkipShadingAndNoteIt`,
+`PdfDocument_MeshShading_TooManyVertices_SkipsShadingAndNotesUnsupportedFeature`,
+`PdfDocument_MeshShading_TooManyPatches_SkipsShadingAndNotesUnsupportedFeature`,
+`PdfDocument_MeshShading_TooMuchRasterWork_SkipsShadingAndNotesUnsupportedFeature`
 
-Asserts missing or illegal bit sizes, `/Decode`, `/VerticesPerRow`, a non-stream shading,
-truncated records and bad edge flags (including a reserved flag on the 2nd or 3rd vertex of a
-flag-0 type 4 record) throw `InvalidDataException`; an Indexed color space combined with a `/Function`
-and an unknown function type throw `Codecs.UnsupportedImageFeatureException`, while an Indexed mesh
-without a `/Function` paints its palette entry; and the vertex,
-patch and rasterization-work limits throw `Codecs.UnsupportedImageFeatureException` with features
-`pdf-shading-mesh-too-many-vertices`, `pdf-shading-mesh-too-many-patches` and
-`pdf-shading-mesh-too-complex`.
+Each test renders a mesh shading (through `sh`) beside a painted square and asserts that `Render` does not throw, the
+shading's area is unpainted, the square is painted, and one note is recorded. Missing or illegal bit sizes, `/Decode`,
+`/VerticesPerRow`, a non-stream shading, truncated records and bad edge flags (including a reserved flag on the 2nd or
+3rd vertex of a flag-0 type 4 record) are `Warning` notes (`pdf-shading-malformed`); an Indexed color space combined
+with a `/Function` and an unknown function type are `Unsupported` notes, while an Indexed mesh without a `/Function`
+paints its palette entry; and the vertex, patch and rasterization-work limits are `Unsupported` notes with the
+features `pdf-shading-mesh-too-many-vertices`, `pdf-shading-mesh-too-many-patches` and
+`pdf-shading-mesh-too-complex`. These limits bound one mesh and are therefore per-object (skipped); the render-wide
+budgets stay fail-closed (`CanvasNetPdf-PdfDocument-RenderWideLimits`).
 
-#### CanvasNetPdf-PdfDocument-TilingPatternFill: Colored/Uncolored Tiling Patterns Paint a Tile, Fail Closed Otherwise
+#### CanvasNetPdf-PdfDocument-TilingPatternFill: Colored/Uncolored Tiling Patterns Paint a Tile, Unreadable Ones Are Skipped
 
 **Tests**: `PdfDocument_Patterns_TilingPattern_ColoredPaintType1_FillsRepeatingTile`,
 `PdfDocument_Patterns_TilingPattern_UncoloredPaintType2_AppliesSuppliedTintPreservingAlpha`,
-`PdfDocument_Patterns_TilingPattern_OversizedTileDimensions_ThrowsUnsupportedImageFeatureException`,
-`PdfDocument_Patterns_TilingPattern_ZeroXStep_ThrowsInvalidDataException`,
-`PdfDocument_Patterns_TilingPattern_NestingDepthExceeded_ThrowsInvalidDataException`,
-`CanvasNetPdf_SystemIntegration_ColoredTilingPatternFill_PaintsRepeatingTileColors`
+`PdfDocument_Patterns_TilingPattern_OversizedTileDimensions_SkipsFillAndNotesUnsupportedFeature`,
+`PdfDocument_Patterns_TilingPattern_ZeroXStep_SkipsFillAndNotesMalformedPattern`,
+`PdfDocument_Patterns_TilingPattern_NestingDepthExceeded_ThrowsInvalidDataException`
 
 Every unit test builds a minimal single-page PDF with a declared `/Pattern` resource
 (`/PatternType 1`) and renders a filled rectangle spanning multiple tile repetitions. Asserts a
@@ -2710,16 +2668,16 @@ sample points (proving actual repetition, not merely 1 painted color). Asserts a
 (uncolored) tile whose own content paints partial-coverage ink takes the `scn`-supplied tint's
 RGB on painted pixels while unpainted/transparent cell regions remain untouched (proving alpha is
 preserved, not merely overwritten). Asserts a pathological `/XStep`/`/YStep` combined with an
-extreme CTM scale that would allocate a tile surface exceeding `MaxTileSurfaceDimension` throws
-`Codecs.UnsupportedImageFeatureException` (feature `pdf-pattern-tile-too-large`). Asserts a zero
-`/XStep` throws `InvalidDataException` (malformed, not merely unsupported). Asserts a tiling
+extreme CTM scale that would allocate a tile surface exceeding `MaxTileSurfaceDimension` skips the fill with an
+`Unsupported` note (feature `pdf-pattern-tile-too-large`). Asserts a zero
+`/XStep` skips the fill with a `pdf-pattern-malformed` warning (malformed, not merely unsupported). Asserts a tiling
 pattern whose own content stream nests tiling-pattern cell rendering deeply enough to exceed the
 existing (reused, not duplicated) `MaxFormNestingDepth` guard throws `InvalidDataException` (no
 dedicated correctness test of deep nested rendering itself - only that the guard still fires
-through this new call path). The system-integration test additionally proves the same colored
-tiling-pattern fill end-to-end through the public `Render` API using a fully synthetic, in-memory
+through this new call path). The system scenario proves the same colored
+tiling-pattern fill through the public `Render` API using a fully synthetic, in-memory
 PDF (no binary fixture), asserting both tile colors appear at multiple expected-offset device
-pixel positions.
+pixel positions (see `../canvas-net-pdf.md`).
 
 #### CanvasNetPdf-PdfDocument-ExtGStateFillOpacity: /ca Applies to Path Fills
 
@@ -2913,8 +2871,9 @@ under a left-half clip paints only the left half.
 
 A group whose `/BBox` is off the page, a group drawn under a clip that excludes it, and a group drawn at `/ca 0` each
 leave all 10,000 pixels white. A group whose `/BBox` lies outside the clip, drawn under a soft mask whose mask group
-fails when rendered (it draws itself past the nesting limit), paints nothing and the render succeeds because the mask
-is never computed; the same group drawn unclipped needs the mask and the failure surfaces as `InvalidDataException`.
+fails when rendered (its content nests graphics states beyond the limit), paints nothing and the render succeeds because
+the mask is never computed; the same group drawn unclipped needs the mask and the failure surfaces as
+`InvalidDataException`.
 
 #### CanvasNetPdf-PdfDocument-TransparencyLayerReuse: Pooled Layers Are Transparent Where They Are Used
 
@@ -2925,13 +2884,21 @@ A small half-opacity group with red artwork followed by a page-sized group that 
 group's artwork (`(255,128,128)`) and every other pixel white. A small `/BM /Multiply` stroke followed by a page-sized
 empty group renders pixel-for-pixel like the stroke alone.
 
-#### CanvasNetPdf-PdfDocument-TransparencyGroupNestingLimit: Group Nesting Fails Closed
+#### CanvasNetPdf-PdfDocument-TransparencyGroupSelfReference: A Self-Referencing Group Is Skipped
 
-**Tests**: `PdfDocument_Render_TransparencyGroup_SelfReference_ExceedsNestingLimit`,
-`PdfDocument_Render_TransparencyGroup_AfterFailedRender_RendersCleanly`
+**Test**: `PdfDocument_Render_TransparencyGroup_SelfReference_IsSkipped`
 
-A group that draws itself throws `InvalidDataException`, and rendering the same document again fails the same way
-(no layer state leaks between renders).
+A group that draws itself is skipped at the cycle (as a plain Form is): `Render` completes without throwing and the
+group's own content before the cycle is still painted, so the recursion neither overflows the stack nor fails the
+render. The depth failure of content inside a group (graphics states nested past the limit) is verified under
+`CanvasNetPdf-PdfDocument-ResourceLimitFailure`, and the layer release after such a failure by the next scenario.
+
+#### CanvasNetPdf-PdfDocument-TransparencyGroupFailureRelease: A Failed Group Render Releases Its Layer
+
+**Test**: `PdfDocument_Render_TransparencyGroup_AfterFailedRender_RendersCleanly`
+
+A document whose group content nests graphics states beyond the limit is rendered twice; both renders throw
+`InvalidDataException` the same way, proving no pooled-layer state leaks from the first failed render into the second.
 
 #### CanvasNetPdf-PdfDocument-FormWithoutTransparencyGroup: Plain Forms Are Painted Directly
 
@@ -3034,12 +3001,19 @@ the one mask.
 #### CanvasNetPdf-PdfDocument-SoftMaskMalformed: A Malformed Mask Is Ignored
 
 **Tests**: `PdfDocument_Render_MalformedSoftMask_IsIgnored`,
-`PdfDocument_Render_MalformedSoftMaskAfterValid_FollowsLeniency`
+`PdfDocument_Render_MalformedSoftMaskAfterValid_FollowsLeniency`,
+`PdfDocument_Render_SoftMaskWithUnusableGroup_PaintsContentAsIfNoMask`
 
 Mask dictionaries with an unknown `/S`, no `/S`, no `/G`, a `/G` that is a content stream without `/Subtype /Form`, a
 `/G` that does not resolve, a Form with a malformed `/Matrix`, or no entries at all leave the page painted unmasked
 without error. After a valid mask, a malformed dictionary clears it, while an `/SMask` that is neither a name nor a
-dictionary leaves it unchanged.
+dictionary leaves it unchanged. A group the library cannot read (for example a mask Form whose color-space dictionary
+is malformed) paints the content as if no mask were set, with a `pdf-soft-mask-malformed` note; a dictionary that is
+readable but unusable (here a `/G` that is not a Form) is noted the same way:
+`PdfDocument_Render_SoftMaskWithUnusableGroup_PaintsContentAsIfNoMask` asserts the content's pixels are fully painted
+and that the single `pdf-soft-mask-malformed` warning is present.
+The ISO 32000 specification has no fallback for an unreadable mask, so the unmasked paint is the documented choice: it
+keeps the readable content visible.
 
 #### CanvasNetPdf-PdfDocument-SoftMaskTransfer: /TR Remaps the Mask Values
 
@@ -3055,6 +3029,21 @@ and hidden halves.
 
 A mask group whose own resources set the same mask completes without error, and the page's fill still shows on the left
 half only.
+
+#### CanvasNetPdf-PdfDocument-SoftMaskResourceInheritance: A Mask Group Without Resources Uses the Invoking Resources
+
+**Tests**: `PdfDocument_Render_SoftMaskGroupWithoutResources_InheritsExtGStateFromInvokingResources`,
+`PdfDocument_Render_SoftMaskGroupWithoutResources_InheritsXObjectFromInvokingResources`,
+`PdfDocument_Render_SoftMaskWithoutResourcesSetInPageScope_UsesPageResourcesNotTheFormsOwn`
+
+Each test selects an alpha or luminosity soft mask whose group has no `/Resources` entry at all and names a resource
+that exists only in the invoking page's `/Resources`. In the first, the mask group applies a page ExtGState (`/H`, half
+opacity) with `gs`, and the masked red fill reads `(255,127,127)` on the mask's covered half and white elsewhere. In the
+second, the mask group paints the page's `/Fm` form with `Do`, and the fill shows on the left half and not on the right.
+Both outcomes are only possible if the mask group resolved the name through the invoking resources.
+A third test sets the mask with `gs` in the page scope and then draws a transparency-group Form that defines the same
+color-space name differently from the page; the mask group (no `/Resources`) must resolve the name through the page,
+where it is white, so the Form's red square is painted rather than hidden by the Form's own definition.
 
 #### CanvasNetPdf-PdfDocument-ExtGStateLineWidth: /LW Sets the Line Width
 

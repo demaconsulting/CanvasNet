@@ -2,8 +2,9 @@ namespace DemaConsulting.CanvasNet.Pdf;
 
 /// <summary>
 ///     The <see cref="DemaConsulting.CanvasNet.Pdf"/> namespace provides a restricted,
-///     dependency-free, decode/rasterize-only codec for PDF (Portable Document Format)
-///     documents: <see cref="PdfDocument"/>. Unlike the four raster codecs in the core
+///     decode/rasterize-only codec for PDF (Portable Document Format)
+///     documents: <see cref="PdfDocument"/>, which reads the document through the PdfKit
+///     (<c>DemaConsulting.PdfKit.Core</c>) package and renders it with its own rasterizer. Unlike the four raster codecs in the core
 ///     <c>DemaConsulting.CanvasNet</c> package's <see cref="DemaConsulting.CanvasNet.Codecs"/>
 ///     namespace (which each convert to and from a
 ///     <see cref="DemaConsulting.CanvasNet.Canvas.Surface"/> pixel buffer using only its

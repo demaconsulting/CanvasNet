@@ -127,20 +127,18 @@ software items, specifically:
   `CanvasNetSvg` depends on this `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`
   (including `SystemFontCatalog`, which resolves the font of SVG text when the caller registers
   none), `Codecs`, and `Packaging` subsystems — see *CanvasNetSvg System Design* (`canvas-net-svg.md`)
-- **CanvasNetPdf (System)** — A separate, independently-distributed software system providing
-  PDF page-rendering support, containing a single unit, `PdfDocument`, which parses a PDF
-  document's structure (cross-references, trailer, page tree), optionally decrypting a document
-  encrypted with the PDF `/Standard` security handler (RC4, AES-128, or AES-256), and reports its
-  page count/size/rotation, then renders each page's content stream end to end: path
-  construction/painting with real device color (including axial/radial shading and tiling
-  `/Pattern` fills), image XObjects (decoded through a `FlateDecode`/`LZWDecode`/
-  `ASCII85Decode`/`ASCIIHexDecode`/`RunLengthDecode`/`DCTDecode`/`CCITTFaxDecode` filter
-  pipeline) and nested `/Subtype /Form` XObjects (clipped to their `/BBox`, with transparency
-  groups composited as one object and ExtGState `/SMask` soft masks), and text drawn with an embedded TrueType,
-  Type 1, Type 1C, Type 3, or Type 0/CID-keyed font, or an automatically substituted
-  system/bundled fallback font when none is embedded. `CanvasNetPdf` depends on this
-  `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, and `Codecs` subsystems — see
-  *CanvasNetPdf System Design* (`canvas-net-pdf.md`)
+- **CanvasNetPdf (System)** — A separate, independently-distributed software system providing PDF page-rendering
+  support, containing a single unit, `PdfDocument`, which opens a PDF document through the PdfKit Shared Package
+  (cross-references, trailer, page tree, decryption of the PDF `/Standard` security handler, stream filters,
+  content-stream interpretation and font resolution), reports its page count/CropBox size/rotation, then renders each
+  page's content end to end: path construction/painting with real device color (including axial/radial shading and
+  tiling `/Pattern` fills), image XObjects (decoded through PdfKit's filter pipeline and the
+  `DCTDecode`/`JPXDecode`/`CCITTFaxDecode` pixel decoders) and nested `/Subtype /Form` XObjects (clipped to their
+  `/BBox`, with transparency groups composited as one object and ExtGState `/SMask` soft masks), and text drawn with an
+  embedded TrueType, Type 1, Type 1C, Type 3, or Type 0/CID-keyed font, or an automatically substituted system/bundled
+  fallback font when none is embedded; damaged content is tolerated and the page is rendered as far as it can be.
+  `CanvasNetPdf` depends on this `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, and `Codecs` subsystems
+  and on the PdfKit Shared Package — see *CanvasNetPdf System Design* (`canvas-net-pdf.md`)
 - **CanvasNetPptx (System)** — A separate, independently-distributed software system providing
   PowerPoint (`.pptx`) presentation-rendering support, containing a single unit, `PptxDocument`.
   This feature was delivered incrementally across Phases 1a–1f, each additive to the last: Phase
@@ -496,6 +494,9 @@ The following OTS items are also covered (see *OTS Integration Design* (`ots.md`
   - **DemaConsulting.TestResults** — self-validation result recording and TRX/JUnit serialization library of the
     tool package
   - **DemaConsulting.HelpCards** — help-card library of the Viewer and tool packages
+- Shared Packages, produced by other repositories of the same program (see *Shared Package Integration Design*
+  (`shared.md`)):
+  - **PdfKit** (`DemaConsulting.PdfKit.Core`) — the PDF reading library the Pdf package uses as its only PDF parser
 - OTS tools, parts of the Toolchain (never shipped):
   - **BuildMark** — build-notes documentation tool
   - **FileAssert** — document assertion tool
@@ -1078,64 +1079,42 @@ src/DemaConsulting.CanvasNet.Pdf/
 ├── PdfDocument.cs                    — Public API entry point: Open/PageCount/GetPageInfo/
 │                                        Render/Dispose; partial-class implementation continues
 │                                        in every file below
-├── PdfDocument.Tokenizer.cs          — Low-level lexer (numbers/strings/names/delimiters/keywords)
-├── PdfDocument.ObjectModel.cs        — Internal `PdfObject` tagged union + recursive-descent parser
-├── PdfDocument.Xref.cs               — Classic xref+trailer, xref stream, object stream, hybrid `/XRefStm`,
-│                                        linear-scan fallback; decrypts bytes via the key `PdfDocument.Encryption.cs`
-│                                        derives
-├── PdfDocument.PageTree.cs           — Catalog→Pages→Kids traversal, MediaBox/Rotate inheritance, cycle rejection,
-│                                        `PdfPageInfo` production
-├── PdfDocument.ContentStream.cs      — Content-stream tokenizer/dispatch loop, `/Contents` resolution (single stream
-│                                        or space-joined array)
-├── PdfDocument.GraphicsState.cs      — Graphics-state stack (`q`/`Q`/`cm`/`w`/`J`/`j`/`M`/`d`), CTM derivation from
-│                                        `/MediaBox`/`/Rotate`
-├── PdfDocument.PathOps.cs            — Path-construction (`m`/`l`/`c`/`v`/`y`/`h`/`re`) and path-painting
-│                                        (`f`/`F`/`f*`/`S`/`s`/`B`/`B*`/`b`/`b*`/`n`)
-├── PdfDocument.Color.cs              — Device color operators
-│                                        (`g`/`G`/`rg`/`RG`/`k`/`K`/`cs`/`CS`/`sc`/`SC`/`scn`/`SCN`), calibrated
-│                                        (CalGray/CalRGB/Lab), ICC-fallback, Indexed and Separation/DeviceN color spaces
+├── PdfDocument.PdfKit.cs             — Opens the document through PdfKit; PdfKit exception mapping, page list
+│                                        (CropBox size), base CTM, object-model bridge, render/nested-run driver
+├── PdfDocument.PdfKit.Device.cs      — `PdfContentDevice` adapter: paint/clip/glyph/image/shading/scope events
+│                                        painted onto the surface, issue handling, graphics-state sync
+├── PdfDocument.PdfKit.Fonts.cs       — Outline fonts from PdfKit fonts (embedded programs, glyph names, substitutes)
+├── PdfDocument.PdfKit.Budget.cs      — Render-wide resource budget shared by the page run and every nested run
+├── PdfDocument.ObjectModel.cs        — Internal `PdfObject` tagged union bridged from PdfKit objects, reference
+│                                        resolution, stream decoding
+├── PdfDocument.GraphicsState.cs      — Paint state mirrored from PdfKit's graphics state
+├── PdfDocument.Paint.cs              — Render state (surface, resources, initial matrix), fill/stroke paint helpers
+├── PdfDocument.Color.cs              — Color-space resolution: device, calibrated (CalGray/CalRGB/Lab), ICC-fallback,
+│                                        Indexed and Separation/DeviceN color spaces
 ├── PdfDocument.ColorKernel.cs        — CIE XYZ/Lab to sRGB conversion kernel and tint-transform conversion
 ├── PdfDocument.Functions.PostScript.cs — `/FunctionType 4` PostScript calculator parser and bounded executor
-├── PdfDocument.Filters.cs            — Generalized `/Filter`/`/DecodeParms` pipeline dispatch, `FlateDecode` plus
-│                                        PNG/TIFF predictor reversal
-├── PdfDocument.Filters.Lzw.cs        — `LZWDecode` filter (PDF-variant early-change LZW)
-├── PdfDocument.Filters.Ascii.cs      — `ASCII85Decode`/`ASCIIHexDecode` filters
-├── PdfDocument.Filters.RunLength.cs  — `RunLengthDecode` filter (PackBits-style)
-├── PdfDocument.Images.cs             — Image XObjects (`Do`: `DCTDecode` via `Codecs.JpegCodec`, `CCITTFaxDecode` via
-│                                        `PdfDocument.CcittFax.cs`, or raw `DeviceGray`/`DeviceRGB`/`DeviceCMYK`
-│                                        samples) and `/Subtype /Form` XObject nested content-stream execution
-├── PdfDocument.Fonts.cs              — Simple `/Subtype /TrueType` font resolution (`/Resources/Font`), `/Encoding`
-│                                        mapping, `/Widths`
-├── PdfDocument.Fonts.ToUnicode.cs    — Resolves a font's optional `/ToUnicode` CMap stream into a
-│                                        code-to-Unicode-codepoint map
-├── PdfDocument.Fonts.Type0.cs        — Composite `/Subtype /Type0` (`Identity-H` CID-keyed) font resolution and
-│                                        CID-to-glyph-index mapping
-├── PdfDocument.Fonts.Type1.cs        — `/Subtype /Type1` classic and bare Type1C `/FontFile3` font resolution
-├── PdfDocument.Fonts.Type3.cs        — `/Subtype /Type3` procedure-font resolution and glyph-procedure painting
+├── PdfDocument.Images.cs             — Image XObject decoding (`DCTDecode` via `Codecs.JpegCodec`, `JPXDecode`,
+│                                        `CCITTFaxDecode` via `PdfDocument.CcittFax.cs`, or raw samples) and placement
+├── PdfDocument.Fonts.cs              — Substitute-font selection and `/FontFile3` shape sniffing
 ├── PdfDocument.FontFallback.cs       — Standard-14/system-font substitution when no embedded font program is present,
 │                                        plus a bundled Noto substitute-font union for `Symbol`/`ZapfDingbats` (any
 │                                        other symbolic font still fails closed)
-├── PdfDocument.Text.cs               — Text-object/text-state operators (`BT`/`ET`/`Tc`/`Tw`/
-│                                        `Tz`/`TL`/`Tf`/`Tr`/`Ts`/`Td`/`TD`/`Tm`/`T*`), text-showing
-│                                        (`Tj`/`'`/`"`/`TJ`) and glyph painting
+├── PdfDocument.Text.cs               — Text-state painting helpers (text clip accumulation) and glyph painting
 ├── PdfDocument.CcittFax.cs           — `CCITTFaxDecode` (Group 4/T.6 MMR) image-XObject decoding
-├── PdfDocument.Encryption.cs         — `/Encrypt` detection, RC4/AES-128/AES-256 key derivation, stream/string
-│                                        decryption
 ├── PdfDocument.Functions.cs          — Sampled/exponential/stitching `/FunctionType` evaluation for shading patterns
 ├── PdfDocument.Patterns.cs           — Resolved `/Pattern` resource: dispatches to a shading or tiling pattern
 ├── PdfDocument.Patterns.Shading.cs   — Axial/radial (`/ShadingType` `2`/`3`) shading-pattern construction and painting
 ├── PdfDocument.Patterns.Shading.Mesh.cs — Mesh (`/ShadingType` `4`-`7`) decoding, tessellation and rasterization
 ├── PdfDocument.Patterns.Tiling.cs    — Colored/uncolored tiling-pattern (`/PatternType 1`) cell rendering
-├── PdfDocument.ExtGState.cs          — `gs` operator: named `/ExtGState` entries (`/ca`/`/CA`/`/BM`, line parameters,
-│                                        `/SMask`)
 ├── PdfDocument.Blend.cs              — Separable and non-separable blend-mode functions and the layer/fast-path
 │                                        compositing of painted pixels with opacity and soft mask
 ├── PdfDocument.TransparencyGroup.cs  — Transparency groups (`/Group /S /Transparency` Form XObjects rendered into an
-│                                        isolated, non-knockout pooled layer and composited as one object) and the
-│                                        `/BBox` clip every Form XObject receives
+│                                        isolated, non-knockout pooled layer and composited as one object)
 ├── PdfDocument.SoftMask.cs           — ExtGState `/SMask` soft masks (luminosity and alpha, `/BC` backdrop, `/TR`
 │                                        transfer function) computed lazily from the mask group
+├── PdfImageSource.cs                 — `IImageSource` for `.pdf` files
 ├── PdfPageInfo.cs                    — Standalone supporting record struct (resolved page size/rotation)
+├── PdfRenderOptions.cs               — Page-rendering options (background color)
 └── NamespaceDoc.cs                   — Namespace-level XML documentation
 ```
 
@@ -1143,8 +1122,7 @@ src/DemaConsulting.CanvasNet.Pdf/
 `Geometry` (`PathBuilder`/`Path`), `Drawing` (`PathFiller`/`PathStroker`/`StrokeStyle`/
 `Gradient`/`LinearGradient`/`RadialGradient`/`GradientStop`/`GradientSpread`/`TilePaint`),
 `Fonts` (`TrueTypeFont`, `SystemFontCatalog`), and `Codecs` (`UnsupportedImageFeatureException`,
-`JpegCodec`) subsystems — see *CanvasNetPdf System Design* (`canvas-net-pdf.md`) for exactly
-which file introduced each dependency.
+`JpegCodec`) subsystems, and the PdfKit Shared Package — see *CanvasNetPdf System Design* (`canvas-net-pdf.md`).
 
 `VsdxDocument` lives in the `src/DemaConsulting.CanvasNet.Vsdx/` project folder (namespace
 `DemaConsulting.CanvasNet.Vsdx`, distributed as the separate `DemaConsulting.CanvasNet.Vsdx`
@@ -2149,6 +2127,8 @@ Each software item has corresponding artifacts in parallel directory trees:
 - OTS items: `docs/reqstream/ots/`, `docs/design/ots/`, and `docs/verification/ots/` for runtime OTS (modeled in
   `docs/sysml2/model/ots.sysml`), and their `ots/tools/` subfolders for OTS tools (modeled in
   `docs/sysml2/model/tools.sysml`)
+- Shared Packages: `docs/reqstream/shared/`, `docs/design/shared/`, and `docs/verification/shared/` (modeled in
+  `docs/sysml2/model/shared.sysml`)
 - Review-sets: defined in `.reviewmark.yaml`
 
 For the `CanvasNetVegaLite` system the parallel paths are, for example for the `ViewLayout` unit in the `Layout`

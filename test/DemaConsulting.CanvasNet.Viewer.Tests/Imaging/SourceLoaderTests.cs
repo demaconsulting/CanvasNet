@@ -874,7 +874,8 @@ public class SourceLoaderTests
             SourceLoader.Load(path, new SourceOptions()).Surface.Dispose();
         });
 
-        // Assert: either it loads (a decoder may accept a file that lacks only its last byte) or it is an expected error
+        // Assert: either it loads (a decoder may accept a file that lacks only its last byte, and PdfKit repairs a
+        // truncated PDF) or it is an expected error
         if (outcome != null)
         {
             var exception = Assert.IsType<ViewerException>(outcome);
@@ -882,7 +883,9 @@ public class SourceLoaderTests
         }
         else
         {
-            Assert.Equal("missing-last-byte", damage);
+            Assert.True(
+                damage == "missing-last-byte" || (key == "pdf" && damage == "half"),
+                $"A damaged {key} file ({damage}) unexpectedly loaded.");
         }
     }
 

@@ -107,11 +107,11 @@ honored across every other public member.
 
 **Test**: `CanvasNetPdf_SystemIntegration_PdfEncryptDetection_EncryptedTrailerThrowsUnsupportedImageFeatureException`
 
-Exercises end-to-end system behavior for `/Encrypt` detection: calls the public `Open` API
-against a fixture whose trailer contains an `/Encrypt` key. Asserts
-`Codecs.UnsupportedImageFeatureException` is thrown with
-`Feature == "pdf-encrypted-filter-Adobe.PubSec"`, confirming an encrypted document is rejected
-rather than silently mis-parsed at the system's own public entry point.
+Exercises end-to-end system behavior for unsupported-encryption detection: calls the public `Open` API
+against a fixture whose trailer contains an `/Encrypt` key naming a security handler that is not
+`/Standard`. Asserts `Codecs.UnsupportedImageFeatureException` is thrown with
+`Feature == "pdf-unsupported"`, confirming an unsupported encrypted document is rejected, distinguishably from a
+missing or wrong password, rather than silently mis-parsed at the system's own public entry point.
 
 ### Integration: Pdf Open Encrypted Rc4 Correct User Password Decrypts And Renders Expected Pixels
 
@@ -189,13 +189,13 @@ on the left half and black on the right) inside `q`/`Q`, then fills the lower ha
 fill reads red on the left and white on the right while the lower fill reads red on both sides, through the system's own
 public entry point.
 
-### Integration: Pdf Render Self Referencing Form X Object Throws Invalid Data Exception
+### Integration: Pdf Render Self Referencing Form X Object Is Skipped
 
-**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_SelfReferencingFormXObject_ThrowsInvalidDataException`
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_SelfReferencingFormXObject_IsSkipped`
 
-Exercises the Form XObject recursion limit end-to-end: calls the public `Render` API against a synthetic, in-memory
-fixture whose page invokes a transparency-group Form that invokes itself. Asserts `Render` throws
-`InvalidDataException` rather than overflowing the stack, through the system's own public entry point.
+Exercises the Form XObject recursion handling end-to-end: calls the public `Render` API against a synthetic, in-memory
+fixture whose page invokes a transparency-group Form that invokes itself. Asserts `Render` returns normally (PdfKit
+skips the recursive form) rather than overflowing the stack, through the system's own public entry point.
 
 ### Integration: Pdf Render Form X Object BBox Clips Content
 
@@ -340,18 +340,6 @@ font-dictionary resolution, `/Encoding` mapping, glyph-outline transformation, a
 all integrate correctly through the system's own public entry point with a real font file (not a
 hand-rolled synthetic one).
 
-### Integration: Combined Vector Text Image Fixture Renders Ho Text In Its Own Region
-
-**Test**: `PdfDocument_Load_CombinedVectorTextImageFixture_RendersHoTextInItsOwnRegion`
-
-Renders `combined-vector-text-image.pdf` (filled rect, stroked line, image XObject and `"HO"`
-text) through the public `Render` API and asserts that the text band, above every other
-construct, holds black glyph ink (with fully opaque stem pixels), that `'H'`'s left stem is
-painted and `'O'`'s counter is empty (positions re-derived from the real font's outlines), and
-that the rect and image are still painted. The fixture's image-placement `cm` is scoped by
-`q`/`Q`; the earlier revision left it unscoped, so the 60x scale persisted and pushed the text
-off the page, which the previous "any pixel painted" assertion could not detect.
-
 ### Integration: Render Text After Scaling Cm Only Paints When Scale Is Scoped By Q
 
 **Test**: `CanvasNetPdf_SystemIntegration_RenderTextAfterScalingCm_OnlyPaintsWhenScaleIsScopedByQ`
@@ -475,7 +463,7 @@ Exercises end-to-end system behavior for the Phase 6 font-fallback substitution 
 public `Render` API against a synthetic, in-memory single-page document declaring a
 `/BaseFont /Symbol` font resource with no embedded `/FontFile2` and no `/FontDescriptor` entries
 at all (PDF 32000-1 §9.6.2.2 permits an entirely absent/empty descriptor). Since Symbol/
-ZapfDingbats no longer fail closed and instead resolve via the bundled Noto substitute font
+ZapfDingbats resolve via the bundled Noto substitute font
 union, asserts the same platform-independent property as the Standard-14 Helvetica fallback test
 above: at least one visibly-painted (non-transparent) pixel appears somewhere on the canvas,
 confirming the Noto substitute glyph was actually rendered through the system's own public entry
@@ -493,18 +481,27 @@ mapped to Unicode U+03B1) resolves to a nonzero, valid glyph index, confirming t
 substitute font genuinely carries a real Greek alpha glyph, not merely that the pipeline
 declines to throw.
 
-### Integration: Render Other Symbolic Font Without Embedded Font Throws Unsupported Image Feature Exception
+### Integration: Render Other Symbolic Font Without Embedded Font Skips The Text And Draws The Rest
 
 **Test**:
-`CanvasNetPdf_SystemIntegration_RenderOtherSymbolicFontWithoutEmbeddedFont_ThrowsUnsupportedImageFeatureException`
+`CanvasNetPdf_SystemIntegration_RenderOtherSymbolicFontWithoutEmbeddedFont_SkipsTheTextAndDrawsTheRest`
 
-Regression guard exercising end-to-end system behavior for the Phase 6 font-fallback fail-closed
-boundary: calls the public `Render` API against a synthetic, in-memory single-page document
-declaring a non-Symbol/ZapfDingbats symbolic font resource (`/FontDescriptor/Flags` declaring the
-`Symbolic` bit without also declaring `Nonsymbolic`) with no embedded `/FontFile2`. Asserts
-`Codecs.UnsupportedImageFeatureException` is thrown with `Feature == "pdf-font-symbolic-not-embedded"`,
-confirming the new Symbol/ZapfDingbats Noto-substitution path did not loosen the fail-closed
-policy for any other symbolic font through the system's own public entry point.
+Regression guard exercising end-to-end system behavior for the Phase 6 font-fallback boundary: calls the public
+`Render` API against a synthetic, in-memory single-page document declaring a non-Symbol/ZapfDingbats symbolic font
+resource (`/FontDescriptor/Flags` declaring the `Symbolic` bit without also declaring `Nonsymbolic`) with no embedded
+`/FontFile2`, showing text and then filling a blue square. Asserts `Render` does not throw, the text left no ink where
+it would be (an unrelated font is never substituted), and the blue square after it is painted, confirming the
+Symbol/ZapfDingbats Noto-substitution path did not loosen what is drawn for any other symbolic font, and that the
+unreadable font costs only its own text, through the system's own public entry point.
+
+### Integration: Pdf Render Unreadable Objects Are Skipped And The Rest Of The Page Is Drawn
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_UnreadableObjects_AreSkippedAndTheRestOfThePageIsDrawn`
+
+The skip side of the boundary through the public API: a page with a red square, an image with an unsupported bit depth,
+a blue square, a `sh` of an unsupported shading type and a green square. Asserts `Render` does not throw, the three
+squares are painted at their expected pixels, and the area of the image and the rest of the page (where the shading
+would have painted) are untouched.
 
 ### Integration: Pdf Validation Empty Path Empty Path Throws Argument Exception
 
@@ -515,18 +512,119 @@ Exercises end-to-end system behavior for empty-path-argument validation: calls t
 documented validation contract is honored at the system's own public entry point, before any
 file access is attempted.
 
-### Integration: Pdf Unsupported Format Validation Malformed Content Stream Throws Invalid Data Exception
+### Integration: Pdf Lenient Content Malformed Content Stream Is Tolerated
 
-**Test**:
-`CanvasNetPdf_SystemIntegration_PdfUnsupportedFormatValidation_MalformedContentStreamThrowsInvalidDataException`
+**Test**: `CanvasNetPdf_SystemIntegration_PdfLenientContent_MalformedContentStreamIsTolerated`
 
-Exercises end-to-end system behavior for content-stream-level malformed-data validation: calls
-the public `Render` API against a hand-authored fixture whose otherwise well-formed
-document/xref/page-tree structure has a `/Contents` stream containing a lexically malformed
-operator (a `re` given only 2 of its 4 required operands). Asserts `InvalidDataException` is
-thrown, confirming a content-stream-level malformation (distinct from the structural
-malformations already covered by `malformed-startxref.pdf`/`cyclic-page-tree.pdf`) is rejected at
-the system's own public entry point.
+Exercises end-to-end system behavior for content-stream-level leniency: calls the public `Render` API against a
+hand-authored fixture whose otherwise well-formed document/xref/page-tree structure has a `/Contents` stream
+containing a lexically malformed operator (a `re` given only 2 of its 4 required operands). Asserts `Render` returns a
+surface of the requested size and that PdfKit's `OperandMismatch` issue is recorded in `ContentIssues`, confirming the
+defective operator is skipped and reported rather than thrown at the system's own public entry point.
+
+### Integration: Pdf Get Page Info Reports Crop Box Size
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfGetPageInfo_ReportsCropBoxSize`
+
+Exercises end-to-end page sizing from the crop box: opens an in-memory document whose page has a 200 by 200
+`/MediaBox` and a `/CropBox` of `[50 50 150 100]` and asserts `GetPageInfo` reports a width of 100, a height of 50 and
+a rotation of 0.
+
+### Integration: Pdf Get Page Info Crop Box Beyond Media Box Reports Clipped Size
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfGetPageInfo_CropBoxBeyondMediaBox_ReportsClippedSize`
+
+Exercises the clipping of the crop box to the media box: opens an in-memory document whose page has a 200 by 200
+`/MediaBox` and a `/CropBox` of `[-50 20 300 300]` that extends beyond it on three sides, and asserts `GetPageInfo`
+reports the size of the clipped box `[0 20 200 200]` (200 by 180, rotation 0), not the raw 350 by 280. PdfKit owns the
+clipping (see `docs/design/shared/pdf-kit.md`); this test is the system-level evidence that the boundary holds.
+
+### Integration: Pdf Render Crop Box Shows Only The Crop Box Region
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_CropBox_ShowsOnlyTheCropBoxRegion`
+
+A 200 by 200 media box cropped to `[50 50 150 150]` holds a red square in the lower-left quarter of the crop box and a
+blue square outside it. Asserts the red square fills the lower-left quarter of a 100 by 100 surface and nothing else is
+painted, so the crop box region is stretched to the surface and content outside it is left out.
+
+### Integration: Pdf Render Dpi Sizes Surface From The Page Size
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_Dpi_SizesSurfaceFromThePageSize`
+
+Renders a 100 by 50 point page at 144 dpi and asserts a 200 by 100 surface (the point size scaled by dpi/72, aspect
+ratio kept), and that a resolution of 0 is rejected with `ArgumentOutOfRangeException`.
+
+### Integration: Pdf Open Every Cross Reference Form Opens And Reports The Page Size
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfOpen_EveryCrossReferenceForm_OpensAndReportsThePageSize`
+(`[Theory]` over five fixtures)
+
+Opens a document with a classic table, a cross-reference stream, an object stream, a hybrid table and a damaged
+`startxref` (no usable cross-reference data, so the objects are recovered from the file) and asserts each has one page
+of its known size.
+
+### Integration: Pdf Open Stream And Path Open The Same Document And Leave The Stream Open
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfOpen_StreamAndPath_OpenTheSameDocumentAndLeaveTheStreamOpen`
+
+Opens the same multi-page fixture through `Open(Stream)` and `Open(string)` and asserts the same page count and page
+sizes, and that the caller's stream is still readable after `Open` and after the document is disposed.
+
+### Integration: Pdf Render Contents Array Concatenates Streams Into One Content
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_ContentsArray_ConcatenatesStreamsIntoOneContent`
+
+Renders a page whose `/Contents` is an array of two streams (`10 10 40` and `40 re f`) and asserts the filled square
+that only a space-separated concatenation produces.
+
+### Integration: Pdf Lenient Undefined Resources And Unknown Operators Still Paint The Rest
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfLenient_UndefinedResourcesAndUnknownOperators_StillPaintTheRest`
+
+The lenient side of the boundary: a page whose content shows text in a font that is not declared, invokes an XObject
+that is not declared, uses an unknown operator and an unbalanced `Q`, and then fills a red square. Asserts `Render` does
+not throw, the red square is painted, and `ContentIssues` records the defects.
+
+### Integration: Pdf Fail Closed Listed Conditions Throw The Documented Exceptions
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfFailClosed_ListedConditionsThrowTheDocumentedExceptions`
+
+The fail-closed side of the boundary, one assertion per listed condition (the five cases): data that is not a PDF and a
+document with no page throw `InvalidDataException` from `Open`; a page that does not exist throws
+`ArgumentOutOfRangeException` from `GetPageInfo` and `Render`; content that nests 400 graphics states throws
+`InvalidDataException` from `Render`; and an RC4 document that needs a password throws
+`UnsupportedImageFeatureException` with `pdf-encrypted-password-required` when none is supplied and
+`pdf-encrypted-incorrect-password` for a wrong one. Unsupported encryption is covered by the encrypt-detection scenario;
+an object the library's own readers cannot read is not a fail-closed condition, and is covered by the skip scenarios
+above.
+
+### Integration: Pdf Image Source Render Unreadable Object Reports A Note And Draws The Page
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfImageSource_Render_UnreadableObject_ReportsANoteAndDrawsThePage`
+
+Renders a one-page document through `PdfImageSource` whose bottom-right quarter is an image with an unsupported bit
+depth. Asserts the result still holds the page (the red quarter drawn, the image's quarter transparent) and that
+`Diagnostics` holds exactly one `Unsupported` note with the code `pdf-image-bitdepth-3` and `Page` 1.
+
+### Integration: Pdf Image Source Render Fits Page Inside The Requested Box
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfImageSource_Render_FitsPageInsideTheRequestedBox`
+
+Exercises end-to-end system behavior of `PdfImageSource`, the package's source for the shared image resolver of the core
+package: it renders a 100 by 100 point page from the bytes of a hand-built request for a 50 by 25 box and asserts a
+25 by 25 picture (the page fitted inside the box without distortion) with its black square painted and the rest of the
+page transparent. The full set of scenarios (natural size, transparency, page selection, a page that does not exist, an
+invalid page value, notes, strict mode, the folder of the request, and invalid input) is in the unit verification design
+(`canvas-net-pdf/pdf-document.md`).
+
+### Integration: Pdf Open Encrypted Empty User Password Opens With Null And Empty Password
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfOpen_EncryptedEmptyUserPassword_OpensWithNullAndEmptyPassword`
+(`[Theory]`: a `null` and an empty password)
+
+Opens the independently generated AES-256 R6 fixture with an empty user password through `Open(string, string?)` with
+a `null` and with an empty password, renders page 0 and asserts the fixture's blue rectangle is painted, confirming
+both an omitted and an empty password open the document and decrypt its content.
 
 ### Integration: Pdf Get Page Info Validation Out Of Range Page Index Throws Argument Out Of Range Exception
 
@@ -566,28 +664,19 @@ device pixels, confirming tiling-pattern cell execution, `/XStep`/`/YStep` tile-
 and the nested-execution machinery shared with `/Subtype /Form` XObjects all integrate correctly
 through the system's own public entry point.
 
-### Integration: Image Source Draws A Page Of A PDF File At The Size Of Its Placement
-
-**Test**: `PdfImageSource_Render_RequestedSize_FitsPageInsideBoxKeepingAspectRatio`
-
-Exercises end-to-end system behavior of `PdfImageSource`, the package's source for the shared image resolver of the core
-package: it renders a page of a PDF file (the first page, or the one the fragment of the link names with `page=N`) from
-the bytes of a hand-built request with a requested size and
-asserts that the picture has the documented size. The full set of scenarios (natural size, transparency, page
-selection, a page that does not exist, an invalid page value, notes, strict
-mode, the folder of the request, and invalid input) is in the unit verification design
-(`canvas-net-pdf/pdf-document.md`).
-
 ## Acceptance Criteria
 
-A system-level test run passes when all scenarios above pass without error or exception beyond
-those explicitly asserted. Any unexpected exception, wrong exception type, or wrong return value
-constitutes a failure. Collectively, these scenarios cover the complete current CanvasNetPdf
-feature set: document structure parsing, the content-stream interpreter, device color (including
-`/CalRGB`, `/ICCBased`, and `/Indexed` color spaces), image XObjects, `/Subtype /Form` XObjects,
-the full `FlateDecode`/`LZWDecode`/`ASCII85Decode`/`ASCIIHexDecode`/`RunLengthDecode`/
-`CCITTFaxDecode`/`DCTDecode` stream-filter and image-decoding set, embedded-TrueType/Type1/Type1C/
-Type3 and Type0/CIDFontType2/CIDFontType0 composite-font text rendering with automatic
-system/bundled-fallback substitution, `/Pattern` color-space axial/radial shading and
-colored/uncolored tiling pattern fills, RC4/AES-encrypted document decryption, and the documented
-validation-contract/fail-closed exception boundaries.
+A system-level test run passes when all scenarios above pass without error or exception beyond those explicitly
+asserted. Any unexpected exception, wrong exception type, or wrong return value constitutes a failure. The scenarios
+above are exactly the tests of `PdfSystemIntegrationTests.cs`, and each system requirement is linked to the scenarios
+that exercise it: opening (every cross-reference form, repair, stream and path), page count, size (crop box clipped to
+the media box, rotation, inheritance), rendering (surface, crop box region, dpi, rotation, contents arrays, paths,
+device color), the five stream filters, image and Form XObjects, embedded TrueType, Type 1 and composite-font text with
+substitution of non-embedded fonts, axial and mesh shadings and tiling patterns, opacity, blend modes, transparency
+groups and soft masks, encrypted documents (RC4 and AES-256, user password, empty password), the image source (including
+its notes for skipped objects), and the lenient (including the skipped unreadable objects) and fail-closed sides of the
+boundary.
+
+The finer-grained variations of each feature (the remaining color spaces, functions and shading types, image modes,
+CCITT, JPX, predictors, RC4 key lengths, AES revisions, owner passwords and every limit) are verified at the unit level
+in `canvas-net-pdf/pdf-document.md` and are not claimed by a system scenario.

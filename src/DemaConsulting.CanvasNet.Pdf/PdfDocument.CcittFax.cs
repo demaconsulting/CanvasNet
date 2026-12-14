@@ -188,8 +188,7 @@ public sealed partial class PdfDocument
     ///     Each row is decoded two-dimensionally (<see cref="DecodeCcittRow"/>) against the
     ///     previous row's changing elements (the first row's reference line is the imaginary,
     ///     entirely-white line ITU-T T.6 itself specifies), packed into
-    ///     <c>(Columns + 7) / 8</c> bytes per row (matching <see cref="ApplyTiffPredictor"/>/
-    ///     <see cref="ApplyPngPredictor"/>'s own <c>rowBytes</c> convention) with
+    ///     <c>(Columns + 7) / 8</c> bytes per row (the PDF packed-row convention) with
     ///     <paramref name="blackIs1"/> polarity already applied via <see cref="PackRow"/>, then
     ///     expanded into one gray byte per pixel via <see cref="ExpandPackedBitsToGrayBytes"/>.
     /// </remarks>

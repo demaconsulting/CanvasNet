@@ -89,37 +89,12 @@ public sealed partial class PdfDocument
         }
     }
 
-    /// <summary>
-    ///     Applies the <c>/SMask</c> entry of an ExtGState parameter dictionary: the name
-    ///     <c>None</c> clears the soft mask; a mask dictionary (<c>/S</c> <c>Luminosity</c> or
-    ///     <c>Alpha</c>, <c>/G</c> a Form XObject, optional <c>/BC</c> and <c>/TR</c>) sets it,
-    ///     capturing the current CTM and resources.
-    /// </summary>
-    /// <param name="parameters">The resolved parameter dictionary.</param>
-    /// <remarks>
-    ///     Deliberately lenient, like the rest of <c>gs</c>: a mask dictionary that is malformed (an
-    ///     unknown or missing <c>/S</c>, a missing or non-Form <c>/G</c>, a malformed <c>/Matrix</c>
-    ///     in the group) is treated as no mask and clears the soft mask; an entry that is neither a
-    ///     name nor a dictionary, or a name other than <c>None</c>, leaves it unchanged. A malformed
-    ///     <c>/BC</c> falls back to black and an unusable <c>/TR</c> to the identity.
-    /// </remarks>
-    private void ApplySoftMaskEntry(PdfObject parameters)
-    {
-        var entry = TryResolve(parameters.Get("SMask"));
-        if (entry is { Kind: PdfKind.Name, Text: "None" })
-        {
-            _gs.SoftMask = null;
-        }
-        else if (entry is { Kind: PdfKind.Dictionary })
-        {
-            _gs.SoftMask = TryCreateSoftMask(entry);
-        }
-    }
-
-    /// <summary>Parses a soft-mask dictionary, capturing the current CTM and resources.</summary>
+    /// <summary>Parses a soft-mask dictionary, capturing the given CTM and resources.</summary>
     /// <param name="dictionary">The resolved <c>/SMask</c> dictionary.</param>
+    /// <param name="ctm">The CTM the mask group is rendered under (the CTM current when <c>gs</c> ran).</param>
+    /// <param name="resources">The resources current when <c>gs</c> ran.</param>
     /// <returns>The soft mask, or <see langword="null"/> when the dictionary is malformed.</returns>
-    private SoftMask? TryCreateSoftMask(PdfObject dictionary)
+    private SoftMask? TryCreateSoftMask(PdfObject dictionary, Matrix3x2 ctm, PdfObject? resources)
     {
         var type = TryResolve(dictionary.Get("S"));
         if (type is not { Kind: PdfKind.Name, Text: "Luminosity" or "Alpha" })
@@ -138,7 +113,7 @@ public sealed partial class PdfDocument
         {
             ReadFormMatrix(group);
         }
-        catch (InvalidDataException)
+        catch (Exception ex) when (IsReaderFailure(ex))
         {
             return null;
         }
@@ -150,8 +125,8 @@ public sealed partial class PdfDocument
             IsLuminosity = isLuminosity,
             Backdrop = isLuminosity ? ReadSoftMaskBackdrop(dictionary, group) : new Rgba32(0, 0, 0, 255),
             Transfer = ReadSoftMaskTransfer(dictionary.Get("TR")),
-            Ctm = _gs.CurrentTransform,
-            Resources = _resources,
+            Ctm = ctm,
+            Resources = resources,
         };
     }
 
@@ -195,7 +170,7 @@ public sealed partial class PdfDocument
             var color = ColorFromComponents(colorSpace, components);
             return new Rgba32(color.R, color.G, color.B, 255);
         }
-        catch (Exception ex) when (ex is InvalidDataException or UnsupportedImageFeatureException)
+        catch (Exception ex) when (IsReaderFailure(ex))
         {
             // A Separation/DeviceN tint transform that fails when evaluated is as unusable as a bad space.
             return black;
@@ -228,7 +203,7 @@ public sealed partial class PdfDocument
             {
                 return ResolveColorSpaceValue(cs);
             }
-            catch (Exception ex) when (ex is InvalidDataException or UnsupportedImageFeatureException)
+            catch (Exception ex) when (IsReaderFailure(ex))
             {
                 return null;
             }
@@ -283,7 +258,7 @@ public sealed partial class PdfDocument
 
             return table;
         }
-        catch (Exception ex) when (ex is InvalidDataException or UnsupportedImageFeatureException)
+        catch (Exception ex) when (IsReaderFailure(ex))
         {
             return null;
         }
@@ -342,13 +317,6 @@ public sealed partial class PdfDocument
 
         var savedResources = _resources;
         var savedGs = _gs;
-        var savedGsStack = _gsStack;
-        var savedPathBuilder = _pathBuilder;
-        var savedCurrentPoint = _currentPoint;
-        var savedSubpathStart = _subpathStart;
-        var savedHasOpenSubpath = _hasOpenSubpath;
-        var savedTextMatrix = _textMatrix;
-        var savedLineMatrix = _lineMatrix;
         _softMaskDepth++;
         Surface? layer;
         LayerRegion region;
@@ -356,25 +324,20 @@ public sealed partial class PdfDocument
         {
             _resources = mask.Resources;
             _gs = new GraphicsState { CurrentTransform = mask.Ctm };
-            _gsStack = new Stack<GraphicsState>();
-            _pathBuilder = new PathBuilder();
-            _currentPoint = default;
-            _subpathStart = default;
-            _hasOpenSubpath = false;
             layer = RenderGroupToLayer(mask.Group, mask.IsLuminosity ? mask.Backdrop : null, out region);
+        }
+        catch (Exception ex) when (IsReaderFailure(ex))
+        {
+            // A mask group that cannot be rendered leaves the mask unusable, so the content it was meant to limit
+            // is painted as if no mask were set (a spent resource limit is not caught here and still fails the render)
+            RecordSkipped("soft-mask", "a soft mask was ignored and the content was painted as if no mask were set", ex);
+            return;
         }
         finally
         {
             _softMaskDepth--;
             _resources = savedResources;
             _gs = savedGs;
-            _gsStack = savedGsStack;
-            _pathBuilder = savedPathBuilder;
-            _currentPoint = savedCurrentPoint;
-            _subpathStart = savedSubpathStart;
-            _hasOpenSubpath = savedHasOpenSubpath;
-            _textMatrix = savedTextMatrix;
-            _lineMatrix = savedLineMatrix;
         }
 
         if (layer is not null)

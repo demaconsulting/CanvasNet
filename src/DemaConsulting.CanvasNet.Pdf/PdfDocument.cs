@@ -1,5 +1,6 @@
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
+using Kit = DemaConsulting.PdfKit;
 
 namespace DemaConsulting.CanvasNet.Pdf;
 
@@ -10,144 +11,88 @@ namespace DemaConsulting.CanvasNet.Pdf;
 /// <remarks>
 ///     <para>
 ///         An instance is created by <see cref="Open(System.IO.Stream, string?)"/> or
-///         <see cref="Open(string, string?)"/>, which read and parse the entire document exactly once (the
-///         resolved page list and cross-reference data are cached for the lifetime of the
-///         instance, so <see cref="PageCount"/>/<see cref="GetPageInfo(int)"/>/
-///         <see cref="Render(int, int, int, PdfRenderOptions?)"/> are cheap, repeatable operations against the same
-///         instance).
+///         <see cref="Open(string, string?)"/>, which read the entire document exactly once and open it with
+///         the <c>DemaConsulting.PdfKit.Core</c> package (the page list and the object model are cached for
+///         the lifetime of the instance, so <see cref="PageCount"/>/<see cref="GetPageInfo(int)"/>/
+///         <see cref="Render(int, int, int, PdfRenderOptions?)"/> are cheap, repeatable operations against
+///         the same instance).
 ///     </para>
 ///     <para>
-///         Document parsing and the page-info API surface are backed by a content-stream
-///         interpreter (path-construction/painting operators and the graphics-state stack), real
-///         device color (<c>g</c>/<c>G</c>/<c>rg</c>/<c>RG</c>/<c>k</c>/<c>K</c>/<c>cs</c>/
-///         <c>CS</c>/<c>sc</c>/<c>SC</c>/<c>scn</c>/<c>SCN</c>), a generalized <c>/Filter</c>/
-///         <c>/DecodeParms</c> stream-decoding pipeline, and image XObjects (<c>Do</c>:
-///         <c>DCTDecode</c> via <see cref="Codecs.JpegCodec"/>, <c>JPXDecode</c> via
-///         <see cref="Codecs.Jpeg2000Codec"/>, or raw <c>DeviceGray</c>/
-///         <c>DeviceRGB</c>/<c>DeviceCMYK</c> samples of 1, 2, 4, 8 or 16 bits per component, composited through the current
-///         transformation matrix).
+///         <strong>Division of labor.</strong> PdfKit parses the file (cross-reference tables and streams,
+///         object streams, repair of damaged structure, the page tree, decryption, stream filters and
+///         predictors, content streams, and font dictionaries, encodings, <c>ToUnicode</c> and CMaps) and
+///         interprets each page's content stream, reporting paths, clips, glyphs, images, shadings and
+///         transparency groups as events. This class turns those events into pixels: its own readers decode
+///         color spaces, functions, shadings, patterns and image samples (<c>DCTDecode</c> via
+///         <see cref="Codecs.JpegCodec"/>, <c>JPXDecode</c> via <see cref="Codecs.Jpeg2000Codec"/>,
+///         <c>CCITTFaxDecode</c> Group 4 via <see cref="DecodeCcittFax"/>, and raw samples of 1, 2, 4, 8 or
+///         16 bits per component), glyph outlines come from the embedded font program, and the rasterizer
+///         composites everything through the current transformation matrix with clipping, opacity, blend
+///         modes and soft masks.
 ///     </para>
 ///     <para>
-///         <strong>Supported stream filters:</strong> <c>FlateDecode</c>/<c>LZWDecode</c>/
-///         <c>ASCII85Decode</c>/<c>ASCIIHexDecode</c>/<c>RunLengthDecode</c> are supported for any
-///         stream (cross-reference/object streams, page <c>/Contents</c>, Form XObjects, and image
-///         XObjects alike, including PNG/TIFF predictor reversal where declared via
-///         <c>/DecodeParms</c>); <c>DCTDecode</c> and <c>CCITTFaxDecode</c> (Group 4/MMR
-///         two-dimensional only, decoded by <see cref="DecodeCcittFax"/> - see
-///         <c>PdfDocument.CcittFax.cs</c>) are supported specifically for image XObjects; Group 3
-///         (<c>/DecodeParms /K</c> zero or greater) and an explicit <c>/EndOfLine true</c> both
-///         fail closed with <see cref="UnsupportedImageFeatureException"/>; and
-///         <c>JPXDecode</c> (JPEG 2000, decoded by <see cref="Codecs.Jpeg2000Codec"/>, sole filter
-///         only, honoring <c>/ColorSpace</c>, <c>/Decode</c>, <c>/SMaskInData</c>, and an explicit
-///         <c>/SMask</c> image; never inline) is supported for image XObjects, while any other
-///         unrecognized filter name remains entirely unsupported.
+///         <strong>Leniency.</strong> A document is rendered as well as it can be rather than refused:
+///         PdfKit repairs a damaged cross-reference table or page tree, decodes damaged filter data as far as
+///         it goes, and tolerates malformed content (a bad operand, an unknown operator, a missing resource,
+///         an unbalanced <c>Q</c>), a malformed or unsupported font (a substitute font is used), and a
+///         self-referencing form (skipped); none of these throws. This class is just as lenient about data its
+///         own readers cannot handle: the single object concerned is left out and the rest of the page is still
+///         painted. An image, shading or pattern fill that cannot be read is not drawn; text in an embedded
+///         font program that cannot be loaded (or a symbolic font that is not embedded) is not drawn; a color space that
+///         cannot be read is replaced by the device space with the same number of components (gray, RGB or CMYK) or,
+///         when there is none, paints nothing; and a soft mask that cannot be read (an image's <c>/SMask</c>, or an
+///         <c>ExtGState</c> soft mask) is ignored, so the content is painted as if no mask were set. Each such object
+///         is noted internally (<c>RenderNotes</c>; <see cref="PdfImageSource"/> reports the notes as diagnostics),
+///         because the public <c>Render</c> methods have no diagnostics channel. Exactly five cases fail closed
+///         instead: a wrong or missing password; an exhausted resource limit or budget (the document object model, a
+///         content stream's operation, glyph, image, shading or path-segment counts, nesting or decoded-size limits, a
+///         decompression bound), which bounds the whole render and is never skipped object by object; a file PdfKit
+///         cannot open at all (no <c>%PDF-</c> header, or no catalog even after repair); a document with no usable
+///         pages; and a page index that does not exist.
 ///     </para>
 ///     <para>
-///         Text rendering interprets the text object/state/positioning/showing operators
-///         (<c>BT</c>/<c>ET</c>, <c>Tc</c>/<c>Tw</c>/<c>Tz</c>/<c>TL</c>/<c>Tf</c>/<c>Tr</c>/
-///         <c>Ts</c>, <c>Td</c>/<c>TD</c>/<c>Tm</c>/<c>T*</c>, and <c>Tj</c>/<c>'</c>/<c>"</c>/
-///         <c>TJ</c>), resolving each named <c>/Resources/Font</c> entry against one of four
-///         supported font subtypes: simple <c>/Subtype /TrueType</c> and <c>/Subtype /Type1</c>
-///         fonts (see <c>PdfDocument.Fonts.cs</c>/<c>PdfDocument.Fonts.Type1.cs</c>), composite
-///         <c>/Subtype /Type0</c> fonts with an Identity-H encoding and a <c>CIDFontType2</c> or
-///         <c>CIDFontType0</c> descendant (see <c>PdfDocument.Fonts.Type0.cs</c>), and
-///         procedure-painted <c>/Subtype /Type3</c> fonts, whose glyph procedures are executed as
-///         nested content streams (see <c>PdfDocument.Fonts.Type3.cs</c>) - only <c>/MMType1</c>
-///         (Multiple Master Type 1) fails closed with <see cref="UnsupportedImageFeatureException"/>.
-///         Each resolved glyph outline is painted through the composed text-rendering matrix (see
-///         <c>PdfDocument.Text.cs</c>). Only the <c>/WinAnsiEncoding</c>/<c>/MacRomanEncoding</c>
-///         base encodings (plus <c>/Differences</c> overrides) are recognized for a simple font
-///         (any other named base <c>/Encoding</c> fails closed), and only fill mode <c>0</c> and
-///         invisible mode <c>3</c> are supported for the text-rendering mode (a stroke/clip
-///         mode, <c>1</c>/<c>2</c>/<c>4</c>-<c>7</c>, fails closed) - all with
-///         <see cref="UnsupportedImageFeatureException"/> rather than silently substituting
-///         or skipping. A font with an embedded font program (<c>/FontFile</c>/<c>/FontFile2</c>/
-///         <c>/FontFile3</c>, as appropriate to its subtype) uses that embedded font; a simple
-///         font with no embedded program is automatically substituted with a matching system or
-///         bundled font rather than failing closed: <see cref="Fonts.SystemFontCatalog"/> is
-///         searched for the closest-matching font installed on the host operating system by
-///         family name and serif/fixed-pitch/bold/italic style (derived from the Standard-14 name
-///         table when <c>/BaseFont</c> is one of the 14 standard names, else from
-///         <c>/FontDescriptor</c> flags/weight/angle and the name itself); when no system font
-///         matches, a bundled Liberation Sans/Serif/Mono font is used instead as a deterministic
-///         last resort (see <c>PdfDocument.FontFallback.cs</c>). This is fully automatic - there
-///         is no new public API and no "fallback occurred" diagnostics. <c>Symbol</c> and
-///         <c>ZapfDingbats</c> resolve instead via a dedicated bundled Noto substitute font union
-///         (see <c>PdfDocument.FontFallback.cs</c>'s <c>ResolveSymbolicNotoFallback</c>), using
-///         the built-in Symbol/ZapfDingbats Appendix D encoding rather than
-///         <c>/WinAnsiEncoding</c>. Any other font whose <c>/FontDescriptor/Flags</c> declares
-///         <c>Symbolic</c> without also declaring <c>Nonsymbolic</c> is still the sole remaining
-///         exception: with no embedded <c>/FontFile2</c> it still fails closed with
-///         <see cref="UnsupportedImageFeatureException"/>, since its symbol/dingbat glyph set
-///         has no meaningful generic-family equivalent.
+///         <strong>Page size.</strong> A page is displayed the way viewers show it: its size is that of its
+///         crop box (<c>/CropBox</c>, clipped to the <c>/MediaBox</c>; the media box when there is no crop
+///         box), swapped for a rotation of 90 or 270 degrees, and <see cref="Render(int, int, int, PdfRenderOptions?)"/>
+///         clips content to the crop box. <c>/UserUnit</c> is not applied: sizes are in default user space units
+///         (1/72 inch).
 ///     </para>
 ///     <para>
-///         <c>/Pattern</c>-color-space shading (axial/radial/mesh, <c>/ShadingType 2</c>-<c>7</c>,
-///         driven by <c>/FunctionType 0</c>/<c>2</c>/<c>3</c> functions) and tiling
-///         (<c>/PaintType 1</c>/<c>2</c>) pattern fills/strokes are fully supported, as are placed
-///         Form XObjects: <c>Do</c> on a <c>/Subtype /Form</c> XObject decodes its content stream
-///         (via the same generic <c>/Filter</c>/<c>/DecodeParms</c> pipeline every other stream
-///         uses), concatenates its optional <c>/Matrix</c> into the current transformation matrix
-///         (the same left-multiply convention the <c>cm</c> operator uses), resolves its own
-///         <c>/Resources</c> when present (else falling back to the invoking stream's resources),
-///         and executes the decoded bytes as a nested content stream that inherits the invoking
-///         stream's current graphics state and is implicitly bracketed like <c>q</c> ... <c>Q</c>
-///         (CTM/color/font-selection mutations made inside the Form never leak back out once
-///         <c>Do</c> returns, while path-painting/surface side effects persist, exactly like any
-///         other painting operator). A Form with a <c>/Group &lt;&lt; /S /Transparency &gt;&gt;</c>
-///         entry is a transparency group: it is rendered into a separate transparent layer clipped to its
-///         <c>/BBox</c> and composited as one object with the <c>/ca</c> opacity and <c>/BM</c> blend mode
-///         current at the <c>Do</c> (all groups are treated as isolated and non-knockout, and blending is
-///         done in device RGB); an ExtGState <c>/SMask</c> (luminosity or alpha, with <c>/BC</c> and
-///         <c>/TR</c>) multiplies the alpha of everything painted while it is in effect by the mask
-///         computed from its group; the <c>/BBox</c> of every Form, group or not, clips its content
-///         (a missing or malformed <c>/BBox</c> adds no clip), a page-level <c>/Group</c> is ignored, and a hard
-///         recursion-depth limit of 12 nested Form XObject invocations is enforced (a Form
-///         that invokes itself, directly or via a longer cycle, beyond that depth throws
-///         <see cref="System.IO.InvalidDataException"/> rather than overflowing the native
-///         call stack).
+///         <strong>Encryption:</strong> documents protected by the PDF <c>/Filter /Standard</c> security handler
+///         (RC4 40/128-bit, AES-128, and AES-256 with the R5 or R6 key derivation) are decrypted by PdfKit.
+///         An empty password (the default, or <see cref="string.Empty"/>) opens a document whose user password
+///         is empty (the common case of a document that is merely permission-restricted) as well as one whose
+///         <em>owner</em> password is empty. A real password is tried as the user password and as the owner
+///         password. A missing or wrong password, and any other unsupported encryption (a non-<c>/Standard</c>
+///         security handler such as <c>/Adobe.PubSec</c>, an unsupported revision or crypt filter), fail closed with
+///         <see cref="UnsupportedImageFeatureException"/>.
 ///     </para>
 ///     <para>
-///         <strong>Encryption:</strong> opening a document encrypted with the PDF
-///         <c>/Filter /Standard</c> security handler is supported. By default (no password
-///         supplied) only the <em>empty user password</em> is authenticated - the extremely common
-///         real-world case of a document that is merely permission-restricted, not actually
-///         password-protected to open. The optional <c>password</c> argument of both
-///         <c>Open</c> overloads supplies a real password, which is tried first as the user
-///         password and then as the owner password. RC4 (40/128-bit,
-///         <c>/V 1</c>/<c>/V 2</c>), AES-128 (<c>/V 4</c>, <c>/CFM /AESV2</c>), and AES-256 using
-///         the R5 or R6 hardened-hash key derivation (<c>/V 5</c>, <c>/R 5</c> or <c>/R 6</c>, <c>/CFM /AESV3</c>) are all
-///         transparently decrypted (see <c>PdfDocument.Encryption.cs</c>'s own ISO 32000-1
-///         Algorithm 1/2/4/5, ISO 32000-2 Algorithm 2.A remarks) - a page's content stream,
-///         every string, and every other encrypted stream all decrypt before any other parsing
-///         logic ever sees their bytes, so the rest of this class needs no awareness that a
-///         document was ever encrypted at all. A non-<c>/Standard</c> security handler (for
-///         example <c>/Adobe.PubSec</c>), an AES-256 <c>/R</c> other than 5 or 6, a
-///         crypt filter other than the standard <c>/StdCF</c> (including <c>/Identity</c>), a
-///         document that requires a password when none was supplied, a supplied password that
-///         authenticates as neither the user nor the owner password, and a non-ASCII password
-///         for an <c>/R 2</c>-<c>4</c> document all still fail closed with
-///         <see cref="UnsupportedImageFeatureException"/>,
-///         each with its own distinguishable
-///         <see cref="UnsupportedImageFeatureException.Feature"/> token.
+///         <strong>Text</strong> is drawn from the embedded font program of every simple (<c>TrueType</c>,
+///         <c>Type1</c>, <c>MMType1</c>), composite (<c>Type0</c> with any predefined or embedded CMap and a
+///         <c>CIDFontType0</c> or <c>CIDFontType2</c> descendant) font, with PdfKit's encodings, glyph names and
+///         widths; procedure-painted <c>Type3</c> glyphs are interpreted as nested content, in every text-rendering
+///         mode. A font with no embedded program is substituted automatically with a matching system or bundled font
+///         (<see cref="Fonts.SystemFontCatalog"/> is searched by family name and style, then bundled Liberation
+///         Sans/Serif/Mono, with bundled Noto for <c>Symbol</c> and <c>ZapfDingbats</c>); this is fully automatic and
+///         reports no diagnostics.
 ///     </para>
 ///     <para>
-///         <strong>Documented scope boundaries</strong> (not currently supported): function-based shadings
-///         (<c>/ShadingType</c> 1; types 2-7 are supported by the <c>sh</c>
-///         operator and shading patterns), knockout transparency groups, and
-///         Type 3 glyphs shown in the clipping text-rendering modes
-///         (<c>Tr</c> 4-7, which do clip outline-based fonts). The <c>sh</c> operator and generic
-///         path clipping (<c>W</c>/<c>W*</c>) are both supported. Every other keyword
-///         not implemented is silently skipped, not an error. A page with no <c>/Contents</c> at
-///         all still renders a <see cref="Surface"/> cleared to
-///         <see cref="PdfRenderOptions.BackgroundColor"/> (opaque white by default; see
-///         <see cref="Render(int, int, int, PdfRenderOptions?)"/>).
+///         <strong>Graphics.</strong> Paths with fill, stroke, dashes and clipping; device, CIE-based,
+///         <c>ICCBased</c>, <c>Indexed</c>, <c>Separation</c>, <c>DeviceN</c> and <c>Pattern</c> color spaces; axial,
+///         radial and mesh shadings (<c>/ShadingType</c> 2 to 7, driven by <c>/FunctionType</c> 0, 2, 3 or 4
+///         functions); tiling patterns; image XObjects; Form XObjects; transparency groups (rendered as isolated,
+///         non-knockout groups, blended in device RGB); constant opacity, blend modes and luminosity or alpha soft
+///         masks. Documented scope boundaries: function-based shadings (<c>/ShadingType</c> 1), knockout groups, and
+///         inline images (<c>BI</c>/<c>ID</c>/<c>EI</c>, which are skipped). A page with no <c>/Contents</c> still
+///         renders a <see cref="Surface"/> cleared to <see cref="PdfRenderOptions.BackgroundColor"/> (opaque white by
+///         default).
 ///     </para>
 ///     <para>
 ///         <strong>Thread safety</strong>: a <see cref="PdfDocument"/> instance is <em>not</em>
 ///         thread-safe. <see cref="Render(int, int, int, PdfRenderOptions?)"/> and every other
-///         public member lazily populate and read shared per-instance caches (parsed pages,
-///         fonts, and resolved object-stream entries) without synchronization, so calling any of
+///         public member lazily populate and read shared per-instance caches (resolved objects,
+///         fonts) without synchronization, so calling any of
 ///         them concurrently from multiple threads on the <em>same</em> instance is unsupported
 ///         and may corrupt those caches or throw. Open one <see cref="PdfDocument"/> instance per
 ///         thread when concurrent access is needed, or otherwise synchronize all calls to a
@@ -157,52 +102,16 @@ namespace DemaConsulting.CanvasNet.Pdf;
 public sealed partial class PdfDocument : IDisposable
 {
     /// <summary>
-    ///     The entire document's bytes, buffered once at <see cref="Open(System.IO.Stream, string?)"/>/
-    ///     <see cref="Open(string, string?)"/> time. Every offset recorded in <see cref="_xref"/> and every
-    ///     <see cref="PdfObject"/> parsed from this document indexes into this same array.
-    /// </summary>
-    private readonly byte[] _buffer;
-
-    /// <summary>
-    ///     Deterministic work counter for the linear-scan fallback (<see cref="BuildLinearScanFallback"/>):
-    ///     the number of scan-loop iterations plus bytes examined while skipping comments and
-    ///     literal/hex strings. Exists so tests can assert the fallback stays linear in the buffer
-    ///     size without any timing measurement. Always <c>0</c> unless the fallback ran.
-    /// </summary>
-    internal long LinearScanStepCount;
-
-    /// <summary>
-    ///     The resolved cross-reference table: maps an indirect object number to where its value
-    ///     can be found (a direct byte offset in <see cref="_buffer"/>, or a compressed-object
-    ///     location within an object stream).
-    /// </summary>
-    private Dictionary<int, XrefEntry> _xref;
-
-    /// <summary>
-    ///     Caches each indirect object's parsed value the first time it is resolved via
-    ///     <see cref="GetObject(int)"/>, so repeated references to the same object number are not
-    ///     re-parsed.
-    /// </summary>
-    private readonly Dictionary<int, PdfObject> _objectCache = [];
-
-    /// <summary>
-    ///     Tracks the object numbers currently being resolved via <see cref="GetObject(int)"/>
-    ///     (whether direct or compressed), so a crafted cross-reference table that creates a
-    ///     resolution cycle - whether through compressed-object containment (an object stream
-    ///     whose container is itself compressed, possibly inside the same stream) or through two
-    ///     direct objects whose values reference each other (for example a stream's indirect
-    ///     <c>/Length</c> forming a cycle back to the stream itself) - is rejected with an
-    ///     <see cref="InvalidDataException"/> instead of recursing indefinitely into a
-    ///     <see cref="StackOverflowException"/>, which cannot be caught. Mirrors the page-tree cycle guard in
-    ///     <c>TraversePageTree</c>.
-    /// </summary>
-    private readonly HashSet<int> _objectResolutionStack = [];
-
-    /// <summary>
     ///     Every page's pre-resolved, rotation-adjusted <see cref="PdfPageInfo"/>, in document
-    ///     order, computed once during construction by <see cref="BuildPageList(PdfObject)"/>.
+    ///     order, computed once during construction by <see cref="BuildPageList"/>.
     /// </summary>
     private readonly List<PdfPageInfo> _pages;
+
+    /// <summary>
+    ///     Every page's crop box (clipped to the media box) as its lower-left corner and extent in default
+    ///     user space, in document order, filled in lock-step with <see cref="_pages"/>.
+    /// </summary>
+    private readonly List<(double X0, double Y0, double Width, double Height)> _pageBoxes = [];
 
     /// <summary>
     ///     Set once <see cref="Dispose"/> has been called; every other public member checks this
@@ -210,81 +119,6 @@ public sealed partial class PdfDocument : IDisposable
     ///     rejects further use once it is <see langword="true"/>.
     /// </summary>
     private bool _disposed;
-
-    /// <summary>
-    ///     Initializes a new instance of the <see cref="PdfDocument"/> class by parsing the
-    ///     supplied, already fully-buffered document bytes.
-    /// </summary>
-    /// <param name="buffer">The complete document bytes.</param>
-    /// <param name="password">
-    ///     An optional password to authenticate an encrypted document with. When
-    ///     <see langword="null"/> (the default), only the empty user password is authenticated -
-    ///     byte-for-byte the same behavior as before this parameter existed. When non-null, it is
-    ///     tried first as the user password, then - if that does not authenticate - as the owner
-    ///     password; see <see cref="InitializeEncryption(PdfObject, string?)"/>'s own remarks for
-    ///     the full authentication and password-encoding details. Ignored entirely when the
-    ///     document is not encrypted.
-    /// </param>
-    /// <exception cref="System.IO.InvalidDataException">
-    ///     Thrown when the document cannot be parsed at all (no cross-reference data or document
-    ///     catalog could be located, even via the linear-scan fallback), or when a required
-    ///     structure (trailer, catalog, page tree) is malformed.
-    /// </exception>
-    /// <exception cref="UnsupportedImageFeatureException">
-    ///     Thrown when the document's trailer declares an <c>/Encrypt</c> entry whose security
-    ///     handler, crypt filter, or revision is unsupported (a non-<c>/Standard</c>
-    ///     security handler, an AES-256 <c>/R</c> other than 5 or 6, a non-<c>/StdCF</c> crypt filter, a genuinely-required
-    ///     password that was not supplied, a supplied password that does not authenticate as
-    ///     either the user or the owner password, or a non-ASCII password supplied for an
-    ///     <c>/R 2</c>-<c>4</c> document), per the class remarks' encryption scope boundary.
-    /// </exception>
-    private PdfDocument(byte[] buffer, string? password)
-    {
-        _buffer = buffer;
-        _xref = [];
-
-        PdfObject trailer;
-        try
-        {
-            trailer = ParseCrossReferenceChain();
-
-            // Establish the file decryption key (if any) before resolving /Root: the catalog, or
-            // an ancestor in its page tree, may itself live inside a compressed /Type /ObjStm
-            // object stream that is only readable once the correct key is known. Validating the
-            // catalog before the key exists would decompress ciphertext as if it were plaintext
-            // and spuriously fail, triggering the linear-scan fallback below even though the
-            // document is otherwise well-formed.
-            InitializeEncryption(trailer, password);
-
-            if (!IsValidCatalogRoot(trailer))
-            {
-                throw new InvalidDataException("Trailer /Root does not resolve to a valid /Catalog.");
-            }
-        }
-        catch (InvalidDataException)
-        {
-            // Normal cross-reference parsing failed, the /Encrypt dictionary itself was
-            // malformed, or /Root resolved to something other than a valid catalog (for example a
-            // corrupt/missing startxref, or offsets that do not point at real objects) - fall back
-            // to a linear scan for "N G obj" markers, discarding any partially-cached objects
-            // resolved against the abandoned cross-reference table or encryption state.
-            //
-            // The encryption state itself must also be reset here: InitializeEncryption above may
-            // already have succeeded and populated _encryptionKey/_encryptionCipher before the
-            // later catalog-validation check failed. If the linear-scan fallback's recovered
-            // trailer has no /Encrypt entry of its own, InitializeEncryption below returns
-            // immediately as a no-op - leaving the stale key from the abandoned attempt in place
-            // and causing every object parsed from the fallback path to be incorrectly
-            // "decrypted" with a key that does not actually apply to it.
-            _objectCache.Clear();
-            _encryptionKey = null;
-            _encryptionCipher = EncryptionCipher.None;
-            trailer = BuildLinearScanFallback(password);
-            InitializeEncryption(trailer, password);
-        }
-
-        _pages = BuildPageList(trailer);
-    }
 
     /// <summary>
     ///     Opens and parses a PDF document from a stream.
@@ -295,25 +129,23 @@ public sealed partial class PdfDocument : IDisposable
     ///     <paramref name="stream"/>.
     /// </param>
     /// <param name="password">
-    ///     An optional password to authenticate an encrypted document with. When
-    ///     <see langword="null"/> (the default), only the empty user password is authenticated -
-    ///     byte-for-byte the same behavior as before this parameter existed. When non-null, it is
-    ///     tried first as the user password, then as the owner password, against whichever
-    ///     security handler the document's <c>/Encrypt</c> entry declares (RC4, AES-128, or
-    ///     AES-256 with R5/R6 key derivation). Ignored entirely when the document is not encrypted.
+    ///     An optional password to authenticate an encrypted document with. When <see langword="null"/> or
+    ///     empty, the document opens when the empty password authenticates as either the user password or the
+    ///     owner password. When non-empty, it is tried as the user password and as the owner password. Ignored
+    ///     entirely when the document is not encrypted.
     /// </param>
     /// <returns>A new <see cref="PdfDocument"/> instance representing the parsed document.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
     /// <exception cref="System.IO.InvalidDataException">
-    ///     Thrown when the document cannot be parsed.
+    ///     Thrown when PdfKit cannot open the data at all (no <c>%PDF-</c> header, or no catalog even after
+    ///     repair), when a document resource limit is exhausted, or when the document has no usable page.
+    ///     Damaged structure PdfKit can repair does not throw.
     /// </exception>
     /// <exception cref="UnsupportedImageFeatureException">
-    ///     Thrown when the document's trailer declares an <c>/Encrypt</c> entry whose security
-    ///     handler, crypt filter, or revision is unsupported (a non-<c>/Standard</c> security
-    ///     handler, an AES-256 <c>/R</c> other than 5 or 6, a non-<c>/StdCF</c> crypt filter, a genuinely-required password
-    ///     that was not supplied, a supplied password that does not authenticate as either the
-    ///     user or the owner password, or a non-ASCII password supplied for an <c>/R 2</c>-<c>4</c>
-    ///     document).
+    ///     Thrown when the document is encrypted and the password is missing
+    ///     (<c>pdf-encrypted-password-required</c>) or wrong (<c>pdf-encrypted-incorrect-password</c>), or when
+    ///     its encryption is unsupported (<c>pdf-unsupported</c>; for example a non-<c>/Standard</c> security
+    ///     handler, an unsupported revision, or a crypt filter PdfKit does not support).
     /// </exception>
     public static PdfDocument Open(Stream stream, string? password = null)
     {
@@ -321,7 +153,27 @@ public sealed partial class PdfDocument : IDisposable
 
         using var buffered = new MemoryStream();
         stream.CopyTo(buffered);
-        return new PdfDocument(buffered.ToArray(), password);
+        var bytes = buffered.ToArray();
+
+        Kit.PdfDocument kit;
+        try
+        {
+            kit = Kit.PdfDocument.Open(bytes, string.IsNullOrEmpty(password) ? null : password);
+        }
+        catch (Kit.PdfException ex)
+        {
+            throw MapKitException(ex);
+        }
+
+        try
+        {
+            return new PdfDocument(kit);
+        }
+        catch
+        {
+            kit.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
@@ -330,8 +182,7 @@ public sealed partial class PdfDocument : IDisposable
     /// <param name="path">The path of the PDF file to read.</param>
     /// <param name="password">
     ///     An optional password to authenticate an encrypted document with. See
-    ///     <see cref="Open(Stream, string?)"/>'s own remarks for the full authentication and
-    ///     password-encoding details.
+    ///     <see cref="Open(Stream, string?)"/> for the empty-password and owner-password rules.
     /// </param>
     /// <returns>A new <see cref="PdfDocument"/> instance representing the parsed document.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
@@ -339,10 +190,10 @@ public sealed partial class PdfDocument : IDisposable
     ///     Thrown when <paramref name="path"/> is empty or consists only of white space.
     /// </exception>
     /// <exception cref="System.IO.InvalidDataException">
-    ///     Thrown when the document cannot be parsed.
+    ///     Thrown for the same reasons as <see cref="Open(Stream, string?)"/>.
     /// </exception>
     /// <exception cref="UnsupportedImageFeatureException">
-    ///     Thrown for the same reason as <see cref="Open(Stream, string?)"/>.
+    ///     Thrown for the same reasons as <see cref="Open(Stream, string?)"/>.
     /// </exception>
     /// <remarks>
     ///     File-system exceptions (for example <see cref="FileNotFoundException"/>,
@@ -376,7 +227,7 @@ public sealed partial class PdfDocument : IDisposable
     }
 
     /// <summary>
-    ///     Gets the specified page's displayed (rotation-adjusted) size and effective rotation.
+    ///     Gets the specified page's displayed (crop-box-based, rotation-adjusted) size and effective rotation.
     /// </summary>
     /// <param name="pageIndex">The zero-based index of the page.</param>
     /// <returns>The page's <see cref="PdfPageInfo"/>.</returns>
@@ -397,10 +248,10 @@ public sealed partial class PdfDocument : IDisposable
     }
 
     /// <summary>
-    ///     Renders the specified page into a new <see cref="Surface"/> of the given dimensions,
-    ///     tokenizing and executing the page's <c>/Contents</c> content stream (see the
-    ///     <see cref="PdfDocument"/> class remarks for the recognized operator set and this
-    ///     phase's documented feature limitations).
+    ///     Renders the specified page into a new <see cref="Surface"/> of the given dimensions, stretching the
+    ///     page's displayed area (its crop box, rotated) to the whole surface and executing the page's content
+    ///     (see the <see cref="PdfDocument"/> class remarks for what is drawn and for the leniency and
+    ///     fail-closed rules).
     /// </summary>
     /// <param name="pageIndex">The zero-based index of the page to render.</param>
     /// <param name="width">The width of the rendered surface, in pixels.</param>
@@ -412,13 +263,12 @@ public sealed partial class PdfDocument : IDisposable
     /// </param>
     /// <returns>
     ///     A new <see cref="Surface"/> of the requested <paramref name="width"/> x
-    ///     <paramref name="height"/>, painted with the page's interpreted content-stream geometry.
-    ///     The surface is first cleared to <paramref name="options"/>'s
+    ///     <paramref name="height"/>, painted with the page's content. The surface is first
+    ///     cleared to <paramref name="options"/>'s
     ///     <see cref="PdfRenderOptions.BackgroundColor"/> (opaque white by default), so a page
     ///     with no <c>/Contents</c> renders as a surface filled with that color. Pass
-    ///     <c>new PdfRenderOptions { BackgroundColor = new Rgba32(0, 0, 0, 0) }</c> to reproduce
-    ///     the fully transparent background this method always produced before this option
-    ///     existed.
+    ///     <c>new PdfRenderOptions { BackgroundColor = new Rgba32(0, 0, 0, 0) }</c> for a fully transparent
+    ///     background.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">
     ///     Thrown when <paramref name="pageIndex"/> is negative or greater than or equal to
@@ -427,18 +277,12 @@ public sealed partial class PdfDocument : IDisposable
     ///     the <see cref="Surface(int, int)"/> constructor).
     /// </exception>
     /// <exception cref="System.IO.InvalidDataException">
-    ///     Thrown when <c>/Contents</c> is malformed (neither a stream nor an array of streams,
-    ///     or an array entry that does not resolve to a stream), when the content stream is not
-    ///     lexically well-formed, when a recognized operator's operand count/type does not match
-    ///     its documented requirement, when a <c>/Subtype /Form</c> XObject's own
-    ///     <c>/Matrix</c> is malformed, or when nested <c>/Subtype /Form</c> XObject invocations
-    ///     exceed the maximum supported nesting depth.
-    /// </exception>
-    /// <exception cref="UnsupportedImageFeatureException">
-    ///     Thrown when a <c>Tf</c> operator selects a font this library does not support (a
-    ///     non-<c>TrueType</c> simple font, a font with no embedded <c>/FontFile2</c>, or an
-    ///     unrecognized <c>/Encoding</c> base encoding), or when a <c>Tr</c> operator selects a
-    ///     defined but unsupported text-rendering mode.
+    ///     Thrown when a content resource limit is exhausted (more operations, glyphs, images, shadings or path
+    ///     segments than the interpreter allows across the page and its nested content, graphics states, forms or
+    ///     soft masks nested too deeply, or a stream that decodes beyond the decoded-size bound), or when PdfKit
+    ///     cannot interpret the page at all. Malformed content that PdfKit tolerates, and an object this class's
+    ///     own readers cannot read (an image, font, color space, function, shading, pattern or soft mask), do not
+    ///     throw: that object is skipped and the rest of the page is painted (see the class remarks).
     /// </exception>
     /// <exception cref="ObjectDisposedException">Thrown when this document has been disposed.</exception>
     public Surface Render(int pageIndex, int width, int height, PdfRenderOptions? options = null)
@@ -449,20 +293,24 @@ public sealed partial class PdfDocument : IDisposable
             throw new ArgumentOutOfRangeException(nameof(pageIndex), pageIndex, "Page index is out of range.");
         }
 
-        // The surface is owned by this method until it is returned; page resolution and content
-        // execution can throw (malformed page tree, content stream, or image), so a failure after
-        // allocation must release the surface before the original exception propagates unchanged
+        // The surface is owned by this method until it is returned; content execution can throw
+        // (an exhausted resource limit), so a failure after allocation must release the surface
+        // before the exception propagates
         var surface = new Surface(width, height);
         try
         {
             surface.Clear((options ?? PdfRenderOptions.Default).BackgroundColor);
-            var pageInfo = _pages[pageIndex];
-            var (pageNode, x0, y0, boxWidth, boxHeight, resources) = ResolvePageDetails(pageIndex);
-            var baseCtm = BuildBaseCtm(x0, y0, boxWidth, boxHeight, pageInfo.Rotation, width, height);
-            var contentBytes = ResolvePageContentBytes(pageNode);
-            var resolvedResources = resources is null ? null : Resolve(resources);
-            ExecuteContentStream(contentBytes, surface, baseCtm, resolvedResources);
+            var (x0, y0, boxWidth, boxHeight) = _pageBoxes[pageIndex];
+            var baseCtm = BuildBaseCtm(x0, y0, boxWidth, boxHeight, _pages[pageIndex].Rotation, width, height);
+            ExecutePage(pageIndex, surface, baseCtm);
             return surface;
+        }
+        catch (PdfRenderLimitException ex)
+        {
+            // The marker type only tells the skip sites that this failure is a spent limit; the caller gets the
+            // plain, documented InvalidDataException
+            surface.Dispose();
+            throw new InvalidDataException(ex.Message, ex);
         }
         catch
         {
@@ -502,12 +350,10 @@ public sealed partial class PdfDocument : IDisposable
     /// </param>
     /// <returns>
     ///     A new <see cref="Surface"/> sized to the page's aspect ratio at <paramref name="dpi"/>,
-    ///     painted with the page's interpreted content-stream geometry. The surface is first
+    ///     painted with the page's content. The surface is first
     ///     cleared to <paramref name="options"/>'s <see cref="PdfRenderOptions.BackgroundColor"/>
     ///     (opaque white by default) - see
-    ///     <see cref="Render(int, int, int, PdfRenderOptions?)"/> for details, including how to
-    ///     reproduce the fully transparent background this method always produced before this
-    ///     option existed.
+    ///     <see cref="Render(int, int, int, PdfRenderOptions?)"/> for details.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">
     ///     Thrown when <paramref name="pageIndex"/> is negative or greater than or equal to
@@ -517,9 +363,6 @@ public sealed partial class PdfDocument : IDisposable
     ///     constructor).
     /// </exception>
     /// <exception cref="System.IO.InvalidDataException">
-    ///     See <see cref="Render(int, int, int, PdfRenderOptions?)"/>.
-    /// </exception>
-    /// <exception cref="UnsupportedImageFeatureException">
     ///     See <see cref="Render(int, int, int, PdfRenderOptions?)"/>.
     /// </exception>
     /// <exception cref="ObjectDisposedException">Thrown when this document has been disposed.</exception>
@@ -544,7 +387,9 @@ public sealed partial class PdfDocument : IDisposable
     /// <remarks>
     ///     Idempotent: calling this method more than once has no additional effect. After this
     ///     method has been called, every other public member throws
-    ///     <see cref="ObjectDisposedException"/>.
+    ///     <see cref="ObjectDisposedException"/>. Disposing releases the underlying PdfKit document and drops
+    ///     the PdfKit caches and bridged object graphs (decoded fonts, resolved objects) and the pooled layers,
+    ///     so nothing of the document stays reachable from this instance.
     /// </remarks>
     public void Dispose()
     {
@@ -554,5 +399,21 @@ public sealed partial class PdfDocument : IDisposable
         }
 
         _disposed = true;
+        try
+        {
+            _kit.Dispose();
+        }
+        finally
+        {
+            ReleaseKitCaches();
+            DisposeLayerPool();
+            _pageBoxes.Clear();
+            _pages.Clear();
+            ContentIssues.Clear();
+            _renderNotes.Clear();
+            _resources = null;
+            _gs = null!;
+            _surface = null!;
+        }
     }
 }

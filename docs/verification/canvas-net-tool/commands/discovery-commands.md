@@ -128,8 +128,10 @@ the same text as without.
 **DiscoveryCommands_Info_TruncatedDocument_ThrowsCorruptInput**,
 **DiscoveryCommands_Info_CommandLineMistakes_ThrowUsageError**, and
 **DiscoveryCommands_Info_NullArguments_ThrowsArgumentNullException**: a missing file, a truncated PNG, a PDF with no
-pages, and a text file are `input-not-found`, `corrupt-input`, `corrupt-input`, and `unsupported-format`; each document
-cut after 300 bytes is `corrupt-input`; no input, two inputs, and an unknown option are usage errors; null arguments
+pages, and a text file are `input-not-found`, `corrupt-input`, `corrupt-input`, and `unsupported-format`; a PDF cut
+after 40 bytes (inside its header and first objects, which PdfKit cannot repair; a longer PDF cut is repaired and still
+opens) and a presentation and a drawing cut after 300 bytes are `corrupt-input`; no input, two inputs, and an unknown
+option are usage errors; null arguments
 throw.
 
 **DiscoveryCommands_Info_ModelText_ListsModulesFunctionsAndDirectives**,

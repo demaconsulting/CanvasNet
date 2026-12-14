@@ -7,221 +7,17 @@ namespace DemaConsulting.CanvasNet.Pdf;
 public sealed partial class PdfDocument
 {
     /// <summary>
-    ///     Handles the <c>/name Do</c> operator: resolves a named XObject from the current page's
-    ///     <c>/Resources/XObject</c> dictionary and, for an image XObject, decodes and composites
-    ///     it onto the destination surface through the current transformation matrix.
-    /// </summary>
-    /// <remarks>
-    ///     A <c>/Subtype /Form</c> XObject is decoded and executed as a nested content stream by
-    ///     <see cref="OpDrawFormXObject"/> - see that method's own remarks for exactly what is
-    ///     (and is not) supported.
-    /// </remarks>
-    /// <exception cref="InvalidDataException">
-    ///     Thrown when <paramref name="operands"/> is not exactly 1 name operand, when the name
-    ///     is not declared in the current page's <c>/Resources/XObject</c> dictionary (or no
-    ///     <c>/Resources</c> exists at all), when the resolved value is not a stream, when the
-    ///     stream's <c>/Subtype</c> is missing or is neither <c>Image</c> nor <c>Form</c>, or
-    ///     propagated from <see cref="OpDrawFormXObject"/> (recursion-depth exceeded, or a
-    ///     malformed Form <c>/Matrix</c>).
-    /// </exception>
-    /// <exception cref="UnsupportedImageFeatureException">
-    ///     Propagated from <see cref="DecodeImageXObject"/> for an unsupported image feature.
-    /// </exception>
-    private void OpDrawXObject(List<PdfObject> operands)
-    {
-        RequireOperandCount(operands, "Do", 1);
-        if (operands[0].Kind != PdfKind.Name)
-        {
-            throw new InvalidDataException("Operator 'Do' requires a name operand.");
-        }
-
-        var name = operands[0].Text;
-        var xObjectDictionary = _resources?.Get("XObject");
-        var resolvedDictionary = xObjectDictionary is null ? null : Resolve(xObjectDictionary);
-        var entry = resolvedDictionary?.Get(name);
-        if (entry is null)
-        {
-            throw new InvalidDataException(
-                $"Undefined XObject '/{name}' (not declared in the current page's /Resources/XObject).");
-        }
-
-        var xObject = Resolve(entry);
-        if (xObject.Kind != PdfKind.Stream)
-        {
-            throw new InvalidDataException($"XObject '/{name}' does not resolve to a stream.");
-        }
-
-        var subtype = GetNameValue(xObject, "Subtype");
-        switch (subtype)
-        {
-            case "Form":
-                OpDrawFormXObject(xObject);
-                break;
-
-            case "Image":
-                // The decoded surface is only read by the compositor (which never retains or
-                // disposes it), so it is released as soon as this draw completes or fails
-                using (var image = DecodeImageXObject(xObject))
-                {
-                    PaintImageWithState(image);
-                }
-
-                break;
-
-            default:
-                throw new InvalidDataException($"XObject '/{name}' has a missing or unrecognized /Subtype.");
-        }
-    }
-
-    /// <summary>
-    ///     The maximum number of nested <c>/Subtype /Form</c> XObject invocations
-    ///     <see cref="OpDrawFormXObject"/> allows before failing closed, bounding both pathological
-    ///     (self-referencing) Form content and the native C# call-stack depth this interpreter
-    ///     uses to execute nested content streams.
+    ///     The maximum number of nested <c>/Subtype /Form</c> XObject invocations a soft-mask group may
+    ///     start (see <c>PdfDocument.SoftMask.cs</c>) before failing closed, bounding both pathological
+    ///     (self-referencing) Form content and the native call-stack depth of nested interpreter runs.
     /// </summary>
     private const int MaxFormNestingDepth = 12;
 
     /// <summary>
-    ///     The current <c>/Subtype /Form</c> XObject nesting depth, incremented/decremented around
-    ///     every <see cref="OpDrawFormXObject"/> call. Reset to <c>0</c> at the start of every
-    ///     top-level <see cref="ExecuteContentStream"/> call.
+    ///     The current nesting depth of the soft-mask groups and tiling cells being interpreted; reset to
+    ///     <c>0</c> at the start of every render.
     /// </summary>
     private int _formNestingDepth;
-
-    /// <summary>
-    ///     Handles a <c>/Subtype /Form</c> XObject resolved by <see cref="OpDrawXObject"/>:
-    ///     decodes its content stream and executes it as a nested content stream, implicitly
-    ///     bracketed like <c>q</c> ... <c>Q</c> around the invoking stream's own graphics state
-    ///     and <c>/Resources</c>.
-    /// </summary>
-    /// <param name="formStream">The already-resolved <c>/Subtype /Form</c> stream object.</param>
-    /// <remarks>
-    ///     <para>
-    ///         The Form's optional <c>/Matrix</c> (read by <see cref="ReadFormMatrix"/>; identity
-    ///         when absent) is concatenated into the current transformation matrix using exactly
-    ///         the same left-multiply convention as the <c>cm</c> operator (see
-    ///         <see cref="OpConcatMatrix"/>): the Form's matrix is applied first/innermost, the
-    ///         CTM in effect when <c>Do</c> was invoked is applied second/outermost. The Form's
-    ///         own <c>/Resources</c> dictionary is used when present; otherwise the invoking
-    ///         stream's current <see cref="_resources"/> is used unchanged (resource-scope
-    ///         fallback).
-    ///     </para>
-    ///     <para>
-    ///         The nested content stream inherits the invoking stream's current graphics state
-    ///         (colors, line style, font, etc.) as its own starting state, and a fresh, empty
-    ///         graphics-state stack (so an unbalanced <c>q</c>/<c>Q</c> inside the Form can never
-    ///         touch the invoking stream's own saved states - see <see cref="OpPopGraphicsState"/>'s
-    ///         own documented leniency toward a bare <c>Q</c>). Once the nested execution returns
-    ///         (successfully or via a thrown exception), the invoking stream's own
-    ///         <see cref="_resources"/>, graphics state, graphics-state stack, and pending clip
-    ///         fill rule (<see cref="_pendingClipFillRule"/>) are restored exactly as they were
-    ///         before this method ran - mutations made inside the Form (CTM, colors, font
-    ///         selection, an unconsumed <c>W</c>/<c>W*</c>, etc.) never leak back out, matching an
-    ///         implicit <c>q</c> ... <c>Q</c> bracketing. Path-construction state (<see cref="_pathBuilder"/>,
-    ///         <see cref="_currentPoint"/>, etc.) and <see cref="_fontCache"/> are deliberately
-    ///         <em>not</em> saved/restored: they are not part of the PDF graphics-state stack, and
-    ///         any path-painting/surface side effects performed by the Form's content must persist
-    ///         exactly like any other painting operator's side effects.
-    ///     </para>
-    ///     <para>
-    ///         <strong>Transparency groups</strong>: a Form whose <c>/Group</c> dictionary has
-    ///         <c>/S /Transparency</c> is painted as one object by
-    ///         <see cref="DrawTransparencyGroup"/> (see <c>PdfDocument.TransparencyGroup.cs</c>): its
-    ///         content is rendered into a transparent layer, clipped to its <c>/BBox</c>, and the
-    ///         layer is composited with the <c>/ca</c> opacity and <c>/BM</c> blend mode in effect
-    ///         at the <c>Do</c>.
-    ///     </para>
-    ///     <para>
-    ///         <strong>BBox clipping</strong>: every Form, group or not, has its content clipped to its
-    ///         <c>/BBox</c> (ISO 32000-1 &#xA7;8.10.1) by <see cref="ClipToFormBBox"/>: the rectangle is
-    ///         transformed by the Form's <c>/Matrix</c> and the CTM at the <c>Do</c> and intersected with
-    ///         the clip in effect, so rotated or skewed Forms clip to the transformed parallelogram and
-    ///         nested Forms intersect every enclosing <c>/BBox</c>. A missing or malformed <c>/BBox</c>
-    ///         is tolerated: no extra clip is applied. A non-group Form's content still paints directly
-    ///         onto the destination surface exactly like the invoking stream's own content.
-    ///     </para>
-    /// </remarks>
-    /// <exception cref="InvalidDataException">
-    ///     Thrown when the current nesting depth already equals <see cref="MaxFormNestingDepth"/>,
-    ///     when <c>/Matrix</c> is present but is not an array of exactly 6 numbers (propagated
-    ///     from <see cref="ReadFormMatrix"/>), or propagated from nested execution of the Form's
-    ///     own content stream.
-    /// </exception>
-    private void OpDrawFormXObject(PdfObject formStream)
-    {
-        if (IsTransparencyGroup(formStream))
-        {
-            DrawTransparencyGroup(formStream);
-            return;
-        }
-
-        ExecuteFormContent(formStream, asGroup: false);
-    }
-
-    /// <summary>
-    ///     Executes a Form XObject's content stream as a nested, implicitly <c>q</c>/<c>Q</c>-bracketed
-    ///     content stream - the shared body of <see cref="OpDrawFormXObject"/> and of group rendering
-    ///     (<see cref="RenderGroupToLayer"/>).
-    /// </summary>
-    /// <param name="formStream">The already-resolved <c>/Subtype /Form</c> stream object.</param>
-    /// <param name="asGroup">
-    ///     <see langword="true"/> to start the content with a transparency group's own graphics state
-    ///     (<see cref="BeginGroupGraphicsState"/>); <see langword="false"/> to inherit the invoking
-    ///     state unchanged, as every non-group Form does.
-    /// </param>
-    /// <exception cref="InvalidDataException">
-    ///     See <see cref="OpDrawFormXObject"/>.
-    /// </exception>
-    private void ExecuteFormContent(PdfObject formStream, bool asGroup)
-    {
-        if (_formNestingDepth >= MaxFormNestingDepth)
-        {
-            throw new InvalidDataException(
-                $"Form XObject nesting exceeds the maximum supported depth of {MaxFormNestingDepth}.");
-        }
-
-        var formMatrix = ReadFormMatrix(formStream);
-        var ownResources = formStream.Get("Resources");
-        var resolvedFormResources = ownResources is null ? _resources : Resolve(ownResources);
-        var contentBytes = GetStreamDecodedBytes(formStream);
-
-        var savedResources = _resources;
-        var savedGs = _gs;
-        var savedGsStack = _gsStack;
-        var savedPendingClipFillRule = _pendingClipFillRule;
-        var savedTextClipBuilder = _textClipBuilder;
-        var savedTextClipPending = _textClipPending;
-        _textClipBuilder = null;
-        _textClipPending = false;
-        _formNestingDepth++;
-        try
-        {
-            _resources = resolvedFormResources;
-            var nestedGs = savedGs.Clone();
-            nestedGs.CurrentTransform = formMatrix * savedGs.CurrentTransform;
-            if (asGroup)
-            {
-                BeginGroupGraphicsState(nestedGs);
-            }
-
-            ClipToFormBBox(formStream, nestedGs);
-
-            _gs = nestedGs;
-            _gsStack = new Stack<GraphicsState>();
-            _pendingClipFillRule = null;
-            ExecuteOperators(contentBytes);
-        }
-        finally
-        {
-            _formNestingDepth--;
-            _resources = savedResources;
-            _gs = savedGs;
-            _gsStack = savedGsStack;
-            _pendingClipFillRule = savedPendingClipFillRule;
-            _textClipBuilder = savedTextClipBuilder;
-            _textClipPending = savedTextClipPending;
-        }
-    }
 
     /// <summary>
     ///     Reads a <c>/Subtype /Form</c> XObject's optional <c>/Matrix</c> entry: the identity
@@ -327,7 +123,9 @@ public sealed partial class PdfDocument
     ///     <c>/Matte</c> are never consulted, a documented limitation. JPEG 2000 is never
     ///     decoded from an inline image because inline images (<c>BI</c>/<c>ID</c>/<c>EI</c>)
     ///     are not supported at all (the operators are ignored), which also satisfies the
-    ///     specification's restriction of <c>JPXDecode</c> to image XObjects.
+    ///     specification's restriction of <c>JPXDecode</c> to image XObjects. An <c>/SMask</c> that cannot be read
+    ///     (not an image, an unsupported encoding, not single-component gray) does not fail the image: it is ignored,
+    ///     noted in <see cref="RenderNotes"/>, and the image is returned fully opaque.
     /// </remarks>
     /// <exception cref="InvalidDataException">
     ///     Thrown when <c>/Width</c>/<c>/Height</c> is missing, not a number, or not positive,
@@ -377,6 +175,14 @@ public sealed partial class PdfDocument
             }
 
             ApplySoftMask(surface, maskSurface);
+            return surface;
+        }
+        catch (Exception ex) when (IsReaderFailure(ex))
+        {
+            // An /SMask that cannot be read (not an image, an unsupported encoding, not single-component gray) is
+            // ignored: the image is painted fully opaque, as if it had no mask (the specification gives no other
+            // fallback). The base image is untouched, since the mask is multiplied in only as the last step.
+            RecordSkipped("image-mask", "an image's soft mask was ignored and the image was painted without it", ex);
             return surface;
         }
         catch
@@ -638,6 +444,15 @@ public sealed partial class PdfDocument
         if (filterNames.Contains("CCITTFaxDecode"))
         {
             throw new InvalidDataException("CCITTFaxDecode combined with another filter is not supported.");
+        }
+
+        // PdfKit decodes every general-purpose filter, so a filter still listed here is an image codec this
+        // class has no decoder for (JBIG2Decode): fail closed rather than read its data as raw samples.
+        if (filterNames.Count > 0)
+        {
+            throw new UnsupportedImageFeatureException(
+                $"pdf-filter-{filterNames[0]}",
+                $"Stream filter '{filterNames[0]}' is not supported.");
         }
 
         return null;
@@ -1357,14 +1172,14 @@ public sealed partial class PdfDocument
     ///     <see cref="GraphicsState.Clip"/> (PDF 32000-1 &#xA7;8.5.4), each sampled source pixel's
     ///     own alpha is first multiplied by that pixel's clip coverage - restricting image
     ///     painting to the current clipping path exactly like every <see cref="Drawing.PathFiller"/>
-    ///     fill/stroke call site already does, since <c>Do</c> (<see cref="OpDrawXObject"/>)
+    ///     fill/stroke call site already does, since an image paint
     ///     bypasses <see cref="Drawing.PathFiller"/> entirely and must therefore enforce the clip
     ///     directly here instead. The graphics state itself is read via a null-conditional access
     ///     (<c>_gs?.Clip</c>, treating an absent graphics state identically to "no clip active")
     ///     purely so <c>PdfDocumentImageCompositingTests</c>'s reflection-based direct invocation
     ///     against an otherwise-uninitialized <see cref="PdfDocument"/> instance (which never runs
-    ///     <see cref="ExecuteContentStream"/>, and so never assigns <c>_gs</c>) keeps working -
-    ///     every real content-stream-driven call always has a non-null <c>_gs</c> by this point.
+    ///     a render, and so never assigns <c>_gs</c>) keeps working -
+    ///     every real render-driven call always has a non-null <c>_gs</c> by this point.
     /// </remarks>
     private void CompositeImageOntoSurface(Surface image, Matrix3x2 ctm)
     {
