@@ -42,7 +42,9 @@ namespace DemaConsulting.CanvasNet.ImageSources;
 ///     <para>
 ///         <b>Which source draws a file.</b> The file name extension chooses the source (the longest claimed extension
 ///         wins, case-insensitively, so <c>.vl.json</c> beats <c>.json</c>); a file whose extension nobody claims is an
-///         unresolved warning. <b>When several sources claim the same extension or scheme the later one in the sequence
+///         unresolved warning. (A file given as a stream to <c>Render(Stream, string)</c> whose extension nobody claims is
+///         drawn by the raster source when its bytes start with a raster signature; links and paths are never sniffed.)
+///         <b>When several sources claim the same extension or scheme the later one in the sequence
 ///         wins</b>, so sources the caller adds after the built-in ones override them.
 ///     </para>
 ///     <para>
@@ -501,7 +503,7 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     ///     and <see cref="ImageSourceRequest.Directory"/> is that folder.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is null.</exception>
-    /// <exception cref="NotSupportedException">Thrown when no source claims the extension of <paramref name="fileName"/>.</exception>
+    /// <exception cref="NotSupportedException">Thrown when no source claims the extension of <paramref name="fileName"/> and the bytes do not start with a raster signature.</exception>
     /// <exception cref="InvalidDataException">Thrown when the stream is longer than 16 MiB.</exception>
     /// <exception cref="ImageSourceException">Thrown when the source fails to draw the file.</exception>
     /// <exception cref="ImageSourceBudgetException">Thrown when the picture does not fit in <see cref="FolderImageResolverOptions.MaxDecodedPixels"/>.</exception>
@@ -516,7 +518,11 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     ///     fails loudly when it cannot.
     /// </summary>
     /// <param name="content">The bytes of the file; read to the end, at most 16 MiB. It is not closed.</param>
-    /// <param name="fileName">The name of the file; its extension chooses the source. It need not exist.</param>
+    /// <param name="fileName">
+    ///     The name of the file; its extension chooses the source. It need not exist. When no source claims the extension
+    ///     (it is missing or unknown) and the bytes start with the signature of a raster format (PNG, JPEG, GIF, BMP, TIFF
+    ///     or JPEG 2000), the raster source draws them; other content is never sniffed.
+    /// </param>
     /// <param name="pixelWidth">The requested width, or <see langword="null"/> for the natural width.</param>
     /// <param name="pixelHeight">The requested height, or <see langword="null"/> for the natural height.</param>
     /// <param name="options">
@@ -525,7 +531,7 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
     /// </param>
     /// <returns>See <see cref="Render(Stream, string, int?, int?)"/>.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument other than <paramref name="options"/> is null.</exception>
-    /// <exception cref="NotSupportedException">Thrown when no source claims the extension of <paramref name="fileName"/>.</exception>
+    /// <exception cref="NotSupportedException">Thrown when no source claims the extension of <paramref name="fileName"/> and the bytes do not start with a raster signature.</exception>
     /// <exception cref="InvalidDataException">Thrown when the stream is longer than 16 MiB.</exception>
     /// <exception cref="ImageSourceException">Thrown when the source fails to draw the file.</exception>
     /// <exception cref="ImageSourceRefusedException">Thrown, as the source threw it, when the source declines the picture (for example a page that does not exist).</exception>
