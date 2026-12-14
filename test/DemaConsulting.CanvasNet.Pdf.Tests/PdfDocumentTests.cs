@@ -9151,7 +9151,7 @@ public class PdfDocumentTests
 
     /// <summary>
     ///     Proves that a glyph name with underscore-separated components none of which resolves to a
-    ///     character (for example <c>"xyzzy_plugh"</c>: neither component is an Adobe glyph-list name) is
+    ///     character (for example <c>"foo_baz"</c>: neither component is an Adobe glyph-list name) is
     ///     tolerated exactly like any other unrecognized <c>/Differences</c> name - left at whatever its
     ///     base encoding already assigned it - rather than throwing or otherwise failing: the name fails
     ///     closed rather than guessing or fabricating a codepoint. (PdfKit follows the Adobe glyph-list
@@ -9166,7 +9166,7 @@ public class PdfDocumentTests
         var (resourcesBody, extraObjects) = BuildSimpleTrueTypeFontResources(
             fontBytes,
             fontDictExtra: "/FirstChar 65 /LastChar 66 /Widths [600 600] " +
-                           "/Encoding << /Differences [65 /xyzzy_plugh] >>");
+                           "/Encoding << /Differences [65 /foo_baz] >>");
 
         var bytes = BuildSinglePagePdfWithResources(100, 100, "BT /F1 20 Tf 5 50 Td (A) Tj ET", resourcesBody, extraObjects);
 
