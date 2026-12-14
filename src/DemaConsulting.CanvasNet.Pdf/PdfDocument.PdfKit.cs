@@ -299,17 +299,31 @@ public sealed partial class PdfDocument
                 throw MapKitRenderException(ex);
             }
 
-            bridged.KitData = decoded.Data.ToArray();
-            entries.Remove("Filter");
-            entries.Remove("DecodeParms");
-            if (decoded.RemainingFilters.Count > 0)
-            {
-                entries["Filter"] = PdfObject.FromArray([.. decoded.RemainingFilters.Select(f => PdfObject.FromName(f.Value))]);
-                entries["DecodeParms"] = PdfObject.FromArray([.. decoded.RemainingDecodeParms.Select(ToCn)]);
-            }
+            ApplyImageDecodeResult(bridged, decoded);
         }
 
         return bridged;
+    }
+
+    /// <summary>
+    ///     Hands a bridged image stream PdfKit's partially decoded bytes and rewrites its <c>/Filter</c> and
+    ///     <c>/DecodeParms</c> to the filters PdfKit left for the pixel decoders. Shared by the image XObjects the
+    ///     renderer meets (<see cref="ToCnStream"/>) and by the images the public image decoder is handed
+    ///     (<c>PdfDocument.ImageExport.cs</c>), so both feed the pixel decoders exactly the same shape.
+    /// </summary>
+    /// <param name="bridged">The bridged image stream whose entries are the image dictionary's.</param>
+    /// <param name="decoded">The result of decoding the image data up to its first image compression filter.</param>
+    private void ApplyImageDecodeResult(PdfObject bridged, KitObjects.PdfStreamDecodeResult decoded)
+    {
+        var entries = bridged.Entries;
+        bridged.KitData = decoded.Data.ToArray();
+        entries.Remove("Filter");
+        entries.Remove("DecodeParms");
+        if (decoded.RemainingFilters.Count > 0)
+        {
+            entries["Filter"] = PdfObject.FromArray([.. decoded.RemainingFilters.Select(f => PdfObject.FromName(f.Value))]);
+            entries["DecodeParms"] = PdfObject.FromArray([.. decoded.RemainingDecodeParms.Select(ToCn)]);
+        }
     }
 
     /// <summary>Resolves an indirect reference through PdfKit.</summary>

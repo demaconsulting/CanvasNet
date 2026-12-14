@@ -154,27 +154,7 @@ public sealed partial class PdfDocument
 
         try
         {
-            var softMask = Resolve(softMaskEntry);
-            if (softMask.Kind != PdfKind.Stream)
-            {
-                throw new InvalidDataException("Image XObject /SMask must be an image XObject stream.");
-            }
-
-            if (GetNameValue(softMask, "Subtype") != "Image")
-            {
-                throw new InvalidDataException("Image XObject /SMask must be an image XObject (/Subtype /Image).");
-            }
-
-            // The soft-mask image is decoded through exactly the same sample pipeline (including
-            // JPXDecode and /Decode) but its own /SMask, if any, is never consulted (no nested masks).
-            var mask = DecodeImageSamples(softMask);
-            using var maskSurface = mask.Surface;
-            if (!mask.IsGray)
-            {
-                throw new InvalidDataException("Image XObject /SMask must be a single-component DeviceGray image.");
-            }
-
-            ApplySoftMask(surface, maskSurface);
+            ApplyImageSoftMask(surface, softMaskEntry);
             return surface;
         }
         catch (Exception ex) when (IsReaderFailure(ex))
@@ -190,6 +170,42 @@ public sealed partial class PdfDocument
             surface.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    ///     Reads an image's <c>/SMask</c> entry, decodes the soft-mask image and multiplies its luminosity into the
+    ///     alpha channel of <paramref name="surface"/>.
+    /// </summary>
+    /// <param name="surface">The decoded image; its alpha channel is modified in place.</param>
+    /// <param name="softMaskEntry">The image's <c>/SMask</c> entry (possibly an indirect reference).</param>
+    /// <exception cref="InvalidDataException">
+    ///     Thrown when the entry is not an image XObject stream or is not a single-component gray image, or
+    ///     propagated from <see cref="DecodeImageSamples"/>.
+    /// </exception>
+    /// <exception cref="UnsupportedImageFeatureException">Propagated from <see cref="DecodeImageSamples"/>.</exception>
+    private void ApplyImageSoftMask(Surface surface, PdfObject softMaskEntry)
+    {
+        var softMask = Resolve(softMaskEntry);
+        if (softMask.Kind != PdfKind.Stream)
+        {
+            throw new InvalidDataException("Image XObject /SMask must be an image XObject stream.");
+        }
+
+        if (GetNameValue(softMask, "Subtype") != "Image")
+        {
+            throw new InvalidDataException("Image XObject /SMask must be an image XObject (/Subtype /Image).");
+        }
+
+        // The soft-mask image is decoded through exactly the same sample pipeline (including
+        // JPXDecode and /Decode) but its own /SMask, if any, is never consulted (no nested masks).
+        var mask = DecodeImageSamples(softMask);
+        using var maskSurface = mask.Surface;
+        if (!mask.IsGray)
+        {
+            throw new InvalidDataException("Image XObject /SMask must be a single-component DeviceGray image.");
+        }
+
+        ApplySoftMask(surface, maskSurface);
     }
 
     /// <summary>
@@ -924,6 +940,20 @@ public sealed partial class PdfDocument
     /// </summary>
     private static void ApplyDecodeToSurface(Surface surface, int channels, double[] ranges)
     {
+        var samples = SurfaceToSamples(surface, channels);
+        ApplyDecodeArray(samples, channels, ranges, indexed: false);
+        SamplesToSurface(surface, samples, channels);
+    }
+
+    /// <summary>
+    ///     Reads the component samples of a decoded 1-channel (gray) or 3-channel (RGB) <see cref="Surface"/>
+    ///     (a JPEG whose decoder output is exactly its component samples) into interleaved one-byte samples.
+    /// </summary>
+    /// <param name="surface">The decoded surface.</param>
+    /// <param name="channels">The number of components: <c>1</c> (the red channel) or <c>3</c> (red, green, blue).</param>
+    /// <returns>The <c>width * height * channels</c> samples, row-major.</returns>
+    private static byte[] SurfaceToSamples(Surface surface, int channels)
+    {
         var samples = new byte[surface.Width * surface.Height * channels];
         var index = 0;
         for (var y = 0; y < surface.Height; y++)
@@ -940,8 +970,16 @@ public sealed partial class PdfDocument
             }
         }
 
-        ApplyDecodeArray(samples, channels, ranges, indexed: false);
-        index = 0;
+        return samples;
+    }
+
+    /// <summary>
+    ///     Writes interleaved one-byte gray (<paramref name="channels"/> <c>1</c>) or RGB (<c>3</c>) samples back
+    ///     into <paramref name="surface"/> as opaque pixels; the inverse of <see cref="SurfaceToSamples"/>.
+    /// </summary>
+    private static void SamplesToSurface(Surface surface, byte[] samples, int channels)
+    {
+        var index = 0;
         for (var y = 0; y < surface.Height; y++)
         {
             for (var x = 0; x < surface.Width; x++)
