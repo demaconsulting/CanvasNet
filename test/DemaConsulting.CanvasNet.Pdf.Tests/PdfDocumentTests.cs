@@ -5286,27 +5286,47 @@ public class PdfDocumentTests
         Assert.Equal(new Canvas.Rgba32(r, g, b, 255), surface[50, 50]);
     }
 
-    /// <summary>Proves that a malformed operand count for every device color operator is tolerated: PdfKit ignores the operator and reports an issue, so the page still renders (and paints) without throwing.</summary>
+    /// <summary>
+    ///     Proves that a device color or color operator with too few operands, or a device color operator with a
+    ///     non-numeric operand, is ignored (the paint that follows keeps the prior color) and that PdfKit's
+    ///     operand-mismatch issue is recorded in the content issues; the render does not throw. (Surplus operands
+    ///     are not part of this guarantee: PdfKit applies, for example, <c>0.5 0.5 g</c>.)
+    /// </summary>
     [Theory]
-    [InlineData("0.5 0.5 g")]
-    [InlineData("0.5 0.5 G")]
-    [InlineData("1 0 rg")]
-    [InlineData("1 0 RG")]
-    [InlineData("1 0 0 k")]
-    [InlineData("1 0 0 K")]
-    [InlineData("/DeviceRGB /DeviceGray cs")]
-    [InlineData("/DeviceRGB /DeviceGray CS")]
-    [InlineData("1 0 sc")]
-    [InlineData("1 0 SC")]
-    [InlineData("1 0 scn")]
-    [InlineData("1 0 SCN")]
-    public void PdfDocument_Color_MalformedOperandCount_IsTolerated(string content)
+    [InlineData(" g", false)]
+    [InlineData(" G", true)]
+    [InlineData("1 0 rg", false)]
+    [InlineData("1 0 RG", true)]
+    [InlineData("1 0 0 k", false)]
+    [InlineData("1 0 0 K", true)]
+    [InlineData(" cs", false)]
+    [InlineData(" CS", true)]
+    [InlineData(" sc", false)]
+    [InlineData(" SC", true)]
+    [InlineData(" scn", false)]
+    [InlineData(" SCN", true)]
+    [InlineData("/A g", false)]
+    [InlineData("/A G", true)]
+    [InlineData("(a) 0 0 rg", false)]
+    [InlineData("(a) 0 0 RG", true)]
+    [InlineData("1 /B 0 0 k", false)]
+    [InlineData("1 /B 0 0 K", true)]
+    public void PdfDocument_Color_TooFewOrNonNumericOperands_AreIgnoredAndReported(string malformed, bool stroke)
     {
-        // Act: the rectangle after the malformed color operator is still painted
-        using var surface = RenderContent($"{content} 20 20 60 60 re f S");
+        // Arrange: set a known blue fill (or stroke) color, then the malformed operator, then paint
+        var content = stroke
+            ? $"0 0 1 RG 10 w {malformed} 10 50 m 90 50 l S"
+            : $"0 0 1 rg {malformed} 20 20 60 60 re f";
+        var bytes = BuildSinglePagePdf(100, 100, content);
 
-        // Assert
-        Assert.Equal(100, surface.Width);
+        // Act
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+        using var surface = document.Render(0, 100, 100, Transparent);
+
+        // Assert: the operator was ignored, so the paint keeps the prior color, and the mismatch was reported
+        Assert.Equal(new Canvas.Rgba32(0, 0, 255, 255), surface[50, 50]);
+        Assert.Contains(document.ContentIssues, issue => issue.Kind == DemaConsulting.PdfKit.PdfContentIssueKind.OperandMismatch);
     }
 
     /// <summary>Proves that <c>cs</c> accepts the three device color-space names and resets the fill color to black.</summary>
@@ -5609,6 +5629,20 @@ public class PdfDocumentTests
         Assert.True(outcome.IsBlank);
         Assert.Equal("pdf-pattern-type-3", outcome.FirstCode);
         Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
+    }
+
+    /// <summary>Proves that <c>cs</c> naming a color space that is not declared in <c>/Resources/ColorSpace</c> is tolerated (PdfKit reports a missing resource): the render completes and a later paint is still drawn.</summary>
+    [Fact]
+    public void PdfDocument_Color_UndeclaredColorSpaceName_IsTolerated()
+    {
+        // Arrange: no /ColorSpace resource declares /Nope; a rectangle painted afterwards sets its own color.
+        const string content = "/Nope cs 0 0 10 10 re f 1 0 0 rg 40 40 20 20 re f";
+
+        // Act
+        using var surface = RenderContent(content);
+
+        // Assert: the later red rectangle is painted (user y 40-60 is device y 40-60).
+        Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[50, 50]);
     }
 
     /// <summary>Proves that painting with an unsupported named color space (resolved via <c>/Resources/ColorSpace</c>) after <c>cs</c> paints nothing and notes an unsupported feature, rather than failing the page.</summary>
@@ -7847,6 +7881,57 @@ public class PdfDocumentTests
         // Assert
         Assert.True(outcome.IsBlank);
         Assert.Equal("pdf-colorspace-Bogus", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
+    }
+
+    /// <summary>Proves that a raw image XObject with no <c>/ColorSpace</c> is not drawn and is noted as malformed data, rather than failing the page.</summary>
+    [Fact]
+    public void PdfDocument_Images_MissingColorSpace_SkipsImageAndNotesMalformedData()
+    {
+        // Arrange: a 1x1 raw image whose dictionary has no /ColorSpace.
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /Filter /FlateDecode",
+            ZlibCompress([0x00]));
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Warning, outcome.FirstSeverity);
+    }
+
+    /// <summary>Proves that a <c>CCITTFaxDecode</c> image whose <c>/ColorSpace</c> has more than one component is not drawn and the unsupported feature is noted.</summary>
+    [Fact]
+    public void PdfDocument_Images_CcittFaxMultiComponentColorSpace_SkipsImageAndNotesUnsupportedFeature()
+    {
+        // Arrange: Group 4 data (a valid all-white row) declared as DeviceRGB, which has 3 components.
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 8 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 1 "
+            + "/Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns 8 /Rows 1 >>",
+            EncodeCcittGroup4ForTest(new bool[8, 1]));
+
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-ccittfax-colorspace", outcome.FirstCode);
         Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
@@ -11870,6 +11955,156 @@ public class PdfDocumentTests
         Assert.Equal(255, surface[510, 10].R);
     }
 
+    /// <summary>Proves that a shading pattern's own <c>/Matrix</c> positions the gradient: translating it by 50 moves the start of the (unextended) axial gradient from the page's left edge to x = 50.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_PatternMatrix_ShiftsTheGradient()
+    {
+        // Arrange: axis (0,0)-(100,0) black -> white, pattern /Matrix translating by (50, 0), no extension
+        var function = BuildStreamObjectBody("/FunctionType 2 /Domain [0 1] /C0 [0 0 0] /C1 [1 1 1] /N 1", []);
+        var patternDict = "<< /PatternType 2 /Matrix [1 0 0 1 50 0] /Shading 6 0 R >>"u8.ToArray();
+        var shadingDict = "<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] /Function 7 0 R >>"u8.ToArray();
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "/Pattern cs /P1 scn 0 0 100 100 re f",
+            "/Pattern << /P1 5 0 R >>",
+            [patternDict, shadingDict, function]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert: left of the shifted start nothing is painted; just after it the gradient is dark; it brightens to the right
+        Assert.Equal(0, surface[25, 50].A);
+        Assert.True(surface[55, 50].R < 60);
+        Assert.True(surface[95, 50].R > surface[55, 50].R + 50);
+    }
+
+    /// <summary>
+    ///     Renders an axial shading pattern fill whose <c>/Function</c> is object 7 (followed by any further function
+    ///     objects) and asserts the fill was skipped: nothing is painted and the first note has the given severity.
+    /// </summary>
+    private static void AssertShadingSkippedForFunction(ImageSources.ImageDiagnosticSeverity severity, params byte[][] functionObjects)
+    {
+        var bytes = BuildShadingPatternFillPdf(
+            "/ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] /Function 7 0 R",
+            functionObjects);
+
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        Assert.True(outcome.IsBlank);
+        Assert.Equal(severity, outcome.FirstSeverity);
+    }
+
+    /// <summary>Proves that a shading whose sampled function has a fractional <c>/Size</c> is skipped and noted as malformed, rather than reading the wrong samples.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_FunctionFractionalSize_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 0 /Domain [0 1] /Range [0 1 0 1 0 1] /Size [1.5] /BitsPerSample 8",
+                [0, 0, 0, 255, 255, 255]));
+
+    /// <summary>Proves that a shading whose sampled function has a fractional <c>/BitsPerSample</c> is skipped and noted as malformed.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_FunctionFractionalBitsPerSample_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 0 /Domain [0 1] /Range [0 1 0 1 0 1] /Size [2] /BitsPerSample 8.5",
+                [0, 0, 0, 255, 255, 255]));
+
+    /// <summary>Proves that a shading whose stitching function has bounds outside its domain is skipped and noted as malformed.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_StitchingBoundsOutsideDomain_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 3 /Domain [0 1] /Functions [8 0 R 9 0 R] /Bounds [2] /Encode [0 1 0 1]",
+                []),
+            BuildStreamObjectBody("/FunctionType 2 /Domain [0 1] /C0 [0 0 0] /C1 [1 1 1] /N 1", []),
+            BuildStreamObjectBody("/FunctionType 2 /Domain [0 1] /C0 [1 1 1] /C1 [0 0 0] /N 1", []));
+
+    /// <summary>Proves that a shading whose stitching function joins sub-functions with different output counts is skipped and noted as malformed.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_StitchingMismatchedOutputCounts_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 3 /Domain [0 1] /Functions [8 0 R 9 0 R] /Bounds [0.5] /Encode [0 1 0 1]",
+                []),
+            BuildStreamObjectBody("/FunctionType 2 /Domain [0 1] /C0 [0 0 0] /C1 [1 1 1] /N 1", []),
+            BuildStreamObjectBody("/FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1", []));
+
+    /// <summary>Proves that a shading whose stitching function refers to itself is skipped and noted as malformed, rather than recursing until the stack is exhausted.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_SelfReferencingStitching_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 3 /Domain [0 1] /Functions [7 0 R] /Bounds [] /Encode [0 1]",
+                []));
+
+    /// <summary>Proves that a shading whose PostScript function is not a stream is skipped and noted as malformed.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_PostScriptFunctionNotAStream_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            "<< /FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1] >>"u8.ToArray());
+
+    /// <summary>Proves that a shading whose PostScript function program is malformed (here, one that underflows its stack) is skipped and noted as malformed.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_PostScriptMalformedProgram_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody("/FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1]", "{ add add }"u8.ToArray()));
+
+    /// <summary>Proves that a shading whose PostScript function yields a non-finite result is skipped and noted as malformed.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_PostScriptNonFiniteResult_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1]",
+                System.Text.Encoding.ASCII.GetBytes(
+                    "{ pop 1000000000.0" + string.Concat(Enumerable.Repeat(" dup mul", 12)) + " dup dup }")));
+
+    /// <summary>Proves that a shading whose PostScript function program is far longer than the supported limit is skipped and noted.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_PostScriptProgramBeyondLimits_SkipsFillAndNotesMalformedData() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Warning,
+            BuildStreamObjectBody(
+                "/FunctionType 4 /Domain [0 1] /Range [0 1 0 1 0 1]",
+                System.Text.Encoding.ASCII.GetBytes("{ pop 0 0 0" + string.Concat(Enumerable.Repeat(" 1 pop", 6000)) + " }")));
+
+    /// <summary>Proves that a shading whose sampled function has more than one input is skipped and noted, rather than evaluated as if it had one.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_MultiInputSampledFunction_SkipsFillAndNotes() =>
+        AssertShadingSkippedForFunction(
+            ImageSources.ImageDiagnosticSeverity.Unsupported,
+            BuildStreamObjectBody(
+                "/FunctionType 0 /Domain [0 1 0 1] /Range [0 1 0 1 0 1] /Size [2 2] /BitsPerSample 8",
+                new byte[12]));
+
+    /// <summary>Proves that a shading pattern fill whose shading <c>/ColorSpace</c> is unsupported paints nothing and notes the unsupported color-space feature, rather than failing the page.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_ShadingPattern_UnsupportedColorSpace_SkipsFillAndNotesUnsupportedFeature()
+    {
+        // Arrange
+        var function = BuildStreamObjectBody("/FunctionType 2 /Domain [0 1] /C0 [0 0 0] /C1 [1 1 1] /N 1", []);
+        var bytes = BuildShadingPatternFillPdf(
+            "/ShadingType 2 /ColorSpace [/Bogus /Spot] /Coords [0 0 100 0] /Function 7 0 R",
+            [function]);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-colorspace-Bogus", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
+    }
+
     /// <summary>
     ///     Proves that each <c>/Function</c>-array sub-function clamps its input to its own
     ///     <c>/Domain</c> (here narrower than the shading's own <c>/Domain</c>) and that the
@@ -12141,6 +12376,30 @@ public class PdfDocumentTests
         // Arrange
         var patternStream = BuildStreamObjectBody(
             "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 0 /YStep 10",
+            "1 0 0 rg 0 0 10 10 re f"u8.ToArray());
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "/Pattern cs /P1 scn 0 0 100 100 re f",
+            "/Pattern << /P1 5 0 R >>",
+            [patternStream]);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-pattern-malformed", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Warning, outcome.FirstSeverity);
+    }
+
+    /// <summary>Proves that a tiling pattern with a <c>/PaintType</c> other than 1 or 2 paints nothing and is noted as a malformed pattern, rather than failing the page.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_TilingPattern_InvalidPaintType_SkipsFillAndNotesMalformedPattern()
+    {
+        // Arrange
+        var patternStream = BuildStreamObjectBody(
+            "/PatternType 1 /PaintType 3 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10",
             "1 0 0 rg 0 0 10 10 re f"u8.ToArray());
         var bytes = BuildSinglePagePdfWithResources(
             100,

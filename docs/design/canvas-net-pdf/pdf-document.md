@@ -286,6 +286,24 @@ These readers throw `InvalidDataException` for malformed input and `UnsupportedI
 unsupported features, as documented in the requirements; the adapter catches those exceptions and skips the one object
 (see *Leniency and the Fail-Closed Boundary*).
 
+**Tint-transform work and caches.** A multi-component `/DeviceN` image converts each pixel through the tint transform.
+The converter charges every uncached evaluation its estimated cost against a per-image budget of 2^30 cost units and
+makes the image unreadable (`UnsupportedImageFeatureException`, feature `pdf-image-tint-budget`) when it is exceeded; it
+memoizes results per distinct raw sample tuple in a cache capped at 65,536 entries, whose output is identical to
+uncached evaluation; and sampled (`/FunctionType 0`) functions read byte-aligned samples through a fast path that
+returns the same values as the bitwise reader. The cache and the fast path are performance properties verified by
+regression tests (`PdfDocument_Tint_DeviceNImageCache_*`,
+`PdfDocument_Tint_SampledFunctionReadSample_FastPathMatchesBitwise`), not requirements; the budget is evidenced by
+`CanvasNetPdf-PdfDocument-TintImageWorkBound`.
+
+**Function limits.** The function readers throw `InvalidDataException` for a self-referencing or more than 32 levels
+deep stitching chain, and for a PostScript calculator program beyond the limits of 100 operand-stack entries, 8,192
+instructions, 16 nesting levels, 65,536 executed instructions and 256 KiB of source. A multi-input sampled function
+supports up to 8 inputs, sample widths of 1, 2, 4, 8, 12, 16, 24 and 32 bits, 2^22 samples and 32 outputs; the
+single-input resolver rejects a multi-input function with `UnsupportedImageFeatureException` (feature
+`pdf-function-multiinput`). These readers are reached through the shading and color-space readers, which skip the one
+object that uses a function the readers reject.
+
 ### `/Pattern` Color Space (Shading and Tiling Patterns)
 
 A `/Pattern` color space selects a pattern from `/Resources/Pattern` (PdfKit's `scn` event supplies the name and any

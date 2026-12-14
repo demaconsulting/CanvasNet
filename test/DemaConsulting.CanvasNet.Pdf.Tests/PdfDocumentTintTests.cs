@@ -516,6 +516,20 @@ public class PdfDocumentTintTests
         Assert.Equal(100, surface.Width);
     }
 
+    /// <summary>Proves that a <c>/DeviceN</c> color space with a wrong number of operands is ignored, so the initial color (all tints 1.0) is painted.</summary>
+    [Fact]
+    public void PdfDocument_Tint_DeviceNOperandCountMismatch_PaintsInitialColor()
+    {
+        // Arrange: (a, b) -> (a, b, 0); the single operand does not match the two colorants.
+        var fn = PsFunction("[0 1 0 1]", "[0 1 0 1 0 1]", "{ 0 }");
+
+        // Act
+        var pixel = PaintCenter("[/DeviceN [/A /B] /DeviceRGB 5 0 R]", "/CS0 cs 0.2 sc", fn);
+
+        // Assert: the initial tints (1, 1) map to (1, 1, 0) = yellow.
+        AssertNear(new Rgba32(255, 255, 0, 255), pixel, 1);
+    }
+
     /// <summary>Proves that a DeviceN with more than the supported number of colorants paints nothing and is noted as malformed, rather than failing the page.</summary>
     [Fact]
     public void PdfDocument_Tint_DeviceNTooManyColorants_SkipsPaintAndNotesMalformedData()

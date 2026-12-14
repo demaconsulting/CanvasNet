@@ -9,8 +9,17 @@ rasterizer, the pixel decoders and the readers that turn PDF objects into drawin
 
 ### Features Used
 
-- **Document structure** (`CanvasNet-Shared-PdfKit-DocumentStructure`, `-DocumentRepair`): `PdfDocument.Open` with
-  classic, stream, object-stream and hybrid cross-references, and repair of damaged or missing cross-reference data;
+- **Document structure** (`CanvasNet-Shared-PdfKit-DocumentStructure`, `-DocumentRepair` and the `-DocumentRepair*`
+  capabilities): `PdfDocument.Open` with classic, stream, object-stream and hybrid cross-references, and repair of
+  damaged or missing cross-reference data by recovering the objects from the file itself. The repair capabilities used
+  are: ignoring decoy object headers (inside stream payloads, dictionary values, multiline strings, token suffixes,
+  names and hex strings), ignoring a decoy `stream` keyword in a dictionary value, ignoring decoy `trailer` keywords
+  (in payloads, comments, names and after a hash byte, also with many payloads before the real trailer), ignoring decoy
+  `startxref` markers (token suffix, name), finding stream and object ends despite a false `endstream` (also with an
+  indirect length), a comment before `endstream` or `endobj`, or an unterminated comment at the scan bound,
+  resolving objects whose header is off the line start, has a comment inside it or follows an unterminated string
+  (including a long run of them), and recovering object streams (also of an encrypted document), continuing past an
+  object stream with an unsupported filter and letting a later compressed definition supersede an earlier direct one;
   `GetObject` for indirect-object access; `PdfException`, `PdfFormatException` and
   `PdfUnsupportedFeatureException` for failures.
 - **Page tree** (`CanvasNet-Shared-PdfKit-PageTree`, `-PageTreeInheritance`, `-PageTreeCropBox`,
