@@ -22,7 +22,7 @@ public sealed partial class PdfDocument
     /// <summary>
     ///     Whether this instance disposes <see cref="_kit"/>: <see langword="true"/> for a document opened from bytes
     ///     (<see cref="Open(Stream, string?)"/>), <see langword="false"/> for one that wraps a PdfKit document the caller
-    ///     opened and owns (<c>Open(DemaConsulting.PdfKit.PdfDocument)</c>, and the decoding host of <c>PdfImageDecoder</c>).
+    ///     opened and owns (<see cref="Open(Kit.PdfDocument)"/>, and the decoding host of <c>PdfImageDecoder</c>).
     /// </summary>
     private readonly bool _ownsKit;
 

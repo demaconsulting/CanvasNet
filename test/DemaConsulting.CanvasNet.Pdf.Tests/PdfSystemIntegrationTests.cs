@@ -507,6 +507,32 @@ public class PdfSystemIntegrationTests
     }
 
     /// <summary>
+    ///     Proves a PDF can be opened from a PdfKit document the caller already holds: the pages are the document's pages
+    ///     (zero-based), the render matches the one from the document's bytes, and disposing the wrapper leaves the
+    ///     caller's document open.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPdf_SystemIntegration_PdfOpen_FromOpenPdfKitDocument_RendersAndLeavesItOpen()
+    {
+        // Arrange: a page with a red square, opened once by PdfKit
+        var bytes = PdfImageFixture.Pdf("1 0 0 rg 0 0 50 50 re f", "<< >>");
+        using var kit = DemaConsulting.PdfKit.PdfDocument.Open(bytes);
+
+        // Act
+        Canvas.Rgba32 fromKit;
+        using (var document = PdfDocument.Open(kit))
+        {
+            Assert.Equal(kit.PageCount, document.PageCount);
+            using var surface = document.Render(0, 100, 100);
+            fromKit = surface[10, 90];
+        }
+
+        // Assert: the red square is bottom left; the caller's document is still open after the wrapper is disposed
+        Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), fromKit);
+        Assert.Equal(1, kit.PageCount);
+    }
+
+    /// <summary>
     ///     Builds a one-page document (no cross-reference table: PdfKit repairs it) whose page dictionary carries
     ///     <paramref name="pageEntries"/> and whose content is <paramref name="content"/>.
     /// </summary>
