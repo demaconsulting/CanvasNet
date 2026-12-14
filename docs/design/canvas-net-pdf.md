@@ -43,13 +43,16 @@ following exhaustive list of conditions, and tolerates every other defect:
    glyphs, images, shadings and path segments, which count the page and every nested pattern and mask run together);
 3. data PdfKit cannot open at all;
 4. a document with no usable page;
-5. a requested page that does not exist (`ArgumentOutOfRangeException`);
-6. an image, color space, function, shading, pattern, image filter or embedded font program that CanvasNetPdf's own
-   readers cannot interpret.
+5. a requested page that does not exist (`ArgumentOutOfRangeException`).
 
 Everything else — a malformed operator or operand list, an unknown operator, an undefined resource, a missing or
-malformed font, a damaged stream filter, an unbalanced `Q`, a self-referencing form, a damaged cross-reference table —
-is skipped and recorded rather than reported as an exception, and the rest of the page is drawn.
+malformed font, a damaged stream filter, an unbalanced `Q`, a self-referencing form, a damaged cross-reference table,
+and an image, color space, function, shading, pattern, image filter or embedded font program that CanvasNetPdf's own
+readers cannot interpret — is skipped and recorded rather than reported as an exception, and the rest of the page is
+drawn. The skip is per object: only the one glyph run, image, shading, pattern fill or paint that cannot be read is
+left out. Each skip records a note (`PdfRenderNote`: a severity, a code and a message) in an internal list on
+`PdfDocument`; `PdfImageSource` surfaces it as `ImageSourceDiagnostic`s, and there is no public notes API on
+`PdfDocument`.
 
 **Page size.** A page's size is its `/CropBox` clipped to its `/MediaBox`, the area viewers display, swapped for a
 `/Rotate` of 90 or 270; PdfKit owns the clipping (the crop box it reports for a page is already limited to the media
@@ -61,9 +64,10 @@ PdfKit. An omitted or empty password opens the document when the empty password 
 password; a non-empty password is tried as the user password and then as the owner password.
 
 **Current limitations.** Inline images, `/Mask` stencil-mask streams, `/Matte`, knockout (`/K`) and non-isolated
-(`/I false`) group semantics, a page-level `/Group`, overprint, transfer functions, `/UserUnit` and ICC profile data
-are not applied; function-based shadings (`/ShadingType 1`), Group 3 CCITT, `JBIG2Decode` and a CID-keyed CFF font
-program are unsupported and fail closed; annotations and AcroForms are not rendered.
+(`/I false`) group semantics, a page-level `/Group`, overprint, transfer functions, `/UserUnit` and ICC profile data are
+not applied; function-based shadings (`/ShadingType 1`), Group 3 CCITT, `JBIG2Decode` and a CID-keyed CFF font program
+are unsupported, so the shading, image or text that needs them is skipped and noted; annotations and AcroForms are not
+rendered.
 
 ## External Interfaces
 
@@ -95,7 +99,8 @@ The system exposes the following public API to external consumers, all on the se
   automatically substituted system/bundled fallback font). Validates `pageIndex` the same way as `GetPageInfo`,
   propagates `Surface`'s own `width`/`height` validation unwrapped, tolerates damaged content (see *Leniency and
   fail-closed behavior*), throws `InvalidDataException` or `Codecs.UnsupportedImageFeatureException` for the
-  fail-closed conditions, and throws `ObjectDisposedException` once disposed.
+  five fail-closed conditions, and throws `ObjectDisposedException` once disposed. An object CanvasNetPdf cannot read is
+  skipped rather than thrown (see *Leniency and fail-closed behavior*).
 - **PdfDocument.Render(int pageIndex, float dpi, PdfRenderOptions? options = null)**: Convenience overload preserving
   the page's own aspect ratio: reads `GetPageInfo(pageIndex)`'s rotation-adjusted point-space width/height,
   scales both by `dpi / 72`, rounds to the nearest pixel, and delegates to
@@ -173,17 +178,19 @@ PdfKit Shared Package it uses, and falls into two categories:
 - **Tolerated defects** — damaged cross-reference data is repaired by PdfKit's scan; every defect that is not on the
   fail-closed list below (operators, operands, names, fonts, filters, self-referencing forms, an unbalanced `Q`) is
   skipped and recorded rather than thrown, so a partly damaged document still renders what it can.
-- **Failing closed** — exactly the list under *Leniency and fail-closed behavior*: a missing or wrong password, an
-  unsupported security handler, an exhausted limit (PdfKit's operation budget, graphics-state and recursion depth,
-  decoded-size budget, the render-wide totals, and this unit's own form, soft-mask, tile, mesh and function limits), a
-  file PdfKit cannot open, a document without usable pages, a page that does not exist, and a construct the unit's own
-  readers cannot interpret all throw. The still-encrypted bytes of a document are never interpreted as content:
+- **Failing closed** — exactly the five conditions under *Leniency and fail-closed behavior*: a missing or wrong
+  password (including an unsupported security handler), an exhausted limit (PdfKit's operation budget, graphics-state
+  and recursion depth, decoded-size budget, the render-wide totals, and this unit's own form and pattern nesting depth),
+  a file PdfKit cannot open, a document without usable pages, and a page that does not exist all throw. The
+  still-encrypted bytes of a document are never interpreted as content:
   authentication happens before any content is read, and a failed authentication throws.
 
-Out-of-scope constructs that CanvasNetPdf's own readers meet are rejected with
-`Codecs.UnsupportedImageFeatureException` rather than silently mis-rendered. Each carries a distinct, descriptive
-`Feature` string so a caller (or this repository's own tests) can distinguish exactly which construct was
-encountered — the complete current set is:
+Out-of-scope constructs that CanvasNetPdf's own readers meet are not drawn rather than silently mis-rendered: the
+reader throws `Codecs.UnsupportedImageFeatureException` (or `InvalidDataException` for malformed data), the object
+that needed it is skipped, and an `Unsupported` note (or a `Warning` note with the code `pdf-{kind}-malformed` for
+malformed data) is recorded. The two password features are the exception: they are thrown from `Open`. Each
+carries a distinct, descriptive `Feature` string so a caller (or this repository's own tests) can distinguish exactly
+which construct was encountered — the complete current set (note codes for unsupported constructs) is:
 `pdf-encrypted-password-required` (a missing password when a non-empty one is required),
 `pdf-encrypted-incorrect-password`, `pdf-unsupported` (an unsupported feature PdfKit reports, such as a
 non-`/Standard` security handler), `pdf-colorspace-{name}` (an unrecognized or undeclared color-space name),
@@ -198,12 +205,14 @@ non-`/Standard` security handler), `pdf-colorspace-{name}` (an unrecognized or u
 descriptor flags without an embedded font program, other than the bundled Symbol and ZapfDingbats substitutes),
 `pdf-font-fontfile3-unrecognized-shape`, `pdf-ccittfax-group3`, `pdf-ccittfax-endofline` and
 `pdf-ccittfax-colorspace`. `/Annots` (annotations) and AcroForms are simply not processed — page rendering silently
-ignores them — since this is an unimplemented feature, not a fail-closed scope boundary. `CanvasNetPdf` contains
+ignores them — since this is an unimplemented feature, not a skipped unreadable object. `CanvasNetPdf` contains
 exactly one unit, so this risk control is inherently contained within it (IEC 62304 §5.3.3).
 
-Beyond rejecting out-of-scope constructs, every unbounded resource is capped (see *Resource Limits* in
+Beyond skipping out-of-scope constructs, every unbounded resource is capped (see *Resource Limits* in
 `PdfDocument`'s own unit design), closing a class of decompression-bomb and resource-exhaustion risks without
-rejecting any legitimate document.
+rejecting any legitimate document. The limits that bound one object (a mesh's vertices, patches or raster work, a
+tiling pattern's tile size, a tint transform's work, a predictor's row size) skip that object; the limits that bound the
+whole render (operations, glyphs, images, shadings and path segments in total, and nesting depth) throw.
 
 ## Data Flow
 
@@ -231,8 +240,8 @@ rejecting any legitimate document.
    `/Rotate`, and the requested `width`/`height`; runs PdfKit's content interpreter over the page, whose paint, clip,
    glyph, image and shading events are painted onto the surface by the adapter (images through the pixel decoders,
    glyphs from embedded or substituted fonts, patterns, shadings, groups and soft masks through the unit's own
-   readers); tolerated defects are recorded and skipped; a limit issue or an unreadable image, color space, function,
-   shading, pattern or font program throws
+   readers); tolerated defects are recorded and skipped; an unreadable image, color space, function, shading, pattern or
+   font program is skipped alone and noted; a limit issue throws
 4. **Output**: A new `Canvas.Surface` of exactly the requested size, painted with the page's content (or a plain
    background, when the page declares no `/Contents` at all)
 

@@ -11,10 +11,10 @@ see-also:
 ---
 
 Multi-page documents; a page is drawn as an image, as large as the page's crop
-box (clipped to its media box), the area a viewer shows. There is no
-diagnostics channel. A damaged document or content is rendered as far as it can
-be: a malformed operator, an undefined font, or a damaged stream is skipped, not
-an error.
+box (clipped to its media box), the area a viewer shows. A page is drawn as far
+as it can be: a malformed operator, an undefined font, or a damaged stream is
+skipped, not an error, and so is an object the renderer cannot read or does not
+support. Only that image, shading, pattern fill, or run of text is left out.
 
 ## Supported
 
@@ -46,10 +46,14 @@ an error.
 
 ## Unsupported
 
-- These make the page fail with unsupported-feature, with or without strict
-  mode, and no partial picture is written: function-based shadings (type 1),
-  JBIG2 and other image filters no decoder supports, and symbolic fonts that are
-  not embedded and have no substitute.
+- These are left out, and the rest of the page is still drawn: function-based
+  shadings (type 1), JBIG2 and other image filters no decoder supports,
+  symbolic fonts that are not embedded and have no substitute, and any
+  malformed image, color space, function, shading, pattern, or font program.
+  A color space that cannot be read becomes the device space with the same
+  number of components (gray, RGB, or CMYK) when those are device colors, else
+  nothing is painted with it; a soft mask that cannot be read is ignored (the
+  content is painted as if no mask were set).
 - `pdf-image-lab-decode`: An image in a Lab color space with a Decode array.
 - `pdf-image-tint-budget`: A DeviceN image with more distinct pixels than the
   tint-evaluation budget allows.
@@ -76,15 +80,19 @@ the operations of the Imaging namespace.
   size the page, fitted inside the box and never stretched.
 - `Background`: The color the page is flattened over (white by default);
   a transparent color keeps alpha.
-- `ThrowOnUnsupportedFeature`: Accepted, but PDF has no diagnostics channel, so
-  strict mode changes nothing.
+- `ThrowOnUnsupportedFeature`: Accepted, but a PDF page rendered directly
+  carries no diagnostics, so strict mode changes nothing for it.
 
 ## Diagnostics
 
-- None: the diagnostics of a PDF are always empty and strict mode has no effect.
-  A feature the renderer cannot draw is an error instead.
+- None for a PDF opened directly: its diagnostics are always empty, because an
+  object the renderer cannot read is left out without a note. A PDF embedded by
+  an image link reports each such object as a note of that link (an
+  unsupported feature keeps its name as the code, such as
+  pdf-image-lab-decode; malformed data is a warning), and strict mode makes
+  that link fail at the first unsupported feature.
 - `unsupported-feature`: Error code: the message names the feature, for example
-  pdf-image-lab-decode or pdf-image-tint-budget.
+  an encrypted document whose security handler is not supported.
 - `corrupt-input`: Error code: a file that is not a readable PDF, a document
   without any page, or content that exceeds a limit.
 - `page-out-of-range`: Error code: the page is beyond the last page.

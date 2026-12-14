@@ -463,7 +463,7 @@ Exercises end-to-end system behavior for the Phase 6 font-fallback substitution 
 public `Render` API against a synthetic, in-memory single-page document declaring a
 `/BaseFont /Symbol` font resource with no embedded `/FontFile2` and no `/FontDescriptor` entries
 at all (PDF 32000-1 §9.6.2.2 permits an entirely absent/empty descriptor). Since Symbol/
-ZapfDingbats no longer fail closed and instead resolve via the bundled Noto substitute font
+ZapfDingbats resolve via the bundled Noto substitute font
 union, asserts the same platform-independent property as the Standard-14 Helvetica fallback test
 above: at least one visibly-painted (non-transparent) pixel appears somewhere on the canvas,
 confirming the Noto substitute glyph was actually rendered through the system's own public entry
@@ -481,18 +481,27 @@ mapped to Unicode U+03B1) resolves to a nonzero, valid glyph index, confirming t
 substitute font genuinely carries a real Greek alpha glyph, not merely that the pipeline
 declines to throw.
 
-### Integration: Render Other Symbolic Font Without Embedded Font Throws Unsupported Image Feature Exception
+### Integration: Render Other Symbolic Font Without Embedded Font Skips The Text And Draws The Rest
 
 **Test**:
-`CanvasNetPdf_SystemIntegration_RenderOtherSymbolicFontWithoutEmbeddedFont_ThrowsUnsupportedImageFeatureException`
+`CanvasNetPdf_SystemIntegration_RenderOtherSymbolicFontWithoutEmbeddedFont_SkipsTheTextAndDrawsTheRest`
 
-Regression guard exercising end-to-end system behavior for the Phase 6 font-fallback fail-closed
-boundary: calls the public `Render` API against a synthetic, in-memory single-page document
-declaring a non-Symbol/ZapfDingbats symbolic font resource (`/FontDescriptor/Flags` declaring the
-`Symbolic` bit without also declaring `Nonsymbolic`) with no embedded `/FontFile2`. Asserts
-`Codecs.UnsupportedImageFeatureException` is thrown with `Feature == "pdf-font-symbolic-not-embedded"`,
-confirming the new Symbol/ZapfDingbats Noto-substitution path did not loosen the fail-closed
-policy for any other symbolic font through the system's own public entry point.
+Regression guard exercising end-to-end system behavior for the Phase 6 font-fallback boundary: calls the public
+`Render` API against a synthetic, in-memory single-page document declaring a non-Symbol/ZapfDingbats symbolic font
+resource (`/FontDescriptor/Flags` declaring the `Symbolic` bit without also declaring `Nonsymbolic`) with no embedded
+`/FontFile2`, showing text and then filling a blue square. Asserts `Render` does not throw, the text left no ink where
+it would be (an unrelated font is never substituted), and the blue square after it is painted, confirming the
+Symbol/ZapfDingbats Noto-substitution path did not loosen what is drawn for any other symbolic font, and that the
+unreadable font costs only its own text, through the system's own public entry point.
+
+### Integration: Pdf Render Unreadable Objects Are Skipped And The Rest Of The Page Is Drawn
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfRender_UnreadableObjects_AreSkippedAndTheRestOfThePageIsDrawn`
+
+The skip side of the boundary through the public API: a page with a red square, an image with an unsupported bit depth,
+a blue square, a `sh` of an unsupported shading type and a green square. Asserts `Render` does not throw, the three
+squares are painted at their expected pixels, and the area of the image and the rest of the page (where the shading
+would have painted) are untouched.
 
 ### Integration: Pdf Validation Empty Path Empty Path Throws Argument Exception
 
@@ -580,12 +589,22 @@ not throw, the red square is painted, and `ContentIssues` records the defects.
 
 **Test**: `CanvasNetPdf_SystemIntegration_PdfFailClosed_ListedConditionsThrowTheDocumentedExceptions`
 
-The fail-closed side of the boundary, one assertion per listed condition: data that is not a PDF and a document with no
-page throw `InvalidDataException` from `Open`; a page that does not exist throws `ArgumentOutOfRangeException` from
-`GetPageInfo` and `Render`; content that nests 400 graphics states throws `InvalidDataException` from `Render`; and an
-RC4 document that needs a password throws `UnsupportedImageFeatureException` with `pdf-encrypted-password-required` when
-none is supplied and `pdf-encrypted-incorrect-password` for a wrong one. The construct-the-library-cannot-read condition
-is covered by the symbolic-font scenario above, and unsupported encryption by the encrypt-detection scenario.
+The fail-closed side of the boundary, one assertion per listed condition (the five cases): data that is not a PDF and a
+document with no page throw `InvalidDataException` from `Open`; a page that does not exist throws
+`ArgumentOutOfRangeException` from `GetPageInfo` and `Render`; content that nests 400 graphics states throws
+`InvalidDataException` from `Render`; and an RC4 document that needs a password throws
+`UnsupportedImageFeatureException` with `pdf-encrypted-password-required` when none is supplied and
+`pdf-encrypted-incorrect-password` for a wrong one. Unsupported encryption is covered by the encrypt-detection scenario;
+an object the library's own readers cannot read is not a fail-closed condition, and is covered by the skip scenarios
+above.
+
+### Integration: Pdf Image Source Render Unreadable Object Reports A Note And Draws The Page
+
+**Test**: `CanvasNetPdf_SystemIntegration_PdfImageSource_Render_UnreadableObject_ReportsANoteAndDrawsThePage`
+
+Renders a one-page document through `PdfImageSource` whose bottom-right quarter is an image with an unsupported bit
+depth. Asserts the result still holds the page (the red quarter drawn, the image's quarter transparent) and that
+`Diagnostics` holds exactly one `Unsupported` note with the code `pdf-image-bitdepth-3` and `Page` 1.
 
 ### Integration: Pdf Image Source Render Fits Page Inside The Requested Box
 
@@ -654,8 +673,9 @@ that exercise it: opening (every cross-reference form, repair, stream and path),
 the media box, rotation, inheritance), rendering (surface, crop box region, dpi, rotation, contents arrays, paths,
 device color), the five stream filters, image and Form XObjects, embedded TrueType, Type 1 and composite-font text with
 substitution of non-embedded fonts, axial and mesh shadings and tiling patterns, opacity, blend modes, transparency
-groups and soft masks, encrypted documents (RC4 and AES-256, user password, empty password), the image source, and the
-lenient and fail-closed sides of the boundary.
+groups and soft masks, encrypted documents (RC4 and AES-256, user password, empty password), the image source (including
+its notes for skipped objects), and the lenient (including the skipped unreadable objects) and fail-closed sides of the
+boundary.
 
 The finer-grained variations of each feature (the remaining color spaces, functions and shading types, image modes,
 CCITT, JPX, predictors, RC4 key lengths, AES revisions, owner passwords and every limit) are verified at the unit level

@@ -20,10 +20,11 @@
 # unsupported-feature boundary.
 #
 # Leniency boundary: CanvasNetPdf renders what can be rendered. It fails closed ONLY for the
-# conditions listed by CanvasNetPdf-FailClosed (a wrong or missing password, an exhausted resource
-# limit, data that cannot be opened at all, a document with no usable pages, a page that does not
-# exist, and a construct the library's own readers do not support); every other defect is tolerated
-# (CanvasNetPdf-LenientParsing).
+# five conditions listed by CanvasNetPdf-FailClosed (a wrong or missing password, an exhausted
+# resource limit, a file that cannot be opened at all, a document with no usable pages, and a page
+# that does not exist); every other defect is tolerated (CanvasNetPdf-LenientParsing), including
+# an object the library's own readers cannot read, which is skipped alone and noted
+# (CanvasNetPdf-UnreadableObjectsSkipped).
 #
 
 sections:
@@ -92,7 +93,7 @@ sections:
       - id: CanvasNetPdf-LenientParsing
         title: >-
           The library shall render a page as well as it can, skipping a defective part rather than
-          throwing, for every defect that is not one of the fail-closed conditions of
+          throwing, for every defect that is not one of the five fail-closed conditions of
           CanvasNetPdf-FailClosed, including a malformed operator or operand list, an unknown
           operator, an undefined resource, a missing or malformed font, damaged filter data and a
           self-referencing form.
@@ -117,14 +118,13 @@ sections:
           The library shall fail closed, with its documented exception, only for a missing or wrong
           password, an exhausted resource limit (nesting depth, decoded size, or the operations,
           glyphs, images, shadings and path segments of the whole render), data that cannot be
-          opened at all, a document with no usable page, a page index that does not exist, and a
-          construct (image, color space, function, shading, pattern, filter or font program) that
-          the library's own readers do not support.
+          opened at all, a document with no usable page, and a page index that does not exist.
         tags: [system]
         justification: |
           Leniency must not turn a hostile or hopeless input into unbounded work or a silently
-          blank page, so these conditions are reported to the caller; the list is exhaustive, so a
-          caller knows that every other defect is tolerated.
+          blank page, so these five conditions are reported to the caller; the list is exhaustive,
+          so a caller knows that every other defect, including an object the library cannot read,
+          is tolerated.
         children:
           - CanvasNetPdf-PdfDocument-MissingPasswordRejection
           - CanvasNetPdf-PdfDocument-IncorrectPasswordRejection
@@ -133,16 +133,34 @@ sections:
           - CanvasNetPdf-PdfDocument-UnreadableDocumentRejection
           - CanvasNetPdf-PdfDocument-NoUsablePagesRejection
           - CanvasNetPdf-PdfDocument-MissingPageRejection
-          - CanvasNetPdf-PdfDocument-UnsupportedFeatureRejection
-          - CanvasNetPdf-PdfDocument-UnsupportedFilterRejection
-          - CanvasNetPdf-PdfDocument-SymbolicFontRejection
-          - CanvasNetPdf-PdfDocument-ShadingPatternRejection
-          - CanvasNetPdf-PdfDocument-FunctionType4Rejection
-          - CanvasNetPdf-PdfDocument-Type1FontRejection
-          - CanvasNetPdf-PdfDocument-Type1CFontRejection
         tests:
           - CanvasNetPdf_SystemIntegration_PdfFailClosed_ListedConditionsThrowTheDocumentedExceptions
-          - CanvasNetPdf_SystemIntegration_RenderOtherSymbolicFontWithoutEmbeddedFont_ThrowsUnsupportedImageFeatureException
+
+      - id: CanvasNetPdf-UnreadableObjectsSkipped
+        title: >-
+          The library shall skip only the single object (an image, a shading, a pattern fill, a run
+          of text, a soft mask) that its own readers cannot read, and shall draw the rest of the
+          page, reporting what it left out through the diagnostics of its image source.
+        tags: [system]
+        justification: |
+          A page with one unsupported or malformed image, font or shading is still worth showing;
+          refusing the whole page would hide everything that could be drawn. The omission is not
+          silent: the image source reports it as a note, and the render-wide resource limits still
+          stop a hostile document.
+        children:
+          - CanvasNetPdf-PdfDocument-UnreadableObjectSkipped
+          - CanvasNetPdf-PdfDocument-RenderNotes
+          - CanvasNetPdf-PdfDocument-UnreadableColorSpaceFallback
+          - CanvasNetPdf-PdfDocument-TransparencyGroupMalformedGeometry
+          - CanvasNetPdf-PdfDocument-UnsupportedFilterSkipped
+          - CanvasNetPdf-PdfDocument-SymbolicFontSkipped
+          - CanvasNetPdf-PdfDocument-ShadingPatternUnsupportedSkipped
+          - CanvasNetPdf-PdfDocument-FunctionType4Unreadable
+          - CanvasNetPdf-PdfDocument-Type1FontMalformedSkipped
+          - CanvasNetPdf-PdfDocument-Type1CFontUnrecognizedSkipped
+        tests:
+          - CanvasNetPdf_SystemIntegration_PdfRender_UnreadableObjects_AreSkippedAndTheRestOfThePageIsDrawn
+          - CanvasNetPdf_SystemIntegration_RenderOtherSymbolicFontWithoutEmbeddedFont_SkipsTheTextAndDrawsTheRest
 
       - id: CanvasNetPdf-PageCount
         title: >-
@@ -473,7 +491,7 @@ sections:
         children:
           - CanvasNetPdf-PdfDocument-ImageXObjects
           - CanvasNetPdf-PdfDocument-FilterPredictors
-          - CanvasNetPdf-PdfDocument-FilterPredictorRejection
+          - CanvasNetPdf-PdfDocument-FilterPredictorMalformed
           - CanvasNetPdf-PdfDocument-CcittFaxDecodeFilter
           - CanvasNetPdf-PdfDocument-ImageSoftMask
           - CanvasNetPdf-PdfDocument-ImageSoftMaskInvalid
@@ -631,7 +649,7 @@ sections:
           - CanvasNetPdf-PdfDocument-ShadingOperator
           - CanvasNetPdf-PdfDocument-MeshShadingFill
           - CanvasNetPdf-PdfDocument-MeshShadingOperator
-          - CanvasNetPdf-PdfDocument-MeshShadingFailClosed
+          - CanvasNetPdf-PdfDocument-MeshShadingUnreadableSkipped
         tests:
           - CanvasNetPdf_SystemIntegration_AxialShadingPatternFill_PaintsVisiblyVaryingColors
           - CanvasNetPdf_SystemIntegration_ShadingOperatorOverBlackFallback_PaintsGradientNotBlack
@@ -929,12 +947,14 @@ sections:
         title: >-
           The library shall provide an image source for .pdf files, for the image resolver of the core package,
           that draws a page (page 1, or the page the fragment of the link names with page=N) fitted inside the size its
-          placement asks for over a transparent background.
+          placement asks for over a transparent background, and reports each object of the page that it could not
+          read as a note of the page.
         tags: [system]
         justification: |
           A diagram that links to a document (an SVG image element, for example) needs the PDF renderer as one of
-          the pluggable sources of the shared image resolver.
+          the pluggable sources of the shared image resolver, and needs to learn what was left out of the page.
         children:
           - CanvasNetPdf-PdfDocument-ImageSource
         tests:
           - CanvasNetPdf_SystemIntegration_PdfImageSource_Render_FitsPageInsideTheRequestedBox
+          - CanvasNetPdf_SystemIntegration_PdfImageSource_Render_UnreadableObject_ReportsANoteAndDrawsThePage

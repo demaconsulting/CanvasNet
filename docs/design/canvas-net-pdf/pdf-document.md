@@ -49,6 +49,14 @@ caller typically renders several pages of the same document.
 - **`ContentIssues`** (internal) — the issues PdfKit reported for tolerated defects during the renders so far
   (operand mismatches, missing resources, malformed fonts, and so on), kept for diagnostics and tests; they never
   cause an exception unless they are one of the limit issues described under *Error Handling*.
+- **`RenderNotes`** (internal, `PdfDocument.RenderNotes.cs`, `PdfRenderNote`) — the objects this unit's own readers
+  could not read during the most recent render, each skipped alone: a severity (`Unsupported` with the reader's
+  feature token as the code, or `Warning` with `pdf-{kind}-malformed`, the kind being `font`, `image`, `image-mask`,
+  `shading`, `pattern`, `color-space`, `soft-mask` or `group`) and a message. The list is cleared when a render starts,
+  has each distinct note once and holds at most 100. It is read through `InternalsVisibleTo` and by `PdfImageSource`;
+  `PdfDocument` has no public diagnostics API. `PdfRenderLimitException` (internal) marks a limit raised inside the
+  adapter so that the skip sites, which catch only reader failures, let it through to `Render`, which reports it as a
+  plain `InvalidDataException`.
 - **Render state** (`PdfDocument.Paint.cs`, `PdfDocument.GraphicsState.cs`) — the destination surface, the current
   resources, the page's initial transformation matrix (pattern matrices are anchored to it), the adapter-owned clip
   stack, the current paint state mirrored from PdfKit's graphics state (colors, opacities, blend mode, soft mask,
@@ -109,7 +117,7 @@ exactly this region to the surface, so content outside the crop box is not shown
   text-rendering matrix.
 - `PaintImage` decodes an image XObject through the pixel decoders, fed with the data PdfKit partially decoded and
   its `RemainingFilters` (DCT, JPX, CCITT); inline images are skipped. A remaining filter that no decoder handles
-  (JBIG2) throws `UnsupportedImageFeatureException`.
+  (JBIG2) is not drawn and is noted as unsupported.
 - `PaintShading` paints the `sh` operator through the shading reader.
 - `BeginContent` and `EndContent` make a scope's effective resources current; a transparency group renders into a
   scratch layer and is composited with the opacity, blend mode and soft mask of the invoking state.
@@ -139,15 +147,33 @@ is tolerated.
 1. a missing or wrong password (`UnsupportedImageFeatureException`, features `pdf-encrypted-password-required` and
    `pdf-encrypted-incorrect-password`), and unsupported encryption (`pdf-unsupported`);
 2. an exhausted resource limit — PdfKit's operation, graphics-state depth and recursion-depth limits, the decoded-size
-   budget, the render-wide totals of operations, glyphs, images, shadings and path segments, and this unit's own limits
-   (see *Resource Limits*) — as `InvalidDataException`;
+   budget, the render-wide totals of operations, glyphs, images, shadings and path segments, and this unit's own form,
+   soft-mask and pattern nesting depth (see *Resource Limits*) — as `InvalidDataException`;
 3. data PdfKit cannot open at all (no `%PDF-` header, or no catalog even after repair) as `InvalidDataException`;
 4. a document with no usable page as `InvalidDataException`;
-5. a page index that does not exist as `ArgumentOutOfRangeException`;
-6. a construct that this unit's own readers cannot interpret — an image, color space, function, shading, pattern,
-   remaining image filter or embedded font program that is malformed (`InvalidDataException`) or unsupported
-   (`UnsupportedImageFeatureException`, with the feature tokens listed in the system design). These readers belong to
-   this unit, not to PdfKit, and a construct they do not support is a documented boundary of the library.
+5. a page index that does not exist as `ArgumentOutOfRangeException`.
+
+**Skipped, not thrown (a reader failure).** The readers that turn PDF objects into pixels belong to this unit, not to
+PdfKit, and throw `InvalidDataException` for malformed input and `UnsupportedImageFeatureException` for an unsupported
+construct (feature tokens in the system design). That exception is the reader's signal, not the render's outcome:
+the adapter catches it at the object that needed the reader and skips that object alone —
+
+- an image (`KitPaintImage`, including a remaining filter no decoder handles) is not drawn; a bad image `/SMask` is
+  ignored and the image is drawn opaque (`image-mask`);
+- a glyph run whose font program cannot be built (a symbolic font without an embedded program, an unrecognized
+  `/FontFile3`, a malformed Type 1 length, a CID-keyed CFF) draws no glyph; the failure is cached with the font, so it
+  is noted once;
+- a shading (`sh` or pattern fill) or a tiling pattern fill paints nothing;
+- an unusable color space falls back to the device space of the same component count when the space is `ICCBased`,
+  `CalGray`, `CalRGB` or unknown and the count is 1, 3 or 4 (`FallbackKitColor`), and otherwise (`Indexed`,
+  `Separation`, `DeviceN`, `Lab`, `Pattern`, an unusable count) the paint is skipped;
+- a soft mask whose group cannot be used paints as if no mask were set (the specification has no fallback; unmasked
+  keeps the readable content visible), and a transparency group with an unusable matrix paints plainly;
+- the limits that bound one object (mesh vertices, patches and raster work, tile size, tint-transform work, predictor
+  row size, PostScript function caps) skip that object; the render-wide budgets and nesting depth are not reader
+  failures and throw.
+
+Each skip records a `RenderNote` (see above) and the rest of the page is drawn.
 
 **Tolerated (everything else).** Defects PdfKit tolerates — a lexical error or malformed operand list, an operator out
 of sequence, an unknown operator, an undefined font, XObject, shading, pattern or ExtGState name, a malformed or
@@ -186,17 +212,20 @@ gives the signal, the CanvasNet exception and the feature token or message.
   page and its nested content.`
 - **Any other `PdfContentIssue`** (operand mismatch, undefined resource, malformed font, recursive form, and so on) →
   no exception; tolerated and recorded in `ContentIssues`.
-- **An image filter left in `RemainingFilters` that no decoder supports** (JBIG2, unknown) →
-  `UnsupportedImageFeatureException`, feature `pdf-filter-{name}`.
-- **An image, color space, function, shading, pattern or font program this unit's readers cannot interpret** →
-  `InvalidDataException` (malformed) or `UnsupportedImageFeatureException` (unsupported), with the feature tokens
-  listed in the system design (`pdf-colorspace-*`, `pdf-shading-*`, `pdf-pattern-*`, `pdf-functiontype-*`, `pdf-font-*`,
-  `pdf-jpx-*`, `pdf-ccittfax-*`, and so on).
+- **An image filter left in `RemainingFilters` that no decoder supports** (JBIG2, unknown) → no exception; the image
+  is skipped and an `Unsupported` note with the feature `pdf-filter-{name}` is recorded.
+- **An image, color space, function, shading, pattern or font program this unit's readers cannot interpret** → no
+  exception; the object is skipped and an `Unsupported` note (the reader's feature token: `pdf-colorspace-*`,
+  `pdf-shading-*`, `pdf-pattern-*`, `pdf-functiontype-*`, `pdf-font-*`, `pdf-jpx-*`, `pdf-ccittfax-*`, and so on) or a
+  `Warning` note `pdf-{kind}-malformed` is recorded.
+- **A limit PdfKit raises as an exception** (decoded size, nesting) is told from a malformed stream by the phrases its
+  messages use (`MapKitRenderException`, `LimitPhrases`) and reported as `InvalidDataException`.
 
 ### Resource Limits
 
 `PdfDocument` parses a potentially adversarial document, so every unbounded resource is capped and exhausting a cap
-fails closed:
+fails closed, except for the caps that bound one object, which skip that object (see *Leniency and the Fail-Closed
+Boundary*):
 
 - PdfKit bounds decoded stream size (decompression bombs), interpreter operations, graphics-state depth, form and
   pattern recursion and page-tree depth; the unit maps exhaustion to `InvalidDataException`.
@@ -219,7 +248,8 @@ Color-space, function and image reading is this unit's own code and is unchanged
 and PostScript calculator functions; image XObjects with `/Decode`, `/Mask` color-key arrays, `/SMask` soft masks,
 DCT through `Codecs.JpegCodec`, JPX through `Codecs.Jpeg2000Codec` (including `/SMaskInData`) and CCITT Group 4.
 These readers throw `InvalidDataException` for malformed input and `UnsupportedImageFeatureException` for
-unsupported features, as documented in the requirements.
+unsupported features, as documented in the requirements; the adapter catches those exceptions and skips the one object
+(see *Leniency and the Fail-Closed Boundary*).
 
 ### `/Pattern` Color Space (Shading and Tiling Patterns)
 
@@ -233,8 +263,9 @@ byte boundaries). The `sh` operator paints the same shadings, composed with the 
 shading's `/BBox` or the surface. A `/PatternType 1` pattern renders one cell offscreen (sized from `/XStep` and
 `/YStep` and the pattern-to-device scale, at most `MaxTileSurfaceDimension` pixels per side) through a nested
 interpreter run and repeats it as a `Drawing.TilePaint`; an uncolored pattern (`/PaintType 2`) is recolored with the
-tint while keeping each pixel's alpha. Malformed shading or pattern dictionaries throw `InvalidDataException`;
-unsupported types, color spaces and limits throw `UnsupportedImageFeatureException`.
+tint while keeping each pixel's alpha. Malformed shading or pattern dictionaries (`InvalidDataException`) and
+unsupported types, color spaces and per-object limits (`UnsupportedImageFeatureException`) make the reader throw; the
+shading or pattern fill is then skipped and noted.
 
 ### Opacity, Blend Modes, Transparency Groups and Soft Masks
 
@@ -264,7 +295,7 @@ PdfKit's graphics state carries the constant opacities (`/ca`, `/CA`), the blend
   color, soft-mask and font types, and the `PdfException` hierarchy; see `../shared/pdf-kit.md`
 - `Canvas.Surface` and `Canvas.Rgba32` (core `CanvasNet`) — the `Render` result, every paint destination and color
 - `Codecs.UnsupportedImageFeatureException`, `Codecs.JpegCodec`, `Codecs.Jpeg2000Codec` (core `CanvasNet`) — the
-  fail-closed exception and the DCT and JPX pixel decoders
+  exception the readers throw for an unsupported feature and the DCT and JPX pixel decoders
 - `Geometry.PathBuilder`/`Path` and `Drawing.PathFiller`/`PathStroker`/`StrokeStyle`, `Drawing.Gradient` types and
   `Drawing.TilePaint` (core `CanvasNet`) — path construction, fills, strokes, gradients and tiles
 - `Fonts.TrueTypeFont`, `Fonts.SystemFontCatalog`, `Fonts.GlyphFallback` (core `CanvasNet`) — glyph outlines of
@@ -292,10 +323,14 @@ inside the requested box, charges that size with `request.EnsureWithinBudget(wid
 in the live budget is refused with `ImageSourceBudgetException` before any surface is allocated; the contract is on
 `ImageSourceRequest`), and draws it with
 `Render(index, width, height, new PdfRenderOptions { BackgroundColor = transparent })`, so the page is sharp at the size
-of its placement, not distorted, and the embedding document shows through. The PDF library has no diagnostics channel
-and cannot be canceled while it draws, so the result has no notes (the strictness switch has no effect) and the
-cancellation token is checked before the document is opened and before it is drawn. The class is stateless, thread-safe,
-claims no URI scheme, and references only the core package.
+of its placement, not distorted, and the embedding document shows through. The document cannot be canceled while it
+draws, so the cancellation token is checked before the document is opened and before it is drawn. The page is drawn as
+well as it can be: the notes the render recorded for the objects it skipped (see *Leniency and the Fail-Closed
+Boundary*) are returned as `ImageSourceDiagnostic`s of the result — `Unsupported` with the feature code for a construct
+the library does not support, `Warning` with `pdf-{kind}-malformed` for malformed data — each with the 1-based `Page`.
+With `ThrowOnUnsupportedFeature` the source throws `UnsupportedImageFeatureException` (after drawing) at the first
+`Unsupported` note; malformed data is never an error. The class is stateless, thread-safe, claims no URI scheme, and
+references only the core package.
 
 The behavior of the class is specified by the `CanvasNetPdf-PdfDocument-ImageSource` requirement and verified by
 `PdfImageSourceTests.cs`. Its **callers** are the shared `FolderImageResolver` of the core package (through
