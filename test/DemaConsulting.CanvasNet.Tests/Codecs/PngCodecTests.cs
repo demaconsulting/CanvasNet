@@ -1401,7 +1401,8 @@ public class PngCodecTests
     ///     Pins the framing and body of the zlib stream the shared helper writes: the literal 2-byte header of the
     ///     default compression level (<c>0x78 0x9C</c>), then the raw DEFLATE body that <see cref="DeflateStream"/>
     ///     produces for the same input at the same level (computed here, so the test does not depend on a particular
-    ///     zlib build), then the big-endian Adler-32 of the input (literal for the empty and the short input).
+    ///     zlib build), then the big-endian Adler-32 of the input (literal for the empty and the short input). Empty
+    ///     input is asserted against the literal valid 8-byte frame instead, which must be identical on every runtime.
     /// </summary>
     /// <param name="kind">The kind of input: <c>empty</c>, <c>short</c>, <c>repetitive</c> or <c>random</c>.</param>
     /// <param name="expectedAdler">The literal Adler-32 of the input, or null to compute it in the test.</param>
@@ -1425,6 +1426,24 @@ public class PngCodecTests
             new Random(20240607).NextBytes(raw);
         }
 
+        var adler = expectedAdler ?? ComputeAdler32(raw);
+
+        // Act
+        var result = ZlibHelper.Compress(raw);
+
+        if (kind == "empty")
+        {
+            // Assert: a literal, valid frame (header, empty final fixed block, Adler-32 of no data) that is the same
+            // on every runtime, and that both our decoder and the runtime's ZLibStream accept
+            Assert.Equal(new byte[] { 0x78, 0x9C, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01 }, result);
+            Assert.Empty(ZlibHelper.Decompress(result, 0, "test").ToArray());
+            using var zlib = new ZLibStream(new MemoryStream(result), CompressionMode.Decompress);
+            using var inflated = new MemoryStream();
+            zlib.CopyTo(inflated);
+            Assert.Equal(0, inflated.Length);
+            return;
+        }
+
         byte[] expectedBody;
         using (var body = new MemoryStream())
         {
@@ -1436,11 +1455,6 @@ public class PngCodecTests
 
             expectedBody = body.ToArray();
         }
-
-        var adler = expectedAdler ?? ComputeAdler32(raw);
-
-        // Act
-        var result = ZlibHelper.Compress(raw);
 
         // Assert: header, DEFLATE body, big-endian Adler-32 trailer
         Assert.Equal(2 + expectedBody.Length + 4, result.Length);

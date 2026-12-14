@@ -48,15 +48,21 @@ internal static class ZlibHelper
     ///     Compresses raw bytes into a complete zlib stream: a 2-byte zlib header,
     ///     DEFLATE-compressed data, and a 4-byte big-endian Adler-32 trailer.
     /// </summary>
-    /// <param name="rawData">The uncompressed bytes to compress.</param>
+    /// <param name="rawData">
+    ///     The uncompressed bytes to compress. Empty input yields the fixed 8-byte stream
+    ///     <c>78 9C 03 00 00 00 00 01</c> (an empty final DEFLATE block), the same on every runtime.
+    /// </param>
     /// <returns>The complete zlib-wrapped byte sequence.</returns>
     internal static byte[] Compress(byte[] rawData)
     {
-        // ZLibStream writes nothing at all when no byte was written, so the frame of an empty input is spelled out:
-        // the default-level header and the Adler-32 of no data (1), exactly as the former hand-wrapped stream was
+        // Whether a stream that was never written to emits any bytes depends on the runtime (net10.0 writes nothing,
+        // net11.0 writes an empty final block), and "nothing" is not a valid DEFLATE stream (RFC 1951 requires a
+        // block marked as the last one). The frame of an empty input is therefore spelled out so it is valid and identical
+        // everywhere: the default-level header, an empty final fixed-Huffman block (0x03 0x00), and the Adler-32 of
+        // no data (1)
         if (rawData.Length == 0)
         {
-            return [0x78, 0x9C, 0x00, 0x00, 0x00, 0x01];
+            return [0x78, 0x9C, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01];
         }
 
         // Level 6 with the default strategy is the zlib default (header 0x78 0x9C), pinned here so the stream does not
