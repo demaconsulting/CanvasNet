@@ -477,6 +477,7 @@ sections:
                   - FolderImageResolver_RenderStream_ClaimedExtension_StillChoosesSource_AndContentDecodesRaster
                   - FolderImageResolver_RenderStream_NonRasterBytesWithUnclaimedName_NotSupported
                   - FolderImageResolver_RenderStream_PngBytesWithoutRasterSource_NotSupported
+                  - FolderImageResolver_RenderStream_OversizeStreamWithUnclaimedName_ThrowsInvalidData
 
               - id: CanvasNet-ImageSources-FolderImageResolver-Configuration
                 title: >-

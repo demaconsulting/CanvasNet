@@ -544,15 +544,7 @@ public sealed partial class FolderImageResolver : IImageNaturalSizeResolver, IIm
         byte[] bytes;
         if (source is null)
         {
-            try
-            {
-                bytes = ReadBounded(content);
-            }
-            catch (InvalidDataException)
-            {
-                throw NoSource(fileName);
-            }
-
+            bytes = ReadBounded(content);
             source = FindRasterSourceByContent(bytes) ?? throw NoSource(fileName);
         }
         else

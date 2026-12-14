@@ -101,6 +101,61 @@ public class FolderImageResolverSniffTests
     }
 
     /// <summary>
+    ///     Test that a stream over the 16 MiB limit with an unclaimed name keeps the documented size-limit error
+    ///     instead of becoming a "no source" error.
+    /// </summary>
+    [Fact]
+    public void FolderImageResolver_RenderStream_OversizeStreamWithUnclaimedName_ThrowsInvalidData()
+    {
+        // Arrange: a stream that produces zeros lazily, so nothing large is allocated by the test
+        var resolver = new FolderImageResolver(null, [new RasterImageSource()]);
+        using var content = new ZeroStream((16L * 1024 * 1024) + 1);
+
+        // Act & Assert
+        Assert.Throws<InvalidDataException>(() => resolver.Render(content, "unknown"));
+    }
+
+    /// <summary>
+    ///     A read-only stream of a fixed number of zero bytes, produced on demand.
+    /// </summary>
+    private sealed class ZeroStream(long length) : Stream
+    {
+        private long _position;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => length;
+
+        public override long Position
+        {
+            get => _position;
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var n = (int)Math.Min(count, length - _position);
+            Array.Clear(buffer, offset, n);
+            _position += n;
+            return n;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    /// <summary>
     ///     Test that sniffing finds no source when none claims the raster format's extension.
     /// </summary>
     [Fact]
