@@ -907,19 +907,23 @@ sections:
       - id: CanvasNetViewer-Imaging-SourceLoader-CorruptInput
         title: >-
           The SourceLoader class shall report a truncated, empty, or corrupt file of any supported
-          format (including a document damaged anywhere in its pages, parts, or archive), and a file
-          the library cannot decode or draw, as an expected error (corrupt-input, unsupported-feature,
-          or input-unreadable) by mapping an explicit list of library exception types, and shall let
-          every other exception propagate.
+          format that the format library cannot recover (including a document damaged anywhere in its
+          parts or archive, and for a PDF a file PdfKit cannot open at all, such as one cut inside its
+          header), and a file the library cannot decode or draw, as an expected error (corrupt-input,
+          unsupported-feature, or input-unreadable) by mapping an explicit list of library exception
+          types, and shall let every other exception propagate; a PDF damaged only in a way PdfKit
+          repairs or tolerates (a lost tail, a malformed operator) shall load and be drawn as well as
+          it can, while a PDF with unsupported encryption is an unsupported-feature error.
         justification: |
           A user mistake must produce a concise, stable error, while an unexpected exception is a defect
-          that must not be hidden by a blanket catch.
+          that must not be hidden by a blanket catch; a PDF that can be shown is shown, as a viewer does,
+          rather than reported as corrupt.
         tests:
           - SourceLoader_Load_DamagedFile_ThrowsToolExceptionOrLoads
           - SourceLoader_Load_DamagedDocument_ThrowsToolExceptionOrLoads
           - SourceLoader_Load_GarbageWithKnownExtension_ThrowsCorruptInput
           - SourceLoader_Load_MalformedSvg_ThrowsCorruptInput
-          - SourceLoader_Load_PdfWithBadContentOrEncryption_ThrowsExpectedErrors
+          - SourceLoader_Load_PdfWithBadContentOrEncryption_ToleratesContentAndRejectsEncryption
           - SourceLoader_Load_PackageWithBrokenPart_ThrowsCorruptInput
           - SourceLoader_Read_AllowListedExceptions_AreMappedToErrorCodes
           - SourceLoader_Read_MultiLineMessage_IsReducedToOneLine
