@@ -97,8 +97,8 @@ public sealed partial class PdfDocument
         NoteKitSoftMaskScope(e.State.SoftMask);
         _resources = ToCn(e.Scope.Resources);
 
-        // (A nested run's root Form that has no /Resources of its own was given the invoking resources
-        // before the run - see WithInheritedResources - so PdfKit and this class resolve the same names.)
+        // (A nested run's root Form that has no /Resources of its own was given the invoking resources by the
+        // inheritedResources argument of RunForm, so PdfKit and this class resolve the same names.)
 
         // A page-level /Group is ignored, and a nested run's root is the group the caller already rendered into a layer.
         if (e.Scope.Kind == Kit.PdfContentScopeKind.Form && e.Scope.IsTransparencyGroup && !nestedRoot)

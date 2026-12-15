@@ -10823,7 +10823,7 @@ public class PdfDocumentTests
     /// <summary>
     ///     Proves that a stray <c>d0</c>/<c>d1</c> pair issued in an ordinary, non-Type3 page
     ///     content stream (no font ever selected at all) renders successfully with no exception
-    ///     and no visible effect - proving <c>ExecuteOperators</c>' shared <c>d0</c>/<c>d1</c>
+    ///     and no visible effect - proving the shared <c>d0</c>/<c>d1</c>
     ///     dispatch (<c>PdfDocument.ContentStream.cs</c>) is unconditional, not gated on "currently
     ///     inside a Type3 glyph procedure".
     /// </summary>
@@ -12506,7 +12506,7 @@ public class PdfDocumentTests
     public void PdfDocument_Patterns_TilingPattern_CellExecutionThrows_PropagatesCleanly()
     {
         // Arrange: pattern /P1's own content stream nests graphics states beyond the limit, which
-        // fails partway through RenderTilingPatternCell's nested ExecuteOperators call.
+        // fails partway through RenderTilingPatternCell's nested ExecuteTilingCell call.
         var patternStream = BuildStreamObjectBody(
             "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10",
             System.Text.Encoding.ASCII.GetBytes(string.Concat(Enumerable.Repeat("q ", 300))));

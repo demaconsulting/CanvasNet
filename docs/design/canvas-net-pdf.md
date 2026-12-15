@@ -184,7 +184,8 @@ method's full parameter and exception detail.
 - `DemaConsulting.PdfKit.Core` 0.1.0-beta.8 (a package of the separate PdfKit repository, referenced as a NuGet package
   and modeled as a Shared Package; see *PdfKit Shared Package Integration Design*, `docs/design/shared/pdf-kit.md`) —
   the only PDF parser: document structure and repair, page tree, encryption, stream filters, content-stream
-  interpretation and font resolution
+  interpretation (with the interpreter budget it shares across a render's nested runs, the run statistics and the
+  distinct limit codes that this unit's resource-limit handling relies on) and font resolution
 
 The dependency on `CanvasNet` is an ordinary, same-repository, system-to-system dependency: both `CanvasNet` and
 `CanvasNetPdf` are produced by this repository, so it is neither an OTS Software Item nor a Shared Package. PdfKit is

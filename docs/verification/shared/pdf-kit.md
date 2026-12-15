@@ -35,8 +35,10 @@ its stable `PdfException.Code` (a `PdfErrorCodes` constant), never by the messag
   otherwise (`encryption.password-required`).
 - `PdfUnsupportedFeatureException` (security handler, revision or crypt filter) → `UnsupportedImageFeatureException`,
   feature `pdf-unsupported`.
-- Any other `PdfException` → `InvalidDataException`; while rendering, the codes `limit.exceeded` and
-  `limit.nesting-depth` (a spent resource limit) → `PdfRenderLimitException`, reported as `InvalidDataException`.
+- Any other `PdfException` → `InvalidDataException`; while rendering, the limit codes `limit.exceeded`,
+  `limit.decoded-size` and `limit.nesting-depth` (a spent resource limit) → `PdfRenderLimitException`, reported as
+  `InvalidDataException`. The predictor row-size bound (`format.predictor-row-size`) is not a limit but malformed data,
+  and is skipped like any other unreadable object.
 
 PdfKit's two exception types are distinct, which is what `CanvasNet-Shared-PdfKit-EncryptionPasswordRejection` and
 `CanvasNet-Shared-PdfKit-EncryptionUnsupportedHandler` require of it; CanvasNet.Pdf deliberately maps both to one
@@ -454,6 +456,52 @@ limits.
 **Expected**: Each fails with `InvalidDataException`; the last two prove that the limits are applied to the render as a
 whole rather than to each nested run.
 
+#### CanvasNet-Shared-PdfKit-SharedBudget
+
+**Tests**: `PdfDocument_Patterns_ManyTilingCells_CombinedOperationsExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Patterns_ManyTilingCells_CombinedContentBytesExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Patterns_ManyTilingCells_CombinedContentValuesExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Patterns_ManyTilingCellsWithFonts_CombinedFontBytesExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Render_ManySoftMaskGroups_CombinedOperationsExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Render_ManySoftMaskGroups_CombinedContentBytesExceedLimit_ThrowsInvalidDataException`,
+`PdfDocument_Render_ManySoftMaskGroups_CombinedContentValuesExceedLimit_ThrowsInvalidDataException`
+
+**Scenario**: Pages with 30 tiling-pattern fills or 40 soft-mask fills, and a page whose pattern cells load 20 fonts,
+are rendered with one limit lowered at a time (operations, decoded content bytes, parsed content values, font bytes)
+to a value that the page alone and every nested run alone stay under but that their sum exceeds, and again with the
+limit raised.
+
+**Expected**: With the lowered limit the render fails with `InvalidDataException` whose message names the limit
+(`OperationLimitReached`, `MaxContentBytes`, `MaxContentValues` or `MaxFontBytes`); with the raised limit the same
+page renders. Both prove that every interpreter of the render draws on one budget, so nesting cannot multiply it.
+
+#### CanvasNet-Shared-PdfKit-RunStatistics
+
+**Tests**: `PdfDocument_Patterns_ManyTilingCells_StatisticsCountPageAndEveryCell`,
+`PdfDocument_Render_ManySoftMaskGroups_StatisticsCountPageAndEveryGroup`
+
+**Scenario**: The same pages are rendered with the default limits and the statistics of the render (PdfKit's
+`PdfRunStatistics` of the shared budget) are read.
+
+**Expected**: The decoded content bytes, parsed content values and (for the tiling page) operations exceed what the page
+alone consumes, and the limits of the tests of `-SharedBudget`, so each nested run adds its work to the render's totals.
+The assertions are deterministic counts, not timings.
+
+#### CanvasNet-Shared-PdfKit-DistinctLimitCodes
+
+**Tests**: `PdfImageDecoder_MapFailure_DistinctCodes_AreMappedByCodeNotByMessage`,
+`PdfImageDecoder_Decode_OversizedPredictorRow_ReportsInvalidWithPdfKitCode`,
+`PdfDocument_Images_FlateDecodePredictorRowSizeBeyondBound_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Filters_FlateDecode_OutputExceedsMaxSize_ThrowsInvalidDataException`
+
+**Scenario**: Exceptions with the codes `limit.decoded-size`, `limit.exceeded` and `format.predictor-row-size`, whose
+messages say the opposite of their meaning, are mapped; an image with a predictor row of two billion samples is decoded
+and rendered; a stream that expands past the decoded-size bound is rendered.
+
+**Expected**: The decoded-size overflow and the spent budget are limit failures (too large; `InvalidDataException` while
+rendering) whatever their message says; the predictor row size is malformed data (invalid, with the code in the reason)
+and, while rendering, the image is skipped with a `pdf-image-malformed` note and the page is still produced.
+
 #### CanvasNet-Shared-PdfKit-Fonts
 
 **Tests**: `PdfDocument_Fonts_Differences_OverridesBaseEncodingCode`,
@@ -505,5 +553,5 @@ tests is listed under that heading: `CanvasNet-Shared-PdfKit-DocumentStructure`,
 `-PageTreeInheritance`, `-PageTreeCropBox`, `-PageTreeCycleTolerance`, `-Encryption`, `-EncryptionEmptyPassword`,
 `-EncryptionPasswordRejection`, `-EncryptionUnsupportedHandler`, `-StreamFilters`, `-StreamPredictors`,
 `-StreamDecodedSizeBound`, `-StreamRemainingFilters`, `-ImageListing`, `-ImageMaskModel`, `-ContentInterpretation`,
-`-ContentLeniency`, `-ContentLimits`,
+`-ContentLeniency`, `-ContentLimits`, `-SharedBudget`, `-RunStatistics`, `-DistinctLimitCodes`,
 `-Fonts`, `-FontsGlyphNames`, `-FontsComposite`, `-FontsType3` and `-FontsMalformedTolerance`.
