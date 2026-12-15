@@ -37,8 +37,9 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
   `document-disposed`, `image-too-large`, `limit-exceeded` and `out-of-memory`.
 - **`PdfJpegHeader`** — an internal record read from a JPEG without decoding any scan: the frame marker, precision,
   width, height and component count, and the transform byte of an Adobe `APP14` marker; it derives
-  `IsCommonEncoding` (baseline or progressive Huffman DCT with 8-bit samples) and `OwnColorTransform` (the Adobe
-  marker's, else YCbCr for three components).
+  `IsCommonEncoding` (baseline or progressive Huffman DCT with 8-bit samples), `HasRgbComponentIds` (three components
+  identified `R`, `G`, `B`) and `OwnColorTransform` (the Adobe marker's, else for three components RGB when
+  identified `R`, `G`, `B` and YCbCr otherwise).
 - **`ImageExportContext`** — an internal, per-decode object (in `PdfDocument.ImageExport.cs`) holding the pixel limit,
   the `ApplyMasks` setting, the cancellation token, the conversions reported so far (each code once) and the color
   space of the image proper (needed to convert a `/Matte`). Nothing is shared between decodes; the unit has no static
@@ -62,9 +63,11 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
   remaining image filter; the image is not a stencil mask; there is no `/Decode` other than the identity; there is no
   `/SMask`, `/Mask` or `/SMaskInData` (unless `ApplyMasks` is off); the color space is DeviceGray, DeviceRGB or ICCBased
   with `/N` 1 or 3 and the JPEG has the matching component count; the JPEG is baseline or progressive 8-bit
-  (`PdfJpegHeader.IsCommonEncoding`); a `/ColorTransform` decode parameter does not differ from the JPEG's own transform
-  (`OwnColorTransform`, three-component data only); and the frame size equals `/Width` and `/Height`. An ICCBased JPEG
-  reports `icc-profile-dropped`. A passed-through image decodes no pixels, so `MaxPixels` does not apply to it.
+  (`PdfJpegHeader.IsCommonEncoding`); for a JPEG without an Adobe marker (the marker decides the transform and makes
+  `/ColorTransform` irrelevant), a `/ColorTransform` decode parameter does not differ from the file's own transform
+  (`OwnColorTransform`, three-component data only); and the frame size equals `/Width` and `/Height`. A CMYK or YCCK
+  JPEG never has a matching color space here, so it is always decoded. An ICCBased JPEG reports `icc-profile-dropped`. A
+  passed-through image decodes no pixels, so `MaxPixels` does not apply to it.
 - **`DecodeImageForExport`** (`PdfDocument.ImageExport.cs`) — checks the declared size against the limits; decodes a
   stencil mask (`/ImageMask true`) as a one-bit gray image forced to `DeviceGray` and paints it black on transparent;
   decodes any other image with `DecodeImageSamples` (shared with the renderer; see below); then applies the masks:
@@ -76,15 +79,30 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
   `ImageExportContext`. Without it the renderer's behavior is unchanged. With it: sizes are checked against the limits
   before pixels are allocated; the cancellation token is observed between stages; the color space and bit depth the
   pipeline resolved are reported as conversions; the `/Mask` color key and JPEG 2000 opacity apply only when masks
-  apply; a JPEG is checked with `PdfJpegHeader` (CMYK/YCCK, non-baseline encodings and RGB components are `Unsupported`)
-  and its samples are routed through the image's `/ColorSpace` and color key (which the renderer's own JPEG path
-  skips); CCITT data (Group 3 and Group 4, see the `PdfDocument` design, *CCITT Fax Decoding*) is decoded the same
-  way, a repair of damaged rows is reported as `ccitt-damaged-rows-repaired`, and damage beyond
-  `/DamagedRowsBeforeError`, truncated data and garbage are `InvalidDataException` (`Invalid`/`invalid-image-data`);
+  apply; a JPEG's header is checked with `PdfJpegHeader` (size against the limits, and non-baseline or non-8-bit
+  encodings are `Unsupported`) and its samples are routed through the image's `/ColorSpace` and color key (the
+  renderer's own path does so only for a four-component JPEG); CCITT data (Group 3 and Group 4, see the `PdfDocument`
+  design, *CCITT Fax Decoding*) is decoded the same way, a repair of damaged rows is reported as
+  `ccitt-damaged-rows-repaired`, and damage beyond `/DamagedRowsBeforeError`, truncated data and garbage are
+  `InvalidDataException` (`Invalid`/`invalid-image-data`);
   and a `/Mask` color key that cannot be applied to JPEG 2000 or CCITT data is reported as
   `color-key-mask-ignored`. The renderer shares `ApplyImageSoftMask`, the PdfKit image-stream bridging
-  (`ApplyImageDecodeResult`) and the sample/surface conversions (`SurfaceToSamples`, `SamplesToSurface`) with the
+  (`ApplyImageDecodeResult`) and the sample/surface conversions (`SamplesToSurface`, `FinishDctSamples`) with the
   decoder.
+- **JPEG decoding** (`DecodeDctImageXObject`, shared) — reads the header with `JpegCodec.GetInfo`, resolves `/Decode`,
+  and calls the internal `JpegCodec.DecodeComponents` with the `/DecodeParms /ColorTransform` value (0 or 1). The color
+  transform is decided in this order (ISO 32000-1, Table 8, and pdf.js): the Adobe `APP14` marker's transform byte (0
+  none, 1 YCbCr, 2 YCCK), which always decides when present, so `/ColorTransform` is then ignored; otherwise
+  `/ColorTransform` (0 none, 1 YCbCr or YCCK); otherwise the `R`, `G`, `B` component identifiers (RGB, no transform);
+  otherwise the default, YCbCr for three components and none for four. The
+  returned samples are the stored ones: an Adobe JPEG stores CMYK inverted and the PDF does not undo that on its own,
+  so `/Decode [1 0 1 0 1 0 1 0]` (what producers write) does. `FinishDctSamples` applies `/Decode` in place, then
+  chooses the color space: the image's `/ColorSpace` (DeviceCMYK, ICCBased with `/N` 4 resolved to DeviceCMYK, or a
+  four-component Separation or DeviceN through the tint transform) converts four-component data, with any space of
+  another component count replaced by DeviceCMYK (`jpeg-colorspace-ignored` on export); `DeviceCMYK` converts through
+  `JpegCodec.CmykToRgb` (the formula shared with the core codec). A CMYK, YCCK or RGB-component JPEG is therefore never
+  passed through. The pixel limit (`MaxPixels`) is checked from the JPEG header before the four-component planes are
+  allocated.
 - **`MapFailure`** — maps `PdfImageTooLargeException` to `TooLarge`/`image-too-large`, `PdfRenderLimitException` and
   PdfKit limit codes to `TooLarge`/`limit-exceeded`, `OutOfMemoryException` to `TooLarge`/`out-of-memory`,
   `ObjectDisposedException` to `Invalid`/`document-disposed`, `UnsupportedImageFeatureException` to `Unsupported` by

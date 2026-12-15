@@ -238,7 +238,7 @@ are available to all of these commands too, and `inspect` accepts them as well.
 | Input | Extensions | Notes |
 | --- | --- | --- |
 | PNG | `.png` | Non-interlaced and Adam7-interlaced; every color type and bit depth |
-| JPEG | `.jpg`, `.jpeg` | Baseline and progressive, gray and YCbCr; CMYK and arithmetic-coded files are refused |
+| JPEG | `.jpg`, `.jpeg` | Baseline and progressive; gray, YCbCr, RGB, CMYK, YCCK; arithmetic-coded is refused |
 | BMP | `.bmp` | Uncompressed 24-bit and 32-bit |
 | TIFF | `.tif`, `.tiff` | 8-bit RGB, RGBA, and gray; tiled files, palettes, and CMYK are refused |
 | GIF | `.gif` | The first frame only (`info` reports the frame count) |
@@ -2506,8 +2506,8 @@ Each code, its cause, and what to do:
 - **`corrupt-input`**: The content is damaged or is not what its extension says (a truncated or garbage file), or a
   model, chart, diagram, or equation file is longer than the library reads. An SVG file that is not well-formed XML is
   named with the line and column of the error. What to do: Repair or replace the file.
-- **`unsupported-feature`**: The file is valid but uses a feature the library cannot draw or decode (a CMYK JPEG,
-  a PPTX shape the library lacks, or any skipped feature with `--strict`). What to do: Remove the feature, or drop
+- **`unsupported-feature`**: The file is valid but uses a feature the library cannot draw or decode (an arithmetic-coded
+  JPEG, a PPTX shape the library lacks, or any skipped feature with `--strict`). What to do: Remove the feature, or drop
   `--strict` if it is only a skipped picture.
 - **`page-out-of-range`**: `--page`, or a `page=` or `slide=` fragment of the input, is beyond the last page of the
   document. What to do: Pages are counted from 1; use `info` for the count.
@@ -3258,8 +3258,8 @@ pictures side by side.
   query of an embedded link, and embeds SVG files as `data:image/svg+xml`, which CanvasNet's own SVG library does not
   draw.
 - **One frame.** A GIF is read as its first frame.
-- **JPEG.** Only gray and YCbCr files can be decoded; CMYK and arithmetic-coded JPEGs are refused. Output JPEG has no
-  alpha: transparency is flattened.
+- **JPEG.** Gray, YCbCr, RGB, and CMYK or YCCK files can be decoded (CMYK is converted to RGB); 12-bit and
+  arithmetic-coded JPEGs are refused. Output JPEG has no alpha: transparency is flattened.
 - **Charts.** A static picture of one chart: no interaction (selections and bindings are reported as unsupported
   features), no network (a remote `url` is never fetched), data only inline, generated, or in local files read
   relative to the specification under the file-access mode (no option to name another data folder, to supply named

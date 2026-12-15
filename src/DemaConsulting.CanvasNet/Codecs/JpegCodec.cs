@@ -18,12 +18,19 @@ namespace DemaConsulting.CanvasNet.Codecs;
 ///     <para>
 ///         <see cref="Load(System.IO.Stream)"/> supports both baseline sequential DCT (SOF0) and
 ///         progressive DCT (SOF2, spectral selection and successive approximation, both DC and AC
-///         scans) frames, with 1 (grayscale) or 3 (YCbCr) components, arbitrary per-component 1x1
+///         scans) frames, with 1 (grayscale), 3 (YCbCr, or RGB when the JPEG says so) or 4 (CMYK or YCCK)
+///         components, arbitrary per-component 1x1
 ///         or 2x2 sampling factors (4:4:4, 4:2:2, and 4:2:0 chroma subsampling), restart markers
 ///         (DRI/RSTn), and both 8-bit and 16-bit precision quantization tables. Every Huffman and
 ///         quantization table is built from the file's own embedded DHT/DQT segments - no
-///         "standard" table is assumed to be present. 4-component (CMYK/YCCK) images, arithmetic
-///         coding, and any SOF marker other than SOF0/SOF2 are rejected with
+///         "standard" table is assumed to be present. The color transform comes from the Adobe APP14
+///         segment (transform 0 none, 1 YCbCr, 2 YCCK), else three components are YCbCr unless their
+///         component identifiers are <c>R</c>, <c>G</c>, <c>B</c> (RGB), and four components are CMYK.
+///         Adobe-written CMYK and YCCK data is stored inverted and is un-inverted when the APP14
+///         segment is present; CMYK is converted to RGB with the naive formula
+///         <c>R = 255 * (1 - C) * (1 - K)</c> (and likewise for G and B), the same one PDF
+///         <c>DeviceCMYK</c> uses. Arithmetic
+///         coding, 12-bit samples, and any SOF marker other than SOF0/SOF2 are rejected with
 ///         <see cref="System.IO.InvalidDataException"/>.
 ///     </para>
 ///     <para>
@@ -84,6 +91,13 @@ public static partial class JpegCodec
     private const byte MarkerSos = 0xDA;
     private const byte MarkerRst0 = 0xD0;
     private const byte MarkerRst7 = 0xD7;
+    private const byte MarkerApp14 = 0xEE;
+
+    /// <summary>
+    ///     The length, including its own 2-byte length field, of an Adobe APP14 segment: the length field,
+    ///     the 5-byte <c>Adobe</c> identifier, a 2-byte version, two 2-byte flag words and the 1-byte color transform.
+    /// </summary>
+    private const int AdobeSegmentLength = 14;
 
     /// <summary>
     ///     A soft cap, in bytes, on <see cref="GetInfo(Stream)"/>'s fast incremental chunked-read
@@ -309,7 +323,7 @@ public static partial class JpegCodec
 
     /// <summary>
     ///     Loads a <see cref="Surface"/> from an open, readable stream containing a supported JPEG
-    ///     image (baseline SOF0 or progressive SOF2, 1 or 3 components, embedded Huffman/quantization
+    ///     image (baseline SOF0 or progressive SOF2, 1, 3 or 4 components, embedded Huffman/quantization
     ///     tables, 4:4:4/4:2:2/4:2:0 chroma subsampling, optional restart markers).
     /// </summary>
     /// <param name="stream">
@@ -320,13 +334,13 @@ public static partial class JpegCodec
     /// <returns>
     ///     A new <see cref="Surface"/> containing the decoded pixels, always fully opaque (alpha
     ///     255), since JPEG has no alpha channel. Grayscale (1-component) images are expanded to
-    ///     R=G=B=Y.
+    ///     R=G=B=Y; CMYK and YCCK (4-component) images are converted to RGB (see the type remarks).
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
     /// <exception cref="System.IO.InvalidDataException">
     ///     Thrown when the stream does not contain a valid, supported JPEG image: it does not
     ///     start with the SOI marker, an unsupported SOF marker is present (anything other than
-    ///     SOF0/SOF2, including arithmetic-coding variants), the component count is not 1 or 3,
+    ///     SOF0/SOF2, including arithmetic-coding variants), the component count is not 1, 3 or 4,
     ///     the frame width or height exceeds <see cref="Surface.MaxDimension"/>, a DHT/DQT table
     ///     referenced by SOF/SOS is missing, a mandatory segment (SOF, DHT, DQT, or SOS) is
     ///     missing, the marker structure is malformed, the stream ends before all header or
@@ -408,7 +422,7 @@ public static partial class JpegCodec
     ///     </param>
     /// <returns>
     ///     An <see cref="ImageInfo"/> describing the file's declared width, height, and component
-    ///     count (1 for grayscale, 3 for YCbCr). <see cref="ImageInfo.HasAlpha"/> is always
+    ///     count (1 for grayscale, 3 for YCbCr or RGB, 4 for CMYK or YCCK). <see cref="ImageInfo.HasAlpha"/> is always
     ///     <see langword="false"/>, since JPEG has no alpha channel.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>

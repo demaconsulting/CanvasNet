@@ -417,28 +417,6 @@ public class JpegCodecTests
     }
 
     /// <summary>
-    ///     Verifies that Load rejects a baseline SOF0 frame declaring four components.
-    /// </summary>
-    [Fact]
-    public void JpegCodec_Load_FourComponentSof0_ThrowsInvalidDataException()
-    {
-        var jpeg = BuildJpeg(
-        [
-            BuildSofSegment(
-                MarkerSof0,
-                1,
-                1,
-                (1, 0x11, 0),
-                (2, 0x11, 0),
-                (3, 0x11, 0),
-                (4, 0x11, 0))
-        ]);
-
-        using var ms432 = new MemoryStream(jpeg);
-        Assert.Throws<InvalidDataException>(() => JpegCodec.Load(ms432));
-    }
-
-    /// <summary>
     ///     Verifies that Load rejects a frame width exceeding Surface.MaxDimension (8192) with
     ///     InvalidDataException rather than an ArgumentOutOfRangeException escaping from the
     ///     Surface constructor, and before any MCU-grid width/height arithmetic performed while

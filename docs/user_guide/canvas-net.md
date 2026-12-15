@@ -996,11 +996,13 @@ Saves a `Surface` to a file as a TIFF image, overwriting any existing file at `p
 ### JpegCodec
 
 The `JpegCodec` static class loads and saves `Surface` pixel buffers as JPEG files, supporting
-baseline sequential DCT (SOF0) and progressive DCT (SOF2) decode, grayscale and 3-component YCbCr
-images, and 4:4:4/4:2:2/4:2:0 chroma sampling on load. Saving always writes a baseline,
+baseline sequential DCT (SOF0) and progressive DCT (SOF2) decode, grayscale, 3-component YCbCr (or
+RGB) and 4-component CMYK or YCCK images, and 4:4:4/4:2:2/4:2:0 chroma sampling on load. Saving always
+writes a baseline,
 3-component YCbCr, 4:2:0 chroma-subsampled JPEG at a caller-supplied quality setting. JPEG is a
 lossy format, so decoded pixels from a saved image are expected to be visually close rather than
-bit-for-bit identical to the source.
+bit-for-bit identical to the source. 12-bit, arithmetic-coded, hierarchical and lossless JPEG are not
+supported.
 
 #### JpegCodec Methods
 
@@ -1011,7 +1013,12 @@ public static Surface Load(Stream stream)
 ```
 
 Loads a `Surface` from an open, readable stream containing a supported JPEG image. Decoded pixels
-are always fully opaque (`A = 255`), and grayscale JPEG expands to `R = G = B`.
+are always fully opaque (`A = 255`), and grayscale JPEG expands to `R = G = B`. The Adobe `APP14`
+segment, when present, says how the components are stored: transform 0 is RGB (three components) or
+CMYK (four), 1 is YCbCr, 2 is YCCK; without it, three components are YCbCr unless their identifiers are
+`R`, `G`, `B`, and four components are CMYK. Adobe-written CMYK and YCCK data is stored inverted and is
+un-inverted on load. CMYK is converted to RGB with the naive formula `R = 255 * (1 - C) * (1 - K)` (and
+likewise for `G` and `B`), the same one the PDF renderer uses for `DeviceCMYK`; it is not color managed.
 
 **Exceptions:**
 

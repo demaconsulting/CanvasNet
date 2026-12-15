@@ -399,7 +399,7 @@ public sealed partial class PdfDocument
         string.Join(' ', message.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)).Trim();
 
     /// <summary>
-    ///     Determines the pixels of a decoded gray or RGB JPEG whose components all lie within the inclusive
+    ///     Determines the pixels of a decoded JPEG whose components all lie within the inclusive
     ///     <paramref name="ranges"/> of a <c>/Mask</c> color-key array, comparing the samples as they were decoded (before
     ///     <c>/Decode</c> and color conversion).
     /// </summary>
@@ -423,76 +423,6 @@ public sealed partial class PdfDocument
         }
 
         return keyed;
-    }
-
-    /// <summary>
-    ///     Finishes a decoded gray or RGB JPEG for export: applies the <c>/Mask</c> color key, the <c>/Decode</c> array and,
-    ///     when the image's color space is not the device space of the JPEG, the color-space conversion (CIE-based,
-    ///     Separation, DeviceN, Indexed), which the renderer's own JPEG path skips.
-    /// </summary>
-    /// <param name="surface">The decoded JPEG; consumed and disposed when a conversion replaces it.</param>
-    /// <param name="stream">The image stream.</param>
-    /// <param name="channels">The JPEG's component count, <c>1</c> or <c>3</c>.</param>
-    /// <param name="decodeRanges">The resolved <c>/Decode</c> ranges, or <see langword="null"/>.</param>
-    /// <param name="export">The settings and report of this decode.</param>
-    /// <returns>The finished surface.</returns>
-    private Surface FinishDctForExport(
-        Surface surface, PdfObject stream, int channels, double[]? decodeRanges, ImageExportContext export)
-    {
-        var samples = SurfaceToSamples(surface, channels);
-        var colorKey = stream.Get("SMask") is null && export.ApplyMasks ? ResolveColorKeyMask(stream, channels) : null;
-        var keyed = colorKey is null ? null : KeyedPixels(samples, channels, colorKey);
-        if (decodeRanges is not null)
-        {
-            ApplyDecodeArray(samples, channels, decodeRanges, indexed: false);
-        }
-
-        var deviceSpace = channels == 1 ? PdfColorSpace.DeviceGray : PdfColorSpace.DeviceRGB;
-        var colorSpaceEntry = stream.Get("ColorSpace");
-        var colorSpace = colorSpaceEntry is null ? deviceSpace : ResolveColorSpaceValue(Resolve(colorSpaceEntry));
-        var matches = colorSpace.Kind != PdfColorSpace.Family.Pattern && ComponentCount(colorSpace) == channels;
-        if (!matches)
-        {
-            export.Add("jpeg-colorspace-ignored", "The JPEG's own components were used because they do not match /ColorSpace");
-            colorSpace = deviceSpace;
-        }
-
-        var result = surface;
-        if (colorSpace.Kind is PdfColorSpace.Family.DeviceGray or PdfColorSpace.Family.DeviceRGB)
-        {
-            SamplesToSurface(surface, samples, channels);
-        }
-        else
-        {
-            RejectExplicitLabDecode(stream, colorSpace);
-            result = ConvertSamplesToSurface(colorSpace, samples, surface.Width, surface.Height, channels);
-            surface.Dispose();
-        }
-
-        export.ObserveColorSpace(colorSpace);
-        if (keyed is not null)
-        {
-            try
-            {
-                for (var i = 0; i < keyed.Length; i++)
-                {
-                    if (keyed[i])
-                    {
-                        var x = i % result.Width;
-                        var y = i / result.Width;
-                        var pixel = result[x, y];
-                        result[x, y] = new Rgba32(pixel.R, pixel.G, pixel.B, 0);
-                    }
-                }
-            }
-            catch
-            {
-                result.Dispose();
-                throw;
-            }
-        }
-
-        return result;
     }
 
     /// <summary>

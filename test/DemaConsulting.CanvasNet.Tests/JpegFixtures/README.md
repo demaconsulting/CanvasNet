@@ -11,6 +11,8 @@ subsampling combinations `JpegCodec` supports:
 | `baseline_444.jpg` | SOF0 (baseline) | 4:4:4 (no subsampling) | |
 | `progressive_420.jpg` | SOF2 (progressive) | 4:2:0 | Common for web-optimized images |
 | `grayscale_baseline.jpg` | SOF0 (baseline) | N/A (single component) | |
+| `cmyk_baseline.jpg` | SOF0 (baseline) | 4:4:4 | Four components, Adobe CMYK, ink quadrants (see below) |
+| `cmyk_progressive.jpg` | SOF2 (progressive) | 4:4:4 | The same CMYK image, progressive |
 
 Generated with, for example:
 
@@ -26,3 +28,23 @@ marker (`0xFFC0` for baseline, `0xFFC2` for progressive) and `identify -format
 
 Since JPEG is a lossy format, tests compare decoded pixels against the known source pixel data
 using a similarity tolerance, not exact equality.
+
+## CMYK fixtures
+
+`cmyk_baseline.jpg` and `cmyk_progressive.jpg` were written once with [Pillow](https://python-pillow.org/)
+12.1.1 (libjpeg-turbo), a 16x16 `CMYK` image whose four 8x8 quadrants hold full-strength cyan (top left),
+magenta (top right), yellow (bottom left) and black (bottom right) ink, with no other source image:
+
+```python
+from PIL import Image
+im = Image.new("CMYK", (16, 16))
+quadrants = {(0, 0): (255, 0, 0, 0), (1, 0): (0, 255, 0, 0), (0, 1): (0, 0, 255, 0), (1, 1): (0, 0, 0, 255)}
+for (qx, qy), ink in quadrants.items():
+    im.paste(Image.new("CMYK", (8, 8), ink), (qx * 8, qy * 8))
+im.save("cmyk_baseline.jpg", quality=95, subsampling=0)
+im.save("cmyk_progressive.jpg", quality=95, subsampling=0, progressive=True)
+```
+
+Both files carry an Adobe `APP14` segment (transform 0) and store the ink inverted, as Photoshop does. The
+YCCK, RGB-component and malformed-`APP14` cases need no fixtures: the tests write them with the test-only encoder
+`TestSupport\JpegTestEncoder.cs`.

@@ -22,9 +22,17 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         <c>/DamagedRowsBeforeError</c>); samples of 1, 2, 4, 8 and 16 bits; and the color spaces
 ///         DeviceGray, DeviceRGB, DeviceCMYK, CalGray, CalRGB, Lab, ICCBased (through its <c>/Alternate</c> or its
 ///         <c>/N</c>; the profile itself is not applied), Indexed over any of them (the palette as a string or a stream),
-///         and Separation and DeviceN through function types 0, 2, 3 and 4. <c>JBIG2Decode</c>,
-///         CMYK and YCCK JPEG data, and JPEG data with RGB components
-///         are <see cref="PdfImageDecodeStatus.Unsupported"/>.
+///         and Separation and DeviceN through function types 0, 2, 3 and 4. <c>JBIG2Decode</c>, a CCITT image in a
+///         multi-component color space, and JPEG data that is not baseline or progressive 8-bit Huffman
+///         (12-bit, arithmetic-coded, lossless, hierarchical) are <see cref="PdfImageDecodeStatus.Unsupported"/>. CMYK and
+///         YCCK JPEG data and JPEG data with RGB components decode like any other JPEG (never passed through). The color
+///         transform is decided in this order: the Adobe <c>APP14</c> marker's transform byte (0 none, 1 YCbCr, 2 YCCK),
+///         with <c>/DecodeParms /ColorTransform</c> ignored; otherwise <c>/ColorTransform</c> when present (0 none, 1
+///         YCbCr or YCCK); otherwise three components are YCbCr unless identified <c>R</c>, <c>G</c>, <c>B</c> (RGB) and
+///         four are CMYK. CMYK
+///         samples are the stored ones (Adobe JPEGs store them inverted, which a <c>/Decode [1 0 1 0 1 0 1 0]</c> undoes)
+///         and are converted through the image's color space (DeviceCMYK, ICCBased with <c>/N</c> 4, or a Separation or
+///         DeviceN of four components), reporting <c>cmyk-to-rgb</c>.
 ///     </para>
 ///     <para>
 ///         <strong>Never throws for content.</strong> A filter, color space or bit depth that cannot be handled, corrupt
@@ -41,8 +49,9 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         <c>/SMask</c>, <c>/Mask</c> or <c>/SMaskInData</c> (unless <see cref="PdfImageDecodeOptions.ApplyMasks"/> is
 ///         <see langword="false"/>); the color space is DeviceGray, DeviceRGB, or ICCBased with <c>/N</c> 1 or 3, with a
 ///         matching JPEG component count; the JPEG is baseline or progressive 8-bit Huffman data; the JPEG is not
-///         Adobe-inverted CMYK or YCCK (it has one or three components), and <c>/DecodeParms /ColorTransform</c> does not
-///         override the JPEG's own color transform; the JPEG's frame size equals <c>/Width</c> and <c>/Height</c>; and the
+///         Adobe-inverted CMYK or YCCK (it has one or three components), and, for a JPEG without an Adobe marker (whose
+///         transform otherwise decides), <c>/DecodeParms /ColorTransform</c> does not differ from what a viewer of the file
+///         alone assumes (YCbCr, or RGB for the identifiers <c>R</c>, <c>G</c>, <c>B</c>); the JPEG's frame size equals <c>/Width</c> and <c>/Height</c>; and the
 ///         JPEG is complete (a scan follows its header and it ends with an end-of-image marker, only zero padding being
 ///         tolerated after it).
 ///         Otherwise the image is decoded to a PNG. An ICCBased JPEG that is passed through loses its profile, which is
@@ -209,7 +218,7 @@ public static class PdfImageDecoder
         var components = PassthroughComponents(image.ColorSpaceInfo);
         if (components is null
             || !PdfJpegHeader.IsComplete(data.Data.Span)
-            || PdfJpegHeader.Read(data.Data.Span) is not { IsCommonEncoding: true } header
+            || PdfJpegHeader.Read(data.Data.Span) is not { IsCommonEncoding: true, HasValidAdobeTransform: true } header
             || header.Components != components
             || header.Width != image.Width
             || header.Height != image.Height)
@@ -217,13 +226,16 @@ public static class PdfImageDecoder
             return null;
         }
 
-        // The /ColorTransform decode parameter must not override the JPEG's own transform (only three-component data has one)
+        // An Adobe marker decides the transform and /ColorTransform is ignored, so such a JPEG is faithful on its own. Without
+        // a marker, an explicit /ColorTransform that differs from what a viewer of the file alone assumes (YCbCr, or RGB for
+        // the identifiers R, G, B) would change the colors, so the JPEG is decoded instead (only three-component data has one)
         if (header.Components == 3
+            && header.AdobeTransform is null
             && data.RemainingDecodeParms.Count == 1
             && data.RemainingDecodeParms[0] is KitObjects.PdfDictionary parms
             && parms.TryGetValue("ColorTransform", out var transform)
             && transform is KitObjects.PdfNumber number
-            && (int)number.ToDouble() != header.OwnColorTransform)
+            && (number.ToDouble() != 0 ? 1 : 0) != header.OwnColorTransform)
         {
             return null;
         }

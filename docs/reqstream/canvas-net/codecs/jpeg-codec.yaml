@@ -163,15 +163,109 @@ sections:
                   - JpegCodec_Load_UnsupportedSofMarker_ThrowsInvalidDataException
                   - JpegCodec_UnsupportedSofMarkerFollowedByValidSof0_BothLoadAndGetInfoThrow
 
-              - id: CanvasNet-Codecs-JpegCodec-RejectFourComponent
+              - id: CanvasNet-Codecs-JpegCodec-RejectUnsupportedComponentCount
                 title: >-
-                  The JpegCodec class shall reject a frame declaring four image components with
+                  The JpegCodec class shall reject a frame declaring a component count other than 1, 3 or 4
+                  with InvalidDataException, identically via Load and GetInfo.
+                justification: |
+                  Only grayscale (1), YCbCr or RGB (3), and CMYK or YCCK (4) frames have a defined color
+                  interpretation here; any other count (for example two) cannot be mapped to pixels, and
+                  rejecting it prevents misinterpreting the component planes.
+                tests:
+                  - JpegCodec_Load_TwoComponents_ThrowsInvalidDataException
+
+              - id: CanvasNet-Codecs-JpegCodec-LoadCmyk
+                title: >-
+                  The JpegCodec class shall load a baseline or progressive four-component JPEG as CMYK
+                  (Adobe-inverted when an Adobe APP14 segment is present, plain ink amounts otherwise) or
+                  as YCCK (Adobe transform 2 or a caller-requested transform), converting it to opaque RGB
+                  with the naive formula R = 255 x (1 - C) x (1 - K) (and likewise for G and B) that the PDF
+                  project uses for DeviceCMYK.
+                justification: |
+                  CMYK and YCCK JPEGs are what print-production tools write; callers need them to decode to
+                  the colors the producer intended instead of failing. Using the one conversion shared with
+                  PDF DeviceCMYK keeps a CMYK JPEG and a PDF CMYK color in agreement.
+                tests:
+                  - JpegCodec_Load_CmykWithoutAdobeSegment_ConvertsInkAmountsToRgb
+                  - JpegCodec_Load_AdobeCmyk_UndoesInvertedStorage
+                  - JpegCodec_Load_Cmyk_MatchesTheSharedCmykToRgbFormula
+                  - JpegCodec_Load_AdobeYcck_ConvertsToCmykThenToRgb
+                  - JpegCodec_Load_AdobeYcckWithSubsampledChroma_Decodes
+                  - JpegCodec_Load_ProgressiveCmyk_MatchesBaseline
+                  - JpegCodec_Load_ProgressiveYcck_Decodes
+                  - JpegCodec_Load_CmykFixture_ReturnsTheQuadrantColors
+                  - JpegCodec_CmykToRgb_FollowsTheNaiveFormula
+
+              - id: CanvasNet-Codecs-JpegCodec-LoadRgbComponents
+                title: >-
+                  The JpegCodec class shall load a three-component JPEG whose components are RGB (an Adobe
+                  APP14 transform of 0, or component identifiers R, G and B without an Adobe segment) with
+                  no YCbCr conversion, and shall decide the color transform in this order: the Adobe
+                  segment's transform byte, then an internal caller's requested transform (used by the PDF
+                  project for /ColorTransform, so it applies only to a JPEG without an Adobe segment), then
+                  the R, G, B identifiers (RGB), then the default (YCbCr for three components, none for
+                  four). It shall return the decoded component samples to an internal caller (four bytes
+                  per pixel for CMYK, CMYK as stored).
+                justification: |
+                  Treating RGB-component data as YCbCr produces wrong colors; the Adobe marker and the
+                  component identifiers are how encoders say the data is RGB. A PDF image carries its own
+                  /ColorTransform and /Decode, so the PDF project needs the component samples and a way to
+                  request the transform for a JPEG that has no Adobe marker (the PDF specification lets the
+                  marker win).
+                tests:
+                  - JpegCodec_Load_AdobeTransformZeroThreeComponents_IsRgb
+                  - JpegCodec_Load_AdobeTransformOneThreeComponents_IsYCbCr
+                  - JpegCodec_Load_RgbComponentIdsWithoutAdobeSegment_IsRgb
+                  - JpegCodec_Load_ThreeComponentsWithoutMarkerOrRgbIds_IsYCbCr
+                  - JpegCodec_Load_AdobeYCbCrWithRgbIds_IsYCbCr
+                  - JpegCodec_Load_ProgressiveRgbComponents_IsRgb
+                  - JpegCodec_DecodeComponents_AdobeCmyk_ReturnsStoredSamples
+                  - JpegCodec_DecodeComponents_TransformRequestOnFourComponentsWithoutAdobe_AppliesYcck
+                  - JpegCodec_DecodeComponents_AdobeSegmentWinsOverTransformRequest
+                  - JpegCodec_DecodeComponents_TransformRequestWinsOverRgbIds
+                  - JpegCodec_DecodeComponents_TransformZeroOnThreeComponents_ReturnsStoredSamples
+                  - JpegCodec_DecodeComponents_Grayscale_OneSamplePerPixel
+
+              - id: CanvasNet-Codecs-JpegCodec-GetInfoFourComponent
+                title: >-
+                  The JpegCodec class shall report the true component count (4) of a CMYK or YCCK JPEG
+                  from GetInfo, with CanDecode true.
+                justification: |
+                  Callers choose how to handle an image from its header; reporting a CMYK JPEG as
+                  undecodable, or as three channels, would be wrong now that it decodes.
+                tests:
+                  - JpegCodec_GetInfo_FourComponents_ReportsFourChannelsAndCanDecode
+
+              - id: CanvasNet-Codecs-JpegCodec-FourComponentLimits
+                title: >-
+                  The JpegCodec class shall apply the Surface.MaxDimension limit to four-component frames
+                  before allocating any plane (rejecting a wider or taller frame with InvalidDataException
+                  while GetInfo still reports the declared size) and shall size the raw component samples
+                  at four bytes per pixel.
+                justification: |
+                  Four component planes use more memory per pixel than three; the existing dimension
+                  ceiling must still bound the allocation so a hostile header cannot force an unbounded one.
+                tests:
+                  - JpegCodec_Load_FourComponentsWiderThanMaxDimension_ThrowsBeforeAllocatingPlanes
+                  - JpegCodec_DecodeComponents_FourComponentsAtMaxDimensionWidth_SizesSamplesAtFourBytesPerPixel
+
+              - id: CanvasNet-Codecs-JpegCodec-AdobeSegmentHandling
+                title: >-
+                  The JpegCodec class shall ignore an APP14 segment that is not an Adobe segment or is too
+                  short to hold the transform byte, use the first valid Adobe segment, and reject an Adobe
+                  transform byte above 2 or a segment length that runs past the end of the file with
                   InvalidDataException.
                 justification: |
-                  Four-component CMYK or YCCK JPEG streams use color models this codec does not implement;
-                  rejecting them prevents misinterpreting the component planes as RGB.
+                  A malformed application segment must not make an otherwise decodable file fail, but an
+                  undefined transform cannot be interpreted and must fail closed instead of guessing colors.
                 tests:
-                  - JpegCodec_Load_FourComponentSof0_ThrowsInvalidDataException
+                  - JpegCodec_Load_AdobeTransformThree_ThrowsInvalidDataException
+                  - JpegCodec_GetInfo_AdobeTransformThree_ThrowsInvalidDataException
+                  - JpegCodec_GetInfo_TruncatedAndForeignApp14Segments_AreIgnored
+                  - JpegCodec_Load_TruncatedApp14Segment_IsIgnored
+                  - JpegCodec_Load_ForeignApp14Segment_IsIgnored
+                  - JpegCodec_Load_TwoAdobeSegments_FirstWins
+                  - JpegCodec_Load_App14LengthPastEndOfFile_ThrowsInvalidDataException
 
               - id: CanvasNet-Codecs-JpegCodec-RejectExceedsMaxDimension
                 title: >-

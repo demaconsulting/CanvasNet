@@ -849,6 +849,21 @@ sections:
         tests:
           - CanvasNet_SystemIntegration_JpegSaveThenLoad_ReturnsExpectedPixel
 
+      - id: CanvasNet-Lib-JpegLoadColorModels
+        title: >-
+          The library shall load four-component CMYK and YCCK JPEG (baseline and progressive) and
+          three-component JPEG stored as RGB, converting CMYK to RGB with the formula PDF DeviceCMYK
+          uses.
+        tags: [system]
+        justification: |
+          CMYK, YCCK and RGB-component JPEGs are common in print production and PDF; callers loading
+          any JPEG need them to decode to the intended colors instead of failing.
+        children:
+          - CanvasNet-Codecs-JpegLoadColorModels
+        tests:
+          - JpegCodec_Load_AdobeCmyk_UndoesInvertedStorage
+          - JpegCodec_Load_AdobeTransformZeroThreeComponents_IsRgb
+
       - id: CanvasNet-Lib-JpegValidationNull
         title: >-
           The library shall reject null Surface, stream, or path arguments to JPEG save and load

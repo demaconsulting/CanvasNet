@@ -592,6 +592,8 @@ sections:
           - CanvasNetPdf-PdfDocument-ImageDecodeArrayCcitt
           - CanvasNetPdf-PdfDocument-ImageDecodeArrayDct
           - CanvasNetPdf-PdfDocument-ImageDecodeArrayDctFourChannelSkipped
+          - CanvasNetPdf-PdfDocument-DctCmykYcck
+          - CanvasNetPdf-PdfDocument-DctColorTransform
           - CanvasNetPdf-PdfDocument-ImageDecodeArrayInvalid
           - CanvasNetPdf-PdfDocument-ImageColorKeyMask
           - CanvasNetPdf-PdfDocument-ImageColorKeyMaskRawUnits
@@ -1211,6 +1213,7 @@ sections:
           - CanvasNetPdf-PdfImageDecoder-JpegPassthrough
           - CanvasNetPdf-PdfImageDecoder-JpegPassthroughExclusions
           - CanvasNetPdf-PdfImageDecoder-JpegIccProfileDropped
+          - CanvasNetPdf-PdfImageDecoder-JpegColorModels
         tests:
           - CanvasNetPdf_SystemIntegration_PdfImageDecoder_Decode_ImagesOfAPage_DeliverFilesOrReasons
 

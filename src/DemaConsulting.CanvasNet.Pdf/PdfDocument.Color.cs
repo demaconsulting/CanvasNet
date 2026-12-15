@@ -904,16 +904,9 @@ public sealed partial class PdfDocument
 
     private static Rgba32 CmykToColor(double cyan, double magenta, double yellow, double black)
     {
-        var c = Clamp01(cyan);
-        var m = Clamp01(magenta);
-        var y = Clamp01(yellow);
-        var k = Clamp01(black);
-
-        var red = 255.0 * (1 - c) * (1 - k);
-        var green = 255.0 * (1 - m) * (1 - k);
-        var blue = 255.0 * (1 - y) * (1 - k);
-
-        return new Rgba32(ToByte(red), ToByte(green), ToByte(blue), 255);
+        // The conversion lives in the core codecs so a CMYK JPEG and a DeviceCMYK color agree
+        JpegCodec.CmykToRgb(cyan, magenta, yellow, black, out var red, out var green, out var blue);
+        return new Rgba32(red, green, blue, 255);
     }
 
     /// <summary>
