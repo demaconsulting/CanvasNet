@@ -1583,7 +1583,8 @@ attack surface a 64x-amplifying filter like RunLengthDecode would otherwise expo
 `PdfDocument_Images_DoOperator_CcittFaxNonByteAlignedColumns_DecodesExpectedRowPadding`,
 `PdfDocument_Images_DoOperator_CcittFaxPassModeElement_PlacesExpectedPixels`,
 `PdfDocument_Filters_CcittFaxRunLengthTables_RoundTripEveryCode`,
-`PdfDocument_Filters_CcittFaxModeCodeTable_RoundTripEveryCode`
+`PdfDocument_Filters_CcittFaxModeCodeTable_RoundTripEveryCode`,
+`PdfDocument_Images_CcittFaxPatterns_PlacesExpectedPixels`, `PdfDocument_Images_CcittFaxWideRuns_PlacesExpectedPixels`
 
 Uses a small test-only Group 4 (T.6) MMR encoder (parameterized over an arbitrary `bool[,]` pixel
 grid, mirroring the existing test-only classic-LZW encoder's precedent) to produce trustworthy
@@ -1611,41 +1612,81 @@ exact same mode, closing the gap that `VR1`, `VR3`, `VL2`, and `VL3` were otherw
 exercised by any rendered test image.
 `PdfDocument_Images_DoOperator_CcittFaxPassModeElement_PlacesExpectedPixels` uses a dedicated,
 hand-derived literal encoded byte array (independently re-verified via a from-scratch Python
-re-implementation of `ReadMode`/`FindB1B2`/`DecodeCcittRow`, stepped through to confirm it
+re-implementation of `ReadMode`/`FindB1B2`/`Decode2DLine`, stepped through to confirm it
 actually decodes a `Pass` mode element) for an 8x2 pattern whose second row has no changing
 element of its own, forcing the decoder down the `Pass` branch, and asserts the rendered pixels
 match the known pattern.
 
+#### CanvasNetPdf-PdfDocument-CcittFaxGroup3: CCITTFaxDecode Implements T.4 Group 3
+
+**Tests**: `PdfDocument_Images_CcittFaxLayoutMatrix_PlacesExpectedPixels`,
+`PdfDocument_Images_CcittFaxPatterns_PlacesExpectedPixels`, `PdfDocument_Images_CcittFaxWideRuns_PlacesExpectedPixels`,
+`PdfDocument_Images_CcittFaxHandWrittenGroup3_PlacesExpectedPixels`,
+`PdfDocument_Images_CcittFaxRowsAbsent_InfersRowsFromData`, `PdfDocument_Images_CcittFaxRowsDeclared_IgnoresLaterRows`,
+`PdfDocument_Images_CcittFaxFillBitsBeforeExtendedMakeup_AreNotAnEol`,
+`PdfDocument_Images_CcittFaxMixedWithoutEol_ReadsTagBits`
+
+The test project holds a test-only CCITT encoder (`CcittTestEncoder`: T.4 one-dimensional and two-dimensional rows, `/K`
+of any sign, optional `EOL` with fill bits and tag bit, byte alignment, `RTC`/`EOFB`, and per-row replacement by raw
+bits to damage a row), written separately from the decoder's line coding (only the run-length code tables are shared;
+they have their own every-code round-trip tests). Known black-and-white images (text-like runs with rows that nearly
+repeat the row above, all white, all black, alternating pixels, 70 pixel stripes that need make-up codes, a 2600 pixel
+wide image with runs up to 2600 that need extended make-up codes) are encoded, placed 1:1 by a page the size of the
+image and compared pixel by pixel. The layout matrix covers `/K` of -1, 0, 1 and 4 against `/EndOfLine` true and false
+(for `/K 0`, with data that really has `EOL` codes or not, so the parameter is also tested against the opposite data),
+`/EncodedByteAlign`, `/EndOfBlock`, and `/Rows` given or absent, on an image 37 pixels wide. Hand-written vectors
+derived bit by bit from the recommendation (two one-dimensional rows with `EOL`, the same two rows as mixed coding with
+tag bits and `V0` codes, and an all-white row of the default 1728 columns) cross-check the encoder and the decoder
+against each other's mistakes. The absent-`/Rows` tests declare a height larger or smaller than the rows of the data,
+with and without an end-of-block marker. The fill-bit test encodes byte-aligned one-dimensional rows without `EOL` codes
+whose rows start with an extended make-up code, so that the fill bits and the first seven zero bits of the code look
+like an `EOL` and the decoder must fall back to the aligned reading; the mixed-without-`EOL` test does the same with tag
+bits.
+
+#### CanvasNetPdf-PdfDocument-CcittFaxDamagedRows: Damaged Rows Are Repaired Within the Limit
+
+**Tests**: `PdfDocument_Images_CcittFaxDamagedRowsWithinLimit_AreRepairedAndNoted`,
+`PdfDocument_Images_CcittFaxWrongLengthRowWithoutEol_IsRepairedAndNoted`,
+`PdfDocument_Images_CcittFaxShortRow_IsRepairedAtNextEol`,
+`PdfDocument_Images_CcittFaxDamagedRowsBeyondLimit_SkipsImage`
+
+Rows of encoded images are replaced by raw bits (a code no table accepts, a row longer than the line, a row shorter than
+the line) in one-dimensional and mixed data with `EOL` codes, and the expected pixels repeat the row above (all white
+for the first row), so that the rows after them, coded against the repaired row, also prove the reference line is kept.
+Each repaired image is painted and records exactly one `pdf-image-ccitt-damaged-rows-repaired` warning note. More
+damaged rows than `/DamagedRowsBeforeError`, a limit of 0, and an invalid code in data without `EOL` codes (Group 3 and
+Group 4) leave the image unpainted with a `pdf-image-malformed` note; a complete row that is too long is repaired even
+without `EOL` codes, because the reader knows where it ended.
+
+#### CanvasNetPdf-PdfDocument-CcittFaxMalformedData: Truncated or Garbage Data Skips the Image
+
+**Tests**: `PdfDocument_Images_CcittFaxTruncatedData_SkipsImage`, `PdfDocument_Images_CcittFaxGarbage_SkipsImage`
+
+Valid data cut at several points (inside the rows, inside a row, completely empty) and data that is not CCITT data (all
+zero bits and pseudo-random bytes from a fixed seed) leave the image unpainted with a `pdf-image-malformed` note.
+
 #### CanvasNetPdf-PdfDocument-CcittFaxBlackIs1: /BlackIs1 Selects the Pixel Polarity
 
 **Tests**: `PdfDocument_Images_DoOperator_CcittFaxBlackIs1Default_MapsZeroBitToBlack`,
-`PdfDocument_Images_DoOperator_CcittFaxBlackIs1True_InvertsPolarity`
+`PdfDocument_Images_DoOperator_CcittFaxBlackIs1True_InvertsPolarity`,
+`PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityAndDecode`
 
 The default (`/BlackIs1` absent or `false`) and explicit `/BlackIs1 true` cases each produce the opposite pixel
-polarity for the identical encoded bit stream, proving `/BlackIs1` is honored rather than ignored.
+polarity for the identical encoded bit stream, proving `/BlackIs1` is honored rather than ignored; the Group 3 test
+asserts the same for `/K` of 0, 1 and 4, and that `/Decode [1 0]` inverts them.
 
 #### CanvasNetPdf-PdfDocument-CcittFaxEncodedByteAlign: /EncodedByteAlign Skips the Row Padding Bits
 
-**Test**: `PdfDocument_Images_DoOperator_CcittFaxEncodedByteAlignTrue_SkipsRowPaddingBits`
+**Tests**: `PdfDocument_Images_DoOperator_CcittFaxEncodedByteAlignTrue_SkipsRowPaddingBits`,
+`PdfDocument_Images_CcittFaxLayoutMatrix_PlacesExpectedPixels`,
+`PdfDocument_Images_CcittFaxFillBitsBeforeExtendedMakeup_AreNotAnEol`,
+`PdfDocument_Images_CcittFaxMixedWithoutEol_ReadsTagBits`
 
 Reuses the pass-mode pattern's bit encoding but inserts deliberately non-zero garbage padding bits between row 0 and
 row 1 and sets `/EncodedByteAlign true`, asserting the decoder still recovers the exact same expected pixels - proving
 the row alignment is actually applied to skip the garbage bits before each row, rather than the implementation
-coincidentally tolerating zero padding only.
-
-#### CanvasNetPdf-PdfDocument-CcittFaxGroup3Unsupported: Group 3 Coding Skips the Image
-
-**Test**: `PdfDocument_Images_CcittFaxGroup3K_SkipsImageAndNotesUnsupportedFeature`
-
-Asserts a non-negative `/K` (Group 3, including the `/K` default of `0` when `/DecodeParms` omits it entirely) skips
-the image with an `Unsupported` note rather than decoding it wrongly as Group 4.
-
-#### CanvasNetPdf-PdfDocument-CcittFaxEndOfLineUnsupported: An Explicit /EndOfLine Skips the Image
-
-**Test**: `PdfDocument_Images_CcittFaxEndOfLineTrue_SkipsImageAndNotesUnsupportedFeature`
-
-Asserts an explicit `/EndOfLine true` skips the image rather than being silently ignored (this implementation never
-scans for EOL/EOFB/RTC bit patterns at all).
+coincidentally tolerating zero padding only. The layout matrix covers the alignment for every coding (Group 3 fill bits
+before each `EOL` so that it ends on a byte boundary, or before each row without `EOL` codes).
 
 #### CanvasNetPdf-PdfDocument-CcittFaxCombinedFilterMalformed: CCITTFaxDecode Combined With Another Filter Skips the Image
 

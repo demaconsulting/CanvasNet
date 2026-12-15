@@ -78,12 +78,16 @@ dropped. An image's `/Mask` color-key array (ranges compared against the raw sam
 the color key is applied to images decoded from raw samples - uncompressed or through the `FlateDecode`, `LZWDecode`,
 ASCII and `RunLengthDecode` filters - and is ignored, so the image renders unmasked, for `DCTDecode`, `JPXDecode` and
 `CCITTFaxDecode` images), and a PNG predictor (`/Predictor 10`-`15`) honors the filter-type tag byte at the start of
-every row. Device, `/CalGray`, `/CalRGB`, `/Lab`, `/ICCBased`, `/Indexed`, `/Separation`, `/DeviceN` and `/Pattern`
-color spaces are supported; `/CalGray`, `/CalRGB` and `/Lab` color spaces are converted to sRGB through a CIE XYZ
-pipeline. `/ICCBased` spaces are resolved by their `/N` component count (or a matching `/Alternate`); the ICC profile
-data itself is not applied. An image in a `/Lab` color space with an explicit `/Decode` array is not drawn (noted with
-feature `pdf-image-lab-decode`). `/Separation` and `/DeviceN` colors (operators, images, `/Indexed` palettes and
-shadings) are evaluated through their tint-transform function (types 0 including multi-input, 2, 3 and 4 PostScript
+every row. `CCITTFaxDecode` images are decoded as Group 4 (`/K` below 0) and Group 3, one-dimensional (`/K 0`) and mixed
+one- and two-dimensional (`/K` above 0), with `/Columns`, `/Rows` (or the rows the data holds, up to the image's
+`/Height`, when it is absent), `/EndOfLine`, `/EncodedByteAlign`, `/EndOfBlock`, `/BlackIs1` and
+`/DamagedRowsBeforeError` (a damaged row within the limit is replaced by the row above and noted; more damage skips the
+image, noted as malformed). Device, `/CalGray`, `/CalRGB`, `/Lab`, `/ICCBased`, `/Indexed`, `/Separation`, `/DeviceN`
+and `/Pattern` color spaces are supported; `/CalGray`, `/CalRGB` and `/Lab` color spaces are converted to sRGB through a
+CIE XYZ pipeline. `/ICCBased` spaces are resolved by their `/N` component count (or a matching `/Alternate`); the ICC
+profile data itself is not applied. An image in a `/Lab` color space with an explicit `/Decode` array is not drawn
+(noted with feature `pdf-image-lab-decode`). `/Separation` and `/DeviceN` colors (operators, images, `/Indexed` palettes
+and shadings) are evaluated through their tint-transform function (types 0 including multi-input, 2, 3 and 4 PostScript
 calculator, under hard resource limits) and converted via the alternate space; `/None` colorants paint nothing, and an
 alternate that is itself Pattern/Indexed/Separation/DeviceN is unsupported, so nothing is painted with that color space.
 A multi-component `/DeviceN` image has a bounded per-image tint-evaluation budget; an image whose distinct pixels would
@@ -113,9 +117,9 @@ a function that cannot be evaluated means no transfer. A malformed mask dictiona
 `/G`) is ignored and treated as no mask. **Transparency limitations**: a knockout (`/K`) mask or group renders as
 non-knockout, and a non-isolated one (`/I false`) as isolated, and masks are evaluated in device RGB; the other
 ExtGState entries (`/AIS`, overprint, transfer functions, `/Font`) are ignored. **Documented scope boundaries**:
-function-based shadings (`/ShadingType 1`), `JBIG2Decode` images, Group 3 CCITT images and CID-keyed CFF fonts are not
-drawn (each is skipped and noted as an unsupported feature) rather than being mis-rendered; inline images, `/UserUnit`,
-annotations and AcroForms are not rendered or applied.
+function-based shadings (`/ShadingType 1`), `JBIG2Decode` images and CID-keyed CFF fonts are not drawn (each is skipped
+and noted as an unsupported feature) rather than being mis-rendered; inline images, `/UserUnit`, annotations and
+AcroForms are not rendered or applied.
 
 ```csharp
 using var doc = PdfDocument.Open("file.pdf");
@@ -313,7 +317,7 @@ a plain-language `Reason`; only a `null` argument (`ArgumentNullException`) and 
 | `unsupported-filter` | an image filter with no decoder, such as `JBIG2Decode` (`JBIG2Decode is not supported`) |
 | `unsupported-color-space`, `unsupported-bit-depth` | a color space or bit depth that cannot be handled |
 | `unsupported-jpeg` | CMYK or YCCK JPEG, a non-baseline encoding, or RGB components |
-| `unsupported-jpx`, `unsupported-ccitt` | an unsupported JPEG 2000 feature, CCITT Group 3 or `/EndOfLine` |
+| `unsupported-jpx` | an unsupported JPEG 2000 feature |
 | `unsupported-feature` | any other unsupported feature |
 | `invalid-image-data`, `invalid-pdf-data` | malformed image data, or an object PdfKit could not read |
 | `document-disposed` | the PdfKit document has been disposed |
@@ -332,6 +336,7 @@ a plain-language `Reason`; only a `null` argument (`ArgumentNullException`) and 
 | `matte-removed` | a soft mask's `/Matte` color was removed from the image |
 | `soft-mask-ignored`, `mask-ignored` | a mask could not be read and was left out |
 | `color-key-mask-ignored` | a color key on JPEG 2000 or CCITT data cannot be applied |
+| `ccitt-damaged-rows-repaired` | damaged CCITT rows, within `/DamagedRowsBeforeError`, were replaced by the row above |
 | `jpeg-colorspace-ignored` | the JPEG's components do not match `/ColorSpace`; its own were used |
 
 **Passthrough rule.** With `AllowJpegPassthrough` (the default) the image's own `DCTDecode` bytes are returned
@@ -353,7 +358,7 @@ bytes), not on the PNG file bytes. The class is stateless: concurrent calls on d
 calls on the same document follow PdfKit's rule of one thread per document. The decoder never disposes or modifies the
 document.
 
-**Not supported:** `JBIG2Decode` (reported as `unsupported-filter`), CCITT Group 3, CMYK and YCCK JPEG data, and a full
+**Not supported:** `JBIG2Decode` (reported as `unsupported-filter`), CMYK and YCCK JPEG data, and a full
 ICC transform (the profile's `/Alternate` or `/N` is used).
 
 ### Using As An Embedded Image

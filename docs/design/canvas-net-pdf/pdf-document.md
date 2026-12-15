@@ -18,8 +18,8 @@ this unit as follows:
   PdfKit's `PdfContentDevice` and paints each event onto a `Surface`, an object-model bridge that presents PdfKit's
   objects as this unit's internal `PdfObject`, the readers of color spaces (device, CIE-based, ICCBased, Separation,
   DeviceN, Indexed, Pattern), functions (types 0, 2, 3 and 4), shadings (types 2 to 7), tiling patterns, image
-  dictionaries and pixel decoders (raw samples, DCT, JPX, CCITT Group 4), glyph outlines from embedded font programs,
-  font fallback, blend modes, transparency groups and soft masks.
+  dictionaries and pixel decoders (raw samples, DCT, JPX, CCITT Group 3 and Group 4), glyph outlines from embedded font
+  programs, font fallback, blend modes, transparency groups and soft masks.
 
 The unit's public surface is `Open` (stream, path and open-PdfKit-document overloads), `PageCount`, `GetPageInfo`,
 `Render` and `Dispose`, plus `PdfPageInfo` and `PdfRenderOptions`; `PdfImageSource` is the `IImageSource` for `.pdf`
@@ -294,10 +294,61 @@ Color-space, function and image reading is this unit's own code and is unchanged
 `CalGray`/`CalRGB`/`Lab`, `ICCBased` (resolved through `/N` or `/Alternate`; profile data is never applied),
 `Separation`/`DeviceN` (through the tint transform), `Indexed` and `Pattern` spaces; sampled, exponential, stitching
 and PostScript calculator functions; image XObjects with `/Decode`, `/Mask` color-key arrays, `/SMask` soft masks,
-DCT through `Codecs.JpegCodec`, JPX through `Codecs.Jpeg2000Codec` (including `/SMaskInData`) and CCITT Group 4.
+DCT through `Codecs.JpegCodec`, JPX through `Codecs.Jpeg2000Codec` (including `/SMaskInData`) and CCITT Group 3 and
+Group 4 (see *CCITT Fax Decoding*).
 These readers throw `InvalidDataException` for malformed input and `UnsupportedImageFeatureException` for
 unsupported features, as documented in the requirements; the adapter catches those exceptions and skips the one object
 (see *Leniency and the Fail-Closed Boundary*).
+
+### CCITT Fax Decoding
+
+`PdfDocument.CcittFax.cs` decodes `CCITTFaxDecode` image data (ISO 32000-2 section 7.4.6, ITU-T T.4 and T.6) for the
+renderer and for `PdfImageDecoder` alike. The image XObject branch resolves `/K`, `/Columns` (default 1728), `/Rows`,
+`/BlackIs1`, `/EncodedByteAlign`, `/EndOfLine` and `/DamagedRowsBeforeError` into a `CcittOptions` and calls
+`DecodeCcittFax`, which returns the gray samples (0 or 255), the row count and the number of repaired rows; the samples
+then go through the general `/ColorSpace` pipeline (so `/Decode`, `/ImageMask` and `/BlackIs1` act the same for every
+`/K`).
+
+- **Row coding.** A row is read one-dimensionally (`Decode1DLine`: alternating white and black runs, each a chain of
+  make-up codes ending in a terminating code, the extended make-up codes 1792 to 2560 included) or two-dimensionally
+  (`Decode2DLine`: pass, horizontal and vertical modes against the changing elements of the row above, the first row
+  being compared with an all-white line). Group 4 (`/K < 0`) rows are all two-dimensional; `/K = 0` rows are all
+  one-dimensional; with `/K > 0` the tag bit after each `EOL` selects the coding of the next row (`1` one-dimensional).
+  `Decode2DLine` is shared by Group 4 and the two-dimensional rows of mixed Group 3. A row must cover exactly
+  `/Columns` pixels: a run past the end of the row, a vertical mode code pointing outside it, a code no table accepts
+  and data that ends inside the row all make the row damaged.
+- **Row framing.** `FrameGroup3Row` finds where the next row starts: an `EOL` is eleven or more zero bits (the extra
+  zeros are fill bits) and a one bit, recognized whether or not `/EndOfLine` announces it (the parameter only says that
+  it is required); six in a row, each with its tag bit for `/K > 0`, are the `RTC` and end the block. A row with no
+  `EOL` before it starts on the next byte boundary when `/EncodedByteAlign` is true (the tag bit of mixed coding
+  precedes the row even without an `EOL`); a row after an `EOL` starts right after it (and its tag bit), because an
+  aligned `EOL` is filled so that the row data begins on a byte boundary. Fill bits followed by a code that starts with
+  zeros (an extended make-up code, or the tag bit and a two-dimensional mode code) can look like an `EOL` in
+  byte-aligned data without `EOL` codes; while no `EOL` has been seen, the aligned reading is kept as an alternative
+  start and is used when the `EOL` reading does not decode as a row. `FrameGroup4Row` aligns when `/EncodedByteAlign` is
+  true and stops at the `EOFB` (two `EOL` codes; a lone `EOL` after the alignment is a truncated `EOFB`) or the end of
+  the data; trailing zero bits are padding.
+- **Row count.** A declared `/Rows` is authoritative: decoding stops after that many rows, whatever follows (an
+  `RTC` or `EOFB` is never read), and data that ends before them is `InvalidDataException`. When `/Rows` is absent
+  the rows are those the data holds, up to the image's `/Height`, ending at the `RTC`/`EOFB` or the end of the data;
+  the image is then `/Columns` by that many rows (`/EndOfBlock` is not consulted: the marker is recognized whenever
+  it is present and decoding stops at the end of the data otherwise).
+- **Damaged rows.** A damaged row is repaired while the count is within `/DamagedRowsBeforeError` (default 0): the
+  reader resynchronizes at the next `EOL` after the row's start (Group 3 only, once an `EOL` has been seen or
+  `/EndOfLine` is true; a row that was read completely but has the wrong length needs no `EOL`, the reader just
+  continues after it) and the previous row (all white for the first) is repeated, without changing the reference line
+  of the next row. A damaged row with no way to resynchronize (an invalid code in Group 4 or in Group 3 data without
+  `EOL` codes), and any damaged row beyond the limit, is `InvalidDataException` (the existing fail-closed path: the
+  renderer skips the image with a `pdf-image-malformed` note, the decoder returns `Invalid`/`invalid-image-data`). A
+  truncated last row when `/Rows` is absent is a damaged row too. Repairs are reported: `PdfImageDecoder` adds the
+  `ccitt-damaged-rows-repaired` conversion, the renderer records the warning note
+  `pdf-image-ccitt-damaged-rows-repaired`.
+- **Limits.** The declared (or `/Height`) size is checked before anything is allocated (`/Columns` and `/Rows` at most
+  `Surface.MaxDimension`, and the decoder's `MaxPixels`); a line that produces more than `2 * Columns + 16` changing
+  elements is rejected; a run that exceeds the line is rejected as its codes arrive, so a hostile chain of make-up codes
+  cannot overflow the sum. With `/Rows` absent the rows are accumulated one by one, never beyond `/Height`, so
+  data that is shorter than the declared height allocates only for the rows it holds. The packed rows and the gray
+  samples are allocated by the decoded row count.
 
 **Tint-transform work and caches.** A multi-component `/DeviceN` image converts each pixel through the tint transform.
 The converter charges every uncached evaluation its estimated cost against a per-image budget of 2^30 cost units and
