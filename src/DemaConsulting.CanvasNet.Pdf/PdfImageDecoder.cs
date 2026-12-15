@@ -189,7 +189,7 @@ public static class PdfImageDecoder
 
         var maxPixels = options.MaxPixels ?? DefaultMaxPixels;
         var export = new PdfDocument.ImageExportContext(maxPixels, options.ApplyMasks, cancellationToken, checkpoint);
-        if (!image.IsImageMask && IsIccBased(image.ColorSpaceInfo))
+        if (!image.IsImageMask && IsIccBased(image.ColorSpace))
         {
             export.Add("icc-profile-not-applied", "The ICC profile was approximated by its alternate or device color space");
         }
@@ -288,7 +288,7 @@ public static class PdfImageDecoder
             return null;
         }
 
-        var components = PassthroughComponents(image.ColorSpaceInfo);
+        var components = PassthroughComponents(image.ColorSpace);
         if (components is null
             || !PdfJpegHeader.IsComplete(data.Data.Span)
             || PdfJpegHeader.Read(data.Data.Span) is not { IsCommonEncoding: true, HasValidAdobeTransform: true } header
@@ -314,7 +314,7 @@ public static class PdfImageDecoder
         }
 
         List<PdfImageConversion> conversions = [];
-        if (IsIccBased(image.ColorSpaceInfo))
+        if (IsIccBased(image.ColorSpace))
         {
             conversions.Add(new PdfImageConversion("icc-profile-dropped", "The ICC profile of the image is not carried in the JPEG file"));
         }
@@ -326,7 +326,7 @@ public static class PdfImageDecoder
     ///     Gets the JPEG component count a passed-through image must have: <c>1</c> for DeviceGray and ICCBased with
     ///     <c>/N</c> 1, <c>3</c> for DeviceRGB and ICCBased with <c>/N</c> 3, otherwise <see langword="null"/>.
     /// </summary>
-    private static int? PassthroughComponents(Kit.PdfColorSpaceInfo? info) => info switch
+    private static int? PassthroughComponents(Kit.PdfColorSpace? info) => info switch
     {
         { Family: Kit.PdfColorSpaceFamily.DeviceGray } => 1,
         { Family: Kit.PdfColorSpaceFamily.DeviceRgb } => 3,
@@ -335,7 +335,7 @@ public static class PdfImageDecoder
     };
 
     /// <summary>Determines whether a color space is ICCBased, or Indexed over an ICCBased base.</summary>
-    private static bool IsIccBased(Kit.PdfColorSpaceInfo? info) => info switch
+    private static bool IsIccBased(Kit.PdfColorSpace? info) => info switch
     {
         Kit.PdfIccBasedColorSpace => true,
         Kit.PdfIndexedColorSpace indexed => IsIccBased(indexed.Base),

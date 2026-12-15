@@ -49,7 +49,7 @@ public sealed partial class PdfDocument
             return;
         }
 
-        _kitBudget!.ChargeImageWork((long)(region.Right - region.Left) * (region.Bottom - region.Top));
+        ChargeImageWork((long)(region.Right - region.Left) * (region.Bottom - region.Top));
 
         Surface stencil;
         try

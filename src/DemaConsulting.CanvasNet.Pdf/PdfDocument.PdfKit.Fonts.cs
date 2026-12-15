@@ -7,7 +7,7 @@ namespace DemaConsulting.CanvasNet.Pdf;
 
 public sealed partial class PdfDocument
 {
-    /// <summary>The outline fonts built from PdfKit fonts, by reference identity (one per document font, shared by every run).</summary>
+    /// <summary>The outline fonts built from PdfKit fonts, by reference identity (one per font of the render in progress, shared by every run; cleared when the render ends).</summary>
     private readonly Dictionary<object, KitFont> _kitFonts = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
@@ -64,7 +64,7 @@ public sealed partial class PdfDocument
 
         if (font.Embedded is { } embedded)
         {
-            var index = font.GlyphByCode ? embedded.GetGlyphIndex(glyph.Code) : glyph.GlyphId ?? glyph.Cid ?? 0;
+            var index = font.GlyphByCode ? embedded.GetGlyphIndex(glyph.CharacterCode) : glyph.GlyphId ?? glyph.Cid ?? 0;
             return (embedded, index >= 0 && index < embedded.GlyphCount ? index : 0);
         }
 

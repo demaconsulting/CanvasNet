@@ -542,6 +542,59 @@ sections:
               - PdfDocument_Patterns_ManyTilingCells_CombinedOperationsExceedLimit_ThrowsInvalidDataException
               - PdfDocument_Render_ManySoftMaskGroups_CombinedOperationsExceedLimit_ThrowsInvalidDataException
 
+          - id: CanvasNet-Shared-PdfKit-SharedBudget
+            title: >-
+              PdfKit shall let every interpreter of a render share one budget of the content bytes and
+              parsed values it decodes and parses, the font bytes it loads, and the operations,
+              glyphs, images, shadings and path segments it executes, charging each interpreter's
+              work to the budget as well as to its own run limits, and report a spent budget like a
+              spent run limit.
+            justification: |
+              A tiling cell, a soft-mask group and a Type 3 glyph procedure are interpreter runs of
+              their own, so per-run limits alone let nesting multiply them. CanvasNet.Pdf gives every
+              interpreter of a render the same budget, so the whole render is bounded without
+              decoding or parsing content a second time to count it.
+            tags: [shared]
+            tests:
+              - PdfDocument_Patterns_ManyTilingCells_CombinedOperationsExceedLimit_ThrowsInvalidDataException
+              - PdfDocument_Patterns_ManyTilingCells_CombinedContentBytesExceedLimit_ThrowsInvalidDataException
+              - PdfDocument_Patterns_ManyTilingCells_CombinedContentValuesExceedLimit_ThrowsInvalidDataException
+              - PdfDocument_Patterns_ManyTilingCellsWithFonts_CombinedFontBytesExceedLimit_ThrowsInvalidDataException
+              - PdfDocument_Fonts_MultiPageFontBytes_AreChargedToEveryRender
+              - PdfDocument_Text_Type3ClipGlyphProcedures_CountInRenderWideOperationBudget
+              - PdfDocument_Render_ManySoftMaskGroups_CombinedOperationsExceedLimit_ThrowsInvalidDataException
+              - PdfDocument_Render_ManySoftMaskGroups_CombinedContentBytesExceedLimit_ThrowsInvalidDataException
+              - PdfDocument_Render_ManySoftMaskGroups_CombinedContentValuesExceedLimit_ThrowsInvalidDataException
+
+          - id: CanvasNet-Shared-PdfKit-RunStatistics
+            title: >-
+              PdfKit shall report exactly what an interpreter run, and a budget shared by several
+              runs, consumed of each counted limit (content bytes and values, font bytes, operations,
+              glyphs, images, shadings and path segments).
+            justification: |
+              The consumption is the evidence that nested runs add to the render's totals instead of
+              starting them again; reading it from PdfKit replaces CanvasNet.Pdf's own measuring of
+              content and fonts.
+            tags: [shared]
+            tests:
+              - PdfDocument_Patterns_ManyTilingCells_StatisticsCountPageAndEveryCell
+              - PdfDocument_Render_ManySoftMaskGroups_StatisticsCountPageAndEveryGroup
+
+          - id: CanvasNet-Shared-PdfKit-DistinctLimitCodes
+            title: >-
+              PdfKit shall report a spent budget with a limit.* error code, a decoded size beyond its
+              limit with limit.decoded-size, and a predictor row size beyond what can be decoded with
+              format.predictor-row-size, on both its exceptions and its issues.
+            justification: |
+              CanvasNet.Pdf fails the render for a spent budget but skips the one malformed object of a
+              predictor row size, and tells them apart by code alone, never by message text.
+            tags: [shared]
+            tests:
+              - PdfImageDecoder_MapFailure_DistinctCodes_AreMappedByCodeNotByMessage
+              - PdfImageDecoder_Decode_OversizedPredictorRow_ReportsInvalidWithPdfKitCode
+              - PdfDocument_Images_FlateDecodePredictorRowSizeBeyondBound_SkipsImageAndNotesMalformedData
+              - PdfDocument_Filters_FlateDecode_OutputExceedsMaxSize_ThrowsInvalidDataException
+
           - id: CanvasNet-Shared-PdfKit-Fonts
             title: >-
               PdfKit shall resolve a simple TrueType or Type 1 font dictionary into a character

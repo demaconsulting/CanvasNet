@@ -6227,6 +6227,34 @@ public class PdfDocumentTests
         Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
+    /// <summary>
+    ///     Proves that an image whose predictor parameters imply an absurd row size (PdfKit's
+    ///     <c>format.predictor-row-size</c>: one malformed object, rejected at once, no work spent) is skipped with a
+    ///     note like any other unreadable image, and does not fail the render the way a spent budget does.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_FlateDecodePredictorRowSizeBeyondBound_SkipsImageAndNotesMalformedData()
+    {
+        // Arrange: a row of two billion samples of four colors
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8 "
+            + "/Filter /FlateDecode /DecodeParms << /Predictor 12 /Colors 4 /BitsPerComponent 8 /Columns 2000000000 >>",
+            ZlibCompress([1, 2, 3, 4]));
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert: the page renders (blank), and the image is noted rather than failing the render
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
+    }
+
     /// <summary>Proves that a <c>FlateDecode</c>+TIFF-predictor image XObject decodes the expected raw pixels.</summary>
     [Fact]
     public void PdfDocument_Images_FlateDecodeTiffPredictor_DecodesExpectedPixels()
@@ -10795,7 +10823,7 @@ public class PdfDocumentTests
     /// <summary>
     ///     Proves that a stray <c>d0</c>/<c>d1</c> pair issued in an ordinary, non-Type3 page
     ///     content stream (no font ever selected at all) renders successfully with no exception
-    ///     and no visible effect - proving <c>ExecuteOperators</c>' shared <c>d0</c>/<c>d1</c>
+    ///     and no visible effect - proving the shared <c>d0</c>/<c>d1</c>
     ///     dispatch (<c>PdfDocument.ContentStream.cs</c>) is unconditional, not gated on "currently
     ///     inside a Type3 glyph procedure".
     /// </summary>
@@ -11221,6 +11249,49 @@ public class PdfDocumentTests
 
         using var surface = RenderPdfBytes(bytes);
 
+        Assert.Equal(100, surface.Width);
+    }
+
+    /// <summary>
+    ///     Proves that the glyph procedures a text clip runs against the separate Type 3 clip interpreter draw on the
+    ///     render-wide budget: 20 clips of a glyph whose procedure has 20 operations, so that the page and the
+    ///     procedures each fit a limit of one less than their total but not together,
+    ///     fail the render with the documented <see cref="InvalidDataException"/>, and render with the limit at the total.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Text_Type3ClipGlyphProcedures_CountInRenderWideOperationBudget()
+    {
+        // Arrange: the same page with mode 7 (the clip interpreter runs the procedure) and with mode 3 (nothing runs it)
+        var procedure = System.Text.Encoding.ASCII.GetBytes(string.Concat(Enumerable.Repeat("100 100 400 400 re f ", 10)));
+        byte[] BuildPage(int mode)
+        {
+            var (resourcesBody, extraObjects) = BuildType3FontResources([("Square", procedure)], "65 /Square");
+            return BuildSinglePagePdfWithResources(
+                100,
+                100,
+                string.Concat(Enumerable.Repeat($"q BT /F1 20 Tf {mode} Tr 5 5 Td (A) Tj ET Q ", 20)),
+                resourcesBody,
+                extraObjects);
+        }
+
+        static long Operations(byte[] pdf)
+        {
+            using var stream = new MemoryStream(pdf);
+            using var document = PdfDocument.Open(stream);
+            using var surface = document.Render(0, 100, 100, Transparent);
+            return document.LastRenderStatistics.Operations;
+        }
+
+        var pageOnly = Operations(BuildPage(3));
+        var total = Operations(BuildPage(7));
+
+        // Assert: the procedures add to the render's operations, and each part alone is under the limit that the whole exceeds
+        var procedures = total - pageOnly;
+        Assert.True(pageOnly > 0 && procedures > 0, $"page {pageOnly}, procedures {procedures}");
+        var clipped = BuildPage(7);
+        var exception = Assert.Throws<InvalidDataException>(() => RenderPdfBytesWithMaxOperations(clipped, total - 1));
+        Assert.Contains("OperationLimitReached", exception.Message);
+        using var surface = RenderPdfBytesWithMaxOperations(clipped, total);
         Assert.Equal(100, surface.Width);
     }
 
@@ -12314,10 +12385,32 @@ public class PdfDocumentTests
         // Act and assert: neither the page nor any cell reaches the limit of 2,000 bytes, their sum (about 2,500) does
         var exception = Assert.Throws<InvalidDataException>(
             () => RenderPdfBytesWithLimits(bytes, limits => limits with { MaxContentBytes = 2_000 }));
-        Assert.Contains("OperationLimitReached", exception.Message);
-        Assert.Contains("content bytes", exception.Message);
+        Assert.Contains("MaxContentBytes", exception.Message);
         using var surface = RenderPdfBytesWithLimits(bytes, limits => limits with { MaxContentBytes = 100_000 });
         Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[2, 50]);
+    }
+
+    /// <summary>
+    ///     Proves that the statistics of a render are the totals over the page run and every tiling cell run (the
+    ///     shared PdfKit budget), so they exceed what the page alone consumes: each cell adds its own content and
+    ///     operations to the render's totals instead of starting them again.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Patterns_ManyTilingCells_StatisticsCountPageAndEveryCell()
+    {
+        // Arrange: the page content is about 1,100 bytes and 540 value units, each of the 30 cells 46 bytes and 26 units
+        var bytes = BuildManyTilingFillsPdf(30);
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+
+        // Act
+        using var surface = document.Render(0, 100, 100, Transparent);
+        var statistics = document.LastRenderStatistics;
+
+        // Assert: more than the page alone, which the limits of the tests around this one (2,000 bytes, 1,000 units) allow
+        Assert.True(statistics.ContentBytes > 2_000, $"ContentBytes was {statistics.ContentBytes}");
+        Assert.True(statistics.ContentValues > 1_000, $"ContentValues was {statistics.ContentValues}");
+        Assert.True(statistics.Operations > 150, $"Operations was {statistics.Operations}");
     }
 
     /// <summary>
@@ -12333,7 +12426,7 @@ public class PdfDocumentTests
         // Act and assert: neither the page nor any cell reaches the limit of 1,000 units, their sum (about 1,320) does
         var exception = Assert.Throws<InvalidDataException>(
             () => RenderPdfBytesWithLimits(bytes, limits => limits with { MaxContentValues = 1_000 }));
-        Assert.Contains("content values", exception.Message);
+        Assert.Contains("MaxContentValues", exception.Message);
         using var surface = RenderPdfBytesWithLimits(bytes, limits => limits with { MaxContentValues = 100_000 });
         Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[2, 50]);
     }
@@ -12357,9 +12450,84 @@ public class PdfDocumentTests
 
         var exception = Assert.Throws<InvalidDataException>(
             () => RenderPdfBytesWithLimits(many, limits => limits with { MaxFontBytes = 1_500 }));
-        Assert.Contains("font bytes", exception.Message);
+        Assert.Contains("MaxFontBytes", exception.Message);
         using var all = RenderPdfBytesWithLimits(many, limits => limits with { MaxFontBytes = 100_000 });
         Assert.True(HasInk(all));
+    }
+
+    /// <summary>
+    ///     Proves that the font limit is charged to every render, not once per document: two pages that each show a
+    ///     font of their own are rendered with the limit exactly at what one font costs (each render succeeds alone, and
+    ///     rendering a page again costs the same again), and a page rendered again after it was rendered before still
+    ///     fails when its font is over the limit, because the font cache lives only as long as one render.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Fonts_MultiPageFontBytes_AreChargedToEveryRender()
+    {
+        // Arrange: page 0 shows font 7 and page 1 font 8, each with a 1,000-byte /ToUnicode CMap
+        using var stream = new MemoryStream(BuildTwoPagesWithOwnFontsPdf());
+        using var document = PdfDocument.Open(stream);
+        using (var unrestricted = document.Render(0, 100, 100, Transparent))
+        {
+            Assert.True(HasInk(unrestricted));
+        }
+
+        var oneFont = document.LastRenderStatistics.FontBytes;
+        Assert.InRange(oneFont, 1_000, 1_500);
+
+        // Act and assert: with the limit at the cost of one font every render succeeds, whatever was rendered before
+        document.RenderLimits = document.RenderLimits with { MaxFontBytes = oneFont };
+        foreach (var page in new[] { 0, 1, 0, 1 })
+        {
+            using var surface = document.Render(page, 100, 100, Transparent);
+            Assert.True(HasInk(surface));
+            Assert.Equal(oneFont, document.LastRenderStatistics.FontBytes);
+        }
+
+        // A page rendered before still fails under a limit its font does not fit (a cache kept across renders would charge nothing)
+        document.RenderLimits = document.RenderLimits with { MaxFontBytes = oneFont - 1 };
+        Assert.Throws<InvalidDataException>(() => document.Render(0, 100, 100, Transparent));
+    }
+
+    /// <summary>Builds a two-page PDF whose pages each show one glyph in a font of their own (objects: fonts 7 and 8, their 1,000-byte <c>/ToUnicode</c> CMaps 9 and 10).</summary>
+    private static byte[] BuildTwoPagesWithOwnFontsPdf()
+    {
+        var content = System.Text.Encoding.ASCII.GetBytes("0 g BT /F1 80 Tf 10 10 Td (I) Tj ET");
+        var cmap = System.Text.Encoding.ASCII.GetBytes(new string(' ', 1_000));
+        var bodies = new List<byte[]>
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>"u8.ToArray(),
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 100 100] >>"u8.ToArray(),
+            "<< /Type /Page /Parent 2 0 R /Contents 5 0 R /Resources << /Font << /F1 7 0 R >> >> >>"u8.ToArray(),
+            "<< /Type /Page /Parent 2 0 R /Contents 6 0 R /Resources << /Font << /F1 8 0 R >> >> >>"u8.ToArray(),
+            BuildStreamObjectBody(string.Empty, content),
+            BuildStreamObjectBody(string.Empty, content),
+            "<< /Type /Font /Subtype /TrueType /BaseFont /Helvetica /FirstChar 73 /LastChar 73 /Widths [278] /ToUnicode 9 0 R >>"u8.ToArray(),
+            "<< /Type /Font /Subtype /TrueType /BaseFont /Helvetica /FirstChar 73 /LastChar 73 /Widths [278] /ToUnicode 10 0 R >>"u8.ToArray(),
+            BuildStreamObjectBody(string.Empty, cmap),
+            BuildStreamObjectBody(string.Empty, cmap),
+        };
+
+        var buffer = new List<byte>("%PDF-1.7\n"u8.ToArray());
+        var offsets = new List<int>();
+        for (var i = 0; i < bodies.Count; i++)
+        {
+            offsets.Add(buffer.Count);
+            buffer.AddRange(System.Text.Encoding.ASCII.GetBytes($"{i + 1} 0 obj\n"));
+            buffer.AddRange(bodies[i]);
+            buffer.AddRange("\nendobj\n"u8.ToArray());
+        }
+
+        var xref = buffer.Count;
+        buffer.AddRange(System.Text.Encoding.ASCII.GetBytes($"xref\n0 {bodies.Count + 1}\n0000000000 65535 f \n"));
+        foreach (var offset in offsets)
+        {
+            buffer.AddRange(System.Text.Encoding.ASCII.GetBytes($"{offset:D10} 00000 n \n"));
+        }
+
+        buffer.AddRange(System.Text.Encoding.ASCII.GetBytes(
+            $"trailer\n<< /Size {bodies.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"));
+        return [.. buffer];
     }
 
     /// <summary>
@@ -12456,7 +12624,7 @@ public class PdfDocumentTests
     public void PdfDocument_Patterns_TilingPattern_CellExecutionThrows_PropagatesCleanly()
     {
         // Arrange: pattern /P1's own content stream nests graphics states beyond the limit, which
-        // fails partway through RenderTilingPatternCell's nested ExecuteOperators call.
+        // fails partway through RenderTilingPatternCell's nested ExecuteTilingCell call.
         var patternStream = BuildStreamObjectBody(
             "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10",
             System.Text.Encoding.ASCII.GetBytes(string.Concat(Enumerable.Repeat("q ", 300))));

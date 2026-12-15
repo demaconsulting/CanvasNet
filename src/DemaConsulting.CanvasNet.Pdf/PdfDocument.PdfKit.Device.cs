@@ -30,43 +30,19 @@ public sealed partial class PdfDocument
         public override void RestoreState(in Kit.PdfStateEvent e) => owner.KitRestoreState(in e);
 
         /// <inheritdoc />
-        public override void PaintPath(in Kit.PdfPathEvent e)
-        {
-            owner._kitBudget!.ChargePathSegments(e.Path.Segments.Count);
-            owner.KitPaintPath(in e);
-        }
+        public override void PaintPath(in Kit.PdfPathEvent e) => owner.KitPaintPath(in e);
 
         /// <inheritdoc />
-        public override void Clip(in Kit.PdfClipEvent e)
-        {
-            owner._kitBudget!.ChargePathSegments(e.Path.Segments.Count);
-            owner.KitClip(in e);
-        }
+        public override void Clip(in Kit.PdfClipEvent e) => owner.KitClip(in e);
 
         /// <inheritdoc />
-        public override void ShowGlyph(in Kit.PdfGlyphEvent e)
-        {
-            owner._kitBudget!.ChargeGlyph();
-            owner.KitChargeFont(e.Font);
-            owner.KitShowGlyph(in e);
-        }
+        public override void ShowGlyph(in Kit.PdfGlyphEvent e) => owner.KitShowGlyph(in e);
 
         /// <inheritdoc />
-        public override void PaintImage(in Kit.PdfImageEvent e)
-        {
-            owner._kitBudget!.ChargeImage();
-            owner.KitPaintImage(in e);
-        }
+        public override void PaintImage(in Kit.PdfImageEvent e) => owner.KitPaintImage(in e);
 
         /// <inheritdoc />
-        public override void PaintShading(in Kit.PdfShadingEvent e)
-        {
-            owner._kitBudget!.ChargeShading();
-            owner.KitPaintShading(in e);
-        }
-
-        /// <inheritdoc />
-        public override void Operation(in Kit.PdfOperationEvent e) => owner._kitBudget!.ChargeOperation();
+        public override void PaintShading(in Kit.PdfShadingEvent e) => owner.KitPaintShading(in e);
 
         /// <inheritdoc />
         public override void ReportIssue(Kit.PdfContentIssue issue) => owner.KitReportIssue(issue);
@@ -78,50 +54,19 @@ public sealed partial class PdfDocument
     ///     self-referencing form) and reports it, and so does this class: the issue is kept in
     ///     <see cref="ContentIssues"/> and rendering continues. Only an exhausted resource limit fails the
     ///     render, with <see cref="InvalidDataException"/>: more operations, glyphs, images, shadings or path
-    ///     segments than the interpreter allows, graphics states or forms nested deeper than it allows, or a
-    ///     content stream that expands beyond the decoded-size budget (a decompression bomb). Unreadable content
-    ///     is a spent limit when the issue names a limit (<see cref="Kit.PdfContentIssue.LimitName"/>) or carries a
-    ///     limit code (<see cref="Kit.PdfErrorCodes"/>), or, for the decoded-size budget, whose issue has neither,
-    ///     when its message names a limit (see <see cref="IsDecodedSizeIssue"/>). The operation, glyph,
-    ///     image, shading and path-segment limits also bound the whole render, not just one interpreter run
-    ///     (see <see cref="KitBudget"/>).
+    ///     segments than the interpreter allows, graphics states or forms nested deeper than it allows, content
+    ///     that expands beyond the decoded-size budget (a decompression bomb) or has more values than allowed, or font
+    ///     streams beyond the font budget. Every one of them carries a limit code (<see cref="IsLimitCode"/>), which is
+    ///     all this method reads: the kind and the message of the issue do not matter. Because every interpreter of
+    ///     the render shares one <see cref="Kit.PdfInterpreterBudget"/> (see <see cref="BeginRenderBudget"/>), the
+    ///     totals of the whole render are bound, not just those of one interpreter run.
     /// </summary>
     private void KitReportIssue(Kit.PdfContentIssue issue)
     {
         ContentIssues.Add(issue);
-        switch (issue.Kind)
+        if (IsLimitCode(issue.Code))
         {
-            case Kit.PdfContentIssueKind.OperationLimitReached:
-            case Kit.PdfContentIssueKind.StateDepthExceeded:
-            case Kit.PdfContentIssueKind.RecursionDepthExceeded:
-            case Kit.PdfContentIssueKind.UnreadableContent
-                when issue.LimitName is not null || IsLimitCode(issue.Code) || IsDecodedSizeIssue(issue):
-                throw new PdfRenderLimitException($"[{issue.Kind}] {issue.Message}");
-        }
-    }
-
-    /// <summary>
-    ///     Determines whether an unreadable-content issue reports the decoded-size budget being spent. PdfKit gives
-    ///     that issue the generic code <see cref="Kit.PdfErrorCodes.ContentUnreadable"/> and no
-    ///     <see cref="Kit.PdfContentIssue.LimitName"/> (only its message says that the limit is spent), so this is the
-    ///     one place that still reads message text; it can go when PdfKit gives the issue a limit code.
-    /// </summary>
-    /// <param name="issue">The unreadable-content issue.</param>
-    private static bool IsDecodedSizeIssue(Kit.PdfContentIssue issue) =>
-        issue.Code == Kit.PdfErrorCodes.ContentUnreadable
-        && issue.Message.Contains("limit", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    ///     Charges the content of a Form or Type 3 glyph procedure the run draws to the render budget, once per run
-    ///     (PdfKit decodes and parses each stream once per run, even when it is drawn again and when it is skipped
-    ///     for painting). The root of a nested run was charged by <see cref="RunKitNested"/> and the page by
-    ///     <see cref="ExecutePage"/>.
-    /// </summary>
-    private void ChargeKitScopeContent(in Kit.PdfContentScopeEvent e, KitRunState run, bool nestedRoot)
-    {
-        if (!nestedRoot && e.Scope.Stream is { } stream && run.ChargedStreams.Add(stream))
-        {
-            _kitBudget!.ChargeContent(MeasureKitStream(stream));
+            throw new PdfRenderLimitException($"[{issue.Kind}] {issue.Message}");
         }
     }
 
@@ -130,7 +75,6 @@ public sealed partial class PdfDocument
     {
         var run = _kitRun!;
         var nestedRoot = run.NestedRoot;
-        ChargeKitScopeContent(in e, run, nestedRoot);
         var frame = new KitScopeFrame
         {
             SavedClip = _gs.Clip,
@@ -149,12 +93,12 @@ public sealed partial class PdfDocument
         // A soft mask in effect here was set by a `gs` of this scope or of one that encloses it, so the resources
         // still current (those of the invoking scope) are the ones its group inherits; remember them before the
         // Form's own resources replace them
-        NoteKitSoftMaskScope(e.InvokingState?.SoftMaskInfo);
-        NoteKitSoftMaskScope(e.State.SoftMaskInfo);
+        NoteKitSoftMaskScope(e.InvokingState?.SoftMask);
+        NoteKitSoftMaskScope(e.State.SoftMask);
         _resources = ToCn(e.Scope.Resources);
 
-        // (A nested run's root Form that has no /Resources of its own was given the invoking resources
-        // before the run - see WithInheritedResources - so PdfKit and this class resolve the same names.)
+        // (A nested run's root Form that has no /Resources of its own was given the invoking resources by the
+        // inheritedResources argument of RunForm, so PdfKit and this class resolve the same names.)
 
         // A page-level /Group is ignored, and a nested run's root is the group the caller already rendered into a layer.
         if (e.Scope.Kind == Kit.PdfContentScopeKind.Form && e.Scope.IsTransparencyGroup && !nestedRoot)
@@ -201,7 +145,7 @@ public sealed partial class PdfDocument
             return;
         }
 
-        _gs.SoftMask = KitSoftMask(invoking.SoftMaskInfo);
+        _gs.SoftMask = KitSoftMask(invoking.SoftMask);
         var mask = ActiveSoftMask();
         var target = _surface;
         var layer = RentLayer(target.Width, target.Height, region);
@@ -211,7 +155,7 @@ public sealed partial class PdfDocument
             Layer = layer,
             Region = region,
             Alpha = alpha,
-            Mode = KitBlendMode(invoking.BlendMode),
+            Mode = KitBlendMode(invoking.RawBlendMode),
             Mask = mask,
         };
         _surface = layer;
@@ -255,7 +199,7 @@ public sealed partial class PdfDocument
     /// <summary>Handles <c>q</c>: remembers the clip.</summary>
     private void KitSaveState(in Kit.PdfStateEvent e)
     {
-        if (e.Stored)
+        if (e.IsStored)
         {
             _kitRun!.SavedClips.Push(_gs.Clip);
         }
@@ -265,7 +209,7 @@ public sealed partial class PdfDocument
     private void KitRestoreState(in Kit.PdfStateEvent e)
     {
         var run = _kitRun!;
-        if (e.Applied && run.SavedClips.Count > 0)
+        if (e.IsApplied && run.SavedClips.Count > 0)
         {
             _gs.Clip = run.SavedClips.Pop();
         }
@@ -274,22 +218,22 @@ public sealed partial class PdfDocument
     /// <summary>Paints a path (fill, stroke, or both); the path arrives in device space.</summary>
     private void KitPaintPath(in Kit.PdfPathEvent e)
     {
-        if (_kitRun!.SkipDepth > 0 || (!e.Fill && !e.Stroke))
+        if (_kitRun!.SkipDepth > 0 || (!e.IsFilled && !e.IsStroked))
         {
             return;
         }
 
         KitSyncState(e.State);
-        var path = ToCnPath(e.Path, e.Close);
+        var path = ToCnPath(e.Path, e.IsClosed);
 
         // A Pattern color space whose pattern could not be selected (an undeclared name, or an operand list
         // PdfKit rejected) paints nothing, as viewers do, rather than falling back to a flat color.
-        if (e.Fill && !(_gs.FillColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.FillPattern is null))
+        if (e.IsFilled && !(_gs.FillColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.FillPattern is null))
         {
             PaintFill(path, e.FillRule == Kit.PdfFillRule.EvenOdd ? FillRule.EvenOdd : FillRule.NonZero);
         }
 
-        if (e.Stroke && !(_gs.StrokeColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.StrokePattern is null))
+        if (e.IsStroked && !(_gs.StrokeColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.StrokePattern is null))
         {
             PaintStroke(path);
         }
@@ -477,10 +421,10 @@ public sealed partial class PdfDocument
             return;
         }
 
-        if (!type3Shapes.TryGetValue((font, glyph.Code), out var shape))
+        if (!type3Shapes.TryGetValue((font, glyph.CharacterCode), out var shape))
         {
-            shape = CollectKitType3Shape(font, glyph.Code);
-            type3Shapes.Add((font, glyph.Code), shape);
+            shape = CollectKitType3Shape(font, glyph.CharacterCode);
+            type3Shapes.Add((font, glyph.CharacterCode), shape);
         }
 
         if (shape is { Subpaths.Count: > 0 })
@@ -501,15 +445,14 @@ public sealed partial class PdfDocument
             return null;
         }
 
-        // The procedure uses the font's resources, or else those of the content that shows the glyph
+        // The procedure uses the font's resources, or else those of the content that shows the glyph. A procedure that
+        // names resources of its own is given the font's instead; one that does not inherits them from the interpreter
         var resources = font.Type3Resources ?? ToKitDictionary(_resources);
-        var run = WithResources(procedure, resources);
+        var run = procedure.Dictionary.ContainsKey("Resources") ? WithResources(procedure, resources) : procedure;
         var collector = new KitClipCollector(this);
         try
         {
-            _kitBudget!.ChargeContent(MeasureKitStream(procedure));
-            var interpreter = new Kit.PdfContentInterpreter(collector, _kitBudget.Remaining(), _kitCache);
-            interpreter.RunForm(run, _kit, font.FontMatrix);
+            CreateKitInterpreter(collector).RunForm(run, _kit, font.FontMatrix, resources);
         }
         catch (Kit.PdfException ex)
         {
@@ -528,9 +471,9 @@ public sealed partial class PdfDocument
 
     /// <summary>
     ///     The device that collects the filled shapes of a Type 3 glyph procedure for a text clip: it paints nothing, only
-    ///     keeps the paths of fills and charges the work to the render budget like the painting device does.
+    ///     keeps the paths of fills; the work it causes is charged to the render budget by the interpreter running it.
     /// </summary>
-    /// <param name="owner">The document whose budget is charged and which receives the content issues.</param>
+    /// <param name="owner">The document that receives the content issues.</param>
     private sealed class KitClipCollector(PdfDocument owner) : Kit.PdfContentDevice
     {
         private readonly PathBuilder _builder = new();
@@ -541,24 +484,11 @@ public sealed partial class PdfDocument
         /// <inheritdoc />
         public override void PaintPath(in Kit.PdfPathEvent e)
         {
-            owner._kitBudget!.ChargePathSegments(e.Path.Segments.Count);
-            if (e.Fill)
+            if (e.IsFilled)
             {
-                _builder.AppendPath(ToCnPath(e.Path, e.Close), Matrix3x2.Identity);
+                _builder.AppendPath(ToCnPath(e.Path, e.IsClosed), Matrix3x2.Identity);
             }
         }
-
-        /// <inheritdoc />
-        public override void ShowGlyph(in Kit.PdfGlyphEvent e) => owner._kitBudget!.ChargeGlyph();
-
-        /// <inheritdoc />
-        public override void PaintImage(in Kit.PdfImageEvent e) => owner._kitBudget!.ChargeImage();
-
-        /// <inheritdoc />
-        public override void PaintShading(in Kit.PdfShadingEvent e) => owner._kitBudget!.ChargeShading();
-
-        /// <inheritdoc />
-        public override void Operation(in Kit.PdfOperationEvent e) => owner._kitBudget!.ChargeOperation();
 
         /// <inheritdoc />
         public override void ReportIssue(Kit.PdfContentIssue issue) => owner.KitReportIssue(issue);
@@ -692,8 +622,8 @@ public sealed partial class PdfDocument
 
         gs.FillAlpha = (float)Math.Clamp(state.FillAlpha, 0.0, 1.0);
         gs.StrokeAlpha = (float)Math.Clamp(state.StrokeAlpha, 0.0, 1.0);
-        gs.BlendMode = KitBlendMode(state.BlendMode);
-        gs.SoftMask = KitSoftMask(state.SoftMaskInfo);
+        gs.BlendMode = KitBlendMode(state.RawBlendMode);
+        gs.SoftMask = KitSoftMask(state.SoftMask);
         gs.RenderMode = (int)state.TextRenderingMode;
 
         var fill = ResolveKitColor(state.FillColor);
@@ -814,7 +744,7 @@ public sealed partial class PdfDocument
         PdfColorSpace space;
         try
         {
-            space = state.ColorSpace switch
+            space = state.RawColorSpace switch
             {
                 null => PdfColorSpace.DeviceGray,
                 KitObjects.PdfName name => ResolveColorSpaceByName(name.Value),
@@ -903,7 +833,7 @@ public sealed partial class PdfDocument
             _ => null,
         };
 
-        if (device is null || ColorSpaceFamilyOf(state.ColorSpace) is "Indexed" or "Separation" or "DeviceN" or "Lab" or "Pattern")
+        if (device is null || ColorSpaceFamilyOf(state.RawColorSpace) is "Indexed" or "Separation" or "DeviceN" or "Lab" or "Pattern")
         {
             RecordSkipped("color-space", "painting with a color in a color space that could not be read was skipped", exception);
             return new KitColor { Space = PdfColorSpace.DeviceGray, Color = new Rgba32(0, 0, 0, 255), Paintable = false };

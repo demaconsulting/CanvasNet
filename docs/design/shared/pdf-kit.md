@@ -43,12 +43,19 @@ rasterizer, the pixel decoders and the readers that turn PDF objects into drawin
 - **Image listing** (`CanvasNet-Shared-PdfKit-ImageListing`, `-ImageMaskModel`): `PdfImageExtractor` and `PdfPageImage`
   — every image XObject and inline image of a page with its dictionary (an inline image's keys and names already
   expanded), the resources of the content stream it came from (so a named color space resolves), the typed
-  `ColorSpaceInfo`, the data with only the non-image filters removed (`Decode`, `RemainingFilters`), and the masking
+  `ColorSpace`, the data with only the non-image filters removed (`Decode`, `RemainingFilters`), and the masking
   entries (`IsImageMask`, `SoftMask`, `Mask`, `SMaskInData`). `PdfImageDecoder` decodes one such image.
 - **Content interpretation** (`CanvasNet-Shared-PdfKit-ContentInterpretation`, `-ContentLeniency`, `-ContentLimits`):
   `PdfContentInterpreter` with `PdfInterpreterOptions` (operation, nesting and recursion limits) driving a
   `PdfContentDevice`, which reports path, paint, clip, image, shading, text and Type 3 glyph events, and the
   `PdfContentIssue` records for tolerated defects and spent limits.
+- **Render-wide limits** (`CanvasNet-Shared-PdfKit-SharedBudget`, `-RunStatistics`, `-DistinctLimitCodes`): the
+  `PdfInterpreterBudget` every interpreter of one render shares through `PdfInterpreterOptions.SharedBudget` (with one
+  `PdfInterpreterCache`), so that the page and every nested run (tiling cells, soft-mask groups, Type 3 glyph
+  procedures) draw on one set of totals; the exact consumption (`PdfContentInterpreter.Statistics`,
+  `PdfInterpreterBudget.Consumed`, `PdfRunStatistics`); and the codes that tell a spent budget (`limit.exceeded`,
+  `limit.decoded-size`, `limit.nesting-depth`) from the malformed predictor row size (`format.predictor-row-size`), so
+  that no failure is classified by its message.
 - **Fonts** (`CanvasNet-Shared-PdfKit-Fonts`, `-FontsGlyphNames`, `-FontsComposite`, `-FontsType3`,
   `-FontsMalformedTolerance`): font dictionary resolution (simple, Type 0, CID and Type 3 fonts, encodings, the Adobe
   Glyph List, CMaps, widths and `/ToUnicode`), exposed through the interpreter's text events.
@@ -56,7 +63,7 @@ rasterizer, the pixel decoders and the readers that turn PDF objects into drawin
 ### Integration Pattern
 
 PdfKit is referenced as an ordinary `PackageReference` of `DemaConsulting.CanvasNet.Pdf` (`DemaConsulting.PdfKit.Core`
-0.1.0-beta.6, pinned in `src/DemaConsulting.CanvasNet.Pdf/DemaConsulting.CanvasNet.Pdf.csproj`), and flows to consumers
+0.1.0-beta.8, pinned in `src/DemaConsulting.CanvasNet.Pdf/DemaConsulting.CanvasNet.Pdf.csproj`), and flows to consumers
 as a transitive dependency. Its types are internal to the Pdf package except in two places: `PdfDocument` (the unit)
 opens the file with PdfKit and keeps it for the lifetime of the document, and a PdfKit document the caller opened can be
 wrapped (`PdfDocument.Open(PdfKit.PdfDocument)`, not owned by the wrapper); `PdfImageDecoder` takes PdfKit's
@@ -87,14 +94,20 @@ CanvasNet.Pdf makes these assumptions about PdfKit; each is verified downstream 
   unsupported handler, revision or crypt filter as `PdfUnsupportedFeatureException`, two distinct types; all other
   failures are `PdfException`s.
 - **Error codes.** Every `PdfException` and every `PdfContentIssue` carries a stable `Code`, a `PdfErrorCodes`
-  constant; CanvasNet.Pdf classifies failures by it (and by the exception type or issue kind), not by message text.
-  A spent resource limit is reported with `limit.exceeded` or `limit.nesting-depth`. The remaining message-text
-  dependencies are listed in the *Error Handling* section of the PdfDocument unit design.
+  constant; CanvasNet.Pdf classifies failures by it, not by the message text or the issue kind, and no message text is
+  read anywhere. A spent resource budget is reported with `limit.exceeded` or `limit.nesting-depth`, a decoded size
+  beyond its limit with `limit.decoded-size`, and the bound on the row size of a stream's predictor parameters, which
+  is malformed data and no budget, with `format.predictor-row-size`.
 - **Leniency.** PdfKit tolerates a defective operator, operand list, resource name, font dictionary or filter stream
   and a damaged cross-reference table, reporting a `PdfContentIssue` instead of throwing, and a spent limit is reported
-  with a limit-specific issue kind (or, for the decoded-size budget, an unreadable-content issue that names the limit).
+  with a limit code (and the `LimitName` of the spent limit) on the issue of whatever kind it belongs to.
 - **Limits.** The limits in `PdfInterpreterOptions` apply to one interpreter run; CanvasNet.Pdf applies them across the
-  whole render by handing each nested run only what is left.
+  whole render by giving every interpreter of it the same `PdfInterpreterBudget` (`PdfInterpreterOptions.SharedBudget`)
+  and one `PdfInterpreterCache` per render: PdfKit charges the decoded and parsed content, the font streams (once per
+  cache), the operations, glyphs, images, shadings and path segments of every run to the budget, reports a spent budget
+  like a spent run limit, and reports what was consumed exactly (`PdfContentInterpreter.Statistics`,
+  `PdfInterpreterBudget.Consumed`). PdfKit does not count the pixel work of inline images and stencil masks;
+  CanvasNet.Pdf keeps its own count of that.
 - **Codecs and readers stay with CanvasNet.** PdfKit does not decode `DCTDecode`, `JPXDecode`, `CCITTFaxDecode` or
   `JBIG2Decode` (they stay in `RemainingFilters`) and does not interpret color spaces, functions, shadings, patterns,
   image dictionaries or embedded font programs for painting; CanvasNet.Pdf owns those readers.

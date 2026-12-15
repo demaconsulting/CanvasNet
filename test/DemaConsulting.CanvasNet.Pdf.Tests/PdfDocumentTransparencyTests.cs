@@ -1262,9 +1262,31 @@ public class PdfDocumentTransparencyTests
 
         // Act and assert: the page (about 1,320 bytes) and every group (20 bytes) fit the limit of 1,700, their sum (about 2,100) does not
         var exception = Assert.Throws<InvalidDataException>(() => RenderWithLimits(pdf, limits => limits with { MaxContentBytes = 1_700 }));
-        Assert.Contains("content bytes", exception.Message);
+        Assert.Contains("MaxContentBytes", exception.Message);
         using var surface = RenderWithLimits(pdf, limits => limits with { MaxContentBytes = 100_000 });
         AssertPixel(surface, 50, 50, 255, 0, 0);
+    }
+
+    /// <summary>
+    ///     The statistics of a render are the totals over the page run and every soft-mask group run (the shared PdfKit
+    ///     budget), so they exceed what the page alone consumes: nesting adds to the render's totals instead of starting
+    ///     them again.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Render_ManySoftMaskGroups_StatisticsCountPageAndEveryGroup()
+    {
+        // Arrange: the page content is about 1,320 bytes and 720 value units, each of the 40 groups 20 bytes and 11 units
+        var pdf = BuildManySoftMaskFillsPdf();
+        using var stream = new MemoryStream(pdf);
+        using var document = PdfDocument.Open(stream);
+
+        // Act
+        using var surface = document.Render(0, 100, 100, new PdfRenderOptions { BackgroundColor = White });
+        var statistics = document.LastRenderStatistics;
+
+        // Assert: more than the page alone, which the limits of the tests above (1,700 bytes and 1,000 units) allow
+        Assert.True(statistics.ContentBytes > 1_700, $"ContentBytes was {statistics.ContentBytes}");
+        Assert.True(statistics.ContentValues > 1_000, $"ContentValues was {statistics.ContentValues}");
     }
 
     /// <summary>
@@ -1279,7 +1301,7 @@ public class PdfDocumentTransparencyTests
 
         // Act and assert: the page (about 720 units) and every group (11 units) fit the limit of 1,000, their sum (about 1,160) does not
         var exception = Assert.Throws<InvalidDataException>(() => RenderWithLimits(pdf, limits => limits with { MaxContentValues = 1_000 }));
-        Assert.Contains("content values", exception.Message);
+        Assert.Contains("MaxContentValues", exception.Message);
         using var surface = RenderWithLimits(pdf, limits => limits with { MaxContentValues = 100_000 });
         AssertPixel(surface, 50, 50, 255, 0, 0);
     }

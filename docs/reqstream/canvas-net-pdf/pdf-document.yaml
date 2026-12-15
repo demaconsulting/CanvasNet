@@ -483,6 +483,7 @@ sections:
             children:
               - CanvasNet-Shared-PdfKit-ContentLimits
               - CanvasNet-Shared-PdfKit-StreamDecodedSizeBound
+              - CanvasNet-Shared-PdfKit-DistinctLimitCodes
             tests:
               - PdfDocument_GraphicsState_ExcessiveQNestingDepth_ThrowsInvalidDataException
               - PdfDocument_Filters_FlateDecode_OutputExceedsMaxSize_ThrowsInvalidDataException
@@ -502,6 +503,8 @@ sections:
               renderer.
             children:
               - CanvasNet-Shared-PdfKit-ContentLimits
+              - CanvasNet-Shared-PdfKit-SharedBudget
+              - CanvasNet-Shared-PdfKit-RunStatistics
             tests:
               - PdfDocument_Patterns_ManyTilingCells_CombinedOperationsExceedLimit_ThrowsInvalidDataException
               - PdfDocument_Render_ManySoftMaskGroups_CombinedOperationsExceedLimit_ThrowsInvalidDataException
@@ -510,6 +513,9 @@ sections:
               - PdfDocument_Patterns_ManyTilingCellsWithFonts_CombinedFontBytesExceedLimit_ThrowsInvalidDataException
               - PdfDocument_Render_ManySoftMaskGroups_CombinedContentBytesExceedLimit_ThrowsInvalidDataException
               - PdfDocument_Render_ManySoftMaskGroups_CombinedContentValuesExceedLimit_ThrowsInvalidDataException
+              - PdfDocument_Patterns_ManyTilingCells_StatisticsCountPageAndEveryCell
+              - PdfDocument_Render_ManySoftMaskGroups_StatisticsCountPageAndEveryGroup
+              - PdfDocument_Text_Type3ClipGlyphProcedures_CountInRenderWideOperationBudget
 
           - id: CanvasNetPdf-PdfDocument-UnreadableDocumentRejection
             title: >-

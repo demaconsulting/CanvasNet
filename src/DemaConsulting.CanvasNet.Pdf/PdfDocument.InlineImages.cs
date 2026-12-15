@@ -61,7 +61,7 @@ public sealed partial class PdfDocument
             // The decoded bytes exist now: charge them at once, whether or not the image is then accepted. PdfKit
             // offers no way to bound an inline image's decode by the budget that is left, but it bounds the output of each
             // filter itself (64 MiB), so one decode is bounded and a spent budget stops the render at the next one.
-            _kitBudget!.ChargeImageWork(decoded.Data.Length);
+            ChargeImageWork(decoded.Data.Length);
             if (decoded.RemainingFilters.Any(filter => filter.Value == "JPXDecode"))
             {
                 throw new InvalidDataException("An inline image must not use the JPXDecode filter.");
