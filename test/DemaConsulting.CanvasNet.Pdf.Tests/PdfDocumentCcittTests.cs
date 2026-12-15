@@ -47,10 +47,10 @@ public class PdfDocumentCcittTests
         CcittHarness.AssertRenders(scenario.Pdf, scenario.Expected);
     }
 
-    /// <summary>Proves that <c>/BlackIs1</c> and <c>/Decode [1 0]</c> act on Group 3 data as they do on Group 4.</summary>
+    /// <summary>Proves that <c>/BlackIs1</c>, <c>/Decode [1 0]</c> and <c>/ImageMask</c> act on Group 3 data as they do on Group 4.</summary>
     [Theory]
-    [MemberData(nameof(CcittScenarios.PolarityCases), MemberType = typeof(CcittScenarios))]
-    public void PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityAndDecode(int k, string look)
+    [MemberData(nameof(CcittScenarios.LookCases), MemberType = typeof(CcittScenarios))]
+    public void PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityDecodeAndStencil(int k, string look)
     {
         // Arrange
         var scenario = CcittScenarios.Look(k, look);

@@ -198,7 +198,9 @@ public sealed partial class PdfDocument
     ///     surface: black and opaque where the mask paints, fully transparent elsewhere. A sample paints when it is
     ///     <c>0</c> under the default <c>/Decode [0 1]</c>, and <c>1</c> under <c>[1 0]</c>.
     /// </summary>
-    private Surface DecodeStencilSurface(PdfObject stencil, ImageExportContext export)
+    /// <param name="stencil">The stencil stream (bridged).</param>
+    /// <param name="export">The limits and report of an export, or <see langword="null"/> when the renderer paints the stencil.</param>
+    private Surface DecodeStencilSurface(PdfObject stencil, ImageExportContext? export)
     {
         // A stencil is a 1-bit gray image: the pipeline's gray path (with /Decode, and CCITT or Flate data) applies as is
         var entries = new Dictionary<string, PdfObject>(stencil.Entries)
@@ -215,7 +217,7 @@ public sealed partial class PdfDocument
         var surface = DecodeImageSamples(gray, export).Surface;
         try
         {
-            export.CheckSize(surface.Width, surface.Height);
+            export?.CheckSize(surface.Width, surface.Height);
             for (var y = 0; y < surface.Height; y++)
             {
                 for (var x = 0; x < surface.Width; x++)

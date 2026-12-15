@@ -332,10 +332,24 @@ public sealed partial class PdfDocument
         _gs.Clip = ClipMask.Combine(_gs.Clip, mask);
     }
 
-    /// <summary>Paints an image XObject with the existing pixel decoders; inline images are not painted.</summary>
+    /// <summary>
+    ///     Paints an image XObject with the existing pixel decoders, and a stencil mask (an image XObject or an inline
+    ///     image) with the fill paint (see <see cref="KitPaintStencil"/>); other inline images are not painted.
+    /// </summary>
     private void KitPaintImage(in Kit.PdfImageEvent e)
     {
-        if (_kitRun!.SkipDepth > 0 || e.Stream is null || e.Operation?.IsInlineImage == true)
+        if (_kitRun!.SkipDepth > 0)
+        {
+            return;
+        }
+
+        if (e.IsImageMask)
+        {
+            KitPaintStencil(in e);
+            return;
+        }
+
+        if (e.Stream is null || e.Operation?.IsInlineImage == true)
         {
             return;
         }

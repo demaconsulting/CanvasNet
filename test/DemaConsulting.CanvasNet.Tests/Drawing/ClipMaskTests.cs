@@ -867,5 +867,54 @@ public class ClipMaskTests
         Assert.Null(clip.GetRectsWithinShape((0f, 0f, 64f, 64f)));
         Assert.Equal(clip.GetCoverage(40, 40), clip.GetCoverageWithinShape(40, 40, (0f, 0f, 64f, 64f)));
     }
+
+    /// <summary>Proves a mask built from precomputed coverage reports that coverage inside its region and zero outside it.</summary>
+    [Fact]
+    public void ClipMask_FromCoverage_Region_ReportsCoverageInsideAndZeroOutside()
+    {
+        // Arrange: a 3 x 2 region at (4, 5) of a 16 x 16 extent
+        float[] values = [0.25f, 0.5f, 1f, 0f, 0.75f, 1f];
+
+        // Act
+        var mask = ClipMask.FromCoverage(values, 4, 5, 3, 2, 16, 16);
+
+        // Assert
+        Assert.Equal(0.25f, mask.GetCoverage(4, 5), 1e-6f);
+        Assert.Equal(1f, mask.GetCoverage(6, 5), 1e-6f);
+        Assert.Equal(0.75f, mask.GetCoverage(5, 6), 1e-6f);
+        Assert.Equal(0f, mask.GetCoverage(3, 5));
+        Assert.Equal(0f, mask.GetCoverage(7, 5));
+        Assert.Equal(0f, mask.GetCoverage(4, 7));
+        Assert.True(mask.HasDense);
+    }
+
+    /// <summary>Proves a coverage mask intersects with a rectangle clip like any other dense mask.</summary>
+    [Fact]
+    public void ClipMask_FromCoverage_IntersectedWithRectangle_RestrictsCoverage()
+    {
+        // Arrange
+        var mask = ClipMask.FromCoverage([1f, 0.5f, 1f, 1f], 2, 2, 2, 2, 8, 8);
+        var rectangle = ClipMask.FromPath(MultiRectPath((3f, 0f, 8f, 8f)), FillRule.NonZero, 8, 8);
+
+        // Act
+        var combined = ClipMask.Combine(rectangle, mask);
+
+        // Assert
+        Assert.NotNull(combined);
+        Assert.Equal(0f, combined.GetCoverage(2, 2));
+        Assert.Equal(0.5f, combined.GetCoverage(3, 2), 1e-6f);
+        Assert.Equal(1f, combined.GetCoverage(3, 3), 1e-6f);
+    }
+
+    /// <summary>Proves an empty region gives an empty mask, and a region outside the extent or a wrong-sized array is rejected.</summary>
+    [Fact]
+    public void ClipMask_FromCoverage_InvalidArguments_EmptyOrThrows()
+    {
+        Assert.True(ClipMask.FromCoverage([], 0, 0, 0, 0, 8, 8).IsEmpty);
+        Assert.Throws<ArgumentNullException>(() => ClipMask.FromCoverage(null!, 0, 0, 1, 1, 8, 8));
+        Assert.Throws<ArgumentException>(() => ClipMask.FromCoverage([1f], 7, 0, 2, 1, 8, 8));
+        Assert.Throws<ArgumentException>(() => ClipMask.FromCoverage([1f], -1, 0, 1, 1, 8, 8));
+        Assert.Throws<ArgumentException>(() => ClipMask.FromCoverage([1f, 1f], 0, 0, 1, 1, 8, 8));
+    }
     #endregion
 }
