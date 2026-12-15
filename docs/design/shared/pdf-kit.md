@@ -43,7 +43,7 @@ rasterizer, the pixel decoders and the readers that turn PDF objects into drawin
 - **Image listing** (`CanvasNet-Shared-PdfKit-ImageListing`, `-ImageMaskModel`): `PdfImageExtractor` and `PdfPageImage`
   — every image XObject and inline image of a page with its dictionary (an inline image's keys and names already
   expanded), the resources of the content stream it came from (so a named color space resolves), the typed
-  `ColorSpaceInfo`, the data with only the non-image filters removed (`Decode`, `RemainingFilters`), and the masking
+  `ColorSpace`, the data with only the non-image filters removed (`Decode`, `RemainingFilters`), and the masking
   entries (`IsImageMask`, `SoftMask`, `Mask`, `SMaskInData`). `PdfImageDecoder` decodes one such image.
 - **Content interpretation** (`CanvasNet-Shared-PdfKit-ContentInterpretation`, `-ContentLeniency`, `-ContentLimits`):
   `PdfContentInterpreter` with `PdfInterpreterOptions` (operation, nesting and recursion limits) driving a
@@ -56,7 +56,7 @@ rasterizer, the pixel decoders and the readers that turn PDF objects into drawin
 ### Integration Pattern
 
 PdfKit is referenced as an ordinary `PackageReference` of `DemaConsulting.CanvasNet.Pdf` (`DemaConsulting.PdfKit.Core`
-0.1.0-beta.6, pinned in `src/DemaConsulting.CanvasNet.Pdf/DemaConsulting.CanvasNet.Pdf.csproj`), and flows to consumers
+0.1.0-beta.8, pinned in `src/DemaConsulting.CanvasNet.Pdf/DemaConsulting.CanvasNet.Pdf.csproj`), and flows to consumers
 as a transitive dependency. Its types are internal to the Pdf package except in two places: `PdfDocument` (the unit)
 opens the file with PdfKit and keeps it for the lifetime of the document, and a PdfKit document the caller opened can be
 wrapped (`PdfDocument.Open(PdfKit.PdfDocument)`, not owned by the wrapper); `PdfImageDecoder` takes PdfKit's

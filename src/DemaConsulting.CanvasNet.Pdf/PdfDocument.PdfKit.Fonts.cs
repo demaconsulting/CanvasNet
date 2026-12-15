@@ -64,7 +64,7 @@ public sealed partial class PdfDocument
 
         if (font.Embedded is { } embedded)
         {
-            var index = font.GlyphByCode ? embedded.GetGlyphIndex(glyph.Code) : glyph.GlyphId ?? glyph.Cid ?? 0;
+            var index = font.GlyphByCode ? embedded.GetGlyphIndex(glyph.CharacterCode) : glyph.GlyphId ?? glyph.Cid ?? 0;
             return (embedded, index >= 0 && index < embedded.GlyphCount ? index : 0);
         }
 

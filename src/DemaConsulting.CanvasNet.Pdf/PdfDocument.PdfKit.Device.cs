@@ -66,7 +66,7 @@ public sealed partial class PdfDocument
         }
 
         /// <inheritdoc />
-        public override void Operation(in Kit.PdfOperationEvent e) => owner._kitBudget!.ChargeOperation();
+        public override void BeforeOperation(in Kit.PdfOperationEvent e) => owner._kitBudget!.ChargeOperation();
 
         /// <inheritdoc />
         public override void ReportIssue(Kit.PdfContentIssue issue) => owner.KitReportIssue(issue);
@@ -149,8 +149,8 @@ public sealed partial class PdfDocument
         // A soft mask in effect here was set by a `gs` of this scope or of one that encloses it, so the resources
         // still current (those of the invoking scope) are the ones its group inherits; remember them before the
         // Form's own resources replace them
-        NoteKitSoftMaskScope(e.InvokingState?.SoftMaskInfo);
-        NoteKitSoftMaskScope(e.State.SoftMaskInfo);
+        NoteKitSoftMaskScope(e.InvokingState?.SoftMask);
+        NoteKitSoftMaskScope(e.State.SoftMask);
         _resources = ToCn(e.Scope.Resources);
 
         // (A nested run's root Form that has no /Resources of its own was given the invoking resources
@@ -201,7 +201,7 @@ public sealed partial class PdfDocument
             return;
         }
 
-        _gs.SoftMask = KitSoftMask(invoking.SoftMaskInfo);
+        _gs.SoftMask = KitSoftMask(invoking.SoftMask);
         var mask = ActiveSoftMask();
         var target = _surface;
         var layer = RentLayer(target.Width, target.Height, region);
@@ -211,7 +211,7 @@ public sealed partial class PdfDocument
             Layer = layer,
             Region = region,
             Alpha = alpha,
-            Mode = KitBlendMode(invoking.BlendMode),
+            Mode = KitBlendMode(invoking.RawBlendMode),
             Mask = mask,
         };
         _surface = layer;
@@ -255,7 +255,7 @@ public sealed partial class PdfDocument
     /// <summary>Handles <c>q</c>: remembers the clip.</summary>
     private void KitSaveState(in Kit.PdfStateEvent e)
     {
-        if (e.Stored)
+        if (e.IsStored)
         {
             _kitRun!.SavedClips.Push(_gs.Clip);
         }
@@ -265,7 +265,7 @@ public sealed partial class PdfDocument
     private void KitRestoreState(in Kit.PdfStateEvent e)
     {
         var run = _kitRun!;
-        if (e.Applied && run.SavedClips.Count > 0)
+        if (e.IsApplied && run.SavedClips.Count > 0)
         {
             _gs.Clip = run.SavedClips.Pop();
         }
@@ -274,22 +274,22 @@ public sealed partial class PdfDocument
     /// <summary>Paints a path (fill, stroke, or both); the path arrives in device space.</summary>
     private void KitPaintPath(in Kit.PdfPathEvent e)
     {
-        if (_kitRun!.SkipDepth > 0 || (!e.Fill && !e.Stroke))
+        if (_kitRun!.SkipDepth > 0 || (!e.IsFilled && !e.IsStroked))
         {
             return;
         }
 
         KitSyncState(e.State);
-        var path = ToCnPath(e.Path, e.Close);
+        var path = ToCnPath(e.Path, e.IsClosed);
 
         // A Pattern color space whose pattern could not be selected (an undeclared name, or an operand list
         // PdfKit rejected) paints nothing, as viewers do, rather than falling back to a flat color.
-        if (e.Fill && !(_gs.FillColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.FillPattern is null))
+        if (e.IsFilled && !(_gs.FillColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.FillPattern is null))
         {
             PaintFill(path, e.FillRule == Kit.PdfFillRule.EvenOdd ? FillRule.EvenOdd : FillRule.NonZero);
         }
 
-        if (e.Stroke && !(_gs.StrokeColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.StrokePattern is null))
+        if (e.IsStroked && !(_gs.StrokeColorSpace.Kind == PdfColorSpace.Family.Pattern && _gs.StrokePattern is null))
         {
             PaintStroke(path);
         }
@@ -477,10 +477,10 @@ public sealed partial class PdfDocument
             return;
         }
 
-        if (!type3Shapes.TryGetValue((font, glyph.Code), out var shape))
+        if (!type3Shapes.TryGetValue((font, glyph.CharacterCode), out var shape))
         {
-            shape = CollectKitType3Shape(font, glyph.Code);
-            type3Shapes.Add((font, glyph.Code), shape);
+            shape = CollectKitType3Shape(font, glyph.CharacterCode);
+            type3Shapes.Add((font, glyph.CharacterCode), shape);
         }
 
         if (shape is { Subpaths.Count: > 0 })
@@ -542,9 +542,9 @@ public sealed partial class PdfDocument
         public override void PaintPath(in Kit.PdfPathEvent e)
         {
             owner._kitBudget!.ChargePathSegments(e.Path.Segments.Count);
-            if (e.Fill)
+            if (e.IsFilled)
             {
-                _builder.AppendPath(ToCnPath(e.Path, e.Close), Matrix3x2.Identity);
+                _builder.AppendPath(ToCnPath(e.Path, e.IsClosed), Matrix3x2.Identity);
             }
         }
 
@@ -558,7 +558,7 @@ public sealed partial class PdfDocument
         public override void PaintShading(in Kit.PdfShadingEvent e) => owner._kitBudget!.ChargeShading();
 
         /// <inheritdoc />
-        public override void Operation(in Kit.PdfOperationEvent e) => owner._kitBudget!.ChargeOperation();
+        public override void BeforeOperation(in Kit.PdfOperationEvent e) => owner._kitBudget!.ChargeOperation();
 
         /// <inheritdoc />
         public override void ReportIssue(Kit.PdfContentIssue issue) => owner.KitReportIssue(issue);
@@ -692,8 +692,8 @@ public sealed partial class PdfDocument
 
         gs.FillAlpha = (float)Math.Clamp(state.FillAlpha, 0.0, 1.0);
         gs.StrokeAlpha = (float)Math.Clamp(state.StrokeAlpha, 0.0, 1.0);
-        gs.BlendMode = KitBlendMode(state.BlendMode);
-        gs.SoftMask = KitSoftMask(state.SoftMaskInfo);
+        gs.BlendMode = KitBlendMode(state.RawBlendMode);
+        gs.SoftMask = KitSoftMask(state.SoftMask);
         gs.RenderMode = (int)state.TextRenderingMode;
 
         var fill = ResolveKitColor(state.FillColor);
@@ -814,7 +814,7 @@ public sealed partial class PdfDocument
         PdfColorSpace space;
         try
         {
-            space = state.ColorSpace switch
+            space = state.RawColorSpace switch
             {
                 null => PdfColorSpace.DeviceGray,
                 KitObjects.PdfName name => ResolveColorSpaceByName(name.Value),
@@ -903,7 +903,7 @@ public sealed partial class PdfDocument
             _ => null,
         };
 
-        if (device is null || ColorSpaceFamilyOf(state.ColorSpace) is "Indexed" or "Separation" or "DeviceN" or "Lab" or "Pattern")
+        if (device is null || ColorSpaceFamilyOf(state.RawColorSpace) is "Indexed" or "Separation" or "DeviceN" or "Lab" or "Pattern")
         {
             RecordSkipped("color-space", "painting with a color in a color space that could not be read was skipped", exception);
             return new KitColor { Space = PdfColorSpace.DeviceGray, Color = new Rgba32(0, 0, 0, 255), Paintable = false };

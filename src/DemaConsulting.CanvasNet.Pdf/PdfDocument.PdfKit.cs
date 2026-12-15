@@ -153,7 +153,7 @@ public sealed partial class PdfDocument
     /// </summary>
     /// <param name="code">The code of a PdfKit exception or content issue.</param>
     private static bool IsLimitCode(string code) =>
-        code is Kit.PdfErrorCodes.LimitExceeded or Kit.PdfErrorCodes.LimitNestingDepth;
+        code is Kit.PdfErrorCodes.LimitExceeded or Kit.PdfErrorCodes.LimitDecodedSize or Kit.PdfErrorCodes.LimitNestingDepth;
 
     /// <summary>
     ///     Builds the page list of a PdfKit document: the displayed size is that of the page's crop box
@@ -609,7 +609,7 @@ public sealed partial class PdfDocument
         List<Kit.PdfContentOperation> operations;
         try
         {
-            operations = Kit.PdfContentParser.Parse(contentBytes);
+            operations = [.. Kit.PdfContentParser.Parse(contentBytes)];
         }
         catch (Kit.PdfException ex)
         {

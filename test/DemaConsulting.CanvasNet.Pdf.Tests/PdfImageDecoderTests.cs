@@ -303,7 +303,7 @@ public partial class PdfImageDecoderTests
 
         // Assert
         PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Invalid, "invalid-pdf-data");
-        Assert.Contains("PdfKit error: limit.", result.Reason, StringComparison.Ordinal);
+        Assert.Contains($"PdfKit error: {Kit.PdfErrorCodes.FormatPredictorRowSize}.", result.Reason, StringComparison.Ordinal);
     }
 
     /// <summary>A PdfKit format exception with a chosen code, so the mapping of every code can be tested.</summary>
