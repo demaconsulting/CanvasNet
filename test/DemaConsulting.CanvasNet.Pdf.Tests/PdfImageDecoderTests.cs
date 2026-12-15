@@ -219,18 +219,18 @@ public partial class PdfImageDecoderTests
         Assert.Equal(PdfImageDecodeStatus.Decoded, result.Status);
     }
 
-    /// <summary>Proves that an image wider than a surface can be is reported as too large before any data is read.</summary>
+    /// <summary>Proves that an image wider than a surface can be is no longer limited by it: a declared size beyond 8192 reads its data (here too short) rather than being refused for its width.</summary>
     [Fact]
-    public void PdfImageDecoder_Decode_BeyondSurfaceDimension_ReportsTooLarge()
+    public void PdfImageDecoder_Decode_BeyondSurfaceDimensionWithShortData_ReportsInvalidNotTooLarge()
     {
-        // Arrange: the declared size is beyond the maximum; the (short) data is never looked at
+        // Arrange: the declared size is beyond a surface; the (short) data is what is wrong with the image
         var image = PdfImageFixture.GrayImage(Surface.MaxDimension + 1, 1, [0]);
 
         // Act
         var result = PdfImageFixture.DecodeXObject(image);
 
         // Assert
-        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.TooLarge, "image-too-large");
+        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Invalid, "invalid-image-data");
     }
 
     /// <summary>Proves that a soft mask beyond the pixel limit fails the decode as too large rather than being skipped.</summary>
@@ -303,7 +303,7 @@ public partial class PdfImageDecoderTests
 
         // Assert
         PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Invalid, "invalid-pdf-data");
-        Assert.Contains("[limit.", result.Reason, StringComparison.Ordinal);
+        Assert.Contains("PdfKit error: limit.", result.Reason, StringComparison.Ordinal);
     }
 
     /// <summary>A PdfKit format exception with a chosen code, so the mapping of every code can be tested.</summary>
@@ -351,22 +351,55 @@ public partial class PdfImageDecoderTests
         PdfImageFixture.AssertFailure(filter, PdfImageDecodeStatus.Unsupported, "unsupported-filter");
         PdfImageFixture.AssertFailure(password, PdfImageDecodeStatus.Unsupported, "unsupported-feature");
         PdfImageFixture.AssertFailure(format, PdfImageDecodeStatus.Invalid, "invalid-pdf-data");
-        Assert.Contains("[format.malformed]", format.Reason, StringComparison.Ordinal);
+        Assert.Contains("PdfKit error: format.malformed.", format.Reason, StringComparison.Ordinal);
         PdfImageFixture.AssertFailure(unexpected, PdfImageDecodeStatus.Invalid, "invalid-image-data");
     }
 
-    /// <summary>Proves that corrupt Flate data, which PdfKit decodes as far as it goes, is reported as truncated samples.</summary>
+    /// <summary>Proves that data declared as <c>FlateDecode</c> that is not a zlib stream is reported as corrupt, not as truncated samples.</summary>
     [Fact]
-    public void PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalid()
+    public void PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalidCompressedData()
     {
-        // Arrange
+        // Arrange: eight bytes that are not a zlib stream (the header is invalid)
         var image = PdfImageFixture.GrayImage(2, 2, [1, 2, 3, 4, 5, 6, 7, 8], "/Filter /FlateDecode");
 
         // Act
         var result = PdfImageFixture.DecodeXObject(image);
 
         // Assert
+        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Invalid, "invalid-compressed-data");
+        Assert.Equal("The image's FlateDecode data is corrupt.", result.Reason);
+    }
+
+    /// <summary>Proves that a valid zlib stream that holds fewer samples than the image needs is still reported as truncated samples.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_ValidFlateWithTooFewSamples_ReportsInvalidImageData()
+    {
+        // Arrange: a 4 x 4 gray image needs 16 samples; the (valid) stream holds 4
+        var image = PdfImageFixture.GrayImage(4, 4, PdfImageFixture.Flate([1, 2, 3, 4]), "/Filter /FlateDecode");
+
+        // Act
+        var result = PdfImageFixture.DecodeXObject(image);
+
+        // Assert
         PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Invalid, "invalid-image-data");
+        Assert.Equal("Image XObject sample data is truncated.", result.Reason);
+    }
+
+    /// <summary>Proves that 64 random bytes declared as <c>FlateDecode</c> (the case of issue 254) are reported as corrupt data.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_RandomBytesAsFlate_ReportsInvalidCompressedData()
+    {
+        // Arrange: pseudo-random bytes from a fixed seed whose first two bytes are not a zlib header
+        var data = new byte[64];
+        new Random(254).NextBytes(data);
+        data[0] = 0xFF;
+        var image = PdfImageFixture.GrayImage(8, 8, data, "/Filter /FlateDecode");
+
+        // Act
+        var result = PdfImageFixture.DecodeXObject(image);
+
+        // Assert
+        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Invalid, "invalid-compressed-data");
     }
 
     /// <summary>Proves that an unknown filter is reported as an unsupported filter.</summary>
@@ -396,7 +429,7 @@ public partial class PdfImageDecoderTests
 
         // Assert
         PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-filter");
-        Assert.Equal("JBIG2Decode is not supported", result.Reason);
+        Assert.Equal("JBIG2Decode is not supported.", result.Reason);
     }
 
     /// <summary>Proves that an unsupported bit depth is reported as such.</summary>

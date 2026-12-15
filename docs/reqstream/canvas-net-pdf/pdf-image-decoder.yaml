@@ -49,7 +49,7 @@ sections:
               - PdfImageDecoder_Decode_MissingColorSpace_ReportsInvalid
               - PdfImageDecoder_Decode_MissingWidth_ReportsInvalid
               - PdfImageDecoder_Decode_OversizedPredictorRow_ReportsInvalidWithPdfKitCode
-              - PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalid
+              - PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalidCompressedData
               - PdfImageDecoder_Decode_UnknownFilter_ReportsUnsupportedFilter
               - PdfImageDecoder_Decode_UnsupportedBitDepth_ReportsUnsupportedBitDepth
               - PdfImageDecoder_Decode_UnknownColorSpace_ReportsUnsupportedColorSpace
@@ -596,28 +596,87 @@ sections:
           - id: CanvasNetPdf-PdfImageDecoder-PixelLimit
             title: >-
               The PdfImageDecoder class shall report an image, or a mask of an image, with more pixels than the
-              MaxPixels option (by default the renderer's largest surface), or wider or taller than a surface,
-              as TooLarge before decoding its pixels, judging a JPEG and a JPEG 2000 image from the header of their
-              data.
+              MaxPixels option (by default 8192 by 8192 pixels) as TooLarge with the code image-too-large before
+              decoding its pixels, judging a JPEG and a JPEG 2000 image from the header of their data, and shall hold
+              no other limit on a single image: neither a limit per side nor a limit that rises with it.
             justification: |
-              A hostile or oversized image must not be able to allocate unbounded memory.
+              A hostile or oversized image must not be able to allocate unbounded memory, and the caller's pixel
+              budget must be the one limit it controls.
             tests:
               - PdfImageDecoder_Decode_OverMaxPixels_ReportsTooLarge
               - PdfImageDecoder_Decode_ExactlyMaxPixels_Decodes
-              - PdfImageDecoder_Decode_BeyondSurfaceDimension_ReportsTooLarge
               - PdfImageDecoder_Decode_SoftMaskOverMaxPixels_ReportsTooLarge
               - PdfImageDecoder_Decode_JpegOverMaxPixels_ReportsTooLarge
               - PdfImageDecoder_Decode_JpxHeaderOverMaxPixels_IsTooLargeBeforeDecoding
+              - PdfImageDecoder_Decode_BeyondSurfaceDimensionOverMaxPixels_ReportsTooLarge
+              - PdfImageDecoder_Decode_BeyondSurfaceDimensionExactlyMaxPixels_Decodes
+              - PdfImageDecoder_Decode_DefaultLimitOverPixelCount_ReportsTooLarge
+              - PdfImageDecoder_Decode_SoftMaskBeyondSurfaceDimensionOverMaxPixels_ReportsTooLarge
+              - ImageRaster_Create_SurfaceBackedKeepsCeilingLargeDoesNot
+
+          - id: CanvasNetPdf-PdfImageDecoder-LargeImages
+            title: >-
+              The PdfImageDecoder class shall decode a single image wider or taller than 8192 pixels, as long as its
+              pixel count is within MaxPixels, with its color space, bit depth, /Decode array, soft mask (with
+              /Matte, on its own grid or another), explicit mask and stencil handled as for any other image, and
+              shall write its PNG one row at a time instead of through a surface, leaving the renderer's own
+              8192-pixel ceiling unchanged.
+            justification: |
+              A single image is written to a file and never drawn on a page surface, so the surface's size must not
+              limit it; scanned drawings, panoramas and strip charts are routinely larger than 8192 pixels.
+            tests:
+              - PdfImageDecoder_Decode_GrayBeyondSurfaceDimension_DecodesPixels
+              - PdfImageDecoder_Decode_RgbBeyondSurfaceDimension_DecodesPixels
+              - PdfImageDecoder_Decode_IndexedBeyondSurfaceDimension_DecodesPalettePixels
+              - PdfImageDecoder_Decode_SoftMaskBeyondSurfaceDimension_AppliesAlpha
+              - PdfImageDecoder_Decode_SoftMaskOnOtherGridBeyondSurfaceDimension_ScalesMask
+              - PdfImageDecoder_Decode_SoftMaskRampOnHalfGridBeyondSurfaceDimension_ScalesSmoothly
+              - PdfImageDecoder_Decode_MatteBeyondSurfaceDimension_RemovesMatte
+              - PdfImageDecoder_Decode_StencilMaskBeyondSurfaceDimension_DecodesBlackAndTransparent
+              - PdfImageDecoder_Decode_ExplicitMaskBeyondSurfaceDimension_ScalesMask
+              - PdfImageDecoder_Decode_OneBitGrayBeyondSurfaceDimension_DecodesPixels
+              - PdfImageDecoder_Decode_FlateWithDecodeBeyondSurfaceDimension_InvertsSamples
+              - PdfImageDecoder_Decode_CcittBeyondSurfaceDimension_DecodesRows
+              - PdfImageDecoder_Decode_JpegBeyondSurfaceDimension_DecodesPixels
+              - PdfImageDecoder_Decode_JpegBeyondSurfaceDimension_StillPassesThrough
+              - PdfImageDecoder_Decode_BeyondSurfaceDimensionWithShortData_ReportsInvalidNotTooLarge
+              - PdfDocument_ApplySoftMaskOpacity_TiledMatchesWholeResampling
+              - PdfDocument_ApplySoftMaskOpacity_MaskFarTooLargeForTile_ThrowsInvalidDataException
+              - PdfDocument_Render_ImageBeyondSurfaceDimension_IsSkippedWithNote
+              - PngCodec_SaveRows_SamePixelsAsSurface_GivesIdenticalBytes
+              - PngCodec_SaveRows_ThenLoad_ReturnsPixels
+              - PngCodec_SaveRows_WiderThanSurface_WritesValidFileWithThatWidth
+              - PngCodec_SaveRows_InvalidArguments_Throw
+
+          - id: CanvasNetPdf-PdfImageDecoder-FailureReasons
+            title: >-
+              The PdfImageDecoder class shall give every failed result a plain-language single-line reason that ends
+              with a period and a stable reason code, and shall report data declared as FlateDecode that is not a
+              valid zlib stream with the code invalid-compressed-data and the reason that the image's FlateDecode
+              data is corrupt, not as truncated sample data.
+            justification: |
+              Hosts copy the reason verbatim into notes for their users, so the form must be uniform, and a corrupt
+              compressed stream must not send the reader looking for a truncated image.
+            tests:
+              - PdfImageDecoder_Decode_EveryFailureReason_EndsWithPeriod
+              - PdfImageDecodeResult_Failed_ReasonWithoutPeriod_GetsPeriod
+              - PdfImageDecoder_MapFailure_WrappedPdfKitFailure_KeepsErrorCodeInReason
+              - PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalidCompressedData
+              - PdfImageDecoder_Decode_RandomBytesAsFlate_ReportsInvalidCompressedData
+              - PdfImageDecoder_Decode_ValidFlateWithTooFewSamples_ReportsInvalidImageData
+              - PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter
 
           - id: CanvasNetPdf-PdfImageDecoder-Determinism
             title: >-
               The PdfImageDecoder class shall give byte-identical output for the same input within one library
-              version and .NET runtime, with fixed PNG settings and no timestamps.
+              version and .NET runtime, with fixed PNG settings and no timestamps, including for an image larger
+              than 8192 pixels.
             justification: |
               Callers deduplicate and golden-test on the delivered files; nondeterministic output would defeat
               both.
             tests:
               - PdfImageDecoder_Decode_SameInput_IsByteIdentical
+              - PdfImageDecoder_Decode_BeyondSurfaceDimension_IsByteIdentical
 
           - id: CanvasNetPdf-PdfImageDecoder-ThreadSafety
             title: >-

@@ -104,13 +104,16 @@ converts device CMYK, so there is no other conversion to unify.
 
 ##### Raw component decode (internal)
 
-`JpegCodec.DecodeComponents(byte[] file, int? colorTransform)` is internal (visible to the
-`DemaConsulting.CanvasNet.Pdf` friend assembly) and shares all the parsing and entropy decoding with
-`Load`. It returns a `JpegComponentImage`: the width, height, component count, the full-resolution
-interleaved samples (`width * height * components` bytes, so four bytes per pixel for CMYK) with the
-color transform applied, and whether an Adobe segment was present and whether a transform was applied.
-CMYK samples are returned as stored (not un-inverted): a PDF image undoes Adobe's inversion with its
-`/Decode` array and chooses the final conversion by its color space.
+`JpegCodec.DecodeComponents(byte[] file, int? colorTransform, bool enforceMaxDimension = true)` is internal (visible to
+the `DemaConsulting.CanvasNet.Pdf` friend assembly) and shares all the parsing and entropy decoding with `Load`. It
+returns a `JpegComponentImage`: the width, height, component count, the full-resolution interleaved samples
+(`width * height * components` bytes, so four bytes per pixel for CMYK) with the color transform applied, and whether an
+Adobe segment was present and whether a transform was applied. CMYK samples are returned as stored (not un-inverted): a
+PDF image undoes Adobe's inversion with its `/Decode` array and chooses the final conversion by its color space. A
+caller that holds the samples itself, not in a surface, and bounds the frame size by its own pixel limit (the PDF image
+decoder, for a single image larger than a surface) passes `enforceMaxDimension: false`: the frame is then not limited
+per side by `Surface.MaxDimension`, only by the memory its blocks and samples need (a sample count beyond an array
+overflows the checked product and fails).
 
 ##### Huffman table construction
 
@@ -413,7 +416,8 @@ SOF markers, component counts other than 1, 3 or 4, an Adobe transform byte abov
 whose length runs past the end of the file, missing DHT/DQT/SOF/SOS segments, malformed entropy-coded
 structure, or truncated data. A truncated or foreign APP14 segment is not an error: it is ignored.
 Memory is bounded before anything is allocated: the width and height are checked against
-`Surface.MaxDimension` while the frame header is read, so the coefficient blocks, planes and the
+`Surface.MaxDimension` while the frame header is read (unless the internal `DecodeComponents` is asked not to), so the
+coefficient blocks, planes and the
 `DecodeComponents` sample buffer (at most four bytes per pixel) of a frame are never larger than the
 8192 x 8192 pixel ceiling allows; a caller that sets a smaller pixel limit (the PDF project's
 `MaxPixels`) checks the pixel count from `GetInfo` or its own header read before decoding. There is no

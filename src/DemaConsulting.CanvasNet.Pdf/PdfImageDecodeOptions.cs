@@ -29,9 +29,22 @@ public sealed class PdfImageDecodeOptions
 
     /// <summary>
     ///     Gets the largest number of pixels a decoded image, or one of its masks, may have, or <see langword="null"/>
-    ///     (the default) for the limit of the PDF renderer, which is the largest <see cref="Canvas.Surface"/>: 8192 by
-    ///     8192 pixels. An image beyond it is reported as <see cref="PdfImageDecodeStatus.TooLarge"/>. The limit cannot
-    ///     raise the renderer's limit of 8192 pixels on either side.
+    ///     (the default) for 67,108,864 pixels (8192 by 8192, the pixels of the largest surface the PDF renderer can draw
+    ///     into). An image with more pixels is reported as <see cref="PdfImageDecodeStatus.TooLarge"/>.
     /// </summary>
+    /// <remarks>
+    ///     <para>
+    ///         This is the only limit the caller controls, and it is a limit on the pixel <em>count</em>: there is no limit
+    ///         on the width or height by itself, so a 20000 by 14000 image (280 million pixels) decodes when this is at least
+    ///         that, and a 9000 by 1 image decodes under the default. The PNG is encoded row by row, and a decoded image
+    ///         is held as four bytes per pixel (plus the samples, and a mask's pixels), so the memory a decode needs is a few
+    ///         times this limit in bytes; set it to what the host can afford. One decoded image can never exceed
+    ///         536,870,897 pixels (what a single array of four-byte pixels can hold), whatever this is set to.
+    ///     </para>
+    ///     <para>
+    ///         The renderer's own limit of 8192 pixels per side (<see cref="Canvas.Surface.MaxDimension"/>) does not apply
+    ///         here: <see cref="PdfImageDecoder"/> never draws the image onto a page surface.
+    ///     </para>
+    /// </remarks>
     public long? MaxPixels { get; init; }
 }

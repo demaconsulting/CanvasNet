@@ -3869,6 +3869,73 @@ public class PdfDocumentTests
         Assert.Throws<InvalidDataException>(() => PdfDocument.Open(new MemoryStream(bytes)));
     }
 
+    /// <summary>The bytes of a well-formed document whose page tree lists no page.</summary>
+    private static byte[] ZeroPagePdf() => System.Text.Encoding.ASCII.GetBytes(
+        "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n" +
+        "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\ntrailer\n<< /Root 1 0 R /Size 3 >>\n%%EOF\n");
+
+    /// <summary>Proves that a document without pages is told apart by the stable code <c>pdf-no-pages</c> in the exception's data, from the stream (issue 254).</summary>
+    [Fact]
+    public void PdfDocument_Open_DocumentWithoutPagesFromStream_CarriesNoPagesCode()
+    {
+        // Arrange
+        var bytes = ZeroPagePdf();
+
+        // Act
+        var exception = Assert.Throws<InvalidDataException>(() => PdfDocument.Open(new MemoryStream(bytes)));
+
+        // Assert
+        Assert.Equal("pdf-no-pages", exception.Data["Code"]);
+        Assert.Equal("The document has no usable pages.", exception.Message);
+    }
+
+    /// <summary>Proves that the path overload reports a document without pages with the same stable code.</summary>
+    [Fact]
+    public void PdfDocument_Open_DocumentWithoutPagesFromPath_CarriesNoPagesCode()
+    {
+        // Arrange
+        var path = Path.Join(Path.GetTempPath(), $"canvasnet-no-pages-{Guid.NewGuid():N}.pdf");
+        File.WriteAllBytes(path, ZeroPagePdf());
+
+        try
+        {
+            // Act
+            var exception = Assert.Throws<InvalidDataException>(() => PdfDocument.Open(path));
+
+            // Assert
+            Assert.Equal("pdf-no-pages", exception.Data["Code"]);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    /// <summary>Proves that the PdfKit-document overload reports a document without pages with the same stable code.</summary>
+    [Fact]
+    public void PdfDocument_Open_DocumentWithoutPagesFromPdfKitDocument_CarriesNoPagesCode()
+    {
+        // Arrange
+        using var kit = DemaConsulting.PdfKit.PdfDocument.Open(ZeroPagePdf());
+
+        // Act
+        var exception = Assert.Throws<InvalidDataException>(() => PdfDocument.Open(kit));
+
+        // Assert
+        Assert.Equal("pdf-no-pages", exception.Data["Code"]);
+    }
+
+    /// <summary>Proves that a failure that is not a missing page list carries no such code.</summary>
+    [Fact]
+    public void PdfDocument_Open_NotAPdf_CarriesNoNoPagesCode()
+    {
+        // Arrange / Act
+        var exception = Assert.Throws<InvalidDataException>(() => PdfDocument.Open(new MemoryStream("not a PDF"u8.ToArray())));
+
+        // Assert
+        Assert.False(exception.Data.Contains("Code"));
+    }
+
     /// <summary>Proves that data that is not a PDF at all fails closed with <see cref="InvalidDataException"/>.</summary>
     [Fact]
     public void PdfDocument_Open_NotAPdf_ThrowsInvalidDataException()

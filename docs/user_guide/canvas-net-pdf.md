@@ -161,7 +161,10 @@ characters PdfKit cannot encode) simply fails to authenticate.
 
 - `ArgumentNullException`: Thrown when `stream` is null.
 - `InvalidDataException`: Thrown when the stream does not contain a PDF PdfKit can open (it is not a PDF, or its
-  structure cannot be read even after repair), or when the document has no usable pages.
+  structure cannot be read even after repair), or when the document has no usable pages. The no-pages case is told
+  apart from the others by the stable code `pdf-no-pages` in the exception's `Data` under the key `"Code"`
+  (`exception.Data["Code"] as string == "pdf-no-pages"`), so a host can say "the document has no pages" instead of "the
+  document is unreadable" without parsing the message; the other failures carry no code.
 - `UnsupportedImageFeatureException`: Thrown when the document is encrypted and cannot be opened: the document requires
   a password and none (or only an empty one) was supplied (feature `pdf-encrypted-password-required`), a supplied
   `password` does not authenticate as either the user or the owner password (feature
@@ -207,7 +210,8 @@ to or removed from `document` afterwards are not reflected. PdfKit's rule of one
 
 - `ArgumentNullException`: Thrown when `document` is null.
 - `ObjectDisposedException`: Thrown when `document` has been disposed.
-- `InvalidDataException`: Thrown when the document has no usable pages.
+- `InvalidDataException`: Thrown when the document has no usable pages (with `Data["Code"]` `pdf-no-pages`, see
+  `Open(Stream, string?)`).
 
 ##### PdfDocument.PageCount
 
@@ -323,16 +327,24 @@ a plain-language `Reason`; only a `null` argument (`ArgumentNullException`) and 
 `image/jpeg`), the `Width` and `Height` of the produced image, `ReasonCode` and `Reason`, and `Conversions`: a list of
 `PdfImageConversion` (a stable `Code` and a `Text`) for every change that was made to deliver the image.
 
+`Reason` is a plain-language, single-line sentence that **always ends with a period**; its wording can change between
+versions, so match on `ReasonCode` and show `Reason` to people. The reason codes are stable: a code is never renamed or
+reused for another cause.
+
 | Reason code | Meaning |
 | --- | --- |
-| `unsupported-filter` | an image filter with no decoder, such as `JBIG2Decode` (`JBIG2Decode is not supported`) |
+| `unsupported-filter` | an image filter with no decoder, such as `JBIG2Decode` (`JBIG2Decode is not supported.`) |
 | `unsupported-color-space`, `unsupported-bit-depth` | a color space or bit depth that cannot be handled |
 | `unsupported-jpeg` | a non-baseline JPEG encoding (12-bit, arithmetic-coded, lossless, hierarchical) |
 | `unsupported-jpx` | an unsupported JPEG 2000 feature |
 | `unsupported-feature` | any other unsupported feature |
-| `invalid-image-data`, `invalid-pdf-data` | malformed image data, or an object PdfKit could not read |
+| `invalid-image-data`, `invalid-pdf-data` | malformed or short image data, or an object PdfKit could not read |
+| `invalid-compressed-data` | the image's `FlateDecode` data is corrupt (not a valid zlib stream) |
 | `document-disposed` | the PdfKit document has been disposed |
 | `image-too-large`, `limit-exceeded`, `out-of-memory` | over `MaxPixels`, a limit was spent, or too little memory |
+
+A PDF with no usable page never reaches the decoder: `PdfDocument.Open` reports it with the stable code `pdf-no-pages`
+(in the exception's `Data["Code"]`, see *PdfDocument.Open*).
 
 | Conversion code | Meaning |
 | --- | --- |
@@ -372,8 +384,17 @@ count is replaced by `DeviceCMYK` and reported as `jpeg-colorspace-ignored`. The
 
 **Options** (`PdfImageDecodeOptions`): `AllowJpegPassthrough` (default `true`); `ApplyMasks` (default `true`: soft masks
 with `/Matte`, explicit `/Mask` streams, `/Mask` color keys and JPEG 2000 `/SMaskInData` become the PNG's alpha channel;
-`false` delivers the image opaque); `MaxPixels` (`null`, the default, is the renderer's limit of 8192 x 8192 pixels; an
-image or mask beyond it is `TooLarge`).
+`false` delivers the image opaque); `MaxPixels` (`null`, the default, is 8192 x 8192 = 67,108,864 pixels; an image or
+mask with more pixels is `TooLarge`).
+
+**Large images.** `MaxPixels` is the one limit you control, and it limits the pixel *count*, not the width or height: an
+image of 9000 x 1, 1 x 9000 or 20000 x 14000 pixels decodes, in any color space and with its masks, as long as its pixel
+count is within `MaxPixels` (`new PdfImageDecodeOptions { MaxPixels = 400_000_000 }` for the last one). The renderer's
+limit of 8192 pixels per side applies to drawing a page, not to decoding one image, which never draws on a surface. The
+PNG is written row by row; the memory a decode needs is a few times `MaxPixels` in bytes (the decoded image is held at
+four bytes per pixel, plus its samples and a mask's pixels), so set the limit to what the host can afford. One decoded
+image can never exceed 536,870,897 pixels, whatever `MaxPixels` is. A PNG wider or taller than 8192 pixels is a valid
+PNG file, but `PngCodec.Load` refuses it (read its size with `PngCodec.GetInfo`).
 
 **Determinism and threads.** For one version of this library and one .NET runtime the same input gives byte-identical
 output (fixed PNG settings, no timestamps). The compressed PNG bytes may differ across .NET versions or platforms,

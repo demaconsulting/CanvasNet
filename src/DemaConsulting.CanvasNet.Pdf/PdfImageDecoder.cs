@@ -99,6 +99,12 @@ public static class PdfImageDecoder
     private static readonly PdfImageDecodeOptions DefaultOptions = new();
 
     /// <summary>
+    ///     The pixel limit used when <see cref="PdfImageDecodeOptions.MaxPixels"/> is not set: the pixels of the largest
+    ///     surface the renderer can draw into (8192 by 8192).
+    /// </summary>
+    private const long DefaultMaxPixels = (long)Surface.MaxDimension * Surface.MaxDimension;
+
+    /// <summary>
     ///     Decodes one image listed by PdfKit into an encoded image file.
     /// </summary>
     /// <param name="document">
@@ -181,7 +187,7 @@ public static class PdfImageDecoder
             return passedThrough;
         }
 
-        var maxPixels = options.MaxPixels ?? ((long)Surface.MaxDimension * Surface.MaxDimension);
+        var maxPixels = options.MaxPixels ?? DefaultMaxPixels;
         var export = new PdfDocument.ImageExportContext(maxPixels, options.ApplyMasks, cancellationToken, checkpoint);
         if (!image.IsImageMask && IsIccBased(image.ColorSpaceInfo))
         {
@@ -191,12 +197,79 @@ public static class PdfImageDecoder
         // The host is a throw-away wrapper of the caller's document: it never disposes it and keeps no state
         using var host = PdfDocument.CreateImageHost(document);
         var bridged = host.BridgeImage(image.Dictionary, data, image.Resources);
-        using var surface = host.DecodeImageForExport(bridged, export);
-        export.ThrowIfCancelled();
 
-        using var buffer = new MemoryStream();
-        PngCodec.Save(surface, buffer, IsOpaque(surface) ? PngColorType.Rgb : PngColorType.Rgba);
-        return PdfImageDecodeResult.Decoded(buffer.ToArray(), surface.Width, surface.Height, [.. export.Conversions]);
+        // The pixels are held in a raster, not a surface: the image is written to a file and never composited, so it is
+        // limited by the pixel limit alone and not by the size of the largest surface
+        ImageRaster raster;
+        try
+        {
+            raster = host.DecodeImageForExport(bridged, export);
+        }
+        catch (InvalidDataException ex) when (IsTruncation(ex) && IsFlateDataCorrupt(image, data))
+        {
+            // PdfKit decodes damaged Flate data as far as it goes and reports nothing, so the image only shows as short of
+            // samples; the stream itself says what is wrong
+            return PdfImageDecodeResult.Failed(
+                PdfImageDecodeStatus.Invalid, "invalid-compressed-data", "The image's FlateDecode data is corrupt.");
+        }
+
+        using (raster)
+        {
+            export.ThrowIfCancelled();
+
+            // The PNG is written one row at a time, so no second copy of the pixels is made
+            using var buffer = new MemoryStream();
+            PngCodec.SaveRows(buffer, raster.Width, raster.Height, IsOpaque(raster) ? PngColorType.Rgb : PngColorType.Rgba, raster.GetRowBytes);
+            return PdfImageDecodeResult.Decoded(buffer.ToArray(), raster.Width, raster.Height, [.. export.Conversions]);
+        }
+    }
+
+    /// <summary>Determines whether an exception reports sample data shorter than the image's size needs.</summary>
+    private static bool IsTruncation(InvalidDataException exception) =>
+        exception.Data[PdfDocument.ErrorCodeKey] is PdfDocument.SampleDataTruncatedCode;
+
+    /// <summary>
+    ///     Determines whether the image's <c>FlateDecode</c> data is damaged, for an image that came out short of samples:
+    ///     the stream, inflated strictly, is not a valid zlib stream (not zlib data at all, a corrupt block, or a failed
+    ///     checksum). A stream that is valid but simply ends early is not damaged, and an image whose first filter is not
+    ///     <c>FlateDecode</c> is not checked. The check runs only for an image that already failed, and reads no more than
+    ///     what PdfKit decoded plus a small margin.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="decoded">What PdfKit decoded of the image's data, which bounds how much is inflated here.</param>
+    /// <returns><see langword="true"/> when the data is not a valid zlib stream.</returns>
+    private static bool IsFlateDataCorrupt(Kit.PdfPageImage image, KitObjects.PdfStreamDecodeResult decoded)
+    {
+        if (image.Filters.Count == 0 || image.Filters[0].Value != "FlateDecode")
+        {
+            return false;
+        }
+
+        // Inflate to nowhere: only whether the stream is valid matters, and the output is not kept
+        var limit = decoded.Data.Length + (decoded.Data.Length / 4) + 65536L;
+        try
+        {
+            using var input = new MemoryStream(image.EncodedData.ToArray());
+            using var zlib = new System.IO.Compression.ZLibStream(input, System.IO.Compression.CompressionMode.Decompress);
+            var scratch = new byte[8192];
+            long total = 0;
+            while (total <= limit)
+            {
+                var read = zlib.Read(scratch, 0, scratch.Length);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                total += read;
+            }
+
+            return false;
+        }
+        catch (InvalidDataException)
+        {
+            return true;
+        }
     }
 
     /// <summary>
@@ -288,14 +361,14 @@ public static class PdfImageDecoder
         return true;
     }
 
-    /// <summary>Determines whether every pixel of the surface is fully opaque, so the PNG needs no alpha channel.</summary>
-    private static bool IsOpaque(Surface surface)
+    /// <summary>Determines whether every pixel of the raster is fully opaque, so the PNG needs no alpha channel.</summary>
+    private static bool IsOpaque(ImageRaster raster)
     {
-        for (var y = 0; y < surface.Height; y++)
+        for (var y = 0; y < raster.Height; y++)
         {
-            for (var x = 0; x < surface.Width; x++)
+            foreach (var pixel in raster.GetRowSpan(y))
             {
-                if (surface[x, y].A != 255)
+                if (pixel.A != 255)
                 {
                     return false;
                 }
@@ -326,17 +399,18 @@ public static class PdfImageDecoder
             case PdfRenderLimitException:
                 return PdfImageDecodeResult.Failed(PdfImageDecodeStatus.TooLarge, "limit-exceeded", reason);
             case OutOfMemoryException:
-                return PdfImageDecodeResult.Failed(PdfImageDecodeStatus.TooLarge, "out-of-memory", "There is not enough memory to decode the image");
+                return PdfImageDecodeResult.Failed(PdfImageDecodeStatus.TooLarge, "out-of-memory", "There is not enough memory to decode the image.");
             case OperationCanceledException:
                 // Not the caller's cancellation (that one is rethrown by DecodeObserved): a component gave up by itself
                 return PdfImageDecodeResult.Failed(
-                    PdfImageDecodeStatus.Invalid, "invalid-image-data", "The decoding was canceled by a component, not by the caller");
+                    PdfImageDecodeStatus.Invalid, "invalid-image-data", "The decoding was canceled by a component, not by the caller.");
             case ObjectDisposedException:
-                return PdfImageDecodeResult.Failed(PdfImageDecodeStatus.Invalid, "document-disposed", "The PDF document has been disposed");
+                return PdfImageDecodeResult.Failed(PdfImageDecodeStatus.Invalid, "document-disposed", "The PDF document has been disposed.");
             case UnsupportedImageFeatureException unsupported:
                 return FailUnsupported(unsupported, reason);
             case InvalidDataException when exception.InnerException is Kit.PdfException inner:
-                return PdfImageDecodeResult.Failed(PdfImageDecodeStatus.Invalid, "invalid-pdf-data", $"{reason} [{inner.Code}]");
+                return PdfImageDecodeResult.Failed(
+                    PdfImageDecodeStatus.Invalid, "invalid-pdf-data", $"{PdfImageDecodeResult.EndWithPeriod(reason)} PdfKit error: {inner.Code}.");
             case InvalidDataException:
                 return PdfImageDecodeResult.Failed(PdfImageDecodeStatus.Invalid, "invalid-image-data", reason);
             default:
@@ -354,7 +428,7 @@ public static class PdfImageDecoder
         if (feature.StartsWith(filterPrefix, StringComparison.Ordinal))
         {
             return PdfImageDecodeResult.Failed(
-                PdfImageDecodeStatus.Unsupported, "unsupported-filter", $"{feature[filterPrefix.Length..]} is not supported");
+                PdfImageDecodeStatus.Unsupported, "unsupported-filter", $"{feature[filterPrefix.Length..]} is not supported.");
         }
 
         if (feature == "pdf-image-tint-budget")

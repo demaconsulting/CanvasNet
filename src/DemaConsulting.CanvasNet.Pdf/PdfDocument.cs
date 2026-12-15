@@ -139,8 +139,10 @@ public sealed partial class PdfDocument : IDisposable
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
     /// <exception cref="System.IO.InvalidDataException">
     ///     Thrown when PdfKit cannot open the data at all (no <c>%PDF-</c> header, or no catalog even after
-    ///     repair), when a document resource limit is exhausted, or when the document has no usable page.
-    ///     Damaged structure PdfKit can repair does not throw.
+    ///     repair), when a document resource limit is exhausted, or when the document has no usable page. A document
+    ///     with no usable page (a valid PDF whose page tree lists no reachable page) is told apart from the other
+    ///     failures without parsing the message: the exception's <see cref="Exception.Data"/> entry <c>"Code"</c> is the
+    ///     stable code <c>pdf-no-pages</c>. Damaged structure PdfKit can repair does not throw.
     /// </exception>
     /// <exception cref="UnsupportedImageFeatureException">
     ///     Thrown when the document is encrypted and the password is missing
@@ -242,7 +244,8 @@ public sealed partial class PdfDocument : IDisposable
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
     /// <exception cref="ObjectDisposedException">Thrown when <paramref name="document"/> has been disposed.</exception>
     /// <exception cref="System.IO.InvalidDataException">
-    ///     Thrown when the document has no usable page, or PdfKit cannot build its page list.
+    ///     Thrown when the document has no usable page (with <c>Data["Code"]</c> <c>pdf-no-pages</c>, see
+    ///     <see cref="Open(Stream, string?)"/>), or PdfKit cannot build its page list.
     /// </exception>
     public static PdfDocument Open(Kit.PdfDocument document)
     {

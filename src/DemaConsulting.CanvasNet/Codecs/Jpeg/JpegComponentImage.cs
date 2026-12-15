@@ -40,11 +40,17 @@ public static partial class JpegCodec
     ///     any other value the transform (three components YCbCr, four YCCK); <see langword="null"/> to use the
     ///     default (YCbCr for three components unless they are identified <c>R</c>, <c>G</c>, <c>B</c>, none for four).
     /// </param>
+    /// <param name="enforceMaxDimension">
+    ///     Whether a frame wider or taller than <see cref="Canvas.Surface.MaxDimension"/> is rejected (the default). A caller
+    ///     that holds the samples itself, not in a surface, and bounds the size by other means passes <see langword="false"/>;
+    ///     the frame is then limited only by the memory its samples need (an image whose sample count does not fit an array
+    ///     fails with an <see cref="OverflowException"/>).
+    /// </param>
     /// <returns>The decoded samples.</returns>
     /// <exception cref="InvalidDataException">The data is not a decodable JPEG; see <see cref="Load(Stream)"/>.</exception>
-    internal static JpegComponentImage DecodeComponents(byte[] file, int? colorTransform = null)
+    internal static JpegComponentImage DecodeComponents(byte[] file, int? colorTransform = null, bool enforceMaxDimension = true)
     {
         ArgumentNullException.ThrowIfNull(file);
-        return Decoder.ReadComponents(file, colorTransform);
+        return Decoder.ReadComponents(file, colorTransform, enforceMaxDimension);
     }
 }

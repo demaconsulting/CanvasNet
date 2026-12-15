@@ -100,7 +100,8 @@ options and result types). The `PdfDocument` members are:
   user or the owner password; otherwise the password is tried first as the user password,
   then as the owner password. Throws `ArgumentNullException` for a null `stream`/`path`,
   `ArgumentException` for an empty/whitespace-only `path`, `InvalidDataException` for a file that is
-  not a readable PDF or has no usable pages, and `Codecs.UnsupportedImageFeatureException` for an
+  not a readable PDF or has no usable pages (that case carries the stable code `pdf-no-pages` in `Data["Code"]`), and
+  `Codecs.UnsupportedImageFeatureException` for an
   encrypted document using an unsupported security handler, or whose correct password was not
   supplied (see *PdfDocument Unit Design* for the exception mapping).
 - **PdfDocument.Open(DemaConsulting.PdfKit.PdfDocument document)**: Wraps a PdfKit document the caller has already

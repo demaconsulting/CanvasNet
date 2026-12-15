@@ -16,11 +16,22 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         baseline or progressive 8-bit Huffman: 12-bit, arithmetic-coded, lossless or hierarchical),
 ///         <c>unsupported-jpx</c>,
 ///         <c>unsupported-feature</c> (anything else unsupported), <c>invalid-image-data</c> (a malformed image or object,
-///         including CCITT data that is damaged beyond <c>/DamagedRowsBeforeError</c>),
+///         including sample data that is shorter than the image's size needs and CCITT data that is damaged beyond
+///         <c>/DamagedRowsBeforeError</c>),
+///         <c>invalid-compressed-data</c> (the image's <c>FlateDecode</c> data is corrupt: it is not a valid zlib stream,
+///         so the samples that PdfKit could recover from it fall short of the image's size),
 ///         <c>invalid-pdf-data</c> (PdfKit could not read an object the image refers to),
-///         <c>document-disposed</c>, <c>image-too-large</c> (beyond <see cref="PdfImageDecodeOptions.MaxPixels"/> or the
-///         size of a surface), <c>limit-exceeded</c> (a decoding or PdfKit resource limit was spent) and
-///         <c>out-of-memory</c>.
+///         <c>document-disposed</c>, <c>image-too-large</c> (beyond <see cref="PdfImageDecodeOptions.MaxPixels"/>, or more
+///         pixels than one decoded image can hold), <c>limit-exceeded</c> (a decoding or PdfKit resource limit was spent)
+///         and <c>out-of-memory</c>. The codes are stable: a code is never renamed or reused for another cause.
+///     </para>
+///     <para>
+///         <strong>Reasons.</strong> <see cref="Reason"/> is a plain-language sentence for a person, and always ends with a
+///         period. Its wording can change between versions; test <see cref="ReasonCode"/>, never the text.
+///     </para>
+///     <para>
+///         A document with no usable page never gets this far: <see cref="PdfDocument.Open(Stream, string?)"/> reports it
+///         with the stable code <c>pdf-no-pages</c> (see there).
 ///     </para>
 /// </remarks>
 public sealed class PdfImageDecodeResult
@@ -74,8 +85,8 @@ public sealed class PdfImageDecodeResult
     public string? ReasonCode { get; }
 
     /// <summary>
-    ///     Gets a plain-language, single-line explanation of <see cref="ReasonCode"/>, for example
-    ///     <c>JBIG2Decode is not supported</c>; <see langword="null"/> for a success.
+    ///     Gets a plain-language, single-line explanation of <see cref="ReasonCode"/> that ends with a period, for example
+    ///     <c>JBIG2Decode is not supported.</c>; <see langword="null"/> for a success.
     /// </summary>
     public string? Reason { get; }
 
@@ -95,6 +106,19 @@ public sealed class PdfImageDecodeResult
         new(PdfImageDecodeStatus.Passthrough, jpeg, "image/jpeg", width, height, null, null, conversions);
 
     /// <summary>Creates the result of an image that could not be delivered.</summary>
+    /// <remarks>
+    ///     Every reason is a sentence that ends with a period, whatever the text a component supplied ended with: a caller
+    ///     can append further text or show the reason in a list without checking its punctuation.
+    /// </remarks>
     internal static PdfImageDecodeResult Failed(PdfImageDecodeStatus status, string reasonCode, string reason) =>
-        new(status, null, null, 0, 0, reasonCode, reason, []);
+        new(status, null, null, 0, 0, reasonCode, EndWithPeriod(reason), []);
+
+    /// <summary>Ends a reason with a period when it does not already end with one; trailing white space is removed.</summary>
+    /// <param name="reason">The reason text.</param>
+    /// <returns>The reason, ending with a period.</returns>
+    internal static string EndWithPeriod(string reason)
+    {
+        var trimmed = reason.TrimEnd();
+        return trimmed.EndsWith('.') ? trimmed : trimmed + ".";
+    }
 }

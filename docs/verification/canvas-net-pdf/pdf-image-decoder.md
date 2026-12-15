@@ -68,7 +68,7 @@ document leaves it open and gives the same bytes.
 **Tests**: `PdfImageDecoder_Decode_TruncatedSamples_ReportsInvalid`,
 `PdfImageDecoder_Decode_MissingColorSpace_ReportsInvalid`, `PdfImageDecoder_Decode_MissingWidth_ReportsInvalid`,
 `PdfImageDecoder_Decode_OversizedPredictorRow_ReportsInvalidWithPdfKitCode`,
-`PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalid`,
+`PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalidCompressedData`,
 `PdfImageDecoder_Decode_UnknownFilter_ReportsUnsupportedFilter`,
 `PdfImageDecoder_Decode_UnsupportedBitDepth_ReportsUnsupportedBitDepth`,
 `PdfImageDecoder_Decode_UnknownColorSpace_ReportsUnsupportedColorSpace`,
@@ -495,22 +495,94 @@ array, a stencil and a color key decode as the equivalent XObject images do.
 #### CanvasNetPdf-PdfImageDecoder-PixelLimit: Images Over the Limit Are TooLarge
 
 **Tests**: `PdfImageDecoder_Decode_OverMaxPixels_ReportsTooLarge`, `PdfImageDecoder_Decode_ExactlyMaxPixels_Decodes`,
-`PdfImageDecoder_Decode_BeyondSurfaceDimension_ReportsTooLarge`,
 `PdfImageDecoder_Decode_SoftMaskOverMaxPixels_ReportsTooLarge`,
 `PdfImageDecoder_Decode_JpegOverMaxPixels_ReportsTooLarge`,
-`PdfImageDecoder_Decode_JpxHeaderOverMaxPixels_IsTooLargeBeforeDecoding`
+`PdfImageDecoder_Decode_JpxHeaderOverMaxPixels_IsTooLargeBeforeDecoding`,
+`PdfImageDecoder_Decode_BeyondSurfaceDimensionOverMaxPixels_ReportsTooLarge`,
+`PdfImageDecoder_Decode_BeyondSurfaceDimensionExactlyMaxPixels_Decodes`,
+`PdfImageDecoder_Decode_DefaultLimitOverPixelCount_ReportsTooLarge`,
+`PdfImageDecoder_Decode_SoftMaskBeyondSurfaceDimensionOverMaxPixels_ReportsTooLarge`,
+`ImageRaster_Create_SurfaceBackedKeepsCeilingLargeDoesNot`
 
-A 2 x 2 image with a limit of 3 pixels is `TooLarge` (`image-too-large`) and with a limit of 4 decodes; a declared width
-beyond the largest surface and a soft mask over the limit are `TooLarge`, as is a JPEG over the limit, judged from its
-frame header before it is decoded. A JPEG 2000 codestream whose header is over the limit but whose body is corrupted is
-`TooLarge` (with the default limit the same data fails in decoding instead), which proves the limit is applied from the
-header before any decoding.
+A 2 x 2 image with a limit of 3 pixels is `TooLarge` (`image-too-large`) and with a limit of 4 decodes; a soft mask over
+the limit is `TooLarge`, as is a JPEG over the limit, judged from its frame header before it is decoded. A JPEG 2000
+codestream whose header is over the limit but whose body is corrupted is `TooLarge` (with the default limit the same
+data fails in decoding instead), which proves the limit is applied from the header before any decoding. The limit is on
+the pixel count only: a 9000 x 1 image with a limit of 8999 is `TooLarge` (its reason names the pixel limit, not a limit
+per side) and with a limit of 9000 decodes; with the default limit an 8192 x 8193 image (one pixel row too many) is
+`TooLarge` from its declared size alone, with no data read; and a 9000 x 2 soft mask of a 9000 x 1 image with a limit of
+9000 fails the decode as `TooLarge`. A surface-backed raster still refuses a side beyond 8192 (the renderer keeps its
+ceiling), a large one accepts it, and one with more pixels than an array can hold is refused before it is allocated.
+
+#### CanvasNetPdf-PdfImageDecoder-LargeImages: Images Beyond 8192 Pixels on a Side Decode
+
+**Tests**: `PdfImageDecoder_Decode_GrayBeyondSurfaceDimension_DecodesPixels`,
+`PdfImageDecoder_Decode_RgbBeyondSurfaceDimension_DecodesPixels`,
+`PdfImageDecoder_Decode_IndexedBeyondSurfaceDimension_DecodesPalettePixels`,
+`PdfImageDecoder_Decode_SoftMaskBeyondSurfaceDimension_AppliesAlpha`,
+`PdfImageDecoder_Decode_SoftMaskOnOtherGridBeyondSurfaceDimension_ScalesMask`,
+`PdfImageDecoder_Decode_SoftMaskRampOnHalfGridBeyondSurfaceDimension_ScalesSmoothly`,
+`PdfImageDecoder_Decode_MatteBeyondSurfaceDimension_RemovesMatte`,
+`PdfImageDecoder_Decode_StencilMaskBeyondSurfaceDimension_DecodesBlackAndTransparent`,
+`PdfImageDecoder_Decode_ExplicitMaskBeyondSurfaceDimension_ScalesMask`,
+`PdfImageDecoder_Decode_OneBitGrayBeyondSurfaceDimension_DecodesPixels`,
+`PdfImageDecoder_Decode_FlateWithDecodeBeyondSurfaceDimension_InvertsSamples`,
+`PdfImageDecoder_Decode_CcittBeyondSurfaceDimension_DecodesRows`,
+`PdfImageDecoder_Decode_JpegBeyondSurfaceDimension_DecodesPixels`,
+`PdfImageDecoder_Decode_JpegBeyondSurfaceDimension_StillPassesThrough`,
+`PdfImageDecoder_Decode_BeyondSurfaceDimensionWithShortData_ReportsInvalidNotTooLarge`,
+`PdfDocument_ApplySoftMaskOpacity_TiledMatchesWholeResampling`,
+`PdfDocument_ApplySoftMaskOpacity_MaskFarTooLargeForTile_ThrowsInvalidDataException`,
+`PdfDocument_Render_ImageBeyondSurfaceDimension_IsSkippedWithNote`,
+`PngCodec_SaveRows_SamePixelsAsSurface_GivesIdenticalBytes`, `PngCodec_SaveRows_ThenLoad_ReturnsPixels`,
+`PngCodec_SaveRows_WiderThanSurface_WritesValidFileWithThatWidth`, `PngCodec_SaveRows_InvalidArguments_Throw`
+
+Images of 9000 x 1 and 1 x 9000 pixels in DeviceGray, DeviceRGB and Indexed decode to PNG files of exactly that size,
+and probe pixels (both ends, the 8192 boundary) are read back with a test PNG reader that does not go through a surface
+(the core loader refuses such a file). Each of them is also decoded with a soft mask on its own grid (the alpha
+channel is the mask), and an RGB image with soft masks on other grids (4500 and 30000 pixels, so the mask itself is
+beyond a surface and is scaled tile by tile) keeps a constant mask constant and follows a ramp mask to within the
+interpolation rounding. A `/Matte` is removed, a 1-bit stencil is black on transparent, an explicit stencil `/Mask`
+on a coarser grid is scaled nearest neighbor, a 1-bit gray image, a Flate image with `/Decode`, a CCITT Group 4 image
+and a baseline JPEG (written byte by byte, since the core encoder cannot write one wider than a surface) all decode at
+9000 pixels, and the same JPEG is still passed through unchanged. Declared sizes beyond a surface are no longer refused
+for their width: data that is too short is `invalid-image-data`.
+
+The tiled mask scaling is proven equal to a whole resampling by forcing small tiles (64, 50 and 33 pixels) on masks
+that are enlarged, reduced and scaled differently along the two axes, and comparing every alpha value with
+`Surface.Resize` (bilinear). A mask so different in size from the image that one output pixel would need more source
+pixels than a tile holds is rejected (and so left out and reported by the export). Rendering a page with a 9000 pixel
+wide image is unchanged: it renders blank with the malformed-image note. The core `SaveRows` tests prove that the row
+writer gives the same bytes as `Save`, loads back, writes a width beyond a surface that `GetInfo` reads (and `Load`
+refuses), and rejects bad arguments.
+
+#### CanvasNetPdf-PdfImageDecoder-FailureReasons: Reasons Are Uniform, Corrupt Flate Is Not Truncation
+
+**Tests**: `PdfImageDecoder_Decode_EveryFailureReason_EndsWithPeriod`,
+`PdfImageDecodeResult_Failed_ReasonWithoutPeriod_GetsPeriod`,
+`PdfImageDecoder_MapFailure_WrappedPdfKitFailure_KeepsErrorCodeInReason`,
+`PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalidCompressedData`,
+`PdfImageDecoder_Decode_RandomBytesAsFlate_ReportsInvalidCompressedData`,
+`PdfImageDecoder_Decode_ValidFlateWithTooFewSamples_ReportsInvalidImageData`,
+`PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter`
+
+One test drives every failure path a document can provoke (JBIG2, an unknown filter, an unknown color space, an
+unsupported bit depth, a non-baseline JPEG, truncated samples, corrupt Flate data, a missing color space, an oversized
+predictor row, a pixel limit) and maps every exception the decoder translates (a spent render limit, out of memory, a
+disposed document, unsupported features, an unexpected codec failure, a component's cancellation, a wrapped PdfKit
+failure), then asserts that each result has the code it must have and a one-line reason that ends with exactly one
+period. The failure factory is also tested directly with a text that has no period, one that has it and one with
+trailing white space, and a wrapped PdfKit failure keeps its code after the sentence. Eight bytes and 64 pseudo-random
+bytes declared as `FlateDecode` are `invalid-compressed-data` with the reason that the image's `FlateDecode` data is
+corrupt, while a valid zlib stream that holds too few samples remains `invalid-image-data` (truncated samples).
 
 #### CanvasNetPdf-PdfImageDecoder-Determinism: The Same Input Gives the Same Bytes
 
-**Test**: `PdfImageDecoder_Decode_SameInput_IsByteIdentical`
+**Tests**: `PdfImageDecoder_Decode_SameInput_IsByteIdentical`,
+`PdfImageDecoder_Decode_BeyondSurfaceDimension_IsByteIdentical`
 
-Decodes the same image in two separately opened documents and asserts byte-identical PNG files.
+Decodes the same image in two separately opened documents and asserts byte-identical PNG files, for a small RGB image
+and for a 9000 x 1 RGB image with a soft mask on another grid.
 
 #### CanvasNetPdf-PdfImageDecoder-ThreadSafety: Concurrent Calls on Different Documents
 

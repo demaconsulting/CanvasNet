@@ -171,19 +171,19 @@ public class PdfDocumentSurfaceOwnershipTests
 
     /// <summary>Proves the one-component sample conversion rethrows <see cref="InvalidDataException"/> (unwrapped) for truncated samples.</summary>
     [Fact]
-    public void PdfDocument_ConvertSamplesToSurface_TruncatedGraySamples_ThrowsInvalidDataException()
+    public void PdfDocument_ConvertSamplesToRaster_TruncatedGraySamples_ThrowsInvalidDataException()
     {
         // Arrange
         var samples = new byte[1];
 
         // Act & Assert: a 4 x 1 gray image needs 4 samples
         Assert.Throws<InvalidDataException>(() =>
-            InvokeConvertSamplesToSurface(PdfDocument.PdfColorSpace.DeviceGray, samples, 4, 1, 1));
+            InvokeConvertSamplesToRaster(PdfDocument.PdfColorSpace.DeviceGray, samples, 4, 1, 1));
     }
 
     /// <summary>Proves the multi-component DeviceN conversion rethrows <see cref="InvalidDataException"/> (unwrapped) for truncated samples.</summary>
     [Fact]
-    public void PdfDocument_ConvertSamplesToSurface_TruncatedDeviceNSamples_ThrowsInvalidDataException()
+    public void PdfDocument_ConvertSamplesToRaster_TruncatedDeviceNSamples_ThrowsInvalidDataException()
     {
         // Arrange: a two-colorant DeviceN space whose tint transform discards both inputs
         var function = new PdfDocument.PostScriptFunction(
@@ -198,18 +198,18 @@ public class PdfDocumentSurfaceOwnershipTests
         var samples = new byte[2];
 
         // Act & Assert: a 2 x 1 image needs 4 samples
-        Assert.Throws<InvalidDataException>(() => InvokeConvertSamplesToSurface(space, samples, 2, 1, 2));
+        Assert.Throws<InvalidDataException>(() => InvokeConvertSamplesToRaster(space, samples, 2, 1, 2));
     }
 
     /// <summary>Proves the conversion helper still produces the converted surface when the samples are complete.</summary>
     [Fact]
-    public void PdfDocument_ConvertSamplesToSurface_CompleteGraySamples_ReturnsConvertedSurface()
+    public void PdfDocument_ConvertSamplesToRaster_CompleteGraySamples_ReturnsConvertedSurface()
     {
         // Arrange
         byte[] samples = [0, 255];
 
         // Act
-        using var surface = InvokeConvertSamplesToSurface(PdfDocument.PdfColorSpace.DeviceGray, samples, 2, 1, 1);
+        using var surface = InvokeConvertSamplesToRaster(PdfDocument.PdfColorSpace.DeviceGray, samples, 2, 1, 1);
 
         // Assert
         Assert.Equal(new Rgba32(0, 0, 0, 255), surface[0, 0]);
@@ -217,21 +217,21 @@ public class PdfDocumentSurfaceOwnershipTests
     }
 
     /// <summary>
-    ///     Invokes the private static <c>PdfDocument.ConvertSamplesToSurface</c> via reflection,
+    ///     Invokes the private static <c>PdfDocument.ConvertSamplesToRaster</c> via reflection,
     ///     unwrapping <see cref="TargetInvocationException"/> so the original exception type is observable.
     /// </summary>
-    private static Surface InvokeConvertSamplesToSurface(
+    private static Surface InvokeConvertSamplesToRaster(
         PdfDocument.PdfColorSpace colorSpace,
         byte[] samples,
         int width,
         int height,
         int componentCount)
     {
-        var method = typeof(PdfDocument).GetMethod("ConvertSamplesToSurface", BindingFlags.NonPublic | BindingFlags.Static)
-            ?? throw new MissingMethodException(nameof(PdfDocument), "ConvertSamplesToSurface");
+        var method = typeof(PdfDocument).GetMethod("ConvertSamplesToRaster", BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new MissingMethodException(nameof(PdfDocument), "ConvertSamplesToRaster");
         try
         {
-            return (Surface)method.Invoke(null, [colorSpace, samples, width, height, componentCount])!;
+            return ((ImageRaster)method.Invoke(null, [colorSpace, samples, width, height, componentCount, false])!).Surface;
         }
         catch (TargetInvocationException ex) when (ex.InnerException is not null)
         {

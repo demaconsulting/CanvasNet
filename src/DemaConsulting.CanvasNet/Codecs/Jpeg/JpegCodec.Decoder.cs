@@ -42,18 +42,20 @@ public static partial class JpegCodec
         ///     Decodes <paramref name="file"/> to its interleaved component samples; see
         ///     <see cref="JpegCodec.DecodeComponents"/>.
         /// </summary>
-        public static JpegComponentImage ReadComponents(byte[] file, int? colorTransform) =>
-            AssembleComponents(ParseFrame(file), colorTransform);
+        public static JpegComponentImage ReadComponents(byte[] file, int? colorTransform, bool enforceMaxDimension = true) =>
+            AssembleComponents(ParseFrame(file, enforceMaxDimension), colorTransform);
 
         /// <summary>
         ///     Walks the marker segments of <paramref name="file"/> and entropy-decodes every scan into
         ///     per-component coefficient blocks, returning the accumulated frame state.
         /// </summary>
-        private static DecodeState ParseFrame(byte[] file)
+        /// <param name="file">The JPEG file bytes.</param>
+        /// <param name="enforceMaxDimension">Whether a frame beyond <see cref="Surface.MaxDimension"/> on a side is rejected.</param>
+        private static DecodeState ParseFrame(byte[] file, bool enforceMaxDimension = true)
         {
             ValidateSoi(file);
 
-            var state = new DecodeState();
+            var state = new DecodeState { EnforceMaxDimension = enforceMaxDimension };
 
             var pos = 2;
             var segmentCount = 0;
@@ -611,6 +613,12 @@ public static partial class JpegCodec
             ///     YCbCr, <c>2</c> YCCK), or <see langword="null"/> when the stream has no such segment.
             /// </summary>
             public int? AdobeTransform { get; set; }
+
+            /// <summary>
+            ///     Gets or sets a value indicating whether a frame wider or taller than <see cref="Surface.MaxDimension"/> is
+            ///     rejected (the default, for a decode into a surface); a caller that holds the samples itself turns it off.
+            /// </summary>
+            public bool EnforceMaxDimension { get; set; } = true;
         }
 
         /// <summary>
@@ -642,7 +650,7 @@ public static partial class JpegCodec
                     }
 
                     state.Progressive = marker == MarkerSof2;
-                    var sofPos = ReadSof(file, pos, enforceMaxDimension: true, out var width, out var height, out var components);
+                    var sofPos = ReadSof(file, pos, state.EnforceMaxDimension, out var width, out var height, out var components);
                     state.Width = width;
                     state.Height = height;
                     state.Components = components;
