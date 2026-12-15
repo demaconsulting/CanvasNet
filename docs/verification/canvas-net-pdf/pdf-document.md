@@ -1953,20 +1953,51 @@ image.
 
 `/Decode [1 0]` swaps black and white in a CCITT image.
 
-#### CanvasNetPdf-PdfDocument-ImageDecodeArrayDct: /Decode Applies to Gray and RGB JPEG Images
+#### CanvasNetPdf-PdfDocument-ImageDecodeArrayDct: /Decode Applies to Gray, RGB and CMYK JPEG Images
 
 **Tests**: `PdfDocument_Images_DctRgbWithDecode_InvertsSamples`,
-`PdfDocument_Images_DctGrayWithDecode_InvertsSamples`
+`PdfDocument_Images_DctGrayWithDecode_InvertsSamples`,
+`PdfDocument_Images_AdobeCmykJpegWithDecodeInversion_PaintsIntendedColor`,
+`PdfDocument_Images_AdobeCmykJpegWithoutDecode_PaintsStoredSamples`,
+`PdfDocument_Images_AdobeRgbJpegWithDecode_InvertsComponents`
 
 A 3-channel JPEG (`/Decode [1 0 1 0 1 0]`, compared with the undecoded render and the exact expected inverted color)
-and a 1-channel real-encoder grayscale JPEG fixture (`/Decode [1 0]`) are remapped exactly.
+and a 1-channel real-encoder grayscale JPEG fixture (`/Decode [1 0]`) are remapped exactly. An Adobe CMYK JPEG
+(stored inverted) with `/Decode [1 0 1 0 1 0 1 0]` paints the intended cyan, the same file without `/Decode` paints the
+stored samples (black), and an RGB-component JPEG is inverted component by component.
 
-#### CanvasNetPdf-PdfDocument-ImageDecodeArrayDctFourChannelSkipped: A CMYK JPEG With /Decode Is Skipped
+#### CanvasNetPdf-PdfDocument-ImageDecodeArrayDctFourChannelSkipped: A Four-Component JPEG That Cannot Be Decoded Is Skipped
 
-**Test**: `PdfDocument_Images_DctFourChannelWithDecode_SkipsImageAndNotesMalformedData`
+**Tests**: `PdfDocument_Images_DctFourChannelWithDecode_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_TruncatedCmykJpeg_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Images_TwelveBitCmykJpeg_SkipsImage`
 
-A hand-built 4-component JPEG header with a `/Decode` skips the image with a malformed-data note (the JPEG codec
-rejects CMYK/YCCK), proving the decode is never silently ignored.
+A hand-built 4-component JPEG header with no scan (with a `/Decode`), a CMYK JPEG cut off inside its scan, and a
+12-bit CMYK JPEG each skip the image (the page still renders, blank) with a note.
+
+#### CanvasNetPdf-PdfDocument-DctCmykYcck: CMYK and YCCK JPEG Images Are Painted
+
+**Tests**: `PdfDocument_Images_CmykJpegDeviceCmyk_PaintsConvertedColor`,
+`PdfDocument_Images_ProgressiveCmykJpeg_PaintsConvertedColor`,
+`PdfDocument_Images_CmykJpegIccBasedFourComponents_PaintsConvertedColor`,
+`PdfDocument_Images_CmykJpegDeviceNFourColorants_PaintsThroughTintTransform`,
+`PdfDocument_Images_AdobeYcckJpegWithDecodeInversion_PaintsIntendedColor`
+
+Flat-color CMYK files written by the test-only JPEG encoder are rendered through a one-page PDF; the pixel at the page
+center is compared with the expected color (DeviceCMYK, progressive, ICCBased `/N 4`, a four-colorant DeviceN with an
+identity PostScript tint function, and Adobe YCCK with `/Decode`).
+
+#### CanvasNetPdf-PdfDocument-DctColorTransform: /ColorTransform and RGB-Component JPEG Data
+
+**Tests**: `PdfDocument_Images_FourComponentsWithColorTransformOne_ConvertsYcck`,
+`PdfDocument_Images_AdobeYcckWithColorTransformZero_TreatsComponentsAsCmyk`,
+`PdfDocument_Images_AdobeRgbJpeg_PaintsRgbComponents`,
+`PdfDocument_Images_ThreeComponentsWithColorTransformZero_PaintsRgbComponents`,
+`PdfDocument_Images_RgbComponentIds_PaintRgbComponents`
+
+`/DecodeParms /ColorTransform 1` makes four unmarked components YCCK, `0` makes an Adobe YCCK file plain CMYK, and
+three components stored as RGB (Adobe transform 0, `/ColorTransform 0`, identifiers `R`, `G`, `B`) paint without a
+YCbCr conversion.
 
 #### CanvasNetPdf-PdfDocument-ImageDecodeArrayInvalid: Malformed /Decode Skips the Image
 

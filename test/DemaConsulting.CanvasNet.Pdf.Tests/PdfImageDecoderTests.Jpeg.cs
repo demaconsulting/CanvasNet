@@ -271,7 +271,7 @@ public partial class PdfImageDecoderTests
         Assert.Equal(8, result.Height);
     }
 
-    /// <summary>Proves that <c>/ColorTransform 0</c> on three-component YCbCr data prevents passthrough and is reported as unsupported.</summary>
+    /// <summary>Proves that <c>/ColorTransform 0</c> on three-component YCbCr data prevents passthrough: the data is decoded as RGB components.</summary>
     [Fact]
     public void PdfImageDecoder_Decode_JpegWithOverridingColorTransform_IsNotPassedThrough()
     {
@@ -283,8 +283,9 @@ public partial class PdfImageDecoderTests
         // Act
         var result = PdfImageFixture.DecodeXObject(image);
 
-        // Assert: the transform says "RGB components", which the core JPEG decoder cannot decode
-        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-jpeg");
+        // Assert: the transform says "RGB components", so the file is decoded (to a PNG) rather than handed on
+        Assert.Equal(PdfImageDecodeStatus.Decoded, result.Status);
+        Assert.Equal("image/png", result.MediaType);
     }
 
     /// <summary>Proves that <c>/ColorTransform 1</c> matching the JPEG's own transform still allows passthrough.</summary>
@@ -332,9 +333,9 @@ public partial class PdfImageDecoderTests
         Assert.Equal(PdfImageDecodeStatus.Passthrough, result.Status);
     }
 
-    /// <summary>Proves that JPEG data that stores RGB cannot be decoded when passthrough is off.</summary>
+    /// <summary>Proves that JPEG data that stores RGB (Adobe transform 0) is decoded as RGB when passthrough is off.</summary>
     [Fact]
-    public void PdfImageDecoder_Decode_JpegWithAdobeRgbMarkerAndNoPassthrough_ReportsUnsupportedJpeg()
+    public void PdfImageDecoder_Decode_JpegWithAdobeRgbMarkerAndNoPassthrough_DecodesAsRgb()
     {
         // Arrange
         var jpeg = PdfImageFixture.WithAdobeTransform(RgbJpeg8(), 0);
@@ -343,7 +344,8 @@ public partial class PdfImageDecoderTests
         var result = DecodeDct(jpeg, "/ColorSpace /DeviceRGB", new PdfImageDecodeOptions { AllowJpegPassthrough = false });
 
         // Assert
-        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-jpeg");
+        Assert.Equal(PdfImageDecodeStatus.Decoded, result.Status);
+        Assert.Equal("image/png", result.MediaType);
     }
 
     /// <summary>Proves that a non-baseline (extended sequential) JPEG is neither passed through nor decodable.</summary>
@@ -357,20 +359,6 @@ public partial class PdfImageDecoderTests
 
         // Act
         var result = DecodeDct(jpeg, "/ColorSpace /DeviceRGB", new PdfImageDecodeOptions { AllowJpegPassthrough = allowPassthrough });
-
-        // Assert
-        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-jpeg");
-    }
-
-    /// <summary>Proves that a four-component (CMYK or YCCK) JPEG is reported as unsupported.</summary>
-    [Fact]
-    public void PdfImageDecoder_Decode_CmykJpeg_ReportsUnsupportedJpeg()
-    {
-        // Arrange: the frame header declares four components
-        var jpeg = PdfImageFixture.WithAdobeTransform(PdfImageFixture.WithComponentCount(RgbJpeg8(), 4), 2);
-
-        // Act
-        var result = DecodeDct(jpeg, "/ColorSpace /DeviceCMYK /Decode [1 0 1 0 1 0 1 0]");
 
         // Assert
         PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-jpeg");

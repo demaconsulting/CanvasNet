@@ -22,9 +22,14 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         <c>/DamagedRowsBeforeError</c>); samples of 1, 2, 4, 8 and 16 bits; and the color spaces
 ///         DeviceGray, DeviceRGB, DeviceCMYK, CalGray, CalRGB, Lab, ICCBased (through its <c>/Alternate</c> or its
 ///         <c>/N</c>; the profile itself is not applied), Indexed over any of them (the palette as a string or a stream),
-///         and Separation and DeviceN through function types 0, 2, 3 and 4. <c>JBIG2Decode</c>,
-///         CMYK and YCCK JPEG data, and JPEG data with RGB components
-///         are <see cref="PdfImageDecodeStatus.Unsupported"/>.
+///         and Separation and DeviceN through function types 0, 2, 3 and 4. <c>JBIG2Decode</c>, a CCITT image in a
+///         multi-component color space, and JPEG data that is not baseline or progressive 8-bit Huffman
+///         (12-bit, arithmetic-coded, lossless, hierarchical) are <see cref="PdfImageDecodeStatus.Unsupported"/>. CMYK and
+///         YCCK JPEG data and JPEG data with RGB components decode like any other JPEG (never passed through): the JPEG's
+///         own color transform, or <c>/DecodeParms /ColorTransform</c>, says whether the components are transformed; CMYK
+///         samples are the stored ones (Adobe JPEGs store them inverted, which a <c>/Decode [1 0 1 0 1 0 1 0]</c> undoes)
+///         and are converted through the image's color space (DeviceCMYK, ICCBased with <c>/N</c> 4, or a Separation or
+///         DeviceN of four components), reporting <c>cmyk-to-rgb</c>.
 ///     </para>
 ///     <para>
 ///         <strong>Never throws for content.</strong> A filter, color space or bit depth that cannot be handled, corrupt

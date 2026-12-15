@@ -294,8 +294,9 @@ Color-space, function and image reading is this unit's own code and is unchanged
 `CalGray`/`CalRGB`/`Lab`, `ICCBased` (resolved through `/N` or `/Alternate`; profile data is never applied),
 `Separation`/`DeviceN` (through the tint transform), `Indexed` and `Pattern` spaces; sampled, exponential, stitching
 and PostScript calculator functions; image XObjects with `/Decode`, `/Mask` color-key arrays, `/SMask` soft masks,
-DCT through `Codecs.JpegCodec`, JPX through `Codecs.Jpeg2000Codec` (including `/SMaskInData`) and CCITT Group 3 and
-Group 4 (see *CCITT Fax Decoding*).
+DCT through `Codecs.JpegCodec` (baseline and progressive; gray, YCbCr or RGB, CMYK and YCCK, honoring
+`/DecodeParms /ColorTransform`, `/Decode` and the color space), JPX through `Codecs.Jpeg2000Codec` (including
+`/SMaskInData`) and CCITT Group 3 and Group 4 (see *CCITT Fax Decoding*).
 These readers throw `InvalidDataException` for malformed input and `UnsupportedImageFeatureException` for
 unsupported features, as documented in the requirements; the adapter catches those exceptions and skips the one object
 (see *Leniency and the Fail-Closed Boundary*).

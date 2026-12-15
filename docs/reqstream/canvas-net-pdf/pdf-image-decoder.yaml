@@ -219,15 +219,48 @@ sections:
 
           - id: CanvasNetPdf-PdfImageDecoder-UnsupportedJpeg
             title: >-
-              The PdfImageDecoder class shall report CMYK or YCCK JPEG data, JPEG data that is not baseline or
-              progressive 8-bit Huffman DCT, and JPEG data whose three components are RGB as Unsupported with the
-              code unsupported-jpeg, whenever the JPEG has to be decoded.
+              The PdfImageDecoder class shall report JPEG data that is not baseline or progressive 8-bit Huffman DCT
+              (12-bit samples, arithmetic coding, lossless, hierarchical) as Unsupported with the code
+              unsupported-jpeg, whenever the JPEG has to be decoded.
             justification: |
-              The core JPEG decoder cannot produce faithful colors for these encodings.
+              The core JPEG decoder cannot produce pixels for these encodings; they are reported, not guessed.
             tests:
-              - PdfImageDecoder_Decode_CmykJpeg_ReportsUnsupportedJpeg
               - PdfImageDecoder_Decode_NonBaselineJpeg_ReportsUnsupportedJpeg
-              - PdfImageDecoder_Decode_JpegWithAdobeRgbMarkerAndNoPassthrough_ReportsUnsupportedJpeg
+              - PdfImageDecoder_Decode_TwelveBitCmykJpeg_ReportsUnsupportedJpeg
+
+          - id: CanvasNetPdf-PdfImageDecoder-JpegColorModels
+            title: >-
+              The PdfImageDecoder class shall decode CMYK and YCCK JPEG data (baseline and progressive) and JPEG
+              data whose three components are RGB to a PNG, never passing them through: the JPEG's own color
+              transform, or /DecodeParms /ColorTransform when present, says whether the components are
+              transformed; CMYK samples are the stored ones, so /Decode [1 0 1 0 1 0 1 0] undoes Adobe's inverted
+              storage; the image's color space (DeviceCMYK, ICCBased with /N 4, or a four-component Separation or
+              DeviceN) converts the result, reporting cmyk-to-rgb (and the other conversions of that color space).
+              A JPEG whose pixel count exceeds the limit is reported as too large before it is decoded, and one that
+              cannot be decoded as invalid, never thrown.
+            justification: |
+              Print-production PDFs carry CMYK and YCCK JPEGs heavily and some producers store RGB components;
+              reporting them as unsupported leaves a consumer without the image, and decoding them as YCbCr would
+              give wrong colors.
+            tests:
+              - PdfImageDecoder_Decode_CmykJpegDeviceCmyk_DecodesToPngAndReportsConversion
+              - PdfImageDecoder_Decode_AdobeCmykJpegWithDecodeInversion_UndoesInvertedStorage
+              - PdfImageDecoder_Decode_AdobeCmykJpegWithoutDecode_UsesStoredSamples
+              - PdfImageDecoder_Decode_ProgressiveCmykJpeg_Decodes
+              - PdfImageDecoder_Decode_AdobeYcckJpegWithDecodeInversion_ConvertsThroughCmyk
+              - PdfImageDecoder_Decode_FourComponentsWithColorTransformOne_ConvertsYcckToCmyk
+              - PdfImageDecoder_Decode_AdobeYcckWithColorTransformZero_TreatsComponentsAsCmyk
+              - PdfImageDecoder_Decode_CmykJpegIccBased_DecodesAsCmykAndReportsIt
+              - PdfImageDecoder_Decode_CmykJpegDeviceNFourColorants_AppliesTintTransform
+              - PdfImageDecoder_Decode_CmykJpegWithRgbColorSpace_ReadsAsCmykAndReportsIt
+              - PdfImageDecoder_Decode_CmykJpegWithColorKeyMask_MakesMatchingPixelsTransparent
+              - PdfImageDecoder_Decode_CmykJpegOverMaxPixels_ReportsTooLarge
+              - PdfImageDecoder_Decode_TruncatedCmykJpeg_ReportsInvalid
+              - PdfImageDecoder_Decode_AdobeRgbJpegWithoutPassthrough_DecodesAsRgb
+              - PdfImageDecoder_Decode_ThreeComponentsWithColorTransformZero_DecodesAsRgb
+              - PdfImageDecoder_Decode_RgbComponentIdsWithoutPassthrough_DecodesAsRgb
+              - PdfImageDecoder_Decode_AdobeRgbWithColorTransformOne_DecodesAsYCbCr
+              - PdfImageDecoder_Decode_JpegWithAdobeRgbMarkerAndNoPassthrough_DecodesAsRgb
               - PdfImageDecoder_Decode_JpegWithOverridingColorTransform_IsNotPassedThrough
 
           - id: CanvasNetPdf-PdfImageDecoder-BitDepths

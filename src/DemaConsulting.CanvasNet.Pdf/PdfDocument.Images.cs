@@ -116,8 +116,12 @@ public sealed partial class PdfDocument
     ///     base image with bilinear resampling when the sizes differ (the mask must be a single-component,
     ///     non-<c>/Indexed</c> image and is multiplied into the base surface in place); the
     ///     <c>/Decode</c> array is applied to the samples of every encoding (including soft-mask
-    ///     images and <c>DCTDecode</c> images; 4-channel CMYK/YCCK JPEGs are rejected outright by
-    ///     <see cref="JpegCodec"/>, so a <c>/Decode</c> can never be silently ignored on one); a <c>/Mask</c> color-key array
+    ///     images and <c>DCTDecode</c> images, including 4-channel CMYK/YCCK JPEGs, whose samples are the stored ones
+    ///     (an Adobe JPEG stores CMYK inverted, which is what the <c>/Decode [1 0 1 0 1 0 1 0]</c> producers write
+    ///     undoes); a <c>DCTDecode</c> <c>/DecodeParms /ColorTransform</c> of <c>0</c> or <c>1</c> overrides the JPEG's own
+    ///     color transform (YCbCr or RGB for three components, YCCK or CMYK for four), and a 4-channel JPEG is converted
+    ///     through <c>/ColorSpace</c> (<c>DeviceCMYK</c>, <c>ICCBased</c> with 4 components, or a 4-component
+    ///     <c>Separation</c>/<c>DeviceN</c>; any other space is replaced by <c>DeviceCMYK</c>); a <c>/Mask</c> color-key array
     ///     (ISO 32000-1 8.9.6.4) makes pixels whose raw component values all fall within the
     ///     inclusive ranges transparent (ignored when the image has an <c>/SMask</c>, and when
     ///     malformed; applied to the general sample pipeline only, not to <c>DCTDecode</c>,
@@ -496,92 +500,148 @@ public sealed partial class PdfDocument
     /// <param name="stream">The image stream.</param>
     /// <param name="filterParm">The <c>/DecodeParms</c> entry of the <c>DCTDecode</c> filter, or <see langword="null"/>.</param>
     /// <param name="export">
-    ///     <see langword="null"/> when the renderer paints the image (the JPEG's own gray or RGB samples are used as they
-    ///     are decoded, whatever <c>/ColorSpace</c> says); otherwise the export settings, which additionally check the
-    ///     JPEG's size, color transform and component count, route the samples through <c>/ColorSpace</c> and apply a
-    ///     <c>/Mask</c> color key.
+    ///     <see langword="null"/> when the renderer paints the image (a gray or RGB JPEG's own samples are used as they
+    ///     are decoded, whatever <c>/ColorSpace</c> says; a CMYK JPEG is converted through it); otherwise the export
+    ///     settings, which additionally check the JPEG's size and encoding, route every JPEG through <c>/ColorSpace</c>
+    ///     and apply a <c>/Mask</c> color key.
     /// </param>
     private DecodedImage DecodeDctImageXObject(PdfObject stream, PdfObject? filterParm, ImageExportContext? export)
     {
         var rawBytes = GetStreamRawBytes(stream);
         if (export is not null)
         {
-            CheckJpegForExport(rawBytes, filterParm, export);
+            CheckJpegForExport(rawBytes, export);
         }
 
         using var infoStream = new MemoryStream(rawBytes);
         var channels = JpegCodec.GetInfo(infoStream).Channels;
+        var decodeRanges = ResolveDecodeArray(stream, channels, indexed: false);
 
-        // JpegCodec only accepts 1-channel (gray) and 3-channel (YCbCr) JPEGs - a 4-channel
-        // (CMYK/YCCK) JPEG already fails closed in GetInfo above - and both decode to exactly
-        // their component samples, so the shared /Decode path applies exactly.
-        var jpegDecodeRanges = ResolveDecodeArray(stream, channels, indexed: false);
-        using var jpegStream = new MemoryStream(rawBytes);
-        var jpegSurface = JpegCodec.Load(jpegStream);
-        if (export is not null)
+        // The /ColorTransform decode parameter overrides the JPEG's own transform (the Adobe marker's, else YCbCr for
+        // three components and none for four): 0 leaves the components as stored (RGB, CMYK), anything else transforms
+        // them (YCbCr to RGB, YCCK to CMYK). CMYK samples stay as stored (an Adobe JPEG stores them inverted): the
+        // image's /Decode array, as PDF producers write it, is what inverts them.
+        var requestedTransform = filterParm is null ? -1 : GetIntEntry(filterParm, "ColorTransform", -1);
+        var jpeg = JpegCodec.DecodeComponents(rawBytes, requestedTransform >= 0 ? requestedTransform : null);
+        export?.ThrowIfCancelled();
+
+        var surface = FinishDctSamples(jpeg, stream, decodeRanges, export);
+        return new DecodedImage(surface, channels == 1);
+    }
+
+    /// <summary>
+    ///     Turns the decoded component samples of a <c>DCTDecode</c> image into a surface: applies the <c>/Decode</c>
+    ///     array and, for a CMYK JPEG (and always for an export), the image's color space; an export also applies a
+    ///     <c>/Mask</c> color key and reports what it converted. A gray or RGB JPEG painted by the renderer keeps its own
+    ///     samples, whatever <c>/ColorSpace</c> says.
+    /// </summary>
+    /// <param name="jpeg">The decoded samples (consumed: <c>/Decode</c> is applied to them in place).</param>
+    /// <param name="stream">The image stream.</param>
+    /// <param name="decodeRanges">The resolved <c>/Decode</c> ranges, or <see langword="null"/>.</param>
+    /// <param name="export"><see langword="null"/> when the renderer paints the image; otherwise the settings and report of the export.</param>
+    /// <returns>The surface; the caller owns it.</returns>
+    private Surface FinishDctSamples(JpegComponentImage jpeg, PdfObject stream, double[]? decodeRanges, ImageExportContext? export)
+    {
+        var channels = jpeg.ComponentCount;
+        var samples = jpeg.Samples;
+        var colorKey = export is not null && stream.Get("SMask") is null && export.ApplyMasks ? ResolveColorKeyMask(stream, channels) : null;
+        var keyed = colorKey is null ? null : KeyedPixels(samples, channels, colorKey);
+        if (decodeRanges is not null)
         {
-            // Release the decoded surface if finishing it fails; the caller never receives it in that case
-            try
+            ApplyDecodeArray(samples, channels, decodeRanges, indexed: false);
+        }
+
+        var deviceSpace = channels switch
+        {
+            1 => PdfColorSpace.DeviceGray,
+            3 => PdfColorSpace.DeviceRGB,
+            _ => PdfColorSpace.DeviceCMYK,
+        };
+        var colorSpace = deviceSpace;
+        if (export is not null || channels == 4)
+        {
+            var colorSpaceEntry = stream.Get("ColorSpace");
+            colorSpace = colorSpaceEntry is null ? deviceSpace : ResolveColorSpaceValue(Resolve(colorSpaceEntry));
+            if (colorSpace.Kind == PdfColorSpace.Family.Pattern || ComponentCount(colorSpace) != channels)
             {
-                export.ThrowIfCancelled();
-                return new DecodedImage(FinishDctForExport(jpegSurface, stream, channels, jpegDecodeRanges, export), channels == 1);
-            }
-            catch
-            {
-                jpegSurface.Dispose();
-                throw;
+                export?.Add("jpeg-colorspace-ignored", "The JPEG's own components were used because they do not match /ColorSpace");
+                colorSpace = deviceSpace;
             }
         }
 
-        if (jpegDecodeRanges is not null)
+        Surface result;
+        if (colorSpace.Kind is PdfColorSpace.Family.DeviceGray or PdfColorSpace.Family.DeviceRGB)
         {
-            // Release the decoded surface if applying /Decode fails; the caller never receives it
+            result = new Surface(jpeg.Width, jpeg.Height);
             try
             {
-                ApplyDecodeToSurface(jpegSurface, channels, jpegDecodeRanges);
+                SamplesToSurface(result, samples, channels);
             }
             catch
             {
-                jpegSurface.Dispose();
+                result.Dispose();
                 throw;
             }
         }
+        else
+        {
+            RejectExplicitLabDecode(stream, colorSpace);
+            result = ConvertSamplesToSurface(colorSpace, samples, jpeg.Width, jpeg.Height, channels);
+        }
 
-        return new DecodedImage(jpegSurface, channels == 1);
+        export?.ObserveColorSpace(colorSpace);
+        if (keyed is not null)
+        {
+            ApplyKeyedTransparency(result, keyed);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Makes the pixels flagged in <paramref name="keyed"/> fully transparent (a <c>/Mask</c> color key); releases
+    ///     <paramref name="surface"/> if that fails, because the caller never receives it in that case.
+    /// </summary>
+    private static void ApplyKeyedTransparency(Surface surface, bool[] keyed)
+    {
+        try
+        {
+            for (var i = 0; i < keyed.Length; i++)
+            {
+                if (keyed[i])
+                {
+                    var x = i % surface.Width;
+                    var y = i / surface.Width;
+                    var pixel = surface[x, y];
+                    surface[x, y] = new Rgba32(pixel.R, pixel.G, pixel.B, 0);
+                }
+            }
+        }
+        catch
+        {
+            surface.Dispose();
+            throw;
+        }
     }
 
     /// <summary>
     ///     Checks what an export needs to know before it decodes a JPEG: that its frame header is readable, that its size is
-    ///     within the limits, and that it is an encoding the core JPEG codec can turn into the right colors.
+    ///     within the limits, and that it is an encoding the core JPEG codec decodes.
     /// </summary>
     /// <exception cref="InvalidDataException">The JPEG has no readable frame header.</exception>
+    /// <exception cref="PdfImageTooLargeException">The JPEG's pixel count exceeds the limits.</exception>
     /// <exception cref="UnsupportedImageFeatureException">
-    ///     The JPEG is CMYK or YCCK, is not baseline or progressive 8-bit Huffman DCT, or stores RGB components the
-    ///     decoder would treat as YCbCr (<c>pdf-jpeg-*</c> features).
+    ///     The JPEG is not baseline or progressive 8-bit Huffman DCT (12-bit, arithmetic, lossless, hierarchical:
+    ///     feature <c>pdf-jpeg-encoding</c>).
     /// </exception>
-    private void CheckJpegForExport(byte[] rawBytes, PdfObject? filterParm, ImageExportContext export)
+    private static void CheckJpegForExport(byte[] rawBytes, ImageExportContext export)
     {
         var header = PdfJpegHeader.Read(rawBytes) ?? throw new InvalidDataException("The JPEG data has no readable frame header.");
         export.CheckSize(header.Width, header.Height);
-        if (header.Components == 4)
-        {
-            throw new UnsupportedImageFeatureException(
-                "pdf-jpeg-cmyk", "CMYK and YCCK JPEG data is not supported.");
-        }
-
         if (!header.IsCommonEncoding)
         {
             throw new UnsupportedImageFeatureException(
                 "pdf-jpeg-encoding", "Only baseline and progressive 8-bit Huffman JPEG data is supported.");
-        }
-
-        // The PDF /ColorTransform decode parameter (default: the JPEG's own) says whether three components are YCbCr or
-        // already RGB; the core decoder always assumes YCbCr, so RGB components would come out wrong
-        var requested = filterParm is null ? -1 : GetIntEntry(filterParm, "ColorTransform", -1);
-        if (header.Components == 3 && (requested >= 0 ? requested : header.OwnColorTransform) == 0)
-        {
-            throw new UnsupportedImageFeatureException(
-                "pdf-jpeg-rgb-components", "JPEG data whose three components are RGB rather than YCbCr is not supported.");
         }
     }
 
@@ -1038,48 +1098,8 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     Applies resolved <c>/Decode</c> ranges, in place, to the component samples of a decoded
-    ///     1-channel (gray) or 3-channel (RGB) <see cref="Surface"/> (a JPEG whose decoder output is
-    ///     exactly its component samples).
-    /// </summary>
-    private static void ApplyDecodeToSurface(Surface surface, int channels, double[] ranges)
-    {
-        var samples = SurfaceToSamples(surface, channels);
-        ApplyDecodeArray(samples, channels, ranges, indexed: false);
-        SamplesToSurface(surface, samples, channels);
-    }
-
-    /// <summary>
-    ///     Reads the component samples of a decoded 1-channel (gray) or 3-channel (RGB) <see cref="Surface"/>
-    ///     (a JPEG whose decoder output is exactly its component samples) into interleaved one-byte samples.
-    /// </summary>
-    /// <param name="surface">The decoded surface.</param>
-    /// <param name="channels">The number of components: <c>1</c> (the red channel) or <c>3</c> (red, green, blue).</param>
-    /// <returns>The <c>width * height * channels</c> samples, row-major.</returns>
-    private static byte[] SurfaceToSamples(Surface surface, int channels)
-    {
-        var samples = new byte[surface.Width * surface.Height * channels];
-        var index = 0;
-        for (var y = 0; y < surface.Height; y++)
-        {
-            for (var x = 0; x < surface.Width; x++)
-            {
-                var pixel = surface[x, y];
-                samples[index++] = pixel.R;
-                if (channels == 3)
-                {
-                    samples[index++] = pixel.G;
-                    samples[index++] = pixel.B;
-                }
-            }
-        }
-
-        return samples;
-    }
-
-    /// <summary>
-    ///     Writes interleaved one-byte gray (<paramref name="channels"/> <c>1</c>) or RGB (<c>3</c>) samples back
-    ///     into <paramref name="surface"/> as opaque pixels; the inverse of <see cref="SurfaceToSamples"/>.
+    ///     Writes interleaved one-byte gray (<paramref name="channels"/> <c>1</c>) or RGB (<c>3</c>) samples into
+    ///     <paramref name="surface"/> as opaque pixels.
     /// </summary>
     private static void SamplesToSurface(Surface surface, byte[] samples, int channels)
     {

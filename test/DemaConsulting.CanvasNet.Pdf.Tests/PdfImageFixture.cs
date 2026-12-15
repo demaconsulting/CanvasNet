@@ -204,22 +204,6 @@ internal static class PdfImageFixture
         throw new InvalidOperationException("The JPEG has no baseline frame header.");
     }
 
-    /// <summary>Rewrites the component count in the frame header of a JPEG (leaving the rest unchanged).</summary>
-    internal static byte[] WithComponentCount(byte[] jpeg, byte components)
-    {
-        var copy = (byte[])jpeg.Clone();
-        for (var i = 2; i < copy.Length - 10; i++)
-        {
-            if (copy[i] == 0xFF && copy[i + 1] is 0xC0 or 0xC2)
-            {
-                copy[i + 9] = components;
-                return copy;
-            }
-        }
-
-        throw new InvalidOperationException("The JPEG has no frame header.");
-    }
-
     /// <summary>Hex-encodes bytes as the body of an <c>ASCIIHexDecode</c> stream or hex string (without delimiters).</summary>
     internal static string Hex(params byte[] data) => Convert.ToHexString(data);
 }

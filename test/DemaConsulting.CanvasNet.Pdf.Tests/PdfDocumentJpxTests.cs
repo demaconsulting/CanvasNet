@@ -563,11 +563,11 @@ public class PdfDocumentJpxTests
         }
     }
 
-    /// <summary>Proves a 4-component (CMYK) JPEG with a non-identity /Decode is skipped and noted as malformed (the JPEG codec rejects it).</summary>
+    /// <summary>Proves a 4-component (CMYK) JPEG header with no scan data, and a non-identity /Decode, is skipped and noted as malformed (the data cannot be decoded).</summary>
     [Fact]
     public void PdfDocument_Images_DctFourChannelWithDecode_SkipsImageAndNotesMalformedData()
     {
-        // SOI, SOF0 (8-bit, 8x8, 4 components), EOI: rejected before any pixel decoding.
+        // SOI, SOF0 (8-bit, 8x8, 4 components), EOI: no scan, so no pixel decoding is possible.
         byte[] jpeg =
         [
             0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x14, 0x08, 0x00, 0x08, 0x00, 0x08, 0x04,

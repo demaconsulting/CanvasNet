@@ -316,7 +316,7 @@ a plain-language `Reason`; only a `null` argument (`ArgumentNullException`) and 
 | --- | --- |
 | `unsupported-filter` | an image filter with no decoder, such as `JBIG2Decode` (`JBIG2Decode is not supported`) |
 | `unsupported-color-space`, `unsupported-bit-depth` | a color space or bit depth that cannot be handled |
-| `unsupported-jpeg` | CMYK or YCCK JPEG, a non-baseline encoding, or RGB components |
+| `unsupported-jpeg` | a non-baseline JPEG encoding (12-bit, arithmetic-coded, lossless, hierarchical) |
 | `unsupported-jpx` | an unsupported JPEG 2000 feature |
 | `unsupported-feature` | any other unsupported feature |
 | `invalid-image-data`, `invalid-pdf-data` | malformed image data, or an object PdfKit could not read |
@@ -342,9 +342,18 @@ a plain-language `Reason`; only a `null` argument (`ArgumentNullException`) and 
 **Passthrough rule.** With `AllowJpegPassthrough` (the default) the image's own `DCTDecode` bytes are returned
 unchanged, as `image/jpeg`, only when that is faithful on its own: `DCTDecode` is the only image filter, there is no
 `/Decode` inversion, `/SMask`, `/Mask` or `/SMaskInData`, the color space is DeviceGray, DeviceRGB or ICCBased with `/N`
-1 or 3, the JPEG is baseline or progressive 8-bit data that is not CMYK or YCCK, a `/ColorTransform` decode parameter
-does not override the JPEG's own transform, and the JPEG's frame size equals `/Width` and `/Height`. Otherwise the image
-is decoded to a PNG. JPEG 2000 is always decoded to a PNG (`image/jp2` is not readable by most consumers).
+1 or 3, the JPEG is baseline or progressive 8-bit data (a CMYK or YCCK JPEG is never passed through), a
+`/ColorTransform` decode parameter does not override the JPEG's own transform, and the JPEG's frame size equals `/Width`
+and `/Height`. Otherwise the image is decoded to a PNG. JPEG 2000 is always decoded to a PNG (`image/jp2` is not
+readable by most consumers).
+
+**CMYK, YCCK and RGB-component JPEG.** These decode to a PNG like any other JPEG. The JPEG's own color transform (the
+Adobe `APP14` marker's, else YCbCr for three components and none for four) applies unless `/DecodeParms
+/ColorTransform` (`0` or `1`) overrides it (`1` makes four components YCCK). CMYK samples are used as stored: Adobe
+JPEGs store them inverted, which PDF producers undo with `/Decode [1 0 1 0 1 0 1 0]` (honored; without it the stored
+samples are taken as they are). The result is converted through the image's color space (`DeviceCMYK`, `ICCBased`
+with `/N` 4, or a four-component `Separation`/`DeviceN`), reporting `cmyk-to-rgb`; a color space with another component
+count is replaced by `DeviceCMYK` and reported as `jpeg-colorspace-ignored`. The page renderer draws them the same way.
 
 **Options** (`PdfImageDecodeOptions`): `AllowJpegPassthrough` (default `true`); `ApplyMasks` (default `true`: soft masks
 with `/Matte`, explicit `/Mask` streams, `/Mask` color keys and JPEG 2000 `/SMaskInData` become the PNG's alpha channel;
@@ -358,8 +367,9 @@ bytes), not on the PNG file bytes. The class is stateless: concurrent calls on d
 calls on the same document follow PdfKit's rule of one thread per document. The decoder never disposes or modifies the
 document.
 
-**Not supported:** `JBIG2Decode` (reported as `unsupported-filter`), CMYK and YCCK JPEG data, and a full
-ICC transform (the profile's `/Alternate` or `/N` is used).
+**Not supported:** `JBIG2Decode` (reported as `unsupported-filter`), a CCITT image in a multi-component color space,
+12-bit, arithmetic-coded, lossless and hierarchical JPEG data (reported as `unsupported-jpeg`), and a full ICC
+transform (the profile's `/Alternate` or `/N` is used).
 
 ### Using As An Embedded Image
 

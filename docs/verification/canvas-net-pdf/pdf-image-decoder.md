@@ -206,15 +206,45 @@ A Group 4 or Group 3 CCITT image in a three-component color space is `Unsupporte
 
 #### CanvasNetPdf-PdfImageDecoder-UnsupportedJpeg: JPEG Data That Cannot Be Decoded
 
-**Tests**: `PdfImageDecoder_Decode_CmykJpeg_ReportsUnsupportedJpeg`,
-`PdfImageDecoder_Decode_NonBaselineJpeg_ReportsUnsupportedJpeg`,
-`PdfImageDecoder_Decode_JpegWithAdobeRgbMarkerAndNoPassthrough_ReportsUnsupportedJpeg`,
+**Tests**: `PdfImageDecoder_Decode_NonBaselineJpeg_ReportsUnsupportedJpeg`,
+`PdfImageDecoder_Decode_TwelveBitCmykJpeg_ReportsUnsupportedJpeg`
+
+A JPEG with an extended sequential frame marker (SOF1; asserted with passthrough both allowed and turned off, because
+it is also excluded from passthrough) and a 12-bit JPEG (the precision byte of a four-component file patched to 12) are
+each `Unsupported` with `unsupported-jpeg`.
+
+#### CanvasNetPdf-PdfImageDecoder-JpegColorModels: CMYK, YCCK and RGB-Component JPEGs Decode to a PNG
+
+**Tests**: `PdfImageDecoder_Decode_CmykJpegDeviceCmyk_DecodesToPngAndReportsConversion`,
+`PdfImageDecoder_Decode_AdobeCmykJpegWithDecodeInversion_UndoesInvertedStorage`,
+`PdfImageDecoder_Decode_AdobeCmykJpegWithoutDecode_UsesStoredSamples`,
+`PdfImageDecoder_Decode_ProgressiveCmykJpeg_Decodes`,
+`PdfImageDecoder_Decode_AdobeYcckJpegWithDecodeInversion_ConvertsThroughCmyk`,
+`PdfImageDecoder_Decode_FourComponentsWithColorTransformOne_ConvertsYcckToCmyk`,
+`PdfImageDecoder_Decode_AdobeYcckWithColorTransformZero_TreatsComponentsAsCmyk`,
+`PdfImageDecoder_Decode_CmykJpegIccBased_DecodesAsCmykAndReportsIt`,
+`PdfImageDecoder_Decode_CmykJpegDeviceNFourColorants_AppliesTintTransform`,
+`PdfImageDecoder_Decode_CmykJpegWithRgbColorSpace_ReadsAsCmykAndReportsIt`,
+`PdfImageDecoder_Decode_CmykJpegWithColorKeyMask_MakesMatchingPixelsTransparent`,
+`PdfImageDecoder_Decode_CmykJpegOverMaxPixels_ReportsTooLarge`,
+`PdfImageDecoder_Decode_TruncatedCmykJpeg_ReportsInvalid`,
+`PdfImageDecoder_Decode_AdobeRgbJpegWithoutPassthrough_DecodesAsRgb`,
+`PdfImageDecoder_Decode_ThreeComponentsWithColorTransformZero_DecodesAsRgb`,
+`PdfImageDecoder_Decode_RgbComponentIdsWithoutPassthrough_DecodesAsRgb`,
+`PdfImageDecoder_Decode_AdobeRgbWithColorTransformOne_DecodesAsYCbCr`,
+`PdfImageDecoder_Decode_JpegWithAdobeRgbMarkerAndNoPassthrough_DecodesAsRgb`,
 `PdfImageDecoder_Decode_JpegWithOverridingColorTransform_IsNotPassedThrough`
 
-A JPEG whose frame header declares four components, a JPEG with an extended sequential frame marker (SOF1; asserted with
-passthrough both allowed and turned off, because it is also excluded from passthrough), and JPEG data whose components
-are RGB (an Adobe transform of 0 with passthrough off, or `/ColorTransform 0`) are each `Unsupported` with
-`unsupported-jpeg`.
+The test-only JPEG encoder (`TestSupport\JpegTestEncoder.cs`, linked from the core test project) writes flat-color
+four-component and three-component files, so the decoded colors are exact up to the YCbCr rounding. Each CMYK case
+decodes to a `Decoded` PNG (never `Passthrough`) with `cmyk-to-rgb`: no marker and no `/Decode` (ink amounts as stored),
+an Adobe marker with `/Decode [1 0 1 0 1 0 1 0]` (the intended color) and without it (the stored samples, since the PDF
+does not invert on its own), progressive, YCCK by Adobe marker and by `/ColorTransform 1`, an Adobe YCCK marker
+overridden by `/ColorTransform 0`, ICCBased `/N 4` (with `icc-profile-not-applied`), a four-colorant DeviceN (with
+`tint-transform-to-rgb`), a mismatched `/ColorSpace` (read as DeviceCMYK, with `jpeg-colorspace-ignored`), and a `/Mask`
+color key. A pixel limit of 10 is `TooLarge` before decoding; a truncated file is `Invalid`. RGB-component data (an
+Adobe transform of 0 with passthrough off, `/ColorTransform 0`, the identifiers `R`, `G`, `B`) decodes as RGB, and
+`/ColorTransform 1` makes it YCbCr.
 
 #### CanvasNetPdf-PdfImageDecoder-BitDepths: 1, 2, 4, 8 and 16 Bits
 

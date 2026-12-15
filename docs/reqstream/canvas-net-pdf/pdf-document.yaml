@@ -2190,24 +2190,62 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-ImageDecodeArrayDct
             title: >-
-              The PdfDocument class shall apply /Decode to the samples of a 1-channel (gray) or
-              3-channel DCTDecode image.
+              The PdfDocument class shall apply /Decode to the samples of a 1-channel (gray),
+              3-channel or 4-channel (CMYK) DCTDecode image.
             justification: |
-              Silently ignoring /Decode for JPEG data would render it inverted.
+              Silently ignoring /Decode for JPEG data would render it inverted; for Adobe CMYK it is
+              the /Decode [1 0 1 0 1 0 1 0] array that undoes the inverted storage.
             tests:
               - PdfDocument_Images_DctRgbWithDecode_InvertsSamples
               - PdfDocument_Images_DctGrayWithDecode_InvertsSamples
+              - PdfDocument_Images_AdobeCmykJpegWithDecodeInversion_PaintsIntendedColor
+              - PdfDocument_Images_AdobeCmykJpegWithoutDecode_PaintsStoredSamples
+              - PdfDocument_Images_AdobeRgbJpegWithDecode_InvertsComponents
 
           - id: CanvasNetPdf-PdfDocument-ImageDecodeArrayDctFourChannelSkipped
             title: >-
-              The PdfDocument class shall skip a 4-component (CMYK) DCTDecode image that carries a
-              /Decode array (the JPEG codec rejects it), noting it as malformed data, rather than
-              ignoring /Decode.
+              The PdfDocument class shall skip a 4-component DCTDecode image whose data cannot be
+              decoded (a header with no scan, a truncated scan, 12-bit samples), noting it, rather
+              than painting a guess or failing the render.
             justification: |
-              Where /Decode cannot be applied faithfully the image is left out, because ignoring it
-              would render the image inverted.
+              Where the data cannot be decoded faithfully the image is left out and the rest of the
+              page is kept.
             tests:
               - PdfDocument_Images_DctFourChannelWithDecode_SkipsImageAndNotesMalformedData
+              - PdfDocument_Images_TruncatedCmykJpeg_SkipsImageAndNotesMalformedData
+              - PdfDocument_Images_TwelveBitCmykJpeg_SkipsImage
+
+          - id: CanvasNetPdf-PdfDocument-DctCmykYcck
+            title: >-
+              The PdfDocument class shall paint a baseline or progressive CMYK or YCCK DCTDecode image
+              (the JPEG's own transform, Adobe-inverted samples as stored) converted through the image's
+              color space (DeviceCMYK, ICCBased with 4 components, or a four-component DeviceN),
+              replacing a color space of another component count by DeviceCMYK.
+            justification: |
+              Print-production PDFs (InDesign and Acrobat exports) use CMYK and YCCK JPEGs heavily;
+              skipping them leaves pages with missing images.
+            tests:
+              - PdfDocument_Images_CmykJpegDeviceCmyk_PaintsConvertedColor
+              - PdfDocument_Images_ProgressiveCmykJpeg_PaintsConvertedColor
+              - PdfDocument_Images_CmykJpegIccBasedFourComponents_PaintsConvertedColor
+              - PdfDocument_Images_CmykJpegDeviceNFourColorants_PaintsThroughTintTransform
+              - PdfDocument_Images_AdobeYcckJpegWithDecodeInversion_PaintsIntendedColor
+
+          - id: CanvasNetPdf-PdfDocument-DctColorTransform
+            title: >-
+              The PdfDocument class shall honor a DCTDecode /DecodeParms /ColorTransform of 0 or 1 over
+              the JPEG's own color transform (three components RGB or YCbCr, four components CMYK or
+              YCCK), and shall paint three-component JPEG data stored as RGB (an Adobe transform of 0,
+              or component identifiers R, G and B) without a YCbCr conversion.
+            justification: |
+              Some producers store RGB components or override the transform in the PDF; decoding them
+              as YCbCr would paint wrong colors.
+            tests:
+              - PdfDocument_Images_FourComponentsWithColorTransformOne_ConvertsYcck
+              - PdfDocument_Images_AdobeYcckWithColorTransformZero_TreatsComponentsAsCmyk
+              - PdfDocument_Images_AdobeRgbJpeg_PaintsRgbComponents
+              - PdfDocument_Images_ThreeComponentsWithColorTransformZero_PaintsRgbComponents
+              - PdfDocument_Images_RgbComponentIds_PaintRgbComponents
 
           - id: CanvasNetPdf-PdfDocument-ImageDecodeArrayInvalid
             title: >-

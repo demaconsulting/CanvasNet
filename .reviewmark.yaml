@@ -394,6 +394,8 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/JpegCodecTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/JpegFixtureTests.cs"  # fixture conformance tests
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/JpegCodecExifTests.cs"  # EXIF orientation reader tests
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/JpegCodecColorModelTests.cs"  # CMYK, YCCK and RGB-component tests
+      - "test/DemaConsulting.CanvasNet.Tests/TestSupport/JpegTestEncoder.cs"  # test-only multi-component JPEG encoder
       - "test/DemaConsulting.CanvasNet.Tests/TestSupport/ImageFixtures.cs"  # shared test fixtures (EXIF injection)
   # CanvasNet-Codecs-GifCodec Review (one per unit)
   - id: CanvasNet-Codecs-GifCodec
@@ -1404,6 +1406,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/CcittHarness.cs"     # CCITT test images and assertions
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/CcittScenarios.cs"   # CCITT test scenarios
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/CcittTestEncoder.cs"  # CCITT test-only encoder
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentJpegColorModelTests.cs"  # CMYK/YCCK/RGB JPEG render tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentThinRuleInkTests.cs"  # thin-rule ink unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentClipEdgeInkTests.cs"  # clip-edge ink unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentThinBarInkTests.cs"  # thin-bar ink unit tests
@@ -1441,6 +1444,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.ColorSpaces.cs"  # color space tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Masks.cs"  # mask and JPEG 2000 tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Jpeg.cs"  # JPEG passthrough and decode tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.JpegColorModels.cs"  # CMYK/YCCK/RGB JPEG tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Inline.cs"  # inline image tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderCcittTests.cs"  # CCITT Group 3/4 decode tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageLowBitDecodeTests.cs"  # low-bit /Decode tests
