@@ -221,7 +221,7 @@ each `Unsupported` with `unsupported-jpeg`.
 `PdfImageDecoder_Decode_ProgressiveCmykJpeg_Decodes`,
 `PdfImageDecoder_Decode_AdobeYcckJpegWithDecodeInversion_ConvertsThroughCmyk`,
 `PdfImageDecoder_Decode_FourComponentsWithColorTransformOne_ConvertsYcckToCmyk`,
-`PdfImageDecoder_Decode_AdobeYcckWithColorTransformZero_TreatsComponentsAsCmyk`,
+`PdfImageDecoder_Decode_AdobeYcckWithColorTransformZero_AdobeMarkerWins`,
 `PdfImageDecoder_Decode_CmykJpegIccBased_DecodesAsCmykAndReportsIt`,
 `PdfImageDecoder_Decode_CmykJpegDeviceNFourColorants_AppliesTintTransform`,
 `PdfImageDecoder_Decode_CmykJpegWithRgbColorSpace_ReadsAsCmykAndReportsIt`,
@@ -231,7 +231,8 @@ each `Unsupported` with `unsupported-jpeg`.
 `PdfImageDecoder_Decode_AdobeRgbJpegWithoutPassthrough_DecodesAsRgb`,
 `PdfImageDecoder_Decode_ThreeComponentsWithColorTransformZero_DecodesAsRgb`,
 `PdfImageDecoder_Decode_RgbComponentIdsWithoutPassthrough_DecodesAsRgb`,
-`PdfImageDecoder_Decode_AdobeRgbWithColorTransformOne_DecodesAsYCbCr`,
+`PdfImageDecoder_Decode_AdobeRgbWithColorTransformOne_AdobeMarkerWins`,
+`PdfImageDecoder_Decode_RgbComponentIdsWithColorTransformOne_DecodesAsYCbCr`,
 `PdfImageDecoder_Decode_JpegWithAdobeRgbMarkerAndNoPassthrough_DecodesAsRgb`,
 `PdfImageDecoder_Decode_JpegWithOverridingColorTransform_IsNotPassedThrough`
 
@@ -239,12 +240,13 @@ The test-only JPEG encoder (`TestSupport\JpegTestEncoder.cs`, linked from the co
 four-component and three-component files, so the decoded colors are exact up to the YCbCr rounding. Each CMYK case
 decodes to a `Decoded` PNG (never `Passthrough`) with `cmyk-to-rgb`: no marker and no `/Decode` (ink amounts as stored),
 an Adobe marker with `/Decode [1 0 1 0 1 0 1 0]` (the intended color) and without it (the stored samples, since the PDF
-does not invert on its own), progressive, YCCK by Adobe marker and by `/ColorTransform 1`, an Adobe YCCK marker
-overridden by `/ColorTransform 0`, ICCBased `/N 4` (with `icc-profile-not-applied`), a four-colorant DeviceN (with
-`tint-transform-to-rgb`), a mismatched `/ColorSpace` (read as DeviceCMYK, with `jpeg-colorspace-ignored`), and a `/Mask`
-color key. A pixel limit of 10 is `TooLarge` before decoding; a truncated file is `Invalid`. RGB-component data (an
-Adobe transform of 0 with passthrough off, `/ColorTransform 0`, the identifiers `R`, `G`, `B`) decodes as RGB, and
-`/ColorTransform 1` makes it YCbCr.
+does not invert on its own), progressive, YCCK by Adobe marker and by `/ColorTransform 1` (without a marker), an Adobe
+YCCK marker that wins over `/ColorTransform 0`, ICCBased `/N 4` (with `icc-profile-not-applied`), a four-colorant
+DeviceN (with `tint-transform-to-rgb`), a mismatched `/ColorSpace` (read as DeviceCMYK, with `jpeg-colorspace-ignored`),
+and a `/Mask` color key. A pixel limit of 10 is `TooLarge` before decoding; a truncated file is `Invalid`. RGB-component
+data (an Adobe transform of 0 with passthrough off, `/ColorTransform 0` without a marker, the identifiers `R`, `G`, `B`)
+decodes as RGB; an Adobe RGB marker wins over `/ColorTransform 1`, and without a marker `/ColorTransform 1` beats the
+identifiers (YCbCr). The transform order is: Adobe marker, then `/ColorTransform`, then identifiers and defaults.
 
 #### CanvasNetPdf-PdfImageDecoder-BitDepths: 1, 2, 4, 8 and 16 Bits
 
@@ -427,6 +429,8 @@ codestream's own color space is used when `/ColorSpace` is absent.
 `PdfImageDecoder_Decode_JpegWithMatchingColorTransform_PassesThrough`,
 `PdfImageDecoder_Decode_JpegWithAdobeYCbCr_PassesThrough`,
 `PdfImageDecoder_Decode_JpegWithAdobeRgbMarker_PassesThrough`,
+`PdfImageDecoder_Decode_AdobeMarkerWithConflictingColorTransform_PassesThrough` (`[Theory]`),
+`PdfImageDecoder_Decode_NoAdobeMarkerWithColorTransform_PassesThroughOnlyWhenItMatchesTheFile` (`[Theory]`),
 `PdfImageDecoder_Decode_JpegWithSoftMaskAndMasksOff_PassesThrough`,
 `PdfImageDecoder_Decode_JpegWithTrailingZeroPadding_PassesThroughUnchanged`,
 `PdfImageDecoder_Decode_JpegTruncatedAfterStartOfScan_IsNotPassedThrough`,
@@ -437,7 +441,10 @@ codestream's own color space is used when `/ColorSpace` is absent.
 `PdfJpegHeader_Read_ReportsFrameAndAdobeMarker`, `PdfJpegHeader_Read_NotAJpegOrNoFrame_ReturnsNull`
 
 Baseline RGB, gray and progressive JPEGs are returned byte for byte with the delivered size and `image/jpeg`; an
-identity `/Decode`, a matching `/ColorTransform` and Adobe markers do not prevent passthrough; masks off allow it; the
+identity `/Decode`, a matching `/ColorTransform` and Adobe markers do not prevent passthrough; an Adobe marker decides,
+so a conflicting `/ColorTransform` is ignored and the file still passes through (both directions); without a marker an
+explicit `/ColorTransform` passes through only when it equals what a viewer of the file assumes (YCbCr for identifiers
+1, 2, 3, RGB for `R`, `G`, `B`); masks off allow it; the
 pixel limit does not apply to it. A JPEG with only zero padding after its end-of-image marker is passed through
 (padding included); one cut off inside its scan, without the end-of-image marker, or with other trailing bytes is not
 (the decode path then decides). The header reader is checked on frame, Adobe marker, completeness and malformed input.

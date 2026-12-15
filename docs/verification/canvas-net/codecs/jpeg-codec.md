@@ -174,13 +174,16 @@ formula is checked for the corner colors and for clamping.
 `JpegCodec_Load_AdobeTransformOneThreeComponents_IsYCbCr`, `JpegCodec_Load_RgbComponentIdsWithoutAdobeSegment_IsRgb`,
 `JpegCodec_Load_ThreeComponentsWithoutMarkerOrRgbIds_IsYCbCr`, `JpegCodec_Load_AdobeYCbCrWithRgbIds_IsYCbCr`,
 `JpegCodec_Load_ProgressiveRgbComponents_IsRgb`, `JpegCodec_DecodeComponents_AdobeCmyk_ReturnsStoredSamples`,
-`JpegCodec_DecodeComponents_TransformOverrideOnFourComponents_AppliesYcck`,
+`JpegCodec_DecodeComponents_TransformRequestOnFourComponentsWithoutAdobe_AppliesYcck`,
+`JpegCodec_DecodeComponents_AdobeSegmentWinsOverTransformRequest`,
+`JpegCodec_DecodeComponents_TransformRequestWinsOverRgbIds`,
 `JpegCodec_DecodeComponents_TransformZeroOnThreeComponents_ReturnsStoredSamples`,
 `JpegCodec_DecodeComponents_Grayscale_OneSamplePerPixel`
 
-Covers the order in which the transform is decided (caller, Adobe segment, `R`/`G`/`B` identifiers,
-default) and the internal raw decode: samples are returned with the transform applied but CMYK as stored,
-four bytes per pixel, and a caller's transform request wins over the file's.
+Covers the order in which the transform is decided (Adobe segment, then a caller's request, then the
+`R`/`G`/`B` identifiers, then the default) and the internal raw decode: samples are returned with the
+transform applied but CMYK as stored, four bytes per pixel; a caller's request applies only without an
+Adobe segment and beats the identifiers.
 
 ##### CanvasNet-Codecs-JpegCodec-GetInfoFourComponent: GetInfo Reports Four-Component JPEGs
 

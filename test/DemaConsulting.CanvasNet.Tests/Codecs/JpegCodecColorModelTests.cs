@@ -314,13 +314,13 @@ public class JpegCodecColorModelTests
         Assert.Equal([10, 20, 30, 40], image.Samples[^4..]);
     }
 
-    /// <summary>Verifies that a caller's color transform of 1 turns four components into YCCK even when the JPEG says none.</summary>
+    /// <summary>Verifies that a caller's color transform of 1 turns four components without an Adobe segment into YCCK.</summary>
     [Fact]
-    public void JpegCodec_DecodeComponents_TransformOverrideOnFourComponents_AppliesYcck()
+    public void JpegCodec_DecodeComponents_TransformRequestOnFourComponentsWithoutAdobe_AppliesYcck()
     {
-        // Arrange: stored YCbCr of (200, 100, 50)
+        // Arrange: stored YCbCr of (200, 100, 50), no Adobe segment (which would be plain CMYK)
         var (yy, cb, cr) = ToYCbCr(200, 100, 50);
-        var jpeg = Cmyk(yy, cb, cr, 77, false, JpegTestEncoder.AdobeSegment(0));
+        var jpeg = Cmyk(yy, cb, cr, 77);
 
         // Act
         var image = JpegCodec.DecodeComponents(jpeg, colorTransform: 1);
@@ -331,6 +331,40 @@ public class JpegCodecColorModelTests
         Assert.InRange(image.Samples[1], 154, 156);
         Assert.InRange(image.Samples[2], 204, 206);
         Assert.Equal(77, image.Samples[3]);
+    }
+
+    /// <summary>Verifies that an Adobe segment's transform wins over a caller's request, for four and three components.</summary>
+    [Fact]
+    public void JpegCodec_DecodeComponents_AdobeSegmentWinsOverTransformRequest()
+    {
+        // Arrange: Adobe says none for CMYK and for RGB; the requests say transform
+        var cmyk = Cmyk(10, 20, 30, 40, false, JpegTestEncoder.AdobeSegment(0));
+        var rgb = Rgb(200, 100, 50, PlainIds, false, JpegTestEncoder.AdobeSegment(0));
+
+        // Act
+        var cmykImage = JpegCodec.DecodeComponents(cmyk, colorTransform: 1);
+        var rgbImage = JpegCodec.DecodeComponents(rgb, colorTransform: 1);
+
+        // Assert: both as stored
+        Assert.False(cmykImage.TransformApplied);
+        Assert.Equal([10, 20, 30, 40], cmykImage.Samples[..4]);
+        Assert.False(rgbImage.TransformApplied);
+        Assert.Equal([200, 100, 50], rgbImage.Samples[..3]);
+    }
+
+    /// <summary>Verifies that, without an Adobe segment, a caller's request wins over the 'R', 'G', 'B' identifiers.</summary>
+    [Fact]
+    public void JpegCodec_DecodeComponents_TransformRequestWinsOverRgbIds()
+    {
+        // Arrange
+        var (yy, cb, cr) = ToYCbCr(90, 180, 20);
+
+        // Act
+        var image = JpegCodec.DecodeComponents(Rgb(yy, cb, cr, RgbIds), colorTransform: 1);
+
+        // Assert
+        Assert.True(image.TransformApplied);
+        Assert.InRange(image.Samples[0], 87, 93);
     }
 
     /// <summary>Verifies that a caller's color transform of 0 keeps three YCbCr-default components as stored.</summary>

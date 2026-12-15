@@ -603,10 +603,11 @@ public static partial class JpegCodec
 
         /// <summary>
         ///     Decides whether the components are color-transformed (three components YCbCr to RGB, four
-        ///     components YCCK to CMYK). The caller's request wins (<c>0</c> none, anything else the
-        ///     transform); otherwise the Adobe segment's transform byte decides; otherwise three components
-        ///     are YCbCr unless their component identifiers are <c>R</c>, <c>G</c>, <c>B</c> (the libjpeg
-        ///     heuristic for RGB written without a marker) and four components are plain CMYK.
+        ///     components YCCK to CMYK). Precedence: the Adobe segment's transform byte (<c>0</c> none, otherwise the
+        ///     transform) always decides when present; otherwise the caller's request (<c>0</c> none, anything else
+        ///     the transform); otherwise three components are YCbCr unless their component identifiers are
+        ///     <c>R</c>, <c>G</c>, <c>B</c> (the libjpeg heuristic for RGB written without a marker) and four
+        ///     components are plain CMYK.
         /// </summary>
         private static bool ResolveColorTransform(Component[] components, int? adobeTransform, int? requested)
         {
@@ -615,14 +616,14 @@ public static partial class JpegCodec
                 return false;
             }
 
-            if (requested.HasValue)
-            {
-                return requested.Value != 0;
-            }
-
             if (adobeTransform.HasValue)
             {
                 return adobeTransform.Value != 0;
+            }
+
+            if (requested.HasValue)
+            {
+                return requested.Value != 0;
             }
 
             return components.Length == 3 && !(components[0].Id == 'R' && components[1].Id == 'G' && components[2].Id == 'B');

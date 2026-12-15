@@ -1990,14 +1990,17 @@ identity PostScript tint function, and Adobe YCCK with `/Decode`).
 #### CanvasNetPdf-PdfDocument-DctColorTransform: /ColorTransform and RGB-Component JPEG Data
 
 **Tests**: `PdfDocument_Images_FourComponentsWithColorTransformOne_ConvertsYcck`,
-`PdfDocument_Images_AdobeYcckWithColorTransformZero_TreatsComponentsAsCmyk`,
+`PdfDocument_Images_AdobeYcckWithColorTransformZero_AdobeMarkerWins`,
+`PdfDocument_Images_ColorTransformOne_AppliesOnlyWithoutAdobeMarker`,
 `PdfDocument_Images_AdobeRgbJpeg_PaintsRgbComponents`,
 `PdfDocument_Images_ThreeComponentsWithColorTransformZero_PaintsRgbComponents`,
 `PdfDocument_Images_RgbComponentIds_PaintRgbComponents`
 
-`/DecodeParms /ColorTransform 1` makes four unmarked components YCCK, `0` makes an Adobe YCCK file plain CMYK, and
-three components stored as RGB (Adobe transform 0, `/ColorTransform 0`, identifiers `R`, `G`, `B`) paint without a
-YCbCr conversion.
+The transform is decided by the Adobe marker's transform byte, then `/DecodeParms /ColorTransform`, then the default
+(see the design). `/ColorTransform 1` makes four unmarked components YCCK; an Adobe YCCK marker beats
+`/ColorTransform 0`, and an Adobe RGB marker beats `/ColorTransform 1`; without a marker `/ColorTransform 1` beats the
+identifiers `R`, `G`, `B`; and three components stored as RGB (Adobe transform 0, `/ColorTransform 0`, identifiers
+`R`, `G`, `B`) paint without a YCbCr conversion.
 
 #### CanvasNetPdf-PdfDocument-ImageDecodeArrayInvalid: Malformed /Decode Skips the Image
 

@@ -156,12 +156,13 @@ public partial class PdfImageDecoderTests
         }
     }
 
-    /// <summary>Proves that <c>/DecodeParms /ColorTransform 0</c> overrides an Adobe YCCK marker: the components are plain CMYK.</summary>
+    /// <summary>Proves that an Adobe YCCK marker wins over <c>/DecodeParms /ColorTransform 0</c>, which is ignored.</summary>
     [Fact]
-    public void PdfImageDecoder_Decode_AdobeYcckWithColorTransformZero_TreatsComponentsAsCmyk()
+    public void PdfImageDecoder_Decode_AdobeYcckWithColorTransformZero_AdobeMarkerWins()
     {
-        // Arrange: marker says YCCK, but the stored values are ink amounts of full cyan
-        var jpeg = CmykJpeg(255, 0, 0, 0, false, JpegTestEncoder.AdobeSegment(2));
+        // Arrange: the marker says YCCK; the stored YCbCr of (55, 155, 205) gives the ink (200, 100, 50, 0)
+        var (yy, cb, cr) = JpegYCbCr(55, 155, 205);
+        var jpeg = CmykJpeg(yy, cb, cr, 0, false, JpegTestEncoder.AdobeSegment(2));
 
         // Act
         var (_, png) = DecodeJpegColors(jpeg, "/DeviceCMYK", "/DecodeParms << /ColorTransform 0 >>");
@@ -169,7 +170,7 @@ public partial class PdfImageDecoderTests
         // Assert
         using (png)
         {
-            PdfImageFixture.AssertPixel(png, 4, 4, 0, 255, 255, tolerance: 1);
+            PdfImageFixture.AssertPixel(png, 4, 4, 55, 155, 205, tolerance: 3);
         }
     }
 
@@ -339,13 +340,31 @@ public partial class PdfImageDecoderTests
         }
     }
 
-    /// <summary>Proves that <c>/DecodeParms /ColorTransform 1</c> makes three components YCbCr even when the JPEG says RGB.</summary>
+    /// <summary>Proves that an Adobe RGB marker (transform 0) wins over <c>/DecodeParms /ColorTransform 1</c>, which is ignored.</summary>
     [Fact]
-    public void PdfImageDecoder_Decode_AdobeRgbWithColorTransformOne_DecodesAsYCbCr()
+    public void PdfImageDecoder_Decode_AdobeRgbWithColorTransformOne_AdobeMarkerWins()
+    {
+        // Arrange
+        var jpeg = ThreeComponentJpeg(200, 100, 50, segments: JpegTestEncoder.AdobeSegment(0));
+
+        // Act
+        var (_, png) = DecodeJpegColors(
+            jpeg, "/DeviceRGB", "/DecodeParms << /ColorTransform 1 >>", options: new PdfImageDecodeOptions { AllowJpegPassthrough = false });
+
+        // Assert: still RGB
+        using (png)
+        {
+            PdfImageFixture.AssertPixel(png, 4, 4, 200, 100, 50, tolerance: 1);
+        }
+    }
+
+    /// <summary>Proves that without a marker an explicit <c>/ColorTransform 1</c> beats the 'R', 'G', 'B' identifiers.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_RgbComponentIdsWithColorTransformOne_DecodesAsYCbCr()
     {
         // Arrange
         var (yy, cb, cr) = JpegYCbCr(90, 180, 20);
-        var jpeg = ThreeComponentJpeg(yy, cb, cr, segments: JpegTestEncoder.AdobeSegment(0));
+        var jpeg = ThreeComponentJpeg(yy, cb, cr, 'R', 'G', 'B');
 
         // Act
         var (_, png) = DecodeJpegColors(jpeg, "/DeviceRGB", "/DecodeParms << /ColorTransform 1 >>");
@@ -355,5 +374,42 @@ public partial class PdfImageDecoderTests
         {
             PdfImageFixture.AssertPixel(png, 4, 4, 90, 180, 20, tolerance: 3);
         }
+    }
+
+    /// <summary>Proves that a JPEG whose Adobe marker decides is passed through even when <c>/ColorTransform</c> says otherwise.</summary>
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(0, 1)]
+    public void PdfImageDecoder_Decode_AdobeMarkerWithConflictingColorTransform_PassesThrough(int adobe, int parameter)
+    {
+        // Arrange
+        var jpeg = ThreeComponentJpeg(200, 100, 50, segments: JpegTestEncoder.AdobeSegment((byte)adobe));
+
+        // Act
+        var result = DecodeDct(jpeg, $"/ColorSpace /DeviceRGB /DecodeParms << /ColorTransform {parameter} >>");
+
+        // Assert: the marker decides and the parameter is ignored, so the file is faithful on its own
+        Assert.Equal(PdfImageDecodeStatus.Passthrough, result.Status);
+        Assert.Equal(jpeg, result.Data);
+    }
+
+    /// <summary>Proves that without a marker an explicit <c>/ColorTransform</c> passes through only when it matches what a viewer of the file assumes.</summary>
+    [Theory]
+    [InlineData(1, 1, true)]
+    [InlineData(1, 0, false)]
+    [InlineData('R', 0, true)]
+    [InlineData('R', 1, false)]
+    public void PdfImageDecoder_Decode_NoAdobeMarkerWithColorTransform_PassesThroughOnlyWhenItMatchesTheFile(int firstId, int parameter, bool passes)
+    {
+        // Arrange: identifiers 1, 2, 3 (a viewer reads YCbCr) or R, G, B (a viewer reads RGB)
+        var jpeg = firstId == 'R'
+            ? ThreeComponentJpeg(200, 100, 50, 'R', 'G', 'B')
+            : ThreeComponentJpeg(200, 100, 50);
+
+        // Act
+        var result = DecodeDct(jpeg, $"/ColorSpace /DeviceRGB /DecodeParms << /ColorTransform {parameter} >>");
+
+        // Assert
+        Assert.Equal(passes ? PdfImageDecodeStatus.Passthrough : PdfImageDecodeStatus.Decoded, result.Status);
     }
 }

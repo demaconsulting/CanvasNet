@@ -2233,16 +2233,20 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-DctColorTransform
             title: >-
-              The PdfDocument class shall honor a DCTDecode /DecodeParms /ColorTransform of 0 or 1 over
-              the JPEG's own color transform (three components RGB or YCbCr, four components CMYK or
-              YCCK), and shall paint three-component JPEG data stored as RGB (an Adobe transform of 0,
-              or component identifiers R, G and B) without a YCbCr conversion.
+              The PdfDocument class shall decide the color transform of a DCTDecode image (three
+              components RGB or YCbCr, four components CMYK or YCCK) in this order: the transform byte
+              of the JPEG's Adobe APP14 marker when present (a /DecodeParms /ColorTransform is then
+              ignored); otherwise /DecodeParms /ColorTransform (0 or 1) when present; otherwise the
+              default (YCbCr for three components unless identified R, G and B, which are RGB; none for
+              four). Three-component data stored as RGB is painted without a YCbCr conversion.
             justification: |
-              Some producers store RGB components or override the transform in the PDF; decoding them
-              as YCbCr would paint wrong colors.
+              The PDF specification lets the Adobe marker override /ColorTransform; some producers store
+              RGB components or state the transform only in the PDF. Decoding them as YCbCr would paint
+              wrong colors.
             tests:
               - PdfDocument_Images_FourComponentsWithColorTransformOne_ConvertsYcck
-              - PdfDocument_Images_AdobeYcckWithColorTransformZero_TreatsComponentsAsCmyk
+              - PdfDocument_Images_AdobeYcckWithColorTransformZero_AdobeMarkerWins
+              - PdfDocument_Images_ColorTransformOne_AppliesOnlyWithoutAdobeMarker
               - PdfDocument_Images_AdobeRgbJpeg_PaintsRgbComponents
               - PdfDocument_Images_ThreeComponentsWithColorTransformZero_PaintsRgbComponents
               - PdfDocument_Images_RgbComponentIds_PaintRgbComponents

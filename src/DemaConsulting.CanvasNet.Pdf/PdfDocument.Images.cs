@@ -118,8 +118,9 @@ public sealed partial class PdfDocument
     ///     <c>/Decode</c> array is applied to the samples of every encoding (including soft-mask
     ///     images and <c>DCTDecode</c> images, including 4-channel CMYK/YCCK JPEGs, whose samples are the stored ones
     ///     (an Adobe JPEG stores CMYK inverted, which is what the <c>/Decode [1 0 1 0 1 0 1 0]</c> producers write
-    ///     undoes); a <c>DCTDecode</c> <c>/DecodeParms /ColorTransform</c> of <c>0</c> or <c>1</c> overrides the JPEG's own
-    ///     color transform (YCbCr or RGB for three components, YCCK or CMYK for four), and a 4-channel JPEG is converted
+    ///     undoes); a <c>DCTDecode</c> <c>/DecodeParms /ColorTransform</c> of <c>0</c> or <c>1</c> applies only to a JPEG without an Adobe
+    ///     <c>APP14</c> marker (a marker's transform byte decides otherwise; see <see cref="DecodeDctImageXObject"/>), and a
+    ///     4-channel JPEG is converted
     ///     through <c>/ColorSpace</c> (<c>DeviceCMYK</c>, <c>ICCBased</c> with 4 components, or a 4-component
     ///     <c>Separation</c>/<c>DeviceN</c>; any other space is replaced by <c>DeviceCMYK</c>); a <c>/Mask</c> color-key array
     ///     (ISO 32000-1 8.9.6.4) makes pixels whose raw component values all fall within the
@@ -517,10 +518,11 @@ public sealed partial class PdfDocument
         var channels = JpegCodec.GetInfo(infoStream).Channels;
         var decodeRanges = ResolveDecodeArray(stream, channels, indexed: false);
 
-        // The /ColorTransform decode parameter overrides the JPEG's own transform (the Adobe marker's, else YCbCr for
-        // three components and none for four): 0 leaves the components as stored (RGB, CMYK), anything else transforms
-        // them (YCbCr to RGB, YCCK to CMYK). CMYK samples stay as stored (an Adobe JPEG stores them inverted): the
-        // image's /Decode array, as PDF producers write it, is what inverts them.
+        // The color transform is decided by (in order): the Adobe APP14 marker's transform byte, which wins over the
+        // /ColorTransform decode parameter (ISO 32000-1, Table 8); the /ColorTransform parameter when the JPEG has no marker
+        // (0 leaves the components as stored, RGB or CMYK; anything else transforms them, YCbCr to RGB or YCCK to CMYK);
+        // then the default (YCbCr for three components unless identified R, G, B; none for four). CMYK samples stay as
+        // stored (an Adobe JPEG stores them inverted): the image's /Decode array, as PDF producers write it, inverts them.
         var requestedTransform = filterParm is null ? -1 : GetIntEntry(filterParm, "ColorTransform", -1);
         var jpeg = JpegCodec.DecodeComponents(rawBytes, requestedTransform >= 0 ? requestedTransform : null);
         export?.ThrowIfCancelled();

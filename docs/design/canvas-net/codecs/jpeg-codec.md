@@ -67,11 +67,13 @@ chroma upsampling ratio, and plane size before conversion back to RGB.
 
 The component planes are interpreted by the color transform, which is decided in this order:
 
-1. a caller's request (`DecodeComponents`' `colorTransform`: `0` none, anything else the transform);
-2. the first valid Adobe APP14 segment's transform byte (`0` none, `1` YCbCr, `2` YCCK), where "valid"
+1. the first valid Adobe APP14 segment's transform byte (`0` none, `1` YCbCr, `2` YCCK), where "valid"
    means the `Adobe` identifier and at least 14 bytes of segment (a shorter or foreign APP14 segment is
    skipped like any other); a transform byte above 2, or a segment length that runs past the end of the
-   file, is rejected with `InvalidDataException`;
+   file, is rejected with `InvalidDataException`; it always decides when present;
+2. otherwise a caller's request (`DecodeComponents`' `colorTransform`: `0` none, anything else the
+   transform), which the PDF project passes from `/DecodeParms /ColorTransform` and so applies only to a
+   JPEG without an Adobe segment;
 3. otherwise three components are YCbCr unless their identifiers are `R`, `G`, `B` (the libjpeg
    heuristic for RGB written without a marker), and four components are plain CMYK.
 
@@ -90,6 +92,10 @@ without an APP14 segment are ink amounts as they are. CMYK is converted to RGB b
 uncalibrated formula the PDF project also uses for `DeviceCMYK`, so a CMYK JPEG and a PDF `DeviceCMYK`
 color agree. `Load` applies it through a 64 KiB table (red, green and blue each depend on one ink and
 the black alone), which gives exactly the formula's results.
+
+**Known inconsistency (follow-up):** `Jpeg2000Codec` still converts four-channel (CMYK) data with a different,
+additive formula (`R = 255 - min(255, C + K)`) than `JpegCodec.CmykToRgb`, so a CMYK JPEG 2000 image and a CMYK
+JPEG of the same ink amounts do not convert identically. It is left unchanged here and should be unified later.
 
 ##### Raw component decode (internal)
 

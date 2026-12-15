@@ -200,14 +200,18 @@ sections:
                 title: >-
                   The JpegCodec class shall load a three-component JPEG whose components are RGB (an Adobe
                   APP14 transform of 0, or component identifiers R, G and B without an Adobe segment) with
-                  no YCbCr conversion, shall let an Adobe segment's transform take precedence over the
-                  identifiers, and shall let an internal caller override the file's color transform and
-                  receive the decoded component samples (four bytes per pixel for CMYK, CMYK as stored).
+                  no YCbCr conversion, and shall decide the color transform in this order: the Adobe
+                  segment's transform byte, then an internal caller's requested transform (used by the PDF
+                  project for /ColorTransform, so it applies only to a JPEG without an Adobe segment), then
+                  the R, G, B identifiers (RGB), then the default (YCbCr for three components, none for
+                  four). It shall return the decoded component samples to an internal caller (four bytes
+                  per pixel for CMYK, CMYK as stored).
                 justification: |
                   Treating RGB-component data as YCbCr produces wrong colors; the Adobe marker and the
                   component identifiers are how encoders say the data is RGB. A PDF image carries its own
                   /ColorTransform and /Decode, so the PDF project needs the component samples and a way to
-                  override the transform.
+                  request the transform for a JPEG that has no Adobe marker (the PDF specification lets the
+                  marker win).
                 tests:
                   - JpegCodec_Load_AdobeTransformZeroThreeComponents_IsRgb
                   - JpegCodec_Load_AdobeTransformOneThreeComponents_IsYCbCr
@@ -216,7 +220,9 @@ sections:
                   - JpegCodec_Load_AdobeYCbCrWithRgbIds_IsYCbCr
                   - JpegCodec_Load_ProgressiveRgbComponents_IsRgb
                   - JpegCodec_DecodeComponents_AdobeCmyk_ReturnsStoredSamples
-                  - JpegCodec_DecodeComponents_TransformOverrideOnFourComponents_AppliesYcck
+                  - JpegCodec_DecodeComponents_TransformRequestOnFourComponentsWithoutAdobe_AppliesYcck
+                  - JpegCodec_DecodeComponents_AdobeSegmentWinsOverTransformRequest
+                  - JpegCodec_DecodeComponents_TransformRequestWinsOverRgbIds
                   - JpegCodec_DecodeComponents_TransformZeroOnThreeComponents_ReturnsStoredSamples
                   - JpegCodec_DecodeComponents_Grayscale_OneSamplePerPixel
 

@@ -35,10 +35,10 @@ public static partial class JpegCodec
     /// </remarks>
     /// <param name="file">The JPEG file bytes.</param>
     /// <param name="colorTransform">
-    ///     The color transform to apply, overriding the JPEG's own: <c>0</c> none (three components are RGB, four
-    ///     are CMYK), any other value the transform (three components YCbCr, four YCCK); <see langword="null"/>
-    ///     to use the JPEG's own (the Adobe segment's, else YCbCr for three components unless they are identified
-    ///     <c>R</c>, <c>G</c>, <c>B</c>, else none for four).
+    ///     The color transform to apply when the JPEG has no Adobe <c>APP14</c> segment (an Adobe segment's transform
+    ///     byte always decides, so this is ignored then): <c>0</c> none (three components are RGB, four are CMYK),
+    ///     any other value the transform (three components YCbCr, four YCCK); <see langword="null"/> to use the
+    ///     default (YCbCr for three components unless they are identified <c>R</c>, <c>G</c>, <c>B</c>, none for four).
     /// </param>
     /// <returns>The decoded samples.</returns>
     /// <exception cref="InvalidDataException">The data is not a decodable JPEG; see <see cref="Load(Stream)"/>.</exception>

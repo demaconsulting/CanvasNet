@@ -230,13 +230,14 @@ sections:
 
           - id: CanvasNetPdf-PdfImageDecoder-JpegColorModels
             title: >-
-              The PdfImageDecoder class shall decode CMYK and YCCK JPEG data (baseline and progressive) and JPEG
-              data whose three components are RGB to a PNG, never passing them through: the JPEG's own color
-              transform, or /DecodeParms /ColorTransform when present, says whether the components are
-              transformed; CMYK samples are the stored ones, so /Decode [1 0 1 0 1 0 1 0] undoes Adobe's inverted
+              The PdfImageDecoder class shall decode CMYK and YCCK JPEG data (baseline and progressive) and JPEG data
+              whose three components are RGB to a PNG, never passing them through. The color transform is decided by the
+              Adobe APP14 marker's transform byte when present (/DecodeParms /ColorTransform is then ignored), otherwise
+              by /ColorTransform when present, otherwise by default (YCbCr for three components unless identified R, G,
+              B; none for four); CMYK samples are the stored ones, so /Decode [1 0 1 0 1 0 1 0] undoes Adobe's inverted
               storage; the image's color space (DeviceCMYK, ICCBased with /N 4, or a four-component Separation or
-              DeviceN) converts the result, reporting cmyk-to-rgb (and the other conversions of that color space).
-              A JPEG whose pixel count exceeds the limit is reported as too large before it is decoded, and one that
+              DeviceN) converts the result, reporting cmyk-to-rgb (and the other conversions of that color space). A
+              JPEG whose pixel count exceeds the limit is reported as too large before it is decoded, and one that
               cannot be decoded as invalid, never thrown.
             justification: |
               Print-production PDFs carry CMYK and YCCK JPEGs heavily and some producers store RGB components;
@@ -249,7 +250,7 @@ sections:
               - PdfImageDecoder_Decode_ProgressiveCmykJpeg_Decodes
               - PdfImageDecoder_Decode_AdobeYcckJpegWithDecodeInversion_ConvertsThroughCmyk
               - PdfImageDecoder_Decode_FourComponentsWithColorTransformOne_ConvertsYcckToCmyk
-              - PdfImageDecoder_Decode_AdobeYcckWithColorTransformZero_TreatsComponentsAsCmyk
+              - PdfImageDecoder_Decode_AdobeYcckWithColorTransformZero_AdobeMarkerWins
               - PdfImageDecoder_Decode_CmykJpegIccBased_DecodesAsCmykAndReportsIt
               - PdfImageDecoder_Decode_CmykJpegDeviceNFourColorants_AppliesTintTransform
               - PdfImageDecoder_Decode_CmykJpegWithRgbColorSpace_ReadsAsCmykAndReportsIt
@@ -259,7 +260,8 @@ sections:
               - PdfImageDecoder_Decode_AdobeRgbJpegWithoutPassthrough_DecodesAsRgb
               - PdfImageDecoder_Decode_ThreeComponentsWithColorTransformZero_DecodesAsRgb
               - PdfImageDecoder_Decode_RgbComponentIdsWithoutPassthrough_DecodesAsRgb
-              - PdfImageDecoder_Decode_AdobeRgbWithColorTransformOne_DecodesAsYCbCr
+              - PdfImageDecoder_Decode_AdobeRgbWithColorTransformOne_AdobeMarkerWins
+              - PdfImageDecoder_Decode_RgbComponentIdsWithColorTransformOne_DecodesAsYCbCr
               - PdfImageDecoder_Decode_JpegWithAdobeRgbMarkerAndNoPassthrough_DecodesAsRgb
               - PdfImageDecoder_Decode_JpegWithOverridingColorTransform_IsNotPassedThrough
 
@@ -508,7 +510,10 @@ sections:
               ICCBased with /N 1 or 3 and matches the JPEG's components, the JPEG is baseline or progressive 8-bit,
               and none of the exclusions of CanvasNetPdf-PdfImageDecoder-JpegPassthroughExclusions applies, and the
               JPEG is complete: a scan follows its header and it ends with an end-of-image marker, with only zero
-              padding allowed after it.
+              padding allowed after it. A JPEG with an Adobe APP14 marker is faithful on its own whatever
+              /DecodeParms /ColorTransform says (the marker decides); one without a marker is faithful only when
+              there is no explicit /ColorTransform or it equals what a viewer of the file assumes (YCbCr, or RGB for
+              the identifiers R, G, B).
             justification: |
               Re-encoding a JPEG loses quality and size; passing it through is correct when nothing in the PDF
               changes how the pixels look.
@@ -521,6 +526,8 @@ sections:
               - PdfImageDecoder_Decode_JpegWithMatchingColorTransform_PassesThrough
               - PdfImageDecoder_Decode_JpegWithAdobeYCbCr_PassesThrough
               - PdfImageDecoder_Decode_JpegWithAdobeRgbMarker_PassesThrough
+              - PdfImageDecoder_Decode_AdobeMarkerWithConflictingColorTransform_PassesThrough
+              - PdfImageDecoder_Decode_NoAdobeMarkerWithColorTransform_PassesThroughOnlyWhenItMatchesTheFile
               - PdfImageDecoder_Decode_JpegWithSoftMaskAndMasksOff_PassesThrough
               - PdfImageDecoder_Decode_JpegWithTrailingZeroPadding_PassesThroughUnchanged
               - PdfImageDecoder_Decode_JpegTruncatedAfterStartOfScan_IsNotPassedThrough
@@ -542,6 +549,7 @@ sections:
             tests:
               - PdfImageDecoder_Decode_JpegWithPassthroughDisabled_DecodesToPng
               - PdfImageDecoder_Decode_JpegWithInvertedDecode_DecodesInverted
+              - PdfImageDecoder_Decode_JpegWithOverridingColorTransform_IsNotPassedThrough
               - PdfImageDecoder_Decode_JpegWithSoftMask_DecodesWithAlpha
               - PdfImageDecoder_Decode_JpegWithColorKeyMask_MakesMatchingPixelsTransparent
               - PdfImageDecoder_Decode_JpegWithSizeMismatch_DecodesAtJpegSize

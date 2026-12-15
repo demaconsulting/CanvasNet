@@ -52,10 +52,17 @@ internal sealed record PdfJpegHeader(int Marker, int Precision, int Width, int H
     internal bool IsCommonEncoding => Marker is 0xC0 or 0xC2 && Precision == 8;
 
     /// <summary>
-    ///     Gets the JPEG's own color transform: the Adobe marker's when present, otherwise the JFIF default
-    ///     (YCbCr for three components, none for one or four).
+    ///     Gets a value indicating whether the frame has three components identified <c>R</c>, <c>G</c>, <c>B</c> (the
+    ///     libjpeg heuristic for RGB written without an Adobe marker).
     /// </summary>
-    internal int OwnColorTransform => AdobeTransform ?? (Components == 3 ? 1 : 0);
+    internal bool HasRgbComponentIds { get; init; }
+
+    /// <summary>
+    ///     Gets the JPEG's own color transform, as a viewer of the JPEG file alone sees it: the Adobe marker's when present,
+    ///     otherwise for three components RGB (<c>0</c>) when they are identified <c>R</c>, <c>G</c>, <c>B</c> and YCbCr
+    ///     (<c>1</c>) when not, and none (<c>0</c>) for one or four components.
+    /// </summary>
+    internal int OwnColorTransform => AdobeTransform ?? (Components == 3 && !HasRgbComponentIds ? 1 : 0);
 
     /// <summary>
     ///     Reads the frame header and the Adobe marker of a JPEG stream without decoding any scan.
@@ -133,7 +140,11 @@ internal sealed record PdfJpegHeader(int Marker, int Precision, int Width, int H
                     (segment[3] << 8) | segment[4],
                     (segment[1] << 8) | segment[2],
                     segment[5],
-                    null);
+                    null)
+                {
+                    HasRgbComponentIds = segment[5] == 3 && segment.Length >= 15
+                        && segment[6] == 'R' && segment[9] == 'G' && segment[12] == 'B',
+                };
             }
             else if (marker == 0xEE && segment.Length >= 12 && segment[..5].SequenceEqual("Adobe"u8))
             {

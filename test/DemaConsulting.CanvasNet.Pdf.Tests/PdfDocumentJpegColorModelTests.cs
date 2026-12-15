@@ -160,18 +160,36 @@ public class PdfDocumentJpegColorModelTests
         AssertCenter(surface, 55, 155, 205, tolerance: 3);
     }
 
-    /// <summary>Proves that <c>/DecodeParms /ColorTransform 0</c> overrides an Adobe YCCK marker.</summary>
+    /// <summary>Proves that an Adobe YCCK marker wins over <c>/DecodeParms /ColorTransform 0</c>, which is ignored.</summary>
     [Fact]
-    public void PdfDocument_Images_AdobeYcckWithColorTransformZero_TreatsComponentsAsCmyk()
+    public void PdfDocument_Images_AdobeYcckWithColorTransformZero_AdobeMarkerWins()
     {
-        // Arrange: the marker says YCCK, but the stored values are full cyan ink
-        var jpeg = Cmyk(255, 0, 0, 0, false, JpegTestEncoder.AdobeSegment(2));
+        // Arrange: the marker says YCCK; stored YCbCr of (55, 155, 205) gives the ink (200, 100, 50, 0)
+        var (yy, cb, cr) = YCbCr(55, 155, 205);
+        var jpeg = Cmyk(yy, cb, cr, 0, false, JpegTestEncoder.AdobeSegment(2));
 
         // Act
         using var surface = Render(Image("/ColorSpace /DeviceCMYK /DecodeParms << /ColorTransform 0 >>", jpeg));
 
         // Assert
-        AssertCenter(surface, 0, 255, 255);
+        AssertCenter(surface, 55, 155, 205, tolerance: 3);
+    }
+
+    /// <summary>Proves that an Adobe RGB marker wins over <c>/ColorTransform 1</c>, and that without a marker the parameter beats the 'R', 'G', 'B' identifiers.</summary>
+    [Fact]
+    public void PdfDocument_Images_ColorTransformOne_AppliesOnlyWithoutAdobeMarker()
+    {
+        // Arrange
+        var (yy, cb, cr) = YCbCr(90, 180, 20);
+
+        // Act
+        using var adobe = Render(Image(
+            "/ColorSpace /DeviceRGB /DecodeParms << /ColorTransform 1 >>", Three(200, 100, 50, segments: JpegTestEncoder.AdobeSegment(0))));
+        using var ids = Render(Image("/ColorSpace /DeviceRGB /DecodeParms << /ColorTransform 1 >>", Three(yy, cb, cr, 'R', 'G', 'B')));
+
+        // Assert
+        AssertCenter(adobe, 200, 100, 50);
+        AssertCenter(ids, 90, 180, 20, tolerance: 3);
     }
 
     /// <summary>Proves that a three-component JPEG stored as RGB (Adobe transform 0) is drawn without a YCbCr conversion.</summary>

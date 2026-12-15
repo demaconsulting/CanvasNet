@@ -342,14 +342,18 @@ a plain-language `Reason`; only a `null` argument (`ArgumentNullException`) and 
 **Passthrough rule.** With `AllowJpegPassthrough` (the default) the image's own `DCTDecode` bytes are returned
 unchanged, as `image/jpeg`, only when that is faithful on its own: `DCTDecode` is the only image filter, there is no
 `/Decode` inversion, `/SMask`, `/Mask` or `/SMaskInData`, the color space is DeviceGray, DeviceRGB or ICCBased with `/N`
-1 or 3, the JPEG is baseline or progressive 8-bit data (a CMYK or YCCK JPEG is never passed through), a
-`/ColorTransform` decode parameter does not override the JPEG's own transform, and the JPEG's frame size equals `/Width`
+1 or 3, the JPEG is baseline or progressive 8-bit data (a CMYK or YCCK JPEG is never passed through), and, for a JPEG
+without an Adobe marker, a `/ColorTransform` decode parameter does not differ from what a viewer of the file assumes
+(YCbCr, or RGB for the identifiers `R`, `G`, `B`); with an Adobe marker the marker decides and the parameter is
+ignored. The JPEG's frame size must equal `/Width`
 and `/Height`. Otherwise the image is decoded to a PNG. JPEG 2000 is always decoded to a PNG (`image/jp2` is not
 readable by most consumers).
 
-**CMYK, YCCK and RGB-component JPEG.** These decode to a PNG like any other JPEG. The JPEG's own color transform (the
-Adobe `APP14` marker's, else YCbCr for three components and none for four) applies unless `/DecodeParms
-/ColorTransform` (`0` or `1`) overrides it (`1` makes four components YCCK). CMYK samples are used as stored: Adobe
+**CMYK, YCCK and RGB-component JPEG.** These decode to a PNG like any other JPEG. The color transform is decided in
+this order: the Adobe `APP14` marker's transform byte (`0` none, `1` YCbCr, `2` YCCK), with `/DecodeParms
+/ColorTransform` then ignored (the PDF specification lets the marker win); otherwise `/ColorTransform` (`0` none, `1`
+YCbCr, or YCCK for four components); otherwise three components are RGB when identified `R`, `G`, `B` and YCbCr when
+not, and four components are CMYK. CMYK samples are used as stored: Adobe
 JPEGs store them inverted, which PDF producers undo with `/Decode [1 0 1 0 1 0 1 0]` (honored; without it the stored
 samples are taken as they are). The result is converted through the image's color space (`DeviceCMYK`, `ICCBased`
 with `/N` 4, or a four-component `Separation`/`DeviceN`), reporting `cmyk-to-rgb`; a color space with another component
