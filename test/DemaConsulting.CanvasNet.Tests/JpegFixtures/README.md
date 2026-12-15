@@ -11,8 +11,8 @@ subsampling combinations `JpegCodec` supports:
 | `baseline_444.jpg` | SOF0 (baseline) | 4:4:4 (no subsampling) | |
 | `progressive_420.jpg` | SOF2 (progressive) | 4:2:0 | Common for web-optimized images |
 | `grayscale_baseline.jpg` | SOF0 (baseline) | N/A (single component) | |
-| `cmyk_baseline.jpg` | SOF0 (baseline) | 4:4:4, four components | Adobe `APP14` (transform 0), inverted CMYK; 16x16, quadrants of cyan, magenta, yellow and black ink |
-| `cmyk_progressive.jpg` | SOF2 (progressive) | 4:4:4, four components | The same image, progressive |
+| `cmyk_baseline.jpg` | SOF0 (baseline) | 4:4:4 | Four components, Adobe CMYK, ink quadrants (see below) |
+| `cmyk_progressive.jpg` | SOF2 (progressive) | 4:4:4 | The same CMYK image, progressive |
 
 Generated with, for example:
 
@@ -40,9 +40,7 @@ from PIL import Image
 im = Image.new("CMYK", (16, 16))
 quadrants = {(0, 0): (255, 0, 0, 0), (1, 0): (0, 255, 0, 0), (0, 1): (0, 0, 255, 0), (1, 1): (0, 0, 0, 255)}
 for (qx, qy), ink in quadrants.items():
-    for y in range(8):
-        for x in range(8):
-            im.putpixel((qx * 8 + x, qy * 8 + y), ink)
+    im.paste(Image.new("CMYK", (8, 8), ink), (qx * 8, qy * 8))
 im.save("cmyk_baseline.jpg", quality=95, subsampling=0)
 im.save("cmyk_progressive.jpg", quality=95, subsampling=0, progressive=True)
 ```

@@ -238,7 +238,7 @@ are available to all of these commands too, and `inspect` accepts them as well.
 | Input | Extensions | Notes |
 | --- | --- | --- |
 | PNG | `.png` | Non-interlaced and Adam7-interlaced; every color type and bit depth |
-| JPEG | `.jpg`, `.jpeg` | Baseline and progressive; gray, YCbCr, RGB, and CMYK or YCCK (converted to RGB); 12-bit and arithmetic-coded files are refused |
+| JPEG | `.jpg`, `.jpeg` | Baseline and progressive; gray, YCbCr, RGB, CMYK, YCCK; arithmetic-coded is refused |
 | BMP | `.bmp` | Uncompressed 24-bit and 32-bit |
 | TIFF | `.tif`, `.tiff` | 8-bit RGB, RGBA, and gray; tiled files, palettes, and CMYK are refused |
 | GIF | `.gif` | The first frame only (`info` reports the frame count) |
