@@ -600,6 +600,10 @@ sections:
           - CanvasNetPdf-PdfDocument-ImageStencilCompositing
           - CanvasNetPdf-PdfDocument-ImageStencilPlacement
           - CanvasNetPdf-PdfDocument-ImageStencilMalformed
+          - CanvasNetPdf-PdfDocument-InlineImagePaint
+          - CanvasNetPdf-PdfDocument-InlineImageResources
+          - CanvasNetPdf-PdfDocument-InlineImageCompositing
+          - CanvasNetPdf-PdfDocument-InlineImageMalformed
           - CanvasNetPdf-PdfDocument-ImageColorKeyMask
           - CanvasNetPdf-PdfDocument-ImageColorKeyMaskRawUnits
           - CanvasNetPdf-PdfDocument-ImageColorKeyMaskSoftMaskPrecedence

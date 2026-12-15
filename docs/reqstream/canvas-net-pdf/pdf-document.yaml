@@ -2344,6 +2344,60 @@ sections:
               - PdfDocument_Images_StencilMaskWithShortData_IsSkippedWithNote
               - PdfDocument_Images_InlineStencilMaskWithColorSpace_IsSkippedWithNote
 
+          - id: CanvasNetPdf-PdfDocument-InlineImagePaint
+            title: >-
+              The PdfDocument class shall paint an inline image (BI/ID/EI) like an image XObject, through the
+              same pixel pipeline: its color space (device, Indexed, CMYK, DCT-encoded), bit depth (1, 4, 8),
+              filters and /Decode array apply.
+            justification: |
+              Inline images are common in producer output (small logos, rules, scanned strips); leaving
+              them out loses page content that an image XObject of the same data would show.
+            tests:
+              - PdfDocument_Images_InlineRgb_PaintsTheSamples
+              - PdfDocument_Images_InlineGrayBitDepths_PaintTheSamples
+              - PdfDocument_Images_InlineWithDecode_InvertsTheSamples
+              - PdfDocument_Images_InlineIndexedWithLiteralPalette_PaintsPaletteColors
+              - PdfDocument_Images_InlineDct_PaintsTheJpeg
+              - PdfDocument_Images_InlineCmyk_PaintsTheCmykColor
+
+          - id: CanvasNetPdf-PdfDocument-InlineImageResources
+            title: >-
+              The PdfDocument class shall resolve the color space name of an inline image against the
+              resources of the content stream that draws it: the page, a Form XObject, a tiling pattern
+              cell or a Type 3 glyph procedure.
+            justification: |
+              An inline image names its color space in the resources of the content it appears in; a
+              Form's own definition must win over the page's, and a name defined only there must resolve.
+            tests:
+              - PdfDocument_Images_InlineWithColorSpaceNamedInPageResources_UsesThePageResources
+              - PdfDocument_Images_InlineWithColorSpaceNamedInFormResources_UsesTheFormsResources
+              - PdfDocument_Images_InlineInsideTilingPatternCell_PaintsTheImage
+              - PdfDocument_Images_InlineInsideType3Glyph_PaintsTheImage
+
+          - id: CanvasNetPdf-PdfDocument-InlineImageCompositing
+            title: >-
+              The PdfDocument class shall apply the constant opacity /ca, the blend mode, the soft mask and the
+              clip in effect to an inline image as it applies them to an image XObject.
+            justification: |
+              An inline image is an image; every transparency parameter and the clip must govern it.
+            tests:
+              - PdfDocument_Images_InlineWithConstantAlpha_BlendsWithTheBackdrop
+              - PdfDocument_Images_InlineWithBlendMode_BlendsWithTheBackdrop
+              - PdfDocument_Images_InlineWithSoftMask_AppliesTheMask
+              - PdfDocument_Images_InlineUnderClip_PaintsOnlyInsideTheClip
+
+          - id: CanvasNetPdf-PdfDocument-InlineImageMalformed
+            title: >-
+              The PdfDocument class shall skip an inline image that cannot be read (too little data, an
+              unknown color space name, or the JPXDecode filter, which inline images may not use), noting it
+              as malformed data, without failing the render.
+            justification: |
+              Only the one object is lost; the rest of the page is still painted.
+            tests:
+              - PdfDocument_Images_InlineWithShortData_IsSkippedWithNote
+              - PdfDocument_Images_InlineWithUnknownColorSpaceName_IsSkippedWithNote
+              - PdfDocument_Images_InlineWithJpxDecode_IsSkippedWithNote
+
           - id: CanvasNetPdf-PdfDocument-JpxDecode
             title: >-
               The PdfDocument class shall decode a bare /Filter /JPXDecode image XObject as a JPEG

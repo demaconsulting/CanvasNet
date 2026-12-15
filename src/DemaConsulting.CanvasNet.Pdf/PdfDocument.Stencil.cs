@@ -59,17 +59,7 @@ public sealed partial class PdfDocument
             return ToCn(stream);
         }
 
-        var bridged = PdfObject.FromStream(ToCnEntries(e.Dictionary));
-        try
-        {
-            ApplyImageDecodeResult(bridged, e.GetImage().Decode());
-        }
-        catch (Kit.PdfException ex)
-        {
-            throw MapKitRenderException(ex);
-        }
-
-        return bridged;
+        return BridgeInlineImage(in e);
     }
 
     /// <summary>

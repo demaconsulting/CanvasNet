@@ -333,8 +333,10 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     Paints an image XObject with the existing pixel decoders, and a stencil mask (an image XObject or an inline
-    ///     image) with the fill paint (see <see cref="KitPaintStencil"/>); other inline images are not painted.
+    ///     Paints an image XObject or an inline image with the existing pixel decoders, and a stencil mask (either kind)
+    ///     with the fill paint (see <see cref="KitPaintStencil"/>). An inline image is bridged like an XObject (see
+    ///     <see cref="BridgeInlineImage"/>) and its color space names resolve against the resources current where it is
+    ///     drawn; an inline image has no soft mask, so an <c>/SMask</c> it carries is not consulted.
     /// </summary>
     private void KitPaintImage(in Kit.PdfImageEvent e)
     {
@@ -349,11 +351,6 @@ public sealed partial class PdfDocument
             return;
         }
 
-        if (e.Stream is null || e.Operation?.IsInlineImage == true)
-        {
-            return;
-        }
-
         KitSyncState(e.State);
 
         // An image that cannot be read is left out and the page carries on; the image owns its pixels while it is
@@ -361,7 +358,9 @@ public sealed partial class PdfDocument
         Surface image;
         try
         {
-            image = DecodeImageXObject(ToCn(e.Stream));
+            // The names of an inline image's color space resolve against the resources of the content that draws it,
+            // which are the ones current here (the page, a Form, a pattern cell or a Type 3 glyph procedure)
+            image = DecodeImageXObject(e.Stream is null ? BridgeInlineImage(in e) : ToCn(e.Stream));
         }
         catch (Exception ex) when (IsReaderFailure(ex))
         {

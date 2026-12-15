@@ -2084,6 +2084,47 @@ A stencil with `/BitsPerComponent 8`, with a `/ColorSpace` (as an XObject and as
 rows leaves its area unpainted with a `pdf-image-malformed` note; after the short-data stencil a following rectangle is
 still painted.
 
+#### CanvasNetPdf-PdfDocument-InlineImagePaint: Inline Images Are Painted Like Image XObjects
+
+**Tests**: `PdfDocument_Images_InlineRgb_PaintsTheSamples`, `PdfDocument_Images_InlineGrayBitDepths_PaintTheSamples`,
+`PdfDocument_Images_InlineWithDecode_InvertsTheSamples`,
+`PdfDocument_Images_InlineIndexedWithLiteralPalette_PaintsPaletteColors`, `PdfDocument_Images_InlineDct_PaintsTheJpeg`,
+`PdfDocument_Images_InlineCmyk_PaintsTheCmykColor`
+
+Inline images written with abbreviated keys and `ASCIIHexDecode` data are placed one sample per device pixel and every
+pixel is asserted: a 2 x 2 RGB image, gray images of 1, 4 and 8 bits, `/D [1 0]`, an Indexed image with a literal
+palette, a JPEG (`[/AHx /DCT]`, within 12 levels) and a CMYK image whose pixel equals that of a `k` fill.
+
+#### CanvasNetPdf-PdfDocument-InlineImageResources: Inline Color Space Names Resolve Against the Drawing Content
+
+**Tests**: `PdfDocument_Images_InlineWithColorSpaceNamedInPageResources_UsesThePageResources`,
+`PdfDocument_Images_InlineWithColorSpaceNamedInFormResources_UsesTheFormsResources`,
+`PdfDocument_Images_InlineInsideTilingPatternCell_PaintsTheImage`,
+`PdfDocument_Images_InlineInsideType3Glyph_PaintsTheImage`
+
+An Indexed image names `/CS0`: defined in the page's resources it uses that palette; drawn by a Form that defines `/CS0`
+differently from the page, it uses the Form's palette; drawn in a tiling pattern cell or a Type 3 glyph procedure
+whose own resources define it (the page does not), it paints that palette.
+
+#### CanvasNetPdf-PdfDocument-InlineImageCompositing: Inline Images Obey Transparency and the Clip
+
+**Tests**: `PdfDocument_Images_InlineWithConstantAlpha_BlendsWithTheBackdrop`,
+`PdfDocument_Images_InlineWithBlendMode_BlendsWithTheBackdrop`, `PdfDocument_Images_InlineWithSoftMask_AppliesTheMask`,
+`PdfDocument_Images_InlineUnderClip_PaintsOnlyInsideTheClip`
+
+On a white backdrop `/ca 0.5` and a 50 percent luminosity soft mask each give 50 percent red; `/BM /Multiply` of red
+over green gives black; a clip over the first column removes the second.
+
+#### CanvasNetPdf-PdfDocument-InlineImageMalformed: Unreadable Inline Images Are Skipped
+
+**Tests**: `PdfDocument_Images_InlineWithShortData_IsSkippedWithNote`,
+`PdfDocument_Images_InlineWithUnknownColorSpaceName_IsSkippedWithNote`,
+`PdfDocument_Images_InlineWithJpxDecode_IsSkippedWithNote`
+
+A 4 x 4 RGB image with 6 bytes, an unknown color space name and a `JPXDecode` inline image leave their area unpainted
+with a note (`pdf-image-malformed` for the data and the filter); after the short-data image a following rectangle is
+still painted.
+
 #### CanvasNetPdf-PdfDocument-ImageColorKeyMask: /Mask Color-Key Arrays Make Matching Pixels Transparent
 
 **Tests**: `PdfDocument_Images_ColorKeyMask_Rgb_MasksPixelsInRangeInclusive`

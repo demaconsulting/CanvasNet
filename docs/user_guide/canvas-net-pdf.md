@@ -119,13 +119,18 @@ as no mask. **Transparency limitations**: a knockout (`/K`) mask or group render
 one (`/I false`) as isolated, and masks are evaluated in device RGB; the other ExtGState entries (`/AIS`, overprint,
 transfer functions, `/Font`) are ignored. **Documented scope boundaries**: function-based shadings (`/ShadingType 1`),
 `JBIG2Decode` images and CID-keyed CFF fonts are not drawn (each is skipped and noted as an unsupported feature) rather
-than being mis-rendered; inline images other than stencil masks, `/UserUnit`, annotations and AcroForms are not rendered
-or applied. **Stencil masks**: an image mask (`/ImageMask true`, as an image XObject or an inline image) is painted with
-the current fill color or pattern through its 1-bit samples (a sample of 0 paints, or 1 with `/Decode [1 0]`), with the
-fill opacity, blend mode, soft mask and clip in effect, so scanned text, bitmap Type 3 fonts and stencil-drawn graphics
-take the color of the surrounding content. Stencils are resampled like other images (`/Interpolate` is not consulted),
-and any 1-bit filter works (Flate and LZW with predictors, `RunLengthDecode`, CCITT Group 3 and 4). A stencil with a
-`/ColorSpace`, a `/BitsPerComponent` other than 1 or too little data is skipped and noted.
+than being mis-rendered; `/UserUnit`, annotations and AcroForms are not rendered or applied. **Inline images**: an
+inline image (`BI ... ID ... EI`) is painted exactly like an image XObject, with every color space, bit depth, filter
+and `/Decode` an XObject supports; a color space named by the image resolves against the resources of the content that
+draws it (the page, a Form, a pattern cell or a Type 3 glyph procedure), an `/SMask` is not allowed inline and is
+ignored, `JPXDecode` is not allowed inline, and an inline image that cannot be read (too little data, an unknown color
+space name) is skipped and noted. **Stencil masks**: an image mask (`/ImageMask true`, as an image XObject or an inline
+image) is painted with the current fill color or pattern through its 1-bit samples (a sample of 0 paints, or 1 with
+`/Decode [1 0]`), with the fill opacity, blend mode, soft mask and clip in effect, so scanned text, bitmap Type 3 fonts
+and stencil-drawn graphics take the color of the surrounding content. Stencils are resampled like other images
+(`/Interpolate` is not consulted), and any 1-bit filter works (Flate and LZW with predictors, `RunLengthDecode`, CCITT
+Group 3 and 4). A stencil with a `/ColorSpace`, a `/BitsPerComponent` other than 1 or too little data is skipped and
+noted.
 
 ```csharp
 using var doc = PdfDocument.Open("file.pdf");

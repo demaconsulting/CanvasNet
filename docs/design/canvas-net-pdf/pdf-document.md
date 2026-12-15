@@ -132,10 +132,10 @@ exactly this region to the surface, so content outside the crop box is not shown
 - `ShowGlyph` draws the glyph outline — from the embedded font program (`TrueTypeFont`, Type 1, Type 1C or CFF,
   selected by PdfKit's glyph id or glyph name) or from a substitute font chosen by the Unicode value — under PdfKit's
   text-rendering matrix.
-- `PaintImage` decodes an image XObject through the pixel decoders, fed with the data PdfKit partially decoded and
-  its `RemainingFilters` (DCT, JPX, CCITT); non-stencil inline images are skipped. A remaining filter that no decoder
-  handles (JBIG2) is not drawn and is noted as unsupported. A stencil mask (`/ImageMask true`, an image XObject or an
-  inline image) is painted with the fill paint (see *Stencil Masks* below).
+- `PaintImage` decodes an image XObject or an inline image through the pixel decoders, fed with the data PdfKit
+  partially decoded and its `RemainingFilters` (DCT, JPX, CCITT; see *Inline Images* below). A remaining filter that no
+  decoder handles (JBIG2) is not drawn and is noted as unsupported. A stencil mask (`/ImageMask true`, an image XObject
+  or an inline image) is painted with the fill paint (see *Stencil Masks* below).
 - `PaintShading` paints the `sh` operator through the shading reader.
 - `BeginContent` and `EndContent` make a scope's effective resources current; a transparency group renders into a
   scratch layer and is composited with the opacity, blend mode and soft mask of the invoking state.
@@ -302,12 +302,28 @@ These readers throw `InvalidDataException` for malformed input and `UnsupportedI
 unsupported features, as documented in the requirements; the adapter catches those exceptions and skips the one object
 (see *Leniency and the Fail-Closed Boundary*).
 
+### Inline Images (`PdfDocument.InlineImages.cs`)
+
+An inline image (`BI ... ID ... EI`) is painted by the same `KitPaintImage` as an image XObject. `BridgeInlineImage`
+rebuilds it in the shape an XObject has: a stream whose entries are the image dictionary PdfKit lists (abbreviated keys
+and names already expanded, so `/CS /RGB`, `/F /AHx` and an abbreviated Indexed array need no special handling) and
+whose data is what PdfKit leaves after the general-purpose filters, with `/Filter` and `/DecodeParms` rewritten to the
+remaining image codecs. `DecodeImageXObject` then applies every color space, bit depth, filter and `/Decode` it applies
+to an XObject, and `PaintImageWithState` applies the constant opacity, blend mode, soft mask and clip. The color space
+of an inline image may be a name of the drawing content's resources; the resources current when the image is drawn are
+the ones of the page, the Form, the pattern cell or the Type 3 glyph procedure that contains it, so the name resolves
+there and not against the page. The specification forbids `/SMask` and `JPXDecode` inline: `/SMask` is dropped and
+`JPXDecode` makes the image malformed. An inline image that cannot be read (too little data, an unknown color space
+name, a PdfKit decode failure that is not a spent limit) is skipped with a note like any image, and the data of inline
+images is counted by the render budget (one unit per 32 bytes). An inline stencil mask takes the stencil path (see
+below) over the same bridge.
+
 ### Stencil Masks (`PdfDocument.Stencil.cs`)
 
 A stencil mask (`/ImageMask true`; ISO 32000-1 section 8.9.6.2) is an image with no color of its own: its 1-bit samples
 choose where the current fill paint is applied (a sample of 0 under the default `/Decode [0 1]`, of 1 under
 `[1 0]`) and leave the backdrop alone elsewhere. `KitPaintImage` hands every PdfKit image event with `IsImageMask` to
-`KitPaintStencil` — an image XObject, or an inline image (`BI ... ID ... EI`), whose expanded dictionary and decoded
+`KitPaintStencil` — an image XObject, or an inline image, whose expanded dictionary and decoded
 data are bridged exactly like an XObject's — and the work reuses the fill path instead of painting itself:
 
 1. `DecodeStencilForPaint` rejects a malformed stencil (a `/ColorSpace` present, a `/BitsPerComponent` other than 1)
