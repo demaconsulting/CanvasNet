@@ -335,6 +335,26 @@ public partial class PdfImageDecoderTests
         PdfImageFixture.AssertFailure(memory, PdfImageDecodeStatus.TooLarge, "out-of-memory");
     }
 
+    /// <summary>
+    ///     Proves that PdfKit's failures are told apart by their code alone, never by their message: a decoded-size
+    ///     overflow is a spent limit whatever it says, a budget whose message happens to mention a predictor is still a
+    ///     spent limit, and the predictor row-size bound is malformed data whatever its message says about limits.
+    /// </summary>
+    [Fact]
+    public void PdfImageDecoder_MapFailure_DistinctCodes_AreMappedByCodeNotByMessage()
+    {
+        // Arrange / Act
+        var decodedSize = PdfImageDecoder.MapFailure(new CodedFormatException("too many bytes", Kit.PdfErrorCodes.LimitDecodedSize));
+        var budgetNamingAPredictor = PdfImageDecoder.MapFailure(new CodedFormatException("the predictor work is spent", Kit.PdfErrorCodes.LimitExceeded));
+        var rowSize = PdfImageDecoder.MapFailure(new CodedFormatException("the limit of the row size was reached", Kit.PdfErrorCodes.FormatPredictorRowSize));
+
+        // Assert
+        PdfImageFixture.AssertFailure(decodedSize, PdfImageDecodeStatus.TooLarge, "limit-exceeded");
+        PdfImageFixture.AssertFailure(budgetNamingAPredictor, PdfImageDecodeStatus.TooLarge, "limit-exceeded");
+        PdfImageFixture.AssertFailure(rowSize, PdfImageDecodeStatus.Invalid, "invalid-pdf-data");
+        Assert.Contains($"PdfKit error: {Kit.PdfErrorCodes.FormatPredictorRowSize}.", rowSize.Reason, StringComparison.Ordinal);
+    }
+
     /// <summary>Proves that PdfKit's other failures and unexpected codec failures map to unsupported and invalid results.</summary>
     [Fact]
     public void PdfImageDecoder_MapFailure_PdfKitAndCodecFailures_MapToUnsupportedAndInvalid()

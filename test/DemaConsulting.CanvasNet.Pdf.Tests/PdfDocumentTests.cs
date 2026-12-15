@@ -6227,6 +6227,34 @@ public class PdfDocumentTests
         Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
+    /// <summary>
+    ///     Proves that an image whose predictor parameters imply an absurd row size (PdfKit's
+    ///     <c>format.predictor-row-size</c>: one malformed object, rejected at once, no work spent) is skipped with a
+    ///     note like any other unreadable image, and does not fail the render the way a spent budget does.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_FlateDecodePredictorRowSizeBeyondBound_SkipsImageAndNotesMalformedData()
+    {
+        // Arrange: a row of two billion samples of four colors
+        var imageStream = BuildStreamObjectBody(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8 "
+            + "/Filter /FlateDecode /DecodeParms << /Predictor 12 /Colors 4 /BitsPerComponent 8 /Columns 2000000000 >>",
+            ZlibCompress([1, 2, 3, 4]));
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "100 0 0 100 0 0 cm /Im0 Do",
+            "/XObject << /Im0 5 0 R >>",
+            [imageStream]);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert: the page renders (blank), and the image is noted rather than failing the render
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
+    }
+
     /// <summary>Proves that a <c>FlateDecode</c>+TIFF-predictor image XObject decodes the expected raw pixels.</summary>
     [Fact]
     public void PdfDocument_Images_FlateDecodeTiffPredictor_DecodesExpectedPixels()

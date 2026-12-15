@@ -119,32 +119,23 @@ public sealed partial class PdfDocument
     ///     Maps a PdfKit exception raised <em>while rendering</em> (reading an object, decoding a stream, running
     ///     content) like <see cref="MapKitException"/>, except that a spent resource limit - PdfKit reports it as an
     ///     ordinary <see cref="Kit.PdfFormatException"/> whose <see cref="Kit.PdfException.Code"/> is a limit code
-    ///     (<see cref="Kit.PdfErrorCodes.LimitExceeded"/> for a stream that decodes beyond the decoded-size bound or a
-    ///     spent object-model limit, <see cref="Kit.PdfErrorCodes.LimitNestingDepth"/> for structures nested too deeply)
-    ///     - becomes a <see cref="PdfRenderLimitException"/>, which no skip site swallows (see
-    ///     <see cref="IsReaderFailure"/>). Any other PdfKit failure maps as usual and is data the skip site may leave
-    ///     out.
+    ///     (<see cref="Kit.PdfErrorCodes.LimitDecodedSize"/> for a stream that decodes beyond the decoded-size bound,
+    ///     <see cref="Kit.PdfErrorCodes.LimitExceeded"/> for a spent object-model limit,
+    ///     <see cref="Kit.PdfErrorCodes.LimitNestingDepth"/> for structures nested too deeply) - becomes a
+    ///     <see cref="PdfRenderLimitException"/>, which no skip site swallows (see <see cref="IsReaderFailure"/>). Any
+    ///     other PdfKit failure maps as usual and is data the skip site may leave out, among them the bound on the row
+    ///     size of one stream's predictor parameters (<see cref="Kit.PdfErrorCodes.FormatPredictorRowSize"/>): a
+    ///     malformed object that is rejected at once, without spending any work, and so is no budget.
     /// </summary>
     /// <param name="exception">The PdfKit exception.</param>
     private static Exception MapKitRenderException(Kit.PdfException exception) =>
-        IsLimitCode(exception.Code) && !IsPredictorBound(exception)
+        IsLimitCode(exception.Code)
             ? new PdfRenderLimitException(exception.Message, exception)
             : MapKitException(exception);
 
     /// <summary>
-    ///     Determines whether a PdfKit limit exception is the bound on the row size of one stream's predictor
-    ///     parameters rather than a budget of work. PdfKit reports both with <see cref="Kit.PdfErrorCodes.LimitExceeded"/>,
-    ///     but a predictor whose <c>/Columns</c> or <c>/Colors</c> make the row absurdly large is one malformed object
-    ///     that is rejected at once, without spending any work, so it is skipped like any other unreadable object
-    ///     instead of failing the render. This is the one limit exception told apart by its message, because PdfKit has
-    ///     no finer code for it yet.
-    /// </summary>
-    /// <param name="exception">A PdfKit exception whose code is a limit code.</param>
-    private static bool IsPredictorBound(Kit.PdfException exception) =>
-        exception.Message.Contains("predictor", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    ///     Determines whether a PdfKit error code reports a spent resource limit: a size or count limit
+    ///     Determines whether a PdfKit error code reports a spent resource limit: a decoded-size limit
+    ///     (<see cref="Kit.PdfErrorCodes.LimitDecodedSize"/>), a size or count limit
     ///     (<see cref="Kit.PdfErrorCodes.LimitExceeded"/>) or a nesting-depth limit
     ///     (<see cref="Kit.PdfErrorCodes.LimitNestingDepth"/>). The more-issues-than-allowed code
     ///     (<see cref="Kit.PdfErrorCodes.LimitIssues"/>) is not a limit on the work a document can demand, and is
@@ -152,7 +143,7 @@ public sealed partial class PdfDocument
     /// </summary>
     /// <param name="code">The code of a PdfKit exception or content issue.</param>
     private static bool IsLimitCode(string code) =>
-        code is Kit.PdfErrorCodes.LimitExceeded or Kit.PdfErrorCodes.LimitDecodedSize or Kit.PdfErrorCodes.LimitNestingDepth;
+        code is Kit.PdfErrorCodes.LimitDecodedSize or Kit.PdfErrorCodes.LimitExceeded or Kit.PdfErrorCodes.LimitNestingDepth;
 
     /// <summary>
     ///     Builds the page list of a PdfKit document: the displayed size is that of the page's crop box
