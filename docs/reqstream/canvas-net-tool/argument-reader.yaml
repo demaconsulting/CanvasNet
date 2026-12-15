@@ -57,13 +57,20 @@ sections:
 
       - id: CanvasNetTool-ArgumentReader-MissingValue
         title: >-
-          The ArgumentReader class shall reject an option that lacks its value, a value given to a
-          flag, and a number of positional arguments that a command does not accept, each with a
-          usage error.
+          The ArgumentReader class shall reject an option that lacks its value, including a value option that is
+          followed by the name of an option of the command, a global option, or a bare `--` instead of a value,
+          while accepting a value that merely starts with a dash (such as a negative number) and a value
+          joined with an equals sign; and shall reject a value given to a flag and a number of positional
+          arguments that a command does not accept, each with a usage error.
         justification: |
-          A truncated command line is a mistake that must be reported rather than guessed at.
+          A truncated command line is a mistake that must be reported rather than guessed at. Taking the next
+          option as a value (`-o --scale 2` writing a file named `--scale`) turns a forgotten value into a
+          wrong file, so the name of an option is never a value; negative numbers such as `--rotate -90` and
+          the `--name=value` form keep every legitimate value writable.
         tests:
           - ArgumentReader_Parse_MissingValue_ThrowsUsageError
+          - ArgumentReader_Parse_OptionAsValue_ThrowsUsageError
+          - ArgumentReader_Parse_ValueLikeButNotAnOption_IsTheValue
           - ArgumentReader_Parse_FlagWithValue_ThrowsUsageError
           - ArgumentReader_Parse_NullArguments_ThrowsArgumentNullException
           - ArgumentReader_RequirePositionals_CountInRange_DoesNotThrow

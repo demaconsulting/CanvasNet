@@ -232,6 +232,16 @@ are in command-line order under their canonical names and the positionals are in
 **CanvasNetTool_CommandLineGrammar_UnknownOption_ReportsUsageError**: `formats --bogus` is run as a real process;
 exit code 1 and a concise `usage-error` naming the option and the command, with no stack trace.
 
+**CanvasNetTool_OptionFollowedByOption_ReportsMissingValue** and
+**CanvasNetTool_OptionFollowedByOption_Json_ReportsUsageError**: for `render` (`-o --scale 2`), `compare`
+(`--diff --tolerance 5`), `montage` (`-o --columns 2`), `inspect` (`colors --count --page 1`), `flatten`
+(`-o --scale 2`), and a verb (`resize ... -o --no-clobber`), run in-process: exit code 1 and one `usage-error` that
+names the option that lacks its value (on standard error, with nothing on standard output; with `--json`, the failure
+document with the code `usage-error`).
+
+**CanvasNetTool_NegativeNumberValues_AreAccepted**: `render in.png --rotate -90 --brightness -10 -o out.png` succeeds;
+the quarter turn swaps the sides of a 3 x 2 image and the brightness lowers each level by 10.
+
 **CanvasNetTool_Render_SvgToPng_WritesImageAndResultLine**: the SVG fixture is rendered as a real process at twice
 its natural size; exit code 0, the one-line result names the output, `200x160 png`, its byte count, and the input;
 the image has the red square where the drawing puts it and white where the drawing is empty.

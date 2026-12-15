@@ -48,9 +48,14 @@ name throw `KeyNotFoundException`, which is not an expected-failure type.
 **ArgumentReader_Parse_UnknownOptionNoSuggestion_PointsAtHelp**: `--outptu`, `--out`, and `--ouput` get a
 suggestion of `--output`; an unrelated option gets only the pointer to the command's help.
 
-**ArgumentReader_Parse_MissingValue_ThrowsUsageError**, **ArgumentReader_Parse_FlagWithValue_ThrowsUsageError**, and
-**ArgumentReader_Parse_NullArguments_ThrowsArgumentNullException**: a value option as the last token, a flag with an
-inline value, and null arguments are rejected.
+**ArgumentReader_Parse_MissingValue_ThrowsUsageError**, **ArgumentReader_Parse_OptionAsValue_ThrowsUsageError**,
+**ArgumentReader_Parse_ValueLikeButNotAnOption_IsTheValue**, **ArgumentReader_Parse_FlagWithValue_ThrowsUsageError**,
+and **ArgumentReader_Parse_NullArguments_ThrowsArgumentNullException**: a value option as the last token is rejected;
+so is one followed by an option of the command (`-o --crop a`, `--output -D x=1`, `--resize --no-clobber`,
+`-o --crop=10x10`), a global option (`--output --json`), or a bare `--`, with the message naming the option and the
+one found, and a hint that writes the joined form; a value that merely starts with a dash (`-90`, `-0.5`, `-.5`,
+`-x.png`, `-`) and the joined forms `--output=--crop` and `-o=--crop` are values; a flag with an inline value and null
+arguments are rejected.
 
 **ArgumentReader_RequirePositionals_CountInRange_DoesNotThrow** and
 **ArgumentReader_RequirePositionals_CountOutOfRange_ThrowsUsageError**: a count in range passes; too few, too many,

@@ -46,7 +46,10 @@ not an option (or the value of an option) is the command name.
 
 - **Option forms.** A value may follow its option after a space (`--width 800`) or an equals sign (`--width=800`).
   A short alias is written the same way (`-o out.png`). Options may be placed before or after the positional
-  arguments, and an option marked repeatable may be given more than once.
+  arguments, and an option marked repeatable may be given more than once. A value may start with a dash
+  (`--rotate -90`), but the name of an option is never taken as a value: in `-o --scale 2` the `-o` has no value,
+  which is a `usage-error`. To use a value that is the name of an option, join it with an equals sign
+  (`--output=--scale`).
 - **Global options** are accepted in any position, before or after the command.
 - **Mistakes.** An unknown option or command is an error that names the closest valid one (`Did you mean '--fit'?`).
 - **Help.** `canvasnet --help` lists the commands and the help topics, `canvasnet help <command>` and
@@ -2496,9 +2499,9 @@ and hint may be improved at any time.
 
 Each code, its cause, and what to do:
 
-- **`usage-error`**: The command line is wrong: unknown command or option, missing or malformed value, conflicting
-  options, a mistake in the page, geometry, color, angle, or view, or a missing output. What to do: Read the hint and
-  `canvasnet <command> --help`.
+- **`usage-error`**: The command line is wrong: unknown command or option, missing or malformed value (including an
+  option name where a value belongs, as in `-o --scale`), conflicting options, a mistake in the page, geometry, color,
+  angle, or view, or a missing output. What to do: Read the hint and `canvasnet <command> --help`.
 - **`operation-failed`**: A command could not complete for a reason that is not one of the others. What to do: Read the
   message.
 - **`input-not-found`**: The input file or folder does not exist. What to do: Check the path.

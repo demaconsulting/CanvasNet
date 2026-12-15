@@ -26,7 +26,7 @@ internal sealed partial class CommandRegistry
     /// <summary>
     ///     The global options, shown in every help screen.
     /// </summary>
-    private static readonly OptionSpec[] GlobalOptions =
+    internal static readonly OptionSpec[] GlobalOptions =
     [
         new("--version", ["-v"], false, "Display version information"),
         new("--help", ["-?", "-h"], false, "Display this help message"),

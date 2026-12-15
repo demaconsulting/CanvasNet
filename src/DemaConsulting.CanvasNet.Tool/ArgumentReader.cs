@@ -21,7 +21,9 @@ internal readonly record struct ParsedOption(string Name, string? Value);
 ///         accepts and the help it prints come from the same declaration. An option is written
 ///         <c>--name value</c> or <c>--name=value</c>; a short alias is written <c>-o value</c>, and an alias
 ///         of a single letter may also carry its value attached (<c>-Dname=value</c>). A value may start with
-///         a dash (<c>--azimuth -45</c>). A flag is written without a value. An option may be repeated; the
+///         a dash (<c>--azimuth -45</c>), but a value that is itself an option of the command or a global option
+///         (<c>-o --scale</c>) is a missing value; write such a value as <c>--name=value</c>. A flag is written
+///         without a value. An option may be repeated; the
 ///         reader keeps every occurrence, in command-line order, in <see cref="Ordered"/>, so a command can
 ///         apply repeated or interleaved options as a pipeline. A token that does not start with a dash (or
 ///         is a lone <c>-</c>, or looks like a negative number), and every token after a bare <c>--</c>, is a
@@ -239,7 +241,8 @@ internal sealed partial class ArgumentReader
                 continue;
             }
 
-            // A value is the inline part (--name=value) or the next token, whatever it looks like
+            // A value is the inline part (--name=value) or the next token; the next token may start with a dash
+            // (a negative number), but not be an option of the command or a global option: that is a missing value
             if (inlineValue == null)
             {
                 if (index >= args.Count)
@@ -248,6 +251,14 @@ internal sealed partial class ArgumentReader
                         ErrorCodes.UsageError,
                         $"Option '{spec.Name}' requires a value <{spec.ValueName ?? "value"}>.",
                         $"Run 'canvasnet {_command} --help' for usage.");
+                }
+
+                if (IsOptionName(args[index], specs))
+                {
+                    throw new ToolException(
+                        ErrorCodes.UsageError,
+                        $"Option '{spec.Name}' requires a value <{spec.ValueName ?? "value"}>, but the next argument is the option '{args[index]}'.",
+                        $"To use '{args[index]}' itself as the value, write {spec.Name}={args[index]}.");
                 }
 
                 inlineValue = args[index++];
@@ -299,6 +310,29 @@ internal sealed partial class ArgumentReader
         }
 
         throw UnknownOption(token, specs);
+    }
+
+    /// <summary>
+    ///     Determines whether a token names an option of the command or a global option (so it cannot be the value of
+    ///     the option before it).
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <param name="specs">The declared options.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the token is a declared or global option name or alias, with or without an inline
+    ///     <c>=value</c> (long names only), or the bare <c>--</c>.
+    /// </returns>
+    private static bool IsOptionName(string token, IReadOnlyList<OptionSpec> specs)
+    {
+        if (token == "--")
+        {
+            return true;
+        }
+
+        // --name=value names the option before the first equals sign
+        var equals = token.IndexOf('=');
+        var name = token.StartsWith("--", StringComparison.Ordinal) && equals > 2 ? token[..equals] : token;
+        return Find(specs, name) != null || Find(CommandRegistry.GlobalOptions, name) != null;
     }
 
     /// <summary>

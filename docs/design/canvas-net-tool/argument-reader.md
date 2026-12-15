@@ -44,13 +44,19 @@ Tokens are classified as follows, in this order:
 - **a token not starting with a dash, a lone `-`, or a dash followed by a digit (or `.` and a digit), such as `-90`**:
   positional.
 - **`--name=value`**: the long option `--name` with an inline value (the first `=` splits; the value may contain `=`).
-- **`--name` or `-a` (exact name or alias)**: the option; a value option takes the next token as its value, whatever it
-  looks like.
+- **`--name` or `-a` (exact name or alias)**: the option; a value option takes the next token as its value, which may
+  start with a dash (`--azimuth -45`). A next token that is itself an option name or alias of the command, a global
+  option, or a bare `--` is not a value: the option is reported as missing its value (`--name=value` writes such a
+  value).
 - **`-aValue`, `-a=Value` (a single-letter alias that takes a value, with the value attached)**: the option with the
   value `Value`.
 - **anything else**: unknown option: a `usage-error`.
 
-A flag that is given an inline value, and a value option that is the last token, are `usage-error`s. An unknown
+A flag that is given an inline value, a value option that is the last token, and a value option that is followed by an
+option name (the name of an option of the command, or of a global option, with or without `=value`, or a bare `--`)
+are `usage-error`s; the message names the option and the option found in the value's place. The global options are
+those of `CommandRegistry.GlobalOptions`; `Context` removes them from the argument list first, so one reaches the
+reader only through a direct call. An unknown
 option is a `usage-error` whose hint suggests the closest declared name or alias: the one within an edit distance of
 two (the distance function is shared with `CommandRegistry`), or the one the typed text is a prefix of; with no
 near match the hint points at the command's help.

@@ -329,8 +329,9 @@ sections:
       - id: CanvasNetTool-System-CommandLineGrammar
         title: >-
           The tool shall read the options of a command in the forms `--name value`, `--name=value`,
-          and `-a value`, keep repeated options in command-line order, reject an unknown option with
-          a usage error that suggests the closest option, and parse typed option values (sizes,
+          and `-a value`, keep repeated options in command-line order, reject an unknown option and an option
+          name in the place of a value with a usage error (suggesting the closest option for an unknown one),
+          and parse typed option values (sizes,
           rectangles, colors, angles, flip axes, border widths, resolutions, page numbers, and
           definitions) with documented grammars.
         tags: [system]
@@ -354,6 +355,9 @@ sections:
         tests:
           - CanvasNetTool_CommandLineGrammar_OptionForms_ReadByCommand
           - CanvasNetTool_CommandLineGrammar_UnknownOption_ReportsUsageError
+          - CanvasNetTool_OptionFollowedByOption_ReportsMissingValue
+          - CanvasNetTool_OptionFollowedByOption_Json_ReportsUsageError
+          - CanvasNetTool_NegativeNumberValues_AreAccepted
 
       - id: CanvasNetTool-System-Json
         title: >-
