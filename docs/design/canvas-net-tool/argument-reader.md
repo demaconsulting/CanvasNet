@@ -53,7 +53,8 @@ Tokens are classified as follows, in this order:
 - **anything else**: unknown option: a `usage-error`.
 
 A flag that is given an inline value, a value option that is the last token, and a value option that is followed by an
-option name (the name of an option of the command, or of a global option, with or without `=value`, or a bare `--`)
+option name (the name of an option of the command, or of a global option, with or without `=value`, an attached short
+form such as `-o=file` or `-Dname=value` of an alias that takes a value, or a bare `--`)
 are `usage-error`s; the message names the option and the option found in the value's place. `Context` accepts a
 global option anywhere and removes it from the arguments, so when the arguments are a `CommandArgumentList` the
 reader also treats the global option that `Context` removed from the place of the value (`-o --json out.png`) as the

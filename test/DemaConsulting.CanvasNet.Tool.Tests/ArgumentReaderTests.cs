@@ -241,6 +241,7 @@ public class ArgumentReaderTests
     [InlineData(new[] { "-o", "a.png", "-o", "b.png" }, "--output")]
     [InlineData(new[] { "-o", "a.png", "--output", "b.png" }, "--output")]
     [InlineData(new[] { "--output=a.png", "-ob.png" }, "--output")]
+    [InlineData(new[] { "-o", "a.png", "-o=b.png" }, "--output")]
     [InlineData(new[] { "--azimuth", "1", "x.png", "--azimuth=2" }, "--azimuth")]
     [InlineData(new[] { "--resize", "1x1", "--crop", "a", "--resize", "1x1" }, "--resize")]
     public void ArgumentReader_Parse_RepeatedSingleValueOption_ThrowsUsageError(string[] args, string option)
@@ -279,6 +280,9 @@ public class ArgumentReaderTests
         Assert.Equal(["a", "b"], reader.GetAll("--crop"));
         Assert.Equal(["x=1", "y=2"], reader.GetAll("-D"));
         Assert.Equal(2, reader.Ordered.Count(o => o.Name == "--no-clobber"));
+
+        // Attached forms of a repeatable option are fine too
+        Assert.Equal(["foo=1", "bar=2"], Read("-Dfoo=1", "-Dbar=2").GetAll("-D"));
     }
 
     /// <summary>
@@ -307,6 +311,8 @@ public class ArgumentReaderTests
     [InlineData(new[] { "-o", "--crop=10x10" }, "--output", "--crop=10x10")]
     [InlineData(new[] { "--output", "--json" }, "--output", "--json")]
     [InlineData(new[] { "--output", "--" }, "--output", "--")]
+    [InlineData(new[] { "--output", "-o=other.png" }, "--output", "-o=other.png")]
+    [InlineData(new[] { "--output", "-Dfoo=1" }, "--output", "-Dfoo=1")]
     public void ArgumentReader_Parse_OptionAsValue_ThrowsUsageError(string[] args, string option, string found)
     {
         // Arrange / Act: read a value option that is followed by an option of the command, a global option, or "--"

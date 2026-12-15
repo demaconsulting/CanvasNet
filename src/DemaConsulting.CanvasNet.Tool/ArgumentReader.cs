@@ -334,7 +334,8 @@ internal sealed partial class ArgumentReader
     /// <param name="specs">The declared options.</param>
     /// <returns>
     ///     <see langword="true"/> when the token is a declared or global option name or alias, with or without an inline
-    ///     <c>=value</c> (long names only), or the bare <c>--</c>.
+    ///     <c>=value</c> (long names only), an attached short form of an alias that takes a value (<c>-o=file</c>,
+    ///     <c>-Dname=value</c>), or the bare <c>--</c>.
     /// </returns>
     private static bool IsOptionName(string token, IReadOnlyList<OptionSpec> specs)
     {
@@ -346,7 +347,14 @@ internal sealed partial class ArgumentReader
         // --name=value names the option before the first equals sign
         var equals = token.IndexOf('=');
         var name = token.StartsWith("--", StringComparison.Ordinal) && equals > 2 ? token[..equals] : token;
-        return Find(specs, name) != null || Find(CommandRegistry.GlobalOptions, name) != null;
+        if (Find(specs, name) != null || Find(CommandRegistry.GlobalOptions, name) != null)
+        {
+            return true;
+        }
+
+        // -Dname=value, -o=file: a single-letter alias that takes a value, with the value attached (as Resolve reads it)
+        return !token.StartsWith("--", StringComparison.Ordinal) && token.Length > 2
+                                                                 && Find(specs, token[..2]) is { TakesValue: true };
     }
 
     /// <summary>
