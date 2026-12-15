@@ -3602,7 +3602,9 @@ the cropped window over the frame, as it does a PNG. A frame and crop that alrea
 aspect get exactly the device footprint, so nothing is resampled; no tolerance is applied, so a
 near-match leaves no sub-pixel bar. The size is scaled down proportionally to fit `Surface.MaxDimension` and
 `MaxSvgPicturePixels` (16,777,216 pixels), so a `srcRect` keeping a tiny sliver cannot demand an
-enormous surface.
+enormous surface. The caps are enforced on the rounded integer size: the scale is chosen before
+rounding, so when rounding both sides up would exceed the pixel cap (a 5000x3750 footprint rounded to
+4730x3547 = 16,777,310 pixels) both sides are floored instead, which cannot exceed it.
 
 **Bounded work and memory**: each SVG picture is charged (width x height, before it is rendered)
 against a render-wide budget shared by every SVG picture of one `Render` call
@@ -3611,8 +3613,9 @@ through `NodeRenderContext.SvgBudget`). A picture that does not fit falls back t
 (the message names the budget); an SVG-only picture has no fallback, so it fails with
 `InvalidDataException`, the package's limit error. A rendered SVG surface is not tracked in
 `renderImages`: `RenderPicture` disposes it as soon as `PaintPicture` returns, so at most one SVG
-picture surface is live at a time however many pictures a slide has. The budget and a per-surface
-hook are internal `PptxRenderOptions` test seams.
+picture surface is live at a time however many pictures a slide has. This disposal is a design
+property, not a requirement: the evidence for the bounded work is the budget behavior above. The
+budget limit and a per-charge callback are internal `PptxRenderOptions` test seams.
 
 **SVG part validation**: the part an `asvg:svgBlip` relationship targets must have content type
 `image/svg+xml` (`GetSvgPartBytes`, used by the svgBlip and SVG-only paths and by
@@ -3640,13 +3643,12 @@ file or the network - no file-access policy or image-source budget is involved. 
 limits (document character cap, nesting depth, work budget) apply, and the per-picture surface-size cap and
 the render-wide budget above bound the work.
 
-**Tests**: `PptxRenderTests.cs` builds synthetic packages with a solid-red PNG fallback and an SVG
-(a blue circle, or a blue/green split) and verifies the SVG is drawn, edge crispness at 3x (exact
-inside/outside pixels near the edge and anti-aliased diagonal pixels, against the soft upscaled
-fallback), `srcRect` crop, `flipH`, `alphaModFix` (SVG and raster), each fallback case with its
-note, `PreferSvgPictures = false`, the option default, the render-wide budget with per-surface
-disposal, frames of other aspects (no bars), and a wrong SVG part content type; `PptxSystemIntegrationTests.cs` has one
-end-to-end test. No binary fixture is added.
+**Tests**: `PptxRenderTests.cs` builds synthetic packages with a solid-red PNG fallback and an SVG (a blue circle, or a
+blue/green split) and verifies the SVG is drawn, edge crispness at 3x (exact inside/outside pixels near the edge and
+anti-aliased diagonal pixels, against the soft upscaled fallback), `srcRect` crop, `flipH`, `alphaModFix` (SVG and
+raster), each fallback case with its note, `PreferSvgPictures = false`, the option default, the render-wide budget,
+frames of other aspects (no bars), the rounded size cap, and a wrong SVG part content type;
+`PptxSystemIntegrationTests.cs` has one end-to-end test. No binary fixture is added.
 
 #### Phase 2 Follow-Up: Slide-Number Field (`<a:fld type="slidenum">`) Substitution
 

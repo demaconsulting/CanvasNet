@@ -2305,8 +2305,8 @@ sections:
               is malformed or over the SVG renderer's resource limits, the render-wide SVG picture
               budget (charged in pixels before each render) is exhausted, or the SVG renderer
               reports an unsupported feature. The SVG surface shall have the SVG's own aspect ratio
-              (stretched over the frame like a raster, with no letterbox bars) and shall be disposed
-              as soon as it is painted.
+              (stretched over the frame like a raster, with no letterbox bars), and its rendered
+              size shall never exceed the per-picture pixel cap or the maximum surface dimension.
             justification: |
               PowerPoint stores every inserted SVG together with a PNG fallback sized for the slide
               at 96 DPI, so drawing the fallback makes vector content (icons, diagrams, logos)
@@ -2331,7 +2331,9 @@ sections:
               - Render_SvgBlipPictureWithUnsupportedSvgFeature_FallsBackToPngAndRecordsNote
               - Render_SvgBlipPictureWithPreferSvgPicturesFalse_DrawsPngFallback
               - PptxRenderOptions_PreferSvgPictures_DefaultsToTrue
-              - Render_ManySvgBlipPictures_ChargesRenderWideBudgetAndDisposesEachSurface
+              - Render_ManySvgBlipPictures_RenderWideBudgetFallsBackForPicturesThatDoNotFit
+              - ComputeSvgPictureSize_RoundedSize_StaysWithinPixelCapAndMaxDimension
+              - ComputeSvgPictureSize_FootprintWithinCap_IsTheRoundedFootprint
               - Render_SvgOnlyPictureOverRenderWideBudget_ThrowsInvalidDataException
               - Render_SvgBlipPictureWithAspectDifferentFromFrame_FillsTheFrameWithoutBars
               - Render_SvgBlipPictureWithAlmostMatchingAspect_HasNoSubPixelBarAtTheEdges

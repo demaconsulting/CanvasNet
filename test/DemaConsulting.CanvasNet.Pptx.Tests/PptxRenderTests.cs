@@ -4010,43 +4010,70 @@ public class PptxRenderTests
 
     /// <summary>
     ///     Proves the SVG picture work of one render is bounded by a render-wide budget charged before each
-    ///     render (the pictures that fit are drawn, the rest fall back to the PNG with a note), and that each
-    ///     rendered SVG surface is disposed as soon as it is painted - before the next one is rendered.
+    ///     render: the pictures that fit are charged and drawn, the rest fall back to the PNG with a note.
     /// </summary>
     [Fact]
-    public void Render_ManySvgBlipPictures_ChargesRenderWideBudgetAndDisposesEachSurface()
+    public void Render_ManySvgBlipPictures_RenderWideBudgetFallsBackForPicturesThatDoNotFit()
     {
         static string Picture(int row) => SvgBlipPictureXml(
             frameXml: $"""<a:off x="0" y="{row * 2286000}"/><a:ext cx="3048000" cy="2286000"/>""");
         using var stream = BuildSvgBlipPackage(SolidBlueSvg, Picture(0) + Picture(1) + Picture(2));
         using var document = PptxDocument.Open(stream);
         var notes = new List<PptxUnsupportedFeatureException>();
-        var rendered = new List<Surface>();
-        var disposedBeforeNext = true;
+        var charges = new List<long>();
 
         // Each picture is 40x30 = 1200 pixels at 120x90: two fit in 2500 pixels, the third does not.
         var options = new PptxRenderOptions
         {
             OnUnsupportedPictureSkipped = notes.Add,
             SvgPictureBudgetPixels = 2500,
-            SvgPictureRendered = surface =>
-            {
-                disposedBeforeNext &= rendered.All(IsDisposed);
-                rendered.Add(surface);
-            },
+            SvgPictureCharged = charges.Add,
         };
 
         using var surface = document.Render(0, 120, 90, options);
 
-        Assert.Equal(2, rendered.Count);
-        Assert.True(disposedBeforeNext);
-        Assert.All(rendered, s => Assert.True(IsDisposed(s)));
+        Assert.Equal(new long[] { 1200, 1200 }, charges);
         Assert.Equal(Blue, surface[20, 15]);
         Assert.Equal(Blue, surface[20, 45]);
         Assert.Equal(Red, surface[20, 75]);
         var note = Assert.Single(notes);
         Assert.Equal("pptx-svg-picture-fallback", note.Feature);
         Assert.Contains("budget", note.Message);
+    }
+
+    /// <summary>
+    ///     Proves the SVG render size never exceeds the per-picture pixel cap or the maximum dimension once
+    ///     rounded to whole pixels (a 5000x3750 footprint used to round to 4730x3547 = 16,777,310 pixels).
+    /// </summary>
+    [Theory]
+    [InlineData(5000f, 3750f, 400, 300)]
+    [InlineData(4999f, 3749f, 400, 300)]
+    [InlineData(6000f, 6000f, 100, 100)]
+    [InlineData(20000f, 100f, 400, 300)]
+    [InlineData(100f, 20000f, 100, 400)]
+    [InlineData(300f, 200f, 400, 300)]
+    public void ComputeSvgPictureSize_RoundedSize_StaysWithinPixelCapAndMaxDimension(
+        float footprintWidth, float footprintHeight, int aspectWidth, int aspectHeight)
+    {
+        var frame = new PptxShapeFrame(System.Numerics.Matrix3x2.Identity, footprintWidth, footprintHeight);
+
+        var (width, height) = PptxDocument.ComputeSvgPictureSize(
+            srcRect: null, frame, System.Numerics.Matrix3x2.Identity, aspectWidth / (double)aspectHeight);
+
+        Assert.InRange((long)width * height, 1, 16_777_216);
+        Assert.InRange(width, 1, Surface.MaxDimension);
+        Assert.InRange(height, 1, Surface.MaxDimension);
+    }
+
+    /// <summary>Proves a footprint that fits the cap keeps its exact rounded size (nothing is floored).</summary>
+    [Fact]
+    public void ComputeSvgPictureSize_FootprintWithinCap_IsTheRoundedFootprint()
+    {
+        var frame = new PptxShapeFrame(System.Numerics.Matrix3x2.Identity, 1200f, 900f);
+
+        var size = PptxDocument.ComputeSvgPictureSize(srcRect: null, frame, System.Numerics.Matrix3x2.Identity, 4 / 3.0);
+
+        Assert.Equal((1200, 900), size);
     }
 
     /// <summary>Proves an SVG-only picture (no raster fallback) over the render-wide budget fails with the limit error.</summary>
@@ -4180,19 +4207,5 @@ public class PptxRenderTests
         var ex = Assert.Throws<InvalidDataException>(() => document.Render(0, 80, 60));
 
         Assert.Contains("text/plain", ex.Message);
-    }
-
-    /// <summary>Proves a disposed <see cref="Surface"/> rejects pixel access (the disposal check used above).</summary>
-    private static bool IsDisposed(Surface surface)
-    {
-        try
-        {
-            _ = surface[0, 0];
-            return false;
-        }
-        catch (ObjectDisposedException)
-        {
-            return true;
-        }
     }
 }

@@ -1137,7 +1137,9 @@ crop edge (a 4x4 picture with a black first column and a 12.5 percent left crop 
 `Render_SvgBlipPictureWithUnsupportedSvgFeature_FallsBackToPngAndRecordsNote`,
 `Render_SvgBlipPictureWithPreferSvgPicturesFalse_DrawsPngFallback`,
 `PptxRenderOptions_PreferSvgPictures_DefaultsToTrue`,
-`Render_ManySvgBlipPictures_ChargesRenderWideBudgetAndDisposesEachSurface`,
+`Render_ManySvgBlipPictures_RenderWideBudgetFallsBackForPicturesThatDoNotFit`,
+`ComputeSvgPictureSize_RoundedSize_StaysWithinPixelCapAndMaxDimension`,
+`ComputeSvgPictureSize_FootprintWithinCap_IsTheRoundedFootprint`,
 `Render_SvgOnlyPictureOverRenderWideBudget_ThrowsInvalidDataException`,
 `Render_SvgBlipPictureWithAspectDifferentFromFrame_FillsTheFrameWithoutBars`,
 `Render_SvgBlipPictureWithAlmostMatchingAspect_HasNoSubPixelBarAtTheEdges`,
@@ -1161,9 +1163,11 @@ record exactly one `"pptx-svg-picture-fallback"` note (the `textPath` note names
 The system test repeats the SVG, option and malformed-SVG cases through `PptxDocument.Open`/`Render`.
 
 Three SVG pictures on one slide with a 2,500-pixel render-wide budget (each needs 1,200 pixels): the first two
-are drawn from the SVG, the third falls back to the PNG with one note naming the budget, exactly two SVG
-surfaces are rendered, and each is disposed (a pixel read throws `ObjectDisposedException`) before the next
-one is rendered. An SVG-only picture over a 100-pixel budget throws `InvalidDataException`. A 4:3 SVG in a
+are drawn from the SVG, the third falls back to the PNG with one note naming the budget, and exactly two
+charges of 1,200 pixels are recorded (the third is not charged). A 5000x3750 footprint (which used to round to
+4730x3547 = 16,777,310 pixels) and other footprints (square, very wide, very tall, within the cap) give a
+rendered size of at most 16,777,216 pixels and 8,192 per side, and a footprint within the cap keeps its
+exact size (1200x900). An SVG-only picture over a 100-pixel budget throws `InvalidDataException`. A 4:3 SVG in a
 portrait frame with a 50 percent left crop, a full-slide frame with that crop, a wide frame, a tall frame
 and a top crop paint every edge pixel of the frame in a solid SVG color (never the white background, so
 there are no letterbox bars), and a 200x149 frame (0.7 percent off 4:3) has pure blue edge pixels. An SVG

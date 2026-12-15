@@ -156,7 +156,7 @@ public sealed partial class PptxDocument
         // master shape tree - so it is always safe to dispose every entry in the finally block
         // below.
         var renderImages = new List<Surface>();
-        var svgBudget = new SvgPictureBudget(options?.SvgPictureBudgetPixels ?? DefaultSvgPictureBudgetPixels, options?.SvgPictureRendered);
+        var svgBudget = new SvgPictureBudget(options?.SvgPictureBudgetPixels ?? DefaultSvgPictureBudgetPixels, options?.SvgPictureCharged);
         try
         {
             surface.Clear((options ?? PptxRenderOptions.Default).BackgroundColor);

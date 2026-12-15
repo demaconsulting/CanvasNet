@@ -211,19 +211,16 @@ public sealed partial class PptxDocument
     ///     <see cref="DefaultSvgPictureBudgetPixels"/>), threaded through the render call chain.
     /// </summary>
     /// <param name="Limit">The budget, in pixels.</param>
-    /// <param name="Rendered">
-    ///     An optional test seam invoked with each SVG surface right after it is rendered.
+    /// <param name="OnCharged">
+    ///     An optional test seam invoked with the pixels of each successful charge.
     /// </param>
-    private sealed class SvgPictureBudget(long Limit, Action<Surface>? Rendered = null)
+    private sealed class SvgPictureBudget(long Limit, Action<long>? OnCharged = null)
     {
         /// <summary>Gets the budget, in pixels.</summary>
         public long Limit { get; } = Limit;
 
         /// <summary>Gets the pixels charged so far.</summary>
         public long Charged { get; private set; }
-
-        /// <summary>Gets the optional test seam invoked with each rendered SVG surface.</summary>
-        public Action<Surface>? Rendered { get; } = Rendered;
 
         /// <summary>
         ///     Charges <paramref name="pixels"/> against the budget when they fit.
@@ -238,6 +235,7 @@ public sealed partial class PptxDocument
             }
 
             Charged += pixels;
+            OnCharged?.Invoke(pixels);
             return true;
         }
     }
@@ -404,9 +402,7 @@ public sealed partial class PptxDocument
             UnsupportedFeatureHandler = unsupported is null ? null : unsupported.Add
         };
         using var loadStream = new MemoryStream(bytes);
-        var surface = SvgCodec.Load(loadStream, width, height, fonts: null, options);
-        svgBudget.Rendered?.Invoke(surface);
-        return surface;
+        return SvgCodec.Load(loadStream, width, height, fonts: null, options);
     }
 
     /// <summary>
@@ -456,9 +452,11 @@ public sealed partial class PptxDocument
     ///     window over the frame exactly as it does a PNG. A frame and crop that already have the
     ///     SVG's aspect ratio (the usual case) get exactly the device footprint, so nothing is
     ///     resampled. The size is reduced proportionally to fit <see cref="Surface.MaxDimension"/>
-    ///     and <see cref="MaxSvgPicturePixels"/>.
+    ///     and <see cref="MaxSvgPicturePixels"/>; the limits are enforced on the rounded integer
+    ///     size (when rounding would exceed the pixel cap, both sides are floored instead), so
+    ///     width x height never exceeds the cap.
     /// </remarks>
-    private static (int Width, int Height) ComputeSvgPictureSize(
+    internal static (int Width, int Height) ComputeSvgPictureSize(
         PptxSrcRect? srcRect, PptxShapeFrame frame, Matrix3x2 localToSurface, double aspect)
     {
         var unitToSurface = Matrix3x2.CreateScale(frame.WidthEmu, frame.HeightEmu) * localToSurface;
@@ -479,9 +477,16 @@ public sealed partial class PptxDocument
 
         var scale = Math.Min(1.0, Surface.MaxDimension / Math.Max(fullWidth, fullHeight));
         scale = Math.Min(scale, Math.Sqrt(MaxSvgPicturePixels / (fullWidth * fullHeight)));
-        return (
-            Math.Clamp((int)Math.Round(fullWidth * scale), 1, Surface.MaxDimension),
-            Math.Clamp((int)Math.Round(fullHeight * scale), 1, Surface.MaxDimension));
+        var width = Math.Clamp((int)Math.Round(fullWidth * scale), 1, Surface.MaxDimension);
+        var height = Math.Clamp((int)Math.Round(fullHeight * scale), 1, Surface.MaxDimension);
+        if ((double)width * height > MaxSvgPicturePixels)
+        {
+            // Rounding both sides up can overshoot the cap; the floored scaled size cannot.
+            width = Math.Clamp((int)Math.Floor(fullWidth * scale), 1, Surface.MaxDimension);
+            height = Math.Clamp((int)Math.Floor(fullHeight * scale), 1, Surface.MaxDimension);
+        }
+
+        return (width, height);
     }
 
     /// <summary>

@@ -112,7 +112,8 @@ public sealed class PptxRenderOptions
     internal long? SvgPictureBudgetPixels { get; init; }
 
     /// <summary>
-    ///     Test seam: invoked with each SVG picture surface right after it is rendered.
+    ///     Test seam: invoked with the pixels of each SVG picture render charged against the
+    ///     render-wide budget.
     /// </summary>
-    internal Action<Surface>? SvgPictureRendered { get; init; }
+    internal Action<long>? SvgPictureCharged { get; init; }
 }
