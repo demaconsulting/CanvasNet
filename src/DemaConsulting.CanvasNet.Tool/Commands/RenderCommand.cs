@@ -116,6 +116,8 @@ internal sealed partial class RenderCommand : ICommand
         + "commands of their own. --rotate takes any angle; --deskew and --json report the tilt that was found." + Environment.NewLine
         + "--positions <selector> (a diagram or a chart, with --json; repeatable) reports the box and attach pixel of the" + Environment.NewLine
         + "features it matches - all, node:send, edge:@from=A, mark:x=Nov - in the written image: 'canvasnet help positions'." + Environment.NewLine
+        + "An option with a value may be given once, unless it is marked repeatable (-o and --output count as one); an option name" + Environment.NewLine
+        + "is never read as a value (write --output=--scale for such a value), but a value may start with a dash (--rotate -90)." + Environment.NewLine
         + Environment.NewLine
         + "Examples:" + Environment.NewLine
         + "  canvasnet render drawing.svg -o drawing.png" + Environment.NewLine

@@ -41,7 +41,7 @@ internal sealed class PandocFilterCommand : ICommand
         new("--filter-path", [], true, "The path of the shim (PANDOC_SCRIPT_FILE): pictures are cached in generated/canvasnet beside its folder", "file"),
         new("--format", [], true, "The output format of Pandoc (FORMAT), for example html5", "format"),
         new("--pandoc-version", [], true, "The version of Pandoc, for messages", "version"),
-        new("--resource-path", [], true, "A folder of the document's resource path, in order (repeatable; default: .)", "folder"),
+        new("--resource-path", [], true, "A folder of the document's resource path, in order (repeatable; default: .)", "folder", Repeatable: true),
         new("--pandoc-output", [], true, "The output file of Pandoc: an HTML picture is linked relative to its folder", "file"),
         new("--embed-resources", [], false, "Pandoc embeds the pictures, so they are linked by their full path"),
         new("--jobs", [], true, $"Pictures drawn at once, 1 to {FilterSettings.MaxJobs} (default: CANVASNET_JOBS, else the processors up to {FilterSettings.DefaultJobs})", "n"),

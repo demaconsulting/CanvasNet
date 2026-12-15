@@ -23,7 +23,8 @@ internal readonly record struct ParsedOption(string Name, string? Value);
 ///         of a single letter may also carry its value attached (<c>-Dname=value</c>). A value may start with
 ///         a dash (<c>--azimuth -45</c>), but a value that is itself an option of the command or a global option
 ///         (<c>-o --scale</c>) is a missing value; write such a value as <c>--name=value</c>. A flag is written
-///         without a value. An option may be repeated; the
+///         without a value. A value option may be given once, under any one of its names, unless its declaration
+///         is <see cref="OptionSpec.Repeatable"/>: giving it again is a usage error. A repeatable option may be given any number of times; the
 ///         reader keeps every occurrence, in command-line order, in <see cref="Ordered"/>, so a command can
 ///         apply repeated or interleaved options as a pipeline. A token that does not start with a dash (or
 ///         is a lone <c>-</c>, or looks like a negative number), and every token after a bare <c>--</c>, is a
@@ -97,7 +98,7 @@ internal sealed partial class ArgumentReader
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
     /// <exception cref="ToolException">
     ///     Thrown with code <c>usage-error</c> for an unknown option (with a suggestion when one is close), a
-    ///     missing option value, or a value given to a flag.
+    ///     missing option value, a value given to a flag, or a single-value option given more than once.
     /// </exception>
     public static ArgumentReader Parse(string command, IReadOnlyList<string> args, IReadOnlyList<OptionSpec> specs)
     {
@@ -128,7 +129,7 @@ internal sealed partial class ArgumentReader
     }
 
     /// <summary>
-    ///     Gets the value of an option; when the option was repeated, the value of its last occurrence.
+    ///     Gets the value of an option; for a repeatable option given more than once, the value of its last occurrence.
     /// </summary>
     /// <param name="name">The canonical option name.</param>
     /// <returns>The value, or <see langword="null"/> when the option was not given (or is a flag).</returns>
@@ -227,6 +228,16 @@ internal sealed partial class ArgumentReader
             }
 
             var (spec, inlineValue) = Resolve(token, specs);
+
+            // A single-value option may be given once, under any of its names; a flag or a repeatable option may repeat
+            if (spec is { TakesValue: true, Repeatable: false } && _ordered.Exists(o => o.Name == spec.Name))
+            {
+                var names = spec.Aliases.Length == 0 ? spec.Name : $"{spec.Name} (or {string.Join(", ", spec.Aliases)})";
+                throw new ToolException(
+                    ErrorCodes.UsageError,
+                    $"Option '{spec.Name}' was given more than once.",
+                    $"Give {names} once; only an option marked repeatable in 'canvasnet {_command} --help' may be repeated.");
+            }
             if (!spec.TakesValue)
             {
                 if (inlineValue != null)

@@ -8,8 +8,8 @@ see-also:
 
 On the command line a usage-error also means that the command line is wrong: an
 unknown command, option, or help subject, a missing or malformed value (an
-option name is no value: -o --scale), conflicting options, or a missing
-output. Read the hint and 'canvasnet <command> --help'.
+option name is no value: -o --scale), an option given twice, conflicting
+options, or a missing output. Read the hint and 'canvasnet <command> --help'.
 
 'canvasnet formats' lists the formats and 'canvasnet info' gives the page count;
 --page chooses the page, --no-clobber keeps an existing output, --max-triangles

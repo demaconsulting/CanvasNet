@@ -46,7 +46,11 @@ not an option (or the value of an option) is the command name.
 
 - **Option forms.** A value may follow its option after a space (`--width 800`) or an equals sign (`--width=800`).
   A short alias is written the same way (`-o out.png`). Options may be placed before or after the positional
-  arguments, and an option marked repeatable may be given more than once. A value may start with a dash
+  arguments. An option that takes a value may be given **once**: giving it again (`-o a.png -o b.png`, or `-o` with
+  `--output`, which are the same option) is a `usage-error` (`Option '--output' was given more than once`), so a
+  mistake in a script is not hidden by the last value winning. Only an option marked repeatable (`-D`, `--param`,
+  `--allow-root`, `--positions`, `--threshold` of `compare`, and the pipeline steps such as `--crop`, `--resize`, and
+  `--rotate`) may be given more than once. A value may start with a dash
   (`--rotate -90`), but the name of an option is never taken as a value: in `-o --scale 2` the `-o` has no value,
   which is a `usage-error`. To use a value that is the name of an option, join it with an equals sign
   (`--output=--scale`).
@@ -468,8 +472,8 @@ with another aspect ratio is stretched; use `--fit` to keep the aspect ratio.
 | `--pad-color <color>` | The color of the border added by `--pad` (see *Defaults*) |
 | `--filter <name>` | Resampling filter: `auto` (default), `nearest`, `bilinear`, `bicubic`, `lanczos3`, or `area` |
 
-`--filter`, `--pad-color`, `--rotate-fill`, and `--allow-upscale` are settings of the whole command (the last one
-wins), not steps. `--allow-upscale` without `--fit`, `--pad-color` without `--pad`, and `--rotate-fill` without
+`--filter`, `--pad-color`, `--rotate-fill`, and `--allow-upscale` are settings of the whole command (each may be given
+once), not steps. `--allow-upscale` without `--fit`, `--pad-color` without `--pad`, and `--rotate-fill` without
 `--rotate` or `--deskew` are a `usage-error`, because they would do nothing. `--filter` also chooses how a rotation by
 an oblique angle samples the image: `nearest` copies the nearest pixel, and every other value (including the
 default) uses bilinear interpolation. A result larger than 8192 pixels on a side (for example by padding) is refused
@@ -2500,8 +2504,9 @@ and hint may be improved at any time.
 Each code, its cause, and what to do:
 
 - **`usage-error`**: The command line is wrong: unknown command or option, missing or malformed value (including an
-  option name where a value belongs, as in `-o --scale`), conflicting options, a mistake in the page, geometry, color,
-  angle, or view, or a missing output. What to do: Read the hint and `canvasnet <command> --help`.
+  option name where a value belongs, as in `-o --scale`), a single-value option given more than once, conflicting
+  options, a mistake in the page, geometry, color, angle, or view, or a missing output. What to do: Read the hint and
+  `canvasnet <command> --help`.
 - **`operation-failed`**: A command could not complete for a reason that is not one of the others. What to do: Read the
   message.
 - **`input-not-found`**: The input file or folder does not exist. What to do: Check the path.

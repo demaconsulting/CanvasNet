@@ -38,8 +38,16 @@ include the option's value.
 **ArgumentReader_Parse_DashAndNegativeNumber_ArePositional** and **ArgumentReader_Parse_DoubleDash_EndsOptions**: a
 lone dash, `-90`, and `-.5` are positional; everything after `--` is positional.
 
-**ArgumentReader_Parse_RepeatedOptions_KeptInCommandLineOrder**: interleaved repeated options are kept in order in
-`Ordered`; `GetAll` returns the values in order and `Get` the last.
+**ArgumentReader_Parse_RepeatedOptions_KeptInCommandLineOrder** and
+**ArgumentReader_Parse_RepeatableOptionsAndFlags_MayRepeat**: interleaved occurrences of repeatable options (`--crop`,
+`-D`, by name, by `--name=value`, and attached) are kept in order in `Ordered`; `GetAll` returns the values in order
+and `Get` the last; a flag may occur twice.
+
+**ArgumentReader_Parse_RepeatedSingleValueOption_ThrowsUsageError** and
+**ArgumentReader_Parse_RepeatedOptionWithAlias_HintNamesTheAlias**: a value option that is not repeatable is a
+`usage-error` `Option '--output' was given more than once.` when it occurs twice by the same name, by `-o` twice, by
+`-o` and `--output`, or by the `--name=value` and attached forms, also with other tokens between the two; the hint
+says to give it once and names the alias (`--output (or -o)`).
 
 **ArgumentReader_Lookup_UndeclaredOption_ThrowsKeyNotFoundException**: `Has`, `Get`, and `GetAll` of an undeclared
 name throw `KeyNotFoundException`, which is not an expected-failure type.

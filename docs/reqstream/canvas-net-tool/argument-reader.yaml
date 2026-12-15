@@ -34,15 +34,31 @@ sections:
       - id: CanvasNetTool-ArgumentReader-OrderedOptions
         title: >-
           The ArgumentReader class shall keep every occurrence of every option, in command-line order,
-          and shall return the values of a repeated option in order, or the last one.
+          and shall return the values of a repeatable option in order, or the last one.
         justification: |
           Image operations such as crop, resize, and pad are applied in the order the user wrote
-          them, and an option may be repeated, so the command needs the full ordered list rather than
-          one value per option. Asking for an option the command does not declare is a defect of the
-          command and is reported as one, not as a user error.
+          them, and an option declared repeatable may be given several times, so the command needs the
+          full ordered list rather than one value per option. Asking for an option the command does not
+          declare is a defect of the command and is reported as one, not as a user error.
         tests:
           - ArgumentReader_Parse_RepeatedOptions_KeptInCommandLineOrder
+          - ArgumentReader_Parse_RepeatableOptionsAndFlags_MayRepeat
           - ArgumentReader_Lookup_UndeclaredOption_ThrowsKeyNotFoundException
+
+      - id: CanvasNetTool-ArgumentReader-RepeatedOption
+        title: >-
+          The ArgumentReader class shall reject a value option that its declaration does not mark
+          repeatable when it is given more than once, also when the occurrences use different names of
+          the option, with a usage error that names the option.
+        justification: |
+          Silently taking the last of two values hides a mistake in a script or in a command an AI agent
+          wrote (a duplicated `--width`, an output given twice), and the wrong picture is produced
+          without a word. A repeatable option (a variable, a pipeline step, a folder) keeps working, so
+          the rule costs nothing where repetition is meant.
+        tests:
+          - ArgumentReader_Parse_RepeatedSingleValueOption_ThrowsUsageError
+          - ArgumentReader_Parse_RepeatedOptionWithAlias_HintNamesTheAlias
+          - ArgumentReader_Parse_RepeatableOptionsAndFlags_MayRepeat
 
       - id: CanvasNetTool-ArgumentReader-UnknownOption
         title: >-

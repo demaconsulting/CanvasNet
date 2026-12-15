@@ -54,14 +54,20 @@ Tokens are classified as follows, in this order:
 
 A flag that is given an inline value, a value option that is the last token, and a value option that is followed by an
 option name (the name of an option of the command, or of a global option, with or without `=value`, or a bare `--`)
-are `usage-error`s; the message names the option and the option found in the value's place. The global options are
+are `usage-error`s; the message names the option and the option found in the value's place. A value option whose
+`OptionSpec.Repeatable` is `false` that occurs a second time, under the same name or under an alias or another form
+(`-o a -o b`, `-o a --output=b`), is a `usage-error` too: `Option '--output' was given more than once.`, with a hint
+that names the aliases; a flag, and a repeatable option, may occur any number of times. The check is made as each
+option is read, in this one place, so every command gets it from the declaration of its options, with the stable code
+`usage-error` (no code of its own). The global options are
 those of `CommandRegistry.GlobalOptions`; `Context` removes them from the argument list first, so one reaches the
 reader only through a direct call. An unknown
 option is a `usage-error` whose hint suggests the closest declared name or alias: the one within an edit distance of
 two (the distance function is shared with `CommandRegistry`), or the one the typed text is a prefix of; with no
 near match the hint points at the command's help.
 
-**Has / Get / GetAll(name)**: query by canonical name. `Get` returns the last occurrence's value; `GetAll` returns
+**Has / Get / GetAll(name)**: query by canonical name. `Get` returns the last occurrence's value (a single-value option
+has one); `GetAll` returns
 every occurrence's value in order. Asking for a name the command did not declare throws `KeyNotFoundException`: it
 is a defect of the calling command, not a user error, and so deliberately is not an expected-failure type.
 

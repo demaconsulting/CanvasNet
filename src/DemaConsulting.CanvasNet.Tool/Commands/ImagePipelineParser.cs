@@ -190,8 +190,8 @@ internal static class ImagePipelineParser
     /// </exception>
     /// <remarks>
     ///     <c>--filter</c>, <c>--pad-color</c>, <c>--allow-upscale</c>, <c>--rotate-fill</c>, <c>--auto-levels-clip</c>,
-    ///     and <c>--trim-tolerance</c> are settings of the whole command line, not steps: the last occurrence of each
-    ///     applies to every step it concerns.
+    ///     and <c>--trim-tolerance</c> are settings of the whole command line, not steps: each may be given once, and
+    ///     applies to every step it concerns (a second occurrence is a usage error, raised by <see cref="ArgumentReader"/>).
     /// </remarks>
     public static IReadOnlyList<IImageOperation> Parse(ArgumentReader reader, string? verb, string? verbOperand)
     {

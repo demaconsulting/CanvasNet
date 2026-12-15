@@ -329,8 +329,9 @@ sections:
       - id: CanvasNetTool-System-CommandLineGrammar
         title: >-
           The tool shall read the options of a command in the forms `--name value`, `--name=value`,
-          and `-a value`, keep repeated options in command-line order, reject an unknown option and an option
-          name in the place of a value with a usage error (suggesting the closest option for an unknown one),
+          and `-a value`, keep the occurrences of a repeatable option in command-line order, reject an unknown
+          option, an option name in the place of a value, and a single-value option given more than once with a
+          usage error (suggesting the closest option for an unknown one),
           and parse typed option values (sizes,
           rectangles, colors, angles, flip axes, border widths, resolutions, page numbers, and
           definitions) with documented grammars.
@@ -343,6 +344,7 @@ sections:
         children:
           - CanvasNetTool-ArgumentReader-OptionForms
           - CanvasNetTool-ArgumentReader-OrderedOptions
+          - CanvasNetTool-ArgumentReader-RepeatedOption
           - CanvasNetTool-ArgumentReader-UnknownOption
           - CanvasNetTool-ArgumentReader-MissingValue
           - CanvasNetTool-ArgumentReader-Numbers
@@ -358,6 +360,9 @@ sections:
           - CanvasNetTool_OptionFollowedByOption_ReportsMissingValue
           - CanvasNetTool_OptionFollowedByOption_Json_ReportsUsageError
           - CanvasNetTool_NegativeNumberValues_AreAccepted
+          - CanvasNetTool_RepeatedSingleValueOption_ReportsUsageError
+          - CanvasNetTool_RepeatedSingleValueOption_Json_ReportsUsageError
+          - CanvasNetTool_RepeatableOptions_MayBeGivenMoreThanOnce
 
       - id: CanvasNetTool-System-Json
         title: >-

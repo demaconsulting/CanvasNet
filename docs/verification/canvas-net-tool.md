@@ -239,6 +239,16 @@ exit code 1 and a concise `usage-error` naming the option and the command, with 
 names the option that lacks its value (on standard error, with nothing on standard output; with `--json`, the failure
 document with the code `usage-error`).
 
+**CanvasNetTool_RepeatedSingleValueOption_ReportsUsageError** and
+**CanvasNetTool_RepeatedSingleValueOption_Json_ReportsUsageError**: `render` (`-o` twice, `-o` with `--output`,
+`--scale` twice, `--filter` twice), `compare` (`--tolerance`), `montage` (`--columns`), `inspect colors` (`--count`),
+and `flatten` (`-o` with `--output`), run in-process: exit code 1 and one `usage-error`
+`Option '<name>' was given more than once.` (on standard error, with nothing on standard output; with `--json`, the
+failure document with the code `usage-error`).
+
+**CanvasNetTool_RepeatableOptions_MayBeGivenMoreThanOnce**: `render in.png --crop 3x3 --crop 2x2 --allow-root a
+--allow-root b -o out.png` succeeds and the 4 x 4 image is cropped twice, to 2 x 2.
+
 **CanvasNetTool_NegativeNumberValues_AreAccepted**: `render in.png --rotate -90 --brightness -10 -o out.png` succeeds;
 the quarter turn swaps the sides of a 3 x 2 image and the brightness lowers each level by 10.
 

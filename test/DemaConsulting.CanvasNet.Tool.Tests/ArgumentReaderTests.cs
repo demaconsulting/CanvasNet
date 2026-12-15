@@ -16,11 +16,11 @@ public class ArgumentReaderTests
     private static readonly OptionSpec[] Specs =
     [
         new("--output", ["-o"], true, "The output file", "file"),
-        new("--crop", [], true, "Crop to a rectangle", "geometry"),
+        new("--crop", [], true, "Crop to a rectangle", "geometry", Repeatable: true),
         new("--resize", [], true, "Resize", "size"),
         new("--azimuth", [], true, "The azimuth in degrees", "degrees"),
         new("--no-clobber", [], false, "Do not overwrite"),
-        new("-D", [], true, "Define a variable", "name=value")
+        new("-D", [], true, "Define a variable", "name=value", Repeatable: true)
     ];
 
     /// <summary>
@@ -229,6 +229,56 @@ public class ArgumentReaderTests
         // Assert: no suggestion, the hint points at the command's help
         Assert.DoesNotContain("Did you mean", exception.Hint);
         Assert.Contains("canvasnet render --help", exception.Hint);
+    }
+
+    /// <summary>
+    ///     Test that a single-value option given more than once is a usage error, also when its names differ.
+    /// </summary>
+    /// <param name="args">The command arguments.</param>
+    /// <param name="option">The canonical name of the option that was repeated.</param>
+    [Theory]
+    [InlineData(new[] { "--output", "a.png", "--output", "b.png" }, "--output")]
+    [InlineData(new[] { "-o", "a.png", "-o", "b.png" }, "--output")]
+    [InlineData(new[] { "-o", "a.png", "--output", "b.png" }, "--output")]
+    [InlineData(new[] { "--output=a.png", "-ob.png" }, "--output")]
+    [InlineData(new[] { "--azimuth", "1", "x.png", "--azimuth=2" }, "--azimuth")]
+    [InlineData(new[] { "--resize", "1x1", "--crop", "a", "--resize", "1x1" }, "--resize")]
+    public void ArgumentReader_Parse_RepeatedSingleValueOption_ThrowsUsageError(string[] args, string option)
+    {
+        // Arrange / Act: read a single-value option twice, by the same name, by its alias, or by another form
+        var exception = AssertUsageError(() => Read(args));
+
+        // Assert: the message names the option; the hint says to give it once
+        Assert.Equal($"Option '{option}' was given more than once.", exception.Message);
+        Assert.Contains("once", exception.Hint);
+    }
+
+    /// <summary>
+    ///     Test that the hint of a repeated option names its alias.
+    /// </summary>
+    [Fact]
+    public void ArgumentReader_Parse_RepeatedOptionWithAlias_HintNamesTheAlias()
+    {
+        // Arrange / Act: repeat an option that has an alias
+        var exception = AssertUsageError(() => Read("-o", "a.png", "-o", "b.png"));
+
+        // Assert: the hint says both names are the same option
+        Assert.Contains("--output (or -o)", exception.Hint);
+    }
+
+    /// <summary>
+    ///     Test that repeatable options and flags may be given more than once.
+    /// </summary>
+    [Fact]
+    public void ArgumentReader_Parse_RepeatableOptionsAndFlags_MayRepeat()
+    {
+        // Arrange / Act: read a repeatable option by its names, and a flag, more than once
+        var reader = Read("--crop", "a", "-D", "x=1", "--crop=b", "-Dy=2", "--no-clobber", "--no-clobber");
+
+        // Assert: every occurrence is kept, in order
+        Assert.Equal(["a", "b"], reader.GetAll("--crop"));
+        Assert.Equal(["x=1", "y=2"], reader.GetAll("-D"));
+        Assert.Equal(2, reader.Ordered.Count(o => o.Name == "--no-clobber"));
     }
 
     /// <summary>

@@ -19,14 +19,18 @@ line for the command list), `Options` (`IReadOnlyList<OptionSpec>`), `Usage` (th
 `Usage:` label, optionally followed by examples), and `Run(Context, IReadOnlyList<string>)`.
 
 **OptionSpec** (`internal sealed record`): `Name` (canonical option name including its dashes, for example
-`--output`), `Aliases` (other spellings such as `-o`), `TakesValue`, `Description`, and `ValueName` (the
-placeholder shown in help). `ArgumentReader` uses the same table to parse a command's options.
+`--output`), `Aliases` (other spellings such as `-o`), `TakesValue`, `Description`, `ValueName` (the
+placeholder shown in help), and `Repeatable` (default `false`; `true` for a value option that may be given more than
+once: `--define`, `--param`, `--allow-root`, `--positions`, `--resource-path`, the compare `--threshold`,
+`--a-define`, and `--b-define`, and the pipeline steps that take a value). `ArgumentReader` uses the same table to
+parse a command's options and to refuse a single-value option that is given twice.
 
 **_commands**: `List<ICommand>` - the registered commands in registration order, exposed read-only as
 `Commands`.
 
 **GlobalOptions**: a static `OptionSpec` table of the global options (version, help, silent, validate, json,
-results, depth, and log), shown in every help screen.
+results, depth, and log), shown in every help screen; `ArgumentReader` also reads it, to tell that an option name
+in the place of a value is not a value (internal, because of that).
 
 **CommandLinePhrases**: a static table of the phrases of the Viewer library's hints that name a setting the tool sets
 with an option of its own, each with the words of the command line: "Without strict mode" is "Without --strict",
