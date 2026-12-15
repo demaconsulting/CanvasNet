@@ -123,6 +123,15 @@ internal sealed class ExpressionRegex
         new(Source, Flags, Regex, IsGlobal, beforeMatch);
 
     /// <summary>
+    ///     Creates a copy whose .NET regular expression has the same pattern and options but no match timeout, so a test
+    ///     can prove the matching result of an engine without the wall-clock backstop (which a loaded machine could trip).
+    ///     Production code never calls this; its expressions keep their match timeout.
+    /// </summary>
+    /// <returns>The copy.</returns>
+    internal ExpressionRegex WithoutMatchTimeout() =>
+        new(Source, Flags, new Regex(Regex.ToString(), Regex.Options, Regex.InfiniteMatchTimeout), IsGlobal, _beforeMatch);
+
+    /// <summary>
     ///     Creates a regular expression.
     /// </summary>
     /// <param name="source">The JavaScript pattern text.</param>

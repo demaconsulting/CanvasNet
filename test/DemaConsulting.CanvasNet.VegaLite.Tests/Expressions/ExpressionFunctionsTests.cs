@@ -713,13 +713,19 @@ public class ExpressionFunctionsTests
     [Fact]
     public void ExpressionFunctions_Regex_BacktrackingFallbackMatchesCorrectly()
     {
-        // Arrange: a look-ahead forces the backtracking engine; a short input keeps the match small
-        var matching = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString("aaaa") };
-        var failing = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString("aaaa!") };
+        // Arrange: a look-ahead forces the backtracking engine; the production match timeout is a wall-clock backstop,
+        // so the test removes it (the matching result must not depend on how busy the machine is) and keeps the
+        // inputs tiny (four characters, at most a few dozen backtracking steps)
+        var production = ExpressionRegex.Create("^(?=a)(a+)+$", string.Empty);
+        Assert.Equal(RegexOptions.None, production.Regex.Options & RegexOptions.NonBacktracking);
+        var regex = production.WithoutMatchTimeout();
+        Assert.Equal(Regex.InfiniteMatchTimeout, regex.Regex.MatchTimeout);
+        var matching = new Dictionary<string, DataValue> { ["r"] = DataValue.FromRegExp(regex), ["s"] = DataValue.FromString("aaaa") };
+        var failing = new Dictionary<string, DataValue> { ["r"] = DataValue.FromRegExp(regex), ["s"] = DataValue.FromString("aaaa!") };
 
         // Act
-        var matched = Eval("test(/^(?=a)(a+)+$/, s)", parameters: matching);
-        var unmatched = Eval("test(/^(?=a)(a+)+$/, s)", parameters: failing);
+        var matched = Eval("test(r, s)", parameters: matching);
+        var unmatched = Eval("test(r, s)", parameters: failing);
 
         // Assert
         Assert.True(matched.Boolean);
