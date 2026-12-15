@@ -1749,6 +1749,7 @@ sections:
               - PdfDocument_Filters_CcittFaxModeCodeTable_RoundTripEveryCode
               - PdfDocument_Images_CcittFaxPatterns_PlacesExpectedPixels
               - PdfDocument_Images_CcittFaxWideRuns_PlacesExpectedPixels
+              - PdfDocument_Images_CcittFaxGroup4HandDecoded_EndOfLineFlagIgnored_PlacesFourWhiteThenFourBlack
 
           - id: CanvasNetPdf-PdfDocument-CcittFaxGroup3
             title: >-
@@ -1771,7 +1772,6 @@ sections:
               - PdfDocument_Images_CcittFaxPatterns_PlacesExpectedPixels
               - PdfDocument_Images_CcittFaxWideRuns_PlacesExpectedPixels
               - PdfDocument_Images_CcittFaxHandWrittenGroup3_PlacesExpectedPixels
-              - PdfDocument_Images_CcittFaxGroup4HandDecoded_EndOfLineFlagIgnored_PlacesFourWhiteThenFourBlack
               - PdfDocument_Images_CcittFaxRowsAbsent_InfersRowsFromData
               - PdfDocument_Images_CcittFaxRowsDeclared_IgnoresLaterRows
               - PdfDocument_Images_CcittFaxFillBitsBeforeExtendedMakeup_AreNotAnEol

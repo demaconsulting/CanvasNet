@@ -1599,7 +1599,8 @@ attack surface a 64x-amplifying filter like RunLengthDecode would otherwise expo
 `PdfDocument_Images_DoOperator_CcittFaxPassModeElement_PlacesExpectedPixels`,
 `PdfDocument_Filters_CcittFaxRunLengthTables_RoundTripEveryCode`,
 `PdfDocument_Filters_CcittFaxModeCodeTable_RoundTripEveryCode`,
-`PdfDocument_Images_CcittFaxPatterns_PlacesExpectedPixels`, `PdfDocument_Images_CcittFaxWideRuns_PlacesExpectedPixels`
+`PdfDocument_Images_CcittFaxPatterns_PlacesExpectedPixels`, `PdfDocument_Images_CcittFaxWideRuns_PlacesExpectedPixels`,
+`PdfDocument_Images_CcittFaxGroup4HandDecoded_EndOfLineFlagIgnored_PlacesFourWhiteThenFourBlack`
 
 Uses a small test-only Group 4 (T.6) MMR encoder (parameterized over an arbitrary `bool[,]` pixel
 grid, mirroring the existing test-only classic-LZW encoder's precedent) to produce trustworthy
@@ -1637,7 +1638,6 @@ match the known pattern.
 **Tests**: `PdfDocument_Images_CcittFaxLayoutMatrix_PlacesExpectedPixels`,
 `PdfDocument_Images_CcittFaxPatterns_PlacesExpectedPixels`, `PdfDocument_Images_CcittFaxWideRuns_PlacesExpectedPixels`,
 `PdfDocument_Images_CcittFaxHandWrittenGroup3_PlacesExpectedPixels`,
-`PdfDocument_Images_CcittFaxGroup4HandDecoded_EndOfLineFlagIgnored_PlacesFourWhiteThenFourBlack`,
 `PdfDocument_Images_CcittFaxRowsAbsent_InfersRowsFromData`, `PdfDocument_Images_CcittFaxRowsDeclared_IgnoresLaterRows`,
 `PdfDocument_Images_CcittFaxFillBitsBeforeExtendedMakeup_AreNotAnEol`,
 `PdfDocument_Images_CcittFaxMixedWithoutEol_ReadsTagBits`,
