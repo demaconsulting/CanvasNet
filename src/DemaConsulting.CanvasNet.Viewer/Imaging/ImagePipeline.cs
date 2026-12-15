@@ -188,6 +188,11 @@ public static partial class ImagePipeline
                 {
                     coverage!.Follow(operation, step);
                 }
+                else if (i == lastAutoLevels)
+                {
+                    // The last auto-levels has used the mask: free the image-sized surface before the later operations
+                    coverage!.Dispose();
+                }
             }
 
             if (ReferenceEquals(current, input))
