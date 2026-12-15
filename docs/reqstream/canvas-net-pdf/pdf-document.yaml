@@ -1808,7 +1808,7 @@ sections:
             tests:
               - PdfDocument_Images_DoOperator_CcittFaxBlackIs1Default_MapsZeroBitToBlack
               - PdfDocument_Images_DoOperator_CcittFaxBlackIs1True_InvertsPolarity
-              - PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityAndDecode
+              - PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityDecodeAndStencil
 
           - id: CanvasNetPdf-PdfDocument-CcittFaxEncodedByteAlign
             title: >-
@@ -2263,6 +2263,86 @@ sections:
             tests:
               - PdfDocument_Images_RawWithWrongLengthDecode_SkipsImageAndNotesMalformedData
               - PdfDocument_Images_Jpx_DecodeArrayWrongLength_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-ImageStencilFillColor
+            title: >-
+              The PdfDocument class shall paint a stencil mask (/ImageMask true), as an image XObject or
+              an inline image, with the current fill color in any color space, where its 1-bit
+              samples are 0 (or 1 under /Decode [1 0]) and leave the backdrop unchanged elsewhere,
+              for every filter that yields 1-bit samples.
+            justification: |
+              A stencil has no color of its own (ISO 32000-1 section 8.9.6.2); scanned text and bitmap
+              fonts are stencils painted in the text color, so painting them gray or black would be wrong.
+            tests:
+              - PdfDocument_Images_StencilMask_PaintsFillColorWhereSamplesAreZero
+              - PdfDocument_Images_StencilMask_UnmarkedSamplesLeaveBackdropUnchanged
+              - PdfDocument_Images_StencilMaskWithInvertedDecode_PaintsTheOtherSamples
+              - PdfDocument_Images_StencilMaskWithDecodeAndInterpolate_PaintsLikeTheDefault
+              - PdfDocument_Images_StencilMaskWithCmykFill_PaintsTheCmykColor
+              - PdfDocument_Images_StencilMaskWithSeparationFill_PaintsTheSpotColor
+              - PdfDocument_Images_InlineStencilMask_PaintsFillColorWhereSamplesAreZero
+              - PdfDocument_Images_InlineStencilMaskWithDecode_PaintsTheOtherSamples
+              - PdfDocument_Images_Type3BitmapGlyph_PaintsInTheTextFillColor
+              - PdfDocument_Images_StencilMaskWithFilter_PaintsTheSameStencil
+              - PdfDocument_Images_CcittStencilMask_PaintsFillColor
+              - PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityDecodeAndStencil
+
+          - id: CanvasNetPdf-PdfDocument-ImageStencilPatternFill
+            title: >-
+              The PdfDocument class shall paint a stencil mask with a tiling pattern (colored or
+              uncolored) or a shading pattern when the fill color is a pattern, applying the
+              pattern only where the stencil's samples paint.
+            justification: |
+              Pattern fills are valid fill colors; a stencil must take their paint, not only
+              solid colors.
+            tests:
+              - PdfDocument_Images_StencilMaskWithTilingPattern_PaintsThePatternThroughTheStencil
+              - PdfDocument_Images_StencilMaskWithUncoloredTilingPattern_UsesTheTint
+              - PdfDocument_Images_StencilMaskWithShadingPattern_PaintsTheGradientThroughTheStencil
+
+          - id: CanvasNetPdf-PdfDocument-ImageStencilCompositing
+            title: >-
+              The PdfDocument class shall apply the constant opacity /ca, the blend mode, the soft mask,
+              the enclosing transparency group and the clip in effect to a stencil mask's paint exactly
+              as it applies them to a fill, including a stencil drawn inside a soft-mask group.
+            justification: |
+              A stencil is painted with the fill paint, so it must obey every transparency parameter
+              that governs the fill.
+            tests:
+              - PdfDocument_Images_StencilMaskWithConstantAlpha_BlendsWithTheBackdrop
+              - PdfDocument_Images_StencilMaskWithBlendMode_BlendsWithTheBackdrop
+              - PdfDocument_Images_StencilMaskWithSoftMask_AppliesTheMask
+              - PdfDocument_Images_StencilMaskInsideSoftMaskGroup_ShapesTheMask
+              - PdfDocument_Images_StencilMaskInsideTransparencyGroup_UsesTheGroupOpacity
+              - PdfDocument_Images_StencilMaskUnderClip_PaintsOnlyInsideTheClip
+
+          - id: CanvasNetPdf-PdfDocument-ImageStencilPlacement
+            title: >-
+              The PdfDocument class shall place a stencil mask on the unit square under any current
+              transformation matrix (scaled, flipped, rotated or skewed), resampling it like other
+              images and not consulting /Interpolate.
+            justification: |
+              Stencils are drawn at any scale and orientation, and must resample consistently with
+              the other images of the page.
+            tests:
+              - PdfDocument_Images_StencilMaskWithFlippedMatrix_PlacesTheMarkedSample
+              - PdfDocument_Images_StencilMaskWithRotatedMatrix_PaintsTheRotatedSquare
+              - PdfDocument_Images_StencilMaskWithSkewedMatrix_PaintsTheParallelogram
+              - PdfDocument_Images_StencilMaskEnlarged_KeepsSampleCenters
+
+          - id: CanvasNetPdf-PdfDocument-ImageStencilMalformed
+            title: >-
+              The PdfDocument class shall skip a stencil mask whose /BitsPerComponent is not 1, that has a
+              /ColorSpace, or whose data is too short, noting it as malformed data, without failing the
+              render.
+            justification: |
+              Such a stencil cannot be painted faithfully; only that object is lost and the rest of the
+              page is still painted.
+            tests:
+              - PdfDocument_Images_StencilMaskWithWrongBitsPerComponent_IsSkippedWithNote
+              - PdfDocument_Images_StencilMaskWithColorSpace_IsSkippedWithNote
+              - PdfDocument_Images_StencilMaskWithShortData_IsSkippedWithNote
+              - PdfDocument_Images_InlineStencilMaskWithColorSpace_IsSkippedWithNote
 
           - id: CanvasNetPdf-PdfDocument-JpxDecode
             title: >-

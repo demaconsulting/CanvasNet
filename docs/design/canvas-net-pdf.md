@@ -70,12 +70,14 @@ reports the size and `Render` maps exactly that region to the surface.
 PdfKit. An omitted or empty password opens the document when the empty password works as either the user or the owner
 password; a non-empty password is tried as the user password and then as the owner password.
 
-**Current limitations of rendering.** Inline images, `/Mask` stencil-mask streams, `/Matte`, knockout (`/K`) and
-non-isolated (`/I false`) group semantics, a page-level `/Group`, overprint, transfer functions, `/UserUnit` and ICC
-profile data are not applied when a page is rendered; function-based shadings (`/ShadingType 1`),
+**Current limitations of rendering.** Inline images other than stencil masks, `/Mask` stencil-mask streams, `/Matte`,
+knockout (`/K`) and non-isolated (`/I false`) group semantics, a page-level `/Group`, overprint, transfer functions,
+`/UserUnit` and ICC profile data are not applied when a page is rendered; function-based shadings (`/ShadingType 1`),
 `JBIG2Decode` and a CID-keyed CFF font program are unsupported, so the shading, image or text that needs them is skipped
-and noted; annotations and AcroForms are not rendered. `PdfImageDecoder` handles inline images, stencil and explicit
-masks and `/Matte` for the images it extracts (see *PdfImageDecoder Unit Design*); the page renderer does not.
+and noted; annotations and AcroForms are not rendered. Stencil masks (`/ImageMask true`, image XObjects and inline
+images) are painted with the current fill paint (see *Stencil Masks* in the *PdfDocument Unit Design*).
+`PdfImageDecoder` handles inline images, stencil and explicit masks and `/Matte` for the images it extracts (see
+*PdfImageDecoder Unit Design*); the page renderer does not handle the other inline images, explicit masks or `/Matte`.
 
 **Image decoding.** `PdfImageDecoder` is the only part of the system that exposes PdfKit types (`PdfDocument` and
 `PdfPageImage`) on its public API, which ties the versions of the two packages together; this is accepted because PdfKit

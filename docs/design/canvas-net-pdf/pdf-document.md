@@ -133,8 +133,9 @@ exactly this region to the surface, so content outside the crop box is not shown
   selected by PdfKit's glyph id or glyph name) or from a substitute font chosen by the Unicode value — under PdfKit's
   text-rendering matrix.
 - `PaintImage` decodes an image XObject through the pixel decoders, fed with the data PdfKit partially decoded and
-  its `RemainingFilters` (DCT, JPX, CCITT); inline images are skipped. A remaining filter that no decoder handles
-  (JBIG2) is not drawn and is noted as unsupported.
+  its `RemainingFilters` (DCT, JPX, CCITT); non-stencil inline images are skipped. A remaining filter that no decoder
+  handles (JBIG2) is not drawn and is noted as unsupported. A stencil mask (`/ImageMask true`, an image XObject or an
+  inline image) is painted with the fill paint (see *Stencil Masks* below).
 - `PaintShading` paints the `sh` operator through the shading reader.
 - `BeginContent` and `EndContent` make a scope's effective resources current; a transparency group renders into a
   scratch layer and is composited with the opacity, blend mode and soft mask of the invoking state.
@@ -177,7 +178,7 @@ construct (feature tokens in the system design). That exception is the reader's 
 the adapter catches it at the object that needed the reader and skips that object alone —
 
 - an image (`KitPaintImage`, including a remaining filter no decoder handles) is not drawn; a bad image `/SMask` is
-  ignored and the image is drawn opaque (`image-mask`);
+  ignored and the image is drawn opaque (`image-mask`); a malformed stencil (see *Stencil Masks*) is not drawn;
 - a glyph run whose font program cannot be built (a symbolic font without an embedded program, an unrecognized
   `/FontFile3`, a malformed Type 1 length, a CID-keyed CFF) draws no glyph; the failure is cached with the font, so it
   is noted once;
@@ -300,6 +301,35 @@ DCT through `Codecs.JpegCodec` (baseline and progressive; gray, YCbCr or RGB, CM
 These readers throw `InvalidDataException` for malformed input and `UnsupportedImageFeatureException` for
 unsupported features, as documented in the requirements; the adapter catches those exceptions and skips the one object
 (see *Leniency and the Fail-Closed Boundary*).
+
+### Stencil Masks (`PdfDocument.Stencil.cs`)
+
+A stencil mask (`/ImageMask true`; ISO 32000-1 section 8.9.6.2) is an image with no color of its own: its 1-bit samples
+choose where the current fill paint is applied (a sample of 0 under the default `/Decode [0 1]`, of 1 under
+`[1 0]`) and leave the backdrop alone elsewhere. `KitPaintImage` hands every PdfKit image event with `IsImageMask` to
+`KitPaintStencil` — an image XObject, or an inline image (`BI ... ID ... EI`), whose expanded dictionary and decoded
+data are bridged exactly like an XObject's — and the work reuses the fill path instead of painting itself:
+
+1. `DecodeStencilForPaint` rejects a malformed stencil (a `/ColorSpace` present, a `/BitsPerComponent` other than 1)
+   with `InvalidDataException` and otherwise decodes through the gray pipeline, the same one `PdfImageDecoder` uses
+   (`DecodeStencilSurface`), so `/Decode` and every 1-bit-producing filter (Flate and LZW with predictors,
+   `RunLengthDecode`, ASCII filters, CCITT Group 3 and 4) apply; the result is black and opaque where the stencil marks.
+   `/SMask`, `/Mask` and `/Interpolate` are not consulted.
+2. `PaintStencil` resamples that surface onto the device grid with `CompositeImageOntoSurface` (the compositor every
+   image uses: area averaging when shrinking, bicubic when enlarging, bilinear when rotated or skewed) onto a scratch
+   layer over the pixel region the unit square covers under the CTM, and reads the layer's alpha back as coverage.
+   `/Interpolate` is therefore treated as it is for any other image: it is not honored, the resampling is the same.
+3. The coverage becomes a dense `ClipMask` (`ClipMask.FromCoverage`), intersected with the current clip, and the
+   pixel-aligned region rectangle is filled with `PaintFill`. Solid colors in every color space, tiling and shading
+   patterns, constant opacity `/ca`, the blend mode, soft masks, transparency groups and Type 3 glyphs (a `d1` glyph
+   procedure paints with the text's fill color) therefore apply exactly as they do to any fill. The region is a
+   whole-pixel rectangle so the stencil's edge is attenuated once, by its coverage.
+
+A stencil that cannot be read — a color space present, a bit depth other than 1, data too short, a filter failure — is
+skipped with a `pdf-image-malformed` (or the feature code of an unsupported filter) note, like any image, and the page
+carries on; an exhausted resource limit still fails the render. The decoded stencil is bounded by the same `/Width` x
+`/Height` limits as any image, and the coverage buffer by the size of the render target. A fill that cannot be resolved,
+or a pattern fill whose pattern cannot be selected, paints nothing, as for a path.
 
 ### CCITT Fax Decoding
 

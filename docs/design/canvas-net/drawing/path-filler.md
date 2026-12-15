@@ -395,6 +395,12 @@ composes smoothly with whatever is painted through it.
   Word and other document exporters emit around most operations. `Combine(current, next)` treats `null` as
   "no clip", intersects otherwise, and normalizes a full-surface result to `null`. An empty clip
   stays a non-null empty mask so that painting is suppressed.
+- **`ClipMask.FromCoverage(coverage, regionX, regionY, regionWidth, regionHeight, width, height)`**
+  (internal) wraps coverage a caller already computed per pixel over a whole-pixel region (the PDF
+  renderer's stencil masks, resampled onto the device grid) as a dense mask whose rectangle is the
+  region; it keeps the array without copying, returns an empty mask for an empty region, and throws
+  `ArgumentException` for a region outside the extent or an array of the wrong length. It is
+  pinned by the `ClipMask_FromCoverage_*` tests.
 - **`ClipMask.Intersect(ClipMask other)`** returns a new `ClipMask` that is the geometric
   intersection of the two (both must share the same `Width`/`Height`), implementing "the new
   clipping path shall be the intersection of the current clipping path and the newly constructed

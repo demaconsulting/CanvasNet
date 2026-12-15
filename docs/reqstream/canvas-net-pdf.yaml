@@ -595,6 +595,11 @@ sections:
           - CanvasNetPdf-PdfDocument-DctCmykYcck
           - CanvasNetPdf-PdfDocument-DctColorTransform
           - CanvasNetPdf-PdfDocument-ImageDecodeArrayInvalid
+          - CanvasNetPdf-PdfDocument-ImageStencilFillColor
+          - CanvasNetPdf-PdfDocument-ImageStencilPatternFill
+          - CanvasNetPdf-PdfDocument-ImageStencilCompositing
+          - CanvasNetPdf-PdfDocument-ImageStencilPlacement
+          - CanvasNetPdf-PdfDocument-ImageStencilMalformed
           - CanvasNetPdf-PdfDocument-ImageColorKeyMask
           - CanvasNetPdf-PdfDocument-ImageColorKeyMaskRawUnits
           - CanvasNetPdf-PdfDocument-ImageColorKeyMaskSoftMaskPrecedence

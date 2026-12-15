@@ -1682,11 +1682,11 @@ zero bits and pseudo-random bytes from a fixed seed) leave the image unpainted w
 
 **Tests**: `PdfDocument_Images_DoOperator_CcittFaxBlackIs1Default_MapsZeroBitToBlack`,
 `PdfDocument_Images_DoOperator_CcittFaxBlackIs1True_InvertsPolarity`,
-`PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityAndDecode`
+`PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityDecodeAndStencil`
 
 The default (`/BlackIs1` absent or `false`) and explicit `/BlackIs1 true` cases each produce the opposite pixel
 polarity for the identical encoded bit stream, proving `/BlackIs1` is honored rather than ignored; the Group 3 test
-asserts the same for `/K` of 0, 1 and 4, and that `/Decode [1 0]` inverts them.
+asserts the same for `/K` of 0, 1 and 4, that `/Decode [1 0]` inverts them, and that `/ImageMask` paints the fill color.
 
 #### CanvasNetPdf-PdfDocument-CcittFaxEncodedByteAlign: /EncodedByteAlign Skips the Row Padding Bits
 
@@ -2010,6 +2010,79 @@ identifiers `R`, `G`, `B`; and three components stored as RGB (Adobe transform 0
 
 A `/Decode` array of the wrong length on a raw and on a JPX image each skip the image with a `pdf-image-malformed`
 warning.
+
+#### CanvasNetPdf-PdfDocument-ImageStencilFillColor: Stencil Masks Paint the Fill Color
+
+**Tests**: `PdfDocument_Images_StencilMask_PaintsFillColorWhereSamplesAreZero`,
+`PdfDocument_Images_StencilMask_UnmarkedSamplesLeaveBackdropUnchanged`,
+`PdfDocument_Images_StencilMaskWithInvertedDecode_PaintsTheOtherSamples`,
+`PdfDocument_Images_StencilMaskWithDecodeAndInterpolate_PaintsLikeTheDefault`,
+`PdfDocument_Images_StencilMaskWithCmykFill_PaintsTheCmykColor`,
+`PdfDocument_Images_StencilMaskWithSeparationFill_PaintsTheSpotColor`,
+`PdfDocument_Images_InlineStencilMask_PaintsFillColorWhereSamplesAreZero`,
+`PdfDocument_Images_InlineStencilMaskWithDecode_PaintsTheOtherSamples`,
+`PdfDocument_Images_Type3BitmapGlyph_PaintsInTheTextFillColor`,
+`PdfDocument_Images_StencilMaskWithFilter_PaintsTheSameStencil`,
+`PdfDocument_Images_CcittStencilMask_PaintsFillColor`,
+`PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityDecodeAndStencil`
+
+An 8 x 8 checker stencil is placed one sample per device pixel, so every pixel is a sample and is asserted exactly: a
+red fill paints red where the sample is 0 and leaves a white (or a transparent) backdrop elsewhere, `/Decode [1 0]`
+swaps the two sets, and an explicit `/Decode [0 1]` with `/Interpolate true` changes nothing. DeviceCMYK and Separation
+fills paint exactly the pixel a plain fill with the same operators paints. Inline masks (with `/IM` and the expanded
+spelling, `/D [1 0]`) paint like XObject masks, and a Type 3 glyph procedure (`d1`) that draws an inline mask paints in
+the color of each text run. The same stencil encoded with Flate, Flate with a PNG Sub predictor, LZW, RunLength and
+ASCIIHex paints identically, and CCITT Group 3 and Group 4 stencils (and their `/Decode` and `/BlackIs1` variants) paint
+the fill color where the encoded pixels are black.
+
+#### CanvasNetPdf-PdfDocument-ImageStencilPatternFill: Stencil Masks Paint Patterns
+
+**Tests**: `PdfDocument_Images_StencilMaskWithTilingPattern_PaintsThePatternThroughTheStencil`,
+`PdfDocument_Images_StencilMaskWithUncoloredTilingPattern_UsesTheTint`,
+`PdfDocument_Images_StencilMaskWithShadingPattern_PaintsTheGradientThroughTheStencil`
+
+A colored tile that is red left of a pixel column and blue right of it shows each color at the painted samples on its
+own side; an uncolored tile takes the tint of the `scn` operands; an axial shading from red to blue shows the color at
+the center of each painted sample (within 4 levels), and unpainted samples stay transparent.
+
+#### CanvasNetPdf-PdfDocument-ImageStencilCompositing: Stencil Masks Obey Transparency and the Clip
+
+**Tests**: `PdfDocument_Images_StencilMaskWithConstantAlpha_BlendsWithTheBackdrop`,
+`PdfDocument_Images_StencilMaskWithBlendMode_BlendsWithTheBackdrop`,
+`PdfDocument_Images_StencilMaskWithSoftMask_AppliesTheMask`,
+`PdfDocument_Images_StencilMaskInsideSoftMaskGroup_ShapesTheMask`,
+`PdfDocument_Images_StencilMaskInsideTransparencyGroup_UsesTheGroupOpacity`,
+`PdfDocument_Images_StencilMaskUnderClip_PaintsOnlyInsideTheClip`
+
+On a white backdrop, `/ca 0.5` gives the 50 percent red, a 50 percent gray luminosity soft mask gives the same, and a
+transparency group drawn with `/ca 0.5` composites a red stencil at that opacity. `/BM /Multiply` of red over a green
+backdrop gives black at the painted samples and leaves the green elsewhere. A stencil drawn in white inside a luminosity
+soft-mask group shapes the mask, so a full-page red fill shows only at its painted samples. A clip over the left half of
+the stencil removes the painted samples of the right half.
+
+#### CanvasNetPdf-PdfDocument-ImageStencilPlacement: Stencil Masks Follow the CTM
+
+**Tests**: `PdfDocument_Images_StencilMaskWithFlippedMatrix_PlacesTheMarkedSample`,
+`PdfDocument_Images_StencilMaskWithRotatedMatrix_PaintsTheRotatedSquare`,
+`PdfDocument_Images_StencilMaskWithSkewedMatrix_PaintsTheParallelogram`,
+`PdfDocument_Images_StencilMaskEnlarged_KeepsSampleCenters`
+
+A 2 x 2 stencil that paints only its top-left sample lands in the quadrant each of four flip matrices puts that sample.
+A one-sample stencil under a 45 degree rotation and under a skew paints the transformed square: points inside it are
+fully painted and points outside it are untouched. An 8 x 8 checker enlarged to 10 pixels per sample keeps its marked
+sample centers painted and the others empty within the bicubic resampling's few percent of overshoot, the same
+resampling other images get.
+
+#### CanvasNetPdf-PdfDocument-ImageStencilMalformed: Malformed Stencils Are Skipped
+
+**Tests**: `PdfDocument_Images_StencilMaskWithWrongBitsPerComponent_IsSkippedWithNote`,
+`PdfDocument_Images_StencilMaskWithColorSpace_IsSkippedWithNote`,
+`PdfDocument_Images_StencilMaskWithShortData_IsSkippedWithNote`,
+`PdfDocument_Images_InlineStencilMaskWithColorSpace_IsSkippedWithNote`
+
+A stencil with `/BitsPerComponent 8`, with a `/ColorSpace` (as an XObject and as an inline image) and with half of its
+rows leaves its area unpainted with a `pdf-image-malformed` note; after the short-data stencil a following rectangle is
+still painted.
 
 #### CanvasNetPdf-PdfDocument-ImageColorKeyMask: /Mask Color-Key Arrays Make Matching Pixels Transparent
 
