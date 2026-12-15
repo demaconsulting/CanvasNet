@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using System.Xml;
 using System.Xml.Linq;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
@@ -161,8 +162,7 @@ public sealed partial class PptxDocument
     /// </exception>
     private Surface ResolveSvgOnlyPictureSurface(string ownerPartPath, string svgEmbedId)
     {
-        var mediaPartPath = ResolveRelationship(ownerPartPath, svgEmbedId);
-        var bytes = GetPartBytes(mediaPartPath);
+        var bytes = GetSvgPartBytes(ownerPartPath, svgEmbedId);
 
         int width;
         int height;
@@ -192,9 +192,83 @@ public sealed partial class PptxDocument
     private const double MaxSvgPicturePixels = 16_777_216d;
 
     /// <summary>
-    ///     Resolves the image a <c>&lt;p:pic&gt;</c> paints and records it in
-    ///     <paramref name="renderImages"/>. A picture whose <c>&lt;a:blip&gt;</c> has an
-    ///     <c>asvg:svgBlip</c> SVG is drawn from that SVG rendered at the picture's device
+    ///     The media type an SVG picture's part must have (the part's content type, not its
+    ///     extension).
+    /// </summary>
+    private const string SvgMediaType = "image/svg+xml";
+
+    /// <summary>
+    ///     The default render-wide budget, in pixels (width x height, charged before each SVG
+    ///     picture is rendered), shared by every SVG picture one
+    ///     <see cref="Render(int, int, int, PptxRenderOptions?)"/> call draws: eight times
+    ///     <see cref="MaxSvgPicturePixels"/>. A slide with many (or repeated) SVG pictures therefore
+    ///     cannot do unbounded rendering work.
+    /// </summary>
+    internal const long DefaultSvgPictureBudgetPixels = 134_217_728L;
+
+    /// <summary>
+    ///     The render-wide SVG picture work budget of one render call (see
+    ///     <see cref="DefaultSvgPictureBudgetPixels"/>), threaded through the render call chain.
+    /// </summary>
+    /// <param name="Limit">The budget, in pixels.</param>
+    /// <param name="Rendered">
+    ///     An optional test seam invoked with each SVG surface right after it is rendered.
+    /// </param>
+    private sealed class SvgPictureBudget(long Limit, Action<Surface>? Rendered = null)
+    {
+        /// <summary>Gets the budget, in pixels.</summary>
+        public long Limit { get; } = Limit;
+
+        /// <summary>Gets the pixels charged so far.</summary>
+        public long Charged { get; private set; }
+
+        /// <summary>Gets the optional test seam invoked with each rendered SVG surface.</summary>
+        public Action<Surface>? Rendered { get; } = Rendered;
+
+        /// <summary>
+        ///     Charges <paramref name="pixels"/> against the budget when they fit.
+        /// </summary>
+        /// <param name="pixels">The pixels the next SVG render needs.</param>
+        /// <returns><see langword="true"/> when charged; <see langword="false"/> (nothing charged) when the budget would be exceeded.</returns>
+        public bool TryCharge(long pixels)
+        {
+            if (pixels > Limit - Charged)
+            {
+                return false;
+            }
+
+            Charged += pixels;
+            return true;
+        }
+    }
+
+    /// <summary>
+    ///     Resolves an SVG picture part's bytes: the relationship's target must be a part whose
+    ///     content type is <c>image/svg+xml</c>.
+    /// </summary>
+    /// <param name="ownerPartPath">See <see cref="ResolvePictureSurface"/>.</param>
+    /// <param name="svgEmbedId">The <c>asvg:svgBlip</c> element's <c>r:embed</c> relationship id.</param>
+    /// <returns>The part's bytes.</returns>
+    /// <exception cref="InvalidDataException">
+    ///     Thrown when the relationship or part is missing, or the part's content type is not
+    ///     <c>image/svg+xml</c> (it is then not read as an SVG at all).
+    /// </exception>
+    private byte[] GetSvgPartBytes(string ownerPartPath, string svgEmbedId)
+    {
+        var mediaPartPath = ResolveRelationship(ownerPartPath, svgEmbedId);
+        var contentType = ResolvePart(mediaPartPath);
+        if (NormalizeMediaType(contentType) != SvgMediaType)
+        {
+            throw new InvalidDataException(
+                $"The SVG picture part '{mediaPartPath}' has content type '{contentType}', not '{SvgMediaType}'.");
+        }
+
+        return GetPartBytes(mediaPartPath);
+    }
+
+    /// <summary>
+    ///     Resolves the image a <c>&lt;p:pic&gt;</c> paints. A picture whose <c>&lt;a:blip&gt;</c>
+    ///     has an <c>asvg:svgBlip</c> SVG is drawn from that SVG rendered at the picture's device
     ///     resolution (see <see cref="RenderSvgPicture"/>); the raster <c>r:embed</c> fallback is
     ///     used when <paramref name="preferSvgPictures"/> is <see langword="false"/> or the SVG
     ///     cannot be drawn.
@@ -207,10 +281,16 @@ public sealed partial class PptxDocument
     /// <param name="preferSvgPictures">See <see cref="PptxRenderOptions.PreferSvgPictures"/>.</param>
     /// <param name="onSvgFallbackNote">Receives the fallback note, or <see langword="null"/> to record none.</param>
     /// <param name="renderImages">The calling render's picture-tracking list.</param>
-    /// <returns>The image to paint (owned by <paramref name="renderImages"/>).</returns>
+    /// <param name="svgBudget">The render-wide SVG picture budget.</param>
+    /// <param name="transient">
+    ///     <see langword="true"/> when the returned surface is a freshly rendered SVG that the
+    ///     caller must dispose as soon as it is painted; <see langword="false"/> when it is owned
+    ///     by <paramref name="renderImages"/>.
+    /// </param>
+    /// <returns>The image to paint.</returns>
     /// <exception cref="InvalidDataException">
     ///     Thrown for a malformed raster picture, or for a picture with an SVG but no raster
-    ///     fallback whose SVG is malformed (there is nothing to fall back to).
+    ///     fallback whose SVG is malformed or over a limit (there is nothing to fall back to).
     /// </exception>
     private Surface ResolvePictureImage(
         string ownerPartPath,
@@ -220,8 +300,11 @@ public sealed partial class PptxDocument
         Matrix3x2 localToSurface,
         bool preferSvgPictures,
         Action<PptxUnsupportedFeatureException>? onSvgFallbackNote,
-        List<Surface> renderImages)
+        List<Surface> renderImages,
+        SvgPictureBudget svgBudget,
+        out bool transient)
     {
+        transient = false;
         var blip = blipFillElement.Element(DrawingNamespace + "blip");
         var svgEmbedId = blip is null ? null : ResolveSvgBlipEmbedId(blip);
         if (blip is not null && svgEmbedId is not null)
@@ -231,9 +314,8 @@ public sealed partial class PptxDocument
             if (!hasRaster)
             {
                 // Nothing to fall back to: a failure propagates exactly as it always has.
-                var svgOnly = RenderSvgPicture(ownerPartPath, svgEmbedId, srcRect, frame, localToSurface, unsupported: null);
-                renderImages.Add(svgOnly);
-                return svgOnly;
+                transient = true;
+                return RenderSvgPicture(ownerPartPath, svgEmbedId, srcRect, frame, localToSurface, unsupported: null, svgBudget);
             }
 
             if (preferSvgPictures)
@@ -242,10 +324,10 @@ public sealed partial class PptxDocument
                 string? failure = null;
                 try
                 {
-                    var svgSurface = RenderSvgPicture(ownerPartPath, svgEmbedId, srcRect, frame, localToSurface, unsupported);
+                    var svgSurface = RenderSvgPicture(ownerPartPath, svgEmbedId, srcRect, frame, localToSurface, unsupported, svgBudget);
                     if (unsupported.Count == 0)
                     {
-                        renderImages.Add(svgSurface);
+                        transient = true;
                         return svgSurface;
                     }
 
@@ -277,7 +359,9 @@ public sealed partial class PptxDocument
     ///     (rotation, flip), clip geometry and opacity as a raster picture - composites it without
     ///     resampling for an unrotated picture. The SVG renderer is given no image resolver, so an
     ///     SVG inside a package can never read a file or the network (its <c>data:</c> URI images
-    ///     draw); its own resource limits (document size, nesting depth, work budget) apply.
+    ///     draw); its own resource limits (document size, nesting depth, work budget) apply, and
+    ///     the pixels are charged against the render-wide <paramref name="svgBudget"/> before
+    ///     rendering.
     /// </remarks>
     /// <param name="ownerPartPath">See <see cref="ResolvePictureSurface"/>.</param>
     /// <param name="svgEmbedId">The <c>asvg:svgBlip</c> element's <c>r:embed</c> relationship id.</param>
@@ -285,18 +369,22 @@ public sealed partial class PptxDocument
     /// <param name="frame">The picture's resolved frame.</param>
     /// <param name="localToSurface">The transform from the frame's local space to surface pixels.</param>
     /// <param name="unsupported">Receives the SVG renderer's unsupported-feature reports, or <see langword="null"/>.</param>
+    /// <param name="svgBudget">The render-wide SVG picture budget.</param>
     /// <returns>The rendered SVG surface (owned by the caller).</returns>
-    /// <exception cref="InvalidDataException">Thrown when the relationship, part or SVG document is malformed or over a limit.</exception>
+    /// <exception cref="InvalidDataException">
+    ///     Thrown when the relationship, part or SVG document is malformed or over a limit, the part
+    ///     is not <c>image/svg+xml</c>, or the render-wide budget is exhausted.
+    /// </exception>
     private Surface RenderSvgPicture(
         string ownerPartPath,
         string svgEmbedId,
         PptxSrcRect? srcRect,
         PptxShapeFrame frame,
         Matrix3x2 localToSurface,
-        List<SvgUnsupportedFeature>? unsupported)
+        List<SvgUnsupportedFeature>? unsupported,
+        SvgPictureBudget svgBudget)
     {
-        var mediaPartPath = ResolveRelationship(ownerPartPath, svgEmbedId);
-        var bytes = GetPartBytes(mediaPartPath);
+        var bytes = GetSvgPartBytes(ownerPartPath, svgEmbedId);
 
         ImageInfo info;
         using (var infoStream = new MemoryStream(bytes))
@@ -304,28 +392,74 @@ public sealed partial class PptxDocument
             info = SvgCodec.GetInfo(infoStream);
         }
 
-        var (width, height) = ComputeSvgPictureSize(srcRect, frame, localToSurface, info);
+        var (width, height) = ComputeSvgPictureSize(srcRect, frame, localToSurface, ResolveSvgAspectRatio(bytes, info));
+        if (!svgBudget.TryCharge((long)width * height))
+        {
+            throw new InvalidDataException(
+                $"The render-wide SVG picture budget of {svgBudget.Limit} pixels is exhausted ({svgBudget.Charged} charged, {(long)width * height} needed).");
+        }
+
         var options = new SvgLoadOptions
         {
             UnsupportedFeatureHandler = unsupported is null ? null : unsupported.Add
         };
         using var loadStream = new MemoryStream(bytes);
-        return SvgCodec.Load(loadStream, width, height, fonts: null, options);
+        var surface = SvgCodec.Load(loadStream, width, height, fonts: null, options);
+        svgBudget.Rendered?.Invoke(surface);
+        return surface;
+    }
+
+    /// <summary>
+    ///     Reads the SVG root's exact <c>viewBox</c> aspect ratio (width / height), which
+    ///     <see cref="SvgCodec.GetInfo(Stream)"/> only reports rounded to whole pixels.
+    /// </summary>
+    /// <param name="bytes">The SVG document.</param>
+    /// <param name="info">The document's rounded intrinsic size, used when there is no usable <c>viewBox</c>.</param>
+    /// <returns>The aspect ratio.</returns>
+    private static double ResolveSvgAspectRatio(byte[] bytes, ImageInfo info)
+    {
+        var fallback = info.Width / (double)info.Height;
+        try
+        {
+            using var stream = new MemoryStream(bytes);
+            using var reader = XmlReader.Create(
+                stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            if (reader.MoveToContent() != XmlNodeType.Element)
+            {
+                return fallback;
+            }
+
+            var parts = (reader.GetAttribute("viewBox") ?? string.Empty)
+                .Split([' ', ',', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+            return parts.Length == 4 &&
+                double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var viewBoxWidth) &&
+                double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var viewBoxHeight) &&
+                viewBoxWidth > 0 && viewBoxHeight > 0 && double.IsFinite(viewBoxWidth / viewBoxHeight)
+                ? viewBoxWidth / viewBoxHeight
+                : fallback;
+        }
+        catch (XmlException)
+        {
+            return fallback;
+        }
     }
 
     /// <summary>
     ///     Computes the pixel size to render an SVG picture's whole image at, so the part of it
-    ///     that remains after the <c>srcRect</c> crop covers the picture's device footprint 1:1.
+    ///     that remains after the <c>srcRect</c> crop covers the picture's device footprint.
     /// </summary>
     /// <remarks>
-    ///     The raster path stretches the image over the frame; so the SVG surface keeps the SVG's
-    ///     own aspect ratio (the SVG renderer would otherwise letterbox) unless the frame's
-    ///     uncropped aspect already matches it within 1%, in which case the size is exactly the
-    ///     device footprint. The size is reduced proportionally to fit
-    ///     <see cref="Surface.MaxDimension"/> and <see cref="MaxSvgPicturePixels"/>.
+    ///     The raster path stretches the (cropped) image over the frame. The SVG renderer instead
+    ///     fits the SVG inside its surface keeping the aspect ratio (it letterboxes), so the
+    ///     surface always has exactly the SVG's own aspect ratio - covering the footprint in the
+    ///     dimension that needs more - and <see cref="PaintPicture"/> then stretches the cropped
+    ///     window over the frame exactly as it does a PNG. A frame and crop that already have the
+    ///     SVG's aspect ratio (the usual case) get exactly the device footprint, so nothing is
+    ///     resampled. The size is reduced proportionally to fit <see cref="Surface.MaxDimension"/>
+    ///     and <see cref="MaxSvgPicturePixels"/>.
     /// </remarks>
     private static (int Width, int Height) ComputeSvgPictureSize(
-        PptxSrcRect? srcRect, PptxShapeFrame frame, Matrix3x2 localToSurface, ImageInfo info)
+        PptxSrcRect? srcRect, PptxShapeFrame frame, Matrix3x2 localToSurface, double aspect)
     {
         var unitToSurface = Matrix3x2.CreateScale(frame.WidthEmu, frame.HeightEmu) * localToSurface;
         var corner00 = Vector2.Transform(new Vector2(0, 0), unitToSurface);
@@ -338,12 +472,10 @@ public sealed partial class PptxDocument
         double fullHeight = Vector2.Distance(corner00, corner01) / cropHeight;
         fullWidth = double.IsFinite(fullWidth) ? Math.Max(fullWidth, 1) : 1;
         fullHeight = double.IsFinite(fullHeight) ? Math.Max(fullHeight, 1) : 1;
-        var aspect = info.Width / (double)info.Height;
-        if (Math.Abs((fullWidth / fullHeight) - aspect) > 0.01 * aspect)
-        {
-            fullWidth = Math.Max(fullWidth, fullHeight * aspect);
-            fullHeight = fullWidth / aspect;
-        }
+
+        // Cover the footprint with the SVG's own aspect ratio, in whichever dimension needs more.
+        fullWidth = Math.Max(fullWidth, fullHeight * aspect);
+        fullHeight = fullWidth / aspect;
 
         var scale = Math.Min(1.0, Surface.MaxDimension / Math.Max(fullWidth, fullHeight));
         scale = Math.Min(scale, Math.Sqrt(MaxSvgPicturePixels / (fullWidth * fullHeight)));

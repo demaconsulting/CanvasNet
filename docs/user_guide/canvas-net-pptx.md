@@ -111,8 +111,10 @@ raster picture. Other picture color effects (`duotone`, `biLevel`, `lum`, `clrCh
 applied to neither; `alphaModFix` now also applies to raster pictures. The SVG is rendered without an image
 resolver, so it can draw `data:` images but never reads a file or the network.
 
-The PNG fallback is drawn instead when the SVG part is missing, is malformed or exceeds the SVG
-renderer's limits, or uses a feature the SVG renderer reports as unsupported (for example `textPath` text).
+The PNG fallback is drawn instead when the SVG part is missing, is not declared as `image/svg+xml`, is malformed
+or exceeds the SVG
+renderer's limits, when the render-wide SVG budget (128 megapixels per `Render` call) is used up, or when the SVG
+renderer reports an unsupported feature (for example `textPath` text).
 For a slide's own (or group-nested) picture the callback `OnUnsupportedPictureSkipped` then receives a
 `PptxUnsupportedFeatureException` whose `Feature` is `"pptx-svg-picture-fallback"` and whose message gives
 the reason; nothing is thrown and the picture is still drawn (also with `StrictUnsupportedPictures`).

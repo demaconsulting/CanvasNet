@@ -104,4 +104,15 @@ public sealed class PptxRenderOptions
     ///     no raster fallback at all is always drawn from its SVG regardless of this option.
     /// </remarks>
     public bool PreferSvgPictures { get; init; } = true;
+
+    /// <summary>
+    ///     Test seam: the render-wide SVG picture budget, in pixels; <see langword="null"/> means
+    ///     <c>PptxDocument.DefaultSvgPictureBudgetPixels</c>.
+    /// </summary>
+    internal long? SvgPictureBudgetPixels { get; init; }
+
+    /// <summary>
+    ///     Test seam: invoked with each SVG picture surface right after it is rendered.
+    /// </summary>
+    internal Action<Surface>? SvgPictureRendered { get; init; }
 }

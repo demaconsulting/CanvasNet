@@ -3595,12 +3595,29 @@ scaling are included) and divides it by the `srcRect` crop fractions, so the par
 remains after the crop maps 1:1 onto the footprint. The SVG is rendered at that size with
 `SvgCodec.Load`, and the resulting surface is composited by the unchanged `PaintPicture` - with the
 same `srcRect` crop window, frame transform (rotation/flip, inverse-mapped when rotated), clip
-geometry and mask as a raster picture. The raster path stretches its image over the frame, so when
-the frame's uncropped aspect differs from the SVG's own by more than 1% the surface keeps the SVG's
-aspect ratio (otherwise the SVG renderer would letterbox it) and `PaintPicture` stretches it, as it
-does the PNG. The size is scaled down proportionally to fit `Surface.MaxDimension` and
+geometry and mask as a raster picture. The SVG renderer letterboxes an SVG whose surface has a
+different aspect, so the surface always has exactly the SVG's own aspect ratio (the root `viewBox`,
+read exactly; covering the footprint in the dimension that needs more) and `PaintPicture` stretches
+the cropped window over the frame, as it does a PNG. A frame and crop that already have the SVG's
+aspect get exactly the device footprint, so nothing is resampled; no tolerance is applied, so a
+near-match leaves no sub-pixel bar. The size is scaled down proportionally to fit `Surface.MaxDimension` and
 `MaxSvgPicturePixels` (16,777,216 pixels), so a `srcRect` keeping a tiny sliver cannot demand an
 enormous surface.
+
+**Bounded work and memory**: each SVG picture is charged (width x height, before it is rendered)
+against a render-wide budget shared by every SVG picture of one `Render` call
+(`DefaultSvgPictureBudgetPixels`, 134,217,728 pixels - eight times the per-picture cap - threaded
+through `NodeRenderContext.SvgBudget`). A picture that does not fit falls back to its PNG with a note
+(the message names the budget); an SVG-only picture has no fallback, so it fails with
+`InvalidDataException`, the package's limit error. A rendered SVG surface is not tracked in
+`renderImages`: `RenderPicture` disposes it as soon as `PaintPicture` returns, so at most one SVG
+picture surface is live at a time however many pictures a slide has. The budget and a per-surface
+hook are internal `PptxRenderOptions` test seams.
+
+**SVG part validation**: the part an `asvg:svgBlip` relationship targets must have content type
+`image/svg+xml` (`GetSvgPartBytes`, used by the svgBlip and SVG-only paths and by
+`ResolveSvgOnlyPictureSurface`); anything else is not read as an SVG - an `InvalidDataException`, which
+falls back with a note for an svgBlip picture and propagates for an SVG-only one.
 
 **Effects**: `a:blip/a:alphaModFix amt` is resolved by `ResolvePictureOpacity` and passed to
 `PaintPicture` as a picture-wide opacity multiplied into every composited pixel; it applies to
@@ -3608,27 +3625,27 @@ raster and SVG pictures alike (the raster path previously ignored it). The other
 (`duotone`, `biLevel`, `lum`, `clrChange`) were not applied to raster pictures either
 and are applied to neither path.
 
-**Fallback and notes**: the raster fallback is used, and a `PptxUnsupportedFeatureException` with
-feature token `"pptx-svg-picture-fallback"` is passed to
-`PptxRenderOptions.OnUnsupportedPictureSkipped`, when the SVG relationship or part is missing, the
-SVG is malformed or over the SVG codec's limits (all `InvalidDataException`), or
-`SvgLoadOptions.UnsupportedFeatureHandler` reports any feature (for example `textPath` text); the
-note's message includes the reason and report codes. As for a skipped metafile, only a slide-own (or
-group-nested) picture reports; a master/layout picture falls back silently, so an inherited picture
-is not reported once per slide. The note is delivered in strict mode too, as it is never thrown.
-With `PreferSvgPictures` false the fallback is drawn and no note is recorded.
+**Fallback and notes**: the raster fallback is used, and a `PptxUnsupportedFeatureException` with feature token
+`"pptx-svg-picture-fallback"` is passed to `PptxRenderOptions.OnUnsupportedPictureSkipped`, when the SVG relationship or
+part is missing, the SVG part is not `image/svg+xml`, the SVG is malformed or over the SVG codec's limits or the
+render-wide budget (all `InvalidDataException`), or `SvgLoadOptions.UnsupportedFeatureHandler` reports any feature (for
+example `textPath` text); the note's message includes the reason and report codes. As for a skipped metafile, only a
+slide-own (or group-nested) picture reports; a master/layout picture falls back silently, so an inherited picture is not
+reported once per slide. The note is delivered in strict mode too, as it is never thrown. With `PreferSvgPictures` false
+the fallback is drawn and no note is recorded.
 
 **Security and resource limits**: the SVG is rendered with `SvgLoadOptions` that has no
 `ImageResolver`, so an SVG inside a package can draw only `data:` URI images and can never read a
 file or the network - no file-access policy or image-source budget is involved. The SVG codec's own
-limits (document character cap, nesting depth, work budget) apply, and the surface-size cap above
-bounds memory.
+limits (document character cap, nesting depth, work budget) apply, and the per-picture surface-size cap and
+the render-wide budget above bound the work.
 
 **Tests**: `PptxRenderTests.cs` builds synthetic packages with a solid-red PNG fallback and an SVG
 (a blue circle, or a blue/green split) and verifies the SVG is drawn, edge crispness at 3x (exact
 inside/outside pixels near the edge and anti-aliased diagonal pixels, against the soft upscaled
 fallback), `srcRect` crop, `flipH`, `alphaModFix` (SVG and raster), each fallback case with its
-note, `PreferSvgPictures = false`, and the option default; `PptxSystemIntegrationTests.cs` has one
+note, `PreferSvgPictures = false`, the option default, the render-wide budget with per-surface
+disposal, frames of other aspects (no bars), and a wrong SVG part content type; `PptxSystemIntegrationTests.cs` has one
 end-to-end test. No binary fixture is added.
 
 #### Phase 2 Follow-Up: Slide-Number Field (`<a:fld type="slidenum">`) Substitution

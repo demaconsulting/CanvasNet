@@ -41,6 +41,10 @@ public sealed partial class PptxDocument
     ///     The slide's own 1-based slide number, substituted into any
     ///     <c>&lt;a:fld type="slidenum"&gt;</c> field - see <see cref="SubstituteSlideNumberField"/>.
     /// </param>
+    /// <param name="SvgBudget">
+    ///     The render call's own render-wide SVG picture work budget (see
+    ///     <see cref="DefaultSvgPictureBudgetPixels"/>).
+    /// </param>
     private readonly record struct NodeRenderContext(
         string OwnerPartPath,
         PptxLayout Layout,
@@ -48,7 +52,8 @@ public sealed partial class PptxDocument
         PptxTheme Theme,
         PptxColorMap ColorMap,
         List<Surface> RenderImages,
-        int SlideNumber);
+        int SlideNumber,
+        SvgPictureBudget SvgBudget);
 
     /// <summary>
     ///     Renders the specified slide into a new <see cref="Surface"/> of the given dimensions,
@@ -151,6 +156,7 @@ public sealed partial class PptxDocument
         // master shape tree - so it is always safe to dispose every entry in the finally block
         // below.
         var renderImages = new List<Surface>();
+        var svgBudget = new SvgPictureBudget(options?.SvgPictureBudgetPixels ?? DefaultSvgPictureBudgetPixels, options?.SvgPictureRendered);
         try
         {
             surface.Clear((options ?? PptxRenderOptions.Default).BackgroundColor);
@@ -190,17 +196,17 @@ public sealed partial class PptxDocument
             // non-placeholder siblings are.
             foreach (var node in master.ShapeTree)
             {
-                RenderNode(surface, node, new NodeRenderContext(master.PartPath, layout, master, theme, colorMap, renderImages, slideNumber), baseTransform, skipPlaceholderShapes: true, options: options);
+                RenderNode(surface, node, new NodeRenderContext(master.PartPath, layout, master, theme, colorMap, renderImages, slideNumber, svgBudget), baseTransform, skipPlaceholderShapes: true, options: options);
             }
 
             foreach (var node in layout.ShapeTree)
             {
-                RenderNode(surface, node, new NodeRenderContext(layout.PartPath, layout, master, theme, colorMap, renderImages, slideNumber), baseTransform, skipPlaceholderShapes: true, options: options);
+                RenderNode(surface, node, new NodeRenderContext(layout.PartPath, layout, master, theme, colorMap, renderImages, slideNumber, svgBudget), baseTransform, skipPlaceholderShapes: true, options: options);
             }
 
             foreach (var node in slide.ShapeTree)
             {
-                RenderNode(surface, node, new NodeRenderContext(slide.PartPath, layout, master, theme, colorMap, renderImages, slideNumber), baseTransform, options: options);
+                RenderNode(surface, node, new NodeRenderContext(slide.PartPath, layout, master, theme, colorMap, renderImages, slideNumber, svgBudget), baseTransform, options: options);
             }
 
             return surface;
@@ -520,7 +526,8 @@ public sealed partial class PptxDocument
             RenderPicture(
                 surface, pic, context.OwnerPartPath, context.Theme, parentToSurface, context.ColorMap, context.RenderImages,
                 options?.PreferSvgPictures ?? true,
-                skipPlaceholderShapes ? null : options?.OnUnsupportedPictureSkipped);
+                skipPlaceholderShapes ? null : options?.OnUnsupportedPictureSkipped,
+                context.SvgBudget);
         }
         catch (PptxUnsupportedFeatureException ex) when (
             ex.Feature == MetafileFeatureToken && !skipPlaceholderShapes && !(options?.StrictUnsupportedPictures ?? false))
@@ -559,7 +566,7 @@ public sealed partial class PptxDocument
         NodeRenderContext context,
         Matrix3x2 parentToSurface)
     {
-        var (ownerPartPath, layout, master, theme, colorMap, renderImages, slideNumber) = context;
+        var (ownerPartPath, layout, master, theme, colorMap, renderImages, slideNumber, _) = context;
         Surface ResolveBlipImage(XElement blip) => ResolveAndTrackPictureSurface(ownerPartPath, blip, renderImages);
 
         XElement? spPrElement;
@@ -746,6 +753,7 @@ public sealed partial class PptxDocument
     ///     The callback that receives the note recorded when an SVG picture falls back to its
     ///     raster image, or <see langword="null"/> to record none.
     /// </param>
+    /// <param name="svgBudget">The render-wide SVG picture work budget.</param>
     private void RenderPicture(
         Surface surface,
         PptxPictureShapeNode node,
@@ -754,8 +762,9 @@ public sealed partial class PptxDocument
         Matrix3x2 parentToSurface,
         PptxColorMap colorMap,
         List<Surface> renderImages,
-        bool preferSvgPictures = true,
-        Action<PptxUnsupportedFeatureException>? onSvgFallbackNote = null)
+        bool preferSvgPictures,
+        Action<PptxUnsupportedFeatureException>? onSvgFallbackNote,
+        SvgPictureBudget svgBudget)
     {
         var spPrElement = node.PicElement.Element(PresentationNamespace + "spPr");
         var xfrmElement = spPrElement?.Element(DrawingNamespace + "xfrm");
@@ -778,13 +787,26 @@ public sealed partial class PptxDocument
 
         var srcRect = ResolveSrcRect(blipFillElement);
         var image = ResolvePictureImage(
-            ownerPartPath, blipFillElement, srcRect, frame, localToSurface, preferSvgPictures, onSvgFallbackNote, renderImages);
-        var opacity = ResolvePictureOpacity(blipFillElement);
+            ownerPartPath, blipFillElement, srcRect, frame, localToSurface, preferSvgPictures, onSvgFallbackNote, renderImages,
+            svgBudget, out var transientImage);
+        try
+        {
+            var opacity = ResolvePictureOpacity(blipFillElement);
 
-        // spPrElement is guaranteed non-null here: xfrmElement (checked above) is resolved via
-        // spPrElement?.Element(...), so a null xfrmElement would already have returned.
-        var clipPath = ResolvePictureClipPath(spPrElement!, frame.WidthEmu, frame.HeightEmu);
-        PaintPicture(surface, image, srcRect, localToSurface, frame.WidthEmu, frame.HeightEmu, clipPath, opacity);
+            // spPrElement is guaranteed non-null here: xfrmElement (checked above) is resolved via
+            // spPrElement?.Element(...), so a null xfrmElement would already have returned.
+            var clipPath = ResolvePictureClipPath(spPrElement!, frame.WidthEmu, frame.HeightEmu);
+            PaintPicture(surface, image, srcRect, localToSurface, frame.WidthEmu, frame.HeightEmu, clipPath, opacity);
+        }
+        finally
+        {
+            // A freshly rendered SVG surface is released as soon as it is painted, so a slide
+            // with many SVG pictures never holds more than one of them at a time.
+            if (transientImage)
+            {
+                image.Dispose();
+            }
+        }
 
         // The picture's own "Shape Styles" gallery reference (p:style's lnRef), mirroring
         // RenderShape's identical sibling-element lookup - a <p:pic> can carry a sibling
