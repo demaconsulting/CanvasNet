@@ -205,6 +205,8 @@ decode throw `InvalidDataException` while `GetInfo` still reports the declared w
 ##### CanvasNet-Codecs-JpegCodec-AdobeSegmentHandling: Adobe APP14 Segments Are Parsed Strictly Where It Matters
 
 **Tests**: `JpegCodec_Load_AdobeTransformThree_ThrowsInvalidDataException`,
+`JpegCodec_GetInfo_AdobeTransformThree_ThrowsInvalidDataException`,
+`JpegCodec_GetInfo_TruncatedAndForeignApp14Segments_AreIgnored`,
 `JpegCodec_Load_TruncatedApp14Segment_IsIgnored`, `JpegCodec_Load_ForeignApp14Segment_IsIgnored`,
 `JpegCodec_Load_TwoAdobeSegments_FirstWins`, `JpegCodec_Load_App14LengthPastEndOfFile_ThrowsInvalidDataException`
 

@@ -473,6 +473,31 @@ public static partial class JpegCodec
                         ThrowUnsupportedSofOrFrameMarker(marker);
                         break;
 
+                    case MarkerApp14:
+                        // Same Adobe transform validation Decode applies, so GetInfo cannot report CanDecode for a file
+                        // Load rejects; otherwise skipped like any generic segment
+                        CheckSegmentCount();
+
+                        if (!probe.TryEnsureLength(pos + 2))
+                        {
+                            throw ProbeExhaustedException(probe);
+                        }
+
+                        var app14Length = (ushort)((probe[pos] << 8) | probe[pos + 1]);
+                        if (app14Length >= AdobeSegmentLength && probe.TryEnsureLength(pos + AdobeSegmentLength))
+                        {
+                            var head = new byte[AdobeSegmentLength];
+                            for (var i = 0; i < head.Length; i++)
+                            {
+                                head[i] = probe[pos + i];
+                            }
+
+                            _ = ParseAdobeTransform(head, app14Length);
+                        }
+
+                        pos += app14Length;
+                        break;
+
                     default:
                         CheckSegmentCount();
 
@@ -699,20 +724,41 @@ public static partial class JpegCodec
         private static int ReadAdobe(byte[] file, int pos, DecodeState state)
         {
             var length = ReadUInt16Be(file, pos);
-            if (length >= AdobeSegmentLength && pos + AdobeSegmentLength <= file.Length
-                && file.AsSpan(pos + 2, 5).SequenceEqual("Adobe"u8))
+            if (ParseAdobeTransform(file.AsSpan(pos, Math.Min(length, file.Length - pos)), length) is { } transform)
             {
-                var transform = file[pos + AdobeSegmentLength - 1];
-                if (transform > 2)
-                {
-                    throw new InvalidDataException(
-                        $"Unsupported Adobe APP14 color transform {transform}; only 0 (none), 1 (YCbCr) and 2 (YCCK) are defined.");
-                }
-
                 state.AdobeTransform ??= transform;
             }
 
             return pos + length;
+        }
+
+        /// <summary>
+        ///     Parses the color transform byte of an APP14 segment, shared by <see cref="ReadAdobe"/> (used by
+        ///     <see cref="Decode"/>) and <see cref="ProbeDimensions(Stream)"/> (used by
+        ///     <see cref="JpegCodec.GetInfo(Stream)"/>) so the two accept and reject exactly the same segments.
+        /// </summary>
+        /// <param name="segment">
+        ///     The bytes of the segment from its length field on, as many as are available (at least
+        ///     <see cref="AdobeSegmentLength"/> are needed to hold the transform byte).
+        /// </param>
+        /// <param name="length">The segment's declared length.</param>
+        /// <returns>The transform byte, or <see langword="null"/> when the segment is not a complete Adobe segment.</returns>
+        /// <exception cref="InvalidDataException">The transform byte is not <c>0</c>, <c>1</c> or <c>2</c>.</exception>
+        private static int? ParseAdobeTransform(ReadOnlySpan<byte> segment, int length)
+        {
+            if (length < AdobeSegmentLength || segment.Length < AdobeSegmentLength || !segment.Slice(2, 5).SequenceEqual("Adobe"u8))
+            {
+                return null;
+            }
+
+            var transform = segment[AdobeSegmentLength - 1];
+            if (transform > 2)
+            {
+                throw new InvalidDataException(
+                    $"Unsupported Adobe APP14 color transform {transform}; only 0 (none), 1 (YCbCr) and 2 (YCCK) are defined.");
+            }
+
+            return transform;
         }
 
         private static int SkipToMarker(byte[] file, int pos)

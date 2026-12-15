@@ -260,6 +260,8 @@ sections:
                   undefined transform cannot be interpreted and must fail closed instead of guessing colors.
                 tests:
                   - JpegCodec_Load_AdobeTransformThree_ThrowsInvalidDataException
+                  - JpegCodec_GetInfo_AdobeTransformThree_ThrowsInvalidDataException
+                  - JpegCodec_GetInfo_TruncatedAndForeignApp14Segments_AreIgnored
                   - JpegCodec_Load_TruncatedApp14Segment_IsIgnored
                   - JpegCodec_Load_ForeignApp14Segment_IsIgnored
                   - JpegCodec_Load_TwoAdobeSegments_FirstWins

@@ -534,6 +534,34 @@ public class JpegCodecColorModelTests
         Assert.Throws<InvalidDataException>(() => JpegCodec.Load(stream));
     }
 
+    /// <summary>Verifies that GetInfo rejects an Adobe transform byte above 2, like Load, rather than reporting the file as decodable.</summary>
+    [Fact]
+    public void JpegCodec_GetInfo_AdobeTransformThree_ThrowsInvalidDataException()
+    {
+        // Arrange
+        var jpeg = Cmyk(0, 0, 0, 0, false, JpegTestEncoder.AdobeSegment(3));
+
+        // Act / Assert
+        using var stream = new MemoryStream(jpeg);
+        Assert.Throws<InvalidDataException>(() => JpegCodec.GetInfo(stream));
+    }
+
+    /// <summary>Verifies that GetInfo ignores a truncated or foreign APP14 segment, as Load does.</summary>
+    [Fact]
+    public void JpegCodec_GetInfo_TruncatedAndForeignApp14Segments_AreIgnored()
+    {
+        // Arrange: a 9-byte Adobe segment (too short for the transform) and a 14-byte non-Adobe one
+        byte[] shortSegment = [0xFF, 0xEE, 0x00, 0x09, .. "Adobe"u8.ToArray(), 0x00, 0x64];
+        byte[] foreign = [0xFF, 0xEE, 0x00, 0x0E, .. "Photo"u8.ToArray(), 0x00, 0x64, 0x00, 0x00, 0x00, 0x00, 0x09];
+
+        // Act
+        using var stream = new MemoryStream(Cmyk(1, 2, 3, 4, false, shortSegment, foreign));
+        var info = JpegCodec.GetInfo(stream);
+
+        // Assert
+        Assert.Equal(4, info.Channels);
+    }
+
     /// <summary>Verifies that a frame with two components is still rejected.</summary>
     [Fact]
     public void JpegCodec_Load_TwoComponents_ThrowsInvalidDataException()

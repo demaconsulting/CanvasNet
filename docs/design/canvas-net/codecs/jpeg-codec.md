@@ -70,7 +70,9 @@ The component planes are interpreted by the color transform, which is decided in
 1. the first valid Adobe APP14 segment's transform byte (`0` none, `1` YCbCr, `2` YCCK), where "valid"
    means the `Adobe` identifier and at least 14 bytes of segment (a shorter or foreign APP14 segment is
    skipped like any other); a transform byte above 2, or a segment length that runs past the end of the
-   file, is rejected with `InvalidDataException`; it always decides when present;
+   file, is rejected with `InvalidDataException`; it always decides when present. `GetInfo` applies the same
+   check (through the shared `ParseAdobeTransform`) to the APP14 segments that precede the frame header, so it
+   throws for a transform byte above 2 instead of reporting a file that `Load` rejects as decodable;
 2. otherwise a caller's request (`DecodeComponents`' `colorTransform`: `0` none, anything else the
    transform), which the PDF project passes from `/DecodeParms /ColorTransform` and so applies only to a
    JPEG without an Adobe segment;
@@ -456,9 +458,6 @@ provenance in the fixtures README).
 `JpegCodec` is a public API entry point invoked directly by consumers of the CanvasNet package; it
 is not called by any other unit within the core library. The `DemaConsulting.CanvasNet.Pdf` project
 (an `InternalsVisibleTo` friend) calls the internal `DecodeComponents` to decode `DCTDecode` images
-and shares `CmykToRgb` for `DeviceCMYK`. It calls into `Surface` (see *Dependencies*
-
-`JpegCodec` is a public API entry point invoked directly by consumers of the CanvasNet package; it
-is not called by any other unit within the core library. It calls into `Surface` (see *Dependencies*
-above) but nothing in the core library calls into it. The command-line tool's `SourceLoader` calls
+and shares `CmykToRgb` for `DeviceCMYK`. `JpegCodec` calls into `Surface` (see *Dependencies*
+above) but nothing else in the core library calls into it. The command-line tool's `SourceLoader` calls
 `ReadExifOrientation` to find the orientation that `Surface.ApplyExifOrientation` then applies.
