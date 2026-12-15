@@ -272,6 +272,10 @@ public class PdfFixtureTests
         // Act
         using var surface = document.Render(0, 200, 200, Transparent);
 
+        // Assert: the whole page (embedded TrueType font included) rendered without skipping any
+        // object - a skipped font or content object would surface a render note.
+        Assert.Empty(document.RenderNotes);
+
         // Assert: the text band (above every other construct) holds ink, all of it black, and
         // nothing is painted in the band's left margin (x < 95) that the text cannot reach.
         var inkPixels = 0;
