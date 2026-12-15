@@ -1,0 +1,36 @@
+---
+# Software Unit Requirements for SvgFilterModel
+#
+# These requirements describe the design-level behavior of the SvgFilterModel unit: the filter, its primitives, the
+# light sources, and the filter inputs.
+
+sections:
+  - title: CanvasNetSvg Requirements
+    sections:
+      - title: Model Requirements
+        sections:
+          - title: SvgFilterModel Requirements
+            requirements:
+              - id: CanvasNetSvg-Model-SvgFilterModel-PrimitiveRecords
+                title: >-
+                  The SvgFilterModel unit shall represent each filter primitive the renderer supports as its own
+                  sealed record with typed parameters, specification defaults, and structural equality, and shall
+                  represent a primitive input as the previous result, the source graphic, the source alpha, or a
+                  named result.
+                justification: |
+                  Producers must be able to ask for a filter without writing attribute text, and the renderer must
+                  read parameters as numbers; the real-world filter fixture uses every primitive.
+                tests:
+                  - SvgFilterPrimitive_Equals_EveryPrimitiveComparesByContent
+                  - SvgFilterPrimitive_Defaults_MatchTheSpecification
+                  - SvgLightSource_And_FilterInput_CompareByValue
+
+              - id: CanvasNetSvg-Model-SvgFilterModel-Children
+                title: >-
+                  The SvgFilterModel unit shall enumerate the typed children of a filter, a merge, a component
+                  transfer, and a lighting primitive, so that the document's id index and any walk reach them.
+                justification: |
+                  Children of a primitive are nodes of the tree; a walk that missed them would not find their ids.
+                tests:
+                  - SvgFilterPrimitive_GetChildren_CompositesEnumerateTheirChildren
+                  - SvgFilter_Primitives_AreEnumeratedInOrder

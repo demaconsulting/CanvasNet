@@ -1,0 +1,44 @@
+---
+# Software Subsystem Requirements for Model
+#
+# The Model subsystem is the typed, immutable, value-comparable object model of an SVG document: the
+# SvgDocumentModel, SvgStyleModel, and SvgFilterModel units. Each requirement here links down to the unit
+# requirements that implement it.
+
+sections:
+  - title: CanvasNetSvg Requirements
+    sections:
+      - title: Model Requirements
+        requirements:
+          - id: CanvasNetSvg-Model-ImmutableValueModel
+            title: >-
+              The Model subsystem shall represent an SVG document as an immutable tree of typed nodes with
+              cascade-resolved styles and filter primitives, such that two documents built independently with the
+              same content are equal and a change anywhere in the tree makes them differ.
+            justification: |
+              Every producer and consumer of SVG needs one typed representation, and the writer is proved lossless by
+              comparing models; both need equality by content over the whole tree.
+            children:
+              - CanvasNetSvg-Model-SvgDocumentModel-ValueEquality
+              - CanvasNetSvg-Model-SvgStyleModel-SpecifiedValues
+              - CanvasNetSvg-Model-SvgFilterModel-PrimitiveRecords
+            tests:
+              - Model_Equality_IndependentlyBuiltDocuments_AreEqual
+              - Model_Equality_ChangeDeepInTree_MakesDocumentsDiffer
+              - Model_StyleEquality_EqualStylesInNodes_CompareEqual
+
+          - id: CanvasNetSvg-Model-DocumentIndex
+            title: >-
+              The Model subsystem shall let a document find any node by id, including the stops, filter primitives,
+              and text spans nested in other nodes, share one style instance between equal styles, and enumerate
+              the children of every node kind.
+            justification: |
+              References are by id and cycles are legal, so every node kind must be reachable through the index, and
+              sharing styles keeps large documents small.
+            children:
+              - CanvasNetSvg-Model-SvgDocumentModel-IdIndex
+              - CanvasNetSvg-Model-SvgDocumentModel-HrefClassification
+              - CanvasNetSvg-Model-SvgStyleModel-Interning
+              - CanvasNetSvg-Model-SvgFilterModel-Children
+            tests:
+              - Model_IdIndex_ReachesStopsPrimitivesAndTextSpans

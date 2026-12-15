@@ -1,0 +1,82 @@
+---
+# Software Subsystem Requirements for Serialization
+#
+# The Serialization subsystem loads SVG text into the typed model and writes the model back as SVG: the SvgReader,
+# SvgCssCascade, and SvgWriter units. Each requirement here links down to the unit requirements that implement it.
+
+sections:
+  - title: CanvasNetSvg Requirements
+    sections:
+      - title: Serialization Requirements
+        requirements:
+          - id: CanvasNetSvg-Serialization-RoundTrip
+            title: >-
+              The Serialization subsystem shall write a loaded document so that loading the written text yields an
+              equal model, for every file of the SVG fixture corpus and every inline corpus document, and so that
+              writing that model again yields the same text.
+            justification: |
+              The writer is only trustworthy if it loses nothing the model carries; equality of the reloaded model
+              proves it for the whole corpus, and a byte-stable second write proves the output is normalized.
+            children:
+              - CanvasNetSvg-Serialization-SvgReader-TypedLoad
+              - CanvasNetSvg-Serialization-SvgWriter-Deterministic
+              - CanvasNetSvg-Serialization-SvgWriter-ContentFidelity
+            tests:
+              - Serialization_RoundTrip_FixtureCorpus_ReloadsEqualModel
+              - Serialization_RoundTrip_InlineCorpus_ReloadsEqualModel
+              - Serialization_RoundTrip_SecondWrite_IsByteStable
+              - Serialization_WriteAndRead_Stream_RoundTrips
+
+          - id: CanvasNetSvg-Serialization-CascadeResolvedAtLoad
+            title: >-
+              The Serialization subsystem shall resolve the CSS cascade when a document is loaded, so that the
+              model holds no style sheet and the written document carries the winning values as presentation
+              attributes.
+            justification: |
+              A document that needs no style sheet is self-contained: it can be spliced into another document and
+              rendered with no selector matching.
+            children:
+              - CanvasNetSvg-Serialization-SvgCssCascade-CascadePrecedence
+              - CanvasNetSvg-Serialization-SvgCssCascade-SelectorDialect
+              - CanvasNetSvg-Serialization-SvgCssCascade-Declarations
+              - CanvasNetSvg-Serialization-SvgReader-StyleResolution
+            tests:
+              - Serialization_RoundTrip_Stylesheet_BecomesPresentationAttributes
+
+          - id: CanvasNetSvg-Serialization-UntrustedInput
+            title: >-
+              The Serialization subsystem shall read untrusted SVG with no DTD, no external resolution, and
+              deterministic budgets for characters, elements, depth, attributes, text, geometry, style rules, and
+              selector matching, reporting a violation as an InvalidDataException that names the limit.
+            justification: |
+              SVG files come from outside; the same bounded, hardened load must apply to every caller.
+            children:
+              - CanvasNetSvg-Serialization-SvgReader-HardenedXml
+              - CanvasNetSvg-Serialization-SvgReader-LoadBudgets
+              - CanvasNetSvg-Serialization-SvgReader-DeferredFaults
+              - CanvasNetSvg-Serialization-SvgCssCascade-Budgets
+
+          - id: CanvasNetSvg-Serialization-DroppedContent
+            title: >-
+              The Serialization subsystem shall report content it does not represent as findings of the loaded
+              document and shall not write it back.
+            justification: |
+              The model is closed, so unknown content cannot round-trip; the caller must be told what was lost.
+            children:
+              - CanvasNetSvg-Serialization-SvgReader-DroppedContent
+              - CanvasNetSvg-Serialization-SvgWriter-Errors
+            tests:
+              - Serialization_RoundTrip_UnknownContent_IsDroppedWithDiagnostics
+              - Serialization_Read_CurrentColor_IsInvalidUntilSupported
+
+          - id: CanvasNetSvg-Serialization-TextPathModeled
+            title: >-
+              The Serialization subsystem shall carry a textPath through a load, write, load round trip with its path
+              reference, start offset, and content.
+            justification: |
+              textPath rendering is a separate step, but a document that uses it must not lose it in between.
+            children:
+              - CanvasNetSvg-Serialization-SvgReader-TextPath
+              - CanvasNetSvg-Serialization-SvgWriter-StandardSvg
+            tests:
+              - Serialization_RoundTrip_TextPath_KeepsHrefOffsetAndContent

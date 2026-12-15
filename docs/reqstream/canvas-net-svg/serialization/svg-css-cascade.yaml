@@ -1,0 +1,66 @@
+---
+# Software Unit Requirements for SvgCssCascade
+#
+# These requirements describe the design-level behavior of the SvgCssCascade unit: style sheet parsing, selector
+# matching, and cascade order.
+
+sections:
+  - title: CanvasNetSvg Requirements
+    sections:
+      - title: Serialization Requirements
+        sections:
+          - title: SvgCssCascade Requirements
+            requirements:
+              - id: CanvasNetSvg-Serialization-SvgCssCascade-CascadePrecedence
+                title: >-
+                  The SvgCssCascade unit shall order declarations so that a style sheet rule beats a presentation
+                  attribute and an inline style beats a style sheet, higher specificity beats lower, and equal
+                  specificity falls back to source order across all style sheets, wherever the style sheet stands
+                  in the document.
+                justification: |
+                  This is the CSS cascade as the renderer applies it; resolving it at load must give the same winner.
+                tests:
+                  - SvgCssCascade_Cascade_AttributeThenSheetThenInline
+                  - SvgCssCascade_Cascade_SpecificityThenSourceOrder
+                  - SvgCssCascade_Cascade_SheetAfterContentAndSeveralSheets_Apply
+
+              - id: CanvasNetSvg-Serialization-SvgCssCascade-SelectorDialect
+                title: >-
+                  The SvgCssCascade unit shall match type, universal, class, id, compound, and list selectors with
+                  the descendant and child combinators, shall drop a selector with an attribute test, a
+                  pseudo-class, or a sibling combinator without dropping the rest of its list, shall skip
+                  at-rules, comments, and style elements whose type is not CSS, shall take an important
+                  declaration with normal precedence, and shall end a style sheet at a rule without its closing
+                  brace.
+                justification: |
+                  Static rasterization has no use for state selectors; the dialect and the recovery rules are the
+                  renderer's, so a document styles identically through either path.
+                tests:
+                  - SvgCssCascade_Selectors_CombinatorsCompoundsAndLists_Match
+                  - SvgCssCascade_Selectors_Unsupported_AreDroppedIndividually
+                  - SvgCssCascade_Stylesheet_AtRulesCommentsImportantAndType
+                  - SvgCssCascade_Stylesheet_UnterminatedRule_EndsSheet
+
+              - id: CanvasNetSvg-Serialization-SvgCssCascade-Declarations
+                title: >-
+                  The SvgCssCascade unit shall parse a declaration list into lower-case names and trimmed values,
+                  keeping a semicolon inside parentheses, and skipping an entry without a name, a colon, or a value.
+                justification: |
+                  Inline styles and rule bodies come from untrusted documents and must degrade, not fail.
+                tests:
+                  - SvgCssCascade_ParseDeclarations_NormalizesAndSkipsMalformed
+
+              - id: CanvasNetSvg-Serialization-SvgCssCascade-Budgets
+                title: >-
+                  The SvgCssCascade unit shall fail the load with an InvalidDataException naming the limit when the
+                  style sheets hold more than 2,000 rules or need more than 2,000,000 selector-matching steps,
+                  accepting exactly 2,000 rules, and shall drop selectors beyond 64 per rule, selector chains
+                  beyond 16 segments, and declarations beyond 256 per rule.
+                justification: |
+                  A hostile style sheet must cost a bounded amount: the work budget stops a selector built to force
+                  an exponential search of the ancestors.
+                tests:
+                  - SvgCssCascade_Budgets_RuleCount_AcceptsLimitAndRejectsOneMore
+                  - SvgCssCascade_Budgets_SelectorAndSegmentCaps_DropTheExcess
+                  - SvgCssCascade_Budgets_MatchWork_ExceededThrowsInvalidData
+                  - SvgCssCascade_ParseDeclarations_OverCap_KeepsFirstOnes

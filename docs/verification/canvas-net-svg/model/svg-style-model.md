@@ -1,0 +1,38 @@
+### SvgStyleModel Unit Verification Design
+
+This document describes the unit-level verification strategy for the `SvgStyleModel` unit.
+
+#### Verification Approach
+
+`SvgStyleModelTests.cs` builds styles with object initializers and exercises the interner directly. The color type is
+the core `Rgba32`. Nothing is parsed and nothing is mocked.
+
+#### Test Environment
+
+- **Framework**: xUnit v3 running under the .NET SDK
+- **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
+- **Mocking**: None
+- **Isolation**: Each test builds its own styles and interner
+
+#### Acceptance Criteria
+
+A unit test run passes when every scenario below passes on every target framework in the CI matrix.
+
+#### Test Scenarios
+
+##### CanvasNetSvg-Model-SvgStyleModel-SpecifiedValues: Values Keep How They Were Specified
+
+**Tests**: `SvgValue_Kinds_AreDistinctAndDefaultIsUnspecified`, `SvgStyle_Equals_SameValues_AreEqualAndDuplicateIsIndependent`,
+`SvgStyle_Equals_ListValuedProperties_CompareByContent`, `SvgPaint_Equals_ComparesContent`,
+`SvgFontWeight_Equals_ComparesKindAndNumber`
+
+Asserts the four value kinds and that the default is unspecified; asserts two equal styles are equal with equal hash
+codes and that a duplicate changed afterwards leaves the original unchanged; compares font family lists, colors, and
+paint references with fallbacks, and font weights.
+
+##### CanvasNetSvg-Model-SvgStyleModel-Interning: Equal Styles Share One Instance
+
+**Tests**: `SvgStyleInterner_Intern_EqualStyles_ShareOneInstance`, `SvgStyleInterner_Intern_EmptyStyle_ReturnsEmptySingleton`
+
+Interns two equal styles and a different one and asserts the first two are the same instance and the interner holds two;
+interns an empty style and asserts the shared empty instance is returned and nothing is stored.

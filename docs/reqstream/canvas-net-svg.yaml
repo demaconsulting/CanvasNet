@@ -606,3 +606,24 @@ sections:
           - CanvasNetSvg-SvgCodec-ImageSourceUnsupportedNotes
         tests:
           - CanvasNetSvg_SystemIntegration_UnsupportedFeatureHandler_ReportsTextThatIsNotDrawn
+
+      - id: CanvasNetSvg-Lib-SvgTypedModel
+        title: >-
+          The library shall load an SVG document into an internal typed, immutable, value-comparable object model with
+          its CSS cascade resolved and its filter primitives, shapes, text, and paint servers typed, and shall write
+          that model back as standard SVG text, so that loading the written text yields an equal model, reporting
+          content it does not represent as findings and failing a malformed or oversized document with an
+          InvalidDataException that names the limit exceeded.
+        tags: [system]
+        justification: |
+          SVG is the intermediate format of every diagram producer that draws through this package; a typed model
+          that can be read, built, and written without an XML tree is the base the renderer port and the producers
+          build on (issue #184). The model is internal until two producers use it.
+        children:
+          - CanvasNetSvg-Model-ImmutableValueModel
+          - CanvasNetSvg-Model-DocumentIndex
+          - CanvasNetSvg-Serialization-RoundTrip
+          - CanvasNetSvg-Serialization-CascadeResolvedAtLoad
+          - CanvasNetSvg-Serialization-UntrustedInput
+          - CanvasNetSvg-Serialization-DroppedContent
+          - CanvasNetSvg-Serialization-TextPathModeled

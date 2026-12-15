@@ -1,0 +1,38 @@
+---
+# Software Unit Requirements for SvgStyleModel
+#
+# These requirements describe the design-level behavior of the SvgStyleModel unit: specified property values, paints,
+# the style record, and the interner.
+
+sections:
+  - title: CanvasNetSvg Requirements
+    sections:
+      - title: Model Requirements
+        sections:
+          - title: SvgStyleModel Requirements
+            requirements:
+              - id: CanvasNetSvg-Model-SvgStyleModel-SpecifiedValues
+                title: >-
+                  The SvgStyleModel unit shall hold each presentation property as a specified value that is
+                  unspecified, a CSS-wide keyword, or an explicit typed value, and shall compare styles, paints, and
+                  list-valued properties by content.
+                justification: |
+                  The cascade is resolved at load, so the model must keep what was specified (not what is computed)
+                  and the renderer applies inheritance; value equality lets two documents be compared.
+                tests:
+                  - SvgValue_Kinds_AreDistinctAndDefaultIsUnspecified
+                  - SvgStyle_Equals_SameValues_AreEqualAndDuplicateIsIndependent
+                  - SvgStyle_Equals_ListValuedProperties_CompareByContent
+                  - SvgPaint_Equals_ComparesContent
+                  - SvgFontWeight_Equals_ComparesKindAndNumber
+
+              - id: CanvasNetSvg-Model-SvgStyleModel-Interning
+                title: >-
+                  The SvgStyleModel unit shall intern styles so that equal styles share one instance and an empty
+                  style is the shared empty singleton.
+                justification: |
+                  A chart with 100,000 marks has a handful of distinct styles; sharing them keeps the memory of a
+                  large document proportional to its distinct styles, not to its elements.
+                tests:
+                  - SvgStyleInterner_Intern_EqualStyles_ShareOneInstance
+                  - SvgStyleInterner_Intern_EmptyStyle_ReturnsEmptySingleton

@@ -1,0 +1,77 @@
+### SvgDocumentModel Unit Design
+
+![Model Structure](CanvasNetSvgModelView.svg)
+
+`SvgDocumentModel` is the first unit of the `Model` subsystem: the node records, the value types they use, and the
+document that owns a tree.
+
+#### Purpose
+
+Give every consumer of SVG one typed, immutable, value-comparable representation of a document, so that producers
+can build documents without writing XML, the renderer can walk typed nodes without parsing strings, and the writer's
+output can be proved lossless by comparing models. It replaces nothing in this step: `SvgCodec` still walks an
+`XElement` tree.
+
+#### Data Model
+
+- **Nodes.** `SvgNode` (`Id`, `Class`, `Extras`) is the closed base; `SvgElement` adds `Style`, `Transform`
+  (`Matrix3x2?`, one composed matrix) and `Space` (`xml:space`); `SvgContainer` adds `Children`. Sealed records:
+  `SvgRoot` (the viewport: `Width`, `Height`, `ViewBox`, `AspectRatio`), `SvgGroup`, `SvgAnchor`, `SvgSwitch`,
+  `SvgDefs`, `SvgSymbol`, `SvgNestedSvg`, `SvgUse` (un-expanded, with an `SvgRef<SvgNode>`), the shapes `SvgRect`,
+  `SvgCircle`, `SvgEllipse`, `SvgLine`, `SvgPolyline`, `SvgPolygon`, `SvgPath` (`SvgPathData`), the text nodes
+  `SvgText`, `SvgTspan`, `SvgTextPath`, `SvgTextRun` (raw characters, white space untouched), `SvgImage`, the paint
+  servers `SvgLinearGradient`, `SvgRadialGradient` (with `SvgStop` children and an optional template reference) and
+  `SvgPattern`, `SvgClipPath`, `SvgMask`, `SvgMarker`, and the tombstone `SvgOpaqueElement`.
+- **Extras.** `SvgExtras` holds what is rare, behind one reference: the `title` and `desc` text, the conditional
+  processing attributes, the raw position bindings, the producer `Tag`, and `Fault`, the deferred load error of the
+  node (the renderer throws it only when it reaches the node).
+- **Values.** `SvgLength` is a number with an `SvgUnit` or, for what needs render context to resolve, a verbatim
+  `Expression` (`calc()`, `min()`, `max()`, `clamp()`, or a keyword such as `medium`). `SvgViewBox`,
+  `SvgAspectRatio`, and the `SvgUnits`, `SvgSpread`, `SvgMarkerUnits`, and `SvgOrient` values are small records and
+  enumerations. `SvgRef<T>` is a typed id. `SvgHref` keeps the raw string and a Fragment, Data, or External
+  classification; the model never loads anything. `SvgPathData` wraps the core path, in absolute `L`, `Q`, `C`, `A`
+  and close commands.
+- **Document.** `SvgDocument` holds the `Root`, the `SvgDiagnostics` of its load (`SvgDiagnostic` code, message,
+  element, line; at most 1,000, with a truncation flag), and an id index built once at construction (the first node of
+  an id wins). `Find` and `Resolve<T>` look nodes up; `Resolve<T>` returns `null` for a dangling or wrongly typed
+  reference.
+- **Keywords.** `SvgKeywords` maps every enumeration to its SVG spelling for the reader and the writer, so the two
+  can never disagree.
+
+Invariants: every node is immutable; equality is structural and ignores the `Tag` and, for the document, the
+diagnostics.
+
+#### Key Methods
+
+##### SvgDocument(root, diagnostics)
+
+Indexes the tree with an explicit stack (so a deep hand-built tree cannot overflow the call stack), in document order
+so the first node of an id wins. Throws `ArgumentNullException` for a null root.
+
+##### SvgDocument.Find(id) and Resolve(reference)
+
+Dictionary lookups; `Resolve` casts the result and returns `null` when it is absent or not a `T`.
+
+##### SvgNode.GetChildren()
+
+Enumerates the child nodes of a node (children, text content, stops, primitives, merge nodes, transfer functions, a
+light), so a walk needs no knowledge of the node kinds.
+
+#### Error Handling
+
+The unit throws only `ArgumentNullException` for a null argument. Everything else is data: a dangling reference
+resolves to `null`; a malformed attribute never reaches the model (it is a `Fault` or a diagnostic of the reader).
+
+#### Dependencies
+
+`Geometry.Path` and `Subpath` of the core package (path geometry), `System.Numerics.Matrix3x2`, and the
+`SvgStyleModel` and `SvgFilterModel` units (a node's `Style`; `SvgFilter` and `SvgClipPath` as reference targets).
+
+#### Callers
+
+The `SvgReader` and `SvgWriter` units of the `Serialization` subsystem. The renderer and the diagram producers are
+the callers of later steps.
+
+#### Thread Safety
+
+All types are immutable and safe to share between threads. The id index is read-only after construction.

@@ -1,0 +1,68 @@
+---
+# Software Unit Requirements for SvgWriter
+#
+# These requirements describe the design-level behavior of the SvgWriter unit: writing the typed model as standard,
+# deterministic SVG text.
+
+sections:
+  - title: CanvasNetSvg Requirements
+    sections:
+      - title: Serialization Requirements
+        sections:
+          - title: SvgWriter Requirements
+            requirements:
+              - id: CanvasNetSvg-Serialization-SvgWriter-StandardSvg
+                title: >-
+                  The SvgWriter unit shall write a document as well-formed SVG in the SVG namespace, as UTF-8 without
+                  a byte order mark or XML declaration, with the resolved style as presentation attributes, the
+                  title, description, conditions, and position bindings of each element, and the href spelling the
+                  options select.
+                justification: |
+                  The output must be readable by any SVG consumer, including ones with no style sheet engine or no
+                  SVG 2 href, and must carry everything the model holds.
+                tests:
+                  - SvgWriter_Write_Output_IsStandardSvgXml
+                  - SvgWriter_Write_XlinkHrefOptionOff_UsesPlainHref
+                  - SvgWriter_Write_TitleDescriptionConditionsAndBindings_AreWritten
+                  - SvgWriter_Write_Stream_IsUtf8WithoutBomAndStaysOpen
+
+              - id: CanvasNetSvg-Serialization-SvgWriter-Deterministic
+                title: >-
+                  The SvgWriter unit shall write the same model as the same text every time, with a fixed attribute
+                  order, numbers as the shortest text that reads back to the same value, transforms as translate,
+                  scale, or matrix, absolute path commands, per-property initial keywords, and colors that keep
+                  their alpha, omitting every attribute equal to its default.
+                justification: |
+                  Deterministic output can be diffed and cached, and exact number text is what makes the round trip
+                  lossless.
+                tests:
+                  - SvgWriter_Write_Attributes_AreInFixedOrderWithDefaultsOmitted
+                  - SvgWriter_Write_SameDocument_IsDeterministic
+                  - SvgWriter_Write_Numbers_AreShortestRoundTripAndNegativeZeroIsZero
+                  - SvgWriter_Write_Transforms_UseShortestFaithfulForm
+                  - SvgWriter_Write_PathData_WritesAbsoluteCommands
+                  - SvgWriter_Write_StyleKeywords_UseTheRightInitialSpelling
+                  - SvgWriter_Write_ColorsWithAlpha_RoundTrip
+
+              - id: CanvasNetSvg-Serialization-SvgWriter-ContentFidelity
+                title: >-
+                  The SvgWriter unit shall never alter the content of text when it indents, shall not write
+                  tombstones, deferred faults, or producer tags, and shall write a model built by hand, with no
+                  reader involved, so that it reads back equal.
+                justification: |
+                  White space in text is content; the producers of the next steps build models directly and rely on
+                  the writer.
+                tests:
+                  - SvgWriter_Write_IndentOption_DoesNotAlterTextContent
+                  - SvgWriter_Write_TombstonesFaultsAndTags_AreNotWritten
+                  - SvgWriter_Write_ProgrammaticModel_ReadsBackEqual
+
+              - id: CanvasNetSvg-Serialization-SvgWriter-Errors
+                title: >-
+                  The SvgWriter unit shall reject a null document or stream with ArgumentNullException and a document
+                  holding a number that is not finite with InvalidOperationException.
+                justification: |
+                  SVG cannot express NaN or infinity; failing loudly beats writing a document no reader accepts.
+                tests:
+                  - SvgWriter_Write_NonFiniteNumber_ThrowsInvalidOperation
+                  - SvgWriter_Write_NullArguments_ThrowArgumentNull
