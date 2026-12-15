@@ -1637,6 +1637,7 @@ match the known pattern.
 **Tests**: `PdfDocument_Images_CcittFaxLayoutMatrix_PlacesExpectedPixels`,
 `PdfDocument_Images_CcittFaxPatterns_PlacesExpectedPixels`, `PdfDocument_Images_CcittFaxWideRuns_PlacesExpectedPixels`,
 `PdfDocument_Images_CcittFaxHandWrittenGroup3_PlacesExpectedPixels`,
+`PdfDocument_Images_CcittFaxGroup4HandDecoded_EndOfLineFlagIgnored_PlacesFourWhiteThenFourBlack`,
 `PdfDocument_Images_CcittFaxRowsAbsent_InfersRowsFromData`, `PdfDocument_Images_CcittFaxRowsDeclared_IgnoresLaterRows`,
 `PdfDocument_Images_CcittFaxFillBitsBeforeExtendedMakeup_AreNotAnEol`,
 `PdfDocument_Images_CcittFaxMixedWithoutEol_ReadsTagBits`,
@@ -3717,6 +3718,16 @@ A zero `/XStep` skips the fill with a `pdf-pattern-malformed` warning (malformed
 **Test**: `PdfDocument_Patterns_TilingPattern_InvalidPaintType_SkipsFillAndNotesMalformedPattern`
 
 A `/PaintType 3` skips the fill with a `pdf-pattern-malformed` warning.
+
+#### CanvasNetPdf-PdfDocument-TilingPatternUnreadableContent: An Unreadable Cell Stream Is Noted
+
+**Tests**: `PdfDocument_Patterns_TilingPattern_UndecodableContentStream_SkipsFillAndNotesMalformedPattern`,
+`PdfDocument_Patterns_TilingPattern_UndecodableContentStream_DoesNotStopTheRestOfThePage`
+
+A pattern whose content stream names a filter the data does not match (ASCII85 data with an invalid character) paints
+nothing, and the render notes carry a `pdf-pattern-malformed` warning ending with PdfKit's code `[content.unreadable]`:
+the note is built from the unreadable-content issue PdfKit reports for the cell's own stream (an issue with no
+operation, belonging to the cell's root content). A red rectangle drawn after the failing fill is still painted.
 
 #### CanvasNetPdf-PdfDocument-TilingPatternTileTooLarge: An Oversized Tile Skips the Fill
 

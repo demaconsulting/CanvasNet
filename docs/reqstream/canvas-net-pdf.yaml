@@ -829,6 +829,7 @@ sections:
           - CanvasNetPdf-PdfDocument-TilingPatternUncolored
           - CanvasNetPdf-PdfDocument-TilingPatternMalformed
           - CanvasNetPdf-PdfDocument-TilingPatternInvalidPaintType
+          - CanvasNetPdf-PdfDocument-TilingPatternUnreadableContent
           - CanvasNetPdf-PdfDocument-TilingPatternTileTooLarge
           - CanvasNetPdf-PdfDocument-TilingPatternNestingLimit
         tests:

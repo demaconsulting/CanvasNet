@@ -261,7 +261,10 @@ token or message.
   exception; the object is skipped and an `Unsupported` note (the reader's feature token: `pdf-colorspace-*`,
   `pdf-shading-*`, `pdf-pattern-*`, `pdf-functiontype-*`, `pdf-font-*`, `pdf-jpx-*`, `pdf-ccittfax-*`, and so on) or a
   `Warning` note `pdf-{kind}-malformed` is recorded. When PdfKit raised the failure, the note's message ends with
-  PdfKit's code in brackets (for example `[format.stream-invalid]`).
+  PdfKit's code in brackets (for example `[format.stream-invalid]`). A tiling pattern whose own content stream PdfKit
+  could not read (an `UnreadableContent` issue of the cell's root content, with no operation) is noted the same way
+  (`pdf-pattern-malformed`, ending `[content.unreadable]`): PdfKit does not tell an unsupported filter from malformed
+  data in that issue's code, so it is always a `Warning`.
 
 ### Resource Limits
 

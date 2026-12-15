@@ -495,10 +495,11 @@ public sealed partial class PdfDocument
     ///     render has left, including its own root content) but not the run state.
     /// </summary>
     /// <param name="run">Starts the nested run on the interpreter.</param>
-    private void RunKitNested(Action<Kit.PdfContentInterpreter> run)
+    /// <param name="cell">The stream of the tiling pattern cell the run executes, or <see langword="null"/> for any other run.</param>
+    private void RunKitNested(Action<Kit.PdfContentInterpreter> run, KitObjects.PdfStream? cell = null)
     {
         var savedRun = _kitRun;
-        var nested = new KitRunState { NestedRoot = true };
+        var nested = new KitRunState { NestedRoot = true, CellStream = cell };
         _kitRun = nested;
         try
         {
@@ -593,7 +594,7 @@ public sealed partial class PdfDocument
         var cell = new KitObjects.PdfStream(dictionary, pattern.EncodedData);
         var inherited = ToKitDictionary(_resources);
         var matrix = ToKitMatrix(_gs.CurrentTransform);
-        RunKitNested(interpreter => interpreter.RunForm(cell, _kit, matrix, inherited));
+        RunKitNested(interpreter => interpreter.RunForm(cell, _kit, matrix, inherited), cell);
     }
 
     /// <summary>The state of one PdfKit interpreter run (the page, or a nested pattern cell / soft-mask group).</summary>
@@ -604,6 +605,9 @@ public sealed partial class PdfDocument
 
         /// <summary>Gets the open content scopes, innermost last.</summary>
         internal Stack<KitScopeFrame> Frames { get; } = new();
+
+        /// <summary>Gets the stream of the tiling pattern cell this run executes (a copy of the pattern's stream), or <see langword="null"/> when the run is not a cell.</summary>
+        internal KitObjects.PdfStream? CellStream { get; init; }
 
         /// <summary>Gets or sets a value indicating whether the next scope is the root of a nested run (already composited by the caller).</summary>
         internal bool NestedRoot { get; set; }

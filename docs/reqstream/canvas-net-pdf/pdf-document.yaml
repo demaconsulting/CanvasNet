@@ -1771,6 +1771,7 @@ sections:
               - PdfDocument_Images_CcittFaxPatterns_PlacesExpectedPixels
               - PdfDocument_Images_CcittFaxWideRuns_PlacesExpectedPixels
               - PdfDocument_Images_CcittFaxHandWrittenGroup3_PlacesExpectedPixels
+              - PdfDocument_Images_CcittFaxGroup4HandDecoded_EndOfLineFlagIgnored_PlacesFourWhiteThenFourBlack
               - PdfDocument_Images_CcittFaxRowsAbsent_InfersRowsFromData
               - PdfDocument_Images_CcittFaxRowsDeclared_IgnoresLaterRows
               - PdfDocument_Images_CcittFaxFillBitsBeforeExtendedMakeup_AreNotAnEol
@@ -4230,6 +4231,19 @@ sections:
               take the rest of the page down with it.
             tests:
               - PdfDocument_Patterns_TilingPattern_InvalidPaintType_SkipsFillAndNotesMalformedPattern
+
+          - id: CanvasNetPdf-PdfDocument-TilingPatternUnreadableContent
+            title: >-
+              The PdfDocument class shall paint nothing for a tiling pattern fill whose own content
+              stream cannot be read, noting it as a malformed pattern, without failing the render
+              or the rest of the page.
+            justification: |
+              PdfKit tolerates unreadable content and reports it as an issue; the fill is then not what
+              the document describes, so the loss must not be silent, and the rest of the page must
+              still be drawn.
+            tests:
+              - PdfDocument_Patterns_TilingPattern_UndecodableContentStream_SkipsFillAndNotesMalformedPattern
+              - PdfDocument_Patterns_TilingPattern_UndecodableContentStream_DoesNotStopTheRestOfThePage
 
           - id: CanvasNetPdf-PdfDocument-TilingPatternTileTooLarge
             title: >-
