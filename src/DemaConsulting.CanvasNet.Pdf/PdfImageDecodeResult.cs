@@ -21,8 +21,8 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         <c>invalid-compressed-data</c> (the image's <c>FlateDecode</c> data is corrupt: it is not a valid zlib stream,
 ///         so the samples that PdfKit could recover from it fall short of the image's size),
 ///         <c>invalid-pdf-data</c> (PdfKit could not read an object the image refers to),
-///         <c>document-disposed</c>, <c>image-too-large</c> (beyond <see cref="PdfImageDecodeOptions.MaxPixels"/> or the
-///         size of a surface), <c>limit-exceeded</c> (a decoding or PdfKit resource limit was spent)
+///         <c>document-disposed</c>, <c>image-too-large</c> (beyond <see cref="PdfImageDecodeOptions.MaxPixels"/>, or more
+///         pixels than one decoded image can hold), <c>limit-exceeded</c> (a decoding or PdfKit resource limit was spent)
 ///         and <c>out-of-memory</c>. The codes are stable: a code is never renamed or reused for another cause.
 ///     </para>
 ///     <para>

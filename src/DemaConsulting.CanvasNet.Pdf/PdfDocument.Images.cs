@@ -241,10 +241,14 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     A decoded image-sample surface together with whether it is a single-component,
+    ///     A decoded image-sample raster together with whether it is a single-component,
     ///     non-<c>/Indexed</c> (gray) image - the only kind valid as a soft-mask image.
     /// </summary>
-    private readonly record struct DecodedImage(Surface Surface, bool IsGray);
+    private readonly record struct DecodedImage(ImageRaster Raster, bool IsGray)
+    {
+        /// <summary>Gets the surface of an image decoded for the renderer (never for an export); the caller takes it over.</summary>
+        internal Surface Surface => Raster.Surface;
+    }
 
     /// <summary>
     ///     Decodes the sample data of an image XObject stream (everything
@@ -261,7 +265,7 @@ public sealed partial class PdfDocument
     {
         var width = RequireIntEntry(stream, "Width");
         var height = RequireIntEntry(stream, "Height");
-        ValidateImageDimensions(width, height);
+        ValidateImageDimensions(width, height, enforceSurfaceLimit: export is null);
 
         var (filterNames, filterParms) = ResolveFilterPipeline(stream);
         var special = TryDecodeSpecialFilterImage(stream, filterNames, filterParms, height, export);
@@ -314,7 +318,7 @@ public sealed partial class PdfDocument
             ApplyDecodeArray(samples, componentCount, decodeRanges, indexed, (1 << bitsPerComponent) - 1);
         }
 
-        var surface = ConvertSamplesToSurface(colorSpace, samples, width, height, componentCount);
+        var raster = ConvertSamplesToRaster(colorSpace, samples, width, height, componentCount, large: export is not null);
 
         // An explicit /SMask takes precedence over a /Mask color-key array (ISO 32000-1 8.9.6.3)
         var colorKey = stream.Get("SMask") is null && (export?.ApplyMasks ?? true) ? ResolveColorKeyMask(stream, componentCount) : null;
@@ -327,10 +331,10 @@ public sealed partial class PdfDocument
         }
         if (colorKey is not null)
         {
-            ApplyColorKeyMask(surface, decoded, width, height, componentCount, bitsPerComponent, colorKey);
+            ApplyColorKeyMask(raster, decoded, width, height, componentCount, bitsPerComponent, colorKey);
         }
 
-        return new DecodedImage(surface, colorSpace.Kind == PdfColorSpace.Family.DeviceGray);
+        return new DecodedImage(raster, colorSpace.Kind == PdfColorSpace.Family.DeviceGray);
     }
 
     /// <summary>
@@ -381,20 +385,21 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     Makes every pixel of <paramref name="surface"/> fully transparent whose raw (undecoded,
+    ///     Makes every pixel of <paramref name="raster"/> fully transparent whose raw (undecoded,
     ///     unscaled) component values all lie within the inclusive <paramref name="ranges"/>
     ///     (color-key masking, ISO 32000-1 8.9.6.4). The comparison reads the raw bit-packed
     ///     samples of <paramref name="data"/> in the image's own <c>/BitsPerComponent</c> units,
     ///     before <c>/Decode</c> and color conversion.
     /// </summary>
     private static void ApplyColorKeyMask(
-        Surface surface, byte[] data, int width, int height, int componentCount, int bitsPerComponent, int[] ranges)
+        ImageRaster raster, byte[] data, int width, int height, int componentCount, int bitsPerComponent, int[] ranges)
     {
         var rowBytes = (((long)width * componentCount * bitsPerComponent) + 7) / 8;
         var maxValue = (1 << bitsPerComponent) - 1;
         for (var y = 0; y < height; y++)
         {
             var rowStart = y * rowBytes;
+            var pixels = raster.GetRowSpan(y);
             for (var x = 0; x < width; x++)
             {
                 var masked = true;
@@ -418,23 +423,28 @@ public sealed partial class PdfDocument
 
                 if (masked)
                 {
-                    var pixel = surface[x, y];
-                    surface[x, y] = new Rgba32(pixel.R, pixel.G, pixel.B, 0);
+                    pixels[x].A = 0;
                 }
             }
         }
     }
 
     /// <summary>Validates an image XObject's <c>/Width</c> and <c>/Height</c>.</summary>
-    /// <exception cref="InvalidDataException">Thrown when either is non-positive or exceeds <see cref="Surface.MaxDimension"/>.</exception>
-    private static void ValidateImageDimensions(int width, int height)
+    /// <param name="width">The declared width.</param>
+    /// <param name="height">The declared height.</param>
+    /// <param name="enforceSurfaceLimit">
+    ///     <see langword="true"/> for the renderer, which holds the image in a surface and so rejects a side beyond
+    ///     <see cref="Surface.MaxDimension"/>; <see langword="false"/> for an export, which is bounded by its own limits.
+    /// </param>
+    /// <exception cref="InvalidDataException">Thrown when either is non-positive, or exceeds <see cref="Surface.MaxDimension"/> when that is enforced.</exception>
+    private static void ValidateImageDimensions(int width, int height, bool enforceSurfaceLimit)
     {
         if (width <= 0 || height <= 0)
         {
             throw new InvalidDataException("Image XObject /Width and /Height must be positive integers.");
         }
 
-        if (width > Surface.MaxDimension || height > Surface.MaxDimension)
+        if (enforceSurfaceLimit && (width > Surface.MaxDimension || height > Surface.MaxDimension))
         {
             throw new InvalidDataException(
                 $"Image XObject dimensions {width}x{height} exceed the maximum supported size of " +
@@ -524,15 +534,18 @@ public sealed partial class PdfDocument
         // then the default (YCbCr for three components unless identified R, G, B; none for four). CMYK samples stay as
         // stored (an Adobe JPEG stores them inverted): the image's /Decode array, as PDF producers write it, inverts them.
         var requestedTransform = filterParm is null ? -1 : GetIntEntry(filterParm, "ColorTransform", -1);
-        var jpeg = JpegCodec.DecodeComponents(rawBytes, requestedTransform >= 0 ? requestedTransform : null);
+        // The renderer holds the JPEG in a surface and so keeps the surface's size ceiling; an export has checked the size
+        // against its own limits (CheckJpegForExport) and is not bound by the surface
+        var jpeg = JpegCodec.DecodeComponents(
+            rawBytes, requestedTransform >= 0 ? requestedTransform : null, enforceMaxDimension: export is null);
         export?.ThrowIfCancelled();
 
-        var surface = FinishDctSamples(jpeg, stream, decodeRanges, export);
-        return new DecodedImage(surface, channels == 1);
+        var raster = FinishDctSamples(jpeg, stream, decodeRanges, export);
+        return new DecodedImage(raster, channels == 1);
     }
 
     /// <summary>
-    ///     Turns the decoded component samples of a <c>DCTDecode</c> image into a surface: applies the <c>/Decode</c>
+    ///     Turns the decoded component samples of a <c>DCTDecode</c> image into a raster: applies the <c>/Decode</c>
     ///     array and, for a CMYK JPEG (and always for an export), the image's color space; an export also applies a
     ///     <c>/Mask</c> color key and reports what it converted. A gray or RGB JPEG painted by the renderer keeps its own
     ///     samples, whatever <c>/ColorSpace</c> says.
@@ -541,8 +554,8 @@ public sealed partial class PdfDocument
     /// <param name="stream">The image stream.</param>
     /// <param name="decodeRanges">The resolved <c>/Decode</c> ranges, or <see langword="null"/>.</param>
     /// <param name="export"><see langword="null"/> when the renderer paints the image; otherwise the settings and report of the export.</param>
-    /// <returns>The surface; the caller owns it.</returns>
-    private Surface FinishDctSamples(JpegComponentImage jpeg, PdfObject stream, double[]? decodeRanges, ImageExportContext? export)
+    /// <returns>The raster (surface-backed for the renderer); the caller owns it.</returns>
+    private ImageRaster FinishDctSamples(JpegComponentImage jpeg, PdfObject stream, double[]? decodeRanges, ImageExportContext? export)
     {
         var channels = jpeg.ComponentCount;
         var samples = jpeg.Samples;
@@ -571,13 +584,13 @@ public sealed partial class PdfDocument
             }
         }
 
-        Surface result;
+        ImageRaster result;
         if (colorSpace.Kind is PdfColorSpace.Family.DeviceGray or PdfColorSpace.Family.DeviceRGB)
         {
-            result = new Surface(jpeg.Width, jpeg.Height);
+            result = ImageRaster.Create(jpeg.Width, jpeg.Height, large: export is not null);
             try
             {
-                SamplesToSurface(result, samples, channels);
+                SamplesToRaster(result, samples, channels);
             }
             catch
             {
@@ -588,7 +601,7 @@ public sealed partial class PdfDocument
         else
         {
             RejectExplicitLabDecode(stream, colorSpace);
-            result = ConvertSamplesToSurface(colorSpace, samples, jpeg.Width, jpeg.Height, channels);
+            result = ConvertSamplesToRaster(colorSpace, samples, jpeg.Width, jpeg.Height, channels, large: export is not null);
         }
 
         export?.ObserveColorSpace(colorSpace);
@@ -602,26 +615,28 @@ public sealed partial class PdfDocument
 
     /// <summary>
     ///     Makes the pixels flagged in <paramref name="keyed"/> fully transparent (a <c>/Mask</c> color key); releases
-    ///     <paramref name="surface"/> if that fails, because the caller never receives it in that case.
+    ///     <paramref name="raster"/> if that fails, because the caller never receives it in that case.
     /// </summary>
-    private static void ApplyKeyedTransparency(Surface surface, bool[] keyed)
+    private static void ApplyKeyedTransparency(ImageRaster raster, bool[] keyed)
     {
         try
         {
-            for (var i = 0; i < keyed.Length; i++)
+            for (var y = 0; y < raster.Height; y++)
             {
-                if (keyed[i])
+                var pixels = raster.GetRowSpan(y);
+                var rowStart = (long)y * raster.Width;
+                for (var x = 0; x < pixels.Length; x++)
                 {
-                    var x = i % surface.Width;
-                    var y = i / surface.Width;
-                    var pixel = surface[x, y];
-                    surface[x, y] = new Rgba32(pixel.R, pixel.G, pixel.B, 0);
+                    if (keyed[rowStart + x])
+                    {
+                        pixels[x].A = 0;
+                    }
                 }
             }
         }
         catch
         {
-            surface.Dispose();
+            raster.Dispose();
             throw;
         }
     }
@@ -647,13 +662,20 @@ public sealed partial class PdfDocument
         }
     }
 
-    /// <summary>Converts normalized one-byte-per-component samples to a color surface.</summary>
-    private static Surface ConvertSamplesToSurface(
+    /// <summary>Converts normalized one-byte-per-component samples to a color raster.</summary>
+    /// <param name="colorSpace">The color space of the samples.</param>
+    /// <param name="samples">The samples, one byte per component, row-major.</param>
+    /// <param name="width">The width in pixels.</param>
+    /// <param name="height">The height in pixels.</param>
+    /// <param name="componentCount">The number of components per pixel.</param>
+    /// <param name="large"><see langword="true"/> for an array-backed raster with no per-side limit (an export), <see langword="false"/> for a surface.</param>
+    private static ImageRaster ConvertSamplesToRaster(
         PdfColorSpace colorSpace,
         byte[] samples,
         int width,
         int height,
-        int componentCount)
+        int componentCount,
+        bool large)
     {
         var rowBytes = componentCount * width;
 
@@ -672,15 +694,16 @@ public sealed partial class PdfDocument
         var previousOffset = -1;
         var previousColor = default(Rgba32);
 
-        // The surface is allocated only after the cheap setup above and is released if the
+        // The raster is allocated only after the cheap setup above and is released if the
         // conversion loop fails (truncated samples, tint-budget exhaustion), because the caller
         // never receives it in that case
-        var surface = new Surface(width, height);
+        var raster = ImageRaster.Create(width, height, large);
         try
         {
             for (var y = 0; y < height; y++)
             {
                 var rowOffset = y * rowBytes;
+                var pixels = raster.GetRowSpan(y);
                 for (var x = 0; x < width; x++)
                 {
                     var pixelOffset = rowOffset + (x * componentCount);
@@ -691,35 +714,35 @@ public sealed partial class PdfDocument
                             throw CreateSampleDataTruncatedException();
                         }
 
-                        surface[x, y] = lut[samples[pixelOffset]];
+                        pixels[x] = lut[samples[pixelOffset]];
                         continue;
                     }
 
                     if (tintConverter is not null)
                     {
-                        surface[x, y] = tintConverter.Convert(samples, pixelOffset);
+                        pixels[x] = tintConverter.Convert(samples, pixelOffset);
                         continue;
                     }
 
                     if (memoizing && previousOffset >= 0 && pixelOffset + componentCount <= samples.Length
                         && samples.AsSpan(pixelOffset, componentCount).SequenceEqual(samples.AsSpan(previousOffset, componentCount)))
                     {
-                        surface[x, y] = previousColor;
+                        pixels[x] = previousColor;
                         continue;
                     }
 
                     var color = SamplesToColor(colorSpace, samples, pixelOffset, componentCount);
-                    surface[x, y] = color;
+                    pixels[x] = color;
                     previousOffset = pixelOffset;
                     previousColor = color;
                 }
             }
 
-            return surface;
+            return raster;
         }
         catch
         {
-            surface.Dispose();
+            raster.Dispose();
             throw;
         }
     }
@@ -823,12 +846,34 @@ public sealed partial class PdfDocument
         return table;
     }
 
-    /// <summary>The decoder limits for JPX images: the renderer's maximum image dimensions.</summary>
+    /// <summary>The decoder limits for JPX images the renderer paints: the renderer's maximum image dimensions.</summary>
     private static readonly Jpeg2000DecoderLimits JpxDecoderLimits = new()
     {
         MaxWidth = Surface.MaxDimension,
         MaxHeight = Surface.MaxDimension,
     };
+
+    /// <summary>
+    ///     Builds the decoder limits for a JPX image of an export: no per-side limit (the codestream's size is checked
+    ///     against the export's pixel limit from its header before decoding), and sample budgets that follow that pixel
+    ///     limit, so an image the caller allows is not refused by the codec's smaller defaults.
+    /// </summary>
+    /// <param name="export">The export settings.</param>
+    /// <returns>The limits.</returns>
+    private static Jpeg2000DecoderLimits ExportJpxDecoderLimits(ImageExportContext export)
+    {
+        var defaults = Jpeg2000DecoderLimits.Default;
+
+        // Four samples per pixel at most (CMYK) plus the codec's own bookkeeping bound the planes it may hold
+        var samples = (int)Math.Min(int.MaxValue, Math.Max(defaults.MaxTotalSamples, Math.Min(export.MaxPixels, ImageRaster.MaxLargePixels) * 4));
+        return new Jpeg2000DecoderLimits
+        {
+            MaxWidth = int.MaxValue,
+            MaxHeight = int.MaxValue,
+            MaxTotalSamples = samples,
+            MaxTileSamples = Math.Max(defaults.MaxTileSamples, samples),
+        };
+    }
 
     /// <summary>
     ///     Decodes a bare <c>/Filter /JPXDecode</c> image XObject (JPEG 2000) via
@@ -846,10 +891,11 @@ public sealed partial class PdfDocument
     ///     <c>/Decode</c> array maps each 8-bit sample linearly. <c>/SMaskInData</c> <c>1</c> uses
     ///     the codestream's opacity channel as alpha, <c>2</c> additionally un-premultiplies the
     ///     component samples (before <c>/Decode</c> and the color conversion; rejected for
-    ///     <c>/Indexed</c>); both are ignored when the image has an explicit <c>/SMask</c>. The decode is
-    ///     bounded by the renderer-wide maximum image dimension (<c>Surface.MaxDimension</c>) through
-    ///     <see cref="Jpeg2000DecoderLimits"/>, so an oversized codestream is rejected before allocation;
-    ///     the dictionary's <c>/Width</c> and <c>/Height</c> are not used as limits.
+    ///     <c>/Indexed</c>); both are ignored when the image has an explicit <c>/SMask</c>. The decode of a rendered
+    ///     image is bounded by the renderer-wide maximum image dimension (<c>Surface.MaxDimension</c>) through
+    ///     <see cref="Jpeg2000DecoderLimits"/>, so an oversized codestream is rejected before allocation; an export
+    ///     has no per-side limit and bounds the codestream by its pixel limit (see <see cref="ExportJpxDecoderLimits"/>).
+    ///     The dictionary's <c>/Width</c> and <c>/Height</c> are not used as limits.
     /// </remarks>
     /// <exception cref="InvalidDataException">
     ///     Thrown for malformed JPEG 2000 data, an invalid <c>/Decode</c> or <c>/SMaskInData</c>,
@@ -881,7 +927,7 @@ public sealed partial class PdfDocument
             export.CheckSize(header.Width, header.Height);
         }
 
-        var jp2 = Jpeg2000Codec.Decode(jpxBytes, JpxDecoderLimits);
+        var jp2 = Jpeg2000Codec.Decode(jpxBytes, export is null ? JpxDecoderLimits : ExportJpxDecoderLimits(export));
         if (export is not null)
         {
             export.CheckSize(jp2.Width, jp2.Height);
@@ -932,30 +978,35 @@ public sealed partial class PdfDocument
             ApplyDecodeArray(samples, componentCount, decodeRanges, indexed);
         }
 
-        // Release the surface if the per-pixel conversion fails (for example truncated samples),
+        // Release the raster if the per-pixel conversion fails (for example truncated samples),
         // because the caller never receives it in that case
-        var surface = new Surface(jp2.Width, jp2.Height);
+        var raster = ImageRaster.Create(jp2.Width, jp2.Height, large: export is not null);
         try
         {
-            var pixelCount = jp2.Width * jp2.Height;
-            for (var i = 0; i < pixelCount; i++)
+            for (var y = 0; y < jp2.Height; y++)
             {
-                var color = SamplesToColor(colorSpace, samples, i * componentCount, componentCount);
-                if (useAlpha)
+                var pixels = raster.GetRowSpan(y);
+                var rowStart = (long)y * jp2.Width;
+                for (var x = 0; x < pixels.Length; x++)
                 {
-                    color.A = jp2.AlphaSamples![i];
-                }
+                    var i = (int)(rowStart + x);
+                    var color = SamplesToColor(colorSpace, samples, i * componentCount, componentCount);
+                    if (useAlpha)
+                    {
+                        color.A = jp2.AlphaSamples![i];
+                    }
 
-                surface[i % jp2.Width, i / jp2.Width] = color;
+                    pixels[x] = color;
+                }
             }
         }
         catch
         {
-            surface.Dispose();
+            raster.Dispose();
             throw;
         }
 
-        return new DecodedImage(surface, colorSpace.Kind == PdfColorSpace.Family.DeviceGray);
+        return new DecodedImage(raster, colorSpace.Kind == PdfColorSpace.Family.DeviceGray);
     }
 
     /// <summary>
@@ -1101,25 +1152,26 @@ public sealed partial class PdfDocument
 
     /// <summary>
     ///     Writes interleaved one-byte gray (<paramref name="channels"/> <c>1</c>) or RGB (<c>3</c>) samples into
-    ///     <paramref name="surface"/> as opaque pixels.
+    ///     <paramref name="raster"/> as opaque pixels.
     /// </summary>
-    private static void SamplesToSurface(Surface surface, byte[] samples, int channels)
+    private static void SamplesToRaster(ImageRaster raster, byte[] samples, int channels)
     {
         var index = 0;
-        for (var y = 0; y < surface.Height; y++)
+        for (var y = 0; y < raster.Height; y++)
         {
-            for (var x = 0; x < surface.Width; x++)
+            var pixels = raster.GetRowSpan(y);
+            for (var x = 0; x < pixels.Length; x++)
             {
                 var r = samples[index++];
                 if (channels == 3)
                 {
                     var g = samples[index++];
                     var b = samples[index++];
-                    surface[x, y] = new Rgba32(r, g, b, 255);
+                    pixels[x] = new Rgba32(r, g, b, 255);
                 }
                 else
                 {
-                    surface[x, y] = new Rgba32(r, r, r, 255);
+                    pixels[x] = new Rgba32(r, r, r, 255);
                 }
             }
         }
@@ -1184,7 +1236,7 @@ public sealed partial class PdfDocument
     ///     dimensions. Repaired damaged rows are reported (see <see cref="ReportDamagedCcittRows"/>).
     /// </summary>
     /// <exception cref="InvalidDataException">
-    ///     Thrown when the resolved <c>/Columns</c> or <c>/Rows</c> is zero, negative, or exceeds
+    ///     Thrown when the resolved <c>/Columns</c> or <c>/Rows</c> is zero, negative, or (for the renderer) exceeds
     ///     <see cref="Surface.MaxDimension"/>, or propagated from <see cref="DecodeCcittFax"/> for
     ///     a malformed/truncated CCITT bit stream.
     /// </exception>
@@ -1215,9 +1267,11 @@ public sealed partial class PdfDocument
         // Reject oversized, zero, or negative /Columns or /Rows before decoding - DecodeCcittFax
         // allocates buffers sized directly by these attacker-controlled
         // values, so the bounds-check must run before that call (not merely before the later
-        // `new Surface(...)` call) to prevent a huge, zero-sized, or negative-sized internal
-        // allocation from ever happening for a crafted image dictionary.
-        if (columns <= 0 || rows <= 0 || columns > Surface.MaxDimension || rows > Surface.MaxDimension)
+        // raster allocation) to prevent a huge, zero-sized, or negative-sized internal
+        // allocation from ever happening for a crafted image dictionary. The renderer holds the image in a surface and so
+        // also rejects a side beyond the surface's ceiling; an export is bounded by its own limits (CheckSize) instead.
+        if (columns <= 0 || rows <= 0
+            || (export is null && (columns > Surface.MaxDimension || rows > Surface.MaxDimension)))
         {
             throw new InvalidDataException(
                 $"CCITTFaxDecode image dimensions {columns}x{rows} are invalid or exceed the maximum supported " +
@@ -1260,27 +1314,28 @@ public sealed partial class PdfDocument
             ApplyDecodeArray(decoded, 1, decodeRanges, indexed);
         }
 
-        // Release the surface if the per-pixel conversion fails (for example an /Indexed palette
+        // Release the raster if the per-pixel conversion fails (for example an /Indexed palette
         // lookup error), because the caller never receives it in that case
-        var surface = new Surface(columns, rows);
+        var raster = ImageRaster.Create(columns, rows, large: export is not null);
         try
         {
             for (var y = 0; y < rows; y++)
             {
                 var rowOffset = y * columns;
+                var pixels = raster.GetRowSpan(y);
                 for (var x = 0; x < columns; x++)
                 {
-                    surface[x, y] = SamplesToColor(colorSpace, decoded, rowOffset + x, 1);
+                    pixels[x] = SamplesToColor(colorSpace, decoded, rowOffset + x, 1);
                 }
             }
         }
         catch
         {
-            surface.Dispose();
+            raster.Dispose();
             throw;
         }
 
-        return new DecodedImage(surface, colorSpace.Kind == PdfColorSpace.Family.DeviceGray);
+        return new DecodedImage(raster, colorSpace.Kind == PdfColorSpace.Family.DeviceGray);
     }
 
     /// <summary>

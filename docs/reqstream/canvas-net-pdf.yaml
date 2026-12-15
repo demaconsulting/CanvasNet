@@ -1210,6 +1210,7 @@ sections:
           - CanvasNetPdf-PdfImageDecoder-InlineImages
           - CanvasNetPdf-PdfImageDecoder-Determinism
           - CanvasNetPdf-PdfImageDecoder-ThreadSafety
+          - CanvasNetPdf-PdfImageDecoder-LargeImages
         tests:
           - CanvasNetPdf_SystemIntegration_PdfImageDecoder_Decode_ImagesOfAPage_DeliverFilesOrReasons
 

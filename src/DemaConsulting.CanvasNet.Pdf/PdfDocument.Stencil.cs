@@ -135,7 +135,7 @@ public sealed partial class PdfDocument
             }
         }
 
-        return DecodeStencilSurface(stencil, null);
+        return DecodeStencilSurface(stencil);
     }
 
     /// <summary>

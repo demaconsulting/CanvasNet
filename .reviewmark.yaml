@@ -351,6 +351,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet/Codecs/ImageInfo.cs"        # shared header-only probe result type
       - "src/DemaConsulting.CanvasNet/Codecs/UnsupportedImageFeatureException.cs"  # shared exception type
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/PngCodecTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/PngCodecSaveRowsTests.cs"  # row-by-row writer tests
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/PngFilterTests.cs"  # shared filter-reversal tests
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/PngSuiteTests.cs"  # PngSuite conformance tests
       - "test/DemaConsulting.CanvasNet.Tests/PngSuite/PngSuite.LICENSE"  # PngSuite fixture license
@@ -1446,8 +1447,12 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Pdf/PdfImageConversion.cs"       # reported conversion
       - "src/DemaConsulting.CanvasNet.Pdf/PdfJpegHeader.cs"            # JPEG header reader
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ImageExport.cs"  # decode-for-export part of the image pipeline
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ImageExport.MaskScaling.cs"  # soft-mask scaling, any size
+      - "src/DemaConsulting.CanvasNet.Pdf/ImageRaster.cs"              # pixel holder: surface or large array
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.cs"  # contract tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.LargeImages.cs"  # images beyond 8192 pixels
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Reasons.cs"  # failure reasons and codes
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/RawPng.cs"            # reader of PNG files beyond a surface
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Filters.cs"  # filter and bit-depth tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.ColorSpaces.cs"  # color space tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Masks.cs"  # mask and JPEG 2000 tests

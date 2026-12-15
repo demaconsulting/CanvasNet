@@ -384,8 +384,17 @@ count is replaced by `DeviceCMYK` and reported as `jpeg-colorspace-ignored`. The
 
 **Options** (`PdfImageDecodeOptions`): `AllowJpegPassthrough` (default `true`); `ApplyMasks` (default `true`: soft masks
 with `/Matte`, explicit `/Mask` streams, `/Mask` color keys and JPEG 2000 `/SMaskInData` become the PNG's alpha channel;
-`false` delivers the image opaque); `MaxPixels` (`null`, the default, is the renderer's limit of 8192 x 8192 pixels; an
-image or mask beyond it is `TooLarge`).
+`false` delivers the image opaque); `MaxPixels` (`null`, the default, is 8192 x 8192 = 67,108,864 pixels; an image or
+mask with more pixels is `TooLarge`).
+
+**Large images.** `MaxPixels` is the one limit you control, and it limits the pixel *count*, not the width or height: an
+image of 9000 x 1, 1 x 9000 or 20000 x 14000 pixels decodes, in any color space and with its masks, as long as its pixel
+count is within `MaxPixels` (`new PdfImageDecodeOptions { MaxPixels = 400_000_000 }` for the last one). The renderer's
+limit of 8192 pixels per side applies to drawing a page, not to decoding one image, which never draws on a surface. The
+PNG is written row by row; the memory a decode needs is a few times `MaxPixels` in bytes (the decoded image is held at
+four bytes per pixel, plus its samples and a mask's pixels), so set the limit to what the host can afford. One decoded
+image can never exceed 536,870,897 pixels, whatever `MaxPixels` is. A PNG wider or taller than 8192 pixels is a valid
+PNG file, but `PngCodec.Load` refuses it (read its size with `PngCodec.GetInfo`).
 
 **Determinism and threads.** For one version of this library and one .NET runtime the same input gives byte-identical
 output (fixed PNG settings, no timestamps). The compressed PNG bytes may differ across .NET versions or platforms,

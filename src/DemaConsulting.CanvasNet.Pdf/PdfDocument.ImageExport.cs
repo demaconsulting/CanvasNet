@@ -8,7 +8,7 @@ namespace DemaConsulting.CanvasNet.Pdf;
 /// <summary>
 ///     The decode-for-export side of the image pipeline: the same sample decoding, color conversion and soft-mask
 ///     machinery the renderer paints images with (<c>PdfDocument.Images.cs</c>), driven by <see cref="PdfImageDecoder"/>
-///     on a host instance (see <see cref="CreateImageHost"/>) to produce one image as an RGBA surface, with stencil
+///     on a host instance (see <see cref="CreateImageHost"/>) to produce one image as an RGBA raster (see <see cref="ImageRaster"/>), with stencil
 ///     masks, explicit masks and <c>/Matte</c> handled and every lossy step reported.
 /// </summary>
 public sealed partial class PdfDocument
@@ -63,17 +63,21 @@ public sealed partial class PdfDocument
         }
 
         /// <summary>
-        ///     Throws when an image of this size exceeds the limits, before anything of that size is allocated.
+        ///     Throws when an image of this size exceeds the limits, before anything of that size is allocated. A decoded
+        ///     image is held in a raster that has no per-side limit (it is written to a file, never composited on a page), so
+        ///     only the caller's pixel limit and what one image's storage can hold apply.
         /// </summary>
         /// <param name="width">The width in pixels.</param>
         /// <param name="height">The height in pixels.</param>
-        /// <exception cref="PdfImageTooLargeException">The image is wider or taller than a surface can be, or has more pixels than <see cref="MaxPixels"/>.</exception>
+        /// <exception cref="PdfImageTooLargeException">The image has more pixels than <see cref="MaxPixels"/> or than a decoded image can hold.</exception>
         internal void CheckSize(long width, long height)
         {
-            if (width > Surface.MaxDimension || height > Surface.MaxDimension || width * height > MaxPixels)
+            // The product of two int-sized sides fits a long, so it cannot overflow
+            var pixels = width * height;
+            if (pixels > MaxPixels || pixels > ImageRaster.MaxLargePixels)
             {
                 throw new PdfImageTooLargeException(
-                    $"The image is {width} x {height} pixels; the limit is {MaxPixels} pixels and {Surface.MaxDimension} pixels on a side.");
+                    $"The image is {width} x {height} pixels; the limit is {Math.Min(MaxPixels, ImageRaster.MaxLargePixels)} pixels.");
             }
         }
 
@@ -101,7 +105,7 @@ public sealed partial class PdfDocument
             }
         }
 
-        /// <summary>Records that samples of <paramref name="bitsPerComponent"/> bits are reduced to the 8 bits of a surface, when they are wider.</summary>
+        /// <summary>Records that samples of <paramref name="bitsPerComponent"/> bits are reduced to 8 bits per component, when they are wider.</summary>
         /// <param name="bitsPerComponent">The bit depth of the image's samples.</param>
         internal void ObserveBitDepth(int bitsPerComponent)
         {
@@ -113,7 +117,7 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     Signals that an image is larger than the limits of <see cref="PdfImageDecodeOptions"/> and the surface size
+    ///     Signals that an image has more pixels than <see cref="PdfImageDecodeOptions.MaxPixels"/> and the size of one decoded image
     ///     allow; <see cref="PdfImageDecoder"/> reports it as <see cref="PdfImageDecodeStatus.TooLarge"/>.
     /// </summary>
     internal sealed class PdfImageTooLargeException(string message) : InvalidOperationException(message);
@@ -137,47 +141,47 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     Decodes a bridged image into an RGBA surface the way it would look when drawn at its own size: samples
+    ///     Decodes a bridged image into an RGBA raster the way it would look when drawn at its own size: samples
     ///     decoded and converted to sRGB, then masks applied as alpha. Everything this loses or approximates is added to
-    ///     <paramref name="export"/>.
+    ///     <paramref name="export"/>. The raster has no per-side limit; <paramref name="export"/> bounds the pixel count.
     /// </summary>
     /// <param name="image">The bridged image stream (see <see cref="BridgeImage"/>).</param>
     /// <param name="export">The limits, token and report of this decode.</param>
     /// <returns>
     ///     The image. A stencil mask (<c>/ImageMask true</c>) is black where it paints and fully transparent elsewhere;
-    ///     any other image is opaque unless a mask applies. The caller owns the surface.
+    ///     any other image is opaque unless a mask applies. The caller owns the raster.
     /// </returns>
     /// <exception cref="PdfImageTooLargeException">The image or one of its masks is larger than the limits allow.</exception>
     /// <exception cref="InvalidDataException">The image cannot be read.</exception>
     /// <exception cref="UnsupportedImageFeatureException">The image uses a feature the pipeline does not support.</exception>
     /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
-    internal Surface DecodeImageForExport(PdfObject image, ImageExportContext export)
+    internal ImageRaster DecodeImageForExport(PdfObject image, ImageExportContext export)
     {
         export.ThrowIfCancelled();
         CheckDeclaredSize(image, export);
         if (GetBoolEntry(image, "ImageMask", false))
         {
-            var stencil = DecodeStencilSurface(image, export);
+            var stencil = DecodeStencilRaster(image, export);
             export.Add("stencil-drawn-black", "Stencil mask drawn in black on a transparent background");
             return stencil;
         }
 
         var decoded = DecodeImageSamples(image, export);
-        var surface = decoded.Surface;
+        var raster = decoded.Raster;
         try
         {
-            export.CheckSize(surface.Width, surface.Height);
+            export.CheckSize(raster.Width, raster.Height);
             export.ThrowIfCancelled();
             if (export.ApplyMasks)
             {
-                ApplyExportMasks(surface, image, export);
+                ApplyExportMasks(raster, image, export);
             }
 
-            return surface;
+            return raster;
         }
         catch
         {
-            surface.Dispose();
+            raster.Dispose();
             throw;
         }
     }
@@ -194,13 +198,19 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
+    ///     Decodes a stencil mask the way the renderer paints it, to a surface (see <see cref="DecodeStencilRaster"/>).
+    /// </summary>
+    /// <param name="stencil">The stencil stream (bridged).</param>
+    private Surface DecodeStencilSurface(PdfObject stencil) => DecodeStencilRaster(stencil, null).Surface;
+
+    /// <summary>
     ///     Decodes a stencil mask (an <c>/ImageMask true</c> image, or an explicit <c>/Mask</c> stream) to an RGBA
-    ///     surface: black and opaque where the mask paints, fully transparent elsewhere. A sample paints when it is
+    ///     raster: black and opaque where the mask paints, fully transparent elsewhere. A sample paints when it is
     ///     <c>0</c> under the default <c>/Decode [0 1]</c>, and <c>1</c> under <c>[1 0]</c>.
     /// </summary>
     /// <param name="stencil">The stencil stream (bridged).</param>
     /// <param name="export">The limits and report of an export, or <see langword="null"/> when the renderer paints the stencil.</param>
-    private Surface DecodeStencilSurface(PdfObject stencil, ImageExportContext? export)
+    private ImageRaster DecodeStencilRaster(PdfObject stencil, ImageExportContext? export)
     {
         // A stencil is a 1-bit gray image: the pipeline's gray path (with /Decode, and CCITT or Flate data) applies as is
         var entries = new Dictionary<string, PdfObject>(stencil.Entries)
@@ -214,23 +224,24 @@ public sealed partial class PdfDocument
         gray.KitStream = stencil.KitStream;
         gray.KitData = stencil.KitData;
 
-        var surface = DecodeImageSamples(gray, export).Surface;
+        var raster = DecodeImageSamples(gray, export).Raster;
         try
         {
-            export?.CheckSize(surface.Width, surface.Height);
-            for (var y = 0; y < surface.Height; y++)
+            export?.CheckSize(raster.Width, raster.Height);
+            for (var y = 0; y < raster.Height; y++)
             {
-                for (var x = 0; x < surface.Width; x++)
+                var pixels = raster.GetRowSpan(y);
+                for (var x = 0; x < pixels.Length; x++)
                 {
-                    surface[x, y] = surface[x, y].R == 0 ? new Rgba32(0, 0, 0, 255) : new Rgba32(0, 0, 0, 0);
+                    pixels[x] = pixels[x].R == 0 ? new Rgba32(0, 0, 0, 255) : new Rgba32(0, 0, 0, 0);
                 }
             }
 
-            return surface;
+            return raster;
         }
         catch
         {
-            surface.Dispose();
+            raster.Dispose();
             throw;
         }
     }
@@ -240,7 +251,7 @@ public sealed partial class PdfDocument
     ///     as alpha. A mask that cannot be read is left out and reported as a conversion; a mask beyond the limits fails
     ///     the decode. The color-key mask and the JPX opacity channel are applied by the sample pipeline itself.
     /// </summary>
-    private void ApplyExportMasks(Surface surface, PdfObject image, ImageExportContext export)
+    private void ApplyExportMasks(ImageRaster raster, PdfObject image, ImageExportContext export)
     {
         var softMaskEntry = image.Get("SMask");
         var explicitMask = softMaskEntry is null ? image.Get("Mask") : null;
@@ -253,14 +264,14 @@ public sealed partial class PdfDocument
         {
             if (softMaskEntry is not null)
             {
-                ApplyExportSoftMask(surface, softMaskEntry, export);
+                ApplyExportSoftMask(raster, softMaskEntry, export);
             }
             else
             {
                 switch (Resolve(explicitMask!))
                 {
                     case { Kind: PdfKind.Stream } stencil:
-                        ApplyExportStencilMask(surface, stencil, export);
+                        ApplyExportStencilMask(raster, stencil, export);
                         break;
                     case { Kind: PdfKind.Array }:
                         // A usable color key was applied by the sample pipeline; a malformed one was not, and says so
@@ -284,7 +295,7 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>Applies a soft-mask image as alpha, scaling it to the image's grid and un-premultiplying <c>/Matte</c>.</summary>
-    private void ApplyExportSoftMask(Surface surface, PdfObject softMaskEntry, ImageExportContext export)
+    private void ApplyExportSoftMask(ImageRaster raster, PdfObject softMaskEntry, ImageExportContext export)
     {
         var softMask = Resolve(softMaskEntry);
         if (softMask.Kind != PdfKind.Stream || GetNameValue(softMask, "Subtype") != "Image")
@@ -295,50 +306,51 @@ public sealed partial class PdfDocument
         var maskExport = export.ForMask();
         CheckDeclaredSize(softMask, maskExport);
         var mask = DecodeImageSamples(softMask, maskExport);
-        using var maskSurface = mask.Surface;
+        using var maskRaster = mask.Raster;
         if (!mask.IsGray)
         {
             throw new InvalidDataException("Image XObject /SMask must be a single-component DeviceGray image.");
         }
 
-        export.CheckSize(maskSurface.Width, maskSurface.Height);
+        export.CheckSize(maskRaster.Width, maskRaster.Height);
         export.ThrowIfCancelled();
-        if (maskSurface.Width != surface.Width || maskSurface.Height != surface.Height)
+        if (maskRaster.Width != raster.Width || maskRaster.Height != raster.Height)
         {
             export.Add("mask-scaled", "The mask was scaled to the pixel grid of the image");
         }
 
-        ApplySoftMask(surface, maskSurface);
+        ApplySoftMaskOpacity(raster, maskRaster, export);
         var matte = ReadMatte(softMask);
         if (matte is not null && export.ColorSpace is { } space
             && space.Kind is not (PdfColorSpace.Family.Indexed or PdfColorSpace.Family.Pattern)
             && ComponentCount(space) == matte.Length)
         {
-            UnpremultiplyMatte(surface, ColorFromComponents(space, matte));
+            UnpremultiplyMatte(raster, ColorFromComponents(space, matte));
             export.Add("matte-removed", "The soft mask's matte color was removed from the image colors");
         }
     }
 
     /// <summary>Applies an explicit <c>/Mask</c> stencil stream as alpha, scaling it (nearest neighbor) to the image's grid.</summary>
-    private void ApplyExportStencilMask(Surface surface, PdfObject stencil, ImageExportContext export)
+    private void ApplyExportStencilMask(ImageRaster raster, PdfObject stencil, ImageExportContext export)
     {
         var maskExport = export.ForMask();
         CheckDeclaredSize(stencil, maskExport);
-        using var mask = DecodeStencilSurface(stencil, maskExport);
+        using var mask = DecodeStencilRaster(stencil, maskExport);
         export.ThrowIfCancelled();
-        if (mask.Width != surface.Width || mask.Height != surface.Height)
+        if (mask.Width != raster.Width || mask.Height != raster.Height)
         {
             export.Add("mask-scaled", "The mask was scaled to the pixel grid of the image");
         }
 
-        for (var y = 0; y < surface.Height; y++)
+        for (var y = 0; y < raster.Height; y++)
         {
-            var maskY = mask.Height == surface.Height ? y : (int)(((y * 2L) + 1) * mask.Height / (2L * surface.Height));
-            for (var x = 0; x < surface.Width; x++)
+            var maskY = mask.Height == raster.Height ? y : (int)(((y * 2L) + 1) * mask.Height / (2L * raster.Height));
+            var pixels = raster.GetRowSpan(y);
+            var maskPixels = mask.GetRowSpan(maskY);
+            for (var x = 0; x < pixels.Length; x++)
             {
-                var maskX = mask.Width == surface.Width ? x : (int)(((x * 2L) + 1) * mask.Width / (2L * surface.Width));
-                var pixel = surface[x, y];
-                surface[x, y] = new Rgba32(pixel.R, pixel.G, pixel.B, (byte)(((pixel.A * mask[maskX, maskY].A) + 127) / 255));
+                var maskX = mask.Width == raster.Width ? x : (int)(((x * 2L) + 1) * mask.Width / (2L * raster.Width));
+                pixels[x].A = (byte)(((pixels[x].A * maskPixels[maskX].A) + 127) / 255);
             }
         }
     }
@@ -371,19 +383,20 @@ public sealed partial class PdfDocument
     ///     <c>c = m + (c' - m) / alpha</c> per channel, where <c>m</c> is the matte converted to RGB. Pixels that are
     ///     fully transparent or fully opaque are unchanged.
     /// </summary>
-    private static void UnpremultiplyMatte(Surface surface, Rgba32 matte)
+    private static void UnpremultiplyMatte(ImageRaster raster, Rgba32 matte)
     {
-        for (var y = 0; y < surface.Height; y++)
+        for (var y = 0; y < raster.Height; y++)
         {
-            for (var x = 0; x < surface.Width; x++)
+            var pixels = raster.GetRowSpan(y);
+            for (var x = 0; x < pixels.Length; x++)
             {
-                var pixel = surface[x, y];
+                var pixel = pixels[x];
                 if (pixel.A is 0 or 255)
                 {
                     continue;
                 }
 
-                surface[x, y] = new Rgba32(
+                pixels[x] = new Rgba32(
                     RestoreChannel(pixel.R, matte.R, pixel.A),
                     RestoreChannel(pixel.G, matte.G, pixel.A),
                     RestoreChannel(pixel.B, matte.B, pixel.A),

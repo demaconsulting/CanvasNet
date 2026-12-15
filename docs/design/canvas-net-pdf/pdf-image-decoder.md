@@ -11,8 +11,9 @@ because PdfKit is the PDF foundation of the package; see *PdfKit Shared Package 
 
 The unit consists of the static class `PdfImageDecoder` and its supporting types `PdfImageDecodeOptions`,
 `PdfImageDecodeResult`, `PdfImageDecodeStatus` and `PdfImageConversion` (the public contract), the internal JPEG header
-reader `PdfJpegHeader`, and the decode-for-export part of the shared pipeline, `PdfDocument.ImageExport.cs`, which is
-a partial file of the `PdfDocument` class but belongs to this unit.
+reader `PdfJpegHeader`, the internal pixel holder `ImageRaster`, and the decode-for-export part of the shared pipeline,
+`PdfDocument.ImageExport.cs` and `PdfDocument.ImageExport.MaskScaling.cs`, which are partial files of the `PdfDocument`
+class but belong to this unit.
 
 ### Purpose
 
@@ -23,7 +24,9 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
 ### Data Model
 
 - **`PdfImageDecodeOptions`** — immutable options: `AllowJpegPassthrough` (default `true`), `ApplyMasks` (default
-  `true`) and `MaxPixels` (`long?`, `null` for the renderer's largest surface, 8192 x 8192 pixels).
+  `true`) and `MaxPixels` (`long?`, `null` for 8192 x 8192 = 67,108,864 pixels). `MaxPixels` limits the pixel *count*
+  only; there is no limit per side (the renderer's 8192-pixel `Surface.MaxDimension` applies to page rendering, not to
+  decoding one image).
 - **`PdfImageDecodeResult`** — immutable outcome: `Status` (`PdfImageDecodeStatus`: `Decoded`, `Passthrough`,
   `Unsupported`, `Invalid`, `TooLarge`), `Data` (the complete file, only for `Decoded` and `Passthrough`), `MediaType`
   (`image/png` or `image/jpeg`), `Width` and `Height` of the produced image, `ReasonCode` and `Reason` (only for a
@@ -46,8 +49,13 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
   identified `R`, `G`, `B` and YCbCr otherwise).
 - **`ImageExportContext`** — an internal, per-decode object (in `PdfDocument.ImageExport.cs`) holding the pixel limit,
   the `ApplyMasks` setting, the cancellation token, the conversions reported so far (each code once) and the color
-  space of the image proper (needed to convert a `/Matte`). Nothing is shared between decodes; the unit has no static
+  space of the image proper (needed to convert a `/Matte`). Its `CheckSize` enforces the pixel limit (and the most
+  pixels one raster can hold) and no limit per side. Nothing is shared between decodes; the unit has no static
   mutable state.
+- **`ImageRaster`** — an internal pixel holder (`ImageRaster.cs`) that is either a `Surface` (what the renderer
+  composites, so it keeps the 8192-pixel ceiling) or a plain row-major `Rgba32[]` of at most `MaxLargePixels` (the most
+  four-byte pixels one array holds, 536,870,897) with no limit per side (what the decoder uses). Both are read and
+  written one row at a time (`GetRowSpan`), so the shared sample pipeline serves both.
 
 ### Key Methods
 
@@ -60,10 +68,12 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
      it (`PdfDocument.CreateImageHost`), bridges the image dictionary and its data into the pipeline's object model
      (`BridgeImage`, with the image's source resources so a named color space resolves against the content that drew
      the image) and runs `DecodeImageForExport`;
-  4. encodes the surface with `PngCodec.Save` (RGB when every pixel is opaque, otherwise RGBA; fixed settings, no
-     timestamps) and returns it with the reported conversions. If the image comes out short of samples and its first
-     filter is `FlateDecode`, the encoded stream is inflated strictly (only on this failure path, reading no more than
-     PdfKit decoded plus a margin); a stream that is not a valid zlib stream is reported as
+  4. writes the raster with `PngCodec.SaveRows`, an internal row-by-row PNG writer of the core (RGB when every pixel
+     is opaque, otherwise RGBA; the same fixed settings and bytes as `PngCodec.Save`, no timestamps) and returns it with
+     the reported conversions. The decoder never creates a `Surface` for the image, so an image wider or taller than
+     8192 pixels decodes as long as its pixel count is within `MaxPixels`. If the image comes out short of samples and
+     its first filter is `FlateDecode`, the encoded stream is inflated strictly (only on this failure path, reading no
+     more than PdfKit decoded plus a margin); a stream that is not a valid zlib stream is reported as
      `Invalid`/`invalid-compressed-data` ("The image's FlateDecode data is corrupt.") instead of as truncated samples,
      because PdfKit's tolerant Flate decoder reports nothing for damaged data.
   Any exception other than `OperationCanceledException` is mapped by `MapFailure` to a failed result.
@@ -79,7 +89,10 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
 - **`DecodeImageForExport`** (`PdfDocument.ImageExport.cs`) — checks the declared size against the limits; decodes a
   stencil mask (`/ImageMask true`) as a one-bit gray image forced to `DeviceGray` and paints it black on transparent;
   decodes any other image with `DecodeImageSamples` (shared with the renderer; see below); then applies the masks:
-  `/SMask` (decoded through the same pipeline, scaled to the image grid by `ApplySoftMask`, then `/Matte` is removed by
+  `/SMask` (decoded through the same pipeline, multiplied into the alpha channel by `ApplySoftMaskOpacity`, which scales
+  a mask on another grid with the surface resampler's bilinear filter tile by tile, so neither the image nor the mask is
+  limited to a surface (`PdfDocument.ImageExport.MaskScaling.cs`; with both grids within a surface it is one tile and
+  the result of `Surface.Resize`), then `/Matte` is removed by
   `c = m + (c' - m) / alpha` with the matte converted to RGB through the image's color space), otherwise an explicit
   `/Mask` stencil stream (scaled to the image grid with nearest-neighbor sampling). A mask that cannot be read is
   left out and reported (`soft-mask-ignored`, `mask-ignored`); a mask beyond the limits fails the decode.
@@ -95,8 +108,12 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
   `InvalidDataException` (`Invalid`/`invalid-image-data`);
   and a `/Mask` color key that cannot be applied to JPEG 2000 or CCITT data is reported as
   `color-key-mask-ignored`. The renderer shares `ApplyImageSoftMask`, the PdfKit image-stream bridging
-  (`ApplyImageDecodeResult`) and the sample/surface conversions (`SamplesToSurface`, `FinishDctSamples`) with the
-  decoder.
+  (`ApplyImageDecodeResult`) and the sample/raster conversions (`ConvertSamplesToRaster`, `SamplesToRaster`,
+  `FinishDctSamples`) with the decoder. The renderer asks for surface-backed rasters and keeps the per-side limit of
+  `Surface.MaxDimension` (`ValidateImageDimensions`, `JpegCodec.DecodeComponents` with its dimension check, the JPEG
+  2000 limits and the CCITT bounds); an export asks for array-backed ones and passes the limits it enforces itself: the
+  JPEG decoder's dimension check is turned off (`enforceMaxDimension: false`) and the JPEG 2000 limits have no per-side
+  maximum and sample budgets that follow `MaxPixels`.
 - **JPEG decoding** (`DecodeDctImageXObject`, shared) — reads the header with `JpegCodec.GetInfo`, resolves `/Decode`,
   and calls the internal `JpegCodec.DecodeComponents` with the `/DecodeParms /ColorTransform` value (0 or 1). The color
   transform is decided in this order (ISO 32000-1, Table 8, and pdf.js): the Adobe `APP14` marker's transform byte (0
@@ -130,7 +147,10 @@ failure becomes a failed `PdfImageDecodeResult` (see *Key Methods*, `MapFailure`
 skipped. A soft mask or explicit mask that cannot be read does not fail the image: it is reported as a conversion and
 the image is delivered without it (the renderer does the same for a soft mask and notes it). The pixel limit is applied
 from the declared size, and for JPEG and JPEG 2000 data from the header of the data itself (`PdfJpegHeader` and
-`Jpeg2000Codec.GetInfo`), before any pixel plane is allocated. Surfaces and masks are
+`Jpeg2000Codec.GetInfo`), before any pixel plane is allocated. The memory of a decode is bounded by the pixel limit: the
+image's samples and its raster (four bytes per pixel), a mask's raster, and one tile of a mask scaling (at most a
+surface) at a time; the PNG is compressed as it is written, so it needs only the compressed output and one row. Rasters
+and masks are
 released before the call returns, also on failure and cancellation. For deterministic tests the public `Decode`
 delegates to the internal `DecodeObserved`, which invokes a callback just before each cancellation check.
 

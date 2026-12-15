@@ -582,7 +582,8 @@ public static partial class JpegCodec
             var width = state.Width;
             var transform = ResolveColorTransform(components, state.AdobeTransform, colorTransform);
 
-            // Bounded by Surface.MaxDimension (checked while reading the frame header) times four components
+            // Bounded by the frame size checked while reading the frame header (Surface.MaxDimension per side unless the
+            // caller turned that off, in which case an oversized sample count overflows the checked product) times four components
             var samples = new byte[checked(width * state.Height * count)];
             var planes = ReconstructComponentPlanes(components, state.QuantTables);
             ForEachRow(components, planes, width, state.Height, transform, (y, rows) =>

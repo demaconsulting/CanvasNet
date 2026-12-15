@@ -380,6 +380,18 @@ Creates (or overwrites) `path` as a `FileStream` and delegates to `Save(Surface,
 - Underlying file-system exceptions (`UnauthorizedAccessException`, `DirectoryNotFoundException`,
   `IOException`) propagate uncaught
 
+##### SaveRows(Stream stream, int width, int height, PngColorType colorType, PngRowSource rows) (internal)
+
+An internal writer for the `DemaConsulting.CanvasNet.Pdf` friend assembly that writes an image of any size, taking its
+pixels one row at a time (RGBA bytes, from the `PngRowSource` delegate) instead of from a `Surface`. It writes the same
+file as `Save` (the same signature, `IHDR`, 8-bit samples, filter type 0 on every scanline, the same fixed compression
+level through `ZlibHelper.CreateCompressor`, and `IDAT` chunks of at most 8192 bytes), so the same pixels give the same
+bytes, but compresses each scanline as it is produced, so the peak memory is the compressed output plus one row and not
+the whole raw buffer. It exists so a single decoded PDF image wider or taller than `Surface.MaxDimension` can be
+written; such a file is valid, and `Load` rejects it (`GetInfo` reads its size). It throws `ArgumentNullException` for a
+null stream or row source, `ArgumentOutOfRangeException` for a width or height below one or an undefined color type, and
+`InvalidOperationException` when a row does not have `width * 4` bytes.
+
 ##### GetInfo(Stream stream)
 
 Reads only the 8-byte PNG signature and the first (`IHDR`) chunk — never any subsequent chunk,

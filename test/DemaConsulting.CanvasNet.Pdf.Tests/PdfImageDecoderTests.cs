@@ -219,18 +219,18 @@ public partial class PdfImageDecoderTests
         Assert.Equal(PdfImageDecodeStatus.Decoded, result.Status);
     }
 
-    /// <summary>Proves that an image wider than a surface can be is reported as too large before any data is read.</summary>
+    /// <summary>Proves that an image wider than a surface can be is no longer limited by it: a declared size beyond 8192 reads its data (here too short) rather than being refused for its width.</summary>
     [Fact]
-    public void PdfImageDecoder_Decode_BeyondSurfaceDimension_ReportsTooLarge()
+    public void PdfImageDecoder_Decode_BeyondSurfaceDimensionWithShortData_ReportsInvalidNotTooLarge()
     {
-        // Arrange: the declared size is beyond the maximum; the (short) data is never looked at
+        // Arrange: the declared size is beyond a surface; the (short) data is what is wrong with the image
         var image = PdfImageFixture.GrayImage(Surface.MaxDimension + 1, 1, [0]);
 
         // Act
         var result = PdfImageFixture.DecodeXObject(image);
 
         // Assert
-        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.TooLarge, "image-too-large");
+        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Invalid, "invalid-image-data");
     }
 
     /// <summary>Proves that a soft mask beyond the pixel limit fails the decode as too large rather than being skipped.</summary>

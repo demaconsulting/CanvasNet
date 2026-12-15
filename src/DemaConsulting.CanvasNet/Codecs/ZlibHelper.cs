@@ -65,6 +65,26 @@ internal static class ZlibHelper
             return [0x78, 0x9C, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01];
         }
 
+        using var output = new MemoryStream();
+        using (var zlib = CreateCompressor(output))
+        {
+            zlib.Write(rawData, 0, rawData.Length);
+        }
+
+        return output.ToArray();
+    }
+
+    /// <summary>
+    ///     Creates a stream that compresses what is written to it into a zlib stream on <paramref name="output"/>, with the
+    ///     same fixed settings as <see cref="Compress(byte[])"/>, for callers that produce their raw bytes piece by piece.
+    ///     The zlib stream is complete once the returned stream is disposed; <paramref name="output"/> stays open. A stream
+    ///     that is never written to is not a valid zlib stream on every runtime (see <see cref="Compress(byte[])"/>), so
+    ///     write at least one byte.
+    /// </summary>
+    /// <param name="output">The stream that receives the compressed bytes.</param>
+    /// <returns>The compressing stream.</returns>
+    internal static ZLibStream CreateCompressor(Stream output)
+    {
         // Level 6 with the default strategy is the zlib default (header 0x78 0x9C), pinned here so the stream does not
         // depend on what the runtime maps CompressionLevel.Optimal to
         var options = new ZLibCompressionOptions
@@ -73,13 +93,7 @@ internal static class ZlibHelper
             CompressionStrategy = ZLibCompressionStrategy.Default,
         };
 
-        using var output = new MemoryStream();
-        using (var zlib = new ZLibStream(output, options, true))
-        {
-            zlib.Write(rawData, 0, rawData.Length);
-        }
-
-        return output.ToArray();
+        return new ZLibStream(output, options, true);
     }
 
     /// <summary>
