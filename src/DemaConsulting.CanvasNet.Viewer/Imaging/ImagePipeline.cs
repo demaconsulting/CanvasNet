@@ -470,7 +470,7 @@ public static partial class ImagePipeline
             throw new ViewerException(
                 ErrorCodes.SizeLimit,
                 $"The rotated image would be {width}x{height} pixels, more than the maximum of {Surface.MaxDimension} pixels on a side.",
-                "Shrink the image first, for example --fit 4096x4096 before --rotate or --deskew.");
+                "Shrink the image first, for example fit it within 4096x4096 before rotating or deskewing.");
         }
     }
 
@@ -719,7 +719,7 @@ public static partial class ImagePipeline
             throw new ViewerException(
                 ErrorCodes.SizeLimit,
                 $"The padded image would be {width}x{height} pixels, which is larger than the maximum of {Surface.MaxDimension} pixels per side.",
-                "Use a smaller --pad, or crop or shrink the image first.");
+                "Use a smaller padding, or crop or shrink the image first.");
         }
 
         var result = source.Pad(border.Left, border.Top, border.Right, border.Bottom, color);

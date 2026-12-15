@@ -84,7 +84,7 @@ public class ImageWriterTests
         Assert.Contains("Unknown output format 'gif'", option.Message);
         Assert.Contains("no extension", none.Message);
         Assert.Contains("'.xyz'", unknown.Message);
-        Assert.Contains("--format", unknown.Hint);
+        Assert.Equal("Use .png, .jpg, .bmp, or .tif, or name the format explicitly.", unknown.Hint);
     }
 
     /// <summary>
@@ -262,6 +262,7 @@ public class ImageWriterTests
 
         // Assert: output-exists, the file is untouched, and no temporary file was left
         Assert.Equal(ErrorCodes.OutputExists, exception.Code);
+        Assert.Equal("Clear WriteOptions.NoClobber to overwrite it, or choose a different output path.", exception.Hint);
         Assert.Equal("old content", File.ReadAllText(output));
         Assert.Single(Directory.GetFileSystemEntries(directory.Path));
     }
@@ -565,6 +566,7 @@ public class ImageWriterTests
         // Assert: output-exists naming the file, which is untouched; a directory is output-write-failed
         Assert.Equal(ErrorCodes.OutputExists, exists.Code);
         Assert.Contains("existing.png", exists.Message);
+        Assert.Equal("Clear WriteOptions.NoClobber to overwrite it, or choose a different output path.", exists.Hint);
         Assert.Equal("old content", File.ReadAllText(existing));
         Assert.Equal(ErrorCodes.OutputWriteFailed, isDirectory.Code);
     }

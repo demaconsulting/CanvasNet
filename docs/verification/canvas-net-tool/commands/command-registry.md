@@ -80,7 +80,10 @@ the typed command.
 and inner exception, and with the hint "Without --strict ..." instead of "Without strict mode ...".
 
 **CommandRegistry_CommandLineHint_LibraryPhrases_NameTheOptions**: every phrase of the library's hints is worded with
-the option of the tool (`--strict`, `--max-triangles`, `--scale`, `--width`, `--height`), a hint without such a phrase
+the option of the tool (`--strict`, `--max-triangles`, `--scale`, `--width`, `--height`), the hints of the imaging
+operations of the library (contact sheet, comparison, rotation and padding limits, output name, format, no-clobber, and
+SVG copy size) name `--cell`, `--resize-to`, `--fit`, `--pad`, `--all-pages`, `--format`, `--no-clobber`, and `--scale`,
+a hint without such a phrase
 is kept, and a `null` hint stays `null`.
 
 **CommandRegistry_Run_RenderOfFailingModels_ReportsLibraryCodesInCommandLineWords**: the `render` command of the

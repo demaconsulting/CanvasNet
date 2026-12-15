@@ -58,7 +58,7 @@ public class CompareCommandSourceTests
         Assert.Equal(ErrorCodes.SizeMismatch, exception.Code);
         Assert.Contains("8x6", exception.Message);
         Assert.Contains("4x3", exception.Message);
-        Assert.Contains("--resize-to", exception.Hint);
+        Assert.Contains("Resize the inputs to one size", exception.Hint);
     }
 
     /// <summary>

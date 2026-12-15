@@ -165,7 +165,26 @@ public class ImageRendererTests
 
         // Assert
         Assert.Equal(ErrorCodes.OutputExists, error.Code);
+        Assert.Equal("Clear WriteOptions.NoClobber to overwrite it, or choose a different output path.", error.Hint);
         Assert.Equal("old content", File.ReadAllText(output));
+    }
+
+    /// <summary>
+    ///     Test that every page into one file name is refused with a hint in library words.
+    /// </summary>
+    [Fact]
+    public void ImageRenderer_Execute_AllPagesIntoOneFile_HintHasNoCommandLineWording()
+    {
+        // Arrange: a two-page PDF and one output file name
+        using var directory = new TempDirectory();
+        var info = SourceLoader.Probe(FixtureFactory.WriteSource(directory.Path, "pdf"));
+
+        // Act
+        var error = Assert.Throws<ViewerException>(() => ImageRenderer.Execute(info, CreateRequest(directory.Combine("out.png"), true)));
+
+        // Assert
+        Assert.Equal(ErrorCodes.UsageError, error.Code);
+        Assert.Equal("When rendering all pages, put {page} in the output name, for example out-{page}.png, or name a directory.", error.Hint);
     }
 
     /// <summary>

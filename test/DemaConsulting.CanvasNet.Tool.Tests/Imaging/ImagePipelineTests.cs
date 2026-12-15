@@ -1214,7 +1214,7 @@ public class ImagePipelineTests
         // Assert: the code, the size, and the hint to shrink first
         Assert.Equal(ErrorCodes.SizeLimit, error.Code);
         Assert.Contains("8193x", error.Message);
-        Assert.Contains("--fit", error.Hint);
+        Assert.Contains("fit it within 4096x4096", error.Hint);
     }
 
     /// <summary>

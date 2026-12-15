@@ -385,7 +385,7 @@ public static class ImageComparer
             throw new ViewerException(
                 ErrorCodes.SizeMismatch,
                 $"The inputs have different sizes: '{a.Info.Path}' is {a.Width}x{a.Height} and '{b.Info.Path}' is {b.Width}x{b.Height}.",
-                "Use --resize-to a (or b, or WxH) to bring them to one size.");
+                "Resize the inputs to one size: to the size of the first or the second, or to a width and height.");
         }
 
         if (request.GridColumns > a.Width || request.GridRows > a.Height)

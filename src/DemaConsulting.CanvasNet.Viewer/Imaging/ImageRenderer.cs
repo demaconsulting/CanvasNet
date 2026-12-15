@@ -310,7 +310,7 @@ public static class ImageRenderer
             throw new ViewerException(
                 ErrorCodes.UsageError,
                 $"The output '{request.Output}' would be the same file for every page.",
-                "With --all-pages, put {page} in the output name, for example out-{page}.png, or name a directory.");
+                "When rendering all pages, put {page} in the output name, for example out-{page}.png, or name a directory.");
         }
 
         return pages

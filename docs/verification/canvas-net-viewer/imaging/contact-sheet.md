@@ -36,7 +36,8 @@ per row and no width; the cell origins are row-major with the padding, spacing, 
 the sheet throws.
 
 **ContactSheet_CalculateLayout_SheetTooLarge_ThrowsSizeLimit**: 40 rows of 256 pixels, and 33 columns of 256 pixels, are
-`size-limit` with a hint about `--cell`; a sheet of exactly 8192 pixels is accepted.
+`size-limit` with the hint "Use a smaller cell size, more columns, or less spacing and padding." (no option of the
+tool); a sheet of exactly 8192 pixels is accepted.
 
 **ContactSheet_Add_Contain_KeepsAspectAndCentersOnBackground**, **ContactSheet_Add_Stretch_FillsTheWholeCell**,
 **ContactSheet_Add_SeveralImages_FillCellsInRowMajorOrder**, and

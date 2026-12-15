@@ -257,6 +257,25 @@ public partial class CanvasNetToolTests
     }
 
     /// <summary>
+    ///     Test that the hint of a size mismatch names the options of the tool, although the library words it without them.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_Compare_SizeMismatch_HintNamesTheOption()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var (a, _) = WriteComparisonPair(directory);
+        var small = CompareCommandTests.SaveSolid(directory, "small.png", 4, 3, CompareGray);
+
+        // Act
+        var (exitCode, _, stdErr) = ToolHost.Invoke("compare", a, small);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Hint: Use --resize-to a (or b, or WxH) to bring them to one size.", stdErr);
+    }
+
+    /// <summary>
     ///     Test that the same comparison twice writes the same text, result, and picture bytes.
     /// </summary>
     [Fact]

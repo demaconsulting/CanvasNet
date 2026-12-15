@@ -188,6 +188,43 @@ public class ImagePipelineValidationTests
         Assert.StartsWith($"Operation 1 ({operation.Name}): ", error.Message);
         Assert.Contains(Surface.MaxDimension.ToString(System.Globalization.CultureInfo.InvariantCulture), error.Message);
         Assert.False(string.IsNullOrWhiteSpace(error.Hint));
+        Assert.DoesNotContain("--", error.Hint, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that borders that make the image larger than the maximum are refused with a hint in library words.
+    /// </summary>
+    [Fact]
+    public void ImagePipeline_Apply_PaddingBeyondMaxDimension_HintHasNoCommandLineWording()
+    {
+        // Arrange: the borders together make the image wider than the maximum
+        using var input = ViewerFixtures.Solid(16, 16, Blue);
+        var half = Surface.MaxDimension / 2;
+
+        // Act
+        var error = Assert.Throws<ViewerException>(
+            () => ImagePipeline.Apply(input, [new PadOperation(new PadSpec(half, 0, half, 0), null)], Transparent, out _));
+
+        // Assert
+        Assert.Equal(ErrorCodes.SizeLimit, error.Code);
+        Assert.Equal("Use a smaller padding, or crop or shrink the image first.", error.Hint);
+    }
+
+    /// <summary>
+    ///     Test that a rotation whose canvas would be larger than the maximum is refused with a hint in library words.
+    /// </summary>
+    [Fact]
+    public void ImagePipeline_Apply_RotationBeyondMaxDimension_HintHasNoCommandLineWording()
+    {
+        // Arrange: the widest image, turned 5 degrees, needs a canvas wider than the maximum
+        using var input = ViewerFixtures.Solid(Surface.MaxDimension, 500, Blue);
+
+        // Act
+        var error = Assert.Throws<ViewerException>(() => ImagePipeline.Apply(input, [new RotateOperation(5)], Transparent, out _));
+
+        // Assert
+        Assert.Equal(ErrorCodes.SizeLimit, error.Code);
+        Assert.Equal("Shrink the image first, for example fit it within 4096x4096 before rotating or deskewing.", error.Hint);
     }
 
     /// <summary>

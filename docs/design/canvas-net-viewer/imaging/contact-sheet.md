@@ -34,9 +34,10 @@ width  = 2 * padding + columns * cellWidth + (columns - 1) * spacing
 height = 2 * padding + rows * (cellHeight + LabelHeight) + (rows - 1) * spacing
 ```
 
-A sheet larger than `Surface.MaxDimension` (8192) on a side throws `size-limit` (hint: a smaller `--cell`, more
-`--columns`, or less spacing and padding) - from the numbers alone, so a command can refuse before loading any input.
-Cell `i` is in column `i % columns` and row `i / columns`, with the origin
+A sheet larger than `Surface.MaxDimension` (8192) on a side throws `size-limit` (hint: a smaller cell size, more
+columns, or less spacing and padding; the tool words it with `--cell`, `--columns`, `--spacing`, and `--padding`) - from
+the numbers alone, so a command can refuse before loading any input. Cell `i` is in column `i % columns` and row
+`i / columns`, with the origin
 `(padding + column * (cellWidth + spacing), padding + row * (cellHeight + LabelHeight + spacing))`; a cell index outside
 `0..count-1` is an `ArgumentOutOfRangeException`. A number of columns larger than the count simply leaves cells empty.
 

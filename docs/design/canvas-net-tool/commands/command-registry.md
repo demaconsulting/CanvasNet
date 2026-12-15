@@ -32,7 +32,12 @@ results, depth, and log), shown in every help screen.
 with an option of its own, each with the words of the command line: "Without strict mode" is "Without --strict",
 "ScadViewOptions.MaxTriangles" is "--max-triangles", "a smaller scale, width, or height" is "a smaller --scale,
 --width, or --height", "Use a scale of " is "Use --scale ", and "or a smaller width or height" is "or a smaller --width
-or --height".
+or --height". The hints of the Imaging operations of the library are mapped the same way: "a smaller cell size, more
+columns, or less spacing and padding" (contact sheet), the resize hint of the comparison, "fit it within 4096x4096
+before rotating or deskewing", "Use a smaller padding,", "When rendering all pages,", "or name the format explicitly.",
+"Clear WriteOptions.NoClobber to overwrite it", and "Use a smaller scale, or link" name `--cell`, `--columns`,
+`--spacing`, `--padding`, `--resize-to`, `--fit`, `--rotate`, `--deskew`, `--pad`, `--all-pages`, `--format`,
+`--no-clobber`, and `--scale`.
 
 #### Key Methods
 
