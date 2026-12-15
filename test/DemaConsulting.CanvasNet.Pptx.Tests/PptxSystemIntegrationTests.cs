@@ -252,7 +252,8 @@ public class PptxSystemIntegrationTests
     /// </summary>
     private static MemoryStream BuildGeometryPaintPackage(
         string spTreeInnerXml,
-        (string Extension, string ContentType, byte[] Bytes)? media = null)
+        (string Extension, string ContentType, byte[] Bytes)? media = null,
+        (string Extension, string ContentType, byte[] Bytes)? svgMedia = null)
     {
         var contentTypesXml =
             $"""
@@ -261,6 +262,7 @@ public class PptxSystemIntegrationTests
               <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml" />
               <Default Extension="xml" ContentType="application/xml" />
               {(media is { } m ? $"""<Default Extension="{m.Extension}" ContentType="{m.ContentType}" />""" : string.Empty)}
+              {(svgMedia is { } sm ? $"""<Default Extension="{sm.Extension}" ContentType="{sm.ContentType}" />""" : string.Empty)}
             </Types>
             """;
 
@@ -305,6 +307,7 @@ public class PptxSystemIntegrationTests
             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
               <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml" />
               {(media is { } slideMedia ? $"""<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.{slideMedia.Extension}" />""" : string.Empty)}
+              {(svgMedia is { } slideSvgMedia ? $"""<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image2.{slideSvgMedia.Extension}" />""" : string.Empty)}
             </Relationships>
             """;
 
@@ -383,6 +386,11 @@ public class PptxSystemIntegrationTests
             if (media is { } writtenMedia)
             {
                 WriteBinaryEntry(archive, $"ppt/media/image1.{writtenMedia.Extension}", writtenMedia.Bytes);
+            }
+
+            if (svgMedia is { } writtenSvgMedia)
+            {
+                WriteBinaryEntry(archive, $"ppt/media/image2.{writtenSvgMedia.Extension}", writtenSvgMedia.Bytes);
             }
         }
 
@@ -877,6 +885,67 @@ public class PptxSystemIntegrationTests
         var pictureNode = Assert.IsType<PptxPictureShapeNode>(Assert.Single(shapeTree));
         Assert.Equal("Pic", pictureNode.PicElement.Element(P + "nvPicPr")!.Element(P + "cNvPr")!.Attribute("name")!.Value);
         Assert.Equal(new Rgba32(10, 20, 30, 255), surface[10, 10]);
+    }
+
+    /// <summary>
+    ///     Opens a full presentation package end-to-end whose one slide contains a picture with a
+    ///     solid-red PNG fallback and a Microsoft SVG extension (<c>asvg:svgBlip</c>) referencing a
+    ///     blue-circle SVG - proving, through the public render entry point, that the SVG is drawn
+    ///     in preference to the fallback (crisp at 3x scale), that
+    ///     <see cref="PptxRenderOptions.PreferSvgPictures"/> = <see langword="false"/> draws the fallback instead,
+    ///     and that a malformed SVG falls back to the PNG and reports a note.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPptx_SystemIntegration_Images_SvgBlipPictureRendersSvgAndFallsBackToPng()
+    {
+        // Arrange
+        const string spTreeInnerXml =
+            """
+            <p:pic xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+              <p:nvPicPr><p:cNvPr id="2" name="Pic"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
+              <p:blipFill>
+                <a:blip r:embed="rId2">
+                  <a:extLst>
+                    <a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}">
+                      <asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rId3"/>
+                    </a:ext>
+                  </a:extLst>
+                </a:blip>
+              </p:blipFill>
+              <p:spPr>
+                <a:xfrm><a:off x="0" y="0"/><a:ext cx="9144000" cy="6858000"/></a:xfrm>
+                <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+              </p:spPr>
+            </p:pic>
+            """;
+        var red = new Rgba32(255, 0, 0, 255);
+        var blue = new Rgba32(0, 0, 255, 255);
+        var pngBytes = BuildPngBytes(red);
+        byte[] Svg(string content) => Encoding.UTF8.GetBytes(content);
+        using var stream = BuildGeometryPaintPackage(
+            spTreeInnerXml,
+            media: ("png", "image/png", pngBytes),
+            svgMedia: ("svg", "image/svg+xml", Svg("""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><circle cx="200" cy="150" r="100" fill="#0000FF"/></svg>""")));
+        using var malformedStream = BuildGeometryPaintPackage(
+            spTreeInnerXml,
+            media: ("png", "image/png", pngBytes),
+            svgMedia: ("svg", "image/svg+xml", Svg("<svg not xml")));
+        using var document = PptxDocument.Open(stream);
+        using var malformedDocument = PptxDocument.Open(malformedStream);
+        var notes = new List<PptxUnsupportedFeatureException>();
+
+        // Act
+        using var svgSurface = document.Render(0, 1200, 900);
+        using var fallbackSurface = document.Render(0, 20, 20, new PptxRenderOptions { PreferSvgPictures = false });
+        using var malformedSurface = malformedDocument.Render(
+            0, 20, 20, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+
+        // Assert: the SVG circle has an exact edge at 3x (center 600,450; radius 300)
+        Assert.Equal(blue, svgSurface[897, 450]);
+        Assert.Equal(new Rgba32(255, 255, 255, 255), svgSurface[903, 450]);
+        Assert.Equal(red, fallbackSurface[10, 10]);
+        Assert.Equal(red, malformedSurface[10, 10]);
+        Assert.Equal("pptx-svg-picture-fallback", Assert.Single(notes).Feature);
     }
 
     /// <summary>

@@ -1125,6 +1125,55 @@ before resampling and, for whole-pixel crops, holds only pixels inside the crop.
 whole-pixel superset window includes the partially covered border pixel, which therefore contributes to the
 crop edge (a 4x4 picture with a black first column and a 12.5 percent left crop paints a dark leftmost pixel).
 
+#### CanvasNetPptx-PptxDocument-SvgBlipPicture: SVG Pictures Replace the Raster Fallback
+
+**Tests**: `Render_SvgBlipPicture_DrawsSvgInsteadOfPngFallback`,
+`Render_SvgBlipPictureAtThreeTimesScale_IsCrispAtDeviceResolution`, `Render_SvgBlipPictureWithSrcRect_CropsTheSvg`,
+`Render_SvgBlipPictureWithFlipH_MirrorsTheSvg`, `Render_SvgBlipPictureWithAlphaModFix_BlendsWithBackground`,
+`Render_RasterPictureWithAlphaModFix_BlendsWithBackground`,
+`Render_SvgBlipPictureWithMalformedSvg_FallsBackToPngAndRecordsNote`,
+`Render_SvgBlipPictureWithMissingSvg_FallsBackToPngAndRecordsNote`,
+`Render_SvgBlipPictureOverSvgSizeLimit_FallsBackToPngAndRecordsNote`,
+`Render_SvgBlipPictureWithUnsupportedSvgFeature_FallsBackToPngAndRecordsNote`,
+`Render_SvgBlipPictureWithPreferSvgPicturesFalse_DrawsPngFallback`,
+`PptxRenderOptions_PreferSvgPictures_DefaultsToTrue`,
+`Render_ManySvgBlipPictures_RenderWideBudgetFallsBackForPicturesThatDoNotFit`,
+`ComputeSvgPictureSize_RoundedSize_StaysWithinPixelCapAndMaxDimension`,
+`ComputeSvgPictureSize_FootprintWithinCap_IsTheRoundedFootprint`,
+`Render_SvgOnlyPictureOverRenderWideBudget_ThrowsInvalidDataException`,
+`Render_SvgBlipPictureWithAspectDifferentFromFrame_FillsTheFrameWithoutBars`,
+`Render_SvgBlipPictureWithAlmostMatchingAspect_HasNoSubPixelBarAtTheEdges`,
+`Render_SvgBlipPictureWithWrongSvgPartContentType_FallsBackToPngAndRecordsNote`,
+`Render_SvgOnlyPictureWithWrongSvgPartContentType_ThrowsInvalidDataException`,
+`CanvasNetPptx_SystemIntegration_Images_SvgBlipPictureRendersSvgAndFallsBackToPng`
+
+Synthetic packages carry a picture with a solid-red PNG fallback and an SVG (a blue circle, or a blue left
+half and a green right half). The rendered pixels are the SVG's (blue/green, never red) with no note. At 3x
+scale (1200x900) the circle (center 600,450, radius 300) is exactly blue 3 pixels inside the edge and exactly
+white 3 pixels outside, and the diagonal crosses at least one anti-aliased pixel, while the same deck drawn
+from a 20x15 raster disc fallback (`PreferSvgPictures` false) is not pure blue at the inside pixel. A `srcRect`
+left crop of 50 percent shows only the green half at both ends of a row, and `flipH` mirrors the halves.
+`alphaModFix amt="50000"` blends a solid blue SVG (and, with `PreferSvgPictures` false, the red PNG) with the
+white background to about half intensity.
+
+A malformed SVG, a missing SVG part, a dangling SVG relationship, an SVG over the 5,000,000-character
+document limit, and an SVG with `textPath` text (an unsupported-feature report) each draw the red PNG and
+record exactly one `"pptx-svg-picture-fallback"` note (the `textPath` note names `svg-text-not-drawn`).
+`PreferSvgPictures` false draws the PNG over the whole frame and records nothing; the option defaults to true.
+The system test repeats the SVG, option and malformed-SVG cases through `PptxDocument.Open`/`Render`.
+
+Three SVG pictures on one slide with a 2,500-pixel render-wide budget (each needs 1,200 pixels): the first two
+are drawn from the SVG, the third falls back to the PNG with one note naming the budget, and exactly two
+charges of 1,200 pixels are recorded (the third is not charged). A 5000x3750 footprint (which used to round to
+4730x3547 = 16,777,310 pixels) and other footprints (square, very wide, very tall, within the cap) give a
+rendered size of at most 16,777,216 pixels and 8,192 per side, and a footprint within the cap keeps its
+exact size (1200x900). An SVG-only picture over a 100-pixel budget throws `InvalidDataException`. A 4:3 SVG in a
+portrait frame with a 50 percent left crop, a full-slide frame with that crop, a wide frame, a tall frame
+and a top crop paint every edge pixel of the frame in a solid SVG color (never the white background, so
+there are no letterbox bars), and a 200x149 frame (0.7 percent off 4:3) has pure blue edge pixels. An SVG
+part with content type `application/octet-stream` falls back to the PNG with a note naming the content type,
+and an SVG-only picture whose part is `text/plain` throws `InvalidDataException`.
+
 #### CanvasNetPptx-PptxDocument-PicturePainting: Picture Compositing Without PDF's Y-Flip
 
 **Tests**: `PaintPicture_IdentityTransformNoCrop_PaintsImagePixelsUnflipped`,

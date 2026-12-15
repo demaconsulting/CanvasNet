@@ -2289,6 +2289,57 @@ sections:
               - PaintPicture_FractionalCropOnIntegerBoundary_NoContaminationFromExcludedColumn
               - PaintPicture_WithNegativeSrcRectEdges_ReplicatesEdgePixelsIntoOverhang
 
+          - id: CanvasNetPptx-PptxDocument-SvgBlipPicture
+            title: >-
+              The PptxDocument class shall, when a <p:pic>'s <a:blip> carries both a raster r:embed
+              and a Microsoft SVG extension (<asvg:svgBlip r:embed="...">) and
+              PptxRenderOptions.PreferSvgPictures is true (the default), draw the referenced SVG
+              part, rendered with the sibling SvgCodec (given no image resolver, so the SVG can read
+              neither files nor the network) at the picture's device resolution, with the same
+              srcRect crop, frame transform (rotation and flip), clip geometry and a:alphaModFix
+              opacity as a raster picture, and shall instead draw the raster fallback image -
+              recording, through PptxRenderOptions.OnUnsupportedPictureSkipped, a
+              PptxUnsupportedFeatureException with feature token "pptx-svg-picture-fallback" for a
+              slide-own picture - when the option is false (recording nothing), or when the SVG part
+              or relationship is missing, the SVG part's content type is not image/svg+xml, the SVG
+              is malformed or over the SVG renderer's resource limits, the render-wide SVG picture
+              budget (charged in pixels before each render) is exhausted, or the SVG renderer
+              reports an unsupported feature. The SVG surface shall have the SVG's own aspect ratio
+              (stretched over the frame like a raster, with no letterbox bars), and its rendered
+              size shall never exceed the per-picture pixel cap or the maximum surface dimension.
+            justification: |
+              PowerPoint stores every inserted SVG together with a PNG fallback sized for the slide
+              at 96 DPI, so drawing the fallback makes vector content (icons, diagrams, logos)
+              blurry at higher render scales. Drawing the SVG at the device resolution keeps it
+              crisp, while the fallback keeps a damaged or partly supported SVG from losing the
+              picture; the note tells the caller why the vector source was not used. A slide with
+              many SVG pictures must not hold their surfaces at once or do unbounded rendering work,
+              and a part that is not declared as SVG must not be parsed as one.
+              a:alphaModFix is applied to raster pictures too, so the two paths stay equivalent;
+              the other blip color effects (duotone, biLevel, lum, clrChange) are applied
+              to neither.
+            tests:
+              - Render_SvgBlipPicture_DrawsSvgInsteadOfPngFallback
+              - Render_SvgBlipPictureAtThreeTimesScale_IsCrispAtDeviceResolution
+              - Render_SvgBlipPictureWithSrcRect_CropsTheSvg
+              - Render_SvgBlipPictureWithFlipH_MirrorsTheSvg
+              - Render_SvgBlipPictureWithAlphaModFix_BlendsWithBackground
+              - Render_RasterPictureWithAlphaModFix_BlendsWithBackground
+              - Render_SvgBlipPictureWithMalformedSvg_FallsBackToPngAndRecordsNote
+              - Render_SvgBlipPictureWithMissingSvg_FallsBackToPngAndRecordsNote
+              - Render_SvgBlipPictureOverSvgSizeLimit_FallsBackToPngAndRecordsNote
+              - Render_SvgBlipPictureWithUnsupportedSvgFeature_FallsBackToPngAndRecordsNote
+              - Render_SvgBlipPictureWithPreferSvgPicturesFalse_DrawsPngFallback
+              - PptxRenderOptions_PreferSvgPictures_DefaultsToTrue
+              - Render_ManySvgBlipPictures_RenderWideBudgetFallsBackForPicturesThatDoNotFit
+              - ComputeSvgPictureSize_RoundedSize_StaysWithinPixelCapAndMaxDimension
+              - ComputeSvgPictureSize_FootprintWithinCap_IsTheRoundedFootprint
+              - Render_SvgOnlyPictureOverRenderWideBudget_ThrowsInvalidDataException
+              - Render_SvgBlipPictureWithAspectDifferentFromFrame_FillsTheFrameWithoutBars
+              - Render_SvgBlipPictureWithAlmostMatchingAspect_HasNoSubPixelBarAtTheEdges
+              - Render_SvgBlipPictureWithWrongSvgPartContentType_FallsBackToPngAndRecordsNote
+              - Render_SvgOnlyPictureWithWrongSvgPartContentType_ThrowsInvalidDataException
+
           - id: CanvasNetPptx-PptxDocument-ShapeOwnListStyle
             title: >-
               The PptxDocument class shall honor a non-placeholder shape's own

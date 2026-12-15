@@ -77,5 +77,43 @@ public sealed class PptxRenderOptions
     ///     thrown instead). Master/layout pictures are skipped silently in both modes and are
     ///     never reported.
     /// </summary>
+    /// <remarks>
+    ///     The same callback also receives the note recorded when a slide-own (or group-nested)
+    ///     SVG picture is drawn from its raster fallback because its SVG could not be rendered
+    ///     (see <see cref="PreferSvgPictures"/>): its
+    ///     <see cref="PptxUnsupportedFeatureException.Feature"/> is
+    ///     <c>"pptx-svg-picture-fallback"</c> and nothing is skipped - the picture is still
+    ///     drawn. That note is delivered in strict mode too (it is never thrown).
+    /// </remarks>
     public Action<PptxUnsupportedFeatureException>? OnUnsupportedPictureSkipped { get; init; }
+
+    /// <summary>
+    ///     When <see langword="true"/> (the default), a <c>&lt;p:pic&gt;</c> picture whose
+    ///     <c>&lt;a:blip&gt;</c> carries the Microsoft SVG extension (<c>asvg:svgBlip</c> - how
+    ///     PowerPoint stores an inserted SVG next to its PNG fallback) is drawn from its SVG,
+    ///     rendered at the picture's device resolution so it stays crisp at any slide scale.
+    ///     When <see langword="false"/>, the raster fallback <c>r:embed</c> image is drawn
+    ///     instead, as legacy viewers do.
+    /// </summary>
+    /// <remarks>
+    ///     The raster fallback is also used (and an
+    ///     <see cref="OnUnsupportedPictureSkipped"/> note with feature token
+    ///     <c>"pptx-svg-picture-fallback"</c> is recorded) when the SVG part is missing or is not
+    ///     a well-formed SVG, exceeds the SVG renderer's resource limits, or uses a feature the SVG
+    ///     renderer reports as unsupported (for example <c>textPath</c> text). A picture that has
+    ///     no raster fallback at all is always drawn from its SVG regardless of this option.
+    /// </remarks>
+    public bool PreferSvgPictures { get; init; } = true;
+
+    /// <summary>
+    ///     Test seam: the render-wide SVG picture budget, in pixels; <see langword="null"/> means
+    ///     <c>PptxDocument.DefaultSvgPictureBudgetPixels</c>.
+    /// </summary>
+    internal long? SvgPictureBudgetPixels { get; init; }
+
+    /// <summary>
+    ///     Test seam: invoked with the pixels of each SVG picture render charged against the
+    ///     render-wide budget.
+    /// </summary>
+    internal Action<long>? SvgPictureCharged { get; init; }
 }

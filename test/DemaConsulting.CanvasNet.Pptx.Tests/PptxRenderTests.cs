@@ -105,6 +105,15 @@ public class PptxRenderTests
     ///     to prove per-slide substitution against a genuine multi-slide deck, not a single slide
     ///     rendered twice.
     /// </param>
+    /// <param name="slideSvgMedia">
+    ///     An optional second embedded media part owned by the slide (extension, content type,
+    ///     bytes) referenced via <c>r:embed="rId3"</c> - the SVG an <c>asvg:svgBlip</c> extension
+    ///     references next to the PNG fallback in <paramref name="media"/>.
+    /// </param>
+    /// <param name="writeSlideSvgMediaPart">
+    ///     When <see langword="false"/>, <paramref name="slideSvgMedia"/>'s relationship is
+    ///     declared but its part is not written (a dangling relationship target).
+    /// </param>
     private static MemoryStream BuildRenderPackage(
         string spTreeInnerXml,
         string masterTxStylesXml = "",
@@ -122,12 +131,14 @@ public class PptxRenderTests
         string themeLnStyleListXml = "",
         float slideWidthEmu = 9144000f,
         float slideHeightEmu = 6858000f,
-        IReadOnlyList<string>? additionalSlideSpTreeInnerXmls = null)
+        IReadOnlyList<string>? additionalSlideSpTreeInnerXmls = null,
+        (string Extension, string ContentType, byte[] Bytes)? slideSvgMedia = null,
+        bool writeSlideSvgMediaPart = true)
     {
         // Distinct <Default Extension=".../> content-type entries, one per distinct extension
-        // across all three possible media owners (slide/layout/master), avoiding a duplicate
+        // across all possible media owners (slide/layout/master), avoiding a duplicate
         // Default entry when two owners happen to share the same extension/content-type.
-        var allMedia = new[] { media, layoutMedia, masterMedia };
+        var allMedia = new[] { media, layoutMedia, masterMedia, slideSvgMedia };
         var distinctMediaDefaults = allMedia
             .Where(m => m is not null)
             .Select(m => m!.Value)
@@ -191,6 +202,7 @@ public class PptxRenderTests
             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
               <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml" />
               {(media is { } m2 ? $"""<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.{m2.Extension}" />""" : string.Empty)}
+              {(slideSvgMedia is { } sm ? $"""<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image2.{sm.Extension}" />""" : string.Empty)}
             </Relationships>
             """;
 
@@ -323,6 +335,11 @@ public class PptxRenderTests
             if (media is { } writtenMedia)
             {
                 WriteBinaryEntry(archive, $"ppt/media/image1.{writtenMedia.Extension}", writtenMedia.Bytes);
+            }
+
+            if (slideSvgMedia is { } writtenSvgMedia && writeSlideSvgMediaPart)
+            {
+                WriteBinaryEntry(archive, $"ppt/media/image2.{writtenSvgMedia.Extension}", writtenSvgMedia.Bytes);
             }
 
             if (layoutMedia is { } writtenLayoutMedia)
@@ -3718,4 +3735,477 @@ public class PptxRenderTests
           </p:spPr>
         </p:pic>
         """;
+
+    // --- SVG picture (asvg:svgBlip) rendering -------------------------------------------------
+
+    private static readonly Rgba32 White = new(255, 255, 255, 255);
+    private static readonly Rgba32 Blue = new(0, 0, 255, 255);
+    private static readonly Rgba32 Green = new(0, 128, 0, 255);
+    private static readonly Rgba32 Red = new(255, 0, 0, 255);
+
+    /// <summary>A 400x300 SVG with a blue circle (center 200,150; radius 100) on a transparent background.</summary>
+    private const string BlueCircleSvg =
+        """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><circle cx="200" cy="150" r="100" fill="#0000FF"/></svg>""";
+
+    /// <summary>A 400x300 SVG whose left half is blue and right half is green (<c>#008000</c>).</summary>
+    private const string BlueGreenSvg =
+        """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="200" height="300" fill="#0000FF"/><rect x="200" width="200" height="300" fill="#008000"/></svg>""";
+
+    /// <summary>
+    ///     Builds a full-slide <c>&lt;p:pic&gt;</c> whose blip has the PNG fallback (<c>rId2</c>) and the
+    ///     <c>asvg:svgBlip</c> SVG extension (<paramref name="svgRelId"/>, <c>rId3</c> by default).
+    /// </summary>
+    private static string SvgBlipPictureXml(
+        string svgRelId = "rId3", string blipEffectsXml = "", string srcRectXml = "", string xfrmAttributes = "",
+        string frameXml = """<a:off x="0" y="0"/><a:ext cx="9144000" cy="6858000"/>""") =>
+        $$"""
+        <p:pic>
+          <p:nvPicPr><p:cNvPr id="2" name="SvgPic"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
+          <p:blipFill>
+            <a:blip r:embed="rId2">
+              {{blipEffectsXml}}
+              <a:extLst>
+                <a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}">
+                  <asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="{{svgRelId}}"/>
+                </a:ext>
+              </a:extLst>
+            </a:blip>
+            {{srcRectXml}}
+            <a:stretch><a:fillRect/></a:stretch>
+          </p:blipFill>
+          <p:spPr>
+            <a:xfrm {{xfrmAttributes}}>{{frameXml}}</a:xfrm>
+            <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+          </p:spPr>
+        </p:pic>
+        """;
+
+    /// <summary>Builds a package with a solid-red PNG fallback and the given SVG for <see cref="SvgBlipPictureXml"/>.</summary>
+    private static MemoryStream BuildSvgBlipPackage(
+        string svg, string pictureXml, byte[]? pngBytes = null, bool writeSvgPart = true) =>
+        BuildRenderPackage(
+            pictureXml,
+            media: ("png", "image/png", pngBytes ?? BuildPngBytes(Red)),
+            slideSvgMedia: ("svg", "image/svg+xml", Encoding.UTF8.GetBytes(svg)),
+            writeSlideSvgMediaPart: writeSvgPart);
+
+    /// <summary>Builds a PNG of a blue disc on white, <paramref name="width"/> x <paramref name="height"/> pixels.</summary>
+    private static byte[] BuildLowResolutionDiscPngBytes(int width, int height)
+    {
+        using var surface = new Surface(width, height);
+        var radius = height / 3.0;
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var dx = x + 0.5 - (width / 2.0);
+                var dy = y + 0.5 - (height / 2.0);
+                surface[x, y] = (dx * dx) + (dy * dy) <= radius * radius ? Blue : White;
+            }
+        }
+
+        using var buffer = new MemoryStream();
+        PngCodec.Save(surface, buffer);
+        return buffer.ToArray();
+    }
+
+    /// <summary>Proves a picture with an SVG blip extension draws the SVG, not the (deliberately different) PNG fallback.</summary>
+    [Fact]
+    public void Render_SvgBlipPicture_DrawsSvgInsteadOfPngFallback()
+    {
+        using var stream = BuildSvgBlipPackage(BlueCircleSvg, SvgBlipPictureXml());
+        using var document = PptxDocument.Open(stream);
+        var notes = new List<PptxUnsupportedFeatureException>();
+
+        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+
+        Assert.Equal(Blue, surface[40, 30]);
+        Assert.Equal(White, surface[2, 2]);
+        Assert.Empty(notes);
+    }
+
+    /// <summary>
+    ///     Proves the SVG is rendered at the picture's device resolution: at 3x scale the circle's
+    ///     edge is exact (pure inside/outside a few pixels from the edge) and anti-aliased on the
+    ///     diagonal, where the same deck's low-resolution raster fallback is soft or blocky.
+    /// </summary>
+    [Fact]
+    public void Render_SvgBlipPictureAtThreeTimesScale_IsCrispAtDeviceResolution()
+    {
+        var lowResolutionPng = BuildLowResolutionDiscPngBytes(20, 15);
+        using var svgStream = BuildSvgBlipPackage(BlueCircleSvg, SvgBlipPictureXml(), lowResolutionPng);
+        using var document = PptxDocument.Open(svgStream);
+
+        // 3x of the 400x300 SVG: the circle is centered at (600,450) with radius 300.
+        using var svg = document.Render(0, 1200, 900);
+        using var raster = document.Render(0, 1200, 900, new PptxRenderOptions { PreferSvgPictures = false });
+
+        Assert.Equal(Blue, svg[897, 450]);
+        Assert.Equal(White, svg[903, 450]);
+
+        // Along the 45 degree diagonal the edge crosses pixels at fractional coverage: anti-aliased.
+        var antialiased = Enumerable.Range(806, 14)
+            .Select(x => svg[x, x - 150])
+            .Count(p => p != Blue && p != White);
+        Assert.InRange(antialiased, 1, 3);
+
+        // The upscaled fallback cannot reproduce the exact edge.
+        Assert.NotEqual(Blue, raster[897, 450]);
+    }
+
+    /// <summary>Proves the picture's srcRect crop is applied to the SVG (the left half is cropped away).</summary>
+    [Fact]
+    public void Render_SvgBlipPictureWithSrcRect_CropsTheSvg()
+    {
+        using var stream = BuildSvgBlipPackage(
+            BlueGreenSvg, SvgBlipPictureXml(srcRectXml: """<a:srcRect l="50000"/>"""));
+        using var document = PptxDocument.Open(stream);
+
+        using var surface = document.Render(0, 80, 60);
+
+        Assert.Equal(Green, surface[5, 30]);
+        Assert.Equal(Green, surface[75, 30]);
+    }
+
+    /// <summary>Proves a horizontal flip of the picture frame mirrors the SVG.</summary>
+    [Fact]
+    public void Render_SvgBlipPictureWithFlipH_MirrorsTheSvg()
+    {
+        using var stream = BuildSvgBlipPackage(BlueGreenSvg, SvgBlipPictureXml(xfrmAttributes: """flipH="1" """));
+        using var document = PptxDocument.Open(stream);
+
+        using var surface = document.Render(0, 80, 60);
+
+        Assert.Equal(Green, surface[5, 30]);
+        Assert.Equal(Blue, surface[75, 30]);
+    }
+
+    /// <summary>Proves <c>a:alphaModFix</c> makes the SVG picture translucent over the slide background.</summary>
+    [Fact]
+    public void Render_SvgBlipPictureWithAlphaModFix_BlendsWithBackground()
+    {
+        const string solidBlueSvg =
+            """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#0000FF"/></svg>""";
+        using var stream = BuildSvgBlipPackage(
+            solidBlueSvg, SvgBlipPictureXml(blipEffectsXml: """<a:alphaModFix amt="50000"/>"""));
+        using var document = PptxDocument.Open(stream);
+
+        using var surface = document.Render(0, 80, 60);
+
+        var pixel = surface[40, 30];
+        Assert.InRange(pixel.R, 126, 129);
+        Assert.InRange(pixel.G, 126, 129);
+        Assert.Equal(255, pixel.B);
+    }
+
+    /// <summary>Proves <c>a:alphaModFix</c> also applies to a raster picture (the fallback path).</summary>
+    [Fact]
+    public void Render_RasterPictureWithAlphaModFix_BlendsWithBackground()
+    {
+        using var stream = BuildSvgBlipPackage(BlueCircleSvg, SvgBlipPictureXml(blipEffectsXml: """<a:alphaModFix amt="50000"/>"""));
+        using var document = PptxDocument.Open(stream);
+
+        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { PreferSvgPictures = false });
+
+        var pixel = surface[40, 30];
+        Assert.Equal(255, pixel.R);
+        Assert.InRange(pixel.G, 126, 129);
+        Assert.InRange(pixel.B, 126, 129);
+    }
+
+    /// <summary>Proves a malformed SVG falls back to the PNG and records a note.</summary>
+    [Fact]
+    public void Render_SvgBlipPictureWithMalformedSvg_FallsBackToPngAndRecordsNote()
+    {
+        using var stream = BuildSvgBlipPackage("<svg this is not xml", SvgBlipPictureXml());
+        using var document = PptxDocument.Open(stream);
+        var notes = new List<PptxUnsupportedFeatureException>();
+
+        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+
+        Assert.Equal(Red, surface[40, 30]);
+        Assert.Equal("pptx-svg-picture-fallback", Assert.Single(notes).Feature);
+    }
+
+    /// <summary>Proves a missing SVG part and a dangling SVG relationship both fall back to the PNG with a note.</summary>
+    [Theory]
+    [InlineData(false, "rId3")]
+    [InlineData(true, "rId9")]
+    public void Render_SvgBlipPictureWithMissingSvg_FallsBackToPngAndRecordsNote(bool writeSvgPart, string svgRelId)
+    {
+        using var stream = BuildSvgBlipPackage(BlueCircleSvg, SvgBlipPictureXml(svgRelId), writeSvgPart: writeSvgPart);
+        using var document = PptxDocument.Open(stream);
+        var notes = new List<PptxUnsupportedFeatureException>();
+
+        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+
+        Assert.Equal(Red, surface[40, 30]);
+        Assert.Equal("pptx-svg-picture-fallback", Assert.Single(notes).Feature);
+    }
+
+    /// <summary>Proves an SVG over the renderer's document-size limit falls back to the PNG with a note.</summary>
+    [Fact]
+    public void Render_SvgBlipPictureOverSvgSizeLimit_FallsBackToPngAndRecordsNote()
+    {
+        var oversized = $"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><!--{new string('x', 5_100_000)}--></svg>""";
+        using var stream = BuildSvgBlipPackage(oversized, SvgBlipPictureXml());
+        using var document = PptxDocument.Open(stream);
+        var notes = new List<PptxUnsupportedFeatureException>();
+
+        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+
+        Assert.Equal(Red, surface[40, 30]);
+        Assert.Equal("pptx-svg-picture-fallback", Assert.Single(notes).Feature);
+    }
+
+    /// <summary>Proves an SVG using a feature the SVG renderer reports as unsupported falls back to the PNG with a note.</summary>
+    [Fact]
+    public void Render_SvgBlipPictureWithUnsupportedSvgFeature_FallsBackToPngAndRecordsNote()
+    {
+        const string textPathSvg =
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 400 300">
+              <defs><path id="p" d="M10,150 L390,150"/></defs>
+              <text font-size="40"><textPath xlink:href="#p">Curved text</textPath></text>
+            </svg>
+            """;
+        using var stream = BuildSvgBlipPackage(textPathSvg, SvgBlipPictureXml());
+        using var document = PptxDocument.Open(stream);
+        var notes = new List<PptxUnsupportedFeatureException>();
+
+        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+
+        Assert.Equal(Red, surface[40, 30]);
+        var note = Assert.Single(notes);
+        Assert.Equal("pptx-svg-picture-fallback", note.Feature);
+        Assert.Contains("svg-text-not-drawn", note.Message);
+    }
+
+    /// <summary>Proves <see cref="PptxRenderOptions.PreferSvgPictures"/> = false draws the PNG fallback and records no note.</summary>
+    [Fact]
+    public void Render_SvgBlipPictureWithPreferSvgPicturesFalse_DrawsPngFallback()
+    {
+        using var stream = BuildSvgBlipPackage(BlueCircleSvg, SvgBlipPictureXml());
+        using var document = PptxDocument.Open(stream);
+        var notes = new List<PptxUnsupportedFeatureException>();
+
+        using var surface = document.Render(
+            0, 80, 60, new PptxRenderOptions { PreferSvgPictures = false, OnUnsupportedPictureSkipped = notes.Add });
+
+        Assert.Equal(Red, surface[40, 30]);
+        Assert.Equal(Red, surface[2, 2]);
+        Assert.Empty(notes);
+    }
+
+    /// <summary>Proves <see cref="PptxRenderOptions.PreferSvgPictures"/> defaults to true.</summary>
+    [Fact]
+    public void PptxRenderOptions_PreferSvgPictures_DefaultsToTrue()
+    {
+        Assert.True(new PptxRenderOptions().PreferSvgPictures);
+        Assert.True(PptxRenderOptions.Default.PreferSvgPictures);
+    }
+
+    private const string SolidBlueSvg =
+        """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#0000FF"/></svg>""";
+
+    /// <summary>
+    ///     Proves the SVG picture work of one render is bounded by a render-wide budget charged before each
+    ///     render: the pictures that fit are charged and drawn, the rest fall back to the PNG with a note.
+    /// </summary>
+    [Fact]
+    public void Render_ManySvgBlipPictures_RenderWideBudgetFallsBackForPicturesThatDoNotFit()
+    {
+        static string Picture(int row) => SvgBlipPictureXml(
+            frameXml: $"""<a:off x="0" y="{row * 2286000}"/><a:ext cx="3048000" cy="2286000"/>""");
+        using var stream = BuildSvgBlipPackage(SolidBlueSvg, Picture(0) + Picture(1) + Picture(2));
+        using var document = PptxDocument.Open(stream);
+        var notes = new List<PptxUnsupportedFeatureException>();
+        var charges = new List<long>();
+
+        // Each picture is 40x30 = 1200 pixels at 120x90: two fit in 2500 pixels, the third does not.
+        var options = new PptxRenderOptions
+        {
+            OnUnsupportedPictureSkipped = notes.Add,
+            SvgPictureBudgetPixels = 2500,
+            SvgPictureCharged = charges.Add,
+        };
+
+        using var surface = document.Render(0, 120, 90, options);
+
+        Assert.Equal(new long[] { 1200, 1200 }, charges);
+        Assert.Equal(Blue, surface[20, 15]);
+        Assert.Equal(Blue, surface[20, 45]);
+        Assert.Equal(Red, surface[20, 75]);
+        var note = Assert.Single(notes);
+        Assert.Equal("pptx-svg-picture-fallback", note.Feature);
+        Assert.Contains("budget", note.Message);
+    }
+
+    /// <summary>
+    ///     Proves the SVG render size never exceeds the per-picture pixel cap or the maximum dimension once
+    ///     rounded to whole pixels (a 5000x3750 footprint used to round to 4730x3547 = 16,777,310 pixels).
+    /// </summary>
+    [Theory]
+    [InlineData(5000f, 3750f, 400, 300)]
+    [InlineData(4999f, 3749f, 400, 300)]
+    [InlineData(6000f, 6000f, 100, 100)]
+    [InlineData(20000f, 100f, 400, 300)]
+    [InlineData(100f, 20000f, 100, 400)]
+    [InlineData(300f, 200f, 400, 300)]
+    public void ComputeSvgPictureSize_RoundedSize_StaysWithinPixelCapAndMaxDimension(
+        float footprintWidth, float footprintHeight, int aspectWidth, int aspectHeight)
+    {
+        var frame = new PptxShapeFrame(System.Numerics.Matrix3x2.Identity, footprintWidth, footprintHeight);
+
+        var (width, height) = PptxDocument.ComputeSvgPictureSize(
+            srcRect: null, frame, System.Numerics.Matrix3x2.Identity, aspectWidth / (double)aspectHeight);
+
+        Assert.InRange((long)width * height, 1, 16_777_216);
+        Assert.InRange(width, 1, Surface.MaxDimension);
+        Assert.InRange(height, 1, Surface.MaxDimension);
+    }
+
+    /// <summary>Proves a footprint that fits the cap keeps its exact rounded size (nothing is floored).</summary>
+    [Fact]
+    public void ComputeSvgPictureSize_FootprintWithinCap_IsTheRoundedFootprint()
+    {
+        var frame = new PptxShapeFrame(System.Numerics.Matrix3x2.Identity, 1200f, 900f);
+
+        var size = PptxDocument.ComputeSvgPictureSize(srcRect: null, frame, System.Numerics.Matrix3x2.Identity, 4 / 3.0);
+
+        Assert.Equal((1200, 900), size);
+    }
+
+    /// <summary>Proves an SVG-only picture (no raster fallback) over the render-wide budget fails with the limit error.</summary>
+    [Fact]
+    public void Render_SvgOnlyPictureOverRenderWideBudget_ThrowsInvalidDataException()
+    {
+        const string svgOnlyPicture =
+            """
+            <p:pic>
+              <p:nvPicPr><p:cNvPr id="2" name="SvgOnly"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
+              <p:blipFill>
+                <a:blip>
+                  <a:extLst>
+                    <a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}">
+                      <asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rId3"/>
+                    </a:ext>
+                  </a:extLst>
+                </a:blip>
+              </p:blipFill>
+              <p:spPr>
+                <a:xfrm><a:off x="0" y="0"/><a:ext cx="9144000" cy="6858000"/></a:xfrm>
+                <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+              </p:spPr>
+            </p:pic>
+            """;
+        using var stream = BuildRenderPackage(
+            svgOnlyPicture, slideSvgMedia: ("svg", "image/svg+xml", Encoding.UTF8.GetBytes(SolidBlueSvg)));
+        using var document = PptxDocument.Open(stream);
+
+        var ex = Assert.Throws<InvalidDataException>(
+            () => document.Render(0, 80, 60, new PptxRenderOptions { SvgPictureBudgetPixels = 100 }));
+
+        Assert.Contains("budget", ex.Message);
+    }
+
+    /// <summary>
+    ///     Proves the SVG surface always has the SVG's own aspect ratio (no letterbox bars) and is stretched over the
+    ///     frame like a PNG: a portrait frame with a 50 percent left crop of a 4:3 SVG, a full-frame crop, and wide, tall
+    ///     and almost-matching frames all paint every pixel of the frame.
+    /// </summary>
+    [Theory]
+    [InlineData("""<a:off x="0" y="0"/><a:ext cx="3048000" cy="4572000"/>""", 80, 120, """<a:srcRect l="50000"/>""")]
+    [InlineData("""<a:off x="0" y="0"/><a:ext cx="9144000" cy="6858000"/>""", 240, 180, """<a:srcRect l="50000"/>""")]
+    [InlineData("""<a:off x="0" y="0"/><a:ext cx="9144000" cy="3429000"/>""", 240, 90, "")]
+    [InlineData("""<a:off x="0" y="0"/><a:ext cx="3048000" cy="6858000"/>""", 80, 180, "")]
+    [InlineData("""<a:off x="0" y="0"/><a:ext cx="9144000" cy="6858000"/>""", 240, 180, """<a:srcRect t="25000"/>""")]
+    public void Render_SvgBlipPictureWithAspectDifferentFromFrame_FillsTheFrameWithoutBars(
+        string frameXml, int frameWidth, int frameHeight, string srcRectXml)
+    {
+        using var stream = BuildSvgBlipPackage(BlueGreenSvg, SvgBlipPictureXml(frameXml: frameXml, srcRectXml: srcRectXml));
+        using var document = PptxDocument.Open(stream);
+
+        using var surface = document.Render(0, 240, 180);
+
+        // Every edge pixel of the frame is a solid SVG color (blue or green), never the white background.
+        for (var x = 0; x < frameWidth; x++)
+        {
+            Assert.Contains(surface[x, 0], new[] { Blue, Green });
+            Assert.Contains(surface[x, frameHeight - 1], new[] { Blue, Green });
+        }
+
+        for (var y = 0; y < frameHeight; y++)
+        {
+            Assert.Contains(surface[0, y], new[] { Blue, Green });
+            Assert.Contains(surface[frameWidth - 1, y], new[] { Blue, Green });
+        }
+    }
+
+    /// <summary>Proves a frame whose aspect is only slightly off the SVG's (so rounding is not hiding it) has no bars.</summary>
+    [Fact]
+    public void Render_SvgBlipPictureWithAlmostMatchingAspect_HasNoSubPixelBarAtTheEdges()
+    {
+        using var stream = BuildSvgBlipPackage(SolidBlueSvg, SvgBlipPictureXml());
+        using var document = PptxDocument.Open(stream);
+
+        // 200x149 pixels: 0.7 percent off the SVG's 4:3.
+        using var surface = document.Render(0, 200, 149);
+
+        Assert.Equal(Blue, surface[100, 0]);
+        Assert.Equal(Blue, surface[100, 148]);
+        Assert.Equal(Blue, surface[0, 74]);
+        Assert.Equal(Blue, surface[199, 74]);
+    }
+
+    /// <summary>Proves an SVG part whose content type is not <c>image/svg+xml</c> is not loaded: PNG fallback plus a note.</summary>
+    [Fact]
+    public void Render_SvgBlipPictureWithWrongSvgPartContentType_FallsBackToPngAndRecordsNote()
+    {
+        using var stream = BuildRenderPackage(
+            SvgBlipPictureXml(),
+            media: ("png", "image/png", BuildPngBytes(Red)),
+            slideSvgMedia: ("svg", "application/octet-stream", Encoding.UTF8.GetBytes(BlueCircleSvg)));
+        using var document = PptxDocument.Open(stream);
+        var notes = new List<PptxUnsupportedFeatureException>();
+
+        using var surface = document.Render(0, 80, 60, new PptxRenderOptions { OnUnsupportedPictureSkipped = notes.Add });
+
+        Assert.Equal(Red, surface[40, 30]);
+        var note = Assert.Single(notes);
+        Assert.Equal("pptx-svg-picture-fallback", note.Feature);
+        Assert.Contains("application/octet-stream", note.Message);
+    }
+
+    /// <summary>Proves an SVG-only picture whose part is not <c>image/svg+xml</c> fails (there is nothing to fall back to).</summary>
+    [Fact]
+    public void Render_SvgOnlyPictureWithWrongSvgPartContentType_ThrowsInvalidDataException()
+    {
+        const string svgOnlyPicture =
+            """
+            <p:pic>
+              <p:nvPicPr><p:cNvPr id="2" name="SvgOnly"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
+              <p:blipFill>
+                <a:blip>
+                  <a:extLst>
+                    <a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}">
+                      <asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rId3"/>
+                    </a:ext>
+                  </a:extLst>
+                </a:blip>
+              </p:blipFill>
+              <p:spPr>
+                <a:xfrm><a:off x="0" y="0"/><a:ext cx="9144000" cy="6858000"/></a:xfrm>
+                <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+              </p:spPr>
+            </p:pic>
+            """;
+        using var stream = BuildRenderPackage(
+            svgOnlyPicture, slideSvgMedia: ("svg", "text/plain", Encoding.UTF8.GetBytes(SolidBlueSvg)));
+        using var document = PptxDocument.Open(stream);
+
+        var ex = Assert.Throws<InvalidDataException>(() => document.Render(0, 80, 60));
+
+        Assert.Contains("text/plain", ex.Message);
+    }
 }
