@@ -111,6 +111,7 @@ public class ImageComparerTests
         Assert.Equal(ErrorCodes.SizeMismatch, error.Code);
         Assert.Contains("20x10", error.Message);
         Assert.Contains("10x10", error.Message);
+        Assert.Equal("Resize the inputs to one size: to the size of the first or the second, or to a width and height.", error.Hint);
     }
 
     /// <summary>

@@ -110,13 +110,14 @@ sections:
 
       - id: CanvasNetViewer-Imaging-ImagePipeline-Adjustments
         title: >-
-          The ImagePipeline class shall accept, in the order given (read from the command line, in the order
-          written, when the operations come from one), the operations grayscale, invert, threshold (a level from 0 to
-          255 or auto), levels (black, white, and an optional
-          gamma, the black level below the white level), brightness (-255 to 255), contrast (-100 to 100), and
-          auto-levels (with a clip of 0 to 20 percent, default 1), shall apply each to the pixels with the
-          core Surface adjustments, and shall report each with its parameters and size, including the level an
-          automatic threshold chose and the points auto-levels found (or that a flat image was left unchanged).
+          The ImagePipeline class shall accept, in the order given (read from the command line, in the order written,
+          when the operations come from one), the operations grayscale, invert, threshold (a level from 0 to 255 or
+          auto), levels (black, white, and an optional gamma, the black level below the white level), brightness (-255
+          to 255), contrast (-100 to 100), and auto-levels (with a clip of 0 to 20 percent, default 1), shall apply each
+          to the pixels with the core Surface adjustments, and shall report each with its parameters and size, including
+          the level an automatic threshold chose and the points auto-levels found (or that a flat image was left
+          unchanged). The points of auto-levels shall be found from the pixels that came from the source, leaving out
+          the fill that an earlier rotation by an angle that is not a multiple of 90 degrees, or a deskew, exposed.
         justification: |
           Cleaning up a photograph is a chain of tone adjustments whose order matters; one pipeline applies them
           in a single pass over one decode, and the report gives an agent the numbers it would otherwise have to
@@ -127,6 +128,11 @@ sections:
           - ImagePipeline_Apply_ThresholdAuto_ReportsLevel
           - ImagePipeline_Apply_LevelsBrightnessContrast_ApplyTablesInOrder
           - ImagePipeline_Apply_AutoLevels_ReportsPointsAndFlatImageIsUnchanged
+          - ImagePipeline_Apply_RotateThenAutoLevels_IgnoresTheFilledCorners
+          - ImagePipeline_Apply_RotateMoveThenAutoLevels_FollowsTheCornersThroughTheMoves
+          - ImagePipeline_Apply_RotatePadThenAutoLevels_CountsTheBorder
+          - ImagePipeline_Apply_NoFillExposed_CountsEveryPixel
+          - ImagePipeline_Apply_DeskewThenAutoLevels_IgnoresTheFilledCorners
 
       - id: CanvasNetViewer-Imaging-ImagePipeline-Deskew
         title: >-

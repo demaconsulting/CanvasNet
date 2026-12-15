@@ -95,6 +95,23 @@ brightness +10 (138), and contrast 0 (138) keeps its alpha, while brightness bef
 **ImagePipeline_Apply_AutoLevels_ReportsPointsAndFlatImageIsUnchanged**: levels 100 to 145 become 0 to 255 and are
 reported (clip 1, black 100, white 145, applied); a flat image is unchanged and reported as not applied, without points.
 
+**ImagePipeline_Apply_RotateThenAutoLevels_IgnoresTheFilledCorners**: a 60x40 image of two grays (100 and 150) rotated
+by 30 degrees onto a white fill and then auto-levels (clip 0) reports black 100 and white 150 (the plain operation on
+the same pixels would report white 255), the result holds only black and white, and the corner stays white.
+
+**ImagePipeline_Apply_RotateMoveThenAutoLevels_FollowsTheCornersThroughTheMoves**: after a rotation, a crop, a
+horizontal flip, a resize, and a quarter turn, the points are the lowest and highest gray left in the picture (100 and
+150), not the white corners that are still in it.
+
+**ImagePipeline_Apply_RotatePadThenAutoLevels_CountsTheBorder**: a border of gray 20 added after the rotation is
+counted (black 20), the corners are not (white 150).
+
+**ImagePipeline_Apply_NoFillExposed_CountsEveryPixel**: a quarter turn, and an auto-levels before a rotation, report the
+points of every pixel (100 and 150).
+
+**ImagePipeline_Apply_DeskewThenAutoLevels_IgnoresTheFilledCorners**: dark lines (50) on gray paper (200) skewed by 4
+degrees are straightened (applied), and the points are 50 and 200, not 255 from the white corners, which stay white.
+
 **ImagePipeline_Apply_Deskew_RotatesByNegativeSkewAndReportsAngle**: ruled lines tilted by 5 degrees are found within
 0.2 degrees, the correction is exactly the negative of the skew, the confidence is at least 0.4, the canvas grows, and
 the estimate of the result is within 0.3 degrees of level.

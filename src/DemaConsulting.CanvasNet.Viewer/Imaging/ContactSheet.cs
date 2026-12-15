@@ -252,7 +252,7 @@ public sealed class ContactSheet : IDisposable
             throw new ViewerException(
                 ErrorCodes.SizeLimit,
                 $"The contact sheet would be {width}x{height} pixels, which is larger than the maximum of {Surface.MaxDimension} pixels per side.",
-                "Use a smaller --cell, more --columns, or less --spacing and --padding.");
+                "Use a smaller cell size, more columns, or less spacing and padding.");
         }
 
         return new SheetLayout(

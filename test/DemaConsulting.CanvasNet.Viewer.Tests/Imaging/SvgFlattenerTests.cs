@@ -775,6 +775,7 @@ public class SvgFlattenerTests
 
         // Assert
         Assert.Equal(ErrorCodes.SizeLimit, ex.Code);
+        Assert.Equal("Use a smaller scale, or link fewer or smaller pictures.", ex.Hint);
         Assert.False(File.Exists(output));
     }
 

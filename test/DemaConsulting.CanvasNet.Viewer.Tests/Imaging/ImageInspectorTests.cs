@@ -153,6 +153,76 @@ public class ImageInspectorTests
     }
 
     /// <summary>
+    ///     Test that transparency the pipeline introduces is analyzed over the opaque background, not over white.
+    /// </summary>
+    [Fact]
+    public void ImageInspector_Execute_PipelineTransparency_IsFlattenedOverTheBackground()
+    {
+        // Arrange: a flat red image turned 45 degrees with a transparent fill, over a green background
+        using var directory = new TempDirectory();
+        var info = CreateSolid(directory, 40, 40, Red);
+        var green = new Rgba32(0, 255, 0, 255);
+        var request = InspectRequest.ForColors(4) with
+        {
+            Source = new SourceOptions { Background = green },
+            Operations = [new RotateOperation(45, new Rgba32(0, 0, 0, 0), ResamplingMode.Nearest)]
+        };
+
+        // Act
+        var result = ImageInspector.Execute(info, request);
+
+        // Assert: the exposed corners count as green (a large share of the canvas), and none counts as white
+        var colors = result.Colors!.Colors;
+        Assert.Contains(colors, c => c.Color == green && c.Fraction > 0.3);
+        Assert.Contains(colors, c => c.Color == Red && c.Fraction > 0.3);
+        Assert.DoesNotContain(colors, c => c.Color == new Rgba32(255, 255, 255, 255));
+        Assert.Equal(green, result.Background);
+    }
+
+    /// <summary>
+    ///     Test that transparency the pipeline introduces is analyzed over white when no background was given.
+    /// </summary>
+    [Fact]
+    public void ImageInspector_Execute_PipelineTransparencyWithoutBackground_IsFlattenedOverWhite()
+    {
+        // Arrange: the same rotation, with no background
+        using var directory = new TempDirectory();
+        var info = CreateSolid(directory, 40, 40, Red);
+        var request = InspectRequest.ForColors(4) with
+        {
+            Operations = [new RotateOperation(45, new Rgba32(0, 0, 0, 0), ResamplingMode.Nearest)]
+        };
+
+        // Act
+        var result = ImageInspector.Execute(info, request);
+
+        // Assert: the corners are white
+        Assert.Contains(result.Colors!.Colors, c => c.Color == new Rgba32(255, 255, 255, 255) && c.Fraction > 0.3);
+    }
+
+    /// <summary>
+    ///     Test that a translucent background is not composited twice: the pixels the loader left translucent over it are
+    ///     analyzed over white, once.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Platform")]
+    public void ImageInspector_Execute_TranslucentBackground_IsNotFlattenedTwice()
+    {
+        // Arrange: a fully transparent image over a half-transparent black background
+        using var directory = new TempDirectory();
+        var info = CreateSolid(directory, 4, 4, new Rgba32(0, 0, 0, 0));
+        var request = InspectRequest.ForColors(4) with { Source = new SourceOptions { Background = new Rgba32(0, 0, 0, 128) } };
+
+        // Act
+        var result = ImageInspector.Execute(info, request);
+
+        // Assert: every pixel is the background over white once (127), the reported background itself
+        var color = Assert.Single(result.Colors!.Colors);
+        Assert.Equal(new Rgba32(127, 127, 127, 255), color.Color);
+        Assert.Equal(result.Background, color.Color);
+    }
+
+    /// <summary>
     ///     Test that a pixel inspection without a point is a caller error.
     /// </summary>
     [Fact]

@@ -15,7 +15,8 @@ sections:
           order given, and report the dominant colors with the luma statistics of the resulting pixels, or the
           pixel at a point with the window of the requested radius around it, together with the size of the
           pixels, the operations applied, the diagnostics, and the background against which a translucent
-          picture was analyzed (opaque white).
+          picture was analyzed (the opaque background, white when none was given), flattening what the pipeline made
+          translucent over that background.
         justification: |
           Reading numbers off a picture (which colors are in it, what is at this position) is how an agent
           checks a rendering without looking at it; the analysis must see the same pixels that a render with
@@ -25,6 +26,9 @@ sections:
           - ImageInspector_Execute_PixelWithRadius_SamplesPixelAndWindow
           - ImageInspector_Execute_Operations_AreAppliedBeforeTheAnalysis
           - ImageInspector_Execute_TranslucentBackground_IsReportedFlattenedOverWhite
+          - ImageInspector_Execute_PipelineTransparency_IsFlattenedOverTheBackground
+          - ImageInspector_Execute_PipelineTransparencyWithoutBackground_IsFlattenedOverWhite
+          - ImageInspector_Execute_TranslucentBackground_IsNotFlattenedTwice
 
       - id: CanvasNetViewer-Imaging-ImageInspector-Arguments
         title: >-

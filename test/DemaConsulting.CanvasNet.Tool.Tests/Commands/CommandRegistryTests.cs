@@ -397,8 +397,9 @@ public class CommandRegistryTests
     }
 
     /// <summary>
-    ///     Test that the hints of the library are worded with the options of the tool: strict mode, the triangle limit, and
-    ///     a smaller size; a hint without such a phrase and no hint are kept as they are.
+    ///     Test that the hints of the library are worded with the options of the tool: strict mode, the triangle limit,
+    ///     a smaller size, and the hints of the imaging operations (contact sheet, comparison, rotation and padding limits,
+    ///     output name, format, no-clobber, and SVG copy size); a hint without such a phrase and no hint are kept as they are.
     /// </summary>
     /// <param name="library">The hint of the library.</param>
     /// <param name="commandLine">The hint the tool reports.</param>
@@ -409,6 +410,26 @@ public class CommandRegistryTests
         "Raise --max-triangles (the default is 2000000) or simplify the model.")]
     [InlineData("Use a smaller scale, width, or height.", "Use a smaller --scale, --width, or --height.")]
     [InlineData("Use a scale of 0.4 or less, or a smaller width or height.", "Use --scale 0.4 or less, or a smaller --width or --height.")]
+    [InlineData(
+        "Use a smaller cell size, more columns, or less spacing and padding.",
+        "Use a smaller --cell, more --columns, or less --spacing and --padding.")]
+    [InlineData(
+        "Resize the inputs to one size: to the size of the first or the second, or to a width and height.",
+        "Use --resize-to a (or b, or WxH) to bring them to one size.")]
+    [InlineData(
+        "Shrink the image first, for example fit it within 4096x4096 before rotating or deskewing.",
+        "Shrink the image first, for example --fit 4096x4096 before --rotate or --deskew.")]
+    [InlineData("Use a smaller padding, or crop or shrink the image first.", "Use a smaller --pad, or crop or shrink the image first.")]
+    [InlineData(
+        "When rendering all pages, put {page} in the output name, for example out-{page}.png, or name a directory.",
+        "With --all-pages, put {page} in the output name, for example out-{page}.png, or name a directory.")]
+    [InlineData(
+        "Use .png, .jpg, .bmp, or .tif, or name the format explicitly.",
+        "Use .png, .jpg, .bmp, or .tif, or choose the format with --format.")]
+    [InlineData(
+        "Clear WriteOptions.NoClobber to overwrite it, or choose a different output path.",
+        "Remove --no-clobber to overwrite it, or choose a different output path.")]
+    [InlineData("Use a smaller scale, or link fewer or smaller pictures.", "Use a smaller --scale, or link fewer or smaller pictures.")]
     [InlineData("Check the path.", "Check the path.")]
     [InlineData(null, null)]
     public void CommandRegistry_CommandLineHint_LibraryPhrases_NameTheOptions(string? library, string? commandLine)

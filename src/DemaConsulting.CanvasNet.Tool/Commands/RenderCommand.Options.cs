@@ -67,7 +67,7 @@ internal sealed partial class RenderCommand
         new(ImagePipelineParser.LevelsOption, [], true, "Map the levels black..white to 0..255, with an optional gamma (0.1-10; above 1 brightens the midtones), for example 20,230 or 20,230,1.2", "black,white[,gamma]"),
         new(ImagePipelineParser.BrightnessOption, [], true, "Add an amount (-255 to 255) to every color level", "-255..255"),
         new(ImagePipelineParser.ContrastOption, [], true, "Change the contrast around mid-gray by a percentage (-100 to 100)", "-100..100"),
-        new(ImagePipelineParser.AutoLevelsOption, [], false, "Stretch the levels so the darkest and lightest pixels become black and white (ignoring 1% of the pixels at each end; see --auto-levels-clip)"),
+        new(ImagePipelineParser.AutoLevelsOption, [], false, "Stretch the levels so the darkest and lightest pixels become black and white (ignoring 1% of the pixels at each end, and the corners that --rotate or --deskew fill in; see --auto-levels-clip)"),
         new(ImagePipelineParser.AutoLevelsClipOption, [], true, "Percentage of the pixels --auto-levels ignores at each end, 0-20 (default 1)", "percent"),
         new(ImagePipelineParser.DeskewOption, [], false, "Straighten the image: find the tilt of its near-horizontal lines (within 15 degrees) and rotate it level; the angle is in the --json result"),
         new(ImagePipelineParser.TrimOption, [], false, "Crop away the uniform border around the content (the background is the most common color of the four corners)"),

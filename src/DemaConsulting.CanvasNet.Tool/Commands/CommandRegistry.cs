@@ -45,9 +45,10 @@ internal sealed partial class CommandRegistry
     /// <remarks>
     ///     The library words its hints for every caller (<c>strict mode</c>, <c>ScadViewOptions.MaxTriangles</c>, <c>a
     ///     smaller scale, width, or height</c>); the tool names the options that set the same thing. The codes come from
-    ///     the one mapping of the library and are never changed here. Tests of the tool render through the library for
-    ///     each phrase (strict mode, the triangle limit, and both size hints), so a change of the library's wording is
-    ///     caught.
+    ///     the one mapping of the library and are never changed here. The hints of the imaging operations (the contact
+    ///     sheet, the comparison, the rotation and padding limits, the output name and format, no-clobber, and the SVG
+    ///     copy size) are mapped the same way. Tests of the tool pin every phrase against the exact hint of the library,
+    ///     so a change of the library's wording is caught.
     /// </remarks>
     private static readonly (string Library, string CommandLine)[] CommandLinePhrases =
     [
@@ -55,7 +56,15 @@ internal sealed partial class CommandRegistry
         ("ScadViewOptions.MaxTriangles", "--max-triangles"),
         ("a smaller scale, width, or height", "a smaller --scale, --width, or --height"),
         ("Use a scale of ", "Use --scale "),
-        ("or a smaller width or height", "or a smaller --width or --height")
+        ("or a smaller width or height", "or a smaller --width or --height"),
+        ("Use a smaller scale, or link", "Use a smaller --scale, or link"),
+        ("a smaller cell size, more columns, or less spacing and padding", "a smaller --cell, more --columns, or less --spacing and --padding"),
+        ("Resize the inputs to one size: to the size of the first or the second, or to a width and height.", "Use --resize-to a (or b, or WxH) to bring them to one size."),
+        ("fit it within 4096x4096 before rotating or deskewing", "--fit 4096x4096 before --rotate or --deskew"),
+        ("Use a smaller padding,", "Use a smaller --pad,"),
+        ("When rendering all pages,", "With --all-pages,"),
+        ("or name the format explicitly.", "or choose the format with --format."),
+        ("Clear WriteOptions.NoClobber to overwrite it", "Remove --no-clobber to overwrite it")
     ];
 
     /// <summary>

@@ -1249,8 +1249,9 @@ A note about the two ways to draw a file: `CanvasNetViewer.Render` (above) is th
 (white background for vector files, as the tool, the fit of a raster into a box, the file-access policy, and the same
 `ViewerException` codes with messages and hints that name no option of the tool), and the `Imaging` operations are the
 way the `canvasnet` tool works (document pages and resolution, EXIF orientation, a flattened background, the ordered
-pipeline, and the `ViewerException` codes). The messages and hints of the operations are written for the command line
-and name the options of the tool (for example `--all-pages`). The `Imaging` operations write files (see *Which call do I
+pipeline, and the `ViewerException` codes). The messages and hints of the operations name no option of the tool (a
+hint says, for example, "When rendering all pages, put {page} in the output name"); the tool words the hints again with
+its options (`--all-pages`). The `Imaging` operations write files (see *Which call do I
 need: a file or pixels?*).
 
 #### Using only some formats, without the Viewer

@@ -16,13 +16,14 @@ they did. The reading of the operations from the text of a command line is not p
 system), which builds the operation records described below and the settings (the filter, the border color, the rotation
 fill, the clip of auto-levels, and the trim tolerance) that the records carry. The unit is the static class
 `ImagePipeline` (`ImagePipeline.cs`, `ImagePipeline.Validation.cs` for the check of the operation values, and
-`ImagePipeline.Anchors.cs` for the mapping of the anchors of a model through the applied steps, and
-`ImagePipeline.Positions.cs` for the mapping of the feature positions of a diagram or a chart) and the operation types
-in `ImageOperations.cs`, which also holds the value types `Dimension` (with the helpers `Dimension.Pixels(value)` and
-`Dimension.Percent(value)`), `GeometrySpec` (a rectangle in pixels or percent), `PadSpec`, and `FlipAxis` that the
-records carry. Every value of a crop region is non-negative (there is no inset form: x and y are 0 or more, the size
-more than 0, a percentage at most 100, all refused as `usage-error` by the check of the operation values), a percentage
-is of the size at that step of the pipeline, and a region past the right or bottom edge is cut at the edge.
+`ImagePipeline.Coverage.cs` for the mask of the pixels a rotation filled in, `ImagePipeline.Anchors.cs` for the mapping
+of the anchors of a model through the applied steps, and `ImagePipeline.Positions.cs` for the mapping of the feature
+positions of a diagram or a chart) and the operation types in `ImageOperations.cs`, which also holds the value types
+`Dimension` (with the helpers `Dimension.Pixels(value)` and `Dimension.Percent(value)`), `GeometrySpec` (a rectangle in
+pixels or percent), `PadSpec`, and `FlipAxis` that the records carry. Every value of a crop region is non-negative
+(there is no inset form: x and y are 0 or more, the size more than 0, a percentage at most 100, all refused as
+`usage-error` by the check of the operation values), a percentage is of the size at that step of the pipeline, and a
+region past the right or bottom edge is cut at the edge.
 
 #### Data Model
 
@@ -96,7 +97,7 @@ input - for an empty list a copy - which the caller disposes. `userBackground` i
 copy of the input (`Crop` of the whole image) when the current surface is the caller's input; either way it returns the
 surface it changed. Every other step makes a new surface. After each step the previous surface is disposed unless it is
 the input or the step returned it, and also when a step fails, so a failure leaves nothing behind but the input and at
-most two full-size surfaces ever exist.
+most two full-size surfaces ever exist (three while a mask of the fill of a rotation is kept for a later `auto-levels`).
 
 - **`crop`**: `x`, `y`, `width`, `height` (the rectangle actually cut out), `clamped`.
 - **`resize`**: `width`, `height`, `filter`.
@@ -155,13 +156,33 @@ the whole image). An image that is all background is copied unchanged and report
 `trimmed: false` and `empty: true`; an image whose content touches every edge is also unchanged, with
 `trimmed: false` and `empty: false`.
 
+**Fill coverage** (`ImagePipeline.Coverage.cs`, the private class `FillCoverage`): a rotation exposes corners that are
+fill, not picture, and counting them (white corners of a deskewed page) would move the black and white points that
+`auto-levels` finds. When the list holds an `auto-levels`, `Apply` creates one `FillCoverage`, which follows the
+operations up to the last `auto-levels` and is then disposed. It holds a mask, a surface the size of the picture that is
+opaque where a pixel came from the source and transparent where a rotation filled it in; there is none (and no cost)
+until the first rotation by an arbitrary angle or applied `deskew`, which turns an all-covered mask with the same angle
+and filter and a transparent fill. After that every operation that moves or resamples pixels is applied to the mask as
+well, by the same `Apply*` method as the picture: `crop`, `resize`, `fit`, `flip`, a quarter turn, `pad` (the border
+counts as covered, since the user chose its color; the mask is padded with an opaque pixel) and `trim` (the box it
+reported); the operations that change colors leave the mask alone. `auto-levels` then counts the luma only over the
+pixels whose mask pixel is fully opaque, so a pixel that a bilinear rotation or a resampling blended with the fill is
+left out too, finds the points with the core rule (`Surface.AutoLevelsRange`), and applies them with `Surface.Levels`.
+The reported fields do not change. The cost is one more full-size surface while the mask lives, in a pipeline that
+rotates and then auto-levels, and the peak is three: a rotation turns the mask (and releases the old one) before it
+produces the rotated picture, and every other operation moves the mask after the previous picture has been disposed, so
+a fourth surface never coexists with the old picture, the old mask, and the new mask or picture. The mask is a full RGBA
+surface so that it goes through the same transform helpers, with the same resampling, as the picture.
+
 **The adjustments**: grayscale and invert call the core `Surface` methods directly; `threshold` computes
 `Surface.OtsuThreshold(surface.LumaHistogram())` first for `auto` and reports the level used; `levels`, `brightness`,
 and `contrast` call `Surface.Levels`, `Brightness`, and `Contrast` (a chain of them is a chain of passes in the order
 written); `auto-levels` is `Surface.AutoLevels(clip)` and reports the points it applied, or that the image was flat.
-Each runs in place on a surface the pipeline owns (a `Surface.Clone` when the surface is the caller's input). **Grid**
-is `GridOverlay.Draw` with the color (default `GridOverlay.DefaultColor`); the coordinates are those of the image at
-that point of the pipeline, so `--grid` last gives the final coordinates.
+When a rotation by an angle that is not a multiple of 90 degrees (or a `deskew` that was applied) came before it, the
+points are found from the pixels that came from the source alone, see *Fill coverage*, and the stretch is still applied
+to every pixel. Each runs in place on a surface the pipeline owns (a `Surface.Clone` when the surface is the caller's
+input). **Grid** is `GridOverlay.Draw` with the color (default `GridOverlay.DefaultColor`); the coordinates are those of
+the image at that point of the pipeline, so `--grid` last gives the final coordinates.
 
 **Pad** checks the size first, so that a result larger than `Surface.MaxDimension` on a side is `size-limit` (with the
 size and the hint) before anything is allocated, then calls `Surface.Pad` with the color (a fully transparent color is

@@ -174,7 +174,7 @@ public class ContactSheetTests
         // Assert: size-limit with the size and a hint
         Assert.Equal(ErrorCodes.SizeLimit, height.Code);
         Assert.Contains("8192", height.Message);
-        Assert.Contains("--cell", height.Hint);
+        Assert.Equal("Use a smaller cell size, more columns, or less spacing and padding.", height.Hint);
         Assert.Equal(ErrorCodes.SizeLimit, width.Code);
 
         // The largest sheet that fits is accepted: 32 columns of 256 pixels with no spacing or padding

@@ -154,7 +154,7 @@ public static class ImageWriter
         var problem = extension.Length == 0
             ? $"Cannot tell the output format from '{outputPath}': it has no extension."
             : $"Cannot tell the output format from the extension '{extension}' of '{outputPath}'.";
-        throw new ViewerException(ErrorCodes.UsageError, problem, "Use .png, .jpg, .bmp, or .tif, or choose the format with --format.");
+        throw new ViewerException(ErrorCodes.UsageError, problem, "Use .png, .jpg, .bmp, or .tif, or name the format explicitly.");
     }
 
     /// <summary>
@@ -218,7 +218,7 @@ public static class ImageWriter
             throw new ViewerException(
                 ErrorCodes.OutputExists,
                 $"The output '{outputPath}' already exists.",
-                "Remove --no-clobber to overwrite it, or choose a different output path.");
+                "Clear WriteOptions.NoClobber to overwrite it, or choose a different output path.");
         }
     }
 
@@ -473,7 +473,7 @@ public static class ImageWriter
                         throw new ViewerException(
                             ErrorCodes.OutputExists,
                             $"The output '{output.OutputPath}' already exists.",
-                            "Remove --no-clobber to overwrite it, or choose a different output path.");
+                            "Clear WriteOptions.NoClobber to overwrite it, or choose a different output path.");
                     }
 
                     var backup = Path.Join(Path.GetDirectoryName(output.FullPath)!, $".canvasnet-{Guid.NewGuid():N}.bak");
@@ -496,7 +496,7 @@ public static class ImageWriter
                 failure = new ViewerException(
                     ErrorCodes.OutputExists,
                     $"The output '{output.OutputPath}' already exists.",
-                    "Remove --no-clobber to overwrite it, or choose a different output path.");
+                    "Clear WriteOptions.NoClobber to overwrite it, or choose a different output path.");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             {

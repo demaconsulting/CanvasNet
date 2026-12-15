@@ -38,6 +38,16 @@ in the result, the pixel at 0,0 is the border color, and the `pad` step is repor
 **ImageInspector_Execute_TranslucentBackground_IsReportedFlattenedOverWhite**: a background of black with alpha 128 is
 reported as the opaque color 127,127,127.
 
+**ImageInspector_Execute_PipelineTransparency_IsFlattenedOverTheBackground**: a flat red 40 by 40 image rotated 45
+degrees with a transparent fill over a green background reports green (a share above 0.3) and red, no white, and the
+green as the background.
+
+**ImageInspector_Execute_PipelineTransparencyWithoutBackground_IsFlattenedOverWhite**: the same rotation without a
+background reports white corners.
+
+**ImageInspector_Execute_TranslucentBackground_IsNotFlattenedTwice**: a fully transparent image over black with alpha
+128 is one color, 127,127,127, which is the reported background: the background is applied once.
+
 **ImageInspector_Execute_PixelWithoutPoint_ThrowsArgumentException**: a pixel request without a point throws
 `ArgumentException`.
 

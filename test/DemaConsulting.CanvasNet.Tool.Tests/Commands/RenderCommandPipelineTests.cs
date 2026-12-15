@@ -945,6 +945,42 @@ public class RenderCommandPipelineTests
     }
 
     /// <summary>
+    ///     Test that --auto-levels after --rotate leaves the corners the rotation fills out of the levels: the points are those
+    ///     of the picture, and the corners stay white.
+    /// </summary>
+    [Fact]
+    public void RenderCommand_Run_AutoLevelsAfterRotate_IgnoresTheFilledCorners()
+    {
+        // Arrange: 60x40 of two grays, 100 on the left and 150 on the right
+        using var directory = new TempDirectory();
+        var input = directory.Combine("grays.png");
+        using (var surface = new Surface(60, 40))
+        {
+            for (var y = 0; y < 40; y++)
+            {
+                for (var x = 0; x < 60; x++)
+                {
+                    var gray = (byte)(x < 30 ? 100 : 150);
+                    surface[x, y] = new Rgba32(gray, gray, gray, 255);
+                }
+            }
+
+            PngCodec.Save(surface, input);
+        }
+
+        var output = directory.Combine("out.png");
+
+        // Act
+        var text = Run(null, true, input, "--rotate", "30", "--rotate-fill", "#FFFFFF", "--filter", "nearest", "--auto-levels-clip", "0", "--auto-levels", "-o", output);
+
+        // Assert: the points are the two grays, not 255 from the corners, and the corner is still white
+        using var document = JsonDocument.Parse(text);
+        var step = document.RootElement.GetProperty("operations").EnumerateArray().Single(o => o.GetProperty("op").GetString() == "auto-levels");
+        Assert.Equal((100, 150), (step.GetProperty("black").GetInt32(), step.GetProperty("white").GetInt32()));
+        Assert.Equal(new Rgba32(255, 255, 255, 255), PixelAt(output));
+    }
+
+    /// <summary>
     ///     Test that reading the source options from a command line gives the documented settings and defaults, as the render command always did.
     /// </summary>
     [Fact]

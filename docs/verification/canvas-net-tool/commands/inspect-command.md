@@ -113,6 +113,10 @@ name the page and the page count, and page 3 is `page-out-of-range`.
 default and with a transparent background, and one green color with `--background #00FF00`, which is reported as the
 background.
 
+**InspectCommand_Colors_RotationFilledWithTransparent_FlattensOverBackground**: a flat red image turned 45 degrees
+with `--rotate-fill transparent` has green corners (and no white) with `--background #00FF00`, and white corners
+without a background.
+
 **InspectCommand_Run_DiagnosticsInTextMode_AreWrittenToStandardError** (for `colors` and `pixel`) and
 **InspectCommand_Run_ScadEchoInTextMode_IsWrittenToStandardError**: through the entry point, a chart with a `shape`
 channel on a line mark gives exit code 0, no note on standard output, and one `Unsupported: vl-channel-shape: ...` line

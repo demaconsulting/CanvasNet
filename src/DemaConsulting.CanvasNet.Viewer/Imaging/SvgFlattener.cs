@@ -717,7 +717,7 @@ public static partial class SvgFlattener
             throw new ViewerException(
                 ErrorCodes.SizeLimit,
                 $"The flattened copy would be larger than {maxBytes} bytes.",
-                "Use a smaller --scale, or link fewer or smaller pictures.");
+                "Use a smaller scale, or link fewer or smaller pictures.");
         }
     }
 
