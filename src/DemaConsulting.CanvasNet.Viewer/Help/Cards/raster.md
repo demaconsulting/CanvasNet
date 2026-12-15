@@ -27,7 +27,8 @@ channel.
 
 - PNG input: non-interlaced and Adam7-interlaced, every color type, bit depths
   1 to 16, tRNS transparency. Output: 8-bit RGBA, non-interlaced.
-- JPEG input: baseline and progressive, gray and YCbCr, 4:4:4, 4:2:2, and 4:2:0.
+- JPEG input: baseline and progressive, gray, YCbCr, RGB, and CMYK or YCCK
+  (CMYK is converted to RGB), 4:4:4, 4:2:2, and 4:2:0.
   The EXIF orientation is applied unless `SourceOptions.AutoOrient` is false.
   Output: baseline, no alpha (flattened over the background), quality
   {{qualityMin}} to {{qualityMax}}, default {{qualityDefault}}.
@@ -42,7 +43,7 @@ channel.
 
 ## Unsupported
 
-- CMYK and arithmetic-coded JPEG.
+- 12-bit, arithmetic-coded, lossless, and hierarchical JPEG.
 - Palette-based and RLE BMP.
 - Tiled, palette, CMYK, and YCbCr TIFF, and other bit depths.
 - Animated GIF: only the first frame is read (a probe reports the frame count,
@@ -77,7 +78,7 @@ box of both a `Width` and a `Height`, keeping its aspect ratio.
 - None: the diagnostics of a raster image are always empty and strict mode has
   no effect.
 - `unsupported-feature`: Error code: a valid file that uses a feature the
-  decoder lacks, for example a CMYK JPEG.
+  decoder lacks, for example an arithmetic-coded JPEG.
 - `corrupt-input`: Error code: a damaged or truncated file.
 - `unsupported-format`: Error code: the file is not a format CanvasNet reads.
 

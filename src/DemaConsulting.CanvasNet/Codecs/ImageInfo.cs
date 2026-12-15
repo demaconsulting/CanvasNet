@@ -120,7 +120,7 @@ namespace DemaConsulting.CanvasNet.Codecs;
 ///         <item>
 ///             <description>
 ///                 JPEG: <see cref="Channels"/> is the number of components declared in the
-///                 SOF0/SOF2 marker (1 for grayscale, 3 for YCbCr); <see cref="HasAlpha"/> is
+///                 SOF0/SOF2 marker (1 for grayscale, 3 for YCbCr or RGB, 4 for CMYK or YCCK); <see cref="HasAlpha"/> is
 ///                 always <see langword="false"/>, since JPEG has no alpha channel.
 ///             </description>
 ///         </item>

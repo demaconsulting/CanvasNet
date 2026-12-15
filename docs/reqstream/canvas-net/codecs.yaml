@@ -600,6 +600,24 @@ sections:
             tests:
               - CanvasNet_SystemIntegration_JpegSaveThenLoad_ReturnsExpectedPixel
 
+          - id: CanvasNet-Codecs-JpegLoadColorModels
+            title: >-
+              The Codecs subsystem shall load four-component CMYK and YCCK JPEG (baseline and progressive,
+              Adobe-inverted or not) and three-component JPEG stored as RGB, converting CMYK to RGB with
+              the formula PDF DeviceCMYK uses, and shall apply the existing size limits and fail closed on
+              a malformed Adobe APP14 segment.
+            justification: |
+              CMYK, YCCK and RGB-component JPEGs are common in print production and PDF; rejecting them,
+              or decoding them as YCbCr, loses or corrupts images in every package that loads a JPEG.
+            children:
+              - CanvasNet-Codecs-JpegCodec-LoadCmyk
+              - CanvasNet-Codecs-JpegCodec-LoadRgbComponents
+              - CanvasNet-Codecs-JpegCodec-FourComponentLimits
+              - CanvasNet-Codecs-JpegCodec-AdobeSegmentHandling
+            tests:
+              - JpegCodec_Load_AdobeCmyk_UndoesInvertedStorage
+              - JpegCodec_Load_AdobeTransformZeroThreeComponents_IsRgb
+
           - id: CanvasNet-Codecs-JpegValidationNull
             title: >-
               The Codecs subsystem shall reject null Surface, stream, or path arguments to JPEG save and
@@ -655,7 +673,7 @@ sections:
             children:
               - CanvasNet-Codecs-JpegCodec-RejectMalformedMarker
               - CanvasNet-Codecs-JpegCodec-RejectUnsupportedSof
-              - CanvasNet-Codecs-JpegCodec-RejectFourComponent
+              - CanvasNet-Codecs-JpegCodec-RejectUnsupportedComponentCount
               - CanvasNet-Codecs-JpegCodec-RejectExceedsMaxDimension
               - CanvasNet-Codecs-JpegCodec-RejectMissingSegments
               - CanvasNet-Codecs-JpegCodec-RejectTruncatedStream
@@ -704,6 +722,7 @@ sections:
               consistently by both GetInfo and Load - true parity, not a documented exception.
             children:
               - CanvasNet-Codecs-JpegCodec-GetInfo
+              - CanvasNet-Codecs-JpegCodec-GetInfoFourComponent
             tests:
               - JpegCodec_GetInfo_Grayscale_ReturnsExpectedInfoWithoutSosOrEntropyData
               - JpegCodec_GetInfo_Color_ReturnsExpectedInfo

@@ -548,23 +548,221 @@ public static partial class JpegCodec
         /// </summary>
         private readonly record struct ComponentPlanes(byte[][] Planes, int[] Strides);
 
-        private static Surface AssembleCanvas(int width, int height, Component[] components, Dictionary<int, int[]> quantTables)
+        /// <summary>
+        ///     Assembles the decoded frame into an opaque <see cref="Surface"/>: a single component is
+        ///     expanded to R = G = B, three components become RGB (converted from YCbCr unless the color
+        ///     transform is off), and four components become RGB through <see cref="JpegCodec.CmykToRgb"/>
+        ///     (after YCCK to CMYK conversion when the transform is on, and after undoing Adobe's inverted
+        ///     storage when an Adobe segment is present).
+        /// </summary>
+        private static Surface AssembleCanvas(DecodeState state)
         {
+            var components = state.Components!;
+            var transform = ResolveColorTransform(components, state.AdobeTransform, null);
+            var invertCmyk = components.Length == 4 && state.AdobeTransform.HasValue;
+
+            var planes = ReconstructComponentPlanes(components, state.QuantTables);
+            var surface = new Surface(state.Width, state.Height);
+            var width = state.Width;
+
+            ForEachRow(components, planes, width, state.Height, transform, (y, rows) =>
+                WriteSurfaceRow(surface.GetRowSpanBytes(y), rows, components.Length, width, invertCmyk));
+            return surface;
+        }
+
+        /// <summary>
+        ///     Assembles the decoded frame into interleaved component samples (see
+        ///     <see cref="JpegCodec.DecodeComponents"/>): the color transform is applied (YCbCr to RGB,
+        ///     YCCK to CMYK) but Adobe's inverted CMYK storage is left as stored.
+        /// </summary>
+        private static JpegComponentImage AssembleComponents(DecodeState state, int? colorTransform)
+        {
+            var components = state.Components!;
+            var count = components.Length;
+            var width = state.Width;
+            var transform = ResolveColorTransform(components, state.AdobeTransform, colorTransform);
+
+            // Bounded by Surface.MaxDimension (checked while reading the frame header) times four components
+            var samples = new byte[checked(width * state.Height * count)];
+            var planes = ReconstructComponentPlanes(components, state.QuantTables);
+            ForEachRow(components, planes, width, state.Height, transform, (y, rows) =>
+            {
+                var offset = y * width * count;
+                for (var c = 0; c < count; c++)
+                {
+                    var row = rows[c];
+                    for (var x = 0; x < width; x++)
+                    {
+                        samples[offset + (x * count) + c] = row[x];
+                    }
+                }
+            });
+
+            return new JpegComponentImage(width, state.Height, count, samples, state.AdobeTransform.HasValue, transform);
+        }
+
+        /// <summary>
+        ///     Decides whether the components are color-transformed (three components YCbCr to RGB, four
+        ///     components YCCK to CMYK). The caller's request wins (<c>0</c> none, anything else the
+        ///     transform); otherwise the Adobe segment's transform byte decides; otherwise three components
+        ///     are YCbCr unless their component identifiers are <c>R</c>, <c>G</c>, <c>B</c> (the libjpeg
+        ///     heuristic for RGB written without a marker) and four components are plain CMYK.
+        /// </summary>
+        private static bool ResolveColorTransform(Component[] components, int? adobeTransform, int? requested)
+        {
+            if (components.Length == 1)
+            {
+                return false;
+            }
+
+            if (requested.HasValue)
+            {
+                return requested.Value != 0;
+            }
+
+            if (adobeTransform.HasValue)
+            {
+                return adobeTransform.Value != 0;
+            }
+
+            return components.Length == 3 && !(components[0].Id == 'R' && components[1].Id == 'G' && components[2].Id == 'B');
+        }
+
+        /// <summary>
+        ///     Walks the image row by row, upsampling every component to full resolution and applying the
+        ///     color transform, and hands each row's per-component sample rows (red/green/blue for three
+        ///     components, cyan/magenta/yellow/black as stored for four) to <paramref name="sink"/>. The
+        ///     row arrays are reused between calls.
+        /// </summary>
+        private static void ForEachRow(
+            Component[] components, ComponentPlanes planes, int width, int height, bool transform, Action<int, byte[][]> sink)
+        {
+            var count = components.Length;
             var hMax = components.Max(c => c.H);
             var vMax = components.Max(c => c.V);
 
-            var planes = ReconstructComponentPlanes(components, quantTables);
-
-            var surface = new Surface(width, height);
-
-            if (components.Length == 1)
+            var rows = new byte[count][];
+            for (var c = 0; c < count; c++)
             {
-                WriteGrayscaleSurface(surface, planes.Planes[0], planes.Strides[0], width, height);
-                return surface;
+                rows[c] = new byte[width];
             }
 
-            WriteColorSurface(surface, components, planes, width, height, hMax, vMax);
-            return surface;
+            var rRow = new byte[width];
+            var gRow = new byte[width];
+            var bRow = new byte[width];
+
+            for (var y = 0; y < height; y++)
+            {
+                for (var c = 0; c < count; c++)
+                {
+                    var component = components[c];
+                    var plane = planes.Planes[c];
+                    var planeRow = (y * component.V / vMax) * planes.Strides[c];
+                    var row = rows[c];
+                    for (var x = 0; x < width; x++)
+                    {
+                        row[x] = plane[planeRow + (x * component.H / hMax)];
+                    }
+                }
+
+                if (transform)
+                {
+                    ConvertYCbCrRowToRgb(rows[0], rows[1], rows[2], rRow, gRow, bRow, width);
+                    if (count == 3)
+                    {
+                        // Three components: the converted RGB replaces the YCbCr rows
+                        (rows[0], rRow) = (rRow, rows[0]);
+                        (rows[1], gRow) = (gRow, rows[1]);
+                        (rows[2], bRow) = (bRow, rows[2]);
+                    }
+                    else
+                    {
+                        // YCCK: the converted RGB, inverted, is cyan/magenta/yellow; black is unchanged
+                        for (var x = 0; x < width; x++)
+                        {
+                            rows[0][x] = (byte)(255 - rRow[x]);
+                            rows[1][x] = (byte)(255 - gRow[x]);
+                            rows[2][x] = (byte)(255 - bRow[x]);
+                        }
+                    }
+                }
+
+                sink(y, rows);
+            }
+        }
+
+        /// <summary>
+        ///     The red (or green or blue) value of an ink amount and black pair, indexed
+        ///     <c>(ink &lt;&lt; 8) | black</c>: <see cref="JpegCodec.CmykToRgb"/> depends on one ink and the black
+        ///     alone for each channel, so one 64 KiB table converts every pixel exactly as the formula does.
+        /// </summary>
+        private static readonly Lazy<byte[]> CmykChannelTable = new(BuildCmykChannelTable);
+
+        private static byte[] BuildCmykChannelTable()
+        {
+            var table = new byte[256 * 256];
+            for (var ink = 0; ink < 256; ink++)
+            {
+                for (var black = 0; black < 256; black++)
+                {
+                    CmykToRgb(ink / 255.0, 0, 0, black / 255.0, out var red, out _, out _);
+                    table[(ink << 8) | black] = red;
+                }
+            }
+
+            return table;
+        }
+
+        /// <summary>
+        ///     Writes one row of per-component samples into an RGBA surface row: gray expanded, RGB copied, or
+        ///     CMYK converted (inverted first when <paramref name="invertCmyk"/> says it is stored inverted).
+        /// </summary>
+        private static void WriteSurfaceRow(Span<byte> destination, byte[][] rows, int count, int width, bool invertCmyk)
+        {
+            switch (count)
+            {
+                case 1:
+                    for (var x = 0; x < width; x++)
+                    {
+                        var v = rows[0][x];
+                        var index = x * 4;
+                        destination[index] = v;
+                        destination[index + 1] = v;
+                        destination[index + 2] = v;
+                        destination[index + 3] = 255;
+                    }
+
+                    break;
+
+                case 3:
+                    for (var x = 0; x < width; x++)
+                    {
+                        var index = x * 4;
+                        destination[index] = rows[0][x];
+                        destination[index + 1] = rows[1][x];
+                        destination[index + 2] = rows[2][x];
+                        destination[index + 3] = 255;
+                    }
+
+                    break;
+
+                default:
+                    var table = CmykChannelTable.Value;
+                    for (var x = 0; x < width; x++)
+                    {
+                        var black = invertCmyk ? 255 - rows[3][x] : rows[3][x];
+                        var cyan = invertCmyk ? 255 - rows[0][x] : rows[0][x];
+                        var magenta = invertCmyk ? 255 - rows[1][x] : rows[1][x];
+                        var yellow = invertCmyk ? 255 - rows[2][x] : rows[2][x];
+                        var index = x * 4;
+                        destination[index] = table[(cyan << 8) | black];
+                        destination[index + 1] = table[(magenta << 8) | black];
+                        destination[index + 2] = table[(yellow << 8) | black];
+                        destination[index + 3] = 255;
+                    }
+
+                    break;
+            }
         }
 
         /// <summary>
@@ -619,79 +817,6 @@ public static partial class JpegCodec
                             plane[rowOffset + x] = ClampToByte(spatial[y][x] + 128.0);
                         }
                     }
-                }
-            }
-        }
-
-        /// <summary>
-        ///     Writes a single-component (grayscale) plane into the destination surface, expanding
-        ///     each sample to an opaque R == G == B pixel.
-        /// </summary>
-        private static void WriteGrayscaleSurface(Surface surface, byte[] plane, int stride, int width, int height)
-        {
-            for (var y = 0; y < height; y++)
-            {
-                var rowBytes = surface.GetRowSpanBytes(y);
-                var srcRow = y * stride;
-                for (var x = 0; x < width; x++)
-                {
-                    var v = plane[srcRow + x];
-                    var idx = x * 4;
-                    rowBytes[idx] = v;
-                    rowBytes[idx + 1] = v;
-                    rowBytes[idx + 2] = v;
-                    rowBytes[idx + 3] = 255;
-                }
-            }
-        }
-
-        /// <summary>
-        ///     Writes a three-component (Y/Cb/Cr) set of planes into the destination surface,
-        ///     upsampling any subsampled chroma planes to full resolution and converting each row
-        ///     to opaque RGB.
-        /// </summary>
-        private static void WriteColorSurface(
-            Surface surface, Component[] components, ComponentPlanes planes, int width, int height, int hMax, int vMax)
-        {
-            var cbComp = components[1];
-            var crComp = components[2];
-            var yPlane = planes.Planes[0];
-            var cbPlane = planes.Planes[1];
-            var crPlane = planes.Planes[2];
-            var yStride = planes.Strides[0];
-            var cbStride = planes.Strides[1];
-            var crStride = planes.Strides[2];
-
-            var yRow = new byte[width];
-            var cbRow = new byte[width];
-            var crRow = new byte[width];
-            var rRow = new byte[width];
-            var gRow = new byte[width];
-            var bRow = new byte[width];
-
-            for (var y = 0; y < height; y++)
-            {
-                var yPlaneRow = y * yStride;
-                var cbPlaneRow = (y * cbComp.V / vMax) * cbStride;
-                var crPlaneRow = (y * crComp.V / vMax) * crStride;
-
-                for (var x = 0; x < width; x++)
-                {
-                    yRow[x] = yPlane[yPlaneRow + x];
-                    cbRow[x] = cbPlane[cbPlaneRow + (x * cbComp.H / hMax)];
-                    crRow[x] = crPlane[crPlaneRow + (x * crComp.H / hMax)];
-                }
-
-                ConvertYCbCrRowToRgb(yRow, cbRow, crRow, rRow, gRow, bRow, width);
-
-                var rowBytes = surface.GetRowSpanBytes(y);
-                for (var x = 0; x < width; x++)
-                {
-                    var idx = x * 4;
-                    rowBytes[idx] = rRow[x];
-                    rowBytes[idx + 1] = gRow[x];
-                    rowBytes[idx + 2] = bRow[x];
-                    rowBytes[idx + 3] = 255;
                 }
             }
         }

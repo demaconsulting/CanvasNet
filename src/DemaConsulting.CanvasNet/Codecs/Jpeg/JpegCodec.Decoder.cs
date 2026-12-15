@@ -32,7 +32,24 @@ public static partial class JpegCodec
             public int BlocksPerColumnMcu;
         }
 
-        public static Surface Decode(byte[] file)
+        /// <summary>
+        ///     Decodes <paramref name="file"/> to an opaque <see cref="Surface"/>: grayscale expanded to
+        ///     R = G = B, YCbCr (or untransformed RGB) components as RGB, and CMYK/YCCK converted to RGB.
+        /// </summary>
+        public static Surface Decode(byte[] file) => AssembleCanvas(ParseFrame(file));
+
+        /// <summary>
+        ///     Decodes <paramref name="file"/> to its interleaved component samples; see
+        ///     <see cref="JpegCodec.DecodeComponents"/>.
+        /// </summary>
+        public static JpegComponentImage ReadComponents(byte[] file, int? colorTransform) =>
+            AssembleComponents(ParseFrame(file), colorTransform);
+
+        /// <summary>
+        ///     Walks the marker segments of <paramref name="file"/> and entropy-decodes every scan into
+        ///     per-component coefficient blocks, returning the accumulated frame state.
+        /// </summary>
+        private static DecodeState ParseFrame(byte[] file)
         {
             ValidateSoi(file);
 
@@ -107,7 +124,7 @@ public static partial class JpegCodec
                 throw new InvalidDataException("JPEG stream is missing a mandatory SOF or SOS segment.");
             }
 
-            return AssembleCanvas(state.Width, state.Height, state.Components, state.QuantTables);
+            return state;
         }
 
         /// <summary>
@@ -563,6 +580,12 @@ public static partial class JpegCodec
 
             /// <summary>Whether a SOS segment has been seen yet.</summary>
             public bool SosSeen { get; set; }
+
+            /// <summary>
+            ///     The color transform byte of the first valid Adobe APP14 segment (<c>0</c> none, <c>1</c>
+            ///     YCbCr, <c>2</c> YCCK), or <see langword="null"/> when the stream has no such segment.
+            /// </summary>
+            public int? AdobeTransform { get; set; }
         }
 
         /// <summary>
@@ -622,6 +645,9 @@ public static partial class JpegCodec
                     ThrowUnsupportedSofOrFrameMarker(marker);
                     return pos;
 
+                case MarkerApp14:
+                    return ReadAdobe(file, pos, state);
+
                 default:
                     // APPn, COM, and any other length-prefixed segment we do not act on: skip.
                     return SkipLengthPrefixedSegment(file, pos);
@@ -661,6 +687,33 @@ public static partial class JpegCodec
         ///     and any other segment this decoder does not specially parse).
         /// </summary>
         private static int SkipLengthPrefixedSegment(byte[] file, int pos) => pos + ReadUInt16Be(file, pos);
+
+        /// <summary>
+        ///     Reads an APP14 segment, recording the color transform of an Adobe segment (the ASCII
+        ///     identifier <c>Adobe</c>, a 2-byte version, two 2-byte flag words, then the 1-byte transform:
+        ///     a 14-byte segment including its length field). An APP14 segment that is not an Adobe one, or
+        ///     is too short to hold the transform byte, is skipped like any other application segment; the
+        ///     first valid Adobe segment wins.
+        /// </summary>
+        /// <exception cref="InvalidDataException">The transform byte is not <c>0</c>, <c>1</c> or <c>2</c>.</exception>
+        private static int ReadAdobe(byte[] file, int pos, DecodeState state)
+        {
+            var length = ReadUInt16Be(file, pos);
+            if (length >= AdobeSegmentLength && pos + AdobeSegmentLength <= file.Length
+                && file.AsSpan(pos + 2, 5).SequenceEqual("Adobe"u8))
+            {
+                var transform = file[pos + AdobeSegmentLength - 1];
+                if (transform > 2)
+                {
+                    throw new InvalidDataException(
+                        $"Unsupported Adobe APP14 color transform {transform}; only 0 (none), 1 (YCbCr) and 2 (YCCK) are defined.");
+                }
+
+                state.AdobeTransform ??= transform;
+            }
+
+            return pos + length;
+        }
 
         private static int SkipToMarker(byte[] file, int pos)
         {
@@ -830,11 +883,11 @@ public static partial class JpegCodec
             }
 
             var numComponents = ReadByte(file, p++);
-            if (numComponents != 1 && numComponents != 3)
+            if (numComponents is not (1 or 3 or 4))
             {
                 throw new InvalidDataException(
-                    $"Unsupported JPEG component count {numComponents}; only 1 (grayscale) and 3 (YCbCr) are supported. " +
-                    "4-component (CMYK/YCCK) JPEG images are not supported.");
+                    $"Unsupported JPEG component count {numComponents}; only 1 (grayscale), 3 (YCbCr or RGB) and " +
+                    "4 (CMYK or YCCK) are supported.");
             }
 
             components = new Component[numComponents];

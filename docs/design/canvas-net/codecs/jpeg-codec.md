@@ -12,14 +12,15 @@ buffers.
 `JpegCodec` lets callers persist a `Surface` as a JPEG file (or stream) and load a JPEG file (or
 stream) back into a `Surface`. It is implemented entirely against the .NET base class library, with
 no third-party JPEG or imaging library dependency. `Load` supports baseline sequential DCT (SOF0)
-and progressive DCT (SOF2) frames, 1-component grayscale and 3-component YCbCr images, arbitrary
+and progressive DCT (SOF2) frames, 1-component grayscale, 3-component YCbCr (or RGB) and
+4-component CMYK/YCCK images, arbitrary
 1x1 or 2x2 sampling factors per component (covering 4:4:4, 4:2:2, and 4:2:0 chroma
 subsampling), restart markers, and both 8-bit and 16-bit quantization tables. `Save` writes a
 baseline-only, 3-component YCbCr, 4:2:0 chroma-subsampled JPEG using the standard ITU-T Annex K
-example quantization and Huffman tables scaled by a caller-supplied quality value. Four-component
-CMYK/YCCK images, arithmetic coding, and any SOF marker other than SOF0/SOF2 are explicitly out
-of scope and are rejected with `System.IO.InvalidDataException` rather than silently producing
-incorrect pixels.
+example quantization and Huffman tables scaled by a caller-supplied quality value. 12-bit samples,
+arithmetic coding, hierarchical and lossless frames, and any SOF marker other than SOF0/SOF2 are
+explicitly out of scope and are rejected with `System.IO.InvalidDataException` rather than silently
+producing incorrect pixels.
 
 `JpegCodec` is a `static` class: JPEG encoding and decoding carry no instance state, so a static
 utility shape was chosen over an object with nothing to construct or configure, matching
@@ -37,11 +38,12 @@ utility shape was chosen over an object with nothing to construct or configure, 
 | `0xFFC2` | SOF2 | No | Yes | Progressive frame header. |
 | `0xFFC4` | DHT | Yes | Yes | Huffman tables embedded in the file. |
 | `0xFFDD` | DRI | No | Yes | Restart interval for restart-marked files. |
+| `0xFFEE` | APP14 (Adobe) | No | Yes | Color transform byte (0 none, 1 YCbCr, 2 YCCK); see Color models. |
 | `0xFFDA` | SOS | Yes | Yes | Scan header; progressive files may have multiple scans. |
 | `0xFFD0`-`0xFFD7` | RST0-RST7 | No | Yes | Restart markers inside entropy-coded data. |
 | `0xFFD9` | EOI | Yes | Yes | Required end-of-image marker. |
 
-APPn/COM and other unknown length-prefixed segments are skipped on load. `Save` intentionally does
+Other APPn/COM and unknown length-prefixed segments are skipped on load. `Save` intentionally does
 not emit an APP0/JFIF segment because the codec's decoder does not depend on it and the ITU-T T.81
 base JPEG syntax does not require it.
 
@@ -51,7 +53,8 @@ base JPEG syntax does not require it.
 | ------- | ----- | ----------- |
 | SOF0 / SOF2 | Precision | Must be 8 on load; `Save` always writes 8-bit samples. |
 | SOF0 / SOF2 | Height / Width | Pixel dimensions of the decoded image. |
-| SOF0 / SOF2 | Component count | `Load` accepts only 1-component grayscale or 3-component YCbCr. |
+| SOF0 / SOF2 | Component count | `Load` accepts 1 (grayscale), 3 (YCbCr or RGB) or 4 (CMYK or YCCK) components. |
+| SOF0 / SOF2 | Component identifiers | Distinguish RGB (`R`, `G`, `B`) from YCbCr when there is no Adobe segment. |
 | SOF0 / SOF2 | Sampling factors | Per-component horizontal/vertical sampling, restricted to 1 or 2. |
 | SOF0 / SOF2 | Quantization selector | Index of the DQT table used by that component. |
 | SOS | Component selectors | Associates each scan component with DC and AC Huffman tables. |
@@ -59,6 +62,44 @@ base JPEG syntax does not require it.
 
 For decoding, the component sampling factors determine each component's MCU-grid block dimensions,
 chroma upsampling ratio, and plane size before conversion back to RGB.
+
+##### Color models
+
+The component planes are interpreted by the color transform, which is decided in this order:
+
+1. a caller's request (`DecodeComponents`' `colorTransform`: `0` none, anything else the transform);
+2. the first valid Adobe APP14 segment's transform byte (`0` none, `1` YCbCr, `2` YCCK), where "valid"
+   means the `Adobe` identifier and at least 14 bytes of segment (a shorter or foreign APP14 segment is
+   skipped like any other); a transform byte above 2, or a segment length that runs past the end of the
+   file, is rejected with `InvalidDataException`;
+3. otherwise three components are YCbCr unless their identifiers are `R`, `G`, `B` (the libjpeg
+   heuristic for RGB written without a marker), and four components are plain CMYK.
+
+| Components | Transform | Meaning |
+| ---------- | --------- | ------- |
+| 1 | n/a | Grayscale, expanded to R = G = B. |
+| 3 | on | YCbCr to RGB (ITU-R BT.601). |
+| 3 | off | The components are RGB. |
+| 4 | on | YCCK: YCbCr to RGB on the first three components, then inverted to CMY; K unchanged. |
+| 4 | off | The components are CMYK. |
+
+Adobe-written four-component data (an APP14 segment is present) is stored inverted (`255` is no ink,
+Photoshop's convention), so `Load` inverts all four values after the YCCK conversion; four components
+without an APP14 segment are ink amounts as they are. CMYK is converted to RGB by
+`JpegCodec.CmykToRgb`: `R = 255 * (1 - C) * (1 - K)` (and the same for `G`/`B` from `M`/`Y`), the naive,
+uncalibrated formula the PDF project also uses for `DeviceCMYK`, so a CMYK JPEG and a PDF `DeviceCMYK`
+color agree. `Load` applies it through a 64 KiB table (red, green and blue each depend on one ink and
+the black alone), which gives exactly the formula's results.
+
+##### Raw component decode (internal)
+
+`JpegCodec.DecodeComponents(byte[] file, int? colorTransform)` is internal (visible to the
+`DemaConsulting.CanvasNet.Pdf` friend assembly) and shares all the parsing and entropy decoding with
+`Load`. It returns a `JpegComponentImage`: the width, height, component count, the full-resolution
+interleaved samples (`width * height * components` bytes, so four bytes per pixel for CMYK) with the
+color transform applied, and whether an Adobe segment was present and whether a transform was applied.
+CMYK samples are returned as stored (not un-inverted): a PDF image undoes Adobe's inversion with its
+`/Decode` array and chooses the final conversion by its color space.
 
 ##### Huffman table construction
 
@@ -93,7 +134,8 @@ scans into coefficient blocks. Immediately after parsing the SOF segment, and be
 width/height arithmetic used to size the coefficient buffers, validates that the frame's width and
 height are positive and do not exceed `Surface.MaxDimension` (8192). After entropy decoding, it
 dequantizes, performs a separable float IDCT, upsamples chroma as required by the frame's sampling
-factors, converts YCbCr back to RGB, and writes fully opaque pixels into a new `Surface`.
+factors, applies the color transform (YCbCr to RGB, or none for RGB components; YCCK to CMYK for four
+components), converts CMYK to RGB, and writes fully opaque pixels into a new `Surface` (see Color models).
 
 **Architectural decision:** `Load` supports both baseline (SOF0) and progressive (SOF2) JPEG, and
 builds every Huffman and quantization table from the file's own DHT/DQT segments rather than
@@ -176,7 +218,8 @@ loop uses) without inspecting its payload, until a supported SOF is found and fu
 safety cap is reached. Because scanning stops the instant a supported SOF has been fully parsed —
 before ever reaching an SOS marker or any entropy-coded byte — a stream containing only
 SOI/DQT/DHT/SOF and nothing else is a fully valid input to `GetInfo`. `Channels` is the SOF
-frame's component count (1 for grayscale, 3 for YCbCr); `HasAlpha` is always `false`, since JPEG
+frame's component count (1 for grayscale, 3 for YCbCr or RGB, 4 for CMYK or YCCK); `CanDecode` stays
+`true` for all of them; `HasAlpha` is always `false`, since JPEG
 has no alpha channel.
 
 **Architectural decision (unsupported SOF/frame markers rejected identically to `Load`):**
@@ -355,8 +398,15 @@ Opens `path` as a read-only `FileStream` and delegates to `ReadExifOrientation(S
 
 All argument validation happens at the start of each public method, before any image data is read
 or written. `Load` validates the marker stream incrementally, failing immediately for unsupported
-SOF markers, four-component frames, missing DHT/DQT/SOF/SOS segments, malformed entropy-coded
-structure, or truncated data. There is no local recovery or retry logic inside `JpegCodec`; every
+SOF markers, component counts other than 1, 3 or 4, an Adobe transform byte above 2, an APP14 segment
+whose length runs past the end of the file, missing DHT/DQT/SOF/SOS segments, malformed entropy-coded
+structure, or truncated data. A truncated or foreign APP14 segment is not an error: it is ignored.
+Memory is bounded before anything is allocated: the width and height are checked against
+`Surface.MaxDimension` while the frame header is read, so the coefficient blocks, planes and the
+`DecodeComponents` sample buffer (at most four bytes per pixel) of a frame are never larger than the
+8192 x 8192 pixel ceiling allows; a caller that sets a smaller pixel limit (the PDF project's
+`MaxPixels`) checks the pixel count from `GetInfo` or its own header read before decoding. There is no
+local recovery or retry logic inside `JpegCodec`; every
 validation failure results in an exception that propagates directly to the caller. `Save` validates
 `surface`, `stream`/`path`, and `quality` before the encoder writes any bytes, so an invalid call
 fails fast without producing a partial JPEG. `ReadExifOrientation` is the exception to this rule for the content of the
@@ -389,7 +439,18 @@ loading, correct dimensions, and exact `R == G == B` expansion. The in-memory ro
 `JpegCodecTests.cs` additionally enforce a 15-per-channel tolerance on synthetic quality-90 save
 then load scenarios.
 
+Color models beyond YCbCr and grayscale are validated by `JpegCodecColorModelTests.cs`, which builds its
+files with the test-only `TestSupport/JpegTestEncoder.cs` (baseline or progressive, any component count,
+identifiers and sampling, any Adobe transform byte, flat blocks so decoded samples are exact) and by two
+real-encoder fixtures, `cmyk_baseline.jpg` and `cmyk_progressive.jpg` (Pillow/libjpeg, Adobe-inverted CMYK;
+provenance in the fixtures README).
+
 #### Callers
+
+`JpegCodec` is a public API entry point invoked directly by consumers of the CanvasNet package; it
+is not called by any other unit within the core library. The `DemaConsulting.CanvasNet.Pdf` project
+(an `InternalsVisibleTo` friend) calls the internal `DecodeComponents` to decode `DCTDecode` images
+and shares `CmykToRgb` for `DeviceCMYK`. It calls into `Surface` (see *Dependencies*
 
 `JpegCodec` is a public API entry point invoked directly by consumers of the CanvasNet package; it
 is not called by any other unit within the core library. It calls into `Surface` (see *Dependencies*

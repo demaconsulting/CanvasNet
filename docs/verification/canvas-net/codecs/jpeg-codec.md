@@ -13,9 +13,12 @@ against JPEG marker structure itself rather than only by round-tripping producti
 service), no mocking or stubbing is required.
 
 Unit tests reside in `JpegCodecTests.cs` within the `DemaConsulting.CanvasNet.Tests` project; the tests of the EXIF
-orientation reader reside in `JpegCodecExifTests.cs`.
+orientation reader reside in `JpegCodecExifTests.cs`, and the tests of CMYK, YCCK and RGB-component files (and the
+internal raw component decode) in `JpegCodecColorModelTests.cs`, which writes its files with the test-only
+`TestSupport\JpegTestEncoder.cs` and reads two real-encoder CMYK fixtures.
 Conformance testing against the `JpegFixtures` corpus (five real-world files generated with
-ImageMagick from the PngSuite corpus) resides separately in `JpegFixtureTests.cs` within the same
+ImageMagick from the PngSuite corpus) resides separately in `JpegFixtureTests.cs`
+within the same
 project (see `JpegFixtures\README.md` for corpus provenance).
 
 #### Test Environment
@@ -143,12 +146,68 @@ the historical divergence where `GetInfo`'s marker scan would skip past the unsu
 (since it wasn't a recognized SOF0/SOF2) and wrongly succeed against the later valid SOF0, using
 the same shared rejection helper `Load` already relied on.
 
-##### CanvasNet-Codecs-JpegCodec-RejectFourComponent: Load Rejects Four-Component Frames
+##### CanvasNet-Codecs-JpegCodec-RejectUnsupportedComponentCount: Load Rejects Unsupported Component Counts
 
-**Test**: `JpegCodec_Load_FourComponentSof0_ThrowsInvalidDataException`
+**Test**: `JpegCodec_Load_TwoComponents_ThrowsInvalidDataException`
 
-Builds a baseline SOF0 stream declaring four components and asserts `Load` throws
-`InvalidDataException`.
+Writes a frame declaring two components (neither grayscale, three-component nor four-component) and
+asserts `Load` and `GetInfo` both throw `InvalidDataException`.
+
+##### CanvasNet-Codecs-JpegCodec-LoadCmyk: CMYK and YCCK JPEGs Decode to RGB
+
+**Tests**: `JpegCodec_Load_CmykWithoutAdobeSegment_ConvertsInkAmountsToRgb` (`[Theory]`),
+`JpegCodec_Load_AdobeCmyk_UndoesInvertedStorage` (`[Theory]`),
+`JpegCodec_Load_Cmyk_MatchesTheSharedCmykToRgbFormula`, `JpegCodec_Load_AdobeYcck_ConvertsToCmykThenToRgb`,
+`JpegCodec_Load_AdobeYcckWithSubsampledChroma_Decodes`, `JpegCodec_Load_ProgressiveCmyk_MatchesBaseline`,
+`JpegCodec_Load_ProgressiveYcck_Decodes`, `JpegCodec_Load_CmykFixture_ReturnsTheQuadrantColors` (`[Theory]`
+over the real-encoder baseline and progressive fixtures), `JpegCodec_CmykToRgb_FollowsTheNaiveFormula` (`[Theory]`)
+
+Writes flat-block CMYK and YCCK files with the test-only encoder (baseline and progressive, with and
+without an Adobe segment, with a 2x2 luma and black and 1x1 chroma layout) and loads two real Pillow
+files, then compares the loaded colors with the expected RGB within a tolerance of one (exact for the
+CMYK conversion, three or four for YCCK, whose expectation goes through the YCbCr rounding). The shared
+formula is checked for the corner colors and for clamping.
+
+##### CanvasNet-Codecs-JpegCodec-LoadRgbComponents: Three Components Stored as RGB Decode Without a YCbCr Transform
+
+**Tests**: `JpegCodec_Load_AdobeTransformZeroThreeComponents_IsRgb`,
+`JpegCodec_Load_AdobeTransformOneThreeComponents_IsYCbCr`, `JpegCodec_Load_RgbComponentIdsWithoutAdobeSegment_IsRgb`,
+`JpegCodec_Load_ThreeComponentsWithoutMarkerOrRgbIds_IsYCbCr`, `JpegCodec_Load_AdobeYCbCrWithRgbIds_IsYCbCr`,
+`JpegCodec_Load_ProgressiveRgbComponents_IsRgb`, `JpegCodec_DecodeComponents_AdobeCmyk_ReturnsStoredSamples`,
+`JpegCodec_DecodeComponents_TransformOverrideOnFourComponents_AppliesYcck`,
+`JpegCodec_DecodeComponents_TransformZeroOnThreeComponents_ReturnsStoredSamples`,
+`JpegCodec_DecodeComponents_Grayscale_OneSamplePerPixel`
+
+Covers the order in which the transform is decided (caller, Adobe segment, `R`/`G`/`B` identifiers,
+default) and the internal raw decode: samples are returned with the transform applied but CMYK as stored,
+four bytes per pixel, and a caller's transform request wins over the file's.
+
+##### CanvasNet-Codecs-JpegCodec-GetInfoFourComponent: GetInfo Reports Four-Component JPEGs
+
+**Tests**: `JpegCodec_GetInfo_FourComponents_ReportsFourChannelsAndCanDecode` (`[Theory]` over baseline and
+progressive)
+
+Reads the header of CMYK files and asserts the true component count (4), the dimensions, `CanDecode`
+and `HasAlpha`.
+
+##### CanvasNet-Codecs-JpegCodec-FourComponentLimits: Four-Component Frames Respect the Size Limits
+
+**Tests**: `JpegCodec_Load_FourComponentsWiderThanMaxDimension_ThrowsBeforeAllocatingPlanes`,
+`JpegCodec_DecodeComponents_FourComponentsAtMaxDimensionWidth_SizesSamplesAtFourBytesPerPixel`
+
+Writes a four-component frame one pixel wider than `Surface.MaxDimension` and asserts `Load` and the raw
+decode throw `InvalidDataException` while `GetInfo` still reports the declared width; writes one exactly
+`Surface.MaxDimension` wide and asserts the raw samples are four bytes per pixel.
+
+##### CanvasNet-Codecs-JpegCodec-AdobeSegmentHandling: Adobe APP14 Segments Are Parsed Strictly Where It Matters
+
+**Tests**: `JpegCodec_Load_AdobeTransformThree_ThrowsInvalidDataException`,
+`JpegCodec_Load_TruncatedApp14Segment_IsIgnored`, `JpegCodec_Load_ForeignApp14Segment_IsIgnored`,
+`JpegCodec_Load_TwoAdobeSegments_FirstWins`, `JpegCodec_Load_App14LengthPastEndOfFile_ThrowsInvalidDataException`
+
+Writes APP14 segments with an undefined transform byte (rejected), too short to hold one or with another
+identifier (ignored, so the file is plain CMYK), twice (the first wins) and with a length that runs past
+the end of the file (rejected).
 
 ##### CanvasNet-Codecs-JpegCodec-RejectExceedsMaxDimension: Load Rejects Dimensions Exceeding Surface.MaxDimension
 
