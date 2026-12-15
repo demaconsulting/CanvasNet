@@ -463,8 +463,9 @@ public static partial class ImagePipeline
 
         var fill = ResolveFill(source, deskew.Fill, userBackground);
         var nearest = deskew.Filter == ResamplingMode.Nearest;
-        var result = source.RotateArbitrary(normalized, fill, nearest);
+        // The mask is turned first, and its predecessor released, so that the old mask is gone before the rotated picture exists
         coverage?.Rotated(source, normalized, nearest);
+        var result = source.RotateArbitrary(normalized, fill, nearest);
         return (result, SourceLoader.Operation(
             "deskew",
             ("skewDegrees", estimate.Degrees),
@@ -671,8 +672,8 @@ public static partial class ImagePipeline
             var fill = ResolveFill(source, rotate.Fill, userBackground);
             var nearest = rotate.Filter == ResamplingMode.Nearest;
             CheckRotatedSize(source, rotate.Degrees);
-            var turned = source.RotateArbitrary(rotate.Degrees, fill, nearest);
             coverage?.Rotated(source, rotate.Degrees, nearest);
+            var turned = source.RotateArbitrary(rotate.Degrees, fill, nearest);
             return (turned, SourceLoader.Operation(
                 "rotate",
                 ("degrees", rotate.Degrees),

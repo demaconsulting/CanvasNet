@@ -168,8 +168,11 @@ counts as covered, since the user chose its color; the mask is padded with an op
 reported); the operations that change colors leave the mask alone. `auto-levels` then counts the luma only over the
 pixels whose mask pixel is fully opaque, so a pixel that a bilinear rotation or a resampling blended with the fill is
 left out too, finds the points with the core rule (`Surface.AutoLevelsRange`), and applies them with `Surface.Levels`.
-The reported fields do not change. The cost is one more surface while the mask lives, in a pipeline that rotates and
-then auto-levels.
+The reported fields do not change. The cost is one more full-size surface while the mask lives, in a pipeline that
+rotates and then auto-levels, and the peak is three: a rotation turns the mask (and releases the old one) before it
+produces the rotated picture, and every other operation moves the mask after the previous picture has been disposed, so
+a fourth surface never coexists with the old picture, the old mask, and the new mask or picture. The mask is a full RGBA
+surface so that it goes through the same transform helpers, with the same resampling, as the picture.
 
 **The adjustments**: grayscale and invert call the core `Surface` methods directly; `threshold` computes
 `Surface.OtsuThreshold(surface.LumaHistogram())` first for `auto` and reports the level used; `levels`, `brightness`,
