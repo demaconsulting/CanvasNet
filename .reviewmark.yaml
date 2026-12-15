@@ -1447,6 +1447,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Pdf/PdfJpegHeader.cs"            # JPEG header reader
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ImageExport.cs"  # decode-for-export part of the image pipeline
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.cs"  # contract tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Reasons.cs"  # failure reasons and codes
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Filters.cs"  # filter and bit-depth tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.ColorSpaces.cs"  # color space tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Masks.cs"  # mask and JPEG 2000 tests

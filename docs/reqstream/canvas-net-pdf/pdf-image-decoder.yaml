@@ -49,7 +49,7 @@ sections:
               - PdfImageDecoder_Decode_MissingColorSpace_ReportsInvalid
               - PdfImageDecoder_Decode_MissingWidth_ReportsInvalid
               - PdfImageDecoder_Decode_OversizedPredictorRow_ReportsInvalidWithPdfKitCode
-              - PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalid
+              - PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalidCompressedData
               - PdfImageDecoder_Decode_UnknownFilter_ReportsUnsupportedFilter
               - PdfImageDecoder_Decode_UnsupportedBitDepth_ReportsUnsupportedBitDepth
               - PdfImageDecoder_Decode_UnknownColorSpace_ReportsUnsupportedColorSpace
@@ -609,6 +609,23 @@ sections:
               - PdfImageDecoder_Decode_JpegOverMaxPixels_ReportsTooLarge
               - PdfImageDecoder_Decode_JpxHeaderOverMaxPixels_IsTooLargeBeforeDecoding
 
+          - id: CanvasNetPdf-PdfImageDecoder-FailureReasons
+            title: >-
+              The PdfImageDecoder class shall give every failed result a plain-language single-line reason that ends
+              with a period and a stable reason code, and shall report data declared as FlateDecode that is not a
+              valid zlib stream with the code invalid-compressed-data and the reason that the image's FlateDecode
+              data is corrupt, not as truncated sample data.
+            justification: |
+              Hosts copy the reason verbatim into notes for their users, so the form must be uniform, and a corrupt
+              compressed stream must not send the reader looking for a truncated image.
+            tests:
+              - PdfImageDecoder_Decode_EveryFailureReason_EndsWithPeriod
+              - PdfImageDecodeResult_Failed_ReasonWithoutPeriod_GetsPeriod
+              - PdfImageDecoder_MapFailure_WrappedPdfKitFailure_KeepsErrorCodeInReason
+              - PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalidCompressedData
+              - PdfImageDecoder_Decode_RandomBytesAsFlate_ReportsInvalidCompressedData
+              - PdfImageDecoder_Decode_ValidFlateWithTooFewSamples_ReportsInvalidImageData
+              - PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter
           - id: CanvasNetPdf-PdfImageDecoder-Determinism
             title: >-
               The PdfImageDecoder class shall give byte-identical output for the same input within one library

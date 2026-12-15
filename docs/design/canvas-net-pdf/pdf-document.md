@@ -231,7 +231,9 @@ gives the signal, the CanvasNet exception and the feature token or message.
   exception: PdfKit reports the bound on the row size of a stream's predictor parameters with `limit.exceeded` as well,
   and `IsPredictorBound` tells that malformed parameter (rejected at once, no work spent) from a budget by its message;
   it is skipped like any unreadable object.
-- **Empty page list** → `InvalidDataException`, message `The document has no usable pages.`
+- **Empty page list** → `InvalidDataException`, message `The document has no usable pages.`, with the stable code
+  `pdf-no-pages` in `Data["Code"]` (`CreateNoPagesException`), so a caller can tell it from other unreadable-input
+  failures without parsing the message. The same applies to all three `Open` overloads.
 - **`PdfContentIssueKind.OperationLimitReached`, `StateDepthExceeded` or `RecursionDepthExceeded`** →
   `InvalidDataException`, message `[{Kind}] {issue message}`.
 - **`PdfContentIssueKind.UnreadableContent`** whose `LimitName` is set or whose code is `limit.exceeded` or

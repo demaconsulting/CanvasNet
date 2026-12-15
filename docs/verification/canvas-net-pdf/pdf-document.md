@@ -319,10 +319,16 @@ not integers (so no catalog can be recovered, with or without repair), throw `In
 #### CanvasNetPdf-PdfDocument-NoUsablePagesRejection: A Document Without a Page Throws
 
 **Tests**: `PdfDocument_Open_DocumentWithoutPages_ThrowsInvalidDataException`,
+`PdfDocument_Open_DocumentWithoutPagesFromStream_CarriesNoPagesCode`,
+`PdfDocument_Open_DocumentWithoutPagesFromPath_CarriesNoPagesCode`,
+`PdfDocument_Open_DocumentWithoutPagesFromPdfKitDocument_CarriesNoPagesCode`,
+`PdfDocument_Open_NotAPdf_CarriesNoNoPagesCode`,
 `PdfDocument_PageTree_CycleRejection_ThrowsInvalidDataException`
 
 A catalog whose page tree is empty, and `PdfFixtures/cyclic-page-tree.pdf` (a `/Kids` entry that references an
-ancestor, so no page is reachable), throw `InvalidDataException` from `Open`.
+ancestor, so no page is reachable), throw `InvalidDataException` from `Open`. The empty page tree is opened through the
+stream, path and PdfKit-document overloads, and each exception carries the stable code `pdf-no-pages` in
+`Data["Code"]`; a file that is not a PDF at all carries no code.
 
 #### CanvasNetPdf-PdfDocument-MissingPageRejection: A Page That Does Not Exist Throws
 

@@ -27,14 +27,18 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
 - **`PdfImageDecodeResult`** — immutable outcome: `Status` (`PdfImageDecodeStatus`: `Decoded`, `Passthrough`,
   `Unsupported`, `Invalid`, `TooLarge`), `Data` (the complete file, only for `Decoded` and `Passthrough`), `MediaType`
   (`image/png` or `image/jpeg`), `Width` and `Height` of the produced image, `ReasonCode` and `Reason` (only for a
-  failure) and `Conversions` (never `null`). Only the unit creates instances (internal factories).
+  failure) and `Conversions` (never `null`). Only the unit creates instances (internal factories). The failure factory
+  `Failed` ends every `Reason` with a period (`EndWithPeriod`), whatever text the failing component supplied, so the
+  form is uniform for every failure path.
 - **`PdfImageConversion`** — a record of a stable `Code` and a plain-language `Text`. The codes are `cmyk-to-rgb`,
   `cie-to-srgb`, `tint-transform-to-rgb`, `icc-profile-not-applied`, `icc-profile-dropped`, `bit-depth-reduced`,
   `stencil-drawn-black`, `mask-scaled`, `matte-removed`, `soft-mask-ignored`, `mask-ignored`,
   `color-key-mask-ignored`, `ccitt-damaged-rows-repaired` and `jpeg-colorspace-ignored`.
 - **Reason codes** — `unsupported-filter`, `unsupported-color-space`, `unsupported-bit-depth`, `unsupported-jpeg`,
-  `unsupported-jpx`, `unsupported-feature`, `invalid-image-data`, `invalid-pdf-data`,
-  `document-disposed`, `image-too-large`, `limit-exceeded` and `out-of-memory`.
+  `unsupported-jpx`, `unsupported-feature`, `invalid-image-data`, `invalid-compressed-data`, `invalid-pdf-data`,
+  `document-disposed`, `image-too-large`, `limit-exceeded` and `out-of-memory`. The codes are stable: a code is never
+  renamed or reused for another cause. A document with no usable page is reported by `PdfDocument.Open` (not by this
+  unit) with the code `pdf-no-pages` in the exception's `Data["Code"]`, from the same family of codes.
 - **`PdfJpegHeader`** — an internal record read from a JPEG without decoding any scan: the frame marker, precision,
   width, height and component count, and the transform byte of an Adobe `APP14` marker; it derives
   `IsCommonEncoding` (baseline or progressive Huffman DCT with 8-bit samples), `HasRgbComponentIds` (three components
@@ -57,7 +61,11 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
      (`BridgeImage`, with the image's source resources so a named color space resolves against the content that drew
      the image) and runs `DecodeImageForExport`;
   4. encodes the surface with `PngCodec.Save` (RGB when every pixel is opaque, otherwise RGBA; fixed settings, no
-     timestamps) and returns it with the reported conversions.
+     timestamps) and returns it with the reported conversions. If the image comes out short of samples and its first
+     filter is `FlateDecode`, the encoded stream is inflated strictly (only on this failure path, reading no more than
+     PdfKit decoded plus a margin); a stream that is not a valid zlib stream is reported as
+     `Invalid`/`invalid-compressed-data` ("The image's FlateDecode data is corrupt.") instead of as truncated samples,
+     because PdfKit's tolerant Flate decoder reports nothing for damaged data.
   Any exception other than `OperationCanceledException` is mapped by `MapFailure` to a failed result.
 - **Passthrough rule** (`TryPassThrough`) — the JPEG bytes are returned unchanged only when `DCTDecode` is the only
   remaining image filter; the image is not a stencil mask; there is no `/Decode` other than the identity; there is no
@@ -105,11 +113,11 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
 - **`MapFailure`** — maps `PdfImageTooLargeException` to `TooLarge`/`image-too-large`, `PdfRenderLimitException` and
   PdfKit limit codes to `TooLarge`/`limit-exceeded`, `OutOfMemoryException` to `TooLarge`/`out-of-memory`,
   `ObjectDisposedException` to `Invalid`/`document-disposed`, `UnsupportedImageFeatureException` to `Unsupported` by
-  the prefix of its feature code (`pdf-filter-X` gives `unsupported-filter` with the reason `X is not supported`),
+  the prefix of its feature code (`pdf-filter-X` gives `unsupported-filter` with the reason `X is not supported.`),
   PdfKit's `FilterUnsupported` to `Unsupported`/`unsupported-filter`, any other PdfKit exception through the
   `PdfDocument` exception mapping, `InvalidDataException` to `Invalid` (`invalid-pdf-data` with PdfKit's stable code
-  appended when PdfKit raised it, otherwise `invalid-image-data`), and any other exception a codec raises on hostile
-  data to `Invalid`/`invalid-image-data`.
+  appended (`... PdfKit error: <code>.`) when PdfKit raised it, otherwise `invalid-image-data`), and any other
+  exception a codec raises on hostile data to `Invalid`/`invalid-image-data`.
 
 ### Error Handling
 

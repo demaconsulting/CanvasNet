@@ -185,7 +185,27 @@ public sealed partial class PdfDocument
             throw MapKitException(ex);
         }
 
-        return pages.Count == 0 ? throw new InvalidDataException("The document has no usable pages.") : pages;
+        return pages.Count == 0 ? throw CreateNoPagesException() : pages;
+    }
+
+    /// <summary>The <see cref="Exception.Data"/> key under which <see cref="InvalidDataException"/> failures of <see cref="PdfDocument"/> carry a stable code.</summary>
+    internal const string ErrorCodeKey = "Code";
+
+    /// <summary>The stable code of the failure of a document that has no usable pages (<c>Data["Code"]</c>).</summary>
+    internal const string NoPagesCode = "pdf-no-pages";
+
+    /// <summary>
+    ///     Creates the exception for a document that has no usable pages (a valid PDF whose page tree lists no page, or
+    ///     none that can be reached): an <see cref="InvalidDataException"/> whose <see cref="Exception.Data"/> entry
+    ///     <c>"Code"</c> is the stable code <c>pdf-no-pages</c>, so a caller can tell it from other unreadable-input
+    ///     failures without parsing the message.
+    /// </summary>
+    /// <returns>The exception to throw.</returns>
+    private static InvalidDataException CreateNoPagesException()
+    {
+        var exception = new InvalidDataException("The document has no usable pages.");
+        exception.Data[ErrorCodeKey] = NoPagesCode;
+        return exception;
     }
 
     /// <summary>

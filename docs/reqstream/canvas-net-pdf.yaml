@@ -1245,5 +1245,6 @@ sections:
           - CanvasNetPdf-PdfImageDecoder-UnsupportedCcittColorSpace
           - CanvasNetPdf-PdfImageDecoder-UnsupportedJpeg
           - CanvasNetPdf-PdfImageDecoder-PixelLimit
+          - CanvasNetPdf-PdfImageDecoder-FailureReasons
         tests:
           - CanvasNetPdf_SystemIntegration_PdfImageDecoder_Decode_ImagesOfAPage_DeliverFilesOrReasons

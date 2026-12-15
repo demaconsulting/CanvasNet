@@ -688,7 +688,7 @@ public sealed partial class PdfDocument
                     {
                         if (pixelOffset >= samples.Length)
                         {
-                            throw new InvalidDataException(SampleDataTruncatedMessage);
+                            throw CreateSampleDataTruncatedException();
                         }
 
                         surface[x, y] = lut[samples[pixelOffset]];
@@ -762,7 +762,7 @@ public sealed partial class PdfDocument
         {
             if (offset < 0 || offset + _count > samples.Length)
             {
-                throw new InvalidDataException(SampleDataTruncatedMessage);
+                throw CreateSampleDataTruncatedException();
             }
 
             var key = default((ulong, ulong, ulong, ulong));
@@ -1139,7 +1139,7 @@ public sealed partial class PdfDocument
         var rowBytes = ((perRow * bitsPerComponent) + 7) / 8;
         if (data.Length < rowBytes * height)
         {
-            throw new InvalidDataException(SampleDataTruncatedMessage);
+            throw CreateSampleDataTruncatedException();
         }
 
         if (bitsPerComponent == 8)
@@ -1309,7 +1309,7 @@ public sealed partial class PdfDocument
     {
         if (offset < 0 || count < 0 || offset + count > decoded.Length)
         {
-            throw new InvalidDataException(SampleDataTruncatedMessage);
+            throw CreateSampleDataTruncatedException();
         }
 
         if (colorSpace.Kind == PdfColorSpace.Family.Indexed)
@@ -1507,6 +1507,23 @@ public sealed partial class PdfDocument
 
     /// <summary>Message for a truncated image sample stream.</summary>
     private const string SampleDataTruncatedMessage = "Image XObject sample data is truncated.";
+
+    /// <summary>The stable code (<c>Data["Code"]</c>) of the failure of an image whose sample data is shorter than its size needs.</summary>
+    internal const string SampleDataTruncatedCode = "pdf-sample-data-truncated";
+
+    /// <summary>
+    ///     Creates the exception for an image whose sample data is shorter than its size needs: an
+    ///     <see cref="InvalidDataException"/> whose <see cref="Exception.Data"/> entry <c>"Code"</c> is
+    ///     <see cref="SampleDataTruncatedCode"/>, so <see cref="PdfImageDecoder"/> can look for a more accurate cause of the
+    ///     short data (a corrupt compressed stream) without parsing the message.
+    /// </summary>
+    /// <returns>The exception to throw.</returns>
+    private static InvalidDataException CreateSampleDataTruncatedException()
+    {
+        var exception = new InvalidDataException(SampleDataTruncatedMessage);
+        exception.Data[ErrorCodeKey] = SampleDataTruncatedCode;
+        return exception;
+    }
 
     /// <summary>Paints <paramref name="sampled"/> (the original or its prefiltered reduction by <paramref name="factorX"/> by <paramref name="factorY"/> blocks of the <paramref name="imageWidth"/> by <paramref name="imageHeight"/> original) through <paramref name="ctm"/> with bilinear sampling (the rotated/skewed fallback).</summary>
     private void CompositeSampledImage(Surface sampled, int imageWidth, int imageHeight, int factorX, int factorY, Matrix3x2 ctm, Matrix3x2 inverse)

@@ -527,12 +527,19 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-NoUsablePagesRejection
             title: >-
-              The PdfDocument class shall throw InvalidDataException from Open for a document that
-              has no usable page.
+              The PdfDocument class shall throw InvalidDataException from Open (path, stream and PdfKit document
+              overloads) for a document that has no usable page, with the stable code pdf-no-pages in the
+              exception's Data under the key Code, so a caller can tell it from other unreadable-input failures
+              without parsing the message.
             justification: |
-              A document that shows nothing must be reported rather than rendered as a blank page.
+              A document that shows nothing must be reported rather than rendered as a blank page, and a host
+              must be able to say that the document has no pages instead of that it is unreadable.
             tests:
               - PdfDocument_Open_DocumentWithoutPages_ThrowsInvalidDataException
+              - PdfDocument_Open_DocumentWithoutPagesFromStream_CarriesNoPagesCode
+              - PdfDocument_Open_DocumentWithoutPagesFromPath_CarriesNoPagesCode
+              - PdfDocument_Open_DocumentWithoutPagesFromPdfKitDocument_CarriesNoPagesCode
+              - PdfDocument_Open_NotAPdf_CarriesNoNoPagesCode
               - PdfDocument_PageTree_CycleRejection_ThrowsInvalidDataException
 
           - id: CanvasNetPdf-PdfDocument-MissingPageRejection

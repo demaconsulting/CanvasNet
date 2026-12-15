@@ -68,7 +68,7 @@ document leaves it open and gives the same bytes.
 **Tests**: `PdfImageDecoder_Decode_TruncatedSamples_ReportsInvalid`,
 `PdfImageDecoder_Decode_MissingColorSpace_ReportsInvalid`, `PdfImageDecoder_Decode_MissingWidth_ReportsInvalid`,
 `PdfImageDecoder_Decode_OversizedPredictorRow_ReportsInvalidWithPdfKitCode`,
-`PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalid`,
+`PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalidCompressedData`,
 `PdfImageDecoder_Decode_UnknownFilter_ReportsUnsupportedFilter`,
 `PdfImageDecoder_Decode_UnsupportedBitDepth_ReportsUnsupportedBitDepth`,
 `PdfImageDecoder_Decode_UnknownColorSpace_ReportsUnsupportedColorSpace`,
@@ -505,6 +505,26 @@ beyond the largest surface and a soft mask over the limit are `TooLarge`, as is 
 frame header before it is decoded. A JPEG 2000 codestream whose header is over the limit but whose body is corrupted is
 `TooLarge` (with the default limit the same data fails in decoding instead), which proves the limit is applied from the
 header before any decoding.
+
+#### CanvasNetPdf-PdfImageDecoder-FailureReasons: Reasons Are Uniform, Corrupt Flate Is Not Truncation
+
+**Tests**: `PdfImageDecoder_Decode_EveryFailureReason_EndsWithPeriod`,
+`PdfImageDecodeResult_Failed_ReasonWithoutPeriod_GetsPeriod`,
+`PdfImageDecoder_MapFailure_WrappedPdfKitFailure_KeepsErrorCodeInReason`,
+`PdfImageDecoder_Decode_CorruptFlateData_ReportsInvalidCompressedData`,
+`PdfImageDecoder_Decode_RandomBytesAsFlate_ReportsInvalidCompressedData`,
+`PdfImageDecoder_Decode_ValidFlateWithTooFewSamples_ReportsInvalidImageData`,
+`PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter`
+
+One test drives every failure path a document can provoke (JBIG2, an unknown filter, an unknown color space, an
+unsupported bit depth, a non-baseline JPEG, truncated samples, corrupt Flate data, a missing color space, an oversized
+predictor row, a pixel limit) and maps every exception the decoder translates (a spent render limit, out of memory, a
+disposed document, unsupported features, an unexpected codec failure, a component's cancellation, a wrapped PdfKit
+failure), then asserts that each result has the code it must have and a one-line reason that ends with exactly one
+period. The failure factory is also tested directly with a text that has no period, one that has it and one with
+trailing white space, and a wrapped PdfKit failure keeps its code after the sentence. Eight bytes and 64 pseudo-random
+bytes declared as `FlateDecode` are `invalid-compressed-data` with the reason that the image's `FlateDecode` data is
+corrupt, while a valid zlib stream that holds too few samples remains `invalid-image-data` (truncated samples).
 
 #### CanvasNetPdf-PdfImageDecoder-Determinism: The Same Input Gives the Same Bytes
 
