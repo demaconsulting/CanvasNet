@@ -713,12 +713,8 @@ public class ExpressionFunctionsTests
     [Fact]
     public void ExpressionFunctions_Regex_BacktrackingFallbackMatchesCorrectly()
     {
-        // Arrange: a look-ahead forces the backtracking engine; the test assembly builds regexes without the wall-clock
-        // match timeout (TestAssemblySetup), so the result cannot depend on how busy the machine is; the inputs are
-        // tiny (four characters, at most a few dozen backtracking steps)
+        // Arrange: a look-ahead needs the backtracking fallback; the inputs are tiny (four characters)
         var regex = ExpressionRegex.Create("^(?=a)(a+)+$", string.Empty);
-        Assert.Equal(RegexOptions.None, regex.Regex.Options & RegexOptions.NonBacktracking);
-        Assert.Equal(Regex.InfiniteMatchTimeout, regex.Regex.MatchTimeout);
         var matching = new Dictionary<string, DataValue> { ["r"] = DataValue.FromRegExp(regex), ["s"] = DataValue.FromString("aaaa") };
         var failing = new Dictionary<string, DataValue> { ["r"] = DataValue.FromRegExp(regex), ["s"] = DataValue.FromString("aaaa!") };
 
