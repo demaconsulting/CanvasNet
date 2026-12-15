@@ -65,7 +65,8 @@ public sealed partial class PdfDocument
 
         var ownResources = patternStream.Get("Resources");
         var resolvedResources = ownResources is null ? _resources : Resolve(ownResources);
-        var contentBytes = GetStreamDecodedBytes(patternStream);
+        var cellStream = patternStream.KitStream
+            ?? throw new InvalidDataException("/PatternType 1 pattern must resolve to a stream.");
 
         return new ResolvedPattern
         {
@@ -76,7 +77,7 @@ public sealed partial class PdfDocument
             YStep = (float)yStep,
             PaintType = paintType,
             Resources = resolvedResources,
-            ContentBytes = contentBytes,
+            CellStream = cellStream,
         };
     }
 
@@ -103,8 +104,8 @@ public sealed partial class PdfDocument
     ///     Renders by swapping <see cref="_surface"/>/<see cref="_resources"/>/<see cref="_gs"/>
     ///     (saving the invoker's own values first), incrementing the
     ///     existing <see cref="_formNestingDepth"/> counter (reused, not a new counter - bounded
-    ///     by the existing <see cref="MaxFormNestingDepth"/>), and running the pattern's own decoded content
-    ///     through a nested PdfKit interpreter (see <see cref="ExecuteOperators"/>),
+    ///     by the existing <see cref="MaxFormNestingDepth"/>), and running the pattern's own content
+    ///     through a nested PdfKit interpreter (see <see cref="ExecuteTilingCell"/>),
     ///     restoring every swapped
     ///     field in a <c>finally</c> block. If cell execution or recoloring throws, the
     ///     already-allocated <c>tileSurface</c> is disposed before the exception propagates (no
@@ -170,7 +171,7 @@ public sealed partial class PdfDocument
                 _surface = tileSurface;
                 _resources = pattern.Resources;
                 _gs = new GraphicsState { CurrentTransform = cellTransform };
-                ExecuteOperators(pattern.ContentBytes!);
+                ExecuteTilingCell(pattern.CellStream!);
             }
             finally
             {

@@ -1,6 +1,7 @@
 using System.Numerics;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
+using KitObjects = DemaConsulting.PdfKit.Objects;
 
 namespace DemaConsulting.CanvasNet.Pdf;
 
@@ -21,7 +22,7 @@ public sealed partial class PdfDocument
             /// <summary>A <c>/PatternType 2</c> shading pattern - see the <c>Shading*</c>/<see cref="Coords"/>/<see cref="Domain"/>/<see cref="Evaluate"/> fields.</summary>
             Shading,
 
-            /// <summary>A <c>/PatternType 1</c> tiling pattern - see the <see cref="BBox"/>/<see cref="XStep"/>/<see cref="YStep"/>/<see cref="PaintType"/>/<see cref="Resources"/>/<see cref="ContentBytes"/> fields.</summary>
+            /// <summary>A <c>/PatternType 1</c> tiling pattern - see the <see cref="BBox"/>/<see cref="XStep"/>/<see cref="YStep"/>/<see cref="PaintType"/>/<see cref="Resources"/>/<see cref="CellStream"/> fields.</summary>
             Tiling,
         }
 
@@ -74,8 +75,8 @@ public sealed partial class PdfDocument
         /// <summary>Gets the tiling pattern's own resolved <c>/Resources</c>, or the invoking stream's own resources when absent (resource-scope fallback). Only meaningful when <see cref="Kind"/> is <see cref="PatternKind.Tiling"/>.</summary>
         internal PdfObject? Resources { get; init; }
 
-        /// <summary>Gets the tiling pattern's own decoded content-stream bytes. Only meaningful when <see cref="Kind"/> is <see cref="PatternKind.Tiling"/>.</summary>
-        internal byte[]? ContentBytes { get; init; }
+        /// <summary>Gets the tiling pattern's own content stream, which a nested interpreter decodes, parses and runs for each cell. Only meaningful when <see cref="Kind"/> is <see cref="PatternKind.Tiling"/>.</summary>
+        internal KitObjects.PdfStream? CellStream { get; init; }
     }
 
     /// <summary>

@@ -12314,10 +12314,32 @@ public class PdfDocumentTests
         // Act and assert: neither the page nor any cell reaches the limit of 2,000 bytes, their sum (about 2,500) does
         var exception = Assert.Throws<InvalidDataException>(
             () => RenderPdfBytesWithLimits(bytes, limits => limits with { MaxContentBytes = 2_000 }));
-        Assert.Contains("OperationLimitReached", exception.Message);
-        Assert.Contains("content bytes", exception.Message);
+        Assert.Contains("MaxContentBytes", exception.Message);
         using var surface = RenderPdfBytesWithLimits(bytes, limits => limits with { MaxContentBytes = 100_000 });
         Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[2, 50]);
+    }
+
+    /// <summary>
+    ///     Proves that the statistics of a render are the totals over the page run and every tiling cell run (the
+    ///     shared PdfKit budget), so they exceed what the page alone consumes: each cell adds its own content and
+    ///     operations to the render's totals instead of starting them again.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Patterns_ManyTilingCells_StatisticsCountPageAndEveryCell()
+    {
+        // Arrange: the page content is about 1,100 bytes and 540 value units, each of the 30 cells 46 bytes and 26 units
+        var bytes = BuildManyTilingFillsPdf(30);
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+
+        // Act
+        using var surface = document.Render(0, 100, 100, Transparent);
+        var statistics = document.LastRenderStatistics;
+
+        // Assert: more than the page alone, which the limits of the tests around this one (2,000 bytes, 1,000 units) allow
+        Assert.True(statistics.ContentBytes > 2_000, $"ContentBytes was {statistics.ContentBytes}");
+        Assert.True(statistics.ContentValues > 1_000, $"ContentValues was {statistics.ContentValues}");
+        Assert.True(statistics.Operations > 150, $"Operations was {statistics.Operations}");
     }
 
     /// <summary>
@@ -12333,7 +12355,7 @@ public class PdfDocumentTests
         // Act and assert: neither the page nor any cell reaches the limit of 1,000 units, their sum (about 1,320) does
         var exception = Assert.Throws<InvalidDataException>(
             () => RenderPdfBytesWithLimits(bytes, limits => limits with { MaxContentValues = 1_000 }));
-        Assert.Contains("content values", exception.Message);
+        Assert.Contains("MaxContentValues", exception.Message);
         using var surface = RenderPdfBytesWithLimits(bytes, limits => limits with { MaxContentValues = 100_000 });
         Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[2, 50]);
     }
@@ -12357,7 +12379,7 @@ public class PdfDocumentTests
 
         var exception = Assert.Throws<InvalidDataException>(
             () => RenderPdfBytesWithLimits(many, limits => limits with { MaxFontBytes = 1_500 }));
-        Assert.Contains("font bytes", exception.Message);
+        Assert.Contains("MaxFontBytes", exception.Message);
         using var all = RenderPdfBytesWithLimits(many, limits => limits with { MaxFontBytes = 100_000 });
         Assert.True(HasInk(all));
     }

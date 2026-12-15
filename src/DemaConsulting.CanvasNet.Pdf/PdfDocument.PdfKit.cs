@@ -85,14 +85,13 @@ public sealed partial class PdfDocument
         _kitResolved.Clear();
         _kitDictionaries.Clear();
         _kitFonts.Clear();
-        _kitContentSizes.Clear();
-        _kitFontSizes.Clear();
         _kitColors.Clear();
         _kitSoftMasks.Clear();
         _kitSoftMaskScopes.Clear();
         _kitRun = null;
         _kitDevice = null;
         _kitBudget = null;
+        _kitRunOptions = null;
     }
 
     /// <summary>
@@ -424,7 +423,7 @@ public sealed partial class PdfDocument
     ///     The options of every PdfKit interpreter run: content is painted regardless of optional-content
     ///     layers (hidden layers are reported, not skipped), invisible text is reported (and ignored by the
     ///     adapter), Type 3 glyph procedures are interpreted, and transparency parameters are reset at a
-    ///     transparency group. Operations are reported (the render budget counts them).
+    ///     transparency group. Operations are not reported: PdfKit counts them against the limits itself.
     /// </summary>
     private static Kit.PdfInterpreterOptions DefaultKitInterpreterOptions { get; } = new()
     {
@@ -432,13 +431,14 @@ public sealed partial class PdfDocument
         SkipHiddenOptionalContent = false,
         InterpretType3Glyphs = true,
         ResetGroupTransparency = true,
-        ReportOperations = true,
+        ReportOperations = false,
     };
 
     /// <summary>
     ///     The resource limits of one render (operations, glyphs, images, shadings, path segments, content bytes and
-    ///     values, and font bytes), applied to the page and to every nested run together (see
-    ///     <see cref="KitBudget"/>). Defaults to PdfKit's own limits; settable so tests can lower them.
+    ///     values, and font bytes), applied to the page and to every nested run together: they are the totals of the
+    ///     <see cref="Kit.PdfInterpreterBudget"/> every interpreter of the render shares (see
+    ///     <see cref="BeginRenderBudget"/>). Defaults to PdfKit's own limits; settable so tests can lower them.
     /// </summary>
     internal Kit.PdfInterpreterOptions RenderLimits { get; set; } = DefaultKitInterpreterOptions;
 
@@ -474,18 +474,13 @@ public sealed partial class PdfDocument
         _resources = ToCn(page.Resources);
         _kitRun = new KitRunState();
         _kitDevice = new KitRenderDevice(this);
-        _kitBudget = new KitBudget(RenderLimits, MaxImageWork);
+        BeginRenderBudget();
         _inlineImageCache.Clear();
         _inlineImageCacheBytes = 0;
-        LastRenderImageWork = 0;
         InlineImageDecodeCount = 0;
         try
         {
-            // The page's own content is what the run is limited on, so the run starts with the full limits and the
-            // page's content is charged to what the nested runs may use
-            var interpreter = new Kit.PdfContentInterpreter(_kitDevice, _kitBudget.Remaining(), _kitCache);
-            _kitBudget.ChargeContent(MeasureKitPage(page));
-            interpreter.Run(page, ToKitMatrix(baseCtm));
+            CreateKitInterpreter(_kitDevice).Run(page, ToKitMatrix(baseCtm));
         }
         catch (Kit.PdfException ex)
         {
@@ -496,8 +491,7 @@ public sealed partial class PdfDocument
             _kitRun.DisposeGroups();
             _kitRun = null;
             _kitDevice = null;
-            LastRenderImageWork = _kitBudget.ImageWork;
-            _kitBudget = null;
+            EndRenderBudget();
             _inlineImageCache.Clear();
             _inlineImageCacheBytes = 0;
         }
@@ -505,22 +499,19 @@ public sealed partial class PdfDocument
 
     /// <summary>
     ///     Runs content in a fresh PdfKit interpreter nested inside the current event (a pattern cell or a
-    ///     soft-mask group), sharing the font cache, the device and the render-wide budget (the nested run is
-    ///     given only what the render has left, before its own root content is charged to the budget) but not the
-    ///     run state.
+    ///     soft-mask group), sharing the font cache, the device and the render-wide budget (every interpreter of the
+    ///     render draws on the same <see cref="Kit.PdfInterpreterBudget"/>, so a nested run can spend only what the
+    ///     render has left, including its own root content) but not the run state.
     /// </summary>
-    /// <param name="root">The measured size of the content the run starts with.</param>
     /// <param name="run">Starts the nested run on the interpreter.</param>
-    private void RunKitNested(KitContentSize root, Action<Kit.PdfContentInterpreter> run)
+    private void RunKitNested(Action<Kit.PdfContentInterpreter> run)
     {
         var savedRun = _kitRun;
         var nested = new KitRunState { NestedRoot = true };
         _kitRun = nested;
         try
         {
-            var interpreter = new Kit.PdfContentInterpreter(_kitDevice!, _kitBudget!.Remaining(), _kitCache);
-            _kitBudget.ChargeContent(root);
-            run(interpreter);
+            run(CreateKitInterpreter(_kitDevice!));
         }
         catch (Kit.PdfException ex)
         {
@@ -536,7 +527,10 @@ public sealed partial class PdfDocument
     /// <summary>
     ///     Executes a soft-mask group's Form XObject as a nested interpreter run: runs the group's Form
     ///     through a nested interpreter at the CTM of <see cref="_gs"/> (PdfKit applies the
-    ///     form <c>/Matrix</c>, clips to the <c>/BBox</c> and resets the transparency parameters).
+    ///     form <c>/Matrix</c>, clips to the <c>/BBox</c> and resets the transparency parameters). A Form without
+    ///     <c>/Resources</c> of its own uses the resources in effect where it is invoked (ISO 32000-1 8.10.2: such a
+    ///     form uses the resources of the content stream that invokes it; for a soft mask's group, those in effect at
+    ///     the <c>gs</c> that set the mask).
     /// </summary>
     /// <param name="formStream">The bridged Form XObject.</param>
     /// <exception cref="PdfRenderLimitException">The nesting depth is exceeded (a resource limit, so it is never skipped).</exception>
@@ -551,31 +545,18 @@ public sealed partial class PdfDocument
 
         var kitForm = formStream.KitStream
             ?? throw new InvalidDataException("A Form XObject must be a stream.");
-        var size = MeasureKitStream(kitForm);
-        kitForm = WithInheritedResources(kitForm);
+        var inherited = ToKitDictionary(_resources);
         var matrix = ToKitMatrix(_gs.CurrentTransform);
         _formNestingDepth++;
         try
         {
-            RunKitNested(size, interpreter => interpreter.RunForm(kitForm, _kit, matrix));
+            RunKitNested(interpreter => interpreter.RunForm(kitForm, _kit, matrix, inherited));
         }
         finally
         {
             _formNestingDepth--;
         }
     }
-
-    /// <summary>
-    ///     Gives a Form XObject that has no <c>/Resources</c> of its own the resources in effect where it is
-    ///     invoked (ISO 32000-1 8.10.2: such a form uses the resources of the content stream that invokes it; for
-    ///     a soft mask's group, those in effect at the <c>gs</c> that set the mask). PdfKit's direct
-    ///     <c>RunForm</c> uses no resources for such a form, so a copy of the form carrying the inherited
-    ///     resources is run instead; a form with its own <c>/Resources</c> is returned unchanged.
-    /// </summary>
-    /// <param name="form">The Form XObject stream.</param>
-    /// <returns>The form to run.</returns>
-    private KitObjects.PdfStream WithInheritedResources(KitObjects.PdfStream form) =>
-        form.Dictionary.ContainsKey("Resources") ? form : WithResources(form, ToKitDictionary(_resources));
 
     /// <summary>Returns a copy of a stream that carries the given resources, or the stream itself when there are none.</summary>
     /// <param name="stream">The content stream.</param>
@@ -599,27 +580,29 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     Executes a tiling pattern cell's content: parses it with PdfKit and runs it with the current
-    ///     resources at the CTM of <see cref="_gs"/> in a nested interpreter (no form <c>/Matrix</c> and no
-    ///     <c>/BBox</c> clip).
+    ///     Executes a tiling pattern cell's content in a nested interpreter at the CTM of <see cref="_gs"/>, with the
+    ///     resources of the pattern (or, when it has none, the current ones). PdfKit decodes and parses the cell, so
+    ///     what it costs is charged to the render-wide budget like any other content. The cell is run as a Form with
+    ///     the pattern's own placement entries left out (<c>/Matrix</c> and <c>/BBox</c> are applied by this class when
+    ///     it sizes and tiles the cell, not by the interpreter, and <c>/PatternType</c> and <c>/PaintType</c> would make
+    ///     PdfKit treat the cell as an uncolored pattern, which this class recolors itself).
     /// </summary>
-    /// <param name="contentBytes">The decoded cell content.</param>
-    private void ExecuteOperators(byte[] contentBytes)
+    /// <param name="pattern">The pattern stream of the cell.</param>
+    private void ExecuteTilingCell(KitObjects.PdfStream pattern)
     {
-        List<Kit.PdfContentOperation> operations;
-        try
+        var dictionary = new KitObjects.PdfDictionary();
+        foreach (var (key, value) in pattern.Dictionary)
         {
-            operations = [.. Kit.PdfContentParser.Parse(contentBytes)];
-        }
-        catch (Kit.PdfException ex)
-        {
-            throw MapKitRenderException(ex);
+            if (key.Value is not ("Matrix" or "BBox" or "PatternType" or "PaintType" or "Group" or "OC"))
+            {
+                dictionary[key] = value;
+            }
         }
 
-        var resources = ToKitDictionary(_resources);
+        var cell = new KitObjects.PdfStream(dictionary, pattern.EncodedData);
+        var inherited = ToKitDictionary(_resources);
         var matrix = ToKitMatrix(_gs.CurrentTransform);
-        var size = new KitContentSize(contentBytes.Length, ContentValueUnits(operations));
-        RunKitNested(size, interpreter => interpreter.Run(operations, resources, _kit, matrix));
+        RunKitNested(interpreter => interpreter.RunForm(cell, _kit, matrix, inherited));
     }
 
     /// <summary>The state of one PdfKit interpreter run (the page, or a nested pattern cell / soft-mask group).</summary>
@@ -630,9 +613,6 @@ public sealed partial class PdfDocument
 
         /// <summary>Gets the open content scopes, innermost last.</summary>
         internal Stack<KitScopeFrame> Frames { get; } = new();
-
-        /// <summary>Gets the Forms and glyph procedures of this run already charged to the render budget (PdfKit decodes each once per run).</summary>
-        internal HashSet<object> ChargedStreams { get; } = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>Gets or sets a value indicating whether the next scope is the root of a nested run (already composited by the caller).</summary>
         internal bool NestedRoot { get; set; }
