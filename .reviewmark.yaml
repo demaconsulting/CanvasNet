@@ -1400,6 +1400,10 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentTransparencyTests.cs"  # ExtGState opacity/blend tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentShadingFidelityTests.cs"  # shading fidelity tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentJpxTests.cs"  # JPXDecode/SMask unit tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentCcittTests.cs"  # CCITT Group 3/4 rendering tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/CcittHarness.cs"     # CCITT test images and assertions
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/CcittScenarios.cs"   # CCITT test scenarios
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/CcittTestEncoder.cs"  # CCITT test-only encoder
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentThinRuleInkTests.cs"  # thin-rule ink unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentClipEdgeInkTests.cs"  # clip-edge ink unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentThinBarInkTests.cs"  # thin-bar ink unit tests
@@ -1438,6 +1442,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Masks.cs"  # mask and JPEG 2000 tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Jpeg.cs"  # JPEG passthrough and decode tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Inline.cs"  # inline image tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderCcittTests.cs"  # CCITT Group 3/4 decode tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageLowBitDecodeTests.cs"  # low-bit /Decode tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageFixture.cs"   # synthetic image PDF helper
       - "test/DemaConsulting.CanvasNet.Tests/JpegFixtures/progressive_420.jpg"  # progressive DCT fixture

@@ -409,18 +409,22 @@ public partial class PdfImageDecoderTests
         Assert.Equal(2, result.Height);
     }
 
-    /// <summary>Proves that CCITT Group 3 is reported as unsupported.</summary>
+    /// <summary>Proves that a CCITT Group 3 stream (one-dimensional, with <c>EOL</c> codes) decodes through the decoder.</summary>
     [Fact]
-    public void PdfImageDecoder_Decode_CcittGroup3_ReportsUnsupportedCcitt()
+    public void PdfImageDecoder_Decode_CcittGroup3_DecodesRows()
     {
-        // Arrange
-        var image = CcittImage("/K 0 /Columns 8 /Rows 2", [0x00, 0x01]);
+        // Arrange: row 0 white (white run 8), row 1 black (white run 0, black run 8), each after an EOL
+        var image = CcittImage("/K 0 /Columns 8 /Rows 2 /EndOfLine true", CcittTestEncoder.FromBitString("000000000001 10011 000000000001 00110101 000101"));
 
         // Act
         var result = PdfImageFixture.DecodeXObject(image);
 
         // Assert
-        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-ccitt");
+        using var png = PdfImageFixture.LoadPng(result);
+        PdfImageFixture.AssertPixel(png, 0, 0, 255, 255, 255);
+        PdfImageFixture.AssertPixel(png, 7, 0, 255, 255, 255);
+        PdfImageFixture.AssertPixel(png, 0, 1, 0, 0, 0);
+        PdfImageFixture.AssertPixel(png, 7, 1, 0, 0, 0);
     }
 
     /// <summary>Proves that a CCITT image with a multi-component color space is reported as an unsupported color space.</summary>
@@ -440,9 +444,9 @@ public partial class PdfImageDecoderTests
         PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-color-space");
     }
 
-    /// <summary>Proves that CCITT Group 4 with <c>/EndOfLine true</c> is reported as unsupported.</summary>
+    /// <summary>Proves that CCITT Group 4 with <c>/EndOfLine true</c> decodes (the flag does not apply to Group 4).</summary>
     [Fact]
-    public void PdfImageDecoder_Decode_CcittEndOfLine_ReportsUnsupportedCcitt()
+    public void PdfImageDecoder_Decode_CcittGroup4WithEndOfLine_IgnoresTheFlag()
     {
         // Arrange
         var image = CcittImage("/K -1 /Columns 8 /Rows 2 /EndOfLine true", [0x93, 0x51, 0x40]);
@@ -451,7 +455,9 @@ public partial class PdfImageDecoderTests
         var result = PdfImageFixture.DecodeXObject(image);
 
         // Assert
-        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-ccitt");
+        using var png = PdfImageFixture.LoadPng(result);
+        PdfImageFixture.AssertPixel(png, 0, 0, 255, 255, 255);
+        PdfImageFixture.AssertPixel(png, 0, 1, 0, 0, 0);
     }
 
     /// <summary>Proves that a color key on CCITT data (not applied) is reported rather than silently dropped.</summary>

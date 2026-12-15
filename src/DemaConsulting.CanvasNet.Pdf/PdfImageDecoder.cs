@@ -17,11 +17,13 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         streams, soft masks) and returns the file, without rendering the page. It runs the same decoders the page
 ///         renderer paints images with: <c>FlateDecode</c> and <c>LZWDecode</c> with predictors, <c>RunLengthDecode</c>,
 ///         <c>ASCII85Decode</c> and <c>ASCIIHexDecode</c> (removed by PdfKit), <c>DCTDecode</c>, <c>JPXDecode</c> (always
-///         delivered as PNG) and <c>CCITTFaxDecode</c> Group 4; samples of 1, 2, 4, 8 and 16 bits; and the color spaces
+///         delivered as PNG) and <c>CCITTFaxDecode</c> (Group 3, one- and two-dimensional, and Group 4, with
+///         <c>/EndOfLine</c>, <c>/EncodedByteAlign</c>, <c>/EndOfBlock</c>, an absent <c>/Rows</c> and
+///         <c>/DamagedRowsBeforeError</c>); samples of 1, 2, 4, 8 and 16 bits; and the color spaces
 ///         DeviceGray, DeviceRGB, DeviceCMYK, CalGray, CalRGB, Lab, ICCBased (through its <c>/Alternate</c> or its
 ///         <c>/N</c>; the profile itself is not applied), Indexed over any of them (the palette as a string or a stream),
-///         and Separation and DeviceN through function types 0, 2, 3 and 4. <c>JBIG2Decode</c>, CCITT Group 3
-///         (<c>/K</c> of 0 or more, <c>/EndOfLine true</c>), CMYK and YCCK JPEG data, and JPEG data with RGB components
+///         and Separation and DeviceN through function types 0, 2, 3 and 4. <c>JBIG2Decode</c>,
+///         CMYK and YCCK JPEG data, and JPEG data with RGB components
 ///         are <see cref="PdfImageDecodeStatus.Unsupported"/>.
 ///     </para>
 ///     <para>
@@ -62,7 +64,9 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         DeviceN), <c>icc-profile-not-applied</c> (the profile was approximated by its alternate or device space),
 ///         <c>icc-profile-dropped</c> (passthrough), <c>bit-depth-reduced</c> (16-bit samples reduced to 8 bits),
 ///         <c>stencil-drawn-black</c>, <c>mask-scaled</c>, <c>matte-removed</c>, <c>soft-mask-ignored</c>,
-///         <c>mask-ignored</c>, <c>color-key-mask-ignored</c> (a color key on JPEG 2000 or CCITT data) and
+///         <c>mask-ignored</c>, <c>color-key-mask-ignored</c> (a color key on JPEG 2000 or CCITT data),
+///         <c>ccitt-damaged-rows-repaired</c> (damaged CCITT rows, within <c>/DamagedRowsBeforeError</c>, were replaced
+///         by the row above them) and
 ///         <c>jpeg-colorspace-ignored</c> (the JPEG's components do not match <c>/ColorSpace</c>).
 ///     </para>
 ///     <para>
@@ -352,7 +356,6 @@ public static class PdfImageDecoder
             _ when feature.StartsWith("pdf-image-bitdepth", StringComparison.Ordinal) => "unsupported-bit-depth",
             _ when feature.StartsWith("pdf-jpeg", StringComparison.Ordinal) => "unsupported-jpeg",
             _ when feature.StartsWith("pdf-jpx", StringComparison.Ordinal) => "unsupported-jpx",
-            _ when feature.StartsWith("pdf-ccittfax", StringComparison.Ordinal) => "unsupported-ccitt",
             _ => "unsupported-feature",
         };
         return PdfImageDecodeResult.Failed(PdfImageDecodeStatus.Unsupported, code, reason);

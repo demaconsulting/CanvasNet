@@ -91,19 +91,21 @@ public sealed partial class PdfDocument
     ///     the decoded <see cref="Surface"/>'s own width/height over the PDF <c>/Width</c>/
     ///     <c>/Height</c> entries (a documented leniency: a mismatch is tolerated, not rejected).
     ///     A <c>/Filter /CCITTFaxDecode</c> image (and no other filter) is likewise decoded
-    ///     directly via <see cref="DecodeCcittFax"/> against the stream's raw bytes: only Group 4
-    ///     (<c>/DecodeParms /K</c> negative) ITU-T T.6 two-dimensional (MMR) coding is supported -
-    ///     Group 3 (<c>/K</c> <c>0</c> or greater) and an explicit <c>/EndOfLine true</c> both
-    ///     fail closed - and the decoded samples are still routed through the general
+    ///     directly via <see cref="DecodeCcittFax"/> against the stream's raw bytes: ITU-T T.6
+    ///     Group 4 (<c>/DecodeParms /K</c> negative) and ITU-T T.4 Group 3 (<c>/K</c> <c>0</c>,
+    ///     one-dimensional; <c>/K</c> positive, mixed one- and two-dimensional), with
+    ///     <c>/EndOfLine</c>, <c>/EncodedByteAlign</c> and <c>/DamagedRowsBeforeError</c> (a repaired
+    ///     row is noted in <see cref="RenderNotes"/>). The decoded samples are still routed through the general
     ///     <c>/ColorSpace</c> pipeline below (unlike <c>DCTDecode</c>, which never touches it),
-    ///     using <c>/DecodeParms</c>'s own <c>/Columns</c>/<c>/Rows</c> (not <c>/Width</c>/
-    ///     <c>/Height</c>) as the authoritative surface dimensions, mirroring <c>DCTDecode</c>'s
+    ///     using <c>/DecodeParms</c>'s own <c>/Columns</c> and the decoded row count (the
+    ///     resolved <c>/Rows</c>, or, when it is absent, the rows the data holds up to the image's <c>/Height</c>) - not
+    ///     <c>/Width</c>/<c>/Height</c> - as the authoritative surface
+    ///     dimensions, mirroring <c>DCTDecode</c>'s
     ///     own "trust the decoder's own dimensions" leniency; <c>/ColorSpace</c> defaults to
     ///     <c>DeviceGray</c> when absent (CCITT images conventionally omit it), and any resolved
     ///     color space with more than 1 component is rejected. <c>/EndOfBlock</c> is never
-    ///     consulted - decoding always stops after exactly the resolved row count, so any
-    ///     trailing <c>EOFB</c>/<c>RTC</c> marker bits (or a partial final block truncated before
-    ///     the full row count) are never specially detected or reported. Every other supported
+    ///     consulted - the <c>EOFB</c>/<c>RTC</c> marker is recognized whenever it is there and decoding stops
+    ///     after exactly the declared row count. Every other supported
     ///     case decodes via the general <c>FlateDecode</c>(+predictor) pipeline and interprets
     ///     the resulting raw samples per <c>/ColorSpace</c> (device color spaces, <c>/ICCBased</c>,
     ///     and <c>/Indexed</c> - see <see cref="PdfColorSpace"/>) and <c>/BitsPerComponent</c>
@@ -139,9 +141,7 @@ public sealed partial class PdfDocument
     ///     Thrown when <c>/ColorSpace</c> names an unsupported color space, when
     ///     <c>/BitsPerComponent</c> is not <c>1</c>/<c>2</c>/<c>4</c>/<c>8</c>/<c>16</c> (for a non-<c>DCTDecode</c>/non-
     ///     <c>CCITTFaxDecode</c> image), when a <c>CCITTFaxDecode</c> image's resolved
-    ///     <c>/ColorSpace</c> has more than 1 component, or propagated from
-    ///     <see cref="DecodeCcittFax"/> when <c>/DecodeParms /K</c> is <c>0</c> or greater
-    ///     (Group 3) or <c>/EndOfLine</c> is <see langword="true"/>.
+    ///     <c>/ColorSpace</c> has more than 1 component.
     /// </exception>
     private Surface DecodeImageXObject(PdfObject stream)
     {
@@ -1153,12 +1153,13 @@ public sealed partial class PdfDocument
     ///     Decodes a bare <c>/Filter /CCITTFaxDecode</c> image XObject (<see cref="DecodeImageXObject"/>'s
     ///     own dedicated branch): resolves <c>/K</c>/<c>/Columns</c>/<c>/Rows</c>/<c>/BlackIs1</c>/
     ///     <c>/EncodedByteAlign</c>/<c>/EndOfLine</c> from <paramref name="parm"/> (the pipeline's
-    ///     sole, possibly-<see langword="null"/> <c>/DecodeParms</c> entry), defaulting
-    ///     <c>/Rows</c> to <paramref name="imageHeight"/> when absent or <c>0</c>, then decodes via
+    ///     sole, possibly-<see langword="null"/> <c>/DecodeParms</c> entry) together with
+    ///     <c>/DamagedRowsBeforeError</c>; an absent or <c>0</c> <c>/Rows</c> leaves the row count to the data, up to
+    ///     <paramref name="imageHeight"/>. It then decodes via
     ///     <see cref="DecodeCcittFax"/> and composites the result through the shared
     ///     <c>/ColorSpace</c> pipeline (<see cref="SamplesToColor"/>), using <c>/Columns</c>/the
-    ///     resolved <c>/Rows</c> - not <c>/Width</c>/<c>/Height</c> - as the authoritative surface
-    ///     dimensions.
+    ///     decoded row count - not <c>/Width</c>/<c>/Height</c> - as the authoritative surface
+    ///     dimensions. Repaired damaged rows are reported (see <see cref="ReportDamagedCcittRows"/>).
     /// </summary>
     /// <exception cref="InvalidDataException">
     ///     Thrown when the resolved <c>/Columns</c> or <c>/Rows</c> is zero, negative, or exceeds
@@ -1166,9 +1167,7 @@ public sealed partial class PdfDocument
     ///     a malformed/truncated CCITT bit stream.
     /// </exception>
     /// <exception cref="UnsupportedImageFeatureException">
-    ///     Thrown when the resolved <c>/ColorSpace</c> has more than 1 component, or propagated
-    ///     from <see cref="DecodeCcittFax"/> when <c>/K</c> is <c>0</c> or greater or
-    ///     <c>/EndOfLine</c> is <see langword="true"/>.
+    ///     Thrown when the resolved <c>/ColorSpace</c> has more than 1 component.
     /// </exception>
     private DecodedImage DecodeCcittFaxImageXObject(PdfObject stream, PdfObject? parm, int imageHeight, ImageExportContext? export)
     {
@@ -1176,13 +1175,22 @@ public sealed partial class PdfDocument
         var k = parm is null ? 0 : GetIntEntry(parm, "K", 0);
         var columns = parm is null ? 1728 : GetIntEntry(parm, "Columns", 1728);
         var rowsParam = parm is null ? 0 : GetIntEntry(parm, "Rows", 0);
+        var damagedRowsBeforeError = parm is null ? 0 : Math.Max(0, GetIntEntry(parm, "DamagedRowsBeforeError", 0));
+
+        // An absent /Rows leaves the row count to the data, but never beyond the image's own /Height
         var rows = rowsParam > 0 ? rowsParam : imageHeight;
-        var blackIs1 = parm is not null && GetBoolEntry(parm, "BlackIs1", false);
-        var encodedByteAlign = parm is not null && GetBoolEntry(parm, "EncodedByteAlign", false);
-        var endOfLine = parm is not null && GetBoolEntry(parm, "EndOfLine", false);
+        var options = new CcittOptions(
+            k,
+            columns,
+            rowsParam > 0 ? rowsParam : 0,
+            imageHeight,
+            BlackIs1: parm is not null && GetBoolEntry(parm, "BlackIs1", false),
+            EncodedByteAlign: parm is not null && GetBoolEntry(parm, "EncodedByteAlign", false),
+            EndOfLine: parm is not null && GetBoolEntry(parm, "EndOfLine", false),
+            damagedRowsBeforeError);
 
         // Reject oversized, zero, or negative /Columns or /Rows before decoding - DecodeCcittFax
-        // allocates its output buffer (rowBytes * rows) sized directly by these attacker-controlled
+        // allocates buffers sized directly by these attacker-controlled
         // values, so the bounds-check must run before that call (not merely before the later
         // `new Surface(...)` call) to prevent a huge, zero-sized, or negative-sized internal
         // allocation from ever happening for a crafted image dictionary.
@@ -1194,8 +1202,14 @@ public sealed partial class PdfDocument
         }
 
         export?.CheckSize(columns, rows);
-        var decoded = DecodeCcittFax(rawBytes, k, columns, rows, blackIs1, encodedByteAlign, endOfLine);
+        var ccitt = DecodeCcittFax(rawBytes, options);
+        var decoded = ccitt.Samples;
+        rows = ccitt.Rows;
         export?.ThrowIfCancelled();
+        if (ccitt.DamagedRows > 0)
+        {
+            ReportDamagedCcittRows(ccitt.DamagedRows, export);
+        }
 
         var colorSpaceObject = stream.Get("ColorSpace");
         var colorSpace = colorSpaceObject is null
@@ -1244,6 +1258,22 @@ public sealed partial class PdfDocument
         }
 
         return new DecodedImage(surface, colorSpace.Kind == PdfColorSpace.Family.DeviceGray);
+    }
+
+    /// <summary>
+    ///     Reports that damaged rows of a <c>CCITTFaxDecode</c> image were replaced by the row above them: as the
+    ///     <c>ccitt-damaged-rows-repaired</c> conversion of an export, or as a note of the render otherwise.
+    /// </summary>
+    private void ReportDamagedCcittRows(int damagedRows, ImageExportContext? export)
+    {
+        var text = $"{damagedRows} damaged CCITT row(s) were replaced by the row above them";
+        if (export is not null)
+        {
+            export.Add("ccitt-damaged-rows-repaired", text);
+            return;
+        }
+
+        AddRenderNote(new PdfRenderNote("pdf-image-ccitt-damaged-rows-repaired", ImageSources.ImageDiagnosticSeverity.Warning, text));
     }
 
     /// <summary>

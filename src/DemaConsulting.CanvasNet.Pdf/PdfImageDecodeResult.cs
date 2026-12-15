@@ -14,8 +14,9 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         <c>unsupported-filter</c> (an image filter this decoder has no decoder for, such as <c>JBIG2Decode</c>),
 ///         <c>unsupported-color-space</c>, <c>unsupported-bit-depth</c>, <c>unsupported-jpeg</c> (CMYK or YCCK JPEG data,
 ///         an encoding other than baseline or progressive 8-bit Huffman, or RGB components marked as such),
-///         <c>unsupported-jpx</c>, <c>unsupported-ccitt</c> (CCITT Group 3 or <c>/EndOfLine</c>),
-///         <c>unsupported-feature</c> (anything else unsupported), <c>invalid-image-data</c> (a malformed image or object),
+///         <c>unsupported-jpx</c>,
+///         <c>unsupported-feature</c> (anything else unsupported), <c>invalid-image-data</c> (a malformed image or object,
+///         including CCITT data that is damaged beyond <c>/DamagedRowsBeforeError</c>),
 ///         <c>invalid-pdf-data</c> (PdfKit could not read an object the image refers to),
 ///         <c>document-disposed</c>, <c>image-too-large</c> (beyond <see cref="PdfImageDecodeOptions.MaxPixels"/> or the
 ///         size of a surface), <c>limit-exceeded</c> (a decoding or PdfKit resource limit was spent) and
