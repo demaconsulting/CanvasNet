@@ -11252,6 +11252,49 @@ public class PdfDocumentTests
         Assert.Equal(100, surface.Width);
     }
 
+    /// <summary>
+    ///     Proves that the glyph procedures a text clip runs against the separate Type 3 clip interpreter draw on the
+    ///     render-wide budget: 20 clips of a glyph whose procedure has 20 operations, so that the page and the
+    ///     procedures each fit a limit of one less than their total but not together,
+    ///     fail the render with the documented <see cref="InvalidDataException"/>, and render with the limit at the total.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Text_Type3ClipGlyphProcedures_CountInRenderWideOperationBudget()
+    {
+        // Arrange: the same page with mode 7 (the clip interpreter runs the procedure) and with mode 3 (nothing runs it)
+        var procedure = System.Text.Encoding.ASCII.GetBytes(string.Concat(Enumerable.Repeat("100 100 400 400 re f ", 10)));
+        byte[] BuildPage(int mode)
+        {
+            var (resourcesBody, extraObjects) = BuildType3FontResources([("Square", procedure)], "65 /Square");
+            return BuildSinglePagePdfWithResources(
+                100,
+                100,
+                string.Concat(Enumerable.Repeat($"q BT /F1 20 Tf {mode} Tr 5 5 Td (A) Tj ET Q ", 20)),
+                resourcesBody,
+                extraObjects);
+        }
+
+        static long Operations(byte[] pdf)
+        {
+            using var stream = new MemoryStream(pdf);
+            using var document = PdfDocument.Open(stream);
+            using var surface = document.Render(0, 100, 100, Transparent);
+            return document.LastRenderStatistics.Operations;
+        }
+
+        var pageOnly = Operations(BuildPage(3));
+        var total = Operations(BuildPage(7));
+
+        // Assert: the procedures add to the render's operations, and each part alone is under the limit that the whole exceeds
+        var procedures = total - pageOnly;
+        Assert.True(pageOnly > 0 && procedures > 0, $"page {pageOnly}, procedures {procedures}");
+        var clipped = BuildPage(7);
+        var exception = Assert.Throws<InvalidDataException>(() => RenderPdfBytesWithMaxOperations(clipped, total - 1));
+        Assert.Contains("OperationLimitReached", exception.Message);
+        using var surface = RenderPdfBytesWithMaxOperations(clipped, total);
+        Assert.Equal(100, surface.Width);
+    }
+
     /// <summary>Proves that a BT...ET inside a Form XObject invoked mid-BT of an outer clip-mode text block does not clobber the outer text-clip accumulation.</summary>
     [Fact]
     public void PdfDocument_Text_RenderMode7_NestedFormXObjectText_DoesNotClobberOuterClip()

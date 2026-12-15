@@ -297,7 +297,8 @@ object the render would otherwise skip, yet the render still throws `InvalidData
 `PdfDocument_Render_ManySoftMaskGroups_CombinedContentBytesExceedLimit_ThrowsInvalidDataException`,
 `PdfDocument_Render_ManySoftMaskGroups_CombinedContentValuesExceedLimit_ThrowsInvalidDataException`,
 `PdfDocument_Patterns_ManyTilingCells_StatisticsCountPageAndEveryCell`,
-`PdfDocument_Render_ManySoftMaskGroups_StatisticsCountPageAndEveryGroup`
+`PdfDocument_Render_ManySoftMaskGroups_StatisticsCountPageAndEveryGroup`,
+`PdfDocument_Text_Type3ClipGlyphProcedures_CountInRenderWideOperationBudget`
 
 With one render limit lowered at a time (operations, decoded content bytes, parsed content values, font stream bytes),
 a page whose pattern fills have many cells, and a page that selects many mask groups, are each valid run by run (the
@@ -307,7 +308,10 @@ issue for operations, and the limit names `MaxContentBytes`, `MaxContentValues` 
 its nested content, and that the same page renders with the limit raised, proving the totals are counted across the page
 run and every nested run rather than per run. Two further tests read the statistics of an unrestricted render (PdfKit's
 `PdfRunStatistics` of the shared budget) and assert that the decoded content bytes, parsed values and operations exceed
-what the page alone consumes, so each nested run is seen to add to the totals. The deterministic sizes involved (bytes
+what the page alone consumes, so each nested run is seen to add to the totals. A page that clips with a Type 3 glyph
+(text mode 7, so the separate Type 3 clip interpreter runs the glyph procedure) is rendered with the operation limit one
+below, and at, the total the statistics report, and the page without the clip (mode 3) consumes less: the procedures
+count toward the same budget. The deterministic sizes involved (bytes
 and value units of the page and of each cell or group) are stated in each test.
 
 #### CanvasNetPdf-PdfDocument-UnreadableDocumentRejection: Data PdfKit Cannot Open Throws

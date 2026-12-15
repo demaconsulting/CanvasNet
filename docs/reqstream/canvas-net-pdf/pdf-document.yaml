@@ -515,6 +515,7 @@ sections:
               - PdfDocument_Render_ManySoftMaskGroups_CombinedContentValuesExceedLimit_ThrowsInvalidDataException
               - PdfDocument_Patterns_ManyTilingCells_StatisticsCountPageAndEveryCell
               - PdfDocument_Render_ManySoftMaskGroups_StatisticsCountPageAndEveryGroup
+              - PdfDocument_Text_Type3ClipGlyphProcedures_CountInRenderWideOperationBudget
 
           - id: CanvasNetPdf-PdfDocument-UnreadableDocumentRejection
             title: >-
