@@ -3318,6 +3318,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Expressions/ExpressionFunctionsSelectionTests.cs"  # tests (fn)
       - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Expressions/ExpressionFunctionsDistributionTests.cs"  # tests
       - "test/DemaConsulting.CanvasNet.VegaLite.Tests/Expressions/SelectionTestSemanticsTests.cs"  # tests (semantics)
+      - "test/DemaConsulting.CanvasNet.VegaLite.Tests/TestAssemblySetup.cs"  # test setup (regex timeouts off)
 
   # CanvasNetVegaLite-Transforms Review (one per subsystem)
   - id: CanvasNetVegaLite-Transforms

@@ -713,13 +713,14 @@ public class ExpressionFunctionsTests
     [Fact]
     public void ExpressionFunctions_Regex_BacktrackingFallbackMatchesCorrectly()
     {
-        // Arrange: a look-ahead forces the backtracking engine; a short input keeps the match small
-        var matching = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString("aaaa") };
-        var failing = new Dictionary<string, DataValue> { ["s"] = DataValue.FromString("aaaa!") };
+        // Arrange: a look-ahead needs the backtracking fallback; the inputs are tiny (four characters)
+        var regex = ExpressionRegex.Create("^(?=a)(a+)+$", string.Empty);
+        var matching = new Dictionary<string, DataValue> { ["r"] = DataValue.FromRegExp(regex), ["s"] = DataValue.FromString("aaaa") };
+        var failing = new Dictionary<string, DataValue> { ["r"] = DataValue.FromRegExp(regex), ["s"] = DataValue.FromString("aaaa!") };
 
         // Act
-        var matched = Eval("test(/^(?=a)(a+)+$/, s)", parameters: matching);
-        var unmatched = Eval("test(/^(?=a)(a+)+$/, s)", parameters: failing);
+        var matched = Eval("test(r, s)", parameters: matching);
+        var unmatched = Eval("test(r, s)", parameters: failing);
 
         // Assert
         Assert.True(matched.Boolean);

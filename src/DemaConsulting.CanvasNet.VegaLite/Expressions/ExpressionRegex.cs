@@ -44,6 +44,14 @@ internal sealed class ExpressionRegex
     private static readonly TimeSpan BacktrackingTimeout = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
+    ///     Gets or sets a test-only switch that builds every regular expression created afterwards without a match
+    ///     timeout (<see cref="System.Text.RegularExpressions.Regex.InfiniteMatchTimeout"/>), so that no test outcome
+    ///     depends on how busy the machine is. It is internal, is never set by production code and is off by default;
+    ///     the timeouts are wall-clock backstops that tests verify through <see cref="WithMatchHook"/> instead.
+    /// </summary>
+    internal static bool DisableMatchTimeoutsForTests { get; set; }
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="ExpressionRegex"/> class.
     /// </summary>
     /// <param name="source">The JavaScript pattern text.</param>
@@ -156,16 +164,18 @@ internal sealed class ExpressionRegex
 
         // Prefer the linear-time engine; patterns it cannot run use the backtracking engine under a short timeout
         var pattern = Translate(source, seen.Contains('m'));
+        var linearTimeout = DisableMatchTimeoutsForTests ? Regex.InfiniteMatchTimeout : LinearTimeout;
+        var backtrackingTimeout = DisableMatchTimeoutsForTests ? Regex.InfiniteMatchTimeout : BacktrackingTimeout;
         Regex regex;
         try
         {
             try
             {
-                regex = new Regex(pattern, options | RegexOptions.NonBacktracking, LinearTimeout);
+                regex = new Regex(pattern, options | RegexOptions.NonBacktracking, linearTimeout);
             }
             catch (NotSupportedException)
             {
-                regex = new Regex(pattern, options, BacktrackingTimeout);
+                regex = new Regex(pattern, options, backtrackingTimeout);
             }
         }
         catch (ArgumentException ex)

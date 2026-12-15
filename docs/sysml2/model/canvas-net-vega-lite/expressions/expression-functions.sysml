@@ -30,7 +30,8 @@ package CanvasNetVegaLite_ExpressionFunctions {
                 "test/DemaConsulting.CanvasNet.VegaLite.Tests/Expressions/ExpressionFunctionsTests.cs",
                 "test/DemaConsulting.CanvasNet.VegaLite.Tests/Expressions/ExpressionFunctionsTimeTests.cs",
                 "test/DemaConsulting.CanvasNet.VegaLite.Tests/Expressions/ExpressionFunctionsNumberTests.cs",
-                "test/DemaConsulting.CanvasNet.VegaLite.Tests/Expressions/ExpressionFunctionsDistributionTests.cs"
+                "test/DemaConsulting.CanvasNet.VegaLite.Tests/Expressions/ExpressionFunctionsDistributionTests.cs",
+                "test/DemaConsulting.CanvasNet.VegaLite.Tests/TestAssemblySetup.cs"
             );
             designFiles = ("docs/design/canvas-net-vega-lite/expressions/expression-functions.md");
             verificationFiles = ("docs/verification/canvas-net-vega-lite/expressions/expression-functions.md");
