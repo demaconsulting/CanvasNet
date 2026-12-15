@@ -402,6 +402,10 @@ opaque
 image, the color of `--rotate-fill`, the `--background` color when only that is given, the fill when both are given,
 and transparent for an image with a transparent pixel.
 
+**RenderCommand_Run_AutoLevelsAfterRotate_IgnoresTheFilledCorners**: a 60x40 image of two grays (100 and 150) rotated by
+30 degrees onto a white `--rotate-fill` and then `--auto-levels --auto-levels-clip 0` reports black 100 and white 150,
+not 255 from the corners, and the corner of the file is still white.
+
 **RenderCommand_Run_MultiOpJson_ListsOperationsInOrder**: a translucent PNG enlarged to 24 wide by `--width`, then
 cropped, flipped, rotated, and padded, and written as JPEG, reports as exact text the loader's `resize`, the four
 pipeline operations with their parameters and sizes (the border is `#00000000`, transparent, because a raster has no

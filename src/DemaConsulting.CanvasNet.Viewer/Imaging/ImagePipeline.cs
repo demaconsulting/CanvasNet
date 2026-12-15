@@ -32,6 +32,14 @@ namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 ///         surface is the caller's input, which is never modified. So at most two full-size surfaces exist at a time.
 ///     </para>
 ///     <para>
+///         Auto-levels ignores the pixels that a rotation (or the correction of a skew) filled in: when an
+///         auto-levels operation follows a rotation by an angle that is not a multiple of 90 degrees, the pipeline
+///         keeps one more surface, a mask of the pixels that came from the source, moves it through the same
+///         crop, resize, fit, flip, pad, trim, and quarter turns as the picture, and counts only the covered pixels
+///         when it looks for the black and white points (the stretch is still applied to every pixel). A pixel that the
+///         rotation or a later resampling blended with the fill is not covered.
+///     </para>
+///     <para>
 ///         The loader's own sizing (the scale, width, height, and size of a raster, and the page size of a vector
 ///         source) happens before the first operation of the pipeline.
 ///     </para>
@@ -150,13 +158,25 @@ public static partial class ImagePipeline
         // Refuse an invalid list before any work is done, so nothing is copied or partly applied
         Validate(operations);
 
+        // The pixels a rotation fills are followed only as far as the last auto-levels, which ignores them
+        var lastAutoLevels = -1;
+        for (var i = 0; i < operations.Count; i++)
+        {
+            if (operations[i] is AutoLevelsOperation)
+            {
+                lastAutoLevels = i;
+            }
+        }
+
+        using var coverage = lastAutoLevels >= 0 ? new FillCoverage() : null;
         var results = new List<AppliedOperation>();
         var current = input;
         try
         {
-            foreach (var operation in operations)
+            for (var i = 0; i < operations.Count; i++)
             {
-                var (next, step) = Execute(current, !ReferenceEquals(current, input), operation, defaultPadColor, userBackground);
+                var operation = operations[i];
+                var (next, step) = Execute(current, !ReferenceEquals(current, input), operation, defaultPadColor, userBackground, i <= lastAutoLevels ? coverage : null);
                 if (!ReferenceEquals(current, input) && !ReferenceEquals(current, next))
                 {
                     current.Dispose();
@@ -164,6 +184,10 @@ public static partial class ImagePipeline
 
                 current = next;
                 results.Add(step);
+                if (i < lastAutoLevels)
+                {
+                    coverage!.Follow(operation, step);
+                }
             }
 
             if (ReferenceEquals(current, input))
@@ -193,20 +217,22 @@ public static partial class ImagePipeline
     /// <param name="operation">The operation.</param>
     /// <param name="defaultPadColor">The color of a border that names none.</param>
     /// <param name="userBackground">The background color the user gave, or <see langword="null"/>.</param>
+    /// <param name="coverage">The tracker of the pixels a rotation fills, or <see langword="null"/> when no auto-levels is left to use it.</param>
     /// <returns>The new surface (the same surface for an in-place operation on an owned one) and the description of what was done.</returns>
     private static (Surface Result, AppliedOperation Applied) Execute(
         Surface source,
         bool owned,
         IImageOperation operation,
         Rgba32 defaultPadColor,
-        Rgba32? userBackground)
+        Rgba32? userBackground,
+        FillCoverage? coverage)
     {
         return operation switch
         {
             CropOperation crop => ApplyCrop(source, crop),
             ResizeOperation resize => ApplyResize(source, resize),
             FitOperation fit => ApplyFit(source, fit),
-            RotateOperation rotate => ApplyRotate(source, rotate, userBackground),
+            RotateOperation rotate => ApplyRotate(source, rotate, userBackground, coverage),
             FlipOperation flip => ApplyFlip(source, flip),
             PadOperation pad => ApplyPad(source, pad, defaultPadColor),
             GrayscaleOperation => InPlace(source, owned, surface =>
@@ -231,8 +257,8 @@ public static partial class ImagePipeline
                 surface.Contrast(contrast.Amount);
                 return SourceLoader.Operation("contrast", ("amount", contrast.Amount), ("width", surface.Width), ("height", surface.Height));
             }),
-            AutoLevelsOperation autoLevels => InPlace(source, owned, surface => ApplyAutoLevels(surface, autoLevels)),
-            DeskewOperation deskew => ApplyDeskew(source, deskew, userBackground),
+            AutoLevelsOperation autoLevels => InPlace(source, owned, surface => ApplyAutoLevels(surface, autoLevels, coverage?.Mask)),
+            DeskewOperation deskew => ApplyDeskew(source, deskew, userBackground, coverage),
             TrimOperation trim => ApplyTrim(source, trim),
             GridOperation grid => InPlace(source, owned, surface => ApplyGrid(surface, grid)),
             _ => throw new InvalidOperationException($"The image operation {operation.GetType().Name} is not handled by the pipeline.")
@@ -306,10 +332,30 @@ public static partial class ImagePipeline
     /// </summary>
     /// <param name="surface">The surface to change.</param>
     /// <param name="autoLevels">The operation.</param>
+    /// <param name="coverage">
+    ///     The mask of the pixels that came from the source (see <see cref="FillCoverage"/>), or <see langword="null"/>
+    ///     when no rotation exposed any fill; the points are found from those pixels alone.
+    /// </param>
     /// <returns>The description: the points found, or <c>applied: false</c> for a flat image, which is left unchanged.</returns>
-    private static AppliedOperation ApplyAutoLevels(Surface surface, AutoLevelsOperation autoLevels)
+    private static AppliedOperation ApplyAutoLevels(Surface surface, AutoLevelsOperation autoLevels, Surface? coverage)
     {
-        return surface.AutoLevels(autoLevels.ClipPercent) is { } points
+        (int Black, int White)? found;
+        if (coverage is null)
+        {
+            found = surface.AutoLevels(autoLevels.ClipPercent);
+        }
+        else
+        {
+            // The corners a rotation exposed are not part of the picture: the points come from the covered pixels, and
+            // then stretch every pixel like the plain operation does
+            found = Surface.AutoLevelsRange(FillCoverage.CoveredHistogram(surface, coverage), autoLevels.ClipPercent);
+            if (found is { } range)
+            {
+                surface.Levels(range.Black, range.White);
+            }
+        }
+
+        return found is { } points
             ? SourceLoader.Operation(
                 "auto-levels",
                 ("clip", autoLevels.ClipPercent),
@@ -379,6 +425,7 @@ public static partial class ImagePipeline
     /// <param name="source">The surface.</param>
     /// <param name="deskew">The operation.</param>
     /// <param name="userBackground">The background color the user gave, or <see langword="null"/>.</param>
+    /// <param name="coverage">The tracker told which pixels the rotation fills, or <see langword="null"/> when none is needed.</param>
     /// <returns>
     ///     The rotated surface (a copy when the skew is not corrected) and its description: <c>skewDegrees</c> (positive
     ///     when lines descend to the right), <c>rotateDegrees</c> (the signed clockwise correction, 0 when none),
@@ -393,7 +440,7 @@ public static partial class ImagePipeline
     ///     allocates) fits <see cref="Surface.MaxDimension"/>.
     ///     Otherwise the image is copied unchanged; a size-limit skip includes a <c>reason</c> in its operation report.
     /// </remarks>
-    private static (Surface, AppliedOperation) ApplyDeskew(Surface source, DeskewOperation deskew, Rgba32? userBackground)
+    private static (Surface, AppliedOperation) ApplyDeskew(Surface source, DeskewOperation deskew, Rgba32? userBackground, FillCoverage? coverage)
     {
         var estimate = source.EstimateSkew();
         if (!estimate.IsCorrectable)
@@ -412,6 +459,7 @@ public static partial class ImagePipeline
         var fill = ResolveFill(source, deskew.Fill, userBackground);
         var nearest = deskew.Filter == ResamplingMode.Nearest;
         var result = source.RotateArbitrary(normalized, fill, nearest);
+        coverage?.Rotated(source, normalized, nearest);
         return (result, SourceLoader.Operation(
             "deskew",
             ("skewDegrees", estimate.Degrees),
@@ -602,6 +650,7 @@ public static partial class ImagePipeline
     /// <param name="source">The surface.</param>
     /// <param name="rotate">The operation.</param>
     /// <param name="userBackground">The background color the user gave, or <see langword="null"/>.</param>
+    /// <param name="coverage">The tracker told which pixels an arbitrary rotation fills, or <see langword="null"/> when none is needed.</param>
     /// <returns>
     ///     The rotated surface and its description. A right angle is an exact pixel move (for 90 and 270 degrees the width
     ///     and height are swapped) and 0 is a copy; any other angle is <see cref="Surface.RotateArbitrary(double, Rgba32, bool)"/> onto an
@@ -609,15 +658,16 @@ public static partial class ImagePipeline
     ///     <c>filter</c> (<c>nearest</c> or <c>bilinear</c>).
     /// </returns>
     /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> when the expanded canvas would be larger than <see cref="Surface.MaxDimension"/>.</exception>
-    private static (Surface, AppliedOperation) ApplyRotate(Surface source, RotateOperation rotate, Rgba32? userBackground)
+    private static (Surface, AppliedOperation) ApplyRotate(Surface source, RotateOperation rotate, Rgba32? userBackground, FillCoverage? coverage)
     {
         var quarters = Math.Round(rotate.Degrees / 90.0);
-        if (Math.Abs(rotate.Degrees - (quarters * 90.0)) >= RightAngleEpsilon)
+        if (!IsRightAngle(rotate.Degrees))
         {
             var fill = ResolveFill(source, rotate.Fill, userBackground);
             var nearest = rotate.Filter == ResamplingMode.Nearest;
             CheckRotatedSize(source, rotate.Degrees);
             var turned = source.RotateArbitrary(rotate.Degrees, fill, nearest);
+            coverage?.Rotated(source, rotate.Degrees, nearest);
             return (turned, SourceLoader.Operation(
                 "rotate",
                 ("degrees", rotate.Degrees),
@@ -672,6 +722,16 @@ public static partial class ImagePipeline
         }
 
         return (result, SourceLoader.Operation("rotate", ("degrees", degrees), ("width", result.Width), ("height", result.Height)));
+    }
+
+    /// <summary>
+    ///     Determines whether a rotation is an exact pixel move (a multiple of 90 degrees) that exposes no fill.
+    /// </summary>
+    /// <param name="degrees">The rotation in degrees.</param>
+    /// <returns><see langword="true"/> when the angle is within <see cref="RightAngleEpsilon"/> of a multiple of 90.</returns>
+    private static bool IsRightAngle(double degrees)
+    {
+        return Math.Abs(degrees - (Math.Round(degrees / 90.0) * 90.0)) < RightAngleEpsilon;
     }
 
     /// <summary>

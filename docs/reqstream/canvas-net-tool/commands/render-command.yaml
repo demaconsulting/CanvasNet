@@ -68,6 +68,7 @@ sections:
           - RenderCommand_Run_FailingStep_LeavesExistingOutputUntouched
           - RenderCommand_Run_PadBeyondMaxDimension_IsRefusedWithSizeLimit
           - RenderCommand_Run_RotateFillAndBackground_ChooseFill
+          - RenderCommand_Run_AutoLevelsAfterRotate_IgnoresTheFilledCorners
 
       - id: CanvasNetTool-Commands-RenderCommand-PhotoOptions
         title: >-

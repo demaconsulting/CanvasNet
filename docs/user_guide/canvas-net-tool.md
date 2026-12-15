@@ -483,7 +483,7 @@ The photo operations have options of their own:
 - **`--brightness <-255..255>`**: Add an amount to every color level.
 - **`--contrast <-100..100>`**: Change the contrast around mid-gray by a percentage.
 - **`--auto-levels`**: Stretch the levels so that the darkest and lightest pixels become black and white (ignoring 1% of
-  the pixels at each end).
+  the pixels at each end, and the corners that `--rotate` or `--deskew` filled in).
 - **`--auto-levels-clip <percent>`**: The percentage of the pixels `--auto-levels` ignores at each end, 0 to 20 (default
   1); needs `--auto-levels`.
 - **`--deskew`**: Find the tilt of the near-horizontal lines (within 15 degrees) and rotate the image level.
@@ -1408,10 +1408,13 @@ need `--auto-levels` or `--contrast` first, or a manual level taken from `inspec
 `--auto-levels-clip` percent of the pixels, 1 by default, lie) and the white point (the same from the top), then applies
 `--levels black,white` to the color channels. Because the points come from the luma, hue is kept; a color cast (a yellow
 cast from lamp light) is **not** removed. A flat image, one whose points are less than one level apart, is left
-unchanged. The JSON result reports `{"op":"auto-levels","clip":1,"black":42,"white":233,"applied":true,...}` (`black`
-and
-`white` are omitted when `applied` is false). A sparse line drawing can have less ink than the clip (a thin pen on a big
-sheet is often under 1% of the pixels): then the black point is the paper level and the image is not stretched
+unchanged. The corners that `--rotate` (by an angle that is not a multiple of 90 degrees) or `--deskew` exposes are
+fill, not picture, so `--auto-levels` leaves them out when it looks for the points, however the image is cropped,
+resized, flipped, or turned in between (a border added by `--pad` is counted: you chose its color); the stretch is still
+applied to every pixel, so the corners stay white. The order of the options therefore does not skew the levels. The JSON
+result reports `{"op":"auto-levels","clip":1,"black":42,"white":233,"applied":true,...}` (`black` and `white` are
+omitted when `applied` is false). A sparse line drawing can have less ink than the clip (a thin pen on a big sheet is
+often under 1% of the pixels): then the black point is the paper level and the image is not stretched
 (`"applied":false`); lower the clip, for example `--auto-levels-clip 0.1`, or `0` to use the darkest pixel.
 
 **`--deskew`.** It estimates the tilt of the dominant near-horizontal structure (text lines, ruled lines, the baseline
