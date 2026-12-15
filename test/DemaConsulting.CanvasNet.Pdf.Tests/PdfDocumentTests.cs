@@ -7665,32 +7665,6 @@ public class PdfDocumentTests
         Assert.Equal(white, surface[7, 1]);
     }
 
-    /// <summary>Proves that a <c>CCITTFaxDecode</c> image with a non-negative <c>/K</c> (Group 3) is not drawn and the unsupported feature is noted with a clear message.</summary>
-    [Fact]
-    public void PdfDocument_Images_CcittFaxGroup3K_SkipsImageAndNotesUnsupportedFeature()
-    {
-        // Arrange
-        var imageStream = BuildStreamObjectBody(
-            "/Type /XObject /Subtype /Image /Width 8 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 "
-            + "/Filter /CCITTFaxDecode /DecodeParms << /K 0 /Columns 8 /Rows 1 >>",
-            [0x00]);
-
-        var bytes = BuildSinglePagePdfWithResources(
-            100,
-            100,
-            "100 0 0 100 0 0 cm /Im0 Do",
-            "/XObject << /Im0 5 0 R >>",
-            [imageStream]);
-
-        // Act
-        using var outcome = PdfRenderOutcome.Render(bytes);
-
-        // Assert
-        Assert.True(outcome.IsBlank);
-        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
-        Assert.Contains("Group 3", outcome.Notes[0].Message, StringComparison.Ordinal);
-    }
-
     /// <summary>
     ///     Proves that a <c>CCITTFaxDecode</c> image with an oversized <c>/Columns</c>/<c>/Rows</c> is
     ///     not drawn and is noted as malformed before <c>DecodeCcittFax</c> ever
@@ -7809,28 +7783,6 @@ public class PdfDocumentTests
         // Assert
         Assert.True(outcome.IsBlank);
         Assert.Equal("pdf-image-malformed", outcome.FirstCode);
-    }
-
-    /// <summary>Proves that a <c>CCITTFaxDecode</c> image with <c>/EndOfLine true</c> is not drawn and the unsupported feature is noted.</summary>
-    [Fact]
-    public void PdfDocument_Images_CcittFaxEndOfLineTrue_SkipsImageAndNotesUnsupportedFeature()
-    {
-        // Arrange
-        var pixels = new bool[8, 1];
-        for (var x = 0; x < 8; x++)
-        {
-            pixels[x, 0] = x >= 4;
-        }
-
-        var encoded = EncodeCcittGroup4ForTest(pixels);
-
-        // Act
-        using var outcome = PdfRenderOutcome.Render(BuildCcittFaxImagePdf(8, 1, encoded, " /EndOfLine true"), 8, 1);
-
-        // Assert
-        Assert.True(outcome.IsBlank);
-        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
-        Assert.Contains("EndOfLine", outcome.Notes[0].Message, StringComparison.Ordinal);
     }
 
     /// <summary>Proves that an image XObject with an unsupported <c>/BitsPerComponent</c> is not drawn and the unsupported feature <c>pdf-image-bitdepth-3</c> is noted, rather than failing the page.</summary>

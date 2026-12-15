@@ -136,6 +136,65 @@ sections:
               - PdfImageDecoder_Decode_CcittBlackIs1_InvertsPolarity
               - PdfImageDecoder_Decode_CcittEncodedByteAlign_AlignsRows
               - PdfImageDecoder_Decode_CcittWithoutRows_UsesImageHeight
+              - PdfImageDecoder_Decode_CcittGroup4WithEndOfLine_IgnoresTheFlag
+
+          - id: CanvasNetPdf-PdfImageDecoder-CcittGroup3
+            title: >-
+              The PdfImageDecoder class shall decode CCITTFaxDecode Group 3 data, one-dimensional (/K 0) and
+              mixed one- and two-dimensional (/K greater than 0), with /EndOfLine true or false,
+              /EncodedByteAlign, /EndOfBlock, /BlackIs1, a /Decode inversion and /ImageMask stencils, for a
+              declared /Rows or for the rows the data holds when /Rows is absent, and shall decode Group 3 and
+              Group 4 data of any layout to the same pixels.
+            justification: |
+              Group 3 is common in PDFs made from fax machines, older scanners and document-management exports;
+              a consumer that extracts images must not lose them.
+            tests:
+              - PdfImageDecoder_Decode_CcittGroup3_DecodesRows
+              - PdfImageDecoder_Decode_CcittLayoutMatrix_DecodesExpectedPixels
+              - PdfImageDecoder_Decode_CcittPatterns_DecodesExpectedPixels
+              - PdfImageDecoder_Decode_CcittWideRuns_DecodesExpectedPixels
+              - PdfImageDecoder_Decode_CcittGroup3Output_AppliesPolarityDecodeAndStencil
+              - PdfImageDecoder_Decode_CcittHandWrittenGroup3_DecodesExpectedPixels
+              - PdfImageDecoder_Decode_CcittRowsAbsent_InfersRowsFromData
+              - PdfImageDecoder_Decode_CcittRowsDeclared_IgnoresLaterRows
+              - PdfImageDecoder_Decode_CcittRowsAbsentWithHugeHeight_DecodesOnlyTheRowsInTheData
+              - PdfImageDecoder_Decode_CcittFillBitsBeforeExtendedMakeup_AreNotAnEol
+              - PdfImageDecoder_Decode_CcittMixedWithoutEol_ReadsTagBits
+              - PdfImageDecoder_Decode_CcittEndOfBlock_DecidesWhetherMarkerEndsData
+              - PdfImageDecoder_Decode_CcittGroup4EndOfBlock_DecidesWhetherEofbEndsData
+              - PdfImageDecoder_Decode_CcittSixEolsWithTwoDimensionalTags_AreNotAnRtc
+
+          - id: CanvasNetPdf-PdfImageDecoder-CcittDamagedRows
+            title: >-
+              The PdfImageDecoder class shall repair up to /DamagedRowsBeforeError damaged CCITT rows, for Group 3
+              with /EndOfLine true only, by resynchronizing at the next EOL and repeating the previous row,
+              reporting the repair as the ccitt-damaged-rows-repaired conversion, and shall report more damaged
+              rows, any damaged row without /EndOfLine true (Group 4, or no EOL codes), damage that cannot be
+              resynchronized, truncated data and data that is not CCITT data as Invalid with the code
+              invalid-image-data.
+            justification: |
+              Faxed and scanned data is often damaged in a few rows; ISO 32000-2 section 7.4.6 allows tolerating
+              them only by resynchronizing at an EOL. The consumer must know that rows were
+              repaired, and corrupt data must be rejected rather than delivered as a good image.
+            tests:
+              - PdfImageDecoder_Decode_CcittDamagedRowsWithinLimit_AreRepairedAndReported
+              - PdfImageDecoder_Decode_CcittWrongLengthRowWithEol_IsRepairedAndReported
+              - PdfImageDecoder_Decode_CcittShortRow_IsRepairedAtNextEol
+              - PdfImageDecoder_Decode_CcittDamagedRowWithoutEndOfLine_IsInvalid
+              - PdfImageDecoder_Decode_CcittTruncatedLastRowWithoutRows_FollowsTheDamagedRowLimit
+              - PdfImageDecoder_Decode_CcittDamagedRowsBeyondLimit_IsInvalid
+              - PdfImageDecoder_Decode_CcittTruncatedData_IsInvalid
+              - PdfImageDecoder_Decode_CcittGarbage_IsInvalid
+
+          - id: CanvasNetPdf-PdfImageDecoder-CcittLimits
+            title: >-
+              The PdfImageDecoder class shall hold CCITT Group 3 and Group 4 images to the pixel limit of
+              the decode options, reporting an image beyond it as TooLarge with the code image-too-large.
+            justification: |
+              The size of a CCITT image is declared by its dictionary and must be bounded before it drives an
+              allocation.
+            tests:
+              - PdfImageDecoder_Decode_CcittGroup3BeyondMaxPixels_IsTooLarge
 
           - id: CanvasNetPdf-PdfImageDecoder-UnsupportedFilters
             title: >-
@@ -147,17 +206,16 @@ sections:
               - PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter
               - PdfImageDecoder_Decode_UnknownFilter_ReportsUnsupportedFilter
 
-          - id: CanvasNetPdf-PdfImageDecoder-UnsupportedCcitt
+          - id: CanvasNetPdf-PdfImageDecoder-UnsupportedCcittColorSpace
             title: >-
-              The PdfImageDecoder class shall report CCITTFaxDecode Group 3, /EndOfLine true and a CCITT image with
-              a multi-component color space as Unsupported, with the codes unsupported-ccitt and
-              unsupported-color-space.
+              The PdfImageDecoder class shall report a CCITT image with a multi-component color space as
+              Unsupported, with the code unsupported-color-space.
             justification: |
-              These CCITT variants cannot be decoded faithfully and must be reported, not guessed.
+              CCITT data is one bit per pixel; reading it in a multi-component space would mis-read it, so it must
+              be reported, not guessed.
             tests:
-              - PdfImageDecoder_Decode_CcittGroup3_ReportsUnsupportedCcitt
-              - PdfImageDecoder_Decode_CcittEndOfLine_ReportsUnsupportedCcitt
               - PdfImageDecoder_Decode_CcittWithRgbColorSpace_ReportsUnsupportedColorSpace
+              - PdfImageDecoder_Decode_CcittGroup3WithRgbColorSpace_ReportsUnsupportedColorSpace
 
           - id: CanvasNetPdf-PdfImageDecoder-UnsupportedJpeg
             title: >-

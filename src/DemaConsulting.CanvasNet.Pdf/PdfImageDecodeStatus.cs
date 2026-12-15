@@ -18,8 +18,8 @@ public enum PdfImageDecodeStatus
     Passthrough,
 
     /// <summary>
-    ///     The image uses a feature this decoder does not support (for example <c>JBIG2Decode</c>, a CMYK JPEG, or a
-    ///     CCITT Group 3 stream); <see cref="PdfImageDecodeResult.ReasonCode"/> and
+    ///     The image uses a feature this decoder does not support (for example <c>JBIG2Decode</c> or a CMYK JPEG);
+    ///     <see cref="PdfImageDecodeResult.ReasonCode"/> and
     ///     <see cref="PdfImageDecodeResult.Reason"/> say which.
     /// </summary>
     Unsupported,

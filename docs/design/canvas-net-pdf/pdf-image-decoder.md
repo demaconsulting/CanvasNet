@@ -31,9 +31,9 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
 - **`PdfImageConversion`** — a record of a stable `Code` and a plain-language `Text`. The codes are `cmyk-to-rgb`,
   `cie-to-srgb`, `tint-transform-to-rgb`, `icc-profile-not-applied`, `icc-profile-dropped`, `bit-depth-reduced`,
   `stencil-drawn-black`, `mask-scaled`, `matte-removed`, `soft-mask-ignored`, `mask-ignored`,
-  `color-key-mask-ignored` and `jpeg-colorspace-ignored`.
+  `color-key-mask-ignored`, `ccitt-damaged-rows-repaired` and `jpeg-colorspace-ignored`.
 - **Reason codes** — `unsupported-filter`, `unsupported-color-space`, `unsupported-bit-depth`, `unsupported-jpeg`,
-  `unsupported-jpx`, `unsupported-ccitt`, `unsupported-feature`, `invalid-image-data`, `invalid-pdf-data`,
+  `unsupported-jpx`, `unsupported-feature`, `invalid-image-data`, `invalid-pdf-data`,
   `document-disposed`, `image-too-large`, `limit-exceeded` and `out-of-memory`.
 - **`PdfJpegHeader`** — an internal record read from a JPEG without decoding any scan: the frame marker, precision,
   width, height and component count, and the transform byte of an Adobe `APP14` marker; it derives
@@ -78,7 +78,10 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
   pipeline resolved are reported as conversions; the `/Mask` color key and JPEG 2000 opacity apply only when masks
   apply; a JPEG is checked with `PdfJpegHeader` (CMYK/YCCK, non-baseline encodings and RGB components are `Unsupported`)
   and its samples are routed through the image's `/ColorSpace` and color key (which the renderer's own JPEG path
-  skips); and a `/Mask` color key that cannot be applied to JPEG 2000 or CCITT data is reported as
+  skips); CCITT data (Group 3 and Group 4, see the `PdfDocument` design, *CCITT Fax Decoding*) is decoded the same
+  way, a repair of damaged rows is reported as `ccitt-damaged-rows-repaired`, and damage beyond
+  `/DamagedRowsBeforeError`, truncated data and garbage are `InvalidDataException` (`Invalid`/`invalid-image-data`);
+  and a `/Mask` color key that cannot be applied to JPEG 2000 or CCITT data is reported as
   `color-key-mask-ignored`. The renderer shares `ApplyImageSoftMask`, the PdfKit image-stream bridging
   (`ApplyImageDecodeResult`) and the sample/surface conversions (`SurfaceToSamples`, `SamplesToSurface`) with the
   decoder.

@@ -26,7 +26,7 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         transparency groups as events. This class turns those events into pixels: its own readers decode
 ///         color spaces, functions, shadings, patterns and image samples (<c>DCTDecode</c> via
 ///         <see cref="Codecs.JpegCodec"/>, <c>JPXDecode</c> via <see cref="Codecs.Jpeg2000Codec"/>,
-///         <c>CCITTFaxDecode</c> Group 4 via <see cref="DecodeCcittFax"/>, and raw samples of 1, 2, 4, 8 or
+///         <c>CCITTFaxDecode</c> Groups 3 and 4 via <see cref="DecodeCcittFax"/>, and raw samples of 1, 2, 4, 8 or
 ///         16 bits per component), glyph outlines come from the embedded font program, and the rasterizer
 ///         composites everything through the current transformation matrix with clipping, opacity, blend
 ///         modes and soft masks.

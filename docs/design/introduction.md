@@ -1103,7 +1103,7 @@ src/DemaConsulting.CanvasNet.Pdf/
 │                                        plus a bundled Noto substitute-font union for `Symbol`/`ZapfDingbats` (any
 │                                        other symbolic font still fails closed)
 ├── PdfDocument.Text.cs               — Text-state painting helpers (text clip accumulation) and glyph painting
-├── PdfDocument.CcittFax.cs           — `CCITTFaxDecode` (Group 4/T.6 MMR) image-XObject decoding
+├── PdfDocument.CcittFax.cs           — `CCITTFaxDecode` (Group 3/T.4 and Group 4/T.6) image-XObject decoding
 ├── PdfDocument.Functions.cs          — Sampled/exponential/stitching `/FunctionType` evaluation for shading patterns
 ├── PdfDocument.Patterns.cs           — Resolved `/Pattern` resource: dispatches to a shading or tiling pattern
 ├── PdfDocument.Patterns.Shading.cs   — Axial/radial (`/ShadingType` `2`/`3`) shading-pattern construction and painting

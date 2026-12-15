@@ -572,8 +572,9 @@ sections:
           - CanvasNetPdf-PdfDocument-CcittFaxDecodeFilter
           - CanvasNetPdf-PdfDocument-CcittFaxBlackIs1
           - CanvasNetPdf-PdfDocument-CcittFaxEncodedByteAlign
-          - CanvasNetPdf-PdfDocument-CcittFaxGroup3Unsupported
-          - CanvasNetPdf-PdfDocument-CcittFaxEndOfLineUnsupported
+          - CanvasNetPdf-PdfDocument-CcittFaxGroup3
+          - CanvasNetPdf-PdfDocument-CcittFaxDamagedRows
+          - CanvasNetPdf-PdfDocument-CcittFaxMalformedData
           - CanvasNetPdf-PdfDocument-CcittFaxCombinedFilterMalformed
           - CanvasNetPdf-PdfDocument-CcittFaxMultiComponentColorSpace
           - CanvasNetPdf-PdfDocument-CcittFaxInvalidDimensions
@@ -1171,6 +1172,9 @@ sections:
           - CanvasNetPdf-PdfImageDecoder-PredictorFilters
           - CanvasNetPdf-PdfImageDecoder-SimpleFilters
           - CanvasNetPdf-PdfImageDecoder-CcittGroup4
+          - CanvasNetPdf-PdfImageDecoder-CcittGroup3
+          - CanvasNetPdf-PdfImageDecoder-CcittDamagedRows
+          - CanvasNetPdf-PdfImageDecoder-CcittLimits
           - CanvasNetPdf-PdfImageDecoder-BitDepths
           - CanvasNetPdf-PdfImageDecoder-BitDepthReduction
           - CanvasNetPdf-PdfImageDecoder-DeviceColorSpaces
@@ -1224,7 +1228,7 @@ sections:
           - CanvasNetPdf-PdfImageDecoder-Cancellation
           - CanvasNetPdf-PdfImageDecoder-Defaults
           - CanvasNetPdf-PdfImageDecoder-UnsupportedFilters
-          - CanvasNetPdf-PdfImageDecoder-UnsupportedCcitt
+          - CanvasNetPdf-PdfImageDecoder-UnsupportedCcittColorSpace
           - CanvasNetPdf-PdfImageDecoder-UnsupportedJpeg
           - CanvasNetPdf-PdfImageDecoder-PixelLimit
         tests:

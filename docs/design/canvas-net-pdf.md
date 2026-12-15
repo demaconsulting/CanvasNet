@@ -33,12 +33,12 @@ host instance, and neither is a part of the other), so no Subsystem tier is inte
 units, mirroring `CanvasNetSvg`'s own flat precedent (see
 *CanvasNetSvg System Design*, `docs/design/canvas-net-svg.md`).
 
-**Division of labor.** PdfKit is the only PDF parser. It opens the file (every cross-reference form, with repair
-of damaged files), reads the page tree, decrypts the document, decodes the stream filters, interprets content streams
-and resolves font dictionaries. CanvasNetPdf adapts PdfKit's content events to its rasterizer and keeps the readers
-that turn PDF objects into pixels: color spaces, functions, shadings, tiling patterns, image dictionaries and pixel
-decoders (raw samples, `DCTDecode`, `JPXDecode`, `CCITTFaxDecode` Group 4), glyph outlines of embedded font programs,
-font fallback, opacity and blend modes, transparency groups and soft masks.
+**Division of labor.** PdfKit is the only PDF parser. It opens the file (every cross-reference form, with repair of
+damaged files), reads the page tree, decrypts the document, decodes the stream filters, interprets content streams and
+resolves font dictionaries. CanvasNetPdf adapts PdfKit's content events to its rasterizer and keeps the readers that
+turn PDF objects into pixels: color spaces, functions, shadings, tiling patterns, image dictionaries and pixel decoders
+(raw samples, `DCTDecode`, `JPXDecode`, `CCITTFaxDecode` Groups 3 and 4), glyph outlines of embedded font programs, font
+fallback, opacity and blend modes, transparency groups and soft masks.
 
 **Leniency and fail-closed behavior.** CanvasNetPdf renders whatever can be rendered. It fails closed — with
 `InvalidDataException`, `Codecs.UnsupportedImageFeatureException` or `ArgumentOutOfRangeException` — only for the
@@ -72,7 +72,7 @@ password; a non-empty password is tried as the user password and then as the own
 
 **Current limitations of rendering.** Inline images, `/Mask` stencil-mask streams, `/Matte`, knockout (`/K`) and
 non-isolated (`/I false`) group semantics, a page-level `/Group`, overprint, transfer functions, `/UserUnit` and ICC
-profile data are not applied when a page is rendered; function-based shadings (`/ShadingType 1`), Group 3 CCITT,
+profile data are not applied when a page is rendered; function-based shadings (`/ShadingType 1`),
 `JBIG2Decode` and a CID-keyed CFF font program are unsupported, so the shading, image or text that needs them is skipped
 and noted; annotations and AcroForms are not rendered. `PdfImageDecoder` handles inline images, stencil and explicit
 masks and `/Matte` for the images it extracts (see *PdfImageDecoder Unit Design*); the page renderer does not.
@@ -232,7 +232,7 @@ non-`/Standard` security handler), `pdf-colorspace-{name}` (an unrecognized or u
 `pdf-shading-mesh-too-many-patches`, `pdf-shading-mesh-too-complex`, `pdf-functiontype-{n}`,
 `pdf-function-multiinput`, `pdf-function-bitspersample-{n}`, `pdf-font-symbolic-not-embedded` (`Symbol`/`ZapfDingbats`
 descriptor flags without an embedded font program, other than the bundled Symbol and ZapfDingbats substitutes),
-`pdf-font-fontfile3-unrecognized-shape`, `pdf-ccittfax-group3`, `pdf-ccittfax-endofline` and
+`pdf-font-fontfile3-unrecognized-shape` and
 `pdf-ccittfax-colorspace`. `/Annots` (annotations) and AcroForms are simply not processed — page rendering silently
 ignores them — since this is an unimplemented feature, not a skipped unreadable object. `PdfImageDecoder` applies the
 same discipline to the single images it decodes, with a different outcome: it reports an unsupported feature, a

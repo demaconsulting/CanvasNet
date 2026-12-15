@@ -1734,49 +1734,95 @@ sections:
               - PdfDocument_Images_DoOperator_CcittFaxPassModeElement_PlacesExpectedPixels
               - PdfDocument_Filters_CcittFaxRunLengthTables_RoundTripEveryCode
               - PdfDocument_Filters_CcittFaxModeCodeTable_RoundTripEveryCode
+              - PdfDocument_Images_CcittFaxPatterns_PlacesExpectedPixels
+              - PdfDocument_Images_CcittFaxWideRuns_PlacesExpectedPixels
+
+          - id: CanvasNetPdf-PdfDocument-CcittFaxGroup3
+            title: >-
+              The PdfDocument class shall decode the CCITTFaxDecode image filter's ITU-T T.4 Group 3
+              coding: one-dimensional Modified Huffman rows (/K 0) and mixed one- and two-dimensional
+              Modified READ rows (/K greater than 0, the tag bit after each EOL selecting the coding of
+              the next row, the two-dimensional rows sharing the Group 4 line decoder), with the
+              /EndOfLine true or false layouts (EOL codes recognized with their fill bits, also when
+              the parameter does not announce them), /EncodedByteAlign, /EndOfBlock (when true, the RTC
+              of six EOL codes with tag bits of 1 for /K greater than 0, or the EOFB, ends the data; when
+              false such a pattern is not a terminator) or
+              the end of the data, and a /Rows that is declared (authoritative) or absent (the rows
+              the data holds, up to the image's /Height).
+            justification: |
+              Group 3 is the encoding of fax machines, older scanners and document-management
+              exports; a faithful decoder must accept every layout the parameters allow or
+              the page would lose those images.
+            tests:
+              - PdfDocument_Images_CcittFaxLayoutMatrix_PlacesExpectedPixels
+              - PdfDocument_Images_CcittFaxPatterns_PlacesExpectedPixels
+              - PdfDocument_Images_CcittFaxWideRuns_PlacesExpectedPixels
+              - PdfDocument_Images_CcittFaxHandWrittenGroup3_PlacesExpectedPixels
+              - PdfDocument_Images_CcittFaxRowsAbsent_InfersRowsFromData
+              - PdfDocument_Images_CcittFaxRowsDeclared_IgnoresLaterRows
+              - PdfDocument_Images_CcittFaxFillBitsBeforeExtendedMakeup_AreNotAnEol
+              - PdfDocument_Images_CcittFaxMixedWithoutEol_ReadsTagBits
+              - PdfDocument_Images_CcittFaxEndOfBlock_DecidesWhetherMarkerEndsData
+              - PdfDocument_Images_CcittFaxGroup4EndOfBlock_DecidesWhetherEofbEndsData
+              - PdfDocument_Images_CcittFaxSixEolsWithTwoDimensionalTags_AreNotAnRtc
+
+          - id: CanvasNetPdf-PdfDocument-CcittFaxDamagedRows
+            title: >-
+              The PdfDocument class shall, for CCITTFaxDecode data with a damaged row (an invalid code,
+              a row that is not /Columns wide, or data that ends inside the row) and /EndOfLine true with
+              /K of 0 or greater, repair up to /DamagedRowsBeforeError rows by resynchronizing at the
+              next EOL and repeating the previous row, note the repair, and skip the image with a
+              malformed-data note when more rows are damaged, when no EOL follows, or for any damaged
+              row without /EndOfLine true (Group 4, or no EOL codes), without failing the render.
+            justification: |
+              Faxed and scanned data is often damaged in a few rows; ISO 32000-2 section 7.4.6 allows
+              tolerating them only by resynchronizing at an EOL. Repeating the row above keeps the
+              image readable, while the limit and the fail-closed result keep corrupt data from being
+              painted as if it were good.
+            tests:
+              - PdfDocument_Images_CcittFaxDamagedRowsWithinLimit_AreRepairedAndNoted
+              - PdfDocument_Images_CcittFaxWrongLengthRowWithEol_IsRepairedAndNoted
+              - PdfDocument_Images_CcittFaxShortRow_IsRepairedAtNextEol
+              - PdfDocument_Images_CcittFaxDamagedRowWithoutEndOfLine_SkipsImage
+              - PdfDocument_Images_CcittFaxDamagedRowsBeyondLimit_SkipsImage
+
+          - id: CanvasNetPdf-PdfDocument-CcittFaxMalformedData
+            title: >-
+              The PdfDocument class shall skip a CCITTFaxDecode image whose data is truncated before
+              its declared rows or is not CCITT data, noting it as malformed data, without failing the
+              render.
+            justification: |
+              Truncated or garbage data cannot be painted faithfully; only that one image is lost.
+            tests:
+              - PdfDocument_Images_CcittFaxTruncatedData_SkipsImage
+              - PdfDocument_Images_CcittFaxGarbage_SkipsImage
 
           - id: CanvasNetPdf-PdfDocument-CcittFaxBlackIs1
             title: >-
               The PdfDocument class shall map CCITTFaxDecode bits to colors per /DecodeParms
               /BlackIs1 (default false: a 0 bit is black; true: the polarity is inverted), per ISO
-              32000-1/2 Table 11.
+              32000-1/2 Table 11, for Group 3 and Group 4 alike.
             justification: |
               Producers write both polarities; reading the wrong one would render the whole image
               inverted.
             tests:
               - PdfDocument_Images_DoOperator_CcittFaxBlackIs1Default_MapsZeroBitToBlack
               - PdfDocument_Images_DoOperator_CcittFaxBlackIs1True_InvertsPolarity
+              - PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityAndDecode
 
           - id: CanvasNetPdf-PdfDocument-CcittFaxEncodedByteAlign
             title: >-
               The PdfDocument class shall, when /DecodeParms /EncodedByteAlign is true, skip the
-              padding bits that begin each CCITTFaxDecode row on a byte boundary.
+              padding bits that begin each CCITTFaxDecode row on a byte boundary (for Group 3 the
+              fill bits before each EOL, or before each row when there is no EOL).
             justification: |
               Byte-aligned encodings pad each row; decoding the padding as data would corrupt every
               following row.
             tests:
               - PdfDocument_Images_DoOperator_CcittFaxEncodedByteAlignTrue_SkipsRowPaddingBits
-
-          - id: CanvasNetPdf-PdfDocument-CcittFaxGroup3Unsupported
-            title: >-
-              The PdfDocument class shall skip an image whose CCITTFaxDecode /DecodeParms /K is 0
-              or greater (Group 3 coding), noting it as an unsupported feature, without failing
-              the render.
-            justification: |
-              Group 3 is outside the supported Group 4 coding; decoding it wrongly would paint garbage,
-              so that one image is left out.
-            tests:
-              - PdfDocument_Images_CcittFaxGroup3K_SkipsImageAndNotesUnsupportedFeature
-
-          - id: CanvasNetPdf-PdfDocument-CcittFaxEndOfLineUnsupported
-            title: >-
-              The PdfDocument class shall skip an image whose CCITTFaxDecode /DecodeParms
-              /EndOfLine is true, noting it as an unsupported feature, without failing the render.
-            justification: |
-              Explicit end-of-line codes are outside the supported coding; decoding them wrongly would
-              paint garbage, so that one image is left out.
-            tests:
-              - PdfDocument_Images_CcittFaxEndOfLineTrue_SkipsImageAndNotesUnsupportedFeature
+              - PdfDocument_Images_CcittFaxLayoutMatrix_PlacesExpectedPixels
+              - PdfDocument_Images_CcittFaxFillBitsBeforeExtendedMakeup_AreNotAnEol
+              - PdfDocument_Images_CcittFaxMixedWithoutEol_ReadsTagBits
 
           - id: CanvasNetPdf-PdfDocument-CcittFaxCombinedFilterMalformed
             title: >-

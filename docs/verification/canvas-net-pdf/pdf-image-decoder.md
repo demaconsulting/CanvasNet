@@ -17,11 +17,12 @@ PdfKit, lists the page's images with `PdfImageExtractor`, calls `PdfImageDecoder
 with `PngCodec`, so each test states its case as the image dictionary and its data and asserts exact pixels (alpha
 included), the status, the reason code, the media type, the delivered size and the reported conversions. Test data is
 produced independently of the code under test: ASCII85, LZW (literal codes) and PNG predictor encoders are written in
-the test, the CCITT Group 4 streams are bit patterns derived by hand from ITU-T T.6, the JPEG files come from the core
-encoder (`JpegCodec.Save`) and the shared real-encoder fixtures (grayscale baseline and progressive 4:2:0 JPEG), with
-Adobe `APP14` markers, frame markers and frame component counts patched in by the test, and the JPEG 2000 streams come
-from the shared test-only `Jpeg2000TestEncoder`. Colors that depend on a conversion formula (CIE-based spaces) are
-asserted within a stated tolerance of the exact white and black points; every other color is asserted exactly.
+the test, the CCITT Group 4 and Group 3 streams are bit patterns derived by hand from ITU-T T.6 and T.4 or written by
+the test-only `CcittTestEncoder`, the JPEG files come from the core encoder (`JpegCodec.Save`) and the shared
+real-encoder fixtures (grayscale baseline and progressive 4:2:0 JPEG), with Adobe `APP14` markers, frame markers and
+frame component counts patched in by the test, and the JPEG 2000 streams come from the shared test-only
+`Jpeg2000TestEncoder`. Colors that depend on a conversion formula (CIE-based spaces) are asserted within a stated
+tolerance of the exact white and black points; every other color is asserted exactly.
 
 No mocking is needed: the unit's dependencies are PdfKit, the pixel pipeline of `PdfDocument` and the core codecs, all
 in-house or package types. The mapping of failures that cannot be provoked from a document (a spent PdfKit limit, an
@@ -128,10 +129,65 @@ Each filter decodes a 3 x 2 gray image, and a chain of ASCII85 and Flate with a 
 #### CanvasNetPdf-PdfImageDecoder-CcittGroup4: CCITT Group 4 and Its Parameters
 
 **Tests**: `PdfImageDecoder_Decode_CcittGroup4_DecodesRows`, `PdfImageDecoder_Decode_CcittBlackIs1_InvertsPolarity`,
-`PdfImageDecoder_Decode_CcittEncodedByteAlign_AlignsRows`, `PdfImageDecoder_Decode_CcittWithoutRows_UsesImageHeight`
+`PdfImageDecoder_Decode_CcittEncodedByteAlign_AlignsRows`, `PdfImageDecoder_Decode_CcittWithoutRows_UsesImageHeight`,
+`PdfImageDecoder_Decode_CcittGroup4WithEndOfLine_IgnoresTheFlag`
 
 A white row and a black row are decoded; `/BlackIs1` inverts polarity, `/EncodedByteAlign` starts rows on byte
-boundaries, and an absent `/Rows` defaults to the image height.
+boundaries, an absent `/Rows` defaults to the image height, and `/EndOfLine true` (which does not apply to Group 4) is
+ignored.
+
+#### CanvasNetPdf-PdfImageDecoder-CcittGroup3: CCITT Group 3 and Its Parameters
+
+**Tests**: `PdfImageDecoder_Decode_CcittGroup3_DecodesRows`,
+`PdfImageDecoder_Decode_CcittLayoutMatrix_DecodesExpectedPixels`,
+`PdfImageDecoder_Decode_CcittPatterns_DecodesExpectedPixels`,
+`PdfImageDecoder_Decode_CcittWideRuns_DecodesExpectedPixels`,
+`PdfImageDecoder_Decode_CcittGroup3Output_AppliesPolarityDecodeAndStencil`,
+`PdfImageDecoder_Decode_CcittHandWrittenGroup3_DecodesExpectedPixels`,
+`PdfImageDecoder_Decode_CcittRowsAbsent_InfersRowsFromData`,
+`PdfImageDecoder_Decode_CcittRowsDeclared_IgnoresLaterRows`,
+`PdfImageDecoder_Decode_CcittRowsAbsentWithHugeHeight_DecodesOnlyTheRowsInTheData`,
+`PdfImageDecoder_Decode_CcittFillBitsBeforeExtendedMakeup_AreNotAnEol`,
+`PdfImageDecoder_Decode_CcittMixedWithoutEol_ReadsTagBits`,
+`PdfImageDecoder_Decode_CcittEndOfBlock_DecidesWhetherMarkerEndsData`,
+`PdfImageDecoder_Decode_CcittGroup4EndOfBlock_DecidesWhetherEofbEndsData`,
+`PdfImageDecoder_Decode_CcittSixEolsWithTwoDimensionalTags_AreNotAnRtc`
+
+The decoder asserts the same scenarios as the renderer (see the `PdfDocument` verification of
+`CanvasNetPdf-PdfDocument-CcittFaxGroup3`), built by the same test-only encoder and hand-derived vectors, on the pixels
+of the delivered PNG, its size and the absence of conversions. The same layout matrix, patterns (including the 2600
+pixel wide image with extended make-up codes), absent-`/Rows` cases, `/EndOfBlock` cases (an `RTC` followed by more rows
+ends the data only with `/EndOfBlock true`; an `EOFB` is unreadable row data with `false`) and the six `EOL` codes with
+tag bits of `0` (not an `RTC`) are decoded; the PNG of `/BlackIs1 true`,
+`/Decode [1 0]`, `/ImageMask true`, a mask with `/Decode [1 0]` and a mask with `/BlackIs1 true` is compared with the
+expected polarity or stencil (black where it paints, fully transparent elsewhere) for `/K` of 0, 1 and 4, so the output
+stage is proven to act on Group 3 as on Group 4. An image declared 8192 pixels tall with `/Rows` absent and two rows of
+data decodes to two rows (the decoder allocates for the rows the data holds, not the declared height).
+
+#### CanvasNetPdf-PdfImageDecoder-CcittDamagedRows: Damaged Rows and Malformed Data
+
+**Tests**: `PdfImageDecoder_Decode_CcittDamagedRowsWithinLimit_AreRepairedAndReported`,
+`PdfImageDecoder_Decode_CcittWrongLengthRowWithEol_IsRepairedAndReported`,
+`PdfImageDecoder_Decode_CcittShortRow_IsRepairedAtNextEol`,
+`PdfImageDecoder_Decode_CcittDamagedRowWithoutEndOfLine_IsInvalid`,
+`PdfImageDecoder_Decode_CcittTruncatedLastRowWithoutRows_FollowsTheDamagedRowLimit`,
+`PdfImageDecoder_Decode_CcittDamagedRowsBeyondLimit_IsInvalid`, `PdfImageDecoder_Decode_CcittTruncatedData_IsInvalid`,
+`PdfImageDecoder_Decode_CcittGarbage_IsInvalid`
+
+Damaged rows (replaced by raw bits) within `/DamagedRowsBeforeError` decode, with `/EndOfLine true`, to the expected
+pixels (the row above repeated, all white for the first row, with the following rows unaffected) and report the
+`ccitt-damaged-rows-repaired` conversion; one more damaged row than the limit, a limit of 0, any damaged row without
+`/EndOfLine true` (no `EOL` codes in the data, even for a complete row of the wrong length; `EOL` codes under
+`/EndOfLine false`; Group 4), data cut inside the rows or inside a row, empty data, all zero bits and pseudo-random
+bytes are `Invalid` with `invalid-image-data` and no data. A truncated last row with `/Rows` absent is `Invalid` without
+a limit or without `/EndOfLine true`, and repaired (and reported) with both.
+
+#### CanvasNetPdf-PdfImageDecoder-CcittLimits: CCITT Images Are Held to the Pixel Limit
+
+**Test**: `PdfImageDecoder_Decode_CcittGroup3BeyondMaxPixels_IsTooLarge`
+
+A Group 3 image of 333 pixels with `MaxPixels` of 100 is `TooLarge` with `image-too-large`, with `/Rows` given and
+absent (the image height then bounds the rows).
 
 #### CanvasNetPdf-PdfImageDecoder-UnsupportedFilters: JBIG2 and Unknown Filters
 
@@ -141,14 +197,12 @@ boundaries, and an absent `/Rows` defaults to the image height.
 JBIG2 is `Unsupported` with the code `unsupported-filter` and exactly the reason `JBIG2Decode is not supported`; an
 unknown filter has the same code.
 
-#### CanvasNetPdf-PdfImageDecoder-UnsupportedCcitt: Unsupported CCITT Variants
+#### CanvasNetPdf-PdfImageDecoder-UnsupportedCcittColorSpace: CCITT in a Multi-Component Color Space
 
-**Tests**: `PdfImageDecoder_Decode_CcittGroup3_ReportsUnsupportedCcitt`,
-`PdfImageDecoder_Decode_CcittEndOfLine_ReportsUnsupportedCcitt`,
-`PdfImageDecoder_Decode_CcittWithRgbColorSpace_ReportsUnsupportedColorSpace`
+**Tests**: `PdfImageDecoder_Decode_CcittWithRgbColorSpace_ReportsUnsupportedColorSpace`,
+`PdfImageDecoder_Decode_CcittGroup3WithRgbColorSpace_ReportsUnsupportedColorSpace`
 
-CCITT Group 3 (`/K 0`) and `/EndOfLine true` are `Unsupported` with `unsupported-ccitt`; a CCITT image in a
-three-component color space is `unsupported-color-space`.
+A Group 4 or Group 3 CCITT image in a three-component color space is `Unsupported` with `unsupported-color-space`.
 
 #### CanvasNetPdf-PdfImageDecoder-UnsupportedJpeg: JPEG Data That Cannot Be Decoded
 
