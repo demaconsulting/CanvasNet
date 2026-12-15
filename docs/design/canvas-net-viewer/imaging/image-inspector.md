@@ -29,13 +29,13 @@ pixels), `Background` (the opaque color a translucent background was reduced to;
 **Execute(info, request)**: refuses a request with a missing member (`Source`, `Operations`, or a null operation) as
 `ArgumentNullException`, an operation with an invalid value as a `usage-error` or `size-limit`
 (`ImagePipeline.Validate`, before anything is decoded), and a pixel request without a point as a defect of the caller,
-checks the page, loads the
-page with `SourceLoader.Load`, applies the operations with `ImagePipeline.Apply` (the default color of a border as in
-`ImageRenderer`), and then analyzes the result: `Surface.Analyze` over opaque white for the colors (the loader and the
-pipeline have already composited the picture over the background, so what is still translucent is analyzed over white
-and no pixel is composited twice), or `Surface.Sample` at the point. A point outside the image after the operations is a
-`usage-error` that names the image size. The reported background is the background that was given, opaque, or a
-translucent one flattened over white; white when none was given.
+checks the page, loads the page with `SourceLoader.Load`, applies the operations with `ImagePipeline.Apply` (the default
+color of a border as in `ImageRenderer`), and then analyzes the result: `Surface.Analyze` over the opaque background for
+the colors (the loader has already composited the picture over an opaque background, so only what the pipeline made
+translucent, such as a rotation filled with transparent, is flattened over it and no pixel is composited twice; with a
+translucent background or none, the pixels are analyzed over white), or `Surface.Sample` at the point. A point outside
+the image after the operations is a `usage-error` that names the image size. The reported background is the background
+that was given, opaque, or a translucent one flattened over white; white when none was given.
 
 **Input fragment.** The page of a `SourceInfo.Selection` replaces `request.Source.Page` (checked before the load), and
 `SourceLoader.Load` applies the rest of the selection (variables, view, chart parameters) to the options.

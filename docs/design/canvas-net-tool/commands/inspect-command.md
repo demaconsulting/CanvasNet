@@ -62,12 +62,14 @@ and the EXIF orientation), runs the pipeline when there are operations (with the
 rotation), and analyzes the result (see *ImageInspector Unit Design*). The command reports the `InspectResult`. The
 operations reported are those of the loader followed by those of the pipeline.
 
-**Analysis background** (performed by `ImageInspector`): translucent pixels are flattened over white before they are
-counted. The loader and the
-pipeline have already composited the picture over `--background` (a raster source is flattened over it, a drawing or a
-model is rendered onto it, a rotation or a border is filled with it), so a pixel is never composited twice. The reported
-`background` is the color a fully transparent pixel counts as: the `--background` when it is opaque, white when there
-is none, and a translucent `--background` flattened over white (`(c * a + 255 * (255 - a) + 127) / 255` per channel;
+**Analysis background** (performed by `ImageInspector`): translucent pixels are flattened over the `--background` before
+they are counted (over white when there is none). The loader has already composited the picture over an opaque
+`--background` (a raster source is flattened over it, a drawing or a model is rendered onto it), so a pixel of the
+source is never composited twice; what is still translucent was introduced by the pipeline (for example `--rotate` with
+`--rotate-fill transparent`) and is flattened over the `--background`. A translucent `--background` leaves the pixels of
+the loader translucent, so they are flattened over white, once, as the reported background is. The reported `background`
+is the color a fully transparent pixel counts as: the `--background` when it is opaque, white when there is none, and a
+translucent `--background` flattened over white (`(c * a + 255 * (255 - a) + 127) / 255` per channel;
 `--background transparent` is white).
 
 **inspect colors**: `surface.Analyze(background, count)`. Text, two lines:

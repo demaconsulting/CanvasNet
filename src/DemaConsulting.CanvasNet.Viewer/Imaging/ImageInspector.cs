@@ -230,12 +230,13 @@ public static class ImageInspector
             PixelSample? pixel = null;
             if (request.Kind == InspectKind.Colors)
             {
-                // The loader and the pipeline have already composited the picture over the background (a raster source is
-                // flattened over it, a drawing or a model is rendered onto it, and a rotation or a border is filled with
-                // it), so what is still translucent here is analyzed over white: the reported background (a translucent one
-                // flattened over white) is then exactly what a fully transparent pixel of the surface counts as, and no
-                // pixel is composited twice.
-                colors = surface.Analyze(new Rgba32(255, 255, 255, 255), request.Count);
+                // The loader has already composited the picture over an opaque background (a raster source is flattened
+                // over it and a drawing or a model is rendered onto it), so no pixel of it is translucent and none is
+                // composited twice; what is translucent here was introduced by the pipeline (for example a rotation or a
+                // border filled with transparent) and is flattened over the background, which is the reported one. A
+                // translucent background leaves the pixels of the loader translucent, so they, and the reported
+                // background (flattened over white), are analyzed over white.
+                colors = surface.Analyze(request.Source.Background is { A: 255 } ? background : new Rgba32(255, 255, 255, 255), request.Count);
             }
             else
             {
@@ -273,7 +274,7 @@ public static class ImageInspector
     }
 
     /// <summary>
-    ///     Gets the color that translucent pixels are flattened over before they are analyzed.
+    ///     Gets the opaque color that the report names as the background.
     /// </summary>
     /// <param name="background">The background color, or <see langword="null"/> when none was given.</param>
     /// <returns>

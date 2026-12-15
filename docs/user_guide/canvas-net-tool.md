@@ -1489,13 +1489,13 @@ pipeline: `inspect colors photo.jpg --crop 100,100,50,50` answers "what color is
 | `--count <N>` | `colors`: the number of dominant colors to report, 1 to 32 (default 8) |
 | `--radius <R>` | `pixel`: also report the pixels within R of the point and their mean, 0 to 8 (default 0) |
 
-**`inspect colors`.** Every pixel is flattened over the background (white unless `--background` says otherwise) and
-sorted into a color bucket of 16 levels per channel; buckets whose colors lie within about 32 levels of a more common
-one are merged, so the shades of a paper in uneven light are one color. For each reported color the tool gives the
-color, the number of pixels, and the fraction of the image, most common first. It also reports the luma statistics: the
-mean, the lowest and highest level, the 1st, 50th, and 99th percentile, the level `--threshold auto` would choose
-(`otsu`),
-and a histogram of 16 counts (levels 0 to 15, 16 to 31, ...). Use them to choose `--levels` and `--threshold` values.
+**`inspect colors`.** Every pixel is flattened over the background (white unless `--background` says otherwise; this
+includes the transparency that `--rotate` with `--rotate-fill transparent` adds) and sorted into a color bucket of 16
+levels per channel; buckets whose colors lie within about 32 levels of a more common one are merged, so the shades of a
+paper in uneven light are one color. For each reported color the tool gives the color, the number of pixels, and the
+fraction of the image, most common first. It also reports the luma statistics: the mean, the lowest and highest level,
+the 1st, 50th, and 99th percentile, the level `--threshold auto` would choose (`otsu`), and a histogram of 16 counts
+(levels 0 to 15, 16 to 31, ...). Use them to choose `--levels` and `--threshold` values.
 
 ```text
 $ canvasnet inspect colors napkin.jpg --count 3

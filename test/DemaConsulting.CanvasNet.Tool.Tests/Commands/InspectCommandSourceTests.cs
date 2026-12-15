@@ -200,6 +200,34 @@ public class InspectCommandSourceTests
     }
 
     /// <summary>
+    ///     Test that transparency that the pipeline adds (a rotation filled with transparent) is flattened over the
+    ///     background, and over white when there is none.
+    /// </summary>
+    [Fact]
+    public void InspectCommand_Colors_RotationFilledWithTransparent_FlattensOverBackground()
+    {
+        // Arrange: a flat red image
+        using var directory = new TempDirectory();
+        var path = directory.Combine("red.png");
+        using (var surface = new Surface(40, 40))
+        {
+            surface.Clear(new Rgba32(255, 0, 0, 255));
+            PngCodec.Save(surface, path);
+        }
+
+        // Act: turn it 45 degrees with the corners left transparent
+        using var green = Colors(path, "--rotate", "45", "--rotate-fill", "transparent", "--filter", "nearest", "--background", "#00FF00");
+        using var byDefault = Colors(path, "--rotate", "45", "--rotate-fill", "transparent", "--filter", "nearest");
+
+        // Assert: the exposed corners are green with a background, white without, and never white with a background
+        var greenColors = green.RootElement.GetProperty("colors").EnumerateArray().Select(c => c.GetProperty("hex").GetString()).ToList();
+        var defaultColors = byDefault.RootElement.GetProperty("colors").EnumerateArray().Select(c => c.GetProperty("hex").GetString()).ToList();
+        Assert.Contains("#00FF00", greenColors);
+        Assert.DoesNotContain("#FFFFFF", greenColors);
+        Assert.Contains("#FFFFFF", defaultColors);
+    }
+
+    /// <summary>
     ///     Test that <c>inspect</c> applies <c>--file-access roots</c> to its input: a picture outside the folder of the
     ///     drawing is left out of the analysis and reported, and is drawn and counted by default.
     /// </summary>

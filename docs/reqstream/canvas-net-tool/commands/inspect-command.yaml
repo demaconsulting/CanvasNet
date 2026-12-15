@@ -100,6 +100,7 @@ sections:
           - InspectCommand_Colors_SvgAndScad_AreRenderedFirst
           - InspectCommand_Colors_DocumentPage_UsesChosenPage
           - InspectCommand_Colors_TransparentPng_FlattensOverBackground
+          - InspectCommand_Colors_RotationFilledWithTransparent_FlattensOverBackground
           - InspectCommand_Run_DiagnosticsInTextMode_AreWrittenToStandardError
           - InspectCommand_Run_ScadEchoInTextMode_IsWrittenToStandardError
 
