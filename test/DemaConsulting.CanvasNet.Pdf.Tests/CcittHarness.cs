@@ -136,9 +136,9 @@ internal static class CcittHarness
     ///     Builds a one-page PDF of <paramref name="pageWidth"/> x <paramref name="pageHeight"/> points that draws the
     ///     image over the whole page, so a rendered pixel is exactly a decoded pixel.
     /// </summary>
-    internal static byte[] Pdf(int pageWidth, int pageHeight, string imageEntries, byte[] data)
+    internal static byte[] Pdf(int pageWidth, int pageHeight, string imageEntries, byte[] data, string paint = "")
     {
-        var content = Encoding.ASCII.GetBytes($"{pageWidth} 0 0 {pageHeight} 0 0 cm /Im0 Do");
+        var content = Encoding.ASCII.GetBytes($"{paint} {pageWidth} 0 0 {pageHeight} 0 0 cm /Im0 Do");
         var bodies = new List<byte[]>
         {
             "<< /Type /Catalog /Pages 2 0 R >>"u8.ToArray(),

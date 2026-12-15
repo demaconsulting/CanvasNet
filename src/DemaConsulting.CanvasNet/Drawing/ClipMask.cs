@@ -227,6 +227,54 @@ internal sealed class ClipMask
     }
 
     /// <summary>
+    ///     Builds a dense mask from per-pixel coverage values the caller has already computed (for
+    ///     example an image stencil resampled onto the device grid), across a
+    ///     <paramref name="width"/> x <paramref name="height"/> device pixel extent.
+    /// </summary>
+    /// <param name="coverage">
+    ///     The <c>[0, 1]</c> coverage of the <paramref name="regionWidth"/> x <paramref name="regionHeight"/>
+    ///     pixels of the region, row-major. The mask keeps the array (it is never modified afterwards), so the
+    ///     caller must not change it.
+    /// </param>
+    /// <param name="regionX">The region's left device pixel column.</param>
+    /// <param name="regionY">The region's top device pixel row.</param>
+    /// <param name="regionWidth">The region's width, in pixels.</param>
+    /// <param name="regionHeight">The region's height, in pixels.</param>
+    /// <param name="width">The device pixel extent's width, in whole pixel columns.</param>
+    /// <param name="height">The device pixel extent's height, in whole pixel rows.</param>
+    /// <returns>
+    ///     A mask whose coverage is <paramref name="coverage"/> inside the region (restricted to the extent) and zero
+    ///     elsewhere; empty when the region is empty or lies outside the extent.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="coverage"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the region is not inside the extent or <paramref name="coverage"/> does not hold
+    ///     exactly <paramref name="regionWidth"/> x <paramref name="regionHeight"/> values.
+    /// </exception>
+    internal static ClipMask FromCoverage(
+        float[] coverage, int regionX, int regionY, int regionWidth, int regionHeight, int width, int height)
+    {
+        ArgumentNullException.ThrowIfNull(coverage);
+        if (regionWidth <= 0 || regionHeight <= 0)
+        {
+            return Empty(width, height);
+        }
+
+        if (regionX < 0 || regionY < 0 || regionX + regionWidth > width || regionY + regionHeight > height
+            || coverage.LongLength != (long)regionWidth * regionHeight)
+        {
+            throw new ArgumentException("The coverage must exactly fill a region inside the device pixel extent.", nameof(coverage));
+        }
+
+        return new ClipMask(
+            coverage,
+            new DenseLayout(regionX, regionY, regionWidth, regionHeight),
+            new Edges(regionX, regionY, regionX + regionWidth, regionY + regionHeight),
+            width,
+            height);
+    }
+
+    /// <summary>
     ///     Intersects two optional clips, treating <see langword="null"/> as "no clip" and
     ///     normalizing a full-surface result to <see langword="null"/>.
     /// </summary>

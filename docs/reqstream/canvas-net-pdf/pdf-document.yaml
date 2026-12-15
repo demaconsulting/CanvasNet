@@ -1808,7 +1808,7 @@ sections:
             tests:
               - PdfDocument_Images_DoOperator_CcittFaxBlackIs1Default_MapsZeroBitToBlack
               - PdfDocument_Images_DoOperator_CcittFaxBlackIs1True_InvertsPolarity
-              - PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityAndDecode
+              - PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityDecodeAndStencil
 
           - id: CanvasNetPdf-PdfDocument-CcittFaxEncodedByteAlign
             title: >-
@@ -2263,6 +2263,182 @@ sections:
             tests:
               - PdfDocument_Images_RawWithWrongLengthDecode_SkipsImageAndNotesMalformedData
               - PdfDocument_Images_Jpx_DecodeArrayWrongLength_SkipsImageAndNotesMalformedData
+
+          - id: CanvasNetPdf-PdfDocument-ImageStencilFillColor
+            title: >-
+              The PdfDocument class shall paint a stencil mask (/ImageMask true), as an image XObject or
+              an inline image, with the current fill color in any color space, where its 1-bit
+              samples are 0 (or 1 under /Decode [1 0]) and leave the backdrop unchanged elsewhere,
+              for every filter that yields 1-bit samples.
+            justification: |
+              A stencil has no color of its own (ISO 32000-1 section 8.9.6.2); scanned text and bitmap
+              fonts are stencils painted in the text color, so painting them gray or black would be wrong.
+            tests:
+              - PdfDocument_Images_StencilMask_PaintsFillColorWhereSamplesAreZero
+              - PdfDocument_Images_StencilMask_UnmarkedSamplesLeaveBackdropUnchanged
+              - PdfDocument_Images_StencilMaskWithInvertedDecode_PaintsTheOtherSamples
+              - PdfDocument_Images_StencilMaskWithDecodeAndInterpolate_PaintsLikeTheDefault
+              - PdfDocument_Images_StencilMaskWithCmykFill_PaintsTheCmykColor
+              - PdfDocument_Images_StencilMaskWithSeparationFill_PaintsTheSpotColor
+              - PdfDocument_Images_InlineStencilMask_PaintsFillColorWhereSamplesAreZero
+              - PdfDocument_Images_InlineStencilMaskWithDecode_PaintsTheOtherSamples
+              - PdfDocument_Images_Type3BitmapGlyph_PaintsInTheTextFillColor
+              - PdfDocument_Images_StencilMaskWithFilter_PaintsTheSameStencil
+              - PdfDocument_Images_CcittStencilMask_PaintsFillColor
+              - PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityDecodeAndStencil
+
+          - id: CanvasNetPdf-PdfDocument-ImageStencilPatternFill
+            title: >-
+              The PdfDocument class shall paint a stencil mask with a tiling pattern (colored or
+              uncolored) or a shading pattern when the fill color is a pattern, applying the
+              pattern only where the stencil's samples paint.
+            justification: |
+              Pattern fills are valid fill colors; a stencil must take their paint, not only
+              solid colors.
+            tests:
+              - PdfDocument_Images_StencilMaskWithTilingPattern_PaintsThePatternThroughTheStencil
+              - PdfDocument_Images_StencilMaskWithUncoloredTilingPattern_UsesTheTint
+              - PdfDocument_Images_StencilMaskWithShadingPattern_PaintsTheGradientThroughTheStencil
+
+          - id: CanvasNetPdf-PdfDocument-ImageStencilCompositing
+            title: >-
+              The PdfDocument class shall apply the constant opacity /ca, the blend mode, the soft mask,
+              the enclosing transparency group and the clip in effect to a stencil mask's paint exactly
+              as it applies them to a fill, including a stencil drawn inside a soft-mask group.
+            justification: |
+              A stencil is painted with the fill paint, so it must obey every transparency parameter
+              that governs the fill.
+            tests:
+              - PdfDocument_Images_StencilMaskWithConstantAlpha_BlendsWithTheBackdrop
+              - PdfDocument_Images_StencilMaskWithBlendMode_BlendsWithTheBackdrop
+              - PdfDocument_Images_StencilMaskWithSoftMask_AppliesTheMask
+              - PdfDocument_Images_StencilMaskInsideSoftMaskGroup_ShapesTheMask
+              - PdfDocument_Images_StencilMaskInsideTransparencyGroup_UsesTheGroupOpacity
+              - PdfDocument_Images_StencilMaskUnderClip_PaintsOnlyInsideTheClip
+
+          - id: CanvasNetPdf-PdfDocument-ImageStencilPlacement
+            title: >-
+              The PdfDocument class shall place a stencil mask on the unit square under any current
+              transformation matrix (scaled, flipped, rotated or skewed), resampling it like other
+              images and not consulting /Interpolate.
+            justification: |
+              Stencils are drawn at any scale and orientation, and must resample consistently with
+              the other images of the page.
+            tests:
+              - PdfDocument_Images_StencilMaskWithFlippedMatrix_PlacesTheMarkedSample
+              - PdfDocument_Images_StencilMaskWithRotatedMatrix_PaintsTheRotatedSquare
+              - PdfDocument_Images_StencilMaskWithSkewedMatrix_PaintsTheParallelogram
+              - PdfDocument_Images_StencilMaskEnlarged_KeepsSampleCenters
+
+          - id: CanvasNetPdf-PdfDocument-ImageStencilMalformed
+            title: >-
+              The PdfDocument class shall skip a stencil mask whose /BitsPerComponent is not exactly the number 1, whose
+              /Width or /Height is not an integer, that has a /ColorSpace, that uses DCTDecode or JPXDecode, whose
+              CCITTFaxDecode /Columns differs from its /Width or whose /Rows exceeds its /Height, or whose data is too
+              short, noting it as malformed data, without failing the render.
+            justification: |
+              Such a stencil cannot be painted faithfully (or would allocate more than its declared, charged size);
+              only that object is lost and the rest of the page is still painted.
+            tests:
+              - PdfDocument_Images_StencilMaskWithWrongBitsPerComponent_IsSkippedWithNote
+              - PdfDocument_Images_StencilMaskWithColorSpace_IsSkippedWithNote
+              - PdfDocument_Images_StencilMaskWithShortData_IsSkippedWithNote
+              - PdfDocument_Images_InlineStencilMaskWithColorSpace_IsSkippedWithNote
+              - PdfDocument_Images_StencilMaskWithNonIntegerEntry_IsSkippedWithNote
+              - PdfDocument_Images_CcittStencilMaskWithInconsistentSize_IsSkippedWithNote
+              - PdfDocument_Images_CcittStencilMaskWithConsistentSize_IsPainted
+
+          - id: CanvasNetPdf-PdfDocument-InlineImagePaint
+            title: >-
+              The PdfDocument class shall paint an inline image (BI/ID/EI) like an image XObject, through the
+              same pixel pipeline: its color space (device, Indexed, CMYK, DCT-encoded), bit depth (1, 4, 8),
+              filters and /Decode array apply.
+            justification: |
+              Inline images are common in producer output (small logos, rules, scanned strips); leaving
+              them out loses page content that an image XObject of the same data would show.
+            tests:
+              - PdfDocument_Images_InlineRgb_PaintsTheSamples
+              - PdfDocument_Images_InlineGrayBitDepths_PaintTheSamples
+              - PdfDocument_Images_InlineWithDecode_InvertsTheSamples
+              - PdfDocument_Images_InlineIndexedWithLiteralPalette_PaintsPaletteColors
+              - PdfDocument_Images_InlineDct_PaintsTheJpeg
+              - PdfDocument_Images_InlineCmyk_PaintsTheCmykColor
+
+          - id: CanvasNetPdf-PdfDocument-InlineImageResources
+            title: >-
+              The PdfDocument class shall resolve the color space name of an inline image against the
+              resources of the content stream that draws it: the page, a Form XObject, a tiling pattern
+              cell or a Type 3 glyph procedure.
+            justification: |
+              An inline image names its color space in the resources of the content it appears in; a
+              Form's own definition must win over the page's, and a name defined only there must resolve.
+            tests:
+              - PdfDocument_Images_InlineWithColorSpaceNamedInPageResources_UsesThePageResources
+              - PdfDocument_Images_InlineWithColorSpaceNamedInFormResources_UsesTheFormsResources
+              - PdfDocument_Images_InlineInsideTilingPatternCell_PaintsTheImage
+              - PdfDocument_Images_InlineInsideType3Glyph_PaintsTheImage
+
+          - id: CanvasNetPdf-PdfDocument-InlineImageCompositing
+            title: >-
+              The PdfDocument class shall apply the constant opacity /ca, the blend mode, the soft mask and the
+              clip in effect to an inline image as it applies them to an image XObject.
+            justification: |
+              An inline image is an image; every transparency parameter and the clip must govern it.
+            tests:
+              - PdfDocument_Images_InlineWithConstantAlpha_BlendsWithTheBackdrop
+              - PdfDocument_Images_InlineWithBlendMode_BlendsWithTheBackdrop
+              - PdfDocument_Images_InlineWithSoftMask_AppliesTheMask
+              - PdfDocument_Images_InlineUnderClip_PaintsOnlyInsideTheClip
+
+          - id: CanvasNetPdf-PdfDocument-InlineImageMalformed
+            title: >-
+              The PdfDocument class shall skip an inline image that cannot be read (too little data, an
+              unknown color space name, or the JPXDecode filter, which inline images may not use), noting it
+              as malformed data, without failing the render.
+            justification: |
+              Only the one object is lost; the rest of the page is still painted.
+            tests:
+              - PdfDocument_Images_InlineWithShortData_IsSkippedWithNote
+              - PdfDocument_Images_InlineWithUnknownColorSpaceName_IsSkippedWithNote
+              - PdfDocument_Images_InlineWithJpxDecode_IsSkippedWithNote
+
+          - id: CanvasNetPdf-PdfDocument-InlineImageWorkLimit
+            title: >-
+              The PdfDocument class shall charge each draw of an inline image its declared pixels, and each decode its
+              decoded bytes, to a render-wide image work limit before allocating, decode an inline image once per
+              render however often its content is drawn, and fail the render with InvalidDataException when the limit
+              is exhausted.
+            justification: |
+              PdfKit decodes an inline image at every draw and the image count does not bound bytes, so a Form or glyph
+              procedure drawn many times could otherwise re-decode and re-allocate the same image without bound.
+            tests:
+              - PdfDocument_Images_InlineImageInRepeatedType3Glyph_DecodesOnceAndChargesEachDraw
+              - PdfDocument_Images_InlineImageInRepeatedForm_DecodesOnceAndChargesEachDraw
+              - PdfDocument_Images_InlineImageRepeatedPastImageWorkLimit_ThrowsInvalidDataException
+              - PdfDocument_Images_InlineImageDeclaringHugeSize_ThrowsBeforeDecoding
+              - PdfDocument_Images_RejectedInlineImage_ChargesItsDecodedBytes
+              - PdfDocument_Images_RenderingTwice_ResetsTheRenderScopedCounters
+
+          - id: CanvasNetPdf-PdfDocument-StencilRegionBound
+            title: >-
+              The PdfDocument class shall charge a stencil mask the pixels of its painted region (its footprint limited
+              to the page and the clip) and its declared pixels (read through indirect references) to the render-wide
+              image work limit before decoding or allocating it, skip a stencil wholly outside the page without decoding
+              it, and paint a large region in bands, so that memory is bounded by the band and a small stencil on a
+              large page costs only its own region.
+            justification: |
+              A stencil needs scratch and coverage buffers; sizing them by the render target for every stencil would
+              let a page of small stencils (or one huge one) exhaust memory.
+            tests:
+              - PdfDocument_Images_SmallStencilOnLargePage_ChargesOnlyItsRegion
+              - PdfDocument_Images_StencilRegionPastImageWorkLimit_ThrowsInvalidDataException
+              - PdfDocument_Images_StencilDeclaringHugeSize_ThrowsBeforeDecoding
+              - PdfDocument_Images_MalformedStencilCoveringPage_ChargesRegionBeforeDecoding
+              - PdfDocument_Images_StencilOutsideThePage_IsNotChargedOrDecoded
+              - PdfDocument_Images_StencilWithIndirectHugeSize_ThrowsBeforeDecoding
+              - PdfDocument_Images_StencilWithUnresolvableSize_IsSkippedWithNote
+              - PdfDocument_Images_StencilPaintedInBands_MatchesPaintingAtOnce
+              - PdfDocument_Images_RotatedStencilPaintedInBands_DiffersOnlyByRoundingNoise
 
           - id: CanvasNetPdf-PdfDocument-JpxDecode
             title: >-

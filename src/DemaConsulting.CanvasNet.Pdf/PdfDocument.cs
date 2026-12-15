@@ -82,10 +82,10 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         <strong>Graphics.</strong> Paths with fill, stroke, dashes and clipping; device, CIE-based,
 ///         <c>ICCBased</c>, <c>Indexed</c>, <c>Separation</c>, <c>DeviceN</c> and <c>Pattern</c> color spaces; axial,
 ///         radial and mesh shadings (<c>/ShadingType</c> 2 to 7, driven by <c>/FunctionType</c> 0, 2, 3 or 4
-///         functions); tiling patterns; image XObjects; Form XObjects; transparency groups (rendered as isolated,
+///         functions); tiling patterns; image XObjects and inline images; Form XObjects; transparency groups (rendered as isolated,
 ///         non-knockout groups, blended in device RGB); constant opacity, blend modes and luminosity or alpha soft
-///         masks. Documented scope boundaries: function-based shadings (<c>/ShadingType</c> 1), knockout groups, and
-///         inline images (<c>BI</c>/<c>ID</c>/<c>EI</c>, which are skipped). A page with no <c>/Contents</c> still
+///         masks. Documented scope boundaries: function-based shadings (<c>/ShadingType</c> 1) and knockout groups.
+///         A page with no <c>/Contents</c> still
 ///         renders a <see cref="Surface"/> cleared to <see cref="PdfRenderOptions.BackgroundColor"/> (opaque white by
 ///         default).
 ///     </para>

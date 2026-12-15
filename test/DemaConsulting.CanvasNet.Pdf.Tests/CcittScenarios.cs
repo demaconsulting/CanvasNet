@@ -83,21 +83,6 @@ internal static class CcittScenarios
         return data;
     }
 
-    /// <summary>The output variants the page renderer supports (it paints an <c>/ImageMask</c> image as a gray image, not as a stencil).</summary>
-    public static TheoryData<int, string> PolarityCases()
-    {
-        var data = new TheoryData<int, string>();
-        foreach (var k in new[] { 0, 1, 4 })
-        {
-            foreach (var look in new[] { "polarity", "decode" })
-            {
-                data.Add(k, look);
-            }
-        }
-
-        return data;
-    }
-
     /// <summary>One cell of <see cref="MatrixCases"/>: a text-like image, 37 pixels wide (not a multiple of 8) and 9 rows.</summary>
     internal static CcittScenario Matrix(int k, bool endOfLineFlag, bool dataEol, bool byteAlign, bool endOfBlock, bool rowsGiven)
     {

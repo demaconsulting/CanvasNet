@@ -1371,6 +1371,8 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ColorKernel.cs"    # CIE color kernel (CalGray/CalRGB/Lab)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Images.cs"         # phase 3 unit source (image XObjects)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.CcittFax.cs"      # phase 15 unit source (CCITT G4 fax)
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Stencil.cs"       # stencil masks painted with the fill paint
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.InlineImages.cs"  # inline image bridge
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Fonts.cs"          # font substitution and font-file sniffing
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Functions.cs"  # pattern phase 1 (sampled function)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Functions.PostScript.cs"  # FunctionType 4 calculator
@@ -1405,6 +1407,9 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentShadingFidelityTests.cs"  # shading fidelity tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentJpxTests.cs"  # JPXDecode/SMask unit tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentCcittTests.cs"  # CCITT Group 3/4 rendering tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentStencilTests.cs"  # stencil mask rendering tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentInlineImageTests.cs"  # inline image rendering tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentImageWorkTests.cs"  # image work bound tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/CcittHarness.cs"     # CCITT test images and assertions
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/CcittScenarios.cs"   # CCITT test scenarios
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/CcittTestEncoder.cs"  # CCITT test-only encoder

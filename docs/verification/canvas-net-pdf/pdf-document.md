@@ -1682,11 +1682,11 @@ zero bits and pseudo-random bytes from a fixed seed) leave the image unpainted w
 
 **Tests**: `PdfDocument_Images_DoOperator_CcittFaxBlackIs1Default_MapsZeroBitToBlack`,
 `PdfDocument_Images_DoOperator_CcittFaxBlackIs1True_InvertsPolarity`,
-`PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityAndDecode`
+`PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityDecodeAndStencil`
 
 The default (`/BlackIs1` absent or `false`) and explicit `/BlackIs1 true` cases each produce the opposite pixel
 polarity for the identical encoded bit stream, proving `/BlackIs1` is honored rather than ignored; the Group 3 test
-asserts the same for `/K` of 0, 1 and 4, and that `/Decode [1 0]` inverts them.
+asserts the same for `/K` of 0, 1 and 4, that `/Decode [1 0]` inverts them, and that `/ImageMask` paints the fill color.
 
 #### CanvasNetPdf-PdfDocument-CcittFaxEncodedByteAlign: /EncodedByteAlign Skips the Row Padding Bits
 
@@ -2010,6 +2010,163 @@ identifiers `R`, `G`, `B`; and three components stored as RGB (Adobe transform 0
 
 A `/Decode` array of the wrong length on a raw and on a JPX image each skip the image with a `pdf-image-malformed`
 warning.
+
+#### CanvasNetPdf-PdfDocument-ImageStencilFillColor: Stencil Masks Paint the Fill Color
+
+**Tests**: `PdfDocument_Images_StencilMask_PaintsFillColorWhereSamplesAreZero`,
+`PdfDocument_Images_StencilMask_UnmarkedSamplesLeaveBackdropUnchanged`,
+`PdfDocument_Images_StencilMaskWithInvertedDecode_PaintsTheOtherSamples`,
+`PdfDocument_Images_StencilMaskWithDecodeAndInterpolate_PaintsLikeTheDefault`,
+`PdfDocument_Images_StencilMaskWithCmykFill_PaintsTheCmykColor`,
+`PdfDocument_Images_StencilMaskWithSeparationFill_PaintsTheSpotColor`,
+`PdfDocument_Images_InlineStencilMask_PaintsFillColorWhereSamplesAreZero`,
+`PdfDocument_Images_InlineStencilMaskWithDecode_PaintsTheOtherSamples`,
+`PdfDocument_Images_Type3BitmapGlyph_PaintsInTheTextFillColor`,
+`PdfDocument_Images_StencilMaskWithFilter_PaintsTheSameStencil`,
+`PdfDocument_Images_CcittStencilMask_PaintsFillColor`,
+`PdfDocument_Images_CcittFaxGroup3Output_AppliesPolarityDecodeAndStencil`
+
+An 8 x 8 checker stencil is placed one sample per device pixel, so every pixel is a sample and is asserted exactly: a
+red fill paints red where the sample is 0 and leaves a white (or a transparent) backdrop elsewhere, `/Decode [1 0]`
+swaps the two sets, and an explicit `/Decode [0 1]` with `/Interpolate true` changes nothing. DeviceCMYK and Separation
+fills paint exactly the pixel a plain fill with the same operators paints. Inline masks (with `/IM` and the expanded
+spelling, `/D [1 0]`) paint like XObject masks, and a Type 3 glyph procedure (`d1`) that draws an inline mask paints in
+the color of each text run. The same stencil encoded with Flate, Flate with a PNG Sub predictor, LZW, RunLength and
+ASCIIHex paints identically, and CCITT Group 3 and Group 4 stencils (and their `/Decode` and `/BlackIs1` variants) paint
+the fill color where the encoded pixels are black.
+
+#### CanvasNetPdf-PdfDocument-ImageStencilPatternFill: Stencil Masks Paint Patterns
+
+**Tests**: `PdfDocument_Images_StencilMaskWithTilingPattern_PaintsThePatternThroughTheStencil`,
+`PdfDocument_Images_StencilMaskWithUncoloredTilingPattern_UsesTheTint`,
+`PdfDocument_Images_StencilMaskWithShadingPattern_PaintsTheGradientThroughTheStencil`
+
+A colored tile that is red left of a pixel column and blue right of it shows each color at the painted samples on its
+own side; an uncolored tile takes the tint of the `scn` operands; an axial shading from red to blue shows the color at
+the center of each painted sample (within 4 levels), and unpainted samples stay transparent.
+
+#### CanvasNetPdf-PdfDocument-ImageStencilCompositing: Stencil Masks Obey Transparency and the Clip
+
+**Tests**: `PdfDocument_Images_StencilMaskWithConstantAlpha_BlendsWithTheBackdrop`,
+`PdfDocument_Images_StencilMaskWithBlendMode_BlendsWithTheBackdrop`,
+`PdfDocument_Images_StencilMaskWithSoftMask_AppliesTheMask`,
+`PdfDocument_Images_StencilMaskInsideSoftMaskGroup_ShapesTheMask`,
+`PdfDocument_Images_StencilMaskInsideTransparencyGroup_UsesTheGroupOpacity`,
+`PdfDocument_Images_StencilMaskUnderClip_PaintsOnlyInsideTheClip`
+
+On a white backdrop, `/ca 0.5` gives the 50 percent red, a 50 percent gray luminosity soft mask gives the same, and a
+transparency group drawn with `/ca 0.5` composites a red stencil at that opacity. `/BM /Multiply` of red over a green
+backdrop gives black at the painted samples and leaves the green elsewhere. A stencil drawn in white inside a luminosity
+soft-mask group shapes the mask, so a full-page red fill shows only at its painted samples. A clip over the left half of
+the stencil removes the painted samples of the right half.
+
+#### CanvasNetPdf-PdfDocument-ImageStencilPlacement: Stencil Masks Follow the CTM
+
+**Tests**: `PdfDocument_Images_StencilMaskWithFlippedMatrix_PlacesTheMarkedSample`,
+`PdfDocument_Images_StencilMaskWithRotatedMatrix_PaintsTheRotatedSquare`,
+`PdfDocument_Images_StencilMaskWithSkewedMatrix_PaintsTheParallelogram`,
+`PdfDocument_Images_StencilMaskEnlarged_KeepsSampleCenters`
+
+A 2 x 2 stencil that paints only its top-left sample lands in the quadrant each of four flip matrices puts that sample.
+A one-sample stencil under a 45 degree rotation and under a skew paints the transformed square: points inside it are
+fully painted and points outside it are untouched. An 8 x 8 checker enlarged to 10 pixels per sample keeps its marked
+sample centers painted and the others empty within the bicubic resampling's few percent of overshoot, the same
+resampling other images get.
+
+#### CanvasNetPdf-PdfDocument-ImageStencilMalformed: Malformed Stencils Are Skipped
+
+**Tests**: `PdfDocument_Images_StencilMaskWithWrongBitsPerComponent_IsSkippedWithNote`,
+`PdfDocument_Images_StencilMaskWithColorSpace_IsSkippedWithNote`,
+`PdfDocument_Images_StencilMaskWithShortData_IsSkippedWithNote`,
+`PdfDocument_Images_InlineStencilMaskWithColorSpace_IsSkippedWithNote`,
+`PdfDocument_Images_StencilMaskWithNonIntegerEntry_IsSkippedWithNote`,
+`PdfDocument_Images_CcittStencilMaskWithInconsistentSize_IsSkippedWithNote`,
+`PdfDocument_Images_CcittStencilMaskWithConsistentSize_IsPainted`
+
+A stencil with `/BitsPerComponent 8`, with a `/ColorSpace` (as an XObject and as an inline image) and with half of its
+rows leaves its area unpainted with a `pdf-image-malformed` note; after the short-data stencil a following rectangle is
+still painted. A `/BitsPerComponent 1.5` or `(1)`, and a `/Width` or `/Height` of 8.5, are not accepted as integers. A
+CCITT stencil whose `/Columns` is 16 for a `/Width` of 8, or whose `/Rows` is 10 for a `/Height` of 2, is skipped with a
+note naming the size before its data is read, while a consistent one decodes and paints without a note.
+
+#### CanvasNetPdf-PdfDocument-InlineImagePaint: Inline Images Are Painted Like Image XObjects
+
+**Tests**: `PdfDocument_Images_InlineRgb_PaintsTheSamples`, `PdfDocument_Images_InlineGrayBitDepths_PaintTheSamples`,
+`PdfDocument_Images_InlineWithDecode_InvertsTheSamples`,
+`PdfDocument_Images_InlineIndexedWithLiteralPalette_PaintsPaletteColors`, `PdfDocument_Images_InlineDct_PaintsTheJpeg`,
+`PdfDocument_Images_InlineCmyk_PaintsTheCmykColor`
+
+Inline images written with abbreviated keys and `ASCIIHexDecode` data are placed one sample per device pixel and every
+pixel is asserted: a 2 x 2 RGB image, gray images of 1, 4 and 8 bits, `/D [1 0]`, an Indexed image with a literal
+palette, a JPEG (`[/AHx /DCT]`, within 12 levels) and a CMYK image whose pixel equals that of a `k` fill.
+
+#### CanvasNetPdf-PdfDocument-InlineImageResources: Inline Color Space Names Resolve Against the Drawing Content
+
+**Tests**: `PdfDocument_Images_InlineWithColorSpaceNamedInPageResources_UsesThePageResources`,
+`PdfDocument_Images_InlineWithColorSpaceNamedInFormResources_UsesTheFormsResources`,
+`PdfDocument_Images_InlineInsideTilingPatternCell_PaintsTheImage`,
+`PdfDocument_Images_InlineInsideType3Glyph_PaintsTheImage`
+
+An Indexed image names `/CS0`: defined in the page's resources it uses that palette; drawn by a Form that defines `/CS0`
+differently from the page, it uses the Form's palette; drawn in a tiling pattern cell or a Type 3 glyph procedure
+whose own resources define it (the page does not), it paints that palette.
+
+#### CanvasNetPdf-PdfDocument-InlineImageCompositing: Inline Images Obey Transparency and the Clip
+
+**Tests**: `PdfDocument_Images_InlineWithConstantAlpha_BlendsWithTheBackdrop`,
+`PdfDocument_Images_InlineWithBlendMode_BlendsWithTheBackdrop`, `PdfDocument_Images_InlineWithSoftMask_AppliesTheMask`,
+`PdfDocument_Images_InlineUnderClip_PaintsOnlyInsideTheClip`
+
+On a white backdrop `/ca 0.5` and a 50 percent luminosity soft mask each give 50 percent red; `/BM /Multiply` of red
+over green gives black; a clip over the first column removes the second.
+
+#### CanvasNetPdf-PdfDocument-InlineImageMalformed: Unreadable Inline Images Are Skipped
+
+**Tests**: `PdfDocument_Images_InlineWithShortData_IsSkippedWithNote`,
+`PdfDocument_Images_InlineWithUnknownColorSpaceName_IsSkippedWithNote`,
+`PdfDocument_Images_InlineWithJpxDecode_IsSkippedWithNote`
+
+A 4 x 4 RGB image with 6 bytes, an unknown color space name and a `JPXDecode` inline image leave their area unpainted
+with a note (`pdf-image-malformed` for the data and the filter); after the short-data image a following rectangle is
+still painted.
+
+#### CanvasNetPdf-PdfDocument-InlineImageWorkLimit: Repeated Inline Images Are Decoded Once and Bounded
+
+**Tests**: `PdfDocument_Images_InlineImageInRepeatedType3Glyph_DecodesOnceAndChargesEachDraw`,
+`PdfDocument_Images_InlineImageInRepeatedForm_DecodesOnceAndChargesEachDraw`,
+`PdfDocument_Images_InlineImageRepeatedPastImageWorkLimit_ThrowsInvalidDataException`,
+`PdfDocument_Images_InlineImageDeclaringHugeSize_ThrowsBeforeDecoding`,
+`PdfDocument_Images_RejectedInlineImage_ChargesItsDecodedBytes`,
+`PdfDocument_Images_RenderingTwice_ResetsTheRenderScopedCounters`
+
+A 10 x 10 inline gray image drawn by a Type 3 glyph shown 50 times, and by a Form drawn 30 times, is decoded once (an
+internal decode counter) and the render's image work is exactly the draws times 100 declared pixels plus the 100 decoded
+bytes. Lowering the limit to one unit below that fails the render with `InvalidDataException` naming the image work, and
+the exact amount passes. An inline image that declares 20,000 x 20,000 pixels with one byte of data is refused by the
+limit before any decode. A 1 x 1 inline image with `JPXDecode` (rejected as malformed) still charges its 4 decoded bytes
+(5 units in all), and a limit of 4 fails the render. Rendering the same document twice starts the decode counter and the
+work from zero each time. The tests assert work counts and limit errors, never time or memory.
+
+#### CanvasNetPdf-PdfDocument-StencilRegionBound: Stencil Work Is Bounded by Its Region
+
+**Tests**: `PdfDocument_Images_SmallStencilOnLargePage_ChargesOnlyItsRegion`,
+`PdfDocument_Images_StencilRegionPastImageWorkLimit_ThrowsInvalidDataException`,
+`PdfDocument_Images_StencilDeclaringHugeSize_ThrowsBeforeDecoding`,
+`PdfDocument_Images_MalformedStencilCoveringPage_ChargesRegionBeforeDecoding`,
+`PdfDocument_Images_StencilOutsideThePage_IsNotChargedOrDecoded`,
+`PdfDocument_Images_StencilWithIndirectHugeSize_ThrowsBeforeDecoding`,
+`PdfDocument_Images_StencilWithUnresolvableSize_IsSkippedWithNote`,
+`PdfDocument_Images_StencilPaintedInBands_MatchesPaintingAtOnce`,
+`PdfDocument_Images_RotatedStencilPaintedInBands_DiffersOnlyByRoundingNoise`
+
+An 8 x 8 stencil on a 1,000 x 1,000 pixel render is charged its 64 pixels plus its 84 x 84 region and nothing for the
+rest of the page. A stencil covering the 100 x 100 page is charged 64 + 10,000 and fails the render when the limit is
+5,000. A stencil XObject declaring 20,000 x 20,000 pixels, directly or through indirect `/Width` and `/Height`
+references, is refused before decoding; a size that cannot be resolved charges nothing and the stencil is skipped with a
+note. A malformed stencil (a `/ColorSpace`) covering the page still spends its 10,000 pixel region and 64 declared
+pixels (a limit of 5,000 fails the render before any decode), and a stencil wholly outside the page is neither charged
+nor decoded. Painting with the band size forced to 100 pixels gives exactly the pixels of one band for axis-aligned
+placements, and for a rotated one differs by at most one level except on a few hard-edge pixels.
 
 #### CanvasNetPdf-PdfDocument-ImageColorKeyMask: /Mask Color-Key Arrays Make Matching Pixels Transparent
 

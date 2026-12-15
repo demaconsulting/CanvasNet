@@ -132,9 +132,10 @@ exactly this region to the surface, so content outside the crop box is not shown
 - `ShowGlyph` draws the glyph outline — from the embedded font program (`TrueTypeFont`, Type 1, Type 1C or CFF,
   selected by PdfKit's glyph id or glyph name) or from a substitute font chosen by the Unicode value — under PdfKit's
   text-rendering matrix.
-- `PaintImage` decodes an image XObject through the pixel decoders, fed with the data PdfKit partially decoded and
-  its `RemainingFilters` (DCT, JPX, CCITT); inline images are skipped. A remaining filter that no decoder handles
-  (JBIG2) is not drawn and is noted as unsupported.
+- `PaintImage` decodes an image XObject or an inline image through the pixel decoders, fed with the data PdfKit
+  partially decoded and its `RemainingFilters` (DCT, JPX, CCITT; see *Inline Images* below). A remaining filter that no
+  decoder handles (JBIG2) is not drawn and is noted as unsupported. A stencil mask (`/ImageMask true`, an image XObject
+  or an inline image) is painted with the fill paint (see *Stencil Masks* below).
 - `PaintShading` paints the `sh` operator through the shading reader.
 - `BeginContent` and `EndContent` make a scope's effective resources current; a transparency group renders into a
   scratch layer and is composited with the opacity, blend mode and soft mask of the invoking state.
@@ -164,7 +165,8 @@ is tolerated.
 1. a missing or wrong password (`UnsupportedImageFeatureException`, features `pdf-encrypted-password-required` and
    `pdf-encrypted-incorrect-password`), and unsupported encryption (`pdf-unsupported`);
 2. an exhausted resource limit — PdfKit's operation, graphics-state depth and recursion-depth limits, the decoded-size
-   budget, the render-wide totals of operations, glyphs, images, shadings, path segments, content bytes and values and
+   budget, the render-wide totals of operations, glyphs, images, shadings, path segments, content bytes and values,
+   image work and
    font bytes, and this unit's own form,
    soft-mask and pattern nesting depth (see *Resource Limits*) — as `InvalidDataException`;
 3. data PdfKit cannot open at all (no `%PDF-` header, or no catalog even after repair) as `InvalidDataException`;
@@ -177,7 +179,7 @@ construct (feature tokens in the system design). That exception is the reader's 
 the adapter catches it at the object that needed the reader and skips that object alone —
 
 - an image (`KitPaintImage`, including a remaining filter no decoder handles) is not drawn; a bad image `/SMask` is
-  ignored and the image is drawn opaque (`image-mask`);
+  ignored and the image is drawn opaque (`image-mask`); a malformed stencil (see *Stencil Masks*) is not drawn;
 - a glyph run whose font program cannot be built (a symbolic font without an embedded program, an unrecognized
   `/FontFile3`, a malformed Type 1 length, a CID-keyed CFF) draws no glyph; the failure is cached with the font, so it
   is noted once;
@@ -276,7 +278,18 @@ Boundary*):
   - *font bytes* — the decoded length of a font's embedded program, `/ToUnicode`, `/Encoding` and `/CIDToGIDMap`
     streams (and those of a composite font's descendant), once per font and render, when the first glyph shown in that
     font is reported. PdfKit loads each font once per document cache, so a font loaded by an earlier render is charged
-    again by the next one, which is conservative.
+    again by the next one, which is conservative;
+  - *image work* — one unit per pixel an inline image or a stencil mask declares (`/Width` x `/Height`, resolved through
+    indirect references, charged before anything is decoded or allocated, at every draw), per byte PdfKit decodes for an
+    inline image (charged the moment the decode returns, whether or not the image is then accepted; PdfKit offers no
+    budget-limited decode for an inline image but bounds each filter's output at 64 MiB, so one decode is bounded and
+    a spent budget stops the render at the next), and per pixel of the
+    region a stencil paints (its footprint limited to the page and the clip, charged before the stencil is decoded, so
+    a stencil wholly outside the page is not decoded at all). The limit (`MaxImageWork`, 2^28 units)
+    fails the render like the others, so a Form, pattern cell or Type 3 glyph procedure that draws an inline image
+    thousands of times, or a stencil that declares a huge size, cannot multiply allocation and decoding without bound
+    (the count of images alone does not bound bytes). Image XObjects that are not stencils are bounded by the image
+    count.
 
   For these measures to be exact rather than estimates PdfKit would have to expose what a run consumed: per-run counters
   of content bytes, parsed values and font bytes on `PdfContentInterpreter`, or a budget object that interpreters
@@ -300,6 +313,66 @@ DCT through `Codecs.JpegCodec` (baseline and progressive; gray, YCbCr or RGB, CM
 These readers throw `InvalidDataException` for malformed input and `UnsupportedImageFeatureException` for
 unsupported features, as documented in the requirements; the adapter catches those exceptions and skips the one object
 (see *Leniency and the Fail-Closed Boundary*).
+
+### Inline Images (`PdfDocument.InlineImages.cs`)
+
+An inline image (`BI ... ID ... EI`) is painted by the same `KitPaintImage` as an image XObject. `BridgeInlineImage`
+rebuilds it in the shape an XObject has: a stream whose entries are the image dictionary PdfKit lists (abbreviated keys
+and names already expanded, so `/CS /RGB`, `/F /AHx` and an abbreviated Indexed array need no special handling) and
+whose data is what PdfKit leaves after the general-purpose filters, with `/Filter` and `/DecodeParms` rewritten to the
+remaining image codecs. `DecodeImageXObject` then applies every color space, bit depth, filter and `/Decode` it applies
+to an XObject, and `PaintImageWithState` applies the constant opacity, blend mode, soft mask and clip. The color space
+of an inline image may be a name of the drawing content's resources; the resources current when the image is drawn are
+the ones of the page, the Form, the pattern cell or the Type 3 glyph procedure that contains it, so the name resolves
+there and not against the page. The specification forbids `/SMask` and `JPXDecode` inline: `/SMask` is dropped and
+`JPXDecode` makes the image malformed. An inline image that cannot be read (too little data, an unknown color space
+name, a PdfKit decode failure that is not a spent limit) is skipped with a note like any image, and the data of inline
+images is counted by the render budget (one unit per 32 bytes of content values, and the image work below). PdfKit
+decodes an inline image afresh at every draw, so the bridged image is kept per parsed operation (by identity, at most 64
+images and 32 MiB of decoded data per render, dropped when the render ends): a Form, pattern cell or Type 3 glyph
+procedure drawn many times decodes its inline image once. Every draw is still charged the image's declared pixels to
+the render's image work before the image is allocated, and a decode charges the bytes it produces the moment it returns
+(also for an image rejected afterwards, such as one that uses `JPXDecode`), so repeating an
+image cannot multiply work without bound (see *Resource Limits*). An inline stencil mask takes the stencil path (see
+below) over the same bridge.
+
+### Stencil Masks (`PdfDocument.Stencil.cs`)
+
+A stencil mask (`/ImageMask true`; ISO 32000-1 section 8.9.6.2) is an image with no color of its own: its 1-bit samples
+choose where the current fill paint is applied (a sample of 0 under the default `/Decode [0 1]`, of 1 under
+`[1 0]`) and leave the backdrop alone elsewhere. `KitPaintImage` hands every PdfKit image event with `IsImageMask` to
+`KitPaintStencil` — an image XObject, or an inline image, whose expanded dictionary and decoded
+data are bridged exactly like an XObject's — and the work reuses the fill path instead of painting itself:
+
+1. `DecodeStencilForPaint` rejects a malformed stencil with `InvalidDataException` — a `/ColorSpace` present, a
+   `/BitsPerComponent` that is not exactly the number 1 (1.5 is not 1), a non-integral `/Width` or `/Height`, a DCT or
+   JPX filter, or a CCITT stencil whose `/Columns` differs from its `/Width` or whose `/Rows` exceeds its `/Height`
+   (the CCITT decoder sizes its buffers from those, so the declared, charged size would not bound the allocation) — and
+   otherwise decodes through the gray pipeline, the same one `PdfImageDecoder` uses
+   (`DecodeStencilSurface`), so `/Decode` and every 1-bit-producing filter (Flate and LZW with predictors,
+   `RunLengthDecode`, ASCII filters, CCITT Group 3 and 4) apply; the result is black and opaque where the stencil marks.
+   `/SMask`, `/Mask` and `/Interpolate` are not consulted.
+2. `KitPaintStencil` computes the pixel region the unit square covers under the CTM, limited to the page and the current
+   clip, and charges its pixel count to the render's image work first; then the stencil's declared pixels are charged
+   (before the data is decoded, by the bridge) and only then is the stencil decoded and allocated. A stencil wholly
+   outside the page or clip is neither charged nor decoded. `PaintStencil` then paints the region in horizontal bands of
+   at most 4 Mpx (`StencilBandPixels`): each band resamples the stencil onto a band-sized scratch surface with
+   `CompositeImageOntoSurface` (the compositor every image uses: area averaging when shrinking, bicubic when enlarging,
+   bilinear when rotated or skewed) and reads its alpha back as coverage, so memory is bounded by the band, not the
+   page; a small stencil on a large page costs only its own region. `/Interpolate` is treated as it is for any other
+   image: it is not honored, the resampling is the same. A band boundary can move the float rounding of a rotated
+   stencil's hard edge by a pixel.
+3. Each band's coverage becomes a dense `ClipMask` (`ClipMask.FromCoverage`), intersected with the current clip, and
+   the band's pixel-aligned rectangle is filled with `PaintFill`. Solid colors in every color space, tiling and shading
+   patterns, constant opacity `/ca`, the blend mode, soft masks, transparency groups and Type 3 glyphs (a `d1` glyph
+   procedure paints with the text's fill color) therefore apply exactly as they do to any fill. The band is a
+   whole-pixel rectangle so the stencil's edge is attenuated once, by its coverage.
+
+A stencil that cannot be read — a color space present, a bit depth other than 1, data too short, a filter failure — is
+skipped with a `pdf-image-malformed` (or the feature code of an unsupported filter) note, like any image, and the page
+carries on; an exhausted resource limit (including the image work) still fails the render. The decoded stencil is
+bounded by the same `/Width` x `/Height` limits as any image and by the image work. A fill that cannot be resolved, or a
+pattern fill whose pattern cannot be selected, paints nothing, as for a path.
 
 ### CCITT Fax Decoding
 

@@ -128,8 +128,8 @@ public sealed partial class PdfDocument
     ///     malformed; applied to the general sample pipeline only, not to <c>DCTDecode</c>,
     ///     <c>JPXDecode</c>, or <c>CCITTFaxDecode</c> images); a <c>/Mask</c> stencil-mask stream and
     ///     <c>/Matte</c> are never consulted, a documented limitation. JPEG 2000 is never
-    ///     decoded from an inline image because inline images (<c>BI</c>/<c>ID</c>/<c>EI</c>)
-    ///     are not supported at all (the operators are ignored), which also satisfies the
+    ///     decoded from an inline image: <see cref="BridgeInlineImage"/> rejects an inline image with
+    ///     <c>JPXDecode</c>, which satisfies the
     ///     specification's restriction of <c>JPXDecode</c> to image XObjects. An <c>/SMask</c> that cannot be read
     ///     (not an image, an unsupported encoding, not single-component gray) does not fail the image: it is ignored,
     ///     noted in <see cref="RenderNotes"/>, and the image is returned fully opaque.
