@@ -1,0 +1,623 @@
+using System.Globalization;
+using System.Text;
+
+namespace DemaConsulting.CanvasNet.Svg.Serialization;
+
+/// <summary>
+///     The view of a document's element tree that selector matching needs, so the CSS engine does not depend
+///     on how the reader stores the document.
+/// </summary>
+internal interface ICssElementSource
+{
+    /// <summary>Gets the local name of an element.</summary>
+    /// <param name="element">The element's index.</param>
+    /// <returns>The name.</returns>
+    string GetName(int element);
+
+    /// <summary>Gets the parent of an element.</summary>
+    /// <param name="element">The element's index.</param>
+    /// <returns>The parent's index, or a negative number for the root.</returns>
+    int GetParent(int element);
+
+    /// <summary>Gets an attribute value of an element.</summary>
+    /// <param name="element">The element's index.</param>
+    /// <param name="name">The attribute name.</param>
+    /// <returns>The value, or <see langword="null"/> when the element has no such attribute.</returns>
+    string? GetAttribute(int element, string name);
+}
+
+/// <summary>
+///     The CSS engine of the SVG reader: parses style sheets and tells, for an element, which declarations
+///     apply in cascade order.
+/// </summary>
+/// <remarks>
+///     <para>
+///         Supported selectors: type, <c>*</c>, class, id, and compounds of them, lists, and the descendant
+///         and child combinators. A selector with an attribute test, a pseudo-class, or a sibling combinator is
+///         dropped on its own (the rest of its rule's list still applies); at-rules are skipped; a rule body
+///         without its closing brace ends the sheet. <c>!important</c> is stripped and the declaration takes
+///         normal precedence. These match the renderer's engine so the cascade resolved at load equals the one
+///         resolved at render today.
+///     </para>
+///     <para>
+///         The budgets are those of <see cref="SvgLimits"/>: rules, selectors per rule, segments per selector,
+///         declarations per rule, and a cumulative selector-matching work total, which fails the load with an
+///         <see cref="InvalidDataException"/> when exceeded. Not thread-safe: the match work counter is per
+///         instance.
+///     </para>
+/// </remarks>
+internal sealed class SvgCssCascade
+{
+    /// <summary>The rules of all style sheets in source order.</summary>
+    private readonly List<CssRule> _rules;
+
+    /// <summary>The selector-matching steps charged so far.</summary>
+    private long _matchWork;
+
+    /// <summary>Initializes a cascade over <paramref name="rules"/>.</summary>
+    /// <param name="rules">The rules in source order.</param>
+    private SvgCssCascade(List<CssRule> rules) => _rules = rules;
+
+    /// <summary>Gets a value indicating whether no rule exists, so matching can be skipped.</summary>
+    public bool IsEmpty => _rules.Count == 0;
+
+    /// <summary>Builds the cascade of a document's style sheets.</summary>
+    /// <param name="sheets">The text of each style sheet in document order.</param>
+    /// <returns>The cascade; empty when no sheet holds a usable rule.</returns>
+    /// <exception cref="InvalidDataException">Thrown when the style sheets hold more than <see cref="SvgLimits.MaxCssRules"/> rules.</exception>
+    public static SvgCssCascade Build(IEnumerable<string> sheets)
+    {
+        var rules = new List<CssRule>();
+        foreach (var sheet in sheets)
+        {
+            foreach (var rule in ParseStylesheet(sheet, rules.Count))
+            {
+                rules.Add(rule);
+                if (rules.Count > SvgLimits.MaxCssRules)
+                {
+                    throw new InvalidDataException(
+                        string.Create(CultureInfo.InvariantCulture, $"The document's style sheets contain more than {SvgLimits.MaxCssRules} rules."));
+                }
+            }
+        }
+
+        return new SvgCssCascade(rules);
+    }
+
+    /// <summary>Parses a <c>style</c> attribute or a rule body into declarations.</summary>
+    /// <param name="text">The declaration text.</param>
+    /// <returns>The declarations in source order, at most <see cref="SvgLimits.MaxCssDeclarationsPerRule"/>.</returns>
+    public static List<(string Name, string Value)> ParseDeclarations(string text)
+    {
+        var result = new List<(string, string)>();
+        foreach (var part in SplitTopLevel(StripComments(text), ';'))
+        {
+            var colon = part.IndexOf(':', StringComparison.Ordinal);
+            if (colon <= 0)
+            {
+                continue;
+            }
+
+            var name = part[..colon].Trim().ToLowerInvariant();
+            var value = StripImportant(part[(colon + 1)..].Trim());
+            if (name.Length == 0 || value.Length == 0)
+            {
+                continue;
+            }
+
+            result.Add((name, value));
+            if (result.Count >= SvgLimits.MaxCssDeclarationsPerRule)
+            {
+                break;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Appends the declarations of every rule that matches an element, in ascending precedence.</summary>
+    /// <param name="document">The raw document the element belongs to.</param>
+    /// <param name="element">The element's arena index.</param>
+    /// <param name="output">The list the declarations are appended to; later entries win.</param>
+    /// <exception cref="InvalidDataException">Thrown when the cumulative matching work exceeds <see cref="SvgLimits.MaxCssMatchWork"/>.</exception>
+    public void AppendMatches(ICssElementSource document, int element, List<(string Name, string Value)> output)
+    {
+        // Find each matching rule with the highest specificity among its matching selectors
+        List<(int Ids, int Classes, int Types, int Order)>? hits = null;
+        for (var r = 0; r < _rules.Count; r++)
+        {
+            var best = (Ids: -1, Classes: -1, Types: -1);
+            foreach (var specificity in _rules[r].Selectors.Where(s => Matches(document, element, s)).Select(s => s.Specificity))
+            {
+                best = IsHigher(specificity, best) ? specificity : best;
+            }
+
+            if (best.Ids >= 0)
+            {
+                (hits ??= []).Add((best.Ids, best.Classes, best.Types, r));
+            }
+        }
+
+        // Order by specificity, then by source order, so a later declaration of equal weight wins
+        if (hits is null)
+        {
+            return;
+        }
+
+        hits.Sort((a, b) =>
+        {
+            var c = a.Ids.CompareTo(b.Ids);
+            c = c != 0 ? c : a.Classes.CompareTo(b.Classes);
+            c = c != 0 ? c : a.Types.CompareTo(b.Types);
+            return c != 0 ? c : a.Order.CompareTo(b.Order);
+        });
+        foreach (var hit in hits)
+        {
+            output.AddRange(_rules[hit.Order].Declarations);
+        }
+    }
+
+    /// <summary>Tells whether a <c>style</c> element's <c>type</c> names CSS, so its text is a style sheet.</summary>
+    /// <param name="type">The attribute value, or <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> for an absent, empty, or <c>text/css</c> type.</returns>
+    public static bool IsStyleSheetType(string? type) =>
+        string.IsNullOrWhiteSpace(type) || type.Trim().Equals("text/css", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Compares two specificities.</summary>
+    /// <param name="a">The candidate.</param>
+    /// <param name="b">The current best.</param>
+    /// <returns><see langword="true"/> when <paramref name="a"/> is more specific than <paramref name="b"/>.</returns>
+    private static bool IsHigher((int Ids, int Classes, int Types) a, (int Ids, int Classes, int Types) b)
+    {
+        if (a.Ids != b.Ids)
+        {
+            return a.Ids > b.Ids;
+        }
+
+        return a.Classes != b.Classes ? a.Classes > b.Classes : a.Types > b.Types;
+    }
+
+    /// <summary>Tells whether a selector matches an element.</summary>
+    /// <param name="document">The raw document.</param>
+    /// <param name="element">The element.</param>
+    /// <param name="selector">The selector.</param>
+    /// <returns><see langword="true"/> when the whole chain matches.</returns>
+    private bool Matches(ICssElementSource document, int element, CssSelector selector) =>
+        MatchChain(document, element, selector, selector.Compounds.Length - 1);
+
+    /// <summary>Matches the compound at <paramref name="segment"/> against an element, then the rest of the chain.</summary>
+    /// <param name="document">The raw document.</param>
+    /// <param name="element">The element the segment must match.</param>
+    /// <param name="selector">The selector.</param>
+    /// <param name="segment">The segment index, counting down to 0.</param>
+    /// <returns><see langword="true"/> when segments 0 to <paramref name="segment"/> match from here upward.</returns>
+    private bool MatchChain(ICssElementSource document, int element, CssSelector selector, int segment)
+    {
+        // Charge one step, failing the load deterministically when a hostile sheet needs too many
+        if (++_matchWork > SvgLimits.MaxCssMatchWork)
+        {
+            throw new InvalidDataException(
+                string.Create(CultureInfo.InvariantCulture, $"The document's style sheets need more than {SvgLimits.MaxCssMatchWork} selector-matching steps."));
+        }
+
+        if (!MatchesCompound(document, element, selector.Compounds[segment]))
+        {
+            return false;
+        }
+
+        if (segment == 0)
+        {
+            return true;
+        }
+
+        // Child: the parent only; descendant: any ancestor
+        var parent = document.GetParent(element);
+        if (selector.Combinators[segment] == CssCombinator.Child)
+        {
+            return parent >= 0 && MatchChain(document, parent, selector, segment - 1);
+        }
+
+        for (var ancestor = parent; ancestor >= 0; ancestor = document.GetParent(ancestor))
+        {
+            if (MatchChain(document, ancestor, selector, segment - 1))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Tells whether a compound selector matches an element.</summary>
+    /// <param name="document">The raw document.</param>
+    /// <param name="element">The element.</param>
+    /// <param name="compound">The compound.</param>
+    /// <returns><see langword="true"/> when type, id, and every class match.</returns>
+    private static bool MatchesCompound(ICssElementSource document, int element, CssCompound compound)
+    {
+        if (compound.Type is not null && compound.Type != document.GetName(element))
+        {
+            return false;
+        }
+
+        if (compound.Id is not null && document.GetAttribute(element, "id")?.Trim() != compound.Id)
+        {
+            return false;
+        }
+
+        if (compound.Classes.Length == 0)
+        {
+            return true;
+        }
+
+        var classes = document.GetAttribute(element, "class")?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) ?? [];
+        return compound.Classes.All(required => Array.IndexOf(classes, required) >= 0);
+    }
+
+    /// <summary>Parses one style sheet into rules.</summary>
+    /// <param name="css">The sheet text.</param>
+    /// <param name="firstOrder">The source-order number of the first rule.</param>
+    /// <returns>The rules that have at least one supported selector and one declaration.</returns>
+    private static IEnumerable<CssRule> ParseStylesheet(string css, int firstOrder)
+    {
+        var text = StripComments(css);
+        var order = firstOrder;
+        var i = 0;
+        while (i < text.Length)
+        {
+            // Skip white space, then at-rules as one unit
+            while (i < text.Length && char.IsWhiteSpace(text[i]))
+            {
+                i++;
+            }
+
+            if (i >= text.Length)
+            {
+                yield break;
+            }
+
+            if (text[i] == '@')
+            {
+                i = SkipAtRule(text, i);
+                continue;
+            }
+
+            // A rule is "selectors { declarations }"; one without a closing brace ends the sheet
+            var open = text.IndexOf('{', i);
+            if (open < 0)
+            {
+                yield break;
+            }
+
+            var close = text.IndexOf('}', open + 1);
+            if (close < 0)
+            {
+                yield break;
+            }
+
+            var selectors = ParseSelectorList(text[i..open]);
+            var declarations = ParseDeclarations(text[(open + 1)..close]);
+            i = close + 1;
+            if (selectors.Count > 0 && declarations.Count > 0)
+            {
+                yield return new CssRule([.. selectors], [.. declarations], order++);
+            }
+        }
+    }
+
+    /// <summary>Gets how a character changes the brace nesting depth.</summary>
+    /// <param name="c">The character.</param>
+    /// <returns>1 for <c>{</c>, -1 for <c>}</c>, otherwise 0.</returns>
+    private static int BraceDelta(char c)
+    {
+        if (c == '{')
+        {
+            return 1;
+        }
+
+        return c == '}' ? -1 : 0;
+    }
+
+    /// <summary>Skips an at-rule: to its semicolon, or over its balanced block.</summary>
+    /// <param name="text">The sheet.</param>
+    /// <param name="start">The index of the <c>@</c>.</param>
+    /// <returns>The index after the at-rule.</returns>
+    private static int SkipAtRule(string text, int start)
+    {
+        for (var i = start; i < text.Length; i++)
+        {
+            if (text[i] == ';')
+            {
+                return i + 1;
+            }
+
+            if (text[i] != '{')
+            {
+                continue;
+            }
+
+            // Count nested braces so an @media block is skipped whole
+            var depth = 0;
+            for (var j = i; j < text.Length; j++)
+            {
+                depth += BraceDelta(text[j]);
+                if (depth == 0)
+                {
+                    return j + 1;
+                }
+            }
+
+            return text.Length;
+        }
+
+        return text.Length;
+    }
+
+    /// <summary>Parses a comma-separated selector list, dropping unsupported members.</summary>
+    /// <param name="text">The text before a rule's <c>{</c>.</param>
+    /// <returns>The supported selectors, at most <see cref="SvgLimits.MaxCssSelectorsPerRule"/>.</returns>
+    private static List<CssSelector> ParseSelectorList(string text)
+    {
+        var result = new List<CssSelector>();
+        foreach (var part in text.Split(','))
+        {
+            if (result.Count >= SvgLimits.MaxCssSelectorsPerRule)
+            {
+                break;
+            }
+
+            if (TryParseSelector(part.Trim(), out var selector))
+            {
+                result.Add(selector);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Parses one complex selector.</summary>
+    /// <param name="text">The trimmed selector text.</param>
+    /// <param name="selector">The parsed selector.</param>
+    /// <returns><see langword="false"/> for an empty, unsupported, or too long selector.</returns>
+    private static bool TryParseSelector(string text, out CssSelector selector)
+    {
+        selector = null!;
+        if (text.Length == 0 || text.IndexOfAny([':', '[', ']', '+', '~']) >= 0)
+        {
+            return false;
+        }
+
+        // Split on white space (descendant) and '>' (child) into compounds
+        var compounds = new List<CssCompound>();
+        var combinators = new List<CssCombinator>();
+        var current = new StringBuilder();
+        var pending = CssCombinator.None;
+        foreach (var c in text + " ")
+        {
+            if (!char.IsWhiteSpace(c) && c != '>')
+            {
+                current.Append(c);
+                continue;
+            }
+
+            if (current.Length > 0)
+            {
+                if (!TryParseCompound(current.ToString(), out var compound))
+                {
+                    return false;
+                }
+
+                compounds.Add(compound);
+                var combinator = pending == CssCombinator.None ? CssCombinator.Descendant : pending;
+                combinators.Add(compounds.Count == 1 ? CssCombinator.None : combinator);
+                current.Clear();
+                pending = CssCombinator.None;
+            }
+
+            if (c == '>')
+            {
+                pending = CssCombinator.Child;
+            }
+        }
+
+        if (compounds.Count == 0 || compounds.Count > SvgLimits.MaxCssSegmentsPerSelector)
+        {
+            return false;
+        }
+
+        selector = new CssSelector([.. compounds], [.. combinators]);
+        return true;
+    }
+
+    /// <summary>Parses a compound selector such as <c>rect.a#b</c>.</summary>
+    /// <param name="text">The compound text.</param>
+    /// <param name="compound">The parsed compound.</param>
+    /// <returns><see langword="false"/> when the text is not a type, <c>*</c>, class, and id sequence.</returns>
+    private static bool TryParseCompound(string text, out CssCompound compound)
+    {
+        compound = null!;
+        string? type = null;
+        string? id = null;
+        var classes = new List<string>();
+        var i = 0;
+
+        // An optional leading type name or '*'
+        if (text[0] == '*')
+        {
+            i = 1;
+        }
+        else if (IsNameChar(text[0]))
+        {
+            i = ReadName(text, 0);
+            type = text[..i];
+        }
+
+        // Then any number of .class and #id parts
+        while (i < text.Length)
+        {
+            var marker = text[i];
+            var end = ReadName(text, i + 1);
+            if ((marker != '.' && marker != '#') || end == i + 1)
+            {
+                return false;
+            }
+
+            var name = text[(i + 1)..end];
+            if (marker == '.')
+            {
+                classes.Add(name);
+            }
+            else
+            {
+                id = name;
+            }
+
+            i = end;
+        }
+
+        compound = new CssCompound(type, id, [.. classes]);
+        return true;
+    }
+
+    /// <summary>Reads a CSS name starting at <paramref name="start"/>.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="start">The first index.</param>
+    /// <returns>The index after the last name character.</returns>
+    private static int ReadName(string text, int start)
+    {
+        var i = start;
+        while (i < text.Length && IsNameChar(text[i]))
+        {
+            i++;
+        }
+
+        return i;
+    }
+
+    /// <summary>Tells whether a character may appear in a CSS name.</summary>
+    /// <param name="c">The character.</param>
+    /// <returns><see langword="true"/> for a letter, digit, <c>_</c>, or <c>-</c>.</returns>
+    private static bool IsNameChar(char c) => char.IsLetterOrDigit(c) || c is '_' or '-';
+
+    /// <summary>Removes <c>/* */</c> comments; an unterminated comment drops the rest of the text.</summary>
+    /// <param name="css">The text.</param>
+    /// <returns>The text without comments.</returns>
+    private static string StripComments(string css)
+    {
+        if (!css.Contains("/*", StringComparison.Ordinal))
+        {
+            return css;
+        }
+
+        var builder = new StringBuilder(css.Length);
+        var i = 0;
+        while (i < css.Length)
+        {
+            if (i + 1 < css.Length && css[i] == '/' && css[i + 1] == '*')
+            {
+                var end = css.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                i = end < 0 ? css.Length : end + 2;
+                continue;
+            }
+
+            builder.Append(css[i++]);
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>Splits on a separator outside parentheses, so <c>url(a;b)</c> stays whole.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="separator">The separator.</param>
+    /// <returns>The parts.</returns>
+    private static List<string> SplitTopLevel(string text, char separator)
+    {
+        var parts = new List<string>();
+        var depth = 0;
+        var start = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '(')
+            {
+                depth++;
+            }
+            else if (text[i] == ')' && depth > 0)
+            {
+                depth--;
+            }
+            else if (text[i] == separator && depth == 0)
+            {
+                parts.Add(text[start..i]);
+                start = i + 1;
+            }
+        }
+
+        parts.Add(text[start..]);
+        return parts;
+    }
+
+    /// <summary>Removes a trailing <c>!important</c>.</summary>
+    /// <param name="value">The declaration value.</param>
+    /// <returns>The value without the flag.</returns>
+    private static string StripImportant(string value)
+    {
+        var bang = value.LastIndexOf('!');
+        if (bang >= 0 && value[(bang + 1)..].Trim().Equals("important", StringComparison.OrdinalIgnoreCase))
+        {
+            return value[..bang].TrimEnd();
+        }
+
+        return value;
+    }
+
+    /// <summary>How a compound selector relates to the one before it.</summary>
+    private enum CssCombinator
+    {
+        /// <summary>The first compound of a chain.</summary>
+        None,
+
+        /// <summary>Any ancestor (white space).</summary>
+        Descendant,
+
+        /// <summary>The parent (<c>&gt;</c>).</summary>
+        Child,
+    }
+
+    /// <summary>A compound selector: an optional type, an optional id, and classes.</summary>
+    /// <param name="Type">The type name, or <see langword="null"/> for <c>*</c> or none.</param>
+    /// <param name="Id">The id, or <see langword="null"/>.</param>
+    /// <param name="Classes">The required classes.</param>
+    private sealed record CssCompound(string? Type, string? Id, string[] Classes);
+
+    /// <summary>A complex selector: compounds joined by combinators.</summary>
+    private sealed class CssSelector
+    {
+        /// <summary>Initializes a selector and computes its specificity.</summary>
+        /// <param name="compounds">The compounds, leftmost first.</param>
+        /// <param name="combinators">The combinator before each compound; the first is <see cref="CssCombinator.None"/>.</param>
+        public CssSelector(CssCompound[] compounds, CssCombinator[] combinators)
+        {
+            Compounds = compounds;
+            Combinators = combinators;
+            Specificity = (
+                compounds.Count(c => c.Id is not null),
+                compounds.Sum(c => c.Classes.Length),
+                compounds.Count(c => c.Type is not null));
+        }
+
+        /// <summary>Gets the compounds, leftmost first.</summary>
+        public CssCompound[] Compounds { get; }
+
+        /// <summary>Gets the combinator before each compound.</summary>
+        public CssCombinator[] Combinators { get; }
+
+        /// <summary>Gets the specificity as id, class, and type counts.</summary>
+        public (int Ids, int Classes, int Types) Specificity { get; }
+    }
+
+    /// <summary>A rule: selectors and the declarations they apply.</summary>
+    /// <param name="Selectors">The supported selectors.</param>
+    /// <param name="Declarations">The declarations in source order.</param>
+    /// <param name="Order">The source-order number across all sheets.</param>
+    private sealed record CssRule(CssSelector[] Selectors, (string Name, string Value)[] Declarations, int Order);
+}

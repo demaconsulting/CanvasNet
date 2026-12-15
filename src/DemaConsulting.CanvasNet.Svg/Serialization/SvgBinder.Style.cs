@@ -1,0 +1,378 @@
+using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Svg.Model;
+
+namespace DemaConsulting.CanvasNet.Svg.Serialization;
+
+/// <summary>The cascade half of <see cref="SvgBinder"/>: resolves an element's specified style.</summary>
+internal sealed partial class SvgBinder
+{
+    /// <summary>The presentation properties the model carries, which is also the set of attributes read as such.</summary>
+    private static readonly HashSet<string> PresentationProperties = new(StringComparer.Ordinal)
+    {
+        "fill", "fill-opacity", "fill-rule", "stroke", "stroke-opacity", "clip-rule", "image-rendering",
+        "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray",
+        "stroke-dashoffset", "font-family", "font-size", "font-weight", "font-style", "line-height",
+        "letter-spacing", "word-spacing", "text-anchor", "baseline-shift", "dominant-baseline",
+        "alignment-baseline", "text-decoration", "writing-mode", "direction", "white-space", "opacity",
+        "clip-path", "mask", "filter", "marker-start", "marker-mid", "marker-end", "overflow", "stop-color",
+        "stop-opacity", "flood-color", "flood-opacity", "lighting-color",
+    };
+
+    /// <summary>The <c>font-size</c> keywords kept symbolically for the renderer to resolve.</summary>
+    private static readonly string[] FontSizeKeywords =
+    [
+        "xx-small", "x-small", "small", "medium", "large", "x-large", "xx-large", "xxx-large", "larger", "smaller",
+    ];
+
+    /// <summary>The <c>baseline-shift</c> keywords kept symbolically.</summary>
+    private static readonly string[] BaselineShiftKeywords = ["baseline", "sub", "super"];
+
+    /// <summary>The declarations of the element being resolved, reused to avoid an allocation per element.</summary>
+    private readonly List<(string Name, string Value)> _declarations = [];
+
+    /// <summary>A parser for one property value.</summary>
+    /// <typeparam name="T">The value type.</typeparam>
+    /// <param name="text">The trimmed text.</param>
+    /// <param name="value">The parsed value.</param>
+    /// <returns><see langword="true"/> when the text is valid.</returns>
+    private delegate bool TryParser<T>(string text, out T value);
+
+    /// <summary>The outcome of applying one property.</summary>
+    private enum ApplyResult
+    {
+        /// <summary>The name is not a property the model carries.</summary>
+        Unknown,
+
+        /// <summary>The value was applied.</summary>
+        Applied,
+
+        /// <summary>The value is invalid and was dropped.</summary>
+        Invalid,
+    }
+
+    /// <summary>Resolves the cascade of an element: attribute, then style sheet, then inline <c>style</c>.</summary>
+    /// <param name="index">The element.</param>
+    /// <returns>The interned style; <see cref="SvgStyle.Empty"/> when nothing applies.</returns>
+    private SvgStyle ComputeStyle(int index)
+    {
+        // Gather the declarations in ascending precedence; a later valid one overrides an earlier one
+        _declarations.Clear();
+        foreach (var attribute in _raw.GetAttributes(index).Where(a => PresentationProperties.Contains(a.Name)))
+        {
+            _declarations.Add((attribute.Name, attribute.Value));
+        }
+
+        if (!_css.IsEmpty)
+        {
+            _css.AppendMatches(_raw, index, _declarations);
+        }
+
+        if (Attr(index, "style") is { } inline)
+        {
+            _declarations.AddRange(SvgCssCascade.ParseDeclarations(inline));
+        }
+
+        if (_declarations.Count == 0)
+        {
+            return SvgStyle.Empty;
+        }
+
+        // Apply them to a fresh style, then share the canonical instance
+        var style = new SvgStyle();
+        foreach (var (name, value) in _declarations)
+        {
+            if (ApplyProperty(style, name, value) == ApplyResult.Invalid)
+            {
+                Invalid(index, name, value);
+            }
+        }
+
+        return _styles.Intern(style);
+    }
+
+    /// <summary>Applies one declaration to a style that has not been interned yet.</summary>
+    /// <param name="s">The style being filled in.</param>
+    /// <param name="name">The property name, lower case.</param>
+    /// <param name="text">The value text.</param>
+    /// <returns>Whether the property is known and its value valid.</returns>
+    private static ApplyResult ApplyProperty(SvgStyle s, string name, string text)
+    {
+        var v = text.Trim();
+        switch (name)
+        {
+            case "fill":
+                if (Parse<SvgPaint>(v, true, SvgValueParser.TryParsePaint) is { } fill) { s.Fill = fill; break; }
+                return ApplyResult.Invalid;
+            case "fill-opacity":
+                if (Parse<float>(v, true, SvgValueParser.TryParseOpacity) is { } fo) { s.FillOpacity = fo; break; }
+                return ApplyResult.Invalid;
+            case "fill-rule":
+                if (ParseKeyword(v, true, SvgKeywords.FillRule) is { } fr) { s.FillRule = fr; break; }
+                return ApplyResult.Invalid;
+            case "stroke":
+                if (Parse<SvgPaint>(v, true, SvgValueParser.TryParsePaint) is { } stroke) { s.Stroke = stroke; break; }
+                return ApplyResult.Invalid;
+            case "stroke-opacity":
+                if (Parse<float>(v, true, SvgValueParser.TryParseOpacity) is { } so) { s.StrokeOpacity = so; break; }
+                return ApplyResult.Invalid;
+            case "clip-rule":
+                if (ParseKeyword(v, true, SvgKeywords.FillRule) is { } cr) { s.ClipRule = cr; break; }
+                return ApplyResult.Invalid;
+            case "image-rendering":
+                if (ParseKeyword(v, true, SvgKeywords.ImageRendering) is { } ir) { s.ImageRendering = ir; break; }
+                return ApplyResult.Invalid;
+            case "stroke-width":
+                if (Parse<SvgLength>(v, true, SvgValueParser.TryParseLength) is { } sw) { s.StrokeWidth = sw; break; }
+                return ApplyResult.Invalid;
+            case "stroke-linecap":
+                if (ParseKeyword(v, true, SvgKeywords.LineCap) is { } lc) { s.StrokeLineCap = lc; break; }
+                return ApplyResult.Invalid;
+            case "stroke-linejoin":
+                if (ParseKeyword(v, true, SvgKeywords.LineJoin) is { } lj) { s.StrokeLineJoin = lj; break; }
+                return ApplyResult.Invalid;
+            case "stroke-miterlimit":
+                if (Parse<float>(v, true, TryParseMiterLimit) is { } ml) { s.StrokeMiterLimit = ml; break; }
+                return ApplyResult.Invalid;
+            case "stroke-dasharray":
+                if (Parse<EquatableArray<SvgLength>>(v, true, TryParseDashArray) is { } da) { s.StrokeDashArray = da; break; }
+                return ApplyResult.Invalid;
+            case "stroke-dashoffset":
+                if (Parse<SvgLength>(v, true, SvgValueParser.TryParseLength) is { } dof) { s.StrokeDashOffset = dof; break; }
+                return ApplyResult.Invalid;
+            case "font-family":
+                if (Parse<EquatableArray<string>>(v, true, TryParseFamilies) is { } ff) { s.FontFamily = ff; break; }
+                return ApplyResult.Invalid;
+            case "font-size":
+                if (Parse<SvgLength>(v, true, TryParseFontSize) is { } fs) { s.FontSize = fs; break; }
+                return ApplyResult.Invalid;
+            case "font-weight":
+                if (Parse<SvgFontWeight>(v, true, SvgValueParser.TryParseFontWeight) is { } fw) { s.FontWeight = fw; break; }
+                return ApplyResult.Invalid;
+            case "font-style":
+                if (ParseKeyword(v, true, SvgKeywords.FontSlant) is { } fst) { s.FontStyle = fst; break; }
+                return ApplyResult.Invalid;
+            case "line-height":
+                if (ParseNormalOr(v, true, SvgValueParser.TryParseLength) is { } lh) { s.LineHeight = lh; break; }
+                return ApplyResult.Invalid;
+            case "letter-spacing":
+                if (ParseNormalOr(v, true, SvgValueParser.TryParseLength) is { } ls) { s.LetterSpacing = ls; break; }
+                return ApplyResult.Invalid;
+            case "word-spacing":
+                if (ParseNormalOr(v, true, SvgValueParser.TryParseLength) is { } ws) { s.WordSpacing = ws; break; }
+                return ApplyResult.Invalid;
+            case "text-anchor":
+                if (ParseKeyword(v, true, SvgKeywords.TextAnchor) is { } ta) { s.TextAnchor = ta; break; }
+                return ApplyResult.Invalid;
+            case "baseline-shift":
+                if (Parse<SvgLength>(v, false, TryParseBaselineShift) is { } bs) { s.BaselineShift = bs; break; }
+                return ApplyResult.Invalid;
+            case "dominant-baseline":
+                if (Parse<string>(v, false, SvgValueParser.TryParseKeywords) is { } db) { s.DominantBaseline = db; break; }
+                return ApplyResult.Invalid;
+            case "alignment-baseline":
+                if (Parse<string>(v, false, SvgValueParser.TryParseKeywords) is { } ab) { s.AlignmentBaseline = ab; break; }
+                return ApplyResult.Invalid;
+            case "text-decoration":
+                if (Parse<string>(v, false, SvgValueParser.TryParseKeywords) is { } td) { s.TextDecoration = td; break; }
+                return ApplyResult.Invalid;
+            case "writing-mode":
+                if (Parse<string>(v, true, SvgValueParser.TryParseKeywords) is { } wm) { s.WritingMode = wm; break; }
+                return ApplyResult.Invalid;
+            case "direction":
+                if (Parse<string>(v, true, SvgValueParser.TryParseKeywords) is { } dir) { s.Direction = dir; break; }
+                return ApplyResult.Invalid;
+            case "white-space":
+                if (Parse<string>(v, true, SvgValueParser.TryParseKeywords) is { } wsp) { s.WhiteSpace = wsp; break; }
+                return ApplyResult.Invalid;
+            case "opacity":
+                if (Parse<float>(v, false, SvgValueParser.TryParseOpacity) is { } op) { s.Opacity = op; break; }
+                return ApplyResult.Invalid;
+            case "clip-path":
+                if (ParseReference<SvgClipPath>(v) is { } cp) { s.ClipPath = cp; break; }
+                return ApplyResult.Invalid;
+            case "mask":
+                if (ParseReference<SvgMask>(v) is { } mk) { s.Mask = mk; break; }
+                return ApplyResult.Invalid;
+            case "filter":
+                if (ParseReference<SvgFilter>(v) is { } fl) { s.Filter = fl; break; }
+                return ApplyResult.Invalid;
+            case "marker-start":
+                if (ParseReference<SvgMarker>(v) is { } ms) { s.MarkerStart = ms; break; }
+                return ApplyResult.Invalid;
+            case "marker-mid":
+                if (ParseReference<SvgMarker>(v) is { } mm) { s.MarkerMid = mm; break; }
+                return ApplyResult.Invalid;
+            case "marker-end":
+                if (ParseReference<SvgMarker>(v) is { } me) { s.MarkerEnd = me; break; }
+                return ApplyResult.Invalid;
+            case "overflow":
+                if (ParseKeyword(v, false, SvgKeywords.Overflow) is { } ov) { s.Overflow = ov; break; }
+                return ApplyResult.Invalid;
+            case "stop-color":
+                if (Parse<Rgba32>(v, false, SvgValueParser.TryParseColor) is { } sc) { s.StopColor = sc; break; }
+                return ApplyResult.Invalid;
+            case "stop-opacity":
+                if (Parse<float>(v, false, SvgValueParser.TryParseOpacity) is { } sto) { s.StopOpacity = sto; break; }
+                return ApplyResult.Invalid;
+            case "flood-color":
+                if (Parse<Rgba32>(v, false, SvgValueParser.TryParseColor) is { } fc) { s.FloodColor = fc; break; }
+                return ApplyResult.Invalid;
+            case "flood-opacity":
+                if (Parse<float>(v, false, SvgValueParser.TryParseOpacity) is { } flo) { s.FloodOpacity = flo; break; }
+                return ApplyResult.Invalid;
+            case "lighting-color":
+                if (Parse<Rgba32>(v, false, SvgValueParser.TryParseColor) is { } lcol) { s.LightingColor = lcol; break; }
+                return ApplyResult.Invalid;
+            default:
+                return ApplyResult.Unknown;
+        }
+
+        return ApplyResult.Applied;
+    }
+
+    /// <summary>Recognizes the CSS-wide keywords.</summary>
+    /// <typeparam name="T">The value type.</typeparam>
+    /// <param name="text">The trimmed value.</param>
+    /// <param name="inherited"><see langword="true"/> when the property is inherited, so <c>unset</c> means <c>inherit</c>.</param>
+    /// <param name="value">The keyword as a value.</param>
+    /// <returns><see langword="true"/> when the text is <c>inherit</c>, <c>initial</c>, or <c>unset</c>.</returns>
+    private static bool TryWide<T>(string text, bool inherited, out SvgValue<T> value)
+    {
+        value = default;
+        if (text.Equals("inherit", StringComparison.OrdinalIgnoreCase))
+        {
+            value = SvgValue<T>.Inherit;
+        }
+        else if (text.Equals("initial", StringComparison.OrdinalIgnoreCase))
+        {
+            value = SvgValue<T>.Initial;
+        }
+        else if (text.Equals("unset", StringComparison.OrdinalIgnoreCase))
+        {
+            value = inherited ? SvgValue<T>.Inherit : SvgValue<T>.Initial;
+        }
+        else
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Parses a value with a parser, or a CSS-wide keyword.</summary>
+    /// <typeparam name="T">The value type.</typeparam>
+    /// <param name="text">The trimmed value.</param>
+    /// <param name="inherited">Whether the property is inherited.</param>
+    /// <param name="parser">The value parser.</param>
+    /// <returns>The specified value, or <see langword="null"/> when invalid.</returns>
+    private static SvgValue<T>? Parse<T>(string text, bool inherited, TryParser<T> parser)
+    {
+        if (TryWide<T>(text, inherited, out var wide))
+        {
+            return wide;
+        }
+
+        return parser(text, out var value) ? SvgValue<T>.Of(value) : null;
+    }
+
+    /// <summary>Parses a keyword property, or a CSS-wide keyword.</summary>
+    /// <typeparam name="T">The enumeration.</typeparam>
+    /// <param name="text">The trimmed value.</param>
+    /// <param name="inherited">Whether the property is inherited.</param>
+    /// <param name="table">The keyword table.</param>
+    /// <returns>The specified value, or <see langword="null"/> when invalid.</returns>
+    private static SvgValue<T>? ParseKeyword<T>(string text, bool inherited, SvgKeywords.Table<T> table)
+        where T : unmanaged, Enum
+    {
+        if (TryWide<T>(text, inherited, out var wide))
+        {
+            return wide;
+        }
+
+        return table.TryParse(text, out var value) ? SvgValue<T>.Of(value) : null;
+    }
+
+    /// <summary>Parses a property whose <c>normal</c> keyword is its initial value.</summary>
+    /// <param name="text">The trimmed value.</param>
+    /// <param name="inherited">Whether the property is inherited.</param>
+    /// <param name="parser">The length parser.</param>
+    /// <returns>The specified value, or <see langword="null"/> when invalid.</returns>
+    private static SvgValue<SvgLength>? ParseNormalOr(string text, bool inherited, TryParser<SvgLength> parser) =>
+        text.Equals("normal", StringComparison.OrdinalIgnoreCase)
+            ? SvgValue<SvgLength>.Initial
+            : Parse(text, inherited, parser);
+
+    /// <summary>Parses a <c>url(#id)</c> or <c>none</c> property, where <c>none</c> is the initial value.</summary>
+    /// <typeparam name="T">The kind of element referenced.</typeparam>
+    /// <param name="text">The trimmed value.</param>
+    /// <returns>The specified value, or <see langword="null"/> when invalid.</returns>
+    private static SvgValue<SvgRef<T>>? ParseReference<T>(string text)
+        where T : SvgNode
+    {
+        if (TryWide<SvgRef<T>>(text, false, out var wide))
+        {
+            return wide;
+        }
+
+        if (!SvgValueParser.TryParseReference<T>(text, out var reference))
+        {
+            return null;
+        }
+
+        return reference is { } r ? SvgValue<SvgRef<T>>.Of(r) : SvgValue<SvgRef<T>>.Initial;
+    }
+
+    /// <summary>Parses <c>stroke-miterlimit</c>, which must be at least 1.</summary>
+    /// <param name="text">The value.</param>
+    /// <param name="value">The limit.</param>
+    /// <returns><see langword="true"/> for a number of 1 or more.</returns>
+    private static bool TryParseMiterLimit(string text, out float value) =>
+        SvgValueParser.TryParseNumber(text, out value) && value >= 1;
+
+    /// <summary>Parses <c>stroke-dasharray</c>: <c>none</c> or a non-empty list of non-negative lengths.</summary>
+    /// <param name="text">The value.</param>
+    /// <param name="value">The list; empty for <c>none</c>.</param>
+    /// <returns><see langword="true"/> for a valid value.</returns>
+    private static bool TryParseDashArray(string text, out EquatableArray<SvgLength> value)
+    {
+        value = default;
+        if (text.Equals("none", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (!SvgValueParser.TryParseLengthList(text, out var lengths) || lengths.Length == 0 ||
+            lengths.Any(l => l.Expression is null && l.Value < 0))
+        {
+            return false;
+        }
+
+        value = new EquatableArray<SvgLength>(lengths);
+        return true;
+    }
+
+    /// <summary>Parses a <c>font-family</c> list.</summary>
+    /// <param name="text">The value.</param>
+    /// <param name="value">The families.</param>
+    /// <returns><see langword="true"/> when at least one family is present.</returns>
+    private static bool TryParseFamilies(string text, out EquatableArray<string> value)
+    {
+        var ok = SvgValueParser.TryParseFontFamily(text, out var families);
+        value = new EquatableArray<string>(families);
+        return ok;
+    }
+
+    /// <summary>Parses <c>font-size</c>: a length, a percentage, or a size keyword.</summary>
+    /// <param name="text">The value.</param>
+    /// <param name="value">The length or symbolic keyword.</param>
+    /// <returns><see langword="true"/> for a valid value.</returns>
+    private static bool TryParseFontSize(string text, out SvgLength value) =>
+        SvgValueParser.TryParseLengthOrKeyword(text, FontSizeKeywords, out value);
+
+    /// <summary>Parses <c>baseline-shift</c>: a length, a percentage, or a keyword.</summary>
+    /// <param name="text">The value.</param>
+    /// <param name="value">The length or symbolic keyword.</param>
+    /// <returns><see langword="true"/> for a valid value.</returns>
+    private static bool TryParseBaselineShift(string text, out SvgLength value) =>
+        SvgValueParser.TryParseLengthOrKeyword(text, BaselineShiftKeywords, out value);
+}
