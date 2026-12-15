@@ -160,7 +160,7 @@ asserts `Load` and `GetInfo` both throw `InvalidDataException`.
 `JpegCodec_Load_Cmyk_MatchesTheSharedCmykToRgbFormula`, `JpegCodec_Load_AdobeYcck_ConvertsToCmykThenToRgb`,
 `JpegCodec_Load_AdobeYcckWithSubsampledChroma_Decodes`, `JpegCodec_Load_ProgressiveCmyk_MatchesBaseline`,
 `JpegCodec_Load_ProgressiveYcck_Decodes`, `JpegCodec_Load_CmykFixture_ReturnsTheQuadrantColors` (`[Theory]`
-over the real-encoder baseline and progressive fixtures), `JpegCodec_CmykToRgb_FollowsTheNaiveFormula` (`[Theory]`)
+over the real-encoder baseline and progressive fixtures), `CmykConversion_ToRgb_FollowsTheNaiveFormula` (`[Theory]`)
 
 Writes flat-block CMYK and YCCK files with the test-only encoder (baseline and progressive, with and
 without an Adobe segment, with a 2x2 luma and black and 1x1 chroma layout) and loads two real Pillow

@@ -2,6 +2,7 @@ using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Tests.Codecs;
+using DemaConsulting.CanvasNet.Tests.TestSupport;
 
 namespace DemaConsulting.CanvasNet.Pdf.Tests;
 
@@ -218,6 +219,50 @@ public class PdfDocumentJpxTests
         var jpx = Jp2(Flat(8, 8, 0, 255, 0, 0), new J2kJp2Options { EnumCs = 12 });
         using var surface = Render(ImageObject("/ColorSpace /DeviceCMYK", jpx));
         AssertNear(new Rgba32(255, 0, 255, 255), surface[50, 50], 0);
+    }
+
+    /// <summary>
+    ///     Proves one CMYK value is the same RGB color whether it is decoded from a CMYK JPEG, decoded from a CMYK
+    ///     JPEG 2000 image, or painted as a PDF <c>DeviceCMYK</c> fill: all three use the one shared conversion.
+    /// </summary>
+    [Theory]
+    [InlineData(128, 0, 0, 128)]
+    [InlineData(128, 128, 128, 128)]
+    [InlineData(255, 0, 0, 0)]
+    [InlineData(200, 90, 20, 60)]
+    [InlineData(0, 0, 0, 255)]
+    [InlineData(0, 0, 0, 0)]
+    public void PdfDocument_DeviceCmyk_MatchesCmykJpegAndCmykJpeg2000(int c, int m, int y, int k)
+    {
+        // CMYK JPEG
+        var jpeg = JpegTestEncoder.Encode(
+            8,
+            8,
+            [JpegTestEncoder.Component.Solid(1, c), JpegTestEncoder.Component.Solid(2, m), JpegTestEncoder.Component.Solid(3, y), JpegTestEncoder.Component.Solid(4, k)],
+            false,
+            []);
+        using var jpegStream = new MemoryStream(jpeg);
+        using var fromJpeg = JpegCodec.Load(jpegStream);
+
+        // CMYK JPEG 2000
+        using var jpxStream = new MemoryStream(Jp2(Flat(8, 8, c, m, y, k), new J2kJp2Options { EnumCs = 12 }));
+        using var fromJpx = Jpeg2000Codec.Load(jpxStream);
+
+        // PDF DeviceCMYK fill (components are fractions of ink)
+        var fraction = (Func<int, string>)(v => (v / 255.0).ToString("0.######", System.Globalization.CultureInfo.InvariantCulture));
+        var fill = $"{fraction(c)} {fraction(m)} {fraction(y)} {fraction(k)} k 0 0 100 100 re f";
+        using var pdfStream = new MemoryStream(BuildPdf(fill, []));
+        using var document = PdfDocument.Open(pdfStream);
+        using var fromPdf = document.Render(0, 100, 100, Transparent);
+
+        // The three agree with each other (within 1) and with the shared formula
+        CmykConversion.ToRgb(c / 255.0, m / 255.0, y / 255.0, k / 255.0, out var r, out var g, out var b);
+        var expected = new Rgba32(r, g, b, 255);
+        AssertNear(expected, fromJpeg[4, 4], 1);
+        AssertNear(expected, fromJpx[4, 4], 1);
+        AssertNear(expected, fromPdf[50, 50], 1);
+        AssertNear(fromJpeg[4, 4], fromJpx[4, 4], 1);
+        AssertNear(fromJpeg[4, 4], fromPdf[50, 50], 1);
     }
 
     /// <summary>Proves /ICCBased is resolved by component count.</summary>

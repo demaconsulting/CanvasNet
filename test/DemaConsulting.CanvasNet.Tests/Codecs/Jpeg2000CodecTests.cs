@@ -1174,6 +1174,43 @@ public class Jpeg2000CodecTests
         Assert.Equal(Expected(image, 0, 3, 2), p.R);
     }
 
+    /// <summary>Tests that Load converts CMYK with the shared multiplicative formula, not an additive one.</summary>
+    [Theory]
+    [InlineData(128, 128, 128, 128, 63, 63, 63)]
+    [InlineData(255, 0, 0, 0, 0, 255, 255)]
+    [InlineData(0, 0, 0, 255, 0, 0, 0)]
+    [InlineData(0, 0, 0, 0, 255, 255, 255)]
+    [InlineData(200, 90, 20, 60, 42, 126, 180)]
+    public void Jpeg2000Codec_Load_Cmyk_UsesTheMultiplicativeConversion(int c, int m, int y, int k, int r, int g, int b)
+    {
+        var image = Img(6, 5, 4);
+        int[] values = [c, m, y, k];
+        for (var i = 0; i < values.Length; i++)
+        {
+            Array.Fill(image.Components[i].Samples, values[i]);
+        }
+
+        var jp2 = Jpeg2000TestEncoder.WrapJp2(image, Encode(image, Rev(1)), new J2kJp2Options { EnumCs = 12 });
+        using var stream = new MemoryStream(jp2);
+        using var surface = Jpeg2000Codec.Load(stream);
+        Assert.Equal(new Rgba32((byte)r, (byte)g, (byte)b, 255), surface.GetRowSpan(2)[3]);
+    }
+
+    /// <summary>Tests that the integer CMYK conversion gives exactly the floating-point result for every ink and black pair.</summary>
+    [Fact]
+    public void CmykConversion_ToRgb_ByteOverload_MatchesFloatingPointForAllInputs()
+    {
+        for (var ink = 0; ink < 256; ink++)
+        {
+            for (var black = 0; black < 256; black++)
+            {
+                CmykConversion.ToRgb((byte)ink, (byte)ink, (byte)ink, (byte)black, out var r, out var g, out var b);
+                CmykConversion.ToRgb(ink / 255.0, ink / 255.0, ink / 255.0, black / 255.0, out var er, out var eg, out var eb);
+                Assert.Equal((er, eg, eb), (r, g, b));
+            }
+        }
+    }
+
     /// <summary>Tests Load of an image with alpha.</summary>
     [Fact]
     public void Jpeg2000Codec_Load_Alpha_PopulatesAlpha()

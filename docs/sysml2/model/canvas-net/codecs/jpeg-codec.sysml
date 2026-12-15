@@ -13,7 +13,7 @@ package CanvasNet_JpegCodec {
                 "src/DemaConsulting.CanvasNet/Codecs/Jpeg/JpegCodec.Decoder.Scan.cs",
                 "src/DemaConsulting.CanvasNet/Codecs/Jpeg/JpegCodec.Encoder.cs",
                 "src/DemaConsulting.CanvasNet/Codecs/Jpeg/JpegCodec.Exif.cs",
-                "src/DemaConsulting.CanvasNet/Codecs/Jpeg/JpegCodec.Cmyk.cs",
+                "src/DemaConsulting.CanvasNet/Codecs/CmykConversion.cs",
                 "src/DemaConsulting.CanvasNet/Codecs/Jpeg/JpegComponentImage.cs",
                 "src/DemaConsulting.CanvasNet/Codecs/ImageInfo.cs"
             );

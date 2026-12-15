@@ -89,15 +89,18 @@ The component planes are interpreted by the color transform, which is decided in
 
 Adobe-written four-component data (an APP14 segment is present) is stored inverted (`255` is no ink,
 Photoshop's convention), so `Load` inverts all four values after the YCCK conversion; four components
-without an APP14 segment are ink amounts as they are. CMYK is converted to RGB by
-`JpegCodec.CmykToRgb`: `R = 255 * (1 - C) * (1 - K)` (and the same for `G`/`B` from `M`/`Y`), the naive,
-uncalibrated formula the PDF project also uses for `DeviceCMYK`, so a CMYK JPEG and a PDF `DeviceCMYK`
-color agree. `Load` applies it through a 64 KiB table (red, green and blue each depend on one ink and
-the black alone), which gives exactly the formula's results.
+without an APP14 segment are ink amounts as they are. CMYK is converted to RGB by the internal
+`CmykConversion.ToRgb` (`Codecs/CmykConversion.cs`): `R = 255 * (1 - C) * (1 - K)` (and the same for
+`G`/`B` from `M`/`Y`), the naive, uncalibrated formula that is the one CMYK conversion in CanvasNet:
+`Jpeg2000Codec` and the PDF project (for `DeviceCMYK` colors and images) call the same method, so a CMYK
+JPEG, a CMYK JPEG 2000 image and a PDF `DeviceCMYK` color agree. `Load` applies it through a 64 KiB table
+(red, green and blue each depend on one ink and the black alone), which gives exactly the formula's results.
 
-**Known inconsistency (follow-up):** `Jpeg2000Codec` still converts four-channel (CMYK) data with a different,
-additive formula (`R = 255 - min(255, C + K)`) than `JpegCodec.CmykToRgb`, so a CMYK JPEG 2000 image and a CMYK
-JPEG of the same ink amounts do not convert identically. It is left unchanged here and should be unified later.
+`CmykConversion` has a floating-point overload (fractions of ink, clamped to `[0, 1]`) and an integer
+overload for 8-bit ink amounts that gives identical bytes (the product `(255 - C) * (255 - K) / 255` never
+falls exactly halfway between two integers, so rounding half up equals the floating-point rounding).
+TIFF CMYK is not decoded (`TiffCodec` rejects photometric interpretation 5), and no other package
+converts device CMYK, so there is no other conversion to unify.
 
 ##### Raw component decode (internal)
 
@@ -458,6 +461,6 @@ provenance in the fixtures README).
 `JpegCodec` is a public API entry point invoked directly by consumers of the CanvasNet package; it
 is not called by any other unit within the core library. The `DemaConsulting.CanvasNet.Pdf` project
 (an `InternalsVisibleTo` friend) calls the internal `DecodeComponents` to decode `DCTDecode` images
-and shares `CmykToRgb` for `DeviceCMYK`. `JpegCodec` calls into `Surface` (see *Dependencies*
+and shares `CmykConversion.ToRgb` for `DeviceCMYK`. `JpegCodec` calls into `Surface` (see *Dependencies*
 above) but nothing else in the core library calls into it. The command-line tool's `SourceLoader` calls
 `ReadExifOrientation` to find the orientation that `Surface.ApplyExifOrientation` then applies.

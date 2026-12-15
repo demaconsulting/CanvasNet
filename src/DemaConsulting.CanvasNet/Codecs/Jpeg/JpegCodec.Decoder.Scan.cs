@@ -551,7 +551,7 @@ public static partial class JpegCodec
         /// <summary>
         ///     Assembles the decoded frame into an opaque <see cref="Surface"/>: a single component is
         ///     expanded to R = G = B, three components become RGB (converted from YCbCr unless the color
-        ///     transform is off), and four components become RGB through <see cref="JpegCodec.CmykToRgb"/>
+        ///     transform is off), and four components become RGB through <see cref="CmykConversion.ToRgb(double, double, double, double, out byte, out byte, out byte)"/>
         ///     (after YCCK to CMYK conversion when the transform is on, and after undoing Adobe's inverted
         ///     storage when an Adobe segment is present).
         /// </summary>
@@ -694,7 +694,7 @@ public static partial class JpegCodec
 
         /// <summary>
         ///     The red (or green or blue) value of an ink amount and black pair, indexed
-        ///     <c>(ink &lt;&lt; 8) | black</c>: <see cref="JpegCodec.CmykToRgb"/> depends on one ink and the black
+        ///     <c>(ink &lt;&lt; 8) | black</c>: <see cref="CmykConversion.ToRgb(double, double, double, double, out byte, out byte, out byte)"/> depends on one ink and the black
         ///     alone for each channel, so one 64 KiB table converts every pixel exactly as the formula does.
         /// </summary>
         private static readonly Lazy<byte[]> CmykChannelTable = new(BuildCmykChannelTable);
@@ -706,7 +706,7 @@ public static partial class JpegCodec
             {
                 for (var black = 0; black < 256; black++)
                 {
-                    CmykToRgb(ink / 255.0, 0, 0, black / 255.0, out var red, out _, out _);
+                    CmykConversion.ToRgb(ink / 255.0, 0, 0, black / 255.0, out var red, out _, out _);
                     table[(ink << 8) | black] = red;
                 }
             }

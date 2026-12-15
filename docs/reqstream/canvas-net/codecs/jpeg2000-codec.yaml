@@ -15,14 +15,19 @@ sections:
                   The Jpeg2000Codec class shall load a Surface from a JPEG 2000 JP2 file or raw
                   codestream, supplied as a stream or a file path, converting the decoded
                   component samples to 8-bit RGBA pixels (gray expanded to RGB, CMYK converted to
-                  RGB, an opacity channel mapped to alpha).
+                  RGB with the naive formula R = 255 x (1 - C) x (1 - K), and likewise for G and B,
+                  that CMYK JPEG and PDF DeviceCMYK also use, an opacity channel mapped to alpha).
                 justification: |
                   Callers need to import existing JPEG 2000 images as pixel buffers for further
-                  processing or display using the same Surface-based API as every other codec.
+                  processing or display using the same Surface-based API as every other codec; one
+                  shared CMYK conversion keeps the same ink amounts the same color in every format.
                 tests:
                   - Jpeg2000Codec_Load_Stream_ReturnsPixels
                   - Jpeg2000Codec_Load_Grey_ExpandsToRgb
                   - Jpeg2000Codec_Load_Alpha_PopulatesAlpha
+                  - Jpeg2000Codec_Load_Cmyk_UsesTheMultiplicativeConversion
+                  - CmykConversion_ToRgb_ByteOverload_MatchesFloatingPointForAllInputs
+                  - PdfDocument_DeviceCmyk_MatchesCmykJpegAndCmykJpeg2000
                   - Jpeg2000Codec_Load_Path_ReturnsPixels
                   - Jpeg2000Codec_Load_RealEncoderLosslessFixture_MatchesSourcePixelsExactly
                   - Jpeg2000Codec_Load_RealEncoderLossyFixture_HasAcceptablePsnr

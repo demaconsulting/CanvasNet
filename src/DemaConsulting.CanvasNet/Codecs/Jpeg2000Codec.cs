@@ -249,11 +249,8 @@ public static partial class Jpeg2000Codec
             case 4:
                 {
                     // Four channels are only ever CMYK here: ResolveLayout rejects every other 4-channel space.
-                    // Naive device CMYK to RGB conversion.
-                    var k = src[p + 3];
-                    r = (byte)(255 - Math.Min(255, src[p] + k));
-                    g = (byte)(255 - Math.Min(255, src[p + 1] + k));
-                    b = (byte)(255 - Math.Min(255, src[p + 2] + k));
+                    // The shared device CMYK to RGB conversion, the same one a CMYK JPEG and a PDF DeviceCMYK use.
+                    CmykConversion.ToRgb(src[p], src[p + 1], src[p + 2], src[p + 3], out r, out g, out b);
                     break;
                 }
 

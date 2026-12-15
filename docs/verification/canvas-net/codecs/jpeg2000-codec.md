@@ -34,10 +34,18 @@ in-house types.
 ##### CanvasNet-Codecs-Jpeg2000Codec-Load: Load Produces RGBA Pixels
 
 **Tests**: `Jpeg2000Codec_Load_Stream_ReturnsPixels`, `Jpeg2000Codec_Load_Grey_ExpandsToRgb`,
-`Jpeg2000Codec_Load_Alpha_PopulatesAlpha`, `Jpeg2000Codec_Load_Path_ReturnsPixels`
+`Jpeg2000Codec_Load_Alpha_PopulatesAlpha`, `Jpeg2000Codec_Load_Path_ReturnsPixels`,
+`Jpeg2000Codec_Load_Cmyk_UsesTheMultiplicativeConversion` (`[Theory]`),
+`CmykConversion_ToRgb_ByteOverload_MatchesFloatingPointForAllInputs`
 
 Loads encoded images from a stream and a file path and checks the pixels, gray-to-RGB expansion
-and alpha. Jpeg2000Codec_Load_RealEncoderLosslessFixture_MatchesSourcePixelsExactly loads each
+and alpha. The CMYK theory loads flat CMYK JP2 files and requires the exact multiplicative result
+of the shared conversion (for example ink amounts 128/128/128/128 give 63, where the earlier additive
+formula gave 0), and the byte-overload test proves the per-pixel integer conversion equals the
+floating-point formula for every ink and black pair. The consistency of the JPEG 2000, JPEG and PDF
+`DeviceCMYK` results is verified in the PDF project by
+`PdfDocument_DeviceCmyk_MatchesCmykJpegAndCmykJpeg2000`.
+Jpeg2000Codec_Load_RealEncoderLosslessFixture_MatchesSourcePixelsExactly loads each
 real-encoder lossless fixture and requires pixel-exact equality with its source PNG, and
 Jpeg2000Codec_Load_RealEncoderLossyFixture_HasAcceptablePsnr requires at least 30 dB PSNR for the
 lossy fixture. Jpeg2000Codec_Decode_RealEncoderFixtures_ReportChannelLayout checks the gray,

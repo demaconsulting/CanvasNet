@@ -179,12 +179,14 @@ sections:
                   The JpegCodec class shall load a baseline or progressive four-component JPEG as CMYK
                   (Adobe-inverted when an Adobe APP14 segment is present, plain ink amounts otherwise) or
                   as YCCK (Adobe transform 2 or a caller-requested transform), converting it to opaque RGB
-                  with the naive formula R = 255 x (1 - C) x (1 - K) (and likewise for G and B) that the PDF
-                  project uses for DeviceCMYK.
+                  with the naive formula R = 255 x (1 - C) x (1 - K) (and likewise for G and B) that the
+                  PDF project uses for DeviceCMYK and that Jpeg2000Codec uses for CMYK JPEG 2000 images
+                  (one shared conversion, CmykConversion).
                 justification: |
                   CMYK and YCCK JPEGs are what print-production tools write; callers need them to decode to
                   the colors the producer intended instead of failing. Using the one conversion shared with
-                  PDF DeviceCMYK keeps a CMYK JPEG and a PDF CMYK color in agreement.
+                  JPEG 2000 and PDF DeviceCMYK keeps a CMYK JPEG, a CMYK JPEG 2000 image and a PDF CMYK
+                  color in agreement.
                 tests:
                   - JpegCodec_Load_CmykWithoutAdobeSegment_ConvertsInkAmountsToRgb
                   - JpegCodec_Load_AdobeCmyk_UndoesInvertedStorage
@@ -194,7 +196,7 @@ sections:
                   - JpegCodec_Load_ProgressiveCmyk_MatchesBaseline
                   - JpegCodec_Load_ProgressiveYcck_Decodes
                   - JpegCodec_Load_CmykFixture_ReturnsTheQuadrantColors
-                  - JpegCodec_CmykToRgb_FollowsTheNaiveFormula
+                  - CmykConversion_ToRgb_FollowsTheNaiveFormula
 
               - id: CanvasNet-Codecs-JpegCodec-LoadRgbComponents
                 title: >-
