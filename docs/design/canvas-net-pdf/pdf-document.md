@@ -41,8 +41,9 @@ caller typically renders several pages of the same document.
   owning (`Open(PdfKit.PdfDocument)`, and the throw-away host `PdfImageDecoder` creates with `CreateImageHost`, which
   also reads no page list).
 - **`_kitCache` (`PdfInterpreterCache`)** — one PdfKit font and font-stream cache shared by every interpreter run of
-  the document (the page run and every nested run), so a font used on several pages or in a tiling cell is decoded
-  once. It does not hold parsed content or resolved resources.
+  the render in progress (the page run and every nested run), so a font used in a tiling cell and on the page is decoded
+  once per render. It is created at the start of each `Render` and dropped at its end, so it does not hold parsed
+  content or resolved resources and no decoded font outlives its render.
 - **`_pages` (`IReadOnlyList<PdfPageInfo>`)** and **`_pageBoxes`** — each page's reported size and rotation (the
   CropBox clipped to the MediaBox, rotation-swapped) and the box origin and size `Render` needs to derive the base
   transformation matrix. Both are built once by `BuildPageList` during `Open`; a document with no page fails `Open`.
@@ -76,9 +77,10 @@ caller typically renders several pages of the same document.
   `LastRenderStatistics` (`PdfRunStatistics`) for tests.
 - **`_disposed` (`bool`)** — `false` until `Dispose()`, then permanently `true`; every other public member checks it
   with `ObjectDisposedException.ThrowIf`.
-- **Font cache** — resolved fonts (embedded program, glyph-name map, fallback substitute) are cached per document by
-  PdfKit font identity, so selecting the same font repeatedly does not re-parse its program. The PdfKit caches, the
-  bridged object graphs and these caches are dropped by `Dispose`.
+- **Font cache** — resolved fonts (embedded program, glyph-name map, fallback substitute) are cached per render by
+  PdfKit font identity, so selecting the same font repeatedly within a render does not re-parse its program. They are
+  dropped when the render ends (a font is rebuilt by the next render that shows it); the bridged object graphs are
+  dropped by `Dispose`.
 
 ### Key Methods
 
@@ -285,10 +287,10 @@ Boundary*):
     pattern cell is run with `RunForm`, so its stream is decoded and parsed by PdfKit like any Form) and of every Form
     or Type 3 glyph procedure a run draws, once per run;
   - *font bytes* — the decoded length of a font's streams, charged to the budget when the font is loaded into the
-    shared cache. Because the cache lives as long as the document, a font loaded by an earlier render is not decoded
-    again and costs the later render nothing: the limit bounds the font work each render does, which is what it is
-    for. A font whose streams the budget refused is loaded without them and reported with the limit code, which fails
-    the render;
+    render's cache. The cache is created for each render and dropped at its end, so every render is charged for the
+    fonts it shows (a font loaded by an earlier render is charged again, which keeps the limit a per-render bound and
+    keeps decoded fonts from accumulating across the pages of a document). A font whose streams the budget refused is
+    loaded without them and reported with the limit code, which fails the render;
   - *image work* — the one total PdfKit does not count, kept by this unit: one unit per pixel an inline image or a
     stencil mask declares (`/Width` x `/Height`, resolved through
     indirect references, charged before anything is decoded or allocated, at every draw), per byte PdfKit decodes for an

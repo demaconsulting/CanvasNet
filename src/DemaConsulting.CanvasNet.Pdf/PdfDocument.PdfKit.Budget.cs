@@ -50,6 +50,7 @@ public sealed partial class PdfDocument
     {
         _kitBudget = new Kit.PdfInterpreterBudget(RenderLimits);
         _kitRunOptions = RenderLimits with { SharedBudget = _kitBudget };
+        _kitCache = new Kit.PdfInterpreterCache();
         _imageWork = 0;
         LastRenderImageWork = 0;
         LastRenderStatistics = default;
@@ -62,6 +63,8 @@ public sealed partial class PdfDocument
         LastRenderStatistics = _kitBudget?.Consumed ?? default;
         _kitBudget = null;
         _kitRunOptions = null;
+        _kitCache = null;
+        _kitFonts.Clear();
     }
 
     /// <summary>
@@ -70,7 +73,7 @@ public sealed partial class PdfDocument
     /// </summary>
     /// <param name="device">The device that receives the events of the run.</param>
     private Kit.PdfContentInterpreter CreateKitInterpreter(Kit.PdfContentDevice device) =>
-        new(device, _kitRunOptions, _kitCache);
+        new(device, _kitRunOptions, _kitCache!);
 
     /// <summary>
     ///     Charges image work done for one inline image or stencil: the pixels it declares each time it is drawn, the

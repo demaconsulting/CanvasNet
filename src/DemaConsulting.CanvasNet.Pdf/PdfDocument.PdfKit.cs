@@ -26,8 +26,8 @@ public sealed partial class PdfDocument
     /// </summary>
     private readonly bool _ownsKit;
 
-    /// <summary>The shared font cache of every PdfKit interpreter run of this document (page, pattern cells, soft-mask groups); dropped on dispose.</summary>
-    private Kit.PdfInterpreterCache _kitCache = new();
+    /// <summary>The font cache shared by the interpreter runs of the render in progress (page, pattern cells, soft-mask groups, Type 3 clips); created and dropped with each render, so a font is charged to the budget of the render that loads it and no decoded font outlives it.</summary>
+    private Kit.PdfInterpreterCache? _kitCache;
 
     /// <summary>The PdfKit objects already bridged to this class's object model, by reference identity.</summary>
     private readonly Dictionary<object, PdfObject> _kitBridged = new(ReferenceEqualityComparer.Instance);
@@ -80,7 +80,7 @@ public sealed partial class PdfDocument
     /// </summary>
     private void ReleaseKitCaches()
     {
-        _kitCache = null!;
+        _kitCache = null;
         _kitBridged.Clear();
         _kitResolved.Clear();
         _kitDictionaries.Clear();

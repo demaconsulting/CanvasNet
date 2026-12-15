@@ -12413,6 +12413,81 @@ public class PdfDocumentTests
     }
 
     /// <summary>
+    ///     Proves that the font limit is charged to every render, not once per document: two pages that each show a
+    ///     font of their own are rendered with the limit exactly at what one font costs (each render succeeds alone, and
+    ///     rendering a page again costs the same again), and a page rendered again after it was rendered before still
+    ///     fails when its font is over the limit, because the font cache lives only as long as one render.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Fonts_MultiPageFontBytes_AreChargedToEveryRender()
+    {
+        // Arrange: page 0 shows font 7 and page 1 font 8, each with a 1,000-byte /ToUnicode CMap
+        using var stream = new MemoryStream(BuildTwoPagesWithOwnFontsPdf());
+        using var document = PdfDocument.Open(stream);
+        using (var unrestricted = document.Render(0, 100, 100, Transparent))
+        {
+            Assert.True(HasInk(unrestricted));
+        }
+
+        var oneFont = document.LastRenderStatistics.FontBytes;
+        Assert.InRange(oneFont, 1_000, 1_500);
+
+        // Act and assert: with the limit at the cost of one font every render succeeds, whatever was rendered before
+        document.RenderLimits = document.RenderLimits with { MaxFontBytes = oneFont };
+        foreach (var page in new[] { 0, 1, 0, 1 })
+        {
+            using var surface = document.Render(page, 100, 100, Transparent);
+            Assert.True(HasInk(surface));
+            Assert.Equal(oneFont, document.LastRenderStatistics.FontBytes);
+        }
+
+        // A page rendered before still fails under a limit its font does not fit (a cache kept across renders would charge nothing)
+        document.RenderLimits = document.RenderLimits with { MaxFontBytes = oneFont - 1 };
+        Assert.Throws<InvalidDataException>(() => document.Render(0, 100, 100, Transparent));
+    }
+
+    /// <summary>Builds a two-page PDF whose pages each show one glyph in a font of their own (objects: fonts 7 and 8, their 1,000-byte <c>/ToUnicode</c> CMaps 9 and 10).</summary>
+    private static byte[] BuildTwoPagesWithOwnFontsPdf()
+    {
+        var content = System.Text.Encoding.ASCII.GetBytes("0 g BT /F1 80 Tf 10 10 Td (I) Tj ET");
+        var cmap = System.Text.Encoding.ASCII.GetBytes(new string(' ', 1_000));
+        var bodies = new List<byte[]>
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>"u8.ToArray(),
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 100 100] >>"u8.ToArray(),
+            "<< /Type /Page /Parent 2 0 R /Contents 5 0 R /Resources << /Font << /F1 7 0 R >> >> >>"u8.ToArray(),
+            "<< /Type /Page /Parent 2 0 R /Contents 6 0 R /Resources << /Font << /F1 8 0 R >> >> >>"u8.ToArray(),
+            BuildStreamObjectBody(string.Empty, content),
+            BuildStreamObjectBody(string.Empty, content),
+            "<< /Type /Font /Subtype /TrueType /BaseFont /Helvetica /FirstChar 73 /LastChar 73 /Widths [278] /ToUnicode 9 0 R >>"u8.ToArray(),
+            "<< /Type /Font /Subtype /TrueType /BaseFont /Helvetica /FirstChar 73 /LastChar 73 /Widths [278] /ToUnicode 10 0 R >>"u8.ToArray(),
+            BuildStreamObjectBody(string.Empty, cmap),
+            BuildStreamObjectBody(string.Empty, cmap),
+        };
+
+        var buffer = new List<byte>("%PDF-1.7\n"u8.ToArray());
+        var offsets = new List<int>();
+        for (var i = 0; i < bodies.Count; i++)
+        {
+            offsets.Add(buffer.Count);
+            buffer.AddRange(System.Text.Encoding.ASCII.GetBytes($"{i + 1} 0 obj\n"));
+            buffer.AddRange(bodies[i]);
+            buffer.AddRange("\nendobj\n"u8.ToArray());
+        }
+
+        var xref = buffer.Count;
+        buffer.AddRange(System.Text.Encoding.ASCII.GetBytes($"xref\n0 {bodies.Count + 1}\n0000000000 65535 f \n"));
+        foreach (var offset in offsets)
+        {
+            buffer.AddRange(System.Text.Encoding.ASCII.GetBytes($"{offset:D10} 00000 n \n"));
+        }
+
+        buffer.AddRange(System.Text.Encoding.ASCII.GetBytes(
+            $"trailer\n<< /Size {bodies.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"));
+        return [.. buffer];
+    }
+
+    /// <summary>
     ///     Builds a page that fills with <paramref name="count"/> tiling patterns, each of whose cells shows one glyph
     ///     in a font of its own that has a 200-byte <c>/ToUnicode</c> CMap stream (objects: font 5+3i, CMap 6+3i,
     ///     pattern 7+3i).

@@ -103,9 +103,9 @@ CanvasNet.Pdf makes these assumptions about PdfKit; each is verified downstream 
   with a limit code (and the `LimitName` of the spent limit) on the issue of whatever kind it belongs to.
 - **Limits.** The limits in `PdfInterpreterOptions` apply to one interpreter run; CanvasNet.Pdf applies them across the
   whole render by giving every interpreter of it the same `PdfInterpreterBudget` (`PdfInterpreterOptions.SharedBudget`)
-  and one `PdfInterpreterCache`: PdfKit charges the decoded and parsed content, the font streams (once per cache), the
-  operations, glyphs, images, shadings and path segments of every run to the budget, reports a spent budget like a spent
-  run limit, and reports what was consumed exactly (`PdfContentInterpreter.Statistics`,
+  and one `PdfInterpreterCache` per render: PdfKit charges the decoded and parsed content, the font streams (once per
+  cache), the operations, glyphs, images, shadings and path segments of every run to the budget, reports a spent budget
+  like a spent run limit, and reports what was consumed exactly (`PdfContentInterpreter.Statistics`,
   `PdfInterpreterBudget.Consumed`). PdfKit does not count the pixel work of inline images and stencil masks;
   CanvasNet.Pdf keeps its own count of that.
 - **Codecs and readers stay with CanvasNet.** PdfKit does not decode `DCTDecode`, `JPXDecode`, `CCITTFaxDecode` or
