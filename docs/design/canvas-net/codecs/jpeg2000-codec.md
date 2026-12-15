@@ -34,7 +34,7 @@ The class is a `static` partial class. The public surface lives in
 #### Public API
 
 - `Load(Stream)` / `Load(string)` decode to a `Surface` (gray expanded to RGB, CMYK converted to
-  RGB, alpha preserved).
+  RGB with the shared `CmykConversion.ToRgb`, alpha preserved).
 - `GetInfo(Stream)` / `GetInfo(string)` return an `ImageInfo` from the container and SIZ header
   only, without decoding and without enforcing `Surface.MaxDimension`. They read incrementally
   (only the header, never the whole stream; see the notes below).
@@ -259,6 +259,12 @@ Limits are enforced during header validation, before the memory they protect is 
 Four color channels are treated as CMYK only when the color space is CMYK, or when no color
 specification exists at all (a raw codestream), as a documented heuristic. An sRGB image with an
 extra channel and no channel definition keeps the three color channels and ignores the extra one.
+
+`Load` converts four-channel CMYK pixels through the internal `CmykConversion.ToRgb` (see the
+JpegCodec design), the one conversion shared with `JpegCodec` and the PDF `DeviceCMYK` path:
+`R = 255 * (1 - C) * (1 - K)` (and likewise for `G`/`B`), with each 8-bit sample as the ink
+amount `sample / 255`. The same CMYK value therefore renders as the same RGB value from a JPEG 2000
+image, a JPEG or a PDF `DeviceCMYK` fill. `Decode` still returns the raw component samples.
 
 There is no recovery or partial decoding: a failure always propagates to the caller.
 

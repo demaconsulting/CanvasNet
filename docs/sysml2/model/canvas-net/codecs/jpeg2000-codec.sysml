@@ -19,6 +19,7 @@ package CanvasNet_Jpeg2000Codec {
                 "src/DemaConsulting.CanvasNet/Codecs/Jpeg2000/Jpeg2000Codec.Decoder.cs",
                 "src/DemaConsulting.CanvasNet/Codecs/Jpeg2000/Jpeg2000Codec.Jp2.cs",
                 "src/DemaConsulting.CanvasNet/Codecs/Jpeg2000/Jpeg2000Codec.Probe.cs",
+                "src/DemaConsulting.CanvasNet/Codecs/CmykConversion.cs",
                 "src/DemaConsulting.CanvasNet/Codecs/ImageInfo.cs"
             );
             testFiles = (

@@ -94,15 +94,14 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
   transform is decided in this order (ISO 32000-1, Table 8, and pdf.js): the Adobe `APP14` marker's transform byte (0
   none, 1 YCbCr, 2 YCCK), which always decides when present, so `/ColorTransform` is then ignored; otherwise
   `/ColorTransform` (0 none, 1 YCbCr or YCCK); otherwise the `R`, `G`, `B` component identifiers (RGB, no transform);
-  otherwise the default, YCbCr for three components and none for four. The
-  returned samples are the stored ones: an Adobe JPEG stores CMYK inverted and the PDF does not undo that on its own,
-  so `/Decode [1 0 1 0 1 0 1 0]` (what producers write) does. `FinishDctSamples` applies `/Decode` in place, then
-  chooses the color space: the image's `/ColorSpace` (DeviceCMYK, ICCBased with `/N` 4 resolved to DeviceCMYK, or a
-  four-component Separation or DeviceN through the tint transform) converts four-component data, with any space of
-  another component count replaced by DeviceCMYK (`jpeg-colorspace-ignored` on export); `DeviceCMYK` converts through
-  `JpegCodec.CmykToRgb` (the formula shared with the core codec). A CMYK, YCCK or RGB-component JPEG is therefore never
-  passed through. The pixel limit (`MaxPixels`) is checked from the JPEG header before the four-component planes are
-  allocated.
+  otherwise the default, YCbCr for three components and none for four. The returned samples are the stored ones: an
+  Adobe JPEG stores CMYK inverted and the PDF does not undo that on its own, so `/Decode [1 0 1 0 1 0 1 0]` (what
+  producers write) does. `FinishDctSamples` applies `/Decode` in place, then chooses the color space: the image's
+  `/ColorSpace` (DeviceCMYK, ICCBased with `/N` 4 resolved to DeviceCMYK, or a four-component Separation or DeviceN
+  through the tint transform) converts four-component data, with any space of another component count replaced by
+  DeviceCMYK (`jpeg-colorspace-ignored` on export); `DeviceCMYK` converts through `CmykConversion.ToRgb` (the formula
+  shared with the core JPEG and JPEG 2000 codecs). A CMYK, YCCK or RGB-component JPEG is therefore never passed through.
+  The pixel limit (`MaxPixels`) is checked from the JPEG header before the four-component planes are allocated.
 - **`MapFailure`** — maps `PdfImageTooLargeException` to `TooLarge`/`image-too-large`, `PdfRenderLimitException` and
   PdfKit limit codes to `TooLarge`/`limit-exceeded`, `OutOfMemoryException` to `TooLarge`/`out-of-memory`,
   `ObjectDisposedException` to `Invalid`/`document-disposed`, `UnsupportedImageFeatureException` to `Unsupported` by

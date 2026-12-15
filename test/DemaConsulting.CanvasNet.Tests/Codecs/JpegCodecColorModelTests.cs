@@ -108,7 +108,7 @@ public class JpegCodecColorModelTests
     {
         // Arrange
         const int c = 200, m = 90, y = 20, k = 60;
-        JpegCodec.CmykToRgb(c / 255.0, m / 255.0, y / 255.0, k / 255.0, out var r, out var g, out var b);
+        CmykConversion.ToRgb(c / 255.0, m / 255.0, y / 255.0, k / 255.0, out var r, out var g, out var b);
 
         // Act
         using var surface = Load(Cmyk(c, m, y, k));
@@ -583,10 +583,10 @@ public class JpegCodecColorModelTests
     [InlineData(0.0, 0.0, 0.0, 1.0, 0, 0, 0)]
     [InlineData(0.5, 0.5, 0.5, 0.5, 64, 64, 64)]
     [InlineData(-1.0, 2.0, 0.0, 0.0, 255, 0, 255)]
-    public void JpegCodec_CmykToRgb_FollowsTheNaiveFormula(double c, double m, double y, double k, int r, int g, int b)
+    public void CmykConversion_ToRgb_FollowsTheNaiveFormula(double c, double m, double y, double k, int r, int g, int b)
     {
         // Act
-        JpegCodec.CmykToRgb(c, m, y, k, out var red, out var green, out var blue);
+        CmykConversion.ToRgb(c, m, y, k, out var red, out var green, out var blue);
 
         // Assert
         Assert.Equal((r, g, b), (red, green, blue));
