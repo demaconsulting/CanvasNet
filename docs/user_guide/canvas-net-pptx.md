@@ -8,26 +8,22 @@
 (namespace `DemaConsulting.CanvasNet.Pptx`), which references the core `DemaConsulting.CanvasNet`
 package - see the Installation section of the project README.
 
-The `PptxDocument` sealed class opens a PowerPoint (`.pptx`) presentation - an OPC (Open Packaging
-Conventions) ZIP package - and rasterizes individual slides onto a `Surface`. Opening buffers the
-whole package in memory (up to 256 MiB), so the caller's stream need not stay open. A slide is
-rendered by walking its shape tree in document order, including nested groups, and painting:
-auto shapes (preset and custom geometry) with solid, linear-gradient and covered pattern fills and
-outlines; connectors (straight, elbow and curved, with arrowheads); raster pictures (BMP, PNG, TIFF,
-JPEG and GIF, with `srcRect` cropping) and SVG-only picture blips; tables; embedded charts; and text
-with placeholder, layout, master and theme inheritance, word wrap, alignment, vertical anchoring,
-autofit, bullets and numbering. The slide's own background fill (falling back to its layout's, then
-its master's) is painted before the shapes. Footer, date and slide-number placeholders inherit from
-the master like any other placeholder, and a master's non-placeholder date or slide-number text box
-honors its own list style, so its size is not replaced by the 18 pt default. Text is drawn per character: a
-character that a run's font lacks is first looked up in a bundled Liberation font and then in the bundled Noto Sans,
-Noto
-Sans Math, and Noto Sans Symbols 2 of the core `GlyphFallback` (so `∝` and `≫` are drawn, never from another installed
-font);
-a character that no bundled font covers is drawn as the run's own missing-glyph box, silently (there is no diagnostics
-channel
-for it). `PptxDocument` is not
-thread-safe: open one instance per thread, or synchronize access externally.
+The `PptxDocument` sealed class opens a PowerPoint (`.pptx`) presentation - an OPC (Open Packaging Conventions) ZIP
+package - and rasterizes individual slides onto a `Surface`. Opening buffers the whole package in memory (up to 256
+MiB), so the caller's stream need not stay open. A slide is rendered by walking its shape tree in document order,
+including nested groups, and painting: auto shapes (preset and custom geometry) with solid, linear-gradient and covered
+pattern fills and outlines; connectors (straight, elbow and curved, with arrowheads); raster pictures (BMP, PNG, TIFF,
+JPEG and GIF, with `srcRect` cropping and `alphaModFix` transparency), SVG pictures (the SVG of a picture's
+`asvg:svgBlip` extension, drawn in preference to its PNG fallback) and SVG-only picture blips; tables; embedded charts;
+and text with placeholder, layout, master and theme inheritance, word wrap, alignment, vertical anchoring, autofit,
+bullets and numbering. The slide's own background fill (falling back to its layout's, then its master's) is painted
+before the shapes. Footer, date and slide-number placeholders inherit from the master like any other placeholder, and a
+master's non-placeholder date or slide-number text box honors its own list style, so its size is not replaced by the 18
+pt default. Text is drawn per character: a character that a run's font lacks is first looked up in a bundled Liberation
+font and then in the bundled Noto Sans, Noto Sans Math, and Noto Sans Symbols 2 of the core `GlyphFallback` (so `∝` and
+`≫` are drawn, never from another installed font); a character that no bundled font covers is drawn as the run's own
+missing-glyph box, silently (there is no diagnostics channel for it). `PptxDocument` is not thread-safe: open one
+instance per thread, or synchronize access externally.
 
 ```csharp
 using DemaConsulting.CanvasNet.Pptx;
@@ -73,7 +69,8 @@ the defaults):
 - `BackgroundColor`: The color the surface is cleared to first (opaque white by default). A slide,
   layout or master `<p:bg>` fill, when declared, is painted over it.
 - `StrictUnsupportedPictures`: See the EMF/WMF section below.
-- `OnUnsupportedPictureSkipped`: See the EMF/WMF section below.
+- `OnUnsupportedPictureSkipped`: See the EMF/WMF and SVG sections below.
+- `PreferSvgPictures`: See the SVG pictures section below (`true` by default).
 
 A well-formed but unsupported construct (for example a radial or path gradient, an unsupported
 preset geometry or pattern-fill preset, a linked non-embedded image, or an unsupported raster image
@@ -101,6 +98,41 @@ var options = new PptxRenderOptions
     OnUnsupportedPictureSkipped = ex => Console.WriteLine($"Skipped picture: {ex.Message}"),
 };
 using var surface = document.Render(0, 96f, options);
+```
+
+### PPTX SVG Pictures
+
+PowerPoint stores an inserted SVG picture twice: a PNG fallback (sized for the slide at 96 DPI) and the
+original SVG (the `asvg:svgBlip` extension of the picture's blip). By default (`PreferSvgPictures` is
+`true`) `PptxDocument.Render` draws the SVG, rendered at the picture's device resolution, so icons,
+diagrams and logos stay crisp at any render scale; the PNG fallback is not decoded. The picture's
+`srcRect` crop, rotation and flip, clip geometry and `alphaModFix` transparency apply to the SVG as to a
+raster picture. Other picture color effects (`duotone`, `biLevel`, `lum`, `clrChange`) are
+applied to neither; `alphaModFix` now also applies to raster pictures. The SVG is rendered without an image
+resolver, so it can draw `data:` images but never reads a file or the network.
+
+The PNG fallback is drawn instead when the SVG part is missing, is malformed or exceeds the SVG
+renderer's limits, or uses a feature the SVG renderer reports as unsupported (for example `textPath` text).
+For a slide's own (or group-nested) picture the callback `OnUnsupportedPictureSkipped` then receives a
+`PptxUnsupportedFeatureException` whose `Feature` is `"pptx-svg-picture-fallback"` and whose message gives
+the reason; nothing is thrown and the picture is still drawn (also with `StrictUnsupportedPictures`).
+Set `PreferSvgPictures = false` to always draw the raster fallback, as legacy viewers do (no note is
+recorded). A picture with no raster fallback at all is always drawn from its SVG.
+
+```csharp
+using DemaConsulting.CanvasNet.Pptx;
+
+using var document = PptxDocument.Open("slides.pptx");
+
+// SVG pictures render crisp at 3x (288 DPI); report any that fell back to their PNG.
+var options = new PptxRenderOptions
+{
+    OnUnsupportedPictureSkipped = ex => Console.WriteLine($"{ex.Feature}: {ex.Message}"),
+};
+using var surface = document.Render(3, 288f, options);
+
+// Raster parity with legacy viewers: draw the PNG fallbacks instead.
+using var legacy = document.Render(3, 288f, new PptxRenderOptions { PreferSvgPictures = false });
 ```
 
 ### Using As An Embedded Image

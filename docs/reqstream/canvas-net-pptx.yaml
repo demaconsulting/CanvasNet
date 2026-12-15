@@ -255,7 +255,9 @@ sections:
       - id: CanvasNetPptx-PictureShapes
         title: >-
           The library shall resolve a picture shape's embedded raster image (decoding its content
-          type via the shared image-decoding infrastructure), resolve its declared crop rectangle
+          type via the shared image-decoding infrastructure, or, for a picture that carries a
+          Microsoft SVG extension, its SVG rendered at the device resolution with the raster as
+          the fallback), resolve its declared crop rectangle
           against the decoded image's own pixel bounds, and composite the resulting, cropped image
           onto a rendering surface at the shape's own resolved frame.
         tags: [system]
@@ -267,11 +269,13 @@ sections:
           - CanvasNetPptx-PptxDocument-PictureDecodeAndCrop
           - CanvasNetPptx-PptxDocument-PicturePainting
           - CanvasNetPptx-PptxDocument-PictureSmoothResample
+          - CanvasNetPptx-PptxDocument-SvgBlipPicture
           - CanvasNetPptx-PptxDocument-PictureGeometryClipping
           - CanvasNetPptx-PptxDocument-PictureStrokeOutline
           - CanvasNetPptx-PptxDocument-MetafilePictureTolerance
         tests:
           - CanvasNetPptx_SystemIntegration_Images_PictureDecodesAndRendersEndToEnd
+          - CanvasNetPptx_SystemIntegration_Images_SvgBlipPictureRendersSvgAndFallsBackToPng
           - CanvasNetPptx_SystemIntegration_Images_MetafilePictureIsSkippedReportedAndStrictThrows
 
       - id: CanvasNetPptx-TableShapes

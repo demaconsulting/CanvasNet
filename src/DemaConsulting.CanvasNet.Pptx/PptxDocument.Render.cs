@@ -514,7 +514,13 @@ public sealed partial class PptxDocument
     {
         try
         {
-            RenderPicture(surface, pic, context.OwnerPartPath, context.Theme, parentToSurface, context.ColorMap, context.RenderImages);
+            // A fallback note is reported only for a slide's own (or group-nested) picture, for
+            // the same reason the skipped-metafile report below is: an inherited master/layout
+            // picture would otherwise be reported once per slide.
+            RenderPicture(
+                surface, pic, context.OwnerPartPath, context.Theme, parentToSurface, context.ColorMap, context.RenderImages,
+                options?.PreferSvgPictures ?? true,
+                skipPlaceholderShapes ? null : options?.OnUnsupportedPictureSkipped);
         }
         catch (PptxUnsupportedFeatureException ex) when (
             ex.Feature == MetafileFeatureToken && !skipPlaceholderShapes && !(options?.StrictUnsupportedPictures ?? false))
@@ -732,6 +738,14 @@ public sealed partial class PptxDocument
     ///     The calling <see cref="Render(int, int, int, PptxRenderOptions?)"/> call's own
     ///     call-local picture-tracking list - see <see cref="ResolveAndTrackPictureSurface"/>.
     /// </param>
+    /// <param name="preferSvgPictures">
+    ///     Whether an <c>asvg:svgBlip</c> SVG is drawn in preference to the raster fallback
+    ///     (<see cref="PptxRenderOptions.PreferSvgPictures"/>).
+    /// </param>
+    /// <param name="onSvgFallbackNote">
+    ///     The callback that receives the note recorded when an SVG picture falls back to its
+    ///     raster image, or <see langword="null"/> to record none.
+    /// </param>
     private void RenderPicture(
         Surface surface,
         PptxPictureShapeNode node,
@@ -739,7 +753,9 @@ public sealed partial class PptxDocument
         PptxTheme theme,
         Matrix3x2 parentToSurface,
         PptxColorMap colorMap,
-        List<Surface> renderImages)
+        List<Surface> renderImages,
+        bool preferSvgPictures = true,
+        Action<PptxUnsupportedFeatureException>? onSvgFallbackNote = null)
     {
         var spPrElement = node.PicElement.Element(PresentationNamespace + "spPr");
         var xfrmElement = spPrElement?.Element(DrawingNamespace + "xfrm");
@@ -760,13 +776,15 @@ public sealed partial class PptxDocument
         var frame = ResolveShapeFrame(xfrmElement);
         var localToSurface = frame.Transform * parentToSurface;
 
-        var image = ResolveAndTrackPictureSurface(ownerPartPath, blipFillElement, renderImages);
         var srcRect = ResolveSrcRect(blipFillElement);
+        var image = ResolvePictureImage(
+            ownerPartPath, blipFillElement, srcRect, frame, localToSurface, preferSvgPictures, onSvgFallbackNote, renderImages);
+        var opacity = ResolvePictureOpacity(blipFillElement);
 
         // spPrElement is guaranteed non-null here: xfrmElement (checked above) is resolved via
         // spPrElement?.Element(...), so a null xfrmElement would already have returned.
         var clipPath = ResolvePictureClipPath(spPrElement!, frame.WidthEmu, frame.HeightEmu);
-        PaintPicture(surface, image, srcRect, localToSurface, frame.WidthEmu, frame.HeightEmu, clipPath);
+        PaintPicture(surface, image, srcRect, localToSurface, frame.WidthEmu, frame.HeightEmu, clipPath, opacity);
 
         // The picture's own "Shape Styles" gallery reference (p:style's lnRef), mirroring
         // RenderShape's identical sibling-element lookup - a <p:pic> can carry a sibling

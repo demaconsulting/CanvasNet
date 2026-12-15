@@ -1125,6 +1125,35 @@ before resampling and, for whole-pixel crops, holds only pixels inside the crop.
 whole-pixel superset window includes the partially covered border pixel, which therefore contributes to the
 crop edge (a 4x4 picture with a black first column and a 12.5 percent left crop paints a dark leftmost pixel).
 
+#### CanvasNetPptx-PptxDocument-SvgBlipPicture: SVG Pictures Replace the Raster Fallback
+
+**Tests**: `Render_SvgBlipPicture_DrawsSvgInsteadOfPngFallback`,
+`Render_SvgBlipPictureAtThreeTimesScale_IsCrispAtDeviceResolution`, `Render_SvgBlipPictureWithSrcRect_CropsTheSvg`,
+`Render_SvgBlipPictureWithFlipH_MirrorsTheSvg`, `Render_SvgBlipPictureWithAlphaModFix_BlendsWithBackground`,
+`Render_RasterPictureWithAlphaModFix_BlendsWithBackground`,
+`Render_SvgBlipPictureWithMalformedSvg_FallsBackToPngAndRecordsNote`,
+`Render_SvgBlipPictureWithMissingSvg_FallsBackToPngAndRecordsNote`,
+`Render_SvgBlipPictureOverSvgSizeLimit_FallsBackToPngAndRecordsNote`,
+`Render_SvgBlipPictureWithUnsupportedSvgFeature_FallsBackToPngAndRecordsNote`,
+`Render_SvgBlipPictureWithPreferSvgPicturesFalse_DrawsPngFallback`,
+`PptxRenderOptions_PreferSvgPictures_DefaultsToTrue`,
+`CanvasNetPptx_SystemIntegration_Images_SvgBlipPictureRendersSvgAndFallsBackToPng`
+
+Synthetic packages carry a picture with a solid-red PNG fallback and an SVG (a blue circle, or a blue left
+half and a green right half). The rendered pixels are the SVG's (blue/green, never red) with no note. At 3x
+scale (1200x900) the circle (center 600,450, radius 300) is exactly blue 3 pixels inside the edge and exactly
+white 3 pixels outside, and the diagonal crosses at least one anti-aliased pixel, while the same deck drawn
+from a 20x15 raster disc fallback (`PreferSvgPictures` false) is not pure blue at the inside pixel. A `srcRect`
+left crop of 50 percent shows only the green half at both ends of a row, and `flipH` mirrors the halves.
+`alphaModFix amt="50000"` blends a solid blue SVG (and, with `PreferSvgPictures` false, the red PNG) with the
+white background to about half intensity.
+
+A malformed SVG, a missing SVG part, a dangling SVG relationship, an SVG over the 5,000,000-character
+document limit, and an SVG with `textPath` text (an unsupported-feature report) each draw the red PNG and
+record exactly one `"pptx-svg-picture-fallback"` note (the `textPath` note names `svg-text-not-drawn`).
+`PreferSvgPictures` false draws the PNG over the whole frame and records nothing; the option defaults to true.
+The system test repeats the SVG, option and malformed-SVG cases through `PptxDocument.Open`/`Render`.
+
 #### CanvasNetPptx-PptxDocument-PicturePainting: Picture Compositing Without PDF's Y-Flip
 
 **Tests**: `PaintPicture_IdentityTransformNoCrop_PaintsImagePixelsUnflipped`,

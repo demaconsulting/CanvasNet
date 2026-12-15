@@ -178,6 +178,203 @@ public sealed partial class PptxDocument
     }
 
     /// <summary>
+    ///     The <see cref="PptxUnsupportedFeatureException.Feature"/> token of the note recorded
+    ///     when an <c>asvg:svgBlip</c> SVG picture is drawn from its raster fallback instead.
+    /// </summary>
+    internal const string SvgFallbackFeatureToken = "pptx-svg-picture-fallback";
+
+    /// <summary>
+    ///     The largest pixel count (width x height) an SVG picture is rendered at: a picture
+    ///     whose device footprint (after dividing out its <c>srcRect</c> crop) would need more is
+    ///     rendered proportionally smaller and resampled, so a hostile crop (for example a
+    ///     <c>srcRect</c> keeping a 0.001% sliver) cannot demand an enormous surface.
+    /// </summary>
+    private const double MaxSvgPicturePixels = 16_777_216d;
+
+    /// <summary>
+    ///     Resolves the image a <c>&lt;p:pic&gt;</c> paints and records it in
+    ///     <paramref name="renderImages"/>. A picture whose <c>&lt;a:blip&gt;</c> has an
+    ///     <c>asvg:svgBlip</c> SVG is drawn from that SVG rendered at the picture's device
+    ///     resolution (see <see cref="RenderSvgPicture"/>); the raster <c>r:embed</c> fallback is
+    ///     used when <paramref name="preferSvgPictures"/> is <see langword="false"/> or the SVG
+    ///     cannot be drawn.
+    /// </summary>
+    /// <param name="ownerPartPath">See <see cref="ResolvePictureSurface"/>.</param>
+    /// <param name="blipFillElement">The picture's <c>&lt;p:blipFill&gt;</c> element.</param>
+    /// <param name="srcRect">The picture's resolved <c>srcRect</c> crop, or <see langword="null"/>.</param>
+    /// <param name="frame">The picture's resolved frame.</param>
+    /// <param name="localToSurface">The transform from the frame's local space to surface pixels.</param>
+    /// <param name="preferSvgPictures">See <see cref="PptxRenderOptions.PreferSvgPictures"/>.</param>
+    /// <param name="onSvgFallbackNote">Receives the fallback note, or <see langword="null"/> to record none.</param>
+    /// <param name="renderImages">The calling render's picture-tracking list.</param>
+    /// <returns>The image to paint (owned by <paramref name="renderImages"/>).</returns>
+    /// <exception cref="InvalidDataException">
+    ///     Thrown for a malformed raster picture, or for a picture with an SVG but no raster
+    ///     fallback whose SVG is malformed (there is nothing to fall back to).
+    /// </exception>
+    private Surface ResolvePictureImage(
+        string ownerPartPath,
+        XElement blipFillElement,
+        PptxSrcRect? srcRect,
+        PptxShapeFrame frame,
+        Matrix3x2 localToSurface,
+        bool preferSvgPictures,
+        Action<PptxUnsupportedFeatureException>? onSvgFallbackNote,
+        List<Surface> renderImages)
+    {
+        var blip = blipFillElement.Element(DrawingNamespace + "blip");
+        var svgEmbedId = blip is null ? null : ResolveSvgBlipEmbedId(blip);
+        if (blip is not null && svgEmbedId is not null)
+        {
+            var hasRaster = blip.Attribute(RelationshipRefNamespace + "embed") is not null ||
+                blip.Attribute(RelationshipRefNamespace + "link") is not null;
+            if (!hasRaster)
+            {
+                // Nothing to fall back to: a failure propagates exactly as it always has.
+                var svgOnly = RenderSvgPicture(ownerPartPath, svgEmbedId, srcRect, frame, localToSurface, unsupported: null);
+                renderImages.Add(svgOnly);
+                return svgOnly;
+            }
+
+            if (preferSvgPictures)
+            {
+                var unsupported = new List<SvgUnsupportedFeature>();
+                string? failure = null;
+                try
+                {
+                    var svgSurface = RenderSvgPicture(ownerPartPath, svgEmbedId, srcRect, frame, localToSurface, unsupported);
+                    if (unsupported.Count == 0)
+                    {
+                        renderImages.Add(svgSurface);
+                        return svgSurface;
+                    }
+
+                    svgSurface.Dispose();
+                    failure = $"the SVG uses unsupported features ({string.Join("; ", unsupported.Select(u => $"{u.Code}: {u.Message}"))})";
+                }
+                catch (InvalidDataException ex)
+                {
+                    failure = $"the SVG could not be rendered ({ex.Message})";
+                }
+
+                onSvgFallbackNote?.Invoke(new PptxUnsupportedFeatureException(
+                    SvgFallbackFeatureToken,
+                    $"An SVG picture was drawn from its raster fallback image because {failure}."));
+            }
+        }
+
+        return ResolveAndTrackPictureSurface(ownerPartPath, blipFillElement, renderImages);
+    }
+
+    /// <summary>
+    ///     Renders the SVG part an <c>asvg:svgBlip</c> extension references at the picture's
+    ///     device resolution, so the SVG is crisp at any slide scale.
+    /// </summary>
+    /// <remarks>
+    ///     The SVG is rendered to a surface whose pixel size maps 1:1 onto the picture's
+    ///     on-surface footprint (<see cref="ComputeSvgPictureSize"/>), so
+    ///     <see cref="PaintPicture"/> - with the same <c>srcRect</c> crop, frame transform
+    ///     (rotation, flip), clip geometry and opacity as a raster picture - composites it without
+    ///     resampling for an unrotated picture. The SVG renderer is given no image resolver, so an
+    ///     SVG inside a package can never read a file or the network (its <c>data:</c> URI images
+    ///     draw); its own resource limits (document size, nesting depth, work budget) apply.
+    /// </remarks>
+    /// <param name="ownerPartPath">See <see cref="ResolvePictureSurface"/>.</param>
+    /// <param name="svgEmbedId">The <c>asvg:svgBlip</c> element's <c>r:embed</c> relationship id.</param>
+    /// <param name="srcRect">The picture's resolved <c>srcRect</c> crop, or <see langword="null"/>.</param>
+    /// <param name="frame">The picture's resolved frame.</param>
+    /// <param name="localToSurface">The transform from the frame's local space to surface pixels.</param>
+    /// <param name="unsupported">Receives the SVG renderer's unsupported-feature reports, or <see langword="null"/>.</param>
+    /// <returns>The rendered SVG surface (owned by the caller).</returns>
+    /// <exception cref="InvalidDataException">Thrown when the relationship, part or SVG document is malformed or over a limit.</exception>
+    private Surface RenderSvgPicture(
+        string ownerPartPath,
+        string svgEmbedId,
+        PptxSrcRect? srcRect,
+        PptxShapeFrame frame,
+        Matrix3x2 localToSurface,
+        List<SvgUnsupportedFeature>? unsupported)
+    {
+        var mediaPartPath = ResolveRelationship(ownerPartPath, svgEmbedId);
+        var bytes = GetPartBytes(mediaPartPath);
+
+        ImageInfo info;
+        using (var infoStream = new MemoryStream(bytes))
+        {
+            info = SvgCodec.GetInfo(infoStream);
+        }
+
+        var (width, height) = ComputeSvgPictureSize(srcRect, frame, localToSurface, info);
+        var options = new SvgLoadOptions
+        {
+            UnsupportedFeatureHandler = unsupported is null ? null : unsupported.Add
+        };
+        using var loadStream = new MemoryStream(bytes);
+        return SvgCodec.Load(loadStream, width, height, fonts: null, options);
+    }
+
+    /// <summary>
+    ///     Computes the pixel size to render an SVG picture's whole image at, so the part of it
+    ///     that remains after the <c>srcRect</c> crop covers the picture's device footprint 1:1.
+    /// </summary>
+    /// <remarks>
+    ///     The raster path stretches the image over the frame; so the SVG surface keeps the SVG's
+    ///     own aspect ratio (the SVG renderer would otherwise letterbox) unless the frame's
+    ///     uncropped aspect already matches it within 1%, in which case the size is exactly the
+    ///     device footprint. The size is reduced proportionally to fit
+    ///     <see cref="Surface.MaxDimension"/> and <see cref="MaxSvgPicturePixels"/>.
+    /// </remarks>
+    private static (int Width, int Height) ComputeSvgPictureSize(
+        PptxSrcRect? srcRect, PptxShapeFrame frame, Matrix3x2 localToSurface, ImageInfo info)
+    {
+        var unitToSurface = Matrix3x2.CreateScale(frame.WidthEmu, frame.HeightEmu) * localToSurface;
+        var corner00 = Vector2.Transform(new Vector2(0, 0), unitToSurface);
+        var corner10 = Vector2.Transform(new Vector2(1, 0), unitToSurface);
+        var corner01 = Vector2.Transform(new Vector2(0, 1), unitToSurface);
+
+        var cropWidth = Math.Max(1e-6, 1.0 - (srcRect?.Left ?? 0f) - (srcRect?.Right ?? 0f));
+        var cropHeight = Math.Max(1e-6, 1.0 - (srcRect?.Top ?? 0f) - (srcRect?.Bottom ?? 0f));
+        double fullWidth = Vector2.Distance(corner00, corner10) / cropWidth;
+        double fullHeight = Vector2.Distance(corner00, corner01) / cropHeight;
+        fullWidth = double.IsFinite(fullWidth) ? Math.Max(fullWidth, 1) : 1;
+        fullHeight = double.IsFinite(fullHeight) ? Math.Max(fullHeight, 1) : 1;
+        var aspect = info.Width / (double)info.Height;
+        if (Math.Abs((fullWidth / fullHeight) - aspect) > 0.01 * aspect)
+        {
+            fullWidth = Math.Max(fullWidth, fullHeight * aspect);
+            fullHeight = fullWidth / aspect;
+        }
+
+        var scale = Math.Min(1.0, Surface.MaxDimension / Math.Max(fullWidth, fullHeight));
+        scale = Math.Min(scale, Math.Sqrt(MaxSvgPicturePixels / (fullWidth * fullHeight)));
+        return (
+            Math.Clamp((int)Math.Round(fullWidth * scale), 1, Surface.MaxDimension),
+            Math.Clamp((int)Math.Round(fullHeight * scale), 1, Surface.MaxDimension));
+    }
+
+    /// <summary>
+    ///     Resolves a <c>&lt;p:blipFill&gt;</c>'s picture-wide opacity from its
+    ///     <c>&lt;a:blip&gt;/&lt;a:alphaModFix amt="..."/&gt;</c> effect (1/1000 of a percent;
+    ///     <c>100000</c>, fully opaque, when absent).
+    /// </summary>
+    /// <param name="blipFillElement">The picture's <c>&lt;p:blipFill&gt;</c> element.</param>
+    /// <returns>The opacity in <c>[0,1]</c>; an unparsable <c>amt</c> is ignored (<c>1</c>).</returns>
+    /// <remarks>
+    ///     Applied to raster and SVG pictures alike. The other <c>&lt;a:blip&gt;</c> color effects
+    ///     (<c>duotone</c>, <c>biLevel</c>, <c>lum</c>, <c>clrChange</c>) are not
+    ///     applied to either kind.
+    /// </remarks>
+    internal static float ResolvePictureOpacity(XElement blipFillElement)
+    {
+        var amt = (string?)blipFillElement.Element(DrawingNamespace + "blip")?.Element(DrawingNamespace + "alphaModFix")?.Attribute("amt");
+        return amt is not null &&
+            float.TryParse(amt, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) &&
+            float.IsFinite(parsed)
+            ? Math.Clamp(parsed / 100000f, 0f, 1f)
+            : 1f;
+    }
+
+    /// <summary>
     ///     Resolves a picture surface exactly like <see cref="ResolvePictureSurface"/>, then
     ///     records the decoded <see cref="Surface"/> in <see cref="_ownedImageSurfaces"/> so it is
     ///     disposed by <see cref="Dispose"/>.
@@ -699,6 +896,11 @@ public sealed partial class PptxDocument
     ///     outside the clip geometry, <c>255</c> fully inside it, an anti-aliased in-between value
     ///     exactly on its edge) before compositing via <see cref="Rgba32.CompositeOver"/>.
     /// </param>
+    /// <param name="opacity">
+    ///     The picture-wide opacity in <c>[0,1]</c> (an <c>&lt;a:alphaModFix amt="..."/&gt;</c>
+    ///     fixed alpha - see <see cref="ResolvePictureOpacity"/>) multiplied into every composited
+    ///     pixel's alpha; <c>1</c> (the default) paints the image unchanged.
+    /// </param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="surface"/> or <paramref name="image"/> is null.</exception>
     /// <remarks>
     ///     A non-invertible (degenerate, zero-area) composed transform silently paints nothing,
@@ -712,10 +914,16 @@ public sealed partial class PptxDocument
         Matrix3x2 shapeToSurfaceTransform,
         float widthEmu,
         float heightEmu,
-        Path? clipPath = null)
+        Path? clipPath = null,
+        float opacity = 1f)
     {
         ArgumentNullException.ThrowIfNull(surface);
         ArgumentNullException.ThrowIfNull(image);
+
+        if (opacity <= 0f)
+        {
+            return;
+        }
 
         var unitToSurface = Matrix3x2.CreateScale(widthEmu, heightEmu) * shapeToSurfaceTransform;
         if (!Matrix3x2.Invert(unitToSurface, out var surfaceToUnit))
@@ -771,7 +979,7 @@ public sealed partial class PptxDocument
             {
                 if (window is not null)
                 {
-                    CompositeWindow(surface, window, origin.X, origin.Y, clipMask, surfaceToUnit);
+                    CompositeWindow(surface, window, origin.X, origin.Y, clipMask, surfaceToUnit, opacity);
                 }
             }
 
@@ -780,7 +988,7 @@ public sealed partial class PptxDocument
 
         // Rotated or skewed pictures: inverse-map each destination pixel and sample the
         // source window (prefiltered when shrinking) bilinearly.
-        PaintInverseMapped(surface, source, pixelToSurface, surfaceToUnit, clipMask, crop, (startX, endX, startY, endY));
+        PaintInverseMapped(surface, source, pixelToSurface, surfaceToUnit, clipMask, crop, (startX, endX, startY, endY), opacity);
     }
 
     /// <summary>The srcRect crop and the whole-pixel source window containing it, in source-image pixels.</summary>
@@ -859,6 +1067,7 @@ public sealed partial class PptxDocument
     /// <param name="clipMask">The optional clip-coverage mask.</param>
     /// <param name="crop">The srcRect crop and its source window.</param>
     /// <param name="bounds">The inclusive destination pixel bounds to visit.</param>
+    /// <param name="opacity">The picture-wide opacity in <c>[0,1]</c>.</param>
     private static void PaintInverseMapped(
         Surface surface,
         Surface source,
@@ -866,7 +1075,8 @@ public sealed partial class PptxDocument
         Matrix3x2 surfaceToUnit,
         Surface? clipMask,
         CropWindow crop,
-        (int StartX, int EndX, int StartY, int EndY) bounds)
+        (int StartX, int EndX, int StartY, int EndY) bounds,
+        float opacity)
     {
         var prefiltered = SurfaceResampler.Prefilter(source, pixelToSurface, out _, out var factorX, out var factorY);
         using (ReferenceEquals(prefiltered, source) ? null : prefiltered)
@@ -884,7 +1094,7 @@ public sealed partial class PptxDocument
                         continue;
                     }
 
-                    var maskAlpha = clipMask is null ? (byte)255 : clipMask[x, y].A;
+                    var maskAlpha = ApplyOpacity(clipMask is null ? (byte)255 : clipMask[x, y].A, opacity);
                     if (maskAlpha == 0)
                     {
                         continue;
@@ -906,7 +1116,8 @@ public sealed partial class PptxDocument
     ///     Pixels whose centers fall outside the picture's unit-square footprint (the window may
     ///     include whole border source pixels beyond a fractional crop) are skipped.
     /// </summary>
-    private static void CompositeWindow(Surface surface, Surface window, int originX, int originY, Surface? clipMask, Matrix3x2 surfaceToUnit)
+    private static void CompositeWindow(
+        Surface surface, Surface window, int originX, int originY, Surface? clipMask, Matrix3x2 surfaceToUnit, float opacity)
     {
         for (var y = 0; y < window.Height; y++)
         {
@@ -920,7 +1131,7 @@ public sealed partial class PptxDocument
                     continue;
                 }
 
-                var maskAlpha = clipMask is null ? (byte)255 : clipMask[dx, dy].A;
+                var maskAlpha = ApplyOpacity(clipMask is null ? (byte)255 : clipMask[dx, dy].A, opacity);
                 if (maskAlpha == 0)
                 {
                     continue;
@@ -930,6 +1141,10 @@ public sealed partial class PptxDocument
             }
         }
     }
+
+    /// <summary>Scales a clip-mask alpha by the picture-wide <paramref name="opacity"/>.</summary>
+    private static byte ApplyOpacity(byte maskAlpha, float opacity) =>
+        opacity >= 1f ? maskAlpha : (byte)Math.Clamp(MathF.Round(maskAlpha * opacity), 0, 255);
 
     /// <summary>Scales a pixel's alpha by <paramref name="maskAlpha"/> / 255.</summary>
     private static Rgba32 ScaleAlpha(Rgba32 pixel, byte maskAlpha) =>

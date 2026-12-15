@@ -3570,6 +3570,67 @@ regression case); the pre-existing
 no SVG extension at all) continues to pass unchanged, proving that genuinely malformed case is
 unaffected by this fix.
 
+#### Phase 2 Follow-Up: SVG Picture (`asvg:svgBlip`) Rendering Instead of the PNG Fallback
+
+**Problem**: PowerPoint (2016+) stores every inserted SVG twice - `<a:blip r:embed>` points at a PNG fallback sized for
+the slide at 96 DPI, and `<a:extLst>/<a:ext uri="{96DAC541-...}">` wraps `<asvg:svgBlip r:embed>` pointing at the
+original SVG (section 2.3.1.36 of the Microsoft Office drawing extensions specification). Only a blip with *no* raster
+fallback used `SvgCodec` (see the section above), so every real SVG picture was drawn from the blurry fallback at higher
+render scales.
+
+**Design** (`PptxDocument.Images.cs`, `PptxDocument.Render.cs`): `RenderPicture` resolves the picture
+image through `ResolvePictureImage`:
+
+- A blip with an SVG extension and a raster `r:embed`/`r:link`, when
+  `PptxRenderOptions.PreferSvgPictures` is true (the default), is drawn from the SVG via
+  `RenderSvgPicture`. The raster image is not decoded at all in that case.
+- A blip with an SVG extension and no raster image is always drawn from the SVG (a failure
+  propagates exactly as before - there is nothing to fall back to), now also at the device
+  resolution.
+- Every other case resolves the raster image as before.
+
+**Device-resolution rendering**: `ComputeSvgPictureSize` measures the picture's on-surface footprint
+(the frame's corner distances under the composed frame/parent transform, so rotation and group
+scaling are included) and divides it by the `srcRect` crop fractions, so the part of the SVG that
+remains after the crop maps 1:1 onto the footprint. The SVG is rendered at that size with
+`SvgCodec.Load`, and the resulting surface is composited by the unchanged `PaintPicture` - with the
+same `srcRect` crop window, frame transform (rotation/flip, inverse-mapped when rotated), clip
+geometry and mask as a raster picture. The raster path stretches its image over the frame, so when
+the frame's uncropped aspect differs from the SVG's own by more than 1% the surface keeps the SVG's
+aspect ratio (otherwise the SVG renderer would letterbox it) and `PaintPicture` stretches it, as it
+does the PNG. The size is scaled down proportionally to fit `Surface.MaxDimension` and
+`MaxSvgPicturePixels` (16,777,216 pixels), so a `srcRect` keeping a tiny sliver cannot demand an
+enormous surface.
+
+**Effects**: `a:blip/a:alphaModFix amt` is resolved by `ResolvePictureOpacity` and passed to
+`PaintPicture` as a picture-wide opacity multiplied into every composited pixel; it applies to
+raster and SVG pictures alike (the raster path previously ignored it). The other blip color effects
+(`duotone`, `biLevel`, `lum`, `clrChange`) were not applied to raster pictures either
+and are applied to neither path.
+
+**Fallback and notes**: the raster fallback is used, and a `PptxUnsupportedFeatureException` with
+feature token `"pptx-svg-picture-fallback"` is passed to
+`PptxRenderOptions.OnUnsupportedPictureSkipped`, when the SVG relationship or part is missing, the
+SVG is malformed or over the SVG codec's limits (all `InvalidDataException`), or
+`SvgLoadOptions.UnsupportedFeatureHandler` reports any feature (for example `textPath` text); the
+note's message includes the reason and report codes. As for a skipped metafile, only a slide-own (or
+group-nested) picture reports; a master/layout picture falls back silently, so an inherited picture
+is not reported once per slide. The note is delivered in strict mode too, as it is never thrown.
+With `PreferSvgPictures` false the fallback is drawn and no note is recorded.
+
+**Security and resource limits**: the SVG is rendered with `SvgLoadOptions` that has no
+`ImageResolver`, so an SVG inside a package can draw only `data:` URI images and can never read a
+file or the network - no file-access policy or image-source budget is involved. The SVG codec's own
+limits (document character cap, nesting depth, work budget) apply, and the surface-size cap above
+bounds memory.
+
+**Tests**: `PptxRenderTests.cs` builds synthetic packages with a solid-red PNG fallback and an SVG
+(a blue circle, or a blue/green split) and verifies the SVG is drawn, edge crispness at 3x (exact
+inside/outside pixels near the edge and anti-aliased diagonal pixels, against the soft upscaled
+fallback), `srcRect` crop, `flipH`, `alphaModFix` (SVG and raster), each fallback case with its
+note, `PreferSvgPictures = false`, and the option default; `PptxSystemIntegrationTests.cs` has one
+end-to-end test. No binary fixture is added.
+
 #### Phase 2 Follow-Up: Slide-Number Field (`<a:fld type="slidenum">`) Substitution
 
 **Bug**: a confirmed upstream bug report observed that a slide's own `<a:fld type="slidenum">`
