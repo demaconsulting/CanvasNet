@@ -21,7 +21,10 @@ internal readonly record struct ParsedOption(string Name, string? Value);
 ///         accepts and the help it prints come from the same declaration. An option is written
 ///         <c>--name value</c> or <c>--name=value</c>; a short alias is written <c>-o value</c>, and an alias
 ///         of a single letter may also carry its value attached (<c>-Dname=value</c>). A value may start with
-///         a dash (<c>--azimuth -45</c>). A flag is written without a value. An option may be repeated; the
+///         a dash (<c>--azimuth -45</c>), but a value that is itself an option of the command or a global option
+///         (<c>-o --scale</c>) is a missing value; write such a value as <c>--name=value</c>. A flag is written
+///         without a value. A value option may be given once, under any one of its names, unless its declaration
+///         is <see cref="OptionSpec.Repeatable"/>: giving it again is a usage error. A repeatable option may be given any number of times; the
 ///         reader keeps every occurrence, in command-line order, in <see cref="Ordered"/>, so a command can
 ///         apply repeated or interleaved options as a pipeline. A token that does not start with a dash (or
 ///         is a lone <c>-</c>, or looks like a negative number), and every token after a bare <c>--</c>, is a
@@ -95,7 +98,7 @@ internal sealed partial class ArgumentReader
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
     /// <exception cref="ToolException">
     ///     Thrown with code <c>usage-error</c> for an unknown option (with a suggestion when one is close), a
-    ///     missing option value, or a value given to a flag.
+    ///     missing option value, a value given to a flag, or a single-value option given more than once.
     /// </exception>
     public static ArgumentReader Parse(string command, IReadOnlyList<string> args, IReadOnlyList<OptionSpec> specs)
     {
@@ -126,7 +129,7 @@ internal sealed partial class ArgumentReader
     }
 
     /// <summary>
-    ///     Gets the value of an option; when the option was repeated, the value of its last occurrence.
+    ///     Gets the value of an option; for a repeatable option given more than once, the value of its last occurrence.
     /// </summary>
     /// <param name="name">The canonical option name.</param>
     /// <returns>The value, or <see langword="null"/> when the option was not given (or is a flag).</returns>
@@ -225,6 +228,16 @@ internal sealed partial class ArgumentReader
             }
 
             var (spec, inlineValue) = Resolve(token, specs);
+
+            // A single-value option may be given once, under any of its names; a flag or a repeatable option may repeat
+            if (spec is { TakesValue: true, Repeatable: false } && _ordered.Exists(o => o.Name == spec.Name))
+            {
+                var names = spec.Aliases.Length == 0 ? spec.Name : $"{spec.Name} (or {string.Join(", ", spec.Aliases)})";
+                throw new ToolException(
+                    ErrorCodes.UsageError,
+                    $"Option '{spec.Name}' was given more than once.",
+                    $"Give {names} once; only an option marked repeatable in 'canvasnet {_command} --help' may be repeated.");
+            }
             if (!spec.TakesValue)
             {
                 if (inlineValue != null)
@@ -239,9 +252,21 @@ internal sealed partial class ArgumentReader
                 continue;
             }
 
-            // A value is the inline part (--name=value) or the next token, whatever it looks like
+            // A value is the inline part (--name=value) or the next token; the next token may start with a dash
+            // (a negative number), but not be an option of the command or a global option: that is a missing value.
+            // A global option that Context removed from this place counts as the next token.
             if (inlineValue == null)
             {
+                var next = (args as CommandArgumentList)?.GlobalsBefore.GetValueOrDefault(index)
+                           ?? (index < args.Count && IsOptionName(args[index], specs) ? args[index] : null);
+                if (next != null)
+                {
+                    throw new ToolException(
+                        ErrorCodes.UsageError,
+                        $"Option '{spec.Name}' requires a value <{spec.ValueName ?? "value"}>, but the next argument is the option '{next}'.",
+                        $"To use '{next}' itself as the value, write {spec.Name}={next}.");
+                }
+
                 if (index >= args.Count)
                 {
                     throw new ToolException(
@@ -299,6 +324,37 @@ internal sealed partial class ArgumentReader
         }
 
         throw UnknownOption(token, specs);
+    }
+
+    /// <summary>
+    ///     Determines whether a token names an option of the command or a global option (so it cannot be the value of
+    ///     the option before it).
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <param name="specs">The declared options.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the token is a declared or global option name or alias, with or without an inline
+    ///     <c>=value</c> (long names only), an attached short form of an alias that takes a value (<c>-o=file</c>,
+    ///     <c>-Dname=value</c>), or the bare <c>--</c>.
+    /// </returns>
+    private static bool IsOptionName(string token, IReadOnlyList<OptionSpec> specs)
+    {
+        if (token == "--")
+        {
+            return true;
+        }
+
+        // --name=value names the option before the first equals sign
+        var equals = token.IndexOf('=');
+        var name = token.StartsWith("--", StringComparison.Ordinal) && equals > 2 ? token[..equals] : token;
+        if (Find(specs, name) != null || Find(CommandRegistry.GlobalOptions, name) != null)
+        {
+            return true;
+        }
+
+        // -Dname=value, -o=file: a single-letter alias that takes a value, with the value attached (as Resolve reads it)
+        return !token.StartsWith("--", StringComparison.Ordinal) && token.Length > 2
+                                                                 && Find(specs, token[..2]) is { TakesValue: true };
     }
 
     /// <summary>

@@ -232,6 +232,37 @@ are in command-line order under their canonical names and the positionals are in
 **CanvasNetTool_CommandLineGrammar_UnknownOption_ReportsUsageError**: `formats --bogus` is run as a real process;
 exit code 1 and a concise `usage-error` naming the option and the command, with no stack trace.
 
+**CanvasNetTool_OptionFollowedByOption_ReportsMissingValue** and
+**CanvasNetTool_OptionFollowedByOption_Json_ReportsUsageError**: for `render` (`-o --scale 2`), `compare`
+(`--diff --tolerance 5`), `montage` (`-o --columns 2`), `inspect` (`colors --count --page 1`), `flatten`
+(`-o --scale 2`), and a verb (`resize ... -o --no-clobber`), run in-process: exit code 1 and one `usage-error` that
+names the option that lacks its value (on standard error, with nothing on standard output; with `--json`, the failure
+document with the code `usage-error`).
+
+**CanvasNetTool_RepeatedSingleValueOption_ReportsUsageError** and
+**CanvasNetTool_RepeatedSingleValueOption_Json_ReportsUsageError**: `render` (`-o` twice, `-o` with `--output`,
+`--scale` twice, `--filter` twice), `compare` (`--tolerance`), `montage` (`--columns`), `inspect colors` (`--count`),
+and `flatten` (`-o` with `--output`), run in-process: exit code 1 and one `usage-error`
+`Option '<name>' was given more than once.` (on standard error, with nothing on standard output; with `--json`, the
+failure document with the code `usage-error`).
+
+**CanvasNetTool_GlobalOptionInPlaceOfValue_ReportsMissingValue**: `render in.png -o --json out.png`, `-o --depth 2
+out.png`, `-o --silent out.png`, `compare ... --diff --json --tolerance 5`, and `montage ... -o --results x.trx ...`,
+run in-process: exit code 1 and a `usage-error` that names the global option found in the value's place (as the failure
+document when the line has `--json`, otherwise on standard error), although `Context` removed the global option.
+
+**CanvasNetTool_RepeatedGlobalValueOption_ReportsUsageError**: `--depth`, `--log`, and `--results` with `--result`
+given twice fail with `Option '<name>' was given more than once.`.
+
+**CanvasNetTool_GlobalOptionsAnywhere_StillWork**: `--json` before the command, `--json` and `--silent` between the
+arguments with `--depth 2` after the last value, and `--json` at the end all run `render` successfully.
+
+**CanvasNetTool_RepeatableOptions_MayBeGivenMoreThanOnce**: `render in.png --crop 3x3 --crop 2x2 --allow-root a
+--allow-root b -o out.png` succeeds and the 4 x 4 image is cropped twice, to 2 x 2.
+
+**CanvasNetTool_NegativeNumberValues_AreAccepted**: `render in.png --rotate -90 --brightness -10 -o out.png` succeeds;
+the quarter turn swaps the sides of a 3 x 2 image and the brightness lowers each level by 10.
+
 **CanvasNetTool_Render_SvgToPng_WritesImageAndResultLine**: the SVG fixture is rendered as a real process at twice
 its natural size; exit code 0, the one-line result names the output, `200x160 png`, its byte count, and the input;
 the image has the red square where the drawing puts it and white where the drawing is empty.

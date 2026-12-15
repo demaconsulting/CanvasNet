@@ -38,8 +38,16 @@ include the option's value.
 **ArgumentReader_Parse_DashAndNegativeNumber_ArePositional** and **ArgumentReader_Parse_DoubleDash_EndsOptions**: a
 lone dash, `-90`, and `-.5` are positional; everything after `--` is positional.
 
-**ArgumentReader_Parse_RepeatedOptions_KeptInCommandLineOrder**: interleaved repeated options are kept in order in
-`Ordered`; `GetAll` returns the values in order and `Get` the last.
+**ArgumentReader_Parse_RepeatedOptions_KeptInCommandLineOrder** and
+**ArgumentReader_Parse_RepeatableOptionsAndFlags_MayRepeat**: interleaved occurrences of repeatable options (`--crop`,
+`-D`, by name, by `--name=value`, and attached) are kept in order in `Ordered`; `GetAll` returns the values in order
+and `Get` the last; a flag may occur twice.
+
+**ArgumentReader_Parse_RepeatedSingleValueOption_ThrowsUsageError** and
+**ArgumentReader_Parse_RepeatedOptionWithAlias_HintNamesTheAlias**: a value option that is not repeatable is a
+`usage-error` `Option '--output' was given more than once.` when it occurs twice by the same name, by `-o` twice, by
+`-o` and `--output`, or by the `--name=value` and attached forms (`-o a -o=b`), also with other tokens between the two;
+the hint says to give it once and names the alias (`--output (or -o)`).
 
 **ArgumentReader_Lookup_UndeclaredOption_ThrowsKeyNotFoundException**: `Has`, `Get`, and `GetAll` of an undeclared
 name throw `KeyNotFoundException`, which is not an expected-failure type.
@@ -48,9 +56,14 @@ name throw `KeyNotFoundException`, which is not an expected-failure type.
 **ArgumentReader_Parse_UnknownOptionNoSuggestion_PointsAtHelp**: `--outptu`, `--out`, and `--ouput` get a
 suggestion of `--output`; an unrelated option gets only the pointer to the command's help.
 
-**ArgumentReader_Parse_MissingValue_ThrowsUsageError**, **ArgumentReader_Parse_FlagWithValue_ThrowsUsageError**, and
-**ArgumentReader_Parse_NullArguments_ThrowsArgumentNullException**: a value option as the last token, a flag with an
-inline value, and null arguments are rejected.
+**ArgumentReader_Parse_MissingValue_ThrowsUsageError**, **ArgumentReader_Parse_OptionAsValue_ThrowsUsageError**,
+**ArgumentReader_Parse_ValueLikeButNotAnOption_IsTheValue**, **ArgumentReader_Parse_FlagWithValue_ThrowsUsageError**,
+and **ArgumentReader_Parse_NullArguments_ThrowsArgumentNullException**: a value option as the last token is rejected; so
+is one followed by an option of the command (`-o --crop a`, `--output -D x=1`, `--resize --no-clobber`,
+`-o --crop=10x10`), an attached short form (`--output -o=other.png`, `--output -Dfoo=1`), a global option
+(`--output --json`), or a bare `--`, with the message naming the option and the one found, and a hint that writes the
+joined form; a value that merely starts with a dash (`-90`, `-0.5`, `-.5`, `-x.png`, `-`) and the joined forms
+`--output=--crop` and `-o=--crop` are values; a flag with an inline value and null arguments are rejected.
 
 **ArgumentReader_RequirePositionals_CountInRange_DoesNotThrow** and
 **ArgumentReader_RequirePositionals_CountOutOfRange_ThrowsUsageError**: a count in range passes; too few, too many,

@@ -645,10 +645,10 @@ public partial class CanvasNetToolTests
         OptionSpec[] specs =
         [
             new("--output", ["-o"], true, "The output file", "file"),
-            new("--crop", [], true, "Crop", "geometry"),
+            new("--crop", [], true, "Crop", "geometry", Repeatable: true),
             new("--resize", [], true, "Resize", "size"),
             new("--no-clobber", [], false, "Do not overwrite"),
-            new("-D", [], true, "Define", "name=value")
+            new("-D", [], true, "Define", "name=value", Repeatable: true)
         ];
         var registry = new CommandRegistry();
         registry.Register(new TestCommand("echo", (context, args) =>

@@ -8,12 +8,17 @@ namespace DemaConsulting.CanvasNet.Tool.Commands;
 /// <param name="TakesValue"><see langword="true"/> when the option requires a value; <see langword="false"/> for a flag.</param>
 /// <param name="Description">A one-line description shown in help output.</param>
 /// <param name="ValueName">The placeholder shown for the value in help output, for example <c>file</c>; <see langword="null"/> for flags.</param>
+/// <param name="Repeatable">
+///     <see langword="true"/> when a value option may be given more than once (every occurrence is used, in
+///     command-line order); <see langword="false"/> when giving it twice is a usage error. A flag may always be repeated.
+/// </param>
 internal sealed record OptionSpec(
     string Name,
     string[] Aliases,
     bool TakesValue,
     string Description,
-    string? ValueName = null);
+    string? ValueName = null,
+    bool Repeatable = false);
 
 /// <summary>
 ///     A command that the tool can run, such as <c>render</c> or <c>info</c>.

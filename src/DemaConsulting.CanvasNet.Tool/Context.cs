@@ -192,6 +192,16 @@ internal sealed class Context : IDisposable
         private readonly List<string> _commandArguments = [];
 
         /// <summary>
+        ///     The first global option removed in front of each command argument, by the index of that argument.
+        /// </summary>
+        private readonly Dictionary<int, string> _globalsBefore = [];
+
+        /// <summary>
+        ///     The canonical names of the global options that take a value and have been given.
+        /// </summary>
+        private readonly HashSet<string> _valueOptionsSeen = [with(StringComparer.Ordinal)];
+
+        /// <summary>
         ///     Gets a value indicating whether the version flag was specified.
         /// </summary>
         public bool Version { get; private set; }
@@ -237,9 +247,9 @@ internal sealed class Context : IDisposable
         public string? Command { get; private set; }
 
         /// <summary>
-        ///     Gets the command arguments in their original order.
+        ///     Gets the command arguments in their original order, with the places the global options were removed.
         /// </summary>
-        public IReadOnlyList<string> CommandArguments => _commandArguments;
+        public IReadOnlyList<string> CommandArguments => new CommandArgumentList(_commandArguments, _globalsBefore);
 
         /// <summary>
         ///     Parses command-line arguments
@@ -267,6 +277,13 @@ internal sealed class Context : IDisposable
         /// <returns>Updated index</returns>
         private int ParseArgument(string arg, string[] args, int index)
         {
+            // Remember where a global option was removed from the command's arguments, so that a command option that
+            // is waiting for its value there is reported as missing it (-o --json out.png)
+            if (Command != null && KnownOptions.Contains(arg))
+            {
+                _globalsBefore.TryAdd(_commandArguments.Count, arg);
+            }
+
             switch (arg)
             {
                 case "-v":
@@ -293,21 +310,37 @@ internal sealed class Context : IDisposable
                     return index;
 
                 case "--log":
+                    RequireFirstOccurrence("--log");
                     LogFile = GetRequiredStringArgument(arg, args, index, "a filename argument");
                     return index + 1;
 
                 case "--results":
                 case "--result":
+                    RequireFirstOccurrence("--results");
                     ResultsFile = GetRequiredStringArgument(arg, args, index, "a results filename argument");
                     return index + 1;
 
                 case "--depth":
+                    RequireFirstOccurrence("--depth");
                     HeadingDepth = GetRequiredIntArgument(arg, args, index, "a heading depth argument", 1, 6);
                     return index + 1;
 
                 default:
                     AcceptCommandToken(arg);
                     return index;
+            }
+        }
+
+        /// <summary>
+        ///     Requires that a global option that takes a value has not been given before, under any of its names.
+        /// </summary>
+        /// <param name="name">The canonical name of the option.</param>
+        /// <exception cref="ArgumentException">Thrown when the option was already given.</exception>
+        private void RequireFirstOccurrence(string name)
+        {
+            if (!_valueOptionsSeen.Add(name))
+            {
+                throw new ArgumentException($"Option '{name}' was given more than once.");
             }
         }
 

@@ -28,7 +28,11 @@ option; `null` when there is none.
 
 **CommandArguments**: `IReadOnlyList<string>` - Every token after the command name that is not a global option
 or its value, in the original order. Tokens that look like options but are not global options (for example
-`--width`) and their values are included untouched; the selected command interprets them.
+`--width`) and their values are included untouched; the selected command interprets them. The list is a
+`CommandArgumentList` (file `CommandArgumentList.cs`; documented here rather than as a unit): besides the arguments
+it holds `GlobalsBefore`, the first global option removed in front of each argument (an index equal to the count means
+after the last), recorded only after the command name. `ArgumentReader` reads it so that a value option followed by a
+global option (`-o --json out.png`) is missing its value, as it is when an option of the command follows it.
 
 **ExitCode**: `int` (derived) - 1 if `_hasErrors` is true; 0 otherwise.
 
@@ -41,15 +45,17 @@ or its value, in the original order. Tokens that look like options but are not g
 - *Preconditions*: `args` is not null.
 - *Postconditions*: the properties reflect the parsed command line; the log file is open if `--log` was given.
 
-A private `ArgumentParser` walks the tokens once. A global option is recognized in any position and consumes its
-value when it takes one (`--log`, `--results`, `--result`, `--depth`), unless the next token is itself one of the global
+A private `ArgumentParser` walks the tokens once. A global option is recognized in any position and consumes its value
+when it takes one (`--log`, `--results`, `--result`, `--depth`), unless the next token is itself one of the global
 options (`KnownOptions`), which is reported as a missing value so that, for example, `--log --silent` never creates a
-file named `--silent`; any other value, even one that starts with a dash, is accepted. The flags are `-v`/`--version`,
-`-?`/`-h`/`--help`, `--silent`, `--validate`, and `--json`. Any other token goes to
-`AcceptCommandToken`: after the command name has been seen it is appended to the command arguments; before it,
-a token that starts with a dash (and is longer than one character) is rejected with an `ArgumentException`
-("Unsupported argument '{token}'"), and any other token becomes the command name. After parsing, `OpenLogFile`
-creates the missing folders of the log file (`PathHelpers.CreateParentDirectory`) and opens it with auto-flush.
+file named `--silent`; any other value, even one that starts with a dash, is accepted. A global option that takes a
+value and is given a second time, under any of its names (`--results` and `--result` are one), is an `ArgumentException`
+`Option '--depth' was given more than once.`, in the words of `ArgumentReader`. The flags are `-v`/`--version`,
+`-?`/`-h`/`--help`, `--silent`, `--validate`, and `--json`. Any other token goes to `AcceptCommandToken`: after the
+command name has been seen it is appended to the command arguments; before it, a token that starts with a dash (and is
+longer than one character) is rejected with an `ArgumentException` ("Unsupported argument '{token}'"), and any other
+token becomes the command name. After parsing, `OpenLogFile` creates the missing folders of the log file
+(`PathHelpers.CreateParentDirectory`) and opens it with auto-flush.
 
 **WriteLine**: Writes a message to standard output (unless silent) and to the log file (if open).
 

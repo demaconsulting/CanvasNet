@@ -52,12 +52,12 @@ implement it are plain descriptions of what to do:
 The `Degrees` of a `RotateOperation` run from 0 up to 360, clockwise, and its `Fill` is `null` for the default rule;
 the `Color` of a `PadOperation` is `null` for the caller's default.
 
-**Command-line options of the tool.** The tool reads `--crop`, `--resize`, `--fit`,
-`--rotate`, `--flip`, `--pad`, `--grayscale`, `--invert`, `--threshold`, `--levels`, `--brightness`, `--contrast`,
-`--auto-levels`, `--deskew`, `--trim`, and `--grid` as steps (repeatable, in command-line order); `--pad-color`,
-`--allow-upscale`, `--filter`, `--rotate-fill`, `--auto-levels-clip`, and `--trim-tolerance` are settings of the whole
-command line (the last occurrence applies to every step it concerns). This reading is done by `ImagePipelineParser` in
-the tool; this unit receives the finished records.
+**Command-line options of the tool.** The tool reads `--crop`, `--resize`, `--fit`, `--rotate`, `--flip`, `--pad`,
+`--grayscale`, `--invert`, `--threshold`, `--levels`, `--brightness`, `--contrast`, `--auto-levels`, `--deskew`,
+`--trim`, and `--grid` as steps (repeatable, in command-line order); `--pad-color`, `--allow-upscale`, `--filter`,
+`--rotate-fill`, `--auto-levels-clip`, and `--trim-tolerance` are settings of the whole command line (each may be given
+once, and applies to every step it concerns). This reading is done by `ImagePipelineParser` in the tool; this unit
+receives the finished records.
 
 **Filters**: `auto`, `nearest`, `bilinear`, `bicubic`, `lanczos3`, and `area`, in any case, mapped to the core library's
 `ResamplingMode` by `TryParseFilter` (the names are listed by `FilterNames`, a list that cannot be changed, not even

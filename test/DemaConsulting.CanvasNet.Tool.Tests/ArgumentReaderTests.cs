@@ -16,11 +16,11 @@ public class ArgumentReaderTests
     private static readonly OptionSpec[] Specs =
     [
         new("--output", ["-o"], true, "The output file", "file"),
-        new("--crop", [], true, "Crop to a rectangle", "geometry"),
+        new("--crop", [], true, "Crop to a rectangle", "geometry", Repeatable: true),
         new("--resize", [], true, "Resize", "size"),
         new("--azimuth", [], true, "The azimuth in degrees", "degrees"),
         new("--no-clobber", [], false, "Do not overwrite"),
-        new("-D", [], true, "Define a variable", "name=value")
+        new("-D", [], true, "Define a variable", "name=value", Repeatable: true)
     ];
 
     /// <summary>
@@ -232,6 +232,60 @@ public class ArgumentReaderTests
     }
 
     /// <summary>
+    ///     Test that a single-value option given more than once is a usage error, also when its names differ.
+    /// </summary>
+    /// <param name="args">The command arguments.</param>
+    /// <param name="option">The canonical name of the option that was repeated.</param>
+    [Theory]
+    [InlineData(new[] { "--output", "a.png", "--output", "b.png" }, "--output")]
+    [InlineData(new[] { "-o", "a.png", "-o", "b.png" }, "--output")]
+    [InlineData(new[] { "-o", "a.png", "--output", "b.png" }, "--output")]
+    [InlineData(new[] { "--output=a.png", "-ob.png" }, "--output")]
+    [InlineData(new[] { "-o", "a.png", "-o=b.png" }, "--output")]
+    [InlineData(new[] { "--azimuth", "1", "x.png", "--azimuth=2" }, "--azimuth")]
+    [InlineData(new[] { "--resize", "1x1", "--crop", "a", "--resize", "1x1" }, "--resize")]
+    public void ArgumentReader_Parse_RepeatedSingleValueOption_ThrowsUsageError(string[] args, string option)
+    {
+        // Arrange / Act: read a single-value option twice, by the same name, by its alias, or by another form
+        var exception = AssertUsageError(() => Read(args));
+
+        // Assert: the message names the option; the hint says to give it once
+        Assert.Equal($"Option '{option}' was given more than once.", exception.Message);
+        Assert.Contains("once", exception.Hint);
+    }
+
+    /// <summary>
+    ///     Test that the hint of a repeated option names its alias.
+    /// </summary>
+    [Fact]
+    public void ArgumentReader_Parse_RepeatedOptionWithAlias_HintNamesTheAlias()
+    {
+        // Arrange / Act: repeat an option that has an alias
+        var exception = AssertUsageError(() => Read("-o", "a.png", "-o", "b.png"));
+
+        // Assert: the hint says both names are the same option
+        Assert.Contains("--output (or -o)", exception.Hint);
+    }
+
+    /// <summary>
+    ///     Test that repeatable options and flags may be given more than once.
+    /// </summary>
+    [Fact]
+    public void ArgumentReader_Parse_RepeatableOptionsAndFlags_MayRepeat()
+    {
+        // Arrange / Act: read a repeatable option by its names, and a flag, more than once
+        var reader = Read("--crop", "a", "-D", "x=1", "--crop=b", "-Dy=2", "--no-clobber", "--no-clobber");
+
+        // Assert: every occurrence is kept, in order
+        Assert.Equal(["a", "b"], reader.GetAll("--crop"));
+        Assert.Equal(["x=1", "y=2"], reader.GetAll("-D"));
+        Assert.Equal(2, reader.Ordered.Count(o => o.Name == "--no-clobber"));
+
+        // Attached forms of a repeatable option are fine too
+        Assert.Equal(["foo=1", "bar=2"], Read("-Dfoo=1", "-Dbar=2").GetAll("-D"));
+    }
+
+    /// <summary>
     ///     Test that a missing value is a usage error naming the option and its placeholder.
     /// </summary>
     [Fact]
@@ -242,6 +296,55 @@ public class ArgumentReaderTests
 
         // Assert: the message names the option and the value
         Assert.Equal("Option '--output' requires a value <file>.", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that an option name in the place of a value is a missing value, not a value.
+    /// </summary>
+    /// <param name="args">The command arguments.</param>
+    /// <param name="option">The canonical name of the option that lacks its value.</param>
+    /// <param name="found">The option found in the place of the value, as typed.</param>
+    [Theory]
+    [InlineData(new[] { "-o", "--crop", "a" }, "--output", "--crop")]
+    [InlineData(new[] { "--output", "-D", "x=1" }, "--output", "-D")]
+    [InlineData(new[] { "--resize", "--no-clobber" }, "--resize", "--no-clobber")]
+    [InlineData(new[] { "-o", "--crop=10x10" }, "--output", "--crop=10x10")]
+    [InlineData(new[] { "--output", "--json" }, "--output", "--json")]
+    [InlineData(new[] { "--output", "--" }, "--output", "--")]
+    [InlineData(new[] { "--output", "-o=other.png" }, "--output", "-o=other.png")]
+    [InlineData(new[] { "--output", "-Dfoo=1" }, "--output", "-Dfoo=1")]
+    public void ArgumentReader_Parse_OptionAsValue_ThrowsUsageError(string[] args, string option, string found)
+    {
+        // Arrange / Act: read a value option that is followed by an option of the command, a global option, or "--"
+        var exception = AssertUsageError(() => Read(args));
+
+        // Assert: the message names the option that lacks its value and the option found instead
+        Assert.StartsWith($"Option '{option}' requires a value <", exception.Message);
+        Assert.Contains($"the next argument is the option '{found}'", exception.Message);
+        Assert.Contains($"{option}={found}", exception.Hint);
+    }
+
+    /// <summary>
+    ///     Test that a value that merely starts with a dash, or an option name joined with an equals sign, is a value.
+    /// </summary>
+    /// <param name="args">The command arguments.</param>
+    /// <param name="expected">The expected value of <c>--output</c>.</param>
+    [Theory]
+    [InlineData(new[] { "--output", "-90" }, "-90")]
+    [InlineData(new[] { "--output", "-0.5" }, "-0.5")]
+    [InlineData(new[] { "--output", "-.5" }, "-.5")]
+    [InlineData(new[] { "--output", "-x.png" }, "-x.png")]
+    [InlineData(new[] { "--output", "-" }, "-")]
+    [InlineData(new[] { "--output=--crop" }, "--crop")]
+    [InlineData(new[] { "-o=--crop" }, "--crop")]
+    public void ArgumentReader_Parse_ValueLikeButNotAnOption_IsTheValue(string[] args, string expected)
+    {
+        // Arrange / Act: read a value that starts with a dash but names no option, or is joined to its option
+        var reader = Read(args);
+
+        // Assert: the text is the value
+        Assert.Equal(expected, reader.Get("--output"));
+        Assert.Empty(reader.Positionals);
     }
 
     /// <summary>
