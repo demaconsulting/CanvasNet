@@ -54,7 +54,9 @@ not an option (or the value of an option) is the command name.
   (`--rotate -90`), but the name of an option is never taken as a value: in `-o --scale 2` the `-o` has no value,
   which is a `usage-error`. To use a value that is the name of an option, join it with an equals sign
   (`--output=--scale`).
-- **Global options** are accepted in any position, before or after the command.
+- **Global options** are accepted in any position, before or after the command, but not in the place of a value:
+  `-o --json out.png` is a missing value. A global option that takes a value (`--depth`, `--log`, `--results`) may
+  be given once.
 - **Mistakes.** An unknown option or command is an error that names the closest valid one (`Did you mean '--fit'?`).
 - **Help.** `canvasnet --help` lists the commands and the help topics, `canvasnet help <command>` and
   `canvasnet <command> --help` show the usage, examples, and every option of a command, and

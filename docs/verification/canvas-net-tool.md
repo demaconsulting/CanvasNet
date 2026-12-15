@@ -246,6 +246,17 @@ and `flatten` (`-o` with `--output`), run in-process: exit code 1 and one `usage
 `Option '<name>' was given more than once.` (on standard error, with nothing on standard output; with `--json`, the
 failure document with the code `usage-error`).
 
+**CanvasNetTool_GlobalOptionInPlaceOfValue_ReportsMissingValue**: `render in.png -o --json out.png`, `-o --depth 2
+out.png`, `-o --silent out.png`, `compare ... --diff --json --tolerance 5`, and `montage ... -o --results x.trx ...`,
+run in-process: exit code 1 and a `usage-error` that names the global option found in the value's place (as the failure
+document when the line has `--json`, otherwise on standard error), although `Context` removed the global option.
+
+**CanvasNetTool_RepeatedGlobalValueOption_ReportsUsageError**: `--depth`, `--log`, and `--results` with `--result`
+given twice fail with `Option '<name>' was given more than once.`.
+
+**CanvasNetTool_GlobalOptionsAnywhere_StillWork**: `--json` before the command, `--json` and `--silent` between the
+arguments with `--depth 2` after the last value, and `--json` at the end all run `render` successfully.
+
 **CanvasNetTool_RepeatableOptions_MayBeGivenMoreThanOnce**: `render in.png --crop 3x3 --crop 2x2 --allow-root a
 --allow-root b -o out.png` succeeds and the 4 x 4 image is cropped twice, to 2 x 2.
 

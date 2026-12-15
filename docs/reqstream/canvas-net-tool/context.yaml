@@ -71,14 +71,24 @@ sections:
       - id: CanvasNetTool-Context-OptionValues
         title: >-
           The Context class shall report a global option that takes a value and is followed by another global option
-          of the tool as a missing value, and shall accept any other value, including one that starts with a dash.
+          of the tool as a missing value, shall accept any other value, including one that starts with a dash, shall
+          reject a global option that takes a value and is given more than once, and shall keep, with the command
+          arguments, the places where it removed a global option, so that a command option that is followed by a
+          global option is reported as missing its value.
         justification: |
           A forgotten file name must not turn the next option into a file name (--log --silent would otherwise create
-          a file named --silent and drop the flag), while a file name that starts with a dash stays usable. The
-          message is the plain text of the error, without a parameter name.
+          a file named --silent and drop the flag), while a file name that starts with a dash stays usable. A global
+          option is accepted anywhere, so without its place `render in.png -o --json out.png` would reach the command
+          as `-o out.png` and quietly succeed; and a repeated global option must not take the last value silently,
+          as a repeated command option does not. The message is the plain text of the error, without a parameter name.
         tests:
           - Context_Create_ValueOptionFollowedByGlobalOption_ThrowsArgumentException
           - Context_Create_ResultsValueStartingWithDash_IsAccepted
+          - Context_Create_ValueOptionRepeated_ThrowsArgumentException
+          - Context_Create_GlobalOptionAmongCommandArguments_RecordsItsPlace
+          - CanvasNetTool_GlobalOptionInPlaceOfValue_ReportsMissingValue
+          - CanvasNetTool_RepeatedGlobalValueOption_ReportsUsageError
+          - CanvasNetTool_GlobalOptionsAnywhere_StillWork
       - id: CanvasNetTool-Context-OutputChannels
         title: >-
           The Context class shall write normal output to standard output and error messages to

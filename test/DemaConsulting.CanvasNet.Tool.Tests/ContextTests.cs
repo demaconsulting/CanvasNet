@@ -493,6 +493,44 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that a global option that takes a value and is given twice, under any of its names, is rejected.
+    /// </summary>
+    /// <param name="first">The first occurrence.</param>
+    /// <param name="second">The second occurrence.</param>
+    /// <param name="name">The canonical name in the message.</param>
+    [Theory]
+    [InlineData("--depth", "--depth", "--depth")]
+    [InlineData("--log", "--log", "--log")]
+    [InlineData("--results", "--result", "--results")]
+    [InlineData("--result", "--results", "--results")]
+    public void Context_Create_ValueOptionRepeated_ThrowsArgumentException(string first, string second, string name)
+    {
+        // Arrange / Act: give a global option with a value twice (the values are not used before the check)
+        var value = name == "--depth" ? "2" : "x";
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create([first, value, "formats", second, value]));
+
+        // Assert: the message names the option, in the words of the command options
+        Assert.Equal($"Option '{name}' was given more than once.", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that the command arguments remember where a global option was removed, and only after the command name.
+    /// </summary>
+    [Fact]
+    public void Context_Create_GlobalOptionAmongCommandArguments_RecordsItsPlace()
+    {
+        // Arrange / Act: global options before the command, between its arguments, and after the last one
+        using var context = Context.Create(["--silent", "render", "in.png", "-o", "--json", "--depth", "2", "out.png", "--validate"]);
+
+        // Assert: the arguments hold none of them, and the first global option of each place is recorded
+        var arguments = Assert.IsType<CommandArgumentList>(context.CommandArguments);
+        Assert.Equal(["in.png", "-o", "out.png"], arguments);
+        Assert.Equal(
+            new Dictionary<int, string> { [2] = "--json", [3] = "--validate" },
+            arguments.GlobalsBefore);
+    }
+
+    /// <summary>
     ///     Test that WriteLine writes to standard output when not silent.
     /// </summary>
     [Fact]

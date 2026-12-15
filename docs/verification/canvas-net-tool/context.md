@@ -136,3 +136,12 @@ whose message reports the missing value and that has no parameter name.
 
 **Context_Create_ResultsValueStartingWithDash_IsAccepted**: a results file name that starts with a dash and is not an
 option of the tool is accepted as the value.
+
+**Context_Create_ValueOptionRepeated_ThrowsArgumentException**: `--depth`, `--log`, and `--results` given twice (also
+as `--results` and `--result`) throw an `ArgumentException` `Option '<name>' was given more than once.`, as a command
+option does.
+
+**Context_Create_GlobalOptionAmongCommandArguments_RecordsItsPlace**: for `--silent render in.png -o --json --depth 2
+out.png --validate` the command arguments are `in.png -o out.png` (a `CommandArgumentList`), and the first global
+option removed in front of each argument is recorded (`--json` before `out.png`, `--validate` after it); the global
+option before the command name is not.

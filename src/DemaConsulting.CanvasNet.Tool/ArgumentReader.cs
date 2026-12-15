@@ -253,23 +253,26 @@ internal sealed partial class ArgumentReader
             }
 
             // A value is the inline part (--name=value) or the next token; the next token may start with a dash
-            // (a negative number), but not be an option of the command or a global option: that is a missing value
+            // (a negative number), but not be an option of the command or a global option: that is a missing value.
+            // A global option that Context removed from this place counts as the next token.
             if (inlineValue == null)
             {
+                var next = (args as CommandArgumentList)?.GlobalsBefore.GetValueOrDefault(index)
+                           ?? (index < args.Count && IsOptionName(args[index], specs) ? args[index] : null);
+                if (next != null)
+                {
+                    throw new ToolException(
+                        ErrorCodes.UsageError,
+                        $"Option '{spec.Name}' requires a value <{spec.ValueName ?? "value"}>, but the next argument is the option '{next}'.",
+                        $"To use '{next}' itself as the value, write {spec.Name}={next}.");
+                }
+
                 if (index >= args.Count)
                 {
                     throw new ToolException(
                         ErrorCodes.UsageError,
                         $"Option '{spec.Name}' requires a value <{spec.ValueName ?? "value"}>.",
                         $"Run 'canvasnet {_command} --help' for usage.");
-                }
-
-                if (IsOptionName(args[index], specs))
-                {
-                    throw new ToolException(
-                        ErrorCodes.UsageError,
-                        $"Option '{spec.Name}' requires a value <{spec.ValueName ?? "value"}>, but the next argument is the option '{args[index]}'.",
-                        $"To use '{args[index]}' itself as the value, write {spec.Name}={args[index]}.");
                 }
 
                 inlineValue = args[index++];

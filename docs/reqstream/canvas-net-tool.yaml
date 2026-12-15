@@ -359,6 +359,7 @@ sections:
           - CanvasNetTool_CommandLineGrammar_UnknownOption_ReportsUsageError
           - CanvasNetTool_OptionFollowedByOption_ReportsMissingValue
           - CanvasNetTool_OptionFollowedByOption_Json_ReportsUsageError
+          - CanvasNetTool_GlobalOptionInPlaceOfValue_ReportsMissingValue
           - CanvasNetTool_NegativeNumberValues_AreAccepted
           - CanvasNetTool_RepeatedSingleValueOption_ReportsUsageError
           - CanvasNetTool_RepeatedSingleValueOption_Json_ReportsUsageError

@@ -93,6 +93,107 @@ public partial class CanvasNetToolTests
     }
 
     /// <summary>
+    ///     Gets command lines in which a global option stands where the value of a command option belongs.
+    ///     <see cref="Context"/> removes the global options before the command reads its arguments.
+    /// </summary>
+    /// <returns>The command lines (the last one with a JSON result) and the global option found in the value's place.</returns>
+    public static TheoryData<string[], string> GlobalOptionAsValueCommandLines() => new()
+    {
+        { ["render", "in.png", "-o", "--json", "out.png"], "--json" },
+        { ["render", "in.png", "-o", "--depth", "2", "out.png", "--json"], "--depth" },
+        { ["render", "in.png", "-o", "--silent", "out.png", "--json"], "--silent" },
+        { ["render", "in.png", "-o", "--json"], "--json" },
+        { ["compare", "a.png", "b.png", "--diff", "--json", "--tolerance", "5"], "--json" },
+        { ["montage", "a.png", "-o", "--results", "x.trx", "s.png", "--json"], "--results" }
+    };
+
+    /// <summary>
+    ///     Test that a global option in the place of a value is a missing value, in the JSON output and, when the
+    ///     result is not JSON, on standard error.
+    /// </summary>
+    /// <param name="args">The command line.</param>
+    /// <param name="global">The global option found in the place of the value.</param>
+    [Theory]
+    [MemberData(nameof(GlobalOptionAsValueCommandLines))]
+    public void CanvasNetTool_GlobalOptionInPlaceOfValue_ReportsMissingValue(string[] args, string global)
+    {
+        // Arrange: a command line whose value option is followed by a global option (which Context removes)
+
+        // Act: run the command in-process
+        var (exitCode, stdOut, stdErr) = ToolHost.Invoke(args);
+
+        // Assert: exit code 1 and a usage error that names the global option, as JSON when the line has --json
+        Assert.Equal(1, exitCode);
+        var message = $"requires a value <";
+        var found = $"the next argument is the option '{global}'";
+        if (args.Contains("--json"))
+        {
+            using var document = JsonDocument.Parse(stdOut.Split('\n')[0]);
+            var error = document.RootElement.GetProperty("error");
+            Assert.Equal("usage-error", error.GetProperty("code").GetString());
+            Assert.Contains(message, error.GetProperty("message").GetString());
+            Assert.Contains(found, error.GetProperty("message").GetString());
+        }
+        else
+        {
+            Assert.Contains(message, stdErr);
+            Assert.Contains(found, stdErr);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a global option that takes a value and is given twice is reported, as a command option is.
+    /// </summary>
+    /// <param name="args">The command line.</param>
+    /// <param name="option">The canonical name of the repeated global option.</param>
+    [Theory]
+    [InlineData(new[] { "formats", "--depth", "2", "--depth", "3" }, "--depth")]
+    [InlineData(new[] { "--depth", "2", "formats", "--depth", "3" }, "--depth")]
+    [InlineData(new[] { "formats", "--log", "a.log", "--log", "b.log" }, "--log")]
+    [InlineData(new[] { "formats", "--results", "a.trx", "--result", "b.trx" }, "--results")]
+    public void CanvasNetTool_RepeatedGlobalValueOption_ReportsUsageError(string[] args, string option)
+    {
+        // Arrange: a command line that gives a global option with a value twice
+
+        // Act: run the command in-process
+        var (exitCode, stdOut, stdErr) = ToolHost.Invoke(args);
+
+        // Assert: exit code 1 and one error that names the option
+        Assert.Equal(1, exitCode);
+        Assert.Contains($"Option '{option}' was given more than once.", stdOut + stdErr);
+    }
+
+    /// <summary>
+    ///     Test that global options still work anywhere in the command line, including between the arguments of a
+    ///     command, as long as they do not stand where a value is expected.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_GlobalOptionsAnywhere_StillWork()
+    {
+        // Arrange: a 2 x 2 image and two outputs
+        using var directory = new TempDirectory();
+        var input = SavePng(new Surface(2, 2), directory.Combine("in.png"));
+        var (first, second) = (directory.Combine("a.png"), directory.Combine("b.png"));
+
+        // Act: put global options before the command, between its arguments, and after its last value
+        var before = ToolHost.Invoke("--json", "render", input, "-o", first);
+        var between = ToolHost.Invoke("render", "--json", input, "--silent", "-o", first, "--depth", "2");
+        var after = ToolHost.Invoke("render", input, "--scale", "2", "-o", second, "--json");
+
+        // Assert: every run succeeds and writes its JSON document
+        Assert.Equal(0, before.ExitCode);
+        Assert.Equal(0, between.ExitCode);
+        Assert.Equal(0, after.ExitCode);
+        foreach (var stdOut in new[] { before.StdOut, between.StdOut, after.StdOut })
+        {
+            using var document = JsonDocument.Parse(stdOut.Split('\n')[0]);
+            Assert.True(document.RootElement.GetProperty("ok").GetBoolean());
+        }
+
+        Assert.True(File.Exists(second));
+    }
+
+    /// <summary>
     ///     Gets command lines in which a single-value option is given twice (by one name, or by its name and alias).
     /// </summary>
     /// <returns>The command lines (without a global option) and the option that was repeated.</returns>
