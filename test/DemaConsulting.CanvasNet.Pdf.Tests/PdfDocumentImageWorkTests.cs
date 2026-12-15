@@ -51,13 +51,126 @@ public class PdfDocumentImageWorkTests
             string.Concat(Enumerable.Repeat("/Fm0 Do ", count)), "<< /XObject << /Fm0 5 0 R >> >>", form);
     }
 
+    /// <summary>Proves that a stencil is charged its painted region before it is decoded: a malformed stencil is skipped, yet its region is spent, and one that would not fit the limit fails the render.</summary>
+    [Fact]
+    public void PdfDocument_Images_MalformedStencilCoveringPage_ChargesRegionBeforeDecoding()
+    {
+        // Arrange: a stencil with a /ColorSpace is malformed (skipped) and covers the 100 x 100 page: a 10,000 pixel region
+        var pdf = StencilPdfWith("100 0 0 100 0 0 cm", "/Width 8 /Height 8 /ImageMask true /BitsPerComponent 1 /ColorSpace /DeviceGray");
+
+        // Act
+        var (work, _, surface) = RenderWith(pdf);
+        surface.Dispose();
+
+        // Assert: the region and the declared 64 pixels were charged although nothing was decoded; a limit below the region fails first
+        Assert.Equal(10_000 + 64, work);
+        var exception = Assert.Throws<InvalidDataException>(() => RenderWith(pdf, d => d.MaxImageWork = 5_000));
+        Assert.Contains("image work units", exception.Message);
+    }
+
+    /// <summary>Proves that a stencil wholly outside the page is neither charged nor decoded.</summary>
+    [Fact]
+    public void PdfDocument_Images_StencilOutsideThePage_IsNotChargedOrDecoded()
+    {
+        // Arrange: the 100 x 100 page, the stencil at (500, 500)
+        var pdf = StencilPdf("8 0 0 8 500 500 cm");
+
+        // Act
+        var (work, _, surface) = RenderWith(pdf);
+
+        // Assert
+        using (surface)
+        {
+            Assert.Equal(0, work);
+            Assert.True(surface.IsBlank());
+        }
+    }
+
+    /// <summary>Proves that the declared size is read through indirect references: a huge indirect size is refused by the limit.</summary>
+    [Fact]
+    public void PdfDocument_Images_StencilWithIndirectHugeSize_ThrowsBeforeDecoding()
+    {
+        // Arrange: /Width 6 0 R and /Height 7 0 R, both 20000
+        var pdf = PdfImageFixture.Pdf(
+            "1 0 0 rg q 100 0 0 100 0 0 cm /Im0 Do Q",
+            "<< /XObject << /Im0 5 0 R >> >>",
+            PdfImageFixture.Image("/Width 6 0 R /Height 7 0 R /ImageMask true /BitsPerComponent 1", [0x00]),
+            "20000"u8.ToArray(),
+            "20000"u8.ToArray());
+
+        // Act and assert
+        var exception = Assert.Throws<InvalidDataException>(() => RenderWith(pdf));
+        Assert.Contains("image work units", exception.Message);
+    }
+
+    /// <summary>Proves that a size that cannot be resolved charges nothing and the stencil is skipped as malformed.</summary>
+    [Fact]
+    public void PdfDocument_Images_StencilWithUnresolvableSize_IsSkippedWithNote()
+    {
+        // Arrange
+        var pdf = PdfImageFixture.Pdf(
+            "1 0 0 rg q 100 0 0 100 0 0 cm /Im0 Do Q",
+            "<< /XObject << /Im0 5 0 R >> >>",
+            PdfImageFixture.Image("/Width 99 0 R /Height 8 /ImageMask true /BitsPerComponent 1", [0x00]));
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
+    }
+
+    /// <summary>Proves that the bytes of an inline image PdfKit decoded are charged even when the image is then rejected (JPXDecode), and that this can spend the limit.</summary>
+    [Fact]
+    public void PdfDocument_Images_RejectedInlineImage_ChargesItsDecodedBytes()
+    {
+        // Arrange: 1 declared pixel and 4 decoded bytes that stop before the JPXDecode filter
+        var pdf = PdfImageFixture.Pdf("q 10 0 0 10 0 0 cm BI /W 1 /H 1 /CS /RGB /BPC 8 /F [/AHx /JPXDecode] ID 00000000> EI Q", "<< >>");
+
+        // Act
+        var (work, decodes, surface) = RenderWith(pdf);
+        surface.Dispose();
+
+        // Assert
+        Assert.Equal(1, decodes);
+        Assert.Equal(1 + 4, work);
+        var exception = Assert.Throws<InvalidDataException>(() => RenderWith(pdf, d => d.MaxImageWork = 4));
+        Assert.Contains("image work units", exception.Message);
+    }
+
+    /// <summary>Proves that the decode counter and the image work belong to one render: rendering again starts them from zero.</summary>
+    [Fact]
+    public void PdfDocument_Images_RenderingTwice_ResetsTheRenderScopedCounters()
+    {
+        // Arrange
+        using var stream = new MemoryStream(FormPdf(5));
+        using var document = PdfDocument.Open(stream);
+
+        // Act and assert: each render decodes the image once and does the same work
+        using (document.Render(0, 100, 100, Transparent))
+        {
+            Assert.Equal(1, document.InlineImageDecodeCount);
+            Assert.Equal((5 * 100) + 100, document.LastRenderImageWork);
+        }
+
+        using (document.Render(0, 100, 100, Transparent))
+        {
+            Assert.Equal(1, document.InlineImageDecodeCount);
+            Assert.Equal((5 * 100) + 100, document.LastRenderImageWork);
+        }
+    }
+
     /// <summary>Builds a page that draws the 8 x 8 checker stencil through <paramref name="matrix"/> in red.</summary>
     private static byte[] StencilPdf(string matrix) =>
+        StencilPdfWith(matrix, "/Width 8 /Height 8 /ImageMask true /BitsPerComponent 1");
+
+    /// <summary>Builds a page that draws a stencil XObject with the given entries (and the 8 x 8 checker's data) through <paramref name="matrix"/> in red.</summary>
+    private static byte[] StencilPdfWith(string matrix, string entries) =>
         PdfImageFixture.Pdf(
             $"1 0 0 rg q {matrix} /Im0 Do Q",
             "<< /XObject << /Im0 5 0 R >> >>",
-            PdfImageFixture.Image(
-                "/Width 8 /Height 8 /ImageMask true /BitsPerComponent 1", [0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55]));
+            PdfImageFixture.Image(entries, [0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55, 0xAA, 0x55]));
 
     /// <summary>Proves that a Type 3 glyph that draws an inline image, shown 50 times, decodes the image once and charges its pixels at each draw.</summary>
     [Fact]

@@ -279,9 +279,13 @@ Boundary*):
     streams (and those of a composite font's descendant), once per font and render, when the first glyph shown in that
     font is reported. PdfKit loads each font once per document cache, so a font loaded by an earlier render is charged
     again by the next one, which is conservative;
-  - *image work* — one unit per pixel an inline image or a stencil mask declares (`/Width` x `/Height`, charged before
-    anything is decoded or allocated, at every draw), per byte PdfKit decodes for an inline image, and per pixel of the
-    region a stencil paints (its footprint limited to the page and the clip). The limit (`MaxImageWork`, 2^28 units)
+  - *image work* — one unit per pixel an inline image or a stencil mask declares (`/Width` x `/Height`, resolved through
+    indirect references, charged before anything is decoded or allocated, at every draw), per byte PdfKit decodes for an
+    inline image (charged the moment the decode returns, whether or not the image is then accepted; PdfKit offers no
+    budget-limited decode for an inline image but bounds each filter's output at 64 MiB, so one decode is bounded and
+    a spent budget stops the render at the next), and per pixel of the
+    region a stencil paints (its footprint limited to the page and the clip, charged before the stencil is decoded, so
+    a stencil wholly outside the page is not decoded at all). The limit (`MaxImageWork`, 2^28 units)
     fails the render like the others, so a Form, pattern cell or Type 3 glyph procedure that draws an inline image
     thousands of times, or a stencil that declares a huge size, cannot multiply allocation and decoding without bound
     (the count of images alone does not bound bytes). Image XObjects that are not stencils are bounded by the image
@@ -327,7 +331,8 @@ images is counted by the render budget (one unit per 32 bytes of content values,
 decodes an inline image afresh at every draw, so the bridged image is kept per parsed operation (by identity, at most 64
 images and 32 MiB of decoded data per render, dropped when the render ends): a Form, pattern cell or Type 3 glyph
 procedure drawn many times decodes its inline image once. Every draw is still charged the image's declared pixels to
-the render's image work before the image is allocated, and a decode charges the bytes it produces, so repeating an
+the render's image work before the image is allocated, and a decode charges the bytes it produces the moment it returns
+(also for an image rejected afterwards, such as one that uses `JPXDecode`), so repeating an
 image cannot multiply work without bound (see *Resource Limits*). An inline stencil mask takes the stencil path (see
 below) over the same bridge.
 
@@ -339,15 +344,19 @@ choose where the current fill paint is applied (a sample of 0 under the default 
 `KitPaintStencil` — an image XObject, or an inline image, whose expanded dictionary and decoded
 data are bridged exactly like an XObject's — and the work reuses the fill path instead of painting itself:
 
-1. `DecodeStencilForPaint` rejects a malformed stencil (a `/ColorSpace` present, a `/BitsPerComponent` other than 1)
-   with `InvalidDataException` and otherwise decodes through the gray pipeline, the same one `PdfImageDecoder` uses
+1. `DecodeStencilForPaint` rejects a malformed stencil with `InvalidDataException` — a `/ColorSpace` present, a
+   `/BitsPerComponent` that is not exactly the number 1 (1.5 is not 1), a non-integral `/Width` or `/Height`, a DCT or
+   JPX filter, or a CCITT stencil whose `/Columns` differs from its `/Width` or whose `/Rows` exceeds its `/Height`
+   (the CCITT decoder sizes its buffers from those, so the declared, charged size would not bound the allocation) — and
+   otherwise decodes through the gray pipeline, the same one `PdfImageDecoder` uses
    (`DecodeStencilSurface`), so `/Decode` and every 1-bit-producing filter (Flate and LZW with predictors,
    `RunLengthDecode`, ASCII filters, CCITT Group 3 and 4) apply; the result is black and opaque where the stencil marks.
    `/SMask`, `/Mask` and `/Interpolate` are not consulted.
-2. `PaintStencil` computes the pixel region the unit square covers under the CTM, limited to the page and the current
-   clip, and charges its pixel count to the render's image work (and the stencil's declared pixels were charged before
-   it was decoded) before allocating anything. It then paints the region in horizontal bands of at most 4 Mpx
-   (`StencilBandPixels`): each band resamples the stencil onto a band-sized scratch surface with
+2. `KitPaintStencil` computes the pixel region the unit square covers under the CTM, limited to the page and the current
+   clip, and charges its pixel count to the render's image work first; then the stencil's declared pixels are charged
+   (before the data is decoded, by the bridge) and only then is the stencil decoded and allocated. A stencil wholly
+   outside the page or clip is neither charged nor decoded. `PaintStencil` then paints the region in horizontal bands of
+   at most 4 Mpx (`StencilBandPixels`): each band resamples the stencil onto a band-sized scratch surface with
    `CompositeImageOntoSurface` (the compositor every image uses: area averaging when shrinking, bicubic when enlarging,
    bilinear when rotated or skewed) and reads its alpha back as coverage, so memory is bounded by the band, not the
    page; a small stencil on a large page costs only its own region. `/Interpolate` is treated as it is for any other

@@ -2332,17 +2332,21 @@ sections:
 
           - id: CanvasNetPdf-PdfDocument-ImageStencilMalformed
             title: >-
-              The PdfDocument class shall skip a stencil mask whose /BitsPerComponent is not 1, that has a
-              /ColorSpace, or whose data is too short, noting it as malformed data, without failing the
-              render.
+              The PdfDocument class shall skip a stencil mask whose /BitsPerComponent is not exactly the number 1, whose
+              /Width or /Height is not an integer, that has a /ColorSpace, that uses DCTDecode or JPXDecode, whose
+              CCITTFaxDecode /Columns differs from its /Width or whose /Rows exceeds its /Height, or whose data is too
+              short, noting it as malformed data, without failing the render.
             justification: |
-              Such a stencil cannot be painted faithfully; only that object is lost and the rest of the
-              page is still painted.
+              Such a stencil cannot be painted faithfully (or would allocate more than its declared, charged size);
+              only that object is lost and the rest of the page is still painted.
             tests:
               - PdfDocument_Images_StencilMaskWithWrongBitsPerComponent_IsSkippedWithNote
               - PdfDocument_Images_StencilMaskWithColorSpace_IsSkippedWithNote
               - PdfDocument_Images_StencilMaskWithShortData_IsSkippedWithNote
               - PdfDocument_Images_InlineStencilMaskWithColorSpace_IsSkippedWithNote
+              - PdfDocument_Images_StencilMaskWithNonIntegerEntry_IsSkippedWithNote
+              - PdfDocument_Images_CcittStencilMaskWithInconsistentSize_IsSkippedWithNote
+              - PdfDocument_Images_CcittStencilMaskWithConsistentSize_IsPainted
 
           - id: CanvasNetPdf-PdfDocument-InlineImagePaint
             title: >-
@@ -2412,13 +2416,16 @@ sections:
               - PdfDocument_Images_InlineImageInRepeatedForm_DecodesOnceAndChargesEachDraw
               - PdfDocument_Images_InlineImageRepeatedPastImageWorkLimit_ThrowsInvalidDataException
               - PdfDocument_Images_InlineImageDeclaringHugeSize_ThrowsBeforeDecoding
+              - PdfDocument_Images_RejectedInlineImage_ChargesItsDecodedBytes
+              - PdfDocument_Images_RenderingTwice_ResetsTheRenderScopedCounters
 
           - id: CanvasNetPdf-PdfDocument-StencilRegionBound
             title: >-
-              The PdfDocument class shall charge a stencil mask its declared pixels and the pixels of its painted region
-              (its footprint limited to the page and the clip) to the render-wide image work limit before allocating,
-              and paint a large region in bands, so that memory is bounded by the band and a small stencil on a large
-              page costs only its own region.
+              The PdfDocument class shall charge a stencil mask the pixels of its painted region (its footprint limited
+              to the page and the clip) and its declared pixels (read through indirect references) to the render-wide
+              image work limit before decoding or allocating it, skip a stencil wholly outside the page without decoding
+              it, and paint a large region in bands, so that memory is bounded by the band and a small stencil on a
+              large page costs only its own region.
             justification: |
               A stencil needs scratch and coverage buffers; sizing them by the render target for every stencil would
               let a page of small stencils (or one huge one) exhaust memory.
@@ -2426,6 +2433,10 @@ sections:
               - PdfDocument_Images_SmallStencilOnLargePage_ChargesOnlyItsRegion
               - PdfDocument_Images_StencilRegionPastImageWorkLimit_ThrowsInvalidDataException
               - PdfDocument_Images_StencilDeclaringHugeSize_ThrowsBeforeDecoding
+              - PdfDocument_Images_MalformedStencilCoveringPage_ChargesRegionBeforeDecoding
+              - PdfDocument_Images_StencilOutsideThePage_IsNotChargedOrDecoded
+              - PdfDocument_Images_StencilWithIndirectHugeSize_ThrowsBeforeDecoding
+              - PdfDocument_Images_StencilWithUnresolvableSize_IsSkippedWithNote
               - PdfDocument_Images_StencilPaintedInBands_MatchesPaintingAtOnce
               - PdfDocument_Images_RotatedStencilPaintedInBands_DiffersOnlyByRoundingNoise
 

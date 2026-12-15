@@ -14,6 +14,7 @@ public sealed partial class PdfDocument
     ///     force banding.
     /// </summary>
     internal int StencilBandPixels { get; set; } = 4 * 1024 * 1024;
+
     /// <summary>
     ///     Paints a stencil mask (<c>/ImageMask true</c>, an image XObject or an inline image; ISO 32000-1 8.9.6.2):
     ///     the fill paint of the graphics state is applied where the stencil's samples mark, and the backdrop is left
@@ -24,7 +25,10 @@ public sealed partial class PdfDocument
     ///     An inline stencil is rebuilt from the dictionary PdfKit lists (abbreviations already expanded) and the data
     ///     it decodes up to the first image compression filter, the same shape an image XObject is bridged to. A
     ///     stencil whose <c>/BitsPerComponent</c> is not <c>1</c>, that has a <c>/ColorSpace</c>, or whose data is too
-    ///     short is malformed and skipped (see <see cref="DecodeStencilForPaint"/>).
+    ///     short is malformed and skipped (see <see cref="DecodeStencilForPaint"/>). The work is charged to the render's
+    ///     image work (see <see cref="MaxImageWork"/>) in the order it is done: the painted region first, then the
+    ///     declared size, and only then is the stencil decoded and allocated, so a spent limit stops the render before
+    ///     any allocation.
     /// </remarks>
     private void KitPaintStencil(in Kit.PdfImageEvent e)
     {
@@ -35,6 +39,17 @@ public sealed partial class PdfDocument
         {
             return;
         }
+
+        // The pixels the stencil can touch: its footprint limited to the page and the current clip, so a small stencil
+        // on a large page costs its own size only, and a stencil wholly outside them is not even decoded
+        var ctm = _gs.CurrentTransform;
+        var region = ComputeLayerRegion(UnitSquareBounds(ctm));
+        if (region.IsEmpty)
+        {
+            return;
+        }
+
+        _kitBudget!.ChargeImageWork((long)(region.Right - region.Left) * (region.Bottom - region.Top));
 
         Surface stencil;
         try
@@ -49,7 +64,7 @@ public sealed partial class PdfDocument
 
         using (stencil)
         {
-            PaintStencil(stencil, _gs.CurrentTransform);
+            PaintStencil(stencil, ctm, region);
         }
     }
 
@@ -77,8 +92,12 @@ public sealed partial class PdfDocument
     /// <param name="stencil">The bridged stencil stream.</param>
     /// <returns>The surface, which the caller owns.</returns>
     /// <exception cref="InvalidDataException">
-    ///     Thrown when <c>/BitsPerComponent</c> is present and not <c>1</c>, when a <c>/ColorSpace</c> is present (a
-    ///     stencil has none), or from the sample pipeline for data that is too short or cannot be decoded.
+    ///     Thrown when <c>/Width</c> or <c>/Height</c> is not an integral number, when <c>/BitsPerComponent</c> is present
+    ///     and is not exactly the number <c>1</c>, when a <c>/ColorSpace</c> is present (a stencil has none), when the
+    ///     stencil uses <c>DCTDecode</c> or <c>JPXDecode</c> (not 1-bit codecs), when a <c>CCITTFaxDecode</c> stencil's
+    ///     <c>/Columns</c> differs from its <c>/Width</c> or its <c>/Rows</c> exceeds its <c>/Height</c> (the decode
+    ///     would allocate more than the declared, charged size), or from the sample pipeline for data that is too short
+    ///     or cannot be decoded.
     /// </exception>
     private Surface DecodeStencilForPaint(PdfObject stencil)
     {
@@ -87,12 +106,55 @@ public sealed partial class PdfDocument
             throw new InvalidDataException("A stencil mask (/ImageMask true) must not have a /ColorSpace.");
         }
 
-        if (GetIntEntry(stencil, "BitsPerComponent", 1) != 1)
+        if (new[] { "Width", "Height" }.Any(key => stencil.Get(key) is not null && !IsIntegralEntry(stencil, key, null)))
+        {
+            throw new InvalidDataException("A stencil mask's /Width and /Height must be integers.");
+        }
+
+        if (stencil.Get("BitsPerComponent") is not null && !IsIntegralEntry(stencil, "BitsPerComponent", 1))
         {
             throw new InvalidDataException("A stencil mask (/ImageMask true) must have /BitsPerComponent 1.");
         }
 
+        var (filterNames, filterParms) = ResolveFilterPipeline(stencil);
+        if (filterNames.Contains("DCTDecode") || filterNames.Contains("JPXDecode"))
+        {
+            throw new InvalidDataException("A stencil mask (/ImageMask true) cannot use the DCTDecode or JPXDecode filter.");
+        }
+
+        if (filterNames.Count == 1 && filterNames[0] == "CCITTFaxDecode")
+        {
+            // The CCITT decoder sizes its buffers from /Columns and /Rows, not /Width and /Height; the declared size is
+            // what was charged, so the data must not ask for more
+            var parms = filterParms[0];
+            var columns = parms is null ? 1728 : GetIntEntry(parms, "Columns", 1728);
+            var rows = parms is null ? 0 : GetIntEntry(parms, "Rows", 0);
+            if (columns != RequireIntEntry(stencil, "Width") || rows > RequireIntEntry(stencil, "Height"))
+            {
+                throw new InvalidDataException("A CCITTFaxDecode stencil mask's /Columns must equal its /Width and its /Rows must not exceed its /Height.");
+            }
+        }
+
         return DecodeStencilSurface(stencil, null);
+    }
+
+    /// <summary>
+    ///     Determines whether a dictionary entry is a finite integral number, and equal to <paramref name="expected"/>
+    ///     when one is given.
+    /// </summary>
+    /// <param name="dictionary">The dictionary or stream.</param>
+    /// <param name="key">The entry.</param>
+    /// <param name="expected">The required value, or <see langword="null"/> for any integer.</param>
+    private bool IsIntegralEntry(PdfObject dictionary, string key, int? expected)
+    {
+        var entry = dictionary.Get(key);
+        if (entry is null || Resolve(entry) is not { Kind: PdfKind.Number } number
+            || !double.IsFinite(number.Number) || !double.IsInteger(number.Number))
+        {
+            return false;
+        }
+
+        return expected is null || (Math.Abs(number.Number) < int.MaxValue && (int)number.Number == expected.Value);
     }
 
     /// <summary>
@@ -102,26 +164,17 @@ public sealed partial class PdfDocument
     ///     current clip, and the region it covers is filled with <see cref="PaintFill"/>, so solid and pattern paint,
     ///     constant opacity, blend mode, soft mask and group compositing all apply as they do to any fill. The
     ///     stencil's own edge is therefore its coverage only: the filled region is a pixel-aligned rectangle, so the
-    ///     edge is not attenuated twice. The region (the footprint limited to the page and the clip) is charged to the
-    ///     render's image work (<see cref="MaxImageWork"/>) before anything is allocated, and is painted in bands of at
+    ///     edge is not attenuated twice. The region (the footprint limited to the page and the clip, charged to the
+    ///     render's image work by the caller before the stencil was decoded) is painted in bands of at
     ///     most <see cref="StencilBandPixels"/> pixels.
     /// </summary>
     /// <param name="stencil">The decoded stencil (see <see cref="DecodeStencilForPaint"/>).</param>
     /// <param name="ctm">The matrix mapping the image's unit square to device space.</param>
-    private void PaintStencil(Surface stencil, Matrix3x2 ctm)
+    /// <param name="region">The pixels the stencil can touch (not empty).</param>
+    private void PaintStencil(Surface stencil, Matrix3x2 ctm, LayerRegion region)
     {
         var clip = _gs.Clip;
-
-        // The pixels the stencil can touch: its footprint limited to the page and the current clip, so a small stencil
-        // on a large page costs its own size only
-        var region = ComputeLayerRegion(UnitSquareBounds(ctm));
-        if (region.IsEmpty)
-        {
-            return;
-        }
-
         var width = region.Right - region.Left;
-        _kitBudget!.ChargeImageWork((long)width * (region.Bottom - region.Top));
 
         // A large region is painted in horizontal bands, so the scratch surface and the coverage never exceed the band size
         var bandRows = Math.Max(1, StencilBandPixels / width);

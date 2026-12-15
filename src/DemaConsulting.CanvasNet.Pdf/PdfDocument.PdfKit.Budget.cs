@@ -33,17 +33,33 @@ public sealed partial class PdfDocument
     /// <summary>
     ///     Charges the pixels an inline image or stencil declares (<c>/Width</c> x <c>/Height</c> of its dictionary) to
     ///     the render's image work, before the image is decoded or allocated, each time it is drawn. A dictionary whose
-    ///     size is missing or not a number charges nothing: the image is malformed and skipped when it is decoded.
+    ///     size is missing or not a number (an indirect reference is resolved) charges nothing: the image is malformed and
+    ///     skipped when it is decoded.
     /// </summary>
     /// <param name="dictionary">The image dictionary.</param>
     private void ChargeDeclaredImageWork(KitObjects.PdfDictionary dictionary)
     {
-        if (dictionary.TryGetValue("Width", out var width) && width is KitObjects.PdfNumber w
-            && dictionary.TryGetValue("Height", out var height) && height is KitObjects.PdfNumber h)
+        // The entries may be indirect references; one that cannot be resolved is a malformed size, which charges nothing
+        double width;
+        double height;
+        try
         {
-            var pixels = Math.Max(0.0, w.ToDouble()) * Math.Max(0.0, h.ToDouble());
-            _kitBudget!.ChargeImageWork(pixels >= long.MaxValue ? long.MaxValue : (long)pixels);
+            if (dictionary.Get<KitObjects.PdfNumber>("Width", _kit) is not { } w
+                || dictionary.Get<KitObjects.PdfNumber>("Height", _kit) is not { } h)
+            {
+                return;
+            }
+
+            width = w.ToDouble();
+            height = h.ToDouble();
         }
+        catch (Kit.PdfException)
+        {
+            return;
+        }
+
+        var pixels = Math.Max(0.0, width) * Math.Max(0.0, height);
+        _kitBudget!.ChargeImageWork(pixels >= long.MaxValue || double.IsNaN(pixels) ? long.MaxValue : (long)pixels);
     }
 
     /// <summary>The measured size of each content stream (and page) already measured, by reference identity; dropped on dispose.</summary>

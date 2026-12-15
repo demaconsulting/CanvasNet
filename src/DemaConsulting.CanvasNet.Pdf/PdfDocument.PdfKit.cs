@@ -458,6 +458,7 @@ public sealed partial class PdfDocument
         _inlineImageCache.Clear();
         _inlineImageCacheBytes = 0;
         LastRenderImageWork = 0;
+        InlineImageDecodeCount = 0;
         try
         {
             // The page's own content is what the run is limited on, so the run starts with the full limits and the

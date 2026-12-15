@@ -638,6 +638,58 @@ public class PdfDocumentStencilTests
     /// <summary>Encodes rows of one byte each as PNG scanlines using the Sub filter (type 1), which a predictor decoder must undo.</summary>
     private static byte[] PngSubRows(byte[] rows) => [.. rows.SelectMany(row => new byte[] { 1, row })];
 
+    /// <summary>Proves that a stencil whose <c>/BitsPerComponent</c>, <c>/Width</c> or <c>/Height</c> is not an integer (1.5 would truncate to 1) is skipped with a note.</summary>
+    [Theory]
+    [InlineData("/Width 8 /Height 8 /ImageMask true /BitsPerComponent 1.5")]
+    [InlineData("/Width 8.5 /Height 8 /ImageMask true /BitsPerComponent 1")]
+    [InlineData("/Width 8 /Height 8.5 /ImageMask true /BitsPerComponent 1")]
+    [InlineData("/Width 8 /Height 8 /ImageMask true /BitsPerComponent (1)")]
+    public void PdfDocument_Images_StencilMaskWithNonIntegerEntry_IsSkippedWithNote(string entries)
+    {
+        // Arrange
+        var pdf = StencilPdf($"1 0 0 rg {Place}", entries, Checker);
+
+        // Act
+        using var outcome = Render(pdf);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
+    }
+
+    /// <summary>Proves that a CCITT stencil whose <c>/Columns</c> differs from its <c>/Width</c>, or whose <c>/Rows</c> exceeds its <c>/Height</c>, is skipped with a note before it is decoded.</summary>
+    [Theory]
+    [InlineData(16, 2)]
+    [InlineData(8, 10)]
+    public void PdfDocument_Images_CcittStencilMaskWithInconsistentSize_IsSkippedWithNote(int columns, int rows)
+    {
+        // Arrange: a 8 x 2 stencil whose decode parameters ask for more pixels than it declares (the data is never read)
+        var pdf = CcittHarness.Pdf(8, 2, CcittHarness.ImageEntries(8, 2, CcittHarness.Parms(columns, rows, -1), imageMask: true), [0x26, 0xA0], "1 0 0 rg");
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf, 8, 2);
+
+        // Assert: skipped before decoding, for the size, not for the (meaningless) data
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
+        Assert.Contains("/Columns must equal its /Width", outcome.Notes[0].Message);
+    }
+
+    /// <summary>Proves that a CCITT stencil whose size is consistent is still painted.</summary>
+    [Fact]
+    public void PdfDocument_Images_CcittStencilMaskWithConsistentSize_IsPainted()
+    {
+        // Arrange: Group 4 data of two white rows of 8 pixels: V0 V0 (two vertical codes), then padding
+        var pdf = CcittHarness.Pdf(8, 2, CcittHarness.ImageEntries(8, 2, CcittHarness.Parms(8, 2, -1), imageMask: true), [0xC0, 0x00], "1 0 0 rg");
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf, 8, 2);
+
+        // Assert: no note, and nothing painted (a white row is not marked)
+        Assert.Empty(outcome.Notes);
+        Assert.True(outcome.IsBlank);
+    }
+
     /// <summary>Encodes data as RunLength literal runs (a run of up to 128 bytes, then the end-of-data marker).</summary>
     private static byte[] RunLength(byte[] data) => [(byte)(data.Length - 1), .. data, 128];
 

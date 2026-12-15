@@ -2078,11 +2078,16 @@ resampling other images get.
 **Tests**: `PdfDocument_Images_StencilMaskWithWrongBitsPerComponent_IsSkippedWithNote`,
 `PdfDocument_Images_StencilMaskWithColorSpace_IsSkippedWithNote`,
 `PdfDocument_Images_StencilMaskWithShortData_IsSkippedWithNote`,
-`PdfDocument_Images_InlineStencilMaskWithColorSpace_IsSkippedWithNote`
+`PdfDocument_Images_InlineStencilMaskWithColorSpace_IsSkippedWithNote`,
+`PdfDocument_Images_StencilMaskWithNonIntegerEntry_IsSkippedWithNote`,
+`PdfDocument_Images_CcittStencilMaskWithInconsistentSize_IsSkippedWithNote`,
+`PdfDocument_Images_CcittStencilMaskWithConsistentSize_IsPainted`
 
 A stencil with `/BitsPerComponent 8`, with a `/ColorSpace` (as an XObject and as an inline image) and with half of its
 rows leaves its area unpainted with a `pdf-image-malformed` note; after the short-data stencil a following rectangle is
-still painted.
+still painted. A `/BitsPerComponent 1.5` or `(1)`, and a `/Width` or `/Height` of 8.5, are not accepted as integers. A
+CCITT stencil whose `/Columns` is 16 for a `/Width` of 8, or whose `/Rows` is 10 for a `/Height` of 2, is skipped with a
+note naming the size before its data is read, while a consistent one decodes and paints without a note.
 
 #### CanvasNetPdf-PdfDocument-InlineImagePaint: Inline Images Are Painted Like Image XObjects
 
@@ -2130,27 +2135,38 @@ still painted.
 **Tests**: `PdfDocument_Images_InlineImageInRepeatedType3Glyph_DecodesOnceAndChargesEachDraw`,
 `PdfDocument_Images_InlineImageInRepeatedForm_DecodesOnceAndChargesEachDraw`,
 `PdfDocument_Images_InlineImageRepeatedPastImageWorkLimit_ThrowsInvalidDataException`,
-`PdfDocument_Images_InlineImageDeclaringHugeSize_ThrowsBeforeDecoding`
+`PdfDocument_Images_InlineImageDeclaringHugeSize_ThrowsBeforeDecoding`,
+`PdfDocument_Images_RejectedInlineImage_ChargesItsDecodedBytes`,
+`PdfDocument_Images_RenderingTwice_ResetsTheRenderScopedCounters`
 
 A 10 x 10 inline gray image drawn by a Type 3 glyph shown 50 times, and by a Form drawn 30 times, is decoded once (an
 internal decode counter) and the render's image work is exactly the draws times 100 declared pixels plus the 100 decoded
 bytes. Lowering the limit to one unit below that fails the render with `InvalidDataException` naming the image work, and
 the exact amount passes. An inline image that declares 20,000 x 20,000 pixels with one byte of data is refused by the
-limit before any decode. The tests assert work counts and limit errors, never time or memory.
+limit before any decode. A 1 x 1 inline image with `JPXDecode` (rejected as malformed) still charges its 4 decoded bytes
+(5 units in all), and a limit of 4 fails the render. Rendering the same document twice starts the decode counter and the
+work from zero each time. The tests assert work counts and limit errors, never time or memory.
 
 #### CanvasNetPdf-PdfDocument-StencilRegionBound: Stencil Work Is Bounded by Its Region
 
 **Tests**: `PdfDocument_Images_SmallStencilOnLargePage_ChargesOnlyItsRegion`,
 `PdfDocument_Images_StencilRegionPastImageWorkLimit_ThrowsInvalidDataException`,
 `PdfDocument_Images_StencilDeclaringHugeSize_ThrowsBeforeDecoding`,
+`PdfDocument_Images_MalformedStencilCoveringPage_ChargesRegionBeforeDecoding`,
+`PdfDocument_Images_StencilOutsideThePage_IsNotChargedOrDecoded`,
+`PdfDocument_Images_StencilWithIndirectHugeSize_ThrowsBeforeDecoding`,
+`PdfDocument_Images_StencilWithUnresolvableSize_IsSkippedWithNote`,
 `PdfDocument_Images_StencilPaintedInBands_MatchesPaintingAtOnce`,
 `PdfDocument_Images_RotatedStencilPaintedInBands_DiffersOnlyByRoundingNoise`
 
 An 8 x 8 stencil on a 1,000 x 1,000 pixel render is charged its 64 pixels plus its 84 x 84 region and nothing for the
 rest of the page. A stencil covering the 100 x 100 page is charged 64 + 10,000 and fails the render when the limit is
-5,000. A stencil XObject declaring 20,000 x 20,000 pixels is refused before decoding. Painting with the band size forced
-to 100 pixels gives exactly the pixels of one band for axis-aligned placements, and for a rotated one differs by at most
-one level except on a few hard-edge pixels.
+5,000. A stencil XObject declaring 20,000 x 20,000 pixels, directly or through indirect `/Width` and `/Height`
+references, is refused before decoding; a size that cannot be resolved charges nothing and the stencil is skipped with a
+note. A malformed stencil (a `/ColorSpace`) covering the page still spends its 10,000 pixel region and 64 declared
+pixels (a limit of 5,000 fails the render before any decode), and a stencil wholly outside the page is neither charged
+nor decoded. Painting with the band size forced to 100 pixels gives exactly the pixels of one band for axis-aligned
+placements, and for a rotated one differs by at most one level except on a few hard-edge pixels.
 
 #### CanvasNetPdf-PdfDocument-ImageColorKeyMask: /Mask Color-Key Arrays Make Matching Pixels Transparent
 
