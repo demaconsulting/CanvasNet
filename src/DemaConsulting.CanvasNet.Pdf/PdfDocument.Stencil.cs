@@ -9,6 +9,12 @@ namespace DemaConsulting.CanvasNet.Pdf;
 public sealed partial class PdfDocument
 {
     /// <summary>
+    ///     The most pixels of a stencil's region one band paints at once (4 Mpx): bounds the scratch surface (4 bytes
+    ///     per pixel) and the coverage (4 bytes per pixel) a stencil needs, whatever the page size. Settable so tests can
+    ///     force banding.
+    /// </summary>
+    internal int StencilBandPixels { get; set; } = 4 * 1024 * 1024;
+    /// <summary>
     ///     Paints a stencil mask (<c>/ImageMask true</c>, an image XObject or an inline image; ISO 32000-1 8.9.6.2):
     ///     the fill paint of the graphics state is applied where the stencil's samples mark, and the backdrop is left
     ///     alone elsewhere. A stencil that cannot be read is left out and noted, and the page carries on.
@@ -56,6 +62,8 @@ public sealed partial class PdfDocument
     {
         if (e.Stream is { } stream)
         {
+            // The decoded stencil is charged to the render before it is allocated; an inline image charges in its bridge
+            ChargeDeclaredImageWork(e.Dictionary);
             return ToCn(stream);
         }
 
@@ -94,45 +102,93 @@ public sealed partial class PdfDocument
     ///     current clip, and the region it covers is filled with <see cref="PaintFill"/>, so solid and pattern paint,
     ///     constant opacity, blend mode, soft mask and group compositing all apply as they do to any fill. The
     ///     stencil's own edge is therefore its coverage only: the filled region is a pixel-aligned rectangle, so the
-    ///     edge is not attenuated twice.
+    ///     edge is not attenuated twice. The region (the footprint limited to the page and the clip) is charged to the
+    ///     render's image work (<see cref="MaxImageWork"/>) before anything is allocated, and is painted in bands of at
+    ///     most <see cref="StencilBandPixels"/> pixels.
     /// </summary>
     /// <param name="stencil">The decoded stencil (see <see cref="DecodeStencilForPaint"/>).</param>
     /// <param name="ctm">The matrix mapping the image's unit square to device space.</param>
     private void PaintStencil(Surface stencil, Matrix3x2 ctm)
     {
         var clip = _gs.Clip;
-        LayerRegion region;
-        float[]? coverage;
 
-        // The coverage is computed without the clip (it is combined below, once)
-        _gs.Clip = null;
-        try
-        {
-            region = ComputeLayerRegion(UnitSquareBounds(ctm));
-            if (region.IsEmpty)
-            {
-                return;
-            }
-
-            coverage = RenderStencilCoverage(stencil, ctm, region);
-        }
-        finally
-        {
-            _gs.Clip = clip;
-        }
-
-        if (coverage is null)
+        // The pixels the stencil can touch: its footprint limited to the page and the current clip, so a small stencil
+        // on a large page costs its own size only
+        var region = ComputeLayerRegion(UnitSquareBounds(ctm));
+        if (region.IsEmpty)
         {
             return;
         }
 
-        var mask = ClipMask.FromCoverage(
-            coverage, region.Left, region.Top, region.Right - region.Left, region.Bottom - region.Top, _surface.Width, _surface.Height);
+        var width = region.Right - region.Left;
+        _kitBudget!.ChargeImageWork((long)width * (region.Bottom - region.Top));
+
+        // A large region is painted in horizontal bands, so the scratch surface and the coverage never exceed the band size
+        var bandRows = Math.Max(1, StencilBandPixels / width);
+        for (var top = region.Top; top < region.Bottom; top += bandRows)
+        {
+            PaintStencilBand(stencil, ctm, new LayerRegion(region.Left, top, region.Right, Math.Min(region.Bottom, top + bandRows)), clip);
+        }
+    }
+
+    /// <summary>
+    ///     Paints one band of a stencil's region: the stencil is drawn with the image compositor onto a scratch surface of
+    ///     the band's size and its alpha becomes the coverage of a dense clip, which is combined with the current clip
+    ///     while the band's pixel-aligned rectangle is filled with <see cref="PaintFill"/>.
+    /// </summary>
+    /// <param name="stencil">The decoded stencil.</param>
+    /// <param name="ctm">The matrix mapping the image's unit square to device space.</param>
+    /// <param name="band">The pixels of this band.</param>
+    /// <param name="clip">The clip in effect (restored afterwards).</param>
+    private void PaintStencilBand(Surface stencil, Matrix3x2 ctm, LayerRegion band, ClipMask? clip)
+    {
+        var width = band.Right - band.Left;
+        var height = band.Bottom - band.Top;
+        float[] coverage;
+        using (var scratch = new Surface(width, height))
+        {
+            var target = _surface;
+
+            // The coverage is computed without the clip (it is combined below, once)
+            _gs.Clip = null;
+            try
+            {
+                _surface = scratch;
+                CompositeImageOntoSurface(stencil, ctm * Matrix3x2.CreateTranslation(-band.Left, -band.Top));
+            }
+            finally
+            {
+                _surface = target;
+                _gs.Clip = clip;
+            }
+
+            coverage = new float[width * height];
+            var any = false;
+            for (var y = 0; y < height; y++)
+            {
+                var row = scratch.GetRowSpan(y);
+                for (var x = 0; x < row.Length; x++)
+                {
+                    if (row[x].A != 0)
+                    {
+                        coverage[(y * width) + x] = row[x].A / 255f;
+                        any = true;
+                    }
+                }
+            }
+
+            if (!any)
+            {
+                return;
+            }
+        }
+
+        var mask = ClipMask.FromCoverage(coverage, band.Left, band.Top, width, height, _surface.Width, _surface.Height);
         var area = new PathBuilder()
-            .MoveTo(new Vector2(region.Left, region.Top))
-            .LineTo(new Vector2(region.Right, region.Top))
-            .LineTo(new Vector2(region.Right, region.Bottom))
-            .LineTo(new Vector2(region.Left, region.Bottom))
+            .MoveTo(new Vector2(band.Left, band.Top))
+            .LineTo(new Vector2(band.Right, band.Top))
+            .LineTo(new Vector2(band.Right, band.Bottom))
+            .LineTo(new Vector2(band.Left, band.Bottom))
             .Close()
             .Build();
         _gs.Clip = ClipMask.Combine(clip, mask);
@@ -144,48 +200,5 @@ public sealed partial class PdfDocument
         {
             _gs.Clip = clip;
         }
-    }
-
-    /// <summary>
-    ///     Draws <paramref name="stencil"/> onto a scratch layer with the image compositor and reads back its alpha over
-    ///     <paramref name="region"/> as coverage.
-    /// </summary>
-    /// <param name="stencil">The decoded stencil.</param>
-    /// <param name="ctm">The matrix mapping the image's unit square to device space.</param>
-    /// <param name="region">The pixels the stencil can touch.</param>
-    /// <returns>The coverage of the region, row-major, or <see langword="null"/> when no pixel is covered.</returns>
-    private float[]? RenderStencilCoverage(Surface stencil, Matrix3x2 ctm, LayerRegion region)
-    {
-        var target = _surface;
-        var layer = RentLayer(target.Width, target.Height, region);
-        try
-        {
-            _surface = layer;
-            CompositeImageOntoSurface(stencil, ctm);
-        }
-        finally
-        {
-            _surface = target;
-        }
-
-        var width = region.Right - region.Left;
-        var coverage = new float[width * (region.Bottom - region.Top)];
-        var any = false;
-        for (var y = region.Top; y < region.Bottom; y++)
-        {
-            var row = layer.GetRowSpan(y)[region.Left..region.Right];
-            var offset = (y - region.Top) * width;
-            for (var x = 0; x < row.Length; x++)
-            {
-                if (row[x].A != 0)
-                {
-                    coverage[offset + x] = row[x].A / 255f;
-                    any = true;
-                }
-            }
-        }
-
-        ReturnLayer(layer);
-        return any ? coverage : null;
     }
 }

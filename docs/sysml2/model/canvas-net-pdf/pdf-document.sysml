@@ -52,6 +52,7 @@ package CanvasNetPdf_PdfDocument {
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentJpxTests.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentStencilTests.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentInlineImageTests.cs",
+                "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentImageWorkTests.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageResamplingTests.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentImageColorConversionTests.cs",
                 "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentImageDownscaleTests.cs",

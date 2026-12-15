@@ -17,6 +17,35 @@ public sealed partial class PdfDocument
     /// <summary>The largest decoded size of a <c>/CIDToGIDMap</c> stream PdfKit reads (1 MiB), which bounds the measure of one.</summary>
     private const long MaxKitCidToGidBytes = 1024L * 1024;
 
+    /// <summary>The default limit of <see cref="MaxImageWork"/>: 2^28 pixels or bytes, a few dozen scanned pages' worth.</summary>
+    private const long DefaultMaxImageWork = 1L << 28;
+
+    /// <summary>
+    ///     The limit of image work one render may do for inline images and stencil masks (pixels declared by each draw,
+    ///     bytes decoded, pixels of each stencil's painted region); exceeding it fails the render like any other
+    ///     exhausted resource limit. Image XObjects are bounded by the image count. Settable so tests can lower it.
+    /// </summary>
+    internal long MaxImageWork { get; set; } = DefaultMaxImageWork;
+
+    /// <summary>Gets the image work the last render did (see <see cref="MaxImageWork"/>); for tests.</summary>
+    internal long LastRenderImageWork { get; private set; }
+
+    /// <summary>
+    ///     Charges the pixels an inline image or stencil declares (<c>/Width</c> x <c>/Height</c> of its dictionary) to
+    ///     the render's image work, before the image is decoded or allocated, each time it is drawn. A dictionary whose
+    ///     size is missing or not a number charges nothing: the image is malformed and skipped when it is decoded.
+    /// </summary>
+    /// <param name="dictionary">The image dictionary.</param>
+    private void ChargeDeclaredImageWork(KitObjects.PdfDictionary dictionary)
+    {
+        if (dictionary.TryGetValue("Width", out var width) && width is KitObjects.PdfNumber w
+            && dictionary.TryGetValue("Height", out var height) && height is KitObjects.PdfNumber h)
+        {
+            var pixels = Math.Max(0.0, w.ToDouble()) * Math.Max(0.0, h.ToDouble());
+            _kitBudget!.ChargeImageWork(pixels >= long.MaxValue ? long.MaxValue : (long)pixels);
+        }
+    }
+
     /// <summary>The measured size of each content stream (and page) already measured, by reference identity; dropped on dispose.</summary>
     private readonly Dictionary<object, KitContentSize> _kitContentSizes = new(ReferenceEqualityComparer.Instance);
 
@@ -41,7 +70,8 @@ public sealed partial class PdfDocument
     ///     exceeds its limit.
     /// </summary>
     /// <param name="limits">The per-render limits.</param>
-    private sealed class KitBudget(Kit.PdfInterpreterOptions limits)
+    /// <param name="maxImageWork">The per-render limit of image work (see <see cref="MaxImageWork"/>).</param>
+    private sealed class KitBudget(Kit.PdfInterpreterOptions limits, long maxImageWork)
     {
         private readonly HashSet<object> _fonts = new(ReferenceEqualityComparer.Instance);
         private long _operations;
@@ -52,6 +82,17 @@ public sealed partial class PdfDocument
         private long _contentBytes;
         private long _contentValues;
         private long _fontBytes;
+        private long _imageWork;
+
+        /// <summary>Gets the image work charged so far.</summary>
+        internal long ImageWork => _imageWork;
+
+        /// <summary>
+        ///     Charges image work done for one inline image or stencil: the pixels it declares each time it is drawn, the
+        ///     bytes PdfKit decodes for it, and the pixels of a stencil's painted region.
+        /// </summary>
+        /// <param name="amount">The work, in pixels or bytes.</param>
+        internal void ChargeImageWork(long amount) => Charge(ref _imageWork, amount, maxImageWork, "image work units");
 
         /// <summary>Charges one executed operation.</summary>
         internal void ChargeOperation() => Charge(ref _operations, 1, limits.MaxOperations, "operations");

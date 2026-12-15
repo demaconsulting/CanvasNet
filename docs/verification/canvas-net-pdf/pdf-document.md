@@ -2125,6 +2125,33 @@ A 4 x 4 RGB image with 6 bytes, an unknown color space name and a `JPXDecode` in
 with a note (`pdf-image-malformed` for the data and the filter); after the short-data image a following rectangle is
 still painted.
 
+#### CanvasNetPdf-PdfDocument-InlineImageWorkLimit: Repeated Inline Images Are Decoded Once and Bounded
+
+**Tests**: `PdfDocument_Images_InlineImageInRepeatedType3Glyph_DecodesOnceAndChargesEachDraw`,
+`PdfDocument_Images_InlineImageInRepeatedForm_DecodesOnceAndChargesEachDraw`,
+`PdfDocument_Images_InlineImageRepeatedPastImageWorkLimit_ThrowsInvalidDataException`,
+`PdfDocument_Images_InlineImageDeclaringHugeSize_ThrowsBeforeDecoding`
+
+A 10 x 10 inline gray image drawn by a Type 3 glyph shown 50 times, and by a Form drawn 30 times, is decoded once (an
+internal decode counter) and the render's image work is exactly the draws times 100 declared pixels plus the 100 decoded
+bytes. Lowering the limit to one unit below that fails the render with `InvalidDataException` naming the image work, and
+the exact amount passes. An inline image that declares 20,000 x 20,000 pixels with one byte of data is refused by the
+limit before any decode. The tests assert work counts and limit errors, never time or memory.
+
+#### CanvasNetPdf-PdfDocument-StencilRegionBound: Stencil Work Is Bounded by Its Region
+
+**Tests**: `PdfDocument_Images_SmallStencilOnLargePage_ChargesOnlyItsRegion`,
+`PdfDocument_Images_StencilRegionPastImageWorkLimit_ThrowsInvalidDataException`,
+`PdfDocument_Images_StencilDeclaringHugeSize_ThrowsBeforeDecoding`,
+`PdfDocument_Images_StencilPaintedInBands_MatchesPaintingAtOnce`,
+`PdfDocument_Images_RotatedStencilPaintedInBands_DiffersOnlyByRoundingNoise`
+
+An 8 x 8 stencil on a 1,000 x 1,000 pixel render is charged its 64 pixels plus its 84 x 84 region and nothing for the
+rest of the page. A stencil covering the 100 x 100 page is charged 64 + 10,000 and fails the render when the limit is
+5,000. A stencil XObject declaring 20,000 x 20,000 pixels is refused before decoding. Painting with the band size forced
+to 100 pixels gives exactly the pixels of one band for axis-aligned placements, and for a rotated one differs by at most
+one level except on a few hard-edge pixels.
+
 #### CanvasNetPdf-PdfDocument-ImageColorKeyMask: /Mask Color-Key Arrays Make Matching Pixels Transparent
 
 **Tests**: `PdfDocument_Images_ColorKeyMask_Rgb_MasksPixelsInRangeInclusive`

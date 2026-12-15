@@ -2398,6 +2398,37 @@ sections:
               - PdfDocument_Images_InlineWithUnknownColorSpaceName_IsSkippedWithNote
               - PdfDocument_Images_InlineWithJpxDecode_IsSkippedWithNote
 
+          - id: CanvasNetPdf-PdfDocument-InlineImageWorkLimit
+            title: >-
+              The PdfDocument class shall charge each draw of an inline image its declared pixels, and each decode its
+              decoded bytes, to a render-wide image work limit before allocating, decode an inline image once per
+              render however often its content is drawn, and fail the render with InvalidDataException when the limit
+              is exhausted.
+            justification: |
+              PdfKit decodes an inline image at every draw and the image count does not bound bytes, so a Form or glyph
+              procedure drawn many times could otherwise re-decode and re-allocate the same image without bound.
+            tests:
+              - PdfDocument_Images_InlineImageInRepeatedType3Glyph_DecodesOnceAndChargesEachDraw
+              - PdfDocument_Images_InlineImageInRepeatedForm_DecodesOnceAndChargesEachDraw
+              - PdfDocument_Images_InlineImageRepeatedPastImageWorkLimit_ThrowsInvalidDataException
+              - PdfDocument_Images_InlineImageDeclaringHugeSize_ThrowsBeforeDecoding
+
+          - id: CanvasNetPdf-PdfDocument-StencilRegionBound
+            title: >-
+              The PdfDocument class shall charge a stencil mask its declared pixels and the pixels of its painted region
+              (its footprint limited to the page and the clip) to the render-wide image work limit before allocating,
+              and paint a large region in bands, so that memory is bounded by the band and a small stencil on a large
+              page costs only its own region.
+            justification: |
+              A stencil needs scratch and coverage buffers; sizing them by the render target for every stencil would
+              let a page of small stencils (or one huge one) exhaust memory.
+            tests:
+              - PdfDocument_Images_SmallStencilOnLargePage_ChargesOnlyItsRegion
+              - PdfDocument_Images_StencilRegionPastImageWorkLimit_ThrowsInvalidDataException
+              - PdfDocument_Images_StencilDeclaringHugeSize_ThrowsBeforeDecoding
+              - PdfDocument_Images_StencilPaintedInBands_MatchesPaintingAtOnce
+              - PdfDocument_Images_RotatedStencilPaintedInBands_DiffersOnlyByRoundingNoise
+
           - id: CanvasNetPdf-PdfDocument-JpxDecode
             title: >-
               The PdfDocument class shall decode a bare /Filter /JPXDecode image XObject as a JPEG

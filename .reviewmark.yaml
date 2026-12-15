@@ -1407,6 +1407,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentCcittTests.cs"  # CCITT Group 3/4 rendering tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentStencilTests.cs"  # stencil mask rendering tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentInlineImageTests.cs"  # inline image rendering tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentImageWorkTests.cs"  # image work bound tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/CcittHarness.cs"     # CCITT test images and assertions
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/CcittScenarios.cs"   # CCITT test scenarios
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/CcittTestEncoder.cs"  # CCITT test-only encoder

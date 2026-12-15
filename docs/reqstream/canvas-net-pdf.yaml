@@ -604,6 +604,8 @@ sections:
           - CanvasNetPdf-PdfDocument-InlineImageResources
           - CanvasNetPdf-PdfDocument-InlineImageCompositing
           - CanvasNetPdf-PdfDocument-InlineImageMalformed
+          - CanvasNetPdf-PdfDocument-InlineImageWorkLimit
+          - CanvasNetPdf-PdfDocument-StencilRegionBound
           - CanvasNetPdf-PdfDocument-ImageColorKeyMask
           - CanvasNetPdf-PdfDocument-ImageColorKeyMaskRawUnits
           - CanvasNetPdf-PdfDocument-ImageColorKeyMaskSoftMaskPrecedence

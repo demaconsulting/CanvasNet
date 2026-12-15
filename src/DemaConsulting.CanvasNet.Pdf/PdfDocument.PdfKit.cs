@@ -454,7 +454,10 @@ public sealed partial class PdfDocument
         _resources = ToCn(page.Resources);
         _kitRun = new KitRunState();
         _kitDevice = new KitRenderDevice(this);
-        _kitBudget = new KitBudget(RenderLimits);
+        _kitBudget = new KitBudget(RenderLimits, MaxImageWork);
+        _inlineImageCache.Clear();
+        _inlineImageCacheBytes = 0;
+        LastRenderImageWork = 0;
         try
         {
             // The page's own content is what the run is limited on, so the run starts with the full limits and the
@@ -472,7 +475,10 @@ public sealed partial class PdfDocument
             _kitRun.DisposeGroups();
             _kitRun = null;
             _kitDevice = null;
+            LastRenderImageWork = _kitBudget.ImageWork;
             _kitBudget = null;
+            _inlineImageCache.Clear();
+            _inlineImageCacheBytes = 0;
         }
     }
 
