@@ -218,7 +218,7 @@ public static class PdfImageDecoder
         var components = PassthroughComponents(image.ColorSpaceInfo);
         if (components is null
             || !PdfJpegHeader.IsComplete(data.Data.Span)
-            || PdfJpegHeader.Read(data.Data.Span) is not { IsCommonEncoding: true } header
+            || PdfJpegHeader.Read(data.Data.Span) is not { IsCommonEncoding: true, HasValidAdobeTransform: true } header
             || header.Components != components
             || header.Width != image.Width
             || header.Height != image.Height)

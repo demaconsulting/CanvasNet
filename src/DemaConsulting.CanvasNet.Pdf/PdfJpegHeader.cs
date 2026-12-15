@@ -52,6 +52,13 @@ internal sealed record PdfJpegHeader(int Marker, int Precision, int Width, int H
     internal bool IsCommonEncoding => Marker is 0xC0 or 0xC2 && Precision == 8;
 
     /// <summary>
+    ///     Gets a value indicating whether the Adobe marker, if any, carries a transform byte the core
+    ///     <see cref="Codecs.JpegCodec"/> accepts (<c>0</c>, <c>1</c> or <c>2</c>; it rejects any other value, and does not
+    ///     check the byte against the component count). A JPEG with an invalid marker is never passed through.
+    /// </summary>
+    internal bool HasValidAdobeTransform => AdobeTransform is null or (>= 0 and <= 2);
+
+    /// <summary>
     ///     Gets a value indicating whether the frame has three components identified <c>R</c>, <c>G</c>, <c>B</c> (the
     ///     libjpeg heuristic for RGB written without an Adobe marker).
     /// </summary>

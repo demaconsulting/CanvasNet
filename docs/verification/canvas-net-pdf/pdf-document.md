@@ -1992,6 +1992,7 @@ identity PostScript tint function, and Adobe YCCK with `/Decode`).
 **Tests**: `PdfDocument_Images_FourComponentsWithColorTransformOne_ConvertsYcck`,
 `PdfDocument_Images_AdobeYcckWithColorTransformZero_AdobeMarkerWins`,
 `PdfDocument_Images_ColorTransformOne_AppliesOnlyWithoutAdobeMarker`,
+`PdfDocument_Images_AdobeTransformThree_SkipsImage`,
 `PdfDocument_Images_AdobeRgbJpeg_PaintsRgbComponents`,
 `PdfDocument_Images_ThreeComponentsWithColorTransformZero_PaintsRgbComponents`,
 `PdfDocument_Images_RgbComponentIds_PaintRgbComponents`

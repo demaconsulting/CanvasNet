@@ -264,6 +264,8 @@ sections:
               - PdfImageDecoder_Decode_RgbComponentIdsWithColorTransformOne_DecodesAsYCbCr
               - PdfImageDecoder_Decode_JpegWithAdobeRgbMarkerAndNoPassthrough_DecodesAsRgb
               - PdfImageDecoder_Decode_JpegWithOverridingColorTransform_IsNotPassedThrough
+              - PdfImageDecoder_Decode_AdobeTransformThree_IsNotPassedThroughAndReportsInvalid
+              - PdfJpegHeader_Read_AdobeTransform_IsValidOnlyFromZeroToTwo
 
           - id: CanvasNetPdf-PdfImageDecoder-BitDepths
             title: >-

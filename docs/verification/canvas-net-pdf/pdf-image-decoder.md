@@ -234,18 +234,22 @@ each `Unsupported` with `unsupported-jpeg`.
 `PdfImageDecoder_Decode_AdobeRgbWithColorTransformOne_AdobeMarkerWins`,
 `PdfImageDecoder_Decode_RgbComponentIdsWithColorTransformOne_DecodesAsYCbCr`,
 `PdfImageDecoder_Decode_JpegWithAdobeRgbMarkerAndNoPassthrough_DecodesAsRgb`,
-`PdfImageDecoder_Decode_JpegWithOverridingColorTransform_IsNotPassedThrough`
+`PdfImageDecoder_Decode_JpegWithOverridingColorTransform_IsNotPassedThrough`,
+`PdfImageDecoder_Decode_AdobeTransformThree_IsNotPassedThroughAndReportsInvalid` (`[Theory]`, passthrough on and off),
+`PdfJpegHeader_Read_AdobeTransform_IsValidOnlyFromZeroToTwo` (`[Theory]`)
 
-The test-only JPEG encoder (`TestSupport\JpegTestEncoder.cs`, linked from the core test project) writes flat-color
-four-component and three-component files, so the decoded colors are exact up to the YCbCr rounding. Each CMYK case
-decodes to a `Decoded` PNG (never `Passthrough`) with `cmyk-to-rgb`: no marker and no `/Decode` (ink amounts as stored),
-an Adobe marker with `/Decode [1 0 1 0 1 0 1 0]` (the intended color) and without it (the stored samples, since the PDF
-does not invert on its own), progressive, YCCK by Adobe marker and by `/ColorTransform 1` (without a marker), an Adobe
-YCCK marker that wins over `/ColorTransform 0`, ICCBased `/N 4` (with `icc-profile-not-applied`), a four-colorant
-DeviceN (with `tint-transform-to-rgb`), a mismatched `/ColorSpace` (read as DeviceCMYK, with `jpeg-colorspace-ignored`),
-and a `/Mask` color key. A pixel limit of 10 is `TooLarge` before decoding; a truncated file is `Invalid`. RGB-component
-data (an Adobe transform of 0 with passthrough off, `/ColorTransform 0` without a marker, the identifiers `R`, `G`, `B`)
-decodes as RGB; an Adobe RGB marker wins over `/ColorTransform 1`, and without a marker `/ColorTransform 1` beats the
+A three-component JPEG whose Adobe transform byte is 3 is never passed through (the header reader flags it, as the core
+decoder rejects it) and the decode path reports it `Invalid` with `invalid-image-data`; the renderer skips it. JPEG
+encoder (`TestSupport\JpegTestEncoder.cs`, linked from the core test project) writes flat-color four-component and
+three-component files, so the decoded colors are exact up to the YCbCr rounding. Each CMYK case decodes to a `Decoded`
+PNG (never `Passthrough`) with `cmyk-to-rgb`: no marker and no `/Decode` (ink amounts as stored), an Adobe marker with
+`/Decode [1 0 1 0 1 0 1 0]` (the intended color) and without it (the stored samples, since the PDF does not invert on
+its own), progressive, YCCK by Adobe marker and by `/ColorTransform 1` (without a marker), an Adobe YCCK marker that
+wins over `/ColorTransform 0`, ICCBased `/N 4` (with `icc-profile-not-applied`), a four-colorant DeviceN (with
+`tint-transform-to-rgb`), a mismatched `/ColorSpace` (read as DeviceCMYK, with `jpeg-colorspace-ignored`), and a `/Mask`
+color key. A pixel limit of 10 is `TooLarge` before decoding; a truncated file is `Invalid`. RGB-component data (an
+Adobe transform of 0 with passthrough off, `/ColorTransform 0` without a marker, the identifiers `R`, `G`, `B`) decodes
+as RGB; an Adobe RGB marker wins over `/ColorTransform 1`, and without a marker `/ColorTransform 1` beats the
 identifiers (YCbCr). The transform order is: Adobe marker, then `/ColorTransform`, then identifiers and defaults.
 
 #### CanvasNetPdf-PdfImageDecoder-BitDepths: 1, 2, 4, 8 and 16 Bits

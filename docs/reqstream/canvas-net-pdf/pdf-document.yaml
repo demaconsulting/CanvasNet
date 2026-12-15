@@ -2238,7 +2238,8 @@ sections:
               of the JPEG's Adobe APP14 marker when present (a /DecodeParms /ColorTransform is then
               ignored); otherwise /DecodeParms /ColorTransform (0 or 1) when present; otherwise the
               default (YCbCr for three components unless identified R, G and B, which are RGB; none for
-              four). Three-component data stored as RGB is painted without a YCbCr conversion.
+              four). Three-component data stored as RGB is painted without a YCbCr conversion. A JPEG whose
+              Adobe transform byte is not 0, 1 or 2 is skipped like any other undecodable image.
             justification: |
               The PDF specification lets the Adobe marker override /ColorTransform; some producers store
               RGB components or state the transform only in the PDF. Decoding them as YCbCr would paint
@@ -2247,6 +2248,7 @@ sections:
               - PdfDocument_Images_FourComponentsWithColorTransformOne_ConvertsYcck
               - PdfDocument_Images_AdobeYcckWithColorTransformZero_AdobeMarkerWins
               - PdfDocument_Images_ColorTransformOne_AppliesOnlyWithoutAdobeMarker
+              - PdfDocument_Images_AdobeTransformThree_SkipsImage
               - PdfDocument_Images_AdobeRgbJpeg_PaintsRgbComponents
               - PdfDocument_Images_ThreeComponentsWithColorTransformZero_PaintsRgbComponents
               - PdfDocument_Images_RgbComponentIds_PaintRgbComponents

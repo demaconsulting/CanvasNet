@@ -288,6 +288,38 @@ public partial class PdfImageDecoderTests
         PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-jpeg");
     }
 
+    /// <summary>Proves that a JPEG with an undefined Adobe transform (3) is not passed through: the decode path reports it invalid.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PdfImageDecoder_Decode_AdobeTransformThree_IsNotPassedThroughAndReportsInvalid(bool allowPassthrough)
+    {
+        // Arrange: three components with an Adobe marker whose transform byte is 3
+        var jpeg = ThreeComponentJpeg(200, 100, 50, segments: JpegTestEncoder.AdobeSegment(3));
+
+        // Act
+        var result = DecodeDct(jpeg, "/ColorSpace /DeviceRGB", new PdfImageDecodeOptions { AllowJpegPassthrough = allowPassthrough });
+
+        // Assert
+        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Invalid, "invalid-image-data");
+    }
+
+    /// <summary>Proves that the header reader flags an Adobe transform the core decoder rejects.</summary>
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    [InlineData(255, false)]
+    public void PdfJpegHeader_Read_AdobeTransform_IsValidOnlyFromZeroToTwo(int transform, bool valid)
+    {
+        // Arrange / Act
+        var header = PdfJpegHeader.Read(ThreeComponentJpeg(1, 2, 3, segments: JpegTestEncoder.AdobeSegment((byte)transform)));
+
+        // Assert
+        Assert.NotNull(header);
+        Assert.Equal(valid, header.HasValidAdobeTransform);
+    }
+
     /// <summary>Proves that three components stored as RGB (Adobe transform 0) decode as RGB when the file is not passed through.</summary>
     [Fact]
     public void PdfImageDecoder_Decode_AdobeRgbJpegWithoutPassthrough_DecodesAsRgb()

@@ -252,6 +252,19 @@ public class PdfDocumentJpegColorModelTests
         Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
+    /// <summary>Proves that a JPEG with an undefined Adobe transform (3) is skipped and noted by the renderer, like the decoder reports it invalid.</summary>
+    [Fact]
+    public void PdfDocument_Images_AdobeTransformThree_SkipsImage()
+    {
+        // Arrange / Act
+        using var outcome = PdfRenderOutcome.Render(PdfImageFixture.ImagePdf(
+            Image("/ColorSpace /DeviceRGB", Three(200, 100, 50, segments: JpegTestEncoder.AdobeSegment(3)))));
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.NotEmpty(outcome.Notes);
+    }
+
     /// <summary>Proves that a 12-bit JPEG is still skipped and noted, never drawn.</summary>
     [Fact]
     public void PdfDocument_Images_TwelveBitCmykJpeg_SkipsImage()
