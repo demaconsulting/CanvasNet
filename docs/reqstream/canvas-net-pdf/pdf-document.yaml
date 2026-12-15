@@ -697,9 +697,9 @@ sections:
               - PdfDocument_Render_AfterFailedRender_RepeatsOriginalFailure
               - PdfDocument_Render_ImageDrawnTwice_PaintsBothPlacements
               - PdfDocument_Render_TruncatedImageSamples_SkipsImageAndNotesMalformedData
-              - PdfDocument_ConvertSamplesToSurface_TruncatedGraySamples_ThrowsInvalidDataException
-              - PdfDocument_ConvertSamplesToSurface_TruncatedDeviceNSamples_ThrowsInvalidDataException
-              - PdfDocument_ConvertSamplesToSurface_CompleteGraySamples_ReturnsConvertedSurface
+              - PdfDocument_ConvertSamplesToRaster_TruncatedGraySamples_ThrowsInvalidDataException
+              - PdfDocument_ConvertSamplesToRaster_TruncatedDeviceNSamples_ThrowsInvalidDataException
+              - PdfDocument_ConvertSamplesToRaster_CompleteGraySamples_ReturnsConvertedSurface
               - PdfDocument_Render_AfterSuccessOrFailure_KeepsNoReferenceToTheSurface
           - id: CanvasNetPdf-PdfDocument-RenderWithDpi
             title: >-
