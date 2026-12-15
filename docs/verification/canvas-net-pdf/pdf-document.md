@@ -1624,7 +1624,10 @@ match the known pattern.
 `PdfDocument_Images_CcittFaxHandWrittenGroup3_PlacesExpectedPixels`,
 `PdfDocument_Images_CcittFaxRowsAbsent_InfersRowsFromData`, `PdfDocument_Images_CcittFaxRowsDeclared_IgnoresLaterRows`,
 `PdfDocument_Images_CcittFaxFillBitsBeforeExtendedMakeup_AreNotAnEol`,
-`PdfDocument_Images_CcittFaxMixedWithoutEol_ReadsTagBits`
+`PdfDocument_Images_CcittFaxMixedWithoutEol_ReadsTagBits`,
+`PdfDocument_Images_CcittFaxEndOfBlock_DecidesWhetherMarkerEndsData`,
+`PdfDocument_Images_CcittFaxGroup4EndOfBlock_DecidesWhetherEofbEndsData`,
+`PdfDocument_Images_CcittFaxSixEolsWithTwoDimensionalTags_AreNotAnRtc`
 
 The test project holds a test-only CCITT encoder (`CcittTestEncoder`: T.4 one-dimensional and two-dimensional rows, `/K`
 of any sign, optional `EOL` with fill bits and tag bit, byte alignment, `RTC`/`EOFB`, and per-row replacement by raw
@@ -1643,20 +1646,30 @@ whose rows start with an extended make-up code, so that the fill bits and the fi
 like an `EOL` and the decoder must fall back to the aligned reading; the mixed-without-`EOL` test does the same with tag
 bits.
 
+`PdfDocument_Images_CcittFaxEndOfBlock_DecidesWhetherMarkerEndsData` encodes three rows and an `RTC` followed by two
+more rows (Group 3, `/Rows` absent): with `/EndOfBlock true` three rows are decoded, with `false` the `RTC` is not a
+terminator and all five are. `PdfDocument_Images_CcittFaxGroup4EndOfBlock_DecidesWhetherEofbEndsData` shows an `EOFB`
+ending the data with `/EndOfBlock true` and, with `false`, being unreadable row data (the image is skipped).
+`PdfDocument_Images_CcittFaxSixEolsWithTwoDimensionalTags_AreNotAnRtc` writes six `EOL` codes with tag bits of `0` by
+hand, followed by a row, and asserts that the row is decoded (six `EOL`
+codes are an `RTC` only with tag bits of `1`).
+
 #### CanvasNetPdf-PdfDocument-CcittFaxDamagedRows: Damaged Rows Are Repaired Within the Limit
 
 **Tests**: `PdfDocument_Images_CcittFaxDamagedRowsWithinLimit_AreRepairedAndNoted`,
-`PdfDocument_Images_CcittFaxWrongLengthRowWithoutEol_IsRepairedAndNoted`,
+`PdfDocument_Images_CcittFaxWrongLengthRowWithEol_IsRepairedAndNoted`,
 `PdfDocument_Images_CcittFaxShortRow_IsRepairedAtNextEol`,
+`PdfDocument_Images_CcittFaxDamagedRowWithoutEndOfLine_SkipsImage`,
 `PdfDocument_Images_CcittFaxDamagedRowsBeyondLimit_SkipsImage`
 
 Rows of encoded images are replaced by raw bits (a code no table accepts, a row longer than the line, a row shorter than
-the line) in one-dimensional and mixed data with `EOL` codes, and the expected pixels repeat the row above (all white
-for the first row), so that the rows after them, coded against the repaired row, also prove the reference line is kept.
-Each repaired image is painted and records exactly one `pdf-image-ccitt-damaged-rows-repaired` warning note. More
-damaged rows than `/DamagedRowsBeforeError`, a limit of 0, and an invalid code in data without `EOL` codes (Group 3 and
-Group 4) leave the image unpainted with a `pdf-image-malformed` note; a complete row that is too long is repaired even
-without `EOL` codes, because the reader knows where it ended.
+the line) in one-dimensional and mixed data with `EOL` codes and `/EndOfLine true`, and the expected pixels repeat the
+row above (all white for the first row), so that the rows after them, coded against the repaired row, also prove the
+reference line is kept. Each repaired image is painted and records exactly one `pdf-image-ccitt-damaged-rows-repaired`
+warning note. More damaged rows than `/DamagedRowsBeforeError`, a limit of 0, and any damaged row without
+`/EndOfLine true` (data without `EOL` codes, including a complete row that is too long; data with `EOL` codes under
+`/EndOfLine false`; Group 4) leave the image unpainted with a `pdf-image-malformed` note, because a row is repaired only
+by resynchronizing at the next `EOL`.
 
 #### CanvasNetPdf-PdfDocument-CcittFaxMalformedData: Truncated or Garbage Data Skips the Image
 

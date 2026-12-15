@@ -231,7 +231,8 @@ internal static class CcittScenarios
     ///     Data in which the listed rows are replaced by <paramref name="raw"/> bits, decoded with
     ///     <c>/DamagedRowsBeforeError</c> <paramref name="limit"/>; the expected pixels repeat the row above for each of them.
     /// </summary>
-    internal static CcittScenario Damaged(int k, bool eol, int limit, int[] damagedRows, string raw = InvalidRow, bool rowsGiven = true)
+    internal static CcittScenario Damaged(
+        int k, bool eol, int limit, int[] damagedRows, string raw = InvalidRow, bool rowsGiven = true, bool? endOfLineFlag = null)
     {
         var expected = CcittHarness.Pattern("text", 16, 6);
         var rawRows = new Dictionary<int, string>();
@@ -242,20 +243,57 @@ internal static class CcittScenarios
         }
 
         var data = CcittTestEncoder.Encode(expected, new CcittTestEncoder.Options(k, eol), rawRows);
-        var parms = CcittHarness.Parms(16, rowsGiven ? 6 : null, k, eol, extra: $"/DamagedRowsBeforeError {limit}");
+        var parms = CcittHarness.Parms(16, rowsGiven ? 6 : null, k, endOfLineFlag ?? eol, extra: $"/DamagedRowsBeforeError {limit}");
         return new CcittScenario(CcittHarness.PdfFor(expected, parms, data), expected);
+    }
+
+    /// <summary>
+    ///     Data that ends its first part with an <c>RTC</c> or <c>EOFB</c> and then goes on with two more rows, declared
+    ///     with <c>/Rows</c> absent: with <c>/EndOfBlock true</c> only the first three rows are read, with
+    ///     <c>/EndOfBlock false</c> the marker is not a terminator and all five are (Group 3, where it reads as <c>EOL</c>
+    ///     codes). The third row is white so that the second part, encoded on its own, is also right against the row above
+    ///     it. For Group 4 (where data cannot go on after an <c>EOFB</c>) the data is the first part only, and with
+    ///     <c>/EndOfBlock false</c> the <c>EOFB</c> is not a terminator but unreadable row data.
+    /// </summary>
+    internal static CcittScenario EndOfBlockFlag(int k, bool endOfBlock)
+    {
+        var topRows = CcittHarness.TextLike(21, 2, 3);
+        var top = CcittHarness.Fill(21, 3, (x, y) => y < 2 && topRows[x, y]);
+        var bottom = CcittHarness.TextLike(21, 2, 9);
+        var all = CcittHarness.Fill(21, 5, (x, y) => y < 3 ? top[x, y] : bottom[x, y - 3]);
+        var options = new CcittTestEncoder.Options(k, Eol: k >= 0);
+        byte[] data = k < 0
+            ? CcittTestEncoder.Encode(top, options)
+            : [.. CcittTestEncoder.Encode(top, options), .. CcittTestEncoder.Encode(bottom, options with { EndOfBlock = false })];
+        var shown = endOfBlock || k < 0 ? top : all;
+        var pdf = CcittHarness.Pdf(
+            21, shown.GetLength(1), CcittHarness.ImageEntries(21, 5, CcittHarness.Parms(21, null, k, endOfBlock: endOfBlock)), data);
+        return new CcittScenario(pdf, shown);
+    }
+
+    /// <summary>
+    ///     Mixed data with six <c>EOL</c> codes in a row whose tag bits are <c>0</c> (not an <c>RTC</c>, which needs tag bits
+    ///     of <c>1</c>) followed by a two-dimensional row that repeats the first: two rows, declared with <c>/Rows</c> absent.
+    /// </summary>
+    internal static CcittScenario SixEolsWithTwoDimensionalTags()
+    {
+        var expected = CcittHarness.Fill(8, 2, (x, _) => x >= 3);
+        var data = CcittTestEncoder.FromBitString(
+            "000000000001 1 10000011  " + string.Concat(Enumerable.Repeat("000000000001 0 ", 6)) + " 1 1");
+        var pdf = CcittHarness.Pdf(8, 2, CcittHarness.ImageEntries(8, 2, CcittHarness.Parms(8, null, 3, endOfLine: true)), data);
+        return new CcittScenario(pdf, expected);
     }
 
     /// <summary>A white run of 10 then a black run of 10: ends past the 16 pixels of the row, but is a complete row of codes.</summary>
     internal const string TooLongRow = "00111 0000100";
 
     /// <summary>Valid data cut off at the given share (in tenths) of its length, decoded with <c>/Rows</c> 6.</summary>
-    internal static CcittScenario Truncated(int k, int tenths, bool rowsGiven = true, int limit = 0)
+    internal static CcittScenario Truncated(int k, int tenths, bool rowsGiven = true, int limit = 0, bool eol = false)
     {
         var expected = CcittHarness.Pattern("text", 16, 6);
-        var data = CcittTestEncoder.Encode(expected, new CcittTestEncoder.Options(k, Eol: k > 0, EndOfBlock: false));
+        var data = CcittTestEncoder.Encode(expected, new CcittTestEncoder.Options(k, Eol: k > 0 || eol, EndOfBlock: false));
         var cut = data[..(data.Length * tenths / 10)];
-        var parms = CcittHarness.Parms(16, rowsGiven ? 6 : null, k, endOfBlock: false, extra: $"/DamagedRowsBeforeError {limit}");
+        var parms = CcittHarness.Parms(16, rowsGiven ? 6 : null, k, eol, endOfBlock: false, extra: $"/DamagedRowsBeforeError {limit}");
         return new CcittScenario(CcittHarness.PdfFor(expected, parms, cut), expected);
     }
 

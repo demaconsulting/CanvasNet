@@ -157,12 +157,12 @@ public class PdfDocumentCcittTests
         Assert.Equal(ImageSources.ImageDiagnosticSeverity.Warning, note.Severity);
     }
 
-    /// <summary>Proves that a row with the wrong length that was read completely is repaired even without EOL codes to resynchronize at.</summary>
+    /// <summary>Proves that a row with the wrong length is repaired at the next <c>EOL</c> when <c>/EndOfLine</c> is true.</summary>
     [Fact]
-    public void PdfDocument_Images_CcittFaxWrongLengthRowWithoutEol_IsRepairedAndNoted()
+    public void PdfDocument_Images_CcittFaxWrongLengthRowWithEol_IsRepairedAndNoted()
     {
         // Arrange
-        var scenario = CcittScenarios.Damaged(0, eol: false, limit: 1, [2], CcittScenarios.TooLongRow);
+        var scenario = CcittScenarios.Damaged(0, eol: true, limit: 1, [2], CcittScenarios.TooLongRow);
 
         // Act
         using var outcome = CcittHarness.Render(scenario.Pdf, scenario.Expected);
@@ -170,6 +170,60 @@ public class PdfDocumentCcittTests
         // Assert
         CcittHarness.AssertPixels(outcome.Surface, scenario.Expected);
         Assert.Equal("pdf-image-ccitt-damaged-rows-repaired", Assert.Single(outcome.Notes).Code);
+    }
+
+    /// <summary>Proves that a damaged row (even one read completely, with the wrong length) is not repaired without <c>/EndOfLine true</c>, whatever the limit.</summary>
+    [Fact]
+    public void PdfDocument_Images_CcittFaxDamagedRowWithoutEndOfLine_SkipsImage()
+    {
+        // Arrange: no EOL codes in the data, and EOL codes in the data under /EndOfLine false
+        var withoutEols = CcittScenarios.Damaged(0, eol: false, limit: 3, [2], CcittScenarios.TooLongRow);
+        var eolsNotDeclared = CcittScenarios.Damaged(0, eol: true, limit: 3, [2], endOfLineFlag: false);
+
+        // Act / Assert
+        CcittHarness.AssertRenderSkipped(withoutEols.Pdf, withoutEols.Width, withoutEols.Height);
+        CcittHarness.AssertRenderSkipped(eolsNotDeclared.Pdf, eolsNotDeclared.Width, eolsNotDeclared.Height);
+    }
+
+    /// <summary>Proves that <c>/EndOfBlock</c> decides whether an <c>RTC</c> or <c>EOFB</c> ends the data when <c>/Rows</c> is absent.</summary>
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(2, false)]
+    public void PdfDocument_Images_CcittFaxEndOfBlock_DecidesWhetherMarkerEndsData(int k, bool endOfBlock)
+    {
+        // Arrange
+        var scenario = CcittScenarios.EndOfBlockFlag(k, endOfBlock);
+
+        // Act / Assert
+        CcittHarness.AssertRenders(scenario.Pdf, scenario.Expected);
+    }
+
+    /// <summary>Proves that for Group 4 an <c>EOFB</c> ends the data only when <c>/EndOfBlock</c> is true.</summary>
+    [Fact]
+    public void PdfDocument_Images_CcittFaxGroup4EndOfBlock_DecidesWhetherEofbEndsData()
+    {
+        // Arrange
+        var ends = CcittScenarios.EndOfBlockFlag(-1, endOfBlock: true);
+        var notAMarker = CcittScenarios.EndOfBlockFlag(-1, endOfBlock: false);
+
+        // Act / Assert
+        CcittHarness.AssertRenders(ends.Pdf, ends.Expected);
+        CcittHarness.AssertRenderSkipped(notAMarker.Pdf, notAMarker.Width, notAMarker.Height);
+    }
+
+    /// <summary>Proves that six <c>EOL</c> codes whose tag bits are not all <c>1</c> are not an <c>RTC</c>.</summary>
+    [Fact]
+    public void PdfDocument_Images_CcittFaxSixEolsWithTwoDimensionalTags_AreNotAnRtc()
+    {
+        // Arrange
+        var scenario = CcittScenarios.SixEolsWithTwoDimensionalTags();
+
+        // Act / Assert
+        CcittHarness.AssertRenders(scenario.Pdf, scenario.Expected);
     }
 
     /// <summary>Proves that a stream whose rows end early (a short row followed by an <c>EOL</c>) is repaired at that <c>EOL</c>.</summary>

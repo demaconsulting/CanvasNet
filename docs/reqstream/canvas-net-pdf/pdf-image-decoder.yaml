@@ -160,21 +160,27 @@ sections:
               - PdfImageDecoder_Decode_CcittRowsAbsentWithHugeHeight_DecodesOnlyTheRowsInTheData
               - PdfImageDecoder_Decode_CcittFillBitsBeforeExtendedMakeup_AreNotAnEol
               - PdfImageDecoder_Decode_CcittMixedWithoutEol_ReadsTagBits
+              - PdfImageDecoder_Decode_CcittEndOfBlock_DecidesWhetherMarkerEndsData
+              - PdfImageDecoder_Decode_CcittGroup4EndOfBlock_DecidesWhetherEofbEndsData
+              - PdfImageDecoder_Decode_CcittSixEolsWithTwoDimensionalTags_AreNotAnRtc
 
           - id: CanvasNetPdf-PdfImageDecoder-CcittDamagedRows
             title: >-
-              The PdfImageDecoder class shall repair up to /DamagedRowsBeforeError damaged CCITT rows by
-              resynchronizing at the next EOL (Group 3) and repeating the previous row, reporting the repair as
-              the ccitt-damaged-rows-repaired conversion, and shall report more damaged rows, damage that cannot be
+              The PdfImageDecoder class shall repair up to /DamagedRowsBeforeError damaged CCITT rows, for Group 3
+              with /EndOfLine true only, by resynchronizing at the next EOL and repeating the previous row,
+              reporting the repair as the ccitt-damaged-rows-repaired conversion, and shall report more damaged
+              rows, any damaged row without /EndOfLine true (Group 4, or no EOL codes), damage that cannot be
               resynchronized, truncated data and data that is not CCITT data as Invalid with the code
               invalid-image-data.
             justification: |
-              Faxed and scanned data is often damaged in a few rows; the consumer must know that rows were
+              Faxed and scanned data is often damaged in a few rows; ISO 32000-2 section 7.4.6 allows tolerating
+              them only by resynchronizing at an EOL. The consumer must know that rows were
               repaired, and corrupt data must be rejected rather than delivered as a good image.
             tests:
               - PdfImageDecoder_Decode_CcittDamagedRowsWithinLimit_AreRepairedAndReported
-              - PdfImageDecoder_Decode_CcittWrongLengthRowWithoutEol_IsRepairedAndReported
+              - PdfImageDecoder_Decode_CcittWrongLengthRowWithEol_IsRepairedAndReported
               - PdfImageDecoder_Decode_CcittShortRow_IsRepairedAtNextEol
+              - PdfImageDecoder_Decode_CcittDamagedRowWithoutEndOfLine_IsInvalid
               - PdfImageDecoder_Decode_CcittTruncatedLastRowWithoutRows_FollowsTheDamagedRowLimit
               - PdfImageDecoder_Decode_CcittDamagedRowsBeyondLimit_IsInvalid
               - PdfImageDecoder_Decode_CcittTruncatedData_IsInvalid

@@ -319,28 +319,31 @@ then go through the general `/ColorSpace` pipeline (so `/Decode`, `/ImageMask` a
   and data that ends inside the row all make the row damaged.
 - **Row framing.** `FrameGroup3Row` finds where the next row starts: an `EOL` is eleven or more zero bits (the extra
   zeros are fill bits) and a one bit, recognized whether or not `/EndOfLine` announces it (the parameter only says that
-  it is required); six in a row, each with its tag bit for `/K > 0`, are the `RTC` and end the block. A row with no
+  it is required). With `/EndOfBlock` true, six in a row, each with a tag bit of `1` for `/K > 0`, are the `RTC` and end
+  the block (six `EOL` codes with another tag are not an `RTC` and are skipped like any `EOL`; a missing `RTC` is
+  tolerated); with `/EndOfBlock` false the pattern is not a terminator. A row with no
   `EOL` before it starts on the next byte boundary when `/EncodedByteAlign` is true (the tag bit of mixed coding
   precedes the row even without an `EOL`); a row after an `EOL` starts right after it (and its tag bit), because an
   aligned `EOL` is filled so that the row data begins on a byte boundary. Fill bits followed by a code that starts with
   zeros (an extended make-up code, or the tag bit and a two-dimensional mode code) can look like an `EOL` in
   byte-aligned data without `EOL` codes; while no `EOL` has been seen, the aligned reading is kept as an alternative
   start and is used when the `EOL` reading does not decode as a row. `FrameGroup4Row` aligns when `/EncodedByteAlign` is
-  true and stops at the `EOFB` (two `EOL` codes; a lone `EOL` after the alignment is a truncated `EOFB`) or the end of
-  the data; trailing zero bits are padding.
+  true and, with `/EndOfBlock` true, stops at the `EOFB` (two `EOL` codes; a lone `EOL` after the alignment is a
+  truncated `EOFB`), otherwise only at the end of the data (an `EOFB` is then unreadable row data); trailing zero bits
+  are padding.
 - **Row count.** A declared `/Rows` is authoritative: decoding stops after that many rows, whatever follows (an
   `RTC` or `EOFB` is never read), and data that ends before them is `InvalidDataException`. When `/Rows` is absent
-  the rows are those the data holds, up to the image's `/Height`, ending at the `RTC`/`EOFB` or the end of the data;
-  the image is then `/Columns` by that many rows (`/EndOfBlock` is not consulted: the marker is recognized whenever
-  it is present and decoding stops at the end of the data otherwise).
-- **Damaged rows.** A damaged row is repaired while the count is within `/DamagedRowsBeforeError` (default 0): the
-  reader resynchronizes at the next `EOL` after the row's start (Group 3 only, once an `EOL` has been seen or
-  `/EndOfLine` is true; a row that was read completely but has the wrong length needs no `EOL`, the reader just
-  continues after it) and the previous row (all white for the first) is repeated, without changing the reference line
-  of the next row. A damaged row with no way to resynchronize (an invalid code in Group 4 or in Group 3 data without
-  `EOL` codes), and any damaged row beyond the limit, is `InvalidDataException` (the existing fail-closed path: the
+  the rows are those the data holds, up to the image's `/Height`, ending at the `RTC`/`EOFB` (only with `/EndOfBlock`
+  true) or the end of the data; the image is then `/Columns` by that many rows.
+- **Damaged rows.** As ISO 32000-2 section 7.4.6 limits `/DamagedRowsBeforeError` to `/EndOfLine` true, a damaged row
+  is repaired only for Group 3 with `/EndOfLine` true, and only while the count is within `/DamagedRowsBeforeError`
+  (default 0): the reader resynchronizes at the next `EOL` after the row's start and the previous row (all white for
+  the first) is repeated, without changing the reference line of the next row. Without an `EOL` to resynchronize at
+  (Group 4, or `/EndOfLine` false) every damaged row, a row of the wrong length included, is `InvalidDataException`, as
+  is any damaged row beyond the limit (the existing fail-closed path: the
   renderer skips the image with a `pdf-image-malformed` note, the decoder returns `Invalid`/`invalid-image-data`). A
-  truncated last row when `/Rows` is absent is a damaged row too. Repairs are reported: `PdfImageDecoder` adds the
+  truncated last row when `/Rows` is absent is a damaged row too (repaired only with `/EndOfLine` true). Repairs are
+  reported: `PdfImageDecoder` adds the
   `ccitt-damaged-rows-repaired` conversion, the renderer records the warning note
   `pdf-image-ccitt-damaged-rows-repaired`.
 - **Limits.** The declared (or `/Height`) size is checked before anything is allocated (`/Columns` and `/Rows` at most

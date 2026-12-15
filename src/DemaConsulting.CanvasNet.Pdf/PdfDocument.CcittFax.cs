@@ -180,7 +180,13 @@ public sealed partial class PdfDocument
     /// <param name="BlackIs1"><c>/BlackIs1</c>: whether a black pixel is bit <c>1</c> (default: bit <c>0</c>).</param>
     /// <param name="EncodedByteAlign"><c>/EncodedByteAlign</c>: whether every row starts on a byte boundary.</param>
     /// <param name="EndOfLine"><c>/EndOfLine</c>: whether every Group 3 row is preceded by an <c>EOL</c> code.</param>
-    /// <param name="DamagedRowsBeforeError"><c>/DamagedRowsBeforeError</c>: how many damaged rows are repaired before the data is rejected.</param>
+    /// <param name="EndOfBlock">
+    ///     <c>/EndOfBlock</c>: when <see langword="true"/> the <c>RTC</c> (Group 3) or <c>EOFB</c> (Group 4) ends the
+    ///     data (a missing one is tolerated: the data then ends at <paramref name="Rows"/> or its end); when
+    ///     <see langword="false"/> such a pattern is not a terminator and decoding stops only at
+    ///     <paramref name="Rows"/> or the end of the data.
+    /// </param>
+    /// <param name="DamagedRowsBeforeError"><c>/DamagedRowsBeforeError</c>: how many damaged rows are repaired before the data is rejected (only with <c>/EndOfLine</c> true and Group 3).</param>
     internal readonly record struct CcittOptions(
         int K,
         int Columns,
@@ -189,6 +195,7 @@ public sealed partial class PdfDocument
         bool BlackIs1,
         bool EncodedByteAlign,
         bool EndOfLine,
+        bool EndOfBlock,
         int DamagedRowsBeforeError);
 
     /// <summary>The result of decoding a <c>CCITTFaxDecode</c> stream.</summary>
@@ -199,13 +206,6 @@ public sealed partial class PdfDocument
     /// <param name="Rows">The number of rows decoded.</param>
     /// <param name="DamagedRows">The number of damaged rows that were replaced by the row above them.</param>
     internal readonly record struct CcittDecoded(byte[] Samples, int Rows, int DamagedRows);
-
-    /// <summary>
-    ///     A row that was read completely but whose geometry is wrong (it is longer or shorter than <c>/Columns</c>, or
-    ///     its changing elements run backwards): the bit position after it is still meaningful, unlike after an invalid
-    ///     code.
-    /// </summary>
-    internal sealed class CcittLineLengthException(string message) : InvalidOperationException(message);
 
     /// <summary>
     ///     One place where a row may start: its bit position, whether it is two-dimensionally coded and whether an
@@ -238,16 +238,16 @@ public sealed partial class PdfDocument
     ///         Rows are framed by <see cref="FrameGroup3Row"/> (<c>EOL</c> codes, fill bits, the tag bit of mixed
     ///         coding, byte alignment) or <see cref="FrameGroup4Row"/> (byte alignment, the <c>EOFB</c>). A declared
     ///         <c>/Rows</c> is authoritative: decoding stops after that many rows whatever follows, and data that ends
-    ///         before them is rejected. Without it, the rows end at the <c>RTC</c>/<c>EOFB</c> or the end of the
-    ///         data, but never exceed <see cref="CcittOptions.MaxRows"/>.
+    ///         before them is rejected. Without it, the rows end at the <c>RTC</c>/<c>EOFB</c> (only when
+    ///         <c>/EndOfBlock</c> is true) or the end of the data, but never exceed <see cref="CcittOptions.MaxRows"/>.
     ///     </para>
     ///     <para>
     ///         A damaged row (an invalid code, a row that is not <c>/Columns</c> wide, or data that ends inside the
-    ///         row) is tolerated up to <see cref="CcittOptions.DamagedRowsBeforeError"/> times: the decoder
-    ///         resynchronizes at the next <c>EOL</c> (Group 3 only, once an <c>EOL</c> has been seen or
-    ///         <c>/EndOfLine</c> is true; a row that was read completely but has the wrong length needs no <c>EOL</c>
-    ///         to continue) and repeats the previous row (an all-white row for the first). Anything beyond the limit,
-    ///         and damage that cannot be resynchronized, is rejected.
+    ///         row) is tolerated up to <see cref="CcittOptions.DamagedRowsBeforeError"/> times, but only for Group 3
+    ///         with <c>/EndOfLine</c> true (ISO 32000-2 section 7.4.6): the decoder resynchronizes at the next
+    ///         <c>EOL</c> and repeats the previous row (an all-white row for the first). Anything beyond the limit,
+    ///         every damaged row without <c>EOL</c> codes (Group 4, or <c>/EndOfLine</c> false) and damage that
+    ///         cannot be resynchronized is rejected.
     ///     </para>
     /// </remarks>
     /// <exception cref="InvalidDataException">
@@ -293,7 +293,7 @@ public sealed partial class PdfDocument
                 continue;
             }
 
-            // A damaged row: repair it with the row above, when the limit allows, and find where the next row starts
+            // A damaged row: repair it with the row above, when the limit allows and an EOL code can resynchronize
             damaged++;
             var message = failure!.Message;
             if (damaged > options.DamagedRowsBeforeError)
@@ -304,7 +304,14 @@ public sealed partial class PdfDocument
                         : $"{message} (more than the {options.DamagedRowsBeforeError} damaged rows /DamagedRowsBeforeError allows)");
             }
 
-            var resynchronized = ResynchronizeAfterDamage(reader, starts[0].Position, group3 && (sawEol || options.EndOfLine), failure);
+            if (!group3 || !options.EndOfLine)
+            {
+                throw new InvalidDataException(
+                    $"{message} (a damaged row can only be repaired at an EOL code: /EndOfLine true and /K of 0 or more)");
+            }
+
+            reader.Position = starts[0].Position;
+            var resynchronized = reader.SeekEol();
             if (!resynchronized && rowsKnown)
             {
                 throw new InvalidDataException($"{message} (the damaged row cannot be skipped: no EOL code follows it)");
@@ -334,14 +341,14 @@ public sealed partial class PdfDocument
     /// <param name="columns">Pixels per row.</param>
     /// <param name="usedStart">The start that decoded, or the first candidate when none did.</param>
     /// <returns>The changing elements and no failure, or no changing elements and the failure of the first candidate.</returns>
-    private static (List<int>? Changes, Exception? Failure) DecodeRowFromStarts(
+    private static (List<int>? Changes, InvalidDataException? Failure) DecodeRowFromStarts(
         CcittBitReader reader,
         IReadOnlyList<CcittRowStart> starts,
         IReadOnlyList<int> referenceChanges,
         int columns,
         out CcittRowStart usedStart)
     {
-        Exception? firstFailure = null;
+        InvalidDataException? firstFailure = null;
         usedStart = starts[0];
         foreach (var start in starts)
         {
@@ -354,36 +361,13 @@ public sealed partial class PdfDocument
                 usedStart = start;
                 return (changes, null);
             }
-            catch (Exception ex) when (ex is InvalidDataException or CcittLineLengthException)
+            catch (InvalidDataException ex)
             {
                 firstFailure ??= ex;
             }
         }
 
         return (null, firstFailure);
-    }
-
-    /// <summary>
-    ///     Positions the reader where the row after a damaged one starts.
-    /// </summary>
-    /// <param name="reader">The reader.</param>
-    /// <param name="rowStart">The position where the damaged row started.</param>
-    /// <param name="eolsExpected">Whether the stream has <c>EOL</c> codes to resynchronize at (Group 3 with <c>EOL</c>s).</param>
-    /// <param name="failure">The failure that made the row damaged.</param>
-    /// <returns>
-    ///     <see langword="true"/> when the reader is at the next <c>EOL</c> (or, for a completely read row, at the
-    ///     row after it); <see langword="false"/> when there is no way to continue.
-    /// </returns>
-    private static bool ResynchronizeAfterDamage(CcittBitReader reader, long rowStart, bool eolsExpected, Exception failure)
-    {
-        if (eolsExpected)
-        {
-            reader.Position = rowStart;
-            return reader.SeekEol();
-        }
-
-        // Without EOL codes the next row can only be found when this one was read completely (the reader is just after it)
-        return failure is CcittLineLengthException;
     }
 
     /// <summary>
@@ -399,8 +383,11 @@ public sealed partial class PdfDocument
     /// <remarks>
     ///     An <c>EOL</c> is eleven or more zero bits followed by a one bit: the zeros beyond eleven are the fill bits T.4
     ///     allows before it. It is recognized whether or not <c>/EndOfLine</c> says it is there (the parameter says
-    ///     only that it is required; real streams have them regardless). Six <c>EOL</c> codes in a row are the <c>RTC</c>
-    ///     and end the block. With <c>/K</c> positive each <c>EOL</c> is followed by a tag bit (<c>1</c>: the next row is
+    ///     only that it is required; real streams have them regardless). When <c>/EndOfBlock</c> is true, six <c>EOL</c>
+    ///     codes in a row are the <c>RTC</c> and end the block; with <c>/K</c> positive each of them must be followed by a
+    ///     tag bit <c>1</c> (six <c>EOL</c> codes with another tag are not an <c>RTC</c>: they are skipped like any
+    ///     <c>EOL</c>). When <c>/EndOfBlock</c> is false the <c>RTC</c> pattern is not a terminator. With <c>/K</c>
+    ///     positive each <c>EOL</c> is followed by a tag bit (<c>1</c>: the next row is
     ///     one-dimensional, <c>0</c>: two-dimensional); a stream without any <c>EOL</c> carries the tag bit before every
     ///     row. A row that follows no <c>EOL</c> starts on the next byte boundary when <c>/EncodedByteAlign</c> is
     ///     true; one that follows an <c>EOL</c> starts right after it, since the encoder aligned the <c>EOL</c> (with
@@ -410,6 +397,7 @@ public sealed partial class PdfDocument
     {
         var twoDimensional = false;
         var eols = 0;
+        var returnToControlRun = 0;
         CcittRowStart? alternative = null;
         while (true)
         {
@@ -428,6 +416,7 @@ public sealed partial class PdfDocument
             }
 
             eols++;
+            var tagIsOneDimensional = true;
             if (options.K > 0)
             {
                 if (reader.AtEnd)
@@ -435,10 +424,13 @@ public sealed partial class PdfDocument
                     return [];
                 }
 
-                twoDimensional = reader.ReadBit() == 0;
+                tagIsOneDimensional = reader.ReadBit() == 1;
+                twoDimensional = !tagIsOneDimensional;
             }
 
-            if (eols >= ReturnToControlEolCount)
+            // The RTC is six EOL codes in a row, each with a tag bit of 1 when the coding is mixed
+            returnToControlRun = tagIsOneDimensional ? returnToControlRun + 1 : 0;
+            if (options.EndOfBlock && returnToControlRun >= ReturnToControlEolCount)
             {
                 return [];
             }
@@ -510,8 +502,9 @@ public sealed partial class PdfDocument
     private static List<CcittRowStart> FrameGroup4Row(CcittBitReader reader, CcittOptions options)
     {
         // The EOFB may directly follow an unaligned row, so it is looked for before the fill bits are skipped (only
-        // the complete 24-bit pattern: fill bits followed by a vertical mode code could mimic a lone EOL)
-        if (reader.IsEofbAhead())
+        // the complete 24-bit pattern: fill bits followed by a vertical mode code could mimic a lone EOL). It is a
+        // terminator only when /EndOfBlock is true
+        if (options.EndOfBlock && reader.IsEofbAhead())
         {
             return [];
         }
@@ -522,7 +515,7 @@ public sealed partial class PdfDocument
         }
 
         // After the alignment no valid mode code begins with eleven zero bits, so a lone EOL is a truncated EOFB
-        if (reader.AtEnd || reader.RemainingBitsAreZero() || reader.TrySkipEol())
+        if (reader.AtEnd || reader.RemainingBitsAreZero() || (options.EndOfBlock && reader.TrySkipEol()))
         {
             return [];
         }
@@ -535,10 +528,9 @@ public sealed partial class PdfDocument
     ///     starting with white, until <paramref name="columns"/> pixels are covered.
     /// </summary>
     /// <returns>The decoded line's own changing-element positions, ascending.</returns>
-    /// <exception cref="CcittLineLengthException">Thrown when the runs cover more than <paramref name="columns"/> pixels.</exception>
     /// <exception cref="InvalidDataException">
-    ///     Thrown when the bit stream is truncated, contains an invalid run-length code, or the line produces an
-    ///     implausible number of changing elements.
+    ///     Thrown when the bit stream is truncated, contains an invalid run-length code, the runs cover more than
+    ///     <paramref name="columns"/> pixels, or the line produces an implausible number of changing elements.
     /// </exception>
     private static List<int> Decode1DLine(CcittBitReader reader, int columns)
     {
@@ -569,11 +561,9 @@ public sealed partial class PdfDocument
     ///     mixed Group 3 coding use it alike.
     /// </summary>
     /// <returns>The decoded line's own changing-element positions, ascending.</returns>
-    /// <exception cref="CcittLineLengthException">
-    ///     Thrown when a changing element lies beyond <paramref name="columns"/> or to the left of the one before it.
-    /// </exception>
     /// <exception cref="InvalidDataException">
-    ///     Thrown when the bit stream is truncated, contains an invalid mode/run-length code, or
+    ///     Thrown when the bit stream is truncated, contains an invalid mode/run-length code, a changing element lies
+    ///     beyond <paramref name="columns"/> or to the left of the one before it, or
     ///     a single coding line produces an implausible number of changing elements (a malformed-
     ///     stream safety guard, not a real ITU-T T.6 limit).
     /// </exception>
@@ -615,7 +605,7 @@ public sealed partial class PdfDocument
                     var vertical = b1 + VerticalDelta(mode);
                     if (vertical < floor || vertical > columns)
                     {
-                        throw new CcittLineLengthException("Malformed CCITTFaxDecode stream: a vertical mode code points outside the line.");
+                        throw new InvalidDataException("Malformed CCITTFaxDecode stream: a vertical mode code points outside the line.");
                     }
 
                     changes.Add(vertical);
@@ -730,7 +720,7 @@ public sealed partial class PdfDocument
     /// <param name="reader">The reader.</param>
     /// <param name="isBlack">Whether the run is black.</param>
     /// <param name="maxRun">The longest run that still fits in the line; a longer one is a line-length error.</param>
-    /// <exception cref="CcittLineLengthException">Thrown when the run exceeds <paramref name="maxRun"/>.</exception>
+    /// <exception cref="InvalidDataException">Thrown when the run exceeds <paramref name="maxRun"/>.</exception>
     private static int ReadRun(CcittBitReader reader, bool isBlack, int maxRun)
     {
         var table = isBlack ? BlackCodeTable : WhiteCodeTable;
@@ -743,7 +733,7 @@ public sealed partial class PdfDocument
             if (total > maxRun)
             {
                 // Checked as the codes arrive, so a hostile chain of make-up codes cannot overflow the sum
-                throw new CcittLineLengthException("Malformed CCITTFaxDecode stream: a run is longer than the line.");
+                throw new InvalidDataException("Malformed CCITTFaxDecode stream: a run is longer than the line.");
             }
         }
         while (run >= 64);

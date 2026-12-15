@@ -1744,7 +1744,9 @@ sections:
               Modified READ rows (/K greater than 0, the tag bit after each EOL selecting the coding of
               the next row, the two-dimensional rows sharing the Group 4 line decoder), with the
               /EndOfLine true or false layouts (EOL codes recognized with their fill bits, also when
-              the parameter does not announce them), /EncodedByteAlign, /EndOfBlock (RTC or EOFB) or
+              the parameter does not announce them), /EncodedByteAlign, /EndOfBlock (when true, the RTC
+              of six EOL codes with tag bits of 1 for /K greater than 0, or the EOFB, ends the data; when
+              false such a pattern is not a terminator) or
               the end of the data, and a /Rows that is declared (authoritative) or absent (the rows
               the data holds, up to the image's /Height).
             justification: |
@@ -1760,22 +1762,28 @@ sections:
               - PdfDocument_Images_CcittFaxRowsDeclared_IgnoresLaterRows
               - PdfDocument_Images_CcittFaxFillBitsBeforeExtendedMakeup_AreNotAnEol
               - PdfDocument_Images_CcittFaxMixedWithoutEol_ReadsTagBits
+              - PdfDocument_Images_CcittFaxEndOfBlock_DecidesWhetherMarkerEndsData
+              - PdfDocument_Images_CcittFaxGroup4EndOfBlock_DecidesWhetherEofbEndsData
+              - PdfDocument_Images_CcittFaxSixEolsWithTwoDimensionalTags_AreNotAnRtc
 
           - id: CanvasNetPdf-PdfDocument-CcittFaxDamagedRows
             title: >-
               The PdfDocument class shall, for CCITTFaxDecode data with a damaged row (an invalid code,
-              a row that is not /Columns wide, or data that ends inside the row), repair up to
-              /DamagedRowsBeforeError rows by resynchronizing at the next EOL (Group 3) and repeating
-              the previous row, note the repair, and skip the image with a malformed-data note when more
-              rows are damaged or the damage cannot be resynchronized, without failing the render.
+              a row that is not /Columns wide, or data that ends inside the row) and /EndOfLine true with
+              /K of 0 or greater, repair up to /DamagedRowsBeforeError rows by resynchronizing at the
+              next EOL and repeating the previous row, note the repair, and skip the image with a
+              malformed-data note when more rows are damaged, when no EOL follows, or for any damaged
+              row without /EndOfLine true (Group 4, or no EOL codes), without failing the render.
             justification: |
-              Faxed and scanned data is often damaged in a few rows; repeating the row above keeps the
+              Faxed and scanned data is often damaged in a few rows; ISO 32000-2 section 7.4.6 allows
+              tolerating them only by resynchronizing at an EOL. Repeating the row above keeps the
               image readable, while the limit and the fail-closed result keep corrupt data from being
               painted as if it were good.
             tests:
               - PdfDocument_Images_CcittFaxDamagedRowsWithinLimit_AreRepairedAndNoted
-              - PdfDocument_Images_CcittFaxWrongLengthRowWithoutEol_IsRepairedAndNoted
+              - PdfDocument_Images_CcittFaxWrongLengthRowWithEol_IsRepairedAndNoted
               - PdfDocument_Images_CcittFaxShortRow_IsRepairedAtNextEol
+              - PdfDocument_Images_CcittFaxDamagedRowWithoutEndOfLine_SkipsImage
               - PdfDocument_Images_CcittFaxDamagedRowsBeyondLimit_SkipsImage
 
           - id: CanvasNetPdf-PdfDocument-CcittFaxMalformedData

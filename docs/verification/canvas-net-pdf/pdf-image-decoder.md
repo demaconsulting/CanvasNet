@@ -148,12 +148,17 @@ ignored.
 `PdfImageDecoder_Decode_CcittRowsDeclared_IgnoresLaterRows`,
 `PdfImageDecoder_Decode_CcittRowsAbsentWithHugeHeight_DecodesOnlyTheRowsInTheData`,
 `PdfImageDecoder_Decode_CcittFillBitsBeforeExtendedMakeup_AreNotAnEol`,
-`PdfImageDecoder_Decode_CcittMixedWithoutEol_ReadsTagBits`
+`PdfImageDecoder_Decode_CcittMixedWithoutEol_ReadsTagBits`,
+`PdfImageDecoder_Decode_CcittEndOfBlock_DecidesWhetherMarkerEndsData`,
+`PdfImageDecoder_Decode_CcittGroup4EndOfBlock_DecidesWhetherEofbEndsData`,
+`PdfImageDecoder_Decode_CcittSixEolsWithTwoDimensionalTags_AreNotAnRtc`
 
 The decoder asserts the same scenarios as the renderer (see the `PdfDocument` verification of
 `CanvasNetPdf-PdfDocument-CcittFaxGroup3`), built by the same test-only encoder and hand-derived vectors, on the pixels
 of the delivered PNG, its size and the absence of conversions. The same layout matrix, patterns (including the 2600
-pixel wide image with extended make-up codes) and absent-`/Rows` cases are decoded; the PNG of `/BlackIs1 true`,
+pixel wide image with extended make-up codes), absent-`/Rows` cases, `/EndOfBlock` cases (an `RTC` followed by more rows
+ends the data only with `/EndOfBlock true`; an `EOFB` is unreadable row data with `false`) and the six `EOL` codes with
+tag bits of `0` (not an `RTC`) are decoded; the PNG of `/BlackIs1 true`,
 `/Decode [1 0]`, `/ImageMask true`, a mask with `/Decode [1 0]` and a mask with `/BlackIs1 true` is compared with the
 expected polarity or stencil (black where it paints, fully transparent elsewhere) for `/K` of 0, 1 and 4, so the output
 stage is proven to act on Group 3 as on Group 4. An image declared 8192 pixels tall with `/Rows` absent and two rows of
@@ -162,18 +167,20 @@ data decodes to two rows (the decoder allocates for the rows the data holds, not
 #### CanvasNetPdf-PdfImageDecoder-CcittDamagedRows: Damaged Rows and Malformed Data
 
 **Tests**: `PdfImageDecoder_Decode_CcittDamagedRowsWithinLimit_AreRepairedAndReported`,
-`PdfImageDecoder_Decode_CcittWrongLengthRowWithoutEol_IsRepairedAndReported`,
+`PdfImageDecoder_Decode_CcittWrongLengthRowWithEol_IsRepairedAndReported`,
 `PdfImageDecoder_Decode_CcittShortRow_IsRepairedAtNextEol`,
+`PdfImageDecoder_Decode_CcittDamagedRowWithoutEndOfLine_IsInvalid`,
 `PdfImageDecoder_Decode_CcittTruncatedLastRowWithoutRows_FollowsTheDamagedRowLimit`,
 `PdfImageDecoder_Decode_CcittDamagedRowsBeyondLimit_IsInvalid`, `PdfImageDecoder_Decode_CcittTruncatedData_IsInvalid`,
 `PdfImageDecoder_Decode_CcittGarbage_IsInvalid`
 
-Damaged rows (replaced by raw bits) within `/DamagedRowsBeforeError` decode to the expected pixels (the row above
-repeated, all white for the first row, with the following rows unaffected) and report the `ccitt-damaged-rows-repaired`
-conversion; one more damaged row than the limit, a limit of 0, an invalid code without `EOL` codes to resynchronize at,
-data cut inside the rows or inside a row, empty data, all zero bits and pseudo-random bytes are `Invalid` with
-`invalid-image-data` and no data. A truncated last row with `/Rows` absent is `Invalid` without a limit and repaired
-(and reported) with one.
+Damaged rows (replaced by raw bits) within `/DamagedRowsBeforeError` decode, with `/EndOfLine true`, to the expected
+pixels (the row above repeated, all white for the first row, with the following rows unaffected) and report the
+`ccitt-damaged-rows-repaired` conversion; one more damaged row than the limit, a limit of 0, any damaged row without
+`/EndOfLine true` (no `EOL` codes in the data, even for a complete row of the wrong length; `EOL` codes under
+`/EndOfLine false`; Group 4), data cut inside the rows or inside a row, empty data, all zero bits and pseudo-random
+bytes are `Invalid` with `invalid-image-data` and no data. A truncated last row with `/Rows` absent is `Invalid` without
+a limit or without `/EndOfLine true`, and repaired (and reported) with both.
 
 #### CanvasNetPdf-PdfImageDecoder-CcittLimits: CCITT Images Are Held to the Pixel Limit
 

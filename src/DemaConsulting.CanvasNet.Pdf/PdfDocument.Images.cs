@@ -103,9 +103,9 @@ public sealed partial class PdfDocument
     ///     dimensions, mirroring <c>DCTDecode</c>'s
     ///     own "trust the decoder's own dimensions" leniency; <c>/ColorSpace</c> defaults to
     ///     <c>DeviceGray</c> when absent (CCITT images conventionally omit it), and any resolved
-    ///     color space with more than 1 component is rejected. <c>/EndOfBlock</c> is never
-    ///     consulted - the <c>EOFB</c>/<c>RTC</c> marker is recognized whenever it is there and decoding stops
-    ///     after exactly the declared row count. Every other supported
+    ///     color space with more than 1 component is rejected. <c>/EndOfBlock</c> true makes the
+    ///     <c>EOFB</c>/<c>RTC</c> marker end the data (a missing one is tolerated); false makes decoding stop only
+    ///     after the declared row count or at the end of the data. Every other supported
     ///     case decodes via the general <c>FlateDecode</c>(+predictor) pipeline and interprets
     ///     the resulting raw samples per <c>/ColorSpace</c> (device color spaces, <c>/ICCBased</c>,
     ///     and <c>/Indexed</c> - see <see cref="PdfColorSpace"/>) and <c>/BitsPerComponent</c>
@@ -1187,6 +1187,7 @@ public sealed partial class PdfDocument
             BlackIs1: parm is not null && GetBoolEntry(parm, "BlackIs1", false),
             EncodedByteAlign: parm is not null && GetBoolEntry(parm, "EncodedByteAlign", false),
             EndOfLine: parm is not null && GetBoolEntry(parm, "EndOfLine", false),
+            EndOfBlock: parm is null || GetBoolEntry(parm, "EndOfBlock", true),
             damagedRowsBeforeError);
 
         // Reject oversized, zero, or negative /Columns or /Rows before decoding - DecodeCcittFax
