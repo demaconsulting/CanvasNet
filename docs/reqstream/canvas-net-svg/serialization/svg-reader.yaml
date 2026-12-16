@@ -130,8 +130,10 @@ sections:
                 title: >-
                   The SvgReader unit shall not preserve content the model does not represent: an unknown element, an
                   element in another namespace, and a known element in the wrong parent or in an element that takes no
-                  such child shall be dropped with a stable finding wherever it occurs, a foreignObject or unknown
-                  element shall leave a tombstone that counts its text, a use href that is not a same-document fragment
+                  such child shall be dropped with a stable finding wherever it occurs, a foreignObject, a metadata,
+                  script, or animation element, and an unknown element shall be dropped with a stable finding (a
+                  foreignObject or unknown element leaving a tombstone that counts its text; title, desc, and style
+                  are consumed without loss and are not findings), a use href that is not a same-document fragment
                   shall be dropped with a finding, and findings shall be capped at 1,000 with a truncation flag.
                 justification: |
                   A closed typed model cannot carry arbitrary XML; the findings tell the caller what was lost, and the
@@ -140,6 +142,7 @@ sections:
                   - SvgReader_Read_UnknownElement_DroppedWithDiagnosticAndTombstone
                   - SvgReader_Read_ForeignObjectAndForeignNamespace_AreHandledDistinctly
                   - SvgReader_Read_MisplacedAndIgnoredElements_AreDroppedAsDocumented
+                  - SvgReader_Read_UnsupportedElementsInContainers_AreReported
                   - SvgReader_Read_UseWithExternalHref_DroppedWithDiagnostic
                   - SvgReader_Read_ManyFindings_AreCappedAndFlaggedTruncated
                   - SvgReader_Read_DroppedChildren_AreAlwaysReported

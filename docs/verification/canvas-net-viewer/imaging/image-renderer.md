@@ -86,7 +86,9 @@ temporary file remains; the scale, a requested box, and the inline display fragm
 background is the first rectangle and none leaves it transparent; an `mfenced` is an `unsupported` note (an
 `unsupported-feature` failure under strict, nothing written) and invalid text is `mathml-error`; an SVG drawing with an
 unknown element is written back without it and with `svg` `unsupported` notes, written again it has no note and the same
-text, strict mode refuses the drop, and malformed markup is `corrupt-input`; a PNG is `unsupported-format` naming `png`
+text, strict mode refuses the drop, and malformed markup is `corrupt-input`; a drawing whose only loss is a
+`foreignObject`, a script, metadata, or an animation element has one `svg-unsupported-element` note and is refused under
+strict, while title, desc, and style give no note; a PNG is `unsupported-format` naming `png`
 (also with an operation, which is judged after the kind), an equation with an operation is `usage-error`, nothing is
 written in any failure; the input is never overwritten, no-clobber keeps an existing file, an existing file is replaced,
 `{page}` names the page, and the extension in any case or the format `Svg` chooses SVG while `Png` wins over the

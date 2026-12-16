@@ -33,8 +33,9 @@ internal sealed record SvgOutputPage(
 ///         fragment apply as for pixels); the picture is transparent unless a background is given, because an SVG is not
 ///         flattened over white. An SVG drawing is read into the typed model and written back, which drops what the model
 ///         does not carry: the style sheet, whose cascade the model resolves into presentation attributes, is not written
-///         back as such, and each unknown or foreign element it drops is reported (scripts, animation, and metadata
-///         elements are not part of a static drawing and are left out silently, as the renderer leaves them out); a link
+///         back as such, and each unknown or unsupported element it drops (<c>foreignObject</c>, scripts, metadata,
+///         animation) is reported as an <c>svg-unsupported-element</c> or <c>svg-unknown-element</c> finding; <c>title</c> and
+///         <c>desc</c> are kept and a link
 ///         to another file is kept as written, not embedded.
 ///         Every other kind has no SVG producer yet and fails with <c>unsupported-format</c>.
 ///     </para>

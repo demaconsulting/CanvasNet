@@ -764,7 +764,8 @@ pictures). You never need to render a PNG and re-encode it with a codec to get a
 **Writing SVG.** An output named `*.svg` (or `Format = OutputFormat.Svg`) is the SVG text of the source instead of its
 pixels: `ImageRenderer.Execute` writes it for a MathML equation (drawn through the internal typed SVG model at the size
 of its raster picture, transparent unless `SourceOptions.Background` is set) and for an SVG drawing (read and written
-back through the model; each unknown or foreign element that is dropped is an `unsupported` note, and an error under
+back through the model; each element the model does not represent (`foreignObject`, scripts, metadata, animation, an
+unknown or foreign element) that is dropped is an `unsupported` note, and an error under
 `SourceOptions.Strict`). Every other kind fails with `unsupported-format` before anything is loaded, `Operations` are
 refused with `usage-error` (they work on pixels), `WriteResult.Format` is `OutputFormat.Svg`, and the pixel writers
 (`ImageWriter.Write`, `MontageBuilder`, `ImageComparer`) refuse an `.svg` output with `usage-error`. `OutputFormat.Svg`

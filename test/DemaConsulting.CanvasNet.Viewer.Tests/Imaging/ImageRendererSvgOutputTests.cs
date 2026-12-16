@@ -176,6 +176,40 @@ public class ImageRendererSvgOutputTests
     }
 
     /// <summary>
+    ///     Test that an SVG drawing whose only loss is an element the model does not represent (foreignObject, a script,
+    ///     metadata, animation) is reported as an <c>svg-unsupported-element</c> note, refused under strict mode with
+    ///     <c>unsupported-feature</c>, and written without it, and that title, desc, and style are not findings.
+    /// </summary>
+    [Fact]
+    public void ImageRenderer_Execute_SvgToSvg_UnsupportedElementsAreReportedAndStrictRefuses()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        const string Head = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"10\">";
+        var quiet = FixtureFactory.WriteText(directory.Path, "quiet.svg", Head + "<title>t</title><desc>d</desc><style>.a{fill:red}</style><rect class=\"a\" width=\"5\" height=\"5\"/></svg>");
+        string[] losses = ["<foreignObject width=\"5\" height=\"5\"><p xmlns=\"http://www.w3.org/1999/xhtml\">x</p></foreignObject>", "<script>alert(1)</script>", "<metadata>m</metadata>", "<animate attributeName=\"x\"/>"];
+
+        // Act
+        var clean = Render(quiet, directory.Combine("quiet-out.svg"));
+
+        // Assert: nothing is lost, so nothing is reported
+        Assert.Empty(clean.Pages[0].Diagnostics);
+        foreach (var (loss, index) in losses.Select((loss, index) => (loss, index)))
+        {
+            var path = FixtureFactory.WriteText(directory.Path, $"loss{index}.svg", Head + loss + "<rect width=\"5\" height=\"5\"/></svg>");
+            var output = directory.Combine($"loss{index}-out.svg");
+            var result = Render(path, output);
+            var note = Assert.Single(result.Pages[0].Diagnostics);
+            Assert.Equal(("svg", "unsupported", "svg-unsupported-element"), (note.Source, note.Severity, note.Code));
+            Assert.DoesNotContain("script", File.ReadAllText(output), StringComparison.Ordinal);
+
+            var strict = Assert.Throws<ViewerException>(() => Render(path, directory.Combine($"loss{index}-strict.svg"), new SourceOptions { Strict = true }));
+            Assert.Equal(ErrorCodes.UnsupportedFeature, strict.Code);
+            Assert.False(File.Exists(directory.Combine($"loss{index}-strict.svg")));
+        }
+    }
+
+    /// <summary>
     ///     Test that strict mode refuses to drop anything from an SVG drawing, with <c>unsupported-feature</c>, and writes
     ///     nothing; and that a malformed drawing is <c>corrupt-input</c>.
     /// </summary>

@@ -3,7 +3,8 @@ namespace DemaConsulting.CanvasNet.Svg.Model;
 /// <summary>One load-time finding: content the model dropped or a value it could not use.</summary>
 /// <remarks>
 ///     Codes use the <c>svg-</c> prefix and are stable: <c>svg-unknown-element</c>,
-///     <c>svg-foreign-namespace</c>, <c>svg-invalid-value</c>, <c>svg-unsupported-href</c>, and
+///     <c>svg-unsupported-element</c> (a known element the model does not represent: <c>foreignObject</c>, metadata,
+///     script, animation), <c>svg-foreign-namespace</c>, <c>svg-invalid-value</c>, <c>svg-unsupported-href</c>, and
 ///     <c>svg-deferred-error</c> (a strict geometry fault kept on the node).
 /// </remarks>
 /// <param name="Code">The stable code.</param>

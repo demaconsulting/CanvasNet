@@ -40,11 +40,14 @@ name.
 
 ##### Element binding
 
-A known element becomes its record. `foreignObject` and an unknown element become an `SvgOpaqueElement` tombstone
-(the unknown one with an `svg-unknown-element` finding); an element in another namespace is dropped with
-`svg-foreign-namespace`; a known element in the wrong parent (a `stop` outside a gradient, an `fe*` outside a filter,
-anything but `tspan` and `textPath` inside text) is dropped with `svg-unexpected-element`; `title`, `desc` (kept in
-`Extras`), `metadata`, `script`, `style`, and the animation elements are dropped silently.
+A known element becomes its record. `foreignObject` becomes an `SvgOpaqueElement` tombstone with an
+`svg-unsupported-element` finding, and an unknown element a tombstone with an `svg-unknown-element` finding; an element
+in another namespace is dropped with `svg-foreign-namespace`; a known element in the wrong parent (a `stop` outside a
+gradient, an `fe*` outside a filter, anything but `tspan` and `textPath` inside text) is dropped with
+`svg-unexpected-element`; `metadata`, `script`, `view`, `cursor`, `discard`, and the animation elements are dropped
+wherever they occur with an `svg-unsupported-element` finding (the model keeps no active or machine-readable content);
+`title` and `desc` (the first of each is kept in `Extras`) and `style` (resolved by the cascade into presentation
+attributes) are dropped without a finding because nothing is lost.
 
 ##### Style resolution
 

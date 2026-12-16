@@ -35,7 +35,8 @@ examples:
   stay warnings.
 - `.svg output`: canvasnet render drawing.svg -o clean.svg reads the drawing
   into the typed SVG model and writes it back as standard SVG: the style sheet
-  is resolved into presentation attributes, scripts and animations are left
-  out, unknown and foreign elements are dropped and reported as unsupported
-  notes (an error with --strict), and a link to another file is kept as
+  is resolved into presentation attributes, title and desc are kept, and what
+  the model cannot carry (foreignObject, scripts, metadata, animation, unknown
+  and foreign elements) is dropped and reported as unsupported notes (an error
+  with --strict); a link to another file is kept as
   written. It is not flattened, and the image operations do not apply.

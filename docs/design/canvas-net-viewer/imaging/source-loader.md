@@ -784,11 +784,11 @@ unsupported image. Requirement: `CanvasNetViewer-Imaging-SourceLoader-SvgUnsuppo
   operation is `render` with the size, the display, the background, and `format` = `svg`.
 - **SVG** (`RewriteSvg`) reads the file with the `SvgReader` of the Svg package (bounded by its load budgets; malformed
   markup is `corrupt-input` through `Read`) and writes the document with the `SvgWriter`. Each finding of the load
-  (`SvgDiagnostic`: an unknown element, foreign content, an invalid value, an unsupported link) is an `svg` note of
-  severity `unsupported` with its `svg-*` code and line (and one `svg-more-findings` note when the reader capped the
-  list); under `SourceOptions.Strict` the first finding is an `unsupported-feature` failure and nothing is written.
-  Scripts, animation, and metadata elements are ignored by the model without a finding, as the renderer ignores them.
-  The operation is `sanitize`.
+  (`SvgDiagnostic`: an unknown or unsupported element such as `foreignObject`, a script, metadata, or animation, foreign
+  content, an invalid value, an unsupported link) is an `svg` note of severity `unsupported` with its `svg-*` code and
+  line (and one `svg-more-findings` note when the reader capped the list); under `SourceOptions.Strict` the first
+  finding is an `unsupported-feature` failure and nothing is written. `title` and `desc` are kept by the model and
+  `style` is resolved into presentation attributes, so they are not findings. The operation is `sanitize`.
 
 The result is an internal `SvgOutputPage(Svg, Width, Height, Info, Diagnostics, Operations)`. No surface is allocated,
 so no pixel budget is charged. Requirement: `CanvasNetViewer-Imaging-SourceLoader-SvgOutput`.

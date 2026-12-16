@@ -6,12 +6,42 @@ namespace DemaConsulting.CanvasNet.Svg.Serialization;
 /// <summary>The element-binding half of <see cref="SvgBinder"/>: structure, shapes, text, images, and resources.</summary>
 internal sealed partial class SvgBinder
 {
-    /// <summary>Known SVG elements the model deliberately does not represent and drops without a finding.</summary>
-    private static readonly HashSet<string> IgnoredElements = new(StringComparer.Ordinal)
+    /// <summary>
+    ///     Known SVG elements the model does not represent and drops without a finding because nothing is lost:
+    ///     <c>title</c> and <c>desc</c> (the first of each is kept in <see cref="SvgExtras"/>) and <c>style</c> (its rules
+    ///     are resolved into presentation attributes by the cascade).
+    /// </summary>
+    private static readonly HashSet<string> QuietElements = new(StringComparer.Ordinal)
     {
-        "title", "desc", "metadata", "script", "style", "animate", "animateTransform", "animateMotion",
+        "title", "desc", "style",
+    };
+
+    /// <summary>
+    ///     Known SVG elements the model deliberately does not represent: metadata, scripts, animation, and the
+    ///     <c>view</c>, <c>cursor</c>, and <c>discard</c> elements. They are dropped with an
+    ///     <c>svg-unsupported-element</c> finding, so a caller that must not lose content (a strict write) can see them.
+    /// </summary>
+    private static readonly HashSet<string> UnsupportedElements = new(StringComparer.Ordinal)
+    {
+        "metadata", "script", "animate", "animateTransform", "animateMotion",
         "animateColor", "set", "mpath", "discard", "view", "cursor",
     };
+
+    /// <summary>Tells whether a name is an element that is dropped without a model node, with or without a finding.</summary>
+    /// <param name="name">The local name.</param>
+    /// <returns><see langword="true"/> for a quiet or an unsupported element.</returns>
+    private static bool IsIgnoredElement(string name) => QuietElements.Contains(name) || UnsupportedElements.Contains(name);
+
+    /// <summary>Reports an element that the model does not represent, unless the element is a quiet one.</summary>
+    /// <param name="index">The element.</param>
+    private void DiagnoseIgnored(int index)
+    {
+        var name = _raw[index].Name;
+        if (UnsupportedElements.Contains(name))
+        {
+            Diagnose("svg-unsupported-element", $"Dropped element <{name}>, which the model does not represent.", index);
+        }
+    }
 
     /// <summary>The elements that never have child elements of their own in the model.</summary>
     private static readonly HashSet<string> LeafElements = new(StringComparer.Ordinal)
@@ -215,8 +245,8 @@ internal sealed partial class SvgBinder
             "mask" => BindMask(index),
             "marker" => BindMarker(index),
             "filter" => BindFilter(index),
-            "foreignObject" => new SvgOpaqueElement(node.Name, _raw.CountTextCharacters(index)),
-            _ when IgnoredElements.Contains(node.Name) => null,
+            "foreignObject" => BindForeignObject(index),
+            _ when IsIgnoredElement(node.Name) => IgnoreElement(index),
             _ => BindUnknown(index),
         };
 
@@ -250,7 +280,37 @@ internal sealed partial class SvgBinder
             return false;
         }
 
-        return !IgnoredElements.Contains(node.Name);
+        return !IsIgnoredElement(node.Name) || IgnoreCandidate(child);
+    }
+
+    /// <summary>Drops an ignorable element of general content, reporting it unless it is a quiet one.</summary>
+    /// <param name="index">The element.</param>
+    /// <returns>Always <see langword="null"/>.</returns>
+    private SvgNode? IgnoreElement(int index)
+    {
+        DiagnoseIgnored(index);
+        return null;
+    }
+
+    /// <summary>Drops an ignorable child of a container, reporting it unless it is a quiet one.</summary>
+    /// <param name="child">The child.</param>
+    /// <returns>Always <see langword="false"/>, so the caller does not consider the child.</returns>
+    private bool IgnoreCandidate(int child)
+    {
+        DiagnoseIgnored(child);
+        return false;
+    }
+
+    /// <summary>
+    ///     Handles a <c>foreignObject</c>: the model cannot carry embedded foreign content, so it leaves a tombstone that
+    ///     counts its text and reports the element with <c>svg-unsupported-element</c>.
+    /// </summary>
+    /// <param name="index">The element.</param>
+    /// <returns>The tombstone.</returns>
+    private SvgNode BindForeignObject(int index)
+    {
+        Diagnose("svg-unsupported-element", "Dropped element <foreignObject>, which the model does not represent.", index);
+        return new SvgOpaqueElement("foreignObject", _raw.CountTextCharacters(index));
     }
 
     /// <summary>Reports every element child of an element that takes none.</summary>
@@ -541,7 +601,11 @@ internal sealed partial class SvgBinder
             {
                 content.Add(BindTextPath(child));
             }
-            else if (!IgnoredElements.Contains(node.Name))
+            else if (IsIgnoredElement(node.Name))
+            {
+                DiagnoseIgnored(child);
+            }
+            else
             {
                 Diagnose("svg-unexpected-element", $"Dropped element <{node.Name}> inside text.", child);
             }

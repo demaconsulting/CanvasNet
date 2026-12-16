@@ -96,6 +96,7 @@ sections:
           - ImageRenderer_Execute_MathMlToSvg_FollowsScaleSizeDisplayAndBackground
           - ImageRenderer_Execute_MathMlToSvg_ReportsNotesStrictAndSyntaxErrors
           - ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable
+          - ImageRenderer_Execute_SvgToSvg_UnsupportedElementsAreReportedAndStrictRefuses
           - ImageRenderer_Execute_SvgToSvg_StrictRefusesDropsAndMalformedIsCorrupt
           - ImageRenderer_Execute_OtherSources_AreUnsupportedFormat
           - ImageRenderer_Execute_SvgOutputWithOperations_IsUsageError
