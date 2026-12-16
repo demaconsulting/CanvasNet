@@ -1,0 +1,409 @@
+using DemaConsulting.CanvasNet.Codecs;
+
+namespace DemaConsulting.CanvasNet.Tests.Codecs;
+
+/// <summary>
+///     Fail-closed tests of the <see cref="Jbig2Codec"/>: segment types the decoder does not support are reported by
+///     name, malformed structure is rejected with <see cref="InvalidDataException"/>, and every resource limit raises a
+///     deterministic limit error before the memory or work it guards is spent.
+/// </summary>
+public class Jbig2ValidationTests
+{
+    // ------------------------------------------------------------------------------------------
+    // Helpers
+    // ------------------------------------------------------------------------------------------
+
+    /// <summary>A valid page: 24 x 12 pixels with one arithmetic region.</summary>
+    private static byte[] ValidPage() =>
+        Jbig2CodecTests.OnePage(Jbig2CodecTests.Bitmap("structured", 24, 12), 24, 12, new Jbig2TestEncoder.RegionOptions());
+
+    /// <summary>The page information segment of a 24 x 12 page.</summary>
+    private static byte[] PageSegment(uint width = 24, uint height = 12) =>
+        Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(width, height));
+
+    /// <summary>Builds the data of a generic region with explicit fields, to be able to break them one by one.</summary>
+    private static byte[] RegionData(uint width = 24, uint height = 12, int flags = 0, int regionFlags = 0, sbyte[]? adaptive = null)
+    {
+        List<byte> bytes = [];
+        foreach (var value in new[] { width, height, 0u, 0u })
+        {
+            bytes.AddRange([(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value]);
+        }
+
+        bytes.Add((byte)regionFlags);
+        bytes.Add((byte)flags);
+        bytes.AddRange((adaptive ?? []).Select(a => (byte)a));
+        bytes.AddRange(new byte[40]);
+        return [.. bytes];
+    }
+
+    /// <summary>Patches the declared height (the low byte) of a region's data.</summary>
+    private static byte[] DeclaredHeight(byte[] region, byte height)
+    {
+        region[7] = height;
+        return region;
+    }
+
+    /// <summary>Decodes and returns the exception, which must be of the given type and carry no inner exception.</summary>
+    private static T Fails<T>(byte[] data, byte[]? globals = null, Jbig2DecoderLimits? limits = null)
+        where T : Exception
+    {
+        var ex = Assert.Throws<T>(() => Jbig2Codec.Decode(data, globals, limits ?? Jbig2DecoderLimits.Default));
+        Assert.Null(ex.InnerException);
+        return ex;
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Unsupported features are reported by name
+    // ------------------------------------------------------------------------------------------
+
+    /// <summary>Tests that each segment type of the later steps is reported with its type number and name.</summary>
+    [Theory]
+    [InlineData(0, "symbol dictionary")]
+    [InlineData(4, "intermediate text region")]
+    [InlineData(6, "immediate text region")]
+    [InlineData(7, "immediate lossless text region")]
+    [InlineData(16, "pattern dictionary")]
+    [InlineData(20, "intermediate halftone region")]
+    [InlineData(22, "immediate halftone region")]
+    [InlineData(23, "immediate lossless halftone region")]
+    [InlineData(36, "intermediate generic region")]
+    [InlineData(40, "intermediate generic refinement region")]
+    [InlineData(42, "immediate generic refinement region")]
+    [InlineData(43, "immediate lossless generic refinement region")]
+    [InlineData(53, "custom Huffman tables")]
+    [InlineData(5, "unknown segment type")]
+    [InlineData(63, "unknown segment type")]
+    public void Jbig2Codec_Decode_UnsupportedSegmentType_ReportsTheTypeByName(int type, string name)
+    {
+        // Arrange: a valid page with the unsupported segment inserted before its region
+        byte[] stream = [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, type, [1, 2, 3]), .. Jbig2TestEncoder.Segment(2, 49, [])];
+
+        // Act
+        var ex = Fails<UnsupportedImageFeatureException>(stream);
+
+        // Assert
+        Assert.Equal($"jbig2-segment-type-{type}", ex.Feature);
+        Assert.Equal($"JBIG2 segment type {type} ({name}) is not supported.", ex.Message);
+    }
+
+    /// <summary>Tests that an unsupported segment among the global segments is reported too.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_UnsupportedSegmentInGlobals_IsReported()
+    {
+        // Arrange: a symbol dictionary in the globals, as a text-heavy PDF has
+        var globals = Jbig2TestEncoder.Segment(0, 0, [0, 0], page: 0);
+
+        // Act
+        var ex = Fails<UnsupportedImageFeatureException>(ValidPage(), globals);
+
+        // Assert
+        Assert.Equal("jbig2-segment-type-0", ex.Feature);
+    }
+
+    /// <summary>Tests the extended template and the colour extension flags.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_ExtendedTemplateAndColour_AreReported()
+    {
+        // Arrange / Act
+        var extended = Fails<UnsupportedImageFeatureException>([.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(flags: 0x10))]);
+        var colour = Fails<UnsupportedImageFeatureException>([.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(regionFlags: 0x08))]);
+
+        // Assert
+        Assert.Equal("jbig2-extended-template", extended.Feature);
+        Assert.Equal("jbig2-colour-extension", colour.Feature);
+    }
+
+    /// <summary>Tests that a second page is reported instead of mixing it into the first.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_SecondPage_IsReported()
+    {
+        // Arrange
+        byte[] stream = [.. ValidPage(), .. Jbig2TestEncoder.Segment(3, 48, Jbig2TestEncoder.PageInformation(8, 8), page: 2)];
+
+        // Act
+        var ex = Fails<UnsupportedImageFeatureException>(stream);
+
+        // Assert
+        Assert.Equal("jbig2-multiple-pages", ex.Feature);
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Malformed structure
+    // ------------------------------------------------------------------------------------------
+
+    /// <summary>Tests every truncation of a valid stream: each prefix that is not a whole number of segments is rejected.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_EveryTruncation_FailsClosed()
+    {
+        // Arrange: every prefix that is not a whole number of segments
+        var valid = ValidPage();
+        var endOfPageLength = Jbig2TestEncoder.Segment(2, 49, []).Length;
+        var pageLength = PageSegment().Length;
+
+        for (var length = 0; length < valid.Length - endOfPageLength; length++)
+        {
+            // The page information alone is a valid (blank) page
+            if (length == pageLength)
+            {
+                continue;
+            }
+
+            // Act / Assert: no other exception type escapes
+            var cut = valid[..length];
+            Assert.ThrowsAny<InvalidDataException>(() => Jbig2Codec.Decode(cut));
+        }
+    }
+
+    /// <summary>Tests the structural errors one by one, each with its own message and no inner exception.</summary>
+    [Theory]
+    [InlineData("no segments", "holds no page information")]
+    [InlineData("region before page", "comes before the page information")]
+    [InlineData("stripe before page", "comes before the page information")]
+    [InlineData("page too short", "has 18 data bytes instead of 19")]
+    [InlineData("zero page width", "page width 0")]
+    [InlineData("zero page height", "page height 0")]
+    [InlineData("region too short", "has only 10 data bytes")]
+    [InlineData("zero region width", "a region needs both sides")]
+    [InlineData("zero region height", "a region needs both sides")]
+    [InlineData("bad combination operator", "combination operator 5 is not defined")]
+    [InlineData("template pixel below", "which is not yet decoded")]
+    [InlineData("template pixel right", "which is not yet decoded")]
+    [InlineData("template pixels truncated", "truncated in its template pixels")]
+    [InlineData("stripe wrong length", "has 3 data bytes instead of 4")]
+    [InlineData("unknown length on other type", "unknown data length")]
+    [InlineData("unknown length without marker", "no end marker")]
+    [InlineData("row count over height", "more than the 12 its header declares")]
+    [InlineData("data past end", "the data of segment 1 is truncated")]
+    [InlineData("header truncated", "a segment header is truncated")]
+    [InlineData("referred count 5", "not a valid count")]
+    [InlineData("mmr damaged", "an MMR generic region is damaged")]
+    public void Jbig2Codec_Decode_MalformedStructure_IsRejected(string scenario, string expectedMessage)
+    {
+        // Arrange
+        var stream = scenario switch
+        {
+            "no segments" => Jbig2TestEncoder.Segment(0, 49, []),
+            "region before page" => Jbig2TestEncoder.Segment(0, 38, RegionData()),
+            "stripe before page" => Jbig2TestEncoder.Segment(0, 50, Jbig2TestEncoder.EndOfStripe(3)),
+            "page too short" => Jbig2TestEncoder.Segment(0, 48, new byte[18]),
+            "zero page width" => Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(0, 5)),
+            "zero page height" => Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(5, 0)),
+            "region too short" => [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, new byte[10])],
+            "zero region width" => [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(width: 0))],
+            "zero region height" => [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(height: 0))],
+            "bad combination operator" => [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(regionFlags: 5, adaptive: [3, -1, -3, -1, 2, -2, -2, -2]))],
+            "template pixel below" => [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(adaptive: [3, 1, -3, -1, 2, -2, -2, -2]))],
+            "template pixel right" => [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(adaptive: [3, -1, -3, -1, 2, -2, 0, 0]))],
+            "template pixels truncated" => [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(adaptive: [3, -1])[..20])],
+            "stripe wrong length" => [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 50, [0, 0, 3])],
+            "unknown length on other type" => [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 50, [0, 0, 0, 3], unknownLength: true)],
+            "unknown length without marker" => [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(adaptive: [3, -1, -3, -1, 2, -2, -2, -2])[..30], unknownLength: true)],
+            "row count over height" => [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, DeclaredHeight(Jbig2TestEncoder.GenericRegion(Jbig2CodecTests.Bitmap("random", 24, 20), 24, 20, new Jbig2TestEncoder.RegionOptions(), unknownLength: true), 12), unknownLength: true)],
+            "data past end" => [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData())[..^30]],
+            "header truncated" => [.. PageSegment(), 0, 0, 0],
+            "referred count 5" => [.. PageSegment(), 0, 0, 0, 1, 38, 0xA0, 0, 0, 0, 0, 0, 0],
+            _ => [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(flags: 1, adaptive: [])[..18])],
+        };
+
+        // Act
+        var ex = Fails<InvalidDataException>(stream);
+
+        // Assert
+        Assert.StartsWith("Invalid JBIG2 data: ", ex.Message, StringComparison.Ordinal);
+        Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Tests that an unknown segment type is reported even when its data length is huge or the data is missing.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_UnsupportedSegmentWithMissingData_IsStillReportedByName()
+    {
+        // Arrange: a symbol dictionary header that claims more data than the stream has
+        var stream = Jbig2TestEncoder.Segment(0, 0, [1, 2, 3])[..^2];
+
+        // Act
+        var ex = Fails<UnsupportedImageFeatureException>(stream);
+
+        // Assert
+        Assert.Equal("jbig2-segment-type-0", ex.Feature);
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Resource limits
+    // ------------------------------------------------------------------------------------------
+
+    /// <summary>Tests that each limit raises its own error, and that the same stream passes with the default limits.</summary>
+    [Theory]
+    [InlineData("input", "larger than the limit of 100 bytes")]
+    [InlineData("width", "page width 24 is outside 1 to the limit of 16")]
+    [InlineData("height", "page height 12 is outside 1 to the limit of 8")]
+    [InlineData("pixels", "page is 24 x 12 pixels; the limit is 200 pixels")]
+    [InlineData("region pixels", "total more than the limit of 400 pixels")]
+    [InlineData("segments", "more than the limit of 2 segments")]
+    [InlineData("segment bytes", "limit is 20")]
+    [InlineData("region width", "limits are 8 x 100")]
+    public void Jbig2Codec_Decode_Limits_AreEnforced(string limit, string expectedMessage)
+    {
+        // Arrange: tight limits one at a time; the page is 24 x 12 with a region of the same size
+        var stream = ValidPage();
+        var limits = limit switch
+        {
+            "input" => new Jbig2DecoderLimits { MaxInputBytes = 100 },
+            "width" => new Jbig2DecoderLimits { MaxWidth = 16 },
+            "height" => new Jbig2DecoderLimits { MaxHeight = 8 },
+            "pixels" => new Jbig2DecoderLimits { MaxPixels = 200 },
+            "region pixels" => new Jbig2DecoderLimits { MaxRegionPixels = 400 },
+            "segments" => new Jbig2DecoderLimits { MaxSegments = 2 },
+            "segment bytes" => new Jbig2DecoderLimits { MaxSegmentDataBytes = 20 },
+            _ => new Jbig2DecoderLimits { MaxWidth = 8, MaxHeight = 100 },
+        };
+        if (limit == "region pixels")
+        {
+            // Two regions of 288 pixels pass the page limit but not the total
+            stream = [.. stream, .. Jbig2TestEncoder.Segment(3, 38, Jbig2TestEncoder.GenericRegion(Jbig2CodecTests.Bitmap("black", 24, 12), 24, 12, new Jbig2TestEncoder.RegionOptions()))];
+        }
+
+        if (limit == "region width")
+        {
+            // A page within the limits, a region wider than them
+            stream = [.. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(8, 12)), .. Jbig2TestEncoder.Segment(1, 38, RegionData())];
+        }
+
+        // Act
+        var ex = Fails<InvalidDataException>(stream, limits: limits);
+
+        // Assert
+        Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
+        if (limit != "region width" && limit != "region pixels")
+        {
+            Assert.NotNull(Jbig2Codec.Decode(stream));
+        }
+    }
+
+    /// <summary>Tests that a region of unknown height that grows the page past the height or pixel limit is rejected before it is allocated.</summary>
+    [Theory]
+    [InlineData(0xFFFFFFF0u, "over the page height limit")]
+    [InlineData(1000u, "pixels; the limit is")]
+    public void Jbig2Codec_Decode_PageGrowth_IsBounded(uint y, string expectedMessage)
+    {
+        // Arrange: a page of unknown height and a region far below the first rows
+        byte[] stream =
+        [
+            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(100, Jbig2TestEncoder.UnknownHeight, striped: true)),
+            .. Jbig2TestEncoder.Segment(1, 38, Jbig2TestEncoder.GenericRegion(Jbig2CodecTests.Bitmap("blank", 24, 12), 24, 12, new Jbig2TestEncoder.RegionOptions(Y: y))),
+        ];
+        var limits = new Jbig2DecoderLimits { MaxPixels = 50000 };
+
+        // Act
+        var ex = Fails<InvalidDataException>(stream, limits: limits);
+
+        // Assert
+        Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Tests that a stripe end beyond the limits is rejected.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_StripeEndBeyondLimit_IsRejected()
+    {
+        // Arrange
+        byte[] stream =
+        [
+            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(10, Jbig2TestEncoder.UnknownHeight, striped: true)),
+            .. Jbig2TestEncoder.Segment(1, 50, Jbig2TestEncoder.EndOfStripe(1_000_000)),
+        ];
+
+        // Act
+        var ex = Fails<InvalidDataException>(stream);
+
+        // Assert
+        Assert.Contains("over the limit of 8192", ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Tests that a page of unknown height that never gets a row is rejected.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_PageWithoutRows_IsRejected()
+    {
+        // Arrange
+        var stream = Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(10, Jbig2TestEncoder.UnknownHeight, striped: true));
+
+        // Act
+        var ex = Fails<InvalidDataException>(stream);
+
+        // Assert
+        Assert.Contains("the page has no rows", ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Tests that invalid limits are rejected up front.</summary>
+    [Theory]
+    [InlineData(0, 1, 1)]
+    [InlineData(1, 0, 1)]
+    [InlineData(1, 1, 0)]
+    [InlineData(1, 1, -5)]
+    public void Jbig2DecoderLimits_InvalidValues_AreRejected(int inputBytes, int width, int segments)
+    {
+        // Arrange
+        var limits = new Jbig2DecoderLimits { MaxInputBytes = inputBytes, MaxWidth = width, MaxSegments = segments };
+
+        // Act / Assert
+        Assert.Throws<ArgumentOutOfRangeException>(() => Jbig2Codec.Decode(ValidPage(), null, limits));
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Hostile data
+    // ------------------------------------------------------------------------------------------
+
+    /// <summary>
+    ///     Tests that corrupting every byte of valid streams of every coding never makes the decoder throw anything but the
+    ///     documented exceptions, or allocate beyond the (tight) limits.
+    /// </summary>
+    [Fact]
+    public void Jbig2Codec_Decode_CorruptedStreams_OnlyDocumentedExceptionsEscape()
+    {
+        // Arrange: tight limits keep every mutated size small
+        var limits = new Jbig2DecoderLimits { MaxWidth = 512, MaxHeight = 512, MaxPixels = 1 << 14, MaxRegionPixels = 1 << 16 };
+        var streams = new[]
+        {
+            ValidPage(),
+            Jbig2CodecTests.OnePage(Jbig2CodecTests.Bitmap("random", 24, 12), 24, 12, new Jbig2TestEncoder.RegionOptions(Mmr: true)),
+            Jbig2CodecTests.OnePage(Jbig2CodecTests.Bitmap("random", 24, 12), 24, 12, new Jbig2TestEncoder.RegionOptions(Template: 1, Typical: true)),
+        };
+        var random = new Random(77);
+
+        foreach (var stream in streams)
+        {
+            for (var i = 0; i < stream.Length; i++)
+            {
+                foreach (var value in new byte[] { 0x00, 0xFF, (byte)random.Next(256) })
+                {
+                    var mutated = (byte[])stream.Clone();
+                    mutated[i] = value;
+
+                    // Act
+                    var ex = Record.Exception(() => Jbig2Codec.Decode(mutated, null, limits));
+
+                    // Assert: success, or one of the documented failures
+                    Assert.True(
+                        ex is null or InvalidDataException or UnsupportedImageFeatureException,
+                        $"byte {i} set to {value:X2} raised {ex?.GetType().Name}: {ex?.Message}");
+                }
+            }
+        }
+    }
+
+    /// <summary>Tests that an arithmetic region whose data ends early decodes (the coder reads fill bytes) without running past the buffer.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_ArithmeticDataEndingEarly_StaysInBounds()
+    {
+        // Arrange: the region's coded data is cut to a few bytes, so most of the image is fill
+        var pixels = Jbig2CodecTests.Bitmap("random", 64, 64);
+        var region = Jbig2TestEncoder.GenericRegion(pixels, 64, 64, new Jbig2TestEncoder.RegionOptions());
+        byte[] stream = [.. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(64, 64)), .. Jbig2TestEncoder.Segment(1, 38, region[..(18 + 8 + 6)])];
+
+        // Act
+        var image = Jbig2Codec.Decode(stream);
+
+        // Assert: it decodes to a page of the declared size
+        Assert.Equal(64, image.Width);
+        Assert.Equal(64, image.Height);
+    }
+}

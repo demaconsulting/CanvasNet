@@ -1,0 +1,365 @@
+namespace DemaConsulting.CanvasNet.Codecs;
+
+internal sealed partial class Jbig2Decoder
+{
+    /// <summary>The number of data bytes of a region segment information field (T.88 section 7.4.1).</summary>
+    private const int RegionInformationLength = 17;
+
+    /// <summary>The largest context index of the generic region templates plus one (template 0 uses 16 bits).</summary>
+    private const int GenericContextCount = 1 << 16;
+
+    /// <summary>
+    ///     The coding templates of the arithmetic generic region (T.88 section 6.2.5, figures 3 to 6), one per
+    ///     <c>GBTEMPLATE</c> value.
+    /// </summary>
+    /// <remarks>
+    ///     The context of a pixel is the bits of its template neighbors, and the bit positions follow the standard's
+    ///     numbering (so that the typical-prediction context values of figures 8 to 11 apply): the pixels of the two
+    ///     rows above and of the current row are kept as sliding windows, and the adaptive pixels (A1 to A4) enter the
+    ///     context at their fixed bit positions wherever they are placed.
+    /// </remarks>
+    private static readonly GenericTemplate[] GenericTemplates =
+    [
+        new(W0Bits: 4, W1Bits: 5, W1Ahead: 2, W1Shift: 5, W2Bits: 3, W2Ahead: 1, W2Shift: 12, AdaptiveBits: [4, 10, 11, 15], TypicalContext: 0x9B25),
+        new(W0Bits: 3, W1Bits: 5, W1Ahead: 2, W1Shift: 4, W2Bits: 4, W2Ahead: 2, W2Shift: 9, AdaptiveBits: [3], TypicalContext: 0x0795),
+        new(W0Bits: 2, W1Bits: 4, W1Ahead: 1, W1Shift: 3, W2Bits: 3, W2Ahead: 1, W2Shift: 7, AdaptiveBits: [2], TypicalContext: 0x00E5),
+        new(W0Bits: 4, W1Bits: 5, W1Ahead: 1, W1Shift: 5, W2Bits: 0, W2Ahead: 0, W2Shift: 0, AdaptiveBits: [4], TypicalContext: 0x0195),
+    ];
+
+    /// <summary>The arithmetic decoder with the generic region contexts, created when the first arithmetic region is decoded.</summary>
+    private MqArithmeticDecoder? _arithmetic;
+
+    /// <summary>
+    ///     The layout of one generic region template.
+    /// </summary>
+    /// <param name="W0Bits">The pixels of the current row to the left of the pixel (bits 0 to W0Bits-1 of the context).</param>
+    /// <param name="W1Bits">The pixels of the row above the window width.</param>
+    /// <param name="W1Ahead">How many of them lie to the right of the pixel.</param>
+    /// <param name="W1Shift">The bit position of the least significant window pixel in the context.</param>
+    /// <param name="W2Bits">The pixels of the second row above, or 0 when the template has none.</param>
+    /// <param name="W2Ahead">How many of them lie to the right of the pixel.</param>
+    /// <param name="W2Shift">The bit position of the least significant window pixel in the context.</param>
+    /// <param name="AdaptiveBits">The context bit position of each adaptive pixel.</param>
+    /// <param name="TypicalContext">The context the typical-prediction bit (SLTP) is coded in.</param>
+    private readonly record struct GenericTemplate(
+        int W0Bits,
+        int W1Bits,
+        int W1Ahead,
+        int W1Shift,
+        int W2Bits,
+        int W2Ahead,
+        int W2Shift,
+        int[] AdaptiveBits,
+        int TypicalContext);
+
+    /// <summary>
+    ///     Decodes an immediate generic region segment (T.88 sections 7.4.6 and 6.2) and combines it onto the page.
+    /// </summary>
+    /// <param name="data">The buffer.</param>
+    /// <param name="start">The first byte of the segment data.</param>
+    /// <param name="length">The data length (for an unknown-length segment, including the end marker and row count).</param>
+    /// <param name="header">The segment header.</param>
+    /// <exception cref="InvalidDataException">Thrown for malformed data or when a limit is exceeded.</exception>
+    /// <exception cref="UnsupportedImageFeatureException">Thrown for the extended template and colour extensions.</exception>
+    private void DecodeGenericRegionSegment(byte[] data, int start, int length, SegmentHeader header)
+    {
+        var page = _page ?? throw Malformed($"generic region segment {header.Number} comes before the page information.");
+
+        // The region segment information field: size, position and the combination operator
+        if (length < RegionInformationLength + 1)
+        {
+            throw Malformed($"generic region segment {header.Number} has only {length} data bytes.");
+        }
+
+        var width = ReadUInt32(data, start);
+        var height = ReadUInt32(data, start + 4);
+        long x = ReadUInt32(data, start + 8);
+        long y = ReadUInt32(data, start + 12);
+        var regionFlags = data[start + 16];
+        if ((regionFlags & 0x08) != 0)
+        {
+            throw new UnsupportedImageFeatureException("jbig2-colour-extension", "JBIG2 regions with the colour extension are not supported.");
+        }
+
+        var combinationOperator = regionFlags & 0x07;
+
+        // The size is checked first: it is cheap, and nothing is allocated or charged before it passes
+        ChargeRegion(width, height, header.Number);
+
+        // The generic region flags: MMR, the template, typical prediction and the extended template
+        var flags = data[start + RegionInformationLength];
+        var mmr = (flags & 0x01) != 0;
+        var template = (flags >> 1) & 0x03;
+        var typicalPrediction = (flags & 0x08) != 0;
+        if ((flags & 0x10) != 0)
+        {
+            throw new UnsupportedImageFeatureException("jbig2-extended-template", "The JBIG2 extended generic region template is not supported.");
+        }
+
+        // The adaptive template pixels (none for MMR): four pairs for template 0, one pair for the others
+        var position = start + RegionInformationLength + 1;
+        var adaptiveCount = 0;
+        if (!mmr)
+        {
+            adaptiveCount = template == 0 ? 4 : 1;
+        }
+
+        var adaptive = ReadAdaptivePixels(data, position, start + length, adaptiveCount, header.Number);
+        position += adaptiveCount * 2;
+
+        // An unknown-length segment ends with a four-byte row count that replaces the declared height
+        var end = start + length;
+        var rows = height;
+        if (header.DataLength == UnknownDataLength)
+        {
+            rows = ReadUInt32(data, end - 4);
+            end -= 4;
+            if (rows > height)
+            {
+                throw Malformed($"generic region segment {header.Number} has {rows} rows, more than the {height} its header declares.");
+            }
+        }
+
+        if (rows == 0)
+        {
+            return;
+        }
+
+        var region = mmr
+            ? DecodeMmrGenericRegion(data, position, end - position, (int)width, (int)rows)
+            : DecodeArithmeticGenericRegion(data, position, end - position, (int)width, (int)rows, GenericTemplates[template], typicalPrediction, adaptive);
+
+        // A page of unknown height grows to hold the region
+        if (!_pageHeightKnown && y + rows > page.Height)
+        {
+            if (y + rows > _limits.MaxHeight)
+            {
+                throw Malformed($"generic region segment {header.Number} reaches row {y + rows}, over the page height limit of {_limits.MaxHeight}.");
+            }
+
+            CheckBitmapSize(page.Width, y + rows, "page");
+            page.GrowTo((int)(y + rows));
+        }
+
+        page.Compose(region, x, y, combinationOperator);
+    }
+
+    /// <summary>Checks a region's size against the limits and charges its pixels to the work counter, before anything is allocated.</summary>
+    /// <param name="width">The declared width.</param>
+    /// <param name="height">The declared height.</param>
+    /// <param name="number">The segment number, for the message.</param>
+    /// <exception cref="InvalidDataException">Thrown when the region is empty, too large, or the total work is spent.</exception>
+    private void ChargeRegion(uint width, uint height, uint number)
+    {
+        if (width == 0 || height == 0)
+        {
+            throw Malformed($"generic region segment {number} is {width} x {height} pixels; a region needs both sides.");
+        }
+
+        if (width > _limits.MaxWidth || height > _limits.MaxHeight)
+        {
+            throw Malformed($"generic region segment {number} is {width} x {height} pixels; the limits are {_limits.MaxWidth} x {_limits.MaxHeight}.");
+        }
+
+        CheckBitmapSize(width, height, $"region of segment {number}");
+        _regionPixels += (long)width * height;
+        if (_regionPixels > _limits.MaxRegionPixels)
+        {
+            throw Malformed($"the regions to decode total more than the limit of {_limits.MaxRegionPixels} pixels.");
+        }
+    }
+
+    /// <summary>Reads and validates the adaptive template pixel offsets (T.88 section 7.4.6.3).</summary>
+    /// <param name="data">The buffer.</param>
+    /// <param name="position">The first byte of the offsets.</param>
+    /// <param name="end">One past the last byte of the segment data.</param>
+    /// <param name="count">The number of adaptive pixels.</param>
+    /// <param name="number">The segment number, for the message.</param>
+    /// <returns>The (x, y) offsets, <c>2 * count</c> values.</returns>
+    /// <exception cref="InvalidDataException">Thrown when the offsets are truncated or point at a pixel not yet decoded.</exception>
+    private static int[] ReadAdaptivePixels(byte[] data, int position, int end, int count, uint number)
+    {
+        if (position + (count * 2) > end)
+        {
+            throw Malformed($"generic region segment {number} is truncated in its template pixels.");
+        }
+
+        var offsets = new int[count * 2];
+        for (var i = 0; i < count; i++)
+        {
+            var dx = (sbyte)data[position + (i * 2)];
+            var dy = (sbyte)data[position + (i * 2) + 1];
+
+            // The pixel must be one that is decoded before the current pixel: above, or to the left in the same row
+            if (dy > 0 || (dy == 0 && dx >= 0))
+            {
+                throw Malformed($"generic region segment {number} has a template pixel at ({dx}, {dy}), which is not yet decoded.");
+            }
+
+            offsets[i * 2] = dx;
+            offsets[(i * 2) + 1] = dy;
+        }
+
+        return offsets;
+    }
+
+    /// <summary>
+    ///     Finds the end of an immediate generic region of unknown length: the end marker of its coding (0xFFAC for
+    ///     arithmetic, 0x0000 for MMR) followed by the four-byte row count (T.88 section 7.2.7).
+    /// </summary>
+    /// <param name="data">The buffer.</param>
+    /// <param name="start">The first byte of the segment data.</param>
+    /// <returns>The length of the data including the marker and the row count.</returns>
+    /// <exception cref="InvalidDataException">Thrown when no end marker follows within the limits.</exception>
+    private int FindGenericRegionEnd(byte[] data, int start)
+    {
+        // The coding is told by the generic region flags after the region information field
+        Require(data, start, RegionInformationLength + 1, "a generic region of unknown length");
+        var mmr = (data[start + RegionInformationLength] & 0x01) != 0;
+        var marker0 = mmr ? (byte)0x00 : (byte)0xFF;
+        var marker1 = mmr ? (byte)0x00 : (byte)0xAC;
+
+        // The scan starts after the fixed header, and never goes further than a segment may be long
+        var scanEnd = Math.Min(data.Length, start + _limits.MaxSegmentDataBytes);
+        for (var p = start + RegionInformationLength + 1; p + 1 < scanEnd; p++)
+        {
+            if (data[p] == marker0 && data[p + 1] == marker1)
+            {
+                var total = (long)p + 2 + 4 - start;
+                Require(data, start, total, "a generic region of unknown length");
+                return (int)total;
+            }
+        }
+
+        throw Malformed("a generic region of unknown data length has no end marker.");
+    }
+
+    /// <summary>
+    ///     Decodes the pixels of an MMR-coded generic region (T.88 section 6.2.6): ITU-T T.6 two-dimensional coding
+    ///     with black as 1, line by line against the line above.
+    /// </summary>
+    /// <param name="data">The buffer.</param>
+    /// <param name="start">The first byte of the coded data.</param>
+    /// <param name="length">The length of the coded data.</param>
+    /// <param name="width">The region width.</param>
+    /// <param name="height">The region height (the rows to decode).</param>
+    /// <returns>The region bitmap.</returns>
+    /// <exception cref="InvalidDataException">Thrown when the T.6 data is invalid or ends before the last row.</exception>
+    private static Jbig2Bitmap DecodeMmrGenericRegion(byte[] data, int start, int length, int width, int height)
+    {
+        // The T.6 reader takes the whole array, so the coded bytes of the segment are copied out of the stream
+        var coded = start == 0 && length == data.Length ? data : data.AsSpan(start, length).ToArray();
+        var reader = new CcittBitReader(coded);
+        var bitmap = new Jbig2Bitmap(width, height, false);
+        IReadOnlyList<int> reference = [];
+        try
+        {
+            for (var y = 0; y < height; y++)
+            {
+                // The changing elements of a row alternate white to black and black to white, starting from white
+                var changes = CcittFaxCoding.Decode2DLine(reader, reference, width);
+                for (var i = 0; i < changes.Count; i += 2)
+                {
+                    var runEnd = i + 1 < changes.Count ? Math.Min(changes[i + 1], width) : width;
+                    bitmap.SetBlackRun(y, Math.Min(changes[i], width), runEnd);
+                }
+
+                reference = changes;
+            }
+        }
+        catch (InvalidDataException ex)
+        {
+            throw Malformed("an MMR generic region is damaged: " + ex.Message);
+        }
+
+        return bitmap;
+    }
+
+    /// <summary>
+    ///     Decodes the pixels of an arithmetic-coded generic region (T.88 section 6.2.5): every pixel is coded with
+    ///     the MQ coder in the context of its already decoded neighbors, optionally with typical prediction of rows.
+    /// </summary>
+    /// <param name="data">The buffer.</param>
+    /// <param name="start">The first byte of the coded data.</param>
+    /// <param name="length">The length of the coded data.</param>
+    /// <param name="width">The region width.</param>
+    /// <param name="height">The region height (the rows to decode).</param>
+    /// <param name="template">The coding template.</param>
+    /// <param name="typicalPrediction">Whether each row starts with a bit that says it repeats the row above (TPGDON).</param>
+    /// <param name="adaptive">The offsets of the adaptive template pixels, as read by <see cref="ReadAdaptivePixels"/>.</param>
+    /// <returns>The region bitmap.</returns>
+    private Jbig2Bitmap DecodeArithmeticGenericRegion(
+        byte[] data,
+        int start,
+        int length,
+        int width,
+        int height,
+        GenericTemplate template,
+        bool typicalPrediction,
+        int[] adaptive)
+    {
+        var mq = _arithmetic ??= new MqArithmeticDecoder(GenericContextCount);
+        mq.ResetContexts();
+        mq.Init(data, start, length);
+
+        var bitmap = new Jbig2Bitmap(width, height, false);
+        var pixels = bitmap.Data;
+        var stride = bitmap.Stride;
+        var mask0 = (1 << template.W0Bits) - 1;
+        var mask1 = (1 << template.W1Bits) - 1;
+        var mask2 = (1 << template.W2Bits) - 1;
+        var typical = 0;
+        for (var y = 0; y < height; y++)
+        {
+            // Typical prediction: one bit per row says whether the row repeats the one above (T.88 section 6.2.5.7)
+            if (typicalPrediction)
+            {
+                typical ^= mq.DecodeBit(template.TypicalContext);
+                if (typical == 1)
+                {
+                    bitmap.CopyRow(y, y - 1);
+                    continue;
+                }
+            }
+
+            // The windows start with the pixels at and to the right of the first column; those to the left are white
+            var window0 = 0;
+            var window1 = 0;
+            var window2 = 0;
+            for (var k = 0; k <= template.W1Ahead; k++)
+            {
+                window1 = (window1 << 1) | bitmap.GetPixel(k, y - 1);
+            }
+
+            for (var k = 0; k <= template.W2Ahead && template.W2Bits > 0; k++)
+            {
+                window2 = (window2 << 1) | bitmap.GetPixel(k, y - 2);
+            }
+
+            var row = y * stride;
+            for (var x = 0; x < width; x++)
+            {
+                var context = window0 | (window1 << template.W1Shift) | (window2 << template.W2Shift);
+                for (var i = 0; i < template.AdaptiveBits.Length; i++)
+                {
+                    context |= bitmap.GetPixel(x + adaptive[i * 2], y + adaptive[(i * 2) + 1]) << template.AdaptiveBits[i];
+                }
+
+                var bit = mq.DecodeBit(context);
+                if (bit == 1)
+                {
+                    pixels[row + (x >> 3)] |= (byte)(0x80 >> (x & 7));
+                }
+
+                window0 = ((window0 << 1) | bit) & mask0;
+                window1 = ((window1 << 1) | bitmap.GetPixel(x + 1 + template.W1Ahead, y - 1)) & mask1;
+                if (template.W2Bits > 0)
+                {
+                    window2 = ((window2 << 1) | bitmap.GetPixel(x + 1 + template.W2Ahead, y - 2)) & mask2;
+                }
+            }
+        }
+
+        return bitmap;
+    }
+}
