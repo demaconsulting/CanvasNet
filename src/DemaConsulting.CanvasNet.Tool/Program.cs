@@ -12,6 +12,12 @@ namespace DemaConsulting.CanvasNet.Tool;
 internal static class Program
 {
     /// <summary>
+    ///     The value of <c>command</c> in the JSON document of <c>--version --json</c>; <c>--version</c> is a global
+    ///     option, not a command, so the name is reserved here rather than registered.
+    /// </summary>
+    private const string VersionCommandName = "version";
+
+    /// <summary>
     ///     Gets the application version string.
     /// </summary>
     /// <remarks>
@@ -134,8 +140,10 @@ internal static class Program
     /// <remarks>
     ///     Dispatch is priority-ordered: version query first, then help, then self-validation, then
     ///     the selected command. Only the highest-priority matching action is executed per invocation.
-    ///     The banner is printed only for help (not with <c>--json</c>), self-validation, and an empty command line, so
-    ///     that the output of a command is exactly the command's own output.
+    ///     The banner is printed only for help (not with <c>--json</c>), self-validation, and an empty command line
+    ///     (not with <c>--json</c>), so that the output of a command is exactly the command's own output. With
+    ///     <c>--json</c>, <c>--version</c> writes the <c>version</c> document and an empty command line writes the help
+    ///     index document; the exit codes are those of the text output.
     /// </remarks>
     public static void Run(Context context)
     {
@@ -153,6 +161,19 @@ internal static class Program
         // Priority 1: Version query
         if (context.Version)
         {
+            if (context.Json)
+            {
+                // The version document: the envelope of command "version" and the tool object every document has
+                context.WriteJson(ResultWriter.Success(VersionCommandName, writer =>
+                {
+                    writer.WriteStartObject("tool");
+                    writer.WriteString("name", "canvasnet");
+                    writer.WriteString("version", Version);
+                    writer.WriteEndObject();
+                }));
+                return;
+            }
+
             context.WriteLine(Version);
             return;
         }
@@ -185,7 +206,15 @@ internal static class Program
             return;
         }
 
-        // Nothing was asked for: identify the tool and point at the help
+        // Nothing was asked for. With --json the answer is the help index document (the commands and topics the tool
+        // offers), so that standard output is one JSON document; the exit code is the same as without --json
+        if (context.Json)
+        {
+            registry.RunHelp(context, []);
+            return;
+        }
+
+        // Identify the tool and point at the help
         PrintBanner(context);
         context.WriteLine("Usage: canvasnet <command> [options] (try --help)");
     }

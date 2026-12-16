@@ -281,6 +281,17 @@ the command `help`, its `kind`, and the required properties of that kind; the he
 `command` document by `help <command>` and by `<command> --help`; the index lists the commands of the registry; and an
 unknown subject, card, example, tag, or option is a failure document of `help` with `usage-error` and no `kind`.
 
+**CanvasNetTool_JsonShape_Version_IsAVersionDocument** and
+**CanvasNetTool_JsonShape_VersionSilent_StillWritesTheDocument**: `--version --json` and `-v --json` (and with
+`--silent`) exit 0 (the exit code of the text form), write nothing to standard error, and write one `version` document:
+the envelope with the command `version` and `tool` `{name, version}`, whose version is the one `--version` prints.
+
+**CanvasNetTool_JsonShape_NoCommand_IsTheHelpIndexDocument**: `--json` with no command exits 0 (the exit code of the
+text form), writes nothing to standard error, and writes the `index` document of `help`, with the commands listed.
+
+**CanvasNetTool_JsonShape_WithoutJson_VersionAndNoCommandStayText**: without `--json`, `--version` prints the bare
+version and no command prints the banner and the usage line, as before.
+
 **CanvasNetTool_CommandLineGrammar_OptionForms_ReadByCommand**: a command reads options in the separate, equals,
 short, and attached forms plus a repeated option and positional arguments through `ArgumentReader`; the options
 are in command-line order under their canonical names and the positionals are in order.

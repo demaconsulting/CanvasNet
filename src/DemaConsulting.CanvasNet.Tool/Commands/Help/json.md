@@ -33,10 +33,21 @@ standard output.
 - `ok`: true for a result, false for a failure.
 - `command`: The canonical name of the command that ran (render for convert);
   the name as typed for an unknown command; null only when the command line was
-  rejected before a command was known (a bad global option).
+  rejected before a command was known (a bad global option). `canvasnet
+  --version --json` is the command version, and `canvasnet --json` with no
+  command is the help command (the index document).
 - The document is deterministic: fixed key order, invariant-culture numbers, one
   line, ASCII only (other characters are written as \uXXXX). Standard error is
   not part of it.
+
+## Documents of the global options
+
+- `canvasnet --version --json` writes the `version` document: the envelope with
+  command `version`, and `tool` {name, version}, the version that `--version`
+  prints. The exit code is 0.
+- `canvasnet --json` with no command writes the index document of the help
+  command; the text form prints the banner and a usage line. The exit code is
+  0, as without --json.
 
 ## Failure documents
 

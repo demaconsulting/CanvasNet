@@ -74,6 +74,7 @@ public partial class CanvasNetToolTests
 
         RunCompareThresholdFailed();
         RunUnknownCommandAndBadGlobalOption();
+        RunVersionAndNoCommandDocuments();
         foreach (var (kind, commandLine) in HelpDocumentCases)
         {
             RunHelpDocumentCase(kind, commandLine);
