@@ -169,6 +169,64 @@ public class PdfDocumentSurfaceOwnershipTests
         Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
+    /// <summary>Builds a 64 x 64 DeviceRGB image whose samples (pseudo-random, so they hardly compress) are Flate-compressed.</summary>
+    private static byte[] FlateImage(Func<byte[], byte[]> damage)
+    {
+        var samples = new byte[64 * 64 * 3];
+        new Random(7).NextBytes(samples);
+        using var compressed = new MemoryStream();
+        using (var zlib = new System.IO.Compression.ZLibStream(compressed, System.IO.Compression.CompressionLevel.Optimal, leaveOpen: true))
+        {
+            zlib.Write(samples, 0, samples.Length);
+        }
+
+        var data = damage(compressed.ToArray());
+        return Stream(
+            "<< /Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceRGB /BitsPerComponent 8 " +
+            $"/Filter /FlateDecode /Length {data.Length} >>",
+            data);
+    }
+
+    /// <summary>
+    ///     Proves an image whose Flate stream is truncated is skipped and noted as malformed, not painted from the
+    ///     part that decoded (PdfKit's PNG export refuses such a stream since beta.9; the renderer does not export the
+    ///     stream, it detects the missing samples).
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Render_TruncatedFlateImage_SkipsImageAndNotesMalformedData()
+    {
+        // Arrange: the zlib stream is cut in half, so far fewer than the 12,288 samples decode
+        var image = FlateImage(zlib => zlib[..(zlib.Length / 2)]);
+        var pdf = BuildPdf("q 40 0 0 40 5 5 cm /Im0 Do Q", "/XObject << /Im0 5 0 R >>", image);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-image-malformed", outcome.FirstCode);
+    }
+
+    /// <summary>Proves an image whose Flate stream is complete but fails its Adler-32 checksum is still drawn: the policy is lenient, every sample decoded.</summary>
+    [Fact]
+    public void PdfDocument_Render_FlateImageWithBadChecksum_StillPaintsAllSamples()
+    {
+        // Arrange: flip the last byte of the checksum
+        var image = FlateImage(zlib =>
+        {
+            zlib[^1] ^= 0xFF;
+            return zlib;
+        });
+        var pdf = BuildPdf("q 40 0 0 40 5 5 cm /Im0 Do Q", "/XObject << /Im0 5 0 R >>", image);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(pdf);
+
+        // Assert
+        Assert.False(outcome.IsBlank);
+        Assert.Empty(outcome.Notes);
+    }
+
     /// <summary>Proves the one-component sample conversion rethrows <see cref="InvalidDataException"/> (unwrapped) for truncated samples.</summary>
     [Fact]
     public void PdfDocument_ConvertSamplesToRaster_TruncatedGraySamples_ThrowsInvalidDataException()

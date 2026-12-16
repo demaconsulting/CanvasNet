@@ -148,7 +148,11 @@ public sealed partial class PdfDocument
     /// <summary>
     ///     Builds the page list of a PdfKit document: the displayed size is that of the page's crop box
     ///     (clipped to its media box), as viewers show it, swapped for a rotation of 90 or 270 degrees.
+    ///     A page tree that loses some of its pages is tolerated (the pages that can be read are the document); one
+    ///     that yields none - empty, or declaring or listing pages of which none can be recovered, for which PdfKit
+    ///     records the <see cref="Kit.PdfErrorCodes.PagesNoneRecoverable"/> error - is a document with no usable page.
     /// </summary>
+
     /// <param name="kit">The PdfKit document.</param>
     /// <returns>The pages, in document order; <see cref="_pageBoxes"/> is filled in lock-step.</returns>
     /// <exception cref="InvalidDataException">The document has no usable page, or PdfKit cannot build its page list.</exception>

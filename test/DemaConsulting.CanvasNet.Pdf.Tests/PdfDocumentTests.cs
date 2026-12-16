@@ -3935,6 +3935,70 @@ public class PdfDocumentTests
         Assert.False(exception.Data.Contains("Code"));
     }
 
+    /// <summary>The bytes of a document whose page tree declares or lists pages (<paramref name="pagesBody"/>) but whose objects 3 and up are <paramref name="otherObjects"/>.</summary>
+    private static byte[] PageTreePdf(string pagesBody, string otherObjects) => System.Text.Encoding.ASCII.GetBytes(
+        "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n" +
+        $"2 0 obj\n{pagesBody}\nendobj\n{otherObjects}trailer\n<< /Root 1 0 R /Size 9 >>\n%%EOF\n");
+
+    /// <summary>
+    ///     Proves that a page tree that declares or lists pages of which none can be recovered (PdfKit reports the
+    ///     <c>pages.none-recoverable</c> error) is a document with no usable pages: <c>pdf-no-pages</c>, like an empty
+    ///     tree, and the declared count is available from PdfKit.
+    /// </summary>
+    [Theory]
+    [InlineData("<< /Type /Pages /Kids [7 0 R] /Count 1 >>", "", 1)]
+    [InlineData("<< /Type /Pages /Kids [3 0 R] /Count 4 >>", "3 0 obj\n42\nendobj\n", 4)]
+    [InlineData("<< /Type /Pages /Kids [3 0 R 8 0 R] >>", "3 0 obj\n<< /Type /Pages /Kids [3 0 R] >>\nendobj\n", null)]
+    public void PdfDocument_Open_DeclaredPagesNoneRecoverable_CarriesNoPagesCode(string pagesBody, string otherObjects, int? declared)
+    {
+        // Arrange
+        var bytes = PageTreePdf(pagesBody, otherObjects);
+        using (var kit = DemaConsulting.PdfKit.PdfDocument.Open(bytes))
+        {
+            Assert.Empty(kit.Pages);
+            Assert.Contains(kit.Issues, issue => issue.Code == DemaConsulting.PdfKit.PdfErrorCodes.PagesNoneRecoverable);
+            Assert.Equal(declared, kit.DeclaredPageCount);
+        }
+
+        // Act
+        var fromStream = Assert.Throws<InvalidDataException>(() => PdfDocument.Open(new MemoryStream(bytes)));
+        using var kitDocument = DemaConsulting.PdfKit.PdfDocument.Open(bytes);
+        var fromKit = Assert.Throws<InvalidDataException>(() => PdfDocument.Open(kitDocument));
+
+        // Assert
+        Assert.Equal("pdf-no-pages", fromStream.Data["Code"]);
+        Assert.Equal("pdf-no-pages", fromKit.Data["Code"]);
+        Assert.Equal("The document has no usable pages.", fromStream.Message);
+    }
+
+    /// <summary>
+    ///     Proves that a page tree that loses some of its declared pages is not an error: the pages that can be read
+    ///     open and render, the lost one does not exist (a request for it is a missing page), and PdfKit reports no
+    ///     <c>pages.none-recoverable</c> error.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Open_SomeDeclaredPagesLost_OpensWithTheRecoveredPages()
+    {
+        // Arrange: two pages declared, the second kid does not exist
+        var bytes = PageTreePdf(
+            "<< /Type /Pages /Kids [3 0 R 8 0 R] /Count 2 >>",
+            "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 50] >>\nendobj\n");
+        using (var kit = DemaConsulting.PdfKit.PdfDocument.Open(bytes))
+        {
+            Assert.DoesNotContain(kit.Issues, issue => issue.Code == DemaConsulting.PdfKit.PdfErrorCodes.PagesNoneRecoverable);
+            Assert.Equal(2, kit.DeclaredPageCount);
+        }
+
+        // Act
+        using var document = PdfDocument.Open(new MemoryStream(bytes));
+        using var surface = document.Render(0, 100, 50);
+
+        // Assert
+        Assert.Equal(1, document.PageCount);
+        Assert.Equal(100, surface.Width);
+        Assert.Throws<ArgumentOutOfRangeException>(() => document.GetPageInfo(1));
+    }
+
     /// <summary>Proves that data that is not a PDF at all fails closed with <see cref="InvalidDataException"/>.</summary>
     [Fact]
     public void PdfDocument_Open_NotAPdf_ThrowsInvalidDataException()
