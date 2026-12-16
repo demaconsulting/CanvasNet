@@ -12,13 +12,13 @@ namespace DemaConsulting.CanvasNet.PlantUml.Scenegraph;
 internal sealed partial class ScenePainter
 {
     /// <summary>The position of the underline bar below the baseline, as a fraction of the font size.</summary>
-    private const double UnderlineOffset = 0.1;
+    internal const double UnderlineOffset = 0.1;
 
     /// <summary>The position of the strike bar above the baseline, as a fraction of the font size.</summary>
-    private const double StrikeOffset = 0.3;
+    internal const double StrikeOffset = 0.3;
 
     /// <summary>The thickness of an underline or strike bar, as a fraction of the font size (at least one pixel).</summary>
-    private const double BarThickness = 0.07;
+    internal const double BarThickness = 0.07;
 
     /// <summary>
     ///     Draws a line of text.

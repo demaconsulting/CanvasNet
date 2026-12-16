@@ -45,3 +45,23 @@ sections:
               - CanvasNetPlantUml-Scenegraph-TextLayout-Reports
             tests:
               - PlantUmlScenegraph_LayoutAndPaint_LabelInsideBox
+
+          - id: CanvasNetPlantUml-Scenegraph-SvgExport
+            title: >-
+              The Scenegraph subsystem shall write a scene as an SVG document of the typed model of the Svg package, as
+              paths and text with the placement as one group transform, drawing exactly what the painter draws, so that
+              the SVG, drawn by the SVG renderer, has the pixels of the raster picture within a stated tolerance.
+            justification: |
+              SVG is the intermediate format of the project: a diagram that leaves the library as scalable, searchable
+              vector shapes and text can be placed in documents, themed, and checked, and its parity with the raster
+              picture is the proof that nothing of the layout is lost on the way.
+            children:
+              - CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Paths
+              - CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Text
+              - CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Fonts
+              - CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Document
+              - CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Reports
+              - CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Parity
+            tests:
+              - CanvasNetPlantUml_SvgExport_MatchesRasterAtNaturalScale
+              - CanvasNetPlantUml_SvgExport_MatchesRasterInAFittedBox

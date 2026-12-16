@@ -77,8 +77,8 @@ internal sealed partial class ScenePainter
     /// </summary>
     internal const double MaxMagnitude = 32_768;
 
-    /// <summary>The largest distance in device pixels between a curve and the polyline that fills it.</summary>
-    private const float FlattenTolerance = 0.1f;
+    /// <summary>The largest distance in device pixels between a curve and the polyline that fills it, by default.</summary>
+    internal const float DefaultFlattenTolerance = 0.1f;
 
     /// <summary>The smallest dash pattern period in device pixels that is stroked as dashes; a finer pattern is drawn solid.</summary>
     private const double MinDashPeriod = 0.25;
@@ -94,6 +94,13 @@ internal sealed partial class ScenePainter
 
     /// <summary>The device pixels painted so far.</summary>
     private long _painted;
+
+    /// <summary>
+    ///     Gets the largest distance in device pixels between a curve and the polyline that fills it:
+    ///     <see cref="DefaultFlattenTolerance"/>, unless a test of the SVG export sets the tolerance of the SVG renderer to
+    ///     compare the two pictures with the same flattening.
+    /// </summary>
+    internal float FlattenTolerance { get; init; } = DefaultFlattenTolerance;
 
     /// <summary>
     ///     Initializes a painter.
@@ -221,7 +228,7 @@ internal sealed partial class ScenePainter
     /// <param name="scale">The scale.</param>
     /// <param name="segments">The geometry, for the length estimate.</param>
     /// <returns>The pattern, or null.</returns>
-    private static float[]? DashFor(SceneStroke stroke, double scale, IReadOnlyList<SceneSegment> segments)
+    internal static float[]? DashFor(SceneStroke stroke, double scale, IReadOnlyList<SceneSegment> segments)
     {
         if (stroke.Dash is not { Count: > 0 } dash)
         {
@@ -296,7 +303,7 @@ internal sealed partial class ScenePainter
     /// <param name="segments">The segments.</param>
     /// <param name="placement">The placement.</param>
     /// <returns>Whether the path can be drawn.</returns>
-    private static bool SegmentsBounded(IReadOnlyList<SceneSegment> segments, ScenePlacement placement)
+    internal static bool SegmentsBounded(IReadOnlyList<SceneSegment> segments, ScenePlacement placement)
     {
         foreach (var s in segments)
         {
@@ -317,7 +324,7 @@ internal sealed partial class ScenePainter
     /// </summary>
     /// <param name="values">The values in device pixels.</param>
     /// <returns>Whether all are.</returns>
-    private static bool IsBounded(params double[] values) => values.All(v => double.IsFinite(v) && Math.Abs(v) <= MaxMagnitude);
+    internal static bool IsBounded(params double[] values) => values.All(v => double.IsFinite(v) && Math.Abs(v) <= MaxMagnitude);
 
     /// <summary>
     ///     Charges the pixels of a device box, clipped to the surface, to the painting budget.

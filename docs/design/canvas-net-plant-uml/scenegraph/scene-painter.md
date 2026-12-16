@@ -20,8 +20,12 @@ in `docs/reqstream/canvas-net-plant-uml/scenegraph/scene-painter.yaml`.
   without area is not scaled).
 - The painter's state: the text layout of the call, the budget of painted pixels, and the pixels painted so far (one
   painting, one thread).
-- The constants: `MaxMagnitude` (32,768 device pixels), the flattening tolerance (0.1), the smallest dash period (0.25
-  device pixels), and the largest number of dashes on one path (50,000).
+- The constants: `MaxMagnitude` (32,768 device pixels), the default flattening tolerance (0.1; the internal property
+  `FlattenTolerance` lets a test of the SVG export compare with the 0.25 of the SVG renderer, and the production painter
+  never sets it), the smallest dash period (0.25 device pixels), and the largest number of dashes on one path (50,000).
+- The internal members that `SceneSvgBuilder` shares so that the two outputs draw the same things: `SegmentsBounded`,
+  `IsBounded`, `DeviceStrokeWidth`, `DashFor`, and the bar constants `UnderlineOffset`, `StrikeOffset`, and
+  `BarThickness`.
 
 #### Key Methods
 

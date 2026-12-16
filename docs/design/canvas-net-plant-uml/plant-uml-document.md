@@ -4,11 +4,12 @@
 
 The `PlantUmlDocument` unit is the public API of the system, a direct unit of `CanvasNetPlantUml`. Its source files are
 in the root of `src/DemaConsulting.CanvasNet.PlantUml/`: `PlantUmlDocument.cs` (the entry points and the metadata),
-`PlantUmlDocument.Render.cs` (the measure and render entry points), `PlantUmlDocument.Pipeline.cs` (the pipeline seam),
-`PlantUmlOpenOptions.cs`, `PlantUmlRenderOptions.cs`, `PlantUmlLimits.cs`, `PlantUmlLocation.cs`,
-`PlantUmlDiagnostic.cs`, `PlantUmlUnsupportedFeature.cs`, `PlantUmlSize.cs`, `PlantUmlDiagnosticCodes.cs`,
-`PlantUmlSyntaxException.cs`, `PlantUmlRenderException.cs`, `PlantUmlUnsupportedFeatureException.cs`,
-`PlantUmlReportSink.cs`, `PlantUmlImageSource.cs`, and `NamespaceDoc.cs`.
+`PlantUmlDocument.Render.cs` (the measure and render entry points), `PlantUmlDocument.Svg.cs` (the internal SVG export
+and the `PlantUmlSvgPicture` record), `PlantUmlDocument.Pipeline.cs` (the pipeline seam), `PlantUmlOpenOptions.cs`,
+`PlantUmlRenderOptions.cs`, `PlantUmlLimits.cs`, `PlantUmlLocation.cs`, `PlantUmlDiagnostic.cs`,
+`PlantUmlUnsupportedFeature.cs`, `PlantUmlSize.cs`, `PlantUmlDiagnosticCodes.cs`, `PlantUmlSyntaxException.cs`,
+`PlantUmlRenderException.cs`, `PlantUmlUnsupportedFeatureException.cs`, `PlantUmlReportSink.cs`,
+`PlantUmlImageSource.cs`, and `NamespaceDoc.cs`.
 
 ### Purpose
 
@@ -70,6 +71,13 @@ editors do. The unit's behavior is specified by the `CanvasNetPlantUml-PlantUmlD
 - `Render(options, token)` - the same size, the scene placed uniformly at the product of the two scales and painted;
   `Render(width, height, options, token)` validates the size first and fits the scene. `LayoutScene` and
   `MeasureNatural` are the internal forms that return the scene and the natural size.
+- `RenderSvg(options, token)` and `RenderSvg(width, height, options, token)` (internal; in the partial file
+  `PlantUmlDocument.Svg.cs`) - the same `Run` pipeline, the same `ScaledSize` or `Fit` placement, the same background
+  rule, and the same argument checks as the two `Render` overloads, finished by `SceneSvgBuilder` instead of
+  `ScenePainter`: they return a `PlantUmlSvgPicture(Document, Width, Height)` whose size is the size of the surface
+  `Render` would return, with `ToSvgText()` writing the document through the `SvgWriter` of the Svg package. The
+  reports, the strict policy, the limits of the layout, and the cancellation behave as for a render, because only the
+  last step of the pipeline differs; the painted-pixel limit does not apply, because nothing is painted.
 - `Run` - creates the sink (capped by `MaxDiagnostics`, strict per the options) and the context with a new
   `TextLayout`, builds the scene, finishes the result, and delivers the reports once: after a failure, ignoring handler
   failures; after success, disposing the result if a handler throws.
@@ -99,9 +107,10 @@ a request without content throws `InvalidOperationException` and a picture over 
 ### Dependencies
 
 The unit uses the `Preprocessor` and `DiagramDetector` units of the Syntax subsystem, the `TextLayout`, `SceneModel`,
-and `ScenePainter` units of the Scenegraph subsystem, and the core `Canvas` (`Surface`, `Rgba32`), `Files`
-(`FileAccessPolicy`), and `ImageSources` (`IImageSource`, `ImageSourceRequest`, `ImageSourceResult`,
-`ImageSourceDiagnostic`) subsystems.
+`ScenePainter`, and `SceneSvgBuilder` units of the Scenegraph subsystem, and the core `Canvas` (`Surface`, `Rgba32`),
+`Files` (`FileAccessPolicy`), and `ImageSources` (`IImageSource`, `ImageSourceRequest`, `ImageSourceResult`,
+`ImageSourceDiagnostic`) subsystems, and, of the Svg package, the `SvgDocumentModel` and `SvgWriter` units (the document
+type and the text of the SVG export).
 
 ### Callers
 

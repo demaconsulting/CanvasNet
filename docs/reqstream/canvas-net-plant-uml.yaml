@@ -171,6 +171,23 @@ sections:
           - CanvasNetPlantUml_UseCase_Render_ObservesCancellation
           - CanvasNetPlantUml_Deployment_Render_ObservesCancellation
 
+      - id: CanvasNetPlantUml-SvgExport
+        title: >-
+          The library shall be able to write a laid-out diagram as an SVG document of the typed model of the Svg
+          package, at the size and with the layout of its raster render, as paths for every shape, line, arrowhead, and
+          decoration and as text for every line of text, so that the SVG, drawn by the SVG renderer, has the pixels of
+          the raster render within a stated tolerance, and shall report and limit the export as it does a render.
+        tags: [system]
+        justification: |
+          SVG is the intermediate format of the project: a diagram that leaves the library as scalable, searchable
+          vector shapes and text can be placed in documents, themed, and checked, and its parity with the raster picture
+          is the proof that nothing of the layout is lost on the way.
+        children:
+          - CanvasNetPlantUml-Scenegraph-SvgExport
+        tests:
+          - CanvasNetPlantUml_SvgExport_MatchesRasterAtNaturalScale
+          - CanvasNetPlantUml_SvgExport_MatchesRasterInAFittedBox
+          - CanvasNetPlantUml_SvgExport_Gallery_ExportsEveryDrawnTypeStrict
       - id: CanvasNetPlantUml-Sequence
         title: >-
           The library shall draw PlantUML sequence diagrams (the eight participant kinds, messages with their arrows,
