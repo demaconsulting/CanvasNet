@@ -80,7 +80,7 @@ flowchart LR
     boxes --> svg[MathMlSvgBuilder]
     svg --> model[SvgDocument]
     model --> writer[SvgWriter]
-    writer --> svgfile[SVG text]
+    writer --> output[SVG text]
 ```
 
 ## External Interfaces
