@@ -5,7 +5,7 @@ namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 /// </content>
 /// <remarks>
 ///     The format comes from the extension of the output, as for the pixel formats, and there is no <c>--format</c> name
-///     for it. A MathML equation, a PlantUML diagram, and an SVG drawing have an SVG producer (see <see cref="SourceLoader"/>); every other
+///     for it. A MathML equation, a Mermaid diagram, a PlantUML diagram, and an SVG drawing have an SVG producer (see <see cref="SourceLoader"/>); every other
 ///     kind of source fails with <c>unsupported-format</c> before anything is loaded, and the image pipeline
 ///     (<c>--crop</c>, <c>--rotate</c>, and so on) works on pixels, so it is refused with <c>usage-error</c>. The outputs
 ///     are staged and published all or nothing, as for pixels.

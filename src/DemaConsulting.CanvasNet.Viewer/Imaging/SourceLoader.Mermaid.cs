@@ -175,7 +175,17 @@ public static partial class SourceLoader
     ///     failure of the library: the target size was validated before the render, so such a failure is a diagram the
     ///     library cannot draw and never a usage error.
     /// </exception>
-    internal static Surface RenderDiagram(Func<Surface> render, string path)
+    internal static Surface RenderDiagram(Func<Surface> render, string path) => RenderDiagramCore(render, path);
+
+    /// <summary>
+    ///     Draws a diagram, whatever it is drawn onto, mapping the failures of the library to a <see cref="ViewerException"/>.
+    /// </summary>
+    /// <typeparam name="T">What the diagram is drawn as: a surface, or the SVG picture of the export.</typeparam>
+    /// <param name="render">The render of the diagram.</param>
+    /// <param name="path">The path of the file, for messages.</param>
+    /// <returns>The result of the render.</returns>
+    /// <exception cref="ViewerException">Thrown as for <see cref="RenderDiagram(Func{Surface}, string)"/>.</exception>
+    private static T RenderDiagramCore<T>(Func<T> render, string path)
     {
         try
         {

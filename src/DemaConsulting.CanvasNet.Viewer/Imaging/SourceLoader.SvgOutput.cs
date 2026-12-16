@@ -1,5 +1,7 @@
 using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.MathMl;
+using DemaConsulting.CanvasNet.Mermaid;
 using DemaConsulting.CanvasNet.PlantUml;
 using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.Svg.Serialization;
@@ -32,7 +34,11 @@ internal sealed record SvgOutputPage(
 ///         layout as its raster picture, as text, paths, and rectangles (see <c>MathMlDocument.RenderSvg</c>), at the size
 ///         the raster picture would have (<c>--scale</c>, <c>--width</c>, <c>--height</c>, and the <c>display=</c>
 ///         fragment apply as for pixels); the picture is transparent unless a background is given, because an SVG is not
-///         flattened over white. A PlantUML diagram is exported by the PlantUML library the same way: the scene it draws,
+///         flattened over white. A Mermaid diagram is exported by the Mermaid library the same way: the scene it draws, as
+///         paths, text, and the pictures of its nodes embedded as PNG (see <c>MermaidDocument.RenderSvg</c>), at the size
+///         its raster picture would have (<c>--scale</c>, <c>--width</c>, <c>--height</c>, and <c>--theme</c> apply);
+///         the picture is transparent, as Mermaid's own SVG is, unless a background is given, and feature positions (which
+///         are positions in the pixels of a picture) are refused. A PlantUML diagram is exported by the PlantUML library the same way: the scene it draws,
 ///         as paths and text (see <c>PlantUmlDocument.RenderSvg</c>), at the size its raster picture would have
 ///         (<c>--scale</c>, <c>--width</c>, <c>--height</c>), over the background of the diagram (white unless its
 ///         <c>skinparam backgroundColor</c> says otherwise) unless a background is given, as for pixels. An SVG drawing
@@ -55,8 +61,8 @@ public static partial class SourceLoader
     ///     Determines whether a kind of source can be written as SVG.
     /// </summary>
     /// <param name="kind">The kind.</param>
-    /// <returns><see langword="true"/> for a MathML equation, a PlantUML diagram, and an SVG drawing.</returns>
-    internal static bool CanWriteSvg(SourceKind kind) => kind is SourceKind.MathMl or SourceKind.PlantUml or SourceKind.Svg;
+    /// <returns><see langword="true"/> for a MathML equation, a Mermaid diagram, a PlantUML diagram, and an SVG drawing.</returns>
+    internal static bool CanWriteSvg(SourceKind kind) => kind is SourceKind.MathMl or SourceKind.Mermaid or SourceKind.PlantUml or SourceKind.Svg;
 
     /// <summary>
     ///     Creates the error of a source that cannot be written as SVG yet.
@@ -66,20 +72,21 @@ public static partial class SourceLoader
     internal static ViewerException SvgOutputUnsupported(SourceInfo info) =>
         new(
             ErrorCodes.UnsupportedFormat,
-            $"'{info.Path}' is a {info.Format.ToFormatName()} file, which cannot be written as SVG yet: only a MathML equation (.mml), a PlantUML diagram (.puml), and an SVG drawing can.",
-            "Write a .png, .jpg, .bmp, or .tif, or render a .mml, .puml, or .svg input.");
+            $"'{info.Path}' is a {info.Format.ToFormatName()} file, which cannot be written as SVG yet: only a MathML equation (.mml), a Mermaid diagram (.mmd), a PlantUML diagram (.puml), and an SVG drawing can.",
+            "Write a .png, .jpg, .bmp, or .tif, or render a .mml, .mmd, .puml, or .svg input.");
 
     /// <summary>
-    ///     Produces the SVG of a source: a MathML equation or a PlantUML diagram drawn through the typed SVG model, or an
-    ///     SVG drawing read and written back through it.
+    ///     Produces the SVG of a source: a MathML equation, a Mermaid diagram, or a PlantUML diagram drawn through the typed
+    ///     SVG model, or an SVG drawing read and written back through it.
     /// </summary>
     /// <param name="info">The facts about the source, from <see cref="Probe(string)"/>.</param>
     /// <param name="options">The loading options; the fragment of the input is applied over them.</param>
     /// <returns>The SVG and what was reported.</returns>
     /// <exception cref="ViewerException">
     ///     Thrown with code <c>unsupported-format</c> for a kind that cannot be written as SVG, with the codes of the loader
-    ///     for a source that cannot be read or drawn (<c>mathml-error</c>, <c>plantuml-error</c>, <c>corrupt-input</c>,
-    ///     <c>budget-exceeded</c>), and with <c>unsupported-feature</c> under <see cref="SourceOptions.Strict"/> when the
+    ///     for a source that cannot be read or drawn (<c>mathml-error</c>, <c>mermaid-error</c>, <c>plantuml-error</c>,
+    ///     <c>corrupt-input</c>, <c>budget-exceeded</c>), and with <c>unsupported-feature</c> under
+    ///     <see cref="SourceOptions.Strict"/> when the
     ///     SVG of a drawing loses something or a diagram uses a feature that is not drawn.
     /// </exception>
     internal static SvgOutputPage LoadSvgOutput(SourceInfo info, SourceOptions options)
@@ -100,6 +107,7 @@ public static partial class SourceLoader
         {
             SourceKind.MathMl => ExportMathMl(info, options, input),
             SourceKind.PlantUml => ExportPlantUml(info, options, input),
+            SourceKind.Mermaid => ExportMermaid(info, options, input),
             _ => RewriteSvg(info, options, input),
         };
     }
@@ -147,6 +155,89 @@ public static partial class SourceLoader
 
         fields.Add(("format", "svg"));
         return new SvgOutputPage(picture.ToSvgText(), picture.Width, picture.Height, info, notes, [Operation("render", [.. fields])]);
+    }
+
+    /// <summary>
+    ///     Draws a Mermaid diagram as SVG at the size its raster picture would have.
+    /// </summary>
+    /// <param name="info">The facts about the file.</param>
+    /// <param name="options">The loading options.</param>
+    /// <param name="input">Where the bytes of the file come from.</param>
+    /// <returns>The SVG and what was reported.</returns>
+    /// <exception cref="ViewerException">
+    ///     Thrown with code <c>usage-error</c> when feature positions are asked for (they are positions in the pixels of a
+    ///     picture), and with the codes of the loader for a diagram that cannot be read or drawn.
+    /// </exception>
+    private static SvgOutputPage ExportMermaid(SourceInfo info, SourceOptions options, SourceInput input)
+    {
+        // Positions are positions in the pixels of a picture, which an SVG has not got; refuse them rather than drop them
+        if (options.Positions is not null)
+        {
+            throw new ViewerException(
+                ErrorCodes.UsageError,
+                "Feature positions are positions in the pixels of a picture and cannot be reported for an SVG output.",
+                "Remove --positions, or write a .png, .jpg, .bmp, or .tif.");
+        }
+
+        var notes = new List<ImageDiagnostic>();
+        var limits = LoadContext.Default.Limits.Mermaid;
+        var document = Read(info.Path, SourceKind.Mermaid, () => OpenMermaid(input, limits));
+
+        // A theme can change the layout (its font or spacing), and the probe measured the diagram with the default one
+        var theme = options.Mermaid?.Theme;
+        if (theme is not null)
+        {
+            var measured = Read(info.Path, SourceKind.Mermaid, () => MeasureDiagram(document, theme, limits, info.Path, CancellationToken.None));
+            info = info with { Width = measured.Width, Height = measured.Height };
+        }
+
+        // Without a width or a height the diagram is drawn at its natural size times the scale; a box is fitted
+        var exact = options.Width is null && options.Height is null;
+        var (width, height) = ComputeTargetSize(info.Path, info.Width, info.Height, options);
+
+        // The picture is transparent unless a background is chosen, as Mermaid's own SVG is: an SVG is not flattened over
+        // white. The pictures of the nodes come through the resolver based at the folder of the diagram
+        var images = new SvgImages(info.Path, options);
+        var renderOptions = CreateMermaidOptions(theme, options.Background, notes, images.Resolver, options.Strict, exact ? options.Scale ?? 1 : 1, limits);
+        MermaidSvgPicture picture;
+        try
+        {
+            picture = RenderDiagramCore(
+                () => exact
+                    ? document.RenderSvg(renderOptions, CancellationToken.None)
+                    : document.RenderSvg(width, height, renderOptions, CancellationToken.None),
+                info.Path);
+        }
+        catch (ImageSourceException ex)
+        {
+            throw images.Map(ex);
+        }
+
+        // A reference that was not drawn is an error in strict mode, as it is for the pictures of an SVG file
+        if (options.Strict)
+        {
+            images.ThrowForUnresolved();
+        }
+
+        var fields = new List<(string Name, object Value)> { ("width", picture.Width), ("height", picture.Height) };
+        if (options.Background is { } background)
+        {
+            fields.Add(("background", FormatColor(background)));
+        }
+
+        if (theme is not null)
+        {
+            fields.Add(("theme", theme));
+        }
+
+        fields.Add(("format", "svg"));
+        var operations = new List<AppliedOperation> { Operation("render", [.. fields]) };
+
+        // As for pixels: an embed operation is listed once per link, at the size it was drawn, and a note of a picture once
+        operations.AddRange(LastPerLink(images.Operations()));
+        notes.AddRange(images.Notes().Distinct());
+        var reported = DropDuplicateUnresolved(notes, images.Resolver.Diagnostics, MermaidImageUnresolved);
+        return new SvgOutputPage(picture.ToSvgText(), picture.Width, picture.Height, info, reported, operations);
     }
 
     /// <summary>

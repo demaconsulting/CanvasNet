@@ -74,7 +74,7 @@ internal sealed partial class RenderCommand
         new(ImagePipelineParser.TrimToleranceOption, [], true, "How far a pixel may differ from the background and still count as background, 0-255 (default 8)", "0-255"),
         new(ImagePipelineParser.GridOption, [], true, "Draw a labeled coordinate grid with a line every N pixels (8-4096) in the color given (default #FF00FFA0); put it last to read the final coordinates (repeatable)", "N[,color]", Repeatable: true),
         new(ImagePipelineParser.FilterOption, [], true, "Resampling filter of a resize or fit: auto (default), nearest, bilinear, bicubic, lanczos3, or area", "name"),
-        new("--output", ["-o"], true, "The output file; its extension selects the format (.svg writes SVG, for a MathML equation, a PlantUML diagram, or an SVG drawing)", "file"),
+        new("--output", ["-o"], true, "The output file; its extension selects the format (.svg writes SVG, for a MathML equation, a Mermaid diagram, a PlantUML diagram, or an SVG drawing)", "file"),
         new("--format", [], true, "Output format: png, jpeg, bmp, tiff, or svg (overrides the extension)", "format"),
         new("--quality", [], true, "JPEG quality, 1-100 (default 90)", "1-100"),
         new("--no-clobber", [], false, "Fail instead of overwriting an existing output file")
