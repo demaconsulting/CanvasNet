@@ -345,8 +345,52 @@ public class MathMlSvgBuilderTests
     }
 
     /// <summary>
-    ///     Validates that the SVG of the same equation is the same text every time, and that a layout limit of the raster
-    ///     render fails the export alike (no half-built document escapes).
+    ///     Validates the font-family chain of every text: the bundled math font first, the math fonts of the common
+    ///     systems, the CSS generic family <c>math</c>, and <c>serif</c> last, as written in the SVG.
+    /// </summary>
+    [Fact]
+    public void CanvasNetMathMl_SvgBuilder_FontFamily_IsTheBundledFontThenFallbacksThenGenerics()
+    {
+        // Arrange and Act
+        var picture = Export("<mi>x</mi><mo>+</mo><mn>1</mn>");
+        var text = picture.ToSvgText();
+
+        // Assert: the model, and the text a browser reads
+        Assert.All(
+            Nodes(picture).OfType<SvgText>(),
+            node => Assert.Equal(
+                ["Noto Sans Math", "STIX Two Math", "Cambria Math", "Latin Modern Math", "math", "serif"],
+                node.Style.FontFamily.Value.ToArray()));
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(
+            text,
+            "font-family=\"'Noto Sans Math', 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math, serif\"",
+            System.Text.RegularExpressions.RegexOptions.None,
+            TimeSpan.FromSeconds(5)).Count);
+    }
+
+    /// <summary>
+    ///     Validates that the SVG depends on the named fonts: drawn by the SVG renderer without the bundled math font
+    ///     registered, the text does not have the pixels of the raster render (the renderer resolves its own families).
+    /// </summary>
+    [Fact]
+    public void CanvasNetMathMl_SvgBuilder_WithoutTheNamedFont_DrawsOtherGlyphs()
+    {
+        // Arrange
+        var document = MathMlDocument.Parse(MathMlTestHelpers.Math("<mn>1234</mn>"));
+        using var raster = document.Render(new MathMlRenderOptions(), TestContext.Current.CancellationToken);
+        var picture = document.RenderSvg(new MathMlRenderOptions(), TestContext.Current.CancellationToken);
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(picture.ToSvgText()));
+
+        // Act
+        using var unregistered = DemaConsulting.CanvasNet.Svg.SvgCodec.Load(stream, picture.Width, picture.Height);
+        var (_, differing, total) = MathMlSvgParityTests.Compare(raster, unregistered, MathMlSvgParityTests.ChannelTolerance);
+
+        // Assert
+        Assert.True((double)differing / total > MathMlSvgParityTests.MaxDifferingFraction, $"{differing} of {total} pixels differ");
+    }
+
+    /// <summary>
+    ///     Validates that the SVG text is the same text every time.
     /// </summary>
     [Fact]
     public void CanvasNetMathMl_SvgBuilder_SameEquation_GivesTheSameText()

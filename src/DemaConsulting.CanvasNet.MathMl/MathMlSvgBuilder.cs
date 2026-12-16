@@ -46,9 +46,13 @@ internal static class MathMlSvgBuilder
     /// <summary>The first code point beyond the Basic Multilingual Plane, whose characters are surrogate pairs in XML text.</summary>
     private const int FirstSupplementaryCodePoint = 0x10000;
 
-    /// <summary>The font families written to every <c>text</c>: the bundled math font, then common installed math fonts.</summary>
-    private static readonly EquatableArray<string> Families = new(
-        [BundledFontFamily, "Cambria Math", "Latin Modern Math", "serif"]);
+    /// <summary>
+    ///     The font families written to every <c>text</c>, in order: the bundled math font the equation is laid out with,
+    ///     then the math fonts that ship with the common systems (STIX Two Math, Cambria Math, Latin Modern Math), then
+    ///     the CSS generic family <c>math</c> (which a browser maps to a math font), and last <c>serif</c>.
+    /// </summary>
+    internal static readonly EquatableArray<string> Families = new(
+        [BundledFontFamily, "STIX Two Math", "Cambria Math", "Latin Modern Math", "math", "serif"]);
 
     /// <summary>
     ///     Builds the SVG document of an equation.

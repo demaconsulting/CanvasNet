@@ -43,13 +43,18 @@ the two renderers fill the same outlines with single-precision arithmetic that i
 
 **Tests**: `MathMlSvgBuilderTests.CanvasNetMathMl_SvgBuilder_Tokens_AreTextWithFontAndPosition`,
 `MathMlSvgBuilderTests.CanvasNetMathMl_SvgBuilder_SupplementaryCharacter_IsOneTextWithSurrogatePair`,
-`MathMlSvgBuilderTests.CanvasNetMathMl_SvgBuilder_Scripts_AreTextAtSmallerSizes`
+`MathMlSvgBuilderTests.CanvasNetMathMl_SvgBuilder_Scripts_AreTextAtSmallerSizes`,
+`MathMlSvgBuilderTests.CanvasNetMathMl_SvgBuilder_FontFamily_IsTheBundledFontThenFallbacksThenGenerics`,
+`MathMlSvgBuilderTests.CanvasNetMathMl_SvgBuilder_WithoutTheNamedFont_DrawsOtherGlyphs`
 
 Exports `x + 12` at scale 2 in a color and asserts the four texts (the mathematical italic x, the plus, and the digits),
 each with the bundled family first, weight 400, normal style, font size 32, the fill, and one x and one y, the x growing
 along one shared baseline; asserts that the italic x is one text of a surrogate pair and that the document has the size
 of the raster picture; and asserts that the scripts of a subscript-superscript pair are text at smaller sizes than the
-base.
+base; asserts that every text, in the model and in the written SVG, names the chain `Noto Sans Math`, `STIX Two Math`,
+`Cambria Math`, `Latin Modern Math`, `math`, `serif` in that order; and asserts that drawn by `SvgCodec` without the
+bundled math font registered the text does not have the pixels of the raster render, which is why the parity harness
+registers it.
 
 #### CanvasNetMathMl-MathMlSvgBuilder-Paths: Other Glyphs Are Paths
 

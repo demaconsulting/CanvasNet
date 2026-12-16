@@ -24,6 +24,8 @@ sections:
               - CanvasNetMathMl_SvgBuilder_Tokens_AreTextWithFontAndPosition
               - CanvasNetMathMl_SvgBuilder_SupplementaryCharacter_IsOneTextWithSurrogatePair
               - CanvasNetMathMl_SvgBuilder_Scripts_AreTextAtSmallerSizes
+              - CanvasNetMathMl_SvgBuilder_FontFamily_IsTheBundledFontThenFallbacksThenGenerics
+              - CanvasNetMathMl_SvgBuilder_WithoutTheNamedFont_DrawsOtherGlyphs
 
           - id: CanvasNetMathMl-MathMlSvgBuilder-Paths
             title: >-

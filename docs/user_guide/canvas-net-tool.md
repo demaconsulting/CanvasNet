@@ -526,19 +526,23 @@ nothing is written:
 
 - **A MathML equation** is written as SVG at the size its picture would have as pixels (`--scale`, `--width`,
   `--height`, `--size`, and `#display=` apply, and `info` reports the natural size). The glyph of each character is a
-  `text` element at its exact pen position, with `font-family` (the bundled Noto Sans Math first, then common math
-  fonts), `font-size`, `font-weight`, `font-style`, and `fill`; a glyph that no character stands for (a size variant or
-  a piece of an assembled fence, brace, or radical, the missing-glyph box) is a `path` of its outline; fraction bars,
-  the overbar of a root, table lines, backgrounds, and borders are `rect` elements. The coordinates are pixels of the
-  picture (`width`, `height`, and a matching `viewBox`), the `alttext` of the equation is the `title`, and the picture
-  is transparent unless `--background` gives a color (an SVG is not flattened over white). The glyphs the math font
-  lacks come from the bundled Noto Sans and Noto Sans Symbols 2, as for pixels; a reader that does not have these fonts
-  substitutes its own and keeps the positions. The warnings, the unsupported-feature notes, and `--strict` are those of
-  the pixels, and the equation is drawn from the same layout, so the SVG and the PNG agree to within the rounding of the
-  rasterizer.
+  `text` element at its exact pen position, with `font-family` (the bundled Noto Sans Math first, then STIX Two Math,
+  Cambria Math, Latin Modern Math, the CSS generic family `math`, and `serif`), `font-size`, `font-weight`,
+  `font-style`, and `fill`; a glyph that no character stands for (a size variant or a piece of an assembled fence,
+  brace, or radical, the missing-glyph box) is a `path` of its outline; fraction bars, the overbar of a root, table
+  lines, backgrounds, and borders are `rect` elements. The coordinates are pixels of the picture (`width`, `height`, and
+  a matching `viewBox`), the `alttext` of the equation is the `title`, and the picture is transparent unless
+  `--background` gives a color (an SVG is not flattened over white). The text is real text in the named fonts, so its
+  appearance in another viewer depends on the fonts installed there (the layout keeps the position of every glyph, but
+  another font has other shapes and widths); turning the text into outlines is future work. The glyphs the math font
+  lacks come from the bundled Noto Sans and Noto Sans Symbols 2, as for pixels. The warnings, the unsupported-feature
+  notes, and `--strict` are those of the pixels, and the equation is drawn from the same layout, so the SVG and the PNG
+  agree to within the rounding of the rasterizer when the fonts are the bundled ones.
 - **An SVG drawing** is read into the typed SVG model and written back as standard SVG: the style sheet is resolved into
-  presentation attributes, scripts and animations are left out, an unknown or foreign element is dropped and reported as
-  an `unsupported` note (an `unsupported-feature` failure with `--strict`), and a link to another file is kept as
+  presentation attributes, `title` and `desc` are kept, and everything else the model does not represent is dropped and
+  reported as an `unsupported` note (`svg-unsupported-element` for `foreignObject`, scripts, metadata, and animation,
+  `svg-unknown-element` and `svg-foreign-namespace` for unknown and foreign elements; an `unsupported-feature` failure
+  with `--strict`), and a link to another file is kept as
   written, not embedded (`flatten` embeds it). Malformed XML is `corrupt-input`.
 
 The image operations (`--crop`, `--resize`, `--rotate`, the photo tools, and the verbs `crop`, `resize`, `rotate`,
