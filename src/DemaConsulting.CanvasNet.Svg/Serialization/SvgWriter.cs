@@ -60,7 +60,8 @@ internal static class SvgWriter
             OmitXmlDeclaration = true,
             Encoding = new UTF8Encoding(false),
             Indent = false,
-            NewLineHandling = NewLineHandling.Entitize,
+            NewLineHandling = NewLineHandling.Replace,
+            NewLineChars = "\n",
             CloseOutput = false,
         };
         using var xml = XmlWriter.Create(stream, settings);

@@ -3,7 +3,7 @@
 ![Model Structure](CanvasNetSvgModelView.svg)
 
 `SvgStyleModel` is the second unit of the `Model` subsystem: the cascade-resolved, specified presentation properties
-of one element, and the interner that makes equal styles share one instance.
+of one element, and the pool that makes equal styles share one instance.
 
 #### Purpose
 
@@ -28,17 +28,17 @@ handful of style objects instead of 100,000.
   as an invalid value), and the `font` shorthand, which is not expanded yet. The record has value equality.
 - **Paints.** `SvgPaintNone`, `SvgPaintColor` (an `Rgba32`), and `SvgPaintReference` (an `SvgRef<SvgPaintServer>` with
   an optional fallback paint).
-- **SvgStyleInterner.** A per-load dictionary from style to its canonical instance.
+- **SvgStylePool.** A per-load dictionary from style to its canonical instance.
 
 Invariant: a style is mutable only through its `internal` setters, and only while the reader is filling it in; once
 interned it is never changed. `SvgStyle.Empty` is the shared style of an element with no specified property.
 
 #### Key Methods
 
-##### SvgStyleInterner.Intern(style)
+##### SvgStylePool.Intern(style)
 
 Returns `SvgStyle.Empty` for an empty style, otherwise the instance already stored for an equal style or the given
-one after storing it. Not thread-safe; one interner serves one load.
+one after storing it. Not thread-safe; One pool serves one load.
 
 ##### SvgStyle.Duplicate()
 
@@ -60,4 +60,4 @@ node types of `SvgDocumentModel` and `SvgFilterModel` as the targets of `SvgRef<
 
 #### Thread Safety
 
-Interned styles are effectively immutable and safe to share. `SvgStyleInterner` is not thread-safe.
+Interned styles are effectively immutable and safe to share. `SvgStylePool` is not thread-safe.

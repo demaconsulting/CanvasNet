@@ -76,40 +76,40 @@ public class SvgStyleModelTests
             new SvgPaintReference(new SvgRef<SvgPaintServer>("h"), null));
     }
 
-    /// <summary>Proves that the interner returns one shared instance for equal styles.</summary>
+    /// <summary>Proves that the Pool returns one shared instance for equal styles.</summary>
     [Fact]
-    public void SvgStyleInterner_Intern_EqualStyles_ShareOneInstance()
+    public void SvgStylePool_Intern_EqualStyles_ShareOneInstance()
     {
         // Arrange
-        var interner = new SvgStyleInterner();
+        var Pool = new SvgStylePool();
         var first = new SvgStyle { StrokeWidth = SvgValue<SvgLength>.Of(new SvgLength(2)) };
         var second = new SvgStyle { StrokeWidth = SvgValue<SvgLength>.Of(new SvgLength(2)) };
         var other = new SvgStyle { StrokeWidth = SvgValue<SvgLength>.Of(new SvgLength(3)) };
 
         // Act
-        var a = interner.Intern(first);
-        var b = interner.Intern(second);
-        var c = interner.Intern(other);
+        var a = Pool.Intern(first);
+        var b = Pool.Intern(second);
+        var c = Pool.Intern(other);
 
         // Assert
         Assert.Same(a, b);
         Assert.NotSame(a, c);
-        Assert.Equal(2, interner.Count);
+        Assert.Equal(2, Pool.Count);
     }
 
     /// <summary>Proves that an empty style interns to the shared empty singleton.</summary>
     [Fact]
-    public void SvgStyleInterner_Intern_EmptyStyle_ReturnsEmptySingleton()
+    public void SvgStylePool_Intern_EmptyStyle_ReturnsEmptySingleton()
     {
         // Arrange
-        var interner = new SvgStyleInterner();
+        var Pool = new SvgStylePool();
 
         // Act
-        var result = interner.Intern(new SvgStyle());
+        var result = Pool.Intern(new SvgStyle());
 
         // Assert
         Assert.Same(SvgStyle.Empty, result);
-        Assert.Equal(0, interner.Count);
+        Assert.Equal(0, Pool.Count);
     }
 
     /// <summary>Proves that font weights compare by kind and number.</summary>

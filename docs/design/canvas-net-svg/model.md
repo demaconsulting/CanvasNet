@@ -26,7 +26,7 @@ and its property set is frozen.
   servers, clip path, mask, marker), and `SvgDocument` with its diagnostics and id index; see *SvgDocumentModel Unit
   Design* (`model/svg-document-model.md`).
 - **SvgStyleModel** - `SvgStyle` (the specified presentation properties), `SvgValue<T>`, the paints and property
-  enumerations, and the `SvgStyleInterner`; see *SvgStyleModel Unit Design* (`model/svg-style-model.md`).
+  enumerations, and the `SvgStylePool`; see *SvgStyleModel Unit Design* (`model/svg-style-model.md`).
 - **SvgFilterModel** - `SvgFilter`, one sealed record per filter primitive, the light sources, and the filter input
   type; see *SvgFilterModel Unit Design* (`model/svg-filter-model.md`).
 

@@ -1066,7 +1066,7 @@ src/DemaConsulting.CanvasNet.Svg/
 ├── Model/                      — `Model` subsystem (namespace `...Svg.Model`, internal)
 │   ├── EquatableArray.cs, SvgValues.cs, SvgKeywords.cs, SvgNodes.cs, SvgDocument.cs
 │   │                             — `SvgDocumentModel` unit: value types, keyword tables, nodes, the document
-│   ├── SvgStyle.cs             — `SvgStyleModel` unit: specified values, paints, style, interner
+│   ├── SvgStyle.cs             — `SvgStyleModel` unit: specified values, paints, style, pool
 │   └── SvgFilterNodes.cs       — `SvgFilterModel` unit: the filter and its primitives
 └── Serialization/              — `Serialization` subsystem (namespace `...Svg.Serialization`, internal)
     ├── SvgReader.cs, SvgRawDocument.cs, SvgBinder*.cs, SvgValueParser.cs, SvgLimits.cs

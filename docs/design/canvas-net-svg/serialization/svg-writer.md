@@ -15,7 +15,8 @@ that output can be diffed, cached, and proved lossless by reading it back.
   content; default off) and `XlinkHref` (write `xlink:href` on `use`, `image`, and `feImage`, the widest consumer
   support, rather than SVG 2 `href`; default on). Gradient and pattern templates always use `href`.
 - **Emitter.** `SvgEmitter` (partial classes for structure, style, and filters) walks the tree once, writing through a
-  single `XmlWriter` configured with no XML declaration, UTF-8 without a byte order mark, and entitized newlines.
+  single `XmlWriter` configured with no XML declaration, UTF-8 without a byte order mark, and every line break written
+  as a line feed so output does not depend on the platform.
 - **Formatter.** `SvgValueFormatter` is the inverse of the value parsers: numbers as the shortest text that reads back
   to the same `float` (and `0` for negative zero), lengths, lists, `viewBox`, `preserveAspectRatio`, transforms
   (`translate()`, `scale()`, or `matrix()`), colors (core `CssColor.ToCss`), paints, font families (quoted when a name

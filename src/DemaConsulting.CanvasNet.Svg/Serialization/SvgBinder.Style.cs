@@ -221,7 +221,7 @@ internal sealed partial class SvgBinder
                 if (Parse<float>(v, false, SvgValueParser.TryParseOpacity) is { } flo) { s.FloodOpacity = flo; break; }
                 return ApplyResult.Invalid;
             case "lighting-color":
-                if (Parse<Rgba32>(v, false, SvgValueParser.TryParseColor) is { } lcol) { s.LightingColor = lcol; break; }
+                if (Parse<Rgba32>(v, false, SvgValueParser.TryParseColor) is { } light) { s.LightingColor = light; break; }
                 return ApplyResult.Invalid;
             default:
                 return ApplyResult.Unknown;

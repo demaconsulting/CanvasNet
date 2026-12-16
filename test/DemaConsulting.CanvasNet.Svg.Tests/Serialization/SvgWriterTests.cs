@@ -120,6 +120,21 @@ public class SvgWriterTests
         Assert.Equal(0.1f, reloaded.X.Value);
     }
 
+    /// <summary>Proves that line breaks in text are written as line feeds on every platform.</summary>
+    [Fact]
+    public void SvgWriter_Write_LineBreaksInText_AreWrittenAsLineFeeds()
+    {
+        // Arrange
+        var document = Wrap(new SvgText { Content = new EquatableArray<SvgNode>([new SvgTextRun("a\r\nb\nc")]) });
+
+        // Act
+        var text = SvgWriter.WriteToString(document);
+
+        // Assert
+        Assert.DoesNotContain('\r', text);
+        Assert.Contains(">a\nb\nc</text>", text, StringComparison.Ordinal);
+    }
+
     /// <summary>Proves that a number that is not finite cannot be written.</summary>
     [Fact]
     public void SvgWriter_Write_NonFiniteNumber_ThrowsInvalidOperation()

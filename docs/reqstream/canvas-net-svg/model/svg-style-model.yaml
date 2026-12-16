@@ -2,7 +2,7 @@
 # Software Unit Requirements for SvgStyleModel
 #
 # These requirements describe the design-level behavior of the SvgStyleModel unit: specified property values, paints,
-# the style record, and the interner.
+# the style record, and the pool.
 
 sections:
   - title: CanvasNetSvg Requirements
@@ -34,5 +34,5 @@ sections:
                   A chart with 100,000 marks has a handful of distinct styles; sharing them keeps the memory of a
                   large document proportional to its distinct styles, not to its elements.
                 tests:
-                  - SvgStyleInterner_Intern_EqualStyles_ShareOneInstance
-                  - SvgStyleInterner_Intern_EmptyStyle_ReturnsEmptySingleton
+                  - SvgStylePool_Intern_EqualStyles_ShareOneInstance
+                  - SvgStylePool_Intern_EmptyStyle_ReturnsEmptySingleton

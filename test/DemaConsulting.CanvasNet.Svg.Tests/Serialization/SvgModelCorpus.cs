@@ -51,7 +51,7 @@ internal static class SvgModelCorpus
               <defs><path id="curve" d="M0 50 C 30 0 70 100 100 50"/></defs>
               <text x="10 20" y="30" dx="1" dy="2 3" rotate="5 10" textLength="50" font-family="Open Sans, serif" font-size="12px" font-weight="bold" font-style="italic" text-anchor="middle" letter-spacing="normal" baseline-shift="sub">Hello <tspan x="5" fill="red" font-size="larger">  big  </tspan> world<textPath xlink:href="#curve" startOffset="10%">along</textPath></text>
               <text xml:space="preserve">  spaced   out  </text>
-              <text>one<![CDATA[two & <three>]]></text>
+              <text>one <![CDATA[two & <three>]]></text>
             </svg>
             """,
         ["paint"] =

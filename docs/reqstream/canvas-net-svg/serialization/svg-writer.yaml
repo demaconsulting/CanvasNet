@@ -55,6 +55,7 @@ sections:
                 tests:
                   - SvgWriter_Write_IndentOption_DoesNotAlterTextContent
                   - SvgWriter_Write_TombstonesFaultsAndTags_AreNotWritten
+                  - SvgWriter_Write_LineBreaksInText_AreWrittenAsLineFeeds
                   - SvgWriter_Write_ProgrammaticModel_ReadsBackEqual
 
               - id: CanvasNetSvg-Serialization-SvgWriter-Errors

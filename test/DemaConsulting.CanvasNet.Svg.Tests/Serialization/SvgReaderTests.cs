@@ -226,7 +226,7 @@ public partial class SvgReaderTests
 
         // Assert: adjacent character data and CDATA merge into one run
         Assert.Single(merged.Content);
-        Assert.Equal("onetwo & <three>", ((SvgTextRun)merged.Content[0]).Raw);
+        Assert.Equal("one two & <three>", ((SvgTextRun)merged.Content[0]).Raw);
     }
 
     /// <summary>Proves that textPath is modeled with its path reference, offset, and content.</summary>

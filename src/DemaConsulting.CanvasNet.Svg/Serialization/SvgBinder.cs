@@ -33,7 +33,7 @@ internal sealed partial class SvgBinder
     private readonly SvgCssCascade _css;
 
     /// <summary>Interns the styles of this load.</summary>
-    private readonly SvgStyleInterner _styles = new();
+    private readonly SvgStylePool _styles = new();
 
     /// <summary>The findings so far.</summary>
     private readonly List<SvgDiagnostic> _diagnostics = [];

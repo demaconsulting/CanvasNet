@@ -20,7 +20,7 @@ and with the CSS cascade resolved so that nothing downstream parses a string or 
   path commands and points in the document, and the style budgets listed in the `SvgCssCascade` design. They are
   constants, not options, so a limit error is the same on every machine.
 - **Binder.** `SvgBinder` (partial classes for attributes, elements, style, and filters) holds the arena, the
-  cascade, the style interner, the findings, and the geometry work count of one load.
+  cascade, the style pool, the findings, and the geometry work count of one load.
 - **Parsers.** `SvgValueParser` has a total, non-throwing `Try` parser for each grammar: numbers (finite only),
   lengths with units and symbolic expressions, number and length lists, points, `viewBox`, `preserveAspectRatio`,
   transform lists (composed into one matrix, first function outermost), colors (through core `CssColor`), `url(#id)`

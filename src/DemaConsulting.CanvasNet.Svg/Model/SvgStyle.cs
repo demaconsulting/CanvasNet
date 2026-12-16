@@ -208,7 +208,7 @@ internal readonly record struct SvgFontWeight(SvgFontWeightKind Kind, float Valu
 ///     </para>
 ///     <para>
 ///         Instances are mutable only while the reader fills one in, through the <c>internal</c> setters; the
-///         <see cref="SvgStyleInterner"/> then returns the canonical instance, and nothing mutates an interned
+///         <see cref="SvgStylePool"/> then returns the canonical instance, and nothing mutates an interned
 ///         style. The style is value-equal, so a model compares by content.
 ///     </para>
 /// </remarks>
@@ -361,10 +361,10 @@ internal sealed record SvgStyle
 ///     Interns <see cref="SvgStyle"/> instances so that every element with the same specified values shares one.
 /// </summary>
 /// <remarks>
-///     One interner serves one load. It is not thread-safe. Interning matters for scale: a chart with 100,000
+///     One pool serves one load. It is not thread-safe. Interning matters for scale: a chart with 100,000
 ///     marks has a handful of distinct styles.
 /// </remarks>
-internal sealed class SvgStyleInterner
+internal sealed class SvgStylePool
 {
     /// <summary>The canonical instances by value.</summary>
     private readonly Dictionary<SvgStyle, SvgStyle> _styles = [];
