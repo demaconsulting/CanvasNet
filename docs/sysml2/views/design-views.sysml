@@ -85,6 +85,14 @@ package CanvasNetDesignViews {
         expose CanvasNetSvgSystem::**;
     }
 
+    view CanvasNetSvgModelView : InterconnectionView {
+        expose ModelSubsystem::**;
+    }
+
+    view CanvasNetSvgSerializationView : InterconnectionView {
+        expose SerializationSubsystem::**;
+    }
+
     view CanvasNetPdfView : InterconnectionView {
         expose CanvasNetPdfSystem::**;
     }

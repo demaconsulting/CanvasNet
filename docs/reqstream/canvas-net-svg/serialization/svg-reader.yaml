@@ -1,0 +1,145 @@
+---
+# Software Unit Requirements for SvgReader
+#
+# These requirements describe the design-level behavior of the SvgReader unit: loading an SVG document into the
+# typed model with a hardened reader, resolved styles, deterministic budgets, and documented error classes.
+
+sections:
+  - title: CanvasNetSvg Requirements
+    sections:
+      - title: Serialization Requirements
+        sections:
+          - title: SvgReader Requirements
+            requirements:
+              - id: CanvasNetSvg-Serialization-SvgReader-TypedLoad
+                title: >-
+                  The SvgReader unit shall load an SVG document from a stream or a string into typed nodes: the
+                  structure, shape, text, image, gradient, pattern, clip path, mask, marker, and filter elements
+                  with their typed lengths, units, transforms composed into one matrix, view boxes, path data
+                  normalized to absolute commands, references, hrefs, titles, conditions, and position bindings.
+                justification: |
+                  The model is only useful if every construct the renderer supports arrives in it typed, so that no
+                  consumer parses strings.
+                tests:
+                  - SvgReader_Read_Shapes_ProducesTypedNodes
+                  - SvgReader_Read_PathData_NormalizesRelativeAndShorthandCommands
+                  - SvgReader_Read_PathData_DrawingAfterCloseStartsNewSubpathAtStart
+                  - SvgReader_Read_Transform_ComposesFunctionsOutermostFirst
+                  - SvgReader_Read_Transform_AllFunctionsParse
+                  - SvgReader_Read_Lengths_KeepUnitsAndExpressions
+                  - SvgReader_Read_Structure_LoadsGroupsUsesAndMetadata
+                  - SvgReader_Read_Href_PrefersPlainOverXlink
+                  - SvgReader_Read_Text_KeepsRunsSpansAndWhiteSpace
+                  - SvgReader_Read_ImageAndBindings_KeepHrefClassAndRawBindings
+                  - SvgReader_Read_PaintServersAndResources_LoadWithUnitsAndTemplates
+                  - SvgReader_Read_ReferenceProperties_LoadAsTypedReferences
+                  - SvgReader_Read_Filters_LoadEveryPrimitiveAsTypedRecord
+                  - SvgReader_Read_Turbulence_LoadsParameters
+                  - SvgReader_Read_PointsWithOddNumberCount_DropsTrailingNumber
+                  - SvgReader_Read_RootWithoutNamespace_IsAccepted
+                  - SvgReader_Read_FontFamily_IsQuoteAndEscapeAware
+
+              - id: CanvasNetSvg-Serialization-SvgReader-TextPath
+                title: >-
+                  The SvgReader unit shall load a textPath as a typed node with its path reference, start offset, and
+                  content, so that it round-trips, without drawing it.
+                justification: |
+                  textPath is not rendered yet (issue #267) but must not be lost when a document is read and written.
+                tests:
+                  - SvgReader_Read_TextPath_IsModeledWithHrefAndOffset
+
+              - id: CanvasNetSvg-Serialization-SvgReader-StyleResolution
+                title: >-
+                  The SvgReader unit shall resolve the cascade of presentation attributes, style sheet rules, and
+                  inline style once per element into an interned style, keeping CSS-wide keywords as kinds, dropping
+                  an invalid value so that a lower tier applies, and mapping every modeled property to its typed
+                  home.
+                justification: |
+                  Resolving at load makes a document self-contained and keeps selector matching out of rendering;
+                  the invalid-value rule is the renderer's today.
+                tests:
+                  - SvgReader_Read_EqualStyles_ShareOneInstance
+                  - SvgReader_Read_PresentationProperties_EachAttributeHasATypedHome
+                  - SvgReader_Read_CssWideKeywords_LoadAsKinds
+                  - SvgReader_Read_InvalidStyleValue_LowerTierApplies
+
+              - id: CanvasNetSvg-Serialization-SvgReader-HardenedXml
+                title: >-
+                  The SvgReader unit shall read XML with DTD processing prohibited, no external resolution, and a
+                  character cap, shall read a stream through a byte counter that stops at a fixed limit and refuse a
+                  text over the character cap before encoding it, and shall report a document that is malformed (with
+                  its line and column), declares a DTD, is empty, is over the cap, or has a root other than svg as an
+                  InvalidDataException, and an unusable argument as an argument exception.
+                justification: |
+                  SVG files are untrusted input; a DTD is the vehicle for external-entity and entity-expansion
+                  attacks, and one error type lets callers treat every bad document alike.
+                tests:
+                  - SvgReader_Read_DocumentWithDtd_ThrowsInvalidData
+                  - SvgReader_Read_ExternalEntity_ThrowsInvalidData
+                  - SvgReader_Read_MalformedXml_ThrowsWithLocation
+                  - SvgReader_Read_EmptyInputOrWrongRoot_ThrowsInvalidData
+                  - SvgReader_Read_NullOrUnreadableInput_ThrowsArgumentException
+                  - SvgReader_Read_DocumentOverCharacterCap_ThrowsInvalidData
+                  - SvgReader_Read_StreamAndString_AreEqual
+                  - SvgReader_Read_OversizedString_IsRefusedBeforeEncoding
+                  - SvgReader_Read_EndlessStream_StopsAtTheByteLimit
+                  - BoundedReadStream_Read_PastLimit_ThrowsInvalidData
+
+              - id: CanvasNetSvg-Serialization-SvgReader-LoadBudgets
+                title: >-
+                  The SvgReader unit shall fail a load with an InvalidDataException that names the limit when the
+                  document exceeds 100,000 elements, a nesting depth of 100, an attribute of 1,000,000 characters, a
+                  text run of 100,000 characters, or 1,000,000 path commands and points in total (stopping a path or a
+                  point list before it builds geometry the budget cannot afford, and counting an attribute of any
+                  namespace against the attribute limit), accepting a document exactly at each limit, and shall treat a
+                  number list over 10,000 numbers as a malformed attribute.
+                justification: |
+                  The limits apply to all content, referenced or not, so a hostile document cannot cost more than a
+                  known amount; constants make the error identical on every machine.
+                tests:
+                  - SvgReader_Read_ElementCount_AcceptsLimitAndRejectsOneMore
+                  - SvgReader_Read_NestingDepth_AcceptsLimitAndRejectsOneMore
+                  - SvgReader_Read_AttributeLength_AcceptsLimitAndRejectsOneMore
+                  - SvgReader_Read_TextRunLength_AcceptsLimitAndRejectsOneMore
+                  - SvgReader_Read_TextMergedFromCData_IsChargedAsOneRun
+                  - SvgReader_Read_GeometryWork_OverDocumentBudget_ThrowsInvalidData
+                  - SvgReader_Read_NumberListOverLimit_IsDeferredFault
+                  - SvgValueParser_TryParsePathData_OverBudget_StopsBeforeBuildingGeometry
+                  - SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage
+                  - SvgValueParser_TryParsePoints_OverBudget_StopsBeforeStoringThePoint
+                  - SvgReader_Read_PointsPastDocumentBudget_FailsTheLoadWithTheBudgetMessage
+                  - SvgReader_Read_ForeignNamespaceAttributeOverLimit_ThrowsInvalidData
+
+              - id: CanvasNetSvg-Serialization-SvgReader-DeferredFaults
+                title: >-
+                  The SvgReader unit shall keep a malformed geometry attribute, path data, point list, transform, or
+                  root view box as a deferred fault on its node instead of failing the load, shall fall back to the
+                  default with an svg-invalid-value finding for a malformed attribute of a paint server, filter,
+                  marker, root size, or text list, and shall reject a non-finite number as malformed.
+                justification: |
+                  Today the renderer throws only for the elements it reaches, so an unreferenced defs child with a
+                  bad attribute never fails a document; the fault is deferred to keep that behavior.
+                tests:
+                  - SvgReader_Read_MalformedGeometry_IsDeferredFaultNotException
+                  - SvgReader_Read_MalformedTransformAndPath_AreDeferredFaults
+                  - SvgReader_Read_RootViewBoxAndSize_FollowTheirErrorClasses
+                  - SvgReader_Read_TolerantAttributes_FallBackWithDiagnostic
+                  - SvgReader_Read_NonFiniteNumbers_AreRejectedAsMalformed
+
+              - id: CanvasNetSvg-Serialization-SvgReader-DroppedContent
+                title: >-
+                  The SvgReader unit shall not preserve content the model does not represent: an unknown element, an
+                  element in another namespace, and a known element in the wrong parent or in an element that takes no
+                  such child shall be dropped with a stable finding wherever it occurs, a foreignObject or unknown
+                  element shall leave a tombstone that counts its text, a use href that is not a same-document fragment
+                  shall be dropped with a finding, and findings shall be capped at 1,000 with a truncation flag.
+                justification: |
+                  A closed typed model cannot carry arbitrary XML; the findings tell the caller what was lost, and the
+                  tombstone keeps the unsupported-text reports of the renderer possible.
+                tests:
+                  - SvgReader_Read_UnknownElement_DroppedWithDiagnosticAndTombstone
+                  - SvgReader_Read_ForeignObjectAndForeignNamespace_AreHandledDistinctly
+                  - SvgReader_Read_MisplacedAndIgnoredElements_AreDroppedAsDocumented
+                  - SvgReader_Read_UseWithExternalHref_DroppedWithDiagnostic
+                  - SvgReader_Read_ManyFindings_AreCappedAndFlaggedTruncated
+                  - SvgReader_Read_DroppedChildren_AreAlwaysReported

@@ -1306,6 +1306,141 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgFontSizeTests.cs"  # font-size unit tests
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgLengthTestSupport.cs"  # length test helpers
 
+  # CanvasNetSvg-Model Review (one per subsystem)
+  - id: CanvasNetSvg-Model
+    title: Review that CanvasNetSvg Model Subsystem Satisfies Subsystem Requirements
+    context:
+      - "docs/design/canvas-net-svg.md"
+      - "docs/reqstream/canvas-net-svg.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-svg/model.yaml"                    # subsystem requirements
+      - "docs/design/canvas-net-svg/model.md"                         # subsystem design
+      - "docs/verification/canvas-net-svg/model.md"                   # subsystem verification
+      - "docs/sysml2/model/canvas-net-svg/model.sysml"                # subsystem model
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Model/ModelTests.cs"  # subsystem tests
+
+  # CanvasNetSvg-Model-SvgDocumentModel Review (one per unit)
+  - id: CanvasNetSvg-Model-SvgDocumentModel
+    title: Review that CanvasNetSvg Model SvgDocumentModel Implementation is Correct
+    context:
+      - "docs/design/canvas-net-svg.md"
+      - "docs/reqstream/canvas-net-svg.yaml"
+      - "docs/design/canvas-net-svg/model.md"
+      - "docs/reqstream/canvas-net-svg/model.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-svg/model/svg-document-model.yaml"        # unit requirements
+      - "docs/design/canvas-net-svg/model/svg-document-model.md"            # unit design
+      - "docs/verification/canvas-net-svg/model/svg-document-model.md"      # unit verification
+      - "docs/sysml2/model/canvas-net-svg/model/svg-document-model.sysml"   # unit model
+      - "src/DemaConsulting.CanvasNet.Svg/Model/EquatableArray.cs"           # unit source
+      - "src/DemaConsulting.CanvasNet.Svg/Model/SvgValues.cs"                # unit source
+      - "src/DemaConsulting.CanvasNet.Svg/Model/SvgKeywords.cs"              # unit source
+      - "src/DemaConsulting.CanvasNet.Svg/Model/SvgNodes.cs"                 # unit source
+      - "src/DemaConsulting.CanvasNet.Svg/Model/SvgDocument.cs"              # unit source
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Model/SvgDocumentModelTests.cs"  # unit tests
+
+  # CanvasNetSvg-Model-SvgStyleModel Review (one per unit)
+  - id: CanvasNetSvg-Model-SvgStyleModel
+    title: Review that CanvasNetSvg Model SvgStyleModel Implementation is Correct
+    context:
+      - "docs/design/canvas-net-svg.md"
+      - "docs/reqstream/canvas-net-svg.yaml"
+      - "docs/design/canvas-net-svg/model.md"
+      - "docs/reqstream/canvas-net-svg/model.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-svg/model/svg-style-model.yaml"        # unit requirements
+      - "docs/design/canvas-net-svg/model/svg-style-model.md"            # unit design
+      - "docs/verification/canvas-net-svg/model/svg-style-model.md"      # unit verification
+      - "docs/sysml2/model/canvas-net-svg/model/svg-style-model.sysml"   # unit model
+      - "src/DemaConsulting.CanvasNet.Svg/Model/SvgStyle.cs"              # unit source
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Model/SvgStyleModelTests.cs"  # unit tests
+
+  # CanvasNetSvg-Model-SvgFilterModel Review (one per unit)
+  - id: CanvasNetSvg-Model-SvgFilterModel
+    title: Review that CanvasNetSvg Model SvgFilterModel Implementation is Correct
+    context:
+      - "docs/design/canvas-net-svg.md"
+      - "docs/reqstream/canvas-net-svg.yaml"
+      - "docs/design/canvas-net-svg/model.md"
+      - "docs/reqstream/canvas-net-svg/model.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-svg/model/svg-filter-model.yaml"        # unit requirements
+      - "docs/design/canvas-net-svg/model/svg-filter-model.md"            # unit design
+      - "docs/verification/canvas-net-svg/model/svg-filter-model.md"      # unit verification
+      - "docs/sysml2/model/canvas-net-svg/model/svg-filter-model.sysml"   # unit model
+      - "src/DemaConsulting.CanvasNet.Svg/Model/SvgFilterNodes.cs"         # unit source
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Model/SvgFilterModelTests.cs"  # unit tests
+
+  # CanvasNetSvg-Serialization Review (one per subsystem)
+  - id: CanvasNetSvg-Serialization
+    title: Review that CanvasNetSvg Serialization Subsystem Satisfies Subsystem Requirements
+    context:
+      - "docs/design/canvas-net-svg.md"
+      - "docs/reqstream/canvas-net-svg.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-svg/serialization.yaml"            # subsystem requirements
+      - "docs/design/canvas-net-svg/serialization.md"                 # subsystem design
+      - "docs/verification/canvas-net-svg/serialization.md"           # subsystem verification
+      - "docs/sysml2/model/canvas-net-svg/serialization.sysml"        # subsystem model
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Serialization/SerializationTests.cs"  # subsystem tests
+
+  # CanvasNetSvg-Serialization-SvgReader Review (one per unit)
+  - id: CanvasNetSvg-Serialization-SvgReader
+    title: Review that CanvasNetSvg Serialization SvgReader Implementation is Correct
+    context:
+      - "docs/design/canvas-net-svg.md"
+      - "docs/reqstream/canvas-net-svg.yaml"
+      - "docs/design/canvas-net-svg/serialization.md"
+      - "docs/reqstream/canvas-net-svg/serialization.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-svg/serialization/svg-reader.yaml"        # unit requirements
+      - "docs/design/canvas-net-svg/serialization/svg-reader.md"            # unit design
+      - "docs/verification/canvas-net-svg/serialization/svg-reader.md"      # unit verification
+      - "docs/sysml2/model/canvas-net-svg/serialization/svg-reader.sysml"   # unit model
+      - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgReader.cs"        # unit source (entry point)
+      - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgRawDocument.cs"   # unit source (arena)
+      - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgBinder*.cs"       # unit source (binder partials)
+      - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgValueParser.cs"   # unit source (value parsers)
+      - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgLimits.cs"        # unit source (load budgets)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Serialization/SvgReaderTests.cs"         # unit tests
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Serialization/SvgReaderTests.Limits.cs"  # unit tests (limits, errors)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Serialization/SvgModelCorpus.cs"         # inline corpus documents
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Serialization/SvgModelTestSupport.cs"    # test helpers
+
+  # CanvasNetSvg-Serialization-SvgCssCascade Review (one per unit)
+  - id: CanvasNetSvg-Serialization-SvgCssCascade
+    title: Review that CanvasNetSvg Serialization SvgCssCascade Implementation is Correct
+    context:
+      - "docs/design/canvas-net-svg.md"
+      - "docs/reqstream/canvas-net-svg.yaml"
+      - "docs/design/canvas-net-svg/serialization.md"
+      - "docs/reqstream/canvas-net-svg/serialization.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-svg/serialization/svg-css-cascade.yaml"        # unit requirements
+      - "docs/design/canvas-net-svg/serialization/svg-css-cascade.md"            # unit design
+      - "docs/verification/canvas-net-svg/serialization/svg-css-cascade.md"      # unit verification
+      - "docs/sysml2/model/canvas-net-svg/serialization/svg-css-cascade.sysml"   # unit model
+      - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgCssCascade.cs"         # unit source
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Serialization/SvgCssCascadeTests.cs"  # unit tests
+
+  # CanvasNetSvg-Serialization-SvgWriter Review (one per unit)
+  - id: CanvasNetSvg-Serialization-SvgWriter
+    title: Review that CanvasNetSvg Serialization SvgWriter Implementation is Correct
+    context:
+      - "docs/design/canvas-net-svg.md"
+      - "docs/reqstream/canvas-net-svg.yaml"
+      - "docs/design/canvas-net-svg/serialization.md"
+      - "docs/reqstream/canvas-net-svg/serialization.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-svg/serialization/svg-writer.yaml"        # unit requirements
+      - "docs/design/canvas-net-svg/serialization/svg-writer.md"            # unit design
+      - "docs/verification/canvas-net-svg/serialization/svg-writer.md"      # unit verification
+      - "docs/sysml2/model/canvas-net-svg/serialization/svg-writer.sysml"   # unit model
+      - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgWriter.cs"        # unit source (entry point, options)
+      - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgEmitter*.cs"      # unit source (emitter partials)
+      - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgValueFormatter.cs"  # unit source (value formatter)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Serialization/SvgWriterTests.cs"  # unit tests
+
   # CanvasNetPdf-Architecture Review (one per system)
   - id: CanvasNetPdf-Architecture
     title: Review that CanvasNetPdf Architecture Satisfies Requirements

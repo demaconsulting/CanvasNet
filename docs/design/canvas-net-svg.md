@@ -10,27 +10,39 @@ CanvasNetSvg is a .NET library providing SVG (Scalable Vector Graphics) rasteriz
 distributed as its own NuGet package (`DemaConsulting.CanvasNet.Svg`, namespace
 `DemaConsulting.CanvasNet.Svg`), independent of, but depending on, the core `CanvasNet` system
 (its own separate package, `DemaConsulting.CanvasNet`) — see the Dependencies section below. The
-system consists of a single implemented unit:
+system consists of the following items:
 
 - **SvgCodec** (namespace `DemaConsulting.CanvasNet.Svg`, folder
-  `src/DemaConsulting.CanvasNet.Svg/`, flat — no further nesting): a hand-rolled,
+  `src/DemaConsulting.CanvasNet.Svg/`, the `SvgCodec*.cs` and support files directly in the folder): a hand-rolled,
   decode/rasterize-only codec for a common real-world subset of SVG documents, rasterizing them
   directly into a `DemaConsulting.CanvasNet.Canvas.Surface` pixel buffer. Unlike the `CanvasNet`
   system's own raster codecs (`BmpCodec`, `PngCodec`, `TiffCodec`, `JpegCodec`), `SvgCodec` has no
   `Save` method: an SVG document is XML markup, not pixel data, so there is no meaningful inverse
   operation that would turn an arbitrary `Surface` back into equivalent vector markup. See
   *SvgCodec Unit Design* (`canvas-net-svg/svg-codec.md`).
+- **Model** (subsystem, namespace `DemaConsulting.CanvasNet.Svg.Model`, folder
+  `src/DemaConsulting.CanvasNet.Svg/Model/`): the typed, immutable, value-comparable object model of an SVG document
+  (nodes, interned cascade-resolved styles, filter primitives, and the document with its id index). Internal in
+  this step. See *Model Subsystem Design* (`canvas-net-svg/model.md`).
+- **Serialization** (subsystem, namespace `DemaConsulting.CanvasNet.Svg.Serialization`, folder
+  `src/DemaConsulting.CanvasNet.Svg/Serialization/`): the reader that loads an SVG document into the model (hardened
+  XML read, CSS cascade, load budgets) and the writer that emits the model as standard SVG text. Internal in this
+  step. See *Serialization Subsystem Design* (`canvas-net-svg/serialization.md`).
+
+`SvgCodec` does not yet use `Model` or `Serialization`: it still walks an `XElement` tree. Porting the renderer to the
+typed model (so SVG, and not an XML tree, is the intermediate format of every producer that draws through this
+package, issue #184) is the next step; until then the two paths are independent and the model is verified on its own
+through its round-trip tests.
 
 `CanvasNetSvg` is modeled as its own top-level software system (rather than as a further unit of
 the `CanvasNet` system's `Codecs` subsystem, as it was in an earlier revision of this design)
 because it is distributed as its own independently-versioned NuGet package — per
 `software-items.md`'s rule that a software package contains exactly one software system, a system
 whose entire content ships in a distinct package must itself be modeled as a distinct system, not
-folded into the package it depends on. `CanvasNetSvg` contains exactly one unit, so no Subsystem
-tier is interposed between the system and `SvgCodec`: inserting one here would not separate
-anything (there is nothing else in the system to separate it from), unlike `CanvasNet`'s own
-`Fonts` subsystem, whose single-unit shape exists to keep a consistent finer-grained
-decomposition within a System that already contains several other subsystems.
+folded into the package it depends on. The `Model` and `Serialization` subsystems are interposed because they
+are two cohesive groups of units with their own boundaries and their own dependency direction (`Serialization`
+depends on `Model`, never the reverse), and `SvgCodec` stays a direct unit of the system so that its documents
+do not move.
 
 ## External Interfaces
 
@@ -129,6 +141,9 @@ See *SvgCodec Unit Design* (`canvas-net-svg/svg-codec.md`) for the complete in-s
 subset (shapes, path data, transforms, gradients, patterns, filters, clip-path/mask, markers,
 image, text, and CSS styling) and every method's full parameter and exception detail.
 
+The `Model` and `Serialization` subsystems add no external interface: every type in them is `internal` (visible to the
+test assembly only) until at least two producers use the model, so the public API of the package is unchanged.
+
 ## Dependencies
 
 `CanvasNetSvg` depends on the separate `CanvasNet` system (its own package,
@@ -149,7 +164,10 @@ image, text, and CSS styling) and every method's full parameter and exception de
 - The `Codecs` subsystem's shared `ImageInfo` record struct (the return type of `GetInfo`) — see
   *Codecs Subsystem Design* (`docs/design/canvas-net/codecs.md`)
 - The `Packaging` subsystem's `SafeXml` (the hardened, bounded XML reader behind both document
-  parses) — see *Packaging Subsystem Design* (`docs/design/canvas-net/packaging.md`)
+  parses of `SvgCodec` and the reader of `Serialization`) — see *Packaging Subsystem Design*
+  (`docs/design/canvas-net/packaging.md`)
+- The `Geometry` subsystem's `Path` (the geometry of a `path` element in the model) and the `Canvas` subsystem's
+  `Rgba32` and `CssColor` (the colors of the model), for the `Model` and `Serialization` subsystems
 
 **`CanvasNetSvg` must never reference `DemaConsulting.CanvasNet.Pptx`, `DemaConsulting.CanvasNet.Pdf`,
 `DemaConsulting.CanvasNet.Charts`, or a future `DemaConsulting.CanvasNet.Vsdx`.** This is a hard
@@ -164,7 +182,8 @@ This is an ordinary, same-repository, system-to-system dependency: both `CanvasN
 this repository, so it is neither an OTS Software Item (not a third-party/external-program dependency) nor a Shared
 Package (that category is scoped to a package produced by a *different* repository within the same program). Beyond
 `CanvasNet`, `SvgCodec` uses only the .NET base class library's `System.Xml.Linq` (`XDocument`/`XElement`) and
-`System.Numerics` (`Matrix3x2`/`Vector2`) namespaces, available on every one of CanvasNetSvg's target frameworks with no
+`System.Numerics` (`Matrix3x2`/`Vector2`) namespaces, and the `Serialization` subsystem uses `System.Xml`
+(`XmlReader`/`XmlWriter`) and `System.Numerics`, available on every one of CanvasNetSvg's target frameworks with no
 new runtime NuGet dependency. `CanvasNetSvg` has no runtime OTS dependency; the OTS tools that build and verify the
 repository are parts of the Toolchain — see *OTS Integration Design* (`docs/design/ots.md`).
 
@@ -203,8 +222,12 @@ containing a DOCTYPE declaration) and bounded element-nesting depth, total-eleme
 geometry-work, and number-list-length budgets likewise reject the offending document with a
 thrown `InvalidDataException` once exceeded, rather than tolerating it — see *SvgCodec Unit
 Design* (`canvas-net-svg/svg-codec.md`) for the complete set of budgets and fallback behaviors.
-No other segregation is required at the system level: `CanvasNetSvg` contains exactly one unit,
-so this risk control is inherently contained within it (IEC 62304 §5.3.3).
+The `Serialization` subsystem's reader applies the same hardening to the typed-model path and adds stricter,
+document-wide load budgets (elements, depth, attribute and text size, style rules, selector-matching work, and
+geometry work) that fail the load with a named limit error; it never builds an `XElement`, never resolves an
+external resource, and performs no I/O beyond the stream it is given — see *Serialization Subsystem Design*
+(`canvas-net-svg/serialization.md`). No other segregation is required at the system level: the untrusted-input
+parsing is contained in `SvgCodec` and in the `SvgReader` unit (IEC 62304 §5.3.3).
 
 ## Data Flow
 

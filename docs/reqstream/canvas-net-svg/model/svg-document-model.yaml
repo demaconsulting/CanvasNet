@@ -1,0 +1,55 @@
+---
+# Software Unit Requirements for SvgDocumentModel
+#
+# These requirements describe the design-level behavior of the SvgDocumentModel unit: the node records, the value
+# types, and the document with its id index.
+
+sections:
+  - title: CanvasNetSvg Requirements
+    sections:
+      - title: Model Requirements
+        sections:
+          - title: SvgDocumentModel Requirements
+            requirements:
+              - id: CanvasNetSvg-Model-SvgDocumentModel-ValueEquality
+                title: >-
+                  The SvgDocumentModel unit shall represent an SVG document as immutable records whose equality is
+                  structural: child lists, number lists, and path geometry compare by content, a copy made with a
+                  `with` expression changes only the copy, and the producer tag never affects equality.
+                justification: |
+                  A load, write, load round trip is proved by comparing models; that needs equality by content
+                  (the array and path types of the platform compare by reference) and immutability so a shared
+                  document cannot change under a reader.
+                tests:
+                  - EquatableArray_Equals_SameElements_AreEqualWithSameHash
+                  - EquatableArray_Empty_DefaultAndEmptyArray_AreEqual
+                  - EquatableArray_Access_ExposesElementsInOrder
+                  - SvgPathData_Equals_SameGeometry_AreEqualAndDifferentAreNot
+                  - SvgPathData_Equals_CurvesArcsAndClose_CompareEveryField
+                  - SvgNode_With_ChangesCopyOnly_AndEqualContentIsEqual
+                  - SvgTag_Equals_IgnoresValue
+                  - SvgOpaqueElement_Equals_ComparesNameAndTextLength
+                  - SvgValues_Defaults_AreSpecDefaults
+
+              - id: CanvasNetSvg-Model-SvgDocumentModel-IdIndex
+                title: >-
+                  The SvgDocumentModel unit shall index a document's nodes by id once at construction, the first
+                  node of an id winning, and shall resolve a typed reference to its node or to null when the
+                  reference dangles or names a node of another kind; document equality shall compare the root
+                  only.
+                justification: |
+                  References between nodes are by id because cycles are legal input, and the renderer tolerates a
+                  dangling or mistyped reference; the diagnostics describe how a document was read, not what it is.
+                tests:
+                  - SvgDocument_FindAndResolve_FirstIdWinsAndWrongTypeIsNull
+                  - SvgDocument_Equals_ComparesRootNotDiagnostics
+
+              - id: CanvasNetSvg-Model-SvgDocumentModel-HrefClassification
+                title: >-
+                  The SvgDocumentModel unit shall keep an href verbatim with its classification as a
+                  same-document fragment, a data URI, or an external reference, and shall perform no I/O.
+                justification: |
+                  Loading a picture is the renderer's decision, made under its own file access policy; the model
+                  only has to say what kind of reference it holds.
+                tests:
+                  - SvgHref_Parse_ClassifiesFragmentDataAndExternal

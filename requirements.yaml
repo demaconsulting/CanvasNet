@@ -68,6 +68,14 @@ includes:
   - docs/reqstream/canvas-net/platform-requirements.yaml
   - docs/reqstream/canvas-net-svg.yaml
   - docs/reqstream/canvas-net-svg/svg-codec.yaml
+  - docs/reqstream/canvas-net-svg/model.yaml
+  - docs/reqstream/canvas-net-svg/model/svg-document-model.yaml
+  - docs/reqstream/canvas-net-svg/model/svg-style-model.yaml
+  - docs/reqstream/canvas-net-svg/model/svg-filter-model.yaml
+  - docs/reqstream/canvas-net-svg/serialization.yaml
+  - docs/reqstream/canvas-net-svg/serialization/svg-reader.yaml
+  - docs/reqstream/canvas-net-svg/serialization/svg-css-cascade.yaml
+  - docs/reqstream/canvas-net-svg/serialization/svg-writer.yaml
   - docs/reqstream/canvas-net-svg/platform-requirements.yaml
   - docs/reqstream/canvas-net-pdf.yaml
   - docs/reqstream/canvas-net-pdf/pdf-document.yaml

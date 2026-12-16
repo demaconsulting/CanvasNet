@@ -1,0 +1,121 @@
+### SvgReader Unit Verification Design
+
+This document describes the unit-level verification strategy for the `SvgReader` unit.
+
+#### Verification Approach
+
+`SvgReaderTests.cs` loads the inline corpus documents and short inline strings (wrapped in a standard root by
+`SvgModelTestSupport.LoadBody`) and asserts on the typed nodes and values that come out. `SvgReaderTests.Limits.cs`
+loads inputs built by repetition (100,000 elements, 100 nested groups, a 1,000,000 character attribute, a 100,000
+character text run, paths of 400,000 commands) one unit under and one unit over each limit and asserts that the
+exact document loads and the next one fails with the limit's message. No test measures time or memory: the bounds are
+proved by the specific limit error, as the repository's testing exceptions require. The reader uses the real core
+`SafeXml`, `CssColor`, and `PathBuilder`, so nothing is mocked.
+
+#### Test Environment
+
+- **Framework**: xUnit v3 running under the .NET SDK
+- **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
+- **Mocking**: None
+- **Isolation**: Each test builds its own input; a write-only stream is a local test double for the argument check
+
+#### Acceptance Criteria
+
+A unit test run passes when every scenario below passes on every target framework in the CI matrix.
+
+#### Test Scenarios
+
+##### CanvasNetSvg-Serialization-SvgReader-TypedLoad: Constructs Arrive Typed
+
+**Tests**: `SvgReader_Read_Shapes_ProducesTypedNodes`, `SvgReader_Read_PathData_NormalizesRelativeAndShorthandCommands`,
+`SvgReader_Read_PathData_DrawingAfterCloseStartsNewSubpathAtStart`,
+`SvgReader_Read_Transform_ComposesFunctionsOutermostFirst`, `SvgReader_Read_Transform_AllFunctionsParse`,
+`SvgReader_Read_Lengths_KeepUnitsAndExpressions`, `SvgReader_Read_Structure_LoadsGroupsUsesAndMetadata`,
+`SvgReader_Read_Href_PrefersPlainOverXlink`, `SvgReader_Read_Text_KeepsRunsSpansAndWhiteSpace`,
+`SvgReader_Read_ImageAndBindings_KeepHrefClassAndRawBindings`,
+`SvgReader_Read_PaintServersAndResources_LoadWithUnitsAndTemplates`,
+`SvgReader_Read_ReferenceProperties_LoadAsTypedReferences`, `SvgReader_Read_Filters_LoadEveryPrimitiveAsTypedRecord`,
+`SvgReader_Read_Turbulence_LoadsParameters`, `SvgReader_Read_PointsWithOddNumberCount_DropsTrailingNumber`,
+`SvgReader_Read_RootWithoutNamespace_IsAccepted`, `SvgReader_Read_FontFamily_IsQuoteAndEscapeAware`
+
+Loads the corpus documents and asserts node types in order, lengths with their units and expressions, composed
+transform results at a probe point, absolute path commands with arcs kept, merged text runs with white space untouched,
+template references, units, typed filter parameters, and raw bindings.
+
+##### CanvasNetSvg-Serialization-SvgReader-TextPath: textPath Is Modeled
+
+**Test**: `SvgReader_Read_TextPath_IsModeledWithHrefAndOffset`
+
+Asserts the path reference, the percentage offset, the content, that the reference resolves to a path, and that the
+load produced no findings.
+
+##### CanvasNetSvg-Serialization-SvgReader-StyleResolution: One Interned Style Per Element
+
+**Tests**: `SvgReader_Read_EqualStyles_ShareOneInstance`,
+`SvgReader_Read_PresentationProperties_EachAttributeHasATypedHome`, `SvgReader_Read_CssWideKeywords_LoadAsKinds`,
+`SvgReader_Read_InvalidStyleValue_LowerTierApplies`
+
+Loads equal styles written three ways and asserts one instance; loads each of the 41 properties as an attribute and as
+an inline declaration and asserts the typed value and that both spellings give equal styles; asserts `unset` follows
+inheritance; asserts that an invalid inline value is dropped with a finding and the attribute value remains.
+
+##### CanvasNetSvg-Serialization-SvgReader-HardenedXml: Untrusted XML Is Refused Safely
+
+**Tests**: `SvgReader_Read_DocumentWithDtd_ThrowsInvalidData`, `SvgReader_Read_ExternalEntity_ThrowsInvalidData`,
+`SvgReader_Read_MalformedXml_ThrowsWithLocation`, `SvgReader_Read_EmptyInputOrWrongRoot_ThrowsInvalidData`,
+`SvgReader_Read_NullOrUnreadableInput_ThrowsArgumentException`,
+`SvgReader_Read_DocumentOverCharacterCap_ThrowsInvalidData`, `SvgReader_Read_StreamAndString_AreEqual`,
+`SvgReader_Read_OversizedString_IsRefusedBeforeEncoding`, `SvgReader_Read_EndlessStream_StopsAtTheByteLimit`,
+`BoundedReadStream_Read_PastLimit_ThrowsInvalidData`
+
+Asserts `InvalidDataException` for an internal entity DOCTYPE, an external DTD (nothing is fetched), a mismatched end
+tag (message names line 2), empty input, an `html` root, and a root in another namespace; asserts the argument
+exceptions; asserts font-family reading honors quotes, escapes, and unquoted multi-word names; asserts a text of more
+than 5,000,000 characters is refused before it is encoded (allocation measure), that an endless stream is never read
+past the byte limit, and that the counting wrapper fails at its limit.
+
+##### CanvasNetSvg-Serialization-SvgReader-LoadBudgets: Limits Are Exact And Deterministic
+
+**Tests**: `SvgReader_Read_ElementCount_AcceptsLimitAndRejectsOneMore`,
+`SvgReader_Read_NestingDepth_AcceptsLimitAndRejectsOneMore`,
+`SvgReader_Read_AttributeLength_AcceptsLimitAndRejectsOneMore`,
+`SvgReader_Read_TextRunLength_AcceptsLimitAndRejectsOneMore`, `SvgReader_Read_TextMergedFromCData_IsChargedAsOneRun`,
+`SvgReader_Read_GeometryWork_OverDocumentBudget_ThrowsInvalidData`,
+`SvgReader_Read_NumberListOverLimit_IsDeferredFault`,
+`SvgValueParser_TryParsePathData_OverBudget_StopsBeforeBuildingGeometry`,
+`SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage`,
+`SvgValueParser_TryParsePoints_OverBudget_StopsBeforeStoringThePoint`,
+`SvgReader_Read_PointsPastDocumentBudget_FailsTheLoadWithTheBudgetMessage`,
+`SvgReader_Read_ForeignNamespaceAttributeOverLimit_ThrowsInvalidData`
+
+For each limit loads the document exactly at the limit and asserts it loads, then one over and asserts the message names
+the limit; asserts two paths of 400,000 commands load and three do not; asserts a 10,001 number list is a fault; asserts
+path parsing stops before building geometry the remaining budget cannot afford and that a path past the document budget
+fails the load.
+
+##### CanvasNetSvg-Serialization-SvgReader-DeferredFaults: Bad Attributes Do Not Fail The Load
+
+**Tests**: `SvgReader_Read_MalformedGeometry_IsDeferredFaultNotException`,
+`SvgReader_Read_MalformedTransformAndPath_AreDeferredFaults`,
+`SvgReader_Read_RootViewBoxAndSize_FollowTheirErrorClasses`, `SvgReader_Read_TolerantAttributes_FallBackWithDiagnostic`,
+`SvgReader_Read_NonFiniteNumbers_AreRejectedAsMalformed`
+
+Asserts the fault text and the unchanged neighbors for a bad rectangle and for an unreferenced bad circle in `defs`;
+asserts the fault of each malformed transform and path; asserts the root view box is a fault and the root width a
+finding; asserts tolerant attributes of gradients and filters fall back with at least six findings; asserts `1e999` and
+`NaN` are faults and `1.5e2` is 150.
+
+##### CanvasNetSvg-Serialization-SvgReader-DroppedContent: Unrepresented Content Is Reported
+
+**Tests**: `SvgReader_Read_UnknownElement_DroppedWithDiagnosticAndTombstone`,
+`SvgReader_Read_ForeignObjectAndForeignNamespace_AreHandledDistinctly`,
+`SvgReader_Read_MisplacedAndIgnoredElements_AreDroppedAsDocumented`,
+`SvgReader_Read_UseWithExternalHref_DroppedWithDiagnostic`, `SvgReader_Read_ManyFindings_AreCappedAndFlaggedTruncated`,
+`SvgReader_Read_DroppedChildren_AreAlwaysReported`
+
+Asserts the finding code, element, and line and the tombstone text count for an unknown element; asserts a
+`foreignObject` is a silent tombstone and a foreign-namespace element a finding; asserts misplaced stops, primitives,
+and a rectangle inside text are findings while metadata and animation elements are silent; asserts an external `use`
+href is dropped with a finding; asserts 1,500 findings are capped at 1,000 with the flag set; asserts every dropped
+child of a gradient, stop, filter, merge, transfer, light, and leaf element is reported (foreign-namespace and stray
+alike).

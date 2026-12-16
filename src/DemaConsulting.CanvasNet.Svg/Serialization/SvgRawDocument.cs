@@ -1,0 +1,425 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Xml;
+using DemaConsulting.CanvasNet.Packaging;
+
+namespace DemaConsulting.CanvasNet.Svg.Serialization;
+
+/// <summary>One element or text node of the raw document arena.</summary>
+/// <remarks>Links are indexes into the arena, <c>-1</c> for none; the arena stores nodes in document order.</remarks>
+internal struct RawNode
+{
+    /// <summary>Gets or sets a value indicating whether this node is character data.</summary>
+    public bool IsText;
+
+    /// <summary>Gets or sets a value indicating whether the element is outside the SVG namespace.</summary>
+    public bool Foreign;
+
+    /// <summary>The local name of an element.</summary>
+    public string Name;
+
+    /// <summary>The character data of a text node.</summary>
+    public string? Text;
+
+    /// <summary>The parent element, or <c>-1</c> for the root.</summary>
+    public int Parent;
+
+    /// <summary>The first child node, or <c>-1</c>.</summary>
+    public int FirstChild;
+
+    /// <summary>The last child node, or <c>-1</c>.</summary>
+    public int LastChild;
+
+    /// <summary>The next sibling node, or <c>-1</c>.</summary>
+    public int NextSibling;
+
+    /// <summary>The index of the element's first attribute in the attribute table.</summary>
+    public int AttrStart;
+
+    /// <summary>The number of attributes.</summary>
+    public int AttrCount;
+
+    /// <summary>The 1-based source line.</summary>
+    public int Line;
+}
+
+/// <summary>One attribute of the raw arena.</summary>
+/// <param name="Name">
+///     The local name for a no-namespace attribute, otherwise <c>xlink:</c>, <c>xml:</c>, or <c>cn:</c> plus the
+///     local name.
+/// </param>
+/// <param name="Value">The value.</param>
+internal readonly record struct RawAttribute(string Name, string Value);
+
+/// <summary>
+///     The first phase of loading: a flat arena of the document's elements and text, built in one forward pass
+///     of a hardened XML reader while the load budgets are charged.
+/// </summary>
+/// <remarks>
+///     The arena exists because a <c>style</c> element may follow the content it styles and a stream cannot be
+///     read twice, and because selector matching needs ancestor links. It holds no <c>XElement</c>. The reader is
+///     <see cref="SafeXml.CreateReader(Stream, int)"/>: no DTD, no external resolution, a character cap. Not
+///     thread-safe.
+/// </remarks>
+internal sealed class SvgRawDocument : ICssElementSource
+{
+    /// <summary>The SVG namespace.</summary>
+    public const string SvgNamespace = "http://www.w3.org/2000/svg";
+
+    /// <summary>The XLink namespace, for <c>xlink:href</c>.</summary>
+    private const string XlinkNamespace = "http://www.w3.org/1999/xlink";
+
+    /// <summary>The XML namespace, for <c>xml:space</c>.</summary>
+    private const string XmlNamespace = "http://www.w3.org/XML/1998/namespace";
+
+    /// <summary>The position-binding namespace, for <c>cn:*</c>.</summary>
+    private const string CanvasNetNamespace = "https://demaconsulting.com/canvasnet";
+
+    /// <summary>The nodes in document order.</summary>
+    private readonly List<RawNode> _nodes = [];
+
+    /// <summary>The attributes of all elements, each element's attributes contiguous.</summary>
+    private readonly List<RawAttribute> _attributes = [];
+
+    /// <summary>Gets the number of nodes, text included.</summary>
+    public int Count => _nodes.Count;
+
+    /// <summary>Gets the number of element nodes.</summary>
+    public int ElementCount { get; private set; }
+
+    /// <summary>Gets the node at <paramref name="index"/>.</summary>
+    /// <param name="index">The arena index.</param>
+    /// <returns>A copy of the node.</returns>
+    public RawNode this[int index] => _nodes[index];
+
+    /// <inheritdoc/>
+    public string GetName(int element) => _nodes[element].Name;
+
+    /// <inheritdoc/>
+    public int GetParent(int element) => _nodes[element].Parent;
+
+    /// <summary>Enumerates the text of every style sheet: each SVG <c>style</c> element whose type is CSS.</summary>
+    /// <returns>The sheets in document order.</returns>
+    public IEnumerable<string> GetStyleSheets()
+    {
+        for (var i = 0; i < _nodes.Count; i++)
+        {
+            var node = _nodes[i];
+            if (!node.IsText && !node.Foreign && node.Name == "style" && SvgCssCascade.IsStyleSheetType(GetAttribute(i, "type")))
+            {
+                yield return GetText(i);
+            }
+        }
+    }
+
+    /// <summary>Gets an attribute value of an element.</summary>
+    /// <param name="element">The element's arena index.</param>
+    /// <param name="name">The attribute name as stored (see <see cref="RawAttribute"/>).</param>
+    /// <returns>The value, or <see langword="null"/> when the element has no such attribute.</returns>
+    public string? GetAttribute(int element, string name)
+    {
+        var node = _nodes[element];
+        for (var i = 0; i < node.AttrCount; i++)
+        {
+            var attribute = _attributes[node.AttrStart + i];
+            if (string.Equals(attribute.Name, name, StringComparison.Ordinal))
+            {
+                return attribute.Value;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Enumerates the attributes of an element.</summary>
+    /// <param name="index">The element's arena index.</param>
+    /// <returns>The attributes in document order.</returns>
+    public IEnumerable<RawAttribute> GetAttributes(int index)
+    {
+        var node = _nodes[index];
+        for (var i = 0; i < node.AttrCount; i++)
+        {
+            yield return _attributes[node.AttrStart + i];
+        }
+    }
+
+    /// <summary>Concatenates the character data of every text node below an element.</summary>
+    /// <param name="index">The element's arena index.</param>
+    /// <returns>The text; empty when there is none.</returns>
+    public string GetText(int index)
+    {
+        var builder = new StringBuilder();
+        for (var child = _nodes[index].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+        {
+            if (_nodes[child].IsText)
+            {
+                builder.Append(_nodes[child].Text);
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>Counts the characters of text in the whole subtree below an element.</summary>
+    /// <param name="index">The element's arena index.</param>
+    /// <returns>The number of characters.</returns>
+    public int CountTextCharacters(int index)
+    {
+        var total = 0;
+        var stack = new Stack<int>();
+        stack.Push(index);
+        while (stack.Count > 0)
+        {
+            var current = stack.Pop();
+            for (var child = _nodes[current].FirstChild; child >= 0; child = _nodes[child].NextSibling)
+            {
+                if (_nodes[child].IsText)
+                {
+                    total += _nodes[child].Text!.Length;
+                }
+                else
+                {
+                    stack.Push(child);
+                }
+            }
+        }
+
+        return total;
+    }
+
+    /// <summary>Reads <paramref name="stream"/> into an arena, charging the load budgets.</summary>
+    /// <param name="stream">The readable stream; it is left open.</param>
+    /// <returns>The arena; node 0 is the <c>svg</c> root.</returns>
+    /// <exception cref="InvalidDataException">
+    ///     Thrown when the stream is not well-formed XML (the message names the line and column), declares a DTD,
+    ///     exceeds <see cref="SvgLimits.MaxDocumentCharacters"/> characters, has a root other than <c>svg</c>,
+    ///     or breaks an element, depth, attribute, or text limit of <see cref="SvgLimits"/>.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="stream"/> is not readable.</exception>
+    public static SvgRawDocument Read(Stream stream)
+    {
+        var document = new SvgRawDocument();
+        try
+        {
+            using var reader = SafeXml.CreateReader(stream, SvgLimits.MaxDocumentCharacters);
+            document.Fill(reader);
+        }
+        catch (XmlException ex)
+        {
+            throw MalformedXml(ex);
+        }
+
+        return document;
+    }
+
+    /// <summary>Drives <paramref name="reader"/> to the end of the document.</summary>
+    /// <param name="reader">The hardened reader.</param>
+    private void Fill(XmlReader reader)
+    {
+        var lineInfo = (IXmlLineInfo)reader;
+        var current = -1;
+        while (reader.Read())
+        {
+            switch (reader.NodeType)
+            {
+                case XmlNodeType.Element:
+                    current = AddElement(reader, lineInfo.LineNumber, current);
+                    if (reader.IsEmptyElement)
+                    {
+                        current = _nodes[current].Parent;
+                    }
+
+                    break;
+
+                case XmlNodeType.EndElement:
+                    current = _nodes[current].Parent;
+                    break;
+
+                case XmlNodeType.Text:
+                case XmlNodeType.CDATA:
+                case XmlNodeType.Whitespace:
+                case XmlNodeType.SignificantWhitespace:
+                    if (current >= 0)
+                    {
+                        AddText(current, reader.Value, lineInfo.LineNumber);
+                    }
+
+                    break;
+
+                default:
+                    break;
+            }
+        }
+    }
+
+    /// <summary>Adds an element node and its attributes, charging the element and depth budgets.</summary>
+    /// <param name="reader">The reader positioned on the element.</param>
+    /// <param name="line">The source line.</param>
+    /// <param name="parent">The parent element, or <c>-1</c> for the root.</param>
+    /// <returns>The new node's index.</returns>
+    private int AddElement(XmlReader reader, int line, int parent)
+    {
+        // The root must be an svg element, checked before any budget so the error is the most useful one
+        var foreign = reader.NamespaceURI.Length > 0 && reader.NamespaceURI != SvgNamespace;
+        if (parent < 0 && (foreign || reader.LocalName != "svg"))
+        {
+            throw new InvalidDataException("The document's root element is not an <svg> element.");
+        }
+
+        // Charge the budgets: nesting depth (root is 1) and the total element count
+        if (reader.Depth + 1 > SvgLimits.MaxDepth)
+        {
+            throw new InvalidDataException(
+                string.Create(CultureInfo.InvariantCulture, $"The document's elements are nested deeper than {SvgLimits.MaxDepth} levels."));
+        }
+
+        if (++ElementCount > SvgLimits.MaxElements)
+        {
+            throw new InvalidDataException(
+                string.Create(CultureInfo.InvariantCulture, $"The document contains more than {SvgLimits.MaxElements} elements."));
+        }
+
+        // Copy the attributes the model understands: no-namespace, xlink, xml, and the position bindings
+        var attrStart = _attributes.Count;
+        if (reader.HasAttributes)
+        {
+            while (reader.MoveToNextAttribute())
+            {
+                var name = MapAttributeName(reader);
+
+                // The size limit applies to every attribute, whichever namespace it is in
+                if (reader.Value.Length > SvgLimits.MaxAttributeLength)
+                {
+                    throw new InvalidDataException(
+                        string.Create(CultureInfo.InvariantCulture, $"The attribute '{name ?? reader.LocalName}' is longer than {SvgLimits.MaxAttributeLength} characters."));
+                }
+
+                if (name is null)
+                {
+                    continue;
+                }
+
+                _attributes.Add(new RawAttribute(name, reader.Value));
+            }
+
+            reader.MoveToElement();
+        }
+
+        // Append the node to its parent's child list
+        var index = _nodes.Count;
+        _nodes.Add(new RawNode
+        {
+            Name = reader.LocalName,
+            Foreign = foreign,
+            Parent = parent,
+            FirstChild = -1,
+            LastChild = -1,
+            NextSibling = -1,
+            AttrStart = attrStart,
+            AttrCount = _attributes.Count - attrStart,
+            Line = line,
+        });
+        Link(parent, index);
+        return index;
+    }
+
+    /// <summary>Adds character data to an element, merging it into a directly preceding text node.</summary>
+    /// <param name="parent">The element receiving the text.</param>
+    /// <param name="value">The characters.</param>
+    /// <param name="line">The source line.</param>
+    private void AddText(int parent, string value, int line)
+    {
+        // Merge with the previous sibling when that is text too (a text node followed by CDATA)
+        var last = _nodes[parent].LastChild;
+        if (last >= 0 && _nodes[last].IsText)
+        {
+            var merged = _nodes[last].Text + value;
+            CheckText(merged);
+            CollectionsMarshal.AsSpan(_nodes)[last].Text = merged;
+            return;
+        }
+
+        CheckText(value);
+        var index = _nodes.Count;
+        _nodes.Add(new RawNode
+        {
+            IsText = true,
+            Name = string.Empty,
+            Text = value,
+            Parent = parent,
+            FirstChild = -1,
+            LastChild = -1,
+            NextSibling = -1,
+            Line = line,
+        });
+        Link(parent, index);
+    }
+
+    /// <summary>Fails the load when a text run is longer than the limit.</summary>
+    /// <param name="text">The run.</param>
+    /// <exception cref="InvalidDataException">Thrown when the run exceeds <see cref="SvgLimits.MaxTextLength"/>.</exception>
+    private static void CheckText(string text)
+    {
+        if (text.Length > SvgLimits.MaxTextLength)
+        {
+            throw new InvalidDataException(
+                string.Create(CultureInfo.InvariantCulture, $"The document contains a text run longer than {SvgLimits.MaxTextLength} characters."));
+        }
+    }
+
+    /// <summary>Appends <paramref name="child"/> to <paramref name="parent"/>'s child list.</summary>
+    /// <param name="parent">The parent element, or <c>-1</c> when the child is the root.</param>
+    /// <param name="child">The child index.</param>
+    private void Link(int parent, int child)
+    {
+        if (parent < 0)
+        {
+            return;
+        }
+
+        var nodes = CollectionsMarshal.AsSpan(_nodes);
+        var last = nodes[parent].LastChild;
+        if (last < 0)
+        {
+            nodes[parent].FirstChild = child;
+        }
+        else
+        {
+            nodes[last].NextSibling = child;
+        }
+
+        nodes[parent].LastChild = child;
+    }
+
+    /// <summary>Maps the reader's current attribute to the arena's attribute name.</summary>
+    /// <param name="reader">The reader positioned on an attribute.</param>
+    /// <returns>The stored name, or <see langword="null"/> for an attribute the model ignores.</returns>
+    private static string? MapAttributeName(XmlReader reader) =>
+        reader.NamespaceURI switch
+        {
+            "" => reader.LocalName,
+            XlinkNamespace => "xlink:" + reader.LocalName,
+            XmlNamespace => "xml:" + reader.LocalName,
+            CanvasNetNamespace => "cn:" + reader.LocalName,
+            _ => null,
+        };
+
+    /// <summary>Builds the load error for a malformed document.</summary>
+    /// <param name="ex">The reader's exception.</param>
+    /// <returns>
+    ///     An exception whose message is <c>The stream does not contain well-formed XML</c>, then the line and
+    ///     column when the reader knows them, ending with a period; the reader's exception is kept as inner.
+    /// </returns>
+    private static InvalidDataException MalformedXml(XmlException ex)
+    {
+        var message = "The stream does not contain well-formed XML";
+        if (ex.LineNumber > 0)
+        {
+            message += string.Create(CultureInfo.InvariantCulture, $" (line {ex.LineNumber}, column {ex.LinePosition})");
+        }
+
+        return new InvalidDataException(message + ".", ex);
+    }
+}

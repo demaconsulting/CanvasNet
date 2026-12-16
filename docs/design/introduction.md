@@ -122,8 +122,11 @@ software items, specifically:
   `OpcFormatException`) and the `SafeXml` unit (XML loading with no DTD processing, no external
   resolution, and a character bound)
 - **CanvasNetSvg (System)** — A separate, independently-distributed software system providing
-  SVG (Scalable Vector Graphics) rasterization, containing a single unit, `SvgCodec`, which
-  decodes/rasterizes a subset of SVG vector documents into a `CanvasNet.Canvas.Surface`.
+  SVG (Scalable Vector Graphics) rasterization, containing the unit `SvgCodec`, which
+  decodes/rasterizes a subset of SVG vector documents into a `CanvasNet.Canvas.Surface`, and two subsystems that hold
+  the typed SVG model (issue #184): `Model` (the typed, immutable, value-comparable object model of an SVG document)
+  and `Serialization` (the `SvgReader`, `SvgCssCascade`, and `SvgWriter` units that load the model from SVG text
+  and write it back as SVG). Both are internal until the renderer and the producers use them.
   `CanvasNetSvg` depends on this `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`
   (including `SystemFontCatalog`, which resolves the font of SVG text when the caller registers
   none), `Codecs`, and `Packaging` subsystems — see *CanvasNetSvg System Design* (`canvas-net-svg.md`)
@@ -603,8 +606,8 @@ subsystems would organize related units and provide architectural boundaries wit
 interfaces and responsibilities.
 
 A sibling top-level system, `CanvasNetSvg`, lives in this same repository alongside `CanvasNet`
-(rather than as one of its subsystems): its sole unit, `SvgCodec`, namespace
-`DemaConsulting.CanvasNet.Svg`, is distributed as its own separate NuGet package and depends on
+(rather than as one of its subsystems): its unit `SvgCodec` and its `Model` and `Serialization` subsystems, namespace
+`DemaConsulting.CanvasNet.Svg`, are distributed as its own separate NuGet package and depend on
 the `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, `Codecs`, and `Packaging` subsystems — see
 the Folder Layout section below and *CanvasNetSvg System Design* (`canvas-net-svg.md`).
 
@@ -1042,8 +1045,9 @@ src/DemaConsulting.CanvasNet/
 `SvgCodec` lives in the sibling `src/DemaConsulting.CanvasNet.Svg/` project folder (namespace
 `DemaConsulting.CanvasNet.Svg`, distributed as the separate `DemaConsulting.CanvasNet.Svg` NuGet
 package). This is not a subsystem-mirroring structure of `CanvasNet` — it is the source folder of
-the separate, sibling `CanvasNetSvg` system's sole unit (see *CanvasNetSvg System Design*,
-`canvas-net-svg.md`), a flat structure with no further nesting:
+the separate, sibling `CanvasNetSvg` system (see *CanvasNetSvg System Design*,
+`canvas-net-svg.md`): the `SvgCodec` unit is flat in the folder, and the `Model` and `Serialization` subsystems have
+a folder each:
 
 ```text
 src/DemaConsulting.CanvasNet.Svg/
@@ -1058,7 +1062,18 @@ src/DemaConsulting.CanvasNet.Svg/
 ├── SvgFontStyle.cs             — Font-style enumeration used by `SvgFontFace`
 ├── SvgImageSource.cs           — `IImageSource` for `.svg` files, so an SVG file can be embedded in another document
 ├── SvgLoadOptions.cs           — Optional load settings (installed-font lookup on/off, `IImageResolver` for external images)
-└── NamespaceDoc.cs             — Namespace-level XML documentation
+├── NamespaceDoc.cs             — Namespace-level XML documentation
+├── Model/                      — `Model` subsystem (namespace `...Svg.Model`, internal)
+│   ├── EquatableArray.cs, SvgValues.cs, SvgKeywords.cs, SvgNodes.cs, SvgDocument.cs
+│   │                             — `SvgDocumentModel` unit: value types, keyword tables, nodes, the document
+│   ├── SvgStyle.cs             — `SvgStyleModel` unit: specified values, paints, style, pool
+│   └── SvgFilterNodes.cs       — `SvgFilterModel` unit: the filter and its primitives
+└── Serialization/              — `Serialization` subsystem (namespace `...Svg.Serialization`, internal)
+    ├── SvgReader.cs, SvgRawDocument.cs, SvgBinder*.cs, SvgValueParser.cs, SvgLimits.cs
+    │                             — `SvgReader` unit: entry point, arena, binder, parsers, budgets
+    ├── SvgCssCascade.cs        — `SvgCssCascade` unit: style sheet parsing, matching, cascade order
+    └── SvgWriter.cs, SvgEmitter*.cs, SvgValueFormatter.cs
+                                  — `SvgWriter` unit: options, emitter, value formatter
 ```
 
 This ten-subsystem folder structure reflects the small number of subsystems in the system
@@ -1067,7 +1082,7 @@ expand further to mirror the software architecture. `Canvas/Surface.cs` also gai
 `CompositeOverSpan` method used internally by `Drawing/PathFiller.cs`, and the `Drawing`
 subsystem now includes the additional stroking files listed above, along with the gradient
 paint files added for linear/radial gradient support in `PathFiller`. The sibling `CanvasNetSvg`
-system's sole unit, `SvgCodec`, depends on the `CanvasNet` system's `Geometry`, `Drawing`,
+system's unit `SvgCodec` depends on the `CanvasNet` system's `Geometry`, `Drawing`,
 `Fonts`, and `Codecs` subsystems (not only `Canvas`) to build and rasterize the vector paths and
 text it decodes from SVG documents — see *CanvasNetSvg System Design* (`canvas-net-svg.md`).
 
@@ -2142,6 +2157,15 @@ Each software item has corresponding artifacts in parallel directory trees:
 - Shared Packages: `docs/reqstream/shared/`, `docs/design/shared/`, and `docs/verification/shared/` (modeled in
   `docs/sysml2/model/shared.sysml`)
 - Review-sets: defined in `.reviewmark.yaml`
+
+For the `CanvasNetSvg` system the typed-model subsystems follow the same pattern, for example for the `SvgReader`
+unit in the `Serialization` subsystem: requirements `docs/reqstream/canvas-net-svg/serialization/svg-reader.yaml`,
+design `docs/design/canvas-net-svg/serialization/svg-reader.md`, verification
+`docs/verification/canvas-net-svg/serialization/svg-reader.md`, source
+`src/DemaConsulting.CanvasNet.Svg/Serialization/SvgReader.cs` (with its sibling files), tests
+`test/DemaConsulting.CanvasNet.Svg.Tests/Serialization/SvgReaderTests.cs`, and SysML2 model
+`docs/sysml2/model/canvas-net-svg/serialization/svg-reader.sysml`; the subsystem files are `model.*` and
+`serialization.*` beside the system files, and the direct unit `SvgCodec` keeps its flat paths.
 
 For the `CanvasNetVegaLite` system the parallel paths are, for example for the `ViewLayout` unit in the `Layout`
 subsystem: requirements `docs/reqstream/canvas-net-vega-lite/layout/view-layout.yaml`, design
