@@ -555,7 +555,8 @@ nothing is written:
   writes none), as for pixels. The warnings, the unsupported-feature notes, the limits of the layout, and `--strict` are
   those of the pixels; the limit on painted pixels does not apply, because nothing is painted. The text is real text, so
   its appearance in another viewer depends on the fonts installed there (the position of every run is kept); the SVG
-  drawn by CanvasNet matches the raster picture to within the rounding of the rasterizers.- **An SVG drawing** is read
+  drawn by CanvasNet matches the raster picture to within the rounding of the rasterizer.
+- **An SVG drawing** is read
   into the typed SVG model and written back as standard SVG: the style sheet is resolved into presentation attributes,
   `title` and `desc` are kept, and everything else the model does not represent is dropped and reported as an
   `unsupported` note (`svg-unsupported-element` for `foreignObject`, scripts, metadata, and animation,

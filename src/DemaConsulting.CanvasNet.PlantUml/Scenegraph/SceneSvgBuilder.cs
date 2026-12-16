@@ -275,7 +275,7 @@ internal static class SceneSvgBuilder
         var content = new List<SvgNode>(runs.Count);
         foreach (var (run, start) in runs)
         {
-            var (text, changed) = CarryableText(run.Text);
+            var (text, changed) = XmlSafeText(run.Text);
             carried |= changed;
             content.Add(runs.Count == 1
                 ? new SvgTextRun(text)
@@ -403,7 +403,7 @@ internal static class SceneSvgBuilder
     /// </summary>
     /// <param name="text">The text of a run.</param>
     /// <returns>The text that can be written, and whether a character was replaced.</returns>
-    private static (string Text, bool Changed) CarryableText(string text)
+    private static (string Text, bool Changed) XmlSafeText(string text)
     {
         var builder = new System.Text.StringBuilder(text.Length);
         var changed = false;

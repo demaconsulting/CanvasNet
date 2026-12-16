@@ -98,8 +98,8 @@ sections:
                   and with the production painter within the bound that the difference of the flattening tolerances
                   sets.
                 justification: |
-                  Parity of the pixels is the proof that the SVG is the diagram that the layout drew, not an approximation
-                  of it; a tolerance that a misplaced shape could not hide is part of the proof.
+                  Parity of the pixels is the proof that the SVG is the diagram that the layout drew, not an
+                  approximation of it; a tolerance that a misplaced shape could not hide is part of the proof.
                 tests:
                   - CanvasNetPlantUml_SvgExport_MatchesRasterAtNaturalScale
                   - CanvasNetPlantUml_SvgExport_MatchesRasterAtLargerScaleOverBackground
