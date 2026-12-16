@@ -133,6 +133,46 @@ public class SkinParamsTests
     }
 
     /// <summary>
+    ///     Validates the <c>sequence</c> forms of the participant, actor, and arrow parameters (on one line without regard
+    ///     to case, and in a <c>sequence</c> block): they set the fill and line of the participant and the actor and the
+    ///     line of the arrow in sequence messages only, with no report.
+    /// </summary>
+    [Fact]
+    public void PlantUmlSkinParams_Apply_SequenceColors_StyleParticipantsActorsAndArrows()
+    {
+        // Arrange
+        var entries = Read(string.Join('\n',
+            "skinparam sequenceParticipantBackgroundColor #111111",
+            "skinparam SequenceParticipantBorderColor #222222",
+            "skinparam sequenceActorBackgroundColor #333333",
+            "skinparam sequence {",
+            "  ActorBorderColor #444444",
+            "  ArrowColor #555555",
+            "}",
+            string.Empty));
+        var reports = new List<PlantUmlPendingReport>();
+
+        // Act
+        var theme = SkinParams.Apply(SkinTheme.Default, entries, reports);
+
+        // Assert
+        Assert.Empty(reports);
+        Assert.Equal((Gray(0x11), Gray(0x22)), (theme[SkinElement.Participant].Fill, theme[SkinElement.Participant].Line));
+        Assert.Equal((Gray(0x33), Gray(0x44)), (theme[SkinElement.Actor].Fill, theme[SkinElement.Actor].Line));
+        Assert.Equal(Gray(0x55), theme[SkinElement.Arrow].Line);
+        Assert.Equal(SkinTheme.Default[SkinElement.ActivityArrow], theme[SkinElement.ActivityArrow]);
+        Assert.Equal(SkinTheme.Default[SkinElement.Boundary], theme[SkinElement.Boundary]);
+        Assert.Equal(SkinTheme.Default.ArrowThickness, theme.ArrowThickness);
+    }
+
+    /// <summary>
+    ///     Gets an opaque gray.
+    /// </summary>
+    /// <param name="level">The level of every channel.</param>
+    /// <returns>The color.</returns>
+    private static Rgba32 Gray(byte level) => new(level, level, level, 255);
+
+    /// <summary>
     ///     Validates that an unknown parameter, a value that cannot be read, and a stereotyped parameter are reported as
     ///     warnings at their lines and have no effect.
     /// </summary>

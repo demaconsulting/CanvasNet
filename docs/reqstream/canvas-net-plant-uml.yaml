@@ -451,6 +451,8 @@ sections:
           - CanvasNetPlantUml_Gallery_RendersStrictWithoutWarnings
           - CanvasNetPlantUml_SkinParamBlock_ColorsTheElementInEveryType
           - CanvasNetPlantUml_Sequence_SkinParamBlock_ColorsTheParticipants
+          - CanvasNetPlantUml_Sequence_SequenceSkinParams_ColorParticipantsActorsAndArrows
+          - CanvasNetPlantUml_Sequence_SequenceSkinParams_PaintTheirColors
 
       - id: CanvasNetPlantUml-ImageSource
         title: >-

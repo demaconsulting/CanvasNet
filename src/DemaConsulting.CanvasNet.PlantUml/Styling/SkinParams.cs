@@ -25,7 +25,10 @@ internal sealed record SkinParamEntry(string Name, string Value, PlantUmlLocatio
 ///         (<c>backgroundColor</c>, <c>defaultFontName</c>, <c>defaultFontSize</c>, <c>defaultFontColor</c>,
 ///         <c>roundCorner</c>, <c>shadowing</c>), the sequence settings (<c>sequenceArrowThickness</c>,
 ///         <c>sequenceMessageAlign</c>, <c>responseMessageBelowArrow</c>, <c>maxMessageSize</c>, <c>footbox</c>), and the
-///         colors, fonts, and line widths of the elements: the eight participant kinds, <c>arrow</c>, <c>lifeLine</c>,
+///         colors, fonts, and line widths of the elements: the eight participant kinds (<c>participant</c> and
+///         <c>actor</c> also with the <c>sequence</c> prefix, as in <c>sequenceParticipantBackgroundColor</c> or the
+///         block <c>skinparam sequence { ParticipantBackgroundColor ... }</c>), <c>arrow</c> (also
+///         <c>sequenceArrow</c>, which styles sequence messages only), <c>lifeLine</c>,
 ///         <c>note</c>, <c>sequenceGroup</c>, <c>sequenceBox</c>, <c>sequenceDivider</c>, <c>activity</c>,
 ///         <c>activityDiamond</c>, <c>swimlane</c>, <c>partition</c>, <c>title</c>, <c>header</c>, <c>footer</c>,
 ///         <c>legend</c>, and <c>caption</c>. The diagrams PlantUML lays out with Graphviz (class, object, state, and
@@ -59,7 +62,9 @@ internal static partial class SkinParams
     private static readonly (string Prefix, SkinElement[] Elements)[] Prefixes =
     [
         ("participant", [SkinElement.Participant]),
+        ("sequenceParticipant", [SkinElement.Participant]),
         ("actor", [SkinElement.Actor]),
+        ("sequenceActor", [SkinElement.Actor]),
         ("boundary", [SkinElement.Boundary]),
         ("control", [SkinElement.Control]),
         ("entity", [SkinElement.Entity]),
@@ -75,6 +80,7 @@ internal static partial class SkinParams
         ("sequenceLifeLine", [SkinElement.LifeLine]),
         ("lifeLine", [SkinElement.LifeLine]),
         ("arrow", [SkinElement.Arrow, SkinElement.ActivityArrow]),
+        ("sequenceArrow", [SkinElement.Arrow]),
         ("activityDiamond", [SkinElement.ActivityDiamond]),
         ("activity", [SkinElement.Activity]),
         ("swimlaneTitle", [SkinElement.Swimlane]),
