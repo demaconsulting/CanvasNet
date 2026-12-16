@@ -997,6 +997,28 @@ sections:
           - CanvasNetTool_MathMl_ToolGuideBlocks_RenderStrictWithoutDiagnostics
           - CanvasNetTool_RenderMathMl
 
+      - id: CanvasNetTool-System-SvgOutput
+        title: >-
+          The tool shall write SVG instead of pixels when the output of render ends in .svg, for a MathML equation (as text,
+          paths, and rectangles at the size of its picture, transparent unless `--background` says otherwise) and for an SVG
+          drawing (read and written back as clean SVG), shall name the format svg in the result line and in the JSON
+          outputs entry, list svg among the output formats of the formats command, fail with unsupported-format for every
+          other input and with usage-error for the image operations and for an .svg output of another command that writes
+          pixels, and shall document the output in the help cards and the user guide.
+        tags: [system]
+        justification: |
+          SVG is the intermediate format of the project; users and agents choose it by the extension of the output, and a
+          kind that has no SVG producer yet must fail with a stable code.
+        children:
+          - CanvasNetViewer-Imaging-ImageRenderer-SvgOutput
+          - CanvasNetViewer-Imaging-ImageWriter-SvgOutput
+          - CanvasNetViewer-Imaging-SourceLoader-SvgOutput
+          - CanvasNetTool-Commands-RenderCommand-SvgOutput
+        tests:
+          - CanvasNetTool_SvgOutput_MathMlAsProcess_WritesSvgOfThePictureSize
+          - CanvasNetTool_SvgOutput_SvgDrawingAndEquationOptions
+          - CanvasNetTool_SvgOutput_UnsupportedInputsAndOperations_FailWithStableCodes
+
       - id: CanvasNetTool-System-SvgEmbed
         title: >-
           The tool shall let an SVG file embed, with an image element whose href is a relative path, a raster,

@@ -224,7 +224,7 @@ the human-readable report on standard error: the JSON failure document is data, 
 | --- | --- |
 | `formats` | List the formats the tool reads and writes, and its limits |
 | `info` | Show the format, size, and properties of a file without rendering it |
-| `render` (alias `convert`) | Render or convert a file to PNG, JPEG, BMP, or TIFF, with optional transformations |
+| `render` (alias `convert`) | Render or convert a file to PNG, JPEG, BMP, or TIFF (or a MathML equation or SVG drawing to SVG), with optional transformations |
 | `crop` | Cut a rectangle out of an image |
 | `resize` | Resample an image to an exact size |
 | `rotate` | Rotate an image clockwise by any angle |
@@ -279,7 +279,8 @@ file, by a top-level Vega-Lite `$schema` property (an address under `vega.github
 `.json` file with the schema of plain Vega is refused as `unsupported-format` (Vega is not supported), and so is any
 other `.json` file; name a chart `chart.vl.json` to have it recognized without a schema. The output format is
 selected by the
-output extension, or by `--format png|jpeg|jpg|bmp|tiff|tif`, which overrides the extension. An output with neither a
+output extension, or by `--format png|jpeg|jpg|bmp|tiff|tif`, which overrides the extension. The extension `.svg` selects
+SVG output (see *Writing SVG*), which has no `--format` name. An output with neither a
 known extension nor `--format` is a `usage-error`. The largest image side the tool reads or writes is **8192
 pixels**; a larger size is refused with `size-limit` before any pixels are allocated.
 
@@ -507,7 +508,7 @@ These options are explained in *Photos and Sketches*. `--threshold` and `--grid`
 
 | Output option | Meaning |
 | --- | --- |
-| `-o`, `--output <file>` | The output file (required); its extension selects the format |
+| `-o`, `--output <file>` | The output file (required); its extension selects the format (`.svg` writes SVG, for a MathML equation or an SVG drawing) |
 | `--format <format>` | Output format `png`, `jpeg` (or `jpg`), `bmp`, `tiff` (or `tif`); overrides the extension |
 | `--quality <1-100>` | JPEG quality (default 90) |
 | `--no-clobber` | Fail with `output-exists` instead of replacing an existing output file |
@@ -517,6 +518,41 @@ An existing output file is replaced unless `--no-clobber` is given. The output m
 
 On success `render` prints one line per output, for example
 `wrote shapes.png (100x80 png, 309 bytes) from shapes.svg`, or the JSON document described in *JSON Output*.
+
+#### Writing SVG
+
+An output whose extension is `.svg` (in any case) writes **SVG text instead of pixels**. It is chosen by the extension
+alone: there is no `--format svg`, and `--format png` with an `.svg` name writes a PNG. Two kinds of input have an SVG
+producer; every other input is refused with `unsupported-format` (the message names the kind of the input), and
+nothing is written:
+
+- **A MathML equation** is written as SVG at the size its picture would have as pixels (`--scale`, `--width`,
+  `--height`, `--size`, and `#display=` apply, and `info` reports the natural size). The glyph of each character is a
+  `text` element at its exact pen position, with `font-family` (the bundled Noto Sans Math first, then common math fonts),
+  `font-size`, `font-weight`, `font-style`, and `fill`; a glyph that no character stands for (a size variant or a piece
+  of an assembled fence, brace, or radical, the missing-glyph box) is a `path` of its outline; fraction bars, the overbar
+  of a root, table lines, backgrounds, and borders are `rect` elements. The coordinates are pixels of the picture
+  (`width`, `height`, and a matching `viewBox`), the `alttext` of the equation is the `title`, and the picture is
+  transparent unless `--background` gives a color (an SVG is not flattened over white). The glyphs the math font lacks
+  come from the bundled Noto Sans and Noto Sans Symbols 2, as for pixels; a reader that does not have these fonts
+  substitutes its own and keeps the positions. The warnings, the unsupported-feature notes, and `--strict` are those of
+  the pixels, and the equation is drawn from the same layout, so the SVG and the PNG agree to within the rounding of the
+  rasterizer.
+- **An SVG drawing** is read into the typed SVG model and written back as standard SVG: the style sheet is resolved into
+  presentation attributes, scripts and animations are left out, an unknown or foreign element is dropped and reported as
+  an `unsupported` note (an `unsupported-feature` failure with `--strict`), and a link to another file is kept as
+  written, not embedded (`flatten` embeds it). Malformed XML is `corrupt-input`.
+
+The image operations (`--crop`, `--resize`, `--rotate`, the photo tools, and the verbs `crop`, `resize`, `rotate`,
+`flip`, and `pad`) work on pixels and are a `usage-error` with an SVG output, as are `montage` and `compare` with an
+`.svg` output. The result line and the JSON `outputs` entry name the format `svg` (`wrote eq.svg (162x26 svg, 3018 bytes)
+from eq.mml`), the size is that of the picture, and `canvasnet formats` lists the output with the other formats.
+
+```bash
+canvasnet render quadratic.mml -o quadratic.svg
+canvasnet render quadratic.mml --scale 2 --background white -o quadratic-2x.svg --json
+canvasnet render drawing.svg -o clean.svg --strict
+```
 
 ```bash
 # Rasterize a drawing (an SVG is drawn at its intrinsic size by default)

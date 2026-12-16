@@ -14,8 +14,9 @@ annotations), **measures** the size it renders at with the row of its baseline, 
 core `CanvasNet` pixel buffer) at its natural size multiplied by a scale or fitted inside an exact size. Rendering is
 static, deterministic (pixel-identical surfaces on every run, thread, and platform, because only the bundled fonts are
 used), and offline (no browser, no network, no file other than the one opened), and uses only the .NET base class
-library, the public API of the core `CanvasNet` package, and the internal OpenType `MATH` table reader of the core
-through friend access.
+library, the public API of the core `CanvasNet` package, the internal OpenType `MATH` table reader of the core
+through friend access, and, for the SVG export, the internal typed SVG model and writer of the sibling
+`DemaConsulting.CanvasNet.Svg` package through friend access.
 
 The goal is **fidelity to MathML Core as browsers implement it**: an equation must have the boxes that Chrome computes
 for it with the same font. The layout is therefore implemented from the MathML Core specification and checked against
@@ -31,14 +32,18 @@ without the children MathML Core requires is laid out as a row too, stray childr
 rows and cells, and both are reported as the `mathml-child-count` warning. The `MathMlImageSource` draws `.mml` files
 that other documents link to.
 
-The system is decomposed into two direct units and two internal subsystems:
+The system is decomposed into three direct units and two internal subsystems:
 
 - **MathMlDocument** (direct unit, public API) - the entry points `Parse`, `Open(path)`, and `Open(stream)`, the
-  description properties, `Measure` and `Render`, the options, limits, records, codes, and exceptions, the internal
-  report sink with the pending reports that reading keeps for every call, and the image source `MathMlImageSource`;
-  see *MathMlDocument Unit Design*.
+  description properties, `Measure` and `Render`, the internal SVG export `RenderSvg`, the options, limits, records,
+  codes, and exceptions, the internal report sink with the pending reports that reading keeps for every call, and the
+  image source `MathMlImageSource`; see *MathMlDocument Unit Design*.
 - **MathMlPainter** (direct unit) - the painter of a laid-out equation: backgrounds, glyph outlines, rules, and
-  borders, bounded and cancelable; see *MathMlPainter Unit Design*.
+  borders, bounded and cancelable, and the plan of the paint items that the SVG export reads too; see *MathMlPainter
+  Unit Design*.
+- **MathMlSvgBuilder** (direct unit) - the builder of the typed SVG document of a laid-out equation: text for the glyph
+  of a character, paths for the other glyphs, rectangles for rules, backgrounds, and borders; see *MathMlSvgBuilder
+  Unit Design*.
 - **Syntax** (subsystem) - the `CharacterReferences` unit (the named character references and the location map), the
   `MathMlReader` unit (the text into the equation tree), the `MathTree` unit (the equation model), and the
   `AttributeValues` unit (the parsers of attribute values and of the inline style); see *Syntax Subsystem Design*.
@@ -53,7 +58,7 @@ The system is decomposed into two direct units and two internal subsystems:
   fallbacks); see *Layout Subsystem Design*.
 
 The SysML2 model names the system `CanvasNetMathMlSystem` and prefixes the names of its subsystems and units with
-`MathMl` (`MathMlDocument`, `MathMlPainter`, `MathMlSyntax`, `MathMlReader`, `MathMlCharacterReferences`,
+`MathMl` (`MathMlDocument`, `MathMlPainter`, `MathMlSvgBuilder`, `MathMlSyntax`, `MathMlReader`, `MathMlCharacterReferences`,
 `MathMlMathTree`, `MathMlAttributeValues`, `MathMlLayout`, `MathMlLayoutEngine`, `MathMlStyleResolver`,
 `MathMlMathFont`, `MathMlMathBox`, `MathMlTokenLayout`, `MathMlRowLayout`, `MathMlFractionLayout`,
 `MathMlRadicalLayout`, `MathMlScriptLayout`, `MathMlUnderOverLayout`, `MathMlTableLayout`, `MathMlOperatorDictionary`,
@@ -73,6 +78,10 @@ flowchart LR
     engine --> boxes[MathBox tree]
     boxes --> paint[MathMlPainter]
     paint --> surface[Surface]
+    boxes --> svg[MathMlSvgBuilder]
+    svg --> model[SvgDocument]
+    model --> writer[SvgWriter]
+    writer --> svgtext[SVG text]
 ```
 
 ## External Interfaces
@@ -88,6 +97,10 @@ flowchart LR
   the size a render gives and the row of the alphabetic baseline; the reports of the call are delivered.
 - **`MathMlDocument.Render(...)`** (out, `Surface`) - at the natural size times the scale, or fitted and centered into
   an exact size of 1 to `Surface.MaxDimension` on each side; the caller owns the surface.
+- **`MathMlDocument.RenderSvg(...)`** (internal, out, `MathMlSvgPicture(Document, Width, Height)`) - the same layout and
+  sizes as `Render`, written as an `SvgDocument` of the typed model (and as SVG text by `ToSvgText`) instead of onto a
+  surface; reached by the viewer for the `.svg` output of the tool through friend access, until the public API of the
+  typed model is decided.
 - **`MathMlRenderOptions`** (in) - `FontSize` (16 CSS pixels by default), `Scale`, `Display` (overrides the `display`
   attribute), `Color` (black), `Background` (transparent), `Limits`, the two report handlers, and
   `ThrowOnUnsupportedFeature`.
@@ -114,8 +127,11 @@ CanvasNetMathMl references the sibling `CanvasNet` system: its `Canvas` subsyste
 `GlyphFallback`), `Packaging` (the hardened XML reader `SafeXml`), and `ImageSources` (the image-source contract that
 `MathMlImageSource` implements). The `MATH` table reader and the bundled-font
 cache are internal to the core and reached through friend access (`InternalsVisibleTo`), so that the SFNT data is parsed
-once, by the core that owns SFNT parsing. It has no OTS runtime dependency and references no other format package of the
-repository. See *CanvasNet System Design* for the referenced subsystems.
+once, by the core that owns SFNT parsing. The SVG export builds the typed model of the sibling `Svg` package (its
+`SvgDocument`, `SvgText`, `SvgPath`, and `SvgRect` nodes and its `SvgWriter`) through friend access; the dependency is
+one way (`Svg` references only the core), so there is no cycle. It has no OTS runtime dependency and references no
+other format package of the repository. See *CanvasNet System Design* and *CanvasNetSvg System Design* for the
+referenced subsystems.
 
 ## Risk Control Measures
 

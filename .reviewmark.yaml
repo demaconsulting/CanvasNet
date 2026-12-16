@@ -2044,6 +2044,7 @@ reviews:
       - "docs/sysml2/model/canvas-net-viewer/imaging/image-writer.sysml"  # unit SysML2 model
       - "src/DemaConsulting.CanvasNet.Viewer/Imaging/ImageWriter.cs"    # unit source
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageWriterTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageWriterSvgOutputTests.cs"  # unit tests (SVG output)
 
   # CanvasNetViewer-Imaging-ImagePipeline Review (one per unit)
   - id: CanvasNetViewer-Imaging-ImagePipeline
@@ -2124,8 +2125,8 @@ reviews:
       - "docs/design/canvas-net-viewer/imaging/image-renderer.md"        # unit design
       - "docs/verification/canvas-net-viewer/imaging/image-renderer.md"  # unit verification
       - "docs/sysml2/model/canvas-net-viewer/imaging/image-renderer.sysml"  # unit SysML2 model
-      - "src/DemaConsulting.CanvasNet.Viewer/Imaging/ImageRenderer.cs"   # unit source
-      - "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageRendererTests.cs"  # unit tests
+      - "src/DemaConsulting.CanvasNet.Viewer/Imaging/ImageRenderer*.cs"   # unit source (and the SVG output)
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageRenderer*Tests.cs"  # unit tests
 
   # CanvasNetViewer-Imaging-ImageInspector Review (one per unit)
   - id: CanvasNetViewer-Imaging-ImageInspector
@@ -6383,6 +6384,21 @@ reviews:
       - "docs/sysml2/model/canvas-net-math-ml/math-ml-painter.sysml"  # unit SysML2 model
       - "src/DemaConsulting.CanvasNet.MathMl/MathMlPainter.cs"  # unit source
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlPainterTests.cs"  # unit tests
+
+  # CanvasNetMathMl-MathMlSvgBuilder Review (one per direct unit)
+  - id: CanvasNetMathMl-MathMlSvgBuilder
+    title: Review that CanvasNetMathMl MathMlSvgBuilder Implementation is Correct
+    context:
+      - "docs/design/canvas-net-math-ml.md"
+      - "docs/reqstream/canvas-net-math-ml.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-math-ml/math-ml-svg-builder.yaml"  # unit requirements
+      - "docs/design/canvas-net-math-ml/math-ml-svg-builder.md"  # unit design
+      - "docs/verification/canvas-net-math-ml/math-ml-svg-builder.md"  # unit verification
+      - "docs/sysml2/model/canvas-net-math-ml/math-ml-svg-builder.sysml"  # unit SysML2 model
+      - "src/DemaConsulting.CanvasNet.MathMl/MathMlSvgBuilder.cs"  # unit source
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlSvgBuilderTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlSvgParityTests.cs"  # unit tests (pixel parity with the raster)
 
   # CanvasNetMathMl-Syntax Review (one per subsystem)
   - id: CanvasNetMathMl-Syntax

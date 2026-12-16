@@ -2,6 +2,7 @@ package CanvasNetMathMl {
     private import SoftwareItemMetadata::*;
     public import CanvasNetMathMl_MathMlDocument::*;
     public import CanvasNetMathMl_MathMlPainter::*;
+    public import CanvasNetMathMl_MathMlSvgBuilder::*;
     public import CanvasNetMathMl_MathMlSyntaxSubsystem::*;
     public import CanvasNetMathMl_MathMlLayoutSubsystem::*;
 
@@ -21,10 +22,11 @@ package CanvasNetMathMl {
         }
 
         comment /* Third-Party Provenance and Attribution: the code of CanvasNetMathMl is original and implements MathML Core from the specification text. Five generated data tables are derived with attribution: the named character references from the W3C XML Entity Definitions for Characters (htmlmathml-f.ent), the automatic italic table from MathML Core Appendix C.1, the operator dictionary from MathML Core Appendix B.1, the glyph assemblies from MathML Core Appendix B.4, and the mathvariant tables from the Unicode Character Database (UnicodeData.txt). The license texts and the provenance table ship in src/DemaConsulting.CanvasNet.MathMl/third-party/, and every generated file carries a Portions derived from header. The package is not affiliated with the W3C or Unicode, Inc. */
-        comment /* CanvasNetMathMl references the sibling CanvasNet system: its Canvas subsystem (Surface, Rgba32, CssColor), Geometry (paths), Drawing (path filling), Fonts (the bundled Noto Sans Math, its MATH table through internal friend access, the glyph outlines, and the bundled glyph fallback), Packaging (the hardened XML reader), and ImageSources (the image-source contract of the composition hook). It has no OTS runtime dependency and references no other format package. */
+        comment /* CanvasNetMathMl references the sibling CanvasNet system: its Canvas subsystem (Surface, Rgba32, CssColor), Geometry (paths), Drawing (path filling), Fonts (the bundled Noto Sans Math, its MATH table through internal friend access, the glyph outlines, and the bundled glyph fallback), Packaging (the hardened XML reader), and ImageSources (the image-source contract of the composition hook). It also references the sibling CanvasNetSvg system, whose internal typed model (the document, the style, and the writer) the MathMlSvgBuilder unit builds the SVG export with through internal friend access; CanvasNetSvg references only the core, so the dependency has no cycle. It has no OTS runtime dependency and references no other format package. */
 
         part mathMlDocument : MathMlDocument;
         part mathMlPainter : MathMlPainter;
+        part mathMlSvgBuilder : MathMlSvgBuilder;
         part mathMlSyntax : MathMlSyntax;
         part mathMlLayout : MathMlLayout;
     }

@@ -128,6 +128,10 @@ release may add properties, and does not remove or rename one without a breaking
   (circles are translucent); set it explicitly if needed.
 - **Resolution.** Render PNGs wide enough to stay sharp when scaled (for example `--width 1800`
   for a diagram displayed at about 900 px).
+- **Equations as SVG.** `dotnet canvasnet render eq.mml -o eq.svg` writes a MathML equation as
+  scalable SVG (live text, paths for stretched fences, transparent unless `--background` is given);
+  an `.svg` output works for a `.mml` or `.svg` input only, and any other input fails with
+  `unsupported-format` (`help mathml options`).
 - **Keep the files together.** Keep data files, includes, and embedded pictures in the source's
   folder or below, so the figure moves with its folder and still draws when a build restricts file
   access (`help files`). Do not reference remote data.

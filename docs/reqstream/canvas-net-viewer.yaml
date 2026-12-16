@@ -312,6 +312,28 @@ sections:
           - SourceLoader_Load_SvgBindingToMermaid_LandsOnTheNode
           - SvgFlattener_Execute_ResolvedBinding_IsBaked
 
+      - id: CanvasNetViewer-SvgOutput
+        title: >-
+          The library shall write an output named with the extension .svg (or with the format Svg) as SVG text instead of
+          pixels for a MathML equation (drawn through the typed SVG model at the size of its raster picture, transparent
+          unless a background is given) and for an SVG drawing (read and written back through the model, reporting each
+          unknown or foreign element that is dropped, an error under the strict option), shall refuse every other kind of
+          source with unsupported-format before anything is loaded and the image operations with usage-error, shall refuse
+          an .svg output from every writer of pixels, and shall publish the file all or nothing like every other output.
+        tags: [system]
+        justification: |
+          SVG is the intermediate format of the project: an equation or a drawing that leaves the tool as clean vector text
+          can be placed in documents and themed, and a kind that has no SVG producer yet must say so with a stable code
+          rather than write something else under an .svg name.
+        children:
+          - CanvasNetViewer-Imaging-ImageRenderer-SvgOutput
+          - CanvasNetViewer-Imaging-ImageWriter-SvgOutput
+          - CanvasNetViewer-Imaging-SourceLoader-SvgOutput
+        tests:
+          - ImageRenderer_Execute_MathMlToSvg_WritesTheEquationAtThePictureSize
+          - ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable
+          - ImageRenderer_Execute_OtherSources_AreUnsupportedFormat
+
       - id: CanvasNetViewer-Help
         title: >-
           The library shall provide, as data an application reads without the command-line tool, help cards about the

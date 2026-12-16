@@ -1,0 +1,90 @@
+---
+# Software Unit Requirements for MathMlSvgBuilder
+#
+# These requirements describe the design-level behavior of the MathMlSvgBuilder unit (the internal producer of the
+# typed SVG document of an equation in the root namespace DemaConsulting.CanvasNet.MathMl, with the internal entry
+# points MathMlDocument.RenderSvg): which SVG nodes the items of a laid-out equation become, the document around them,
+# and its parity with the raster picture. See docs/verification/canvas-net-math-ml/math-ml-svg-builder.md for the
+# test-evidence mapping.
+
+sections:
+  - title: CanvasNetMathMl Requirements
+    sections:
+      - title: MathMlSvgBuilder Requirements
+        requirements:
+          - id: CanvasNetMathMl-MathMlSvgBuilder-Text
+            title: >-
+              The MathMlSvgBuilder unit shall write the glyph of a character as a text element holding the character at
+              the pen position of the glyph, with the bundled math font family first, the font size, weight, style, and
+              fill of the token, a character outside the Basic Multilingual Plane as one surrogate pair.
+            justification: |
+              Text keeps the equation searchable and selectable, and an exact position per glyph keeps the layout of the
+              equation whatever the shaping of the consumer.
+            tests:
+              - CanvasNetMathMl_SvgBuilder_Tokens_AreTextWithFontAndPosition
+              - CanvasNetMathMl_SvgBuilder_SupplementaryCharacter_IsOneTextWithSurrogatePair
+              - CanvasNetMathMl_SvgBuilder_Scripts_AreTextAtSmallerSizes
+
+          - id: CanvasNetMathMl-MathMlSvgBuilder-Paths
+            title: >-
+              The MathMlSvgBuilder unit shall write every glyph that no character stands for (a size variant, a piece of
+              an assembled fence, brace, or radical, and the missing-glyph box) as a path of its outline, transformed as
+              the raster painter transforms it.
+            justification: |
+              These glyphs cannot be named by a character, so only their outline reproduces them.
+            tests:
+              - CanvasNetMathMl_SvgBuilder_StretchyFences_ArePaths
+              - CanvasNetMathMl_SvgBuilder_Root_IsPathAndRule
+              - CanvasNetMathMl_SvgBuilder_Matrix_IsTextEntriesAndPathBrackets
+              - CanvasNetMathMl_SvgBuilder_MissingGlyph_IsAPath
+
+          - id: CanvasNetMathMl-MathMlSvgBuilder-Rectangles
+            title: >-
+              The MathMlSvgBuilder unit shall write a rule, a background, the background of the call, and each of the
+              four sides of a border as a filled rectangle, in the order in which the raster painter paints them, and
+              nothing for a phantom.
+            justification: |
+              The shapes and their order decide what shows through what, so they must be those of the raster picture.
+            tests:
+              - CanvasNetMathMl_SvgBuilder_Fraction_IsRuleAndText
+              - CanvasNetMathMl_SvgBuilder_BackgroundAndBorder_AreRectangles
+              - CanvasNetMathMl_SvgBuilder_Background_IsTheFirstRectangleOfThePicture
+              - CanvasNetMathMl_SvgBuilder_Phantom_DrawsNothing
+
+          - id: CanvasNetMathMl-MathMlSvgBuilder-Document
+            title: >-
+              The MathMlSvgBuilder unit shall build a document whose size and view box are the picture size in pixels,
+              whose title is the text alternative of the equation, which the SVG writer writes as well-formed SVG that
+              reads back as an equal document, identically on every call.
+            justification: |
+              The document must be usable as a file, by the SVG reader, and by a build that compares outputs.
+            tests:
+              - CanvasNetMathMl_SvgBuilder_WrittenSvg_IsWellFormedAndRoundTrips
+              - CanvasNetMathMl_SvgBuilder_ExactSize_FitsTheBox
+              - CanvasNetMathMl_SvgBuilder_SameEquation_GivesTheSameText
+
+          - id: CanvasNetMathMl-MathMlSvgBuilder-Limits
+            title: >-
+              The MathMlSvgBuilder unit shall fail with the located mathml-limit-exceeded render exception of the
+              painted-glyph limit before it builds anything, stop with an OperationCanceledException for a canceled
+              token, and deliver the reports of the equation as a render does.
+            justification: |
+              An export must be bounded and stoppable as a render is, and must not hide what the equation reports.
+            tests:
+              - CanvasNetMathMl_SvgBuilder_GlyphLimit_FailsAsTheRasterRenderDoes
+              - CanvasNetMathMl_SvgBuilder_CanceledToken_StopsAndReportsAreDelivered
+
+          - id: CanvasNetMathMl-MathMlSvgBuilder-Parity
+            title: >-
+              The MathMlSvgBuilder unit shall draw, when its SVG is rendered by the SVG renderer with the bundled math
+              font, every equation of the test corpus (the reference fixtures, the Firefox fixtures, and both
+              galleries) with the same pixels as the raster render, within two levels of a color channel on at most one
+              pixel in a thousand, at the natural scale, at a larger scale over a background, and fitted into a box.
+            justification: |
+              Parity of the pixels is the proof that the SVG is the equation that the layout drew, not an approximation
+              of it; a tolerance that a misplaced glyph could not hide is part of the proof.
+            tests:
+              - CanvasNetMathMl_SvgExport_MatchesRasterAtNaturalScale
+              - CanvasNetMathMl_SvgExport_MatchesRasterAtLargerScaleOverBackground
+              - CanvasNetMathMl_SvgExport_MatchesRasterInAFittedBox
+              - CanvasNetMathMl_ParityHarness_DetectsAPictureShiftedByOnePixel

@@ -20,7 +20,9 @@ requirements in `docs/reqstream/canvas-net-math-ml/layout/math-box.yaml`.
 - `MathRect(X, Y, Width, Height)` with `Right`, `Bottom`, `Union`, and `Offset`.
 - `IPaintItem.Bounds` - what an item paints, relative to its box, or null when it paints nothing.
 - `GlyphItem(Font, Glyph, Size, X, Baseline, Color, Ink)` - a glyph at its pen position, with its ink bounds (no bounds
-  when the ink is empty); `RuleItem(Rect, Color)` - a filled rectangle of the content (a stretched line character, a
+  when the ink is empty), and the optional `CodePoint`: the character the glyph was chosen for when it is that
+  character's own glyph (set by the token layout for the glyph of a character; null for a size variant, a piece of an
+  assembly, and the missing-glyph box), which the SVG export writes as text; `RuleItem(Rect, Color)` - a filled rectangle of the content (a stretched line character, a
   fraction bar, the overbar of a radical); `BackgroundItem(Rect, Color)` - painted before every glyph;
   `BorderItem(Rect, Width, Color)` - painted after every glyph.
 - `EmbellishedOperator(LeadingSpace, TrailingSpace)` - the properties of an embellished operator (MathML Core 3.2.4.2)

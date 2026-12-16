@@ -381,6 +381,32 @@ Not read or not drawn at all:
 - Style sheets: only the inline `style` attribute (its supported subset) and the MathML attributes style an equation.
 - Interaction: `maction` draws its first child, and links are never followed; the picture is static.
 
+### SVG Output
+
+The equation can also be written as **SVG** instead of pixels: `canvasnet render eq.mml -o eq.svg` (the extension selects
+it; see *Writing SVG* in the tool guide). The package draws the same layout into an internal typed SVG model, and the
+SVG writer of the `DemaConsulting.CanvasNet.Svg` package, which this package now references, writes it; the model and the
+export are `internal` until a second producer settles the public API, so the tool is the way to reach them today.
+
+- **Text, paths, and rectangles.** The glyph of a character is a `text` element at the pen position of the glyph on its
+  baseline (`x`, `y`), with `font-family` (the bundled **Noto Sans Math** first, then STIX Two Math, Cambria Math, Latin
+  Modern Math, and `serif`), `font-size`, `font-weight` 400, `font-style` normal, and `fill`. A glyph that no character
+  stands for (a size variant or a piece of an assembled fence, brace, integral, or radical, and the missing-glyph box) is
+  a `path` of its outline, transformed exactly as the raster painter transforms it. A fraction bar, the overbar of a root,
+  a table line, a background, and each side of a border are `rect` elements, and a phantom draws nothing. The items are
+  written in the order the raster painter paints them (backgrounds, glyphs, rules, borders).
+- **Coordinates.** The document is `width` by `height` pixels with a matching `viewBox`, the size
+  `Render` gives the surface for the same options (`--scale`, `--width`, `--height`), the `alttext` is the `title`, and the
+  background of the options is the first rectangle (a transparent picture has none).
+- **Fonts.** The family names are not resolved by the SVG renderer of CanvasNet, which knows only the Liberation
+  families: to draw the SVG with the same glyphs, register the bundled math font under the name `Noto Sans Math` (the
+  `fonts` argument of `SvgCodec.Load`), and the picture matches the raster one. A renderer without the math fonts
+  substitutes its own and keeps the positions of the glyphs; the characters of the text stay selectable and searchable.
+- **Parity.** A test renders every equation of the test corpus (the reference fixtures, the Firefox fixtures, and both
+  galleries) the raster way, writes the SVG, draws it with `SvgCodec` and compares the pixels at the natural scale, at
+  scale 2.5 over a background, and fitted into a box: no pixel of any picture differs by more than one level of one
+  color channel (the test allows two levels on one pixel in a thousand), which is the rounding of the two rasterizers.
+
 ### Fonts, Determinism, and Known Differences
 
 Rendering is **deterministic**: two renders of one document with the same options give identical pixels, for every

@@ -18,16 +18,26 @@ format from the extension, quality 90, overwrite, and white.
 **WriteResult** (record): `Path` (as given), `Format`, `Width`, `Height`, `Bytes` (the size of the file written),
 and `Flattened` (transparency was flattened for JPEG).
 
-**ExtensionFormats**: the output format of each extension (`.png`, `.jpg`, `.jpeg`, `.bmp`, `.tif`, `.tiff`,
+**ExtensionFormats**: the output format of each extension (`.png`, `.jpg`, `.jpeg`, `.bmp`, `.tif`, `.tiff`, `.svg`,
 case-insensitive; a read-only view that cannot be changed, not even through a cast); the `formats` command lists the
-same extensions and a test keeps the two consistent. The
-`--format` option accepts `png`, `jpeg`, `jpg`, `bmp`, `tiff`, and `tif`. The constants `MinQuality` (1),
+same extensions and a test keeps the two consistent. The extension `.svg` is the format `OutputFormat.Svg`, which only
+the render operation writes (see `StageSvg`). The
+`--format` option accepts `png`, `jpeg`, `jpg`, `bmp`, `tiff`, and `tif` (svg has no name: the extension chooses it). The constants `MinQuality` (1),
 `MaxQuality` (100), and `DefaultQuality` (90) are the quality range.
 
 #### Key Methods
 
 **ResolveFormat(outputPath, formatOption)**: the option wins when given (an unknown name is a `usage-error`);
 otherwise the extension decides (a missing or unknown extension is a `usage-error` that says how to choose).
+
+**ResolvePixelFormat(outputPath, formatOption)** (internal): `ResolveFormat` for every writer of pixels (`Stage`, the
+contact sheet, the comparison): an output whose format is `Svg` is a `usage-error` that says only `render` writes SVG, so
+the mistake is reported before any input is loaded.
+
+**StageSvg(svg, width, height, outputPath, inputPathForGuard, options)** (internal): checks the target as `Stage`
+does and writes the text as UTF-8 without a byte-order mark to the same kind of temporary file through the shared
+`StageEncoded`; the `WriteResult` has the format `Svg`, the size of the picture, and `Flattened` false. Only
+`NoClobber` of the options applies.
 
 **CheckTarget(outputPath, inputPath, noClobber)**: throws `same-input-output` when the two paths are identical after
 full-path normalization and symbolic link or junction resolution: the same full path, or links in either path (to a
@@ -49,6 +59,9 @@ file as any input (`same-input-output`, by the same `IsSameFile` comparison as `
 directory (`output-write-failed`) and, with `noClobber`, must not exist (`output-exists`); then it must not be the same
 file as an output before it (`usage-error`: two outputs cannot share a file). Null arguments or elements throw
 `ArgumentNullException`. `CheckTarget` and `CheckTargets` share the private helpers that make these checks.
+
+`Stage` and `StageSvg` share the private `StageEncoded`, which creates the directory and the temporary file and
+reports a failure as `output-write-failed`.
 
 **Write(surface, outputPath, inputPathForGuard, options)**: stages the output with `Stage` and commits it at once
 (`Stage(...)` then `Commit()`), so a single output is written atomically.

@@ -301,6 +301,19 @@ gallery holds at least 12 equations and the README gallery 6, that every equatio
 alternative, and that the user guide gallery together uses `mfrac`, `msqrt`, `mroot`, `msubsup`, `munderover`,
 `mover`, `mtable`, and `mmultiscripts`, so the published equations can never use a construct that is only reported.
 
+### CanvasNetMathMl-SvgExport: Equations Are Written As SVG
+
+**Tests**: `MathMlSvgParityTests.CanvasNetMathMl_SvgExport_MatchesRasterAtNaturalScale`,
+`MathMlSvgParityTests.CanvasNetMathMl_SvgExport_MatchesRasterInAFittedBox`
+
+Renders every equation of the test corpus (the original and Firefox reference fixtures, the user guide gallery, and the
+README gallery, each as a case of the theory) onto a surface, writes the same equation as SVG through the typed model,
+draws the SVG with `SvgCodec` (the bundled math font registered under the family name the SVG uses) and compares the two
+pictures after compositing over white. The comparison allows two levels of a color channel on at most one pixel in a
+thousand; across the corpus at the natural scale, at scale 2.5 over a background, and fitted into a 320 by 120 box the
+largest difference measured is one level on at most two pixels of a picture. The unit tests of the SVG producer cover the
+structure of the model (see the *MathMlSvgBuilder Unit Verification Design*).
+
 ### CanvasNetMathMl-Limits: Untrusted Input Is Bounded
 
 **Tests**: `MathMlSystemIntegrationTests.CanvasNetMathMl_Limits_OversizedText_IsRefused`,
