@@ -186,6 +186,15 @@ public partial class CanvasNetToolTests
     [Fact]
     public void CanvasNetTool_JsonShape_UnknownCommandAndBadGlobalOption_AreUsageErrorDocuments()
     {
+        // Arrange / Act / Assert: run both failures and check their documents
+        RunUnknownCommandAndBadGlobalOption();
+    }
+
+    /// <summary>
+    ///     Runs an unknown command and a bad global option with <c>--json</c> and asserts their failure documents.
+    /// </summary>
+    private static void RunUnknownCommandAndBadGlobalOption()
+    {
         // Arrange / Act
         var (unknownExit, unknown, _) = ToolHost.Invoke("--json", "frobnicate");
         var (globalExit, global, _) = ToolHost.Invoke("--json", "--no-such-option");

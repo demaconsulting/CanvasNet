@@ -242,8 +242,9 @@ tolerated, a missing or wrongly typed one fails the test (the helper itself is c
 **CanvasNetTool_JsonShape_SuccessCases_CoverEveryCommand**: the commands of the success cases are exactly the commands
 of the registry, so a command added to the tool cannot be shipped without a pinned document.
 
-**CanvasNetTool_JsonShape_EveryObjectShape_IsExercised**: after every success case, the threshold failure, and every
-help document has been produced, every object shape of the pinned documents (the nested ones included: pages,
+**CanvasNetTool_JsonShape_EveryObjectShape_IsExercised**: after clearing every earlier match, the test itself produces
+every success case, the threshold failure, the unknown command and bad global option failures, and every
+help document, and then every object shape of the pinned documents (the nested ones included: pages,
 directives, chart data references, operations such as `bind` and `embed`, thresholds, positions, anchors) was matched
 by at least one document, so no shape pins nothing; a threshold value that is not finite (the PSNR of identical
 pictures) is `null`.

@@ -51,29 +51,35 @@ public partial class CanvasNetToolTests
     }
 
     /// <summary>
-    ///     Test that every object shape of the pinned documents was matched by a document of at least one test, so that a
-    ///     nested shape no test produces cannot silently pin nothing.
+    ///     Test that every object shape of the pinned documents is matched by a document that this test itself produces, so
+    ///     that a nested shape no case produces cannot silently pin nothing. The test does not depend on any other test: it
+    ///     clears what was matched before, runs every case, and then looks for the shapes that nothing matched.
     /// </summary>
     [Fact]
     public void CanvasNetTool_JsonShape_EveryObjectShape_IsExercised()
     {
-        // Arrange / Act: produce every kind of document that the shapes describe
+        // Arrange: the shapes of the tool, with nothing matched yet (this class does not run in parallel with itself)
+        var roots = typeof(ToolJsonShapes)
+            .GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+            .Where(f => f.FieldType == typeof(JsonShape))
+            .Select(f => (JsonShape)f.GetValue(null)!)
+            .ToArray();
+        ResetMatches(roots);
+
+        // Act: produce every kind of document that the shapes describe
         foreach (var jsonCase in SuccessCases)
         {
             RunSuccessCase(jsonCase);
         }
 
         RunCompareThresholdFailed();
+        RunUnknownCommandAndBadGlobalOption();
         foreach (var (kind, commandLine) in HelpDocumentCases)
         {
             RunHelpDocumentCase(kind, commandLine);
         }
 
         // Assert: no object shape of the tool's shapes is left unmatched
-        var roots = typeof(ToolJsonShapes)
-            .GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
-            .Where(f => f.FieldType == typeof(JsonShape))
-            .Select(f => (JsonShape)f.GetValue(null)!);
         Assert.Empty(Unexercised(roots));
     }
 

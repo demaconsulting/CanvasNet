@@ -189,6 +189,18 @@ internal sealed class JsonShape
     }
 
     /// <summary>
+    ///     Clears the count of matches of the object shapes in the given shapes and the shapes they are built from.
+    /// </summary>
+    /// <param name="roots">The shapes to clear.</param>
+    public static void ResetMatches(IEnumerable<JsonShape> roots)
+    {
+        foreach (var shape in Reachable(roots))
+        {
+            Volatile.Write(ref shape._matches, 0);
+        }
+    }
+
+    /// <summary>
     ///     Gets the descriptions of the object shapes, in the given shapes and the shapes they are built from, that no
     ///     value has matched yet.
     /// </summary>
@@ -196,9 +208,22 @@ internal sealed class JsonShape
     /// <returns>The required property names of each shape that was never matched.</returns>
     public static IReadOnlyList<string> Unexercised(IEnumerable<JsonShape> roots)
     {
+        return Reachable(roots)
+            .Where(s => s._objectDescription != null && Volatile.Read(ref s._matches) == 0)
+            .Select(s => s._objectDescription!)
+            .ToArray();
+    }
+
+    /// <summary>
+    ///     Gets the given shapes and every shape they are built from, each once.
+    /// </summary>
+    /// <param name="roots">The shapes to start from.</param>
+    /// <returns>The shapes.</returns>
+    private static List<JsonShape> Reachable(IEnumerable<JsonShape> roots)
+    {
         var seen = new HashSet<JsonShape>();
         var pending = new Stack<JsonShape>(roots);
-        var unexercised = new List<string>();
+        var result = new List<JsonShape>();
         while (pending.Count > 0)
         {
             var shape = pending.Pop();
@@ -207,18 +232,14 @@ internal sealed class JsonShape
                 continue;
             }
 
-            if (shape._objectDescription != null && Volatile.Read(ref shape._matches) == 0)
-            {
-                unexercised.Add(shape._objectDescription);
-            }
-
+            result.Add(shape);
             foreach (var child in shape._children)
             {
                 pending.Push(child);
             }
         }
 
-        return unexercised;
+        return result;
     }
 
     /// <summary>
