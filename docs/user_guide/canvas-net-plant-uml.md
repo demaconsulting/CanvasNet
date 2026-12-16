@@ -241,14 +241,17 @@ diagram type. The supported subset:
 
 - Elements: the eight participant kinds (`participant`, `actor`, `boundary`, `control`, `entity`, `database`,
   `collections`, `queue`), `note`, `sequenceGroup` and `sequenceGroupHeader`, `sequenceBox`, `sequenceDivider`,
-  `sequenceDelay`, `sequenceLifeLine`, `arrow`, `activity`, `activityDiamond`, `swimlane` and `swimlaneTitle`,
-  `partition`, `title`, `header`, `footer`, `legend`, and `caption`; in class and object diagrams also `class`,
-  `classStereotype`, `classAttribute` (the members), `object`, `objectStereotype`, `map`, and `package`; in state
-  diagrams also `state` and `stateAttribute` (the descriptions); in use case, component, and deployment diagrams also
-  `usecase`, `component`, `interface`, `node`, `rectangle`, `folder`, `frame`, `cloud`, `card`, `artifact`, `storage`,
-  `file`, `stack`, `agent`, `hexagon`, `person`, `label`, and `package`, and the participant kinds style their actors,
-  databases, queues, boundaries, controls, entities, and collections; and `arrow` styles the links of all these
-  diagrams.
+  `sequenceDelay`, `sequenceLifeLine`, `arrow`, `sequenceParticipant`, `sequenceActor`, and `sequenceArrow` (the
+  `sequence` forms of `participant`, `actor`, and `arrow`, also as the block `skinparam sequence { ... }`; the colors of
+  the participant and actor boxes and figures and of the message lines and heads; in sequence diagrams only),
+  `activity`, `activityDiamond`,
+  `swimlane` and `swimlaneTitle`, `partition`, `title`, `header`, `footer`, `legend`, and `caption`; in class and object
+  diagrams also `class`, `classStereotype`, `classAttribute` (the members), `object`, `objectStereotype`, `map`, and
+  `package`; in state diagrams also `state` and `stateAttribute` (the descriptions); in use case, component, and
+  deployment diagrams also `usecase`, `component`, `interface`, `node`, `rectangle`, `folder`, `frame`, `cloud`, `card`,
+  `artifact`, `storage`, `file`, `stack`, `agent`, `hexagon`, `person`, `label`, and `package`, and the participant
+  kinds style their actors, databases, queues, boundaries, controls, entities, and collections; and `arrow` styles the
+  links of all these diagrams.
 - Properties of each element: `BackgroundColor`, `BorderColor`, `FontColor`, `FontSize`, `FontName`, `FontStyle`, and
   `BorderThickness`.
 - Document settings: `backgroundColor` (`transparent` keeps the page clear), `defaultFontName`, `defaultFontSize`,

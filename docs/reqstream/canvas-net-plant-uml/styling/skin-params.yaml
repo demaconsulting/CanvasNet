@@ -36,6 +36,20 @@ sections:
                 tests:
                   - PlantUmlSkinParams_Apply_SupportedSubset_ChangesTheme
 
+              - id: CanvasNetPlantUml-Styling-SkinParams-SequenceColors
+                title: >-
+                  The SkinParams unit shall apply, without regard to case and also as the block skinparam sequence, the
+                  sequenceParticipantBackgroundColor, sequenceParticipantBorderColor, sequenceActorBackgroundColor,
+                  sequenceActorBorderColor, and sequenceArrowColor parameters in sequence diagrams only, to the fill and
+                  line of the participant and the actor and the line of the sequence arrow, without reporting them as
+                  ignored and without changing the other participant kinds, and shall report them as ignored in every
+                  other diagram type without changing its actors or arrows.
+                justification: |
+                  Style kits color sequence diagrams with these standard PlantUML parameters; ignoring them leaves the
+                  diagram in the default look.
+                tests:
+                  - PlantUmlSkinParams_Apply_SequenceColors_StyleParticipantsActorsAndArrows
+
               - id: CanvasNetPlantUml-Styling-SkinParams-GraphSubset
                 title: >-
                   The SkinParams unit shall apply, in the diagrams that PlantUML lays out with Graphviz only, the

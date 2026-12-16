@@ -66,6 +66,110 @@ public class PlantUmlSequenceIntegrationTests
     }
 
     /// <summary>
+    ///     Validates that the sequence skin parameters (<c>sequenceParticipantBackgroundColor</c>,
+    ///     <c>sequenceParticipantBorderColor</c>, <c>sequenceActorBackgroundColor</c>, <c>sequenceActorBorderColor</c>,
+    ///     and <c>sequenceArrowColor</c>), written on one line in any case or in a <c>skinparam sequence { ... }</c>
+    ///     block, color the participant box, the actor figure, and the message line and head, with no report.
+    /// </summary>
+    /// <param name="skin">The skin parameters.</param>
+    [Theory]
+    [InlineData("skinparam sequenceParticipantBackgroundColor #112233\nskinparam SequenceParticipantBorderColor #223344\nskinparam sequenceActorBackgroundColor #334455\nskinparam SequenceActorBorderColor #445566\nskinparam sequenceArrowColor #556677\n")]
+    [InlineData("skinparam sequence {\n  ParticipantBackgroundColor #112233\n  ParticipantBorderColor #223344\n  ActorBackgroundColor #334455\n  ActorBorderColor #445566\n  ArrowColor #556677\n}\n")]
+    public void CanvasNetPlantUml_Sequence_SequenceSkinParams_ColorParticipantsActorsAndArrows(string skin)
+    {
+        // Arrange
+        var document = PlantUmlDocument.Parse($"@startuml\n{skin}participant P\nactor A\nP -> A\n@enduml\n");
+        var (options, warnings, unsupported) = PlantUmlTestHelpers.Collecting(strict: true);
+
+        // Act
+        var scene = document.LayoutScene(options, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(warnings);
+        Assert.Empty(unsupported);
+        var paths = scene.Items.OfType<ScenePath>().ToList();
+        var box = paths.Single(p => p.Role == "participant-head" && p.Id == "P");
+        Assert.Equal(new Canvas.Rgba32(0x11, 0x22, 0x33, 255), box.Fill);
+        Assert.Equal(new Canvas.Rgba32(0x22, 0x33, 0x44, 255), box.Stroke!.Color);
+        var figure = paths.Where(p => p.Role == "participant-head" && p.Id == "A").ToList();
+        Assert.Equal(new Canvas.Rgba32(0x33, 0x44, 0x55, 255), figure.Single(p => p.Fill is not null).Fill);
+        Assert.All(figure, p => Assert.Equal(new Canvas.Rgba32(0x44, 0x55, 0x66, 255), p.Stroke!.Color));
+        var arrow = new Canvas.Rgba32(0x55, 0x66, 0x77, 255);
+        Assert.Equal(arrow, paths.Single(p => p.Role == "message").Stroke!.Color);
+        var head = paths.Single(p => p.Role == "message-head");
+        Assert.Equal((arrow, arrow), (head.Fill, head.Stroke!.Color));
+    }
+
+    /// <summary>
+    ///     Validates that the sequence skin parameters change nothing outside sequence diagrams: a use case diagram's
+    ///     actor and links, an activity diagram's arrows, and a class diagram's links keep their default colors, and each
+    ///     of the five parameters is reported as <c>plantuml-skinparam-ignored</c>.
+    /// </summary>
+    /// <param name="body">The statements of the diagram.</param>
+    [Theory]
+    [InlineData("actor A\nusecase U\nA --> U\nU --> A")]
+    [InlineData("start\n:one;\n:two;\nstop")]
+    [InlineData("class A\nclass B\nA --> B")]
+    public void CanvasNetPlantUml_SequenceSkinParams_OtherDiagramTypes_AreUnchanged(string body)
+    {
+        // Arrange
+        const string skin = "skinparam sequenceParticipantBackgroundColor #112233\nskinparam sequenceParticipantBorderColor #223344\nskinparam sequenceActorBackgroundColor #334455\nskinparam sequenceActorBorderColor #445566\nskinparam sequenceArrowColor #556677\n";
+        var plain = PlantUmlDocument.Parse($"@startuml\n{body}\n@enduml\n");
+        var styled = PlantUmlDocument.Parse($"@startuml\n{skin}{body}\n@enduml\n");
+        var (options, warnings, _) = PlantUmlTestHelpers.Collecting();
+
+        // Act
+        var expected = plain.LayoutScene(cancellationToken: TestContext.Current.CancellationToken);
+        var scene = styled.LayoutScene(options, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.NotEqual("sequence", styled.DiagramType);
+        Assert.Equal(5, warnings.Count(w => w.Code == PlantUmlDiagnosticCodes.SkinParamIgnored));
+        static List<(Canvas.Rgba32? Fill, Canvas.Rgba32? Line)> Colors(Scene scene) =>
+            [.. scene.Items.OfType<ScenePath>().Select(p => (p.Fill, p.Stroke?.Color))];
+        Assert.NotEmpty(Colors(expected));
+        Assert.Equal(Colors(expected), Colors(scene));
+    }
+
+    /// <summary>
+    ///     Validates that the sequence skin parameters change the pixels: the participant box is filled with the
+    ///     background color, and the message line and the inside of its head are the arrow color; and that a sequence
+    ///     diagram without them keeps the default colors.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Platform")]
+    public void CanvasNetPlantUml_Sequence_SequenceSkinParams_PaintTheirColors()
+    {
+        // Arrange
+        const string body = "participant P\nparticipant Q\nP -> Q\n@enduml\n";
+        var styled = PlantUmlDocument.Parse("@startuml\nskinparam sequenceParticipantBackgroundColor #FF0000\nskinparam sequenceArrowColor #0000FF\nskinparam sequenceArrowThickness 3\n" + body);
+        var plain = PlantUmlDocument.Parse("@startuml\nskinparam sequenceArrowThickness 3\n" + body);
+        var sceneStyled = styled.LayoutScene(cancellationToken: TestContext.Current.CancellationToken);
+        var scenePlain = plain.LayoutScene(cancellationToken: TestContext.Current.CancellationToken);
+
+        // Act
+        using var surfaceStyled = styled.Render(cancellationToken: TestContext.Current.CancellationToken);
+        using var surfacePlain = plain.Render(cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert
+        var red = new Canvas.Rgba32(255, 0, 0, 255);
+        var blue = new Canvas.Rgba32(0, 0, 255, 255);
+        foreach (var (scene, surface, fill, line) in new[]
+        {
+            (sceneStyled, surfaceStyled, red, blue),
+            (scenePlain, surfacePlain, SkinColors.GreyBlue, new Canvas.Rgba32(0x18, 0x18, 0x18, 255)),
+        })
+        {
+            var headBox = Scene.BoundsOf([scene.Items.OfType<ScenePath>().First(p => p.Role == "participant-head" && p.Id == "P")])!.Value;
+            Assert.Equal(fill, surface.GetRowSpan((int)(headBox.Y + headBox.Height - 4))[(int)headBox.X + 3]);
+            var message = Scene.BoundsOf([scene.Items.OfType<ScenePath>().Single(p => p.Role == "message")])!.Value;
+            Assert.Equal(line, surface.GetRowSpan((int)(message.Y + (message.Height / 2)))[(int)(message.X + (message.Width / 2))]);
+            var head = Scene.BoundsOf([scene.Items.OfType<ScenePath>().Single(p => p.Role == "message-head")])!.Value;
+            Assert.Equal(line, surface.GetRowSpan((int)(head.Y + (head.Height / 2)))[(int)(head.X + (head.Width / 2))]);
+        }
+    }
+
+    /// <summary>
     ///     Validates that the labels of thick arrows in a large font (<c>sequenceArrowThickness 4</c>,
     ///     <c>arrowFontSize 30</c>) clear the arrows: no label box comes within 1 pixel of the band of a message line or
     ///     the box of an arrow head, each grown by half its stroke width, whether the response label is above or below

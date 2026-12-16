@@ -17,12 +17,14 @@ silently ignored, so an author learns which settings were not applied. The unit'
 
 - `SkinParamEntry(Name, Value, Location)` - the full parameter name (a block's name and the inner name joined), the
   value text, and the location of the statement.
-- The element prefixes and the elements each one styles: the eight participant kinds; `note`; `sequenceGroupHeader` (the
-  header tab), `sequenceGroup` (the frame and the tab); `sequenceBox`; `sequenceDivider`; `sequenceDelay`;
-  `sequenceLifeLine` and `lifeLine`; `arrow` (sequence and activity arrows); `activityDiamond`; `activity`;
-  `swimlaneTitle` and `swimlane`; `partition`; `title`; `header`; `footer`; `legend`; and `caption`. The graph prefixes,
-  read only in the diagrams PlantUML lays out with Graphviz (class, object, state, use case, component, and deployment
-  diagrams): `class`,
+- The element prefixes and the elements each one styles: the eight participant kinds, with `sequenceParticipant` and
+  `sequenceActor` as the `sequence` forms of `participant` and `actor` (the block `skinparam sequence { ... }` joins to
+  them), and `sequenceArrow` (sequence arrows only), all read only in sequence diagrams (`Apply`'s `sequence` flag, so
+  that the actors and arrows of other diagram types keep their look); `note`; `sequenceGroupHeader` (the header tab),
+  `sequenceGroup` (the frame and the tab); `sequenceBox`; `sequenceDivider`; `sequenceDelay`; `sequenceLifeLine` and
+  `lifeLine`; `arrow` (sequence and activity arrows); `activityDiamond`; `activity`; `swimlaneTitle` and `swimlane`;
+  `partition`; `title`; `header`; `footer`; `legend`; and `caption`. The graph prefixes, read only in the diagrams
+  PlantUML lays out with Graphviz (class, object, state, use case, component, and deployment diagrams): `class`,
   `classStereotype` and `objectStereotype` (the stereotypes), `classAttribute` (the members), `object` and `map`,
   `package`, `state` (the states and composite states), and `stateAttribute` (their descriptions); there `arrow` also
   styles the links (`SvekArrow`). The description prefixes, read only in description diagrams: `component`, `interface`,
@@ -41,13 +43,13 @@ silently ignored, so an author learns which settings were not applied. The unit'
   prefix until its own `}`.
 - `TrySkipStyle(statements, ref index, reports)` - a statement that starts with `<style` is reported once as
   `plantuml-style-unsupported` and skipped up to the statement that holds `</style>`.
-- `Apply(theme, entries, reports, graph, description)` - for each entry in order: a stereotyped name is ignored; in a
-  description diagram (`description` true) the description prefixes come first; in a graph diagram
-  (`graph` true) `classAttributeIconSize` (0 to 100) and `circledCharacterRadius` (1 to 100) set the class settings,
-  `stateStartColor` and `stateEndColor` set the fill and the line of the start and end circles, and the graph prefixes
-  join the element prefixes; a document or sequence
-  setting (`backgroundColor`, `defaultFontName`, `defaultFontSize` for the participant kinds, the legend and the
-  caption, `defaultFontColor`, `roundCorner` for the participant kinds, `shadowing`, `sequenceArrowThickness`,
+- `Apply(theme, entries, reports, graph, description, sequence)` - for each entry in order: a stereotyped name is
+  ignored; in a sequence diagram (`sequence` true) the `sequence` prefixes come first; in a description diagram
+  (`description` true) the description prefixes come first; in a graph diagram (`graph` true) `classAttributeIconSize`
+  (0 to 100) and `circledCharacterRadius` (1 to 100) set the class settings, `stateStartColor` and `stateEndColor` set
+  the fill and the line of the start and end circles, and the graph prefixes join the element prefixes; a document or
+  sequence setting (`backgroundColor`, `defaultFontName`, `defaultFontSize` for the participant kinds, the legend and
+  the caption, `defaultFontColor`, `roundCorner` for the participant kinds, `shadowing`, `sequenceArrowThickness`,
   `sequenceMessageAlign`, `responseMessageBelowArrow`, `maxMessageSize`, `footbox`) is applied; otherwise the longest
   element prefix whose rest is a property is applied to its elements (the group's background is its header's, its font
   its condition's, and the life line's background is the activation box's); an entry with no effect becomes a

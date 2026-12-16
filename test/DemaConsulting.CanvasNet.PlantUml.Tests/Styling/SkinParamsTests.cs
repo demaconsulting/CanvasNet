@@ -133,6 +133,61 @@ public class SkinParamsTests
     }
 
     /// <summary>
+    ///     Validates the <c>sequence</c> forms of the participant, actor, and arrow parameters (on one line without regard
+    ///     to case, and in a <c>sequence</c> block): they set the fill and line of the participant and the actor and the
+    ///     line of the arrow in sequence messages only, with no report; in every other diagram type they are reported as
+    ///     ignored and change no style.
+    /// </summary>
+    [Fact]
+    public void PlantUmlSkinParams_Apply_SequenceColors_StyleParticipantsActorsAndArrows()
+    {
+        // Arrange
+        var entries = Read(string.Join('\n',
+            "skinparam sequenceParticipantBackgroundColor #111111",
+            "skinparam SequenceParticipantBorderColor #222222",
+            "skinparam sequenceActorBackgroundColor #333333",
+            "skinparam sequence {",
+            "  ActorBorderColor #444444",
+            "  ArrowColor #555555",
+            "}",
+            string.Empty));
+        var reports = new List<PlantUmlPendingReport>();
+
+        // Act
+        var theme = SkinParams.Apply(SkinTheme.Default, entries, reports, sequence: true);
+        var otherReports = new List<PlantUmlPendingReport>();
+        var others = new[]
+        {
+            SkinParams.Apply(SkinTheme.Default, entries, otherReports),
+            SkinParams.Apply(SkinTheme.Default, entries, otherReports, graph: true),
+            SkinParams.Apply(SkinTheme.Description, entries, otherReports, graph: true, description: true),
+        };
+
+        // Assert
+        Assert.Empty(reports);
+        Assert.Equal((Gray(0x11), Gray(0x22)), (theme[SkinElement.Participant].Fill, theme[SkinElement.Participant].Line));
+        Assert.Equal((Gray(0x33), Gray(0x44)), (theme[SkinElement.Actor].Fill, theme[SkinElement.Actor].Line));
+        Assert.Equal(Gray(0x55), theme[SkinElement.Arrow].Line);
+        Assert.Equal(SkinTheme.Default[SkinElement.ActivityArrow], theme[SkinElement.ActivityArrow]);
+        Assert.Equal(SkinTheme.Default[SkinElement.SvekArrow], theme[SkinElement.SvekArrow]);
+        Assert.Equal(SkinTheme.Default[SkinElement.Boundary], theme[SkinElement.Boundary]);
+        Assert.Equal(SkinTheme.Default.ArrowThickness, theme.ArrowThickness);
+
+        // Every other diagram type reports the five parameters as ignored and keeps its styles
+        Assert.Equal(15, otherReports.Count);
+        Assert.All(otherReports, r => Assert.Equal(PlantUmlDiagnosticCodes.SkinParamIgnored, r.Code));
+        Assert.All(others, other => Assert.All(Enum.GetValues<SkinElement>(), e =>
+            Assert.Equal(other == others[2] ? SkinTheme.Description[e] : SkinTheme.Default[e], other[e])));
+    }
+
+    /// <summary>
+    ///     Gets an opaque gray.
+    /// </summary>
+    /// <param name="level">The level of every channel.</param>
+    /// <returns>The color.</returns>
+    private static Rgba32 Gray(byte level) => new(level, level, level, 255);
+
+    /// <summary>
     ///     Validates that an unknown parameter, a value that cannot be read, and a stereotyped parameter are reported as
     ///     warnings at their lines and have no effect.
     /// </summary>

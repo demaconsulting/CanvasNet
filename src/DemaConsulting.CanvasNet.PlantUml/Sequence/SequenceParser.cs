@@ -378,7 +378,7 @@ internal sealed partial class SequenceParser
             .Select(b => new SequenceBox(b.Title, b.Members.Min(m => map[m]), b.Members.Max(m => map[m]), b.Location) { Fill = b.Fill })
             .ToList();
 
-        var theme = SkinParams.Apply(SkinTheme.Default, _skin, _reports);
+        var theme = SkinParams.Apply(SkinTheme.Default, _skin, _reports, sequence: true);
         if (_hideFootbox)
         {
             theme = theme with { Footbox = false };

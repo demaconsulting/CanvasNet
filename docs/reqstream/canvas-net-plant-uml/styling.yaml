@@ -27,6 +27,7 @@ sections:
               - CanvasNetPlantUml-Styling-SkinTheme-Immutable
               - CanvasNetPlantUml-Styling-SkinParams-Forms
               - CanvasNetPlantUml-Styling-SkinParams-Subset
+              - CanvasNetPlantUml-Styling-SkinParams-SequenceColors
               - CanvasNetPlantUml-Styling-SkinParams-GraphSubset
               - CanvasNetPlantUml-Styling-SkinParams-StateSubset
               - CanvasNetPlantUml-Styling-SkinParams-DescriptionSubset

@@ -29,8 +29,11 @@ PNG.
   plantuml-skinparam-ignored.
 - Elements: the eight participant kinds, note, sequenceGroup and
   sequenceGroupHeader, sequenceBox, sequenceDivider, sequenceDelay,
-  sequenceLifeLine, arrow, activity, activityDiamond, swimlane and
-  swimlaneTitle, partition, title, header, footer, legend, and caption; in
+  sequenceLifeLine, arrow, sequenceParticipant, sequenceActor, and
+  sequenceArrow (the sequence forms of participant, actor, and arrow, also as
+  the block skinparam sequence { ... }; in sequence diagrams only), activity,
+  activityDiamond, swimlane and swimlaneTitle, partition, title, header,
+  footer, legend, and caption; in
   class and object diagrams also class, classStereotype, classAttribute (the
   members), object, objectStereotype, map, and package; in state diagrams also
   state and stateAttribute (the descriptions); in use case, component, and
