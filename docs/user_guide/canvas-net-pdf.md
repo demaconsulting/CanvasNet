@@ -76,17 +76,21 @@ dropped. An image's `/Mask` color-key array (ranges compared against the raw sam
 `/BitsPerComponent` units, or the palette index for an `/Indexed` image) makes the matching pixels transparent (an
 `/SMask` takes precedence; a malformed array is ignored; a `/Mask` stencil-mask stream and `/Matte` are not consulted;
 the color key is applied to images decoded from raw samples - uncompressed or through the `FlateDecode`, `LZWDecode`,
-ASCII and `RunLengthDecode` filters - and is ignored, so the image renders unmasked, for `DCTDecode`, `JPXDecode` and
-`CCITTFaxDecode` images), and a PNG predictor (`/Predictor 10`-`15`) honors the filter-type tag byte at the start of
-every row. `CCITTFaxDecode` images are decoded as Group 4 (`/K` below 0) and Group 3, one-dimensional (`/K 0`) and mixed
-one- and two-dimensional (`/K` above 0), with `/Columns`, `/Rows` (or the rows the data holds, up to the image's
-`/Height`, when it is absent), `/EndOfLine`, `/EncodedByteAlign`, `/EndOfBlock`, `/BlackIs1` and
+ASCII and `RunLengthDecode` filters - and is ignored, so the image renders unmasked, for `DCTDecode`, `JPXDecode`,
+`CCITTFaxDecode` and `JBIG2Decode` images), and a PNG predictor (`/Predictor 10`-`15`) honors the filter-type tag byte
+at the start of every row. `CCITTFaxDecode` images are decoded as Group 4 (`/K` below 0) and Group 3, one-dimensional
+(`/K 0`) and mixed one- and two-dimensional (`/K` above 0), with `/Columns`, `/Rows` (or the rows the data holds, up to
+the image's `/Height`, when it is absent), `/EndOfLine`, `/EncodedByteAlign`, `/EndOfBlock`, `/BlackIs1` and
 `/DamagedRowsBeforeError` (with `/EndOfLine true`, a damaged Group 3 row within the limit is replaced by the row above,
-found by resynchronizing at the next `EOL`, and noted; any other damage skips the image, noted as malformed). Device,
-`/CalGray`, `/CalRGB`, `/Lab`, `/ICCBased`, `/Indexed`, `/Separation`, `/DeviceN` and `/Pattern` color spaces are
-supported; `/CalGray`, `/CalRGB` and `/Lab` color spaces are converted to sRGB through a CIE XYZ pipeline. `/ICCBased`
-spaces are resolved by their `/N` component count (or a matching `/Alternate`); the ICC profile data itself is not
-applied. An image in a `/Lab` color space with an explicit `/Decode` array is not drawn (noted with feature
+found by resynchronizing at the next `EOL`, and noted; any other damage skips the image, noted as malformed).
+`JBIG2Decode` images (also with `/JBIG2Globals`, as stencil masks and as inline images) are decoded when they use
+generic regions, MMR or arithmetic coded, the form of lossless encoders; a page that uses symbol dictionaries and text
+regions, halftone or refinement regions is not drawn, and the note names the segment type it needs (for example
+`JBIG2 segment type 0 (symbol dictionary) is not supported.`). The declared `/Width` and `/Height` bound the decode.
+Device, `/CalGray`, `/CalRGB`, `/Lab`, `/ICCBased`, `/Indexed`, `/Separation`, `/DeviceN` and `/Pattern` color spaces
+are supported; `/CalGray`, `/CalRGB` and `/Lab` color spaces are converted to sRGB through a CIE XYZ pipeline.
+`/ICCBased` spaces are resolved by their `/N` component count (or a matching `/Alternate`); the ICC profile data itself
+is not applied. An image in a `/Lab` color space with an explicit `/Decode` array is not drawn (noted with feature
 `pdf-image-lab-decode`). `/Separation` and `/DeviceN` colors (operators, images, `/Indexed` palettes and shadings) are
 evaluated through their tint-transform function (types 0 including multi-input, 2, 3 and 4 PostScript calculator, under
 hard resource limits) and converted via the alternate space; `/None` colorants paint nothing, and an alternate that is
@@ -118,18 +122,19 @@ evaluated means no transfer. A malformed mask dictionary (unknown `/S`, missing 
 as no mask. **Transparency limitations**: a knockout (`/K`) mask or group renders as non-knockout, and a non-isolated
 one (`/I false`) as isolated, and masks are evaluated in device RGB; the other ExtGState entries (`/AIS`, overprint,
 transfer functions, `/Font`) are ignored. **Documented scope boundaries**: function-based shadings (`/ShadingType 1`)
-and `JBIG2Decode` images are not drawn (each is skipped and noted as an unsupported feature) rather than being
-mis-rendered; `/UserUnit`, annotations and AcroForms are not rendered or applied. **Inline images**: an inline image
-(`BI ... ID ... EI`) is painted exactly like an image XObject, with every color space, bit depth, filter and `/Decode`
-an XObject supports; a color space named by the image resolves against the resources of the content that draws it (the
-page, a Form, a pattern cell or a Type 3 glyph procedure), an `/SMask` is not allowed inline and is ignored, `JPXDecode`
-is not allowed inline, and an inline image that cannot be read (too little data, an unknown color space name) is skipped
-and noted. **Stencil masks**: an image mask (`/ImageMask true`, as an image XObject or an inline image) is painted with
-the current fill color or pattern through its 1-bit samples (a sample of 0 paints, or 1 with `/Decode [1 0]`), with the
-fill opacity, blend mode, soft mask and clip in effect, so scanned text, bitmap Type 3 fonts and stencil-drawn graphics
-take the color of the surrounding content. Stencils are resampled like other images (`/Interpolate` is not consulted),
-and any 1-bit filter works (Flate and LZW with predictors, `RunLengthDecode`, CCITT Group 3 and 4). A stencil with a
-`/ColorSpace`, a `/BitsPerComponent` other than 1 or too little data is skipped and noted.
+and `JBIG2Decode` images that need segments beyond generic regions are not drawn (each is skipped and noted as an
+unsupported feature) rather than being mis-rendered; `/UserUnit`, annotations and AcroForms are not rendered or applied.
+**Inline images**: an inline image (`BI ... ID ... EI`) is painted exactly like an image XObject, with every color
+space, bit depth, filter and `/Decode` an XObject supports; a color space named by the image resolves against the
+resources of the content that draws it (the page, a Form, a pattern cell or a Type 3 glyph procedure), an `/SMask` is
+not allowed inline and is ignored, `JPXDecode` is not allowed inline, and an inline image that cannot be read (too
+little data, an unknown color space name) is skipped and noted. **Stencil masks**: an image mask (`/ImageMask true`, as
+an image XObject or an inline image) is painted with the current fill color or pattern through its 1-bit samples (a
+sample of 0 paints, or 1 with `/Decode [1 0]`), with the fill opacity, blend mode, soft mask and clip in effect, so
+scanned text, bitmap Type 3 fonts and stencil-drawn graphics take the color of the surrounding content. Stencils are
+resampled like other images (`/Interpolate` is not consulted), and any 1-bit filter works (Flate and LZW with
+predictors, `RunLengthDecode`, CCITT Group 3 and 4, JBIG2). A stencil with a `/ColorSpace`, a `/BitsPerComponent` other
+than 1 or too little data is skipped and noted.
 
 ```csharp
 using var doc = PdfDocument.Open("file.pdf");
@@ -334,10 +339,11 @@ reused for another cause.
 
 | Reason code | Meaning |
 | --- | --- |
-| `unsupported-filter` | an image filter with no decoder, such as `JBIG2Decode` (`JBIG2Decode is not supported.`) |
+| `unsupported-filter` | an image filter with no decoder (`Foo is not supported.`) |
 | `unsupported-color-space`, `unsupported-bit-depth` | a color space or bit depth that cannot be handled |
 | `unsupported-jpeg` | a non-baseline JPEG encoding (12-bit, arithmetic-coded, lossless, hierarchical) |
 | `unsupported-jpx` | an unsupported JPEG 2000 feature |
+| `unsupported-jbig2` | a JBIG2 segment type beyond generic regions (`JBIG2 segment type 0 (symbol dictionary) is not supported.`), a file header or a second page |
 | `unsupported-feature` | any other unsupported feature |
 | `invalid-image-data`, `invalid-pdf-data` | malformed or short image data, or an object PdfKit could not read |
 | `invalid-compressed-data` | the image's `FlateDecode` data is corrupt (not a valid zlib stream) |
@@ -404,7 +410,8 @@ bytes), not on the PNG file bytes. The class is stateless: concurrent calls on d
 calls on the same document follow PdfKit's rule of one thread per document. The decoder never disposes or modifies the
 document.
 
-**Not supported:** `JBIG2Decode` (reported as `unsupported-filter`), a CCITT image in a multi-component color space,
+**Not supported:** `JBIG2Decode` images that use symbol dictionaries, text regions, halftone or refinement regions
+(reported as `unsupported-jbig2`), a CCITT or JBIG2 image in a multi-component color space,
 12-bit, arithmetic-coded, lossless and hierarchical JPEG data (reported as `unsupported-jpeg`), and a full ICC
 transform (the profile's `/Alternate` or `/N` is used).
 

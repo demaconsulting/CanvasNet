@@ -198,13 +198,43 @@ sections:
 
           - id: CanvasNetPdf-PdfImageDecoder-UnsupportedFilters
             title: >-
-              The PdfImageDecoder class shall report JBIG2Decode and an unknown filter as Unsupported with the
+              The PdfImageDecoder class shall report an unknown filter as Unsupported with the
               code unsupported-filter and a reason that names the filter.
             justification: |
               An image the decoder cannot decode must be reported with a clear reason rather than delivered wrongly.
             tests:
-              - PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter
               - PdfImageDecoder_Decode_UnknownFilter_ReportsUnsupportedFilter
+
+          - id: CanvasNetPdf-PdfImageDecoder-Jbig2Decode
+            title: >-
+              The PdfImageDecoder class shall decode JBIG2Decode images (generic regions with every
+              coding, with /JBIG2Globals, /Decode and /ImageMask) to PNG, take the size of a page of
+              unknown height from its stripes, deliver a page wider than the renderer's ceiling when
+              the pixel limit allows it, and hold the image to the pixel limit of the options.
+            justification: |
+              Extraction tools need the bilevel pages of scanned documents; the declared size must
+              bound the decode before anything is allocated.
+            tests:
+              - PdfImageDecoder_Decode_Jbig2GenericRegion_DecodesExpectedPixels
+              - PdfImageDecoder_Decode_Jbig2PolarityAndStencil_AreApplied
+              - PdfImageDecoder_Decode_Jbig2Globals_DecodesExpectedPixels
+              - PdfImageDecoder_Decode_Jbig2StripedPage_UsesTheStripeHeight
+              - PdfImageDecoder_Decode_Jbig2WiderThanTheSurfaceLimit_Decodes
+              - PdfImageDecoder_Decode_Jbig2OverMaxPixels_ReportsImageTooLarge
+
+          - id: CanvasNetPdf-PdfImageDecoder-Jbig2Unsupported
+            title: >-
+              The PdfImageDecoder class shall report a JBIG2Decode image that uses an unsupported
+              segment type as Unsupported with the code unsupported-jbig2 and a reason that names
+              the segment type, a multi-component color space as Unsupported with the code
+              unsupported-color-space, and damaged JBIG2 data as Invalid.
+            justification: |
+              An image the decoder cannot decode must be reported with a clear reason, so a host can
+              tell a symbol-coded text page from a damaged one.
+            tests:
+              - PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter
+              - PdfImageDecoder_Decode_Jbig2SymbolDictionary_ReportsUnsupportedJbig2
+              - PdfImageDecoder_Decode_Jbig2UnusableImages_ReportTheirReasons
 
           - id: CanvasNetPdf-PdfImageDecoder-UnsupportedCcittColorSpace
             title: >-

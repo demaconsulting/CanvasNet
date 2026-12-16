@@ -38,10 +38,11 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
   `stencil-drawn-black`, `mask-scaled`, `matte-removed`, `soft-mask-ignored`, `mask-ignored`,
   `color-key-mask-ignored`, `ccitt-damaged-rows-repaired` and `jpeg-colorspace-ignored`.
 - **Reason codes** — `unsupported-filter`, `unsupported-color-space`, `unsupported-bit-depth`, `unsupported-jpeg`,
-  `unsupported-jpx`, `unsupported-feature`, `invalid-image-data`, `invalid-compressed-data`, `invalid-pdf-data`,
-  `document-disposed`, `image-too-large`, `limit-exceeded` and `out-of-memory`. The codes are stable: a code is never
-  renamed or reused for another cause. A document with no usable page is reported by `PdfDocument.Open` (not by this
-  unit) with the code `pdf-no-pages` in the exception's `Data["Code"]`, from the same family of codes.
+  `unsupported-jpx`, `unsupported-jbig2`, `unsupported-feature`, `invalid-image-data`, `invalid-compressed-data`,
+  `invalid-pdf-data`, `document-disposed`, `image-too-large`, `limit-exceeded` and `out-of-memory`. The codes are
+  stable: a code is never renamed or reused for another cause. A document with no usable page is reported by
+  `PdfDocument.Open` (not by this unit) with the code `pdf-no-pages` in the exception's `Data["Code"]`, from the same
+  family of codes.
 - **`PdfJpegHeader`** — an internal record read from a JPEG without decoding any scan: the frame marker, precision,
   width, height and component count, and the transform byte of an Adobe `APP14` marker; it derives
   `IsCommonEncoding` (baseline or progressive Huffman DCT with 8-bit samples), `HasRgbComponentIds` (three components
@@ -96,24 +97,26 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
   `c = m + (c' - m) / alpha` with the matte converted to RGB through the image's color space), otherwise an explicit
   `/Mask` stencil stream (scaled to the image grid with nearest-neighbor sampling). A mask that cannot be read is
   left out and reported (`soft-mask-ignored`, `mask-ignored`); a mask beyond the limits fails the decode.
-- **Sharing with the renderer** — `DecodeImageSamples` (`PdfDocument.Images.cs`) takes an optional
-  `ImageExportContext`. Without it the renderer's behavior is unchanged. With it: sizes are checked against the limits
-  before pixels are allocated; the cancellation token is observed between stages; the color space and bit depth the
-  pipeline resolved are reported as conversions; the `/Mask` color key and JPEG 2000 opacity apply only when masks
-  apply; a JPEG's header is checked with `PdfJpegHeader` (size against the limits, and non-baseline or non-8-bit
-  encodings are `Unsupported`) and its samples are routed through the image's `/ColorSpace` and color key (the
-  renderer's own path does so only for a four-component JPEG); CCITT data (Group 3 and Group 4, see the `PdfDocument`
-  design, *CCITT Fax Decoding*) is decoded the same way, a repair of damaged rows is reported as
-  `ccitt-damaged-rows-repaired`, and damage beyond `/DamagedRowsBeforeError`, truncated data and garbage are
-  `InvalidDataException` (`Invalid`/`invalid-image-data`);
-  and a `/Mask` color key that cannot be applied to JPEG 2000 or CCITT data is reported as
-  `color-key-mask-ignored`. The renderer shares `ApplyImageSoftMask`, the PdfKit image-stream bridging
-  (`ApplyImageDecodeResult`) and the sample/raster conversions (`ConvertSamplesToRaster`, `SamplesToRaster`,
-  `FinishDctSamples`) with the decoder. The renderer asks for surface-backed rasters and keeps the per-side limit of
-  `Surface.MaxDimension` (`ValidateImageDimensions`, `JpegCodec.DecodeComponents` with its dimension check, the JPEG
-  2000 limits and the CCITT bounds); an export asks for array-backed ones and passes the limits it enforces itself: the
-  JPEG decoder's dimension check is turned off (`enforceMaxDimension: false`) and the JPEG 2000 limits have no per-side
-  maximum and sample budgets that follow `MaxPixels`.
+- **Sharing with the renderer** — `DecodeImageSamples` (`PdfDocument.Images.cs`) takes an optional `ImageExportContext`.
+  Without it the renderer's behavior is unchanged. With it: sizes are checked against the limits before pixels are
+  allocated; the cancellation token is observed between stages; the color space and bit depth the pipeline resolved are
+  reported as conversions; the `/Mask` color key and JPEG 2000 opacity apply only when masks apply; a JPEG's header is
+  checked with `PdfJpegHeader` (size against the limits, and non-baseline or non-8-bit encodings are `Unsupported`) and
+  its samples are routed through the image's `/ColorSpace` and color key (the renderer's own path does so only for a
+  four-component JPEG); CCITT data (Group 3 and Group 4, see the `PdfDocument` design, *CCITT Fax Decoding*) is decoded
+  the same way, a repair of damaged rows is reported as `ccitt-damaged-rows-repaired`, and damage beyond
+  `/DamagedRowsBeforeError`, truncated data and garbage are `InvalidDataException` (`Invalid`/`invalid-image-data`);
+  JBIG2 data (generic regions, with `/JBIG2Globals`; see the `PdfDocument` design, *JBIG2 Decoding*) is decoded the same
+  way, bounded by the declared size, a segment type the codec does not support is `Unsupported`/`unsupported-jbig2` with
+  a reason that names it, and damaged data is `Invalid`/`invalid-image-data`; and a `/Mask` color key that cannot be
+  applied to JPEG 2000 or CCITT data is reported as `color-key-mask-ignored`. The renderer shares `ApplyImageSoftMask`,
+  the PdfKit image-stream bridging (`ApplyImageDecodeResult`) and the sample/raster conversions
+  (`ConvertSamplesToRaster`, `SamplesToRaster`, `FinishDctSamples`) with the decoder. The renderer asks for
+  surface-backed rasters and keeps the per-side limit of `Surface.MaxDimension` (`ValidateImageDimensions`,
+  `JpegCodec.DecodeComponents` with its dimension check, the JPEG 2000 limits and the CCITT bounds); an export asks for
+  array-backed ones and passes the limits it enforces itself: the JPEG decoder's dimension check is turned off
+  (`enforceMaxDimension: false`) and the JPEG 2000 limits have no per-side maximum and sample budgets that follow
+  `MaxPixels`.
 - **JPEG decoding** (`DecodeDctImageXObject`, shared) — reads the header with `JpegCodec.GetInfo`, resolves `/Decode`,
   and calls the internal `JpegCodec.DecodeComponents` with the `/DecodeParms /ColorTransform` value (0 or 1). The color
   transform is decided in this order (ISO 32000-1, Table 8, and pdf.js): the Adobe `APP14` marker's transform byte (0

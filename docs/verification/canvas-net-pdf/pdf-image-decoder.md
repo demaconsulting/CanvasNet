@@ -189,13 +189,35 @@ a limit or without `/EndOfLine true`, and repaired (and reported) with both.
 A Group 3 image of 333 pixels with `MaxPixels` of 100 is `TooLarge` with `image-too-large`, with `/Rows` given and
 absent (the image height then bounds the rows).
 
-#### CanvasNetPdf-PdfImageDecoder-UnsupportedFilters: JBIG2 and Unknown Filters
+#### CanvasNetPdf-PdfImageDecoder-UnsupportedFilters: Unknown Filters
+
+**Tests**: `PdfImageDecoder_Decode_UnknownFilter_ReportsUnsupportedFilter`
+
+An unknown filter is `Unsupported` with the code `unsupported-filter`.
+
+#### CanvasNetPdf-PdfImageDecoder-Jbig2Decode: JBIG2Decode Images
+
+**Tests**: `PdfImageDecoder_Decode_Jbig2GenericRegion_DecodesExpectedPixels`,
+`PdfImageDecoder_Decode_Jbig2PolarityAndStencil_AreApplied`,
+`PdfImageDecoder_Decode_Jbig2Globals_DecodesExpectedPixels`,
+`PdfImageDecoder_Decode_Jbig2StripedPage_UsesTheStripeHeight`,
+`PdfImageDecoder_Decode_Jbig2WiderThanTheSurfaceLimit_Decodes`,
+`PdfImageDecoder_Decode_Jbig2OverMaxPixels_ReportsImageTooLarge`
+
+The same pictures as the renderer tests, asserted on the PNG: every coding, `/Decode [1 0]` and `/ImageMask` (with the
+`stencil-drawn-black` conversion), globals, a striped page of unknown height that is shorter than the declared one
+(the delivered image has the stripe height), a 9000-pixel-wide page that an export delivers although it is wider than
+`Surface.MaxDimension`, and a pixel limit that rejects an image from its declared size as `TooLarge`/`image-too-large`.
+
+#### CanvasNetPdf-PdfImageDecoder-Jbig2Unsupported: Unsupported and Damaged JBIG2
 
 **Tests**: `PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter`,
-`PdfImageDecoder_Decode_UnknownFilter_ReportsUnsupportedFilter`
+`PdfImageDecoder_Decode_Jbig2SymbolDictionary_ReportsUnsupportedJbig2`,
+`PdfImageDecoder_Decode_Jbig2UnusableImages_ReportTheirReasons`
 
-JBIG2 is `Unsupported` with the code `unsupported-filter` and exactly the reason `JBIG2Decode is not supported`; an
-unknown filter has the same code.
+A pattern dictionary and a symbol dictionary are `Unsupported` with the code `unsupported-jbig2` and exactly the
+reason `JBIG2 segment type N (name) is not supported.`; an `/DeviceRGB` image is `unsupported-color-space`; damaged data
+is `Invalid`/`invalid-image-data`.
 
 #### CanvasNetPdf-PdfImageDecoder-UnsupportedCcittColorSpace: CCITT in a Multi-Component Color Space
 
@@ -566,15 +588,16 @@ refuses), and rejects bad arguments.
 `PdfImageDecoder_Decode_ValidFlateWithTooFewSamples_ReportsInvalidImageData`,
 `PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter`
 
-One test drives every failure path a document can provoke (JBIG2, an unknown filter, an unknown color space, an
-unsupported bit depth, a non-baseline JPEG, truncated samples, corrupt Flate data, a missing color space, an oversized
-predictor row, a pixel limit) and maps every exception the decoder translates (a spent render limit, out of memory, a
-disposed document, unsupported features, an unexpected codec failure, a component's cancellation, a wrapped PdfKit
-failure), then asserts that each result has the code it must have and a one-line reason that ends with exactly one
-period. The failure factory is also tested directly with a text that has no period, one that has it and one with
-trailing white space, and a wrapped PdfKit failure keeps its code after the sentence. Eight bytes and 64 pseudo-random
-bytes declared as `FlateDecode` are `invalid-compressed-data` with the reason that the image's `FlateDecode` data is
-corrupt, while a valid zlib stream that holds too few samples remains `invalid-image-data` (truncated samples).
+One test drives every failure path a document can provoke (an unsupported JBIG2 segment, damaged JBIG2 data, an unknown
+filter, an unknown color space, an unsupported bit depth, a non-baseline JPEG, truncated samples, corrupt Flate data, a
+missing color space, an oversized predictor row, a pixel limit) and maps every exception the decoder translates (a spent
+render limit, out of memory, a disposed document, unsupported features, an unexpected codec failure, a component's
+cancellation, a wrapped PdfKit failure), then asserts that each result has the code it must have and a one-line reason
+that ends with exactly one period. The failure factory is also tested directly with a text that has no period, one that
+has it and one with trailing white space, and a wrapped PdfKit failure keeps its code after the sentence. Eight bytes
+and 64 pseudo-random bytes declared as `FlateDecode` are `invalid-compressed-data` with the reason that the image's
+`FlateDecode` data is corrupt, while a valid zlib stream that holds too few samples remains `invalid-image-data`
+(truncated samples).
 
 #### CanvasNetPdf-PdfImageDecoder-Determinism: The Same Input Gives the Same Bytes
 

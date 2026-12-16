@@ -14,6 +14,7 @@ package CanvasNet_Jpeg2000Codec {
                 "src/DemaConsulting.CanvasNet/Codecs/Jpeg2000/Jpeg2000Codec.Geometry.cs",
                 "src/DemaConsulting.CanvasNet/Codecs/Jpeg2000/Jpeg2000Codec.Packets.cs",
                 "src/DemaConsulting.CanvasNet/Codecs/Jpeg2000/Jpeg2000Codec.Mq.cs",
+                "src/DemaConsulting.CanvasNet/Codecs/MqArithmeticDecoder.cs",
                 "src/DemaConsulting.CanvasNet/Codecs/Jpeg2000/Jpeg2000Codec.Tier1.cs",
                 "src/DemaConsulting.CanvasNet/Codecs/Jpeg2000/Jpeg2000Codec.Dwt.cs",
                 "src/DemaConsulting.CanvasNet/Codecs/Jpeg2000/Jpeg2000Codec.Decoder.cs",

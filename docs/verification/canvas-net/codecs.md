@@ -1,7 +1,7 @@
 ## Codecs Subsystem Verification Design
 
-This document describes the subsystem-level verification strategy for the `Codecs` subsystem
-(the `BmpCodec`, `PngCodec`, `TiffCodec`, `JpegCodec`, `GifCodec`, `Jpeg2000Codec`, and `ImageDecoder` units).
+This document describes the subsystem-level verification strategy for the `Codecs` subsystem (the `BmpCodec`,
+`PngCodec`, `TiffCodec`, `JpegCodec`, `GifCodec`, `Jpeg2000Codec`, `Jbig2Codec`, and `ImageDecoder` units).
 
 Note: SVG rasterization verification is not part of this subsystem's verification; it is
 provided by the separate `CanvasNetSvg` system (its own package,
@@ -11,14 +11,13 @@ provided by the separate `CanvasNetSvg` system (its own package,
 
 ### Verification Approach
 
-The `Codecs` subsystem is verified through its six constituent units' tests (see
-*BmpCodec Unit Verification Design*, *PngCodec Unit Verification Design*,
-*TiffCodec Unit Verification Design*, *JpegCodec Unit Verification Design*,
-*GifCodec Unit Verification Design*, and *Jpeg2000Codec Unit Verification Design* under `codecs/`),
-together with the system-level round-trip (or, for the decode-only `GifCodec`,
-load-only) integration tests in `CanvasNetTests.cs` that exercise each codec end-to-end against a
-`Surface`. No separate subsystem-level tests otherwise exist; the subsystem-level requirements
-reuse the corresponding unit and system-integration tests as verification evidence.
+The `Codecs` subsystem is verified through its six constituent units' tests (see *BmpCodec Unit Verification Design*,
+*PngCodec Unit Verification Design*, *TiffCodec Unit Verification Design*, *JpegCodec Unit Verification Design*,
+*GifCodec Unit Verification Design*, *Jpeg2000Codec Unit Verification Design*, and *Jbig2Codec Unit Verification Design*
+under `codecs/`), together with the system-level round-trip (or, for the decode-only `GifCodec`, load-only) integration
+tests in `CanvasNetTests.cs` that exercise each codec end-to-end against a `Surface`. No separate subsystem-level tests
+otherwise exist; the subsystem-level requirements reuse the corresponding unit and system-integration tests as
+verification evidence.
 
 ### Test Environment
 

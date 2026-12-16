@@ -1212,6 +1212,39 @@ sections:
           - Jpeg2000Codec_Decode_EveryTruncationOfSmallStream_ThrowsInvalidData
           - Jpeg2000Codec_Decode_Part2Capabilities_ThrowsUnsupported
 
+  - title: JBIG2 Codec API
+    requirements:
+      - id: CanvasNet-Lib-Jbig2Decode
+        title: >-
+          The library shall decode a JBIG2 embedded stream, with its optional global segments, to
+          a bilevel Jbig2Image, covering the lossless generic regions (MMR and arithmetic).
+        tags: [system]
+        justification: |
+          Callers need to read the bilevel images that scanned PDF documents commonly hold, for
+          display or extraction, without a native decoder.
+        children:
+          - CanvasNet-Codecs-Jbig2Decode
+        tests:
+          - Jbig2Codec_Decode_ArithmeticTemplates_RoundTripsExactly
+          - Jbig2Codec_Decode_Mmr_RoundTripsExactly
+          - Jbig2Codec_Decode_Globals_AreDecodedBeforeTheImageSegments
+
+      - id: CanvasNet-Lib-Jbig2Validation
+        title: >-
+          The library shall reject malformed JBIG2 data with InvalidDataException and JBIG2
+          features it does not support (naming the segment type) with
+          UnsupportedImageFeatureException, within bounded resources.
+        tags: [system]
+        justification: |
+          Callers must be able to distinguish a malformed stream from a valid but unsupported one,
+          and receive a clear error rather than an incomplete page or resource exhaustion.
+        children:
+          - CanvasNet-Codecs-Jbig2Validation
+        tests:
+          - Jbig2Codec_Decode_UnsupportedSegmentType_ReportsTheTypeByName
+          - Jbig2Codec_Decode_MalformedStructure_IsRejected
+          - Jbig2Codec_Decode_Limits_AreEnforced
+
   - title: Image Decoder API
     requirements:
       - id: CanvasNet-Lib-ImageFormatRecognition

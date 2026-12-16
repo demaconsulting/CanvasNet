@@ -1483,10 +1483,9 @@ even 64-bit arithmetic) leaves the image unpainted, with a `pdf-image-malformed`
 
 **Test**: `PdfDocument_Images_UnsupportedFilter_SkipsImageAndNotesUnsupportedFeature`
 
-Renders an image XObject declaring an unsupported filter (`/JBIG2Decode`, still genuinely unsupported, unlike
-`/LZWDecode`/`/CCITTFaxDecode`/`/JPXDecode`, all of which are implemented) beside a painted square and asserts that
-`Render` does not throw, the image's area is unpainted, the square is painted, and one `Unsupported` note with feature
-`pdf-filter-JBIG2Decode` was recorded.
+Renders an image XObject declaring an unsupported filter (an unknown `/FooDecode`; `/JBIG2Decode`, `/LZWDecode`,
+`/CCITTFaxDecode` and `/JPXDecode` are all implemented) beside a painted square and asserts that
+`Render` does not throw, the image's area is unpainted, the square is painted, and one `Unsupported` note was recorded.
 
 #### CanvasNetPdf-PdfDocument-LzwDecodeFilter: LZWDecode Decodes the PDF-Variant Algorithm
 
@@ -1757,6 +1756,37 @@ decoder allocates its output buffer.
 
 `/Columns` and `/Rows` of `1000000` leave the image unpainted with a `pdf-image-malformed` warning (the test also
 asserts the message names the maximum supported size), before the decoder allocates its output buffer.
+
+#### CanvasNetPdf-PdfDocument-Jbig2DecodeFilter: JBIG2Decode Renders the Encoded Pixels
+
+**Tests**: `PdfDocument_Jbig2_GenericRegionCodings_RenderEncodedPixels`,
+`PdfDocument_Jbig2_DecodeAndImageMask_ApplyPolarity`, `PdfDocument_Jbig2_IndexedColorSpace_UsesPixelsAsIndices`,
+`PdfDocument_Jbig2_PageSize_IsBoundedByTheDeclaredSize`, `PdfDocument_Jbig2_InlineImage_RendersEncodedPixels`
+
+Builds PDFs whose page is the size of the image (so a rendered pixel is a decoded pixel) from streams of the test-only
+JBIG2 encoder (a text-like picture shared with the CCITT tests) and asserts every pixel: every template and MMR render
+black as black; `/Decode [1 0]` inverts and `/ImageMask true` paints black over a transparent page; an `/Indexed`
+palette of red and blue gets index 0 for black; a page smaller than the declared size is accepted while a larger one is
+skipped; an inline image (`/F [/AHx /JBIG2Decode]`) renders like an XObject. The test encoder and the decoder
+(`Jbig2Codec`) are verified in *Jbig2Codec Unit Verification Design*.
+
+#### CanvasNetPdf-PdfDocument-Jbig2Globals: /JBIG2Globals Is Decoded First
+
+**Tests**: `PdfDocument_Jbig2_Globals_AreDecodedBeforeTheImageSegments`, `PdfDocument_Jbig2_BadGlobals_SkipTheImage`
+
+The page information and a first region are in a Flate-compressed globals stream and a second region is XORed over it by
+the image's own segments; the page must show the XOR. A globals entry that is a number, and a globals stream that is not
+JBIG2 data, skip the image with a `pdf-image-malformed` note.
+
+#### CanvasNetPdf-PdfDocument-Jbig2Unsupported: Unsupported and Unusable JBIG2 Images Are Skipped
+
+**Tests**: `PdfDocument_Jbig2_SymbolDictionary_NotesTheUnsupportedSegmentType`,
+`PdfDocument_Jbig2_UnusableImages_AreSkippedWithANote`
+
+A page and a symbol dictionary with a text region leave the page blank with one `Unsupported` note whose code is
+`jbig2-segment-type-0` and whose message contains `JBIG2 segment type 0 (symbol dictionary) is not supported.`. A
+truncated stream and a `JBIG2Decode` combined with `CCITTFaxDecode` leave it blank with `pdf-image-malformed`, and a
+`/DeviceRGB` image with `pdf-jbig2-colorspace`.
 
 #### CanvasNetPdf-PdfDocument-ImageDownscale: Shrunk Images Are Filtered, Enlarged Images Stay Exact
 
