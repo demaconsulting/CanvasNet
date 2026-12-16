@@ -23,8 +23,9 @@ later to the help `card` and `topics` documents, are an added key and keep versi
 **Document layout**. Every document is a single JSON object on a single line:
 
 - **success**: `schemaVersion` (number), `ok` (`true`), `command` (string), then the command's own fields.
-- **failure**: `schemaVersion`, `ok` (`false`), `command` (string, or `null` when no command was selected), `error`
-  (object: `code`, `message`, and `hint` only when there is one).
+- **failure**: `schemaVersion`, `ok` (`false`), `command` (string: the canonical name, or the name as typed for an
+  unknown command; `null` for a bad global option), `error` (object: `code`, `message`, and `hint` only when there is
+  one).
 
 A failure document has no exit-code field: every failure exits with code 1.
 

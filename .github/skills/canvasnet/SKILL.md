@@ -104,6 +104,16 @@ the shim's protocol changed, write it again:
 dotnet canvasnet pandoc-filter --write-shim docs/filters/canvasnet.lua
 ```
 
+## Reading the Tool's JSON
+
+Add `--json` to any command and parse the one line on standard output instead of the text. Check `ok`
+first; on `false` branch on `error.code` (`error.hint` says what to do), and on success read `diagnostics`,
+which lists what was left out of the picture. Read properties by name and ignore ones you do not know: a
+release may add properties, and does not remove or rename one without a breaking-change note and a new
+`schemaVersion`. The shape of every document is pinned by tests. The shapes are in `dotnet canvasnet help json`
+(and its cards `json results`, `json diagnostics`, and `json help`) and, as a short table, in the user guide
+(`docs/user_guide/canvas-net-tool.md`, *Reading the JSON Output*).
+
 ## Habits
 
 - **Transparent output.** Rendering flattens vector sources over white by default. Pass

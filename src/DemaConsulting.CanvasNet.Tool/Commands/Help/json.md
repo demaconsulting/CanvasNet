@@ -31,8 +31,9 @@ standard output.
   changes only when a document changes incompatibly; adding a key is not a
   change, so ignore keys and operations you do not know.
 - `ok`: true for a result, false for a failure.
-- `command`: The canonical name of the command that ran (null in a failure when
-  no command was selected).
+- `command`: The canonical name of the command that ran (render for convert);
+  the name as typed for an unknown command; null only when the command line was
+  rejected before a command was known (a bad global option).
 - The document is deterministic: fixed key order, invariant-culture numbers, one
   line, ASCII only (other characters are written as \uXXXX). Standard error is
   not part of it.
@@ -45,3 +46,12 @@ standard output.
 - A failure document is written whenever --json is given, also with --silent: a
   JSON document is data, and --silent silences only human-readable output. A
   failed compare gate also carries the fields of the comparison.
+
+## Stability
+
+- The shape of every document (the properties, their kinds, and the nesting) is
+  pinned by tests: a property is not removed or renamed, and its kind does not
+  change, without a breaking-change note and a new schemaVersion.
+- A release may add properties to any object and values to an open list (an op,
+  a code, a kind): read the properties you need by name and ignore the others.
+- Branch on error.code and on the code of a diagnostic, never on a message.
