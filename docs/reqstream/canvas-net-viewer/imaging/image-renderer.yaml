@@ -79,14 +79,14 @@ sections:
           - CanvasNetViewer_SystemIntegration_Positions_FollowThePipelineIntoTheWrittenImage
       - id: CanvasNetViewer-Imaging-ImageRenderer-SvgOutput
         title: >-
-          The ImageRenderer class shall, for an output named with the extension .svg or with the format Svg, write the SVG
-          of the source instead of its pixels for a MathML equation (at the size of its raster picture, transparent unless a
-          background is given, with the scale, size, and display of the options) and for an SVG drawing (read and written
-          back, with an unsupported note for each element dropped and an unsupported-feature failure under the strict
-          option), fail with unsupported-format for every other kind of source and with usage-error when image operations are
-          requested, before anything is loaded or written, apply the checks of every output (the input is never overwritten,
-          no-clobber, the page placeholder), and report the SVG format, the size of the picture, and the operations in the
-          result.
+          The ImageRenderer class shall, for an output named with the extension .svg or with the format Svg, write the
+          SVG of the source instead of its pixels for a MathML equation (at the size of its raster picture, transparent
+          unless a background is given, with the scale, size, and display of the options) and for an SVG drawing (read
+          and written back, with an unsupported note for each element dropped and an unsupported-feature failure under
+          the strict option), fail with unsupported-format for every other kind of source and with usage-error when
+          image operations are requested, before anything is loaded or written, apply the checks of every output (the
+          input is never overwritten, no-clobber, the page placeholder), and report the SVG format, the size of the
+          picture, and the operations in the result.
         justification: |
           An equation or a drawing that is written as SVG can be placed in documents and themed, and a source with no SVG
           producer must fail with a stable code instead of being written as something else under an .svg name.

@@ -1212,10 +1212,10 @@ sections:
           - SourceLoader_Load_NestedSvgBinding_ResolvesOrFailsStrictly
       - id: CanvasNetViewer-Imaging-SourceLoader-SvgOutput
         title: >-
-          The SourceLoader class shall produce the SVG of a MathML equation through the equation library at the size of its
-          raster picture (the scale, size, display fragment, background, strictness, and limits of the options, the notes
-          of the library as notes) and of an SVG drawing by reading it into the typed SVG model and writing it back (one
-          unsupported note for each dropped finding, an unsupported-feature error under the strict option, and
+          The SourceLoader class shall produce the SVG of a MathML equation through the equation library at the size of
+          its raster picture (the scale, size, display fragment, background, strictness, and limits of the options, the
+          notes of the library as notes) and of an SVG drawing by reading it into the typed SVG model and writing it
+          back (one unsupported note for each dropped finding, an unsupported-feature error under the strict option, and
           corrupt-input for malformed markup), and shall refuse every other kind of source with unsupported-format that
           names the kind.
         justification: |

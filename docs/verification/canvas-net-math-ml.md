@@ -311,8 +311,8 @@ README gallery, each as a case of the theory) onto a surface, writes the same eq
 draws the SVG with `SvgCodec` (the bundled math font registered under the family name the SVG uses) and compares the two
 pictures after compositing over white. The comparison allows two levels of a color channel on at most one pixel in a
 thousand; across the corpus at the natural scale, at scale 2.5 over a background, and fitted into a 320 by 120 box the
-largest difference measured is one level on at most two pixels of a picture. The unit tests of the SVG producer cover the
-structure of the model (see the *MathMlSvgBuilder Unit Verification Design*).
+largest difference measured is one level on at most two pixels of a picture. The unit tests of the SVG producer cover
+the structure of the model (see the *MathMlSvgBuilder Unit Verification Design*).
 
 ### CanvasNetMathMl-Limits: Untrusted Input Is Bounded
 

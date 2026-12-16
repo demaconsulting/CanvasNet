@@ -779,16 +779,16 @@ unsupported image. Requirement: `CanvasNetViewer-Imaging-SourceLoader-SvgUnsuppo
   display mode, takes the same target size as `MathMlPageSource` (the natural size times the scale, or the box of the
   width and height), builds the render options with `CreateMathMlOptions` (the strictness, the limits, the handlers that
   turn the reports of the library into notes, and the background only when the options give one, so the picture is
-  transparent by default), and calls `MathMlDocument.RenderSvg` (the internal export, the sized overload for a box) inside
-  `Read`, so its failures map as for pixels (`mathml-error`, `budget-exceeded`, `unsupported-feature`). The operation is
-  `render` with the size, the display, the background, and `format` = `svg`.
+  transparent by default), and calls `MathMlDocument.RenderSvg` (the internal export, the sized overload for a box)
+  inside `Read`, so its failures map as for pixels (`mathml-error`, `budget-exceeded`, `unsupported-feature`). The
+  operation is `render` with the size, the display, the background, and `format` = `svg`.
 - **SVG** (`RewriteSvg`) reads the file with the `SvgReader` of the Svg package (bounded by its load budgets; malformed
   markup is `corrupt-input` through `Read`) and writes the document with the `SvgWriter`. Each finding of the load
-  (`SvgDiagnostic`: an unknown element, foreign content, an invalid value, an unsupported link) is an `svg` note of severity
-  `unsupported` with its `svg-*` code and line (and one `svg-more-findings` note when the reader capped the list); under
-  `SourceOptions.Strict` the first finding is an `unsupported-feature` failure and nothing is written. Scripts, animation,
-  and metadata elements are ignored by the model without a finding, as the renderer ignores them. The operation is
-  `sanitize`.
+  (`SvgDiagnostic`: an unknown element, foreign content, an invalid value, an unsupported link) is an `svg` note of
+  severity `unsupported` with its `svg-*` code and line (and one `svg-more-findings` note when the reader capped the
+  list); under `SourceOptions.Strict` the first finding is an `unsupported-feature` failure and nothing is written.
+  Scripts, animation, and metadata elements are ignored by the model without a finding, as the renderer ignores them.
+  The operation is `sanitize`.
 
 The result is an internal `SvgOutputPage(Svg, Width, Height, Info, Diagnostics, Operations)`. No surface is allocated,
 so no pixel budget is charged. Requirement: `CanvasNetViewer-Imaging-SourceLoader-SvgOutput`.

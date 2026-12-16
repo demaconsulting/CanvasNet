@@ -269,20 +269,18 @@ are available to all of these commands too, and `inspect` accepts them as well.
 | BMP | `.bmp` | 32-bit with alpha |
 | TIFF | `.tif`, `.tiff` | Uncompressed, with alpha |
 
-The format of an input is recognized from its content (signature bytes, or the document structure inside a ZIP
-package), and the extension is used only when the content is not conclusive. A model, a chart, and a diagram are text
-without a signature: a model is recognized by `.scad`, a Mermaid diagram by `.mmd` or `.mermaid`, a PlantUML diagram by
-`.puml`, `.plantuml`, or `.pu`, a MathML equation by `.mml`, and a chart by the file name
-suffix `.vl.json` or `.vl`, or, for a `.json`
-file, by a top-level Vega-Lite `$schema` property (an address under `vega.github.io/schema/vega-lite/`) in the first
-4 KiB of the file; the address in any other property does not count. A
-`.json` file with the schema of plain Vega is refused as `unsupported-format` (Vega is not supported), and so is any
-other `.json` file; name a chart `chart.vl.json` to have it recognized without a schema. The output format is
-selected by the
-output extension, or by `--format png|jpeg|jpg|bmp|tiff|tif`, which overrides the extension. The extension `.svg` selects
-SVG output (see *Writing SVG*), which has no `--format` name. An output with neither a
-known extension nor `--format` is a `usage-error`. The largest image side the tool reads or writes is **8192
-pixels**; a larger size is refused with `size-limit` before any pixels are allocated.
+The format of an input is recognized from its content (signature bytes, or the document structure inside a ZIP package),
+and the extension is used only when the content is not conclusive. A model, a chart, and a diagram are text without a
+signature: a model is recognized by `.scad`, a Mermaid diagram by `.mmd` or `.mermaid`, a PlantUML diagram by `.puml`,
+`.plantuml`, or `.pu`, a MathML equation by `.mml`, and a chart by the file name suffix `.vl.json` or `.vl`, or, for a
+`.json` file, by a top-level Vega-Lite `$schema` property (an address under `vega.github.io/schema/vega-lite/`) in the
+first 4 KiB of the file; the address in any other property does not count. A `.json` file with the schema of plain Vega
+is refused as `unsupported-format` (Vega is not supported), and so is any other `.json` file; name a chart
+`chart.vl.json` to have it recognized without a schema. The output format is selected by the output extension, or by
+`--format png|jpeg|jpg|bmp|tiff|tif`, which overrides the extension. The extension `.svg` selects SVG output (see
+*Writing SVG*), which has no `--format` name. An output with neither a known extension nor `--format` is a
+`usage-error`. The largest image side the tool reads or writes is **8192 pixels**; a larger size is refused with
+`size-limit` before any pixels are allocated.
 
 ### formats
 
@@ -528,13 +526,13 @@ nothing is written:
 
 - **A MathML equation** is written as SVG at the size its picture would have as pixels (`--scale`, `--width`,
   `--height`, `--size`, and `#display=` apply, and `info` reports the natural size). The glyph of each character is a
-  `text` element at its exact pen position, with `font-family` (the bundled Noto Sans Math first, then common math fonts),
-  `font-size`, `font-weight`, `font-style`, and `fill`; a glyph that no character stands for (a size variant or a piece
-  of an assembled fence, brace, or radical, the missing-glyph box) is a `path` of its outline; fraction bars, the overbar
-  of a root, table lines, backgrounds, and borders are `rect` elements. The coordinates are pixels of the picture
-  (`width`, `height`, and a matching `viewBox`), the `alttext` of the equation is the `title`, and the picture is
-  transparent unless `--background` gives a color (an SVG is not flattened over white). The glyphs the math font lacks
-  come from the bundled Noto Sans and Noto Sans Symbols 2, as for pixels; a reader that does not have these fonts
+  `text` element at its exact pen position, with `font-family` (the bundled Noto Sans Math first, then common math
+  fonts), `font-size`, `font-weight`, `font-style`, and `fill`; a glyph that no character stands for (a size variant or
+  a piece of an assembled fence, brace, or radical, the missing-glyph box) is a `path` of its outline; fraction bars,
+  the overbar of a root, table lines, backgrounds, and borders are `rect` elements. The coordinates are pixels of the
+  picture (`width`, `height`, and a matching `viewBox`), the `alttext` of the equation is the `title`, and the picture
+  is transparent unless `--background` gives a color (an SVG is not flattened over white). The glyphs the math font
+  lacks come from the bundled Noto Sans and Noto Sans Symbols 2, as for pixels; a reader that does not have these fonts
   substitutes its own and keeps the positions. The warnings, the unsupported-feature notes, and `--strict` are those of
   the pixels, and the equation is drawn from the same layout, so the SVG and the PNG agree to within the rounding of the
   rasterizer.
@@ -545,8 +543,9 @@ nothing is written:
 
 The image operations (`--crop`, `--resize`, `--rotate`, the photo tools, and the verbs `crop`, `resize`, `rotate`,
 `flip`, and `pad`) work on pixels and are a `usage-error` with an SVG output, as are `montage` and `compare` with an
-`.svg` output. The result line and the JSON `outputs` entry name the format `svg` (`wrote eq.svg (162x26 svg, 3018 bytes)
-from eq.mml`), the size is that of the picture, and `canvasnet formats` lists the output with the other formats.
+`.svg` output. The result line and the JSON `outputs` entry name the format `svg`
+(`wrote eq.svg (162x26 svg, 3018 bytes) from eq.mml`), the size is that of the picture, and `canvasnet formats` lists
+the output with the other formats.
 
 ```bash
 canvasnet render quadratic.mml -o quadratic.svg

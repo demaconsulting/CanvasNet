@@ -58,13 +58,12 @@ The system is decomposed into three direct units and two internal subsystems:
   fallbacks); see *Layout Subsystem Design*.
 
 The SysML2 model names the system `CanvasNetMathMlSystem` and prefixes the names of its subsystems and units with
-`MathMl` (`MathMlDocument`, `MathMlPainter`, `MathMlSvgBuilder`, `MathMlSyntax`, `MathMlReader`, `MathMlCharacterReferences`,
-`MathMlMathTree`, `MathMlAttributeValues`, `MathMlLayout`, `MathMlLayoutEngine`, `MathMlStyleResolver`,
-`MathMlMathFont`, `MathMlMathBox`, `MathMlTokenLayout`, `MathMlRowLayout`, `MathMlFractionLayout`,
-`MathMlRadicalLayout`, `MathMlScriptLayout`, `MathMlUnderOverLayout`, `MathMlTableLayout`, `MathMlOperatorDictionary`,
-and `MathMlStretchyGlyphs`), because part def names stay unique
-across the model and the other systems already use
-`Syntax`, `Layout`, and similar short names.
+`MathMl` (`MathMlDocument`, `MathMlPainter`, `MathMlSvgBuilder`, `MathMlSyntax`, `MathMlReader`,
+`MathMlCharacterReferences`, `MathMlMathTree`, `MathMlAttributeValues`, `MathMlLayout`, `MathMlLayoutEngine`,
+`MathMlStyleResolver`, `MathMlMathFont`, `MathMlMathBox`, `MathMlTokenLayout`, `MathMlRowLayout`,
+`MathMlFractionLayout`, `MathMlRadicalLayout`, `MathMlScriptLayout`, `MathMlUnderOverLayout`, `MathMlTableLayout`,
+`MathMlOperatorDictionary`, and `MathMlStretchyGlyphs`), because part def names stay unique across the model and the
+other systems already use `Syntax`, `Layout`, and similar short names.
 
 The pipeline is:
 

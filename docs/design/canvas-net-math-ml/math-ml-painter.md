@@ -57,5 +57,5 @@ Syntax subsystems, and the core `Canvas` (`Surface`, `Rgba32`), `Drawing` (`Path
 
 ### Callers
 
-`MathMlDocument` paints the boxes of every render with it, and `MathMlSvgBuilder` reads its plan, glyph transform, border
-sides, and device rectangles.
+`MathMlDocument` paints the boxes of every render with it, and `MathMlSvgBuilder` reads its plan, glyph transform,
+border sides, and device rectangles.

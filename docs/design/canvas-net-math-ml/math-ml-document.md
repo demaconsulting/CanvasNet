@@ -131,8 +131,8 @@ propagates.
 
 The `MathMlReader` and `MathTree` units of the Syntax subsystem, the `LayoutEngine`, `StyleResolver`, `MathFont`, and
 `MathBox` units of the Layout subsystem, the `MathMlPainter` and `MathMlSvgBuilder` units, the core `Canvas` subsystem
-(`Surface`, `Rgba32`), the `SvgDocumentModel` and `SvgWriter` units of the Svg package (the document type and the text of
-the SVG export), and the core `ImageSources` subsystem (`IImageSource`, `IFragmentImageSource`, `ImageSourceRequest`,
+(`Surface`, `Rgba32`), the `SvgDocumentModel` and `SvgWriter` units of the Svg package (the document type and the text
+of the SVG export), and the core `ImageSources` subsystem (`IImageSource`, `IFragmentImageSource`, `ImageSourceRequest`,
 `ImageSourceResult`, `ImageSourceDiagnostic`, `ImageSourceRefusedException`, and `FolderImageResolver`'s codes).
 
 ### Callers

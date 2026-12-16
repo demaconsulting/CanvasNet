@@ -613,10 +613,10 @@ sections:
           - InspectCommand_Positions_IsNotAnOption
       - id: CanvasNetTool-Commands-RenderCommand-SvgOutput
         title: >-
-          The RenderCommand class shall write SVG when the output ends in .svg, for a MathML equation and an SVG drawing,
-          print the result line and the JSON outputs entry with the format svg and the size of the picture, fail with the
-          code unsupported-format for every other input and with usage-error for the image operations, the verbs, the
-          contact sheet, the comparison, and the format option named svg, and write nothing in a failure.
+          The RenderCommand class shall write SVG when the output ends in .svg, for a MathML equation and an SVG
+          drawing, print the result line and the JSON outputs entry with the format svg and the size of the picture,
+          fail with the code unsupported-format for every other input and with usage-error for the image operations, the
+          verbs, the contact sheet, the comparison, and the format option named svg, and write nothing in a failure.
         justification: |
           The extension of the output is how a user asks for SVG; the failure codes are what scripts and agents branch on.
         tests:

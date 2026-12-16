@@ -814,10 +814,11 @@ a render without `--positions` has neither `positions` nor `positionsTruncated`;
 **CanvasNetTool_SvgOutput_MathMlAsProcess_WritesSvgOfThePictureSize**,
 **CanvasNetTool_SvgOutput_SvgDrawingAndEquationOptions**, and
 **CanvasNetTool_SvgOutput_UnsupportedInputsAndOperations_FailWithStableCodes** (`CanvasNetToolTests.SvgOutput.cs`; the
-requirement `CanvasNetTool-Commands-RenderCommand-SvgOutput`): as a real process, `render quadratic.mml -o quadratic.svg
---strict --json` exits 0 with an `outputs` entry of the format `svg` whose size is the `image` size `info` reported, no
-diagnostic, and the byte count of the file, which is SVG with text, and `formats --json` lists the `svg` output; in
-process, an SVG drawing with an unknown element is written clean with an `unsupported` diagnostic (exit 1 with
-`unsupported-feature` under `--strict`, nothing written), `--scale 2` doubles the written size, and the fragment
-`#display=inline` narrows it; a PNG input gives exit 1 with `unsupported-format` on standard error and in the JSON failure
-document, and `--rotate`, the verb `crop`, `montage`, and `--format svg` give `usage-error`, with no file written.
+requirement `CanvasNetTool-Commands-RenderCommand-SvgOutput`): as a real process,
+`render quadratic.mml -o quadratic.svg --strict --json` exits 0 with an `outputs` entry of the format `svg` whose size
+is the `image` size `info` reported, no diagnostic, and the byte count of the file, which is SVG with text, and
+`formats --json` lists the `svg` output; in process, an SVG drawing with an unknown element is written clean with an
+`unsupported` diagnostic (exit 1 with `unsupported-feature` under `--strict`, nothing written), `--scale 2` doubles the
+written size, and the fragment `#display=inline` narrows it; a PNG input gives exit 1 with `unsupported-format` on
+standard error and in the JSON failure document, and `--rotate`, the verb `crop`, `montage`, and `--format svg` give
+`usage-error`, with no file written.

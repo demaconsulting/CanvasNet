@@ -21,9 +21,9 @@ and `Flattened` (transparency was flattened for JPEG).
 **ExtensionFormats**: the output format of each extension (`.png`, `.jpg`, `.jpeg`, `.bmp`, `.tif`, `.tiff`, `.svg`,
 case-insensitive; a read-only view that cannot be changed, not even through a cast); the `formats` command lists the
 same extensions and a test keeps the two consistent. The extension `.svg` is the format `OutputFormat.Svg`, which only
-the render operation writes (see `StageSvg`). The
-`--format` option accepts `png`, `jpeg`, `jpg`, `bmp`, `tiff`, and `tif` (svg has no name: the extension chooses it). The constants `MinQuality` (1),
-`MaxQuality` (100), and `DefaultQuality` (90) are the quality range.
+the render operation writes (see `StageSvg`). The `--format` option accepts `png`, `jpeg`, `jpg`, `bmp`, `tiff`, and
+`tif` (svg has no name: the extension chooses it). The constants `MinQuality` (1), `MaxQuality` (100), and
+`DefaultQuality` (90) are the quality range.
 
 #### Key Methods
 
@@ -31,8 +31,8 @@ the render operation writes (see `StageSvg`). The
 otherwise the extension decides (a missing or unknown extension is a `usage-error` that says how to choose).
 
 **ResolvePixelFormat(outputPath, formatOption)** (internal): `ResolveFormat` for every writer of pixels (`Stage`, the
-contact sheet, the comparison): an output whose format is `Svg` is a `usage-error` that says only `render` writes SVG, so
-the mistake is reported before any input is loaded.
+contact sheet, the comparison): an output whose format is `Svg` is a `usage-error` that says only `render` writes SVG,
+so the mistake is reported before any input is loaded.
 
 **StageSvg(svg, width, height, outputPath, inputPathForGuard, options)** (internal): checks the target as `Stage`
 does and writes the text as UTF-8 without a byte-order mark to the same kind of temporary file through the shared

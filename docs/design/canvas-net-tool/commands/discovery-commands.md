@@ -29,8 +29,8 @@ a vector format, is not multi-page, and has the help topic `mathml`); a test kee
 enumeration and the loader, so a listed format is one the code knows, and a further test probes a file of every listed
 kind to prove that the loader reads it.
 
-**OutputFormats** (`IReadOnlyList<OutputFormatInfo>`): `png`, `jpeg`, `bmp`, `tiff`, `svg`. A row has `Name` (also the value
-of the `--format` option), `Extensions`, `Alpha` (keeps transparency), and `Lossy` (takes a quality setting). The
+**OutputFormats** (`IReadOnlyList<OutputFormatInfo>`): `png`, `jpeg`, `bmp`, `tiff`, `svg`. A row has `Name` (also the
+value of the `--format` option), `Extensions`, `Alpha` (keeps transparency), and `Lossy` (takes a quality setting). The
 rows are the `OutputFormat` members in order, with the extensions that `ImageWriter.ExtensionFormats` accepts.
 
 **Formats**: `ICommand` named `formats`, with no aliases and no options of its own. It holds the tool version and the

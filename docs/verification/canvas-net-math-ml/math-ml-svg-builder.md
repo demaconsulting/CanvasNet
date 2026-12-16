@@ -5,12 +5,12 @@ This document describes the unit-level verification strategy for the `MathMlSvgB
 
 ### Verification Approach
 
-The unit is verified through the internal `MathMlDocument.RenderSvg` (the test assembly has `InternalsVisibleTo` access to
-the MathMl project, and the MathMl project to the typed model of the Svg project): small equations are exported and the
-nodes of the typed document are inspected for their kinds, order, text, fonts, sizes, and fills. The written SVG is
-parsed as XML and read back with the SVG reader of the Svg package. The parity of the pixels is checked by a harness that
-renders each equation of the corpus the raster way and again from its SVG through `SvgCodec`, with the bundled math font
-registered under the family name of the SVG, and compares the pictures after compositing over white. The limit and
+The unit is verified through the internal `MathMlDocument.RenderSvg` (the test assembly has `InternalsVisibleTo` access
+to the MathMl project, and the MathMl project to the typed model of the Svg project): small equations are exported and
+the nodes of the typed document are inspected for their kinds, order, text, fonts, sizes, and fills. The written SVG is
+parsed as XML and read back with the SVG reader of the Svg package. The parity of the pixels is checked by a harness
+that renders each equation of the corpus the raster way and again from its SVG through `SvgCodec`, with the bundled math
+font registered under the family name of the SVG, and compares the pictures after compositing over white. The limit and
 cancellation scenarios use a small glyph limit and a pre-canceled token (no clock). Unit tests reside in
 `MathMlSvgBuilderTests.cs` and `MathMlSvgParityTests.cs`.
 
@@ -29,12 +29,13 @@ expected one by more than the stated tolerance constitutes a failure.
 
 ### Parity Tolerance
 
-The parity test compares the two pictures channel by channel after compositing over white. A pixel differs when a channel
-differs by more than `ChannelTolerance` (2 levels of 255), and a picture passes when at most `MaxDifferingFraction` (0.1%) of
-its pixels differ. Over the corpus (219 cases: every equation at three placements) the largest channel difference
-measured is 1, on one or two pixels of three pictures, and no pixel exceeds the tolerance: the two renderers fill the
-same outlines with single-precision arithmetic that is not bit-identical. A misplaced glyph (one pixel off) changes far
-more than the allowed fraction, which `CanvasNetMathMl_ParityHarness_DetectsAPictureShiftedByOnePixel` proves.
+The parity test compares the two pictures channel by channel after compositing over white. A pixel differs when a
+channel differs by more than `ChannelTolerance` (2 levels of 255), and a picture passes when at most
+`MaxDifferingFraction` (0.1%) of its pixels differ. Over the corpus (219 cases: every equation at three placements) the
+largest channel difference measured is 1, on one or two pixels of three pictures, and no pixel exceeds the tolerance:
+the two renderers fill the same outlines with single-precision arithmetic that is not bit-identical. A misplaced glyph
+(one pixel off) changes far more than the allowed fraction, which
+`CanvasNetMathMl_ParityHarness_DetectsAPictureShiftedByOnePixel` proves.
 
 ### Unit-Level Test Scenarios
 

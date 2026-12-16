@@ -89,4 +89,5 @@ unknown element is written back without it and with `svg` `unsupported` notes, w
 text, strict mode refuses the drop, and malformed markup is `corrupt-input`; a PNG is `unsupported-format` naming `png`
 (also with an operation, which is judged after the kind), an equation with an operation is `usage-error`, nothing is
 written in any failure; the input is never overwritten, no-clobber keeps an existing file, an existing file is replaced,
-`{page}` names the page, and the extension in any case or the format `Svg` chooses SVG while `Png` wins over the extension.
+`{page}` names the page, and the extension in any case or the format `Svg` chooses SVG while `Png` wins over the
+extension.

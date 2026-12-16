@@ -22,9 +22,10 @@ requirements in `docs/reqstream/canvas-net-math-ml/layout/math-box.yaml`.
 - `GlyphItem(Font, Glyph, Size, X, Baseline, Color, Ink)` - a glyph at its pen position, with its ink bounds (no bounds
   when the ink is empty), and the optional `CodePoint`: the character the glyph was chosen for when it is that
   character's own glyph (set by the token layout for the glyph of a character; null for a size variant, a piece of an
-  assembly, and the missing-glyph box), which the SVG export writes as text; `RuleItem(Rect, Color)` - a filled rectangle of the content (a stretched line character, a
-  fraction bar, the overbar of a radical); `BackgroundItem(Rect, Color)` - painted before every glyph;
-  `BorderItem(Rect, Width, Color)` - painted after every glyph.
+  assembly, and the missing-glyph box), which the SVG export writes as text; `RuleItem(Rect, Color)` - a filled
+  rectangle of the content (a stretched line character, a fraction bar, the overbar of a radical);
+  `BackgroundItem(Rect, Color)` - painted before every glyph; `BorderItem(Rect, Width, Color)` - painted after every
+  glyph.
 - `EmbellishedOperator(LeadingSpace, TrailingSpace)` - the properties of an embellished operator (MathML Core 3.2.4.2)
   resolved by the token layout: what a row adds before and after it, and `CoreText`, `Form`, `Category`, `Stretchy`,
   `Symmetric`, `LargeOp`, `MovableLimits`, `Fence`, `Separator`, `Axis`, `MinSize`, and `MaxSize` (infinity when there

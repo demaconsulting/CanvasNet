@@ -22,8 +22,8 @@ behavior is specified by the `CanvasNetMathMl-MathMlSvgBuilder-*` requirements i
   (backgrounds, glyphs, rules, borders), each with the position of its box, and the `MathPlacement` (scale and device
   origin) that the raster painter would use, the picture size in pixels, the optional background, the glyph limit, and
   the text alternative.
-- The output is an `SvgDocument` whose root `svg` is `width` by `height` user units (device pixels of the picture) with a
-  `viewBox` of the same size, an optional `title` (the `alttext`), and as children, in paint order: the background
+- The output is an `SvgDocument` whose root `svg` is `width` by `height` user units (device pixels of the picture) with
+  a `viewBox` of the same size, an optional `title` (the `alttext`), and as children, in paint order: the background
   rectangle of the call, then one node per item.
 - `BundledFontFamily` - `Noto Sans Math`, the family the equation is laid out with; every `text` names it first, then
   `STIX Two Math`, `Cambria Math`, `Latin Modern Math`, and `serif`.
@@ -41,22 +41,23 @@ behavior is specified by the `CanvasNetMathMl-MathMlSvgBuilder-*` requirements i
     without contours is skipped, as the raster painter skips it), filled with its color;
   - a rule item, a background item, and each of the four sides of a border item (`MathMlPainter.BorderSides`) become an
     `SvgRect` at `MathMlPainter.DeviceRect` filled with the color of the item (an empty rectangle is skipped).
-- `IsTextGlyph` - a glyph is text only when the layout recorded the character it was chosen for
-  (`GlyphItem.CodePoint`), the glyph is not the missing-glyph box (glyph 0), XML can carry the character, and the bundled
-  math font with its fallback chain resolves the character to this very font and glyph, so a renderer that has these
-  fonts draws the glyph that was laid out. The glyphs of size variants and of the pieces of an assembly have no character
-  and become paths; this is how stretched fences, braces, integrals, and radicals travel as exact outlines.
+- `IsTextGlyph` - a glyph is text only when the layout recorded the character it was chosen for (`GlyphItem.CodePoint`),
+  the glyph is not the missing-glyph box (glyph 0), XML can carry the character, and the bundled math font with its
+  fallback chain resolves the character to this very font and glyph, so a renderer that has these fonts draws the glyph
+  that was laid out. The glyphs of size variants and of the pieces of an assembly have no character and become paths;
+  this is how stretched fences, braces, integrals, and radicals travel as exact outlines.
 - Characters outside the Basic Multilingual Plane (the mathematical italic letters of `mi`) are one `text` holding the
   surrogate pair and one position, so a renderer that addresses UTF-16 code units draws them as one run.
-- The unit positions every glyph itself (one `text` per glyph, one position each), so no kerning, ligature, or shaping of
-  the consumer changes the layout; the math layout places glyphs by their advances without kerning.
+- The unit positions every glyph itself (one `text` per glyph, one position each), so no kerning, ligature, or shaping
+  of the consumer changes the layout; the math layout places glyphs by their advances without kerning.
 
 ### Error Handling
 
-More glyphs than the limit throws the located `MathMlRenderException` `mathml-limit-exceeded` of the plan, before anything
-is built; a canceled token throws `OperationCanceledException`; a null root throws `ArgumentNullException`. The document
-writer rejects a non-finite number with `InvalidOperationException`, which cannot happen for a finite layout (the frame
-checks the size first). The method builds a new document and shares no state, so a failure leaves nothing behind.
+More glyphs than the limit throws the located `MathMlRenderException` `mathml-limit-exceeded` of the plan, before
+anything is built; a canceled token throws `OperationCanceledException`; a null root throws `ArgumentNullException`. The
+document writer rejects a non-finite number with `InvalidOperationException`, which cannot happen for a finite layout
+(the frame checks the size first). The method builds a new document and shares no state, so a failure leaves nothing
+behind.
 
 ### Dependencies
 
