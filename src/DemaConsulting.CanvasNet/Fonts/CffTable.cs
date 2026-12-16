@@ -435,7 +435,7 @@ internal sealed class CffTable : IGlyphOutlineSource
     /// <exception cref="InvalidDataException">
     ///     Thrown when the <c>FDArray</c> is missing or empty, a Font DICT or Private DICT is
     ///     malformed, the <c>FDSelect</c> is missing for a font with several Font DICTs, uses an
-    ///     unsupported format, is truncated, does not cover every glyph, or names a Font DICT the
+    ///     unsupported format, is truncated, has a sentinel above the glyph count, or names a Font DICT the
     ///     <c>FDArray</c> does not have.
     /// </exception>
     private static (PrivateInfo[] Privates, byte[]? FdSelect) ParseFdArrayAndSelect(
@@ -476,11 +476,12 @@ internal sealed class CffTable : IGlyphOutlineSource
 
     /// <summary>
     ///     Reads an <c>FDSelect</c> table (format <c>0</c>: one Font DICT index per glyph; format
-    ///     <c>3</c>: ranges of glyphs closed by a sentinel glyph index) into a per-glyph Font DICT index.
+    ///     <c>3</c>: ranges of glyphs closed by a sentinel glyph index) into a per-glyph Font DICT index. A glyph that a format 3 table does not
+    ///     cover (its sentinel is below the glyph count) uses Font DICT <c>0</c>.
     /// </summary>
     /// <exception cref="InvalidDataException">
     ///     Thrown when the table is truncated, uses another format, does not start at glyph <c>0</c>,
-    ///     has ranges that are not increasing, whose closing sentinel is not the glyph count, or names a Font DICT
+    ///     has ranges that are not increasing, whose closing sentinel is above the glyph count, or names a Font DICT
     ///     index of <paramref name="fontDictCount"/> or more.
     /// </exception>
     private static byte[] ParseFdSelect(byte[] cffData, int pos, int glyphCount, int fontDictCount)
@@ -523,10 +524,11 @@ internal sealed class CffTable : IGlyphOutlineSource
                     expectedFirst = next;
                 }
 
-                // The closing sentinel is the glyph count: a shorter table leaves glyphs unassigned, a longer one describes glyphs the font does not have
-                if (expectedFirst != glyphCount)
+                // A sentinel above the glyph count describes glyphs the font does not have. A shorter one is tolerated (lenient,
+                // as FreeType only bounds-checks the lookup): the glyphs from the sentinel on keep Font DICT 0
+                if (expectedFirst > glyphCount)
                 {
-                    throw new InvalidDataException("The CFF 'FDSelect' format 3 sentinel is not the glyph count.");
+                    throw new InvalidDataException("The CFF 'FDSelect' format 3 sentinel is above the glyph count.");
                 }
 
                 break;

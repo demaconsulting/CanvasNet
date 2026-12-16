@@ -364,14 +364,17 @@ the CID itself for a font that is not CID-keyed.
 
 **Tests**: `CffTable_Parse_CidKeyedRos_MissingFdArray_ThrowsInvalidDataException`,
 `CffTable_Parse_CidKeyed_MalformedStructure_ThrowsInvalidDataException`,
-`CffTable_Parse_CidKeyed_NegativeCharsetOffset_ThrowsInvalidDataException`
+`CffTable_Parse_CidKeyed_NegativeCharsetOffset_ThrowsInvalidDataException`,
+`CffTable_Parse_CidKeyed_FdSelectSentinelBelowGlyphCount_UsesFontDictZeroForTheRest`
 
 Builds a synthetic CFF Top DICT declaring a `ROS` operator without an `FDArray` and asserts `CffTable` rejects it with
 `InvalidDataException` naming `FDArray`; and, for a `[Theory]`, a CID-keyed program with no `FDArray`, no `FDSelect` for
-two Font DICTs, an `FDSelect` of format 1, a format 3 table whose sentinel is below or above the glyph count or that is
-not contiguous from glyph 0, and format 0 and 3 tables that name a Font DICT the `FDArray` does not have, each rejected
-with `InvalidDataException`; and a CID-keyed font whose Top DICT `charset` offset is negative, which must be rejected
-rather than read as an identity charset.
+two Font DICTs, an `FDSelect` of format 1, a format 3 table whose sentinel is above the glyph count or that is not
+contiguous from glyph 0, and format 0 and 3 tables that name a Font DICT the `FDArray` does not have, each rejected with
+`InvalidDataException`; and a CID-keyed font whose Top DICT `charset` offset is negative, which must be rejected rather
+than read as an identity charset. A format 3 table whose sentinel is below the glyph count is not rejected: the test
+asserts the glyphs it covers use their own Font DICT and the glyphs beyond it use Font DICT 0 (leniency, as for
+FreeType).
 
 ##### CanvasNet-Fonts-TrueTypeFont-CffTableParsing: CFF Structural Parsing and Per-Glyph Isolation
 

@@ -160,6 +160,26 @@ public class CffTableTests
     }
 
     /// <summary>
+    ///     Proves that an <c>FDSelect</c> format 3 table whose sentinel is below the glyph count does not fail the font: the
+    ///     glyphs it covers use their own Font DICT and the glyphs at or beyond the sentinel use Font DICT 0.
+    /// </summary>
+    [Fact]
+    public void CffTable_Parse_CidKeyed_FdSelectSentinelBelowGlyphCount_UsesFontDictZeroForTheRest()
+    {
+        // One range covers glyphs 0 and 1 with Font DICT 1 (300-unit square); the sentinel 2 leaves glyph 2 uncovered
+        var cff = SyntheticCidKeyedCff.Build(
+            [EndcharOnly(), CallSubrZeroGlyph(), CallSubrZeroGlyph()],
+            glyphCids: [0, 1, 2],
+            fontDicts: [new SyntheticCidFontDict([SquareSubr(100)]), new SyntheticCidFontDict([SquareSubr(300)])],
+            glyphFontDicts: [1, 1, 1],
+            fdSelectOverride: [3, 0, 1, 0, 0, 1, 0, 2]);
+        var table = Parse(cff);
+
+        Assert.Equal(300, table.GetGlyphOutline(1).GetBounds().Width, 0.5);
+        Assert.Equal(100, table.GetGlyphOutline(2).GetBounds().Width, 0.5);
+    }
+
+    /// <summary>
     ///     Proves that a negative <c>charset</c> offset of a CID-keyed font is rejected as malformed rather than read as
     ///     a predefined (identity) charset, including the offset that wraps to a small negative number.
     /// </summary>
@@ -214,15 +234,14 @@ public class CffTableTests
     /// <summary>
     ///     Proves that a malformed CID-keyed structure is rejected with <see cref="InvalidDataException"/> (never a
     ///     different exception type and never a mis-decoded glyph): a missing <c>FDArray</c>, a missing
-    ///     <c>FDSelect</c> for several Font DICTs, an unknown <c>FDSelect</c> format, one that does
-    ///     not cover every glyph, and one naming a Font DICT that does not exist.
+    ///     <c>FDSelect</c> for several Font DICTs, an unknown <c>FDSelect</c> format, ranges that are not
+    ///     contiguous or whose sentinel is above the glyph count, and one naming a Font DICT that does not exist.
     /// </summary>
     /// <param name="scenario">The malformation.</param>
     [Theory]
     [InlineData("no-fdarray")]
     [InlineData("no-fdselect-two-fonts")]
     [InlineData("fdselect-format-1")]
-    [InlineData("fdselect-format-3-short")]
     [InlineData("fdselect-format-3-not-from-zero")]
     [InlineData("fdselect-format-3-sentinel-above-glyph-count")]
     [InlineData("fdselect-format-0-bad-font-dict")]
@@ -240,7 +259,6 @@ public class CffTableTests
             "no-fdarray" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, includeFdArray: false),
             "no-fdselect-two-fonts" => SyntheticCidKeyedCff.Build(charStrings, cids, twoFonts, fds, includeFdSelect: false),
             "fdselect-format-1" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [1, 0, 0, 0]),
-            "fdselect-format-3-short" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [3, 0, 1, 0, 0, 0, 0, 1]),
             "fdselect-format-3-not-from-zero" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [3, 0, 1, 0, 1, 0, 0, 3]),
             "fdselect-format-3-sentinel-above-glyph-count" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [3, 0, 1, 0, 0, 0, 0, 4]),
             "fdselect-format-0-bad-font-dict" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [0, 0, 0, 1]),

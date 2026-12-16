@@ -473,7 +473,7 @@ sections:
                 title: >-
                   The CffTable class shall reject a CID-keyed CFF font whose FDArray is missing or
                   empty, whose FDSelect is missing for several Font DICTs, of an unknown format,
-                  not contiguous from glyph 0, whose closing sentinel is not the glyph count, or
+                  not contiguous from glyph 0, whose closing sentinel is above the glyph count, or
                   that names a Font DICT the FDArray does not have, and a CID-keyed font whose
                   charset offset is negative, with InvalidDataException.
                 justification: |
@@ -483,6 +483,7 @@ sections:
                   - CffTable_Parse_CidKeyedRos_MissingFdArray_ThrowsInvalidDataException
                   - CffTable_Parse_CidKeyed_MalformedStructure_ThrowsInvalidDataException
                   - CffTable_Parse_CidKeyed_NegativeCharsetOffset_ThrowsInvalidDataException
+                  - CffTable_Parse_CidKeyed_FdSelectSentinelBelowGlyphCount_UsesFontDictZeroForTheRest
 
               - id: CanvasNet-Fonts-TrueTypeFont-CffTableParsing
                 title: >-
