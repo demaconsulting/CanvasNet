@@ -71,14 +71,17 @@ registry; `Run(Context, CommandRegistry)` is the implementation.
 - *Preconditions*: `context` is not null.
 - *Postconditions*: exactly one action has been taken.
 
-Inspects the context in priority order: (1) the version flag writes the bare version and returns; (2) the help
+Inspects the context in priority order: (1) the version flag writes the bare version and returns (with `--json`, the
+`version` document: the envelope with the command `version` and `tool{name,version}`, written through
+`Context.WriteJson`); (2) the help
 flag prints the banner and then `registry.RunHelp(context, [context.Command])` - the index when no command was
 named, otherwise the help of that command or topic (plain text, or a JSON document with `--json`, in which case the
 banner is not printed so that standard output is exactly one document); (3) the validate flag prints the banner and
 calls `Validation.Run`;
 (4) a command name calls `registry.Run(context)`; (5) otherwise the banner and the hint
-`Usage: canvasnet <command> [options] (try --help)` are written. The banner is therefore printed only for
-help (without `--json`), self-validation, and an empty command line.
+`Usage: canvasnet <command> [options] (try --help)` are written, or, with `--json`, the help index document
+(`registry.RunHelp(context, [])`, no banner). The exit code is 0 in both forms. The banner is therefore printed only
+for help (without `--json`), self-validation, and an empty command line (without `--json`).
 
 **ReportExpected(context, args, commandName, exception)**: Reports an expected failure. A `ToolException` becomes the
 line `Error: {code}: {message}` followed, when the exception has a hint, by the line `Hint: {hint}`

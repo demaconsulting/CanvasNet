@@ -70,7 +70,7 @@ not an option (or the value of an option) is the command name.
 
 | Option | Meaning |
 | --- | --- |
-| `-v`, `--version` | Print the version (only the version) and exit |
+| `-v`, `--version` | Print the version (only the version) and exit (with `--json`, as a `version` document) |
 | `-?`, `-h`, `--help` | Print the help of the tool or of the named command (with `--json`, as a JSON document) |
 | `--json` | Write the result of the command as one JSON document on standard output |
 | `--silent` | Suppress human-readable output (`--json` and files are still written; `--log` still records) |
@@ -2282,7 +2282,10 @@ starts with the same envelope.
 | `command` | The command that ran (see the next paragraph) |
 
 `command` is the canonical name (`render` for `convert`); for an unknown command it is the name as typed, and it is
-`null` only when the command line was rejected before a command was known (a bad global option).
+`null` only when the command line was rejected before a command was known (a bad global option). `--version --json`
+writes the `version` document (`command` is `version`, with `tool` `{"name","version"}`, the version `--version`
+prints), and `--json` with no command writes the `index` document of `help` (the same as `help --json`); both exit with
+0, as the text forms do.
 
 ### Success Documents
 
@@ -3033,8 +3036,9 @@ present when it applies):
 - **`flatten`**: `tool`, `input{}`, `scale`, `flattened`, `replaced[]`, `rebased[]`, `inlined[]?` (with
   `--self-contained`), `outputs[{path,format,bytes}]`, `diagnostics[]`, `echo[]`.
 - **`pandoc-filter`** (with `--write-shim`): `tool`, `protocol`, `outputs[{path,format,bytes}]`.
+- **`version`** (`--version --json`): `tool{name,version}`, the version that `--version` prints.
 - **`help`**: `kind`, one of `index`, `command`, `topics`, `card`, `examples`, `example`, `search`, or `cards`, and the
-  properties of that kind.
+  properties of that kind. `canvasnet --json` with no command writes the `index` document, with exit code 0.
 
 Each entry of `diagnostics` is `{source, severity, code, message}` with `detail?`, `location?`, `origin?`, and `page?`;
 `severity` is `unsupported`, `warning`, or `info`. A failure has `ok` false and no result fields, only
@@ -3051,8 +3055,7 @@ new `schemaVersion`. So a program should:
 - read the properties it needs by name, and ignore the ones it does not know, in objects and in lists of `op`s;
 - treat a property marked `?` as absent unless it is there, and `null` only where the table says so (`command` in a
   failure of a bad global option, `psnrDb` of identical pictures, the `value` of a threshold check that is not finite,
-  `pixel` and `box` of a position that a pixel step lost);
-- not expect a document from `--version` or from `canvasnet --json` with no command: they print text.
+  `pixel` and `box` of a position that a pixel step lost).
 
 ### Quick Start for AI Agents
 

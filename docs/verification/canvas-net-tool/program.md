@@ -20,7 +20,8 @@ console.
   every expected failure.
 - Expected failures are reported on standard error as specified, without a stack trace.
 - An unexpected exception is reported and re-thrown unchanged.
-- The banner appears for help (not with `--json`), self-validation, and an empty command line, and never for a command.
+- The banner appears for help (not with `--json`), self-validation, and an empty command line (not with `--json`),
+  and never for a command.
 
 ### Test Scenarios
 

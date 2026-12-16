@@ -437,6 +437,12 @@ internal static partial class ToolJsonShapes
         ("outputs", ArrayOf(FileOutput)));
 
     /// <summary>
+    ///     The shape of the fields of the <c>version</c> document of <c>canvasnet --version --json</c>: the tool object
+    ///     with the version that <c>--version</c> prints.
+    /// </summary>
+    public static readonly JsonShape VersionDocument = ObjectOf(("tool", Tool));
+
+    /// <summary>
     ///     The shape of the failure document of a command whose name is not canonical or not known, such as an unknown
     ///     command: <c>command</c> is a string or <c>null</c>.
     /// </summary>

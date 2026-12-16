@@ -400,7 +400,8 @@ sections:
           The tool shall keep the shape of the `--json` document of every command stable: the envelope (`schemaVersion`,
           `ok`, `command`) and the required properties of each command's success document, of the failure document
           (the `error` object with its code, message, and optional hint, and the comparison fields of a failed
-          threshold), and of each kind of help document, with their value kinds and nesting, so that a property may be
+          threshold), of each kind of help document, and of the `version` document of `--version --json` and the help
+          index document of `--json` with no command, with their value kinds and nesting, so that a property may be
           added but is not removed, renamed, or changed in kind without a new schema version.
         tags: [system]
         justification: |
@@ -425,7 +426,10 @@ sections:
           - CanvasNetTool_JsonShape_HelpOfEveryCommand_IsACommandDocument
           - CanvasNetTool_JsonShape_HelpIndex_ListsEveryCommand
           - CanvasNetTool_JsonShape_HelpFailure_IsAUsageErrorDocument
-
+          - CanvasNetTool_JsonShape_Version_IsAVersionDocument
+          - CanvasNetTool_JsonShape_VersionSilent_StillWritesTheDocument
+          - CanvasNetTool_JsonShape_NoCommand_IsTheHelpIndexDocument
+          - CanvasNetTool_JsonShape_WithoutJson_VersionAndNoCommandStayText
       - id: CanvasNetTool-System-Formats
         title: >-
           The tool shall list the input formats, the output formats, the limits, and the versions
