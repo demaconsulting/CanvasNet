@@ -1,0 +1,257 @@
+using System.Text.Json;
+using DemaConsulting.CanvasNet.Tool.Commands;
+using static DemaConsulting.CanvasNet.Tool.Tests.JsonShape;
+using static DemaConsulting.CanvasNet.Tool.Tests.ToolJsonShapes;
+
+namespace DemaConsulting.CanvasNet.Tool.Tests;
+
+/// <summary>
+///     System-level tests that pin the shape of the success documents of every command of the CanvasNet Tool: the
+///     properties a script or an agent may rely on, with their kinds, and the nesting. A document may carry more
+///     properties than the shapes name (it may grow); a missing or wrongly typed property fails the test.
+/// </summary>
+public partial class CanvasNetToolTests
+{
+    /// <summary>
+    ///     A command run with <c>--json</c> and the shape of the success document it writes.
+    /// </summary>
+    /// <param name="Name">The name of the case, which names the test.</param>
+    /// <param name="Command">The canonical name of the command that writes the document.</param>
+    /// <param name="Fields">The shape of the fields of the command after the envelope.</param>
+    /// <param name="Args">Creates the command line, with the fixtures it needs in the given folder, without <c>--json</c>.</param>
+    /// <param name="Carries">
+    ///     The dotted paths of the properties that the document of this variant must have, with items when the property is
+    ///     an array, so that the shapes of the optional and conditional properties are exercised.
+    /// </param>
+    private sealed record JsonCase(
+        string Name, string Command, JsonShape Fields, Func<TempDirectory, string[]> Args, string[]? Carries = null);
+
+    /// <summary>
+    ///     The success documents that are pinned: every command at least once, with the variants that add properties.
+    /// </summary>
+    private static readonly IReadOnlyList<JsonCase> SuccessCases = CreateSuccessCases();
+
+    /// <summary>
+    ///     Gets the names of the success cases, for the theory that runs each.
+    /// </summary>
+    public static TheoryData<string> SuccessCaseNames => new(SuccessCases.Select(c => c.Name));
+
+    /// <summary>
+    ///     Test that the success document of every command, in each variant, has the pinned shape: the envelope with
+    ///     <c>ok</c> true and the canonical command name, then the fields of the command, and that it is the only thing on
+    ///     standard output.
+    /// </summary>
+    /// <param name="name">The name of the case.</param>
+    [Theory]
+    [MemberData(nameof(SuccessCaseNames))]
+    public void CanvasNetTool_JsonShape_SuccessDocument_HasThePinnedShape(string name)
+    {
+        // Arrange: the fixtures of the case in a new folder
+        var jsonCase = SuccessCases.Single(c => c.Name == name);
+        using var directory = new TempDirectory();
+        var args = jsonCase.Args(directory).Append("--json").ToArray();
+
+        // Act: run the command in process and parse its standard output as one document
+        var (exitCode, stdOut, _) = ToolHost.Invoke(args);
+        using var document = ParseSingleDocument(stdOut);
+
+        // Assert: the command succeeded and the document has the shape of the envelope and of the command
+        Assert.Equal(0, exitCode);
+        Success(jsonCase.Command, jsonCase.Fields).AssertMatches(document.RootElement, name);
+
+        // Assert: the properties this variant exists to exercise are there, and the arrays have items
+        foreach (var path in jsonCase.Carries ?? [])
+        {
+            var value = document.RootElement;
+            foreach (var part in path.Split('.'))
+            {
+                Assert.True(value.TryGetProperty(part, out value), $"{name} has no {path}.");
+            }
+
+            if (value.ValueKind == JsonValueKind.Array)
+            {
+                Assert.True(value.GetArrayLength() > 0, $"{name}: {path} has no items.");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Test that the success cases cover every command of the tool, so that a command added to the tool is not
+    ///     shipped without a pinned document.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_JsonShape_SuccessCases_CoverEveryCommand()
+    {
+        // Arrange: the names of the registered commands
+        var commands = CommandRegistry.CreateDefault().Commands.Select(c => c.Name).Order().ToArray();
+
+        // Act: the commands of the success cases
+        var covered = SuccessCases.Select(c => c.Command).Distinct().Order().ToArray();
+
+        // Assert: every command has a case that writes its document
+        Assert.Empty(commands.Except(covered));
+        Assert.Empty(covered.Except(commands));
+    }
+
+    /// <summary>
+    ///     Test that the alias <c>convert</c> writes the document of <c>render</c> under the canonical name.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_JsonShape_ConvertAlias_WritesTheRenderDocument()
+    {
+        // Arrange: a picture
+        using var directory = new TempDirectory();
+        var input = FixtureFactory.WriteSource(directory.Path, "png");
+
+        // Act: run the alias
+        var (exitCode, stdOut, _) = ToolHost.Invoke("convert", input, "-o", directory.Combine("out.png"), "--json");
+        using var document = ParseSingleDocument(stdOut);
+
+        // Assert: the document is the one of render, with the canonical name
+        Assert.Equal(0, exitCode);
+        Success("render", Render).AssertMatches(document.RootElement, "convert");
+    }
+
+    /// <summary>
+    ///     Test that a success writes its document with <c>--silent</c> too, and nothing else.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_JsonShape_Silent_StillWritesTheDocument()
+    {
+        // Arrange: a picture
+        using var directory = new TempDirectory();
+        var input = FixtureFactory.WriteSource(directory.Path, "png");
+
+        // Act: run info with --silent and --json
+        var (exitCode, stdOut, stdErr) = ToolHost.Invoke("info", input, "--json", "--silent");
+        using var document = ParseSingleDocument(stdOut);
+
+        // Assert: the document is written, and nothing else
+        Assert.Equal(0, exitCode);
+        Assert.Equal(string.Empty, stdErr);
+        Success("info", InfoImageDocument).AssertMatches(document.RootElement, "info --silent");
+    }
+
+    /// <summary>
+    ///     Creates the success cases.
+    /// </summary>
+    /// <returns>The cases.</returns>
+    private static List<JsonCase> CreateSuccessCases()
+    {
+        var cases = new List<JsonCase>
+        {
+            new("formats", "formats", Formats, _ => ["formats"]),
+            new("pandoc-filter-write-shim", "pandoc-filter", PandocFilterShim, d => ["pandoc-filter", "--write-shim", d.Combine("filters", "canvasnet.lua")])
+        };
+
+        // info and render of every kind of source
+        foreach (var (key, _) in FixtureFactory.Sources)
+        {
+            var source = key;
+            cases.Add(new($"info-{source}", "info", InfoShapeOf(source), d => ["info", FixtureFactory.WriteSource(d.Path, source)]));
+            cases.Add(new($"render-{source}", "render", Render, d => ["render", FixtureFactory.WriteSource(d.Path, source), "-o", d.Combine("out.png")]));
+        }
+
+        // render variants that add properties: diagnostics, echo with anchors, positions, a page, and a fragment
+        cases.Add(new("render-diagnostics", "render", Render, d => ["render", Copy(d, "mermaid/journey.mmd"), "-o", d.Combine("out.png")], ["diagnostics"]));
+        cases.Add(new("render-echo-anchors", "render", Render, d => ["render", ScadWithAnchors(d), "-o", d.Combine("out.png"), "--view", "top"], ["echo", "anchors"]));
+        cases.Add(new("render-positions", "render", Render, d => ["render", Copy(d, "mermaid/flow.mmd"), "-o", d.Combine("out.png"), "--positions", "node"], ["positions", "positionsTruncated"]));
+        cases.Add(new("render-page", "render", Render, d => ["render", FixtureFactory.WriteSource(d.Path, "pdf"), "-o", d.Combine("out.png"), "--page", "1"], ["input.pageCount", "input.page"]));
+        cases.Add(new("render-fragment", "render", Render, d => ["render", FixtureFactory.WriteSource(d.Path, "scad") + "#width=30", "-o", d.Combine("out.png")], ["input.fragment"]));
+
+        // the verbs are render with one operation
+        cases.Add(new("crop", "crop", Render, d => ["crop", Png(d), "0,0,6,4", "-o", d.Combine("out.png")]));
+        cases.Add(new("resize", "resize", Render, d => ["resize", Png(d), "6x4", "-o", d.Combine("out.png")]));
+        cases.Add(new("rotate", "rotate", Render, d => ["rotate", Png(d), "90", "-o", d.Combine("out.png")]));
+        cases.Add(new("flip", "flip", Render, d => ["flip", Png(d), "h", "-o", d.Combine("out.png")]));
+        cases.Add(new("pad", "pad", Render, d => ["pad", Png(d), "2", "-o", d.Combine("out.png")]));
+
+        cases.Add(new("compare-identical", "compare", Compare, d => ["compare", Png(d), Png(d)]));
+        cases.Add(new("compare-different", "compare", Compare, d => ["compare", Png(d), Copy(d, "gradient-100x70.jp2"), "--resize-to", "a", "--grid", "2x2"]));
+        cases.Add(new("compare-thresholds-met", "compare", Compare, d => ["compare", Png(d), Png(d), "--threshold", "rmse=1", "--diff", d.Combine("diff.png")]));
+        cases.Add(new("montage", "montage", Montage, d => ["montage", Png(d), Copy(d, "gradient-100x70.jp2"), "-o", d.Combine("sheet.png"), "--labels"]));
+        cases.Add(new("inspect-colors", "inspect", AllOf(InspectCommon, InspectColors), d => ["inspect", "colors", Png(d)]));
+        cases.Add(new("inspect-pixel", "inspect", AllOf(InspectCommon, InspectPixel), d => ["inspect", "pixel", Png(d), "3,4"]));
+        cases.Add(new("flatten-nothing-to-do", "flatten", Flatten, d => ["flatten", Copy(d, "shapes.svg"), "-o", d.Combine("flat.svg")]));
+        cases.Add(new("flatten-replaced", "flatten", Flatten, d => ["flatten", DrawingLinking(d, "part.scad"), "-o", d.Combine("flat.svg")], ["replaced", "outputs"]));
+        cases.Add(new("flatten-self-contained", "flatten", Flatten, d => ["flatten", DrawingLinking(d, "photo.png"), "-o", d.Combine("flat.svg"), "--self-contained"], ["inlined", "outputs"]));
+        return cases;
+    }
+
+    /// <summary>
+    ///     Gets the shape of the <c>info</c> document of a kind of source.
+    /// </summary>
+    /// <param name="key">The key of the source, as in <see cref="FixtureFactory.Sources"/>.</param>
+    /// <returns>The shape of the fields after the envelope.</returns>
+    private static JsonShape InfoShapeOf(string key)
+    {
+        return key switch
+        {
+            "pdf" or "pptx" or "vsdx" => InfoDocument,
+            "scad" => InfoModel,
+            "vega-lite" => InfoChart,
+            "mermaid" or "plantuml" => InfoDiagram,
+            "mathml" => InfoEquation,
+            _ => InfoImageDocument
+        };
+    }
+
+    /// <summary>
+    ///     Writes the PNG test picture into a folder.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <returns>The path of the picture.</returns>
+    private static string Png(TempDirectory directory)
+    {
+        return FixtureFactory.WriteSource(directory.Path, "png");
+    }
+
+    /// <summary>
+    ///     Copies a fixture file into a folder.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <param name="fixture">The name of the fixture, relative to the fixtures folder.</param>
+    /// <returns>The path of the copy.</returns>
+    private static string Copy(TempDirectory directory, string fixture)
+    {
+        var copy = directory.Combine(Path.GetFileName(fixture));
+        File.Copy(FixtureFactory.FixturePath(fixture), copy, true);
+        return copy;
+    }
+
+    /// <summary>
+    ///     Writes an OpenSCAD model that echoes a line and declares an anchor.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <returns>The path of the model.</returns>
+    private static string ScadWithAnchors(TempDirectory directory)
+    {
+        return FixtureFactory.WriteText(
+            directory.Path,
+            "anchored.scad",
+            "cube([40, 20, 10]);\necho(\"hello\");\necho(\"anchor\", \"corner\", [0, 20, 10]);\n");
+    }
+
+    /// <summary>
+    ///     Writes a drawing that links one file, and the file beside it.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <param name="link">The file the drawing links: <c>part.scad</c> or <c>photo.png</c>.</param>
+    /// <returns>The path of the drawing.</returns>
+    private static string DrawingLinking(TempDirectory directory, string link)
+    {
+        if (link.EndsWith(".png", StringComparison.Ordinal))
+        {
+            File.Copy(Png(directory), directory.Combine(link), true);
+        }
+        else
+        {
+            File.Copy(FixtureFactory.FixturePath("cube.scad"), directory.Combine(link), true);
+        }
+
+        return FixtureFactory.WriteText(
+            directory.Path,
+            "drawing.svg",
+            $"<svg xmlns='http://www.w3.org/2000/svg' width='80' height='40'><image href='{link}' width='40' height='40'/></svg>");
+    }
+}
