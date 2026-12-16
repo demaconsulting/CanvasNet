@@ -26,7 +26,7 @@ behavior is specified by the `CanvasNetMathMl-MathMlSvgBuilder-*` requirements i
   a `viewBox` of the same size, an optional `title` (the `alttext`), and as children, in paint order: the background
   rectangle of the call, then one node per item.
 - `BundledFontFamily` - `Noto Sans Math`, the family the equation is laid out with; every `text` names it first, then
-  `STIX Two Math`, `Cambria Math`, `Latin Modern Math`, and `serif`.
+  `Cambria Math`, `Latin Modern Math`, and `serif`.
 - Styles are interned in an `SvgStylePool` per document, so equal fills and equal text styles share one instance.
 
 ### Key Methods

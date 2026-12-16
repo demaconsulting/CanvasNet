@@ -88,7 +88,8 @@ sections:
           input is never overwritten, no-clobber, the page placeholder), and report the SVG format, the size of the
           picture, and the operations in the result.
         justification: |
-          An equation or a drawing that is written as SVG can be placed in documents and themed, and a source with no SVG
+          An equation or a drawing that is written as SVG can be placed in documents and themed, and a source with no
+          SVG
           producer must fail with a stable code instead of being written as something else under an .svg name.
         tests:
           - ImageRenderer_Execute_MathMlToSvg_WritesTheEquationAtThePictureSize

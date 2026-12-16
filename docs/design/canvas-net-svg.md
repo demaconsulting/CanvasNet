@@ -142,7 +142,10 @@ subset (shapes, path data, transforms, gradients, patterns, filters, clip-path/m
 image, text, and CSS styling) and every method's full parameter and exception detail.
 
 The `Model` and `Serialization` subsystems add no external interface: every type in them is `internal` (visible to the
-test assembly only) until at least two producers use the model, so the public API of the package is unchanged.
+test assembly, and by friend access to the `DemaConsulting.CanvasNet.MathMl` package, whose `MathMlSvgBuilder` is the
+first producer of the model, and to the `DemaConsulting.CanvasNet.Viewer` package, which reads and writes it for the
+`.svg` output of the tool, and their test assemblies) until at least two producers use the model, so the public API of
+the package is unchanged.
 
 ## Dependencies
 

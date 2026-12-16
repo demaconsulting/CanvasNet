@@ -6398,7 +6398,7 @@ reviews:
       - "docs/sysml2/model/canvas-net-math-ml/math-ml-svg-builder.sysml"  # unit SysML2 model
       - "src/DemaConsulting.CanvasNet.MathMl/MathMlSvgBuilder.cs"  # unit source
       - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlSvgBuilderTests.cs"  # unit tests
-      - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlSvgParityTests.cs"  # unit tests (pixel parity with the raster)
+      - "test/DemaConsulting.CanvasNet.MathMl.Tests/MathMlSvgParityTests.cs"  # unit tests (pixel parity)
 
   # CanvasNetMathMl-Syntax Review (one per subsystem)
   - id: CanvasNetMathMl-Syntax

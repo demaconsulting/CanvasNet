@@ -1219,7 +1219,8 @@ sections:
           corrupt-input for malformed markup), and shall refuse every other kind of source with unsupported-format that
           names the kind.
         justification: |
-          The producers of SVG are the sources that have a typed SVG form; every other kind must say that it has none yet.
+          The producers of SVG are the sources that have a typed SVG form; every other kind must say that it has none
+          yet.
         tests:
           - ImageRenderer_Execute_MathMlToSvg_WritesTheEquationAtThePictureSize
           - ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable

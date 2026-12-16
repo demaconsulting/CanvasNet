@@ -1007,7 +1007,8 @@ sections:
           that writes pixels, and shall document the output in the help cards and the user guide.
         tags: [system]
         justification: |
-          SVG is the intermediate format of the project; users and agents choose it by the extension of the output, and a
+          SVG is the intermediate format of the project; users and agents choose it by the extension of the output,
+          and a
           kind that has no SVG producer yet must fail with a stable code.
         children:
           - CanvasNetViewer-Imaging-ImageRenderer-SvgOutput

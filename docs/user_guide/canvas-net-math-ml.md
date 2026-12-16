@@ -390,7 +390,7 @@ model and the export are `internal` until a second producer settles the public A
 today.
 
 - **Text, paths, and rectangles.** The glyph of a character is a `text` element at the pen position of the glyph on its
-  baseline (`x`, `y`), with `font-family` (the bundled **Noto Sans Math** first, then STIX Two Math, Cambria Math, Latin
+  baseline (`x`, `y`), with `font-family` (the bundled **Noto Sans Math** first, then Cambria Math, Latin
   Modern Math, and `serif`), `font-size`, `font-weight` 400, `font-style` normal, and `fill`. A glyph that no character
   stands for (a size variant or a piece of an assembled fence, brace, integral, or radical, and the missing-glyph box)
   is a `path` of its outline, transformed exactly as the raster painter transforms it. A fraction bar, the overbar of a
@@ -406,7 +406,7 @@ today.
 - **Parity.** A test renders every equation of the test corpus (the reference fixtures, the Firefox fixtures, and both
   galleries) the raster way, writes the SVG, draws it with `SvgCodec` and compares the pixels at the natural scale, at
   scale 2.5 over a background, and fitted into a box: no pixel of any picture differs by more than one level of one
-  color channel (the test allows two levels on one pixel in a thousand), which is the rounding of the two rasterizers.
+  color channel (the test allows two levels on one pixel in a thousand), which is the rounding of the rasterizer.
 
 ### Fonts, Determinism, and Known Differences
 

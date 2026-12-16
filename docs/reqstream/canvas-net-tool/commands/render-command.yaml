@@ -618,7 +618,8 @@ sections:
           fail with the code unsupported-format for every other input and with usage-error for the image operations, the
           verbs, the contact sheet, the comparison, and the format option named svg, and write nothing in a failure.
         justification: |
-          The extension of the output is how a user asks for SVG; the failure codes are what scripts and agents branch on.
+          The extension of the output is how a user asks for SVG; the failure codes are what scripts and agents
+          branch on.
         tests:
           - CanvasNetTool_SvgOutput_MathMlAsProcess_WritesSvgOfThePictureSize
           - CanvasNetTool_SvgOutput_SvgDrawingAndEquationOptions

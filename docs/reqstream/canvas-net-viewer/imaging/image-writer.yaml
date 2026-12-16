@@ -149,7 +149,8 @@ sections:
           target only when it is committed, and refuse an .svg output from every writer of pixels (a single image, a
           contact sheet, and the pictures of a comparison) with a usage-error before it writes anything.
         justification: |
-          Only the render operation has an SVG producer; a writer of pixels must not put a PNG or a TIFF into a file named
+          Only the render operation has an SVG producer; a writer of pixels must not put a PNG or a TIFF into a file
+          named
           .svg, and the SVG file must be published as safely as any other output.
         tests:
           - ImageWriter_ResolveFormat_SvgExtension_IsSvgAndHasNoFormatName
