@@ -1001,6 +1001,8 @@ sections:
         title: >-
           The tool shall write SVG instead of pixels when the output of render ends in .svg, for a MathML equation (as
           text, paths, and rectangles at the size of its picture, transparent unless `--background` says otherwise), for
+          a Mermaid diagram (as paths, text, and its pictures at the size of its picture, transparent unless
+          `--background` says otherwise), for
           a PlantUML diagram (as paths and text at the size of its picture, over its own background unless
           `--background` says otherwise), and for an SVG drawing (read and written back as clean SVG), shall name the
           format svg in the result line and in the JSON outputs entry, list svg among the output formats of the formats
@@ -1022,6 +1024,8 @@ sections:
           - CanvasNetTool_SvgOutput_SvgDrawingAndEquationOptions
           - CanvasNetTool_SvgOutput_PlantUml_WritesPathsAndTextAtThePictureSize
           - CanvasNetTool_SvgOutput_PlantUml_FormatOptionSelectsSvgLikeTheExtension
+          - CanvasNetTool_SvgOutput_Mermaid_WritesPathsAndTextAtThePictureSize
+          - CanvasNetTool_SvgOutput_Mermaid_FormatOptionSelectsSvgLikeTheExtension
           - CanvasNetTool_SvgOutput_UnsupportedInputsAndOperations_FailWithStableCodes
           - CanvasNetTool_SvgOutput_FormatOption_SelectsSvgLikeTheExtension
 

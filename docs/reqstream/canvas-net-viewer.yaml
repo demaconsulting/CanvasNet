@@ -316,7 +316,9 @@ sections:
         title: >-
           The library shall write an output named with the extension .svg (or with the format Svg) as SVG text instead
           of pixels for a MathML equation (drawn through the typed SVG model at the size of its raster picture,
-          transparent unless a background is given), for a PlantUML diagram (drawn through the typed SVG model at the
+          transparent unless a background is given), for a Mermaid diagram (drawn through the typed SVG model at the
+          size of its raster picture, transparent unless a background is given), for a PlantUML diagram (drawn through
+          the typed SVG model at the
           size of its raster picture over its own background unless a background is given), and for an SVG drawing (read
           and written back through the model, reporting each unknown or foreign element that is dropped, an error under
           the strict option), shall refuse every other kind of source with unsupported-format before anything is loaded
@@ -335,6 +337,7 @@ sections:
         tests:
           - ImageRenderer_Execute_MathMlToSvg_WritesTheEquationAtThePictureSize
           - ImageRenderer_Execute_PlantUmlToSvg_WritesTheDiagramAtThePictureSize
+          - ImageRenderer_Execute_MermaidToSvg_WritesTheDiagramAtThePictureSize
           - ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable
           - ImageRenderer_Execute_OtherSources_AreUnsupportedFormat
 

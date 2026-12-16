@@ -46,7 +46,8 @@ package CanvasNetViewer_SourceLoader {
                 "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/SourceLoaderPositionTests.cs",
                 "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/SourceLoaderSvgBindingTests.cs",
                 "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageRendererSvgOutputTests.cs",
-                "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageRendererSvgOutputPlantUmlTests.cs"
+                "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageRendererSvgOutputPlantUmlTests.cs",
+                "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageRendererSvgOutputMermaidTests.cs"
             );
             designFiles = ("docs/design/canvas-net-viewer/imaging/source-loader.md");
             verificationFiles = ("docs/verification/canvas-net-viewer/imaging/source-loader.md");

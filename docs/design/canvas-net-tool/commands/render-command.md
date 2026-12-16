@@ -358,7 +358,7 @@ the text line, the JSON `outputs` entry, and the `operations` list are written f
 (the format name is `svg`, the size is that of the picture, `bytes` the size of the file). `--format svg` selects the
 same output: `ImageWriter.ResolveFormat` accepts the name `svg` (the option wins over the extension, as for the other
 formats), and the help of `--output` and `--format` and the usage text of `render` say that `.svg` or `svg` writes SVG
-for a MathML equation, a PlantUML diagram, or an SVG drawing. The failures are those of the library
+for a MathML equation, a Mermaid diagram, a PlantUML diagram, or an SVG drawing. The failures are those of the library
 (`unsupported-format` for another input, `usage-error` for the image operations and the verbs) and the checks of
 `render` for the options of other kinds (`--view`, `--param`, `--theme`, `--positions`) are unchanged.
 

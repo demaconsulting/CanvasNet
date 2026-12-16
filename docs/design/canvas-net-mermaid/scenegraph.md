@@ -9,7 +9,7 @@ The `Scenegraph` subsystem (namespace `DemaConsulting.CanvasNet.Mermaid.Scenegra
 pixels, in two steps: an immutable scene that describes what to draw in Mermaid's SVG coordinates (the **assertion
 surface** of the tests and of the reference comparison) and a painter that draws a scene onto a core `Surface`. It is
 **internal**: its types are visible only to the other subsystems of the system and, through `InternalsVisibleTo`, to
-the test assembly. It contains three units:
+the test assembly. It contains four units:
 
 - **SceneModel** - the scene records in `SceneModel.cs`: `Scene` (the view box, the items, the picture loader, and the
   helpers `Walk`, `BoundsOf`, and `ToPath`), the items `SceneItem`, `SceneGroup`, `ScenePath`, `SceneText`, and
@@ -24,6 +24,11 @@ the test assembly. It contains three units:
   it has a stroke, stroked, an underlined run with a bar under its baseline, and a rotated line turned about its
   pivot), pictures, the painted-pixel limit, and cancellation; see *ScenePainter Unit Design*
   (`scenegraph/scene-painter.md`)
+- **SceneSvgBuilder** - the class `SceneSvgBuilder` (a partial class in `SceneSvgBuilder.cs`,
+  `SceneSvgBuilder.Text.cs`, `SceneSvgBuilder.Shadow.cs`, and `SceneSvgBuilder.Images.cs`): the typed SVG document of a
+  scene, with the same items in the same order and the same rules for what is drawn as the painter: groups, paths with
+  their fills, strokes, and dashes, drop shadows as filters, text with measured runs, rotation, strokes, and underline
+  bars, and pictures embedded as PNG; see *SceneSvgBuilder Unit Design* (`scenegraph/scene-svg-builder.md`)
 - **ScenePositions** - the static class `ScenePositions` in `ScenePositions.cs`: the feature positions of a laid-out
   scene (the tagged items merged by kind and id, their box, their attachment pixel, their order, and the mapping by the
   placement), reported to the `PositionHandler` of the render options; see *ScenePositions Unit Design*
@@ -31,8 +36,8 @@ the test assembly. It contains three units:
 
 The subsystem's namespace documentation is in `Scenegraph/NamespaceDoc.cs`. Its behavior is specified by the
 `CanvasNetMermaid-Scenegraph-*` requirements in `docs/reqstream/canvas-net-mermaid/scenegraph.yaml`. The SysML2 model
-names the subsystem `MermaidScenegraph` and its units `MermaidSceneModel`, `MermaidScenePainter`, and
-`MermaidScenePositions`, because the
+names the subsystem `MermaidScenegraph` and its units `MermaidSceneModel`, `MermaidScenePainter`,
+`MermaidSceneSvgBuilder`, and `MermaidScenePositions`, because the
 `CanvasNetVegaLite` system already has a scene model, a scene painter, and scene positions in the shared model (see
 *CanvasNetMermaid System Design*).
 
@@ -53,15 +58,16 @@ with its `Rotation`, a `SceneRotation`, and the internal `SceneItem.Position`, a
 `ScenePainter.Paint(Scene, int, int, ScenePlacement, Rgba32?, CancellationToken)`; `ScenePlacement.Uniform` and
 `ScenePlacement.Fit`; the interface `ISceneImageLoader.Load(string, int, int)`; and
 `ScenePositions.Report(Scene, ScenePlacement, MermaidRenderOptions)` and `ScenePositions.Collect(Scene, ScenePlacement,
-Func<string, bool>?)`.
+Func<string, bool>?)`; and `SceneSvgBuilder.Build(Scene, ScenePlacement, int, int, Rgba32?, string?, FontResolver, long,
+MermaidReportSink, CancellationToken)` and `SceneSvgBuilder.Families`.
 
 **Consumed**: the public `MermaidLocation`, `MermaidRenderException`, `MermaidDiagnosticCodes`, `MermaidLimits`, and
-`MermaidRenderOptions` (its `PositionHandler` and `PositionKindFilter`)
-of the system's public API; and the core `CanvasNet` public API: `Surface` and `Rgba32` (`Canvas`), `PathFiller`,
-`PathStroker`, `StrokeStyle`, `FillRule`, `LineCap`, and `LineJoin` (`Drawing`), `Path`, `PathBuilder`,
-`BezierFlattening`, and `SvgArcConverter` (`Geometry`), `FontResolver`, `FontResolverOptions`, and `TrueTypeFont`
-(`Fonts`), `TextRenderer` (`Rendering`), and `ImagePosition`, `PositionBox`, `PositionPoint`, and `PositionValue`
-(`Positions`).
+`MermaidRenderOptions` (its `PositionHandler` and `PositionKindFilter`) of the system's public API; the internal typed
+model and writer of the Svg package (`SvgDocument`, its nodes, styles, and filters, through friend access); and the core
+`CanvasNet` public API: `Surface` and `Rgba32` (`Canvas`), `PathFiller`, `PathStroker`, `StrokeStyle`, `FillRule`,
+`LineCap`, and `LineJoin` (`Drawing`), `Path`, `PathBuilder`, `BezierFlattening`, and `SvgArcConverter` (`Geometry`),
+`FontResolver`, `FontResolverOptions`, and `TrueTypeFont` (`Fonts`), `TextRenderer` (`Rendering`), and `ImagePosition`,
+`PositionBox`, `PositionPoint`, and `PositionValue` (`Positions`).
 
 **Consumers**: the units of the `Rendering` subsystem (`ShapeLibrary`, `EdgeBuilder`, `LabelBuilder`, and
 `ClusterLayout`) build the items of a scene, and `ClusterLayout.RenderDiagram` builds the whole scene of a flowchart, a
@@ -72,11 +78,12 @@ group of a state diagram is an unpainted path that only gives the cluster its bo
 `SequenceRenderer` units of the `Sequence` subsystem build the items of a scene; the `GitGraphRenderer` unit of the
 `GitGraph` subsystem builds the scene of a git graph, turning its rotated commit labels and tags with `SceneRotation`;
 `NodeImages` of the `Rendering` subsystem implements `ISceneImageLoader` and is carried by the scene; and the
-`MermaidDocument` unit creates the font resolver of a call with `ScenePainter.CreateFontResolver`, lays the diagram
-out into a scene, reports its positions with `ScenePositions.Report`, and paints it with `ScenePlacement.Uniform` for
-the natural size or `ScenePlacement.Fit` for an exact size. The renderers (`ClusterLayout` and `EdgeBuilder` of the
-`Rendering` subsystem, `SequenceRenderer`, `GanttRenderer`, `PieRenderer`, `MindmapRenderer`, `PacketRenderer`, and
-`GitGraphRenderer`) set the position tags of the items that draw a feature.
+`MermaidDocument` unit creates the font resolver of a call with `ScenePainter.CreateFontResolver`, lays the diagram out
+into a scene, reports its positions with `ScenePositions.Report`, and paints it with `ScenePlacement.Uniform` for the
+natural size or `ScenePlacement.Fit` for an exact size, or builds the SVG of the scene with `SceneSvgBuilder.Build` (the
+internal `RenderSvg`). The renderers (`ClusterLayout` and `EdgeBuilder` of the `Rendering` subsystem,
+`SequenceRenderer`, `GanttRenderer`, `PieRenderer`, `MindmapRenderer`, `PacketRenderer`, and `GitGraphRenderer`) set the
+position tags of the items that draw a feature.
 
 ### Design
 
@@ -124,3 +131,11 @@ any scale or exact size. A kind the filter of the options rejects is skipped bef
 **Determinism.** The scene types are immutable and safe for concurrent use. A painter holds the count of the pixels of
 one painting, so an instance paints one scene on one thread; `ScenePositions` is stateless; the same scene, size, and
 placement always give the same pixels and the same positions.
+
+**The SVG builder writes the same scene as a typed document.** `SceneSvgBuilder` reads the scene and the placement that
+the painter would use and builds an `SvgDocument` of the picture size, with the scene items in the units of the scene
+inside one group whose `transform` is the placement, a `g` with a `translate` for each scene group, and the rules of the
+painter for what is drawn (shared through internal members of the painter), so the two outputs are one scene drawn
+twice. A shadow is an `feDropShadow` filter on its path, each run of a line of several runs is written at the start the
+measured advances give, and a picture is an embedded PNG; the font-family of the text names the bundled face that was
+measured first.

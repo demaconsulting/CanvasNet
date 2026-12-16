@@ -12,7 +12,8 @@ package CanvasNetViewer_ImageRenderer {
             testFiles = (
                 "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageRendererTests.cs",
                 "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageRendererSvgOutputTests.cs",
-                "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageRendererSvgOutputPlantUmlTests.cs"
+                "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageRendererSvgOutputPlantUmlTests.cs",
+                "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageRendererSvgOutputMermaidTests.cs"
             );
             designFiles = ("docs/design/canvas-net-viewer/imaging/image-renderer.md");
             verificationFiles = ("docs/verification/canvas-net-viewer/imaging/image-renderer.md");

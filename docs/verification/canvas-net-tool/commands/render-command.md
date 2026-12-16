@@ -833,6 +833,18 @@ an `.svg` output writes a PNG.
 output of the size and with the text of the `.svg` output, `--format png` with an `.svg` output writes a PNG, and
 `--format svg` with `--rotate` is a `usage-error`, with nothing written.
 
+**CanvasNetTool_SvgOutput_Mermaid_WritesPathsAndTextAtThePictureSize** (the requirement
+`CanvasNetTool-Commands-RenderCommand-SvgOutput`): `render flow.mmd -o flow.svg --strict --json` writes SVG of the size
+`info` reports, with its title, paths, and the text of its nodes and no diagnostic; `--scale 2` doubles the size and a
+box of 300 by 200 sizes it exactly, the dark theme changes the file, a journey diagram is written empty with a
+`mermaid-diagram-unsupported` diagnostic (exit 1 with `unsupported-feature` under `--strict`, nothing written), and
+`--positions` is a `usage-error` with nothing written.
+
+**CanvasNetTool_SvgOutput_Mermaid_FormatOptionSelectsSvgLikeTheExtension** (the requirement
+`CanvasNetTool-Commands-RenderCommand-SvgOutput`): `render flow.mmd --format svg -o named.txt --json` reports an `svg`
+output of the size and with the text of the `.svg` output, a `.mermaid` input gives the same SVG, `--format png` with an
+`.svg` output writes a PNG, and `--format svg` with `--rotate` is a `usage-error`, with nothing written.
+
 **CanvasNetTool_SvgOutput_FormatOption_SelectsSvgLikeTheExtension** (the requirement
 `CanvasNetTool-Commands-RenderCommand-SvgOutput`): `render quadratic.mml --format svg -o named.txt --json` reports an
 `svg` output and the file is SVG text, `--format png` with an `.svg` output writes a PNG, a PNG input with

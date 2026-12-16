@@ -4927,6 +4927,27 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Mermaid/Scenegraph/ScenePainter.Shadow.cs"  # unit source (drop shadow partial)
       - "test/DemaConsulting.CanvasNet.Mermaid.Tests/Scenegraph/ScenePainterTests.cs"  # unit tests
 
+  # CanvasNetMermaid-Scenegraph-SceneSvgBuilder Review (one per unit)
+  - id: CanvasNetMermaid-Scenegraph-SceneSvgBuilder
+    title: Review that CanvasNetMermaid Scenegraph SceneSvgBuilder Implementation is Correct
+    context:
+      - "docs/design/canvas-net-mermaid.md"
+      - "docs/reqstream/canvas-net-mermaid.yaml"
+      - "docs/design/canvas-net-mermaid/scenegraph.md"
+      - "docs/reqstream/canvas-net-mermaid/scenegraph.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-mermaid/scenegraph/scene-svg-builder.yaml"  # unit requirements
+      - "docs/design/canvas-net-mermaid/scenegraph/scene-svg-builder.md"  # unit design
+      - "docs/verification/canvas-net-mermaid/scenegraph/scene-svg-builder.md"  # unit verification
+      - "docs/sysml2/model/canvas-net-mermaid/scenegraph/scene-svg-builder.sysml"  # unit SysML2 model
+      - "src/DemaConsulting.CanvasNet.Mermaid/Scenegraph/SceneSvgBuilder.cs"  # unit source
+      - "src/DemaConsulting.CanvasNet.Mermaid/Scenegraph/SceneSvgBuilder.Text.cs"  # unit source (text partial)
+      - "src/DemaConsulting.CanvasNet.Mermaid/Scenegraph/SceneSvgBuilder.Shadow.cs"  # unit source (drop shadow partial)
+      - "src/DemaConsulting.CanvasNet.Mermaid/Scenegraph/SceneSvgBuilder.Images.cs"  # unit source (pictures partial)
+      - "test/DemaConsulting.CanvasNet.Mermaid.Tests/Scenegraph/SceneSvgBuilderTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Mermaid.Tests/MermaidSvgExportTests.cs"  # unit tests (the document export)
+      - "test/DemaConsulting.CanvasNet.Mermaid.Tests/MermaidSvgParityTests.cs"  # unit tests (pixel parity)
+
   # CanvasNetMermaid-Scenegraph-ScenePositions Review (one per unit)
   - id: CanvasNetMermaid-Scenegraph-ScenePositions
     title: Review that CanvasNetMermaid Scenegraph ScenePositions Implementation is Correct

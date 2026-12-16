@@ -770,7 +770,7 @@ unsupported image. Requirement: `CanvasNetViewer-Imaging-SourceLoader-SvgUnsuppo
 #### SVG Output
 
 `SourceLoader.SvgOutput.cs` produces SVG text instead of pixels for the render operation's `.svg` output.
-`CanWriteSvg(kind)` is true for `MathMl`, `PlantUml`, and `Svg`; `SvgOutputUnsupported(info)` is the
+`CanWriteSvg(kind)` is true for `MathMl`, `Mermaid`, `PlantUml`, and `Svg`; `SvgOutputUnsupported(info)` is the
 `unsupported-format` `ViewerException` of every other kind (its message names the kind and the hint says which inputs
 and outputs work). `LoadSvgOutput(info, options)` applies the selection of the input, validates the options and the
 probe policy exactly as `OpenPages` does, and then:
@@ -791,6 +791,19 @@ probe policy exactly as `OpenPages` does, and then:
   sized overload for a box) inside `Read`, so its failures map as for pixels (`plantuml-error`, `budget-exceeded`,
   `unsupported-feature`); an argument failure of the library is a `plantuml-error` too. The operation is `render` with
   the size, the background, and `format` = `svg`. No surface is allocated, so no pixel budget is charged.
+- **Mermaid** (`ExportMermaid`) refuses `SourceOptions.Positions` with a `usage-error` first (positions are positions in
+  the pixels of a picture, which an SVG has not got), opens the diagram with `OpenMermaid`, re-measures it with the
+  theme of the options when there is one (as `MermaidPageSource` does), takes the same target size as
+  `MermaidPageSource` (the natural size times the scale, or the box of the width and height), builds the render options
+  with `CreateMermaidOptions` (the theme, the strictness, the limits, the handlers that turn the reports of the library
+  into notes, the background of the options, none by default so the picture is transparent as Mermaid's own SVG is, and
+  the resolver of the `SvgImages` of the file for the pictures of the nodes), and calls `MermaidDocument.RenderSvg` (the
+  internal export, the sized overload for a box) through `RenderDiagramCore`, so its failures map as for pixels
+  (`mermaid-error`, `budget-exceeded`, `size-limit`, `unsupported-feature`); a failure of the picture resolver maps as
+  for pixels (`SvgImages.Map`). Under `--strict` a picture that was not drawn is an error
+  (`SvgImages.ThrowForUnresolved`). The operation is `render` with the size, the background, the theme, and `format` =
+  `svg`, followed by one `embed` operation for each picture that was drawn, and the notes are those of the pixels (the
+  library's duplicate `mermaid-image-unresolved` notes are dropped where the resolver reported the same link).
 - **SVG** (`RewriteSvg`) reads the file with the `SvgReader` of the Svg package (bounded by its load budgets; malformed
   markup is `corrupt-input` through `Read`) and writes the document with the `SvgWriter`. Each finding of the load
   (`SvgDiagnostic`: an unknown or unsupported element such as `foreignObject`, a script, metadata, or animation, foreign

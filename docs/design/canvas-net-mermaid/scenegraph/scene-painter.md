@@ -35,6 +35,10 @@ The unit's behavior is specified by the `CanvasNetMermaid-Scenegraph-ScenePainte
   drawn, and a stroke (of a path, of a text, or in a drop shadow's silhouette) whose device width is zero in single
   precision (a tiny fit scale), not finite, or beyond `MaxMagnitude` is not drawn. `MaxShadowBlur` = 64 device pixels
   is the largest blur a drop shadow is drawn with.
+- The internal members that `SceneSvgBuilder` shares so that the two outputs draw the same things: `SegmentsBounded`,
+  `IsBounded`, `DeviceStrokeWidth`, `DashFor`, `Turned`, `UnderlineBar`, and `MaxShadowBlur`; and the internal property
+  `FlattenTolerance` (the default is `DefaultFlattenTolerance`, 0.1), which a test of the SVG export sets to the 0.25
+  of the SVG renderer to compare the two pictures with the same flattening; the production painter never sets it.
 - **`UnderlineMetrics`** - the underline position (the top of the bar, negative below the baseline) and thickness of
   the bundled faces in font units, from their OpenType `post` tables, by family and weight: Liberation Sans -67 and
   150 (bold -2 and 215), Liberation Serif -123 and 100 (bold -28 and 195), and Liberation Mono -393 and 84 (bold -272
@@ -168,8 +172,10 @@ graph). The tests in
   does; a raster picture is resampled with the core `Surface.Resize`, whose filtering may differ from a browser's.
 - **Drop shadows** use the three box blurs that the SVG specification gives as the approximation of a Gaussian blur,
   as browsers do, but the rounding of the box sizes and the compositing may differ from a browser's by a few levels;
-  a blur beyond 64 device pixels is drawn at 64. The shadow duplicates the blur of the private filter code of the
-  `CanvasNetSvg` package, because the Mermaid package may only reference the core package.
+  a blur beyond 64 device pixels is drawn at 64. The painter's shadow is its own implementation of that approximation;
+  the SVG export instead writes the shadow as an `feDropShadow` filter and leaves the blur to the consumer (the SVG
+  renderer of `CanvasNetSvg` blurs wider than the specification, because it takes the box size as a radius, so its
+  shadows fall off more slowly than the painter's; see *SceneSvgBuilder Unit Design*).
 - **Underline position.** The bar of an underlined run is placed with the `post` table's underline position taken as
   the top of the bar and its thickness as its height, across the run's advance; a browser's own placement and rounding
   of the underline (which Chrome may adjust to the glyphs and the pixel grid) is not reproduced, so the bar can sit a

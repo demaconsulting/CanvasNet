@@ -45,15 +45,15 @@ empty, transparent 16 by 16 pixel picture (an exception in strict mode).
 
 The system consists of one direct unit and fifteen internal subsystems:
 
-- **MermaidDocument** (unit, root namespace; see *MermaidDocument Unit Design*) - the public API: `MermaidDocument`
-  with `Parse`, `Open(path)`, `Open(stream)`, the metadata properties, `Measure`, `Render`, and
-  `Render(width, height)`; the validated `MermaidOpenOptions`, `MermaidRenderOptions`, and `MermaidLimits`; the
-  `MermaidLocation`, `MermaidDiagnostic`, `MermaidUnsupportedFeature`, and `MermaidSize` records; the
-  `MermaidDiagnosticCodes` constants; the `MermaidSyntaxException`, `MermaidRenderException`, and
-  `MermaidUnsupportedFeatureException` types; the internal `MermaidReportSink` (ordered, de-duplicated, capped report
-  delivery); the internal pipeline seam (`IMermaidDiagram`, `DiagramRenderContext`, `DiagramRegistry`); the
-  `MermaidImageSource` that plugs the package into the CanvasNet image-source contract; and the internal
-  `MermaidLayoutWorkMeter`, the work meter of a render that gives the shared layout's failures Mermaid's codes,
+- **MermaidDocument** (unit, root namespace; see *MermaidDocument Unit Design*) - the public API: `MermaidDocument` with
+  `Parse`, `Open(path)`, `Open(stream)`, the metadata properties, `Measure`, `Render`, and `Render(width, height)`, and
+  the internal SVG export `RenderSvg` (with the record `MermaidSvgPicture`); the validated `MermaidOpenOptions`,
+  `MermaidRenderOptions`, and `MermaidLimits`; the `MermaidLocation`, `MermaidDiagnostic`, `MermaidUnsupportedFeature`,
+  and `MermaidSize` records; the `MermaidDiagnosticCodes` constants; the `MermaidSyntaxException`,
+  `MermaidRenderException`, and `MermaidUnsupportedFeatureException` types; the internal `MermaidReportSink` (ordered,
+  de-duplicated, capped report delivery); the internal pipeline seam (`IMermaidDiagram`, `DiagramRenderContext`,
+  `DiagramRegistry`); the `MermaidImageSource` that plugs the package into the CanvasNet image-source contract; and the
+  internal `MermaidLayoutWorkMeter`, the work meter of a render that gives the shared layout's failures Mermaid's codes,
   locations, and hints.
 - **Syntax** (subsystem; see *Syntax Design*) - text to a clean diagram body: `Preprocessor` (line endings,
   frontmatter, directives, comments, entity encoding, size limits, and the location map back to the original text),
@@ -79,7 +79,8 @@ The system consists of one direct unit and fifteen internal subsystems:
 - **Scenegraph** (subsystem; see *Scenegraph Design*) - `SceneModel` (the immutable scene: groups, paths with their
   drop shadows, text that may be turned about a point, images, and their bounds, which is the assertion surface of the
   tests and goldens, and the internal position tags of the items that draw a feature),
-  `ScenePainter` (scene to pixels), and `ScenePositions` (the feature positions of a laid-out scene in the pixels of
+  `ScenePainter` (scene to pixels), `SceneSvgBuilder` (scene to the typed SVG document: paths, text, shadows, and
+  pictures), and `ScenePositions` (the feature positions of a laid-out scene in the pixels of
   the surface).
 - **Flowchart** (subsystem; see *Flowchart Design*) - `FlowchartParser` (the `flow.jison` lexer and grammar) and
   `FlowchartModel` (the `flowDb` semantics, the mapping to layout data, and the flowchart's own drawing steps).
@@ -163,9 +164,11 @@ The one call against that direction is the entity box of `ShapeLibrary`, which d
 the static `ClassModel.ParseGenericTypes`, the port of Mermaid's `parseGenericTypes` that the class and ER drawings
 share; it is a pure text function and holds no state.
 
-Only `ScenePainter` and `LabelBuilder` use the core `Fonts`, `Rendering`, and `Drawing` APIs, only
+Only `ScenePainter` and `LabelBuilder` use the core `Fonts`, `Rendering`, and `Drawing` APIs (and `SceneSvgBuilder`
+measures its runs with `Fonts` and `Rendering`), only
 `NodeImages` and `MermaidImageSource` use the core `ImageSources` API, and only `ScenePositions` and the render options
-use the core `Positions` API. The internal subsystems are visible to the
+use the core `Positions` API. Only `SceneSvgBuilder` and the SVG export of `MermaidDocument` use the typed SVG model of
+the sibling Svg package. The internal subsystems are visible to the
 test assembly through `InternalsVisibleTo` and to nothing else.
 
 ## External Interfaces
@@ -197,6 +200,11 @@ test assembly through `InternalsVisibleTo` and to nothing else.
 - **Picture output** (`Measure`, `Render`, `Render(width, height)` with `MermaidRenderOptions`): a `MermaidSize` or a
   `Surface` (RGBA, straight alpha) whose sides lie within 1 and `Surface.MaxDimension`; a `CancellationToken` is
   observed.
+- **SVG output** (`MermaidDocument.RenderSvg`, internal; friend access for the viewer's `.svg` output of the tool): the
+  same layout, sizes, reports, strict policy, and limits of the layout as `Render` for the same options, written as a
+  `MermaidSvgPicture(Document, Width, Height)` of the typed model (and as SVG text by `ToSvgText`) instead of onto a
+  surface; transparent unless the options give a background; the limit of painted pixels counts the pixels of the
+  embedded pictures.
 - **Site configuration input** (`MermaidRenderOptions.Config`): a JSON object, Mermaid's site configuration,
   validated as a JSON object when set; its keys are checked when it is used.
 - **Theme input** (`MermaidRenderOptions.Theme`): `default`, `base`, `dark`, `forest`, or `neutral`, applied at site
@@ -243,11 +251,17 @@ records the name and the class simply adds no style.
   `GraphEdge`, `ObjectKeyMap`, `GraphAlgorithms`) and the `Dagre` subsystem (`DagreGraph`, `DagreNode`, `DagreEdge`,
   `DagrePoint`, `DagreLayout.Run` and `Same`, and the abstract `LayoutWorkMeter`), internal types reached through
   `InternalsVisibleTo`; the two packages are built and released in lockstep (see *CanvasNetLayout System Design*).
+- **CanvasNetSvg (sibling system, same repository; package dependency)** - the internal typed SVG model and writer
+  (`SvgDocument`, `SvgRoot`, `SvgGroup`, `SvgPath`, `SvgText`, `SvgTspan`, `SvgImage`, `SvgDefs`, `SvgFilter`,
+  `SvgFeDropShadow`, `SvgStyle`, `SvgStylePool`, and `SvgWriter`), reached through `InternalsVisibleTo` for the SVG
+  export only; `CanvasNetSvg` references only the core, so there is no cycle, and the two packages are built and
+  released in lockstep.
 - **CanvasNet (sibling system, same repository)** - `Canvas` (`Surface`, `Rgba32`, `CssColor`), `Geometry` (`Path`
   and its builder for scene paths), `Drawing` (`PathFiller`, `PathStroker`), `Fonts` (`FontResolver` with
   `MapCommonAliasesToBundled` and no system fonts, `GenericFontFamilies`), `Rendering` (`TextRenderer` for measuring
   and drawing text, `WordWrap` for HTML label wrapping), `ImageSources` (`IImageSource`, `IFragmentImageSource`,
-  `IImageResolver`, `ImageFragment`), and `Positions` (`ImagePosition`, `PositionBox`, `PositionPoint`, and
+  `IImageResolver`, `ImageFragment`), `Codecs` (`PngCodec`, which encodes the pictures of the SVG export), and
+  `Positions` (`ImagePosition`, `PositionBox`, `PositionPoint`, and
   `PositionValue` for the feature positions). Only the public API is used.
 - **.NET base class library** - `System.Text.Json` (validation of the site configuration and the JSON of init
   directives), `System.Text` (strict UTF-8), collections, `System.Math`, and `System.Numerics.BigInteger` (the
@@ -325,6 +339,9 @@ flowchart LR
     KGR --> S
     S --> X[ScenePainter]
     X --> O[Surface]
+    S --> V[SceneSvgBuilder]
+    V --> D[SvgDocument]
+    D --> T[SVG text]
 ```
 
 1. **Open** (once per document): the text is decoded (strict UTF-8, byte-order mark dropped) and checked against the
@@ -399,7 +416,11 @@ flowchart LR
    rounded up and multiplied by the scale. `Render` reports the feature positions with `ScenePositions` when the
    options have a `PositionHandler` (the tagged items mapped by the same placement the painter uses), then paints the
    scene with `ScenePainter` (uniformly scaled, or fitted
-   and centered for an exact size) over the background, loading pictures through the same `NodeImages`.
+   and centered for an exact size) over the background, loading pictures through the same `NodeImages`. The internal
+   `RenderSvg` takes the same pipeline to this point and finishes it with `SceneSvgBuilder` instead: the same scene at
+   the same placement becomes an `SvgDocument` of the typed model of the Svg package (paths, text, shadows as filters,
+   and pictures embedded as PNG), which `MermaidSvgPicture.ToSvgText` writes through the `SvgWriter`; the feature
+   positions are not reported, because they are positions in the pixels of a surface.
 3. **Reports** recorded by any stage go to the call's `MermaidReportSink` and are delivered to the handlers after the
    work, in order, on the calling thread.
 

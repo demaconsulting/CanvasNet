@@ -89,12 +89,20 @@ of the probe, with paths, the text of its messages, its title, and the white bac
 rectangle; the scale and a requested box size it as they size the pixels, a background of the options replaces the
 diagram's own and a transparent one leaves none; a diagram of a type that is not drawn is an `unsupported` note with an
 empty picture (an `unsupported-feature` failure under strict, nothing written), a syntax error is `plantuml-error`, and
-an include of the diagram is read; an `mfenced` is an `unsupported` note (an `unsupported-feature` failure under strict,
-nothing written) and invalid text is `mathml-error`; an SVG drawing with an unknown element is written back without it
-and with `svg` `unsupported` notes, written again it has no note and the same text, strict mode refuses the drop, and
-malformed markup is `corrupt-input`; a drawing whose only loss is a `foreignObject`, a script, metadata, or an animation
-element has one `svg-unsupported-element` note and is refused under strict, while title, desc, and style give no note; a
-PNG is `unsupported-format` naming `png` (also with an operation, which is judged after the kind), an equation with an
+an include of the diagram is read; a Mermaid diagram (`ImageRendererSvgOutputMermaidTests.cs`) rendered to `flow.svg` is
+one page of the format `svg` with the natural size of the probe, with paths, the text of its nodes, and no background
+rectangle of the size of the picture (it is transparent), the scale and a requested box size it as they size the pixels,
+a background of the options is the first rectangle and a transparent one leaves none, the theme is an operation field
+and changes the file, a diagram of a type that is not drawn is an `unsupported` note with an empty picture (an
+`unsupported-feature` failure under strict, nothing written), a syntax error is `mermaid-error`, feature positions are a
+`usage-error` with nothing written, and the pictures of its nodes are embedded as PNG images with an `embed` operation
+for each, a picture that is not there being a warning with no image (an `unsupported-feature` failure under strict); an
+`mfenced` is an `unsupported` note (an `unsupported-feature` failure under strict, nothing written) and invalid text is
+`mathml-error`; an SVG drawing with an unknown element is written back without it and with `svg` `unsupported` notes,
+written again it has no note and the same text, strict mode refuses the drop, and malformed markup is `corrupt-input`; a
+drawing whose only loss is a `foreignObject`, a script, metadata, or an animation element has one
+`svg-unsupported-element` note and is refused under strict, while title, desc, and style give no note; a PNG is
+`unsupported-format` naming `png` (also with an operation, which is judged after the kind), an equation with an
 operation is `usage-error`, nothing is written in any failure; the input is never overwritten, no-clobber keeps an
 existing file, an existing file is replaced, `{page}` names the page, and the extension in any case or the format `Svg`
 chooses SVG while `Png` wins over the extension.

@@ -1,0 +1,158 @@
+---
+# Software Unit Requirements for SceneSvgBuilder
+#
+# These requirements describe the design-level behavior of the SceneSvgBuilder unit of the Scenegraph subsystem
+# (internal namespace DemaConsulting.CanvasNet.Mermaid.Scenegraph; the internal producer of the typed SVG document of
+# a diagram of every drawn type, with the internal entry points MermaidDocument.RenderSvg): which SVG nodes the items of
+# a scene become, the document around them, the font-family chains, the reports, and its parity with the raster
+# picture. See docs/verification/canvas-net-mermaid/scenegraph/scene-svg-builder.md for the test-evidence mapping.
+
+sections:
+  - title: CanvasNetMermaid Requirements
+    sections:
+      - title: Scenegraph Requirements
+        sections:
+          - title: SceneSvgBuilder Requirements
+            requirements:
+              - id: CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Paths
+                title: >-
+                  The SceneSvgBuilder unit shall write every path item of a scene as a path with its geometry, its fill
+                  color or none and its fill rule, and, when the painter would draw a stroke, the stroke color, width,
+                  cap, join, and the dash pattern and offset the painter would draw (solid when the painter draws it
+                  solid), in the units of the scene so that the placement scales it once, with its role as the class,
+                  every group of the scene as a group with its translation, and shall not write what the painter does
+                  not draw.
+                justification: |
+                  Every shape, edge, and marker of every diagram type is a path of the scene, so the paint and the
+                  skipping rules must be those of the raster picture.
+                tests:
+                  - MermaidSceneSvgBuilder_Build_FilledAndStrokedPath_IsAPathWithPaints
+                  - MermaidSceneSvgBuilder_Build_RuleCapJoinAndDash_AreWrittenAsPaints
+                  - MermaidSceneSvgBuilder_Build_ItemsThePainterSkips_AreNotWritten
+                  - MermaidSceneSvgBuilder_Build_TooFineDash_IsSolid
+                  - MermaidSceneSvgBuilder_Build_DashUnderPlacement_IsInSceneUnitsAndDrawsLikeTheRaster
+                  - MermaidSceneSvgBuilder_Build_Groups_AreTranslatedGroupsOfTheirChildren
+
+              - id: CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Text
+                title: >-
+                  The SceneSvgBuilder unit shall write every text line of a scene as a text element on its baseline,
+                  with the anchor of the scene for a line of one run and one tspan at the measured start of each run
+                  for a line of several runs, the font size, weight, style, and fill of each run, the stroke of the
+                  line, white space preserved, an underlined run as a bar of the geometry the painter draws, and a
+                  rotated line as a group that turns about the pivot of the scene, and shall not write a run the
+                  painter does not draw.
+                justification: |
+                  Text keeps the diagram searchable and selectable, and an explicit position per run keeps the layout of
+                  the line whatever the shaping of the consumer.
+                tests:
+                  - MermaidSceneSvgBuilder_Build_SingleRunLine_IsTextWithTheAnchorOfTheScene
+                  - MermaidSceneSvgBuilder_Build_MultiRunLine_IsTspansAtMeasuredStarts
+                  - MermaidSceneSvgBuilder_Build_UnderlineAndInvisibleRun_AreABarAndAnAdvance
+                  - MermaidSceneSvgBuilder_Build_StrokedLine_StrokesItsRuns
+                  - MermaidSceneSvgBuilder_Build_RotatedLine_IsAGroupThatTurnsAboutThePivot
+                  - MermaidSceneSvgBuilder_Build_RunsThePainterSkips_AreNotWritten
+
+              - id: CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Fonts
+                title: >-
+                  The SceneSvgBuilder unit shall name for every run the font families of the bundled face the text was
+                  measured with, first the bundled Liberation family, then its usual installed equivalents, and last a
+                  CSS generic family: Liberation Sans, Arial, Helvetica, sans-serif; Liberation Serif, Times New Roman,
+                  Times, serif; or Liberation Mono, Courier New, Courier, monospace.
+                justification: |
+                  The text is real text in named fonts; a portable chain keeps its appearance close to the measured
+                  one in a consumer that does not have the bundled fonts.
+                tests:
+                  - MermaidSceneSvgBuilder_Families_AreTheBundledFontThenEquivalentsThenAGeneric
+
+              - id: CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Shadows
+                title: >-
+                  The SceneSvgBuilder unit shall write the drop shadow of a path as an feDropShadow filter of the
+                  offset, blur, and color of the scene that the path refers to, over a region that holds the shape and
+                  the moved shadow with the reach of the blur, with one filter for equal shadows of equal shapes, and
+                  shall not write a shadow the painter does not draw.
+                justification: |
+                  The sequence diagram boxes and the neo git graph have shadows; a filter whose region is the default of
+                  SVG would cut them off.
+                tests:
+                  - MermaidSceneSvgBuilder_Build_DropShadow_IsAFilterOverARegionThatHoldsIt
+                  - MermaidSceneSvgBuilder_Build_ShadowsThePainterSkips_AreNotWritten
+                  - CanvasNetMermaid_ParityHarness_ShadowFixturesAreTheExpectedOnes
+
+              - id: CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Pictures
+                title: >-
+                  The SceneSvgBuilder unit shall write every picture of a scene as an image of the box the painter
+                  fills, with the opacity of the item and a PNG data URI of the picture the loader of the scene gives
+                  for that device size, count the pixels of the pictures against the limit of painted pixels and fail
+                  with the located mermaid-limit-exceeded before a picture that would pass it is loaded, and report a
+                  picture that cannot be written as mermaid-image-unresolved instead of dropping it silently.
+                justification: |
+                  The SVG must hold what the raster picture shows, must not embed without bound, and must not lose a
+                  picture without a word.
+                tests:
+                  - MermaidSceneSvgBuilder_Build_Picture_IsAnImageWithAnEmbeddedPng
+                  - MermaidSceneSvgBuilder_Build_PictureThatCannotBeWritten_IsReported
+                  - MermaidSceneSvgBuilder_Build_PicturesPastTheLimit_FailBeforeTheyAreLoaded
+                  - CanvasNetMermaid_SvgExport_NodePictures_AreEmbedded
+                  - CanvasNetMermaid_SvgExport_UnresolvedPicture_IsReported
+
+              - id: CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Document
+                title: >-
+                  The SceneSvgBuilder unit shall build a document whose size and view box are the picture size in
+                  pixels, whose filters are in a defs, whose background of the call is the first rectangle when it is
+                  not transparent, whose items are in one group whose transform is the placement (none for the
+                  identity), whose title is the title of the diagram, which the SVG writer writes as well-formed SVG
+                  that reads back as an equal document, identically on every call, for every diagram type this version
+                  draws.
+                justification: |
+                  The document must be usable as a file, by the SVG reader, and by a build that compares outputs, for
+                  every diagram type alike.
+                tests:
+                  - MermaidSceneSvgBuilder_Build_Document_HasSizeBackgroundTitleAndPlacement
+                  - MermaidSceneSvgBuilder_Build_WrittenSvg_IsWellFormedAndRoundTrips
+                  - CanvasNetMermaid_SvgExport_Flowchart_HasTheRasterSizeAndItsShapesAndText
+                  - CanvasNetMermaid_SvgExport_EveryDrawnType_IsExported
+                  - CanvasNetMermaid_SvgExport_Background_IsTransparentUnlessTheOptionsGiveOne
+                  - CanvasNetMermaid_SvgExport_Theme_ChangesTheColors
+                  - CanvasNetMermaid_SvgExport_ExactSize_FitsTheBox
+                  - CanvasNetMermaid_SvgExport_WrittenSvg_IsWellFormedAndDeterministic
+
+              - id: CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Reports
+                title: >-
+                  The SceneSvgBuilder unit shall replace a character that XML cannot carry, in a text line or in the
+                  title, with U+FFFD and report it as mermaid-text-missing-glyph, fail with the located
+                  mermaid-render-failed for a scene item of a kind it cannot write rather than drop it, stop with an
+                  OperationCanceledException for a canceled token, and deliver, through MermaidDocument.RenderSvg, the
+                  reports, the strict policy, and the limits of the layout of a render.
+                justification: |
+                  An export must not lose anything silently, must be stoppable as a render is, and must not hide what
+                  the diagram reports.
+                tests:
+                  - MermaidSceneSvgBuilder_Build_CharacterXmlCannotCarry_IsReplacedAndReported
+                  - MermaidSceneSvgBuilder_Build_TitleXmlCannotCarry_IsReplacedAndReported
+                  - MermaidSceneSvgBuilder_Build_UnknownItemAndCanceledToken_Fail
+                  - CanvasNetMermaid_SvgExport_Reports_AreThoseOfTheRender
+                  - CanvasNetMermaid_SvgExport_Limits_AreThoseOfTheLayoutNotThePainting
+                  - CanvasNetMermaid_SvgExport_Gallery_ExportsEveryDrawnTypeStrict
+
+              - id: CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Parity
+                title: >-
+                  The SceneSvgBuilder unit shall draw, when its SVG is rendered by the SVG renderer, every diagram of
+                  the test corpus (the reference fixtures of every diagram type and the gallery) with the same pixels as
+                  the raster painter at the same curve flattening, within two levels of a color channel on at most one
+                  pixel in a thousand, at the natural scale, at a larger scale over a background, and fitted into a box,
+                  with the stated exceptions of the shadows (compared without them) and of the circles of two
+                  semicircle arcs in a fitted box (compared within a stated bound), and with the production painter
+                  within the bound that the difference of the flattening tolerances sets.
+                justification: |
+                  Parity of the pixels is the proof that the SVG is the diagram that the layout drew, not an
+                  approximation of it; a tolerance that a misplaced shape could not hide is part of the proof, and the
+                  diagrams that are not at parity are named and bounded rather than skipped.
+                tests:
+                  - CanvasNetMermaid_SvgExport_MatchesRasterAtNaturalScale
+                  - CanvasNetMermaid_SvgExport_MatchesRasterAtLargerScaleOverBackground
+                  - CanvasNetMermaid_SvgExport_MatchesRasterInAFittedBox
+                  - CanvasNetMermaid_SvgExport_SemicircleDiagramsInAFittedBox_AgreeWithinTheArcBound
+                  - CanvasNetMermaid_SvgExport_ProductionRasterDiffersOnlyByCurveFlattening
+                  - CanvasNetMermaid_SvgExport_IsTheBuildOfTheLayoutScene
+                  - CanvasNetMermaid_ParityHarness_DetectsAPictureShiftedByOnePixel
+                  - CanvasNetMermaid_ParityHarness_CorpusHasEveryExpectedDiagram

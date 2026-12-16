@@ -5,8 +5,9 @@
 ### MermaidDocument
 
 `MermaidDocument` (namespace `DemaConsulting.CanvasNet.Mermaid`) is distributed via the separate
-`DemaConsulting.CanvasNet.Mermaid` NuGet package, whose dependencies are the core `DemaConsulting.CanvasNet` package
-and the shared graph layout `DemaConsulting.CanvasNet.Layout` (installed with it; it has no public API) - see the
+`DemaConsulting.CanvasNet.Mermaid` NuGet package, whose dependencies are the core `DemaConsulting.CanvasNet` package,
+the shared graph layout `DemaConsulting.CanvasNet.Layout` (installed with it; it has no public API), and the
+`DemaConsulting.CanvasNet.Svg` package (the typed SVG model of the SVG export; installed with it) - see the
 Installation section of the project README. It reads diagrams written in the Mermaid v11 text
 language and draws them as **static pictures** with Mermaid's own layout: a flowchart, a class diagram, a state
 diagram, and an entity relationship diagram are laid out by a port of the dagre layout that Mermaid uses, a sequence
@@ -1229,6 +1230,67 @@ assembly), and `src/DemaConsulting.CanvasNet.Mermaid/third-party/README.md` reco
 and by which unit (for the graph and the layered layout, `src/DemaConsulting.CanvasNet.Layout/third-party/README.md`).
 The package is **not affiliated with, endorsed by, or promoted by** the Mermaid project or the authors of these
 libraries; the names are used only to describe the language that is implemented.
+
+### SVG Output
+
+A diagram of any drawn type can also be written as **SVG** instead of pixels: `canvasnet render flow.mmd -o flow.svg`
+(the extension selects it; see *Writing SVG* in the tool guide). The package builds the scene that `Render` paints into
+the internal typed SVG model, and the SVG writer of the `DemaConsulting.CanvasNet.Svg` package, which this package now
+references, writes it; the model and the export (`MermaidDocument.RenderSvg`) are `internal` until the public API of the
+model is decided, so the tool is the way to reach them today.
+
+- **Paths.** Every shape, edge, and marker that the renderer fills or strokes is a `path` with its geometry, `fill`,
+  `fill-rule` (when even-odd), `stroke`, `stroke-width`, `stroke-linecap` and `stroke-linejoin` (where they are not the
+  defaults of SVG), and `stroke-dasharray` and `stroke-dashoffset` (in the units of the diagram; a pattern that the
+  painter draws solid, because it is finer than a quarter pixel or would make too many dashes, is written solid too),
+  and its role as the class (`mermaid-node`, `mermaid-edge`, and so on); a group of the scene is a `g` with its
+  `translate`. What the painter does not draw (a transparent paint, a stroke of no width, a coordinate that is not
+  finite or beyond 32,768 pixels) is not written either.
+- **Text.** A line of text is a `text` element on its baseline with `xml:space="preserve"`; a line of one run keeps the
+  anchor of the diagram as `text-anchor`, and a line of several runs has one `tspan` per run with an explicit `x` (the
+  start that the measured advances give), the font, and the color of the run, so the consumer's kerning and shaping
+  cannot move a run. The `font-family` is the bundled Liberation face the text was measured with (Mermaid's default
+  stack resolves to Liberation Sans), then its usual installed equivalents, then a CSS generic family:
+  `'Liberation Sans', Arial, Helvetica, sans-serif`, `'Liberation Serif', 'Times New Roman', Times, serif`, or
+  `'Liberation Mono', 'Courier New', Courier, monospace`, with `font-size`, `font-weight` (700 for bold), `font-style`,
+  and `fill`; the stroke of a line is the stroke of its runs. An underline is a thin `path` bar of the geometry the
+  painter draws, not a `text-decoration`, whose position is the consumer's choice; a rotated line (the commit labels of
+  a git graph) is a `g` that turns about its pivot. A character that XML cannot carry (a control character or an
+  unpaired surrogate), in a line of text or in the title, is written as U+FFFD and reported as
+  `mermaid-text-missing-glyph`.
+- **Shadows.** The drop shadow of a box (the boxes of a sequence diagram, the neo look of a git graph) is an
+  `feDropShadow` filter in a `defs` that the path refers to, with the offset, the blur, and the color of the diagram and
+  a region that holds the shape and its shadow.
+- **Pictures.** The pictures of the nodes (see *Pictures in Nodes*) are embedded as PNG `data:` images of the device
+  size of their box, so the SVG does not depend on a file next to it; the pixels of the pictures count against
+  `MermaidLimits.MaxPaintedPixels`, and a picture that cannot be written is reported as `mermaid-image-unresolved` and
+  not written.
+- **Document.** The root is `width` by `height` pixels with a matching `viewBox`, the size `Render` gives the surface
+  for the same options (`Scale` or an exact size). The diagram's coordinates are kept inside one `g` whose `transform`
+  is the placement of the picture (omitted when it is the identity). The picture is **transparent** unless the options
+  give a background, as Mermaid's own SVG is, in which case it is the first rectangle. The accessibility title of the
+  diagram (else its title) is the `title` of the SVG. Feature positions are not reported (they are positions in the
+  pixels of a surface).
+- **Reports and limits.** The reports of the call, the strict policy, and the limits of the layout are those of `Render`
+  (the export lays the diagram out and reports exactly as a render does); the limit on painted pixels counts only the
+  embedded pictures. A scene item of a kind with no SVG form would fail with `mermaid-render-failed` rather than be
+  dropped; every item this version draws has a form.
+- **Fonts.** The text is real text in the named fonts, so its appearance in another viewer depends on the fonts
+  installed there: the position of every run of a line of several runs is kept, but another font has other shapes and
+  widths. The SVG renderer of CanvasNet resolves the Liberation names to the bundled fonts, so it draws what `Render`
+  draws.
+- **Parity.** A test draws every diagram of the test corpus (the reference fixtures of the ten drawn diagram types, 179
+  in all, and the 24 diagrams of the gallery) the raster way, writes the SVG, draws it with `SvgCodec`, and compares the
+  pixels at the natural scale, at scale 2.5 over a background, and fitted into a box. With the same curve flattening in
+  both renderers, no more than one pixel in a thousand differs by more than two levels of a color channel, with two
+  stated exceptions: the SVG renderer blurs a drop shadow about twice as wide as Mermaid and the painter do (it takes
+  the box size of the specification's approximation as a radius), so the four diagrams that have a shadow are compared
+  without it; and a circle that is two semicircle arcs (the outer circle of a pie chart, the bullets of a git graph)
+  moves by some hundredths of a pixel at a fitted scale between the two renderers, so three diagrams are compared in a
+  fitted box within a stated bound (they are tight at the other scales). The production painter flattens curves at 0.1
+  pixel and the SVG renderer at 0.25 pixel, so the glyph edges and the rounded corners of the two pictures differ by up
+  to about 75 levels on the edge pixels (at most about 4% of the pixels of a picture); a second test bounds that
+  difference.
 
 ### Using As An Embedded Image
 
