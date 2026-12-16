@@ -77,3 +77,19 @@ written.
 operations and once with a crop at (5, 3) and a pad of 10 left and 20 top, reports the nodes `A` and `B` on the moved
 page, not truncated, each pixel moved by (-5 + 10, -3 + 20) and each box width unchanged; and a bar chart rendered with
 `mark:x=B` and a pad of 10 on every side reports one position whose pixel in the written PNG file has the bar color.
+
+**ImageRenderer_Execute_MathMlToSvg_WritesTheEquationAtThePictureSize** and the other tests of
+`ImageRendererSvgOutputTests.cs` (the requirement `CanvasNetViewer-Imaging-ImageRenderer-SvgOutput`): an equation
+rendered to `quadratic.svg` is one page of the format `svg` with the natural size of the probe and the operation
+`render` (with `format` = `svg`), the file is SVG with text, path, and rectangle elements and no script or style, and no
+temporary file remains; the scale, a requested box, and the inline display fragment size it as they size the pixels, a
+background is the first rectangle and none leaves it transparent; an `mfenced` is an `unsupported` note (an
+`unsupported-feature` failure under strict, nothing written) and invalid text is `mathml-error`; an SVG drawing with an
+unknown element is written back without it and with `svg` `unsupported` notes, written again it has no note and the same
+text, strict mode refuses the drop, and malformed markup is `corrupt-input`; a drawing whose only loss is a
+`foreignObject`, a script, metadata, or an animation element has one `svg-unsupported-element` note and is refused under
+strict, while title, desc, and style give no note; a PNG is `unsupported-format` naming `png`
+(also with an operation, which is judged after the kind), an equation with an operation is `usage-error`, nothing is
+written in any failure; the input is never overwritten, no-clobber keeps an existing file, an existing file is replaced,
+`{page}` names the page, and the extension in any case or the format `Svg` chooses SVG while `Png` wins over the
+extension.

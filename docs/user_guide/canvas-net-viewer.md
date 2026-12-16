@@ -675,7 +675,7 @@ foreach (var (extension, kind) in SourceLoader.ExtensionKinds)      // .png, .sv
     Console.WriteLine($"{extension} -> {kind}");
 }
 
-foreach (var (extension, format) in ImageWriter.ExtensionFormats)   // .png, .jpg, .bmp, .tif -> OutputFormat
+foreach (var (extension, format) in ImageWriter.ExtensionFormats)   // .png, .jpg, .bmp, .tif, .svg -> OutputFormat
 {
     Console.WriteLine($"{extension} -> {format}");
 }
@@ -760,6 +760,16 @@ over, white by default). Set them with `with` on the default, `Write = WriteOpti
 with an initializer, `new WriteOptions { Format = OutputFormat.Jpeg, Quality = 85 }`. `MontageRequest.Write` and
 `CompareRequest.Write` are the same type (for a comparison they apply to the difference, side-by-side, and overlay
 pictures). You never need to render a PNG and re-encode it with a codec to get a JPEG of a given quality.
+
+**Writing SVG.** An output named `*.svg` (or `Format = OutputFormat.Svg`) is the SVG text of the source instead of its
+pixels: `ImageRenderer.Execute` writes it for a MathML equation (drawn through the internal typed SVG model at the size
+of its raster picture, transparent unless `SourceOptions.Background` is set) and for an SVG drawing (read and written
+back through the model; each element the model does not represent (`foreignObject`, scripts, metadata, animation, an
+unknown or foreign element) that is dropped is an `unsupported` note, and an error under `SourceOptions.Strict`). Every
+other kind fails with `unsupported-format` before anything is loaded, `Operations` are refused with `usage-error` (they
+work on pixels), `WriteResult.Format` is `OutputFormat.Svg`, and the pixel writers (`ImageWriter.Write`,
+`MontageBuilder`, `ImageComparer`) refuse an `.svg` output or the format `Svg` with `usage-error`. `OutputFormat.Svg` is
+also the `--format svg` name of the tool.
 
 The command verbs are these operations: `crop` is `CropOperation(GeometrySpec)`, `resize` is `ResizeOperation(width,
 height)`, `fit` is `FitOperation(width, height)` (add `allowUpscale: true` to enlarge), `rotate` is

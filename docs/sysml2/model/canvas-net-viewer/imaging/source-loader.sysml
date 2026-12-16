@@ -20,6 +20,7 @@ package CanvasNetViewer_SourceLoader {
                 "src/DemaConsulting.CanvasNet.Viewer/Imaging/SourceLoader.Mermaid.cs",
                 "src/DemaConsulting.CanvasNet.Viewer/Imaging/SourceLoader.PlantUml.cs",
                 "src/DemaConsulting.CanvasNet.Viewer/Imaging/SourceLoader.MathMl.cs",
+                "src/DemaConsulting.CanvasNet.Viewer/Imaging/SourceLoader.SvgOutput.cs",
                 "src/DemaConsulting.CanvasNet.Viewer/Imaging/SourceLoader.Input.cs",
                 "src/DemaConsulting.CanvasNet.Viewer/Imaging/SourceLoader.Positions.cs",
                 "src/DemaConsulting.CanvasNet.Viewer/Imaging/InputReference.cs",
@@ -43,7 +44,8 @@ package CanvasNetViewer_SourceLoader {
                 "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/SourceLoaderOptionsValidationTests.cs",
                 "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/InputSelectionTests.cs",
                 "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/SourceLoaderPositionTests.cs",
-                "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/SourceLoaderSvgBindingTests.cs"
+                "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/SourceLoaderSvgBindingTests.cs",
+                "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageRendererSvgOutputTests.cs"
             );
             designFiles = ("docs/design/canvas-net-viewer/imaging/source-loader.md");
             verificationFiles = ("docs/verification/canvas-net-viewer/imaging/source-loader.md");
@@ -52,5 +54,8 @@ package CanvasNetViewer_SourceLoader {
 
         // The loader opens an OpenSCAD model as a scene through the Render3D system
         dependency usesRender3D from SourceLoader to CanvasNetRender3D::CanvasNetRender3DSystem;
+
+        // The SVG output reads and writes an SVG drawing through the internal typed model of the Svg package (friend access)
+        dependency usesSvgSerialization from SourceLoader to CanvasNetSvg::CanvasNetSvgSystem;
     }
 }

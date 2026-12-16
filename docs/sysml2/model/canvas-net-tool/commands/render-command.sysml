@@ -25,7 +25,8 @@ package CanvasNetTool_RenderCommand {
                 "test/DemaConsulting.CanvasNet.Tool.Tests/Commands/RenderCommandPipelineTests.cs",
                 "test/DemaConsulting.CanvasNet.Tool.Tests/Imaging/ImagePipelineTests.cs",
                 "test/DemaConsulting.CanvasNet.Tool.Tests/Commands/InputFragmentTests.cs",
-                "test/DemaConsulting.CanvasNet.Tool.Tests/Commands/RenderCommandPositionTests.cs"
+                "test/DemaConsulting.CanvasNet.Tool.Tests/Commands/RenderCommandPositionTests.cs",
+                "test/DemaConsulting.CanvasNet.Tool.Tests/CanvasNetToolTests.SvgOutput.cs"
             );
             designFiles = ("docs/design/canvas-net-tool/commands/render-command.md");
             verificationFiles = ("docs/verification/canvas-net-tool/commands/render-command.md");

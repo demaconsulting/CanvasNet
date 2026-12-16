@@ -12,6 +12,7 @@ reports a bad file as an expected error. The unit consists of the static class `
 `SourceLoader.Documents.cs`, `SourceLoader.Pdf.cs`, `SourceLoader.Pptx.cs`, `SourceLoader.Vsdx.cs`,
 `SourceLoader.Scad.cs`, `SourceLoader.VegaLite.cs`, `SourceLoader.Mermaid.cs`, `SourceLoader.PlantUml.cs`,
 `SourceLoader.MathMl.cs`,
+`SourceLoader.SvgOutput.cs`,
 `SourceLoader.SvgImages.cs`,
 `SourceLoader.Positions.cs`, and
 `SourceLoader.Input.cs`),
@@ -765,6 +766,33 @@ feature that is not supported (<code>): <message>", hint "Without strict mode th
 the feature is reported in the diagnostics."), after the picture and binding checks of `LoadSvg`; its inner exception is
 an `UnsupportedImageFeatureException`, so the resolver of an embedding document reports a nested file's failure as an
 unsupported image. Requirement: `CanvasNetViewer-Imaging-SourceLoader-SvgUnsupportedText`.
+
+#### SVG Output
+
+`SourceLoader.SvgOutput.cs` produces SVG text instead of pixels for the render operation's `.svg` output.
+`CanWriteSvg(kind)` is true for `MathMl` and `Svg`; `SvgOutputUnsupported(info)` is the `unsupported-format`
+`ViewerException` of every other kind (its message names the kind and the hint says which inputs and outputs work).
+`LoadSvgOutput(info, options)` applies the selection of the input, validates the options and the probe policy exactly as
+`OpenPages` does, and then:
+
+- **MathML** (`ExportMathMl`) opens the equation with `OpenMathMl`, re-measures it when the fragment names another
+  display mode (carrying the new display and baseline into the facts of the result, as `MathMlPageSource` does), takes
+  the same target size as `MathMlPageSource` (the natural size times the scale, or the box of the width and height),
+  builds the render options with `CreateMathMlOptions` (the strictness, the limits, the handlers that turn the reports
+  of the library into notes, and the background only when the options give one, so the picture is transparent by
+  default), and calls `MathMlDocument.RenderSvg` (the internal export, the sized overload for a box) inside `Read`, so
+  its failures map as for pixels (`mathml-error`, `budget-exceeded`, `unsupported-feature`). The operation is `render`
+  with the size, the display, the background, and `format` = `svg`.
+- **SVG** (`RewriteSvg`) reads the file with the `SvgReader` of the Svg package (bounded by its load budgets; malformed
+  markup is `corrupt-input` through `Read`) and writes the document with the `SvgWriter`. Each finding of the load
+  (`SvgDiagnostic`: an unknown or unsupported element such as `foreignObject`, a script, metadata, or animation, foreign
+  content, an invalid value, an unsupported link) is an `svg` note of severity `unsupported` with its `svg-*` code and
+  line (and one `svg-more-findings` note when the reader capped the list); under `SourceOptions.Strict` the first
+  finding is an `unsupported-feature` failure and nothing is written. `title` and `desc` are kept by the model and
+  `style` is resolved into presentation attributes, so they are not findings. The operation is `sanitize`.
+
+The result is an internal `SvgOutputPage(Svg, Width, Height, Info, Diagnostics, Operations)`. No surface is allocated,
+so no pixel budget is charged. Requirement: `CanvasNetViewer-Imaging-SourceLoader-SvgOutput`.
 
 #### Error Handling
 

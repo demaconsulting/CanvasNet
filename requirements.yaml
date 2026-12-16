@@ -305,6 +305,7 @@ includes:
   - docs/reqstream/canvas-net-math-ml/platform-requirements.yaml
   - docs/reqstream/canvas-net-math-ml/math-ml-document.yaml
   - docs/reqstream/canvas-net-math-ml/math-ml-painter.yaml
+  - docs/reqstream/canvas-net-math-ml/math-ml-svg-builder.yaml
   - docs/reqstream/canvas-net-math-ml/syntax.yaml
   - docs/reqstream/canvas-net-math-ml/syntax/math-ml-reader.yaml
   - docs/reqstream/canvas-net-math-ml/syntax/character-references.yaml

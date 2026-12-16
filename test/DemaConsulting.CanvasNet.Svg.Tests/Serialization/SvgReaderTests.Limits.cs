@@ -311,7 +311,7 @@ public partial class SvgReaderTests
         Assert.Equal(1, finding.Line);
     }
 
-    /// <summary>Proves that foreignObject is a silent tombstone while an element in a foreign namespace is dropped with a finding.</summary>
+    /// <summary>Proves that foreignObject is reported and leaves a tombstone while an element in a foreign namespace is dropped with its own finding.</summary>
     [Fact]
     public void SvgReader_Read_ForeignObjectAndForeignNamespace_AreHandledDistinctly()
     {
@@ -326,23 +326,52 @@ public partial class SvgReaderTests
         Assert.Equal(2, document.Root.Children.Count);
         Assert.Equal(new SvgLength(2), ((SvgRect)document.Root.Children[1]).Width);
         Assert.Equal(
-            ["svg-foreign-namespace"],
+            ["svg-unsupported-element", "svg-foreign-namespace"],
             document.Diagnostics.Items.Select(d => d.Code).ToArray());
+        Assert.Equal("foreignObject", document.Diagnostics.Items[0].Element);
     }
 
-    /// <summary>Proves that known elements outside their parent and ignorable metadata elements are handled quietly.</summary>
+    /// <summary>Proves that known elements outside their parent are findings, that metadata, script, and animation elements are reported as unsupported, and that title, desc, and style are quiet.</summary>
     [Fact]
     public void SvgReader_Read_MisplacedAndIgnoredElements_AreDroppedAsDocumented()
     {
         // Arrange / Act
         var document = SvgModelTestSupport.LoadBody(
-            "<stop offset=\"0\"/><feFlood/><metadata/><script/><animate/><set/><text>a<rect/>b</text>");
+            "<stop offset=\"0\"/><feFlood/><metadata/><script/><animate/><set/><title>t</title><desc>d</desc><style>.a{fill:red}</style><text>a<rect/><script/>b</text>");
 
-        // Assert: stops and primitives outside their parents and a rect inside text are findings; metadata is silent
+        // Assert: stops and primitives outside their parents and a rect inside text are unexpected, metadata, script, and
+        // animation are unsupported (also inside text), and title, desc, and style are silent
         Assert.Equal(
-            ["svg-unexpected-element", "svg-unexpected-element", "svg-unexpected-element"],
+            [
+                "svg-unexpected-element",
+                "svg-unexpected-element",
+                "svg-unsupported-element",
+                "svg-unsupported-element",
+                "svg-unsupported-element",
+                "svg-unsupported-element",
+                "svg-unexpected-element",
+                "svg-unsupported-element",
+            ],
             document.Diagnostics.Items.Select(d => d.Code).ToArray());
+        Assert.Equal(
+            ["metadata", "script", "animate", "set", "script"],
+            document.Diagnostics.Items.Where(d => d.Code == "svg-unsupported-element").Select(d => d.Element).ToArray());
         Assert.Single(document.Root.Children);
+    }
+
+    /// <summary>Proves that script and animation elements are reported wherever they sit, in a group, a gradient, and a filter.</summary>
+    [Fact]
+    public void SvgReader_Read_UnsupportedElementsInContainers_AreReported()
+    {
+        // Arrange / Act
+        var document = SvgModelTestSupport.LoadBody(
+            "<g><script/><animateTransform/></g><linearGradient id=\"g\"><stop offset=\"0\"/><animate/></linearGradient><filter id=\"f\"><set/><feFlood/></filter>");
+
+        // Assert
+        Assert.Equal(
+            ["script", "animateTransform", "animate", "set"],
+            document.Diagnostics.Items.Where(d => d.Code == "svg-unsupported-element").Select(d => d.Element).ToArray());
+        Assert.Equal(4, document.Diagnostics.Items.Count);
     }
 
     /// <summary>Proves that a use href that is not a same-document fragment is dropped with a finding.</summary>

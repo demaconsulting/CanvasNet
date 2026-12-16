@@ -352,6 +352,16 @@ of the input applies to the options of the command only, so `render "part.scad#d
 usage error. A `#` is a fragment only when no file has that exact name (see `InputReference` in the *SourceLoader Unit
 Design*). The verb commands inherit all of it, because they are this class.
 
+**SVG output.** The command does nothing for an output that ends in `.svg`: `Execute` hands the request to
+`ImageRenderer.Execute`, which chooses SVG from the extension of the output (see the *ImageRenderer Unit Design*), and
+the text line, the JSON `outputs` entry, and the `operations` list are written from the `RenderedPage` as for pixels
+(the format name is `svg`, the size is that of the picture, `bytes` the size of the file). `--format svg` selects the
+same output: `ImageWriter.ResolveFormat` accepts the name `svg` (the option wins over the extension, as for the other
+formats), and the help of `--output` and `--format` and the usage text of `render` say that `.svg` or `svg` writes SVG
+for a MathML equation or an SVG drawing. The failures are those of the library (`unsupported-format` for another input,
+`usage-error` for the image operations and the verbs) and the checks of `render` for the options of other kinds
+(`--view`, `--param`, `--theme`, `--positions`) are unchanged.
+
 #### Error Handling
 
 Command-line mistakes (no input or more than one, a verb without its operand or with more than one, no output, an

@@ -902,7 +902,7 @@ public class CommandRegistryTests
             indexLines[renderRow + 1]);
         var flatIndex = HelpCardText.Flatten(string.Join('\n', indexLines.Select(line => line.Trim())));
         Assert.Contains(
-            "Render or convert an image, drawing, or document page to PNG, JPEG, BMP, or TIFF, with optional transformations",
+            "Render or convert an image, drawing, or document page to PNG, JPEG, BMP, or TIFF (or a MathML equation or SVG drawing to SVG), with optional transformations",
             flatIndex);
         Assert.Contains("--result, --results <file>", flatIndex);
 

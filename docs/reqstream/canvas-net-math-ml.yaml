@@ -364,6 +364,28 @@ sections:
           - CanvasNetMathMl_Gallery_RendersStrictWithoutWarnings
           - CanvasNetMathMl_Gallery_ShowsTheMajorConstructs
 
+      - id: CanvasNetMathMl-SvgExport
+        title: >-
+          The library shall be able to write a laid-out equation as an SVG document of the typed model of the Svg
+          package, at the size and with the layout of its raster render, as text for the glyphs of characters, paths for
+          the other glyphs, and rectangles for rules, backgrounds, and borders, so that the SVG, drawn by the SVG
+          renderer with the bundled math font, has the pixels of the raster render within a stated tolerance.
+        tags: [system]
+        justification: |
+          SVG is the intermediate format of the project: an equation that leaves the library as scalable, searchable
+          vector text and shapes can be placed in documents, themed, and checked, and its parity with the raster picture
+          is the proof that nothing of the layout is lost on the way.
+        children:
+          - CanvasNetMathMl-MathMlSvgBuilder-Text
+          - CanvasNetMathMl-MathMlSvgBuilder-Paths
+          - CanvasNetMathMl-MathMlSvgBuilder-Rectangles
+          - CanvasNetMathMl-MathMlSvgBuilder-Document
+          - CanvasNetMathMl-MathMlSvgBuilder-Limits
+          - CanvasNetMathMl-MathMlSvgBuilder-Parity
+        tests:
+          - CanvasNetMathMl_SvgExport_MatchesRasterAtNaturalScale
+          - CanvasNetMathMl_SvgExport_MatchesRasterInAFittedBox
+
       - id: CanvasNetMathMl-Limits
         title: >-
           The library shall bound the resources that reading and rendering an untrusted equation can consume, refusing

@@ -65,14 +65,17 @@
     </PackageReference>
   </ItemGroup>
 
-  <!-- Project References: the core library only (the hardened XML reader, the fonts with their OpenType MATH table,
-       and the path filler); no other format package -->
+  <!-- Project References: the core library (the hardened XML reader, the fonts with their OpenType MATH table, and
+       the path filler) and the Svg package, whose internal typed model the SVG export builds; no other format package -->
   <ItemGroup>
     <ProjectReference Include="..\DemaConsulting.CanvasNet\DemaConsulting.CanvasNet.csproj" />
+    <ProjectReference Include="..\DemaConsulting.CanvasNet.Svg\DemaConsulting.CanvasNet.Svg.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.MathMl.Tests" />
+    <!-- The viewer writes the SVG that the equation produces for the .svg output of the tool -->
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Viewer" />
   </ItemGroup>
 
   <ItemGroup>

@@ -6,7 +6,10 @@ package CanvasNetViewer_ImageWriter {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.CanvasNet.Viewer/Imaging/ImageWriter.cs");
-            testFiles = ("test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageWriterTests.cs");
+            testFiles = (
+                "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageWriterTests.cs",
+                "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/ImageWriterSvgOutputTests.cs"
+            );
             designFiles = ("docs/design/canvas-net-viewer/imaging/image-writer.md");
             verificationFiles = ("docs/verification/canvas-net-viewer/imaging/image-writer.md");
             requirementFiles = ("docs/reqstream/canvas-net-viewer/imaging/image-writer.yaml");

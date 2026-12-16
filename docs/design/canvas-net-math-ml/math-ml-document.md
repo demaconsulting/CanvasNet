@@ -74,6 +74,12 @@ requirements in
   stretched fence, the tail of a radical, or the limit of an integral that reaches the edge of the content box is
   never cut; a side grows only where the ink comes within the allowance of the content box.
 - `Render(options, token)` - the same frame, painted with `MathMlPainter` at the scale of the options.
+- `RenderSvg(options, token)` and `RenderSvg(width, height, options, token)` (internal; in the partial file
+  `MathMlDocument.Svg.cs`) - the same `Run` pipeline, the same `Frame` or `Fit` placement and the same argument checks
+  as the two `Render` overloads, finished by `MathMlSvgBuilder` instead of `MathMlPainter`: they return a
+  `MathMlSvgPicture(Document, Width, Height)` whose size is the size of the surface `Render` would return, with
+  `ToSvgText()` writing the document through the `SvgWriter` of the Svg package. The reports, the glyph limit, and the
+  cancellation behave as for a render, because only the last step of the pipeline differs.
 - `Render(width, height, options, token)` - validates the size first, then fits the picture extent into the size with
   the smaller of the two ratios, centered (an empty picture keeps scale 1). The scale is chosen with the allowance of
   one CSS pixel; when it comes out below 1 the allowance is one device pixel, which widens each side by at most two
@@ -124,8 +130,9 @@ propagates.
 ### Dependencies
 
 The `MathMlReader` and `MathTree` units of the Syntax subsystem, the `LayoutEngine`, `StyleResolver`, `MathFont`, and
-`MathBox` units of the Layout subsystem, the `MathMlPainter` unit, the core `Canvas` subsystem (`Surface`, `Rgba32`),
-and the core `ImageSources` subsystem (`IImageSource`, `IFragmentImageSource`, `ImageSourceRequest`,
+`MathBox` units of the Layout subsystem, the `MathMlPainter` and `MathMlSvgBuilder` units, the core `Canvas` subsystem
+(`Surface`, `Rgba32`), the `SvgDocumentModel` and `SvgWriter` units of the Svg package (the document type and the text
+of the SVG export), and the core `ImageSources` subsystem (`IImageSource`, `IFragmentImageSource`, `ImageSourceRequest`,
 `ImageSourceResult`, `ImageSourceDiagnostic`, `ImageSourceRefusedException`, and `FolderImageResolver`'s codes).
 
 ### Callers

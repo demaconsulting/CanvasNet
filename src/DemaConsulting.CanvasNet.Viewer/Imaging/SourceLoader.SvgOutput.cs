@@ -1,0 +1,201 @@
+using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.MathMl;
+using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.CanvasNet.Svg.Serialization;
+
+namespace DemaConsulting.CanvasNet.Viewer.Imaging;
+
+/// <summary>
+///     What a source writes as SVG: the text, the size of its picture, and what was reported while it was produced.
+/// </summary>
+/// <param name="Svg">The SVG text (UTF-8 content, no XML declaration).</param>
+/// <param name="Width">The width of the picture in pixels.</param>
+/// <param name="Height">The height of the picture in pixels.</param>
+/// <param name="Info">The facts about the source; the size is its natural size.</param>
+/// <param name="Diagnostics">The notes reported while the SVG was produced.</param>
+/// <param name="Operations">What was done to the source to produce the SVG.</param>
+internal sealed record SvgOutputPage(
+    string Svg,
+    int Width,
+    int Height,
+    SourceInfo Info,
+    IReadOnlyList<ImageDiagnostic> Diagnostics,
+    IReadOnlyList<AppliedOperation> Operations);
+
+/// <summary>
+///     The SVG output of <see cref="SourceLoader"/>: the sources that can be written as SVG instead of pixels.
+/// </summary>
+/// <remarks>
+///     <para>
+///         <b>Which sources.</b> A MathML equation is exported by the MathML library through the typed SVG model: the same
+///         layout as its raster picture, as text, paths, and rectangles (see <c>MathMlDocument.RenderSvg</c>), at the size
+///         the raster picture would have (<c>--scale</c>, <c>--width</c>, <c>--height</c>, and the <c>display=</c>
+///         fragment apply as for pixels); the picture is transparent unless a background is given, because an SVG is not
+///         flattened over white. An SVG drawing is read into the typed model and written back, which drops what the model
+///         does not carry: the style sheet, whose cascade the model resolves into presentation attributes, is not written
+///         back as such, and each unknown or unsupported element it drops (<c>foreignObject</c>, scripts, metadata,
+///         animation) is reported as an <c>svg-unsupported-element</c> or <c>svg-unknown-element</c> finding; <c>title</c> and
+///         <c>desc</c> are kept and a link
+///         to another file is kept as written, not embedded.
+///         Every other kind has no SVG producer yet and fails with <c>unsupported-format</c>.
+///     </para>
+///     <para>
+///         The pictures of the other kinds are drawn onto pixels, so there is nothing to write: image operations
+///         (<c>--crop</c>, <c>--rotate</c>, and so on) are pixel operations and are refused for an SVG output.
+///     </para>
+/// </remarks>
+public static partial class SourceLoader
+{
+    /// <summary>
+    ///     Determines whether a kind of source can be written as SVG.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns><see langword="true"/> for a MathML equation and an SVG drawing.</returns>
+    internal static bool CanWriteSvg(SourceKind kind) => kind is SourceKind.MathMl or SourceKind.Svg;
+
+    /// <summary>
+    ///     Creates the error of a source that cannot be written as SVG yet.
+    /// </summary>
+    /// <param name="info">The facts about the source.</param>
+    /// <returns>The exception, with code <c>unsupported-format</c>.</returns>
+    internal static ViewerException SvgOutputUnsupported(SourceInfo info) =>
+        new(
+            ErrorCodes.UnsupportedFormat,
+            $"'{info.Path}' is a {info.Format.ToFormatName()} file, which cannot be written as SVG yet: only a MathML equation (.mml) and an SVG drawing can.",
+            "Write a .png, .jpg, .bmp, or .tif, or render a .mml or .svg input.");
+
+    /// <summary>
+    ///     Produces the SVG of a source: a MathML equation drawn through the typed SVG model, or an SVG drawing read and
+    ///     written back through it.
+    /// </summary>
+    /// <param name="info">The facts about the source, from <see cref="Probe(string)"/>.</param>
+    /// <param name="options">The loading options; the fragment of the input is applied over them.</param>
+    /// <returns>The SVG and what was reported.</returns>
+    /// <exception cref="ViewerException">
+    ///     Thrown with code <c>unsupported-format</c> for a kind that cannot be written as SVG, with the codes of the loader
+    ///     for a source that cannot be read or drawn (<c>mathml-error</c>, <c>corrupt-input</c>, <c>budget-exceeded</c>), and
+    ///     with <c>unsupported-feature</c> under <see cref="SourceOptions.Strict"/> when the SVG of a drawing loses
+    ///     something.
+    /// </exception>
+    internal static SvgOutputPage LoadSvgOutput(SourceInfo info, SourceOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        ArgumentNullException.ThrowIfNull(options);
+
+        if (!CanWriteSvg(info.Format))
+        {
+            throw SvgOutputUnsupported(info);
+        }
+
+        options = ApplySelection(info, options);
+        ValidateOptions(options);
+        RequireProbePolicy(info, options.FileAccess);
+        var input = SourceInput.FromFile(info.Path);
+        return info.Format == SourceKind.MathMl ? ExportMathMl(info, options, input) : RewriteSvg(info, options, input);
+    }
+
+    /// <summary>
+    ///     Draws a MathML equation as SVG at the size its raster picture would have.
+    /// </summary>
+    /// <param name="info">The facts about the file.</param>
+    /// <param name="options">The loading options.</param>
+    /// <param name="input">Where the bytes of the file come from.</param>
+    /// <returns>The SVG and what was reported.</returns>
+    private static SvgOutputPage ExportMathMl(SourceInfo info, SourceOptions options, SourceInput input)
+    {
+        var notes = new List<ImageDiagnostic>();
+        var limits = LoadContext.Default.Limits.MathMl;
+        var document = Read(info.Path, SourceKind.MathMl, () => OpenMathMl(input, limits));
+        var display = options.MathMl?.Display;
+
+        // The display mode changes the layout: the natural size is that of the mode the equation is drawn in
+        if (display is { } chosen && info.Equation?.Display != DisplayName(chosen))
+        {
+            var measured = MeasureMathMl(document, chosen, 1, limits, info.Path, CancellationToken.None);
+            var facts = info.Equation is { } probed ? probed with { Display = DisplayName(chosen), Baseline = measured.Baseline } : null;
+            info = info with { Width = measured.Width, Height = measured.Height, Equation = facts };
+        }
+
+        // Without a width or a height the equation is laid out at its natural size times the scale; a box is fitted
+        var exact = options.Width is null && options.Height is null;
+        var scale = exact ? options.Scale ?? 1 : 1;
+        var (width, height) = ComputeTargetSize(info.Path, info.Width, info.Height, options);
+
+        // The picture is transparent unless a background is chosen: an SVG is not flattened over white
+        var background = options.Background ?? new Rgba32(0, 0, 0, 0);
+        var renderOptions = CreateMathMlOptions(display, background, notes, options.Strict, scale, limits);
+        var picture = Read(
+            info.Path,
+            SourceKind.MathMl,
+            () => exact
+                ? document.RenderSvg(renderOptions, CancellationToken.None)
+                : document.RenderSvg(width, height, renderOptions, CancellationToken.None));
+        var text = picture.ToSvgText();
+
+        var fields = new List<(string Name, object Value)> { ("width", picture.Width), ("height", picture.Height) };
+        if (display is { } mode)
+        {
+            fields.Add(("display", DisplayName(mode)));
+        }
+
+        if (options.Background is { } chosenBackground)
+        {
+            fields.Add(("background", FormatColor(chosenBackground)));
+        }
+
+        fields.Add(("format", "svg"));
+        return new SvgOutputPage(text, picture.Width, picture.Height, info, notes, [Operation("render", [.. fields])]);
+    }
+
+    /// <summary>
+    ///     Reads an SVG drawing into the typed model and writes it back as SVG.
+    /// </summary>
+    /// <param name="info">The facts about the file.</param>
+    /// <param name="options">The loading options.</param>
+    /// <param name="input">Where the bytes of the file come from.</param>
+    /// <returns>The SVG and what was reported: one <c>unsupported</c> note for each thing the model dropped.</returns>
+    private static SvgOutputPage RewriteSvg(SourceInfo info, SourceOptions options, SourceInput input)
+    {
+        var document = Read(
+            info.Path,
+            SourceKind.Svg,
+            () =>
+            {
+                using var stream = input.Open();
+                return SvgReader.Read(stream);
+            });
+        var notes = SvgModelNotes(document.Diagnostics);
+        if (options.Strict && notes.Count > 0)
+        {
+            throw new ViewerException(
+                ErrorCodes.UnsupportedFeature,
+                $"Writing '{info.Path}' as SVG would drop {notes.Count} thing{(notes.Count == 1 ? string.Empty : "s")}: {notes[0].Message}",
+                StrictModeHint);
+        }
+
+        var text = Read(info.Path, SourceKind.Svg, () => SvgWriter.WriteToString(document));
+        return new SvgOutputPage(text, info.Width, info.Height, info, notes, [Operation("sanitize", ("format", "svg"))]);
+    }
+
+    /// <summary>
+    ///     Turns what the typed SVG model dropped while it read a drawing into notes.
+    /// </summary>
+    /// <param name="diagnostics">The findings of the load.</param>
+    /// <returns>One <c>unsupported</c> note for each finding, and one more when further findings were discarded.</returns>
+    private static List<ImageDiagnostic> SvgModelNotes(SvgDiagnostics diagnostics)
+    {
+        var notes = new List<ImageDiagnostic>();
+        foreach (var item in diagnostics.Items)
+        {
+            var where = item.Line > 0 ? $"line {item.Line}: " : string.Empty;
+            notes.Add(new ImageDiagnostic("svg", "unsupported", item.Code, OneLine($"{where}{item.Message}")));
+        }
+
+        if (diagnostics.Truncated)
+        {
+            notes.Add(new ImageDiagnostic("svg", "unsupported", "svg-more-findings", $"more than {SvgDiagnostics.MaxItems} findings; the rest are not listed"));
+        }
+
+        return notes;
+    }
+}

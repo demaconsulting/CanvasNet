@@ -94,3 +94,14 @@ same bytes.
 **ImageWriter_ExtensionFormats_CannotBeChangedThroughACast**: the table of extensions is not a `Dictionary`, adding,
 replacing, removing, and clearing through `IDictionary` throw `NotSupportedException`, and the table still resolves
 `.PNG` to PNG.
+
+**ImageWriter_ResolveFormat_SvgExtensionAndName_AreSvg**, **ImageWriter_Write_SvgOutput_IsRefusedAsPixels**,
+**ImageWriter_StageSvg_WritesUtf8TextOnCommit**, and **MontageBuilder_Execute_SvgOutput_IsUsageError**
+(`ImageWriterSvgOutputTests.cs`; the requirement `CanvasNetViewer-Imaging-ImageWriter-SvgOutput`): `.svg` in any case
+resolves to the format `Svg`, which has exactly one extension and the format name `svg` (`png` with the name `svg`
+resolves to `Svg` too); `ResolvePixelFormat` and `Write` refuse an `.svg` output or the name `svg` with a `usage-error`
+that says SVG, and write nothing; text with a supplementary character staged by `StageSvg` is absent until it is
+committed, an abandoned stage leaves no file, and the committed file is the UTF-8 text without a byte-order mark with
+the size and format of the result; a contact sheet refuses an `.svg` output before it loads anything; and
+**ImageComparer_Execute_SvgTarget_ThrowsUsageErrorBeforeWriting** (`ImageComparerTests.cs`): a comparison whose diff
+target is named `.svg`, or is written with the SVG format, is a `usage-error` that names SVG, with nothing written.

@@ -1,0 +1,189 @@
+using System.Text.Json;
+using System.Xml.Linq;
+
+namespace DemaConsulting.CanvasNet.Tool.Tests;
+
+/// <summary>
+///     System-level tests of the SVG output of the render command: an output named <c>.svg</c> writes SVG for a MathML
+///     equation and an SVG drawing, and fails with a stable code for every other input, run through the whole tool (the
+///     process test also proves that the SVG model assembly loads next to the tool).
+/// </summary>
+public partial class CanvasNetToolTests
+{
+    /// <summary>The SVG namespace.</summary>
+    private static readonly XNamespace SvgNamespace = "http://www.w3.org/2000/svg";
+
+    /// <summary>
+    ///     Test that the tool, run as a real process, writes an equation as an SVG of the size that <c>info</c> reports for its
+    ///     picture, with the result document naming the format, and lists the SVG output format.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_SvgOutput_MathMlAsProcess_WritesSvgOfThePictureSize()
+    {
+        // Arrange: the quadratic formula and an output path
+        using var directory = new TempDirectory();
+        var input = directory.Combine("quadratic.mml");
+        File.Copy(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")), input);
+        var output = directory.Combine("quadratic.svg");
+
+        // Act
+        var infoExitCode = Runner.Run(out var info, "dotnet", _dllPath, "info", input, "--json");
+        var renderExitCode = Runner.Run(out var render, "dotnet", _dllPath, "render", input, "-o", output, "--strict", "--json");
+        var formatsExitCode = Runner.Run(out var formats, "dotnet", _dllPath, "formats", "--json");
+
+        // Assert: the result document names the SVG format and the size info reported
+        Assert.Equal(0, infoExitCode);
+        Assert.Equal(0, renderExitCode);
+        using var infoDocument = JsonDocument.Parse(info);
+        using var renderDocument = JsonDocument.Parse(render);
+        var size = infoDocument.RootElement.GetProperty("image");
+        var written = renderDocument.RootElement.GetProperty("outputs")[0];
+        Assert.Equal("svg", written.GetProperty("format").GetString());
+        Assert.Equal(size.GetProperty("width").GetInt32(), written.GetProperty("width").GetInt32());
+        Assert.Equal(size.GetProperty("height").GetInt32(), written.GetProperty("height").GetInt32());
+        Assert.Equal(new FileInfo(output).Length, written.GetProperty("bytes").GetInt64());
+        Assert.Empty(renderDocument.RootElement.GetProperty("diagnostics").EnumerateArray());
+
+        // Assert: the file is SVG with the equation as text, and the formats list the output
+        var root = XDocument.Load(output).Root!;
+        Assert.Equal(SvgNamespace + "svg", root.Name);
+        Assert.Equal(size.GetProperty("width").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture), root.Attribute("width")!.Value);
+        Assert.NotEmpty(root.Descendants(SvgNamespace + "text"));
+        Assert.Equal(0, formatsExitCode);
+        Assert.Contains("\"format\":\"svg\",\"extensions\":[\".svg\"]", formats, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that an SVG drawing is written back sanitized with its drops reported as notes (and as an error under
+    ///     <c>--strict</c>), and that the scale and the display fragment of an equation size the SVG.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_SvgOutput_SvgDrawingAndEquationOptions()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var drawing = FixtureFactory.WriteText(
+            directory.Path,
+            "drawing.svg",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\"><bogus/><rect width=\"10\" height=\"10\"/></svg>");
+        var equation = directory.Combine("quadratic.mml");
+        File.Copy(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")), equation);
+
+        // Act
+        var (cleanExit, cleanOut, _) = ToolHost.Invoke("render", drawing, "-o", directory.Combine("clean.svg"), "--json");
+        var (strictExit, strictOut, _) = ToolHost.Invoke("render", drawing, "-o", directory.Combine("strict.svg"), "--strict", "--json");
+        var (naturalExit, naturalOut, _) = ToolHost.Invoke("render", equation, "-o", directory.Combine("natural.svg"), "--json");
+        var (doubleExit, doubleOut, _) = ToolHost.Invoke("render", equation, "--scale", "2", "-o", directory.Combine("double.svg"), "--json");
+        var (inlineExit, inlineOut, _) = ToolHost.Invoke("render", equation + "#display=inline", "-o", directory.Combine("inline.svg"), "--json");
+
+        // Assert: the drawing is clean, the drop is a note, and strict refuses it
+        Assert.Equal(0, cleanExit);
+        using var clean = JsonDocument.Parse(cleanOut);
+        Assert.Contains(clean.RootElement.GetProperty("diagnostics").EnumerateArray(), d => d.GetProperty("severity").GetString() == "unsupported");
+        Assert.DoesNotContain("bogus", File.ReadAllText(directory.Combine("clean.svg")), StringComparison.Ordinal);
+        Assert.Equal(1, strictExit);
+        Assert.Contains("\"code\":\"unsupported-feature\"", strictOut, StringComparison.Ordinal);
+        Assert.False(File.Exists(directory.Combine("strict.svg")));
+
+        // Assert: the scale lays the equation out again at twice the size (rounded out at that scale, so within a pixel
+        // or two of double), the fragment lays the equation out inline
+        Assert.Equal((0, 0, 0), (naturalExit, doubleExit, inlineExit));
+        var natural = WrittenSize(naturalOut);
+        var doubled = WrittenSize(doubleOut);
+        Assert.InRange(doubled.Width, (natural.Width * 2) - 2, (natural.Width * 2) + 2);
+        Assert.InRange(doubled.Height, (natural.Height * 2) - 2, (natural.Height * 2) + 2);
+        Assert.True(WrittenSize(inlineOut).Width < natural.Width);
+    }
+
+    /// <summary>
+    ///     Test that every other input fails with <c>unsupported-format</c> and the pixel operations with
+    ///     <c>usage-error</c>, as the JSON failure document, writing nothing; and that another command that writes pixels
+    ///     refuses an SVG output.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_SvgOutput_UnsupportedInputsAndOperations_FailWithStableCodes()
+    {
+        // Arrange: a PNG and an equation
+        using var directory = new TempDirectory();
+        var png = FixtureFactory.WriteSource(directory.Path, "png");
+        var equation = directory.Combine("quadratic.mml");
+        File.Copy(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")), equation);
+        var output = directory.Combine("out.svg");
+
+        // Act
+        var (otherExit, otherOut, otherErr) = ToolHost.Invoke("render", png, "-o", output, "--json");
+        var (operationExit, operationOut, _) = ToolHost.Invoke("render", equation, "--rotate", "90", "-o", output, "--json");
+        var (cropExit, cropOut, _) = ToolHost.Invoke("crop", equation, "0,0,10,10", "-o", output, "--json");
+        var (montageExit, montageOut, _) = ToolHost.Invoke("montage", png, "-o", output, "--json");
+        var (montageFormatExit, montageFormatOut, _) = ToolHost.Invoke("montage", png, "-o", directory.Combine("sheet.png"), "--format", "svg", "--json");
+
+        // Assert: the stable codes in the failure documents, the error line, and nothing written
+        Assert.Equal(1, otherExit);
+        Assert.Equal("unsupported-format", ErrorCodeOf(otherOut));
+        Assert.Contains("Error: unsupported-format:", otherErr, StringComparison.Ordinal);
+        Assert.Equal((1, "usage-error"), (operationExit, ErrorCodeOf(operationOut)));
+        Assert.Equal((1, "usage-error"), (cropExit, ErrorCodeOf(cropOut)));
+        Assert.Equal((1, "usage-error"), (montageExit, ErrorCodeOf(montageOut)));
+        Assert.Equal((1, "usage-error"), (montageFormatExit, ErrorCodeOf(montageFormatOut)));
+        Assert.False(File.Exists(output));
+        Assert.False(File.Exists(directory.Combine("sheet.png")));
+    }
+
+    /// <summary>
+    ///     Test that <c>--format svg</c> selects SVG output as the extension does (same input rules and errors), and wins
+    ///     over a mismatched extension as every format option does, while <c>--format png</c> wins over <c>.svg</c>.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_SvgOutput_FormatOption_SelectsSvgLikeTheExtension()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var equation = directory.Combine("quadratic.mml");
+        File.Copy(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")), equation);
+        var png = FixtureFactory.WriteSource(directory.Path, "png");
+
+        // Act
+        var (svgExit, svgOut, _) = ToolHost.Invoke("render", equation, "--format", "svg", "-o", directory.Combine("named.txt"), "--json");
+        var (pixelExit, _, _) = ToolHost.Invoke("render", equation, "--format", "png", "-o", directory.Combine("pixels.svg"));
+        var (otherExit, otherOut, _) = ToolHost.Invoke("render", png, "--format", "svg", "-o", directory.Combine("other.txt"), "--json");
+        var (operationExit, operationOut, _) = ToolHost.Invoke("render", equation, "--format", "svg", "--rotate", "90", "-o", directory.Combine("rot.txt"), "--json");
+
+        // Assert: SVG text under the given name, a PNG under an .svg name, and the same errors as for the extension
+        Assert.Equal(0, svgExit);
+        using (var document = JsonDocument.Parse(svgOut))
+        {
+            Assert.Equal("svg", document.RootElement.GetProperty("outputs")[0].GetProperty("format").GetString());
+        }
+
+        Assert.StartsWith("<svg", File.ReadAllText(directory.Combine("named.txt")), StringComparison.Ordinal);
+        Assert.Equal(0, pixelExit);
+        Assert.Equal(0x89, File.ReadAllBytes(directory.Combine("pixels.svg"))[0]);
+        Assert.Equal((1, "unsupported-format"), (otherExit, ErrorCodeOf(otherOut)));
+        Assert.Equal((1, "usage-error"), (operationExit, ErrorCodeOf(operationOut)));
+        Assert.False(File.Exists(directory.Combine("other.txt")));
+        Assert.False(File.Exists(directory.Combine("rot.txt")));
+    }
+
+    /// <summary>
+    ///     Reads the size of the first output of a render result document.
+    /// </summary>
+    /// <param name="json">The JSON result.</param>
+    /// <returns>The width and the height.</returns>
+    private static (int Width, int Height) WrittenSize(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var written = document.RootElement.GetProperty("outputs")[0];
+        return (written.GetProperty("width").GetInt32(), written.GetProperty("height").GetInt32());
+    }
+
+    /// <summary>
+    ///     Reads the error code of a JSON failure document.
+    /// </summary>
+    /// <param name="json">The JSON failure document.</param>
+    /// <returns>The code.</returns>
+    private static string? ErrorCodeOf(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.GetProperty("error").GetProperty("code").GetString();
+    }
+}

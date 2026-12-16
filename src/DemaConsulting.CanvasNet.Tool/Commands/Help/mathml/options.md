@@ -23,6 +23,14 @@ examples:
   box, centered.
 - `--background <color>`: The color under the equation, white by default;
   transparent gives a transparent PNG.
+- `.svg output`: canvasnet render quadratic.mml -o quadratic.svg writes the
+  equation as SVG instead of pixels, at the size of its picture (--scale,
+  --width, --height, --size, and display apply). Glyphs of characters are
+  text in the Noto Sans Math family, stretched and assembled glyphs are
+  paths, rules and borders are rectangles. It is transparent unless
+  --background is given; --format svg selects it for any output name, and the
+  image operations (--crop,
+  --rotate, and so on) do not apply.
 - `--strict`: Strict mode: the first element, attribute, or style that is not
   drawn becomes an unsupported-feature error and no file is written.
 - `--theme`: Not for an equation: --theme and --positions are a usage-error on

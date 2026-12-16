@@ -302,6 +302,37 @@ public class ImageComparerTests
     }
 
     /// <summary>
+    ///     Test that a comparison with an SVG target (by extension, or by the SVG format) is a usage error before anything
+    ///     is written: only the render operation writes SVG.
+    /// </summary>
+    [Fact]
+    public void ImageComparer_Execute_SvgTarget_ThrowsUsageErrorBeforeWriting()
+    {
+        // Arrange: a diff picture with an .svg name, and a side-by-side picture with the SVG format
+        using var directory = new TempDirectory();
+        var byExtension = CreateRequest(
+            CreateInput(directory, "a", 20, 10, White),
+            CreateInput(directory, "b", 20, 10, White)) with
+        {
+            DiffPath = directory.Combine("diff.svg"),
+        };
+        var byFormat = byExtension with
+        {
+            DiffPath = directory.Combine("diff.png"),
+            Write = WriteOptions.Default with { Format = OutputFormat.Svg },
+        };
+
+        // Act
+        var first = Assert.Throws<ViewerException>(() => ImageComparer.Execute(byExtension));
+        var second = Assert.Throws<ViewerException>(() => ImageComparer.Execute(byFormat));
+
+        // Assert: usage errors that name SVG, and nothing but the two inputs in the folder
+        Assert.Equal((ErrorCodes.UsageError, ErrorCodes.UsageError), (first.Code, second.Code));
+        Assert.Contains("SVG", first.Message, StringComparison.Ordinal);
+        Assert.Equal(2, Directory.GetFileSystemEntries(directory.Path).Length);
+    }
+
+    /// <summary>
     ///     Test that a request with a missing member is a caller error, and nothing is written.
     /// </summary>
     /// <param name="member">The member that is <see langword="null"/>.</param>

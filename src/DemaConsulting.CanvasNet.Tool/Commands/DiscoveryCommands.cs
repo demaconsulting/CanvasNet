@@ -56,7 +56,8 @@ internal static class DiscoveryCommands
         new("png", [".png"], true, false),
         new("jpeg", [".jpg", ".jpeg"], false, true),
         new("bmp", [".bmp"], true, false),
-        new("tiff", [".tif", ".tiff"], true, false)
+        new("tiff", [".tif", ".tiff"], true, false),
+        new("svg", [".svg"], true, false)
     ];
 
     /// <summary>

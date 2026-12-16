@@ -208,7 +208,7 @@ public static class MontageBuilder
         var inputs = infos.Select(info => info.Path).ToList();
         var cells = PlanCells(request, infos);
         var layout = ContactSheet.CalculateLayout(cells.Count, request.Sheet);
-        ImageWriter.ResolveFormat(request.Output, request.Write.Format?.ToFormatName());
+        ImageWriter.ResolvePixelFormat(request.Output, request.Write.Format?.ToFormatName());
         ImageWriter.CheckTargets([request.Output], inputs, request.Write.NoClobber);
 
         var placed = new List<MontageCell>();

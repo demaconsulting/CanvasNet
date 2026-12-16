@@ -371,7 +371,7 @@ public static class ImageComparer
         var format = request.Write.Format?.ToFormatName();
         foreach (var (_, path) in requested)
         {
-            ImageWriter.ResolveFormat(path, format);
+            ImageWriter.ResolvePixelFormat(path, format);
         }
 
         ImageWriter.CheckTargets(
