@@ -2279,7 +2279,10 @@ starts with the same envelope.
 | --- | --- |
 | `schemaVersion` | The version of the document layout (2) |
 | `ok` | `true` for a result, `false` for a failure |
-| `command` | The command that ran (`null` in a failure when no command was selected) |
+| `command` | The command that ran (see the next paragraph) |
+
+`command` is the canonical name (`render` for `convert`); for an unknown command it is the name as typed, and it is
+`null` only when the command line was rejected before a command was known (a bad global option).
 
 ### Success Documents
 
@@ -3006,7 +3009,7 @@ starting with the envelope, and then the properties of the command:
 | --- | --- | --- |
 | `schemaVersion` | integer | The version of the layout (2 in this release) |
 | `ok` | boolean | `true` for a result, `false` for a failure |
-| `command` | string | The canonical command (`render` for `convert`); `null` if none was selected |
+| `command` | string | The canonical command; as typed if unknown; `null` for a bad global option |
 
 The properties after the envelope, by command (`[]` is an array, `{}` an object, `?` an optional property that is
 present when it applies):
@@ -3047,8 +3050,9 @@ new `schemaVersion`. So a program should:
 - check `ok` first, then `schemaVersion`, and branch on `error.code` and `diagnostics[].code`, never on a `message`;
 - read the properties it needs by name, and ignore the ones it does not know, in objects and in lists of `op`s;
 - treat a property marked `?` as absent unless it is there, and `null` only where the table says so (`command` in a
-  failure before a command was selected, `psnrDb` of identical pictures, `pixel` and `box` of a position that a pixel
-  step lost).
+  failure of a bad global option, `psnrDb` of identical pictures, `pixel` and `box` of a position that a pixel step
+  lost);
+- not expect a document from `--version` or from `canvasnet --json` with no command: they print text.
 
 ### Quick Start for AI Agents
 

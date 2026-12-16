@@ -254,8 +254,9 @@ canonical name, and `info --json --silent` writes its document with nothing on s
 **CanvasNetTool_JsonShape_UnknownCommandAndBadGlobalOption_AreUsageErrorDocuments**: for every command, an unknown
 option, a file that does not exist, a missing operand, an output that exists with `--no-clobber`, a shim of another
 protocol, an unknown command, and a bad global option each exit with 1 and write one failure document: integer
-`schemaVersion`, `ok` false, the command (a string, or `null` before a command was selected), and an `error` object with
-the stable `code` and `message` strings and the `hint` string when there is one.
+`schemaVersion`, `ok` false, the command (the canonical name, the name as typed for an unknown command, or `null` for a
+bad global option), and an `error` object with the stable `code` and `message` strings and the `hint` string when there
+is one.
 
 **CanvasNetTool_JsonShape_CompareThresholdFailed_CarriesTheComparison**: a `compare` that misses `--threshold` exits
 with 1 and writes the failure document with `threshold-failed` and, after it, the fields of the comparison (`metrics`,
