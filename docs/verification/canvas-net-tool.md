@@ -74,6 +74,9 @@ argument combination fails its own test.
 - With `--json`, a command's standard output is exactly one JSON document, and an expected failure is also
   written as a failure document; both are still written with `--silent`, which silences only human-readable output;
   the formats command lists the formats as text or JSON.
+- The shape of every `--json` document is pinned: each command's success document, the failure document, and each
+  kind of help document has the required properties of the contract with the stated value kinds and nesting, a
+  missing or wrongly typed property fails the test, and an added property does not.
 - The tool describes itself: `help <topic>` gives a topic (a format, the JSON documents, the errors, or the limits) as
   text or JSON, `help <topic> --example <name>` prints only the source or command line of an example, and an unknown
   help subject is a usage error that lists the valid subjects.
@@ -224,6 +227,51 @@ the result document to standard output, with standard error empty.
 
 **CanvasNetTool_Json_SilentFlag_HelpIsWrittenOnlyAsJson**: `help formats --silent` writes nothing, while
 `help formats --json --silent` and `help formats --format json --silent` each write one JSON document.
+
+**CanvasNetTool_JsonShape_SuccessDocument_HasThePinnedShape**: the success documents are run in process, with the
+fixtures each needs in a new folder: `formats`, `info` and `render` of every kind of source (raster, SVG, PDF, PPTX,
+VSDX, SCAD, Vega-Lite, Mermaid, PlantUML, MathML), the render variants that add `diagnostics`, `echo`, `anchors`,
+`positions`, a `page`, and a `fragment`, the verbs `crop`, `resize`, `rotate`, `flip`, and `pad`, `compare` (identical,
+different, with thresholds met), `montage`, `inspect colors` and `inspect pixel`, `flatten` (nothing to do, a replaced
+link, and `--self-contained`), and `pandoc-filter --write-shim`. Each exits with 0, writes exactly one line, and parses
+into a document that has the envelope (integer `schemaVersion` of the current version, boolean `ok` true, the
+canonical `command`) and the required properties of the command with their value kinds and nesting; a variant also
+carries the properties it exists to exercise, with items in its arrays. Properties the shape does not name are
+tolerated, a missing or wrongly typed one fails the test (the helper itself is covered by `JsonShapeTests`).
+
+**CanvasNetTool_JsonShape_SuccessCases_CoverEveryCommand**: the commands of the success cases are exactly the commands
+of the registry, so a command added to the tool cannot be shipped without a pinned document.
+
+**CanvasNetTool_JsonShape_ConvertAlias_WritesTheRenderDocument** and
+**CanvasNetTool_JsonShape_Silent_StillWritesTheDocument**: the alias `convert` writes the `render` document under the
+canonical name, and `info --json --silent` writes its document with nothing on standard error.
+
+**CanvasNetTool_JsonShape_UnknownOption_IsAUsageErrorDocument**,
+**CanvasNetTool_JsonShape_MissingInput_IsAnInputNotFoundDocument**,
+**CanvasNetTool_JsonShape_MissingOperand_IsAUsageErrorDocument**,
+**CanvasNetTool_JsonShape_ExistingOutput_IsAnOutputExistsDocument**,
+**CanvasNetTool_JsonShape_PandocFilterProtocolMismatch_IsAUsageErrorDocument**, and
+**CanvasNetTool_JsonShape_UnknownCommandAndBadGlobalOption_AreUsageErrorDocuments**: for every command, an unknown
+option, a file that does not exist, a missing operand, an output that exists with `--no-clobber`, a shim of another
+protocol, an unknown command, and a bad global option each exit with 1 and write one failure document: integer
+`schemaVersion`, `ok` false, the command (a string, or `null` before a command was selected), and an `error` object with
+the stable `code` and `message` strings and the `hint` string when there is one.
+
+**CanvasNetTool_JsonShape_CompareThresholdFailed_CarriesTheComparison**: a `compare` that misses `--threshold` exits
+with 1 and writes the failure document with `threshold-failed` and, after it, the fields of the comparison (`metrics`,
+`grid`, `thresholds` with `passed` false and its `checks`).
+
+**CanvasNetTool_JsonShape_FailureDocument_HasNoExitCodeAndNoKind**: a failure document has no exit-code property and
+no `kind`.
+
+**CanvasNetTool_JsonShape_HelpDocument_HasThePinnedShapeOfItsKind**,
+**CanvasNetTool_JsonShape_HelpOfEveryCommand_IsACommandDocument**,
+**CanvasNetTool_JsonShape_HelpIndex_ListsEveryCommand**, and
+**CanvasNetTool_JsonShape_HelpFailure_IsAUsageErrorDocument**: every kind of help document (`index`, `command`,
+`topics`, `card`, `examples`, `example`, `search`, and `cards`), from each way of asking for it, has the envelope with
+the command `help`, its `kind`, and the required properties of that kind; the help of every command is the same
+`command` document by `help <command>` and by `<command> --help`; the index lists the commands of the registry; and an
+unknown subject, card, example, tag, or option is a failure document of `help` with `usage-error` and no `kind`.
 
 **CanvasNetTool_CommandLineGrammar_OptionForms_ReadByCommand**: a command reads options in the separate, equals,
 short, and attached forms plus a repeated option and positional arguments through `ArgumentReader`; the options

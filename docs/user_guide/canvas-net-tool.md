@@ -2996,6 +2996,60 @@ as pictures it can compare with a reference. A few conventions make this reliabl
   into a gate (`ok`, `error.code` `threshold-failed`), and the metrics are in the document whether it passed or not.
 - The tool replaces an existing output file by default; use new names (or `--no-clobber`) to keep earlier attempts.
 
+### Reading the JSON Output
+
+This is the short guide to the one-line documents of `--json`, for a program or an agent that reads them. *JSON Output*
+above has every field; this section is what to rely on. Every document is one line of ASCII JSON on standard output,
+starting with the envelope, and then the properties of the command:
+
+| Property | Kind | Meaning |
+| --- | --- | --- |
+| `schemaVersion` | integer | The version of the layout (2 in this release) |
+| `ok` | boolean | `true` for a result, `false` for a failure |
+| `command` | string | The canonical command (`render` for `convert`); `null` if none was selected |
+
+The properties after the envelope, by command (`[]` is an array, `{}` an object, `?` an optional property that is
+present when it applies):
+
+- **`formats`**: `tool{name,version}`, `library{name,version}`, `inputs[]`, `outputs[]`, `quality{min,max,default}`,
+  `maxDimension`.
+- **`info`**: `input{path,format,bytes}` and one of `image{width,height,channels,hasAlpha,canDecode,frameCount}`
+  (raster and SVG), `document{pageCount,pages[]}` (PDF, PPTX, VSDX), or `model{modules[],functions[],directives[]}`
+  (SCAD). A chart, a diagram, and an equation have the `image` and, after it, `chart{}`,
+  `diagram{type,supported,nodes,edges,subgraphs}`, or `equation{display,elements,baseline,annotations[]}`.
+- **`render`, `crop`, `resize`, `rotate`, `flip`, `pad`**: `tool{name,version}`,
+  `input{path,format,natural{width,height}}` (and `pageCount?`, `page?`, `fragment?`), `operations[{op}]`,
+  `outputs[{path,format,width,height,bytes}]`, `diagnostics[]`, `echo[]`, and `anchors[]?` (a SCAD model),
+  `positions[]?` and `positionsTruncated?` (with `--positions`).
+- **`compare`**: `tool`, `a{}`, `b{}`, `size{width,height}`, `options{}`, `metrics{identical,mae,rmse,ssim,...}`,
+  `grid{columns,rows,cells[]}`, `worstCells[]`, `thresholds{passed,checks[]}`, `outputs[]`, `diagnostics[]`, `echo[]`.
+- **`montage`**: `tool`, `sheet{width,height,columns,rows,...}`, `cells[]`, `outputs[]`, `diagnostics[]`, `echo[]`.
+- **`inspect`**: `subcommand` (`colors` or `pixel`), `tool`, `input{}`, `operations[]`, `image{width,height,pixels}`,
+  `diagnostics[]`, `echo[]`, then for `colors` `background`, `colors[{hex,r,g,b,pixels,fraction}]`, and `luma{}`, and
+  for `pixel` `point{x,y}` and `pixel{r,g,b,a,hex,luma}`.
+- **`flatten`**: `tool`, `input{}`, `scale`, `flattened`, `replaced[]`, `rebased[]`, `inlined[]?` (with
+  `--self-contained`), `outputs[{path,format,bytes}]`, `diagnostics[]`, `echo[]`.
+- **`pandoc-filter`** (with `--write-shim`): `tool`, `protocol`, `outputs[{path,format,bytes}]`.
+- **`help`**: `kind`, one of `index`, `command`, `topics`, `card`, `examples`, `example`, `search`, or `cards`, and the
+  properties of that kind.
+
+Each entry of `diagnostics` is `{source, severity, code, message}` with `detail?`, `location?`, `origin?`, and `page?`;
+`severity` is `unsupported`, `warning`, or `info`. A failure has `ok` false and no result fields, only
+`error{code, message, hint?}`: `code` is a stable code (see *Error Codes*), `hint` is omitted when there is none, and
+there is no exit code in the document, because the exit code of every failure is 1. A failed `compare` gate
+(`threshold-failed`) also carries the fields of the comparison. A failed `help` has no `kind`.
+
+**Stability.** The shape of every document is pinned by tests that fail on a missing or wrongly typed property. A
+release may add properties to any object and may add values to an open list (`op`, `code`, `kind`); it does not remove
+or rename a property, change its kind, or change its meaning without a breaking-change note in the release notes and a
+new `schemaVersion`. So a program should:
+
+- check `ok` first, then `schemaVersion`, and branch on `error.code` and `diagnostics[].code`, never on a `message`;
+- read the properties it needs by name, and ignore the ones it does not know, in objects and in lists of `op`s;
+- treat a property marked `?` as absent unless it is there, and `null` only where the table says so (`command` in a
+  failure before a command was selected, `psnrDb` of identical pictures, `pixel` and `box` of a position that a pixel
+  step lost).
+
 ### Quick Start for AI Agents
 
 Give an agent eyes on documents and models by turning them into pictures it can inspect, and let it compare its own

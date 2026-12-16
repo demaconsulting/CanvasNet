@@ -7,9 +7,9 @@ namespace DemaConsulting.CanvasNet.Tool.Tests;
 ///     consumer may rely on, with their kinds. A document may carry more properties than a shape names.
 /// </summary>
 /// <remarks>
-///     The shapes are the contract of the <c>--json</c> guide (<c>docs/user_guide/json-output.md</c>) and of the help
-///     topics <c>json</c>, <c>json/results</c>, <c>json/diagnostics</c>, and <c>json/help</c>; change them together with a
-///     breaking-change note and an increment of the schema version.
+///     The shapes are the contract of the user guide section <c>Reading the JSON Output</c> (<c>docs/user_guide/canvas-net-tool.md</c>)
+///     and of the help topics <c>json</c>, <c>json/results</c>, <c>json/diagnostics</c>, and <c>json/help</c>; change them together
+///     with a breaking-change note and an increment of the schema version.
 /// </remarks>
 internal static partial class ToolJsonShapes
 {

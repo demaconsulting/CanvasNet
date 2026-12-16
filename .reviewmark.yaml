@@ -6704,6 +6704,9 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tool.Tests/AssemblyInfo.cs"    # sequential test collection
       - "test/DemaConsulting.CanvasNet.Tool.Tests/Runner.cs"          # out-of-process test runner
       - "test/DemaConsulting.CanvasNet.Tool.Tests/ToolHost.cs"        # in-process console capture helper
+      - "test/DemaConsulting.CanvasNet.Tool.Tests/JsonShape.cs"       # JSON shape assertion helper
+      - "test/DemaConsulting.CanvasNet.Tool.Tests/JsonShapeTests.cs"  # tests of the JSON shape helper
+      - "test/DemaConsulting.CanvasNet.Tool.Tests/ToolJsonShapes*.cs"  # the pinned --json shapes
       - "test/DemaConsulting.CanvasNet.Tool.Tests/TestCommand.cs"     # configurable test command
       - "src/DemaConsulting.CanvasNet.Tool/DemaConsulting.CanvasNet.Tool.csproj"  # tool package project file
       - "test/DemaConsulting.CanvasNet.Tool.Tests/DemaConsulting.CanvasNet.Tool.Tests.csproj"  # test project

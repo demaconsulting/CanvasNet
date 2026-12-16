@@ -45,3 +45,12 @@ standard output.
 - A failure document is written whenever --json is given, also with --silent: a
   JSON document is data, and --silent silences only human-readable output. A
   failed compare gate also carries the fields of the comparison.
+
+## Stability
+
+- The shape of every document (the properties, their kinds, and the nesting) is
+  pinned by tests: a property is not removed or renamed, and its kind does not
+  change, without a breaking-change note and a new schemaVersion.
+- A release may add properties to any object and values to an open list (an op,
+  a code, a kind): read the properties you need by name and ignore the others.
+- Branch on error.code and on the code of a diagnostic, never on a message.

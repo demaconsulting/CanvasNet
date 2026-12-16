@@ -395,6 +395,36 @@ sections:
           - CanvasNetTool_Inspect_Colors_ReportsDominantColorsAndLumaAsJson
           - CanvasNetTool_Photo_Deskew_StraightensTiltedLinesAndReportsAngleInJson
 
+      - id: CanvasNetTool-System-JsonShape
+        title: >-
+          The tool shall keep the shape of the `--json` document of every command stable: the envelope (`schemaVersion`,
+          `ok`, `command`) and the required properties of each command's success document, of the failure document
+          (the `error` object with its code, message, and optional hint, and the comparison fields of a failed
+          threshold), and of each kind of help document, with their value kinds and nesting, so that a property may be
+          added but is not removed, renamed, or changed in kind without a new schema version.
+        tags: [system]
+        justification: |
+          Scripts and AI agents parse these documents and cannot recover from a property that disappears or changes
+          kind between releases. Tests that parse every document and fail on a missing or wrongly typed property, but
+          tolerate an added one, make the stability promise of the user guide checkable while letting the output grow.
+        tests:
+          - CanvasNetTool_JsonShape_SuccessDocument_HasThePinnedShape
+          - CanvasNetTool_JsonShape_SuccessCases_CoverEveryCommand
+          - CanvasNetTool_JsonShape_ConvertAlias_WritesTheRenderDocument
+          - CanvasNetTool_JsonShape_Silent_StillWritesTheDocument
+          - CanvasNetTool_JsonShape_UnknownOption_IsAUsageErrorDocument
+          - CanvasNetTool_JsonShape_MissingInput_IsAnInputNotFoundDocument
+          - CanvasNetTool_JsonShape_MissingOperand_IsAUsageErrorDocument
+          - CanvasNetTool_JsonShape_ExistingOutput_IsAnOutputExistsDocument
+          - CanvasNetTool_JsonShape_CompareThresholdFailed_CarriesTheComparison
+          - CanvasNetTool_JsonShape_PandocFilterProtocolMismatch_IsAUsageErrorDocument
+          - CanvasNetTool_JsonShape_UnknownCommandAndBadGlobalOption_AreUsageErrorDocuments
+          - CanvasNetTool_JsonShape_FailureDocument_HasNoExitCodeAndNoKind
+          - CanvasNetTool_JsonShape_HelpDocument_HasThePinnedShapeOfItsKind
+          - CanvasNetTool_JsonShape_HelpOfEveryCommand_IsACommandDocument
+          - CanvasNetTool_JsonShape_HelpIndex_ListsEveryCommand
+          - CanvasNetTool_JsonShape_HelpFailure_IsAUsageErrorDocument
+
       - id: CanvasNetTool-System-Formats
         title: >-
           The tool shall list the input formats, the output formats, the limits, and the versions
