@@ -43,6 +43,9 @@ internal sealed partial class Jbig2Decoder
     /// <summary>The number of data bytes of a page information segment.</summary>
     private const int PageInformationLength = 19;
 
+    /// <summary>The identification string that starts a stand-alone JBIG2 file (ITU-T T.88 section D.4.1).</summary>
+    private static readonly byte[] FileHeaderId = [0x97, 0x4A, 0x42, 0x32, 0x0D, 0x0A, 0x1A, 0x0A];
+
     /// <summary>The resource limits.</summary>
     private readonly Jbig2DecoderLimits _limits;
 
@@ -135,6 +138,15 @@ internal sealed partial class Jbig2Decoder
     /// <param name="data">The buffer: the global segments or the image's own.</param>
     private void ProcessSegments(byte[] data)
     {
+        // A stand-alone JBIG2 file starts with an eight-byte identification string; PDF streams never do, and the
+        // segments behind a file header are organized differently, so say what it is instead of reading it as a segment
+        if (data.AsSpan().StartsWith(FileHeaderId))
+        {
+            throw new UnsupportedImageFeatureException(
+                "jbig2-file-header",
+                "JBIG2 data with a file header is not supported; a PDF stream holds the segments only (the embedded organization).");
+        }
+
         var position = 0;
         while (position < data.Length)
         {

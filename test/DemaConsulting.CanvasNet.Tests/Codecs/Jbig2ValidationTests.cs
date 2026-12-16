@@ -114,6 +114,20 @@ public class Jbig2ValidationTests
         Assert.Equal("jbig2-colour-extension", colour.Feature);
     }
 
+    /// <summary>Tests that a stream that starts with a file header is reported, not read as segments.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_FileHeader_IsReported()
+    {
+        // Arrange: the identification string of a stand-alone file, then a flags byte and a page count
+        byte[] stream = [0x97, 0x4A, 0x42, 0x32, 0x0D, 0x0A, 0x1A, 0x0A, 0x01, 0x00, 0x00, 0x00, 0x01, .. ValidPage()];
+
+        // Act
+        var ex = Fails<UnsupportedImageFeatureException>(stream);
+
+        // Assert
+        Assert.Equal("jbig2-file-header", ex.Feature);
+    }
+
     /// <summary>Tests that a second page is reported instead of mixing it into the first.</summary>
     [Fact]
     public void Jbig2Codec_Decode_SecondPage_IsReported()
