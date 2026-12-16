@@ -89,9 +89,10 @@ sections:
                 title: >-
                   The SvgReader unit shall fail a load with an InvalidDataException that names the limit when the
                   document exceeds 100,000 elements, a nesting depth of 100, an attribute of 1,000,000 characters, a
-                  text run of 100,000 characters, or 1,000,000 path commands and points in total (stopping a path before
-                  it builds geometry the budget cannot afford), accepting a document exactly at each limit, and shall
-                  treat a number list over 10,000 numbers as a malformed attribute.
+                  text run of 100,000 characters, or 1,000,000 path commands and points in total (stopping a path or a
+                  point list before it builds geometry the budget cannot afford, and counting an attribute of any
+                  namespace against the attribute limit), accepting a document exactly at each limit, and shall treat a
+                  number list over 10,000 numbers as a malformed attribute.
                 justification: |
                   The limits apply to all content, referenced or not, so a hostile document cannot cost more than a
                   known amount; constants make the error identical on every machine.
@@ -105,6 +106,9 @@ sections:
                   - SvgReader_Read_NumberListOverLimit_IsDeferredFault
                   - SvgValueParser_TryParsePathData_OverBudget_StopsBeforeBuildingGeometry
                   - SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage
+                  - SvgValueParser_TryParsePoints_OverBudget_StopsBeforeStoringThePoint
+                  - SvgReader_Read_PointsPastDocumentBudget_FailsTheLoadWithTheBudgetMessage
+                  - SvgReader_Read_ForeignNamespaceAttributeOverLimit_ThrowsInvalidData
 
               - id: CanvasNetSvg-Serialization-SvgReader-DeferredFaults
                 title: >-
@@ -124,11 +128,11 @@ sections:
 
               - id: CanvasNetSvg-Serialization-SvgReader-DroppedContent
                 title: >-
-                  The SvgReader unit shall not preserve content the model does not represent: an unknown element,
-                  an element in another namespace, and a known element in the wrong parent shall be dropped with a
-                  stable finding, a foreignObject or unknown element shall leave a tombstone that counts its text,
-                  a use href that is not a same-document fragment shall be dropped with a finding, and findings
-                  shall be capped at 1,000 with a truncation flag.
+                  The SvgReader unit shall not preserve content the model does not represent: an unknown element, an
+                  element in another namespace, and a known element in the wrong parent or in an element that takes no
+                  such child shall be dropped with a stable finding wherever it occurs, a foreignObject or unknown
+                  element shall leave a tombstone that counts its text, a use href that is not a same-document fragment
+                  shall be dropped with a finding, and findings shall be capped at 1,000 with a truncation flag.
                 justification: |
                   A closed typed model cannot carry arbitrary XML; the findings tell the caller what was lost, and the
                   tombstone keeps the unsupported-text reports of the renderer possible.
@@ -138,3 +142,4 @@ sections:
                   - SvgReader_Read_MisplacedAndIgnoredElements_AreDroppedAsDocumented
                   - SvgReader_Read_UseWithExternalHref_DroppedWithDiagnostic
                   - SvgReader_Read_ManyFindings_AreCappedAndFlaggedTruncated
+                  - SvgReader_Read_DroppedChildren_AreAlwaysReported

@@ -83,7 +83,10 @@ past the byte limit, and that the counting wrapper fails at its limit.
 `SvgReader_Read_GeometryWork_OverDocumentBudget_ThrowsInvalidData`,
 `SvgReader_Read_NumberListOverLimit_IsDeferredFault`,
 `SvgValueParser_TryParsePathData_OverBudget_StopsBeforeBuildingGeometry`,
-`SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage`
+`SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage`,
+`SvgValueParser_TryParsePoints_OverBudget_StopsBeforeStoringThePoint`,
+`SvgReader_Read_PointsPastDocumentBudget_FailsTheLoadWithTheBudgetMessage`,
+`SvgReader_Read_ForeignNamespaceAttributeOverLimit_ThrowsInvalidData`
 
 For each limit loads the document exactly at the limit and asserts it loads, then one over and asserts the message names
 the limit; asserts two paths of 400,000 commands load and three do not; asserts a 10,001 number list is a fault; asserts
@@ -107,9 +110,12 @@ finding; asserts tolerant attributes of gradients and filters fall back with at 
 **Tests**: `SvgReader_Read_UnknownElement_DroppedWithDiagnosticAndTombstone`,
 `SvgReader_Read_ForeignObjectAndForeignNamespace_AreHandledDistinctly`,
 `SvgReader_Read_MisplacedAndIgnoredElements_AreDroppedAsDocumented`,
-`SvgReader_Read_UseWithExternalHref_DroppedWithDiagnostic`, `SvgReader_Read_ManyFindings_AreCappedAndFlaggedTruncated`
+`SvgReader_Read_UseWithExternalHref_DroppedWithDiagnostic`, `SvgReader_Read_ManyFindings_AreCappedAndFlaggedTruncated`,
+`SvgReader_Read_DroppedChildren_AreAlwaysReported`
 
 Asserts the finding code, element, and line and the tombstone text count for an unknown element; asserts a
 `foreignObject` is a silent tombstone and a foreign-namespace element a finding; asserts misplaced stops, primitives,
 and a rectangle inside text are findings while metadata and animation elements are silent; asserts an external `use`
-href is dropped with a finding; asserts 1,500 findings are capped at 1,000 with the flag set.
+href is dropped with a finding; asserts 1,500 findings are capped at 1,000 with the flag set; asserts every dropped
+child of a gradient, stop, filter, merge, transfer, light, and leaf element is reported (foreign-namespace and stray
+alike).

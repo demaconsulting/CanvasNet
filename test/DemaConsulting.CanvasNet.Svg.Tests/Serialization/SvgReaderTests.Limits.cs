@@ -499,6 +499,103 @@ public partial class SvgReaderTests
         Assert.Contains("exceed 1000000 commands and points", ex.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>Proves that the attribute size limit also applies to attributes in a foreign namespace.</summary>
+    [Fact]
+    public void SvgReader_Read_ForeignNamespaceAttributeOverLimit_ThrowsInvalidData()
+    {
+        // Arrange: such an attribute is never kept, but it is still read in full
+        var xml = $"<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:x=\"urn:x\"><rect x:big=\"{new string('a', SvgLimits.MaxAttributeLength + 1)}\"/></svg>";
+        var atLimit = $"<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:x=\"urn:x\"><rect x:big=\"{new string('a', SvgLimits.MaxAttributeLength)}\"/></svg>";
+
+        // Act
+        var ex = Assert.Throws<InvalidDataException>(() => SvgReader.Read(xml));
+        var accepted = SvgReader.Read(atLimit);
+
+        // Assert
+        Assert.Contains("'big' is longer than 1000000 characters", ex.Message, StringComparison.Ordinal);
+        Assert.Single(accepted.Root.Children);
+    }
+
+    /// <summary>Proves that point parsing stops before storing a point the remaining budget cannot afford.</summary>
+    [Fact]
+    public void SvgValueParser_TryParsePoints_OverBudget_StopsBeforeStoringThePoint()
+    {
+        // Act
+        var over = SvgValueParser.TryParsePoints("1 2 3 4 5 6 7", 2, out var points, out var exceeded);
+        var exact = SvgValueParser.TryParsePoints("1 2 3 4 5", 2, out var kept, out var notExceeded);
+        var tooLong = SvgValueParser.TryParsePoints(Repeat("1 ", SvgLimits.MaxNumberListLength + 1), 1_000_000, out _, out var listExceeded);
+
+        // Assert: the third point is refused and nothing is returned; an odd trailing number is still dropped
+        Assert.False(over);
+        Assert.True(exceeded);
+        Assert.Empty(points);
+        Assert.True(exact);
+        Assert.False(notExceeded);
+        Assert.Equal(2, kept.Length);
+        Assert.False(tooLong);
+        Assert.False(listExceeded);
+    }
+
+    /// <summary>Proves that the document geometry budget fails the load for point lists as it does for paths.</summary>
+    [Fact]
+    public void SvgReader_Read_PointsPastDocumentBudget_FailsTheLoadWithTheBudgetMessage()
+    {
+        // Arrange: each polygon is 5,000 points, so 200 use the whole budget and the 201st cannot be afforded
+        var polygon = $"<polygon points=\"{Repeat("1 ", SvgLimits.MaxNumberListLength)}\"/>";
+
+        // Act
+        var accepted = SvgModelTestSupport.LoadBody(Repeat(polygon, 200));
+        var ex = Assert.Throws<InvalidDataException>(() => SvgModelTestSupport.LoadBody(Repeat(polygon, 201)));
+
+        // Assert
+        Assert.Equal(200, accepted.Root.Children.Count);
+        Assert.Contains("exceed 1000000 commands and points", ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that every place a child element can be dropped reports it: foreign-namespace children of gradients,
+    ///     filters, merges, transfers, lights, and leaf elements, and known or unknown children where none is allowed.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_DroppedChildren_AreAlwaysReported()
+    {
+        // Arrange: each construct holds one foreign child and, where it applies, one stray SVG child
+        const string Foreign = "<x:foo/>";
+        var document = SvgReader.Read(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:x=\"urn:x\">"
+            + $"<linearGradient id=\"g\">{Foreign}<stop offset=\"0\">{Foreign}<rect/></stop><rect/></linearGradient>"
+            + $"<filter id=\"f\">{Foreign}<rect/>"
+            + $"<feMerge>{Foreign}<rect/><feMergeNode in=\"a\">{Foreign}<rect/></feMergeNode></feMerge>"
+            + $"<feComponentTransfer>{Foreign}<rect/><feFuncR type=\"identity\">{Foreign}<rect/></feFuncR></feComponentTransfer>"
+            + $"<feDiffuseLighting>{Foreign}<rect/><feDistantLight azimuth=\"1\">{Foreign}<rect/></feDistantLight><fePointLight/></feDiffuseLighting>"
+            + $"<feFlood>{Foreign}<rect/></feFlood>"
+            + "</filter>"
+            + $"<circle r=\"1\">{Foreign}<rect/></circle>"
+            + "</svg>");
+
+        // Act
+        var foreign = document.Diagnostics.Items.Count(d => d.Code == "svg-foreign-namespace");
+        var stray = document.Diagnostics.Items.Where(d => d.Code == "svg-unexpected-element").Select(d => d.Message).ToList();
+
+        // Assert: 11 foreign children (gradient, stop, filter, merge, merge node, transfer, func, lighting, light, flood, circle)
+        Assert.Equal(11, foreign);
+
+        // Assert: the stray SVG children and the second light are all reported, and nothing is silently skipped
+        Assert.Equal(12, stray.Count);
+        Assert.Contains(stray, m => m.Contains("inside a gradient", StringComparison.Ordinal));
+        Assert.Contains(stray, m => m.Contains("inside <stop>", StringComparison.Ordinal));
+        Assert.Contains(stray, m => m.Contains("inside a filter", StringComparison.Ordinal));
+        Assert.Contains(stray, m => m.Contains("inside <feMerge>", StringComparison.Ordinal));
+        Assert.Contains(stray, m => m.Contains("inside <feMergeNode>", StringComparison.Ordinal));
+        Assert.Contains(stray, m => m.Contains("inside <feComponentTransfer>", StringComparison.Ordinal));
+        Assert.Contains(stray, m => m.Contains("inside <feFuncR>", StringComparison.Ordinal));
+        Assert.Contains(stray, m => m.Contains("inside <feDiffuseLighting>", StringComparison.Ordinal));
+        Assert.Contains(stray, m => m.Contains("inside <feDistantLight>", StringComparison.Ordinal));
+        Assert.Contains(stray, m => m.Contains("inside <feFlood>", StringComparison.Ordinal));
+        Assert.Contains(stray, m => m.Contains("inside <circle>", StringComparison.Ordinal));
+        Assert.IsType<SvgDistantLight>(SvgModelTestSupport.First<SvgFeLighting>(document.Root)!.Light);
+    }
+
     /// <summary>Proves that font-family reading honors quotes, escapes, and unquoted multi-word names.</summary>
     [Fact]
     public void SvgReader_Read_FontFamily_IsQuoteAndEscapeAware()

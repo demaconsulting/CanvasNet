@@ -288,15 +288,17 @@ internal sealed class SvgRawDocument : ICssElementSource
             while (reader.MoveToNextAttribute())
             {
                 var name = MapAttributeName(reader);
-                if (name is null)
-                {
-                    continue;
-                }
 
+                // The size limit applies to every attribute, whichever namespace it is in
                 if (reader.Value.Length > SvgLimits.MaxAttributeLength)
                 {
                     throw new InvalidDataException(
-                        string.Create(CultureInfo.InvariantCulture, $"The attribute '{name}' is longer than {SvgLimits.MaxAttributeLength} characters."));
+                        string.Create(CultureInfo.InvariantCulture, $"The attribute '{name ?? reader.LocalName}' is longer than {SvgLimits.MaxAttributeLength} characters."));
+                }
+
+                if (name is null)
+                {
+                    continue;
                 }
 
                 _attributes.Add(new RawAttribute(name, reader.Value));

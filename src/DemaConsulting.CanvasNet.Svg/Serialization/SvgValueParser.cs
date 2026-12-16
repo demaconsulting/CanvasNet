@@ -260,23 +260,49 @@ internal static class SvgValueParser
     }
 
     /// <summary>Parses a <c>points</c> list; a trailing unpaired number is dropped.</summary>
+    /// <remarks>
+    ///     Numbers are read straight into points, so nothing is allocated for a point the caller cannot afford: the
+    ///     scan stops, before storing it, at the point that would pass <paramref name="maxPoints"/>.
+    /// </remarks>
     /// <param name="text">The text.</param>
+    /// <param name="maxPoints">The most points the caller can afford.</param>
     /// <param name="points">The points.</param>
-    /// <returns><see langword="true"/> when the text is a valid number list.</returns>
-    public static bool TryParsePoints(string text, out Vector2[] points)
+    /// <param name="budgetExceeded"><see langword="true"/> when the list holds more than <paramref name="maxPoints"/> points.</param>
+    /// <returns><see langword="true"/> when the text is a valid number list within the list limit and the budget.</returns>
+    public static bool TryParsePoints(string text, long maxPoints, out Vector2[] points, out bool budgetExceeded)
     {
-        if (!TryParseNumberList(text, out var numbers))
+        var result = new List<Vector2>();
+        var s = text.Trim();
+        var i = 0;
+        var numbers = 0;
+        float? pending = null;
+        budgetExceeded = false;
+        points = [];
+        while (i < s.Length)
         {
-            points = [];
-            return false;
+            if (!TryReadNumber(s, ref i, out var value) || ++numbers > SvgLimits.MaxNumberListLength)
+            {
+                return false;
+            }
+
+            SkipSeparators(s, ref i);
+            if (pending is not { } x)
+            {
+                pending = value;
+                continue;
+            }
+
+            if (result.Count >= maxPoints)
+            {
+                budgetExceeded = true;
+                return false;
+            }
+
+            result.Add(new Vector2(x, value));
+            pending = null;
         }
 
-        points = new Vector2[numbers.Length / 2];
-        for (var i = 0; i < points.Length; i++)
-        {
-            points[i] = new Vector2(numbers[2 * i], numbers[(2 * i) + 1]);
-        }
-
+        points = [.. result];
         return true;
     }
 

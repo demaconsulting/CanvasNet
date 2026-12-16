@@ -28,19 +28,18 @@ internal sealed partial class SvgBinder
         var primitives = new List<SvgFilterPrimitive>();
         for (var child = _raw[index].FirstChild; child >= 0; child = _raw[child].NextSibling)
         {
-            var node = _raw[child];
-            if (node.IsText || node.Foreign)
+            if (!IsCandidateChild(child))
             {
                 continue;
             }
 
-            if (FilterPrimitiveNames.Contains(node.Name))
+            if (FilterPrimitiveNames.Contains(_raw[child].Name))
             {
                 primitives.Add(BindPrimitive(child));
             }
-            else if (!IgnoredElements.Contains(node.Name))
+            else
             {
-                Diagnose("svg-unexpected-element", $"Dropped element <{node.Name}> inside a filter.", child);
+                Diagnose("svg-unexpected-element", $"Dropped element <{_raw[child].Name}> inside a filter.", child);
             }
         }
 
@@ -95,6 +94,12 @@ internal sealed partial class SvgBinder
             "feDiffuseLighting" or "feSpecularLighting" => BindLighting(index),
             _ => BindTurbulence(index),
         };
+
+        // Only these primitives take children, which their binders have already walked
+        if (_raw[index].Name is not ("feMerge" or "feComponentTransfer" or "feDiffuseLighting" or "feSpecularLighting"))
+        {
+            DiagnoseStrayChildren(index);
+        }
 
         // Shared primitive attributes, then the shared element data
         string? fault = null;
@@ -214,10 +219,19 @@ internal sealed partial class SvgBinder
         var nodes = new List<SvgFeMergeNode>();
         for (var child = _raw[index].FirstChild; child >= 0; child = _raw[child].NextSibling)
         {
-            var node = _raw[child];
-            if (!node.IsText && !node.Foreign && node.Name == "feMergeNode")
+            if (!IsCandidateChild(child))
+            {
+                continue;
+            }
+
+            if (_raw[child].Name == "feMergeNode")
             {
                 nodes.Add(new SvgFeMergeNode(Input(child, "in")));
+                DiagnoseStrayChildren(child);
+            }
+            else
+            {
+                Diagnose("svg-unexpected-element", $"Dropped element <{_raw[child].Name}> inside <feMerge>.", child);
             }
         }
 
@@ -232,13 +246,20 @@ internal sealed partial class SvgBinder
         SvgFeFunc?[] funcs = new SvgFeFunc?[4];
         for (var child = _raw[index].FirstChild; child >= 0; child = _raw[child].NextSibling)
         {
-            var node = _raw[child];
-            if (node.IsText || node.Foreign || node.Name.Length != 7 || !node.Name.StartsWith("feFunc", StringComparison.Ordinal) ||
-                !SvgKeywords.Channel.TryParse(node.Name[6..], out var channel))
+            if (!IsCandidateChild(child))
             {
                 continue;
             }
 
+            var name = _raw[child].Name;
+            if (name.Length != 7 || !name.StartsWith("feFunc", StringComparison.Ordinal) ||
+                !SvgKeywords.Channel.TryParse(name[6..], out var channel))
+            {
+                Diagnose("svg-unexpected-element", $"Dropped element <{name}> inside <feComponentTransfer>.", child);
+                continue;
+            }
+
+            DiagnoseStrayChildren(child);
             funcs[(int)channel] = new SvgFeFunc(
                 channel,
                 Keyword(child, "type", SvgKeywords.FuncType) ?? SvgFuncType.Identity,
@@ -336,13 +357,23 @@ internal sealed partial class SvgBinder
     {
         var specular = _raw[index].Name == "feSpecularLighting";
         SvgLightSource? light = null;
-        for (var child = _raw[index].FirstChild; child >= 0 && light is null; child = _raw[child].NextSibling)
+        for (var child = _raw[index].FirstChild; child >= 0; child = _raw[child].NextSibling)
         {
-            var node = _raw[child];
-            if (!node.IsText && !node.Foreign)
+            if (!IsCandidateChild(child))
             {
-                light = BindLight(child);
+                continue;
             }
+
+            // Only the first light source is kept; a second one or another element is reported
+            var bound = light is null ? BindLight(child) : null;
+            if (bound is null)
+            {
+                Diagnose("svg-unexpected-element", $"Dropped element <{_raw[child].Name}> inside <{_raw[index].Name}>.", child);
+                continue;
+            }
+
+            light = bound;
+            DiagnoseStrayChildren(child);
         }
 
         return new SvgFeLighting

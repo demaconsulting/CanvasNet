@@ -13,6 +13,12 @@ internal sealed partial class SvgBinder
         "animateColor", "set", "mpath", "discard", "view", "cursor",
     };
 
+    /// <summary>The elements that never have child elements of their own in the model.</summary>
+    private static readonly HashSet<string> LeafElements = new(StringComparer.Ordinal)
+    {
+        "rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "image", "use",
+    };
+
     /// <summary>The data every <see cref="SvgElement"/> shares, read once per element.</summary>
     /// <param name="Id">The <c>id</c>.</param>
     /// <param name="Class">The class names.</param>
@@ -185,7 +191,7 @@ internal sealed partial class SvgBinder
             return null;
         }
 
-        return node.Name switch
+        var bound = node.Name switch
         {
             "g" => BindPlain(index, static c => new SvgGroup { Children = c }, true),
             "a" => BindPlain(index, static c => new SvgAnchor { Children = c }, true),
@@ -213,6 +219,51 @@ internal sealed partial class SvgBinder
             _ when IgnoredElements.Contains(node.Name) => null,
             _ => BindUnknown(index),
         };
+
+        // An element that takes no children must not silently lose the ones it was given
+        if (LeafElements.Contains(node.Name))
+        {
+            DiagnoseStrayChildren(index);
+        }
+
+        return bound;
+    }
+
+    /// <summary>Tells whether a child is an element the caller should consider, reporting the ones it drops.</summary>
+    /// <param name="child">The child node.</param>
+    /// <returns>
+    ///     <see langword="false"/> for character data, an ignorable metadata or animation element, and an element
+    ///     outside the SVG namespace (which is reported with <c>svg-foreign-namespace</c>); otherwise
+    ///     <see langword="true"/>, and the caller binds it or reports it as unexpected.
+    /// </returns>
+    private bool IsCandidateChild(int child)
+    {
+        var node = _raw[child];
+        if (node.IsText)
+        {
+            return false;
+        }
+
+        if (node.Foreign)
+        {
+            Diagnose("svg-foreign-namespace", $"Dropped element <{node.Name}> outside the SVG namespace.", child);
+            return false;
+        }
+
+        return !IgnoredElements.Contains(node.Name);
+    }
+
+    /// <summary>Reports every element child of an element that takes none.</summary>
+    /// <param name="index">The element.</param>
+    private void DiagnoseStrayChildren(int index)
+    {
+        for (var child = _raw[index].FirstChild; child >= 0; child = _raw[child].NextSibling)
+        {
+            if (IsCandidateChild(child))
+            {
+                Diagnose("svg-unexpected-element", $"Dropped element <{_raw[child].Name}> inside <{_raw[index].Name}>, which takes no child elements.", child);
+            }
+        }
     }
 
     /// <summary>Handles an element the model does not know: a tombstone and a finding.</summary>
@@ -362,10 +413,15 @@ internal sealed partial class SvgBinder
         var points = default(EquatableArray<Vector2>);
         if (Attr(index, "points") is { } text)
         {
-            if (SvgValueParser.TryParsePoints(text, out var parsed))
+            // The parser stops before storing a point the remaining document budget cannot afford
+            if (SvgValueParser.TryParsePoints(text, SvgLimits.MaxGeometryWork - _geometryWork, out var parsed, out var budgetExceeded))
             {
                 ChargeGeometry(parsed.Length);
                 points = new EquatableArray<Vector2>(parsed);
+            }
+            else if (budgetExceeded)
+            {
+                ThrowGeometryBudget();
             }
             else
             {
@@ -539,19 +595,18 @@ internal sealed partial class SvgBinder
         var stops = new List<SvgStop>();
         for (var child = _raw[index].FirstChild; child >= 0; child = _raw[child].NextSibling)
         {
-            var node = _raw[child];
-            if (node.IsText || node.Foreign)
+            if (!IsCandidateChild(child))
             {
                 continue;
             }
 
-            if (node.Name == "stop")
+            if (_raw[child].Name == "stop")
             {
                 stops.Add(BindStop(child));
             }
-            else if (!IgnoredElements.Contains(node.Name))
+            else
             {
-                Diagnose("svg-unexpected-element", $"Dropped element <{node.Name}> inside a gradient.", child);
+                Diagnose("svg-unexpected-element", $"Dropped element <{_raw[child].Name}> inside a gradient.", child);
             }
         }
 
@@ -617,6 +672,7 @@ internal sealed partial class SvgBinder
             }
         }
 
+        DiagnoseStrayChildren(index);
         return WithCommon(new SvgStop { Offset = offset }, ReadCommon(index, ref fault, transform: false));
     }
 
