@@ -1599,7 +1599,8 @@ attack surface a 64x-amplifying filter like RunLengthDecode would otherwise expo
 `PdfDocument_Images_DoOperator_CcittFaxPassModeElement_PlacesExpectedPixels`,
 `PdfDocument_Filters_CcittFaxRunLengthTables_RoundTripEveryCode`,
 `PdfDocument_Filters_CcittFaxModeCodeTable_RoundTripEveryCode`,
-`PdfDocument_Images_CcittFaxPatterns_PlacesExpectedPixels`, `PdfDocument_Images_CcittFaxWideRuns_PlacesExpectedPixels`
+`PdfDocument_Images_CcittFaxPatterns_PlacesExpectedPixels`, `PdfDocument_Images_CcittFaxWideRuns_PlacesExpectedPixels`,
+`PdfDocument_Images_CcittFaxGroup4HandDecoded_EndOfLineFlagIgnored_PlacesFourWhiteThenFourBlack`
 
 Uses a small test-only Group 4 (T.6) MMR encoder (parameterized over an arbitrary `bool[,]` pixel
 grid, mirroring the existing test-only classic-LZW encoder's precedent) to produce trustworthy
@@ -3717,6 +3718,16 @@ A zero `/XStep` skips the fill with a `pdf-pattern-malformed` warning (malformed
 **Test**: `PdfDocument_Patterns_TilingPattern_InvalidPaintType_SkipsFillAndNotesMalformedPattern`
 
 A `/PaintType 3` skips the fill with a `pdf-pattern-malformed` warning.
+
+#### CanvasNetPdf-PdfDocument-TilingPatternUnreadableContent: An Unreadable Cell Stream Is Noted
+
+**Tests**: `PdfDocument_Patterns_TilingPattern_UndecodableContentStream_SkipsFillAndNotesMalformedPattern`,
+`PdfDocument_Patterns_TilingPattern_UndecodableContentStream_DoesNotStopTheRestOfThePage`
+
+A pattern whose content stream names a filter the data does not match (ASCII85 data with an invalid character) paints
+nothing, and the render notes carry a `pdf-pattern-malformed` warning ending with PdfKit's code `[content.unreadable]`:
+the note is built from the unreadable-content issue PdfKit reports for the cell's own stream (an issue with no
+operation, belonging to the cell's root content). A red rectangle drawn after the failing fill is still painted.
 
 #### CanvasNetPdf-PdfDocument-TilingPatternTileTooLarge: An Oversized Tile Skips the Fill
 

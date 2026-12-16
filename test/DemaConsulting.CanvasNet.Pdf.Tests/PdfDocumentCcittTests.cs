@@ -73,6 +73,29 @@ public class PdfDocumentCcittTests
         }
     }
 
+    /// <summary>
+    ///     Proves that a hand-decoded Group 4 image paints the pixels ITU-T T.6 gives: two bytes <c>0x36 0xC0</c> are
+    ///     <c>001</c> (horizontal mode), <c>1011</c> (white run of 4), <c>011</c> (black run of 4) and padding, so an
+    ///     8-column row is four white then four black pixels, also when the dictionary carries <c>/EndOfLine true</c>
+    ///     (meaningless for Group 4, and ignored) and an eight-bit <c>/BitsPerComponent</c>, as a real-world file may.
+    ///     The image is modeled on a corpus file (an 8x1 image with exactly these parameters and data).
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Images_CcittFaxGroup4HandDecoded_EndOfLineFlagIgnored_PlacesFourWhiteThenFourBlack()
+    {
+        // Arrange
+        var expected = CcittHarness.Fill(8, 1, (x, _) => x >= 4);
+        var pdf = CcittHarness.Pdf(
+            8,
+            1,
+            "/Width 8 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /CCITTFaxDecode "
+            + "/DecodeParms << /K -1 /Columns 8 /Rows 1 /EndOfLine true >>",
+            [0x36, 0xC0]);
+
+        // Act / Assert
+        CcittHarness.AssertRenders(pdf, expected);
+    }
+
     /// <summary>Proves that an absent <c>/Rows</c> takes the rows from the data: up to the image height, ending at the end of block or the end of the data.</summary>
     [Theory]
     [InlineData(-1, 3, 10, true)]

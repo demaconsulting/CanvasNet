@@ -68,6 +68,31 @@ public sealed partial class PdfDocument
         {
             throw new PdfRenderLimitException($"[{issue.Kind}] {issue.Message}");
         }
+
+        NoteUnreadableCell(issue);
+    }
+
+    /// <summary>
+    ///     Notes a tiling pattern whose own content stream PdfKit could not decode or parse. PdfKit tolerates it (the
+    ///     cell paints nothing), but the fill is then not what the document describes, so it is reported like any other
+    ///     object this unit skipped: a <c>pdf-pattern-malformed</c> warning. Only the issue of the cell's own stream
+    ///     counts: it belongs to the cell's root scope and to no operation (a Form the cell draws that cannot be read
+    ///     has the operation that draws it).
+    /// </summary>
+    /// <param name="issue">The issue PdfKit reported.</param>
+    private void NoteUnreadableCell(Kit.PdfContentIssue issue)
+    {
+        if (issue.Kind == Kit.PdfContentIssueKind.UnreadableContent
+            && issue.Offset < 0
+            && _kitRun?.CellStream is { } cell
+            && issue.Location is { } location
+            && ReferenceEquals(location.Scope.Stream, cell))
+        {
+            RecordMalformed(
+                "pattern",
+                "a tiling pattern fill was not drawn",
+                $"{PdfDocument.OneLine(issue.Message)} [{issue.Code}]");
+        }
     }
 
     /// <summary>Begins a content scope (the page, a Form, a Type 3 glyph procedure, or an operation list).</summary>

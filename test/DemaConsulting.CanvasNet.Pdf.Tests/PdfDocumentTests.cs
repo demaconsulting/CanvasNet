@@ -12640,6 +12640,58 @@ public class PdfDocumentTests
         Assert.Throws<InvalidDataException>(() => RenderPdfBytes(bytes));
     }
 
+    /// <summary>
+    ///     Proves that a tiling pattern whose own content stream cannot be decoded (PdfKit tolerates it and reports
+    ///     unreadable content) is still reported: the fill paints nothing, as before, and the render notes carry the
+    ///     <c>pdf-pattern-malformed</c> warning with PdfKit's code.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Patterns_TilingPattern_UndecodableContentStream_SkipsFillAndNotesMalformedPattern()
+    {
+        // Arrange: the cell's content declares ASCII85Decode but holds a character that is not ASCII85
+        var patternStream = BuildStreamObjectBody(
+            "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10 /Filter /ASCII85Decode",
+            "{{{~>"u8.ToArray());
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "/Pattern cs /P1 scn 0 0 100 100 re f",
+            "/Pattern << /P1 5 0 R >>",
+            [patternStream]);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert: nothing is painted and the note names the pattern and the PdfKit code of the stream
+        Assert.True(outcome.IsBlank);
+        Assert.Equal("pdf-pattern-malformed", outcome.FirstCode);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Warning, outcome.FirstSeverity);
+        Assert.Contains("[content.unreadable]", outcome.Notes[0].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Proves that a tiling pattern whose own content stream cannot be decoded but whose resources are fine still lets the rest of the page paint.</summary>
+    [Fact]
+    public void PdfDocument_Patterns_TilingPattern_UndecodableContentStream_DoesNotStopTheRestOfThePage()
+    {
+        // Arrange: a good red rectangle after the failing pattern fill
+        var patternStream = BuildStreamObjectBody(
+            "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10 /Filter /ASCII85Decode",
+            "{{{~>"u8.ToArray());
+        var bytes = BuildSinglePagePdfWithResources(
+            100,
+            100,
+            "/Pattern cs /P1 scn 0 0 50 100 re f 1 0 0 rg 50 0 50 100 re f",
+            "/Pattern << /P1 5 0 R >>",
+            [patternStream]);
+
+        // Act
+        using var surface = RenderPdfBytes(bytes);
+
+        // Assert
+        Assert.Equal(default, surface[25, 50]);
+        Assert.Equal(new Canvas.Rgba32(255, 0, 0, 255), surface[75, 50]);
+    }
+
     /// <summary>Proves that a tiling pattern whose own content stream selects/paints with another tiling pattern, nested deeply enough, still triggers the existing <c>MaxFormNestingDepth</c> guard (shared, not a new counter) - confirming the guard fires through this new call path, without any dedicated correctness test of deep nested rendering itself (out of scope).</summary>
     [Fact]
     public void PdfDocument_Patterns_TilingPattern_NestingDepthExceeded_ThrowsInvalidDataException()
