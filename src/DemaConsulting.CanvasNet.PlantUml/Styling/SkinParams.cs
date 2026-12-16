@@ -25,10 +25,10 @@ internal sealed record SkinParamEntry(string Name, string Value, PlantUmlLocatio
 ///         (<c>backgroundColor</c>, <c>defaultFontName</c>, <c>defaultFontSize</c>, <c>defaultFontColor</c>,
 ///         <c>roundCorner</c>, <c>shadowing</c>), the sequence settings (<c>sequenceArrowThickness</c>,
 ///         <c>sequenceMessageAlign</c>, <c>responseMessageBelowArrow</c>, <c>maxMessageSize</c>, <c>footbox</c>), and the
-///         colors, fonts, and line widths of the elements: the eight participant kinds (<c>participant</c> and
-///         <c>actor</c> also with the <c>sequence</c> prefix in sequence diagrams only, as in
-///         <c>sequenceParticipantBackgroundColor</c> or the
-///         block <c>skinparam sequence { ParticipantBackgroundColor ... }</c>), <c>arrow</c> (also
+///         colors, fonts, and line widths of the elements: the eight participant kinds (each also with the
+///         <c>sequence</c> prefix in sequence diagrams only, as in <c>sequenceParticipantBackgroundColor</c> or
+///         <c>sequenceDatabaseBorderColor</c>, or the block
+///         <c>skinparam sequence { ParticipantBackgroundColor ... }</c>), <c>arrow</c> (also
 ///         <c>sequenceArrow</c>, which styles the messages of sequence diagrams only), <c>lifeLine</c>,
 ///         <c>note</c>, <c>sequenceGroup</c>, <c>sequenceBox</c>, <c>sequenceDivider</c>, <c>activity</c>,
 ///         <c>activityDiamond</c>, <c>swimlane</c>, <c>partition</c>, <c>title</c>, <c>header</c>, <c>footer</c>,
@@ -104,14 +104,20 @@ internal static partial class SkinParams
     ];
 
     /// <summary>
-    ///     The element prefixes that only sequence diagrams read (the <c>sequence</c> forms of <c>participant</c>,
-    ///     <c>actor</c>, and <c>arrow</c>), with the elements each one styles. Other diagram types draw actors and
+    ///     The element prefixes that only sequence diagrams read (the <c>sequence</c> forms of the eight participant
+    ///     kinds and of <c>arrow</c>), with the elements each one styles. Other diagram types draw actors and
     ///     arrows too, so the prefix keeps these parameters from changing them.
     /// </summary>
     private static readonly (string Prefix, SkinElement[] Elements)[] SequencePrefixes =
     [
         ("sequenceParticipant", [SkinElement.Participant]),
         ("sequenceActor", [SkinElement.Actor]),
+        ("sequenceBoundary", [SkinElement.Boundary]),
+        ("sequenceControl", [SkinElement.Control]),
+        ("sequenceEntity", [SkinElement.Entity]),
+        ("sequenceDatabase", [SkinElement.Database]),
+        ("sequenceCollections", [SkinElement.Collections]),
+        ("sequenceQueue", [SkinElement.Queue]),
         ("sequenceArrow", [SkinElement.Arrow]),
     ];
 
@@ -263,8 +269,10 @@ internal static partial class SkinParams
     ///     default.
     /// </param>
     /// <param name="sequence">
-    ///     Whether the diagram is a sequence diagram, which also reads the <c>sequenceParticipant</c>,
-    ///     <c>sequenceActor</c>, and <c>sequenceArrow</c> prefixes; false by default.
+    ///     Whether the diagram is a sequence diagram, which also reads the <c>sequence</c> prefixes of the eight participant
+    ///     kinds (<c>sequenceParticipant</c>, <c>sequenceActor</c>, <c>sequenceBoundary</c>, <c>sequenceControl</c>,
+    ///     <c>sequenceEntity</c>, <c>sequenceDatabase</c>, <c>sequenceCollections</c>, and <c>sequenceQueue</c>) and
+    ///     <c>sequenceArrow</c>; false by default.
     /// </param>
     /// <returns>The theme with the parameters applied.</returns>
     public static SkinTheme Apply(SkinTheme theme, IEnumerable<SkinParamEntry> entries, List<PlantUmlPendingReport> reports, bool graph = false, bool description = false, bool sequence = false)
