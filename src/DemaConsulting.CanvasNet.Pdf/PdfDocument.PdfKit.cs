@@ -152,7 +152,6 @@ public sealed partial class PdfDocument
     ///     that yields none - empty, or declaring or listing pages of which none can be recovered, for which PdfKit
     ///     records the <see cref="Kit.PdfErrorCodes.PagesNoneRecoverable"/> error - is a document with no usable page.
     /// </summary>
-
     /// <param name="kit">The PdfKit document.</param>
     /// <returns>The pages, in document order; <see cref="_pageBoxes"/> is filled in lock-step.</returns>
     /// <exception cref="InvalidDataException">The document has no usable page, or PdfKit cannot build its page list.</exception>

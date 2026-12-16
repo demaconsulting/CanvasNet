@@ -720,7 +720,7 @@ Exercise the paths on which `Render` releases a surface it allocated: a content 
 surface is allocated (graphics states nested beyond the limit) must throw `InvalidDataException` unwrapped, and a second
 render of the same document must repeat that failure rather than an `ObjectDisposedException` or invalid-state error;
 truncated image samples must skip the image with a note and still return a surface; an image whose Flate stream is cut
-in half (the case PdfKit's PNG export refuses with `export.corrupt-data` since 0.1.0-beta.9, which this unit does not
+in half (the case PdfKit's PNG export refuses with `export.corrupt-data`, which this unit does not
 use) must be skipped with `pdf-image-malformed`, while one whose only damage is the Adler-32 checksum must still paint
 all of its samples with no note (the lenient policy); an image drawn twice must paint both placements (each decoded
 image is released after compositing); and the private sample-conversion helper, invoked via reflection, must rethrow

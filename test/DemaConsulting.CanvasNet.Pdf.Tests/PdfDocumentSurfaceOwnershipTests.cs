@@ -169,10 +169,10 @@ public class PdfDocumentSurfaceOwnershipTests
         Assert.Equal("pdf-image-malformed", outcome.FirstCode);
     }
 
-    /// <summary>Builds a 64 x 64 DeviceRGB image whose samples (pseudo-random, so they hardly compress) are Flate-compressed.</summary>
-    private static byte[] FlateImage(Func<byte[], byte[]> damage)
+    /// <summary>Builds a 40 x 40 DeviceRGB image whose samples (pseudo-random, so they hardly compress) are Flate-compressed; <paramref name="samples"/> receives them.</summary>
+    private static byte[] FlateImage(Func<byte[], byte[]> damage, out byte[] samples)
     {
-        var samples = new byte[64 * 64 * 3];
+        samples = new byte[40 * 40 * 3];
         new Random(7).NextBytes(samples);
         using var compressed = new MemoryStream();
         using (var zlib = new System.IO.Compression.ZLibStream(compressed, System.IO.Compression.CompressionLevel.Optimal, leaveOpen: true))
@@ -182,21 +182,21 @@ public class PdfDocumentSurfaceOwnershipTests
 
         var data = damage(compressed.ToArray());
         return Stream(
-            "<< /Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceRGB /BitsPerComponent 8 " +
+            "<< /Type /XObject /Subtype /Image /Width 40 /Height 40 /ColorSpace /DeviceRGB /BitsPerComponent 8 " +
             $"/Filter /FlateDecode /Length {data.Length} >>",
             data);
     }
 
     /// <summary>
     ///     Proves an image whose Flate stream is truncated is skipped and noted as malformed, not painted from the
-    ///     part that decoded (PdfKit's PNG export refuses such a stream since beta.9; the renderer does not export the
+    ///     part that decoded (PdfKit's PNG export refuses such a stream; the renderer does not export the
     ///     stream, it detects the missing samples).
     /// </summary>
     [Fact]
     public void PdfDocument_Render_TruncatedFlateImage_SkipsImageAndNotesMalformedData()
     {
-        // Arrange: the zlib stream is cut in half, so far fewer than the 12,288 samples decode
-        var image = FlateImage(zlib => zlib[..(zlib.Length / 2)]);
+        // Arrange: the zlib stream is cut in half, so far fewer than the 4,800 samples decode
+        var image = FlateImage(zlib => zlib[..(zlib.Length / 2)], out _);
         var pdf = BuildPdf("q 40 0 0 40 5 5 cm /Im0 Do Q", "/XObject << /Im0 5 0 R >>", image);
 
         // Act
@@ -212,19 +212,32 @@ public class PdfDocumentSurfaceOwnershipTests
     public void PdfDocument_Render_FlateImageWithBadChecksum_StillPaintsAllSamples()
     {
         // Arrange: flip the last byte of the checksum
-        var image = FlateImage(zlib =>
-        {
-            zlib[^1] ^= 0xFF;
-            return zlib;
-        });
+        var image = FlateImage(
+            zlib =>
+            {
+                zlib[^1] ^= 0xFF;
+                return zlib;
+            },
+            out var samples);
+
+        // The 40 x 40 image is placed 1:1 with its lower-left corner at page (5, 5): device columns 5..44, rows 55..94
         var pdf = BuildPdf("q 40 0 0 40 5 5 cm /Im0 Do Q", "/XObject << /Im0 5 0 R >>", image);
 
         // Act
         using var outcome = PdfRenderOutcome.Render(pdf);
 
-        // Assert
-        Assert.False(outcome.IsBlank);
+        // Assert: every pixel of the placement is its sample (so a partial decode fails), and nothing else is painted
         Assert.Empty(outcome.Notes);
+        for (var y = 0; y < 100; y++)
+        {
+            for (var x = 0; x < 100; x++)
+            {
+                var inside = x is >= 5 and < 45 && y is >= 55 and < 95;
+                var offset = (((y - 55) * 40) + (x - 5)) * 3;
+                var expected = inside ? new Rgba32(samples[offset], samples[offset + 1], samples[offset + 2], 255) : default;
+                Assert.Equal(expected, outcome.Surface[x, y]);
+            }
+        }
     }
 
     /// <summary>Proves the one-component sample conversion rethrows <see cref="InvalidDataException"/> (unwrapped) for truncated samples.</summary>

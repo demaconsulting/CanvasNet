@@ -210,7 +210,7 @@ unusable font dictionary or encoding, a damaged or truncated filter stream, an u
 XObject, glyph procedure or transparency group, a damaged cross-reference table, a cyclic or over-deep page tree below
 a usable page — are skipped and recorded in `ContentIssues`; the rest of the page is drawn. An image whose Flate stream
 is truncated or fails its Adler-32 checksum is not exported by this unit (PdfKit's PNG export, which validates the Flate
-data since 0.1.0-beta.9, is not used): the renderer decodes the stream tolerantly, so a stream that is complete but
+data, is not used): the renderer decodes the stream tolerantly, so a stream that is complete but
 fails its checksum paints all of its samples, and one that is truncated yields too few samples and the image is skipped
 with a `pdf-image-malformed` note. Where PdfKit supplies no
 value, a defined default applies: a color whose component count does not match its color space takes the space's
