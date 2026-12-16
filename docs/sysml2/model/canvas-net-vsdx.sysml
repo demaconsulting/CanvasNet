@@ -15,13 +15,5 @@ package CanvasNetVsdx {
         comment /* CanvasNetVsdx depends on the sibling CanvasNet system (referenced via a ProjectReference from its own csproj, matching the architecture convention every package-bounded system in this repository follows) - specifically its Canvas (Surface/Rgba32), Geometry (Path/PathBuilder/Rect), Drawing (PathFiller/PathStroker), and Fonts (TrueTypeFont/SystemFontCatalog) subsystems. No Drawing.Gradient type is referenced: every non-solid FillPattern value degrades to solid fill (see the Design Constraints section of docs/design/canvas-net-vsdx.md). The Codecs subsystem is reserved for the deferred embedded-image/Foreign-shape capability and is not yet used. CanvasNetVsdx must never reference CanvasNetPptx, CanvasNetPdf, or CanvasNetCharts: no construct analogous to a PPTX <p:graphicFrame> chart reference was found in the format research underlying this design, so (unlike CanvasNetPptx) CanvasNetVsdx has no CanvasNetCharts dependency at all. A future, explicitly out-of-scope dependency on the sibling CanvasNetSvg system (to rasterize an embedded SVG foreign object, mirroring CanvasNetPptx's own "Phase 2 Follow-Up: SVG-Only Picture Blip Rendering") is anticipated but not yet modeled - see docs/design/canvas-net-svg.md's own Dependencies section, which already names CanvasNetVsdx as a future, one-directional consumer. */
 
         part vsdxDocument : VsdxDocument;
-
-        dependency usesCanvas from CanvasNetVsdxSystem to CanvasNet_CanvasSubsystem::Canvas;
-        dependency usesGeometry from CanvasNetVsdxSystem to CanvasNet_GeometrySubsystem::Geometry;
-        dependency usesDrawing from CanvasNetVsdxSystem to CanvasNet_DrawingSubsystem::Drawing;
-        dependency usesFonts from CanvasNetVsdxSystem to CanvasNet_FontsSubsystem::Fonts;
-        dependency usesPackaging from CanvasNetVsdxSystem to CanvasNet_PackagingSubsystem::Packaging;
-        dependency usesRendering from CanvasNetVsdxSystem to CanvasNet_RenderingSubsystem::Rendering;
-        dependency usesImageSources from CanvasNetVsdxSystem to CanvasNet_ImageSourcesSubsystem::ImageSources;
     }
 }

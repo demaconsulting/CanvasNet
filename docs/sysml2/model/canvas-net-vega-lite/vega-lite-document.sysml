@@ -58,5 +58,12 @@ package CanvasNetVegaLite_VegaLiteDocument {
             verificationFiles = ("docs/verification/canvas-net-vega-lite/vega-lite-document.md");
             requirementFiles = ("docs/reqstream/canvas-net-vega-lite/vega-lite-document.yaml");
         }
+
+        // The document renders onto a Surface of the core Canvas, measures text with the fonts, reads the local data files through the file resolver, is an image source, and reports the positions of what it draws
+        dependency usesCanvas from VegaLiteDocument to CanvasNet_CanvasSubsystem::Canvas;
+        dependency usesFiles from VegaLiteDocument to CanvasNet_FilesSubsystem::Files;
+        dependency usesFonts from VegaLiteDocument to CanvasNet_FontsSubsystem::Fonts;
+        dependency usesImageSources from VegaLiteDocument to CanvasNet_ImageSourcesSubsystem::ImageSources;
+        dependency usesPositions from VegaLiteDocument to CanvasNet_PositionsSubsystem::Positions;
     }
 }

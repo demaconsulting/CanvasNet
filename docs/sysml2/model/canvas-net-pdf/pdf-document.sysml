@@ -67,6 +67,14 @@ package CanvasNetPdf_PdfDocument {
             verificationFiles = ("docs/verification/canvas-net-pdf/pdf-document.md");
             requirementFiles = ("docs/reqstream/canvas-net-pdf/pdf-document.yaml");
         }
+
+        // The document paints onto a Surface of the core Canvas, decodes image XObjects with the codecs, accumulates and fills and strokes paths, loads fonts, and is itself an image source
+        dependency usesCanvas from PdfDocument to CanvasNet_CanvasSubsystem::Canvas;
+        dependency usesCodecs from PdfDocument to CanvasNet_CodecsSubsystem::Codecs;
+        dependency usesGeometry from PdfDocument to CanvasNet_GeometrySubsystem::Geometry;
+        dependency usesDrawing from PdfDocument to CanvasNet_DrawingSubsystem::Drawing;
+        dependency usesFonts from PdfDocument to CanvasNet_FontsSubsystem::Fonts;
+        dependency usesImageSources from PdfDocument to CanvasNet_ImageSourcesSubsystem::ImageSources;
     }
 
     // Opens, decodes, interprets and decrypts every document through PdfKit

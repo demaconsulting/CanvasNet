@@ -30,7 +30,7 @@ package CanvasNetTool {
             requirementFiles = ("docs/reqstream/canvas-net-tool.yaml");
         }
 
-        comment /* CanvasNetTool uses the CanvasNet libraries (the core Canvas, Codecs, Fonts, Rendering, and Positions subsystems and the sibling Svg, Pdf, Pptx, Vsdx, Render3D, Scad, VegaLite, Mermaid, PlantUml, MathMl, and Viewer systems; the Viewer system carries the Imaging subsystem, which calls the MathMl system to draw an equation) through ProjectReferences that are private assets of the tool package: the library assemblies are bundled into the tool package rather than declared as NuGet dependencies, so installing the tool never requires the sibling packages. They are modeled below as non-owning dependency relationships, since all systems live in this same git repository rather than being third-party (OTS) or Shared Package dependencies. Charts is used transitively through Pptx. The tool's OTS runtime dependencies are DemaConsulting.TestResults, documented in docs/design/ots/test-results.md, and DemaConsulting.HelpCards (the help cards and the help command), documented in docs/design/ots/help-cards.md. */
+        comment /* CanvasNetTool uses the CanvasNet libraries (the core Canvas, Codecs, Fonts, Rendering, and Positions subsystems and the sibling Svg, Pdf, Pptx, Vsdx, Render3D, Scad, VegaLite, Mermaid, PlantUml, MathMl, and Viewer systems; the Viewer system carries the Imaging subsystem, which calls the MathMl system to draw an equation) through ProjectReferences that are private assets of the tool package: the library assemblies are bundled into the tool package rather than declared as NuGet dependencies, so installing the tool never requires the sibling packages. They are modeled on the units that use them as non-owning dependency relationships, since all systems live in this same git repository rather than being third-party (OTS) or Shared Package dependencies. Charts is used transitively through Pptx. The tool's OTS runtime dependencies are DemaConsulting.TestResults, documented in docs/design/ots/test-results.md, and DemaConsulting.HelpCards (the help cards and the help command), documented in docs/design/ots/help-cards.md. */
 
         part program : Program;
         part context : Context;
@@ -44,22 +44,5 @@ package CanvasNetTool {
         // Runtime OTS shipped with the tool package
         part helpCards : OtsDependencies::HelpCards;
         part testResults : OtsDependencies::TestResults;
-
-        dependency usesCanvas from CanvasNetToolSystem to CanvasNet_CanvasSubsystem::Canvas;
-        dependency usesCodecs from CanvasNetToolSystem to CanvasNet_CodecsSubsystem::Codecs;
-        dependency usesFonts from CanvasNetToolSystem to CanvasNet_FontsSubsystem::Fonts;
-        dependency usesRendering from CanvasNetToolSystem to CanvasNet_RenderingSubsystem::Rendering;
-        dependency usesPositions from CanvasNetToolSystem to CanvasNet_PositionsSubsystem::Positions;
-        dependency usesSvg from CanvasNetToolSystem to CanvasNetSvg::CanvasNetSvgSystem;
-        dependency usesPdf from CanvasNetToolSystem to CanvasNetPdf::CanvasNetPdfSystem;
-        dependency usesPptx from CanvasNetToolSystem to CanvasNetPptx::CanvasNetPptxSystem;
-        dependency usesVsdx from CanvasNetToolSystem to CanvasNetVsdx::CanvasNetVsdxSystem;
-        dependency usesRender3D from CanvasNetToolSystem to CanvasNetRender3D::CanvasNetRender3DSystem;
-        dependency usesScad from CanvasNetToolSystem to CanvasNetScad::CanvasNetScadSystem;
-        dependency usesVegaLite from CanvasNetToolSystem to CanvasNetVegaLite::CanvasNetVegaLiteSystem;
-        dependency usesMermaid from CanvasNetToolSystem to CanvasNetMermaid::CanvasNetMermaidSystem;
-        dependency usesPlantUml from CanvasNetToolSystem to CanvasNetPlantUml::CanvasNetPlantUmlSystem;
-        dependency usesMathMl from CanvasNetToolSystem to CanvasNetMathMl::CanvasNetMathMlSystem;
-        dependency usesViewer from CanvasNetToolSystem to CanvasNetViewer::CanvasNetViewerSystem;
     }
 }

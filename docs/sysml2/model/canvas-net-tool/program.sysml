@@ -14,5 +14,16 @@ package CanvasNetTool_Program {
             verificationFiles = ("docs/verification/canvas-net-tool/program.md");
             requirementFiles = ("docs/reqstream/canvas-net-tool/program.yaml");
         }
+
+        // The tool bundles these libraries as private assets of its project references, but no unit of the tool calls them directly; Program, the entry point of the assembly, carries the references
+        dependency usesSvg from Program to CanvasNetSvg::CanvasNetSvgSystem;
+        dependency usesPdf from Program to CanvasNetPdf::CanvasNetPdfSystem;
+        dependency usesPptx from Program to CanvasNetPptx::CanvasNetPptxSystem;
+        dependency usesVsdx from Program to CanvasNetVsdx::CanvasNetVsdxSystem;
+        dependency usesRender3D from Program to CanvasNetRender3D::CanvasNetRender3DSystem;
+        dependency usesVegaLite from Program to CanvasNetVegaLite::CanvasNetVegaLiteSystem;
+        dependency usesMathMl from Program to CanvasNetMathMl::CanvasNetMathMlSystem;
+        dependency usesFonts from Program to CanvasNet_FontsSubsystem::Fonts;
+        dependency usesRendering from Program to CanvasNet_RenderingSubsystem::Rendering;
     }
 }

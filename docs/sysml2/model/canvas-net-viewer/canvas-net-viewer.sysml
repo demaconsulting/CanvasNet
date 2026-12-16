@@ -26,5 +26,18 @@ package CanvasNetViewer_CanvasNetViewer {
             verificationFiles = ("docs/verification/canvas-net-viewer/canvas-net-viewer.md");
             requirementFiles = ("docs/reqstream/canvas-net-viewer/canvas-net-viewer.yaml");
         }
+
+        // The viewer opens every image source through the image sources of the core, collects the positions of what it draws, and loads and renders each document type with the sibling systems
+        dependency usesImageSources from CanvasNetViewer to CanvasNet_ImageSourcesSubsystem::ImageSources;
+        dependency usesPositions from CanvasNetViewer to CanvasNet_PositionsSubsystem::Positions;
+        dependency usesSvg from CanvasNetViewer to CanvasNetSvg::CanvasNetSvgSystem;
+        dependency usesPdf from CanvasNetViewer to CanvasNetPdf::CanvasNetPdfSystem;
+        dependency usesPptx from CanvasNetViewer to CanvasNetPptx::CanvasNetPptxSystem;
+        dependency usesVsdx from CanvasNetViewer to CanvasNetVsdx::CanvasNetVsdxSystem;
+        dependency usesScad from CanvasNetViewer to CanvasNetScad::CanvasNetScadSystem;
+        dependency usesVegaLite from CanvasNetViewer to CanvasNetVegaLite::CanvasNetVegaLiteSystem;
+        dependency usesMermaid from CanvasNetViewer to CanvasNetMermaid::CanvasNetMermaidSystem;
+        dependency usesPlantUml from CanvasNetViewer to CanvasNetPlantUml::CanvasNetPlantUmlSystem;
+        dependency usesMathMl from CanvasNetViewer to CanvasNetMathMl::CanvasNetMathMlSystem;
     }
 }

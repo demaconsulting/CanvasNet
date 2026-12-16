@@ -25,6 +25,7 @@ package CanvasNetPlantUml_PlantUmlSvekLayout {
         }
 
         // The layout runs dagre under the shared work meter, measures the labels and notes, and clips with the geometry
+        dependency usesLayout from PlantUmlSvekLayout to CanvasNetLayout::CanvasNetLayoutSystem;
         dependency usesDagreLayout from PlantUmlSvekLayout to DagreLayout;
         dependency usesGraph from PlantUmlSvekLayout to Graph;
         dependency usesLayoutWorkMeter from PlantUmlSvekLayout to LayoutWorkMeter;

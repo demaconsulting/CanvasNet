@@ -30,5 +30,8 @@ package CanvasNetRender3D_SceneRenderer {
             verificationFiles = ("docs/verification/canvas-net-render3d/scene-rendering/scene-renderer.md");
             requirementFiles = ("docs/reqstream/canvas-net-render3d/scene-rendering/scene-renderer.yaml");
         }
+
+        // The renderer allocates and returns the Surface of the core Canvas and paints it with its Rgba32 colors
+        dependency usesCanvas from SceneRenderer to CanvasNet_CanvasSubsystem::Canvas;
     }
 }

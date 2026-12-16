@@ -49,5 +49,8 @@ package CanvasNetViewer_SourceLoader {
             verificationFiles = ("docs/verification/canvas-net-viewer/imaging/source-loader.md");
             requirementFiles = ("docs/reqstream/canvas-net-viewer/imaging/source-loader.yaml");
         }
+
+        // The loader opens an OpenSCAD model as a scene through the Render3D system
+        dependency usesRender3D from SourceLoader to CanvasNetRender3D::CanvasNetRender3DSystem;
     }
 }

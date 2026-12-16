@@ -19,4 +19,7 @@ package CanvasNetTool_Validation {
 
     // Builds the paths of its temporary files and creates the missing folders of the results file
     dependency Validation to CanvasNetTool_PathHelpers::PathHelpers;
+
+    // Exercises the image codecs in-process for the self-test of the tool
+    dependency usesCodecs from Validation to CanvasNet_CodecsSubsystem::Codecs;
 }

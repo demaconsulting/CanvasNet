@@ -22,5 +22,10 @@ package CanvasNetVegaLite_ScenePainter {
             verificationFiles = ("docs/verification/canvas-net-vega-lite/scenegraph/scene-painter.md");
             requirementFiles = ("docs/reqstream/canvas-net-vega-lite/scenegraph/scene-painter.yaml");
         }
+
+        // The painter fills and strokes the paths of the scene, places them with the geometry types, and draws its text with the rendering subsystem
+        dependency usesDrawing from ScenePainter to CanvasNet_DrawingSubsystem::Drawing;
+        dependency usesGeometry from ScenePainter to CanvasNet_GeometrySubsystem::Geometry;
+        dependency usesRendering from ScenePainter to CanvasNet_RenderingSubsystem::Rendering;
     }
 }

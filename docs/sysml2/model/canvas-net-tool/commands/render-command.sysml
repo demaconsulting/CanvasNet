@@ -31,5 +31,11 @@ package CanvasNetTool_RenderCommand {
             verificationFiles = ("docs/verification/canvas-net-tool/commands/render-command.md");
             requirementFiles = ("docs/reqstream/canvas-net-tool/commands/render-command.yaml");
         }
+
+        // The command draws and saves an image through the Viewer, with the Canvas surfaces it returns, the positions it reports, and the Mermaid system for its diagrams
+        dependency usesCanvas from RenderCommand to CanvasNet_CanvasSubsystem::Canvas;
+        dependency usesPositions from RenderCommand to CanvasNet_PositionsSubsystem::Positions;
+        dependency usesViewer from RenderCommand to CanvasNetViewer::CanvasNetViewerSystem;
+        dependency usesMermaid from RenderCommand to CanvasNetMermaid::CanvasNetMermaidSystem;
     }
 }

@@ -24,12 +24,5 @@ package CanvasNet_CodecsSubsystem {
         part gifCodec : GifCodec;
         part jpeg2000Codec : Jpeg2000Codec;
         part imageDecoder : ImageDecoder;
-
-        dependency decoderUsesBmp from imageDecoder to bmpCodec;
-        dependency decoderUsesPng from imageDecoder to pngCodec;
-        dependency decoderUsesTiff from imageDecoder to tiffCodec;
-        dependency decoderUsesJpeg from imageDecoder to jpegCodec;
-        dependency decoderUsesGif from imageDecoder to gifCodec;
-        dependency decoderUsesJpeg2000 from imageDecoder to jpeg2000Codec;
     }
 }

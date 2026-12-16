@@ -27,5 +27,10 @@ package CanvasNet_FolderImageResolver {
             verificationFiles = ("docs/verification/canvas-net/image-sources/folder-image-resolver.md");
             requirementFiles = ("docs/reqstream/canvas-net/image-sources/folder-image-resolver.yaml");
         }
+
+        // The resolver reads the image files through the file resolver, decodes them with the codecs, and returns them as a Surface of the core Canvas
+        dependency usesFiles from FolderImageResolver to CanvasNet_FilesSubsystem::Files;
+        dependency usesCanvas from FolderImageResolver to CanvasNet_CanvasSubsystem::Canvas;
+        dependency usesCodecs from FolderImageResolver to CanvasNet_CodecsSubsystem::Codecs;
     }
 }

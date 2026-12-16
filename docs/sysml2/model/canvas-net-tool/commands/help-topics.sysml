@@ -28,6 +28,9 @@ package CanvasNetTool_HelpTopics {
         comment /* HelpTopics uses the OTS library DemaConsulting.HelpCards, documented in docs/design/ots/help-cards.md. */
 
         dependency usesCanvasNetHelp from HelpTopics to CanvasNetHelp;
+
+        // The help cards are the help catalog of the Viewer with the tool's layer on it
+        dependency helpTopicsUsesHelp from HelpTopics to CanvasNetViewer_HelpSubsystem::Help;
     }
 
     // Layers the tool cards over the library cards and renders them with the help-card library
