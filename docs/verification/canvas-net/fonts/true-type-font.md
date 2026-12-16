@@ -340,12 +340,41 @@ behavior against a real production CFF/OpenType font fixture.
 Builds a synthetic CFF font whose CharStrings INDEX count disagrees with `maxp.numGlyphs` and
 asserts `Load` rejects it with `InvalidDataException`.
 
-##### CanvasNet-Fonts-TrueTypeFont-RejectCidKeyedCff: CID-Keyed CFF Data Is Rejected
+##### CanvasNet-Fonts-TrueTypeFont-CidKeyedCff: CID-Keyed CFF Fonts Decode With Per-Font-DICT Private Data
 
-**Tests**: `CffTable_Parse_CidKeyedRos_ThrowsInvalidDataException`
+**Tests**: `CffTable_Parse_CidKeyed_UsesTheFontDictPrivateDictOfEachGlyph`,
+`CffTable_TryGetGlyphIndexByCid_CidKeyed_MapsCharsetCidsToGlyphs`,
+`CffTable_TryGetGlyphIndexByCid_NameKeyed_ResolvesNothing`,
+`CffTable_Parse_CidKeyed_SingleFontDictWithoutFdSelect_UsesItForEveryGlyph`,
+`TrueTypeFont_LoadType1C_CidKeyedCff_LoadsAndMapsCidsThroughCharset`,
+`TrueTypeFont_GetGlyphIndexForCid_NameKeyedCff_ReturnsTheCid`
 
-Builds a synthetic CFF Top DICT declaring a `ROS` operator and asserts `CffTable` rejects it with
-`InvalidDataException`.
+Builds synthetic CID-keyed CFF programs with `SyntheticCidKeyedCff.Build` (`ROS`, an `FDArray` of two Font DICTs each
+with its own Private DICT, an `FDSelect` and a `charset`). Two glyphs share the same charstring, which calls local
+subroutine 0, and use different Font DICTs: asserts their outline widths are 100 and 300 (each Font DICT's own
+subroutine), and that the advance widths come from each Font DICT's `defaultWidthX`/`nominalWidthX` (500 when the
+charstring has no width, 850 and 590 for width deltas of 50 and -10 over nominal widths 800 and 600), for `FDSelect`
+formats 0 and 3. Asserts the `charset` (flat, format 1 and format 2 range encodings) resolves CIDs 0, 5, 6 and 20 to
+glyphs 0 to 3, leaves an unlisted CID unresolved, and never resolves a glyph name; that a name-keyed font resolves no
+CID; and that a single Font DICT needs no `FDSelect`. Loads a bare CID-keyed program through `TrueTypeFont.LoadType1C`
+and asserts `GetGlyphIndexForCid` maps a CID through the charset (an unlisted CID is glyph 0, not glyph 1), and returns
+the CID itself for a font that is not CID-keyed.
+
+##### CanvasNet-Fonts-TrueTypeFont-RejectMalformedCidKeyedCff: Malformed CID-Keyed Structure Is Rejected
+
+**Tests**: `CffTable_Parse_CidKeyedRos_MissingFdArray_ThrowsInvalidDataException`,
+`CffTable_Parse_CidKeyed_MalformedStructure_ThrowsInvalidDataException`,
+`CffTable_Parse_CidKeyed_NegativeCharsetOffset_ThrowsInvalidDataException`,
+`CffTable_Parse_CidKeyed_FdSelectSentinelBelowGlyphCount_UsesFontDictZeroForTheRest`
+
+Builds a synthetic CFF Top DICT declaring a `ROS` operator without an `FDArray` and asserts `CffTable` rejects it with
+`InvalidDataException` naming `FDArray`; and, for a `[Theory]`, a CID-keyed program with no `FDArray`, no `FDSelect` for
+two Font DICTs, an `FDSelect` of format 1, a format 3 table whose sentinel is above the glyph count or that is not
+contiguous from glyph 0, and format 0 and 3 tables that name a Font DICT the `FDArray` does not have, each rejected with
+`InvalidDataException`; and a CID-keyed font whose Top DICT `charset` offset is negative, which must be rejected rather
+than read as an identity charset. A format 3 table whose sentinel is below the glyph count is not rejected: the test
+asserts the glyphs it covers use their own Font DICT and the glyphs beyond it use Font DICT 0 (leniency, as for
+FreeType).
 
 ##### CanvasNet-Fonts-TrueTypeFont-CffTableParsing: CFF Structural Parsing and Per-Glyph Isolation
 
@@ -829,16 +858,16 @@ without-operand cases, and rejects an out-of-range glyph index with
 `TrueTypeFont_LoadType1C_NullStream_ThrowsArgumentNullException`,
 `TrueTypeFont_LoadType1C_NullEncoding_ThrowsArgumentNullException`,
 `TrueTypeFont_LoadType1C_MalformedCff_ThrowsInvalidDataException`,
-`TrueTypeFont_LoadType1C_CidKeyedCff_ThrowsInvalidDataException`
+`TrueTypeFont_LoadType1C_CidKeyedCff_MissingFdArray_ThrowsInvalidDataException`
 
 Exercises `TrueTypeFont.LoadType1C` end-to-end against a hand-authored synthetic bare-CFF program
 (via `SyntheticFontBuilder.Cff`, with a custom charset mapping glyph names to glyph indices and a
 caller-supplied codepoint-to-glyph-name encoding), asserting `GlyphCount`/`GetGlyphIndex`/
 `GetGlyphOutline`/`GetAdvanceWidth` behave equivalently to every other supported outline flavor
 under a fixed 1000-unit em square; and asserts null `stream`/`codepointToGlyphName` arguments, a
-structurally malformed CFF table, and a CID-keyed (`ROS`-declaring) CFF program are all rejected
+structurally malformed CFF table, and a CID-keyed (`ROS`-declaring) CFF program with no `FDArray` are all rejected
 as documented (the last two both surfacing as `InvalidDataException`, the CID-keyed case via
-`CffTable.Parse`'s own existing `ROS` rejection, not a second, separately-implemented check).
+`CffTable.Parse`'s own `FDArray` check, not a second, separately-implemented check).
 
 ##### CanvasNet-Fonts-TrueTypeFont-MathTableConstants: All 56 MATH Constants Are Read in Order
 

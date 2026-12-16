@@ -293,21 +293,23 @@ form; in strict mode each is the error above (`file-access-denied` for a denial,
 same rule as a skipped picture of a PPTX slide). A query or fragment after the file name of an `href` is not part of the
 name (the resolver cuts it off), and `KindOfName` ignores it when it words an error.
 
-A *document page* load (`DocumentPageSource`, shared by the PDF, PPTX, and VSDX page sources) sizes the page at
-the resolution (`options.Dpi`, 96 by default; a resolution that is not finite and greater than zero is
-`usage-error`, and a VSDX page needs a whole number of dots per inch) as `round(points * dpi / 72)` pixels per
-side, at least 1; applies the size policy to that natural size (`ComputeTargetSize`, so `--scale` multiplies the
-size at the resolution); when both a width and a height are given the page is fitted inside that box (largest
-size with the aspect ratio of the page, never stretched) and centered over the background (a `fit` operation);
-renders the page with the library's `Render(index, width, height, options)`, whose background color is the
-background option (white by default, zero alpha for transparent), so no separate flatten step is needed; and
-returns the page with `IsVector` set, the `Info` sized at the natural size of that page, and the notes the render
-reported. The PPTX source passes `StrictUnsupportedPictures` and collects each skipped picture
-(`OnUnsupportedPictureSkipped`) as an `ImageDiagnostic` (`pptx`, `unsupported`, the feature token such as
-`pptx-image-metafile`, the first line of the message, the page); the VSDX source passes `ThrowOnUnsupportedFeature`
-and collects each approximated construct (`UnsupportedFeatureHandler`) the same way (`vsdx`, for example
-`vsdx-geometry-row-FutureRowKind`). The PDF library has no diagnostics channel and renders an unsupported feature
-as an error, so a PDF page never has notes and `Strict` changes nothing for it.
+A *document page* load (`DocumentPageSource`, shared by the PDF, PPTX, and VSDX page sources) sizes the page at the
+resolution (`options.Dpi`, 96 by default; a resolution that is not finite and greater than zero is `usage-error`, and a
+VSDX page needs a whole number of dots per inch) as `round(points * dpi / 72)` pixels per side, at least 1; applies the
+size policy to that natural size (`ComputeTargetSize`, so `--scale` multiplies the size at the resolution); when both a
+width and a height are given the page is fitted inside that box (largest size with the aspect ratio of the page, never
+stretched) and centered over the background (a `fit` operation); renders the page with the library's
+`Render(index, width, height, options)`, whose background color is the background option (white by default, zero alpha
+for transparent), so no separate flatten step is needed; and returns the page with `IsVector` set, the `Info` sized at
+the natural size of that page, and the notes the render reported. The PPTX source passes `StrictUnsupportedPictures` and
+collects each skipped picture (`OnUnsupportedPictureSkipped`) as an `ImageDiagnostic` (`pptx`, `unsupported`, the
+feature token such as `pptx-image-metafile`, the first line of the message, the page); the VSDX source passes
+`ThrowOnUnsupportedFeature` and collects each approximated construct (`UnsupportedFeatureHandler`) the same way (`vsdx`,
+for example `vsdx-geometry-row-FutureRowKind`). The PDF source reads the internal render notes of the page it drew
+(`PdfDocument.RenderNotes`, visible to the viewer assembly) and reports each as an `ImageDiagnostic` (`pdf`,
+`unsupported` or `warning`, the note's code such as `pdf-font-fontfile3-unrecognized-shape`, its one-line message, the
+page), exactly the notes `PdfImageSource` reports for a PDF embedded by a link; with `Strict` the first
+unsupported-feature note fails the load as `unsupported-feature`, as it does there.
 
 An *OpenSCAD model* load (`ScadPageSource`) opens the model once and draws it with `ScadDocument.Render(width, height,
 options)`. The target size is `ComputeTargetSize` of the natural size 800 by 800 (`DefaultScadSize`), so a scale

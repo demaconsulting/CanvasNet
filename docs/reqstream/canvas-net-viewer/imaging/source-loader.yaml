@@ -267,16 +267,18 @@ sections:
         title: >-
           The SourceLoader class shall report, with the loaded page, a note (source, severity, stable
           code, message, and page) for each picture of a PPTX slide and each construct of a VSDX page
-          that the library skips or approximates, for each image href of an SVG file that is not drawn
-          (and the notes of the files it embeds), and shall report no notes for a PDF, whose library has
-          no such channel.
+          that the library skips or approximates, for each object of a PDF page that its library left out
+          (such as text in an embedded font that cannot be loaded, with the font and the reason in the
+          message) and, with strict mode, refuse the first one that is an unsupported feature, and for each
+          image href of an SVG file that is not drawn (and the notes of the files it embeds).
         justification: |
           A page that is drawn with something missing must say so; otherwise an agent trusts an image
           that is not what the document shows.
         tests:
           - SourceLoader_Load_PptxMetafilePicture_IsSkippedAndReported
           - SourceLoader_Load_VsdxUnsupportedRow_IsReportedAndStrictRefuses
-          - SourceLoader_Load_PdfStrict_HasNoDiagnostics
+          - SourceLoader_Load_PdfWithUnreadableFont_IsReportedAndStrictRefuses
+          - SourceLoader_Load_PdfWithNothingLeftOut_HasNoDiagnosticsEvenWhenStrict
           - SourceLoader_Load_SvgEmbeddingModelWithNotes_MergesDiagnosticsAndEcho
 
       - id: CanvasNetViewer-Imaging-SourceLoader-DiagnosticOrigin

@@ -2751,21 +2751,20 @@ sections:
           - id: CanvasNetPdf-PdfDocument-CidFontType0FontResolution
             title: >-
               The PdfDocument class shall resolve a /Type0 font's /Subtype /CIDFontType0
-              descendant by loading its embedded, non-CID-keyed-CFF /FontDescriptor/FontFile3
-              stream - either a recognized SFNT container or a structurally plausible bare CFF
-              header, sniffed from the stream's own decoded bytes rather than trusted from its
-              declared /Subtype name - and mapping each shown CID directly to the identical glyph
-              index (per PDF 32000-1 §9.7.4.2, since the supported CFF programs are not
-              CID-keyed), ignoring any /CIDToGIDMap entry present (not a valid key for this
-              program shall make the font unreadable (InvalidDataException from the reader; a
-              descendant with no /FontFile3 at all is
-              tolerated and drawn with a substitute font), and a /FontFile3 stream whose decoded
+              descendant by loading its embedded /FontDescriptor/FontFile3 stream - either a
+              recognized SFNT container or a structurally plausible bare CFF header, sniffed from
+              the stream's own decoded bytes rather than trusted from its declared /Subtype name -
+              and mapping each shown CID directly to the identical glyph index when the CFF
+              program is not CID-keyed (per PDF 32000-1 §9.7.4.2), ignoring any /CIDToGIDMap entry
+              present (not a valid key for this subtype); a malformed program shall make the font
+              unreadable (InvalidDataException from the reader; a descendant with no /FontFile3 at
+              all is tolerated and drawn with a substitute font), and a /FontFile3 stream whose decoded
               bytes match neither a recognized SFNT container nor a structurally plausible bare
               CFF header shall make it unsupported (UnsupportedImageFeatureException from the
               reader); text in an unreadable font is not drawn and is noted, never failing the
               render (see CanvasNetPdf-PdfDocument-UnreadableObjectSkipped).
             justification: |
-              /CIDFontType0 (non-CID-keyed-CFF-outline) is the composite-font descendant shape
+              /CIDFontType0 (CFF-outline) is the composite-font descendant shape
               real-world PDF producers emit when embedding a subset of a CFF/OpenType-CFF source font
               interchangeably with /CIDFontType2, so continuing to reject it unconditionally
               would be a real-world compatibility gap as significant as the one already closed
@@ -2774,9 +2773,8 @@ sections:
               rather than requiring the stream's declared /Subtype to be exactly /OpenType or
               /CIDFontType0C, because PDF 32000-1 permits (and real-world producers sometimes
               emit) a mismatch between the declared /Subtype name and the font program's actual
-              byte container shape. CID-keyed CFF (ROS/FDArray/FDSelect) remains a separately-
-              scoped future phase and its text is left out and noted rather than being silently
-              mis-rendered.
+              byte container shape. A CID-keyed CFF program (ROS/FDArray/FDSelect) is resolved by
+              CanvasNetPdf-PdfDocument-CidKeyedCffFontResolution.
             tests:
               - PdfDocument_Fonts_Type0_CidFontType0_NoFontFile3_IsTolerated
               - PdfDocument_Fonts_Type0_CidFontType0_OpenTypeCff_ResolvesEmbeddedFont
@@ -2784,7 +2782,27 @@ sections:
               - PdfDocument_Fonts_Type0_CidFontType0_MismatchedSubtype_SfntBytes_ResolvesEmbeddedFont
               - PdfDocument_Fonts_Type0_CidFontType0_MissingFontFile3Subtype_ResolvesEmbeddedFont
               - PdfDocument_Fonts_Type0_CidFontType0_UnrecognizedFontFile3Bytes_SkipsTextAndNotesUnsupportedFont
-              - PdfDocument_Fonts_Type0_CidFontType0_CidKeyedCff_SkipsTextAndNotesMalformedFont
+              - PdfDocument_Fonts_Type0_CidFontType0_MalformedCidKeyedCff_SkipsTextAndNotesTheReason
+
+          - id: CanvasNetPdf-PdfDocument-CidKeyedCffFontResolution
+            title: >-
+              The PdfDocument class shall draw the text of a /Type0 font's /Subtype /CIDFontType0
+              descendant whose embedded CFF program is CID-keyed (its Top DICT declares ROS) -
+              whether a bare program (/FontFile3 /Subtype /CIDFontType0C, as a subsetting producer
+              writes it) or the CFF table of an SFNT-wrapped OpenType font - selecting each shown
+              CID's glyph through the program's charset (not as the glyph index itself), so that a
+              subset whose CIDs are the original, non-contiguous glyph ids is drawn, and shall note
+              nothing for such a font.
+            justification: |
+              PdfKit writes this form whenever it subsets an OpenType/CFF font (GitHub issue 269):
+              text in it was left out of every page that used it. PDF 32000-1 §9.7.4.2 matches a CID
+              to a glyph of a CID-keyed CFF program through its charset, so an identity mapping would
+              draw the wrong glyph for every CID that is not also its own glyph index. The
+              real-world fixture is a PrintMark page with two subsetted Source Sans 3 fonts.
+            tests:
+              - PdfDocument_Fonts_Type0_CidFontType0C_BareCidKeyedCff_MapsCidThroughCharset
+              - PdfDocument_Fonts_Type0_CidFontType0_OpenTypeCidKeyedCff_MapsCidThroughCharset
+              - PdfDocument_Load_TextCompositeCidFontType0CSubsetFixture_DrawsBodyTextWithoutNotes
 
           - id: CanvasNetPdf-PdfDocument-CompositeFontWidths
             title: >-
@@ -2860,7 +2878,7 @@ sections:
               the font program's actual byte container shape, so only the decoded bytes determine
               how the program is read. The scope is deliberately narrower than the full CFF
               specification: the predefined Expert and ExpertSubset charsets are not resolved to
-              glyph names, and a CID-keyed CFF program is rejected.
+              glyph names (a CID-keyed program is not a simple-font program).
             tests:
               - PdfDocument_Fonts_Type1_FontFile3Type1C_ResolvesEmbeddedFont_PaintsGlyphInk
               - PdfDocument_Fonts_Type1_MismatchedSubtype_BareCffBytes_ResolvesEmbeddedFont

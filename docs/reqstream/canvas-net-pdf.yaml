@@ -747,6 +747,7 @@ sections:
           - CanvasNetPdf-PdfDocument-CompositeFontDispatch
           - CanvasNetPdf-PdfDocument-CidFontType2FontResolution
           - CanvasNetPdf-PdfDocument-CidFontType0FontResolution
+          - CanvasNetPdf-PdfDocument-CidKeyedCffFontResolution
           - CanvasNetPdf-PdfDocument-CompositeFontWidths
         tests:
           - CanvasNetPdf_SystemIntegration_RenderType0CompositeFont_PaintsExpectedGlyphInk

@@ -405,6 +405,30 @@ public class PdfFixtureTests
     }
 
     /// <summary>
+    ///     Proves the real-world <c>text-cidfonttype0c-subset-source-sans.pdf</c> fixture (a PrintMark
+    ///     page whose body text is set in two subsetted, bare CID-keyed CFF fonts - Source Sans 3 Regular and Bold,
+    ///     <c>/CIDFontType0C</c> - see <c>PdfFixtures\README.md</c>) draws that text and notes nothing: every glyph
+    ///     is found through the subset's <c>charset</c>, whose CIDs are the original, non-contiguous glyph ids, and
+    ///     before CID-keyed CFF support the paragraph's row of the page stayed blank.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Load_TextCompositeCidFontType0CSubsetFixture_DrawsBodyTextWithoutNotes()
+    {
+        // Arrange & Act: one pixel per point, so the body paragraph (about 72 pt from the left, 112 pt from the top) is addressable
+        using var outcome = PdfRenderOutcome.Render(File.ReadAllBytes(Fixture("text-cidfonttype0c-subset-source-sans.pdf")), 612, 792);
+
+        // Assert: nothing was left out, and the paragraph's rows hold its glyph ink (about 2100 painted pixels)
+        Assert.Empty(outcome.Notes);
+        var paragraphInk = 0;
+        for (var y = 112; y < 132; y++)
+        {
+            paragraphInk += outcome.Surface.GetRowSpan(y).ToArray().Count(pixel => pixel.A != 0);
+        }
+
+        Assert.InRange(paragraphInk, 1500, 3000);
+    }
+
+    /// <summary>
     ///     Proves the shared "Open Sans" font fixture used by <c>combined-vector-text-image.pdf</c>
     ///     and <c>text-embedded-truetype-font.pdf</c> loads independently via the real
     ///     <see cref="TrueTypeFont"/> API, confirming the embedded <c>/FontFile2</c> bytes those

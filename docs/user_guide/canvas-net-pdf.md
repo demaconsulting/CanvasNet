@@ -24,21 +24,21 @@ paints nothing; and a soft mask that cannot be read - an image's `/SMask` or an 
 content is painted as if there were no mask (the specification names no other fallback). A transparency group whose
 geometry cannot be read is painted as plain content, without its group effects. Each skipped object is **noted
 internally**: the public `Render` methods have no diagnostics channel, so the notes are kept in an internal list per
-render that a future diagnostics API can read, and `PdfImageSource` already reports them (see *Using As An Embedded
-Image*). `PdfDocument` throws **only** for the five fail-closed cases: a missing or wrong password, an exhausted limit
-(a decompression bomb, excessive nesting, or an operation, glyph, image, shading or path-segment budget, which counts
-the whole render including nested pattern and mask content), a file that cannot be opened at all, a document with no
-usable pages, and a page index that does not exist; every other defect is tolerated. `Render` interprets a page's
-content stream, painting real path geometry, device color (`rg`/ `g`/`k`/`cs`/`sc` and related operators, including
-`/Pattern`-color-space shading and tiling pattern fills/strokes - axial/radial/mesh (`/ShadingType 2`-`7`) shading
-patterns driven by `/FunctionType 0` (including multi-input), `2`, `3` and `4` (PostScript calculator) functions, and
-colored/uncolored (`/PaintType 1`/`2`) tiling patterns rendering a repeating tile), placed image XObjects (`Do`), and
-text shown with a (`Tf`/`Td`/`Tj` and the other `BT`/`ET` text operators) in simple `/TrueType` and `/Type1` (embedded
-classic or Type 1C), composite `/Type0` (`/Identity-H` with a `/CIDFontType2` or `/CIDFontType0` descendant) and
-procedure-painted `/Type3` fonts onto the returned `Surface`. A font with an embedded font program (`/FontDescriptor`
-`/FontFile`, `/FontFile2` or `/FontFile3`) is always used directly; a font with no embedded font data is instead
-automatically substituted, fully silently (no new API, no "fallback occurred" indicator): first with the
-closest-matching font actually installed on the host operating system (matched by family name and
+render that a future diagnostics API can read; `PdfImageSource` (see *Using As An Embedded Image*) and the `canvasnet`
+tool and viewer already report them. `PdfDocument` throws **only** for the five fail-closed cases: a missing or wrong
+password, an exhausted limit (a decompression bomb, excessive nesting, or an operation, glyph, image, shading or
+path-segment budget, which counts the whole render including nested pattern and mask content), a file that cannot be
+opened at all, a document with no usable pages, and a page index that does not exist; every other defect is tolerated.
+`Render` interprets a page's content stream, painting real path geometry, device color (`rg`/ `g`/`k`/`cs`/`sc` and
+related operators, including `/Pattern`-color-space shading and tiling pattern fills/strokes - axial/radial/mesh
+(`/ShadingType 2`-`7`) shading patterns driven by `/FunctionType 0` (including multi-input), `2`, `3` and `4`
+(PostScript calculator) functions, and colored/uncolored (`/PaintType 1`/`2`) tiling patterns rendering a repeating
+tile), placed image XObjects (`Do`), and text shown with a (`Tf`/`Td`/`Tj` and the other `BT`/`ET` text operators) in
+simple `/TrueType` and `/Type1` (embedded classic or Type 1C), composite `/Type0` (`/Identity-H` with a `/CIDFontType2`
+or `/CIDFontType0` descendant) and procedure-painted `/Type3` fonts onto the returned `Surface`. A font with an embedded
+font program (`/FontDescriptor` `/FontFile`, `/FontFile2` or `/FontFile3`) is always used directly; a font with no
+embedded font data is instead automatically substituted, fully silently (no new API, no "fallback occurred" indicator):
+first with the closest-matching font actually installed on the host operating system (matched by family name and
 bold/italic/serif/fixed-pitch style), and, when nothing on the host machine matches, with a bundled Liberation
 Sans/Serif/Mono font that ships with the `DemaConsulting.CanvasNet` package and is therefore always available. A
 recognized Standard-14 name (`Helvetica`, `Times-Roman`, `Courier`, and their bold/italic variants, and so on) is
@@ -117,20 +117,19 @@ outside it. An optional `/TR` transfer function (type 0, 2, 3 or 4) is applied; 
 evaluated means no transfer. A malformed mask dictionary (unknown `/S`, missing or non-Form `/G`) is ignored and treated
 as no mask. **Transparency limitations**: a knockout (`/K`) mask or group renders as non-knockout, and a non-isolated
 one (`/I false`) as isolated, and masks are evaluated in device RGB; the other ExtGState entries (`/AIS`, overprint,
-transfer functions, `/Font`) are ignored. **Documented scope boundaries**: function-based shadings (`/ShadingType 1`),
-`JBIG2Decode` images and CID-keyed CFF fonts are not drawn (each is skipped and noted as an unsupported feature) rather
-than being mis-rendered; `/UserUnit`, annotations and AcroForms are not rendered or applied. **Inline images**: an
-inline image (`BI ... ID ... EI`) is painted exactly like an image XObject, with every color space, bit depth, filter
-and `/Decode` an XObject supports; a color space named by the image resolves against the resources of the content that
-draws it (the page, a Form, a pattern cell or a Type 3 glyph procedure), an `/SMask` is not allowed inline and is
-ignored, `JPXDecode` is not allowed inline, and an inline image that cannot be read (too little data, an unknown color
-space name) is skipped and noted. **Stencil masks**: an image mask (`/ImageMask true`, as an image XObject or an inline
-image) is painted with the current fill color or pattern through its 1-bit samples (a sample of 0 paints, or 1 with
-`/Decode [1 0]`), with the fill opacity, blend mode, soft mask and clip in effect, so scanned text, bitmap Type 3 fonts
-and stencil-drawn graphics take the color of the surrounding content. Stencils are resampled like other images
-(`/Interpolate` is not consulted), and any 1-bit filter works (Flate and LZW with predictors, `RunLengthDecode`, CCITT
-Group 3 and 4). A stencil with a `/ColorSpace`, a `/BitsPerComponent` other than 1 or too little data is skipped and
-noted.
+transfer functions, `/Font`) are ignored. **Documented scope boundaries**: function-based shadings (`/ShadingType 1`)
+and `JBIG2Decode` images are not drawn (each is skipped and noted as an unsupported feature) rather than being
+mis-rendered; `/UserUnit`, annotations and AcroForms are not rendered or applied. **Inline images**: an inline image
+(`BI ... ID ... EI`) is painted exactly like an image XObject, with every color space, bit depth, filter and `/Decode`
+an XObject supports; a color space named by the image resolves against the resources of the content that draws it (the
+page, a Form, a pattern cell or a Type 3 glyph procedure), an `/SMask` is not allowed inline and is ignored, `JPXDecode`
+is not allowed inline, and an inline image that cannot be read (too little data, an unknown color space name) is skipped
+and noted. **Stencil masks**: an image mask (`/ImageMask true`, as an image XObject or an inline image) is painted with
+the current fill color or pattern through its 1-bit samples (a sample of 0 paints, or 1 with `/Decode [1 0]`), with the
+fill opacity, blend mode, soft mask and clip in effect, so scanned text, bitmap Type 3 fonts and stencil-drawn graphics
+take the color of the surrounding content. Stencils are resampled like other images (`/Interpolate` is not consulted),
+and any 1-bit filter works (Flate and LZW with predictors, `RunLengthDecode`, CCITT Group 3 and 4). A stencil with a
+`/ColorSpace`, a `/BitsPerComponent` other than 1 or too little data is skipped and noted.
 
 ```csharp
 using var doc = PdfDocument.Open("file.pdf");

@@ -696,13 +696,16 @@ pixels is `size-limit`.
 **SourceLoader_Load_PptxMetafilePicture_IsSkippedAndReported**,
 **SourceLoader_Load_PptxMetafilePictureStrict_ThrowsUnsupportedFeature**,
 **SourceLoader_Load_PptxUnsupportedShape_ThrowsUnsupportedFeature**,
-**SourceLoader_Load_VsdxUnsupportedRow_IsReportedAndStrictRefuses**, and
-**SourceLoader_Load_PdfStrict_HasNoDiagnostics**: an EMF picture is skipped with one `pptx` note (code
-`pptx-image-metafile`, page 1) and the rest of the slide is drawn, with none on slide 2; strict mode makes it
+**SourceLoader_Load_VsdxUnsupportedRow_IsReportedAndStrictRefuses**,
+**SourceLoader_Load_PdfWithUnreadableFont_IsReportedAndStrictRefuses**, and
+**SourceLoader_Load_PdfWithNothingLeftOut_HasNoDiagnosticsEvenWhenStrict**: an EMF picture is skipped with one `pptx`
+note (code `pptx-image-metafile`, page 1) and the rest of the slide is drawn, with none on slide 2; strict mode makes it
 `unsupported-feature` naming the file; a shape with a preset that does not exist is `unsupported-feature` with the
 feature token in the message, strict or not; an unknown geometry row is one `vsdx` note
-(`vsdx-geometry-row-FutureRowKind`) with the page drawn, and `unsupported-feature` when strict; a PDF has no notes
-and strict mode changes nothing.
+(`vsdx-geometry-row-FutureRowKind`) with the page drawn, and `unsupported-feature` when strict; a PDF page that shows
+text in a font whose `/FontFile3` is not a font is drawn with one `pdf` note (code
+`pdf-font-fontfile3-unrecognized-shape`, page 1, naming the font `Broken` and the reason) and is `unsupported-feature`
+when strict; a PDF with nothing left out has no notes and strict mode changes nothing.
 
 **SourceLoader_Load_SvgBackground_TransparentKeepsAlphaColorFlattens** and
 **SourceLoader_Load_Svg_RendersNaturalSizeOverWhite** and

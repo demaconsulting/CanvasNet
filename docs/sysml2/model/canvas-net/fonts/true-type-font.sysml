@@ -47,7 +47,8 @@ package CanvasNet_TrueTypeFont {
                 "test/DemaConsulting.CanvasNet.Tests/Fonts/OpenTypeCoverageTests.cs",
                 "test/DemaConsulting.CanvasNet.Tests/Fonts/TrueTypeFontTests.cs",
                 "test/DemaConsulting.CanvasNet.Tests/Fonts/TrueTypeFontRealFontIntegrationTests.cs",
-                "test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticFontBuilder.cs"
+                "test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticFontBuilder.cs",
+                "test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticCidKeyedCff.cs"
             );
             designFiles = ("docs/design/canvas-net/fonts/true-type-font.md");
             verificationFiles = ("docs/verification/canvas-net/fonts/true-type-font.md");

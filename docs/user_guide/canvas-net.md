@@ -1491,9 +1491,9 @@ work unchanged against the first face of a collection.
 - `ArgumentNullException`: Thrown when `Load`/`GetFaceCount` receives a null stream or path.
 - `ArgumentException`: Thrown when the `string`-path overload of `Load`/`GetFaceCount` receives an
   empty path.
-- `InvalidDataException`: Thrown when the font data is malformed, truncated, or unsupported
-  (including CFF-specific failures such as CID-keyed CFF data, and `.ttc`-specific failures such
-  as a malformed collection header).
+- `InvalidDataException`: Thrown when the font data is malformed, truncated, or unsupported (including CFF-specific
+  failures such as a CID-keyed CFF font with a malformed `FDArray`/`FDSelect`, and `.ttc`-specific failures such as a
+  malformed collection header).
 - `ArgumentOutOfRangeException`: Thrown when `GetGlyphOutline` or `GetAdvanceWidth` receives an
   out-of-range glyph index, or when `Load(Stream, int)`/`Load(string, int)` receives a `faceIndex`
   that is negative or not less than the file's own face count.

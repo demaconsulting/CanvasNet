@@ -833,9 +833,8 @@ public class PdfDocumentTests
     /// <param name="glyphCount">The total number of glyphs (including glyph 0).</param>
     /// <param name="includeRos">
     ///     When <see langword="true"/>, the embedded CFF program's Top DICT declares the
-    ///     <c>ROS</c> operator (CID-keyed font identification), which <c>Fonts.CffTable.Parse</c>
-    ///     rejects - used to prove that rejection propagates uncaught through
-    ///     <c>LoadCidFontType0Font</c>.
+    ///     <c>ROS</c> operator (CID-keyed font identification) but carries no <c>FDArray</c>, which
+    ///     <c>Fonts.CffTable.Parse</c> rejects as malformed - used to prove the failure is noted with its reason.
     /// </param>
     private static byte[] BuildEmbeddedCffFontBytes(int glyphCount = 2, bool includeRos = false)
     {
@@ -9808,9 +9807,90 @@ public class PdfDocumentTests
         Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
     }
 
-    /// <summary>Proves that text in a <c>CIDFontType0</c> descendant whose <c>/OpenType</c>-wrapped <c>/FontFile3</c> embeds a CFF program whose Top DICT declares <c>ROS</c> (CID-keyed CFF) is not drawn and the font is noted as malformed - <c>Fonts.CffTable.Parse</c>'s existing CID-keyed rejection surfaces through this path, and the page is still rendered.</summary>
+    /// <summary>
+    ///     Builds a CID-keyed CFF program of three glyphs: <c>.notdef</c> (glyph 0, empty), a filled square (glyph 1,
+    ///     CID 7) and an empty glyph (glyph 2, CID 1) - so a CID selects its glyph through the program's
+    ///     <c>charset</c> and an identity CID-to-glyph-index reading would show the wrong glyph for both CIDs.
+    /// </summary>
+    private static byte[] BuildCidKeyedCffProgram() =>
+        SyntheticCidKeyedCff.Build(
+            [[14], BuildSquareCffCharstring(), [14]],
+            glyphCids: [0, 7, 1],
+            fontDicts: [new SyntheticCidFontDict(DefaultWidthX: 600)],
+            glyphFontDicts: [0, 0, 0]);
+
+    /// <summary>
+    ///     Wraps <see cref="BuildCidKeyedCffProgram"/> in an <c>OTTO</c> SFNT container, as an OpenType font file
+    ///     with a CID-keyed <c>CFF </c> table.
+    /// </summary>
+    private static byte[] BuildOpenTypeCidKeyedCffFontBytes() =>
+        new SyntheticFontBuilder()
+            .WithSfntVersion(0x4F54544F) // 'OTTO'
+            .AddTable("head", SyntheticFontBuilder.Head(1000, 0))
+            .AddTable("maxp", SyntheticFontBuilder.Maxp(3, version: 0x00005000))
+            .AddTable("hhea", SyntheticFontBuilder.Hhea(800, -200, 0, 3))
+            .AddTable("hmtx", SyntheticFontBuilder.Hmtx([0, 600, 600]))
+            .AddTable("CFF ", BuildCidKeyedCffProgram())
+            .Build();
+
+    /// <summary>
+    ///     Proves that text in a <c>CIDFontType0</c> descendant whose <c>/FontFile3</c> is a bare CID-keyed CFF
+    ///     program (<c>/Subtype /CIDFontType0C</c>, the form a subsetting producer writes) is drawn: a CID selects its
+    ///     glyph through the program's <c>charset</c>, not as the glyph index itself, and nothing is noted.
+    /// </summary>
+    /// <param name="cid">The CID shown.</param>
+    /// <param name="expectInk">Whether its glyph is the filled square (CID 7) or the empty glyph (CID 1).</param>
+    [Theory]
+    [InlineData(7, true)]
+    [InlineData(1, false)]
+    public void PdfDocument_Fonts_Type0_CidFontType0C_BareCidKeyedCff_MapsCidThroughCharset(int cid, bool expectInk)
+    {
+        // Arrange
+        var (resourcesBody, extraObjects) = BuildCidFontType0FontResources(BuildCidKeyedCffProgram(), fontFileSubtype: "/CIDFontType0C");
+        var bytes = BuildSinglePagePdfWithResources(
+            100, 100, $"BT /F1 20 Tf 5 5 Td {BuildIdentityHHexString(cid)} Tj ET", resourcesBody, extraObjects);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert: text x [7, 15) holds the square of CID 7 (design x [100, 500) of 1000, at size 20, origin x 5)
+        Assert.Empty(outcome.Notes);
+        Assert.Equal(expectInk, outcome.Surface[11, 89] != default);
+        Assert.Equal(expectInk, !outcome.IsBlank);
+    }
+
+    /// <summary>
+    ///     Proves that the same holds for an <c>OTTO</c> OpenType font whose <c>CFF </c> table is CID-keyed: a CID
+    ///     selects its glyph through the <c>charset</c>.
+    /// </summary>
+    /// <param name="cid">The CID shown.</param>
+    /// <param name="expectInk">Whether its glyph is the filled square.</param>
+    [Theory]
+    [InlineData(7, true)]
+    [InlineData(1, false)]
+    public void PdfDocument_Fonts_Type0_CidFontType0_OpenTypeCidKeyedCff_MapsCidThroughCharset(int cid, bool expectInk)
+    {
+        // Arrange
+        var (resourcesBody, extraObjects) = BuildCidFontType0FontResources(BuildOpenTypeCidKeyedCffFontBytes());
+        var bytes = BuildSinglePagePdfWithResources(
+            100, 100, $"BT /F1 20 Tf 5 5 Td {BuildIdentityHHexString(cid)} Tj ET", resourcesBody, extraObjects);
+
+        // Act
+        using var outcome = PdfRenderOutcome.Render(bytes);
+
+        // Assert
+        Assert.Empty(outcome.Notes);
+        Assert.Equal(expectInk, outcome.Surface[11, 89] != default);
+    }
+
+    /// <summary>
+    ///     Proves that text in a <c>CIDFontType0</c> descendant whose CID-keyed CFF program is malformed (here its
+    ///     Top DICT declares <c>ROS</c> but has no <c>FDArray</c>) is not drawn and is not silent: the font is noted
+    ///     as malformed, and the note's message carries the reason and names the font, while the page is still
+    ///     rendered.
+    /// </summary>
     [Fact]
-    public void PdfDocument_Fonts_Type0_CidFontType0_CidKeyedCff_SkipsTextAndNotesMalformedFont()
+    public void PdfDocument_Fonts_Type0_CidFontType0_MalformedCidKeyedCff_SkipsTextAndNotesTheReason()
     {
         // Arrange
         var fontBytes = BuildEmbeddedCffFontBytes(glyphCount: 3, includeRos: true);
@@ -9824,7 +9904,11 @@ public class PdfDocumentTests
 
         // Assert
         Assert.True(outcome.IsBlank);
-        Assert.Equal("pdf-font-malformed", outcome.FirstCode);
+        var note = Assert.Single(outcome.Notes);
+        Assert.Equal("pdf-font-malformed", note.Code);
+        Assert.Equal(ImageSources.ImageDiagnosticSeverity.Warning, note.Severity);
+        Assert.Contains("'Test'", note.Message);
+        Assert.Contains("FDArray", note.Message);
     }
 
     /// <summary>Proves that a <c>/Type0</c> font dictionary with no <c>/DescendantFonts</c> entry is tolerated (PdfKit reports a font error and the text is not drawn): the page renders without throwing.</summary>

@@ -1518,12 +1518,14 @@ overrides:
       - "src/DemaConsulting.CanvasNet/Fonts/**"
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/**"
       - test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticFontBuilder.cs
+      - test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticCidKeyedCff.cs
       - "docs/**/canvas-net/fonts*"
       - "docs/**/canvas-net/fonts/**"
       - .textlint.yaml
     words:
       - ARIALN
       - callothersubr
+      - cids
       - closefile
       - currentfile
       - definefont
@@ -1547,6 +1549,7 @@ overrides:
       - "src/DemaConsulting.CanvasNet/Fonts/**"
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/**"
       - test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticFontBuilder.cs
+      - test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticCidKeyedCff.cs
       - "docs/**/canvas-net/fonts*"
       - "docs/**/canvas-net/fonts/**"
       - "src/DemaConsulting.CanvasNet.Pdf/**"
@@ -1656,11 +1659,21 @@ overrides:
       - pdfhost
       - qwikpdf
       - stdenc
+      - subsetting
       - Trise
       - usecmap
       - xobject
     ignoreRegExpList:
       - "/\\b[A-Z]{6}\\+/g"
+  # The viewer's PDF page source and its tests and documents: the PDF feature token
+  # pdf-font-fontfile3-unrecognized-shape
+  - filename:
+      - docs/design/canvas-net-viewer/imaging/source-loader.md
+      - docs/verification/canvas-net-viewer/imaging/source-loader.md
+      - test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/SourceLoaderVectorTests.cs
+      - .textlint.yaml
+    words:
+      - fontfile
   # The PowerPoint codec: DrawingML element and attribute names (custGeom, fmla, scrgbClr, cmpd) and a fixture name
   - filename:
       - "src/DemaConsulting.CanvasNet.Pptx/**"

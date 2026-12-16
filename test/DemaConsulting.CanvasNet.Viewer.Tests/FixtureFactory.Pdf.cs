@@ -73,6 +73,45 @@ internal static partial class FixtureFactory
     }
 
     /// <summary>
+    ///     Creates a one-page PDF (100x100 points) that shows text in an embedded font whose font program the PDF
+    ///     library cannot load (a Type 0 font whose <c>/FontFile3</c> is not a font), so that the text is left out of
+    ///     the picture and the render reports it.
+    /// </summary>
+    /// <returns>The bytes of the document.</returns>
+    public static byte[] CreatePdfWithUnreadableFont()
+    {
+        var objects = new List<string>
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            PdfStream("BT /F1 40 Tf 10 30 Td <0001> Tj ET"),
+            "<< /Type /Font /Subtype /Type0 /BaseFont /Broken /Encoding /Identity-H /DescendantFonts [6 0 R] >>",
+            "<< /Type /Font /Subtype /CIDFontType0 /BaseFont /Broken /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 7 0 R >>",
+            "<< /Type /FontDescriptor /FontName /Broken /FontFile3 8 0 R >>",
+            "<< /Subtype /OpenType /Length 8 >>\nstream\nNOTAFONT\nendstream"
+        };
+
+        var builder = new StringBuilder("%PDF-1.4\n");
+        var offsets = new List<int>();
+        for (var i = 0; i < objects.Count; i++)
+        {
+            offsets.Add(builder.Length);
+            builder.Append($"{i + 1} 0 obj\n{objects[i]}\nendobj\n");
+        }
+
+        var xref = builder.Length;
+        builder.Append($"xref\n0 {objects.Count + 1}\n0000000000 65535 f \n");
+        foreach (var offset in offsets)
+        {
+            builder.Append($"{offset:D10} 00000 n \n");
+        }
+
+        builder.Append($"trailer\n<< /Size {objects.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        return Encoding.ASCII.GetBytes(builder.ToString());
+    }
+
+    /// <summary>
     ///     Creates the object text of a PDF stream.
     /// </summary>
     /// <param name="content">The content of the stream, in ASCII.</param>

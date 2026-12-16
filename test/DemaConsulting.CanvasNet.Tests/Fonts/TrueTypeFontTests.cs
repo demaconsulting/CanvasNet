@@ -1510,10 +1510,10 @@ public class TrueTypeFontTests
     }
 
     /// <summary>
-    ///     Proves that TrueTypeFont LoadType1C CidKeyedCff ThrowsInvalidDataException.
+    ///     Proves that a <c>ROS</c>-declaring bare CFF program without an <c>FDArray</c> is rejected as malformed.
     /// </summary>
     [Fact]
-    public void TrueTypeFont_LoadType1C_CidKeyedCff_ThrowsInvalidDataException()
+    public void TrueTypeFont_LoadType1C_CidKeyedCff_MissingFdArray_ThrowsInvalidDataException()
     {
         var cs = new List<byte>();
         SyntheticFontBuilder.WriteCharstringOperator(cs, 14); // endchar
@@ -1521,6 +1521,58 @@ public class TrueTypeFontTests
 
         using var ms = new MemoryStream(data);
         Assert.Throws<InvalidDataException>(() => TrueTypeFont.LoadType1C(ms, Type1CTestEncoding));
+    }
+
+    /// <summary>
+    ///     Proves that a bare CID-keyed CFF program loads (subset fonts carry one) and that a CID selects its glyph
+    ///     through the program's <c>charset</c> rather than being the glyph index itself.
+    /// </summary>
+    [Fact]
+    public void TrueTypeFont_LoadType1C_CidKeyedCff_LoadsAndMapsCidsThroughCharset()
+    {
+        var square = new List<byte>();
+        foreach (var value in new[] { 100, 100 })
+        {
+            SyntheticFontBuilder.WriteCharstringNumber(square, value);
+        }
+
+        SyntheticFontBuilder.WriteCharstringOperator(square, 21); // rmoveto
+        foreach (var value in new[] { 400, 0, 0, 400, -400, 0 })
+        {
+            SyntheticFontBuilder.WriteCharstringNumber(square, value);
+        }
+
+        SyntheticFontBuilder.WriteCharstringOperator(square, 5); // rlineto
+        SyntheticFontBuilder.WriteCharstringOperator(square, 14); // endchar
+        var data = SyntheticCidKeyedCff.Build(
+            [[14], [.. square], [.. square]],
+            glyphCids: [0, 40, 41],
+            fontDicts: [new SyntheticCidFontDict(DefaultWidthX: 600)],
+            glyphFontDicts: [0, 0, 0]);
+
+        using var ms = new MemoryStream(data);
+        var font = TrueTypeFont.LoadType1C(ms, Type1CTestEncoding);
+
+        Assert.Equal(3, font.GlyphCount);
+        Assert.Equal(1, font.GetGlyphIndexForCid(40));
+        Assert.Equal(2, font.GetGlyphIndexForCid(41));
+        Assert.Equal(0, font.GetGlyphIndexForCid(1)); // not listed by the charset: .notdef, not glyph 1
+        Assert.Single(font.GetGlyphOutline(font.GetGlyphIndexForCid(40)).Subpaths);
+        Assert.Empty(font.GetGlyphOutline(font.GetGlyphIndexForCid(1)).Subpaths);
+    }
+
+    /// <summary>
+    ///     Proves that a font that is not CID-keyed treats a CID as the glyph index itself.
+    /// </summary>
+    [Fact]
+    public void TrueTypeFont_GetGlyphIndexForCid_NameKeyedCff_ReturnsTheCid()
+    {
+        var data = SyntheticFontBuilder.Cff([[14], [14], [14]]);
+
+        using var ms = new MemoryStream(data);
+        var font = TrueTypeFont.LoadType1C(ms, Type1CTestEncoding);
+
+        Assert.Equal(2, font.GetGlyphIndexForCid(2));
     }
 
     /// <summary>

@@ -1,4 +1,6 @@
 using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Codecs;
+using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Pdf;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
@@ -7,11 +9,11 @@ namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 ///     PDF sources of <see cref="SourceLoader"/>.
 /// </summary>
 /// <remarks>
-///     The PDF library has no diagnostics channel on its public <c>Render</c> path: an object it cannot read (an image
-///     with an unsupported filter, an embedded font that cannot be loaded, an unsupported shading) is left out and the
-///     rest of the page is still drawn, so a page rendered here never carries diagnostics and
-///     <see cref="SourceOptions.Strict"/> has nothing to change. (A PDF embedded by an image link goes through
-///     <see cref="PdfImageSource"/>, which does report them.)
+///     A page rendered here carries the notes the PDF library recorded while drawing it as diagnostics (an object it
+///     cannot read - an image with an unsupported filter, an embedded font that cannot be loaded, an unsupported
+///     shading - is left out and the rest of the page is still drawn), and with <see cref="SourceOptions.Strict"/>
+///     the first unsupported feature fails the load, exactly as for a PDF embedded by an image link
+///     (<see cref="PdfImageSource"/>).
 /// </remarks>
 public static partial class SourceLoader
 {
@@ -105,7 +107,19 @@ public static partial class SourceLoader
         /// <inheritdoc />
         protected override Surface Render(int index, int width, int height, List<ImageDiagnostic> diagnostics)
         {
-            return _document.Render(index, width, height, new PdfRenderOptions { BackgroundColor = Background });
+            var surface = _document.Render(index, width, height, new PdfRenderOptions { BackgroundColor = Background });
+
+            // What the render left out (an embedded font that cannot be loaded, an unsupported image or shading) is
+            // reported, not silent; a strict load stops at the first unsupported feature, as PdfImageSource does
+            var notes = _document.RenderNotes;
+            diagnostics.AddRange(notes.Select(note => new ImageDiagnostic("pdf", note.Severity.ToString().ToLowerInvariant(), note.Code, OneLine(note.Message))));
+            if (Options.Strict && notes.FirstOrDefault(note => note.Severity == ImageDiagnosticSeverity.Unsupported) is { } first)
+            {
+                surface.Dispose();
+                throw new UnsupportedImageFeatureException(first.Code, OneLine(first.Message));
+            }
+
+            return surface;
         }
 
         /// <inheritdoc />

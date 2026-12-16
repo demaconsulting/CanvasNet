@@ -14,6 +14,7 @@ package CanvasNet_FontsSubsystem {
             testFiles = (
                 "test/DemaConsulting.CanvasNet.Tests/CanvasNetTests.cs",
                 "test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticFontBuilder.cs",
+                "test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticCidKeyedCff.cs",
                 "test/DemaConsulting.CanvasNet.Tests/Fonts/TrueTypeFontRealFontIntegrationTests.cs",
                 "test/DemaConsulting.CanvasNet.Tests/Fonts/SystemFontCatalogRealDiscoveryIntegrationTests.cs"
             );

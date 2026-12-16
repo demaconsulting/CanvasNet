@@ -572,11 +572,36 @@ public class SourceLoaderVectorTests
     }
 
     /// <summary>
-    ///     Test that a PDF reports no notes and that strict mode changes nothing, because the library has no
-    ///     diagnostics for PDF.
+    ///     Test that a PDF page whose embedded font cannot be loaded is still drawn, that the text it could not draw is
+    ///     reported (source, severity, the feature code, the font and the reason, and the page), and that strict mode
+    ///     refuses it with the unsupported-feature code.
     /// </summary>
     [Fact]
-    public void SourceLoader_Load_PdfStrict_HasNoDiagnostics()
+    public void SourceLoader_Load_PdfWithUnreadableFont_IsReportedAndStrictRefuses()
+    {
+        // Arrange: a page that shows text in a font whose /FontFile3 is not a font
+        using var directory = new TempDirectory();
+        var path = directory.Combine("broken-font.pdf");
+        File.WriteAllBytes(path, FixtureFactory.CreatePdfWithUnreadableFont());
+
+        // Act
+        using var tolerant = SourceLoader.Load(path, new SourceOptions());
+        var strict = Assert.Throws<ViewerException>(() => SourceLoader.Load(path, new SourceOptions { Strict = true }));
+
+        // Assert: the page is drawn and one note names the feature, the font and the reason; strict mode refuses it
+        var note = Assert.Single(tolerant.Diagnostics);
+        Assert.Equal(("pdf", "unsupported", "pdf-font-fontfile3-unrecognized-shape", 1), (note.Source, note.Severity, note.Code, note.Page));
+        Assert.Contains("'Broken'", note.Message);
+        Assert.Contains("neither a recognized SFNT container", note.Message);
+        Assert.Equal(ErrorCodes.UnsupportedFeature, strict.Code);
+        Assert.Contains("pdf-font-fontfile3-unrecognized-shape", strict.Message);
+    }
+
+    /// <summary>
+    ///     Test that a PDF with nothing left out reports no notes, and that strict mode changes nothing for it.
+    /// </summary>
+    [Fact]
+    public void SourceLoader_Load_PdfWithNothingLeftOut_HasNoDiagnosticsEvenWhenStrict()
     {
         // Arrange: the PDF
         using var directory = new TempDirectory();
