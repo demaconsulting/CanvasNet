@@ -1,5 +1,6 @@
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
+using DemaConsulting.CanvasNet.Tests.Codecs;
 using Kit = DemaConsulting.PdfKit;
 
 namespace DemaConsulting.CanvasNet.Pdf.Tests;
@@ -436,20 +437,21 @@ public partial class PdfImageDecoderTests
         PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-filter");
     }
 
-    /// <summary>Proves that JBIG2 is reported as unsupported with a clear reason.</summary>
+    /// <summary>Proves that a JBIG2 image with a segment type of a later step is reported as unsupported, naming the type.</summary>
     [Fact]
     public void PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter()
     {
-        // Arrange
+        // Arrange: JBIG2 data that opens with a pattern dictionary
         var image = PdfImageFixture.Image(
-            "/Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /JBIG2Decode", [0, 1, 2, 3]);
+            "/Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /JBIG2Decode",
+            Jbig2TestEncoder.Segment(0, 16, [1, 2, 3, 4]));
 
         // Act
         var result = PdfImageFixture.DecodeXObject(image);
 
         // Assert
-        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-filter");
-        Assert.Equal("JBIG2Decode is not supported.", result.Reason);
+        PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-jbig2");
+        Assert.Equal("JBIG2 segment type 16 (pattern dictionary) is not supported.", result.Reason);
     }
 
     /// <summary>Proves that an unsupported bit depth is reported as such.</summary>

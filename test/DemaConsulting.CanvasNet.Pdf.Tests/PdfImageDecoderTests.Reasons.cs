@@ -1,4 +1,5 @@
 using DemaConsulting.CanvasNet.Codecs;
+using DemaConsulting.CanvasNet.Tests.Codecs;
 using Kit = DemaConsulting.PdfKit;
 
 namespace DemaConsulting.CanvasNet.Pdf.Tests;
@@ -10,8 +11,10 @@ public partial class PdfImageDecoderTests
     private static IEnumerable<(string Name, string Code, PdfImageDecodeResult Result)> FailedResults()
     {
         // The failures a document provokes, through the whole decode
-        yield return ("jbig2", "unsupported-filter", PdfImageFixture.DecodeXObject(PdfImageFixture.Image(
-            "/Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /JBIG2Decode", new byte[16])));
+        yield return ("jbig2", "unsupported-jbig2", PdfImageFixture.DecodeXObject(PdfImageFixture.Image(
+            "/Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /JBIG2Decode", Jbig2TestEncoder.Segment(0, 0, new byte[16]))));
+        yield return ("damaged jbig2", "invalid-image-data", PdfImageFixture.DecodeXObject(PdfImageFixture.Image(
+            "/Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /JBIG2Decode", Jbig2TestEncoder.Segment(0, 48, new byte[5]))));
         yield return ("unknown filter", "unsupported-filter", PdfImageFixture.DecodeXObject(
             PdfImageFixture.GrayImage(2, 2, [1, 2, 3, 4], "/Filter /FooDecode")));
         yield return ("unknown color space", "unsupported-color-space", PdfImageFixture.DecodeXObject(

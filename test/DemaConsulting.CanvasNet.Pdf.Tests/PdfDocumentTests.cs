@@ -6522,11 +6522,10 @@ public class PdfDocumentTests
     [Fact]
     public void PdfDocument_Images_UnsupportedFilter_SkipsImageAndNotesUnsupportedFeature()
     {
-        // Arrange: /JBIG2Decode remains genuinely unsupported (unlike /LZWDecode,
-        // /CCITTFaxDecode and /JPXDecode, all of which this library implements - see
-        // PdfFixtures/README.md/design docs).
+        // Arrange: an unknown image filter is genuinely unsupported (unlike /LZWDecode, /CCITTFaxDecode,
+        // /JBIG2Decode and /JPXDecode, all of which this library implements - see PdfFixtures/README.md/design docs).
         var imageStream = BuildStreamObjectBody(
-            "/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /JBIG2Decode",
+            "/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FooDecode",
             [1, 2, 3, 4]);
 
         var bytes = BuildSinglePagePdfWithResources(

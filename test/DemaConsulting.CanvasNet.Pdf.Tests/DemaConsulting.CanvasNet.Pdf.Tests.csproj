@@ -81,6 +81,12 @@
     <Compile Include="..\DemaConsulting.CanvasNet.Tests\Codecs\Jpeg2000TestEncoder*.cs" Link="TestSupport\Jpeg2000\%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- Test-only JBIG2 encoder reused from the core test project (single source of truth; linked, not
+       duplicated; it builds on the JPEG 2000 test encoder's MQ coder above) to generate JBIG2Decode streams -->
+  <ItemGroup>
+    <Compile Include="..\DemaConsulting.CanvasNet.Tests\Codecs\Jbig2TestEncoder.cs" Link="TestSupport\Jbig2\%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!-- Hand-authored PDF test fixtures (see PdfFixtures\README.md for provenance) -->
   <ItemGroup>
     <None Include="PdfFixtures\**">

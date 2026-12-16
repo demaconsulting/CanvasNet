@@ -15,11 +15,16 @@ public class Jbig2CodecTests
     // ------------------------------------------------------------------------------------------
 
     /// <summary>The kinds of test bitmap, so each coding option is exercised with noise, structure and extremes.</summary>
-    public static readonly string[] Kinds = ["random", "sparse", "structured", "blank", "black"];
+    public static readonly string[] Kinds = ["random", "sparse", "structured", "text", "blank", "black"];
 
     /// <summary>Builds a test bitmap of a kind.</summary>
     internal static byte[] Bitmap(string kind, int width, int height)
     {
+        if (kind == "text")
+        {
+            return TextBitmap(width, height);
+        }
+
         var pixels = new byte[width * height];
         var random = new Random((width * 7919) + (height * 104729));
         for (var y = 0; y < height; y++)
@@ -40,6 +45,45 @@ public class Jbig2CodecTests
         return pixels;
     }
 
+    /// <summary>
+    ///     A text-like bitmap: short runs of both colors, and many rows that nearly repeat the row above (so the
+    ///     pass, vertical and horizontal codes of MMR and the typical rows of arithmetic coding all occur, including rows
+    ///     that end in a run reaching the right edge).
+    /// </summary>
+    private static byte[] TextBitmap(int width, int height)
+    {
+        var pixels = new byte[width * height];
+        var random = new Random((width * 31) + height);
+        for (var y = 0; y < height; y++)
+        {
+            if (y > 0 && random.Next(3) != 0)
+            {
+                Array.Copy(pixels, (y - 1) * width, pixels, y * width, width);
+                for (var flips = random.Next(3); flips > 0; flips--)
+                {
+                    pixels[(y * width) + random.Next(width)] ^= 1;
+                }
+
+                continue;
+            }
+
+            var x = 0;
+            var black = random.Next(2) == 0;
+            while (x < width)
+            {
+                var end = Math.Min(width, x + 1 + random.Next(9));
+                for (; x < end; x++)
+                {
+                    pixels[(y * width) + x] = (byte)(black ? 1 : 0);
+                }
+
+                black = !black;
+            }
+        }
+
+        return pixels;
+    }
+
     /// <summary>The case data of the theories that combine a template or coding with every kind of bitmap.</summary>
     public static IEnumerable<object[]> KindCases() => Kinds.Select(k => new object[] { k });
 
@@ -51,16 +95,8 @@ public class Jbig2CodecTests
         select new object[] { template, typical, kind };
 
     /// <summary>Builds a complete one-page stream: page information, one generic region and the end of the page.</summary>
-    internal static byte[] OnePage(byte[] pixels, int width, int height, Jbig2TestEncoder.RegionOptions options, uint? pageWidth = null, uint? pageHeight = null, bool defaultBlack = false)
-    {
-        var region = Jbig2TestEncoder.GenericRegion(pixels, width, height, options);
-        return
-        [
-            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(pageWidth ?? (uint)width, pageHeight ?? (uint)height, defaultBlack)),
-            .. Jbig2TestEncoder.Segment(1, 38, region),
-            .. Jbig2TestEncoder.Segment(2, 49, []),
-        ];
-    }
+    internal static byte[] OnePage(byte[] pixels, int width, int height, Jbig2TestEncoder.RegionOptions options, uint? pageWidth = null, uint? pageHeight = null, bool defaultBlack = false) =>
+        Jbig2TestEncoder.OnePage(pixels, width, height, options, pageWidth, pageHeight, defaultBlack);
 
     /// <summary>Reads a decoded image back into one byte per pixel and checks that the padding bits of every row are zero.</summary>
     internal static byte[] Pixels(Jbig2Image image)
@@ -149,7 +185,7 @@ public class Jbig2CodecTests
     {
         foreach (var template in Enumerable.Range(0, 4))
         {
-            foreach (var kind in new[] { "random", "structured" })
+            foreach (var kind in new[] { "random", "structured", "text" })
             {
                 // Arrange
                 var pixels = Bitmap(kind, width, height);

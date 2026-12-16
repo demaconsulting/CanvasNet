@@ -136,6 +136,22 @@ internal static class Jbig2TestEncoder
         return [.. bytes];
     }
 
+    /// <summary>Builds a complete one-page stream: page information, one generic region and the end of the page.</summary>
+    /// <param name="pixels">The region's pixels, row-major, 1 for black.</param>
+    /// <param name="width">The region width.</param>
+    /// <param name="height">The region height.</param>
+    /// <param name="options">The region options.</param>
+    /// <param name="pageWidth">The page width; the region width when <see langword="null"/>.</param>
+    /// <param name="pageHeight">The page height; the region height when <see langword="null"/>.</param>
+    /// <param name="defaultBlack">Whether the page starts black.</param>
+    /// <returns>The embedded stream.</returns>
+    internal static byte[] OnePage(byte[] pixels, int width, int height, RegionOptions options, uint? pageWidth = null, uint? pageHeight = null, bool defaultBlack = false) =>
+    [
+        .. Segment(0, 48, PageInformation(pageWidth ?? (uint)width, pageHeight ?? (uint)height, defaultBlack)),
+        .. Segment(1, 38, GenericRegion(pixels, width, height, options)),
+        .. Segment(2, 49, []),
+    ];
+
     /// <summary>Builds the data of an end-of-stripe segment.</summary>
     /// <param name="lastRow">The last row of the stripe.</param>
     /// <returns>The four data bytes.</returns>
@@ -349,7 +365,7 @@ internal static class Jbig2TestEncoder
             x++;
         }
 
-        return x;
+        return Math.Min(x, width);
     }
 
     /// <summary>Finds b1 and b2 of the row above: the first changing element right of a0 to the opposite color, and the next one.</summary>
