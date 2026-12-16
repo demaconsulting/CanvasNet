@@ -22,9 +22,5 @@ package CanvasNet_ImageSourcesSubsystem {
         part imageSourceContract : ImageSourceContract;
         part folderImageResolver : FolderImageResolver;
         part rasterImageSource : RasterImageSource;
-
-        dependency usesFiles from ImageSources to CanvasNet_FilesSubsystem::Files;
-        dependency usesCanvas from ImageSources to CanvasNet_CanvasSubsystem::Canvas;
-        dependency usesCodecs from ImageSources to CanvasNet_CodecsSubsystem::Codecs;
     }
 }

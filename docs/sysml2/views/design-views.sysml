@@ -50,14 +50,29 @@ package CanvasNetDesignViews {
     }
 
     // The dependencies between the systems: a general view draws each system part def as a box
-    // and every dependency whose two ends are both exposed system part defs as a dashed arrow.
-    // Part usages are filtered out, or the general view draws each one as its own box; the
-    // system boxes still list their parts. Documentation is filtered out as in the overview.
+    // and every dependency whose two ends are both exposed as a dashed arrow. Dependencies belong
+    // to the units that use a system, so the units that originate a dependency on another system
+    // are exposed next to the system boxes. Part usages are filtered out, or the general view
+    // draws each one as its own box; the system boxes still list their parts. Documentation is
+    // filtered out as in the overview.
     view SoftwareDependencyView : GeneralView {
-        doc /* The dependencies between the CanvasNet systems. The dependencies of the systems on
-         * the subsystems of the core CanvasNet system (Canvas, Codecs, Geometry, Drawing, Fonts,
-         * Rendering, Files, ImageSources, Positions, and Packaging), which nearly every system
-         * uses, are omitted: those subsystems are not exposed, so those edges are not drawn. */
+        doc /* The dependencies between the CanvasNet systems, drawn from the units that declare them
+         * (PptxDocument, ScadDocument, MermaidDocument, PlantUmlSvekLayout, CanvasNetViewer,
+         * SourceLoader, Program, RenderCommand, PandocFilterEngine, and DependencyHasher) to the
+         * systems they use. The dependencies on the subsystems of the core CanvasNet system (Canvas,
+         * Codecs, Geometry, Drawing, Fonts, Rendering, Files, ImageSources, Positions, and
+         * Packaging), which nearly every system uses, are omitted: those subsystems are not exposed,
+         * so those edges are not drawn. */
+        expose CanvasNetPptx_PptxDocument::PptxDocument;
+        expose CanvasNetScad_ScadDocument::ScadDocument;
+        expose CanvasNetMermaid_MermaidDocument::MermaidDocument;
+        expose CanvasNetPlantUml_PlantUmlSvekLayout::PlantUmlSvekLayout;
+        expose CanvasNetViewer_CanvasNetViewer::CanvasNetViewer;
+        expose CanvasNetViewer_SourceLoader::SourceLoader;
+        expose CanvasNetTool_Program::Program;
+        expose CanvasNetTool_RenderCommand::RenderCommand;
+        expose CanvasNetTool_PandocFilterEngine::PandocFilterEngine;
+        expose CanvasNetTool_DependencyHasher::DependencyHasher;
         expose CanvasNet::CanvasNetSystem;
         expose CanvasNetSvg::CanvasNetSvgSystem;
         expose CanvasNetPdf::CanvasNetPdfSystem;

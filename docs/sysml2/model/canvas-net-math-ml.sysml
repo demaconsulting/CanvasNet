@@ -27,12 +27,5 @@ package CanvasNetMathMl {
         part mathMlPainter : MathMlPainter;
         part mathMlSyntax : MathMlSyntax;
         part mathMlLayout : MathMlLayout;
-
-        dependency usesCanvas from CanvasNetMathMlSystem to CanvasNet_CanvasSubsystem::Canvas;
-        dependency usesGeometry from CanvasNetMathMlSystem to CanvasNet_GeometrySubsystem::Geometry;
-        dependency usesDrawing from CanvasNetMathMlSystem to CanvasNet_DrawingSubsystem::Drawing;
-        dependency usesFonts from CanvasNetMathMlSystem to CanvasNet_FontsSubsystem::Fonts;
-        dependency usesPackaging from CanvasNetMathMlSystem to CanvasNet_PackagingSubsystem::Packaging;
-        dependency usesImageSources from CanvasNetMathMlSystem to CanvasNet_ImageSourcesSubsystem::ImageSources;
     }
 }

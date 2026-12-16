@@ -75,5 +75,11 @@ package CanvasNetSvg_SvgCodec {
             requirementFiles = ("docs/reqstream/canvas-net-svg/svg-codec.yaml");
         }
         comment /* src/DemaConsulting.CanvasNet/Codecs/ImageInfo.cs: cross-package: shared header-only probe result type in the core DemaConsulting.CanvasNet package */
+
+        // The codec decodes and returns image headers with the codecs, fills and strokes paths, resolves the fonts of text, and loads the images that an SVG links through the image sources
+        dependency usesCodecs from SvgCodec to CanvasNet_CodecsSubsystem::Codecs;
+        dependency usesDrawing from SvgCodec to CanvasNet_DrawingSubsystem::Drawing;
+        dependency usesFonts from SvgCodec to CanvasNet_FontsSubsystem::Fonts;
+        dependency usesImageSources from SvgCodec to CanvasNet_ImageSourcesSubsystem::ImageSources;
     }
 }

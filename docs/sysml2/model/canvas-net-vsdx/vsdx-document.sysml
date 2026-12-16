@@ -83,5 +83,14 @@ package CanvasNetVsdx_VsdxDocument {
             verificationFiles = ("docs/verification/canvas-net-vsdx/vsdx-document.md");
             requirementFiles = ("docs/reqstream/canvas-net-vsdx/vsdx-document.yaml");
         }
+
+        // The document paints onto a Surface of the core Canvas, builds and strokes and fills shape geometry, resolves fonts, reads the package parts, and is an image source
+        dependency usesCanvas from VsdxDocument to CanvasNet_CanvasSubsystem::Canvas;
+        dependency usesGeometry from VsdxDocument to CanvasNet_GeometrySubsystem::Geometry;
+        dependency usesDrawing from VsdxDocument to CanvasNet_DrawingSubsystem::Drawing;
+        dependency usesFonts from VsdxDocument to CanvasNet_FontsSubsystem::Fonts;
+        dependency usesPackaging from VsdxDocument to CanvasNet_PackagingSubsystem::Packaging;
+        dependency usesRendering from VsdxDocument to CanvasNet_RenderingSubsystem::Rendering;
+        dependency usesImageSources from VsdxDocument to CanvasNet_ImageSourcesSubsystem::ImageSources;
     }
 }

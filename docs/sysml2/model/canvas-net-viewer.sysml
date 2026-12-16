@@ -24,18 +24,5 @@ package CanvasNetViewer {
 
         // Runtime OTS shipped with the package
         part helpCards : OtsDependencies::HelpCards;
-
-        dependency usesImageSources from CanvasNetViewerSystem to CanvasNet_ImageSourcesSubsystem::ImageSources;
-        dependency usesPositions from CanvasNetViewerSystem to CanvasNet_PositionsSubsystem::Positions;
-        dependency usesSvg from CanvasNetViewerSystem to CanvasNetSvg::CanvasNetSvgSystem;
-        dependency usesPdf from CanvasNetViewerSystem to CanvasNetPdf::CanvasNetPdfSystem;
-        dependency usesPptx from CanvasNetViewerSystem to CanvasNetPptx::CanvasNetPptxSystem;
-        dependency usesVsdx from CanvasNetViewerSystem to CanvasNetVsdx::CanvasNetVsdxSystem;
-        dependency usesScad from CanvasNetViewerSystem to CanvasNetScad::CanvasNetScadSystem;
-        dependency usesVegaLite from CanvasNetViewerSystem to CanvasNetVegaLite::CanvasNetVegaLiteSystem;
-        dependency usesMermaid from CanvasNetViewerSystem to CanvasNetMermaid::CanvasNetMermaidSystem;
-        dependency usesPlantUml from CanvasNetViewerSystem to CanvasNetPlantUml::CanvasNetPlantUmlSystem;
-        dependency usesMathMl from CanvasNetViewerSystem to CanvasNetMathMl::CanvasNetMathMlSystem;
-        dependency usesRender3D from CanvasNetViewerSystem to CanvasNetRender3D::CanvasNetRender3DSystem;
     }
 }

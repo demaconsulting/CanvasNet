@@ -29,11 +29,5 @@ package CanvasNetTool_CommandsSubsystem {
         part inspectCommand : InspectCommand;
         part flattenCommand : FlattenCommand;
         part pandocFilterCommand : PandocFilterCommand;
-
-        // The pandoc-filter command is the front end of the PandocFilter subsystem
-        dependency pandocFilterCommandUsesPandocFilter from pandocFilterCommand to CanvasNetTool_PandocFilterSubsystem::PandocFilter;
-
-        // The help cards are the help catalog of the Viewer with the tool's layer on it
-        dependency helpTopicsUsesHelp from helpTopics to CanvasNetViewer_HelpSubsystem::Help;
     }
 }

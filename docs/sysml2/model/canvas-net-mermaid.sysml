@@ -65,14 +65,5 @@ package CanvasNetMermaid {
         part mermaidCose : MermaidCose;
         part mermaidPacket : MermaidPacket;
         part mermaidGitGraph : MermaidGitGraph;
-
-        dependency usesCanvas from CanvasNetMermaidSystem to CanvasNet_CanvasSubsystem::Canvas;
-        dependency usesDrawing from CanvasNetMermaidSystem to CanvasNet_DrawingSubsystem::Drawing;
-        dependency usesFonts from CanvasNetMermaidSystem to CanvasNet_FontsSubsystem::Fonts;
-        dependency usesGeometry from CanvasNetMermaidSystem to CanvasNet_GeometrySubsystem::Geometry;
-        dependency usesRendering from CanvasNetMermaidSystem to CanvasNet_RenderingSubsystem::Rendering;
-        dependency usesImageSources from CanvasNetMermaidSystem to CanvasNet_ImageSourcesSubsystem::ImageSources;
-        dependency usesPositions from CanvasNetMermaidSystem to CanvasNet_PositionsSubsystem::Positions;
-        dependency usesLayout from CanvasNetMermaidSystem to CanvasNetLayout::CanvasNetLayoutSystem;
     }
 }

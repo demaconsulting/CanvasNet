@@ -35,7 +35,7 @@ package CanvasNetVegaLite {
         }
 
         comment /* Third-Party Provenance and Attribution: CanvasNetVegaLite is derived with attribution, not clean-room. Default values and algorithms are ported from Vega and Vega-Lite (BSD-3-Clause) and from d3-array, d3-format, d3-scale, d3-time, d3-time-format, and d3-scale-chromatic (ISC); the license texts ship in the package under licenses, the provenance record is src/DemaConsulting.CanvasNet.VegaLite/third-party/README.md, and every source file with ported logic carries a header comment pointing to it. No upstream source file, test, example, or dataset is copied, and the package is not affiliated with or endorsed by the Vega, Vega-Lite, or D3 projects - see the Third-Party Provenance and Attribution constraint in docs/design/canvas-net-vega-lite.md. */
-        comment /* CanvasNetVegaLite references the sibling CanvasNet system (its Canvas subsystem, for the Surface that Render returns and the Rgba32 colors; its Geometry subsystem, for the Path and PathBuilder of symbols, rectangles, and strokes; its Drawing subsystem, for PathFiller and PathStroker; its Fonts subsystem, for TrueTypeFont, SystemFontCatalog, and the bundled Liberation fonts; its Files subsystem, for the FileReferenceResolver behind every local data file, under the FileAccessPolicy of VegaLiteOpenOptions.FileAccess; its Rendering subsystem, for TextRenderer text measurement and drawing; and its Positions subsystem, for the ImagePosition records that the PositionHandler receives) through a ProjectReference in its csproj - modeled below as non-owning dependency relationships, since both systems live in this same git repository (each distributed as its own NuGet package, with the core package listed as the dependency of the VegaLite package) rather than being third-party (OTS) or Shared Package dependencies. All parsing, layout, scale, tick, and formatting logic is its own code on the BCL. CanvasNetVegaLite must never reference CanvasNetCharts, CanvasNetSvg, CanvasNetPdf, CanvasNetPptx, CanvasNetVsdx, CanvasNetRender3D, or CanvasNetScad - see the CanvasNetVegaLite System Design document's Dependencies section. */
+        comment /* CanvasNetVegaLite references the sibling CanvasNet system (its Canvas subsystem, for the Surface that Render returns and the Rgba32 colors; its Geometry subsystem, for the Path and PathBuilder of symbols, rectangles, and strokes; its Drawing subsystem, for PathFiller and PathStroker; its Fonts subsystem, for TrueTypeFont, SystemFontCatalog, and the bundled Liberation fonts; its Files subsystem, for the FileReferenceResolver behind every local data file, under the FileAccessPolicy of VegaLiteOpenOptions.FileAccess; its Rendering subsystem, for TextRenderer text measurement and drawing; and its Positions subsystem, for the ImagePosition records that the PositionHandler receives) through a ProjectReference in its csproj - modeled on the units that use them as non-owning dependency relationships, since both systems live in this same git repository (each distributed as its own NuGet package, with the core package listed as the dependency of the VegaLite package) rather than being third-party (OTS) or Shared Package dependencies. All parsing, layout, scale, tick, and formatting logic is its own code on the BCL. CanvasNetVegaLite must never reference CanvasNetCharts, CanvasNetSvg, CanvasNetPdf, CanvasNetPptx, CanvasNetVsdx, CanvasNetRender3D, or CanvasNetScad - see the CanvasNetVegaLite System Design document's Dependencies section. */
 
         part vegaLiteDocument : VegaLiteDocument;
         part vegaLiteSpecModel : VegaLiteSpecModel;
@@ -47,14 +47,5 @@ package CanvasNetVegaLite {
         part vegaLiteLayout : VegaLiteLayout;
         part vegaLiteMarks : VegaLiteMarks;
         part vegaLiteScenegraph : VegaLiteScenegraph;
-
-        dependency usesCanvas from CanvasNetVegaLiteSystem to CanvasNet_CanvasSubsystem::Canvas;
-        dependency usesDrawing from CanvasNetVegaLiteSystem to CanvasNet_DrawingSubsystem::Drawing;
-        dependency usesFiles from CanvasNetVegaLiteSystem to CanvasNet_FilesSubsystem::Files;
-        dependency usesFonts from CanvasNetVegaLiteSystem to CanvasNet_FontsSubsystem::Fonts;
-        dependency usesGeometry from CanvasNetVegaLiteSystem to CanvasNet_GeometrySubsystem::Geometry;
-        dependency usesRendering from CanvasNetVegaLiteSystem to CanvasNet_RenderingSubsystem::Rendering;
-        dependency usesImageSources from CanvasNetVegaLiteSystem to CanvasNet_ImageSourcesSubsystem::ImageSources;
-        dependency usesPositions from CanvasNetVegaLiteSystem to CanvasNet_PositionsSubsystem::Positions;
     }
 }

@@ -21,10 +21,5 @@ package CanvasNet_PositionsSubsystem {
         part imagePosition : ImagePosition;
         part positionSelector : PositionSelector;
         part positionCollector : PositionCollector;
-
-        dependency usesImageSources from Positions to CanvasNet_ImageSourcesSubsystem::ImageSources;
-        dependency selectorUsesPosition from positionSelector to imagePosition;
-        dependency collectorUsesSelector from positionCollector to positionSelector;
-        dependency collectorUsesPosition from positionCollector to imagePosition;
     }
 }

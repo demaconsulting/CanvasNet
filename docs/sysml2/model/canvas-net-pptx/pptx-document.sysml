@@ -66,5 +66,17 @@ package CanvasNetPptx_PptxDocument {
             verificationFiles = ("docs/verification/canvas-net-pptx/pptx-document.md");
             requirementFiles = ("docs/reqstream/canvas-net-pptx/pptx-document.yaml");
         }
+
+        // The document paints onto a Surface of the core Canvas, builds and strokes and fills shape geometry, resolves fonts, decodes embedded raster pictures with the codecs, reads the package parts, is an image source, and renders charts and SVG pictures with the Charts and Svg systems
+        dependency usesCanvas from PptxDocument to CanvasNet_CanvasSubsystem::Canvas;
+        dependency usesGeometry from PptxDocument to CanvasNet_GeometrySubsystem::Geometry;
+        dependency usesDrawing from PptxDocument to CanvasNet_DrawingSubsystem::Drawing;
+        dependency usesFonts from PptxDocument to CanvasNet_FontsSubsystem::Fonts;
+        dependency usesCodecs from PptxDocument to CanvasNet_CodecsSubsystem::Codecs;
+        dependency usesCharts from PptxDocument to CanvasNetCharts::CanvasNetChartsSystem;
+        dependency usesSvg from PptxDocument to CanvasNetSvg::CanvasNetSvgSystem;
+        dependency usesPackaging from PptxDocument to CanvasNet_PackagingSubsystem::Packaging;
+        dependency usesRendering from PptxDocument to CanvasNet_RenderingSubsystem::Rendering;
+        dependency usesImageSources from PptxDocument to CanvasNet_ImageSourcesSubsystem::ImageSources;
     }
 }

@@ -24,5 +24,12 @@ package CanvasNetCharts_ChartRenderer {
             verificationFiles = ("docs/verification/canvas-net-charts/chart-model/chart-renderer.md");
             requirementFiles = ("docs/reqstream/canvas-net-charts/chart-model/chart-renderer.yaml");
         }
+
+        // The renderer paints onto a Surface, fills and strokes paths, lays text out with the fonts, and draws the bundled fallback font
+        dependency usesCanvas from ChartRenderer to CanvasNet_CanvasSubsystem::Canvas;
+        dependency usesDrawing from ChartRenderer to CanvasNet_DrawingSubsystem::Drawing;
+        dependency usesGeometry from ChartRenderer to CanvasNet_GeometrySubsystem::Geometry;
+        dependency usesFonts from ChartRenderer to CanvasNet_FontsSubsystem::Fonts;
+        dependency usesRendering from ChartRenderer to CanvasNet_RenderingSubsystem::Rendering;
     }
 }

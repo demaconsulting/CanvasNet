@@ -16,5 +16,10 @@ package CanvasNetMermaid_MermaidScenePainter {
             verificationFiles = ("docs/verification/canvas-net-mermaid/scenegraph/scene-painter.md");
             requirementFiles = ("docs/reqstream/canvas-net-mermaid/scenegraph/scene-painter.yaml");
         }
+
+        // The painter fills and strokes the paths of the scene, places them with the geometry types, and draws its text with the rendering subsystem
+        dependency usesDrawing from MermaidScenePainter to CanvasNet_DrawingSubsystem::Drawing;
+        dependency usesGeometry from MermaidScenePainter to CanvasNet_GeometrySubsystem::Geometry;
+        dependency usesRendering from MermaidScenePainter to CanvasNet_RenderingSubsystem::Rendering;
     }
 }

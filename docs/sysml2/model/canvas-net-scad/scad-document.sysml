@@ -61,5 +61,11 @@ package CanvasNetScad_ScadDocument {
             verificationFiles = ("docs/verification/canvas-net-scad/scad-document.md");
             requirementFiles = ("docs/reqstream/canvas-net-scad/scad-document.yaml");
         }
+
+        // The document renders onto a Surface of the core Canvas, reads include and use files through the file resolver, is an image source, and builds and draws its scene with the Render3D system
+        dependency usesCanvas from ScadDocument to CanvasNet_CanvasSubsystem::Canvas;
+        dependency usesFiles from ScadDocument to CanvasNet_FilesSubsystem::Files;
+        dependency usesImageSources from ScadDocument to CanvasNet_ImageSourcesSubsystem::ImageSources;
+        dependency usesRender3D from ScadDocument to CanvasNetRender3D::CanvasNetRender3DSystem;
     }
 }

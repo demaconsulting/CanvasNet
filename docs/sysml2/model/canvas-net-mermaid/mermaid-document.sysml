@@ -39,5 +39,12 @@ package CanvasNetMermaid_MermaidDocument {
             verificationFiles = ("docs/verification/canvas-net-mermaid/mermaid-document.md");
             requirementFiles = ("docs/reqstream/canvas-net-mermaid/mermaid-document.yaml");
         }
+
+        // The document renders onto a Surface of the core Canvas, measures text with the fonts, reports the positions of what it draws, resolves images through the image sources, and lays graphs out with the Layout system
+        dependency usesCanvas from MermaidDocument to CanvasNet_CanvasSubsystem::Canvas;
+        dependency usesFonts from MermaidDocument to CanvasNet_FontsSubsystem::Fonts;
+        dependency usesImageSources from MermaidDocument to CanvasNet_ImageSourcesSubsystem::ImageSources;
+        dependency usesPositions from MermaidDocument to CanvasNet_PositionsSubsystem::Positions;
+        dependency usesLayout from MermaidDocument to CanvasNetLayout::CanvasNetLayoutSystem;
     }
 }

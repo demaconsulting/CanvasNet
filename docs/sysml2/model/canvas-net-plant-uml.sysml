@@ -46,14 +46,5 @@ package CanvasNetPlantUml {
         part plantUmlClass : PlantUmlClass;
         part plantUmlState : PlantUmlState;
         part plantUmlDescription : PlantUmlDescription;
-
-        dependency usesCanvas from CanvasNetPlantUmlSystem to CanvasNet_CanvasSubsystem::Canvas;
-        dependency usesDrawing from CanvasNetPlantUmlSystem to CanvasNet_DrawingSubsystem::Drawing;
-        dependency usesFonts from CanvasNetPlantUmlSystem to CanvasNet_FontsSubsystem::Fonts;
-        dependency usesGeometry from CanvasNetPlantUmlSystem to CanvasNet_GeometrySubsystem::Geometry;
-        dependency usesRendering from CanvasNetPlantUmlSystem to CanvasNet_RenderingSubsystem::Rendering;
-        dependency usesFiles from CanvasNetPlantUmlSystem to CanvasNet_FilesSubsystem::Files;
-        dependency usesImageSources from CanvasNetPlantUmlSystem to CanvasNet_ImageSourcesSubsystem::ImageSources;
-        dependency usesLayout from CanvasNetPlantUmlSystem to CanvasNetLayout::CanvasNetLayoutSystem;
     }
 }
