@@ -181,7 +181,7 @@ method's full parameter and exception detail.
   (`/FontFile`) or Type1C/CFF (`/FontFile3`) program and resolves each shown glyph to an outline
 - The `Fonts` subsystem's `SystemFontCatalog` and `GlyphFallback` units — locate the closest-matching installed font
   (or bundled Liberation or Noto fallback) when a font declares no embedded font program, and fall back per character
-- `DemaConsulting.PdfKit.Core` 0.1.0-beta.8 (a package of the separate PdfKit repository, referenced as a NuGet package
+- `DemaConsulting.PdfKit.Core` 0.1.0-beta.9 (a package of the separate PdfKit repository, referenced as a NuGet package
   and modeled as a Shared Package; see *PdfKit Shared Package Integration Design*, `docs/design/shared/pdf-kit.md`) —
   the only PDF parser: document structure and repair, page tree, encryption, stream filters, content-stream
   interpretation (with the interpreter budget it shares across a render's nested runs, the run statistics and the
