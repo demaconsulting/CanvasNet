@@ -513,6 +513,19 @@ diagram without those two parameters and asserts the default `#E2E2F0` box and `
 case, an activity, and a class diagram with all five parameters and asserts each one reported as
 `plantuml-skinparam-ignored` and the fills and line colors of every path equal to those of the diagram without them.
 
+**Tests**:
+`PlantUmlSequenceIntegrationTests.CanvasNetPlantUml_Sequence_SequenceSkinParams_ColorEveryParticipantKind`,
+`PlantUmlSequenceIntegrationTests.CanvasNetPlantUml_SequenceSkinParams_ParticipantKinds_OtherDiagramTypes_AreUnchanged`
+
+For each of the boundary, control, entity, database, collections, and queue kinds, lays out a sequence diagram with a
+participant of that kind and a default participant under the `sequence` forms of its `BackgroundColor`, `BorderColor`,
+and `FontColor` parameters written on one line in mixed case and as a `skinparam sequence { ... }` block, and asserts no
+report in strict mode, every path of the participant stroked in the border color, its fills the background color (or
+the border color for the control mark), its text runs in the font color, and the default participant still grey-blue;
+lays out a class diagram and a description diagram holding a symbol of each kind with those parameters and asserts three
+`plantuml-skinparam-ignored` reports and the fills and line colors of every path equal to those of the diagram without
+them.
+
 ### CanvasNetPlantUml-ImageSource: A Linked Diagram Is Drawn
 
 **Tests**: `PlantUmlIncludeTests.CanvasNetPlantUml_ImageSource_DrawsALinkedDiagram`

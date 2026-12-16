@@ -51,6 +51,15 @@ actor, the line of the sequence arrow, and the activity arrow, the boundary, and
 the same parameters to the default, graph, and description themes and asserts fifteen `plantuml-skinparam-ignored`
 reports and every style unchanged.
 
+##### CanvasNetPlantUml-Styling-SkinParams-SequenceKindColors: The Sequence Colors Of The Other Participant Kinds
+
+**Tests**: `SkinParamsTests.PlantUmlSkinParams_Apply_SequenceParticipantKinds_StyleOnlyTheirKind`
+
+For each of the boundary, control, entity, database, collections, and queue kinds, applies its `sequence` background
+color (on one line), border color, and font color (in a `sequence` block) and asserts no report, the fill, line, and
+font color of that element, and every other element unchanged; applies the same parameters to the default, graph, and
+description themes and asserts nine `plantuml-skinparam-ignored` reports and every style unchanged.
+
 ##### CanvasNetPlantUml-Styling-SkinParams-GraphSubset: The Class Parameters In Graph Diagrams Only
 
 **Tests**: `SkinParamsTests.PlantUmlSkinParams_Apply_GraphSubset_OnlyInGraphDiagrams`
