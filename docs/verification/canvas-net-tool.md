@@ -22,32 +22,30 @@ writing, the comparison, and the contact sheet are verified with the tests of th
 Verification Design*), and the tests of this project verify the command line, the dispatch, the printing, and the result
 documents on top of them. The generated test inputs and assertions that both projects use (`FixtureFactory`,
 `SurfaceAssert`, and the fixture files) live in the Viewer test project and are linked into this one; a change to them
-needs both test projects to be run.
-Platform and runtime support is proven differently: the integration-test job of the build workflow installs the
-packaged tool in each operating system and .NET runtime of its matrix and runs `canvasnet --validate` with a
-results file; the self-test results (`CanvasNetTool_VersionDisplay` and `CanvasNetTool_HelpDisplay`) are the
-evidence for the platform requirements, selected by the source filters in the platform requirements file. The same
-run records the other self-tests (`CanvasNetTool_Formats`, `CanvasNetTool_RenderPng`, `CanvasNetTool_ConvertFormats`,
-`CanvasNetTool_Info`, `CanvasNetTool_RenderSvg`, `CanvasNetTool_PdfMinimal`, `CanvasNetTool_RenderScad`,
-`CanvasNetTool_CropResize`, `CanvasNetTool_RotateFlipPad`, `CanvasNetTool_Compare`, `CanvasNetTool_Montage`,
-`CanvasNetTool_Adjustments`,
-`CanvasNetTool_RenderVegaLite`, `CanvasNetTool_RenderMermaid`, `CanvasNetTool_RenderPlantUml`,
-`CanvasNetTool_RenderMathMl`, `CanvasNetTool_PandocFilter`, and `CanvasNetTool_HelpExamples`), which
+needs both test projects to be run. Platform and runtime support is proven differently: the integration-test job of the
+build workflow installs the packaged tool in each operating system and .NET runtime of its matrix and runs
+`canvasnet --validate` with a results file; the results of thirteen self-tests (`CanvasNetTool_VersionDisplay`,
+`CanvasNetTool_HelpDisplay`, `CanvasNetTool_Formats`, `CanvasNetTool_RenderPng`, `CanvasNetTool_ConvertFormats`,
+`CanvasNetTool_RenderSvg`, `CanvasNetTool_PdfMinimal`, `CanvasNetTool_RenderScad`, `CanvasNetTool_RenderVegaLite`,
+`CanvasNetTool_RenderMermaid`, `CanvasNetTool_RenderPlantUml`, `CanvasNetTool_RenderMathMl`, and
+`CanvasNetTool_PandocFilter`) are the same evidence for each of the five platform requirements (Windows, Linux, macOS,
+.NET 10, and .NET 11), selected by the source filters in the platform requirements file. They prove that the tool starts
+and that every bundled library (raster codecs, SVG, PDF, OpenSCAD, Vega-Lite, Mermaid, PlantUML, and MathML) loads and
+produces the expected pixels on that platform and runtime, not only that `--version` and `--help` answer. The job runs
+no separate smoke steps: what they checked (the success document and the formats of `formats --json`, the `info` format,
+type, and display fields, the strict renders, and the scaled equation render) is checked by those self-tests, which
+write evidence, and the crop and render checks are covered by the `CropResize` and `RenderSvg` self-tests. The same run
+records the other self-tests (`CanvasNetTool_Info`, `CanvasNetTool_CropResize`, `CanvasNetTool_RotateFlipPad`,
+`CanvasNetTool_Compare`, `CanvasNetTool_Montage`, `CanvasNetTool_Adjustments`, and `CanvasNetTool_HelpExamples`), which
 generate their own inputs and are evidence for the validation requirements. The self-validation suite is deliberately
-kept small (twenty tests, in a documented order); the compare, montage, and adjustments self-tests are smoke tests
-(the last runs every photo operation once on a generated sketch), the Vega-Lite self-test is a smoke test of one chart,
-the Mermaid self-test a smoke test of one three-node flowchart, the MathML self-test a smoke test of one equation (the
-quadratic formula), the help self-test renders
-every source example of the help cards with `--strict`, and the detailed
-coverage of these commands and operations is in the unit,
-subsystem, and system tests.
-The same job guards the package contents (no NuGet dependency at all, a `DotnetTool` package, and the tool, its
-start-up files, the library assemblies, and the third-party libraries bundled for every target framework, with the
-Vega-Lite assembly and the licenses folder
-that carries the third-party notices of the Vega-Lite library) and smoke-tests the installed tool (`formats --json`, an
-SVG `render`, a `crop`, and the `info` and `render` of a small Vega-Lite chart, a Mermaid and a PlantUML diagram, and a
-MathML equation); the self-validation covers the PDF, SCAD (OpenSCAD), Vega-Lite, Mermaid, PlantUML, and MathML paths
-of the bundled libraries.
+kept small (twenty tests, in a documented order); the compare, montage, and adjustments self-tests are smoke tests (the
+last runs every photo operation once on a generated sketch), the Vega-Lite self-test is a smoke test of one chart, the
+Mermaid self-test a smoke test of one three-node flowchart, the MathML self-test a smoke test of one equation (the
+quadratic formula), the help self-test renders every source example of the help cards with `--strict`, and the detailed
+coverage of these commands and operations is in the unit, subsystem, and system tests. The same job guards the package
+contents (no NuGet dependency at all, a `DotnetTool` package, and the tool, its start-up files, the library assemblies,
+and the third-party libraries bundled for every target framework, with the Vega-Lite assembly and the licenses folder
+that carries the third-party notices of the Vega-Lite library); the self-validation covers the library paths.
 
 ## Test Environment
 
