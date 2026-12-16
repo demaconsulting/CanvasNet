@@ -654,7 +654,8 @@ public class SceneSvgBuilderTests
             [
                 new SceneImage(new SceneRect(0, 0, 20, 10), "a.png") { Role = "node-image" },
                 new SceneImage(new SceneRect(30, 0, 20, 10), "b.png") { Role = "node-image" },
-            ]) { Images = loader };
+            ])
+        { Images = loader };
 
         // Act
         var failure = Assert.Throws<MermaidRenderException>(() => Build(scene, maxPixels: 300));
