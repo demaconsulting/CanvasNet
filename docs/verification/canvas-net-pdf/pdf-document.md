@@ -2454,7 +2454,7 @@ stroke/counter/corner pixels (see `../canvas-net-pdf.md`).
 `PdfDocument_Fonts_Type0_CidFontType0_MismatchedSubtype_SfntBytes_ResolvesEmbeddedFont`,
 `PdfDocument_Fonts_Type0_CidFontType0_MissingFontFile3Subtype_ResolvesEmbeddedFont`,
 `PdfDocument_Fonts_Type0_CidFontType0_UnrecognizedFontFile3Bytes_SkipsTextAndNotesUnsupportedFont`,
-`PdfDocument_Fonts_Type0_CidFontType0_CidKeyedCff_SkipsTextAndNotesMalformedFont`
+`PdfDocument_Fonts_Type0_CidFontType0_MalformedCidKeyedCff_SkipsTextAndNotesTheReason`
 
 Declares a `/Subtype /CIDFontType0` descendant whose `/FontDescriptor` has only `/FontFile2` (no `/FontFile3`),
 asserting `Render` completes without throwing (a substitute font is used; the subtype itself is supported and only the
@@ -2472,13 +2472,32 @@ is no longer treated any differently than a mismatched one, since the declared n
 separate test supplies decoded bytes that are neither a recognized SFNT container nor a structurally plausible bare CFF
 header (a short synthetic literal byte sequence, not derived from any real-world font), asserting the text is skipped
 (its area is unpainted) with an `Unsupported` note - the one shape genuinely still unreadable. Builds an
-`/OpenType`-wrapped `/FontFile3` whose embedded CFF program's Top DICT declares `ROS` (CID-keyed CFF, via
-`SyntheticFontBuilder.Cff(..., includeRos: true)`), asserting the text is skipped with a `pdf-font-malformed` warning
-(the loader's `InvalidDataException`, from `Fonts.CffTable.Parse`'s own existing CID-keyed rejection, is caught once per
-font by the font cache). The system scenario opens an entirely synthetic fixture
-(`text-composite-cff-cidfonttype0-identity-h.pdf`) whose `/CIDFontType0` descendant embeds a synthetic, non-CID-keyed,
-`/OpenType`-wrapped CFF program with no `/CIDToGIDMap` declared, and asserts real glyph ink paints at the
-analytically-known position of its hand-designed square glyph (see `../canvas-net-pdf.md`).
+`/OpenType`-wrapped `/FontFile3` whose embedded CFF program's Top DICT declares `ROS` but has no `FDArray` (a malformed
+CID-keyed CFF, via `SyntheticFontBuilder.Cff(..., includeRos: true)`), asserting the text is skipped, and that the
+single `pdf-font-malformed` warning names the font and carries the reason (`FDArray`): the loader's
+`InvalidDataException`, from `Fonts.CffTable.Parse`, is caught once per font by the font cache and never silent. The
+system scenario opens an entirely synthetic fixture (`text-composite-cff-cidfonttype0-identity-h.pdf`) whose
+`/CIDFontType0` descendant embeds a synthetic, non-CID-keyed, `/OpenType`-wrapped CFF program with no `/CIDToGIDMap`
+declared, and asserts real glyph ink paints at the analytically-known position of its hand-designed square glyph (see
+`../canvas-net-pdf.md`).
+
+#### CanvasNetPdf-PdfDocument-CidKeyedCffFontResolution: CID-Keyed CFF Descendants Map CIDs Through the Charset
+
+**Tests**: `PdfDocument_Fonts_Type0_CidFontType0C_BareCidKeyedCff_MapsCidThroughCharset`,
+`PdfDocument_Fonts_Type0_CidFontType0_OpenTypeCidKeyedCff_MapsCidThroughCharset`,
+`PdfDocument_Load_TextCompositeCidFontType0CSubsetFixture_DrawsBodyTextWithoutNotes`
+
+Builds a synthetic CID-keyed CFF program (`SyntheticCidKeyedCff.Build`: `ROS`, one Font DICT, an `FDSelect` and a
+`charset`) whose glyph 1 is a filled square with CID 7 and whose glyph 2 is empty with CID 1, and embeds it on a
+`/CIDFontType0` descendant as a bare `/FontFile3` with `/Subtype /CIDFontType0C` and, separately, as the `CFF` table of
+an `OTTO` font. A `[Theory]` shows CID 7 and asserts the square paints at the analytically known position, then shows
+CID 1 and asserts the same pixel is unpainted: an identity CID-to-glyph-index mapping would draw nothing for CID 7
+(glyph 7 does not exist) and the square for CID 1, so both rows fail unless the charset is used. Each asserts no render
+note is recorded. The fixture scenario renders the real-world PrintMark page
+`text-cidfonttype0c-subset-source-sans.pdf` (two subsetted Source Sans 3 fonts, bare CID-keyed CFF,
+non-contiguous CIDs; see `PdfFixtures/README.md` for provenance and license) at one pixel per point, asserts no note is
+recorded and that the body paragraph's rows hold about 2,100 painted pixels (the range 1,500 to 3,000), where the
+paragraph was blank before CID-keyed CFF support.
 
 #### CanvasNetPdf-PdfDocument-CompositeFontWidths: Shared /DW//W Width Resolution Across Descendant Subtypes
 

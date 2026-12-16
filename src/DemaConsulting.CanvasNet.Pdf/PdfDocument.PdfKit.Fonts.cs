@@ -64,7 +64,11 @@ public sealed partial class PdfDocument
 
         if (font.Embedded is { } embedded)
         {
-            var index = font.GlyphByCode ? embedded.GetGlyphIndex(glyph.CharacterCode) : glyph.GlyphId ?? glyph.Cid ?? 0;
+            // PdfKit's glyph id (TrueType) wins; a composite CFF font has none, so its CID selects the glyph (through the
+            // charset of a CID-keyed program, or as the glyph index itself otherwise)
+            var index = font.GlyphByCode
+                ? embedded.GetGlyphIndex(glyph.CharacterCode)
+                : glyph.GlyphId ?? embedded.GetGlyphIndexForCid(glyph.Cid ?? 0);
             return (embedded, index >= 0 && index < embedded.GlyphCount ? index : 0);
         }
 

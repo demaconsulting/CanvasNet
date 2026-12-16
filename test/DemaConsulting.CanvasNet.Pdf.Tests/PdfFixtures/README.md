@@ -1,37 +1,31 @@
 # PDF Test Fixtures
 
-Every PDF file in this folder, with three exceptions (`text-embedded-truetype-font.pdf` and
-`text-composite-truetype-identity-h.pdf`, which embed a real third-party TrueType font, and
-`text-type1c-differences-agl-ligatures.pdf`, a trimmed excerpt of a real-world document - see
-each file's own entry below), is a small, hand-authored document created specifically for this
-repository to exercise `PdfDocument`'s parsing internals
-(tokenizer, object model,
-cross-reference resolution in all three forms, the linear-scan fallback, page-tree traversal with
-inheritance, and `/Encrypt` detection - Phase 1), its content-stream interpreter (path
-construction/painting operators, the graphics-state stack, CTM/rotation derivation, and
-`/Contents` resolution - Phase 2), its device color/image-XObject support (`rg`/`cs`/`scn`
-device color operators and `Do`-placed image XObjects - Phase 3), its embedded-TrueType text
-support (`Tf`/`Td`/`Tj` against a `/FontFile2`-embedded simple font - Phase 4), its Standard-14
-font-fallback substitution (Phase 6), its `LZWDecode`/`ASCII85Decode`/`ASCIIHexDecode`/
-`RunLengthDecode` content-stream filter set (Phase 7), its `/Type0`/`/Encoding /Identity-H`/
-`/CIDFontType2` composite-font text support (2-byte-code `Tj` against a `/FontFile2`-embedded
-descendant font, with a non-identity `/CIDToGIDMap` - Phase 9), its `/ToUnicode` CMap
-resolution (`bfchar`/`bfrange` operators - Phase 10, resolved but unconsumed at rendering time),
-and its `/Type0`/`/CIDFontType0` (CFF-outline) composite-font text support (a non-CID-keyed CFF
-program embedded via an `/OpenType`-wrapped `/FontFile3` - Phase 12), and its classic PostScript
-Type 1 simple-font support (`/Subtype /Type1`, either an embedded `/FontDescriptor/FontFile`
-program or the free non-embedded fallback path, plus the `/StandardEncoding` base encoding -
-Phase B)
-end to end via real files on disk.
-With the same three exceptions noted above (`text-embedded-truetype-font.pdf` and
-`text-composite-truetype-identity-h.pdf`, which embed a real, third-party, SIL Open Font
-License-licensed TrueType font, and `text-type1c-differences-agl-ligatures.pdf`, a trimmed
-real-world excerpt), there is no third-party source corpus behind any of them (unlike, for
-example, `PngSuite` in the core test project): each remaining file's object structure,
-dictionaries, and content stream were constructed byte-by-byte from scratch for CanvasNet and
-are licensed under the same MIT license as the rest of this repository; the embedded font bytes
-in those three exception files retain their own original third-party licenses (see each file's
-own entry below for details).
+Every PDF file in this folder, with four exceptions (`text-embedded-truetype-font.pdf` and
+`text-composite-truetype-identity-h.pdf`, which embed a real third-party TrueType font,
+`text-cidfonttype0c-subset-source-sans.pdf`, which embeds two real third-party CFF fonts, and
+`text-type1c-differences-agl-ligatures.pdf`, a trimmed excerpt of a real-world document - see each file's own entry
+below), is a small, hand-authored document created specifically for this repository to exercise `PdfDocument`'s parsing
+internals (tokenizer, object model, cross-reference resolution in all three forms, the linear-scan fallback, page-tree
+traversal with inheritance, and `/Encrypt` detection - Phase 1), its content-stream interpreter (path
+construction/painting operators, the graphics-state stack, CTM/rotation derivation, and `/Contents` resolution - Phase
+2), its device color/image-XObject support (`rg`/`cs`/`scn` device color operators and `Do`-placed image XObjects -
+Phase 3), its embedded-TrueType text support (`Tf`/`Td`/`Tj` against a `/FontFile2`-embedded simple font - Phase 4), its
+Standard-14 font-fallback substitution (Phase 6), its `LZWDecode`/`ASCII85Decode`/`ASCIIHexDecode`/ `RunLengthDecode`
+content-stream filter set (Phase 7), its `/Type0`/`/Encoding /Identity-H`/ `/CIDFontType2` composite-font text support
+(2-byte-code `Tj` against a `/FontFile2`-embedded descendant font, with a non-identity `/CIDToGIDMap` - Phase 9), its
+`/ToUnicode` CMap resolution (`bfchar`/`bfrange` operators - Phase 10, resolved but unconsumed at rendering time), and
+its `/Type0`/`/CIDFontType0` (CFF-outline) composite-font text support (a non-CID-keyed CFF program embedded via an
+`/OpenType`-wrapped `/FontFile3` - Phase 12), and its classic PostScript Type 1 simple-font support (`/Subtype /Type1`,
+either an embedded `/FontDescriptor/FontFile` program or the free non-embedded fallback path, plus the
+`/StandardEncoding` base encoding - Phase B) end to end via real files on disk. With the same four exceptions noted
+above (`text-embedded-truetype-font.pdf` and `text-composite-truetype-identity-h.pdf`, which embed a real, third-party,
+SIL Open Font License-licensed TrueType font, `text-cidfonttype0c-subset-source-sans.pdf`, which embeds two
+real, third-party, SIL Open Font License-licensed CFF fonts, and `text-type1c-differences-agl-ligatures.pdf`, a trimmed
+real-world excerpt), there is no third-party source corpus behind any of them (unlike, for example, `PngSuite` in the
+core test project): each remaining file's object structure, dictionaries, and content stream were constructed
+byte-by-byte from scratch for CanvasNet and are licensed under the same MIT license as the rest of this repository; the
+embedded font bytes in those exception files retain their own original third-party licenses (see each file's own entry
+below for details).
 
 | File | Exercises |
 | ------ | ----------- |
@@ -59,6 +53,7 @@ own entry below for details).
 | `text-embedded-truetype-font.pdf` | `/Subtype /TrueType` font, embedded `/FontFile2` (Phase 4) - `Tf`/`Td`/`Tj` |
 | `text-composite-truetype-identity-h.pdf` | `/Type0`/`Identity-H`/`CIDFontType2` (Phase 9) + `/ToUnicode` (Phase 10) |
 | `text-composite-cff-cidfonttype0-identity-h.pdf` | `/Type0`/`Identity-H`/`CIDFontType0` non-CID-keyed OpenType CFF |
+| `text-cidfonttype0c-subset-source-sans.pdf` | Subsetted bare CID-keyed CFF (`/CIDFontType0C`) |
 | `content-stream-lzw.pdf` | `/Contents` compressed with `LZWDecode` (Phase 7) - a filled rectangle |
 | `content-stream-ascii85.pdf` | `/Contents` armored with `ASCII85Decode` (Phase 7) - the same filled rectangle |
 | `content-stream-asciihex.pdf` | `/Contents` armored with `ASCIIHexDecode` (Phase 7) - the same filled rectangle |
@@ -195,6 +190,18 @@ genuinely exercises both codes against real body text (`"...50μL..."`, `"...+1 
 > tests, which pixel-assert the specific glyph position against a synthetic embedded font built
 > for exactly that purpose; this fixture merely shows the real-world name occurs and the document
 > still opens and renders without error.
+
+`text-cidfonttype0c-subset-source-sans.pdf` is, like the Type 1C fixture above, **not** hand-authored: it is
+the one-page PDF attached to GitHub issue 269 (CanvasNet.Pdf could not draw text in a subsetted, bare CID-keyed CFF
+font), generated by PrintMark (which uses PdfKit 0.1.0-beta.6 or later) from a Markdown paragraph and a theme that sets
+the body in `SourceSans3-Regular.otf` and `SourceSans3-Bold.otf`. PrintMark subsets each OpenType/CFF font into a bare
+CID-keyed CFF program with `/FontFile3` `/Subtype /CIDFontType0C` (ROS `Adobe-Identity-0`), a `/Type0`/`Identity-H`
+composite font whose `CIDFontType0` descendant maps each CID to a glyph through the program's `charset` (the CIDs are
+the original, non-contiguous glyph ids). Its heading and footer use subsetted TrueType Liberation Sans. The page
+contains no proprietary content. **License**: the embedded Source Sans 3 subsets are Copyright 2010-2024 Adobe, licensed
+under the SIL Open Font License 1.1 (<https://github.com/adobe-fonts/source-sans>); Liberation Sans is licensed under
+the SIL Open Font License 1.1 as well. The fonts keep their own license; everything else in the file is licensed like
+the rest of the repository.
 
 ## AES-256 `/R 6` encrypted fixtures
 

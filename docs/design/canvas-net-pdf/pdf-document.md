@@ -60,10 +60,11 @@ caller typically renders several pages of the same document.
   token as the code, or `Warning` with `pdf-{kind}-malformed`, the kind being `font`, `image`, `image-mask`, `shading`,
   `pattern`, `color-space`, `soft-mask` or `group`) and a message. The list is cleared when a render starts, has each
   distinct note once and holds at most 100, besides the first `Unsupported` note, which is kept even when the list is
-  full so a strict `PdfImageSource` request still stops at it. It is read through `InternalsVisibleTo` and by
-  `PdfImageSource`; `PdfDocument` has no public diagnostics API. `PdfRenderLimitException` (internal) marks a limit
-  raised inside the adapter so that the skip sites, which catch only reader failures, let it through to `Render`, which
-  reports it as a plain `InvalidDataException`.
+  full so a strict `PdfImageSource` request still stops at it. It is read through `InternalsVisibleTo` (the test project
+  and the viewer assembly, whose PDF page source reports the notes as diagnostics) and by `PdfImageSource`;
+  `PdfDocument` has no public diagnostics API. `PdfRenderLimitException` (internal) marks a limit raised inside the
+  adapter so that the skip sites, which catch only reader failures, let it through to `Render`, which reports it as a
+  plain `InvalidDataException`.
 - **Render state** (`PdfDocument.Paint.cs`, `PdfDocument.GraphicsState.cs`) — the destination surface, the current
   resources, the page's initial transformation matrix (pattern matrices are anchored to it), the adapter-owned clip
   stack, the current paint state mirrored from PdfKit's graphics state (colors, opacities, blend mode, soft mask,
@@ -135,8 +136,9 @@ exactly this region to the surface, so content outside the crop box is not shown
 - `SaveState` and `RestoreState` save and restore the clip, and `KitSyncState` mirrors PdfKit's graphics state
   (colors resolved lazily at the first paint, opacities, blend mode, soft mask, line parameters) into the paint state.
 - `ShowGlyph` draws the glyph outline — from the embedded font program (`TrueTypeFont`, Type 1, Type 1C or CFF,
-  selected by PdfKit's glyph id or glyph name) or from a substitute font chosen by the Unicode value — under PdfKit's
-  text-rendering matrix.
+  selected by PdfKit's glyph id or glyph name; a composite CFF font that PdfKit gives no glyph id is selected by the
+  CID, through the charset of a CID-keyed program and as the glyph index itself otherwise) or from a substitute font
+  chosen by the Unicode value — under PdfKit's text-rendering matrix.
 - `PaintImage` decodes an image XObject or an inline image through the pixel decoders, fed with the data PdfKit
   partially decoded and its `RemainingFilters` (DCT, JPX, CCITT; see *Inline Images* below). A remaining filter that no
   decoder handles (JBIG2) is not drawn and is noted as unsupported. A stencil mask (`/ImageMask true`, an image XObject
@@ -188,8 +190,8 @@ the adapter catches it at the object that needed the reader and skips that objec
 - an image (`KitPaintImage`, including a remaining filter no decoder handles) is not drawn; a bad image `/SMask` is
   ignored and the image is drawn opaque (`image-mask`); a malformed stencil (see *Stencil Masks*) is not drawn;
 - a glyph run whose font program cannot be built (a symbolic font without an embedded program, an unrecognized
-  `/FontFile3`, a malformed Type 1 length, a CID-keyed CFF) draws no glyph; the failure is cached with the font, so it
-  is noted once;
+  `/FontFile3`, a malformed Type 1 length, a CID-keyed CFF whose `FDArray`/`FDSelect` is malformed) draws no glyph; the
+  failure is cached with the font, so it is noted once;
 - a shading (`sh` or pattern fill) or a tiling pattern fill paints nothing;
 - an unusable color space falls back to the device space of the same component count when the space is `ICCBased`,
   `CalGray`, `CalRGB` or unknown and the count is 1, 3 or 4 (`FallbackKitColor`), and otherwise (`Indexed`,
