@@ -499,7 +499,8 @@ without a participant declaration, and asserts the sequence type, no report, and
 
 **Tests**:
 `PlantUmlSequenceIntegrationTests.CanvasNetPlantUml_Sequence_SequenceSkinParams_ColorParticipantsActorsAndArrows`,
-`PlantUmlSequenceIntegrationTests.CanvasNetPlantUml_Sequence_SequenceSkinParams_PaintTheirColors`
+`PlantUmlSequenceIntegrationTests.CanvasNetPlantUml_Sequence_SequenceSkinParams_PaintTheirColors`,
+`PlantUmlSequenceIntegrationTests.CanvasNetPlantUml_SequenceSkinParams_OtherDiagramTypes_AreUnchanged`
 
 Lays out a sequence diagram with a participant, an actor, and a message under the five sequence parameters
 (`sequenceParticipantBackgroundColor`, `sequenceParticipantBorderColor`, `sequenceActorBackgroundColor`,
@@ -508,7 +509,9 @@ Lays out a sequence diagram with a participant, an actor, and a message under th
 actor figure's head fill and the border of every figure path, and the message line and head in the arrow color;
 renders a diagram with a red participant background, a blue arrow color, and an arrow thickness of 3 and asserts the
 red inside the participant box and the blue in the middle of the message line and inside its head; renders the same
-diagram without those two parameters and asserts the default `#E2E2F0` box and `#181818` line and head.
+diagram without those two parameters and asserts the default `#E2E2F0` box and `#181818` line and head; lays out a use
+case, an activity, and a class diagram with all five parameters and asserts each one reported as
+`plantuml-skinparam-ignored` and the fills and line colors of every path equal to those of the diagram without them.
 
 ### CanvasNetPlantUml-ImageSource: A Linked Diagram Is Drawn
 

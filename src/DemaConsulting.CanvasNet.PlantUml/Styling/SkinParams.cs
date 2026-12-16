@@ -26,9 +26,10 @@ internal sealed record SkinParamEntry(string Name, string Value, PlantUmlLocatio
 ///         <c>roundCorner</c>, <c>shadowing</c>), the sequence settings (<c>sequenceArrowThickness</c>,
 ///         <c>sequenceMessageAlign</c>, <c>responseMessageBelowArrow</c>, <c>maxMessageSize</c>, <c>footbox</c>), and the
 ///         colors, fonts, and line widths of the elements: the eight participant kinds (<c>participant</c> and
-///         <c>actor</c> also with the <c>sequence</c> prefix, as in <c>sequenceParticipantBackgroundColor</c> or the
+///         <c>actor</c> also with the <c>sequence</c> prefix in sequence diagrams only, as in
+///         <c>sequenceParticipantBackgroundColor</c> or the
 ///         block <c>skinparam sequence { ParticipantBackgroundColor ... }</c>), <c>arrow</c> (also
-///         <c>sequenceArrow</c>, which styles sequence messages only), <c>lifeLine</c>,
+///         <c>sequenceArrow</c>, which styles the messages of sequence diagrams only), <c>lifeLine</c>,
 ///         <c>note</c>, <c>sequenceGroup</c>, <c>sequenceBox</c>, <c>sequenceDivider</c>, <c>activity</c>,
 ///         <c>activityDiamond</c>, <c>swimlane</c>, <c>partition</c>, <c>title</c>, <c>header</c>, <c>footer</c>,
 ///         <c>legend</c>, and <c>caption</c>. The diagrams PlantUML lays out with Graphviz (class, object, state, and
@@ -62,9 +63,7 @@ internal static partial class SkinParams
     private static readonly (string Prefix, SkinElement[] Elements)[] Prefixes =
     [
         ("participant", [SkinElement.Participant]),
-        ("sequenceParticipant", [SkinElement.Participant]),
         ("actor", [SkinElement.Actor]),
-        ("sequenceActor", [SkinElement.Actor]),
         ("boundary", [SkinElement.Boundary]),
         ("control", [SkinElement.Control]),
         ("entity", [SkinElement.Entity]),
@@ -80,7 +79,6 @@ internal static partial class SkinParams
         ("sequenceLifeLine", [SkinElement.LifeLine]),
         ("lifeLine", [SkinElement.LifeLine]),
         ("arrow", [SkinElement.Arrow, SkinElement.ActivityArrow]),
-        ("sequenceArrow", [SkinElement.Arrow]),
         ("activityDiamond", [SkinElement.ActivityDiamond]),
         ("activity", [SkinElement.Activity]),
         ("swimlaneTitle", [SkinElement.Swimlane]),
@@ -103,6 +101,18 @@ internal static partial class SkinParams
         SkinElement.Node, SkinElement.Rectangle, SkinElement.Folder, SkinElement.Frame, SkinElement.Cloud, SkinElement.Card,
         SkinElement.Artifact, SkinElement.Storage, SkinElement.File, SkinElement.Stack, SkinElement.Agent,
         SkinElement.Hexagon, SkinElement.Person, SkinElement.Label, SkinElement.UseCase, SkinElement.Description,
+    ];
+
+    /// <summary>
+    ///     The element prefixes that only sequence diagrams read (the <c>sequence</c> forms of <c>participant</c>,
+    ///     <c>actor</c>, and <c>arrow</c>), with the elements each one styles. Other diagram types draw actors and
+    ///     arrows too, so the prefix keeps these parameters from changing them.
+    /// </summary>
+    private static readonly (string Prefix, SkinElement[] Elements)[] SequencePrefixes =
+    [
+        ("sequenceParticipant", [SkinElement.Participant]),
+        ("sequenceActor", [SkinElement.Actor]),
+        ("sequenceArrow", [SkinElement.Arrow]),
     ];
 
     /// <summary>
@@ -252,15 +262,19 @@ internal static partial class SkinParams
     ///     <c>frame</c>, <c>cloud</c>, and <c>card</c> (and <c>database</c>, shared with sequence diagrams); false by
     ///     default.
     /// </param>
+    /// <param name="sequence">
+    ///     Whether the diagram is a sequence diagram, which also reads the <c>sequenceParticipant</c>,
+    ///     <c>sequenceActor</c>, and <c>sequenceArrow</c> prefixes; false by default.
+    /// </param>
     /// <returns>The theme with the parameters applied.</returns>
-    public static SkinTheme Apply(SkinTheme theme, IEnumerable<SkinParamEntry> entries, List<PlantUmlPendingReport> reports, bool graph = false, bool description = false)
+    public static SkinTheme Apply(SkinTheme theme, IEnumerable<SkinParamEntry> entries, List<PlantUmlPendingReport> reports, bool graph = false, bool description = false, bool sequence = false)
     {
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(reports);
         foreach (var entry in entries)
         {
-            var applied = TryApply(theme, entry, graph, description, out var reason);
+            var applied = TryApply(theme, entry, graph, description, sequence, out var reason);
             if (applied is null)
             {
                 reports.Add(PlantUmlPendingReport.Warning(
@@ -384,9 +398,10 @@ internal static partial class SkinParams
     /// <param name="entry">The parameter.</param>
     /// <param name="graph">Whether the diagram also reads the graph prefixes and settings.</param>
     /// <param name="description">Whether the diagram also reads the prefixes of the description symbols.</param>
+    /// <param name="sequence">Whether the diagram also reads the <c>sequence</c> prefixes.</param>
     /// <param name="reason">Receives why the parameter has no effect.</param>
     /// <returns>The new theme, or null when the parameter has no effect.</returns>
-    private static SkinTheme? TryApply(SkinTheme theme, SkinParamEntry entry, bool graph, bool description, out string reason)
+    private static SkinTheme? TryApply(SkinTheme theme, SkinParamEntry entry, bool graph, bool description, bool sequence, out string reason)
     {
         reason = "it is not supported by this version";
         var name = entry.Name;
@@ -424,6 +439,10 @@ internal static partial class SkinParams
         // An element property: the longest element prefix whose rest is a property name (a description prefix
         // replaces a graph one, and a graph prefix the shared one of the same name)
         (string Prefix, SkinElement[] Elements)[] prefixes = description ? DescriptionPrefixes : [];
+        if (sequence)
+        {
+            prefixes = [.. prefixes, .. SequencePrefixes];
+        }
         if (graph)
         {
             prefixes = [.. prefixes, .. GraphPrefixes.Where(g => !prefixes.Any(p => p.Prefix == g.Prefix))];

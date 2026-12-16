@@ -135,7 +135,8 @@ public class SkinParamsTests
     /// <summary>
     ///     Validates the <c>sequence</c> forms of the participant, actor, and arrow parameters (on one line without regard
     ///     to case, and in a <c>sequence</c> block): they set the fill and line of the participant and the actor and the
-    ///     line of the arrow in sequence messages only, with no report.
+    ///     line of the arrow in sequence messages only, with no report; in every other diagram type they are reported as
+    ///     ignored and change no style.
     /// </summary>
     [Fact]
     public void PlantUmlSkinParams_Apply_SequenceColors_StyleParticipantsActorsAndArrows()
@@ -153,7 +154,14 @@ public class SkinParamsTests
         var reports = new List<PlantUmlPendingReport>();
 
         // Act
-        var theme = SkinParams.Apply(SkinTheme.Default, entries, reports);
+        var theme = SkinParams.Apply(SkinTheme.Default, entries, reports, sequence: true);
+        var otherReports = new List<PlantUmlPendingReport>();
+        var others = new[]
+        {
+            SkinParams.Apply(SkinTheme.Default, entries, otherReports),
+            SkinParams.Apply(SkinTheme.Default, entries, otherReports, graph: true),
+            SkinParams.Apply(SkinTheme.Description, entries, otherReports, graph: true, description: true),
+        };
 
         // Assert
         Assert.Empty(reports);
@@ -161,8 +169,15 @@ public class SkinParamsTests
         Assert.Equal((Gray(0x33), Gray(0x44)), (theme[SkinElement.Actor].Fill, theme[SkinElement.Actor].Line));
         Assert.Equal(Gray(0x55), theme[SkinElement.Arrow].Line);
         Assert.Equal(SkinTheme.Default[SkinElement.ActivityArrow], theme[SkinElement.ActivityArrow]);
+        Assert.Equal(SkinTheme.Default[SkinElement.SvekArrow], theme[SkinElement.SvekArrow]);
         Assert.Equal(SkinTheme.Default[SkinElement.Boundary], theme[SkinElement.Boundary]);
         Assert.Equal(SkinTheme.Default.ArrowThickness, theme.ArrowThickness);
+
+        // Every other diagram type reports the five parameters as ignored and keeps its styles
+        Assert.Equal(15, otherReports.Count);
+        Assert.All(otherReports, r => Assert.Equal(PlantUmlDiagnosticCodes.SkinParamIgnored, r.Code));
+        Assert.All(others, other => Assert.All(Enum.GetValues<SkinElement>(), e =>
+            Assert.Equal(other == others[2] ? SkinTheme.Description[e] : SkinTheme.Default[e], other[e])));
     }
 
     /// <summary>

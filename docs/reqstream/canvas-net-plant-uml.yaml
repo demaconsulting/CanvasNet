@@ -453,6 +453,7 @@ sections:
           - CanvasNetPlantUml_Sequence_SkinParamBlock_ColorsTheParticipants
           - CanvasNetPlantUml_Sequence_SequenceSkinParams_ColorParticipantsActorsAndArrows
           - CanvasNetPlantUml_Sequence_SequenceSkinParams_PaintTheirColors
+          - CanvasNetPlantUml_SequenceSkinParams_OtherDiagramTypes_AreUnchanged
 
       - id: CanvasNetPlantUml-ImageSource
         title: >-

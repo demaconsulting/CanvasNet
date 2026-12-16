@@ -47,7 +47,9 @@ asserts each effect with no report.
 
 Applies the five sequence parameters (the participant and actor background and border colors and the arrow color), one
 in upper case and two in a `sequence` block, and asserts no report, the fill and line of the participant and of the
-actor, the line of the sequence arrow, and the activity arrow, the boundary, and the arrow thickness unchanged.
+actor, the line of the sequence arrow, and the activity arrow, the boundary, and the arrow thickness unchanged; applies
+the same parameters to the default, graph, and description themes and asserts fifteen `plantuml-skinparam-ignored`
+reports and every style unchanged.
 
 ##### CanvasNetPlantUml-Styling-SkinParams-GraphSubset: The Class Parameters In Graph Diagrams Only
 

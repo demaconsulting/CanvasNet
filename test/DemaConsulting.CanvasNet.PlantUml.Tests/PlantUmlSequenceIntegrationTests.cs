@@ -101,6 +101,37 @@ public class PlantUmlSequenceIntegrationTests
     }
 
     /// <summary>
+    ///     Validates that the sequence skin parameters change nothing outside sequence diagrams: a use case diagram's
+    ///     actor and links, an activity diagram's arrows, and a class diagram's links keep their default colors, and each
+    ///     of the five parameters is reported as <c>plantuml-skinparam-ignored</c>.
+    /// </summary>
+    /// <param name="body">The statements of the diagram.</param>
+    [Theory]
+    [InlineData("actor A\nusecase U\nA --> U\nU --> A")]
+    [InlineData("start\n:one;\n:two;\nstop")]
+    [InlineData("class A\nclass B\nA --> B")]
+    public void CanvasNetPlantUml_SequenceSkinParams_OtherDiagramTypes_AreUnchanged(string body)
+    {
+        // Arrange
+        const string skin = "skinparam sequenceParticipantBackgroundColor #112233\nskinparam sequenceParticipantBorderColor #223344\nskinparam sequenceActorBackgroundColor #334455\nskinparam sequenceActorBorderColor #445566\nskinparam sequenceArrowColor #556677\n";
+        var plain = PlantUmlDocument.Parse($"@startuml\n{body}\n@enduml\n");
+        var styled = PlantUmlDocument.Parse($"@startuml\n{skin}{body}\n@enduml\n");
+        var (options, warnings, _) = PlantUmlTestHelpers.Collecting();
+
+        // Act
+        var expected = plain.LayoutScene(cancellationToken: TestContext.Current.CancellationToken);
+        var scene = styled.LayoutScene(options, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.NotEqual("sequence", styled.DiagramType);
+        Assert.Equal(5, warnings.Count(w => w.Code == PlantUmlDiagnosticCodes.SkinParamIgnored));
+        static List<(Canvas.Rgba32? Fill, Canvas.Rgba32? Line)> Colors(Scene scene) =>
+            [.. scene.Items.OfType<ScenePath>().Select(p => (p.Fill, p.Stroke?.Color))];
+        Assert.NotEmpty(Colors(expected));
+        Assert.Equal(Colors(expected), Colors(scene));
+    }
+
+    /// <summary>
     ///     Validates that the sequence skin parameters change the pixels: the participant box is filled with the
     ///     background color, and the message line and the inside of its head are the arrow color; and that a sequence
     ///     diagram without them keeps the default colors.

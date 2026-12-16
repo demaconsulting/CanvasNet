@@ -243,7 +243,8 @@ diagram type. The supported subset:
   `collections`, `queue`), `note`, `sequenceGroup` and `sequenceGroupHeader`, `sequenceBox`, `sequenceDivider`,
   `sequenceDelay`, `sequenceLifeLine`, `arrow`, `sequenceParticipant`, `sequenceActor`, and `sequenceArrow` (the
   `sequence` forms of `participant`, `actor`, and `arrow`, also as the block `skinparam sequence { ... }`; the colors of
-  the participant and actor boxes and figures and of the message lines and heads), `activity`, `activityDiamond`,
+  the participant and actor boxes and figures and of the message lines and heads; in sequence diagrams only),
+  `activity`, `activityDiamond`,
   `swimlane` and `swimlaneTitle`, `partition`, `title`, `header`, `footer`, `legend`, and `caption`; in class and object
   diagrams also `class`, `classStereotype`, `classAttribute` (the members), `object`, `objectStereotype`, `map`, and
   `package`; in state diagrams also `state` and `stateAttribute` (the descriptions); in use case, component, and
