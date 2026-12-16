@@ -507,7 +507,7 @@ These options are explained in *Photos and Sketches*. `--threshold` and `--grid`
 | Output option | Meaning |
 | --- | --- |
 | `-o`, `--output <file>` | The output file (required); its extension selects the format, `.svg` for SVG |
-| `--format <format>` | Output format `png`, `jpeg` (or `jpg`), `bmp`, `tiff` (or `tif`), `svg`; overrides the extension |
+| `--format <format>` | Output format `png`, `jpeg`/`jpg`, `bmp`, `tiff`/`tif`, or `svg`; wins over the extension |
 | `--quality <1-100>` | JPEG quality (default 90) |
 | `--no-clobber` | Fail with `output-exists` instead of replacing an existing output file |
 
