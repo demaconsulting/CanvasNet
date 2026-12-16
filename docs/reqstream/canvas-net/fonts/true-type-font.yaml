@@ -446,16 +446,41 @@ sections:
                 tests:
                   - TrueTypeFont_Load_CffGlyphCountMismatchesMaxp_ThrowsInvalidDataException
 
-              - id: CanvasNet-Fonts-TrueTypeFont-RejectCidKeyedCff
+              - id: CanvasNet-Fonts-TrueTypeFont-CidKeyedCff
                 title: >-
-                  The TrueTypeFont class shall reject a CID-keyed CFF font (one whose Top DICT
-                  declares a ROS operator) with InvalidDataException.
+                  The CffTable class shall decode the glyphs of a CID-keyed CFF font (one whose Top
+                  DICT declares a ROS operator) with, for each glyph, the Private DICT (local
+                  subroutines, defaultWidthX and nominalWidthX) of the Font DICT that the FDSelect
+                  table (format 0 or 3) names in the FDArray, shall resolve a CID to its glyph
+                  index through the charset (flat and range encodings), and shall expose that
+                  mapping through TrueTypeFont for a bare CID-keyed program loaded by LoadType1C,
+                  treating the CID as the glyph index for a font that is not CID-keyed.
                 justification: |
-                  CID-keyed CFF data uses a different (FDArray/FDSelect-based) private-DICT and
-                  subroutine addressing scheme than the name-keyed layout this class supports;
-                  failing clearly here prevents misinterpreting glyph data under the wrong scheme.
+                  Subsetting a CFF/OpenType font produces a bare CID-keyed CFF program (a PDF
+                  CIDFontType0C font file) whose charset carries the original glyph ids as CIDs;
+                  every glyph must use its own Font DICT's subroutines and widths, and a CID must
+                  select its glyph through the charset, or text in such a font cannot be drawn
+                  (GitHub issue 269).
                 tests:
-                  - CffTable_Parse_CidKeyedRos_ThrowsInvalidDataException
+                  - CffTable_Parse_CidKeyed_UsesTheFontDictPrivateDictOfEachGlyph
+                  - CffTable_TryGetGlyphIndexByCid_CidKeyed_MapsCharsetCidsToGlyphs
+                  - CffTable_TryGetGlyphIndexByCid_NameKeyed_ResolvesNothing
+                  - CffTable_Parse_CidKeyed_SingleFontDictWithoutFdSelect_UsesItForEveryGlyph
+                  - TrueTypeFont_LoadType1C_CidKeyedCff_LoadsAndMapsCidsThroughCharset
+                  - TrueTypeFont_GetGlyphIndexForCid_NameKeyedCff_ReturnsTheCid
+
+              - id: CanvasNet-Fonts-TrueTypeFont-RejectMalformedCidKeyedCff
+                title: >-
+                  The CffTable class shall reject a CID-keyed CFF font whose FDArray is missing or
+                  empty, whose FDSelect is missing for several Font DICTs, of an unknown format,
+                  not contiguous from glyph 0, short of the last glyph, or that names a Font DICT
+                  the FDArray does not have, with InvalidDataException.
+                justification: |
+                  A CID-keyed font whose Font DICT structure cannot be trusted must fail clearly
+                  rather than decode glyphs with the wrong Private DICT's subroutines and widths.
+                tests:
+                  - CffTable_Parse_CidKeyedRos_MissingFdArray_ThrowsInvalidDataException
+                  - CffTable_Parse_CidKeyed_MalformedStructure_ThrowsInvalidDataException
 
               - id: CanvasNet-Fonts-TrueTypeFont-CffTableParsing
                 title: >-
@@ -1113,8 +1138,8 @@ sections:
                   codepoint-to-glyph-name encoding, exposing GlyphCount, GetGlyphIndex,
                   GetGlyphOutline, and GetAdvanceWidth behavior equivalent to every other
                   supported outline flavor, using a fixed 1000-unit em square, and shall reject
-                  malformed CFF table data, or a CID-keyed (ROS-declaring) CFF program, with
-                  InvalidDataException.
+                  malformed CFF table data, including a CID-keyed (ROS-declaring) CFF program
+                  with a missing or malformed FDArray, with InvalidDataException.
                 justification: |
                   A PDF Type1 font's FontDescriptor may declare only a FontFile3 stream holding a
                   bare Type1C/CFF program with no SFNT/OpenType wrapper of its own; a caller
@@ -1127,7 +1152,7 @@ sections:
                   - TrueTypeFont_LoadType1C_NullStream_ThrowsArgumentNullException
                   - TrueTypeFont_LoadType1C_NullEncoding_ThrowsArgumentNullException
                   - TrueTypeFont_LoadType1C_MalformedCff_ThrowsInvalidDataException
-                  - TrueTypeFont_LoadType1C_CidKeyedCff_ThrowsInvalidDataException
+                  - TrueTypeFont_LoadType1C_CidKeyedCff_MissingFdArray_ThrowsInvalidDataException
 
               - id: CanvasNet-Fonts-TrueTypeFont-MathTableConstants
                 title: >-

@@ -38,14 +38,195 @@ public class CffTableTests
     }
 
     /// <summary>
-    ///     Proves that CffTable Parse CidKeyedRos ThrowsInvalidDataException.
+    ///     Proves that a <c>ROS</c>-declaring Top DICT without an <c>FDArray</c> is rejected as malformed.
     /// </summary>
     [Fact]
-    public void CffTable_Parse_CidKeyedRos_ThrowsInvalidDataException()
+    public void CffTable_Parse_CidKeyedRos_MissingFdArray_ThrowsInvalidDataException()
     {
         var cff = SyntheticFontBuilder.Cff([SimpleCharstring()], includeRos: true);
+        var ex = Assert.Throws<InvalidDataException>(() => Parse(cff));
+        Assert.Contains("FDArray", ex.Message);
+    }
+
+    /// <summary>
+    ///     Builds a glyph charstring that moves to <c>(100, 100)</c> (preceded by a width delta when given) and calls
+    ///     local subroutine 0, which draws the glyph's square.
+    /// </summary>
+    private static byte[] CallSubrZeroGlyph(int? widthDelta = null)
+    {
+        var buf = new List<byte>();
+        if (widthDelta is { } delta)
+        {
+            SyntheticFontBuilder.WriteCharstringNumber(buf, delta);
+        }
+
+        SyntheticFontBuilder.WriteCharstringNumber(buf, 100);
+        SyntheticFontBuilder.WriteCharstringNumber(buf, 100);
+        SyntheticFontBuilder.WriteCharstringOperator(buf, 21); // rmoveto
+        SyntheticFontBuilder.WriteCharstringNumber(buf, -107); // subroutine index 0 (bias 107)
+        SyntheticFontBuilder.WriteCharstringOperator(buf, 10); // callsubr
+        SyntheticFontBuilder.WriteCharstringOperator(buf, 14); // endchar
+        return [.. buf];
+    }
+
+    /// <summary>
+    ///     Builds a local subroutine that draws a square of the given size from the current point.
+    /// </summary>
+    private static byte[] SquareSubr(int size)
+    {
+        var buf = new List<byte>();
+        foreach (var value in new[] { size, 0, 0, size, -size, 0 })
+        {
+            SyntheticFontBuilder.WriteCharstringNumber(buf, value);
+        }
+
+        SyntheticFontBuilder.WriteCharstringOperator(buf, 5); // rlineto
+        SyntheticFontBuilder.WriteCharstringOperator(buf, 11); // return
+        return [.. buf];
+    }
+
+    private static byte[] EndcharOnly() => [14];
+
+    /// <summary>
+    ///     Builds a CID-keyed font of four glyphs over two Font DICTs: glyphs 0, 1 and 3 use Font DICT 0 (a 100-unit
+    ///     square subroutine, <c>defaultWidthX</c> 500, <c>nominalWidthX</c> 600) and glyph 2 uses Font DICT 1 (a
+    ///     300-unit square subroutine, widths 700/800). CIDs are 0, 5, 6 and 20.
+    /// </summary>
+    private static byte[] BuildTwoFontDictCidFont(
+        int fdSelectFormat = 3, SyntheticCidKeyedCff.CharsetFormat charsetFormat = SyntheticCidKeyedCff.CharsetFormat.Array) =>
+        SyntheticCidKeyedCff.Build(
+            [EndcharOnly(), CallSubrZeroGlyph(), CallSubrZeroGlyph(widthDelta: 50), CallSubrZeroGlyph(widthDelta: -10)],
+            glyphCids: [0, 5, 6, 20],
+            fontDicts:
+            [
+                new SyntheticCidFontDict([SquareSubr(100)], DefaultWidthX: 500, NominalWidthX: 600),
+                new SyntheticCidFontDict([SquareSubr(300)], DefaultWidthX: 700, NominalWidthX: 800),
+            ],
+            glyphFontDicts: [0, 0, 1, 0],
+            fdSelectFormat: fdSelectFormat,
+            charsetFormat: charsetFormat);
+
+    /// <summary>
+    ///     Proves that each glyph of a CID-keyed font is decoded with the local subroutines and the default/nominal
+    ///     widths of the Font DICT its <c>FDSelect</c> entry names, for both <c>FDSelect</c> formats.
+    /// </summary>
+    /// <param name="fdSelectFormat">The <c>FDSelect</c> format.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void CffTable_Parse_CidKeyed_UsesTheFontDictPrivateDictOfEachGlyph(int fdSelectFormat)
+    {
+        var table = Parse(BuildTwoFontDictCidFont(fdSelectFormat));
+
+        Assert.True(table.IsCidKeyed);
+        Assert.Equal(4, table.GlyphCount);
+
+        // The same charstring calls local subroutine 0, which is a different square in each Font DICT
+        Assert.Equal(100, table.GetGlyphOutline(1).GetBounds().Width, 0.5);
+        Assert.Equal(300, table.GetGlyphOutline(2).GetBounds().Width, 0.5);
+        Assert.Equal(100, table.GetGlyphOutline(3).GetBounds().Width, 0.5);
+
+        // Width: defaultWidthX when the charstring has none, else nominalWidthX plus its delta, of the glyph's own Font DICT
+        Assert.Equal(500, table.GetAdvanceWidth(0));
+        Assert.Equal(500, table.GetAdvanceWidth(1));
+        Assert.Equal(850, table.GetAdvanceWidth(2));
+        Assert.Equal(590, table.GetAdvanceWidth(3));
+    }
+
+    /// <summary>
+    ///     Proves that the <c>charset</c> of a CID-keyed font maps each CID to its glyph index (both the flat and the
+    ///     range encoding), that an unlisted CID is not resolved, and that glyph names are never resolved.
+    /// </summary>
+    /// <param name="charsetFormat">The charset format: <c>0</c> (flat) or <c>2</c> (ranges).</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void CffTable_TryGetGlyphIndexByCid_CidKeyed_MapsCharsetCidsToGlyphs(int charsetFormat)
+    {
+        var table = Parse(BuildTwoFontDictCidFont(charsetFormat: (SyntheticCidKeyedCff.CharsetFormat)charsetFormat));
+
+        Assert.True(table.TryGetGlyphIndexByCid(0, out var notdef));
+        Assert.Equal(0, notdef);
+        Assert.True(table.TryGetGlyphIndexByCid(5, out var first));
+        Assert.Equal(1, first);
+        Assert.True(table.TryGetGlyphIndexByCid(6, out var second));
+        Assert.Equal(2, second);
+        Assert.True(table.TryGetGlyphIndexByCid(20, out var third));
+        Assert.Equal(3, third);
+        Assert.False(table.TryGetGlyphIndexByCid(7, out var missing));
+        Assert.Equal(0, missing);
+        Assert.False(table.TryGetGlyphIndex("A", out _));
+    }
+
+    /// <summary>
+    ///     Proves that a name-keyed font is not CID-keyed and resolves no CID.
+    /// </summary>
+    [Fact]
+    public void CffTable_TryGetGlyphIndexByCid_NameKeyed_ResolvesNothing()
+    {
+        var table = Parse(SyntheticFontBuilder.Cff([SimpleCharstring(), SimpleCharstring()]));
+
+        Assert.False(table.IsCidKeyed);
+        Assert.False(table.TryGetGlyphIndexByCid(1, out var glyphIndex));
+        Assert.Equal(0, glyphIndex);
+    }
+
+    /// <summary>
+    ///     Proves that a CID-keyed font with a single Font DICT needs no <c>FDSelect</c>: every glyph uses that Font DICT.
+    /// </summary>
+    [Fact]
+    public void CffTable_Parse_CidKeyed_SingleFontDictWithoutFdSelect_UsesItForEveryGlyph()
+    {
+        var cff = SyntheticCidKeyedCff.Build(
+            [EndcharOnly(), CallSubrZeroGlyph()],
+            glyphCids: [0, 1],
+            fontDicts: [new SyntheticCidFontDict([SquareSubr(200)], DefaultWidthX: 400)],
+            glyphFontDicts: [0, 0],
+            includeFdSelect: false);
+        var table = Parse(cff);
+
+        Assert.Equal(200, table.GetGlyphOutline(1).GetBounds().Width, 0.5);
+        Assert.Equal(400, table.GetAdvanceWidth(1));
+    }
+
+    /// <summary>
+    ///     Proves that a malformed CID-keyed structure is rejected with <see cref="InvalidDataException"/> (never a
+    ///     different exception type and never a mis-decoded glyph): a missing <c>FDArray</c>, a missing
+    ///     <c>FDSelect</c> for several Font DICTs, an unknown <c>FDSelect</c> format, one that does
+    ///     not cover every glyph, and one naming a Font DICT that does not exist.
+    /// </summary>
+    /// <param name="scenario">The malformation.</param>
+    [Theory]
+    [InlineData("no-fdarray")]
+    [InlineData("no-fdselect-two-fonts")]
+    [InlineData("fdselect-format-1")]
+    [InlineData("fdselect-format-3-short")]
+    [InlineData("fdselect-format-3-not-from-zero")]
+    [InlineData("fdselect-format-0-bad-font-dict")]
+    [InlineData("fdselect-format-3-bad-font-dict")]
+    public void CffTable_Parse_CidKeyed_MalformedStructure_ThrowsInvalidDataException(string scenario)
+    {
+        IReadOnlyList<SyntheticCidFontDict> oneFont = [new SyntheticCidFontDict([SquareSubr(100)])];
+        IReadOnlyList<SyntheticCidFontDict> twoFonts = [oneFont[0], oneFont[0]];
+        byte[][] charStrings = [EndcharOnly(), CallSubrZeroGlyph(), CallSubrZeroGlyph()];
+        int[] cids = [0, 1, 2];
+        int[] fds = [0, 0, 0];
+
+        var cff = scenario switch
+        {
+            "no-fdarray" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, includeFdArray: false),
+            "no-fdselect-two-fonts" => SyntheticCidKeyedCff.Build(charStrings, cids, twoFonts, fds, includeFdSelect: false),
+            "fdselect-format-1" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [1, 0, 0, 0]),
+            "fdselect-format-3-short" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [3, 0, 1, 0, 0, 0, 0, 1]),
+            "fdselect-format-3-not-from-zero" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [3, 0, 1, 0, 1, 0, 0, 3]),
+            "fdselect-format-0-bad-font-dict" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [0, 0, 0, 1]),
+            "fdselect-format-3-bad-font-dict" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [3, 0, 1, 0, 0, 7, 0, 3]),
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario)),
+        };
+
         Assert.Throws<InvalidDataException>(() => Parse(cff));
     }
+
 
     /// <summary>
     ///     Proves that CffTable Parse NoPrivateDict SucceedsWithNoLocalSubrs.

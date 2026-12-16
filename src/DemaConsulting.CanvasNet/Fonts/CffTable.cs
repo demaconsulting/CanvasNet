@@ -18,12 +18,18 @@ namespace DemaConsulting.CanvasNet.Fonts;
 ///     (position <c>0</c>), matching the format's own convention exactly.
 ///     </para>
 ///     <para>
-///     Only non-CID-keyed CFF fonts are supported: a Top DICT declaring the <c>ROS</c> operator
-///     (CID-keyed font identification) is rejected with <see cref="InvalidDataException"/> rather
-///     than attempting unsupported <c>FDArray</c>/<c>FDSelect</c> parsing - mirroring
-///     <see cref="TrueTypeFont"/>'s existing "reject rather than silently mis-parse" posture for
-///     unsupported <c>maxp</c> versions. A Top DICT is also required to resolve to exactly one
-///     entry (the non-CID-keyed case always has exactly one).
+///     Both name-keyed and CID-keyed CFF fonts are supported. A Top DICT declaring the <c>ROS</c>
+///     operator (CID-keyed font identification) selects the CID-keyed form: the required
+///     <c>FDArray</c> (a Font DICT INDEX whose entries each carry their own <c>Private</c> DICT,
+///     with its own local subroutines and <c>defaultWidthX</c>/<c>nominalWidthX</c>) and the
+///     <c>FDSelect</c> table (format <c>0</c>, one Font DICT index per glyph, or format <c>3</c>,
+///     ranges of glyphs) choose each glyph's Private DICT, and the <c>charset</c> maps each glyph
+///     index to a CID instead of a String ID (see <see cref="TryGetGlyphIndexByCid"/>). A
+///     CID-keyed font has no glyph names, so <see cref="TryGetGlyphIndex"/> never resolves one.
+///     A malformed or missing <c>FDArray</c>/<c>FDSelect</c>, or an <c>FDSelect</c> entry that names
+///     a Font DICT the <c>FDArray</c> does not have, is rejected with
+///     <see cref="InvalidDataException"/>. A Top DICT is also required to resolve to exactly one
+///     entry.
 ///     </para>
 ///     <para>
 ///     Like <see cref="GlyfLocaReader"/>, no individual glyph's charstring is decoded until
@@ -85,16 +91,37 @@ internal sealed class CffTable : IGlyphOutlineSource
     private readonly byte[] _cffData;
     private readonly (int Offset, int Length)[] _charStrings;
     private readonly (int Offset, int Length)[] _globalSubrs;
-    private readonly (int Offset, int Length)[] _localSubrs;
-    private readonly double _defaultWidthX;
-    private readonly double _nominalWidthX;
+    private readonly PrivateInfo[] _privates;
+    private readonly byte[]? _fdSelect;
     private readonly IReadOnlyDictionary<string, int> _nameToGlyphIndex;
+    private readonly IReadOnlyDictionary<int, int>? _cidToGlyphIndex;
+
+    /// <summary>
+    ///     The resolved contents of one Private DICT: its local subroutines and its default and
+    ///     nominal glyph widths.
+    /// </summary>
+    /// <param name="LocalSubrs">The local subroutine byte ranges, in index order.</param>
+    /// <param name="DefaultWidthX">The <c>defaultWidthX</c> operand (<c>0</c> when absent).</param>
+    /// <param name="NominalWidthX">The <c>nominalWidthX</c> operand (<c>0</c> when absent).</param>
+    private readonly record struct PrivateInfo((int Offset, int Length)[] LocalSubrs, double DefaultWidthX, double NominalWidthX);
 
     /// <summary>
     ///     The <c>ROS</c> Top DICT operator (escape operator <c>12 30</c>), identifying a
-    ///     CID-keyed CFF font - explicitly rejected (see this class's remarks).
+    ///     CID-keyed CFF font - see this class's remarks.
     /// </summary>
     private const int RosOperator = 1230;
+
+    /// <summary>
+    ///     The <c>FDArray</c> Top DICT operator (escape operator <c>12 36</c>), giving the offset
+    ///     (relative to the start of the CFF table) of a CID-keyed font's Font DICT INDEX.
+    /// </summary>
+    private const int FdArrayOperator = 1236;
+
+    /// <summary>
+    ///     The <c>FDSelect</c> Top DICT operator (escape operator <c>12 37</c>), giving the offset
+    ///     (relative to the start of the CFF table) of a CID-keyed font's glyph-to-Font-DICT table.
+    /// </summary>
+    private const int FdSelectOperator = 1237;
 
     /// <summary>
     ///     The <c>CharStrings</c> Top DICT operator, giving the offset (relative to the start of
@@ -217,22 +244,29 @@ internal sealed class CffTable : IGlyphOutlineSource
     /// </summary>
     public int GlyphCount => _charStrings.Length;
 
+    /// <summary>
+    ///     Gets a value indicating whether this is a CID-keyed font (its Top DICT declares <c>ROS</c>): its
+    ///     <c>charset</c> maps glyph indices to CIDs (see <see cref="TryGetGlyphIndexByCid"/>) and it has no
+    ///     glyph names.
+    /// </summary>
+    internal bool IsCidKeyed => _cidToGlyphIndex is not null;
+
     private CffTable(
         byte[] cffData,
         (int Offset, int Length)[] charStrings,
         (int Offset, int Length)[] globalSubrs,
-        (int Offset, int Length)[] localSubrs,
-        double defaultWidthX,
-        double nominalWidthX,
-        IReadOnlyDictionary<string, int> nameToGlyphIndex)
+        PrivateInfo[] privates,
+        byte[]? fdSelect,
+        IReadOnlyDictionary<string, int> nameToGlyphIndex,
+        IReadOnlyDictionary<int, int>? cidToGlyphIndex)
     {
         _cffData = cffData;
         _charStrings = charStrings;
         _globalSubrs = globalSubrs;
-        _localSubrs = localSubrs;
-        _defaultWidthX = defaultWidthX;
-        _nominalWidthX = nominalWidthX;
+        _privates = privates;
+        _fdSelect = fdSelect;
         _nameToGlyphIndex = nameToGlyphIndex;
+        _cidToGlyphIndex = cidToGlyphIndex;
     }
 
     /// <summary>
@@ -255,7 +289,7 @@ internal sealed class CffTable : IGlyphOutlineSource
     ///     own declared <c>headerSize</c>) does not exceed <paramref name="data"/>'s length;
     ///     otherwise, <see langword="false"/>. Deliberately shallow - a value recognized here can
     ///     still fail <see cref="Parse(byte[], int, int)"/>'s own, stricter validation (for
-    ///     example a malformed INDEX/DICT, or a CID-keyed Top DICT).
+    ///     example a malformed INDEX/DICT, or a CID-keyed font with a malformed <c>FDArray</c>).
     /// </returns>
     public static bool LooksLikeCffHeader(byte[] data) =>
         data.Length >= 4 && data[0] == 1 && data[2] <= data.Length;
@@ -270,9 +304,10 @@ internal sealed class CffTable : IGlyphOutlineSource
     /// <exception cref="InvalidDataException">
     ///     Thrown when the CFF header, an INDEX, or a DICT is malformed or truncated, when the
     ///     header's major version is not <c>1</c>, when the Top DICT INDEX does not resolve to
-    ///     exactly one entry, when the Top DICT declares a CID-keyed (<c>ROS</c>) font, when the
-    ///     required <c>CharStrings</c> operator is missing, or when the CharStrings INDEX
-    ///     contains zero glyphs.
+    ///     exactly one entry, when the required <c>CharStrings</c> operator is missing, when the
+    ///     CharStrings INDEX contains zero glyphs, or when a CID-keyed (<c>ROS</c>) font's
+    ///     <c>FDArray</c> or <c>FDSelect</c> is missing, malformed, or names a Font DICT that does
+    ///     not exist.
     /// </exception>
     public static CffTable Parse(byte[] data, int tableOffset, int tableLength)
     {
@@ -308,17 +343,10 @@ internal sealed class CffTable : IGlyphOutlineSource
         var globalSubrs = ParseIndex(cffData, ref pos);
 
         var topDict = ParseDict(cffData, topDictIndex[0].Offset, topDictIndex[0].Length);
-        if (topDict.ContainsKey(RosOperator))
-        {
-            throw new InvalidDataException("CID-keyed CFF fonts are not supported.");
-        }
-
         if (!topDict.TryGetValue(CharStringsOperator, out var charStringsOperands) || charStringsOperands.Count == 0)
         {
             throw new InvalidDataException("The CFF Top DICT is missing the required 'CharStrings' operator.");
         }
-
-        var (localSubrs, defaultWidthX, nominalWidthX) = ParsePrivate(topDict, cffData);
 
         var charStringsPos = (int)charStringsOperands[^1];
         var charStrings = ParseIndex(cffData, ref charStringsPos);
@@ -327,31 +355,43 @@ internal sealed class CffTable : IGlyphOutlineSource
             throw new InvalidDataException("The CFF 'CharStrings' INDEX contains no glyphs.");
         }
 
-        var charsetSids = ParseCharset(topDict, cffData, charStrings.Length);
-        var nameToGlyphIndex = BuildNameToGlyphIndex(charsetSids, stringIndex, cffData);
+        var isCidKeyed = topDict.ContainsKey(RosOperator);
+        var charsetSids = ParseCharset(topDict, cffData, charStrings.Length, isCidKeyed);
+        if (isCidKeyed)
+        {
+            var (fontPrivates, fdSelect) = ParseFdArrayAndSelect(topDict, cffData, charStrings.Length);
+            return new CffTable(
+                cffData, charStrings, globalSubrs, fontPrivates, fdSelect, new Dictionary<string, int>(),
+                BuildCidToGlyphIndex(charsetSids));
+        }
 
-        return new CffTable(cffData, charStrings, globalSubrs, localSubrs, defaultWidthX, nominalWidthX, nameToGlyphIndex);
+        var nameToGlyphIndex = BuildNameToGlyphIndex(charsetSids, stringIndex, cffData);
+        return new CffTable(
+            cffData, charStrings, globalSubrs, [ParsePrivate(topDict, cffData)], null, nameToGlyphIndex, null);
     }
 
     /// <summary>
     ///     Resolves the Top DICT's optional <c>Private</c> DICT to its local subroutines and
     ///     default/nominal width values.
     /// </summary>
-    private static ((int Offset, int Length)[] LocalSubrs, double DefaultWidthX, double NominalWidthX) ParsePrivate(
-        Dictionary<int, List<double>> topDict,
-        byte[] cffData)
+    private static PrivateInfo ParsePrivate(Dictionary<int, List<double>> topDict, byte[] cffData) =>
+        topDict.TryGetValue(PrivateOperator, out var privateOperands)
+            ? ParsePrivateDict(privateOperands, cffData)
+            : new PrivateInfo([], 0.0, 0.0);
+
+    /// <summary>
+    ///     Resolves a <c>Private</c> operator's <c>(size, offset)</c> operands to the Private DICT's
+    ///     local subroutines and default/nominal width values.
+    /// </summary>
+    private static PrivateInfo ParsePrivateDict(List<double> privateOperands, byte[] cffData)
     {
         var localSubrs = Array.Empty<(int Offset, int Length)>();
         var defaultWidthX = 0.0;
         var nominalWidthX = 0.0;
-        if (!topDict.TryGetValue(PrivateOperator, out var privateOperands))
-        {
-            return (localSubrs, defaultWidthX, nominalWidthX);
-        }
 
         if (privateOperands.Count != 2)
         {
-            throw new InvalidDataException("The CFF Top DICT's 'Private' operator must have exactly two operands.");
+            throw new InvalidDataException("The CFF 'Private' operator must have exactly two operands.");
         }
 
         var privateSize = (int)privateOperands[0];
@@ -378,8 +418,153 @@ internal sealed class CffTable : IGlyphOutlineSource
             nominalWidthX = nwxOperands[^1];
         }
 
-        return (localSubrs, defaultWidthX, nominalWidthX);
+        return new PrivateInfo(localSubrs, defaultWidthX, nominalWidthX);
     }
+
+    /// <summary>
+    ///     Resolves a CID-keyed font's <c>FDArray</c> (one Font DICT per entry, each carrying its own
+    ///     <c>Private</c> DICT) and its <c>FDSelect</c> table (which Font DICT each glyph uses).
+    /// </summary>
+    /// <param name="topDict">The parsed Top DICT.</param>
+    /// <param name="cffData">The complete CFF table bytes.</param>
+    /// <param name="glyphCount">The number of glyphs declared by the CharStrings INDEX.</param>
+    /// <returns>
+    ///     The resolved Private DICT of every Font DICT, and the Font DICT index of every glyph
+    ///     (<see langword="null"/> when the font has a single Font DICT and no <c>FDSelect</c>).
+    /// </returns>
+    /// <exception cref="InvalidDataException">
+    ///     Thrown when the <c>FDArray</c> is missing or empty, a Font DICT or Private DICT is
+    ///     malformed, the <c>FDSelect</c> is missing for a font with several Font DICTs, uses an
+    ///     unsupported format, is truncated, does not cover every glyph, or names a Font DICT the
+    ///     <c>FDArray</c> does not have.
+    /// </exception>
+    private static (PrivateInfo[] Privates, byte[]? FdSelect) ParseFdArrayAndSelect(
+        Dictionary<int, List<double>> topDict,
+        byte[] cffData,
+        int glyphCount)
+    {
+        if (!topDict.TryGetValue(FdArrayOperator, out var fdArrayOperands) || fdArrayOperands.Count == 0)
+        {
+            throw new InvalidDataException("The CID-keyed CFF Top DICT is missing the required 'FDArray' operator.");
+        }
+
+        var fdArrayPos = (int)fdArrayOperands[^1];
+        var fontDicts = ParseIndex(cffData, ref fdArrayPos);
+        if (fontDicts.Length == 0)
+        {
+            throw new InvalidDataException("The CID-keyed CFF 'FDArray' INDEX contains no Font DICTs.");
+        }
+
+        var privates = new PrivateInfo[fontDicts.Length];
+        for (var i = 0; i < fontDicts.Length; i++)
+        {
+            var fontDict = ParseDict(cffData, fontDicts[i].Offset, fontDicts[i].Length);
+            privates[i] = fontDict.TryGetValue(PrivateOperator, out var privateOperands)
+                ? ParsePrivateDict(privateOperands, cffData)
+                : new PrivateInfo([], 0.0, 0.0);
+        }
+
+        if (!topDict.TryGetValue(FdSelectOperator, out var fdSelectOperands) || fdSelectOperands.Count == 0)
+        {
+            return fontDicts.Length == 1
+                ? (privates, null)
+                : throw new InvalidDataException("The CID-keyed CFF Top DICT is missing the required 'FDSelect' operator.");
+        }
+
+        return (privates, ParseFdSelect(cffData, (int)fdSelectOperands[^1], glyphCount, fontDicts.Length));
+    }
+
+    /// <summary>
+    ///     Reads an <c>FDSelect</c> table (format <c>0</c>: one Font DICT index per glyph; format
+    ///     <c>3</c>: ranges of glyphs closed by a sentinel glyph index) into a per-glyph Font DICT index.
+    /// </summary>
+    /// <exception cref="InvalidDataException">
+    ///     Thrown when the table is truncated, uses another format, does not start at glyph <c>0</c>,
+    ///     has ranges that are not increasing, stops short of the last glyph, or names a Font DICT
+    ///     index of <paramref name="fontDictCount"/> or more.
+    /// </exception>
+    private static byte[] ParseFdSelect(byte[] cffData, int pos, int glyphCount, int fontDictCount)
+    {
+        EnsureAvailable(cffData, pos, 1);
+        var format = cffData[pos];
+        pos++;
+
+        var fdIndexes = new byte[glyphCount];
+        switch (format)
+        {
+            case 0:
+                EnsureAvailable(cffData, pos, glyphCount);
+                Array.Copy(cffData, pos, fdIndexes, 0, glyphCount);
+                break;
+
+            case 3:
+                EnsureAvailable(cffData, pos, 2);
+                var rangeCount = SfntContainer.ReadUInt16(cffData, pos);
+                pos += 2;
+                EnsureAvailable(cffData, pos, (rangeCount * 3) + 2);
+                var expectedFirst = 0;
+                for (var i = 0; i < rangeCount; i++)
+                {
+                    var first = SfntContainer.ReadUInt16(cffData, pos + (i * 3));
+                    var fd = cffData[pos + (i * 3) + 2];
+                    var next = i + 1 < rangeCount
+                        ? SfntContainer.ReadUInt16(cffData, pos + ((i + 1) * 3))
+                        : SfntContainer.ReadUInt16(cffData, pos + (rangeCount * 3));
+                    if (first != expectedFirst || next <= first)
+                    {
+                        throw new InvalidDataException("The CFF 'FDSelect' ranges are not contiguous and increasing from glyph 0.");
+                    }
+
+                    for (var glyph = first; glyph < next && glyph < glyphCount; glyph++)
+                    {
+                        fdIndexes[glyph] = fd;
+                    }
+
+                    expectedFirst = next;
+                }
+
+                if (expectedFirst < glyphCount)
+                {
+                    throw new InvalidDataException("The CFF 'FDSelect' ranges do not cover every glyph.");
+                }
+
+                break;
+
+            default:
+                throw new InvalidDataException($"Unsupported CFF FDSelect format ({format}).");
+        }
+
+        var highest = fdIndexes.Max();
+        if (highest >= fontDictCount)
+        {
+            throw new InvalidDataException($"The CFF 'FDSelect' names Font DICT {highest}, but the 'FDArray' has {fontDictCount}.");
+        }
+
+        return fdIndexes;
+    }
+
+    /// <summary>
+    ///     Builds a map from CID to glyph index from a CID-keyed font's resolved charset (the
+    ///     <paramref name="charsetCids"/> array holds each glyph's CID). The first glyph that claims a
+    ///     CID wins, and glyph <c>0</c> is always CID <c>0</c> (<c>.notdef</c>).
+    /// </summary>
+    private static Dictionary<int, int> BuildCidToGlyphIndex(int[] charsetCids)
+    {
+        var cidToGlyphIndex = new Dictionary<int, int>(charsetCids.Length);
+        for (var glyphIndex = 0; glyphIndex < charsetCids.Length; glyphIndex++)
+        {
+            cidToGlyphIndex.TryAdd(charsetCids[glyphIndex], glyphIndex);
+        }
+
+        return cidToGlyphIndex;
+    }
+
+    /// <summary>
+    ///     Returns the Private DICT contents that apply to a glyph: its Font DICT's for a CID-keyed
+    ///     font, the single Top DICT one otherwise.
+    /// </summary>
+    private PrivateInfo PrivateOf(int glyphIndex) =>
+        _fdSelect is null ? _privates[0] : _privates[_fdSelect[glyphIndex]];
 
     /// <summary>
     ///     Resolves the Top DICT's <c>charset</c> operator (operator <c>15</c>) to a per-glyph
@@ -389,17 +574,19 @@ internal sealed class CffTable : IGlyphOutlineSource
     /// <param name="topDict">The parsed Top DICT.</param>
     /// <param name="cffData">The complete CFF table bytes.</param>
     /// <param name="glyphCount">The number of glyphs declared by the CharStrings INDEX.</param>
+    /// <param name="isCidKeyed">Whether the font is CID-keyed, so each charset entry is a CID rather than a SID.</param>
     /// <returns>
     ///     An array of length <paramref name="glyphCount"/>, where element <c>0</c> is always
-    ///     <c>0</c> (the <c>.notdef</c> SID) and each other element is either the glyph's
-    ///     resolved SID, or <c>-1</c> if the glyph's name cannot be resolved (always and only for
-    ///     the predefined Expert/ExpertSubset charsets - see this class's remarks).
+    ///     <c>0</c> (the <c>.notdef</c> SID or CID) and each other element is either the glyph's
+    ///     resolved SID (CID for a CID-keyed font), or <c>-1</c> if the glyph's name cannot be
+    ///     resolved (always and only for the predefined Expert/ExpertSubset charsets of a
+    ///     name-keyed font - see this class's remarks).
     /// </returns>
     /// <exception cref="InvalidDataException">
     ///     Thrown when a custom charset table's byte offset is out of bounds, or its format byte
     ///     is not <c>0</c>, <c>1</c>, or <c>2</c>.
     /// </exception>
-    private static int[] ParseCharset(Dictionary<int, List<double>> topDict, byte[] cffData, int glyphCount)
+    private static int[] ParseCharset(Dictionary<int, List<double>> topDict, byte[] cffData, int glyphCount, bool isCidKeyed)
     {
         var sids = new int[glyphCount];
 
@@ -407,6 +594,17 @@ internal sealed class CffTable : IGlyphOutlineSource
         if (topDict.TryGetValue(CharsetOperator, out var charsetOperands) && charsetOperands.Count > 0)
         {
             charsetId = (int)charsetOperands[^1];
+        }
+
+        // A CID-keyed font has no predefined charsets: an absent or predefined one maps every glyph to its own index
+        if (isCidKeyed && charsetId <= ExpertSubsetCharsetId)
+        {
+            for (var i = 1; i < glyphCount; i++)
+            {
+                sids[i] = i;
+            }
+
+            return sids;
         }
 
         switch (charsetId)
@@ -546,6 +744,26 @@ internal sealed class CffTable : IGlyphOutlineSource
         _nameToGlyphIndex.TryGetValue(glyphName, out glyphIndex);
 
     /// <summary>
+    ///     Attempts to resolve a CID to its glyph index through a CID-keyed font's <c>charset</c>.
+    /// </summary>
+    /// <param name="cid">The CID (character identifier) to resolve.</param>
+    /// <param name="glyphIndex">The resolved glyph index, or <c>0</c> (<c>.notdef</c>) if not found.</param>
+    /// <returns>
+    ///     <see langword="true"/> if this is a CID-keyed font whose charset lists <paramref name="cid"/>;
+    ///     otherwise <see langword="false"/> (always, for a name-keyed font).
+    /// </returns>
+    internal bool TryGetGlyphIndexByCid(int cid, out int glyphIndex)
+    {
+        if (_cidToGlyphIndex is not null && _cidToGlyphIndex.TryGetValue(cid, out glyphIndex))
+        {
+            return true;
+        }
+
+        glyphIndex = 0;
+        return false;
+    }
+
+    /// <summary>
     ///     Resolves a glyph's advance width, decoding its Type 2 charstring (see
     ///     <see cref="CffCharstringInterpreter"/>) a second time - deliberately, to keep this
     ///     table's "nothing decoded until asked for" laziness uniform with
@@ -572,9 +790,7 @@ internal sealed class CffTable : IGlyphOutlineSource
             throw new ArgumentOutOfRangeException(nameof(glyphIndex), glyphIndex, "Glyph index is out of range.");
         }
 
-        return CffCharstringInterpreter.Decode(
-            _cffData, _charStrings[glyphIndex], _globalSubrs, _localSubrs, _defaultWidthX, _nominalWidthX,
-            ResolveSeacComponent).Width;
+        return DecodeGlyph(glyphIndex, ResolveSeacComponent).Width;
     }
 
     /// <summary>
@@ -604,9 +820,7 @@ internal sealed class CffTable : IGlyphOutlineSource
             throw new ArgumentOutOfRangeException(nameof(glyphIndex), glyphIndex, "Glyph index is out of range.");
         }
 
-        return CffCharstringInterpreter.Decode(
-            _cffData, _charStrings[glyphIndex], _globalSubrs, _localSubrs, _defaultWidthX, _nominalWidthX,
-            ResolveSeacComponent).Outline;
+        return DecodeGlyph(glyphIndex, ResolveSeacComponent).Outline;
     }
 
     /// <summary>
@@ -648,8 +862,18 @@ internal sealed class CffTable : IGlyphOutlineSource
                 $"CFF seac-style 'endchar' references glyph '{glyphName}' (StandardEncoding code {standardEncodingCode}), which is not present in this font's charset.");
         }
 
+        return DecodeGlyph(glyphIndex, null).Outline;
+    }
+
+    /// <summary>
+    ///     Decodes one glyph's charstring with the Private DICT that applies to it (see <see cref="PrivateOf"/>).
+    /// </summary>
+    private (Path Outline, double Width) DecodeGlyph(int glyphIndex, Func<int, Path>? resolveStandardEncodedGlyph)
+    {
+        var (localSubrs, defaultWidthX, nominalWidthX) = PrivateOf(glyphIndex);
         return CffCharstringInterpreter.Decode(
-            _cffData, _charStrings[glyphIndex], _globalSubrs, _localSubrs, _defaultWidthX, _nominalWidthX).Outline;
+            _cffData, _charStrings[glyphIndex], _globalSubrs, localSubrs, defaultWidthX, nominalWidthX,
+            resolveStandardEncodedGlyph);
     }
 
     /// <summary>

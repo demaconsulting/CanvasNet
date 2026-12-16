@@ -243,10 +243,35 @@ operator this unit reads. A one- or two-byte operator code follows an operator's
 operator `12` is always a two-byte escape (for example `12 30` for `ROS`).
 
 `CffTable` detects CID-keyed CFF data by the presence of the `ROS` operator (escape operator
-`12 30`) in the Top DICT and fails closed with `InvalidDataException`: CID-keyed fonts use an
-`FDArray`/`FDSelect`-based per-glyph Private DICT selection this unit does not implement, and
-silently applying the single (non-CID) Private DICT lookup this unit does support would
-misinterpret glyph data under the wrong scheme.
+`12 30`) in the Top DICT and reads it as a CID-keyed font (see *CID-Keyed Fonts* below). A malformed
+CID-keyed structure fails closed with `InvalidDataException`; the single (non-CID) Private DICT
+lookup is never applied to a CID-keyed font, which would misinterpret glyph data under the wrong
+scheme.
+
+###### CID-Keyed Fonts
+
+A CID-keyed CFF font (a PDF `CIDFontType0` font program, `/FontFile3` with `/Subtype /CIDFontType0C` or an
+`OTTO` `CFF` table, as a subsetting producer writes) differs from a name-keyed one in three ways, all handled
+by `CffTable`:
+
+- **Per-glyph Private DICT**: the Top DICT's `FDArray` operator (`12 36`) gives the offset of an INDEX of
+  Font DICTs; each Font DICT's own `Private` operator locates a Private DICT with its own local subroutines
+  (`Subrs`) and `defaultWidthX`/`nominalWidthX`. The Top DICT's `FDSelect` operator (`12 37`) gives the
+  offset of the table that names the Font DICT of each glyph: format `0` (one byte per glyph) or format `3`
+  (ranges of glyphs closed by a sentinel glyph index that equals the glyph count). A font with exactly one
+  Font DICT may omit `FDSelect`. Every glyph decode uses the Private DICT of its own Font DICT.
+- **CID charset**: the `charset` table's entries are CIDs, not SIDs, in the same three formats; an absent or
+  predefined charset maps every glyph to its own index. `CffTable.TryGetGlyphIndexByCid(int, out int)` resolves a
+  CID to its glyph index (`false` and glyph `0` for a CID the charset does not list, and always `false` for a
+  name-keyed font); `TrueTypeFont.GetGlyphIndexForCid(int)` exposes it to the PDF unit, returning the CID itself
+  for a font that is not CID-keyed.
+- **No glyph names**: `TryGetGlyphIndex(string, out int)` never resolves a name, and a `seac`-style `endchar`
+  therefore fails with `InvalidDataException`.
+
+A missing or empty `FDArray`, a missing `FDSelect` for several Font DICTs, an `FDSelect` that is
+truncated, of another format, not contiguous from glyph `0`, short of the last glyph or that names a Font DICT
+the `FDArray` does not have, and a malformed Font DICT or Private DICT, each raise `InvalidDataException`
+when the table is parsed.
 
 ###### Charset Resolution (glyph name to glyph index)
 
@@ -584,7 +609,8 @@ or the `CFF` table (CFF-flavored), and parses `cmap` / `kern` leniently when pre
 - `InvalidDataException` — the SFNT version is unrecognized, an `OTTO`-flavored font is missing
   its `CFF` table, a required table is missing or malformed, a table directory entry is out of
   bounds or would overflow ordinary arithmetic, the stream is truncated, (CFF-flavored only) the
-  CFF data is CID-keyed, structurally malformed, or its CharStrings count disagrees with `maxp`,
+  CFF data (including a CID-keyed font's `FDArray`/`FDSelect`) is structurally malformed, or its
+  CharStrings count disagrees with `maxp`,
   or (recognized as `.pfb`/`.pfa`-framed) the Type 1 font program data is structurally malformed
 
 ##### Load(string path)
@@ -657,8 +683,10 @@ every glyph's own `GetAdvanceWidth`, with a fixed 1000-unit em square (`CffTable
 
 - `ArgumentNullException` — `stream` or `codepointToGlyphName` is null
 - `InvalidDataException` — the CFF table data is malformed (see `CffTable.Parse`), including a
-  CID-keyed (`ROS`-declaring) CFF program, which `CffTable.Parse`'s existing CID-keyed rejection
-  surfaces uncaught through this path with no new translation code
+  CID-keyed (`ROS`-declaring) CFF program whose `FDArray`/`FDSelect` is missing or malformed,
+  which `CffTable.Parse` surfaces uncaught through this path with no new translation code. A well-formed
+  CID-keyed program loads: glyphs are addressed by glyph index, the character map is empty (a CID-keyed
+  font has no glyph names), and `GetGlyphIndexForCid` maps a CID through the program's `charset`
 
 ##### GetFaceCount(Stream stream) / GetFaceCount(string path)
 
@@ -837,7 +865,7 @@ reports `false` or `null`.
   (including `seac`) is malformed.
 - **`LoadType1C(...)`** (`ArgumentNullException`): `stream` or `codepointToGlyphName` is null.
 - **`LoadType1C(...)`** (`InvalidDataException`): Malformed CFF table data, including a CID-keyed (`ROS`-declaring) CFF
-  program.
+  program with a missing or malformed `FDArray`/`FDSelect`.
 - **`GetFaceCount(Stream)`** (`ArgumentNullException`): `stream` is null.
 - **`GetFaceCount(Stream)`** (`InvalidDataException`): Stream too short for a tag, or a malformed `ttcf` header.
 - **`GetFaceCount(string)`** (`ArgumentNullException`/`ArgumentException`): Null/empty `path`.

@@ -686,6 +686,7 @@ reviews:
       - "docs/design/canvas-net/fonts.md"                    # subsystem design
       - "docs/verification/canvas-net/fonts.md"              # subsystem verification
       - "test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticFontBuilder.cs"  # shared test helper
+      - "test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticCidKeyedCff.cs"  # shared test helper (CID-keyed CFF)
       - "src/DemaConsulting.CanvasNet/Fonts/BundledFonts/README.md"  # bundled-font provenance/licensing documentation
 
   # CanvasNet-Fonts-TrueTypeFont Review (one per unit)
@@ -739,6 +740,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/TrueTypeFontTests.cs"   # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Fonts/TrueTypeFontRealFontIntegrationTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticFontBuilder.cs"  # shared test helper
+      - "test/DemaConsulting.CanvasNet.Tests/TestSupport/SyntheticCidKeyedCff.cs"  # shared test helper (CID-keyed CFF)
       - "test/DemaConsulting.CanvasNet.Tests/FontFixtures/README.md"  # fixture provenance/licensing documentation
       - "test/DemaConsulting.CanvasNet.Tests/FontFixtures/*.LICENSE"  # fixture font licenses
 

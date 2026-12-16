@@ -109,7 +109,8 @@ sections:
               The Fonts subsystem shall load a CFF/OpenType (OTTO-flavored) font and decode its
               glyph outlines from Type 2 charstring bytecode into the same vector path geometry as
               a glyf-flavored font, supporting a fixed, well-defined subset of the Type 2 charstring
-              operator set, rejecting CID-keyed CFF data, and never allowing one corrupt glyph's
+              operator set, CID-keyed CFF fonts (FDArray/FDSelect), rejecting a malformed CID-keyed
+              structure, and never allowing one corrupt glyph's
               charstring to prevent any other glyph in the same font from decoding.
             justification: |
               Real-world production fonts (in particular most professionally produced Latin, and
@@ -120,7 +121,8 @@ sections:
               - CanvasNet-Fonts-TrueTypeFont-LoadCffOutlines
               - CanvasNet-Fonts-TrueTypeFont-RejectOttoWithoutCffTable
               - CanvasNet-Fonts-TrueTypeFont-RejectCffGlyphCountMismatch
-              - CanvasNet-Fonts-TrueTypeFont-RejectCidKeyedCff
+              - CanvasNet-Fonts-TrueTypeFont-CidKeyedCff
+              - CanvasNet-Fonts-TrueTypeFont-RejectMalformedCidKeyedCff
               - CanvasNet-Fonts-TrueTypeFont-CffTableParsing
               - CanvasNet-Fonts-TrueTypeFont-CffStemHints
               - CanvasNet-Fonts-TrueTypeFont-CffMoveTo

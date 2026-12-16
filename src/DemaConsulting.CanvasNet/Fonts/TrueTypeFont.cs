@@ -76,8 +76,11 @@ public readonly record struct FontNameInfo(
 ///     </para>
 ///     <para>
 ///     A CFF-outline font whose Top DICT declares a CID-keyed font (the <c>ROS</c> operator) is
-///     rejected with <see cref="InvalidDataException"/> rather than attempting unsupported
-///     <c>FDArray</c>/<c>FDSelect</c> parsing; see <see cref="CffTable"/>. A glyph whose Type 2
+///     supported: its glyphs are addressed by glyph index, each glyph's own Font DICT supplies the
+///     Private DICT (local subroutines and widths) its charstring uses, and its <c>charset</c> maps
+///     CIDs to glyph indices (see <see cref="GetGlyphIndexForCid"/>); see <see cref="CffTable"/>. A
+///     CID-keyed font has no glyph names, so a bare one loaded by <see cref="LoadType1C"/> has an
+///     empty character map. A glyph whose Type 2
 ///     charstring uses the deprecated 4-operand <c>seac</c>-style accent composition form of
 ///     <c>endchar</c>, or any operator outside <see cref="CffCharstringInterpreter"/>'s supported
 ///     set (including the two-byte escape operators, such as flex), is likewise rejected with
@@ -274,7 +277,7 @@ public sealed class TrueTypeFont
     ///     (see this class's remarks), a table directory entry's offset/length is out of bounds
     ///     or would overflow, the stream is truncated, or (for a CFF-outline font) the CFF data or
     ///     an individual glyph's Type 2 charstring is malformed, uses an unsupported operator, or
-    ///     declares a CID-keyed font.
+    ///     has a malformed CID-keyed <c>FDArray</c>/<c>FDSelect</c>.
     /// </exception>
     /// <example>
     ///     <code>
@@ -453,7 +456,8 @@ public sealed class TrueTypeFont
     /// <exception cref="InvalidDataException">
     ///     Thrown for the same conditions as <see cref="CffTable.Parse"/> (see its own
     ///     documentation) - most notably when the CFF header, an INDEX, or a DICT is malformed or
-    ///     truncated, when the Top DICT declares a CID-keyed (<c>ROS</c>) font, or when a glyph's
+    ///     truncated, when a CID-keyed (<c>ROS</c>) font's <c>FDArray</c>/<c>FDSelect</c> is
+    ///     malformed, or when a glyph's
     ///     Type 2 charstring bytecode is malformed or uses an unsupported operator.
     /// </exception>
     public static TrueTypeFont LoadType1C(Stream stream, IReadOnlyDictionary<int, string> codepointToGlyphName)
@@ -528,6 +532,27 @@ public sealed class TrueTypeFont
     {
         var glyphIndex = _cmap.GetGlyphIndex(codepoint);
         return glyphIndex < 0 || glyphIndex >= GlyphCount ? 0 : glyphIndex;
+    }
+
+    /// <summary>
+    ///     Looks up the glyph index a CID (character identifier) selects in a CFF font program, as a
+    ///     PDF <c>CIDFontType0</c> font needs.
+    /// </summary>
+    /// <param name="cid">The CID to look up.</param>
+    /// <returns>
+    ///     For a CID-keyed CFF font, the glyph index its <c>charset</c> lists for <paramref name="cid"/>, or
+    ///     <c>0</c> (<c>.notdef</c>) when the charset does not list it; for any other font, <paramref name="cid"/>
+    ///     itself (the CID is the glyph index). Not clamped to <c>[0, GlyphCount)</c> for a font that is not
+    ///     CID-keyed - the caller range-checks it. Never throws.
+    /// </returns>
+    internal int GetGlyphIndexForCid(int cid)
+    {
+        if (_glyphs is CffTable { IsCidKeyed: true } cff)
+        {
+            return cff.TryGetGlyphIndexByCid(cid, out var glyphIndex) ? glyphIndex : 0;
+        }
+
+        return cid;
     }
 
     /// <summary>
