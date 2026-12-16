@@ -410,6 +410,7 @@ sections:
         tests:
           - CanvasNetTool_JsonShape_SuccessDocument_HasThePinnedShape
           - CanvasNetTool_JsonShape_SuccessCases_CoverEveryCommand
+          - CanvasNetTool_JsonShape_EveryObjectShape_IsExercised
           - CanvasNetTool_JsonShape_ConvertAlias_WritesTheRenderDocument
           - CanvasNetTool_JsonShape_Silent_StillWritesTheDocument
           - CanvasNetTool_JsonShape_UnknownOption_IsAUsageErrorDocument

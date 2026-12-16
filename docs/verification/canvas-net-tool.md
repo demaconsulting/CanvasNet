@@ -242,6 +242,12 @@ tolerated, a missing or wrongly typed one fails the test (the helper itself is c
 **CanvasNetTool_JsonShape_SuccessCases_CoverEveryCommand**: the commands of the success cases are exactly the commands
 of the registry, so a command added to the tool cannot be shipped without a pinned document.
 
+**CanvasNetTool_JsonShape_EveryObjectShape_IsExercised**: after every success case, the threshold failure, and every
+help document has been produced, every object shape of the pinned documents (the nested ones included: pages,
+directives, chart data references, operations such as `bind` and `embed`, thresholds, positions, anchors) was matched
+by at least one document, so no shape pins nothing; a threshold value that is not finite (the PSNR of identical
+pictures) is `null`.
+
 **CanvasNetTool_JsonShape_ConvertAlias_WritesTheRenderDocument** and
 **CanvasNetTool_JsonShape_Silent_StillWritesTheDocument**: the alias `convert` writes the `render` document under the
 canonical name, and `info --json --silent` writes its document with nothing on standard error.

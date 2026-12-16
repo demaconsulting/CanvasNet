@@ -11,33 +11,70 @@ namespace DemaConsulting.CanvasNet.Tool.Tests;
 public partial class CanvasNetToolTests
 {
     /// <summary>
+    ///     The help invocations that write a document of one kind each: the kind and the command line, with the arguments
+    ///     separated by spaces, without <c>--json</c>.
+    /// </summary>
+    private static readonly (string Kind, string CommandLine)[] HelpDocumentCases =
+    [
+        ("index", "help"),
+        ("index", "--help"),
+        ("index", "help help"),
+        ("index", "help --all"),
+        ("command", "help render"),
+        ("command", "render --help"),
+        ("command", "help compare"),
+        ("topics", "help topics"),
+        ("card", "help scad"),
+        ("card", "help scad anchors"),
+        ("card", "help mermaid gantt"),
+        ("card", "help json"),
+        ("card", "help json results"),
+        ("card", "help json diagnostics"),
+        ("card", "help json help"),
+        ("card", "help errors"),
+        ("examples", "help scad --examples"),
+        ("examples", "help scad anchors --examples"),
+        ("example", "help scad anchors --example anchors"),
+        ("search", "help --search gantt"),
+        ("cards", "help --tag svg")
+    ];
+
+    /// <summary>
+    ///     Gets the help invocations, for the theory that runs each.
+    /// </summary>
+    public static TheoryData<string, string> HelpDocumentCaseData
+    {
+        get
+        {
+            var data = new TheoryData<string, string>();
+            foreach (var (kind, commandLine) in HelpDocumentCases)
+            {
+                data.Add(kind, commandLine);
+            }
+
+            return data;
+        }
+    }
+
+    /// <summary>
     ///     Test that each help invocation that writes a document of one kind writes the pinned shape of that kind.
     /// </summary>
     /// <param name="kind">The <c>kind</c> the document must have.</param>
     /// <param name="commandLine">The command line, with the arguments separated by spaces, without <c>--json</c>.</param>
     [Theory]
-    [InlineData("index", "help")]
-    [InlineData("index", "--help")]
-    [InlineData("index", "help help")]
-    [InlineData("index", "help --all")]
-    [InlineData("command", "help render")]
-    [InlineData("command", "render --help")]
-    [InlineData("command", "help compare")]
-    [InlineData("topics", "help topics")]
-    [InlineData("card", "help scad")]
-    [InlineData("card", "help scad anchors")]
-    [InlineData("card", "help mermaid gantt")]
-    [InlineData("card", "help json")]
-    [InlineData("card", "help json results")]
-    [InlineData("card", "help json diagnostics")]
-    [InlineData("card", "help json help")]
-    [InlineData("card", "help errors")]
-    [InlineData("examples", "help scad --examples")]
-    [InlineData("examples", "help scad anchors --examples")]
-    [InlineData("example", "help scad anchors --example anchors")]
-    [InlineData("search", "help --search gantt")]
-    [InlineData("cards", "help --tag svg")]
+    [MemberData(nameof(HelpDocumentCaseData))]
     public void CanvasNetTool_JsonShape_HelpDocument_HasThePinnedShapeOfItsKind(string kind, string commandLine)
+    {
+        // Arrange / Act / Assert: run the help command in process and check the document
+        RunHelpDocumentCase(kind, commandLine);
+    }
+
+    /// <summary>
+    ///     Runs a help command and asserts that it writes the pinned shape of its kind.
+    /// </summary>
+    /// <param name="kind">The <c>kind</c> the document must have.</param>
+    /// <param name="commandLine">The command line, with the arguments separated by spaces, without <c>--json</c>.</param>
+    private static void RunHelpDocumentCase(string kind, string commandLine)
     {
         // Arrange: the shape of the kind
         var shape = kind switch

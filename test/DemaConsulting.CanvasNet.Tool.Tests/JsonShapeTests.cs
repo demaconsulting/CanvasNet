@@ -112,6 +112,50 @@ public class JsonShapeTests
     }
 
     /// <summary>
+    ///     Test that an object shape that no value has matched is reported, and is no longer reported once one has.
+    /// </summary>
+    [Fact]
+    public void JsonShape_Unexercised_ReportsShapesNoValueMatched()
+    {
+        // Arrange: a shape with a nested object shape that the first value does not have
+        var nested = ObjectOf(("id", Str));
+        var shape = ObjectOf([("name", Str)], [("nested", ArrayOf(nested))]);
+        using var first = JsonDocument.Parse("""{"name":"a"}""");
+        using var second = JsonDocument.Parse("""{"name":"a","nested":[{"id":"x"}]}""");
+
+        // Act
+        Assert.Null(shape.FirstMismatch(first.RootElement));
+        var afterFirst = Unexercised([shape]);
+        Assert.Null(shape.FirstMismatch(second.RootElement));
+        var afterSecond = Unexercised([shape]);
+
+        // Assert: only the nested shape was left over, and then nothing
+        Assert.Equal(["id"], afterFirst);
+        Assert.Empty(afterSecond);
+    }
+
+    /// <summary>
+    ///     Test that a shape selected by a property is used for the values it names, and that a value it does not name
+    ///     only has to carry the property.
+    /// </summary>
+    [Fact]
+    public void JsonShape_SwitchOn_SelectsTheShapeByTheProperty()
+    {
+        // Arrange
+        var shape = SwitchOn("op", new Dictionary<string, JsonShape> { ["crop"] = ObjectOf(("x", Int)) });
+        using var known = JsonDocument.Parse("""{"op":"crop","x":1}""");
+        using var wrong = JsonDocument.Parse("""{"op":"crop"}""");
+        using var unknown = JsonDocument.Parse("""{"op":"new"}""");
+        using var noOp = JsonDocument.Parse("""{"x":1}""");
+
+        // Act / Assert
+        Assert.Null(shape.FirstMismatch(known.RootElement));
+        Assert.Equal("$.x is missing", shape.FirstMismatch(wrong.RootElement));
+        Assert.Null(shape.FirstMismatch(unknown.RootElement));
+        Assert.Equal("$.op is missing", shape.FirstMismatch(noOp.RootElement));
+    }
+
+    /// <summary>
     ///     Test that standard output must be exactly one line holding one document.
     /// </summary>
     [Fact]

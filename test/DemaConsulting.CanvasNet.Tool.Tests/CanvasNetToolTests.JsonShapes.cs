@@ -46,8 +46,46 @@ public partial class CanvasNetToolTests
     [MemberData(nameof(SuccessCaseNames))]
     public void CanvasNetTool_JsonShape_SuccessDocument_HasThePinnedShape(string name)
     {
+        // Arrange / Act / Assert: run the case and check its document
+        RunSuccessCase(SuccessCases.Single(c => c.Name == name));
+    }
+
+    /// <summary>
+    ///     Test that every object shape of the pinned documents was matched by a document of at least one test, so that a
+    ///     nested shape no test produces cannot silently pin nothing.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_JsonShape_EveryObjectShape_IsExercised()
+    {
+        // Arrange / Act: produce every kind of document that the shapes describe
+        foreach (var jsonCase in SuccessCases)
+        {
+            RunSuccessCase(jsonCase);
+        }
+
+        RunCompareThresholdFailed();
+        foreach (var (kind, commandLine) in HelpDocumentCases)
+        {
+            RunHelpDocumentCase(kind, commandLine);
+        }
+
+        // Assert: no object shape of the tool's shapes is left unmatched
+        var roots = typeof(ToolJsonShapes)
+            .GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+            .Where(f => f.FieldType == typeof(JsonShape))
+            .Select(f => (JsonShape)f.GetValue(null)!);
+        Assert.Empty(Unexercised(roots));
+    }
+
+    /// <summary>
+    ///     Runs a success case and asserts the shape of its document.
+    /// </summary>
+    /// <param name="jsonCase">The case.</param>
+    private static void RunSuccessCase(JsonCase jsonCase)
+    {
+        var name = jsonCase.Name;
+
         // Arrange: the fixtures of the case in a new folder
-        var jsonCase = SuccessCases.Single(c => c.Name == name);
         using var directory = new TempDirectory();
         var args = jsonCase.Args(directory).Append("--json").ToArray();
 
@@ -148,7 +186,7 @@ public partial class CanvasNetToolTests
         foreach (var (key, _) in FixtureFactory.Sources)
         {
             var source = key;
-            cases.Add(new($"info-{source}", "info", InfoShapeOf(source), d => ["info", FixtureFactory.WriteSource(d.Path, source)]));
+            cases.Add(new($"info-{source}", "info", InfoShapeOf(source), d => ["info", FixtureFactory.WriteSource(d.Path, source)], InfoCarries(source)));
             cases.Add(new($"render-{source}", "render", Render, d => ["render", FixtureFactory.WriteSource(d.Path, source), "-o", d.Combine("out.png")]));
         }
 
@@ -159,6 +197,9 @@ public partial class CanvasNetToolTests
         cases.Add(new("render-page", "render", Render, d => ["render", FixtureFactory.WriteSource(d.Path, "pdf"), "-o", d.Combine("out.png"), "--page", "1"], ["input.pageCount", "input.page"]));
         cases.Add(new("render-fragment", "render", Render, d => ["render", FixtureFactory.WriteSource(d.Path, "scad") + "#width=30", "-o", d.Combine("out.png")], ["input.fragment"]));
 
+        cases.Add(new("info-scad-directives", "info", InfoModel, d => ["info", ScadWithDirectives(d)], ["model.directives"]));
+        cases.Add(new("render-embed-bind", "render", Render, d => ["render", BoundFigure(d, false), "-o", d.Combine("out.png"), "--strict"], ["operations"]));
+
         // the verbs are render with one operation
         cases.Add(new("crop", "crop", Render, d => ["crop", Png(d), "0,0,6,4", "-o", d.Combine("out.png")]));
         cases.Add(new("resize", "resize", Render, d => ["resize", Png(d), "6x4", "-o", d.Combine("out.png")]));
@@ -168,14 +209,65 @@ public partial class CanvasNetToolTests
 
         cases.Add(new("compare-identical", "compare", Compare, d => ["compare", Png(d), Png(d)]));
         cases.Add(new("compare-different", "compare", Compare, d => ["compare", Png(d), Copy(d, "gradient-100x70.jp2"), "--resize-to", "a", "--grid", "2x2"]));
-        cases.Add(new("compare-thresholds-met", "compare", Compare, d => ["compare", Png(d), Png(d), "--threshold", "rmse=1", "--diff", d.Combine("diff.png")]));
+        cases.Add(new("compare-thresholds-met", "compare", Compare, d => ["compare", Png(d), Png(d), "--threshold", "rmse=1", "--diff", d.Combine("diff.png")], ["thresholds.checks", "outputs"]));
+        cases.Add(new("compare-threshold-infinite-value", "compare", Compare, d => ["compare", Png(d), Png(d), "--threshold", "psnr=30"], ["thresholds.checks"]));
         cases.Add(new("montage", "montage", Montage, d => ["montage", Png(d), Copy(d, "gradient-100x70.jp2"), "-o", d.Combine("sheet.png"), "--labels"]));
         cases.Add(new("inspect-colors", "inspect", AllOf(InspectCommon, InspectColors), d => ["inspect", "colors", Png(d)]));
         cases.Add(new("inspect-pixel", "inspect", AllOf(InspectCommon, InspectPixel), d => ["inspect", "pixel", Png(d), "3,4"]));
         cases.Add(new("flatten-nothing-to-do", "flatten", Flatten, d => ["flatten", Copy(d, "shapes.svg"), "-o", d.Combine("flat.svg")]));
         cases.Add(new("flatten-replaced", "flatten", Flatten, d => ["flatten", DrawingLinking(d, "part.scad"), "-o", d.Combine("flat.svg")], ["replaced", "outputs"]));
         cases.Add(new("flatten-self-contained", "flatten", Flatten, d => ["flatten", DrawingLinking(d, "photo.png"), "-o", d.Combine("flat.svg"), "--self-contained"], ["inlined", "outputs"]));
+        cases.Add(new("flatten-bindings-rebased", "flatten", Flatten, d => ["flatten", BoundFigure(d, true), "-o", d.Combine("copy", "flat.svg")], ["bindings", "rebased", "replaced"]));
         return cases;
+    }
+
+    /// <summary>
+    ///     Gets the properties that the <c>info</c> document of a kind of source must have with items.
+    /// </summary>
+    /// <param name="key">The key of the source.</param>
+    /// <returns>The dotted paths, or <see langword="null"/> for none.</returns>
+    private static string[]? InfoCarries(string key)
+    {
+        return key switch
+        {
+            "pdf" or "pptx" or "vsdx" => ["document.pages"],
+            "vega-lite" => ["chart.marks", "chart.dataReferences"],
+            _ => null
+        };
+    }
+
+    /// <summary>
+    ///     Writes an OpenSCAD model with an <c>include</c> and a <c>use</c> directive.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <returns>The path of the model.</returns>
+    private static string ScadWithDirectives(TempDirectory directory)
+    {
+        return FixtureFactory.WriteText(directory.Path, "directives.scad", "include <lib.scad>;\nuse <other.scad>;\ncube(1);\n");
+    }
+
+    /// <summary>
+    ///     Writes a figure with a Mermaid diagram and an arrow bound to a node of it, and the diagram beside it.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <param name="withPhoto">Whether the figure also links a PNG photo, which a flattened copy in another folder must rebase.</param>
+    /// <returns>The path of the figure.</returns>
+    private static string BoundFigure(TempDirectory directory, bool withPhoto)
+    {
+        FixtureFactory.WriteText(directory.Path, "flow.mmd", "flowchart LR\n    A[One] --> B[Two]\n");
+        if (withPhoto)
+        {
+            File.Copy(Png(directory), directory.Combine("photo.png"), true);
+            Directory.CreateDirectory(directory.Combine("copy"));
+        }
+
+        return FixtureFactory.WriteText(
+            directory.Path,
+            "figure.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' xmlns:cn='https://demaconsulting.com/canvasnet' width='400' height='200'>"
+            + "<image id='flow' href='flow.mmd' x='20' y='30' width='300' height='120'/>"
+            + (withPhoto ? "<image href='photo.png' x='330' y='30' width='60' height='40'/>" : string.Empty)
+            + "<line x1='0' y1='0' x2='1' y2='1' stroke='black' cn:x2y2='#flow node:B'/></svg>");
     }
 
     /// <summary>

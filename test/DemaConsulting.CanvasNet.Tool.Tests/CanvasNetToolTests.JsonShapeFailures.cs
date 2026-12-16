@@ -137,6 +137,16 @@ public partial class CanvasNetToolTests
     [Fact]
     public void CanvasNetTool_JsonShape_CompareThresholdFailed_CarriesTheComparison()
     {
+        // Arrange / Act / Assert: run a comparison that cannot meet its threshold and check the failure document
+        RunCompareThresholdFailed();
+    }
+
+    /// <summary>
+    ///     Runs a comparison of two pictures that differ against a threshold they cannot meet, and asserts that the failure
+    ///     document has the shape of a failure and of a comparison.
+    /// </summary>
+    private static void RunCompareThresholdFailed()
+    {
         // Arrange: two pictures that differ, and a threshold that they cannot meet
         using var directory = new TempDirectory();
         var a = FixtureFactory.WriteSource(directory.Path, "png");
@@ -185,6 +195,7 @@ public partial class CanvasNetToolTests
         // Assert: both are failure documents with the stable code; the second names no command
         Assert.Equal(1, unknownExit);
         AnyFailure.AssertMatches(unknownDocument.RootElement, "unknown command failure");
+        Assert.Equal("frobnicate", unknownDocument.RootElement.GetProperty("command").GetString());
         Assert.Equal("usage-error", unknownDocument.RootElement.GetProperty("error").GetProperty("code").GetString());
         Assert.Equal(1, globalExit);
         Failure(null).AssertMatches(globalDocument.RootElement, "global option failure");

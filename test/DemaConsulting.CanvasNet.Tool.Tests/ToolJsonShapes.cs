@@ -31,9 +31,27 @@ internal static partial class ToolJsonShapes
         [("pageCount", Int), ("page", Int), ("fragment", Str)]);
 
     /// <summary>
-    ///     The shape of a step of <c>operations</c>: the name of the step, <c>op</c>.
+    ///     The shape of a step of <c>operations</c>: the name of the step, <c>op</c>, and for the steps that the tests
+    ///     exercise the fields that step always has. The set of operations grows, so a step with another <c>op</c> only has
+    ///     to name it.
     /// </summary>
-    public static readonly JsonShape Operation = ObjectOf(("op", Str));
+    public static readonly JsonShape Operation = SwitchOn(
+        "op",
+        new Dictionary<string, JsonShape>
+        {
+            ["render"] = ObjectOf(("width", Int), ("height", Int)),
+            ["flatten"] = ObjectOf(("background", Str)),
+            ["embed"] = ObjectOf(("href", Str), ("format", Str), ("width", Int), ("height", Int)),
+            ["bind"] = ObjectOf(
+                [("element", Str), ("attribute", Str), ("selector", Str), ("x", Num), ("y", Num)],
+                [("id", Str), ("image", Str)]),
+            ["resize"] = ObjectOf([("width", Int), ("height", Int)], [("filter", Str)]),
+            ["crop"] = ObjectOf(("x", Int), ("y", Int), ("width", Int), ("height", Int), ("clamped", Bool)),
+            ["rotate"] = ObjectOf(("degrees", Num), ("width", Int), ("height", Int)),
+            ["flip"] = ObjectOf(("axis", OneOf("horizontal", "vertical", "both")), ("width", Int), ("height", Int)),
+            ["pad"] = ObjectOf(
+                ("left", Int), ("top", Int), ("right", Int), ("bottom", Int), ("color", Str), ("width", Int), ("height", Int))
+        });
 
     /// <summary>
     ///     The shape of an entry of <c>outputs</c> of a command that writes a picture.
@@ -138,52 +156,95 @@ internal static partial class ToolJsonShapes
         ("width", Int), ("height", Int), ("channels", Int), ("hasAlpha", Bool), ("canDecode", Bool), ("frameCount", Int));
 
     /// <summary>
+    ///     The shape of the <c>input</c> object of <c>info</c>.
+    /// </summary>
+    private static readonly JsonShape InfoInput = ObjectOf(
+        [("path", Str), ("format", Str), ("bytes", Int)],
+        [("fragment", Str)]);
+
+    /// <summary>
     ///     The shape of the <c>info</c> document of a raster picture or of a drawing: the input and its <c>image</c>.
     /// </summary>
     public static readonly JsonShape InfoImageDocument = ObjectOf(
-        ("input", ObjectOf(("path", Str), ("format", Str), ("bytes", Int))),
-        ("image", InfoImage));
+        [("input", InfoInput), ("image", InfoImage)],
+        [("exifOrientation", Int)]);
 
     /// <summary>
     ///     The shape of the <c>info</c> document of a document with pages (PDF, PPTX, VSDX).
     /// </summary>
     public static readonly JsonShape InfoDocument = ObjectOf(
-        ("input", ObjectOf(("path", Str), ("format", Str), ("bytes", Int))),
-        ("document", ObjectOf(("pageCount", Int), ("pages", ArrayOf(AnyObject)))));
+        ("input", InfoInput),
+        (
+            "document",
+            ObjectOf(
+                ("pageCount", Int),
+                (
+                    "pages",
+                    ArrayOf(ObjectOf(
+                        [("page", Int), ("width", Int), ("height", Int), ("widthPt", Num), ("heightPt", Num)],
+                        [("rotation", Int), ("name", Str)]))
+                ))
+        ));
 
     /// <summary>
     ///     The shape of the <c>info</c> document of an OpenSCAD model.
     /// </summary>
     public static readonly JsonShape InfoModel = ObjectOf(
-        ("input", ObjectOf(("path", Str), ("format", Str), ("bytes", Int))),
-        ("model", ObjectOf(("modules", ArrayOf(Str)), ("functions", ArrayOf(Str)), ("directives", ArrayOf(Str)))));
+        ("input", InfoInput),
+        (
+            "model",
+            ObjectOf(
+                ("modules", ArrayOf(Str)),
+                ("functions", ArrayOf(Str)),
+                ("directives", ArrayOf(ObjectOf(("kind", OneOf("include", "use")), ("path", Str), ("line", Int))))
+            )
+        ));
 
     /// <summary>
     ///     The shape of the <c>info</c> document of a Vega-Lite chart.
     /// </summary>
     public static readonly JsonShape InfoChart = ObjectOf(
-        ("input", ObjectOf(("path", Str), ("format", Str), ("bytes", Int))),
+        ("input", InfoInput),
         ("image", InfoImage),
-        ("chart", AnyObject));
+        (
+            "chart",
+            ObjectOf(
+                [
+                    ("marks", ArrayOf(Str)),
+                    (
+                        "dataReferences",
+                        ArrayOf(ObjectOf([("kind", OneOf("inline", "url", "name", "sequence")), ("line", Int)], [("url", Str), ("rows", Int)]))
+                    ),
+                    ("parameters", ArrayOf(Str))
+                ],
+                [("title", Str), ("schemaMajorVersion", Int)])
+        ));
 
     /// <summary>
     ///     The shape of the <c>info</c> document of a Mermaid or PlantUML diagram.
     /// </summary>
     public static readonly JsonShape InfoDiagram = ObjectOf(
-        [
-            ("input", ObjectOf(("path", Str), ("format", Str), ("bytes", Int))),
-            ("image", InfoImage),
-            ("diagram", ObjectOf(("type", Str), ("supported", Bool), ("nodes", Int), ("edges", Int), ("subgraphs", Int)))
-        ],
-        []);
+        ("input", InfoInput),
+        ("image", InfoImage),
+        (
+            "diagram",
+            ObjectOf(
+                [("type", Str), ("supported", Bool), ("nodes", Int), ("edges", Int), ("subgraphs", Int)],
+                [("direction", Str), ("title", Str), ("accTitle", Str)])
+        ));
 
     /// <summary>
     ///     The shape of the <c>info</c> document of a MathML equation.
     /// </summary>
     public static readonly JsonShape InfoEquation = ObjectOf(
-        ("input", ObjectOf(("path", Str), ("format", Str), ("bytes", Int))),
+        ("input", InfoInput),
         ("image", InfoImage),
-        ("equation", ObjectOf(("display", OneOf("block", "inline")), ("elements", Int), ("baseline", Int), ("annotations", ArrayOf(Str)))));
+        (
+            "equation",
+            ObjectOf(
+                [("display", OneOf("block", "inline")), ("elements", Int), ("baseline", Int), ("annotations", ArrayOf(Str))],
+                [("altText", Str)])
+        ));
 
     /// <summary>
     ///     The shape of one of the two inputs, <c>a</c> and <c>b</c>, of <c>compare</c>.
@@ -248,14 +309,14 @@ internal static partial class ToolJsonShapes
                     (
                         "checks",
                         ArrayOf(ObjectOf(
-                            ("metric", Str), ("comparison", Str), ("limit", Num), ("value", Num), ("passed", Bool)))
+                            ("metric", Str), ("comparison", Str), ("limit", Num), ("value", NullOr(Num)), ("passed", Bool)))
                     ))
             ),
             ("outputs", ArrayOf(PictureOutput)),
             ("diagnostics", ArrayOf(Diagnostic)),
             ("echo", ArrayOf(Str))
         ],
-        [("resize", AnyObject)]);
+        [("resize", ObjectOf(("to", Str), ("fit", Str)))]);
 
     /// <summary>
     ///     The shape of the fields of a <c>montage</c> document.
@@ -381,6 +442,7 @@ internal static partial class ToolJsonShapes
     /// </summary>
     public static readonly JsonShape AnyFailure = AllOf(
         ObjectOf(("schemaVersion", Int), ("ok", Bool), ("command", NullOr(Str)), ("error", Error)),
+        Constant("schemaVersion", ResultWriter.SchemaVersion),
         Constant("ok", false));
 
     /// <summary>

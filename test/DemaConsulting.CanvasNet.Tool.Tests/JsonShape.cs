@@ -27,12 +27,34 @@ internal sealed class JsonShape
     private readonly Func<JsonElement, string, string?> _check;
 
     /// <summary>
+    ///     The shapes this shape is built from, for finding the shapes that no test has exercised.
+    /// </summary>
+    private readonly IReadOnlyList<JsonShape> _children;
+
+    /// <summary>
+    ///     The description of an object shape (its required property names), or <see langword="null"/> for any other shape.
+    /// </summary>
+    private readonly string? _objectDescription;
+
+    /// <summary>
+    ///     The number of values that matched this shape, when it is an object shape.
+    /// </summary>
+    private int _matches;
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="JsonShape"/> class.
     /// </summary>
     /// <param name="check">The check of the shape.</param>
-    private JsonShape(Func<JsonElement, string, string?> check)
+    /// <param name="children">The shapes this shape is built from.</param>
+    /// <param name="objectDescription">The description of an object shape, or <see langword="null"/> for another shape.</param>
+    private JsonShape(
+        Func<JsonElement, string, string?> check,
+        IEnumerable<JsonShape>? children = null,
+        string? objectDescription = null)
     {
         _check = check;
+        _children = children?.ToArray() ?? [];
+        _objectDescription = objectDescription;
     }
 
     /// <summary>
@@ -63,11 +85,6 @@ internal sealed class JsonShape
         value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out _) ? null : Mismatch(path, "an integer", value));
 
     /// <summary>
-    ///     Gets the shape of an object that has any properties.
-    /// </summary>
-    public static JsonShape AnyObject { get; } = OfKind(JsonValueKind.Object, "an object");
-
-    /// <summary>
     ///     Creates the shape of an object with required properties.
     /// </summary>
     /// <param name="required">The names and shapes of the properties that must be present.</param>
@@ -87,36 +104,121 @@ internal sealed class JsonShape
         IReadOnlyList<(string Name, JsonShape Shape)> required,
         IReadOnlyList<(string Name, JsonShape Shape)> optional)
     {
-        return new JsonShape((value, path) =>
+        JsonShape? self = null;
+        self = new JsonShape(
+            (value, path) =>
+            {
+                var mismatch = CheckObject(value, path, required, optional);
+                if (mismatch == null)
+                {
+                    Interlocked.Increment(ref self!._matches);
+                }
+
+                return mismatch;
+            },
+            required.Concat(optional).Select(p => p.Shape),
+            string.Join(", ", required.Select(p => p.Name)));
+        return self;
+    }
+
+    /// <summary>
+    ///     Creates the shape of an object whose property <paramref name="discriminator"/> is a string that selects the shape
+    ///     of the rest of the object; a value without a shape of its own (a new one) is only required to be a string.
+    /// </summary>
+    /// <param name="discriminator">The name of the property that selects the shape, such as <c>op</c>.</param>
+    /// <param name="shapes">The shape of each known value of the property.</param>
+    /// <returns>The shape.</returns>
+    public static JsonShape SwitchOn(string discriminator, IReadOnlyDictionary<string, JsonShape> shapes)
+    {
+        return new JsonShape(
+            (value, path) =>
+            {
+                if (ObjectOf((discriminator, Str))._check(value, path) is { } mismatch)
+                {
+                    return mismatch;
+                }
+
+                return shapes.TryGetValue(value.GetProperty(discriminator).GetString()!, out var shape)
+                    ? shape._check(value, path)
+                    : null;
+            },
+            shapes.Values);
+    }
+
+    /// <summary>
+    ///     Checks an object against the required and optional properties of an object shape.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="path">The path of the value.</param>
+    /// <param name="required">The required properties.</param>
+    /// <param name="optional">The optional properties.</param>
+    /// <returns>The first mismatch, or <see langword="null"/>.</returns>
+    private static string? CheckObject(
+        JsonElement value,
+        string path,
+        IReadOnlyList<(string Name, JsonShape Shape)> required,
+        IReadOnlyList<(string Name, JsonShape Shape)> optional)
+    {
+        if (value.ValueKind != JsonValueKind.Object)
         {
-            if (value.ValueKind != JsonValueKind.Object)
+            return Mismatch(path, "an object", value);
+        }
+
+        foreach (var (name, shape) in required)
+        {
+            if (!value.TryGetProperty(name, out var property))
             {
-                return Mismatch(path, "an object", value);
+                return $"{path}.{name} is missing";
             }
 
-            foreach (var (name, shape) in required)
+            if (shape._check(property, $"{path}.{name}") is { } mismatch)
             {
-                if (!value.TryGetProperty(name, out var property))
-                {
-                    return $"{path}.{name} is missing";
-                }
+                return mismatch;
+            }
+        }
 
-                if (shape._check(property, $"{path}.{name}") is { } mismatch)
-                {
-                    return mismatch;
-                }
+        foreach (var (name, shape) in optional)
+        {
+            if (value.TryGetProperty(name, out var property) && shape._check(property, $"{path}.{name}") is { } mismatch)
+            {
+                return mismatch;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Gets the descriptions of the object shapes, in the given shapes and the shapes they are built from, that no
+    ///     value has matched yet.
+    /// </summary>
+    /// <param name="roots">The shapes to search.</param>
+    /// <returns>The required property names of each shape that was never matched.</returns>
+    public static IReadOnlyList<string> Unexercised(IEnumerable<JsonShape> roots)
+    {
+        var seen = new HashSet<JsonShape>();
+        var pending = new Stack<JsonShape>(roots);
+        var unexercised = new List<string>();
+        while (pending.Count > 0)
+        {
+            var shape = pending.Pop();
+            if (!seen.Add(shape))
+            {
+                continue;
             }
 
-            foreach (var (name, shape) in optional)
+            if (shape._objectDescription != null && Volatile.Read(ref shape._matches) == 0)
             {
-                if (value.TryGetProperty(name, out var property) && shape._check(property, $"{path}.{name}") is { } mismatch)
-                {
-                    return mismatch;
-                }
+                unexercised.Add(shape._objectDescription);
             }
 
-            return null;
-        });
+            foreach (var child in shape._children)
+            {
+                pending.Push(child);
+            }
+        }
+
+        return unexercised;
     }
 
     /// <summary>
@@ -126,26 +228,28 @@ internal sealed class JsonShape
     /// <returns>The shape.</returns>
     public static JsonShape ArrayOf(JsonShape item)
     {
-        return new JsonShape((value, path) =>
-        {
-            if (value.ValueKind != JsonValueKind.Array)
+        return new JsonShape(
+            (value, path) =>
             {
-                return Mismatch(path, "an array", value);
-            }
-
-            var index = 0;
-            foreach (var element in value.EnumerateArray())
-            {
-                if (item._check(element, $"{path}[{index}]") is { } mismatch)
+                if (value.ValueKind != JsonValueKind.Array)
                 {
-                    return mismatch;
+                    return Mismatch(path, "an array", value);
                 }
 
-                index++;
-            }
+                var index = 0;
+                foreach (var element in value.EnumerateArray())
+                {
+                    if (item._check(element, $"{path}[{index}]") is { } mismatch)
+                    {
+                        return mismatch;
+                    }
 
-            return null;
-        });
+                    index++;
+                }
+
+                return null;
+            },
+            [item]);
     }
 
     /// <summary>
@@ -157,8 +261,10 @@ internal sealed class JsonShape
     public static JsonShape TupleOf(int length, JsonShape item)
     {
         var items = ArrayOf(item);
-        return new JsonShape((value, path) =>
-            items._check(value, path) ?? (value.GetArrayLength() == length ? null : $"{path} has {value.GetArrayLength()} items, not {length}"));
+        return new JsonShape(
+            (value, path) =>
+                items._check(value, path) ?? (value.GetArrayLength() == length ? null : $"{path} has {value.GetArrayLength()} items, not {length}"),
+            [item]);
     }
 
     /// <summary>
@@ -168,7 +274,7 @@ internal sealed class JsonShape
     /// <returns>The shape.</returns>
     public static JsonShape NullOr(JsonShape shape)
     {
-        return new JsonShape((value, path) => value.ValueKind == JsonValueKind.Null ? null : shape._check(value, path));
+        return new JsonShape((value, path) => value.ValueKind == JsonValueKind.Null ? null : shape._check(value, path), [shape]);
     }
 
     /// <summary>
@@ -207,7 +313,7 @@ internal sealed class JsonShape
     /// <returns>The shape.</returns>
     public static JsonShape AllOf(params JsonShape[] shapes)
     {
-        return new JsonShape((value, path) => shapes.Select(s => s._check(value, path)).FirstOrDefault(m => m != null));
+        return new JsonShape((value, path) => shapes.Select(s => s._check(value, path)).FirstOrDefault(m => m != null), shapes);
     }
 
     /// <summary>
