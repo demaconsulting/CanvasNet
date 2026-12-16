@@ -79,7 +79,8 @@ public enum OutputFormat
     Tiff,
 
     /// <summary>
-    ///     SVG text, chosen by the <c>.svg</c> extension of an output (not by a format name): written for a MathML equation
+    ///     SVG text, chosen by the <c>.svg</c> extension of an output or by the format name <c>svg</c>: written for a MathML
+    ///     equation
     ///     and an SVG drawing, through the typed SVG model; every other source fails with <c>unsupported-format</c>.
     /// </summary>
     Svg

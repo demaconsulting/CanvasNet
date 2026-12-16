@@ -776,12 +776,13 @@ unsupported image. Requirement: `CanvasNetViewer-Imaging-SourceLoader-SvgUnsuppo
 `OpenPages` does, and then:
 
 - **MathML** (`ExportMathMl`) opens the equation with `OpenMathMl`, re-measures it when the fragment names another
-  display mode, takes the same target size as `MathMlPageSource` (the natural size times the scale, or the box of the
-  width and height), builds the render options with `CreateMathMlOptions` (the strictness, the limits, the handlers that
-  turn the reports of the library into notes, and the background only when the options give one, so the picture is
-  transparent by default), and calls `MathMlDocument.RenderSvg` (the internal export, the sized overload for a box)
-  inside `Read`, so its failures map as for pixels (`mathml-error`, `budget-exceeded`, `unsupported-feature`). The
-  operation is `render` with the size, the display, the background, and `format` = `svg`.
+  display mode (carrying the new display and baseline into the facts of the result, as `MathMlPageSource` does), takes
+  the same target size as `MathMlPageSource` (the natural size times the scale, or the box of the width and height),
+  builds the render options with `CreateMathMlOptions` (the strictness, the limits, the handlers that turn the reports
+  of the library into notes, and the background only when the options give one, so the picture is transparent by
+  default), and calls `MathMlDocument.RenderSvg` (the internal export, the sized overload for a box) inside `Read`, so
+  its failures map as for pixels (`mathml-error`, `budget-exceeded`, `unsupported-feature`). The operation is `render`
+  with the size, the display, the background, and `format` = `svg`.
 - **SVG** (`RewriteSvg`) reads the file with the `SvgReader` of the Svg package (bounded by its load budgets; malformed
   markup is `corrupt-input` through `Read`) and writes the document with the `SvgWriter`. Each finding of the load
   (`SvgDiagnostic`: an unknown or unsupported element such as `foreignObject`, a script, metadata, or animation, foreign

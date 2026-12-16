@@ -9,21 +9,21 @@ namespace DemaConsulting.CanvasNet.Viewer.Tests.Imaging;
 public class ImageWriterSvgOutputTests
 {
     /// <summary>
-    ///     Test that the extension <c>.svg</c> (in any case) resolves to the SVG format, that the format has no name for the
-    ///     <c>--format</c> option, and that the name is refused as unknown.
+    ///     Test that the extension <c>.svg</c> (in any case) and the format name <c>svg</c> resolve to the SVG format, and
+    ///     that the name wins over another extension as the other format names do.
     /// </summary>
     [Fact]
-    public void ImageWriter_ResolveFormat_SvgExtension_IsSvgAndHasNoFormatName()
+    public void ImageWriter_ResolveFormat_SvgExtensionAndName_AreSvg()
     {
         // Arrange / Act
         var lower = ImageWriter.ResolveFormat("equation.svg", null);
         var upper = ImageWriter.ResolveFormat("EQUATION.SVG", null);
-        var named = Assert.Throws<ViewerException>(() => ImageWriter.ResolveFormat("equation.png", "svg"));
+        var named = ImageWriter.ResolveFormat("equation.png", " SVG ");
+        var pixels = ImageWriter.ResolveFormat("equation.svg", "png");
 
         // Assert
-        Assert.Equal((OutputFormat.Svg, OutputFormat.Svg), (lower, upper));
+        Assert.Equal((OutputFormat.Svg, OutputFormat.Svg, OutputFormat.Svg, OutputFormat.Png), (lower, upper, named, pixels));
         Assert.Equal(".svg", Assert.Single(ImageWriter.ExtensionFormats, e => e.Value == OutputFormat.Svg).Key);
-        Assert.Equal(ErrorCodes.UsageError, named.Code);
     }
 
     /// <summary>
@@ -40,12 +40,16 @@ public class ImageWriterSvgOutputTests
         // Act
         var resolve = Assert.Throws<ViewerException>(() => ImageWriter.ResolvePixelFormat(output, null));
         var write = Assert.Throws<ViewerException>(() => ImageWriter.Write(surface, output, directory.Combine("in.png"), WriteOptions.Default));
+        var named = Assert.Throws<ViewerException>(
+            () => ImageWriter.Write(surface, directory.Combine("named.png"), directory.Combine("in.png"), WriteOptions.Default with { Format = OutputFormat.Svg }));
 
         // Assert
         Assert.Equal(ErrorCodes.UsageError, resolve.Code);
         Assert.Equal(ErrorCodes.UsageError, write.Code);
+        Assert.Equal(ErrorCodes.UsageError, named.Code);
         Assert.Contains("SVG", write.Message, StringComparison.Ordinal);
         Assert.False(File.Exists(output));
+        Assert.False(File.Exists(directory.Combine("named.png")));
     }
 
     /// <summary>

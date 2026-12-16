@@ -28,7 +28,8 @@ examples:
   --width, --height, --size, and display apply). Glyphs of characters are
   text in the Noto Sans Math family, stretched and assembled glyphs are
   paths, rules and borders are rectangles. It is transparent unless
-  --background is given; --format and the image operations (--crop,
+  --background is given; --format svg selects it for any output name, and the
+  image operations (--crop,
   --rotate, and so on) do not apply.
 - `--strict`: Strict mode: the first element, attribute, or style that is not
   drawn becomes an unsupported-feature error and no file is written.

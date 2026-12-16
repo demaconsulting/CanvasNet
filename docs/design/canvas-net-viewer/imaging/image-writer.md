@@ -21,9 +21,9 @@ and `Flattened` (transparency was flattened for JPEG).
 **ExtensionFormats**: the output format of each extension (`.png`, `.jpg`, `.jpeg`, `.bmp`, `.tif`, `.tiff`, `.svg`,
 case-insensitive; a read-only view that cannot be changed, not even through a cast); the `formats` command lists the
 same extensions and a test keeps the two consistent. The extension `.svg` is the format `OutputFormat.Svg`, which only
-the render operation writes (see `StageSvg`). The `--format` option accepts `png`, `jpeg`, `jpg`, `bmp`, `tiff`, and
-`tif` (svg has no name: the extension chooses it). The constants `MinQuality` (1), `MaxQuality` (100), and
-`DefaultQuality` (90) are the quality range.
+the render operation writes (see `StageSvg`). The `--format` option accepts `png`, `jpeg`, `jpg`, `bmp`, `tiff`, `tif`,
+and `svg` (the same SVG output as the extension, for the render operation only). The constants `MinQuality` (1),
+`MaxQuality` (100), and `DefaultQuality` (90) are the quality range.
 
 #### Key Methods
 

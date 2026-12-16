@@ -1019,6 +1019,7 @@ sections:
           - CanvasNetTool_SvgOutput_MathMlAsProcess_WritesSvgOfThePictureSize
           - CanvasNetTool_SvgOutput_SvgDrawingAndEquationOptions
           - CanvasNetTool_SvgOutput_UnsupportedInputsAndOperations_FailWithStableCodes
+          - CanvasNetTool_SvgOutput_FormatOption_SelectsSvgLikeTheExtension
 
       - id: CanvasNetTool-System-SvgEmbed
         title: >-

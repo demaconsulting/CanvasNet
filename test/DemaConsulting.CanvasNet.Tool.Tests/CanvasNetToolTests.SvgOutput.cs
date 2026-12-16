@@ -115,7 +115,7 @@ public partial class CanvasNetToolTests
         var (operationExit, operationOut, _) = ToolHost.Invoke("render", equation, "--rotate", "90", "-o", output, "--json");
         var (cropExit, cropOut, _) = ToolHost.Invoke("crop", equation, "0,0,10,10", "-o", output, "--json");
         var (montageExit, montageOut, _) = ToolHost.Invoke("montage", png, "-o", output, "--json");
-        var (formatExit, formatOut, _) = ToolHost.Invoke("render", equation, "--format", "svg", "-o", output, "--json");
+        var (montageFormatExit, montageFormatOut, _) = ToolHost.Invoke("montage", png, "-o", directory.Combine("sheet.png"), "--format", "svg", "--json");
 
         // Assert: the stable codes in the failure documents, the error line, and nothing written
         Assert.Equal(1, otherExit);
@@ -124,8 +124,44 @@ public partial class CanvasNetToolTests
         Assert.Equal((1, "usage-error"), (operationExit, ErrorCodeOf(operationOut)));
         Assert.Equal((1, "usage-error"), (cropExit, ErrorCodeOf(cropOut)));
         Assert.Equal((1, "usage-error"), (montageExit, ErrorCodeOf(montageOut)));
-        Assert.Equal((1, "usage-error"), (formatExit, ErrorCodeOf(formatOut)));
+        Assert.Equal((1, "usage-error"), (montageFormatExit, ErrorCodeOf(montageFormatOut)));
         Assert.False(File.Exists(output));
+        Assert.False(File.Exists(directory.Combine("sheet.png")));
+    }
+
+    /// <summary>
+    ///     Test that <c>--format svg</c> selects SVG output as the extension does (same input rules and errors), and wins
+    ///     over a mismatched extension as every format option does, while <c>--format png</c> wins over <c>.svg</c>.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_SvgOutput_FormatOption_SelectsSvgLikeTheExtension()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var equation = directory.Combine("quadratic.mml");
+        File.Copy(FixtureFactory.FixturePath(Path.Join("mathml", "quadratic.mml")), equation);
+        var png = FixtureFactory.WriteSource(directory.Path, "png");
+
+        // Act
+        var (svgExit, svgOut, _) = ToolHost.Invoke("render", equation, "--format", "svg", "-o", directory.Combine("named.txt"), "--json");
+        var (pixelExit, _, _) = ToolHost.Invoke("render", equation, "--format", "png", "-o", directory.Combine("pixels.svg"));
+        var (otherExit, otherOut, _) = ToolHost.Invoke("render", png, "--format", "svg", "-o", directory.Combine("other.txt"), "--json");
+        var (operationExit, operationOut, _) = ToolHost.Invoke("render", equation, "--format", "svg", "--rotate", "90", "-o", directory.Combine("rot.txt"), "--json");
+
+        // Assert: SVG text under the given name, a PNG under an .svg name, and the same errors as for the extension
+        Assert.Equal(0, svgExit);
+        using (var document = JsonDocument.Parse(svgOut))
+        {
+            Assert.Equal("svg", document.RootElement.GetProperty("outputs")[0].GetProperty("format").GetString());
+        }
+
+        Assert.StartsWith("<svg", File.ReadAllText(directory.Combine("named.txt")), StringComparison.Ordinal);
+        Assert.Equal(0, pixelExit);
+        Assert.Equal(0x89, File.ReadAllBytes(directory.Combine("pixels.svg"))[0]);
+        Assert.Equal((1, "unsupported-format"), (otherExit, ErrorCodeOf(otherOut)));
+        Assert.Equal((1, "usage-error"), (operationExit, ErrorCodeOf(operationOut)));
+        Assert.False(File.Exists(directory.Combine("other.txt")));
+        Assert.False(File.Exists(directory.Combine("rot.txt")));
     }
 
     /// <summary>

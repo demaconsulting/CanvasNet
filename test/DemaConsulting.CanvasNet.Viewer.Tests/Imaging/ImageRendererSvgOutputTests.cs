@@ -107,6 +107,13 @@ public class ImageRendererSvgOutputTests
         Assert.True(inline.Pages[0].Result.Width < natural.Width);
         Assert.Contains(inline.Pages[0].Operations[0].Fields, f => f is { Key: "display", Value: "inline" });
 
+        // Assert: the facts of the page carry the display and the baseline of the mode drawn, as the pixel loader's do
+        using var loadedInline = SourceLoader.Load(input, new SourceOptions { MathMl = new EquationOptions { Display = MathMlDisplay.Inline } });
+        var facts = inline.Pages[0].Info.Equation;
+        Assert.Equal(("inline", loadedInline.Info.Equation!.Baseline), (facts!.Display, facts.Baseline));
+        Assert.Equal((inline.Pages[0].Info.Width, inline.Pages[0].Info.Height), (loadedInline.Info.Width, loadedInline.Info.Height));
+        Assert.Equal("block", natural.Equation!.Display);
+
         // Assert: transparent without a background, a filled first rectangle with one
         Assert.DoesNotContain(plain.Elements(Svg + "rect"), rect => (string?)rect.Attribute("width") == plain.Attribute("width")!.Value);
         var first = filled.Elements().First(element => element.Name != Svg + "title");

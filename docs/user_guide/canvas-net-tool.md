@@ -277,8 +277,8 @@ signature: a model is recognized by `.scad`, a Mermaid diagram by `.mmd` or `.me
 first 4 KiB of the file; the address in any other property does not count. A `.json` file with the schema of plain Vega
 is refused as `unsupported-format` (Vega is not supported), and so is any other `.json` file; name a chart
 `chart.vl.json` to have it recognized without a schema. The output format is selected by the output extension, or by
-`--format png|jpeg|jpg|bmp|tiff|tif`, which overrides the extension. The extension `.svg` selects SVG output (see
-*Writing SVG*), which has no `--format` name. An output with neither a known extension nor `--format` is a
+`--format png|jpeg|jpg|bmp|tiff|tif|svg`, which overrides the extension. The extension `.svg` selects SVG output (see
+*Writing SVG*), as does `--format svg`. An output with neither a known extension nor `--format` is a
 `usage-error`. The largest image side the tool reads or writes is **8192 pixels**; a larger size is refused with
 `size-limit` before any pixels are allocated.
 
@@ -507,7 +507,7 @@ These options are explained in *Photos and Sketches*. `--threshold` and `--grid`
 | Output option | Meaning |
 | --- | --- |
 | `-o`, `--output <file>` | The output file (required); its extension selects the format, `.svg` for SVG |
-| `--format <format>` | Output format `png`, `jpeg` (or `jpg`), `bmp`, `tiff` (or `tif`); overrides the extension |
+| `--format <format>` | Output format `png`, `jpeg` (or `jpg`), `bmp`, `tiff` (or `tif`), `svg`; overrides the extension |
 | `--quality <1-100>` | JPEG quality (default 90) |
 | `--no-clobber` | Fail with `output-exists` instead of replacing an existing output file |
 
@@ -519,8 +519,9 @@ On success `render` prints one line per output, for example
 
 #### Writing SVG
 
-An output whose extension is `.svg` (in any case) writes **SVG text instead of pixels**. It is chosen by the extension
-alone: there is no `--format svg`, and `--format png` with an `.svg` name writes a PNG. Two kinds of input have an SVG
+An output whose extension is `.svg` (in any case), or any output with `--format svg`, writes **SVG text instead of
+pixels**. `--format` wins over the extension, as for the other formats: `--format svg` with an `out.png` name writes SVG
+text into `out.png`, and `--format png` with an `.svg` name writes a PNG. Two kinds of input have an SVG
 producer; every other input is refused with `unsupported-format` (the message names the kind of the input), and
 nothing is written:
 

@@ -32,8 +32,9 @@ examples:
 - `--background <color>`: The color transparency is flattened over, for example
   for a JPEG output.
 - `--no-auto-orient`: Do not turn a JPEG upright by its EXIF orientation.
-- `--format <format>`: Output format (png, jpeg, jpg, bmp, tiff, or tif);
-  overrides the output extension.
+- `--format <format>`: Output format (png, jpeg, jpg, bmp, tiff, tif, or svg);
+  overrides the output extension. svg writes SVG for a MathML equation or an
+  SVG drawing only (see 'canvasnet help mathml options').
 - `--quality <1-100>`: JPEG quality (default {{qualityDefault}}).
 - `--no-clobber`: Fail with output-exists instead of replacing an existing
   output.

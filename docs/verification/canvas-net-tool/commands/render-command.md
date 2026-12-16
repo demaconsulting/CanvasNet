@@ -820,5 +820,11 @@ is the `image` size `info` reported, no diagnostic, and the byte count of the fi
 `formats --json` lists the `svg` output; in process, an SVG drawing with an unknown element is written clean with an
 `unsupported` diagnostic (exit 1 with `unsupported-feature` under `--strict`, nothing written), `--scale 2` doubles the
 written size, and the fragment `#display=inline` narrows it; a PNG input gives exit 1 with `unsupported-format` on
-standard error and in the JSON failure document, and `--rotate`, the verb `crop`, `montage`, and `--format svg` give
-`usage-error`, with no file written.
+standard error and in the JSON failure document, and `--rotate`, the verb `crop`, and `montage` give
+`usage-error`, with no file written; `--format svg` with a `.txt` output writes SVG text, and `--format png` with an
+`.svg` output writes a PNG.
+
+**CanvasNetTool_SvgOutput_FormatOption_SelectsSvgLikeTheExtension** (the requirement
+`CanvasNetTool-Commands-RenderCommand-SvgOutput`): `render quadratic.mml --format svg -o named.txt --json` reports an
+`svg` output and the file is SVG text, `--format png` with an `.svg` output writes a PNG, a PNG input with
+`--format svg` is `unsupported-format`, and `--format svg` with `--rotate` is a `usage-error`, with nothing written.

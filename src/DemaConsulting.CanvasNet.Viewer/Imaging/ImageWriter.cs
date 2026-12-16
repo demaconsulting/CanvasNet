@@ -118,7 +118,8 @@ public static class ImageWriter
             ["jpg"] = OutputFormat.Jpeg,
             ["bmp"] = OutputFormat.Bmp,
             ["tiff"] = OutputFormat.Tiff,
-            ["tif"] = OutputFormat.Tiff
+            ["tif"] = OutputFormat.Tiff,
+            ["svg"] = OutputFormat.Svg
         };
 
     /// <summary>
@@ -143,7 +144,7 @@ public static class ImageWriter
                 : throw new ViewerException(
                     ErrorCodes.UsageError,
                     $"Unknown output format '{formatOption}'.",
-                    "Use png, jpeg, bmp, or tiff.");
+                    "Use png, jpeg, bmp, tiff, or svg.");
         }
 
         var extension = Path.GetExtension(outputPath);
