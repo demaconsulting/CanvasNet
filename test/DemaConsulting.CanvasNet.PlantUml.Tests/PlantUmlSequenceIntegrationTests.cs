@@ -101,6 +101,101 @@ public class PlantUmlSequenceIntegrationTests
     }
 
     /// <summary>
+    ///     Validates that the <c>sequence</c> forms of the boundary, control, entity, database, collections, and queue
+    ///     parameters (<c>BackgroundColor</c>, <c>BorderColor</c>, and <c>FontColor</c>), written on one line in mixed
+    ///     case or in a <c>skinparam sequence { ... }</c> block, color the fill, the lines, and the text of a participant
+    ///     of that kind and no other, with no report.
+    /// </summary>
+    /// <param name="kind">The participant kind, which is also the name of its element.</param>
+    /// <param name="block">Whether the parameters are written as a <c>skinparam sequence</c> block.</param>
+    [Theory]
+    [InlineData("boundary", false)]
+    [InlineData("boundary", true)]
+    [InlineData("control", false)]
+    [InlineData("control", true)]
+    [InlineData("entity", false)]
+    [InlineData("entity", true)]
+    [InlineData("database", false)]
+    [InlineData("database", true)]
+    [InlineData("collections", false)]
+    [InlineData("collections", true)]
+    [InlineData("queue", false)]
+    [InlineData("queue", true)]
+    public void CanvasNetPlantUml_Sequence_SequenceSkinParams_ColorEveryParticipantKind(string kind, bool block)
+    {
+        // Arrange
+        var name = char.ToUpperInvariant(kind[0]) + kind[1..];
+        var skin = block
+            ? $"skinparam sequence {{\n  {name}BackgroundColor #112233\n  {name}BorderColor #223344\n  {name}FontColor #334455\n}}\n"
+            : $"skinparam sequence{name}BackgroundColor #112233\nskinparam Sequence{name}BorderColor #223344\nskinparam sequence{name}FontColor #334455\n";
+        var document = PlantUmlDocument.Parse($"@startuml\n{skin}{kind} K\nparticipant P\nK -> P\n@enduml\n");
+        var (options, warnings, unsupported) = PlantUmlTestHelpers.Collecting(strict: true);
+
+        // Act
+        var scene = document.LayoutScene(options, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(warnings);
+        Assert.Empty(unsupported);
+        var background = new Canvas.Rgba32(0x11, 0x22, 0x33, 255);
+        var border = new Canvas.Rgba32(0x22, 0x33, 0x44, 255);
+        var paths = scene.Items.OfType<ScenePath>().Where(p => p.Role == "participant-head" && p.Id == "K").ToList();
+        Assert.NotEmpty(paths);
+        Assert.All(paths, p => Assert.Equal(border, p.Stroke!.Color));
+        Assert.All(paths.Where(p => p.Fill is not null), p => Assert.Contains(p.Fill!.Value, new[] { background, border }));
+        Assert.Contains(paths, p => p.Fill == background);
+        var runs = scene.Items.OfType<SceneText>().Where(t => t.Role == "participant-head" && t.Id == "K").SelectMany(t => t.Runs).ToList();
+        Assert.NotEmpty(runs);
+        Assert.All(runs, r => Assert.Equal(new Canvas.Rgba32(0x33, 0x44, 0x55, 255), r.Color));
+
+        // The other participant keeps its default look
+        var other = scene.Items.OfType<ScenePath>().First(p => p.Role == "participant-head" && p.Id == "P");
+        Assert.Equal(SkinColors.GreyBlue, other.Fill);
+    }
+
+    /// <summary>
+    ///     Validates that the <c>sequence</c> forms of the boundary, control, entity, database, collections, and queue
+    ///     parameters change nothing outside sequence diagrams: a class diagram and a description diagram keep their
+    ///     colors, and each parameter is reported as <c>plantuml-skinparam-ignored</c>.
+    /// </summary>
+    /// <param name="kind">The participant kind, which is also the name of its element.</param>
+    /// <param name="body">The statements of the diagram.</param>
+    [Theory]
+    [InlineData("boundary", "class A\nclass B\nA --> B")]
+    [InlineData("control", "class A\nclass B\nA --> B")]
+    [InlineData("entity", "class A\nclass B\nA --> B")]
+    [InlineData("database", "class A\nclass B\nA --> B")]
+    [InlineData("collections", "class A\nclass B\nA --> B")]
+    [InlineData("queue", "class A\nclass B\nA --> B")]
+    [InlineData("boundary", "boundary K\nrectangle R\nK --> R")]
+    [InlineData("control", "control K\nrectangle R\nK --> R")]
+    [InlineData("entity", "entity K\nrectangle R\nK --> R")]
+    [InlineData("database", "database K\nrectangle R\nK --> R")]
+    [InlineData("collections", "collections K\nrectangle R\nK --> R")]
+    [InlineData("queue", "queue K\nrectangle R\nK --> R")]
+    public void CanvasNetPlantUml_SequenceSkinParams_ParticipantKinds_OtherDiagramTypes_AreUnchanged(string kind, string body)
+    {
+        // Arrange
+        var name = char.ToUpperInvariant(kind[0]) + kind[1..];
+        var skin = $"skinparam sequence{name}BackgroundColor #112233\nskinparam sequence{name}BorderColor #223344\nskinparam sequence{name}FontColor #334455\n";
+        var plain = PlantUmlDocument.Parse($"@startuml\n{body}\n@enduml\n");
+        var styled = PlantUmlDocument.Parse($"@startuml\n{skin}{body}\n@enduml\n");
+        var (options, warnings, _) = PlantUmlTestHelpers.Collecting();
+
+        // Act
+        var expected = plain.LayoutScene(cancellationToken: TestContext.Current.CancellationToken);
+        var scene = styled.LayoutScene(options, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.NotEqual("sequence", styled.DiagramType);
+        Assert.Equal(3, warnings.Count(w => w.Code == PlantUmlDiagnosticCodes.SkinParamIgnored));
+        static List<(Canvas.Rgba32? Fill, Canvas.Rgba32? Line)> Colors(Scene scene) =>
+            [.. scene.Items.OfType<ScenePath>().Select(p => (p.Fill, p.Stroke?.Color))];
+        Assert.NotEmpty(Colors(expected));
+        Assert.Equal(Colors(expected), Colors(scene));
+    }
+
+    /// <summary>
     ///     Validates that the sequence skin parameters change nothing outside sequence diagrams: a use case diagram's
     ///     actor and links, an activity diagram's arrows, and a class diagram's links keep their default colors, and each
     ///     of the five parameters is reported as <c>plantuml-skinparam-ignored</c>.

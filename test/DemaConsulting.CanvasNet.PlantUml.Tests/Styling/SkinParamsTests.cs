@@ -181,6 +181,56 @@ public class SkinParamsTests
     }
 
     /// <summary>
+    ///     Validates the <c>sequence</c> forms of the boundary, control, entity, database, collections, and queue
+    ///     parameters (on one line without regard to case, and in a <c>sequence</c> block): they set the fill, line, and
+    ///     font color of that participant kind only, with no report; in every other diagram type they are reported as
+    ///     ignored and change no style.
+    /// </summary>
+    /// <param name="kind">The participant kind, which is also the name of its element.</param>
+    [Theory]
+    [InlineData("boundary")]
+    [InlineData("control")]
+    [InlineData("entity")]
+    [InlineData("database")]
+    [InlineData("collections")]
+    [InlineData("queue")]
+    public void PlantUmlSkinParams_Apply_SequenceParticipantKinds_StyleOnlyTheirKind(string kind)
+    {
+        // Arrange
+        var name = char.ToUpperInvariant(kind[0]) + kind[1..];
+        var element = Enum.Parse<SkinElement>(name);
+        var entries = Read(string.Join('\n',
+            $"skinparam sequence{name}BackgroundColor #111111",
+            "skinparam sequence {",
+            $"  {name}BorderColor #222222",
+            $"  {name}FontColor #333333",
+            "}",
+            string.Empty));
+        var reports = new List<PlantUmlPendingReport>();
+
+        // Act
+        var theme = SkinParams.Apply(SkinTheme.Default, entries, reports, sequence: true);
+        var otherReports = new List<PlantUmlPendingReport>();
+        var others = new[]
+        {
+            SkinParams.Apply(SkinTheme.Default, entries, otherReports),
+            SkinParams.Apply(SkinTheme.Default, entries, otherReports, graph: true),
+            SkinParams.Apply(SkinTheme.Description, entries, otherReports, graph: true, description: true),
+        };
+
+        // Assert
+        Assert.Empty(reports);
+        Assert.Equal((Gray(0x11), Gray(0x22), Gray(0x33)), (theme[element].Fill, theme[element].Line, theme[element].FontColor));
+        Assert.All(Enum.GetValues<SkinElement>().Where(e => e != element), e => Assert.Equal(SkinTheme.Default[e], theme[e]));
+
+        // Every other diagram type reports the three parameters as ignored and keeps its styles
+        Assert.Equal(9, otherReports.Count);
+        Assert.All(otherReports, r => Assert.Equal(PlantUmlDiagnosticCodes.SkinParamIgnored, r.Code));
+        Assert.All(others, other => Assert.All(Enum.GetValues<SkinElement>(), e =>
+            Assert.Equal(other == others[2] ? SkinTheme.Description[e] : SkinTheme.Default[e], other[e])));
+    }
+
+    /// <summary>
     ///     Gets an opaque gray.
     /// </summary>
     /// <param name="level">The level of every channel.</param>
