@@ -52,7 +52,7 @@ drawn twice. The unit's behavior is specified by the `CanvasNetPlantUml-Scenegra
   per line as the warning `plantuml-text-missing-glyph`, in a text line and in the title of the document alike; a valid
   surrogate pair is kept.
 - The dash pattern is written in scene units (the group transform scales it with the stroke, as the painter scales
-  both);`n  `ScenePainter.DashFor` only decides whether the painter would draw it solid.
+  both); `ScenePainter.DashFor` only decides whether the painter would draw it solid.
 - The unit positions every run itself, so no kerning or shaping of the consumer changes the layout of a line.
 
 #### Error Handling
