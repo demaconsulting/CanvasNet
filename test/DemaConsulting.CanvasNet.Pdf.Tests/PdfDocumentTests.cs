@@ -7140,8 +7140,8 @@ public class PdfDocumentTests
     /// <summary>
     ///     Proves <c>PdfDocument.CcittFax.cs</c>'s White/Black Modified Huffman run-length code
     ///     tables are internally self-consistent: writing any single table entry's own exact bits
-    ///     through <see cref="PdfDocument.CcittBitReader"/> and reading it back via
-    ///     <see cref="PdfDocument.ReadVariableLengthCode"/> recovers the exact same run length -
+    ///     through <see cref="CcittBitReader"/> and reading it back via
+    ///     <see cref="CcittFaxCoding.ReadVariableLengthCode"/> recovers the exact same run length -
     ///     independently of whether any single rendered test image happens to exercise that
     ///     particular code (most test images in this file only ever exercise a handful of small
     ///     run lengths). Exercises the <c>internal</c> (not <c>private</c>) visibility
@@ -7150,7 +7150,7 @@ public class PdfDocumentTests
     [Fact]
     public void PdfDocument_Filters_CcittFaxRunLengthTables_RoundTripEveryCode()
     {
-        foreach (var table in new[] { PdfDocument.WhiteCodeTable, PdfDocument.BlackCodeTable })
+        foreach (var table in new[] { CcittFaxCoding.WhiteCodeTable, CcittFaxCoding.BlackCodeTable })
         {
             foreach (var ((length, code), run) in table)
             {
@@ -7167,10 +7167,10 @@ public class PdfDocumentTests
                     }
                 }
 
-                var reader = new PdfDocument.CcittBitReader(bytes);
+                var reader = new CcittBitReader(bytes);
 
                 // Act
-                var decodedRun = PdfDocument.ReadVariableLengthCode(reader, table, length);
+                var decodedRun = CcittFaxCoding.ReadVariableLengthCode(reader, table, length);
 
                 // Assert
                 Assert.Equal(run, decodedRun);
@@ -7179,11 +7179,11 @@ public class PdfDocumentTests
     }
 
     /// <summary>
-    ///     Proves <c>PdfDocument.CcittFax.cs</c>'s <c>ModeCodeTable</c> (all nine ITU-T T.6
+    ///     Proves the shared <c>CcittFaxCoding.ModeCodeTable</c> (all nine ITU-T T.6
     ///     two-dimensional mode codes: Pass, Horizontal, V0, VR1-3, VL1-3) is internally
     ///     self-consistent: writing any single table entry's own exact bits through
-    ///     <see cref="PdfDocument.CcittBitReader"/> and reading it back via
-    ///     <see cref="PdfDocument.ReadMode"/> recovers the exact same mode - independently of
+    ///     <see cref="CcittBitReader"/> and reading it back via
+    ///     <see cref="CcittFaxCoding.ReadMode"/> recovers the exact same mode - independently of
     ///     whether any single rendered test image happens to exercise that particular mode code
     ///     (most rendered test images in this file only ever exercise Horizontal/V0/VL1/VR2).
     ///     Mirrors <see cref="PdfDocument_Filters_CcittFaxRunLengthTables_RoundTripEveryCode"/>'s
@@ -7194,7 +7194,7 @@ public class PdfDocumentTests
     [Fact]
     public void PdfDocument_Filters_CcittFaxModeCodeTable_RoundTripEveryCode()
     {
-        foreach (var ((length, code), mode) in PdfDocument.ModeCodeTable)
+        foreach (var ((length, code), mode) in CcittFaxCoding.ModeCodeTable)
         {
             // Arrange: pack just this one code's bits (MSB-first), left-justified in enough
             // bytes to hold it, zero-padded - exactly what CcittBitReader expects.
@@ -7209,10 +7209,10 @@ public class PdfDocumentTests
                 }
             }
 
-            var reader = new PdfDocument.CcittBitReader(bytes);
+            var reader = new CcittBitReader(bytes);
 
             // Act
-            var decodedMode = PdfDocument.ReadMode(reader);
+            var decodedMode = CcittFaxCoding.ReadMode(reader);
 
             // Assert
             Assert.Equal(mode, decodedMode);
