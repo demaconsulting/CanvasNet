@@ -12,25 +12,24 @@ environment, and the per-platform and per-runtime evidence that the platform req
 
 ### Data Model
 
-`Validation` holds no instance state. The class is `internal static`; all state is local to `Run` and the
-private test methods. The names of the self-tests are a contract with the platform requirements and are never
-changed: `CanvasNetTool_VersionDisplay` and `CanvasNetTool_HelpDisplay` (the platform-evidence tests) and
-`CanvasNetTool_Formats`, and the imaging self-tests `CanvasNetTool_RenderPng`, `CanvasNetTool_ConvertFormats`,
+`Validation` holds no instance state. The class is `internal static`; all state is local to `Run` and the private test
+methods. The names of the self-tests are a contract with the platform requirements and are never changed:
+`CanvasNetTool_VersionDisplay`, `CanvasNetTool_HelpDisplay`, `CanvasNetTool_Formats`, `CanvasNetTool_RenderPng`,
+`CanvasNetTool_ConvertFormats`, `CanvasNetTool_RenderSvg`, `CanvasNetTool_PdfMinimal`, `CanvasNetTool_RenderScad`,
+`CanvasNetTool_RenderVegaLite`, `CanvasNetTool_RenderMermaid`, `CanvasNetTool_RenderPlantUml`,
+`CanvasNetTool_RenderMathMl`, and `CanvasNetTool_PandocFilter` (the thirteen platform-evidence tests that every platform
+and runtime requirement cites), and the imaging self-tests `CanvasNetTool_RenderPng`, `CanvasNetTool_ConvertFormats`,
 `CanvasNetTool_Info`, `CanvasNetTool_RenderSvg`, `CanvasNetTool_PdfMinimal`, `CanvasNetTool_RenderScad`,
-`CanvasNetTool_CropResize`, and `CanvasNetTool_RotateFlipPad`, and the comparison self-tests
-`CanvasNetTool_Compare` and `CanvasNetTool_Montage`, and the photo self-test `CanvasNetTool_Adjustments`, and the
-chart self-test `CanvasNetTool_RenderVegaLite`, and the diagram self-tests `CanvasNetTool_RenderMermaid` and
+`CanvasNetTool_CropResize`, and `CanvasNetTool_RotateFlipPad`, and the comparison self-tests `CanvasNetTool_Compare` and
+`CanvasNetTool_Montage`, and the photo self-test `CanvasNetTool_Adjustments`, and the chart self-test
+`CanvasNetTool_RenderVegaLite`, and the diagram self-tests `CanvasNetTool_RenderMermaid` and
 `CanvasNetTool_RenderPlantUml`, and the equation self-test `CanvasNetTool_RenderMathMl`, and the Pandoc filter self-test
-`CanvasNetTool_PandocFilter`, and the help self-test `CanvasNetTool_HelpExamples` (twenty in total;
-the suite is deliberately kept small, so further coverage belongs in the unit and subsystem tests). They run in a
-fixed, documented order: `VersionDisplay`, `HelpDisplay`, `Formats`, `RenderPng`, `ConvertFormats`, `Info`,
-`RenderSvg`, `PdfMinimal`, `RenderScad`, `RenderVegaLite`, `RenderMermaid`, `RenderPlantUml`, `RenderMathMl`,
-`PandocFilter`,
-`CropResize`,
-`RotateFlipPad`, `Compare`, `Montage`, `Adjustments`, and `HelpExamples` (each with the prefix `CanvasNetTool_`).
-Each is
-recorded as a `TestResult` with
-`ClassName` "Validation" and `CodeBase` "CanvasNetTool".
+`CanvasNetTool_PandocFilter`, and the help self-test `CanvasNetTool_HelpExamples` (twenty in total; the suite is
+deliberately kept small, so further coverage belongs in the unit and subsystem tests). They run in a fixed, documented
+order: `VersionDisplay`, `HelpDisplay`, `Formats`, `RenderPng`, `ConvertFormats`, `Info`, `RenderSvg`, `PdfMinimal`,
+`RenderScad`, `RenderVegaLite`, `RenderMermaid`, `RenderPlantUml`, `RenderMathMl`, `PandocFilter`, `CropResize`,
+`RotateFlipPad`, `Compare`, `Montage`, `Adjustments`, and `HelpExamples` (each with the prefix `CanvasNetTool_`). Each
+is recorded as a `TestResult` with `ClassName` "Validation" and `CodeBase` "CanvasNetTool".
 
 ### Key Methods
 
@@ -55,7 +54,9 @@ test failure by `HandleTestException`.
 
 **RunFormatsTest**: the same pattern for the `formats` command: it runs the tool in-process with
 `--silent --log {path} formats --json`, then `FormatsDocumentIsValid` parses the log as JSON and checks the schema
-version, the success flag, the command name, and that `png` is listed as an input and as an output format. This
+version, the success flag, the command name, that every input format of a bundled library (`png`, `svg`, `pdf`, `pptx`,
+`vsdx`, `scad`, `vega-lite`, `mermaid`, `plantuml`, and `mathml`) is listed as an input, and that `png` is listed as
+an output format. This
 exercises command dispatch, `ArgumentReader`, and `ResultWriter` together in the deployment environment.
 
 **RunRenderPngTest**, **RunConvertFormatsTest**, **RunInfoTest**, **RunRenderSvgTest**, **RunPdfMinimalTest**,
@@ -159,7 +160,9 @@ object and, in the `equation` object, the display `block`, more than ten element
 and reads the natural size of the `image` object; then it renders the equation with `--strict` to a PNG and requires
 that the file has exactly the size `info` reported, that it is wider than it is tall, that the corner pixel (0, 0) is
 white, and that a row of dark ink across at least half the picture (the fraction bar on the math axis) lies within 12
-pixels above the baseline. This exercises the bundled MathML library and its math font, the detection of an equation
+pixels above the baseline. Finally it renders the equation again with `--scale 2 --strict` and requires a picture that
+is twice the size `info` reported, give or take four pixels (the text metrics round to whole pixels). This exercises
+the bundled MathML library and its math font, the detection of an equation
 by its file name, the source loader, the `equation` object of `info`, and the `render` command together; it needs no
 other file, no network, and no installed font.
 

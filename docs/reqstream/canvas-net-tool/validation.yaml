@@ -14,7 +14,9 @@ sections:
           examples self-test last), name them as the platform evidence tests, and print a summary.
         justification: |
           Provides a built-in mechanism to verify the tool is functioning correctly in the
-          deployment environment. The names of the version and help self-tests are contractual:
+          deployment environment. The names of the self-tests that the platform requirements cite (version, help,
+          formats, and the raster, SVG, PDF, OpenSCAD, Vega-Lite, Mermaid, PlantUML, MathML, and Pandoc filter
+          renders) are contractual:
           the platform requirements are proven by the results the installed tool writes on each
           platform and runtime.
         tests:
@@ -71,7 +73,9 @@ sections:
       - id: CanvasNetTool-Validation-Formats
         title: >-
           The Validation class shall run the formats self-test, which runs the formats command with
-          JSON output in-process and checks that the document is valid and lists PNG.
+          JSON output in-process and checks that the document is valid, lists PNG as an output, and lists as inputs
+          PNG and every format of a bundled library (SVG, PDF, PPTX, VSDX, OpenSCAD, Vega-Lite, Mermaid, PlantUML,
+          and MathML).
         justification: |
           The formats self-test proves, in the deployment environment, that command dispatch, the
           argument reader, and the JSON result writer work together; its name is a contract with
@@ -191,7 +195,8 @@ sections:
           mathml format, the block display, more than ten elements, and a baseline inside the picture) and the render
           command with the strict switch to a PNG in-process, and checks that the decoded size is the size info
           reported, that the corner is white, and that a row of dark ink across at least half the picture (the
-          fraction bar) lies just above the baseline.
+          fraction bar) lies just above the baseline, and that rendering again with a scale of two gives a picture
+          about twice the size.
         justification: |
           The MathML self-test proves, in the deployment environment, that the MathML library bundled with the tool,
           its math font, the source loader, and the commands work together on an original equation; its name is a

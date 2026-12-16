@@ -297,15 +297,20 @@ internal static class Validation
     ///     Determines whether a text is the successful JSON document of the formats command.
     /// </summary>
     /// <param name="json">The text.</param>
-    /// <returns><see langword="true"/> when it has the schema version, a success flag, and the PNG input and output formats.</returns>
+    /// <returns>
+    ///     <see langword="true"/> when it has the schema version, a success flag, the PNG output format, and every input
+    ///     format the tool bundles a library for (the raster, vector, document, model, chart, diagram, and equation formats).
+    /// </returns>
     private static bool FormatsDocumentIsValid(string json)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
+        var inputs = root.GetProperty("inputs").EnumerateArray().Select(f => f.GetProperty("format").GetString()).ToList();
+        string[] requiredInputs = ["png", "svg", "pdf", "pptx", "vsdx", "scad", "vega-lite", "mermaid", "plantuml", "mathml"];
         return root.GetProperty("schemaVersion").GetInt32() == ResultWriter.SchemaVersion
                && root.GetProperty("ok").GetBoolean()
                && root.GetProperty("command").GetString() == "formats"
-               && root.GetProperty("inputs").EnumerateArray().Any(f => f.GetProperty("format").GetString() == "png")
+               && requiredInputs.All(inputs.Contains)
                && root.GetProperty("outputs").EnumerateArray().Any(f => f.GetProperty("format").GetString() == "png");
     }
 
@@ -776,7 +781,18 @@ internal static class Validation
                 bar = dark >= width / 2;
             }
 
-            return rendered[0, 0] == white && bar ? null : "The rendered equation has the wrong pixels";
+            if (rendered[0, 0] != white || !bar)
+            {
+                return "The rendered equation has the wrong pixels";
+            }
+
+            // Laid out again at twice the scale, the equation is about twice as large (text metrics round to whole pixels)
+            var scaled = PathHelpers.SafePathCombine(directory, "quadratic-2x.png");
+            RunCommand(directory, "render", input, "--scale", "2", "-o", scaled, "--strict");
+            using var larger = PngCodec.Load(scaled);
+            return Math.Abs(larger.Width - (2 * width)) <= 4 && Math.Abs(larger.Height - (2 * height)) <= 4
+                ? null
+                : "The equation rendered with --scale 2 is not twice the size";
         });
     }
 
