@@ -361,11 +361,8 @@ public class MathMlSvgBuilderTests
             node => Assert.Equal(
                 ["Noto Sans Math", "STIX Two Math", "Cambria Math", "Latin Modern Math", "math", "serif"],
                 node.Style.FontFamily.Value.ToArray()));
-        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(
-            text,
-            "font-family=\"'Noto Sans Math', 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math, serif\"",
-            System.Text.RegularExpressions.RegexOptions.None,
-            TimeSpan.FromSeconds(5)).Count);
+        const string Chain = "font-family=\"'Noto Sans Math', 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math, serif\"";
+        Assert.Equal(3, text.Split(Chain).Length - 1);
     }
 
     /// <summary>
