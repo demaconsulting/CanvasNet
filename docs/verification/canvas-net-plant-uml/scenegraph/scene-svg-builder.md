@@ -53,13 +53,15 @@ tolerance. A misplaced shape or glyph (one pixel off) changes far more than the 
 **Tests**: `SceneSvgBuilderTests.PlantUmlSceneSvgBuilder_Build_FilledAndStrokedPath_IsAPathWithPaints`,
 `SceneSvgBuilderTests.PlantUmlSceneSvgBuilder_Build_StrokeOnlyFillOnlyAndDash_AreWrittenAsPaints`,
 `SceneSvgBuilderTests.PlantUmlSceneSvgBuilder_Build_ItemsThePainterSkips_AreNotWritten`,
-`SceneSvgBuilderTests.PlantUmlSceneSvgBuilder_Build_TooFineDash_IsSolid`
+`SceneSvgBuilderTests.PlantUmlSceneSvgBuilder_Build_TooFineDash_IsSolid`,
+`SceneSvgBuilderTests.PlantUmlSceneSvgBuilder_Build_DashUnderPlacement_IsInSceneUnitsAndDrawsLikeTheRaster`
 
 Asserts that a rounded rectangle with a fill and a stroke is one path with the geometry of the scene, the fill and
 stroke colors, the stroke width, the miter limit 10, no dash, and the class of its role; that a dashed line has no fill
 and the dash lengths in scene units and a polygon has a fill and no stroke; that a transparent paint, a stroke of no
 width, an empty path, and a path with a coordinate that is not finite are not written; and that a dash finer than a
-quarter pixel is solid.
+quarter pixel is solid; and that under a placement of scale 2.5 the dash lengths are still the raw scene units (the group
+transform scales them once) and the dashed line drawn by `SvgCodec` has the pixels of the raster picture.
 
 ##### CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Text: Text And Bars
 
@@ -100,12 +102,14 @@ limits.
 ##### CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Reports: Reports, Failures, And Cancellation
 
 **Tests**: `SceneSvgBuilderTests.PlantUmlSceneSvgBuilder_Build_CharacterXmlCannotCarry_IsReplacedAndReported`,
+`SceneSvgBuilderTests.PlantUmlSceneSvgBuilder_Build_TitleXmlCannotCarry_IsReplacedAndReported`,
 `SceneSvgBuilderTests.PlantUmlSceneSvgBuilder_Build_UnknownItemAndCanceledToken_Fail`,
 `PlantUmlSvgExportTests.CanvasNetPlantUml_SvgExport_Reports_AreThoseOfTheRender`,
 `PlantUmlSvgExportTests.CanvasNetPlantUml_SvgExport_Limits_AreThoseOfTheLayoutNotThePainting`,
 `PlantUmlSvgExportTests.CanvasNetPlantUml_SvgExport_Gallery_ExportsEveryDrawnTypeStrict`
 
-Asserts that a control character and an unpaired surrogate are written as U+FFFD with one missing-glyph warning while a
+Asserts that a control character and an unpaired surrogate, in a line of text and in the title (which the writer then
+writes), are written as U+FFFD with one missing-glyph warning each while a
 surrogate pair is kept; that an item of an unknown kind fails with `plantuml-render-failed` and a pre-canceled token
 throws `OperationCanceledException`; that a diagram of a type that is not drawn gives the 20 by 20 empty picture and its
 report (and an exception under the strict policy); that a painted-pixel limit of one fails the render but not the export
@@ -118,7 +122,8 @@ strict policy with no report, the size of its measure, and paths and text.
 `PlantUmlSvgParityTests.CanvasNetPlantUml_SvgExport_MatchesRasterAtLargerScaleOverBackground`,
 `PlantUmlSvgParityTests.CanvasNetPlantUml_SvgExport_MatchesRasterInAFittedBox`,
 `PlantUmlSvgParityTests.CanvasNetPlantUml_SvgExport_ProductionRasterDiffersOnlyByCurveFlattening`,
-`PlantUmlSvgParityTests.CanvasNetPlantUml_ParityHarness_DetectsAPictureShiftedByOnePixel`
+`PlantUmlSvgParityTests.CanvasNetPlantUml_ParityHarness_DetectsAPictureShiftedByOnePixel`,
+`PlantUmlSvgParityTests.CanvasNetPlantUml_ParityHarness_CorpusHasEveryExpectedDiagram`
 
 Asserts, for every diagram of the corpus, that the picture drawn from its SVG has the size of the raster picture and
 differs from the raster picture at the same flattening within the tolerance above at scale 1, at scale 2.5 over a

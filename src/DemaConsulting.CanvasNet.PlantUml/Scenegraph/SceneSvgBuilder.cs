@@ -160,13 +160,23 @@ internal static class SceneSvgBuilder
             Children = new EquatableArray<SvgNode>([.. content]),
         });
 
+        // The title is text too: a character that XML cannot carry is replaced and reported as in a text line
+        var (safeTitle, titleChanged) = XmlSafeText(title ?? string.Empty);
+        if (titleChanged)
+        {
+            sink.Warn(
+                PlantUmlDiagnosticCodes.TextMissingGlyph,
+                "the title holds a character that SVG cannot carry (a control character or an unpaired surrogate); it is written as U+FFFD",
+                default);
+        }
+
         var svg = new SvgRoot
         {
             Width = SvgLength.User(width),
             Height = SvgLength.User(height),
             ViewBox = new SvgViewBox(0, 0, width, height),
             Children = new EquatableArray<SvgNode>([.. nodes]),
-            Extras = string.IsNullOrWhiteSpace(title) ? null : new SvgExtras(Title: title),
+            Extras = string.IsNullOrWhiteSpace(safeTitle) ? null : new SvgExtras(Title: safeTitle),
         };
         return new SvgDocument(svg);
     }

@@ -18,8 +18,8 @@ sections:
                 title: >-
                   The SceneSvgBuilder unit shall write every path item of a scene as a path with its geometry, its fill
                   color or none, and, when the painter would draw a stroke, the stroke color, width, the miter limit of
-                  the painter, and the dash pattern the painter would draw (solid when the painter draws it solid), with
-                  its role as the class, and shall not write what the painter does not draw.
+                  the painter, and the dash pattern the painter would draw (solid when the painter draws it solid), in the units of
+                  the scene so that the placement scales it once, with its role as the class, and shall not write what the painter does not draw.
                 justification: |
                   Every shape, line, arrowhead, and decoration of every diagram type is a path of the scene, so the
                   paint and the skipping rules must be those of the raster picture.
@@ -28,6 +28,7 @@ sections:
                   - PlantUmlSceneSvgBuilder_Build_StrokeOnlyFillOnlyAndDash_AreWrittenAsPaints
                   - PlantUmlSceneSvgBuilder_Build_ItemsThePainterSkips_AreNotWritten
                   - PlantUmlSceneSvgBuilder_Build_TooFineDash_IsSolid
+                  - PlantUmlSceneSvgBuilder_Build_DashUnderPlacement_IsInSceneUnitsAndDrawsLikeTheRaster
 
               - id: CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Text
                 title: >-
@@ -74,8 +75,8 @@ sections:
 
               - id: CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Reports
                 title: >-
-                  The SceneSvgBuilder unit shall replace a character that XML cannot carry with U+FFFD and report it as
-                  plantuml-text-missing-glyph, fail with the located plantuml-render-failed for a scene item of a kind
+                  The SceneSvgBuilder unit shall replace a character that XML cannot carry, in a text line or in the title, with
+                  U+FFFD and report it as plantuml-text-missing-glyph, fail with the located plantuml-render-failed for a scene item of a kind
                   it cannot write rather than drop it, stop with an OperationCanceledException for a canceled token, and
                   deliver, through PlantUmlDocument.RenderSvg, the reports, the strict policy, and the limits of the
                   layout of a render.
@@ -84,6 +85,7 @@ sections:
                   the diagram reports.
                 tests:
                   - PlantUmlSceneSvgBuilder_Build_CharacterXmlCannotCarry_IsReplacedAndReported
+                  - PlantUmlSceneSvgBuilder_Build_TitleXmlCannotCarry_IsReplacedAndReported
                   - PlantUmlSceneSvgBuilder_Build_UnknownItemAndCanceledToken_Fail
                   - CanvasNetPlantUml_SvgExport_Reports_AreThoseOfTheRender
                   - CanvasNetPlantUml_SvgExport_Limits_AreThoseOfTheLayoutNotThePainting
@@ -106,3 +108,4 @@ sections:
                   - CanvasNetPlantUml_SvgExport_MatchesRasterInAFittedBox
                   - CanvasNetPlantUml_SvgExport_ProductionRasterDiffersOnlyByCurveFlattening
                   - CanvasNetPlantUml_ParityHarness_DetectsAPictureShiftedByOnePixel
+                  - CanvasNetPlantUml_ParityHarness_CorpusHasEveryExpectedDiagram

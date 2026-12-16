@@ -170,6 +170,57 @@ public class SceneSvgBuilderTests
     }
 
     /// <summary>
+    ///     Validates that under a placement that scales the picture the dash lengths stay the raw scene units (the group
+    ///     transform scales them once, with the stroke, as the painter does), and that the dashed line drawn from the SVG
+    ///     has the pixels of the raster picture, so a pattern scaled twice would fail.
+    /// </summary>
+    [Fact]
+    public void PlantUmlSceneSvgBuilder_Build_DashUnderPlacement_IsInSceneUnitsAndDrawsLikeTheRaster()
+    {
+        // Arrange: a dashed line and a placement of scale 2.5 with an offset
+        var scene = new Scene(
+            new SceneRect(0, 0, 40, 20),
+            [new ScenePath(SceneShapes.Line(0, 10, 40, 10)) { Role = "line", Stroke = new SceneStroke(Black, 2) { Dash = [5, 3] } }]);
+        var placement = new ScenePlacement(2.5, 3, 4);
+        var token = TestContext.Current.CancellationToken;
+
+        // Act
+        var document = SceneSvgBuilder.Build(scene, placement, 110, 60, new Rgba32(255, 255, 255, 255), null, new PlantUmlReportSink(10, false), token);
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(SvgWriter.WriteToString(document)));
+        using var fromSvg = DemaConsulting.CanvasNet.Svg.SvgCodec.Load(stream, 110, 60);
+        var painter = new ScenePainter(new TextLayout(TextLayout.CreateFontResolver())) { FlattenTolerance = PlantUmlSvgParityTests.SvgRendererFlattenTolerance };
+        using var raster = painter.Paint(scene, 110, 60, placement, new Rgba32(255, 255, 255, 255), token);
+
+        // Assert: the dash array is the scene's, the group carries the scale, and the pictures agree
+        var path = Assert.IsType<SvgPath>(Assert.Single(Items(document)));
+        Assert.Equal([SvgLength.User(5), SvgLength.User(3)], path.Style.StrokeDashArray.Value.ToArray());
+        Assert.Equal(2.5f, document.Root.Children.OfType<SvgGroup>().Single().Transform!.Value.M11);
+        PlantUmlSvgParityTests.AssertParity(raster, fromSvg, "dashed line at scale 2.5");
+    }
+
+    /// <summary>
+    ///     Validates that a title with a character that XML cannot carry is written with U+FFFD, reported once as the
+    ///     missing-glyph warning, and that the writer then writes the document instead of failing.
+    /// </summary>
+    [Fact]
+    public void PlantUmlSceneSvgBuilder_Build_TitleXmlCannotCarry_IsReplacedAndReported()
+    {
+        // Arrange
+        var sink = new PlantUmlReportSink(10, false);
+        var warnings = new List<PlantUmlDiagnostic>();
+
+        // Act
+        var document = Build(SceneOf(), title: "a\u0001b\ud800c", sink: sink);
+        var text = SvgWriter.WriteToString(document);
+        sink.Deliver(warnings.Add, null);
+
+        // Assert
+        Assert.Equal("a\ufffdb\ufffdc", document.Root.Extras!.Title);
+        Assert.Contains("a\ufffdb\ufffdc", text, StringComparison.Ordinal);
+        Assert.Equal(PlantUmlDiagnosticCodes.TextMissingGlyph, Assert.Single(warnings).Code);
+    }
+
+    /// <summary>
     ///     Validates that a line of one run is one <c>text</c> at the start of the line on its baseline, with the font
     ///     chain, size, weight, style, and fill of the run, preserving white space.
     /// </summary>

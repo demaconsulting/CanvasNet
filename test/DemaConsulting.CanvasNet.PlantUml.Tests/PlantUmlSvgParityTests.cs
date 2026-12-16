@@ -56,19 +56,19 @@ public class PlantUmlSvgParityTests
     /// <summary>The largest fraction of the pixels of the production picture that may differ from the SVG picture.</summary>
     internal const double ProductionMaxDifferingFraction = 0.05;
 
-    /// <summary>The corpus folders below the test assembly, each with the file pattern of its diagrams.</summary>
-    private static readonly (string Folder, string Pattern)[] CorpusFolders =
+    /// <summary>The corpus folders below the test assembly, each with the file pattern of its diagrams and how many it holds.</summary>
+    private static readonly (string Folder, string Pattern, int Count)[] CorpusFolders =
     [
-        ("Fixtures/sequence", "*.puml"),
-        ("Fixtures/activity", "*.puml"),
-        ("Fixtures/class", "*.puml"),
-        ("Fixtures/object", "*.puml"),
-        ("Fixtures/state", "*.puml"),
-        ("Fixtures/usecase", "*.puml"),
-        ("Fixtures/component", "*.puml"),
-        ("Fixtures/deployment", "*.puml"),
-        ("Fixtures/include", "*.puml"),
-        ("Gallery", "plantuml-*.puml"),
+        ("Fixtures/sequence", "*.puml", 19),
+        ("Fixtures/activity", "*.puml", 22),
+        ("Fixtures/class", "*.puml", 14),
+        ("Fixtures/object", "*.puml", 4),
+        ("Fixtures/state", "*.puml", 13),
+        ("Fixtures/usecase", "*.puml", 7),
+        ("Fixtures/component", "*.puml", 8),
+        ("Fixtures/deployment", "*.puml", 6),
+        ("Fixtures/include", "*.puml", 1),
+        ("Gallery", "plantuml-*.puml", 18),
     ];
 
     /// <summary>
@@ -78,7 +78,7 @@ public class PlantUmlSvgParityTests
     public static TheoryData<string, string> Corpus()
     {
         var data = new TheoryData<string, string>();
-        foreach (var (folder, pattern) in CorpusFolders)
+        foreach (var (folder, pattern, _) in CorpusFolders)
         {
             foreach (var path in Directory.GetFiles(Path.Join(AppContext.BaseDirectory, folder), pattern).Order(StringComparer.Ordinal))
             {
@@ -193,6 +193,21 @@ public class PlantUmlSvgParityTests
         Assert.True(
             (double)differing / total <= ProductionMaxDifferingFraction,
             $"{folder}/{name}: {differing} of {total} pixels differ by more than {ChannelTolerance}");
+    }
+
+    /// <summary>
+    ///     Validates that the corpus is not vacuous: every folder holds exactly the diagrams the theories are written for (an
+    ///     absent or emptied folder would let every theory pass with no case), so the harness draws all of them.
+    /// </summary>
+    [Fact]
+    public void CanvasNetPlantUml_ParityHarness_CorpusHasEveryExpectedDiagram()
+    {
+        // Arrange and Act
+        var counts = CorpusFolders.Select(c => (c.Folder, Count: Directory.GetFiles(Path.Join(AppContext.BaseDirectory, c.Folder), c.Pattern).Length)).ToList();
+
+        // Assert
+        Assert.Equal(CorpusFolders.Select(c => (c.Folder, c.Count)), counts);
+        Assert.Equal(112, counts.Sum(c => c.Count));
     }
 
     /// <summary>

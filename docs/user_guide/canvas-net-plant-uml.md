@@ -5,7 +5,9 @@
 ### PlantUmlDocument
 
 `PlantUmlDocument` (namespace `DemaConsulting.CanvasNet.PlantUml`) is distributed via the separate
-`DemaConsulting.CanvasNet.PlantUml` NuGet package, whose only dependency is the core `DemaConsulting.CanvasNet` package.
+`DemaConsulting.CanvasNet.PlantUml` NuGet package, whose dependencies are the core `DemaConsulting.CanvasNet` package, the
+`DemaConsulting.CanvasNet.Layout` package (the graph layout), and the `DemaConsulting.CanvasNet.Svg` package (the typed
+SVG model of the SVG export).
 It reads diagrams written in the PlantUML text language and draws **sequence diagrams**, **activity diagrams** (the new
 syntax), **class diagrams**, **object diagrams**, **state diagrams**, **use case diagrams**, **component diagrams**,
 and **deployment diagrams** as static pictures with PlantUML's default look, using only managed code and the fonts
@@ -666,7 +668,8 @@ the model is decided, so the tool is the way to reach them today.
   `'Liberation Mono', 'Courier New', Courier, monospace` (`Monospaced` and `Courier`), with `font-size`, `font-weight`
   (700 for bold), `font-style`, and `fill`. An underline or a strike is a thin `rect` of the geometry the painter draws,
   not a `text-decoration`, whose position is the consumer's choice. A character that XML cannot carry (a control
-  character or an unpaired surrogate) is written as U+FFFD and reported as `plantuml-text-missing-glyph`.
+  character or an unpaired surrogate), in a line of text or in the title, is written as U+FFFD and reported as
+  `plantuml-text-missing-glyph`.
 - **Document.** The root is `width` by `height` pixels with a matching `viewBox`, the size `Render` gives the surface
   for the same options (`Scale`, the `scale` statement of the diagram, or an exact size). The diagram's coordinates are
   kept inside one `g` whose `transform` is the placement of the picture (omitted when it is the identity). The
