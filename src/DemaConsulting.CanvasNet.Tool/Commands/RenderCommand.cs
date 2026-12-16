@@ -57,7 +57,7 @@ internal sealed partial class RenderCommand : ICommand
 
     /// <inheritdoc />
     public string Summary => _verb == null
-        ? "Render or convert an image, drawing, or document page to PNG, JPEG, BMP, or TIFF (or a MathML equation or SVG drawing to SVG), with optional transformations"
+        ? "Render or convert an image, drawing, or document page to PNG, JPEG, BMP, or TIFF (or a MathML equation, PlantUML diagram, or SVG drawing to SVG), with optional transformations"
         : VerbTexts[_verb].Summary;
 
     /// <inheritdoc />
@@ -101,9 +101,10 @@ internal sealed partial class RenderCommand : ICommand
         + "--height draw it sharply at another size) over white, with the bundled math font; eq.mml#display=inline lays it" + Environment.NewLine
         + "out inline instead of in its own display. --theme and --positions do not apply; run 'canvasnet help mathml'." + Environment.NewLine
         + "An output that ends in .svg writes SVG instead of pixels, for a MathML equation (drawn as text, paths, and rectangles at the size" + Environment.NewLine
-        + "its picture would have, transparent unless --background is given) and for an SVG drawing (read and written back as clean SVG;" + Environment.NewLine
-        + "unknown and foreign elements are dropped and reported). Any other input is an unsupported-format error, and the image operations" + Environment.NewLine
-        + "below are a usage-error." + Environment.NewLine
+        + "its picture would have, transparent unless --background is given), for a PlantUML diagram (drawn as paths and text at the size" + Environment.NewLine
+        + "its picture would have, over its own background unless --background is given), and for an SVG drawing (read and written back as" + Environment.NewLine
+        + "clean SVG; unknown and foreign elements are dropped and reported). Any other input is an unsupported-format error, and the image" + Environment.NewLine
+        + "operations below are a usage-error." + Environment.NewLine
         + "An SVG drawing can embed a picture, model, chart, Mermaid or PlantUML diagram, MathML equation, SVG file, or document page that sits" + Environment.NewLine
         + "beside it with <image href=\"part.scad\" .../> (report.pdf#page=2 chooses a page; part.scad#def.width=20" + Environment.NewLine
         + "and chart.vl.json#param.cutoff=50 set a variable or a parameter); run 'canvasnet help svg' for the file" + Environment.NewLine
@@ -139,6 +140,7 @@ internal sealed partial class RenderCommand : ICommand
         + "  canvasnet render seq.puml --scale 2 -o seq.png" + Environment.NewLine
         + "  canvasnet render quadratic.mml --scale 3 -o quadratic.png" + Environment.NewLine
         + "  canvasnet render quadratic.mml -o quadratic.svg" + Environment.NewLine
+        + "  canvasnet render seq.puml -o seq.svg" + Environment.NewLine
         + "  canvasnet render diagram.svg --file-access roots,no-symlinks -o diagram.png" + Environment.NewLine
         + "  canvasnet render photo.jpg --crop 10%,10%,80%,80% --resize 800x600 -o small.png" + Environment.NewLine
         + "  canvasnet render logo.png --fit 256x256 --pad 8 --pad-color white -o icon.png" + Environment.NewLine

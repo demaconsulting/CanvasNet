@@ -770,10 +770,10 @@ unsupported image. Requirement: `CanvasNetViewer-Imaging-SourceLoader-SvgUnsuppo
 #### SVG Output
 
 `SourceLoader.SvgOutput.cs` produces SVG text instead of pixels for the render operation's `.svg` output.
-`CanWriteSvg(kind)` is true for `MathMl` and `Svg`; `SvgOutputUnsupported(info)` is the `unsupported-format`
-`ViewerException` of every other kind (its message names the kind and the hint says which inputs and outputs work).
-`LoadSvgOutput(info, options)` applies the selection of the input, validates the options and the probe policy exactly as
-`OpenPages` does, and then:
+`CanWriteSvg(kind)` is true for `MathMl`, `PlantUml`, and `Svg`; `SvgOutputUnsupported(info)` is the
+`unsupported-format` `ViewerException` of every other kind (its message names the kind and the hint says which inputs
+and outputs work). `LoadSvgOutput(info, options)` applies the selection of the input, validates the options and the
+probe policy exactly as `OpenPages` does, and then:
 
 - **MathML** (`ExportMathMl`) opens the equation with `OpenMathMl`, re-measures it when the fragment names another
   display mode (carrying the new display and baseline into the facts of the result, as `MathMlPageSource` does), takes
@@ -783,6 +783,14 @@ unsupported image. Requirement: `CanvasNetViewer-Imaging-SourceLoader-SvgUnsuppo
   default), and calls `MathMlDocument.RenderSvg` (the internal export, the sized overload for a box) inside `Read`, so
   its failures map as for pixels (`mathml-error`, `budget-exceeded`, `unsupported-feature`). The operation is `render`
   with the size, the display, the background, and `format` = `svg`.
+- **PlantUML** (`ExportPlantUml`) opens the diagram with `OpenPlantUml` (the file-access policy for its includes), takes
+  the same target size as `PlantUmlPageSource` (the natural size times the scale, or the box of the width and height),
+  builds the render options with `CreatePlantUmlOptions` (the strictness, the limits, the handlers that turn the reports
+  of the library into notes, and the background of the options, which replaces the diagram's own; without one the
+  diagram keeps its own background, as for pixels), and calls `PlantUmlDocument.RenderSvg` (the internal export, the
+  sized overload for a box) inside `Read`, so its failures map as for pixels (`plantuml-error`, `budget-exceeded`,
+  `unsupported-feature`); an argument failure of the library is a `plantuml-error` too. The operation is `render` with
+  the size, the background, and `format` = `svg`. No surface is allocated, so no pixel budget is charged.
 - **SVG** (`RewriteSvg`) reads the file with the `SvgReader` of the Svg package (bounded by its load budgets; malformed
   markup is `corrupt-input` through `Read`) and writes the document with the `SvgWriter`. Each finding of the load
   (`SvgDiagnostic`: an unknown or unsupported element such as `foreignObject`, a script, metadata, or animation, foreign
