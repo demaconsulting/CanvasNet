@@ -5,15 +5,14 @@
 ### PlantUmlDocument
 
 `PlantUmlDocument` (namespace `DemaConsulting.CanvasNet.PlantUml`) is distributed via the separate
-`DemaConsulting.CanvasNet.PlantUml` NuGet package, whose dependencies are the core `DemaConsulting.CanvasNet` package, the
-`DemaConsulting.CanvasNet.Layout` package (the graph layout), and the `DemaConsulting.CanvasNet.Svg` package (the typed
-SVG model of the SVG export).
-It reads diagrams written in the PlantUML text language and draws **sequence diagrams**, **activity diagrams** (the new
-syntax), **class diagrams**, **object diagrams**, **state diagrams**, **use case diagrams**, **component diagrams**,
-and **deployment diagrams** as static pictures with PlantUML's default look, using only managed code and the fonts
-bundled with the libraries: no Java, no Graphviz, and no network. Every other PlantUML diagram type is recognized and
-reported, never drawn wrongly. The package is derived with attribution
-from the MIT-licensed PlantUML sources and is **not affiliated with or endorsed by** the PlantUML project (see *PlantUML
+`DemaConsulting.CanvasNet.PlantUml` NuGet package, whose dependencies are the core `DemaConsulting.CanvasNet` package,
+the `DemaConsulting.CanvasNet.Layout` package (the graph layout), and the `DemaConsulting.CanvasNet.Svg` package (the
+typed SVG model of the SVG export). It reads diagrams written in the PlantUML text language and draws **sequence
+diagrams**, **activity diagrams** (the new syntax), **class diagrams**, **object diagrams**, **state diagrams**, **use
+case diagrams**, **component diagrams**, and **deployment diagrams** as static pictures with PlantUML's default look,
+using only managed code and the fonts bundled with the libraries: no Java, no Graphviz, and no network. Every other
+PlantUML diagram type is recognized and reported, never drawn wrongly. The package is derived with attribution from the
+MIT-licensed PlantUML sources and is **not affiliated with or endorsed by** the PlantUML project (see *PlantUML
 Third-Party Attribution*).
 
 Install it next to the core package (see also the Installation section of the project README); the `canvasnet` tool and

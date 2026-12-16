@@ -25,8 +25,9 @@ examples:
   --width, and --height apply). Shapes, lines, and arrowheads are paths, text
   is text in the bundled Liberation fonts first (then Arial, Helvetica, Times,
   Courier, and the CSS generic family), and the diagram keeps its own
-  background unless --background is given; --format and the image operations
-  (--crop, --rotate, and so on) do not apply.
+  background unless --background is given; --format svg selects it for any
+  output name, and the image operations (--crop, --rotate, and so on) do not
+  apply.
 - `--strict`: Strict mode: every unsupported construct, and a type that is not
   drawn, becomes an unsupported-feature error.
 - `--file-access`: The mode the !include files are read under, with --allow-root

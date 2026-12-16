@@ -60,8 +60,8 @@ Asserts that a rounded rectangle with a fill and a stroke is one path with the g
 stroke colors, the stroke width, the miter limit 10, no dash, and the class of its role; that a dashed line has no fill
 and the dash lengths in scene units and a polygon has a fill and no stroke; that a transparent paint, a stroke of no
 width, an empty path, and a path with a coordinate that is not finite are not written; and that a dash finer than a
-quarter pixel is solid; and that under a placement of scale 2.5 the dash lengths are still the raw scene units (the group
-transform scales them once) and the dashed line drawn by `SvgCodec` has the pixels of the raster picture.
+quarter pixel is solid; and that under a placement of scale 2.5 the dash lengths are still the raw scene units (the
+group transform scales them once) and the dashed line drawn by `SvgCodec` has the pixels of the raster picture.
 
 ##### CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Text: Text And Bars
 

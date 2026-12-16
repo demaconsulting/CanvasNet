@@ -221,6 +221,39 @@ public partial class CanvasNetToolTests
     }
 
     /// <summary>
+    ///     Test that <c>--format svg</c> writes a PlantUML diagram as SVG under any output name, with the size and the
+    ///     content of the <c>.svg</c> output, that <c>--format png</c> wins over an <c>.svg</c> name, and that the image
+    ///     operations stay a usage error.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_SvgOutput_PlantUml_FormatOptionSelectsSvgLikeTheExtension()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var diagram = FixtureFactory.WriteText(directory.Path, "talk.puml", "@startuml\nAlice -> Bob : Hello\n@enduml\n");
+
+        // Act
+        var (formatExit, formatOut, _) = ToolHost.Invoke("render", diagram, "--format", "svg", "-o", directory.Combine("named.txt"), "--json");
+        var (extensionExit, extensionOut, _) = ToolHost.Invoke("render", diagram, "-o", directory.Combine("talk.svg"), "--json");
+        var (pixelExit, _, _) = ToolHost.Invoke("render", diagram, "--format", "png", "-o", directory.Combine("pixels.svg"));
+        var (operationExit, operationOut, _) = ToolHost.Invoke("render", diagram, "--format", "svg", "--rotate", "90", "-o", directory.Combine("rot.txt"), "--json");
+
+        // Assert: SVG text under the given name, the same size and text as the extension gives, a PNG under an .svg name
+        Assert.Equal((0, 0, 0), (formatExit, extensionExit, pixelExit));
+        using (var document = JsonDocument.Parse(formatOut))
+        {
+            Assert.Equal("svg", document.RootElement.GetProperty("outputs")[0].GetProperty("format").GetString());
+        }
+
+        Assert.Equal(WrittenSize(extensionOut), WrittenSize(formatOut));
+        Assert.Equal(File.ReadAllText(directory.Combine("talk.svg")), File.ReadAllText(directory.Combine("named.txt")));
+        Assert.Contains(XDocument.Parse(File.ReadAllText(directory.Combine("named.txt"))).Descendants(SvgNamespace + "text"), text => text.Value == "Hello");
+        Assert.Equal(0x89, File.ReadAllBytes(directory.Combine("pixels.svg"))[0]);
+        Assert.Equal((1, "usage-error"), (operationExit, ErrorCodeOf(operationOut)));
+        Assert.False(File.Exists(directory.Combine("rot.txt")));
+    }
+
+    /// <summary>
     ///     Reads the size of the first output of a render result document.
     /// </summary>
     /// <param name="json">The JSON result.</param>

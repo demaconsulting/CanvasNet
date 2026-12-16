@@ -828,6 +828,11 @@ diagnostic (exit 1 with `unsupported-feature` under `--strict`, nothing written)
 give `usage-error`, with no file written; `--format svg` with a `.txt` output writes SVG text, and `--format png` with
 an `.svg` output writes a PNG.
 
+**CanvasNetTool_SvgOutput_PlantUml_FormatOptionSelectsSvgLikeTheExtension** (the requirement
+`CanvasNetTool-Commands-RenderCommand-SvgOutput`): `render talk.puml --format svg -o named.txt --json` reports an `svg`
+output of the size and with the text of the `.svg` output, `--format png` with an `.svg` output writes a PNG, and
+`--format svg` with `--rotate` is a `usage-error`, with nothing written.
+
 **CanvasNetTool_SvgOutput_FormatOption_SelectsSvgLikeTheExtension** (the requirement
 `CanvasNetTool-Commands-RenderCommand-SvgOutput`): `render quadratic.mml --format svg -o named.txt --json` reports an
 `svg` output and the file is SVG text, `--format png` with an `.svg` output writes a PNG, a PNG input with
