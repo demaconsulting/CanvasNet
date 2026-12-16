@@ -77,6 +77,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Pdf.Tests" />
+    <!-- The viewer's PDF page source reads the internal render notes (PdfDocument.RenderNotes) to report what a page left out -->
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Viewer" />
   </ItemGroup>
 
   <ItemGroup>
