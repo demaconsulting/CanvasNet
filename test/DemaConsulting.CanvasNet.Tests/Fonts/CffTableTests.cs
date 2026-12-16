@@ -137,9 +137,10 @@ public class CffTableTests
     ///     Proves that the <c>charset</c> of a CID-keyed font maps each CID to its glyph index (both the flat and the
     ///     range encoding), that an unlisted CID is not resolved, and that glyph names are never resolved.
     /// </summary>
-    /// <param name="charsetFormat">The charset format: <c>0</c> (flat) or <c>2</c> (ranges).</param>
+    /// <param name="charsetFormat">The charset format: <c>0</c> (flat), <c>1</c> (ranges, 1-byte count) or <c>2</c> (ranges, 2-byte count).</param>
     [Theory]
     [InlineData(0)]
+    [InlineData(1)]
     [InlineData(2)]
     public void CffTable_TryGetGlyphIndexByCid_CidKeyed_MapsCharsetCidsToGlyphs(int charsetFormat)
     {
@@ -156,6 +157,27 @@ public class CffTableTests
         Assert.False(table.TryGetGlyphIndexByCid(7, out var missing));
         Assert.Equal(0, missing);
         Assert.False(table.TryGetGlyphIndex("A", out _));
+    }
+
+    /// <summary>
+    ///     Proves that a negative <c>charset</c> offset of a CID-keyed font is rejected as malformed rather than read as
+    ///     a predefined (identity) charset, including the offset that wraps to a small negative number.
+    /// </summary>
+    /// <param name="offset">The <c>charset</c> operand.</param>
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(-100000)]
+    [InlineData(int.MinValue)]
+    public void CffTable_Parse_CidKeyed_NegativeCharsetOffset_ThrowsInvalidDataException(int offset)
+    {
+        var cff = SyntheticCidKeyedCff.Build(
+            [EndcharOnly(), CallSubrZeroGlyph()],
+            glyphCids: [0, 1],
+            fontDicts: [new SyntheticCidFontDict([SquareSubr(100)])],
+            glyphFontDicts: [0, 0],
+            charsetOffsetOverride: offset);
+
+        Assert.Throws<InvalidDataException>(() => Parse(cff));
     }
 
     /// <summary>
@@ -202,6 +224,7 @@ public class CffTableTests
     [InlineData("fdselect-format-1")]
     [InlineData("fdselect-format-3-short")]
     [InlineData("fdselect-format-3-not-from-zero")]
+    [InlineData("fdselect-format-3-sentinel-above-glyph-count")]
     [InlineData("fdselect-format-0-bad-font-dict")]
     [InlineData("fdselect-format-3-bad-font-dict")]
     public void CffTable_Parse_CidKeyed_MalformedStructure_ThrowsInvalidDataException(string scenario)
@@ -219,6 +242,7 @@ public class CffTableTests
             "fdselect-format-1" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [1, 0, 0, 0]),
             "fdselect-format-3-short" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [3, 0, 1, 0, 0, 0, 0, 1]),
             "fdselect-format-3-not-from-zero" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [3, 0, 1, 0, 1, 0, 0, 3]),
+            "fdselect-format-3-sentinel-above-glyph-count" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [3, 0, 1, 0, 0, 0, 0, 4]),
             "fdselect-format-0-bad-font-dict" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [0, 0, 0, 1]),
             "fdselect-format-3-bad-font-dict" => SyntheticCidKeyedCff.Build(charStrings, cids, oneFont, fds, fdSelectOverride: [3, 0, 1, 0, 0, 7, 0, 3]),
             _ => throw new ArgumentOutOfRangeException(nameof(scenario)),

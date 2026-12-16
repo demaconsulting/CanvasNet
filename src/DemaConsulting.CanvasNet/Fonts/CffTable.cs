@@ -480,7 +480,7 @@ internal sealed class CffTable : IGlyphOutlineSource
     /// </summary>
     /// <exception cref="InvalidDataException">
     ///     Thrown when the table is truncated, uses another format, does not start at glyph <c>0</c>,
-    ///     has ranges that are not increasing, stops short of the last glyph, or names a Font DICT
+    ///     has ranges that are not increasing, whose closing sentinel is not the glyph count, or names a Font DICT
     ///     index of <paramref name="fontDictCount"/> or more.
     /// </exception>
     private static byte[] ParseFdSelect(byte[] cffData, int pos, int glyphCount, int fontDictCount)
@@ -523,9 +523,10 @@ internal sealed class CffTable : IGlyphOutlineSource
                     expectedFirst = next;
                 }
 
-                if (expectedFirst < glyphCount)
+                // The closing sentinel is the glyph count: a shorter table leaves glyphs unassigned, a longer one describes glyphs the font does not have
+                if (expectedFirst != glyphCount)
                 {
-                    throw new InvalidDataException("The CFF 'FDSelect' ranges do not cover every glyph.");
+                    throw new InvalidDataException("The CFF 'FDSelect' format 3 sentinel is not the glyph count.");
                 }
 
                 break;
@@ -583,7 +584,7 @@ internal sealed class CffTable : IGlyphOutlineSource
     ///     name-keyed font - see this class's remarks).
     /// </returns>
     /// <exception cref="InvalidDataException">
-    ///     Thrown when a custom charset table's byte offset is out of bounds, or its format byte
+    ///     Thrown when a custom charset table's byte offset is negative or out of bounds, or its format byte
     ///     is not <c>0</c>, <c>1</c>, or <c>2</c>.
     /// </exception>
     private static int[] ParseCharset(Dictionary<int, List<double>> topDict, byte[] cffData, int glyphCount, bool isCidKeyed)
@@ -594,6 +595,11 @@ internal sealed class CffTable : IGlyphOutlineSource
         if (topDict.TryGetValue(CharsetOperator, out var charsetOperands) && charsetOperands.Count > 0)
         {
             charsetId = (int)charsetOperands[^1];
+        }
+
+        if (charsetId < 0)
+        {
+            throw new InvalidDataException($"The CFF charset offset is negative ({charsetId}).");
         }
 
         // A CID-keyed font has no predefined charsets: an absent or predefined one maps every glyph to its own index

@@ -258,20 +258,20 @@ by `CffTable`:
   Font DICTs; each Font DICT's own `Private` operator locates a Private DICT with its own local subroutines
   (`Subrs`) and `defaultWidthX`/`nominalWidthX`. The Top DICT's `FDSelect` operator (`12 37`) gives the
   offset of the table that names the Font DICT of each glyph: format `0` (one byte per glyph) or format `3`
-  (ranges of glyphs closed by a sentinel glyph index that equals the glyph count). A font with exactly one
+  (ranges of glyphs closed by a sentinel glyph index that must equal the glyph count). A font with exactly one
   Font DICT may omit `FDSelect`. Every glyph decode uses the Private DICT of its own Font DICT.
-- **CID charset**: the `charset` table's entries are CIDs, not SIDs, in the same three formats; an absent or
-  predefined charset maps every glyph to its own index. `CffTable.TryGetGlyphIndexByCid(int, out int)` resolves a
-  CID to its glyph index (`false` and glyph `0` for a CID the charset does not list, and always `false` for a
-  name-keyed font); `TrueTypeFont.GetGlyphIndexForCid(int)` exposes it to the PDF unit, returning the CID itself
-  for a font that is not CID-keyed.
+- **CID charset**: the `charset` table's entries are CIDs, not SIDs, in the same three formats; an absent or predefined
+  charset maps every glyph to its own index; a negative `charset` offset is rejected as malformed, never read as a
+  predefined charset. `CffTable.TryGetGlyphIndexByCid(int, out int)` resolves a CID to its glyph index (`false` and
+  glyph `0` for a CID the charset does not list, and always `false` for a name-keyed font);
+  `TrueTypeFont.GetGlyphIndexForCid(int)` exposes it to the PDF unit, returning the CID itself for a font that is not
+  CID-keyed.
 - **No glyph names**: `TryGetGlyphIndex(string, out int)` never resolves a name, and a `seac`-style `endchar`
   therefore fails with `InvalidDataException`.
 
-A missing or empty `FDArray`, a missing `FDSelect` for several Font DICTs, an `FDSelect` that is
-truncated, of another format, not contiguous from glyph `0`, short of the last glyph or that names a Font DICT
-the `FDArray` does not have, and a malformed Font DICT or Private DICT, each raise `InvalidDataException`
-when the table is parsed.
+A missing or empty `FDArray`, a missing `FDSelect` for several Font DICTs, an `FDSelect` that is truncated, of another
+format, not contiguous from glyph `0`, whose sentinel is not the glyph count or that names a Font DICT the `FDArray`
+does not have, and a malformed Font DICT or Private DICT, each raise `InvalidDataException` when the table is parsed.
 
 ###### Charset Resolution (glyph name to glyph index)
 

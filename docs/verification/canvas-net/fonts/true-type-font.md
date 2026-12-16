@@ -354,22 +354,24 @@ with its own Private DICT, an `FDSelect` and a `charset`). Two glyphs share the 
 subroutine 0, and use different Font DICTs: asserts their outline widths are 100 and 300 (each Font DICT's own
 subroutine), and that the advance widths come from each Font DICT's `defaultWidthX`/`nominalWidthX` (500 when the
 charstring has no width, 850 and 590 for width deltas of 50 and -10 over nominal widths 800 and 600), for `FDSelect`
-formats 0 and 3. Asserts the `charset` (flat and range encodings) resolves CIDs 0, 5, 6 and 20 to glyphs 0 to 3, leaves
-an unlisted CID unresolved, and never resolves a glyph name; that a name-keyed font resolves no CID; and that a single
-Font DICT needs no `FDSelect`. Loads a bare CID-keyed program through `TrueTypeFont.LoadType1C` and asserts
-`GetGlyphIndexForCid` maps a CID through the charset (an unlisted CID is glyph 0, not glyph 1), and returns the CID
-itself for a font that is not CID-keyed.
+formats 0 and 3. Asserts the `charset` (flat, format 1 and format 2 range encodings) resolves CIDs 0, 5, 6 and 20 to
+glyphs 0 to 3, leaves an unlisted CID unresolved, and never resolves a glyph name; that a name-keyed font resolves no
+CID; and that a single Font DICT needs no `FDSelect`. Loads a bare CID-keyed program through `TrueTypeFont.LoadType1C`
+and asserts `GetGlyphIndexForCid` maps a CID through the charset (an unlisted CID is glyph 0, not glyph 1), and returns
+the CID itself for a font that is not CID-keyed.
 
 ##### CanvasNet-Fonts-TrueTypeFont-RejectMalformedCidKeyedCff: Malformed CID-Keyed Structure Is Rejected
 
 **Tests**: `CffTable_Parse_CidKeyedRos_MissingFdArray_ThrowsInvalidDataException`,
-`CffTable_Parse_CidKeyed_MalformedStructure_ThrowsInvalidDataException`
+`CffTable_Parse_CidKeyed_MalformedStructure_ThrowsInvalidDataException`,
+`CffTable_Parse_CidKeyed_NegativeCharsetOffset_ThrowsInvalidDataException`
 
 Builds a synthetic CFF Top DICT declaring a `ROS` operator without an `FDArray` and asserts `CffTable` rejects it with
-`InvalidDataException` naming `FDArray`; and, for a `[Theory]`, a CID-keyed program with no `FDArray`, no `FDSelect`
-for two Font DICTs, an `FDSelect` of format 1, a format 3 table that is short of the last glyph or not contiguous from
-glyph 0, and format 0 and 3 tables that name a Font DICT the `FDArray` does not have, each rejected with
-`InvalidDataException`.
+`InvalidDataException` naming `FDArray`; and, for a `[Theory]`, a CID-keyed program with no `FDArray`, no `FDSelect` for
+two Font DICTs, an `FDSelect` of format 1, a format 3 table whose sentinel is below or above the glyph count or that is
+not contiguous from glyph 0, and format 0 and 3 tables that name a Font DICT the `FDArray` does not have, each rejected
+with `InvalidDataException`; and a CID-keyed font whose Top DICT `charset` offset is negative, which must be rejected
+rather than read as an identity charset.
 
 ##### CanvasNet-Fonts-TrueTypeFont-CffTableParsing: CFF Structural Parsing and Per-Glyph Isolation
 

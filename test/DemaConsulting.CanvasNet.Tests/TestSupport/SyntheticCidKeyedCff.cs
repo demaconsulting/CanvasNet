@@ -27,6 +27,9 @@ internal static class SyntheticCidKeyedCff
         /// <summary>A flat array of 2-byte CIDs (format <c>0</c>).</summary>
         Array = 0,
 
+        /// <summary>Ranges of consecutive CIDs with a 1-byte <c>nLeft</c> (format <c>1</c>).</summary>
+        Ranges1 = 1,
+
         /// <summary>Ranges of consecutive CIDs with a 2-byte <c>nLeft</c> (format <c>2</c>).</summary>
         Ranges = 2,
     }
@@ -44,6 +47,7 @@ internal static class SyntheticCidKeyedCff
     /// <param name="includeFdArray">When <see langword="false"/>, the Top DICT has no <c>FDArray</c> operator (malformed).</param>
     /// <param name="includeFdSelect">When <see langword="false"/>, the Top DICT has no <c>FDSelect</c> operator.</param>
     /// <param name="fdSelectOverride">When set, these raw bytes replace the encoded <c>FDSelect</c> table (for malformed variants).</param>
+    /// <param name="charsetOffsetOverride">When set, this value replaces the Top DICT's <c>charset</c> operand (for malformed variants).</param>
     /// <returns>The bytes of the CFF program.</returns>
     internal static byte[] Build(
         IReadOnlyList<byte[]> charStrings,
@@ -55,7 +59,8 @@ internal static class SyntheticCidKeyedCff
         CharsetFormat charsetFormat = CharsetFormat.Array,
         bool includeFdArray = true,
         bool includeFdSelect = true,
-        byte[]? fdSelectOverride = null)
+        byte[]? fdSelectOverride = null,
+        int? charsetOffsetOverride = null)
     {
         byte[] header = [1, 0, 4, 4];
         var nameIndex = SyntheticFontBuilder.WriteCffIndex([System.Text.Encoding.ASCII.GetBytes("SyntheticCid")]);
@@ -94,7 +99,7 @@ internal static class SyntheticCidKeyedCff
         var charsetOffset = cursor;
         var charset = BuildCharset(glyphCids, charsetFormat);
 
-        var topDict = BuildTopDict(charsetOffset, charStringsOffset, fdArrayOffset, fdSelectOffset, includeFdArray, includeFdSelect);
+        var topDict = BuildTopDict(charsetOffsetOverride ?? charsetOffset, charStringsOffset, fdArrayOffset, fdSelectOffset, includeFdArray, includeFdSelect);
         var buf = new List<byte>();
         buf.AddRange(header);
         buf.AddRange(nameIndex);
@@ -221,17 +226,27 @@ internal static class SyntheticCidKeyedCff
             return [.. buf];
         }
 
+        // Format 1 has a one-byte nLeft, so a run is cut at 256 glyphs
+        var maxLeft = format == CharsetFormat.Ranges1 ? byte.MaxValue : ushort.MaxValue;
         var glyphIndex = 1;
         while (glyphIndex < glyphCids.Count)
         {
             var runEnd = glyphIndex;
-            while (runEnd + 1 < glyphCids.Count && glyphCids[runEnd + 1] == glyphCids[runEnd] + 1)
+            while (runEnd + 1 < glyphCids.Count && glyphCids[runEnd + 1] == glyphCids[runEnd] + 1 && runEnd + 1 - glyphIndex <= maxLeft)
             {
                 runEnd++;
             }
 
             SyntheticFontBuilder.WriteUInt16(buf, glyphCids[glyphIndex]);
-            SyntheticFontBuilder.WriteUInt16(buf, runEnd - glyphIndex);
+            if (format == CharsetFormat.Ranges1)
+            {
+                buf.Add((byte)(runEnd - glyphIndex));
+            }
+            else
+            {
+                SyntheticFontBuilder.WriteUInt16(buf, runEnd - glyphIndex);
+            }
+
             glyphIndex = runEnd + 1;
         }
 

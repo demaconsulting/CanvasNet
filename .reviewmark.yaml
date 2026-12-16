@@ -1430,6 +1430,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/JpegFixtures/grayscale_baseline.jpg"  # gray DCT fixture
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfSystemIntegrationTests.cs"  # integration tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfFixtureTests.cs"   # fixture conformance tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfFixtures/README.md"  # fixture provenance and licensing
 
   # CanvasNetPdf-PdfImageDecoder Review (one per direct unit)
   - id: CanvasNetPdf-PdfImageDecoder
