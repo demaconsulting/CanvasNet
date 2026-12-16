@@ -33,7 +33,8 @@ type, and the later of two classes wins; that a sheet placed after the content, 
 
 ##### CanvasNetSvg-Serialization-SvgCssCascade-SelectorDialect: The Supported Dialect Matches
 
-**Tests**: `SvgCssCascade_Selectors_CombinatorsCompoundsAndLists_Match`, `SvgCssCascade_Selectors_Unsupported_AreDroppedIndividually`,
+**Tests**: `SvgCssCascade_Selectors_CombinatorsCompoundsAndLists_Match`,
+`SvgCssCascade_Selectors_Unsupported_AreDroppedIndividually`,
 `SvgCssCascade_Stylesheet_AtRulesCommentsImportantAndType`, `SvgCssCascade_Stylesheet_UnterminatedRule_EndsSheet`
 
 Asserts descendant and child combinators match and do not match as CSS defines, compounds, lists, and the universal
@@ -49,7 +50,8 @@ without a name or a value, and asserts the four surviving declarations.
 
 ##### CanvasNetSvg-Serialization-SvgCssCascade-Budgets: Style Limits Are Exact
 
-**Tests**: `SvgCssCascade_Budgets_RuleCount_AcceptsLimitAndRejectsOneMore`, `SvgCssCascade_Budgets_SelectorAndSegmentCaps_DropTheExcess`,
+**Tests**: `SvgCssCascade_Budgets_RuleCount_AcceptsLimitAndRejectsOneMore`,
+`SvgCssCascade_Budgets_SelectorAndSegmentCaps_DropTheExcess`,
 `SvgCssCascade_Budgets_MatchWork_ExceededThrowsInvalidData`, `SvgCssCascade_ParseDeclarations_OverCap_KeepsFirstOnes`
 
 Asserts 2,000 rules load and 2,001 fail with the rule message; asserts the 64th selector applies and the 65th does not,

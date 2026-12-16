@@ -22,9 +22,9 @@ A unit test run passes when every scenario below passes on every target framewor
 
 ##### CanvasNetSvg-Model-SvgStyleModel-SpecifiedValues: Values Keep How They Were Specified
 
-**Tests**: `SvgValue_Kinds_AreDistinctAndDefaultIsUnspecified`, `SvgStyle_Equals_SameValues_AreEqualAndDuplicateIsIndependent`,
-`SvgStyle_Equals_ListValuedProperties_CompareByContent`, `SvgPaint_Equals_ComparesContent`,
-`SvgFontWeight_Equals_ComparesKindAndNumber`
+**Tests**: `SvgValue_Kinds_AreDistinctAndDefaultIsUnspecified`,
+`SvgStyle_Equals_SameValues_AreEqualAndDuplicateIsIndependent`, `SvgStyle_Equals_ListValuedProperties_CompareByContent`,
+`SvgPaint_Equals_ComparesContent`, `SvgFontWeight_Equals_ComparesKindAndNumber`
 
 Asserts the four value kinds and that the default is unspecified; asserts two equal styles are equal with equal hash
 codes and that a duplicate changed afterwards leaves the original unchanged; compares font family lists, colors, and
@@ -32,7 +32,8 @@ paint references with fallbacks, and font weights.
 
 ##### CanvasNetSvg-Model-SvgStyleModel-Interning: Equal Styles Share One Instance
 
-**Tests**: `SvgStyleInterner_Intern_EqualStyles_ShareOneInstance`, `SvgStyleInterner_Intern_EmptyStyle_ReturnsEmptySingleton`
+**Tests**: `SvgStyleInterner_Intern_EqualStyles_ShareOneInstance`,
+`SvgStyleInterner_Intern_EmptyStyle_ReturnsEmptySingleton`
 
 Interns two equal styles and a different one and asserts the first two are the same instance and the interner holds two;
 interns an empty style and asserts the shared empty instance is returned and nothing is stored.

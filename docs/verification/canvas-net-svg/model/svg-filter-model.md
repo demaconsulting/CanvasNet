@@ -22,8 +22,8 @@ A unit test run passes when every scenario below passes on every target framewor
 
 ##### CanvasNetSvg-Model-SvgFilterModel-PrimitiveRecords: Every Primitive Is A Typed Record
 
-**Tests**: `SvgFilterPrimitive_Equals_EveryPrimitiveComparesByContent`, `SvgFilterPrimitive_Defaults_MatchTheSpecification`,
-`SvgLightSource_And_FilterInput_CompareByValue`
+**Tests**: `SvgFilterPrimitive_Equals_EveryPrimitiveComparesByContent`,
+`SvgFilterPrimitive_Defaults_MatchTheSpecification`, `SvgLightSource_And_FilterInput_CompareByValue`
 
 Builds all sixteen primitive kinds twice with the same parameters and asserts equal values and hash codes, that
 sixteen distinct types were built, and that a different parameter makes a primitive differ; asserts the specification
@@ -32,7 +32,8 @@ sources and filter inputs.
 
 ##### CanvasNetSvg-Model-SvgFilterModel-Children: Composite Primitives Enumerate Their Children
 
-**Tests**: `SvgFilterPrimitive_GetChildren_CompositesEnumerateTheirChildren`, `SvgFilter_Primitives_AreEnumeratedInOrder`
+**Tests**: `SvgFilterPrimitive_GetChildren_CompositesEnumerateTheirChildren`,
+`SvgFilter_Primitives_AreEnumeratedInOrder`
 
 Asserts the child counts of a merge, a component transfer, and a lighting primitive with and without a light, and that
 a leaf has none; asserts a filter enumerates its primitives in order.

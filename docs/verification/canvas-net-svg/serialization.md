@@ -32,8 +32,9 @@ verification designs (`serialization/svg-reader.md`, `serialization/svg-css-casc
 
 #### CanvasNetSvg-Serialization-RoundTrip: Write Then Read Gives An Equal Model
 
-**Tests**: `Serialization_RoundTrip_FixtureCorpus_ReloadsEqualModel`, `Serialization_RoundTrip_InlineCorpus_ReloadsEqualModel`,
-`Serialization_RoundTrip_SecondWrite_IsByteStable`, `Serialization_WriteAndRead_Stream_RoundTrips`
+**Tests**: `Serialization_RoundTrip_FixtureCorpus_ReloadsEqualModel`,
+`Serialization_RoundTrip_InlineCorpus_ReloadsEqualModel`, `Serialization_RoundTrip_SecondWrite_IsByteStable`,
+`Serialization_WriteAndRead_Stream_RoundTrips`
 
 Loads each fixture and inline document, writes it, loads the text, and asserts model equality; writes the reloaded
 model and asserts the text is identical to the first write; writes to a stream and reads the stream back.
@@ -48,7 +49,8 @@ model holds the winning inline value.
 
 #### CanvasNetSvg-Serialization-DroppedContent: Unrepresented Content Is Reported And Not Written
 
-**Tests**: `Serialization_RoundTrip_UnknownContent_IsDroppedWithDiagnostics`, `Serialization_Read_CurrentColor_IsInvalidUntilSupported`
+**Tests**: `Serialization_RoundTrip_UnknownContent_IsDroppedWithDiagnostics`,
+`Serialization_Read_CurrentColor_IsInvalidUntilSupported`
 
 Reads a document with an unknown element and an element in a foreign namespace and asserts the two finding codes, that
 the written text mentions neither, and that the reloaded model has no tombstone and no findings; reads a `currentColor`

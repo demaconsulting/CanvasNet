@@ -23,10 +23,11 @@ A unit test run passes when every scenario below passes on every target framewor
 
 ##### CanvasNetSvg-Model-SvgDocumentModel-ValueEquality: Records And Arrays Compare By Content
 
-**Tests**: `EquatableArray_Equals_SameElements_AreEqualWithSameHash`, `EquatableArray_Empty_DefaultAndEmptyArray_AreEqual`,
-`EquatableArray_Access_ExposesElementsInOrder`, `SvgPathData_Equals_SameGeometry_AreEqualAndDifferentAreNot`,
-`SvgPathData_Equals_CurvesArcsAndClose_CompareEveryField`, `SvgNode_With_ChangesCopyOnly_AndEqualContentIsEqual`,
-`SvgTag_Equals_IgnoresValue`, `SvgOpaqueElement_Equals_ComparesNameAndTextLength`, `SvgValues_Defaults_AreSpecDefaults`
+**Tests**: `EquatableArray_Equals_SameElements_AreEqualWithSameHash`,
+`EquatableArray_Empty_DefaultAndEmptyArray_AreEqual`, `EquatableArray_Access_ExposesElementsInOrder`,
+`SvgPathData_Equals_SameGeometry_AreEqualAndDifferentAreNot`, `SvgPathData_Equals_CurvesArcsAndClose_CompareEveryField`,
+`SvgNode_With_ChangesCopyOnly_AndEqualContentIsEqual`, `SvgTag_Equals_IgnoresValue`,
+`SvgOpaqueElement_Equals_ComparesNameAndTextLength`, `SvgValues_Defaults_AreSpecDefaults`
 
 Compares equal and different arrays (including `default` and an empty array, and a null argument); compares paths
 built twice, a path with a curve, an arc and a close against variants that differ in the large-arc flag and in
@@ -45,5 +46,5 @@ different findings are equal, and that a null root is rejected.
 
 **Test**: `SvgHref_Parse_ClassifiesFragmentDataAndExternal`
 
-Parses a fragment (with surrounding white space), a data URI in upper case, and a file name, and asserts the kind and the
-trimmed text.
+Parses a fragment (with surrounding white space), a data URI in upper case, and a file name, and asserts the kind and
+the trimmed text.

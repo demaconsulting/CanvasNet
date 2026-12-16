@@ -28,8 +28,8 @@ on every target framework in the CI matrix.
 
 #### CanvasNetSvg-Model-ImmutableValueModel: Documents Compare By Content
 
-**Tests**: `Model_Equality_IndependentlyBuiltDocuments_AreEqual`, `Model_Equality_ChangeDeepInTree_MakesDocumentsDiffer`,
-`Model_StyleEquality_EqualStylesInNodes_CompareEqual`
+**Tests**: `Model_Equality_IndependentlyBuiltDocuments_AreEqual`,
+`Model_Equality_ChangeDeepInTree_MakesDocumentsDiffer`, `Model_StyleEquality_EqualStylesInNodes_CompareEqual`
 
 Builds the same document twice from independent instances and asserts equality and equal hash codes; changes a stop
 offset three levels down with `with` expressions and asserts the documents differ; builds two nodes with separately
