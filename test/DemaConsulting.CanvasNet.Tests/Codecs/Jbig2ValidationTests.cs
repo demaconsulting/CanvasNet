@@ -101,17 +101,17 @@ public class Jbig2ValidationTests
         Assert.Equal("jbig2-segment-type-0", ex.Feature);
     }
 
-    /// <summary>Tests the extended template and the colour extension flags.</summary>
+    /// <summary>Tests the extended template and the color extension flags.</summary>
     [Fact]
-    public void Jbig2Codec_Decode_ExtendedTemplateAndColour_AreReported()
+    public void Jbig2Codec_Decode_ExtendedTemplateAndColor_AreReported()
     {
         // Arrange / Act
         var extended = Fails<UnsupportedImageFeatureException>([.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(flags: 0x10))]);
-        var colour = Fails<UnsupportedImageFeatureException>([.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(regionFlags: 0x08))]);
+        var color = Fails<UnsupportedImageFeatureException>([.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(regionFlags: 0x08))]);
 
         // Assert
         Assert.Equal("jbig2-extended-template", extended.Feature);
-        Assert.Equal("jbig2-colour-extension", colour.Feature);
+        Assert.Equal("jbig2-color-extension", color.Feature);
     }
 
     /// <summary>Tests that a stream that starts with a file header is reported, not read as segments.</summary>

@@ -60,7 +60,7 @@ internal sealed partial class Jbig2Decoder
     /// <param name="length">The data length (for an unknown-length segment, including the end marker and row count).</param>
     /// <param name="header">The segment header.</param>
     /// <exception cref="InvalidDataException">Thrown for malformed data or when a limit is exceeded.</exception>
-    /// <exception cref="UnsupportedImageFeatureException">Thrown for the extended template and colour extensions.</exception>
+    /// <exception cref="UnsupportedImageFeatureException">Thrown for the extended template and color extensions.</exception>
     private void DecodeGenericRegionSegment(byte[] data, int start, int length, SegmentHeader header)
     {
         var page = _page ?? throw Malformed($"generic region segment {header.Number} comes before the page information.");
@@ -78,7 +78,7 @@ internal sealed partial class Jbig2Decoder
         var regionFlags = data[start + 16];
         if ((regionFlags & 0x08) != 0)
         {
-            throw new UnsupportedImageFeatureException("jbig2-colour-extension", "JBIG2 regions with the colour extension are not supported.");
+            throw new UnsupportedImageFeatureException("jbig2-color-extension", "JBIG2 regions with the color extension are not supported.");
         }
 
         var combinationOperator = regionFlags & 0x07;

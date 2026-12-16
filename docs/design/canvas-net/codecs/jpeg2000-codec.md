@@ -24,7 +24,7 @@ The class is a `static` partial class. The public surface lives in
 | `Jpeg2000Codec.Codestream.cs` | Codestream markers (SIZ, COD/COC, QCD/QCC, POC, PPM/PPT, RGN, SOT) |
 | `Jpeg2000Codec.Geometry.cs` | Tile, component, resolution, subband, precinct and code-block grids |
 | `Jpeg2000Codec.Packets.cs` | Tier-2 packet headers, tag trees, progression orders |
-| `Jpeg2000Codec.Mq.cs` | Tier-1 MQ context setup (initial states) and the raw bypass bit reader; the MQ decoder itself is the shared internal `MqArithmeticDecoder` (also used by `Jbig2Codec`) |
+| `Jpeg2000Codec.Mq.cs` | Tier-1 MQ initial states and bypass reader (MQ decoder is shared) |
 | `Jpeg2000Codec.Probe.cs` | Incremental header reader behind `GetInfo` |
 | `Jpeg2000Codec.Tier1.cs` | EBCOT tier-1 decoding (all styles, ROI), dequantization on store |
 | `Jpeg2000Codec.Dwt.cs` | Inverse 5-3 and 9-7 wavelet transforms |

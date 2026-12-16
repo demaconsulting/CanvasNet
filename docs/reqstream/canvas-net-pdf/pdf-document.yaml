@@ -1573,7 +1573,7 @@ sections:
               is 0) and the declared size, which bounds the decode, must be applied exactly or the
               page shows an inverted image or spends unbounded memory.
             tests:
-              - PdfDocument_Jbig2_GenericRegionCodings_RenderEncodedPixels
+              - PdfDocument_Jbig2_GenericRegionEncodings_RenderEncodedPixels
               - PdfDocument_Jbig2_DecodeAndImageMask_ApplyPolarity
               - PdfDocument_Jbig2_IndexedColorSpace_UsesPixelsAsIndices
               - PdfDocument_Jbig2_PageSize_IsBoundedByTheDeclaredSize

@@ -343,7 +343,7 @@ reused for another cause.
 | `unsupported-color-space`, `unsupported-bit-depth` | a color space or bit depth that cannot be handled |
 | `unsupported-jpeg` | a non-baseline JPEG encoding (12-bit, arithmetic-coded, lossless, hierarchical) |
 | `unsupported-jpx` | an unsupported JPEG 2000 feature |
-| `unsupported-jbig2` | a JBIG2 segment type beyond generic regions (`JBIG2 segment type 0 (symbol dictionary) is not supported.`), a file header or a second page |
+| `unsupported-jbig2` | a JBIG2 segment type beyond generic regions (named in the reason), or a file header |
 | `unsupported-feature` | any other unsupported feature |
 | `invalid-image-data`, `invalid-pdf-data` | malformed or short image data, or an object PdfKit could not read |
 | `invalid-compressed-data` | the image's `FlateDecode` data is corrupt (not a valid zlib stream) |

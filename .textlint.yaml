@@ -141,6 +141,14 @@ words:
   - fplane
   - INITDEC
   - INITENC
+  - bilevel
+  - BYTEIN
+  - EOFB
+  - GBTEMPLATE
+  - RENORMD
+  - SLTP
+  - TPGDON
+  - XNOR
   - Ippm
   - Irrev
   - isot

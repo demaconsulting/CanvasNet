@@ -332,7 +332,7 @@ public class Jbig2CodecTests
         Assert.Equal(expected, Pixels(image));
     }
 
-    /// <summary>Tests that several regions of different codings combine in segment order.</summary>
+    /// <summary>Tests that several regions of different coding methods combine in segment order.</summary>
     [Fact]
     public void Jbig2Codec_Decode_SeveralRegions_CombineInOrder()
     {

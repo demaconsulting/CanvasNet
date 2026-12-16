@@ -18,7 +18,7 @@ picture), and the T.4 run-length codes are the production tables, which have the
 An encoder written alongside a decoder could share a misreading of the standard. Two things guard against that:
 
 - **Real-encoder streams (development evidence, not committed).** While the decoder was written, streams from other
-  tools were decoded and compared pixel for pixel with the output of an independent decoder (poppler's `pdfimages`):
+  tools were decoded and compared pixel for pixel with the output of an independent decoder (poppler's image extractor):
   a 2550 x 3300 template 0 arithmetic region and a 431 x 359 template 0 region combined with XOR (both from public PDF
   test suites), and the generic-region segments of the ITU-T T.88 Annex H conformance stream, an MMR region and a
   typical-prediction (TPGDON) arithmetic region, which decode to the same bitmap. These files are not in the repository
@@ -90,7 +90,7 @@ segments, an end of file followed by garbage, and a page that comes from the glo
 **Tests**: `Jbig2Codec_Decode_UnsupportedSegmentType_ReportsTheTypeByName` (`[Theory]` over every type of the later
 steps and two unknown types), `Jbig2Codec_Decode_UnsupportedSegmentInGlobals_IsReported`,
 `Jbig2Codec_Decode_UnsupportedSegmentWithMissingData_IsStillReportedByName`,
-`Jbig2Codec_Decode_ExtendedTemplateAndColour_AreReported`, `Jbig2Codec_Decode_FileHeader_IsReported`,
+`Jbig2Codec_Decode_ExtendedTemplateAndColor_AreReported`, `Jbig2Codec_Decode_FileHeader_IsReported`,
 `Jbig2Codec_Decode_SecondPage_IsReported`
 
 Asserts the feature token and the exact message that names the type, and that no inner exception is attached.

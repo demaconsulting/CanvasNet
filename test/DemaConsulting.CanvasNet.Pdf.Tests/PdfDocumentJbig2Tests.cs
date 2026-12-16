@@ -15,7 +15,7 @@ public class PdfDocumentJbig2Tests
     [InlineData(1, true)]
     [InlineData(2, false)]
     [InlineData(3, true)]
-    public void PdfDocument_Jbig2_GenericRegionCodings_RenderEncodedPixels(int template, bool typical)
+    public void PdfDocument_Jbig2_GenericRegionEncodings_RenderEncodedPixels(int template, bool typical)
     {
         // Arrange: template -1 stands for MMR
         const int width = 61;

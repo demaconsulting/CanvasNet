@@ -89,7 +89,7 @@ sections:
                   The Jbig2Codec class shall reject a stream that uses a segment type or feature it
                   does not support (symbol dictionaries, text regions, pattern dictionaries, halftone
                   regions, refinement regions, intermediate regions, custom tables, unknown types,
-                  the extended template, the colour extension, a second page and a file header) with
+                  the extended template, the color extension, a second page and a file header) with
                   UnsupportedImageFeatureException whose message names the segment type, instead of
                   ignoring the segment or drawing a page without it.
                 justification: |
@@ -99,7 +99,7 @@ sections:
                   - Jbig2Codec_Decode_UnsupportedSegmentType_ReportsTheTypeByName
                   - Jbig2Codec_Decode_UnsupportedSegmentInGlobals_IsReported
                   - Jbig2Codec_Decode_UnsupportedSegmentWithMissingData_IsStillReportedByName
-                  - Jbig2Codec_Decode_ExtendedTemplateAndColour_AreReported
+                  - Jbig2Codec_Decode_ExtendedTemplateAndColor_AreReported
                   - Jbig2Codec_Decode_FileHeader_IsReported
                   - Jbig2Codec_Decode_SecondPage_IsReported
 

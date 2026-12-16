@@ -443,7 +443,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jpeg2000TestEncoder*.cs"    # test-only JPEG 2000 encoder
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jpeg2000FixtureTests.cs"    # real-encoder fixture tests
       - "test/DemaConsulting.CanvasNet.Tests/Jpeg2000Fixtures/**"               # real-encoder fixture corpus + README
-      - "src/DemaConsulting.CanvasNet/Codecs/MqArithmeticDecoder.cs"            # shared internal MQ arithmetic decoder (also used by Jbig2Codec)
+      - "src/DemaConsulting.CanvasNet/Codecs/MqArithmeticDecoder.cs"    # shared internal MQ arithmetic decoder
 
   # CanvasNet-Codecs-Jbig2Codec Review (one per unit)
   - id: CanvasNet-Codecs-Jbig2Codec
@@ -462,7 +462,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet/Codecs/Jbig2DecoderLimits.cs"     # unit source (public decoder resource limits)
       - "src/DemaConsulting.CanvasNet/Codecs/Jbig2/**/*.cs"             # unit source (decoder, generic regions, bitmap)
       - "src/DemaConsulting.CanvasNet/Codecs/MqArithmeticDecoder.cs"    # shared internal MQ arithmetic decoder
-      - "src/DemaConsulting.CanvasNet/Codecs/CcittFaxCoding.cs"         # shared internal T.4/T.6 code tables and line decoders
+      - "src/DemaConsulting.CanvasNet/Codecs/CcittFaxCoding.cs"         # shared T.4/T.6 code tables, line decoders
       - "src/DemaConsulting.CanvasNet/Codecs/CcittBitReader.cs"         # shared internal T.4/T.6 bit reader
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2CodecTests.cs"      # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2ValidationTests.cs"  # fail-closed validation tests

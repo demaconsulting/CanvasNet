@@ -15,7 +15,7 @@ namespace DemaConsulting.CanvasNet.Codecs;
 ///     </para>
 ///     <para>
 ///         Symbol dictionaries, text regions, pattern dictionaries, halftone regions, generic refinement regions,
-///         intermediate regions, custom Huffman tables, the extended generic template and colour extensions are not
+///         intermediate regions, custom Huffman tables, the extended generic template and color extensions are not
 ///         supported yet. A stream that uses one is rejected with <see cref="UnsupportedImageFeatureException"/>,
 ///         whose message names the segment type, so a caller can report what is missing instead of drawing a page
 ///         without its text. The stand-alone file organization (file header, random access) is not supported

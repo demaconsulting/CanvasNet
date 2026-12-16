@@ -1759,7 +1759,7 @@ asserts the message names the maximum supported size), before the decoder alloca
 
 #### CanvasNetPdf-PdfDocument-Jbig2DecodeFilter: JBIG2Decode Renders the Encoded Pixels
 
-**Tests**: `PdfDocument_Jbig2_GenericRegionCodings_RenderEncodedPixels`,
+**Tests**: `PdfDocument_Jbig2_GenericRegionEncodings_RenderEncodedPixels`,
 `PdfDocument_Jbig2_DecodeAndImageMask_ApplyPolarity`, `PdfDocument_Jbig2_IndexedColorSpace_UsesPixelsAsIndices`,
 `PdfDocument_Jbig2_PageSize_IsBoundedByTheDeclaredSize`, `PdfDocument_Jbig2_InlineImage_RendersEncodedPixels`
 
