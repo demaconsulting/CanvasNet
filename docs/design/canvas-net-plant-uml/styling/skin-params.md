@@ -17,7 +17,9 @@ silently ignored, so an author learns which settings were not applied. The unit'
 
 - `SkinParamEntry(Name, Value, Location)` - the full parameter name (a block's name and the inner name joined), the
   value text, and the location of the statement.
-- The element prefixes and the elements each one styles: the eight participant kinds; `note`; `sequenceGroupHeader` (the
+- The element prefixes and the elements each one styles: the eight participant kinds, with `sequenceParticipant` and
+  `sequenceActor` as the `sequence` forms of `participant` and `actor` (the block `skinparam sequence { ... }` joins
+  to them), and `sequenceArrow` (sequence arrows only); `note`; `sequenceGroupHeader` (the
   header tab), `sequenceGroup` (the frame and the tab); `sequenceBox`; `sequenceDivider`; `sequenceDelay`;
   `sequenceLifeLine` and `lifeLine`; `arrow` (sequence and activity arrows); `activityDiamond`; `activity`;
   `swimlaneTitle` and `swimlane`; `partition`; `title`; `header`; `footer`; `legend`; and `caption`. The graph prefixes,

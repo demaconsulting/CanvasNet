@@ -497,6 +497,19 @@ mode, and a shape filled with `#DBEAFE`; lays out a sequence diagram with that b
 without a participant declaration, and asserts the sequence type, no report, and every participant head filled with
 `#DBEAFE`.
 
+**Tests**:
+`PlantUmlSequenceIntegrationTests.CanvasNetPlantUml_Sequence_SequenceSkinParams_ColorParticipantsActorsAndArrows`,
+`PlantUmlSequenceIntegrationTests.CanvasNetPlantUml_Sequence_SequenceSkinParams_PaintTheirColors`
+
+Lays out a sequence diagram with a participant, an actor, and a message under the five sequence parameters
+(`sequenceParticipantBackgroundColor`, `sequenceParticipantBorderColor`, `sequenceActorBackgroundColor`,
+`sequenceActorBorderColor`, and `sequenceArrowColor`) written on one line in mixed case and as a
+`skinparam sequence { ... }` block, and asserts no report in strict mode, the participant box's fill and border, the
+actor figure's head fill and the border of every figure path, and the message line and head in the arrow color;
+renders a diagram with a red participant background, a blue arrow color, and an arrow thickness of 3 and asserts the
+red inside the participant box and the blue in the middle of the message line and inside its head; renders the same
+diagram without those two parameters and asserts the default `#E2E2F0` box and `#181818` line and head.
+
 ### CanvasNetPlantUml-ImageSource: A Linked Diagram Is Drawn
 
 **Tests**: `PlantUmlIncludeTests.CanvasNetPlantUml_ImageSource_DrawsALinkedDiagram`
