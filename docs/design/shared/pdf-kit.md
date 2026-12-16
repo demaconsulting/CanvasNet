@@ -63,7 +63,7 @@ rasterizer, the pixel decoders and the readers that turn PDF objects into drawin
 ### Integration Pattern
 
 PdfKit is referenced as an ordinary `PackageReference` of `DemaConsulting.CanvasNet.Pdf` (`DemaConsulting.PdfKit.Core`
-0.1.0-beta.8, pinned in `src/DemaConsulting.CanvasNet.Pdf/DemaConsulting.CanvasNet.Pdf.csproj`), and flows to consumers
+0.1.0-beta.9, pinned in `src/DemaConsulting.CanvasNet.Pdf/DemaConsulting.CanvasNet.Pdf.csproj`), and flows to consumers
 as a transitive dependency. Its types are internal to the Pdf package except in two places: `PdfDocument` (the unit)
 opens the file with PdfKit and keeps it for the lifetime of the document, and a PdfKit document the caller opened can be
 wrapped (`PdfDocument.Open(PdfKit.PdfDocument)`, not owned by the wrapper); `PdfImageDecoder` takes PdfKit's
@@ -75,8 +75,12 @@ presents PdfKit's objects as CanvasNet's own `PdfObject` model for the readers t
 functions, shadings, patterns, image dictionaries, glyph outlines, font fallback). PdfKit exceptions are mapped to
 CanvasNet's documented exception contract (`InvalidDataException`, `UnsupportedImageFeatureException`), and issues
 PdfKit reports for tolerated defects are collected but never thrown, apart from the limit-exhaustion issues, which fail
-closed. The two public members that take PdfKit types are described above. The exact exception and issue mapping is in
-the *Error Handling* table of the PdfDocument unit design (`../canvas-net-pdf/pdf-document.md`).
+closed. The two public members that take PdfKit types are described above. Since 0.1.0-beta.9 PdfKit also reports a page
+tree that yields no page although it declared or listed pages (`pages.none-recoverable`, an `Error` issue of the
+document, with `DeclaredPageCount`); the page list of that document is empty, so it is the same "no usable pages" case
+as an empty tree and needs no separate handling. PdfKit's PNG export (`TryExportFile`, which validates the Flate data
+since that release) is not used: the package builds its own PNG files from decoded pixels. The exact exception and issue
+mapping is in the *Error Handling* table of the PdfDocument unit design (`../canvas-net-pdf/pdf-document.md`).
 
 ### Assumptions
 
