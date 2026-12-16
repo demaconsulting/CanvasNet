@@ -103,7 +103,8 @@ public static class ImageWriter
             [".jpeg"] = OutputFormat.Jpeg,
             [".bmp"] = OutputFormat.Bmp,
             [".tif"] = OutputFormat.Tiff,
-            [".tiff"] = OutputFormat.Tiff
+            [".tiff"] = OutputFormat.Tiff,
+            [".svg"] = OutputFormat.Svg
         });
 
     /// <summary>
@@ -155,6 +156,26 @@ public static class ImageWriter
             ? $"Cannot tell the output format from '{outputPath}': it has no extension."
             : $"Cannot tell the output format from the extension '{extension}' of '{outputPath}'.";
         throw new ViewerException(ErrorCodes.UsageError, problem, "Use .png, .jpg, .bmp, or .tif, or name the format explicitly.");
+    }
+
+    /// <summary>
+    ///     Decides the pixel format of an output: as <see cref="ResolveFormat"/>, but an SVG output is refused, because only
+    ///     <c>render</c> writes SVG (and only for a source that has an SVG producer), so every command that writes pixels
+    ///     reports the mistake before it loads anything.
+    /// </summary>
+    /// <param name="outputPath">The output path.</param>
+    /// <param name="formatOption">The value of the <c>--format</c> option, or <see langword="null"/>.</param>
+    /// <returns>The pixel format.</returns>
+    /// <exception cref="ViewerException">Thrown with code <c>usage-error</c> as <see cref="ResolveFormat"/> does, and when the output is an SVG.</exception>
+    internal static OutputFormat ResolvePixelFormat(string outputPath, string? formatOption)
+    {
+        var format = ResolveFormat(outputPath, formatOption);
+        return format == OutputFormat.Svg
+            ? throw new ViewerException(
+                ErrorCodes.UsageError,
+                $"The output '{outputPath}' is an SVG file, which only the render command writes (for a MathML equation or an SVG drawing).",
+                "Use .png, .jpg, .bmp, or .tif.")
+            : format;
     }
 
     /// <summary>
@@ -369,7 +390,7 @@ public static class ImageWriter
         ArgumentOutOfRangeException.ThrowIfLessThan(options.Quality, MinQuality);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(options.Quality, MaxQuality);
 
-        var format = ResolveFormat(outputPath, options.Format?.ToFormatName());
+        var format = ResolvePixelFormat(outputPath, options.Format?.ToFormatName());
         CheckTarget(outputPath, inputPathForGuard, options.NoClobber);
 
         // JPEG has no transparency: flatten first, but only when there is something to flatten
@@ -377,37 +398,8 @@ public static class ImageWriter
         var pixels = flatten ? surface.FlattenOver(options.FlattenBackground) : surface;
         try
         {
-            var fullPath = Path.GetFullPath(outputPath);
-            var directory = Path.GetDirectoryName(fullPath)!;
-            // A short fixed name: a name made from the target could be too long for the file system when the target's is long
-            var temporary = Path.Join(directory, $".canvasnet-{Guid.NewGuid():N}.tmp");
-            var staged = new StagedOutput(temporary, fullPath, outputPath, options.NoClobber);
-            try
-            {
-                Directory.CreateDirectory(directory);
-                using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                {
-                    Encode(pixels, format, options.Quality, stream);
-                }
-
-                staged.Result = new WriteResult(
-                    outputPath, format, surface.Width, surface.Height, new FileInfo(temporary).Length, flatten);
-                return staged;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-            {
-                staged.Dispose();
-                throw new ViewerException(
-                    ErrorCodes.OutputWriteFailed,
-                    $"The output '{outputPath}' cannot be written: {ex.Message}",
-                    null,
-                    ex);
-            }
-            catch
-            {
-                staged.Dispose();
-                throw;
-            }
+            return StageEncoded(
+                outputPath, options.NoClobber, format, surface.Width, surface.Height, flatten, stream => Encode(pixels, format, options.Quality, stream));
         }
         finally
         {
@@ -415,6 +407,85 @@ public static class ImageWriter
             {
                 pixels.Dispose();
             }
+        }
+    }
+
+    /// <summary>
+    ///     Writes SVG text to a temporary file next to the output, without publishing it.
+    /// </summary>
+    /// <param name="svg">The SVG text, written as UTF-8 without a byte-order mark.</param>
+    /// <param name="width">The width of the picture in pixels.</param>
+    /// <param name="height">The height of the picture in pixels.</param>
+    /// <param name="outputPath">The output path.</param>
+    /// <param name="inputPathForGuard">The input path; the output must not be the same file.</param>
+    /// <param name="options">The write options; only <see cref="WriteOptions.NoClobber"/> applies.</param>
+    /// <returns>The staged output, whose result has the format <see cref="OutputFormat.Svg"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
+    /// <exception cref="ViewerException">
+    ///     Thrown for the failures of <see cref="CheckTarget"/>, and with code <c>output-write-failed</c> when the temporary
+    ///     file or its directory cannot be created or written.
+    /// </exception>
+    internal static StagedOutput StageSvg(string svg, int width, int height, string outputPath, string inputPathForGuard, WriteOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(svg);
+        ArgumentNullException.ThrowIfNull(outputPath);
+        ArgumentNullException.ThrowIfNull(inputPathForGuard);
+        ArgumentNullException.ThrowIfNull(options);
+
+        CheckTarget(outputPath, inputPathForGuard, options.NoClobber);
+        return StageEncoded(
+            outputPath,
+            options.NoClobber,
+            OutputFormat.Svg,
+            width,
+            height,
+            false,
+            stream => stream.Write(new System.Text.UTF8Encoding(false).GetBytes(svg)));
+    }
+
+    /// <summary>
+    ///     Encodes an output to a temporary file next to its target.
+    /// </summary>
+    /// <param name="outputPath">The output path.</param>
+    /// <param name="noClobber"><see langword="true"/> to refuse an existing target when it is published.</param>
+    /// <param name="format">The format that is written.</param>
+    /// <param name="width">The width in pixels.</param>
+    /// <param name="height">The height in pixels.</param>
+    /// <param name="flattened">Whether transparency was flattened.</param>
+    /// <param name="encode">Writes the content to the stream of the temporary file.</param>
+    /// <returns>The staged output.</returns>
+    private static StagedOutput StageEncoded(
+        string outputPath, bool noClobber, OutputFormat format, int width, int height, bool flattened, Action<Stream> encode)
+    {
+        var fullPath = Path.GetFullPath(outputPath);
+        var directory = Path.GetDirectoryName(fullPath)!;
+        // A short fixed name: a name made from the target could be too long for the file system when the target's is long
+        var temporary = Path.Join(directory, $".canvasnet-{Guid.NewGuid():N}.tmp");
+        var staged = new StagedOutput(temporary, fullPath, outputPath, noClobber);
+        try
+        {
+            Directory.CreateDirectory(directory);
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                encode(stream);
+            }
+
+            staged.Result = new WriteResult(outputPath, format, width, height, new FileInfo(temporary).Length, flattened);
+            return staged;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            staged.Dispose();
+            throw new ViewerException(
+                ErrorCodes.OutputWriteFailed,
+                $"The output '{outputPath}' cannot be written: {ex.Message}",
+                null,
+                ex);
+        }
+        catch
+        {
+            staged.Dispose();
+            throw;
         }
     }
 

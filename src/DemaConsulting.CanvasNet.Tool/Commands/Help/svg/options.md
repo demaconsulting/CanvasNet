@@ -33,3 +33,9 @@ examples:
 - `--strict`: Strict mode, as `ThrowOnUnsupportedFeature` above: an image that
   was not drawn is an error, and the warnings that say the picture was drawn
   stay warnings.
+- `.svg output`: canvasnet render drawing.svg -o clean.svg reads the drawing
+  into the typed SVG model and writes it back as standard SVG: the style sheet
+  is resolved into presentation attributes, scripts and animations are left
+  out, unknown and foreign elements are dropped and reported as unsupported
+  notes (an error with --strict), and a link to another file is kept as
+  written. It is not flattened, and the image operations do not apply.

@@ -43,7 +43,8 @@ public partial class DiscoveryCommandsTests
         + "{\"format\":\"png\",\"extensions\":[\".png\"],\"alpha\":true,\"lossy\":false},"
         + "{\"format\":\"jpeg\",\"extensions\":[\".jpg\",\".jpeg\"],\"alpha\":false,\"lossy\":true},"
         + "{\"format\":\"bmp\",\"extensions\":[\".bmp\"],\"alpha\":true,\"lossy\":false},"
-        + "{\"format\":\"tiff\",\"extensions\":[\".tif\",\".tiff\"],\"alpha\":true,\"lossy\":false}],"
+        + "{\"format\":\"tiff\",\"extensions\":[\".tif\",\".tiff\"],\"alpha\":true,\"lossy\":false},"
+        + "{\"format\":\"svg\",\"extensions\":[\".svg\"],\"alpha\":true,\"lossy\":false}],"
         + "\"quality\":{\"min\":1,\"max\":100,\"default\":90},"
         + "\"maxDimension\":8192}";
 

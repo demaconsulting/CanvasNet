@@ -184,7 +184,7 @@ public sealed record RenderResult(SourceInfo Info, IReadOnlyList<RenderedPage> P
 ///         and is safe to call from several threads for different outputs.
 ///     </para>
 /// </remarks>
-public static class ImageRenderer
+public static partial class ImageRenderer
 {
     /// <summary>
     ///     The text in an output name that is replaced by the 1-based page number (1, 2, ...).
@@ -235,6 +235,11 @@ public static class ImageRenderer
         var pages = request.AllPages ? Enumerable.Range(1, info.PageCount).ToList() : [request.Source.Page];
         SourceLoader.CheckPage(info, pages[0]);
         var targets = PlanTargets(request, info, pages);
+        if (IsSvgOutput(request, targets[0].Path))
+        {
+            return ExecuteSvg(info, request, targets);
+        }
+
         ImageWriter.ResolveFormat(targets[0].Path, request.Write.Format?.ToFormatName());
         foreach (var (_, target) in targets)
         {
