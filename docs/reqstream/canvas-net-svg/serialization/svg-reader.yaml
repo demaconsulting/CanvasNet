@@ -37,6 +37,7 @@ sections:
                   - SvgReader_Read_Turbulence_LoadsParameters
                   - SvgReader_Read_PointsWithOddNumberCount_DropsTrailingNumber
                   - SvgReader_Read_RootWithoutNamespace_IsAccepted
+                  - SvgReader_Read_FontFamily_IsQuoteAndEscapeAware
 
               - id: CanvasNetSvg-Serialization-SvgReader-TextPath
                 title: >-
@@ -65,9 +66,10 @@ sections:
               - id: CanvasNetSvg-Serialization-SvgReader-HardenedXml
                 title: >-
                   The SvgReader unit shall read XML with DTD processing prohibited, no external resolution, and a
-                  character cap, and shall report a document that is malformed (with its line and column), declares
-                  a DTD, is empty, is over the cap, or has a root other than svg as an InvalidDataException, and an
-                  unusable argument as an argument exception.
+                  character cap, shall read a stream through a byte counter that stops at a fixed limit and refuse a
+                  text over the character cap before encoding it, and shall report a document that is malformed (with
+                  its line and column), declares a DTD, is empty, is over the cap, or has a root other than svg as an
+                  InvalidDataException, and an unusable argument as an argument exception.
                 justification: |
                   SVG files are untrusted input; a DTD is the vehicle for external-entity and entity-expansion
                   attacks, and one error type lets callers treat every bad document alike.
@@ -79,14 +81,17 @@ sections:
                   - SvgReader_Read_NullOrUnreadableInput_ThrowsArgumentException
                   - SvgReader_Read_DocumentOverCharacterCap_ThrowsInvalidData
                   - SvgReader_Read_StreamAndString_AreEqual
+                  - SvgReader_Read_OversizedString_IsRefusedBeforeEncoding
+                  - SvgReader_Read_EndlessStream_StopsAtTheByteLimit
+                  - BoundedReadStream_Read_PastLimit_ThrowsInvalidData
 
               - id: CanvasNetSvg-Serialization-SvgReader-LoadBudgets
                 title: >-
                   The SvgReader unit shall fail a load with an InvalidDataException that names the limit when the
-                  document exceeds 100,000 elements, a nesting depth of 100, an attribute of 1,000,000 characters,
-                  a text run of 100,000 characters, or 1,000,000 path commands and points in total, accepting a
-                  document exactly at each limit, and shall treat a number list over 10,000 numbers as a malformed
-                  attribute.
+                  document exceeds 100,000 elements, a nesting depth of 100, an attribute of 1,000,000 characters, a
+                  text run of 100,000 characters, or 1,000,000 path commands and points in total (stopping a path before
+                  it builds geometry the budget cannot afford), accepting a document exactly at each limit, and shall
+                  treat a number list over 10,000 numbers as a malformed attribute.
                 justification: |
                   The limits apply to all content, referenced or not, so a hostile document cannot cost more than a
                   known amount; constants make the error identical on every machine.
@@ -98,6 +103,8 @@ sections:
                   - SvgReader_Read_TextMergedFromCData_IsChargedAsOneRun
                   - SvgReader_Read_GeometryWork_OverDocumentBudget_ThrowsInvalidData
                   - SvgReader_Read_NumberListOverLimit_IsDeferredFault
+                  - SvgValueParser_TryParsePathData_OverBudget_StopsBeforeBuildingGeometry
+                  - SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage
 
               - id: CanvasNetSvg-Serialization-SvgReader-DeferredFaults
                 title: >-

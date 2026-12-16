@@ -135,6 +135,36 @@ public class SvgWriterTests
         Assert.Contains(">a\nb\nc</text>", text, StringComparison.Ordinal);
     }
 
+    /// <summary>Proves that font families with commas, quotes, backslashes, control characters, and reserved words round-trip.</summary>
+    [Fact]
+    public void SvgWriter_Write_FontFamilyNames_RoundTripThroughQuotingAndEscapes()
+    {
+        // Arrange
+        string[] names =
+        [
+            "Acme, Sans",
+            "It's \"quoted\"",
+            "back\\slash",
+            "Open Sans",
+            "123",
+            "inherit",
+            "tab\tname",
+            "Ünï-Code_1",
+            "serif",
+            "sans-serif",
+            "Arial",
+        ];
+        var style = new SvgStyle { FontFamily = SvgValue<EquatableArray<string>>.Of(new EquatableArray<string>(names)) };
+
+        // Act
+        var text = SvgWriter.WriteToString(Wrap(new SvgGroup { Style = style }));
+        var reloaded = (SvgGroup)SvgReader.Read(text).Root.Children[0];
+
+        // Assert: the names survive, generic families and plain identifiers stay unquoted, the rest are escaped
+        Assert.Equal(names, reloaded.Style.FontFamily.Value.ToArray());
+        Assert.Contains("font-family=\"'Acme, Sans', 'It\\'s &quot;quoted&quot;', 'back\\\\slash', 'Open Sans', '123', 'inherit', 'tab\\9 name', Ünï-Code_1, serif, sans-serif, Arial\"", text, StringComparison.Ordinal);
+    }
+
     /// <summary>Proves that a number that is not finite cannot be written.</summary>
     [Fact]
     public void SvgWriter_Write_NonFiniteNumber_ThrowsInvalidOperation()

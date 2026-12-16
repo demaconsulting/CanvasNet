@@ -103,11 +103,57 @@ internal static class SvgValueFormatter
             _ => "none",
         };
 
-    /// <summary>Formats a font family list, quoting names that are not plain identifiers.</summary>
+    /// <summary>
+    ///     Formats a font family list: generic keywords and plain identifiers unquoted, every other name in single
+    ///     quotes with backslashes, quotes, and control characters escaped, so that
+    ///     <see cref="SvgValueParser.TryParseFontFamily(string, out string[])"/> reads the same names back.
+    /// </summary>
     /// <param name="families">The family names.</param>
     /// <returns>The comma-separated list.</returns>
     public static string FontFamily(EquatableArray<string> families) =>
-        string.Join(", ", families.Select(f => f.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? f : "'" + f + "'"));
+        string.Join(", ", families.Select(QuoteFamily));
+
+    /// <summary>The generic family keywords, which are written without quotes.</summary>
+    private static readonly HashSet<string> GenericFamilies = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "ui-serif", "ui-sans-serif",
+        "ui-monospace", "ui-rounded", "math", "emoji", "fangsong",
+    };
+
+    /// <summary>Formats one family name.</summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The name as a keyword, an identifier, or an escaped quoted string.</returns>
+    private static string QuoteFamily(string name)
+    {
+        // A generic keyword, or an identifier that is not a reserved CSS word, needs no quotes
+        var plain = name.Length > 0 &&
+                    (char.IsAsciiLetter(name[0]) || name[0] == '_' || name[0] > 0x7F) &&
+                    name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' || c > 0x7F) &&
+                    name is not ("inherit" or "initial" or "unset" or "default");
+        if (plain || GenericFamilies.Contains(name))
+        {
+            return name;
+        }
+
+        var builder = new StringBuilder("'");
+        foreach (var c in name)
+        {
+            if (c is '\\' or '\'')
+            {
+                builder.Append('\\').Append(c);
+            }
+            else if (c < ' ' || c == '\u007F')
+            {
+                builder.Append('\\').Append(((int)c).ToString("x", CultureInfo.InvariantCulture)).Append(' ');
+            }
+            else
+            {
+                builder.Append(c);
+            }
+        }
+
+        return builder.Append('\'').ToString();
+    }
 
     /// <summary>Formats a font weight.</summary>
     /// <param name="weight">The weight.</param>

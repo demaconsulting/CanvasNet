@@ -89,10 +89,15 @@ internal sealed partial class SvgBinder
         _geometryWork += amount;
         if (_geometryWork > SvgLimits.MaxGeometryWork)
         {
-            throw new InvalidDataException(
-                string.Create(CultureInfo.InvariantCulture, $"The document's path and polygon data exceed {SvgLimits.MaxGeometryWork} commands and points."));
+            ThrowGeometryBudget();
         }
     }
+
+    /// <summary>Fails the load because the document's geometry budget is used up.</summary>
+    /// <exception cref="InvalidDataException">Always thrown.</exception>
+    private static void ThrowGeometryBudget() =>
+        throw new InvalidDataException(
+            string.Create(CultureInfo.InvariantCulture, $"The document's path and polygon data exceed {SvgLimits.MaxGeometryWork} commands and points."));
 
     /// <summary>Shortens an attribute value for a message.</summary>
     /// <param name="value">The value.</param>

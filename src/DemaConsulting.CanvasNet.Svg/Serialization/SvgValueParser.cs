@@ -505,23 +505,138 @@ internal static class SvgValueParser
     }
 
     /// <summary>Parses a <c>font-family</c> list.</summary>
-    /// <param name="text">The comma-separated families, optionally quoted.</param>
-    /// <param name="families">The family names without quotes.</param>
+    /// <remarks>
+    ///     A family is a quoted string (single or double quotes, commas, spaces, and quotes allowed inside) or a
+    ///     run of identifiers joined by single spaces; CSS escapes (a backslash and a character, or one to six hex
+    ///     digits and an optional space) are decoded in both. The comma that separates families is only one outside
+    ///     quotes and not escaped. A quoted name that equals a generic family keyword is not told apart from it.
+    /// </remarks>
+    /// <param name="text">The comma-separated families.</param>
+    /// <param name="families">The family names without quotes or escapes.</param>
     /// <returns><see langword="true"/> when at least one family is present.</returns>
     public static bool TryParseFontFamily(string text, out string[] families)
     {
         var list = new List<string>();
-        foreach (var part in text.Split(','))
+        var name = new StringBuilder();
+        var i = 0;
+        var pendingSpace = false;
+        while (i <= text.Length)
         {
-            var name = part.Trim().Trim('"', '\'').Trim();
-            if (name.Length > 0)
+            var c = i < text.Length ? text[i] : ',';
+            if (c == ',')
             {
-                list.Add(name);
+                // The end of a family: keep it unless it is empty
+                if (name.Length > 0)
+                {
+                    list.Add(name.ToString());
+                }
+
+                name.Clear();
+                pendingSpace = false;
+                i++;
+            }
+            else if (IsSpace(c))
+            {
+                pendingSpace = name.Length > 0;
+                i++;
+            }
+            else
+            {
+                // A new word of an unquoted name is separated from the previous one by a single space
+                if (pendingSpace)
+                {
+                    name.Append(' ');
+                    pendingSpace = false;
+                }
+
+                i = c is '"' or '\'' ? ReadQuoted(text, i, name) : ReadUnquoted(text, i, name);
             }
         }
 
         families = [.. list];
         return list.Count > 0;
+    }
+
+    /// <summary>Reads a quoted string, decoding escapes, from the opening quote to the closing one or the end.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="start">The index of the opening quote.</param>
+    /// <param name="name">Receives the decoded characters.</param>
+    /// <returns>The index after the closing quote.</returns>
+    private static int ReadQuoted(string text, int start, StringBuilder name)
+    {
+        var quote = text[start];
+        var i = start + 1;
+        while (i < text.Length && text[i] != quote)
+        {
+            i = text[i] == '\\' ? ReadEscape(text, i, name) : AppendChar(text[i], name, i);
+        }
+
+        return Math.Min(i + 1, text.Length);
+    }
+
+    /// <summary>Reads an unquoted run up to a comma, white space, or quote, decoding escapes.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="start">The index of the first character.</param>
+    /// <param name="name">Receives the decoded characters.</param>
+    /// <returns>The index after the run.</returns>
+    private static int ReadUnquoted(string text, int start, StringBuilder name)
+    {
+        var i = start;
+        while (i < text.Length && text[i] != ',' && !IsSpace(text[i]) && text[i] is not ('"' or '\''))
+        {
+            i = text[i] == '\\' ? ReadEscape(text, i, name) : AppendChar(text[i], name, i);
+        }
+
+        return i;
+    }
+
+    /// <summary>Appends one character and returns the next index.</summary>
+    /// <param name="c">The character.</param>
+    /// <param name="name">The text being built.</param>
+    /// <param name="index">The character's index.</param>
+    /// <returns>The index after the character.</returns>
+    private static int AppendChar(char c, StringBuilder name, int index)
+    {
+        name.Append(c);
+        return index + 1;
+    }
+
+    /// <summary>Decodes a CSS escape that starts at a backslash.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="start">The index of the backslash.</param>
+    /// <param name="name">Receives the decoded character.</param>
+    /// <returns>The index after the escape.</returns>
+    private static int ReadEscape(string text, int start, StringBuilder name)
+    {
+        var i = start + 1;
+        if (i >= text.Length)
+        {
+            return i;
+        }
+
+        // One to six hex digits are a code point, optionally followed by one white space character
+        var digits = 0;
+        var code = 0;
+        while (i < text.Length && digits < 6 && char.IsAsciiHexDigit(text[i]))
+        {
+            code = (code * 16) + Convert.ToInt32(text[i].ToString(), 16);
+            digits++;
+            i++;
+        }
+
+        if (digits == 0)
+        {
+            name.Append(text[i]);
+            return i + 1;
+        }
+
+        if (i < text.Length && IsSpace(text[i]))
+        {
+            i++;
+        }
+
+        name.Append(code is > 0 and <= 0x10FFFF && !(code is >= 0xD800 and <= 0xDFFF) ? char.ConvertFromUtf32(code) : "\uFFFD");
+        return i;
     }
 
     /// <summary>Parses a <c>font-weight</c>.</summary>
@@ -638,16 +753,19 @@ internal static class SvgValueParser
 
     /// <summary>Parses path data into geometry.</summary>
     /// <param name="text">The <c>d</c> attribute.</param>
+    /// <param name="maxWork">The most commands the caller can afford; parsing stops before the next one.</param>
     /// <param name="path">The path; relative and shorthand commands are normalized to absolute ones.</param>
     /// <param name="work">The number of commands parsed, for the geometry budget.</param>
+    /// <param name="budgetExceeded"><see langword="true"/> when parsing stopped because of <paramref name="maxWork"/>.</param>
     /// <param name="error">A description of the problem when parsing fails.</param>
     /// <returns><see langword="true"/> when the whole text is valid path data.</returns>
-    public static bool TryParsePathData(string text, out Path path, out int work, out string error)
+    public static bool TryParsePathData(string text, long maxWork, out Path path, out int work, out bool budgetExceeded, out string error)
     {
-        var parser = new PathParser(text);
+        var parser = new PathParser(text, maxWork);
         var ok = parser.Parse();
         path = ok ? parser.Result : Path.Empty;
         work = parser.Work;
+        budgetExceeded = parser.BudgetExceeded;
         error = parser.Error;
         return ok;
     }
@@ -657,6 +775,9 @@ internal static class SvgValueParser
     {
         /// <summary>The text being parsed.</summary>
         private readonly string _s;
+
+        /// <summary>The most commands that may be executed.</summary>
+        private readonly long _maxWork;
 
         /// <summary>The builder collecting the geometry.</summary>
         private readonly PathBuilder _builder = new();
@@ -681,7 +802,15 @@ internal static class SvgValueParser
 
         /// <summary>Initializes a parser over <paramref name="text"/>.</summary>
         /// <param name="text">The path data.</param>
-        public PathParser(string text) => _s = text;
+        /// <param name="maxWork">The most commands the parser may execute.</param>
+        public PathParser(string text, long maxWork)
+        {
+            _s = text;
+            _maxWork = maxWork;
+        }
+
+        /// <summary>Gets a value indicating whether parsing stopped because <c>maxWork</c> commands were used.</summary>
+        public bool BudgetExceeded { get; private set; }
 
         /// <summary>Gets the geometry after a successful <see cref="Parse"/>.</summary>
         public Path Result { get; private set; } = Path.Empty;
@@ -729,6 +858,15 @@ internal static class SvgValueParser
                 }
 
                 started = true;
+
+                // Stop before executing a command the document budget cannot afford, so no over-budget
+                // geometry is ever appended to the builder
+                if (Work >= _maxWork)
+                {
+                    BudgetExceeded = true;
+                    return Fail("the geometry budget of the document is exhausted");
+                }
+
                 if (!Execute(command))
                 {
                     return false;

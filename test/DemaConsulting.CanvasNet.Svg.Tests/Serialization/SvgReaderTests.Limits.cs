@@ -410,6 +410,182 @@ public partial class SvgReaderTests
         Assert.Equal<Vector2[]>([new Vector2(1, 2), new Vector2(3, 4)], SvgModelTestSupport.First<SvgPolyline>(document.Root)!.Points.ToArray());
     }
 
+    /// <summary>Proves that a text over the character cap is refused before any copy of it is encoded.</summary>
+    [Fact]
+    public void SvgReader_Read_OversizedString_IsRefusedBeforeEncoding()
+    {
+        // Arrange: the text exists already; only what Read itself allocates is measured
+        var xml = new string(' ', SvgLimits.MaxDocumentCharacters + 1);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        // Act
+        var ex = Assert.Throws<InvalidDataException>(() => SvgReader.Read(xml));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert: far less than the 5 MB (and the 15 MB UTF-8 copy) an encoding step would take
+        Assert.Contains("longer than 5000000 characters", ex.Message, StringComparison.Ordinal);
+        Assert.True(allocated < 1_000_000, $"Read allocated {allocated} bytes");
+    }
+
+    /// <summary>Proves that a stream is read through a byte counter that stops the source at the limit.</summary>
+    [Fact]
+    public void SvgReader_Read_EndlessStream_StopsAtTheByteLimit()
+    {
+        // Arrange: a well-formed prefix, then an endless supply of white space
+        using var source = new EndlessStream("<svg xmlns=\"http://www.w3.org/2000/svg\">"u8.ToArray());
+
+        // Act
+        Assert.Throws<InvalidDataException>(() => SvgReader.Read(source));
+
+        // Assert: the source was never read past the limit plus the one byte that proves the overrun
+        Assert.True(source.BytesProduced <= SvgLimits.MaxDocumentBytes + 1, $"{source.BytesProduced} bytes were read");
+    }
+
+    /// <summary>Proves that the counting wrapper fails once the limit is passed and never asks for more than one extra byte.</summary>
+    [Fact]
+    public void BoundedReadStream_Read_PastLimit_ThrowsInvalidData()
+    {
+        // Arrange
+        using var source = new EndlessStream([]);
+        using var bounded = new BoundedReadStream(source, 100);
+        var buffer = new byte[64];
+
+        // Act
+        var first = bounded.Read(buffer, 0, buffer.Length);
+        var ex = Assert.Throws<InvalidDataException>(() => bounded.Read(buffer, 0, buffer.Length));
+
+        // Assert
+        Assert.Equal(64, first);
+        Assert.Contains("larger than 100 bytes", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(101, source.BytesProduced);
+        Assert.False(bounded.CanSeek);
+        Assert.False(bounded.CanWrite);
+    }
+
+    /// <summary>Proves that path parsing stops before executing a command the remaining budget cannot afford.</summary>
+    [Fact]
+    public void SvgValueParser_TryParsePathData_OverBudget_StopsBeforeBuildingGeometry()
+    {
+        // Arrange: 1,000 commands against a budget of 10
+        var text = "M0 0 " + Repeat("h1", 1_000);
+
+        // Act
+        var ok = SvgValueParser.TryParsePathData(text, 11, out var path, out var work, out var exceeded, out _);
+
+        // Assert: 11 commands (the move and ten lines) were executed, nothing was built
+        Assert.False(ok);
+        Assert.True(exceeded);
+        Assert.Equal(11, work);
+        Assert.Empty(path.Subpaths);
+        Assert.True(SvgValueParser.TryParsePathData(text, 1_001, out var full, out var fullWork, out var notExceeded, out _));
+        Assert.False(notExceeded);
+        Assert.Equal(1_001, fullWork);
+        Assert.Equal(1_000, full.Subpaths[0].Commands.Count);
+    }
+
+    /// <summary>Proves that a path that would pass the document budget makes the whole load fail, not a fault.</summary>
+    [Fact]
+    public void SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage()
+    {
+        // Arrange: 700,000 commands twice; the second cannot be afforded
+        var path = $"<path d=\"M0 0 {Repeat("h1", 350_000)}\"/>";
+
+        // Act
+        var accepted = SvgModelTestSupport.LoadBody(path + path);
+        var ex = Assert.Throws<InvalidDataException>(() => SvgModelTestSupport.LoadBody(path + path + path + path));
+
+        // Assert
+        Assert.Equal(2, accepted.Root.Children.Count);
+        Assert.Contains("exceed 1000000 commands and points", ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Proves that font-family reading honors quotes, escapes, and unquoted multi-word names.</summary>
+    [Fact]
+    public void SvgReader_Read_FontFamily_IsQuoteAndEscapeAware()
+    {
+        // Arrange
+        var cases = new (string Text, string[] Expected)[]
+        {
+            ("'Acme, Sans', serif", ["Acme, Sans", "serif"]),
+            ("\"It's\", 'say \"hi\"'", ["It's", "say \"hi\""]),
+            ("Open   Sans,Arial", ["Open Sans", "Arial"]),
+            ("Acme\\, Sans, 'a\\'b'", ["Acme, Sans", "a'b"]),
+            ("'back\\\\slash', '\\41 B'", ["back\\slash", "AB"]),
+            (", ,'' , x", ["x"]),
+        };
+
+        foreach (var (text, expected) in cases)
+        {
+            // Act
+            var ok = SvgValueParser.TryParseFontFamily(text, out var families);
+
+            // Assert
+            Assert.True(ok, text);
+            Assert.Equal(expected, families);
+        }
+
+        Assert.False(SvgValueParser.TryParseFontFamily(" , ", out _));
+    }
+
+    /// <summary>A stream that yields a prefix and then white space without end, counting what it produced.</summary>
+    private sealed class EndlessStream : Stream
+    {
+        /// <summary>The bytes yielded first.</summary>
+        private readonly byte[] _prefix;
+
+        /// <summary>Initializes a stream.</summary>
+        /// <param name="prefix">The bytes yielded before the endless white space.</param>
+        public EndlessStream(byte[] prefix) => _prefix = prefix;
+
+        /// <summary>Gets the number of bytes handed out.</summary>
+        public long BytesProduced { get; private set; }
+
+        /// <inheritdoc/>
+        public override bool CanRead => true;
+
+        /// <inheritdoc/>
+        public override bool CanSeek => false;
+
+        /// <inheritdoc/>
+        public override bool CanWrite => false;
+
+        /// <inheritdoc/>
+        public override long Length => throw new NotSupportedException();
+
+        /// <inheritdoc/>
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        /// <inheritdoc/>
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                buffer[offset + i] = BytesProduced < _prefix.Length ? _prefix[BytesProduced] : (byte)' ';
+                BytesProduced++;
+            }
+
+            return count;
+        }
+
+        /// <inheritdoc/>
+        public override void Flush()
+        {
+        }
+
+        /// <inheritdoc/>
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        /// <inheritdoc/>
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        /// <inheritdoc/>
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     /// <summary>A stream that cannot be read, to prove the argument check.</summary>
     private sealed class WriteOnlyStream : Stream
     {

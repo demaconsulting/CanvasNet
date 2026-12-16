@@ -32,9 +32,11 @@ and with the CSS cascade resolved so that nothing downstream parses a string or 
 ##### Read(stream) and Read(xml)
 
 Phase A: `SvgRawDocument.Read` builds a `SafeXml` reader (no DTD, no resolver, a character cap), reads it once, and
-charges the element, depth, attribute, and text budgets as it goes; an `XmlException` becomes
-`InvalidDataException` with the line and column. Phase B: `SvgBinder.Bind` builds the cascade from the style sheets,
-then binds the root and, recursively, its children by element name.
+charges the element, depth, attribute, and text budgets as it goes (the stream is read through a byte counter, a text
+over the character cap is refused before it is encoded, and a path stops parsing before it builds geometry the remaining
+budget cannot afford); an `XmlException` becomes `InvalidDataException` with the line and column. Phase B:
+`SvgBinder.Bind` builds the cascade from the style sheets, then binds the root and, recursively, its children by element
+name.
 
 ##### Element binding
 

@@ -19,8 +19,9 @@ that output can be diffed, cached, and proved lossless by reading it back.
   as a line feed so output does not depend on the platform.
 - **Formatter.** `SvgValueFormatter` is the inverse of the value parsers: numbers as the shortest text that reads back
   to the same `float` (and `0` for negative zero), lengths, lists, `viewBox`, `preserveAspectRatio`, transforms
-  (`translate()`, `scale()`, or `matrix()`), colors (core `CssColor.ToCss`), paints, font families (quoted when a name
-  is not a plain identifier), and path data (absolute commands).
+  (`translate()`, `scale()`, or `matrix()`), colors (core `CssColor.ToCss`), paints, font families (generic keywords and
+  plain identifiers unquoted, other names single-quoted with escapes, so every name reads back; a quoted name equal to a
+  generic keyword is not told apart from it), and path data (absolute commands).
 
 Output order of attributes is fixed: `id`, `class`, element-specific attributes in specification order, `transform`,
 `xml:space`, the presentation properties in the order of the style model, the conditional attributes, and the

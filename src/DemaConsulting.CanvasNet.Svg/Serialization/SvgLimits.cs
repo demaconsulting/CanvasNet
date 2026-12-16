@@ -14,6 +14,9 @@ internal static class SvgLimits
     /// <summary>The most characters the XML reader will consume.</summary>
     public const int MaxDocumentCharacters = 5_000_000;
 
+    /// <summary>The most bytes read from a stream: four per character, the widest a UTF-8 character is.</summary>
+    public const long MaxDocumentBytes = 4L * MaxDocumentCharacters;
+
     /// <summary>The most elements in a document, including unknown and foreign ones.</summary>
     public const int MaxElements = 100_000;
 

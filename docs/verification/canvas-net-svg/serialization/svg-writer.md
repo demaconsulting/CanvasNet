@@ -39,13 +39,15 @@ non-ASCII text intact and the stream open.
 **Tests**: `SvgWriter_Write_Attributes_AreInFixedOrderWithDefaultsOmitted`,
 `SvgWriter_Write_SameDocument_IsDeterministic`, `SvgWriter_Write_Numbers_AreShortestRoundTripAndNegativeZeroIsZero`,
 `SvgWriter_Write_Transforms_UseShortestFaithfulForm`, `SvgWriter_Write_PathData_WritesAbsoluteCommands`,
-`SvgWriter_Write_StyleKeywords_UseTheRightInitialSpelling`, `SvgWriter_Write_ColorsWithAlpha_RoundTrip`
+`SvgWriter_Write_StyleKeywords_UseTheRightInitialSpelling`, `SvgWriter_Write_ColorsWithAlpha_RoundTrip`,
+`SvgWriter_Write_FontFamilyNames_RoundTripThroughQuotingAndEscapes`
 
 Asserts the exact attribute sequence of a rectangle; asserts two writes of the same document are equal; asserts `0.1`,
 `0px` for negative zero, `1234567`, a unit, and a negative percentage; asserts `translate`, `scale`, an identity
 `matrix`, a general `matrix`, and a rotation matrix, each read back to the same matrix; asserts the path data text of
 every command kind; asserts `inherit`, `initial`, `none`, `normal`, and a quoted font family, read back equal; asserts
-colors with alpha survive.
+colors with alpha survive; asserts font families with commas, quotes, backslashes, control characters, and reserved
+words read back unchanged.
 
 ##### CanvasNetSvg-Serialization-SvgWriter-ContentFidelity: Content Is Never Altered
 

@@ -29,9 +29,10 @@ sections:
               - id: CanvasNetSvg-Serialization-SvgWriter-Deterministic
                 title: >-
                   The SvgWriter unit shall write the same model as the same text every time, with a fixed attribute
-                  order, numbers as the shortest text that reads back to the same value, transforms as translate,
-                  scale, or matrix, absolute path commands, per-property initial keywords, and colors that keep
-                  their alpha, omitting every attribute equal to its default.
+                  order, numbers as the shortest text that reads back to the same value, transforms as translate, scale,
+                  or matrix, absolute path commands, per-property initial keywords, and font families quoted and escaped
+                  so every name reads back, and colors that keep their alpha, omitting every attribute equal to its
+                  default.
                 justification: |
                   Deterministic output can be diffed and cached, and exact number text is what makes the round trip
                   lossless.
@@ -43,6 +44,7 @@ sections:
                   - SvgWriter_Write_PathData_WritesAbsoluteCommands
                   - SvgWriter_Write_StyleKeywords_UseTheRightInitialSpelling
                   - SvgWriter_Write_ColorsWithAlpha_RoundTrip
+                  - SvgWriter_Write_FontFamilyNames_RoundTripThroughQuotingAndEscapes
 
               - id: CanvasNetSvg-Serialization-SvgWriter-ContentFidelity
                 title: >-

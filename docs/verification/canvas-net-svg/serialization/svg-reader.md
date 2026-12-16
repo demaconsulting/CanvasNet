@@ -36,7 +36,7 @@ A unit test run passes when every scenario below passes on every target framewor
 `SvgReader_Read_PaintServersAndResources_LoadWithUnitsAndTemplates`,
 `SvgReader_Read_ReferenceProperties_LoadAsTypedReferences`, `SvgReader_Read_Filters_LoadEveryPrimitiveAsTypedRecord`,
 `SvgReader_Read_Turbulence_LoadsParameters`, `SvgReader_Read_PointsWithOddNumberCount_DropsTrailingNumber`,
-`SvgReader_Read_RootWithoutNamespace_IsAccepted`
+`SvgReader_Read_RootWithoutNamespace_IsAccepted`, `SvgReader_Read_FontFamily_IsQuoteAndEscapeAware`
 
 Loads the corpus documents and asserts node types in order, lengths with their units and expressions, composed
 transform results at a probe point, absolute path commands with arcs kept, merged text runs with white space untouched,
@@ -64,11 +64,15 @@ inheritance; asserts that an invalid inline value is dropped with a finding and 
 **Tests**: `SvgReader_Read_DocumentWithDtd_ThrowsInvalidData`, `SvgReader_Read_ExternalEntity_ThrowsInvalidData`,
 `SvgReader_Read_MalformedXml_ThrowsWithLocation`, `SvgReader_Read_EmptyInputOrWrongRoot_ThrowsInvalidData`,
 `SvgReader_Read_NullOrUnreadableInput_ThrowsArgumentException`,
-`SvgReader_Read_DocumentOverCharacterCap_ThrowsInvalidData`, `SvgReader_Read_StreamAndString_AreEqual`
+`SvgReader_Read_DocumentOverCharacterCap_ThrowsInvalidData`, `SvgReader_Read_StreamAndString_AreEqual`,
+`SvgReader_Read_OversizedString_IsRefusedBeforeEncoding`, `SvgReader_Read_EndlessStream_StopsAtTheByteLimit`,
+`BoundedReadStream_Read_PastLimit_ThrowsInvalidData`
 
 Asserts `InvalidDataException` for an internal entity DOCTYPE, an external DTD (nothing is fetched), a mismatched end
 tag (message names line 2), empty input, an `html` root, and a root in another namespace; asserts the argument
-exceptions; asserts a document of more than 5,000,000 characters fails.
+exceptions; asserts font-family reading honors quotes, escapes, and unquoted multi-word names; asserts a text of more
+than 5,000,000 characters is refused before it is encoded (allocation measure), that an endless stream is never read
+past the byte limit, and that the counting wrapper fails at its limit.
 
 ##### CanvasNetSvg-Serialization-SvgReader-LoadBudgets: Limits Are Exact And Deterministic
 
@@ -76,10 +80,15 @@ exceptions; asserts a document of more than 5,000,000 characters fails.
 `SvgReader_Read_NestingDepth_AcceptsLimitAndRejectsOneMore`,
 `SvgReader_Read_AttributeLength_AcceptsLimitAndRejectsOneMore`,
 `SvgReader_Read_TextRunLength_AcceptsLimitAndRejectsOneMore`, `SvgReader_Read_TextMergedFromCData_IsChargedAsOneRun`,
-`SvgReader_Read_GeometryWork_OverDocumentBudget_ThrowsInvalidData`, `SvgReader_Read_NumberListOverLimit_IsDeferredFault`
+`SvgReader_Read_GeometryWork_OverDocumentBudget_ThrowsInvalidData`,
+`SvgReader_Read_NumberListOverLimit_IsDeferredFault`,
+`SvgValueParser_TryParsePathData_OverBudget_StopsBeforeBuildingGeometry`,
+`SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage`
 
-For each limit loads the document exactly at the limit and asserts it loads, then one over and asserts the message
-names the limit; asserts two paths of 400,000 commands load and three do not; asserts a 10,001 number list is a fault.
+For each limit loads the document exactly at the limit and asserts it loads, then one over and asserts the message names
+the limit; asserts two paths of 400,000 commands load and three do not; asserts a 10,001 number list is a fault; asserts
+path parsing stops before building geometry the remaining budget cannot afford and that a path past the document budget
+fails the load.
 
 ##### CanvasNetSvg-Serialization-SvgReader-DeferredFaults: Bad Attributes Do Not Fail The Load
 
