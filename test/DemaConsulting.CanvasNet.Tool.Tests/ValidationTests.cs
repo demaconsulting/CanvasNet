@@ -456,4 +456,98 @@ public class ValidationTests : IClassFixture<ValidationRunFixture>
         // Arrange / Act / Assert: a null context is rejected
         Assert.Throws<ArgumentNullException>(() => Validation.Run(null!));
     }
+
+    /// <summary>
+    ///     Builds a formats result document that lists the given input formats and the PNG output format.
+    /// </summary>
+    /// <param name="inputs">The input format names to list.</param>
+    /// <param name="ok">The value of the success flag.</param>
+    /// <returns>The JSON text.</returns>
+    private static string FormatsDocument(IEnumerable<string> inputs, bool ok = true)
+    {
+        var list = string.Join(",", inputs.Select(name => $"{{\"format\":\"{name}\"}}"));
+        return $"{{\"schemaVersion\":{ResultWriter.SchemaVersion},\"ok\":{(ok ? "true" : "false")},\"command\":\"formats\","
+               + $"\"inputs\":[{list}],\"outputs\":[{{\"format\":\"png\"}}]}}";
+    }
+
+    /// <summary>
+    ///     Test that the formats check accepts a document that lists every required input format.
+    /// </summary>
+    [Fact]
+    public void Validation_CheckFormatsDocument_EveryRequiredInput_Passes()
+    {
+        // Arrange / Act: a successful document with every required input format
+        var problem = Validation.CheckFormatsDocument(FormatsDocument(Validation.RequiredInputFormats));
+
+        // Assert: nothing is reported
+        Assert.Null(problem);
+    }
+
+    /// <summary>
+    ///     Test that the formats check names the one required input format that the document lacks.
+    /// </summary>
+    /// <param name="missing">The format left out of the document.</param>
+    [Theory]
+    [InlineData("png")]
+    [InlineData("svg")]
+    [InlineData("pdf")]
+    [InlineData("pptx")]
+    [InlineData("vsdx")]
+    [InlineData("scad")]
+    [InlineData("vega-lite")]
+    [InlineData("mermaid")]
+    [InlineData("plantuml")]
+    [InlineData("mathml")]
+    public void Validation_CheckFormatsDocument_MissingInput_FailsAndNamesIt(string missing)
+    {
+        // Arrange: every required input format except one
+        var json = FormatsDocument(Validation.RequiredInputFormats.Where(format => format != missing));
+
+        // Act: check the document
+        var problem = Validation.CheckFormatsDocument(json);
+
+        // Assert: the check fails and names the missing format
+        Assert.NotNull(problem);
+        Assert.EndsWith($"input format {missing}", problem);
+    }
+
+    /// <summary>
+    ///     Test that the formats check rejects a document that is not a success result.
+    /// </summary>
+    [Fact]
+    public void Validation_CheckFormatsDocument_NotOk_Fails()
+    {
+        // Arrange / Act: a document that lists every input format but whose success flag is false
+        var problem = Validation.CheckFormatsDocument(FormatsDocument(Validation.RequiredInputFormats, ok: false));
+
+        // Assert: the check fails
+        Assert.NotNull(problem);
+    }
+
+    /// <summary>
+    ///     Test that the scaled-size check accepts sizes within the tolerance of the natural size times the scale,
+    ///     including both boundaries, and rejects sizes one pixel beyond them.
+    /// </summary>
+    /// <param name="scaledWidth">The width of the scaled picture.</param>
+    /// <param name="scaledHeight">The height of the scaled picture.</param>
+    /// <param name="expected">Whether the size is accepted.</param>
+    [Theory]
+    [InlineData(276, 88, true)] // exactly twice a 138 x 44 picture
+    [InlineData(275, 88, true)] // one pixel narrower, as a real render is
+    [InlineData(272, 84, true)] // the lower boundary of both dimensions
+    [InlineData(280, 92, true)] // the upper boundary of both dimensions
+    [InlineData(271, 88, false)] // the width one beyond the lower boundary
+    [InlineData(281, 88, false)] // the width one beyond the upper boundary
+    [InlineData(276, 83, false)] // the height one beyond the lower boundary
+    [InlineData(276, 93, false)] // the height one beyond the upper boundary
+    [InlineData(138, 44, false)] // the unscaled size
+    public void Validation_IsScaledSize_Boundaries_AreAsDocumented(int scaledWidth, int scaledHeight, bool expected)
+    {
+        // Arrange / Act: compare with twice the natural size of 138 x 44
+        var actual = Validation.IsScaledSize(scaledWidth, scaledHeight, 138, 44, 2);
+
+        // Assert: accepted only within the tolerance
+        Assert.Equal(expected, actual);
+        Assert.Equal(4, Validation.ScaledSizeTolerance);
+    }
 }

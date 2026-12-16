@@ -53,11 +53,11 @@ dotted version number; the help log must contain both "Usage:" and "Options:". A
 test failure by `HandleTestException`.
 
 **RunFormatsTest**: the same pattern for the `formats` command: it runs the tool in-process with
-`--silent --log {path} formats --json`, then `FormatsDocumentIsValid` parses the log as JSON and checks the schema
-version, the success flag, the command name, that every input format of a bundled library (`png`, `svg`, `pdf`, `pptx`,
-`vsdx`, `scad`, `vega-lite`, `mermaid`, `plantuml`, and `mathml`) is listed as an input, and that `png` is listed as
-an output format. This
-exercises command dispatch, `ArgumentReader`, and `ResultWriter` together in the deployment environment.
+`--silent --log {path} formats --json`, then `CheckFormatsDocument` (internal, so that it is tested directly) parses the
+log as JSON and checks the schema version, the success flag, the command name, that every input format of a bundled
+library (`png`, `svg`, `pdf`, `pptx`, `vsdx`, `scad`, `vega-lite`, `mermaid`, `plantuml`, and `mathml`) is listed as an
+input, and that `png` is listed as an output format. This exercises command dispatch, `ArgumentReader`, and
+`ResultWriter` together in the deployment environment.
 
 **RunRenderPngTest**, **RunConvertFormatsTest**, **RunInfoTest**, **RunRenderSvgTest**, **RunPdfMinimalTest**,
 **RunRenderScadTest**, **RunCropResizeTest**, and **RunRotateFlipPadTest**: the imaging self-tests. Each runs through
@@ -160,7 +160,8 @@ object and, in the `equation` object, the display `block`, more than ten element
 and reads the natural size of the `image` object; then it renders the equation with `--strict` to a PNG and requires
 that the file has exactly the size `info` reported, that it is wider than it is tall, that the corner pixel (0, 0) is
 white, and that a row of dark ink across at least half the picture (the fraction bar on the math axis) lies within 12
-pixels above the baseline. Finally it renders the equation again with `--scale 2 --strict` and requires a picture that
+pixels above the baseline. Finally it renders the equation again with `--scale 2 --strict` and requires, through
+`IsScaledSize` (internal, so that it is tested directly), a picture that
 is twice the size `info` reported, give or take four pixels (the text metrics round to whole pixels). This exercises
 the bundled MathML library and its math font, the detection of an equation
 by its file name, the source loader, the `equation` object of `info`, and the `render` command together; it needs no

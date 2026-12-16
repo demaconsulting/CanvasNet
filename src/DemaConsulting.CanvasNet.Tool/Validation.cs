@@ -265,13 +265,12 @@ internal static class Validation
             // Run the command in-process with JSON output, capturing the document in the log file
             var exitCode = RunProgram("--silent", "--log", logFile, "formats", "--json");
 
-            if (exitCode != 0)
-            {
-                test.Outcome = DemaConsulting.TestResults.TestOutcome.Failed;
-                test.ErrorMessage = $"Program exited with code {exitCode}";
-                context.WriteError($"✗ CanvasNetTool_Formats - Failed: Exit code {exitCode}");
-            }
-            else if (FormatsDocumentIsValid(File.ReadAllText(logFile)))
+            // The command must succeed, and its document must be valid and list every bundled input format
+            var problem = exitCode != 0
+                ? $"Program exited with code {exitCode}"
+                : CheckFormatsDocument(File.ReadAllText(logFile));
+
+            if (problem == null)
             {
                 test.Outcome = DemaConsulting.TestResults.TestOutcome.Passed;
                 context.WriteLine("✓ CanvasNetTool_Formats - Passed");
@@ -279,8 +278,8 @@ internal static class Validation
             else
             {
                 test.Outcome = DemaConsulting.TestResults.TestOutcome.Failed;
-                test.ErrorMessage = "Formats JSON document is not valid";
-                context.WriteError("✗ CanvasNetTool_Formats - Failed: Formats JSON document is not valid");
+                test.ErrorMessage = problem;
+                context.WriteError($"✗ CanvasNetTool_Formats - Failed: {problem}");
             }
         }
         // Generic catch is justified here as this is a test framework - any exception should be
@@ -294,24 +293,42 @@ internal static class Validation
     }
 
     /// <summary>
-    ///     Determines whether a text is the successful JSON document of the formats command.
+    ///     The input formats of the bundled libraries that the formats document must list: the raster, vector, document,
+    ///     model, chart, diagram, and equation formats.
+    /// </summary>
+    internal static readonly string[] RequiredInputFormats =
+        ["png", "svg", "pdf", "pptx", "vsdx", "scad", "vega-lite", "mermaid", "plantuml", "mathml"];
+
+    /// <summary>
+    ///     Checks that a text is the successful JSON document of the formats command.
     /// </summary>
     /// <param name="json">The text.</param>
     /// <returns>
-    ///     <see langword="true"/> when it has the schema version, a success flag, the PNG output format, and every input
-    ///     format the tool bundles a library for (the raster, vector, document, model, chart, diagram, and equation formats).
+    ///     <see langword="null"/> when it has the schema version, a success flag, the PNG output format, and every input
+    ///     format in <see cref="RequiredInputFormats"/>; otherwise a description of the first problem, which names a
+    ///     missing input format.
     /// </returns>
-    private static bool FormatsDocumentIsValid(string json)
+    internal static string? CheckFormatsDocument(string json)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
+        if (root.GetProperty("schemaVersion").GetInt32() != ResultWriter.SchemaVersion
+            || !root.GetProperty("ok").GetBoolean()
+            || root.GetProperty("command").GetString() != "formats")
+        {
+            return "Formats JSON document is not a successful formats result";
+        }
+
         var inputs = root.GetProperty("inputs").EnumerateArray().Select(f => f.GetProperty("format").GetString()).ToList();
-        string[] requiredInputs = ["png", "svg", "pdf", "pptx", "vsdx", "scad", "vega-lite", "mermaid", "plantuml", "mathml"];
-        return root.GetProperty("schemaVersion").GetInt32() == ResultWriter.SchemaVersion
-               && root.GetProperty("ok").GetBoolean()
-               && root.GetProperty("command").GetString() == "formats"
-               && requiredInputs.All(inputs.Contains)
-               && root.GetProperty("outputs").EnumerateArray().Any(f => f.GetProperty("format").GetString() == "png");
+        var missing = RequiredInputFormats.FirstOrDefault(format => !inputs.Contains(format));
+        if (missing != null)
+        {
+            return $"Formats JSON document does not list the input format {missing}";
+        }
+
+        return root.GetProperty("outputs").EnumerateArray().Any(f => f.GetProperty("format").GetString() == "png")
+            ? null
+            : "Formats JSON document does not list the output format png";
     }
 
     /// <summary>
@@ -790,10 +807,32 @@ internal static class Validation
             var scaled = PathHelpers.SafePathCombine(directory, "quadratic-2x.png");
             RunCommand(directory, "render", input, "--scale", "2", "-o", scaled, "--strict");
             using var larger = PngCodec.Load(scaled);
-            return Math.Abs(larger.Width - (2 * width)) <= 4 && Math.Abs(larger.Height - (2 * height)) <= 4
+            return IsScaledSize(larger.Width, larger.Height, width, height, 2)
                 ? null
                 : "The equation rendered with --scale 2 is not twice the size";
         });
+    }
+
+    /// <summary>
+    ///     The number of pixels by which a scaled equation may differ from the natural size times the scale, because the
+    ///     text metrics round to whole pixels.
+    /// </summary>
+    internal const int ScaledSizeTolerance = 4;
+
+    /// <summary>
+    ///     Determines whether a picture laid out at a scale has the natural size times the scale, give or take the
+    ///     <see cref="ScaledSizeTolerance"/> in each dimension.
+    /// </summary>
+    /// <param name="scaledWidth">The width of the scaled picture.</param>
+    /// <param name="scaledHeight">The height of the scaled picture.</param>
+    /// <param name="width">The natural width.</param>
+    /// <param name="height">The natural height.</param>
+    /// <param name="scale">The scale.</param>
+    /// <returns><see langword="true"/> when both dimensions are within the tolerance of the scaled natural size.</returns>
+    internal static bool IsScaledSize(int scaledWidth, int scaledHeight, int width, int height, int scale)
+    {
+        return Math.Abs(scaledWidth - (scale * width)) <= ScaledSizeTolerance
+               && Math.Abs(scaledHeight - (scale * height)) <= ScaledSizeTolerance;
     }
 
     /// <summary>

@@ -82,6 +82,9 @@ sections:
           the qualification evidence.
         tests:
           - Validation_Run_FormatsSelfTest_PassesAndIsRecorded
+          - Validation_CheckFormatsDocument_EveryRequiredInput_Passes
+          - Validation_CheckFormatsDocument_MissingInput_FailsAndNamesIt
+          - Validation_CheckFormatsDocument_NotOk_Fails
           - CanvasNetTool_Formats
 
       - id: CanvasNetTool-Validation-ImagingSelfTests
@@ -204,6 +207,7 @@ sections:
           unit and subsystem tests.
         tests:
           - Validation_Run_MathMlSelfTest_PassesAndIsRecorded
+          - Validation_IsScaledSize_Boundaries_AreAsDocumented
           - Validation_Run_TwentySelfTests_RunInTheDocumentedOrder
           - CanvasNetTool_RenderMathMl
 
