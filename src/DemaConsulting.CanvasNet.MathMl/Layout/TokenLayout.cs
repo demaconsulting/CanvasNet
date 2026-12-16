@@ -197,7 +197,7 @@ internal sealed class TokenLayout
 
             // Place the glyph at the pen and keep its ink for the box
             var ink = _font.InkBounds(font, glyph, style.FontSize).Offset(pen, 0);
-            var item = new GlyphItem(font, glyph, style.FontSize, pen, 0, style.Color, ink);
+            var item = new GlyphItem(font, glyph, style.FontSize, pen, 0, style.Color, ink) { CodePoint = glyph == 0 ? null : codePoint };
             items.Add(item);
             if (ink.Width > 0 || ink.Height > 0)
             {

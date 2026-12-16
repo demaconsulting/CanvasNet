@@ -66,6 +66,40 @@ internal static class MathMlPainter
         ArgumentNullException.ThrowIfNull(root);
         cancellationToken.ThrowIfCancellationRequested();
 
+        // The items of the visible boxes in paint order, with the position of their box
+        var items = Plan(root, maxPaintedGlyphs);
+
+        if (background is { } fill)
+        {
+            surface.Clear(fill);
+        }
+
+        var painted = 0;
+        foreach (var (item, x, y, _) in items)
+        {
+            if (++painted % CancellationInterval == 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
+            PaintItem(surface, item, x, y, placement);
+        }
+    }
+
+    /// <summary>
+    ///     Plans what an equation paints: the items of the visible boxes in the order of the passes (backgrounds, glyphs,
+    ///     rules, borders), each in tree order, after the glyphs have been counted against the limit. The raster painter
+    ///     and the SVG producer both read this plan, so they draw the same items in the same order.
+    /// </summary>
+    /// <param name="root">The box of the <c>math</c> element.</param>
+    /// <param name="maxPaintedGlyphs">The largest number of glyphs that may be painted.</param>
+    /// <returns>The items with the position of the origin of their box (CSS pixels) and the location of their nearest element.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="root"/> is null.</exception>
+    /// <exception cref="MathMlRenderException">Thrown, before anything is painted, when there are more glyphs than allowed.</exception>
+    internal static List<(IPaintItem Item, double X, double Y, MathMlLocation Location)> Plan(MathBox root, int maxPaintedGlyphs)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+
         // Collect the items of the visible boxes in tree order, with the position of their box and their element
         var items = Collect(root);
         var glyphs = 0;
@@ -82,25 +116,14 @@ internal static class MathMlPainter
             }
         }
 
-        if (background is { } fill)
-        {
-            surface.Clear(fill);
-        }
-
-        // Paint in passes: backgrounds, glyphs, rules, borders
-        var painted = 0;
+        // Order by pass: backgrounds, glyphs, rules, borders
+        var ordered = new List<(IPaintItem Item, double X, double Y, MathMlLocation Location)>(items.Count);
         foreach (var pass in PaintPasses)
         {
-            foreach (var (item, x, y, _) in items.Where(entry => entry.Item.GetType() == pass))
-            {
-                if (++painted % CancellationInterval == 0)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                }
-
-                PaintItem(surface, item, x, y, placement);
-            }
+            ordered.AddRange(items.Where(entry => entry.Item.GetType() == pass));
         }
+
+        return ordered;
     }
 
     /// <summary>
@@ -182,12 +205,24 @@ internal static class MathMlPainter
             return;
         }
 
-        // Design units (y up) to device pixels (y down): scale, flip, and move to the pen on the baseline
+        PathFiller.Fill(surface, outline.Transform(GlyphTransform(glyph, x, y, placement)), glyph.Color, FillRule.NonZero);
+    }
+
+    /// <summary>
+    ///     Gets the transform that takes a glyph outline (design units, y up) to device pixels (y down): scale, flip, and
+    ///     move to the pen on the baseline. The SVG producer draws a glyph as a path with this same transform.
+    /// </summary>
+    /// <param name="glyph">The glyph item.</param>
+    /// <param name="x">The x of the origin of its box.</param>
+    /// <param name="y">The y of the origin of its box.</param>
+    /// <param name="placement">The placement.</param>
+    /// <returns>The transform.</returns>
+    internal static Matrix3x2 GlyphTransform(GlyphItem glyph, double x, double y, MathPlacement placement)
+    {
         var scale = (float)(glyph.Size / glyph.Font.UnitsPerEm * placement.Scale);
         var penX = (float)(placement.OriginX + ((x + glyph.X) * placement.Scale));
         var penY = (float)(placement.OriginY + ((y + glyph.Baseline) * placement.Scale));
-        var transform = new Matrix3x2(scale, 0, 0, -scale, penX, penY);
-        PathFiller.Fill(surface, outline.Transform(transform), glyph.Color, FillRule.NonZero);
+        return new Matrix3x2(scale, 0, 0, -scale, penX, penY);
     }
 
     /// <summary>
@@ -200,13 +235,51 @@ internal static class MathMlPainter
     /// <param name="placement">The placement.</param>
     private static void PaintBorder(Surface surface, BorderItem border, double x, double y, MathPlacement placement)
     {
+        foreach (var side in BorderSides(border, x, y))
+        {
+            FillRect(surface, side, border.Color, placement);
+        }
+    }
+
+    /// <summary>
+    ///     Gets the four rectangles of a border: the top and bottom sides, then the left and right sides between them.
+    /// </summary>
+    /// <param name="border">The border item.</param>
+    /// <param name="x">The x of the origin of its box.</param>
+    /// <param name="y">The y of the origin of its box.</param>
+    /// <returns>The rectangles in CSS pixels relative to the math origin.</returns>
+    internal static MathRect[] BorderSides(BorderItem border, double x, double y)
+    {
         var rect = border.Rect.Offset(x, y);
         var width = Math.Min(border.Width, Math.Min(rect.Width, rect.Height) / 2);
         var inner = Math.Max(0, rect.Height - (2 * width));
-        FillRect(surface, rect with { Height = width }, border.Color, placement);
-        FillRect(surface, rect with { Y = rect.Bottom - width, Height = width }, border.Color, placement);
-        FillRect(surface, new MathRect(rect.X, rect.Y + width, width, inner), border.Color, placement);
-        FillRect(surface, new MathRect(rect.Right - width, rect.Y + width, width, inner), border.Color, placement);
+        return
+        [
+            rect with { Height = width },
+            rect with { Y = rect.Bottom - width, Height = width },
+            new MathRect(rect.X, rect.Y + width, width, inner),
+            new MathRect(rect.Right - width, rect.Y + width, width, inner),
+        ];
+    }
+
+    /// <summary>
+    ///     Converts a rectangle of the layout to device pixels, as the raster painter fills it.
+    /// </summary>
+    /// <param name="rect">The rectangle in CSS pixels relative to the math origin.</param>
+    /// <param name="placement">The placement.</param>
+    /// <returns>The device rectangle (single precision, as filled), or null when it has no area.</returns>
+    internal static (float X, float Y, float Width, float Height)? DeviceRect(MathRect rect, MathPlacement placement)
+    {
+        if (rect.Width <= 0 || rect.Height <= 0)
+        {
+            return null;
+        }
+
+        return (
+            (float)(placement.OriginX + (rect.X * placement.Scale)),
+            (float)(placement.OriginY + (rect.Y * placement.Scale)),
+            (float)(rect.Width * placement.Scale),
+            (float)(rect.Height * placement.Scale));
     }
 
     /// <summary>
@@ -218,16 +291,12 @@ internal static class MathMlPainter
     /// <param name="placement">The placement.</param>
     private static void FillRect(Surface surface, MathRect rect, Rgba32 color, MathPlacement placement)
     {
-        if (rect.Width <= 0 || rect.Height <= 0)
+        if (DeviceRect(rect, placement) is not { } device)
         {
             return;
         }
 
-        var path = Path.Rectangle(
-            (float)(placement.OriginX + (rect.X * placement.Scale)),
-            (float)(placement.OriginY + (rect.Y * placement.Scale)),
-            (float)(rect.Width * placement.Scale),
-            (float)(rect.Height * placement.Scale));
+        var path = Path.Rectangle(device.X, device.Y, device.Width, device.Height);
         PathFiller.Fill(surface, path, color, FillRule.NonZero);
     }
 }

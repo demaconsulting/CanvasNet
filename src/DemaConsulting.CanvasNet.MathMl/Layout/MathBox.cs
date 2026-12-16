@@ -65,6 +65,14 @@ internal interface IPaintItem
 /// <param name="Ink">The ink bounds of the glyph at this position, empty for a glyph without contours.</param>
 internal sealed record GlyphItem(TrueTypeFont Font, int Glyph, double Size, double X, double Baseline, Rgba32 Color, MathRect Ink) : IPaintItem
 {
+    /// <summary>
+    ///     Gets the character the glyph was chosen for when it is that character's own glyph (the glyph that the font, or
+    ///     its fallback chain, maps the character to), or null for a glyph that no character stands for (a size variant or
+    ///     a part of a glyph assembly of a stretchy or large operator, or the missing-glyph box). The SVG export draws a
+    ///     glyph with a character as text and every other glyph as a path.
+    /// </summary>
+    public int? CodePoint { get; init; }
+
     /// <inheritdoc/>
     public MathRect? Bounds => Ink.Width > 0 || Ink.Height > 0 ? Ink : null;
 }
