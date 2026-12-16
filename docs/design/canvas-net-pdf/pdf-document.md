@@ -208,7 +208,11 @@ Each skip records a `RenderNote` (see above) and the rest of the page is drawn.
 of sequence, an unknown operator, an undefined font, XObject, shading, pattern or ExtGState name, a malformed or
 unusable font dictionary or encoding, a damaged or truncated filter stream, an unbalanced `Q`, a self-referencing Form
 XObject, glyph procedure or transparency group, a damaged cross-reference table, a cyclic or over-deep page tree below
-a usable page — are skipped and recorded in `ContentIssues`; the rest of the page is drawn. Where PdfKit supplies no
+a usable page — are skipped and recorded in `ContentIssues`; the rest of the page is drawn. An image whose Flate stream
+is truncated or fails its Adler-32 checksum is not exported by this unit (PdfKit's PNG export, which validates the Flate
+data, is not used): the renderer decodes the stream tolerantly, so a stream that is complete but
+fails its checksum paints all of its samples, and one that is truncated yields too few samples and the image is skipped
+with a `pdf-image-malformed` note. Where PdfKit supplies no
 value, a defined default applies: a color whose component count does not match its color space takes the space's
 initial color, and an undeclared pattern or shading paints nothing. A cyclic or over-deep page tree is tolerated only
 while at least one page is reachable; when none is, the document has no usable page (item 4).
@@ -243,7 +247,14 @@ token or message.
   (`pdf-image-malformed` for an image), not a render failure.
 - **Empty page list** → `InvalidDataException`, message `The document has no usable pages.`, with the stable code
   `pdf-no-pages` in `Data["Code"]` (`CreateNoPagesException`), so a caller can tell it from other unreadable-input
-  failures without parsing the message. The same applies to all three `Open` overloads.
+  failures without parsing the message. The same applies to all three `Open` overloads. The page list is empty for a
+  tree that lists no page, and also for a tree that declares or lists pages of which none can be recovered (missing or
+  non-dictionary kids, a cycle back to an ancestor): PdfKit records the `pages.none-recoverable` error
+  (`PdfErrorCodes.PagesNoneRecoverable`, `PdfDocument.DeclaredPageCount`) for that case, and this unit maps both to the
+  same fail-closed case ("no usable pages"), because a document that shows nothing is rejected rather than rendered as
+  a blank page. The code needs no separate branch: it follows from the empty page list. A tree that loses only some of
+  its pages is not an error: the pages that can be read are the document, and a request for a lost page is a missing
+  page (`ArgumentOutOfRangeException`).
 - **A `PdfContentIssue` with a limit code** (`limit.exceeded`, `limit.decoded-size` or `limit.nesting-depth`) →
   `InvalidDataException`, message `[{Kind}] {issue message}`. The kinds that carry such a code are
   `OperationLimitReached` (an operation, glyph, image, shading or path-segment limit, also when only the shared render

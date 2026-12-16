@@ -331,13 +331,20 @@ not integers (so no catalog can be recovered, with or without repair), throw `In
 `PdfDocument_Open_DocumentWithoutPagesFromStream_CarriesNoPagesCode`,
 `PdfDocument_Open_DocumentWithoutPagesFromPath_CarriesNoPagesCode`,
 `PdfDocument_Open_DocumentWithoutPagesFromPdfKitDocument_CarriesNoPagesCode`,
+`PdfDocument_Open_DeclaredPagesNoneRecoverable_CarriesNoPagesCode`,
+`PdfDocument_Open_SomeDeclaredPagesLost_OpensWithTheRecoveredPages`,
 `PdfDocument_Open_NotAPdf_CarriesNoNoPagesCode`,
 `PdfDocument_PageTree_CycleRejection_ThrowsInvalidDataException`
 
 A catalog whose page tree is empty, and `PdfFixtures/cyclic-page-tree.pdf` (a `/Kids` entry that references an
 ancestor, so no page is reachable), throw `InvalidDataException` from `Open`. The empty page tree is opened through the
 stream, path and PdfKit-document overloads, and each exception carries the stable code `pdf-no-pages` in
-`Data["Code"]`; a file that is not a PDF at all carries no code.
+`Data["Code"]`; a file that is not a PDF at all carries no code. Page trees that declare or list pages of which none can
+be recovered (a kid that does not exist, a kid that is not a dictionary, a kid that points back to its own node; PdfKit
+records its `pages.none-recoverable` error and `DeclaredPageCount`, which the test reads from PdfKit to prove the case
+is the new one) are the same fail-closed case with the same code, through the stream and PdfKit-document overloads;
+a tree that loses only one of two declared pages opens with the one page that can be read, renders it, and a request for
+the lost page is `ArgumentOutOfRangeException`.
 
 #### CanvasNetPdf-PdfDocument-MissingPageRejection: A Page That Does Not Exist Throws
 
@@ -702,6 +709,8 @@ propagates unwrapped.
 `PdfDocument_Render_AfterFailedRender_RepeatsOriginalFailure`,
 `PdfDocument_Render_ImageDrawnTwice_PaintsBothPlacements`,
 `PdfDocument_Render_TruncatedImageSamples_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Render_TruncatedFlateImage_SkipsImageAndNotesMalformedData`,
+`PdfDocument_Render_FlateImageWithBadChecksum_StillPaintsAllSamples`,
 `PdfDocument_ConvertSamplesToRaster_TruncatedGraySamples_ThrowsInvalidDataException`,
 `PdfDocument_ConvertSamplesToRaster_TruncatedDeviceNSamples_ThrowsInvalidDataException`,
 `PdfDocument_ConvertSamplesToRaster_CompleteGraySamples_ReturnsConvertedSurface`,
@@ -710,13 +719,16 @@ propagates unwrapped.
 Exercise the paths on which `Render` releases a surface it allocated: a content stream that fails after the output
 surface is allocated (graphics states nested beyond the limit) must throw `InvalidDataException` unwrapped, and a second
 render of the same document must repeat that failure rather than an `ObjectDisposedException` or invalid-state error;
-truncated image samples must skip the image with a note and still return a surface; an image drawn twice must paint both
-placements (each decoded image is released after compositing); and the private sample-conversion helper, invoked via
-reflection, must rethrow `InvalidDataException` unwrapped for truncated gray and DeviceN samples while still converting
-complete samples; and after both a successful and a failed render the document's private per-render surface field, read
-via reflection, must be null, so neither the caller's surface nor a released one stays reachable through the document.
-`Surface` exposes no disposed indicator, so the release itself is verified by code review; these tests pin the
-observable behavior around the release handlers.
+truncated image samples must skip the image with a note and still return a surface; an image whose Flate stream is cut
+in half (the case PdfKit's PNG export refuses with `export.corrupt-data`, which this unit does not
+use) must be skipped with `pdf-image-malformed`, while one whose only damage is the Adler-32 checksum must still paint
+all of its samples with no note (the lenient policy); an image drawn twice must paint both placements (each decoded
+image is released after compositing); and the private sample-conversion helper, invoked via reflection, must rethrow
+`InvalidDataException` unwrapped for truncated gray and DeviceN samples while still converting complete samples; and
+after both a successful and a failed render the document's private per-render surface field, read via reflection, must
+be null, so neither the caller's surface nor a released one stays reachable through the document. `Surface` exposes no
+disposed indicator, so the release itself is verified by code review; these tests pin the observable behavior around the
+release handlers.
 
 #### CanvasNetPdf-PdfDocument-RenderWithDpi: Render(int, float, PdfRenderOptions?) Scales by DPI/72
 

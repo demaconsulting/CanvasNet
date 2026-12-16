@@ -545,6 +545,8 @@ sections:
               - PdfDocument_Open_DocumentWithoutPagesFromStream_CarriesNoPagesCode
               - PdfDocument_Open_DocumentWithoutPagesFromPath_CarriesNoPagesCode
               - PdfDocument_Open_DocumentWithoutPagesFromPdfKitDocument_CarriesNoPagesCode
+              - PdfDocument_Open_DeclaredPagesNoneRecoverable_CarriesNoPagesCode
+              - PdfDocument_Open_SomeDeclaredPagesLost_OpensWithTheRecoveredPages
               - PdfDocument_Open_NotAPdf_CarriesNoNoPagesCode
               - PdfDocument_PageTree_CycleRejection_ThrowsInvalidDataException
 
@@ -703,6 +705,8 @@ sections:
               - PdfDocument_Render_AfterFailedRender_RepeatsOriginalFailure
               - PdfDocument_Render_ImageDrawnTwice_PaintsBothPlacements
               - PdfDocument_Render_TruncatedImageSamples_SkipsImageAndNotesMalformedData
+              - PdfDocument_Render_TruncatedFlateImage_SkipsImageAndNotesMalformedData
+              - PdfDocument_Render_FlateImageWithBadChecksum_StillPaintsAllSamples
               - PdfDocument_ConvertSamplesToRaster_TruncatedGraySamples_ThrowsInvalidDataException
               - PdfDocument_ConvertSamplesToRaster_TruncatedDeviceNSamples_ThrowsInvalidDataException
               - PdfDocument_ConvertSamplesToRaster_CompleteGraySamples_ReturnsConvertedSurface
