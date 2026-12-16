@@ -112,7 +112,8 @@ public static partial class SourceLoader
         if (display is { } chosen && info.Equation?.Display != DisplayName(chosen))
         {
             var measured = MeasureMathMl(document, chosen, 1, limits, info.Path, CancellationToken.None);
-            info = info with { Width = measured.Width, Height = measured.Height };
+            var facts = info.Equation is { } probed ? probed with { Display = DisplayName(chosen), Baseline = measured.Baseline } : null;
+            info = info with { Width = measured.Width, Height = measured.Height, Equation = facts };
         }
 
         // Without a width or a height the equation is laid out at its natural size times the scale; a box is fitted
