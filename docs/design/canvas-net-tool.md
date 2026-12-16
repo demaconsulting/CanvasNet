@@ -345,9 +345,11 @@ command writes to standard output and the shim gives back to Pandoc.
 - Platform: multi-targets `net10.0` and `net11.0` (with `RollForward` set to `LatestMajor`, so a newer runtime
   also runs it; the end-of-support .NET 8 and 9 runtimes are not supported) on Windows, Linux, and macOS; the platform
   requirements are proven by the self-validation results that the installed tool writes in each job of the
-  integration-test matrix. The same job also smoke-tests the installed tool (`formats --json`, an SVG `render`, a
-  `crop`, and the `info` and `render` of a small Vega-Lite chart) so that the bundled libraries are proven to
-  load on every platform.
+  integration-test matrix. Each platform and runtime requirement cites thirteen self-tests (the version and help
+  display, the formats listing, and the rendering of a raster, SVG, PDF, OpenSCAD, Vega-Lite, Mermaid, PlantUML, and
+  MathML input and of a Pandoc document), so the bundled libraries are proven to load and work on every platform
+  and runtime; the job runs no separate smoke steps, because their checks are part of those self-tests and
+  a smoke step would leave no evidence.
 - Packaging: packed as a dotnet tool with the command name `canvasnet`; the sibling libraries are
   bundled (see *Dependencies*). The help cards and their examples are embedded resources of the Viewer assembly
   (the library cards) and of the tool assembly (the tool's cards and command-line sections), so

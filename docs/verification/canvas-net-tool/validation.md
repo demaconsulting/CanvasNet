@@ -30,7 +30,14 @@ console.
 "Passed:" lines, and "Failed: 0".
 
 **Validation_Run_FormatsSelfTest_PassesAndIsRecorded**: the formats self-test passes (exit code 0) and its name is
-in the TRX file.
+in the TRX file. The self-test itself requires a success document that lists `png`, `svg`, `pdf`, `pptx`, `vsdx`,
+`scad`, `vega-lite`, `mermaid`, `plantuml`, and `mathml` as input formats and `png` as an output format.
+
+**Validation_CheckFormatsDocument_EveryRequiredInput_Passes**,
+**Validation_CheckFormatsDocument_MissingInput_FailsAndNamesIt**, and **Validation_CheckFormatsDocument_NotOk_Fails**:
+the check behind the formats self-test is tested directly with generated documents: one that lists every required input
+format and the PNG output passes; for each of the ten required inputs, a document that lacks only that format fails with
+a message that names it; and a document whose success flag is false fails.
 
 **Validation_Run_ImagingSelfTests_PassAndAreRecorded**: the eight imaging self-tests (`CanvasNetTool_RenderPng`,
 `CanvasNetTool_ConvertFormats`, `CanvasNetTool_Info`, `CanvasNetTool_RenderSvg`, `CanvasNetTool_PdfMinimal`,
@@ -64,6 +71,11 @@ code 0), is reported as passed, is named in the TRX file, and the run reports no
 describes the quadratic formula with `info --json` (the `mathml` format, the display `block`, more than ten elements,
 and a baseline inside the picture) and renders it with `--strict`, requiring the size `info` reported, a picture wider
 than tall, a white corner, and a row of dark ink across half the picture (the fraction bar) just above the baseline.
+It also renders the equation with `--scale 2` and requires a picture about twice the size (within four pixels).
+
+**Validation_IsScaledSize_Boundaries_AreAsDocumented**: the size check of that scaled render is tested directly
+against a 138 x 44 natural size: exactly twice the size and one pixel less pass, both tolerance boundaries (four
+pixels) pass, one pixel beyond either boundary of the width or of the height fails, and the unscaled size fails.
 
 **Validation_Run_TwentySelfTests_RunInTheDocumentedOrder**: the passed lines of a run name the twenty self-tests in
 the documented order (`VersionDisplay`, `HelpDisplay`, `Formats`, `RenderPng`, `ConvertFormats`, `Info`, `RenderSvg`,

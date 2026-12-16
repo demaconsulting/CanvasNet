@@ -416,8 +416,8 @@ jobs:
           path: artifacts/
 
   # Performs integration testing on a matrix of operating systems and .NET runtimes,
-  # involving basic tool execution and running self-validation to ensure compatibility
-  # across different platforms and runtime versions. The tool is installed from the
+  # running self-validation (whose TRX results are the platform and runtime evidence) to
+  # ensure compatibility across different platforms and runtime versions. The tool is installed from the
   # packages built by the build job, exactly as a user would install it.
   #
   # The .NET runtime matrix covers .NET 10 and .NET 11 because the tool is packaged for
@@ -608,131 +608,12 @@ jobs:
           echo "✓ Tool versions captured"
 
       # === RUN INTEGRATION TESTS ===
-      # This section runs the integration tests for the tool.
-      # Downstream projects: Add any additional integration test steps here.
-
-      - name: Test version display
-        shell: bash
-        run: |
-          echo "Testing canvasnet --version..."
-          canvasnet --version || { echo "✗ Version command failed"; exit 1; }
-          echo "✓ Version command succeeded"
-
-      - name: Test help display
-        shell: bash
-        run: |
-          echo "Testing canvasnet --help..."
-          canvasnet --help || { echo "✗ Help command failed"; exit 1; }
-          echo "✓ Help command succeeded"
-
-      - name: Test formats listing
-        shell: bash
-        run: |
-          echo "Testing canvasnet formats --json..."
-          canvasnet formats --json > formats.json || { echo "✗ Formats command failed"; exit 1; }
-          grep -q '"ok":true' formats.json || { echo "✗ Formats result is not a success document"; exit 1; }
-          grep -q '"format":"scad"' formats.json || { echo "✗ Formats result does not list scad"; exit 1; }
-          grep -q '"format":"vega-lite"' formats.json || { echo "✗ Formats result does not list vega-lite"; exit 1; }
-          grep -q '"format":"mermaid"' formats.json || { echo "✗ Formats result does not list mermaid"; exit 1; }
-          grep -q '"format":"plantuml"' formats.json || { echo "✗ Formats result does not list plantuml"; exit 1; }
-          grep -q '"format":"mathml"' formats.json || { echo "✗ Formats result does not list mathml"; exit 1; }
-          echo "✓ Formats command succeeded"
-
-      - name: Test render and crop
-        shell: bash
-        run: |
-          echo "Testing canvasnet render and crop..."
-          mkdir -p smoke
-          printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8">' > smoke/t.svg
-          printf '%s' '<rect width="4" height="4" fill="red"/></svg>' >> smoke/t.svg
-          canvasnet render smoke/t.svg -o smoke/t.png --json > smoke/render.json \
-            || { echo "✗ Render command failed"; exit 1; }
-          grep -q '"ok":true' smoke/render.json || { echo "✗ Render result is not a success document"; exit 1; }
-          test -s smoke/t.png || { echo "✗ Render wrote no output file"; exit 1; }
-          canvasnet crop smoke/t.png 0,0,2,2 -o smoke/c.png || { echo "✗ Crop command failed"; exit 1; }
-          test -s smoke/c.png || { echo "✗ Crop wrote no output file"; exit 1; }
-          echo "✓ Render and crop succeeded"
-
-      - name: Test Vega-Lite chart render
-        shell: bash
-        run: |
-          echo "Testing canvasnet render of a Vega-Lite chart..."
-          mkdir -p smoke
-          printf '%s' '{"$schema":"https://vega.github.io/schema/vega-lite/v5.json",' > smoke/chart.vl.json
-          printf '%s' '"data":{"values":[{"k":"a","v":3},{"k":"b","v":5}]},"mark":"bar",' >> smoke/chart.vl.json
-          printf '%s' '"encoding":{"x":{"field":"k","type":"nominal"},' >> smoke/chart.vl.json
-          printf '%s' '"y":{"field":"v","type":"quantitative"}}}' >> smoke/chart.vl.json
-          canvasnet info smoke/chart.vl.json --json > smoke/chart-info.json \
-            || { echo "✗ Info command failed"; exit 1; }
-          grep -q '"format":"vega-lite"' smoke/chart-info.json \
-            || { echo "✗ Info result does not name vega-lite"; exit 1; }
-          canvasnet render smoke/chart.vl.json -o smoke/chart.png --json > smoke/chart-render.json \
-            || { echo "✗ Chart render command failed"; exit 1; }
-          grep -q '"ok":true' smoke/chart-render.json \
-            || { echo "✗ Chart render result is not a success document"; exit 1; }
-          test -s smoke/chart.png \
-            || { echo "✗ Chart render wrote no output file"; exit 1; }
-          echo "✓ Vega-Lite chart render succeeded"
-
-      - name: Test Mermaid diagram render
-        shell: bash
-        run: |
-          echo "Testing canvasnet render of a Mermaid diagram..."
-          mkdir -p smoke
-          printf 'flowchart LR\n    A[One] --> B[Two] --> C[Three]\n' > smoke/flow.mmd
-          canvasnet info smoke/flow.mmd --json > smoke/flow-info.json \
-            || { echo "✗ Info command failed"; exit 1; }
-          grep -q '"format":"mermaid"' smoke/flow-info.json \
-            || { echo "✗ Info result does not name mermaid"; exit 1; }
-          canvasnet render smoke/flow.mmd -o smoke/flow.png --json > smoke/flow-render.json \
-            || { echo "✗ Diagram render command failed"; exit 1; }
-          grep -q '"ok":true' smoke/flow-render.json \
-            || { echo "✗ Diagram render result is not a success document"; exit 1; }
-          test -s smoke/flow.png \
-            || { echo "✗ Diagram render wrote no output file"; exit 1; }
-          echo "✓ Mermaid diagram render succeeded"
-
-      - name: Test PlantUML diagram render
-        shell: bash
-        run: |
-          echo "Testing canvasnet render of a PlantUML diagram..."
-          mkdir -p smoke
-          printf '@startuml\nAlice -> Bob : hello\nBob --> Alice : hi\n@enduml\n' > smoke/seq.puml
-          canvasnet info smoke/seq.puml --json > smoke/seq-info.json \
-            || { echo "✗ Info command failed"; exit 1; }
-          grep -q '"format":"plantuml"' smoke/seq-info.json \
-            || { echo "✗ Info result does not name plantuml"; exit 1; }
-          grep -q '"type":"sequence"' smoke/seq-info.json \
-            || { echo "✗ Info result does not report a sequence diagram"; exit 1; }
-          canvasnet render smoke/seq.puml --strict -o smoke/seq.png --json > smoke/seq-render.json \
-            || { echo "✗ Diagram render command failed"; exit 1; }
-          grep -q '"ok":true' smoke/seq-render.json \
-            || { echo "✗ Diagram render result is not a success document"; exit 1; }
-          test -s smoke/seq.png \
-            || { echo "✗ Diagram render wrote no output file"; exit 1; }
-          echo "✓ PlantUML diagram render succeeded"
-
-      - name: Test MathML equation render
-        shell: bash
-        run: |
-          echo "Testing canvasnet render of a MathML equation..."
-          mkdir -p smoke
-          printf '%s' '<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">' > smoke/eq.mml
-          printf '%s' '<mi>x</mi><mo>=</mo><mfrac><mrow><mo>&minus;</mo><mi>b</mi></mrow>' >> smoke/eq.mml
-          printf '%s\n' '<mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math>' >> smoke/eq.mml
-          canvasnet info smoke/eq.mml --json > smoke/eq-info.json \
-            || { echo "✗ Info command failed"; exit 1; }
-          grep -q '"format":"mathml"' smoke/eq-info.json \
-            || { echo "✗ Info result does not name mathml"; exit 1; }
-          grep -q '"display":"block"' smoke/eq-info.json \
-            || { echo "✗ Info result does not report a block equation"; exit 1; }
-          canvasnet render smoke/eq.mml --strict --scale 2 -o smoke/eq.png --json > smoke/eq-render.json \
-            || { echo "✗ Equation render command failed"; exit 1; }
-          grep -q '"ok":true' smoke/eq-render.json \
-            || { echo "✗ Equation render result is not a success document"; exit 1; }
-          test -s smoke/eq.png \
-            || { echo "✗ Equation render wrote no output file"; exit 1; }
-          echo "✓ MathML equation render succeeded"
+      # This section runs the integration tests for the tool. The installed tool's self-validation
+      # is the integration test: its self-tests (version, help, formats, and a render of every
+      # supported package and format) write the TRX evidence that the platform requirements cite,
+      # per platform and runtime, so no separate smoke steps (which would leave no evidence) are used.
+      # Downstream projects: Add any additional integration test steps here, and a self-test for
+      # each check so that it also produces evidence.
 
       - name: Run self-validation
         shell: bash

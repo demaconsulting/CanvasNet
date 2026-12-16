@@ -10,6 +10,13 @@
 # the self-validation results that the integration-test job of the build workflow writes, per
 # platform and runtime, from the installed tool.
 #
+# Every platform and runtime requirement cites the same thirteen self-tests: the version and help
+# display, the formats listing, the raster (render and convert), SVG, PDF, OpenSCAD, Vega-Lite,
+# Mermaid, PlantUML, and MathML rendering, and the Pandoc filter. Together they exercise each
+# bundled library on the platform or runtime, not just the start-up of the tool. The remaining
+# self-tests (info, crop and resize, rotate/flip/pad, compare, montage, adjustments, and help
+# examples) run in the same self-validation but are not platform evidence.
+#
 # Source filter prefixes:
 #   windows@TestName      - proves the test passed on a Windows platform
 #   ubuntu@TestName       - proves the test passed on a Linux (Ubuntu) platform
@@ -29,6 +36,17 @@ sections:
           # Tests link to "windows" to ensure results come from Windows platform
           - "windows@CanvasNetTool_VersionDisplay"
           - "windows@CanvasNetTool_HelpDisplay"
+          - "windows@CanvasNetTool_Formats"
+          - "windows@CanvasNetTool_RenderPng"
+          - "windows@CanvasNetTool_ConvertFormats"
+          - "windows@CanvasNetTool_RenderSvg"
+          - "windows@CanvasNetTool_PdfMinimal"
+          - "windows@CanvasNetTool_RenderScad"
+          - "windows@CanvasNetTool_RenderVegaLite"
+          - "windows@CanvasNetTool_RenderMermaid"
+          - "windows@CanvasNetTool_RenderPlantUml"
+          - "windows@CanvasNetTool_RenderMathMl"
+          - "windows@CanvasNetTool_PandocFilter"
 
       - id: CanvasNetTool-Platform-Linux
         title: The tool shall execute successfully on Linux platforms.
@@ -39,6 +57,17 @@ sections:
           # Tests link to "ubuntu" to ensure results come from Linux platform
           - "ubuntu@CanvasNetTool_VersionDisplay"
           - "ubuntu@CanvasNetTool_HelpDisplay"
+          - "ubuntu@CanvasNetTool_Formats"
+          - "ubuntu@CanvasNetTool_RenderPng"
+          - "ubuntu@CanvasNetTool_ConvertFormats"
+          - "ubuntu@CanvasNetTool_RenderSvg"
+          - "ubuntu@CanvasNetTool_PdfMinimal"
+          - "ubuntu@CanvasNetTool_RenderScad"
+          - "ubuntu@CanvasNetTool_RenderVegaLite"
+          - "ubuntu@CanvasNetTool_RenderMermaid"
+          - "ubuntu@CanvasNetTool_RenderPlantUml"
+          - "ubuntu@CanvasNetTool_RenderMathMl"
+          - "ubuntu@CanvasNetTool_PandocFilter"
 
       - id: CanvasNetTool-Platform-MacOS
         title: The tool shall execute successfully on macOS platforms.
@@ -49,6 +78,17 @@ sections:
           # Tests link to "macos" to ensure results come from macOS platform
           - "macos@CanvasNetTool_VersionDisplay"
           - "macos@CanvasNetTool_HelpDisplay"
+          - "macos@CanvasNetTool_Formats"
+          - "macos@CanvasNetTool_RenderPng"
+          - "macos@CanvasNetTool_ConvertFormats"
+          - "macos@CanvasNetTool_RenderSvg"
+          - "macos@CanvasNetTool_PdfMinimal"
+          - "macos@CanvasNetTool_RenderScad"
+          - "macos@CanvasNetTool_RenderVegaLite"
+          - "macos@CanvasNetTool_RenderMermaid"
+          - "macos@CanvasNetTool_RenderPlantUml"
+          - "macos@CanvasNetTool_RenderMathMl"
+          - "macos@CanvasNetTool_PandocFilter"
 
       - id: CanvasNetTool-Platform-Net10
         title: The tool shall support .NET 10 runtime.
@@ -59,6 +99,17 @@ sections:
         tests:
           - "dotnet10.x@CanvasNetTool_VersionDisplay"
           - "dotnet10.x@CanvasNetTool_HelpDisplay"
+          - "dotnet10.x@CanvasNetTool_Formats"
+          - "dotnet10.x@CanvasNetTool_RenderPng"
+          - "dotnet10.x@CanvasNetTool_ConvertFormats"
+          - "dotnet10.x@CanvasNetTool_RenderSvg"
+          - "dotnet10.x@CanvasNetTool_PdfMinimal"
+          - "dotnet10.x@CanvasNetTool_RenderScad"
+          - "dotnet10.x@CanvasNetTool_RenderVegaLite"
+          - "dotnet10.x@CanvasNetTool_RenderMermaid"
+          - "dotnet10.x@CanvasNetTool_RenderPlantUml"
+          - "dotnet10.x@CanvasNetTool_RenderMathMl"
+          - "dotnet10.x@CanvasNetTool_PandocFilter"
 
       - id: CanvasNetTool-Platform-Net11
         title: The tool shall support .NET 11 runtime.
@@ -69,3 +120,14 @@ sections:
         tests:
           - "dotnet11.x@CanvasNetTool_VersionDisplay"
           - "dotnet11.x@CanvasNetTool_HelpDisplay"
+          - "dotnet11.x@CanvasNetTool_Formats"
+          - "dotnet11.x@CanvasNetTool_RenderPng"
+          - "dotnet11.x@CanvasNetTool_ConvertFormats"
+          - "dotnet11.x@CanvasNetTool_RenderSvg"
+          - "dotnet11.x@CanvasNetTool_PdfMinimal"
+          - "dotnet11.x@CanvasNetTool_RenderScad"
+          - "dotnet11.x@CanvasNetTool_RenderVegaLite"
+          - "dotnet11.x@CanvasNetTool_RenderMermaid"
+          - "dotnet11.x@CanvasNetTool_RenderPlantUml"
+          - "dotnet11.x@CanvasNetTool_RenderMathMl"
+          - "dotnet11.x@CanvasNetTool_PandocFilter"
