@@ -85,10 +85,13 @@ public partial class CanvasNetToolTests
         Assert.Contains("\"code\":\"unsupported-feature\"", strictOut, StringComparison.Ordinal);
         Assert.False(File.Exists(directory.Combine("strict.svg")));
 
-        // Assert: the scale doubles the size, the fragment lays the equation out inline
+        // Assert: the scale lays the equation out again at twice the size (rounded out at that scale, so within a pixel
+        // or two of double), the fragment lays the equation out inline
         Assert.Equal((0, 0, 0), (naturalExit, doubleExit, inlineExit));
         var natural = WrittenSize(naturalOut);
-        Assert.Equal((natural.Width * 2, natural.Height * 2), WrittenSize(doubleOut));
+        var doubled = WrittenSize(doubleOut);
+        Assert.InRange(doubled.Width, (natural.Width * 2) - 2, (natural.Width * 2) + 2);
+        Assert.InRange(doubled.Height, (natural.Height * 2) - 2, (natural.Height * 2) + 2);
         Assert.True(WrittenSize(inlineOut).Width < natural.Width);
     }
 

@@ -48,7 +48,7 @@ internal static class MathMlSvgBuilder
 
     /// <summary>The font families written to every <c>text</c>: the bundled math font, then common installed math fonts.</summary>
     private static readonly EquatableArray<string> Families = new(
-        [BundledFontFamily, "STIX Two Math", "Cambria Math", "Latin Modern Math", "serif"]);
+        [BundledFontFamily, "Cambria Math", "Latin Modern Math", "serif"]);
 
     /// <summary>
     ///     Builds the SVG document of an equation.
