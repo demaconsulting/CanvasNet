@@ -1230,5 +1230,6 @@ sections:
           - ImageRenderer_Execute_PlantUmlToSvg_WritesTheDiagramAtThePictureSize
           - ImageRenderer_Execute_MermaidToSvg_WritesTheDiagramAtThePictureSize
           - ImageRenderer_Execute_MermaidToSvg_EmbedsThePicturesOfItsNodes
+          - ImageRenderer_Execute_MermaidToSvg_PictureEnlargingTheLayout_ReportsTheDrawnNaturalSize
           - ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable
           - ImageRenderer_Execute_OtherSources_AreUnsupportedFormat

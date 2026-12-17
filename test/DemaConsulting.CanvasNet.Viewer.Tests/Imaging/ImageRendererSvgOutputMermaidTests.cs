@@ -177,4 +177,30 @@ public class ImageRendererSvgOutputMermaidTests
         Assert.Equal(ErrorCodes.UnsupportedFeature, strict.Code);
         Assert.False(File.Exists(directory.Combine("strict.svg")));
     }
+
+    /// <summary>
+    ///     Test that a diagram whose picture node has no <c>w</c> and <c>h</c> (so the picture enlarges the layout beyond what
+    ///     the probe measured without pictures) reports the natural size of the drawn diagram in the facts of the page, as
+    ///     the pixel output does, at the natural scale and at a scale.
+    /// </summary>
+    [Fact]
+    public void ImageRenderer_Execute_MermaidToSvg_PictureEnlargingTheLayout_ReportsTheDrawnNaturalSize()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        File.WriteAllBytes(directory.Combine("big.png"), ViewerFixtures.Png(400, 300, new Rgba32(0, 160, 0, 255)));
+        var input = FixtureFactory.WriteText(directory.Path, "big.mmd", "flowchart LR\n    p@{ img: \"big.png\" }\n");
+        var probe = SourceLoader.Probe(input);
+
+        // Act
+        var natural = Assert.Single(Render(input, directory.Combine("big.svg")).Pages);
+        var doubled = Assert.Single(Render(input, directory.Combine("big2.svg"), new SourceOptions { Scale = 2 }).Pages);
+        using var raster = SourceLoader.Load(input, new SourceOptions());
+
+        // Assert: the picture enlarged the diagram, and the facts are the drawn size, as for pixels
+        Assert.True(natural.Result.Width * natural.Result.Height > probe.Width * probe.Height);
+        Assert.Equal((natural.Result.Width, natural.Result.Height), (natural.Info.Width, natural.Info.Height));
+        Assert.Equal((raster.Info.Width, raster.Info.Height), (natural.Info.Width, natural.Info.Height));
+        Assert.Equal((natural.Info.Width, natural.Info.Height), (doubled.Info.Width, doubled.Info.Height));
+    }
 }

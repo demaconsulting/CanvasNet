@@ -1116,6 +1116,7 @@ and the strict load throws `svg-binding-failed` naming it.
 **ImageRenderer_Execute_PlantUmlToSvg_WritesTheDiagramAtThePictureSize**,
 **ImageRenderer_Execute_MermaidToSvg_WritesTheDiagramAtThePictureSize**,
 **ImageRenderer_Execute_MermaidToSvg_EmbedsThePicturesOfItsNodes**,
+**ImageRenderer_Execute_MermaidToSvg_PictureEnlargingTheLayout_ReportsTheDrawnNaturalSize**,
 **ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable**, and
 **ImageRenderer_Execute_OtherSources_AreUnsupportedFormat** (`ImageRendererSvgOutputTests.cs`,
 `ImageRendererSvgOutputPlantUmlTests.cs`, and `ImageRendererSvgOutputMermaidTests.cs`, which exercise the SVG output of

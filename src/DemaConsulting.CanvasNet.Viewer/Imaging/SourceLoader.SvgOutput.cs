@@ -213,6 +213,15 @@ public static partial class SourceLoader
             throw images.Map(ex);
         }
 
+        // The pictures of the nodes can change the layout of a diagram drawn at its natural size (a node without its w and
+        // h takes the size of its picture), which the probe measured without them: the facts report the size that was
+        // drawn, as for pixels
+        if (exact && (picture.Width != width || picture.Height != height))
+        {
+            var scale = options.Scale ?? 1;
+            info = info with { Width = Unscale(picture.Width, scale), Height = Unscale(picture.Height, scale) };
+        }
+
         // A reference that was not drawn is an error in strict mode, as it is for the pictures of an SVG file
         if (options.Strict)
         {

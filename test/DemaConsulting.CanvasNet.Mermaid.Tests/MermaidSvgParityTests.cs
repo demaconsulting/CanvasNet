@@ -381,17 +381,78 @@ public class MermaidSvgParityTests
         var picture = document.RenderSvg(options, token);
         var filters = picture.Document.Root.Children.OfType<SvgDefs>().SelectMany(defs => defs.Children).OfType<SvgFilter>().ToList();
 
-        // Assert: the diagram is in the list exactly when it has a shadow, and each shadow has its filter
+        // Assert: the diagram is in the list exactly when it has a shadow, and every shadowed path, in order, refers to the
+        // filter of its own shadow (and every filter is referred to)
         Assert.Equal(ShadowFixtures.Contains($"{folder}/{name}"), shadowed.Count > 0);
         Assert.Equal(shadowed.Count > 0, filters.Count > 0);
-        foreach (var filter in filters)
-        {
-            var drop = Assert.IsType<SvgFeDropShadow>(Assert.Single(filter.Primitives));
-            Assert.Contains(
-                shadowed,
-                path => Math.Abs(path.Shadow!.OffsetX - drop.Dx) < 1e-4 && Math.Abs(path.Shadow.OffsetY - drop.Dy) < 1e-4 && Math.Abs(path.Shadow.Blur - drop.StdDeviationX) < 1e-4);
-        }
+        AssertEveryShadowHasItsFilter(scene, picture.Document);
     }
+
+    /// <summary>
+    ///     Validates that the check of the shadows is one to one: a document that omits the shadow of one of several
+    ///     shadowed paths is detected, even though every filter it keeps matches some shadow of the scene.
+    /// </summary>
+    [Fact]
+    public void CanvasNetMermaid_ParityHarness_AnOmittedShadow_IsDetected()
+    {
+        // Arrange: three shadowed boxes, the first two with the same shadow
+        SceneSegment[] box = [SceneSegment.Move(0, 0), SceneSegment.Line(10, 0), SceneSegment.Line(10, 10), SceneSegment.Close()];
+        var black = new Rgba32(0, 0, 0, 255);
+        var same = new SceneShadow(1, 2, 2, new Rgba32(10, 20, 30, 128));
+        var other = new SceneShadow(3, 4, 1, new Rgba32(50, 60, 70, 255));
+        var items = new SceneItem[]
+        {
+            new ScenePath(box) { Role = "a", Fill = black, Shadow = same },
+            new ScenePath(box) { Role = "b", Fill = black, Shadow = same },
+            new ScenePath(box) { Role = "c", Fill = black, Shadow = other },
+        };
+        var scene = new Scene(new SceneRect(0, 0, 100, 50), items);
+        var options = new MermaidRenderOptions { Scale = 1 };
+        var token = TestContext.Current.CancellationToken;
+        var placement = ScenePlacement.Uniform(scene.ViewBox, 1);
+        var whole = SvgOfScene(scene, placement, 100, 50, options, null, token).Document;
+        var missingFirst = SvgOfScene(new Scene(scene.ViewBox, [((ScenePath)items[0]) with { Shadow = null }, items[1], items[2]]), placement, 100, 50, options, null, token).Document;
+        var missingLast = SvgOfScene(new Scene(scene.ViewBox, [items[0], items[1], ((ScenePath)items[2]) with { Shadow = null }]), placement, 100, 50, options, null, token).Document;
+
+        // Act and assert: the whole export passes, and an export that omits either kind of shadow fails
+        AssertEveryShadowHasItsFilter(scene, whole);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertEveryShadowHasItsFilter(scene, missingFirst));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertEveryShadowHasItsFilter(scene, missingLast));
+    }
+
+    /// <summary>
+    ///     Asserts that every path of a scene with a shadow, in paint order, is written with a reference to a filter that is
+    ///     the <c>feDropShadow</c> of its own shadow (offset, blur, color, and opacity), that no other path refers to a
+    ///     filter, and that every filter is referred to.
+    /// </summary>
+    /// <param name="scene">The scene.</param>
+    /// <param name="document">The SVG document of the scene at scale 1.</param>
+    private static void AssertEveryShadowHasItsFilter(Scene scene, SvgDocument document)
+    {
+        var expected = scene.Walk()
+            .Select(entry => entry.Item)
+            .OfType<ScenePath>()
+            .Where(path => path.Shadow is not null)
+            .Select(path => (Dx: (float)path.Shadow!.OffsetX, Dy: (float)path.Shadow.OffsetY, Sigma: (float)path.Shadow.Blur, Color: (path.Shadow.Color.R, path.Shadow.Color.G, path.Shadow.Color.B, path.Shadow.Color.A)))
+            .ToList();
+        var referring = AllNodes(document.Root).OfType<SvgPath>().Where(path => path.Style.Filter.Kind == SvgValueKind.Value).ToList();
+        var actual = referring
+            .Select(path => document.Resolve(path.Style.Filter.Value))
+            .Select(filter => filter is null ? throw new Xunit.Sdk.XunitException("a path refers to a filter that is not in the document") : Assert.IsType<SvgFeDropShadow>(Assert.Single(filter.Primitives)))
+            .Select(drop => (drop.Dx, drop.Dy, Sigma: drop.StdDeviationX, Color: (drop.Style.FloodColor.Value.R, drop.Style.FloodColor.Value.G, drop.Style.FloodColor.Value.B, (byte)Math.Round(drop.Style.FloodOpacity.Value * 255))))
+            .ToList();
+        Assert.Equal(expected, actual);
+        var filterIds = AllNodes(document.Root).OfType<SvgFilter>().Select(filter => filter.Id!).ToHashSet();
+        Assert.Equal(filterIds, referring.Select(path => path.Style.Filter.Value.Id).ToHashSet());
+    }
+
+    /// <summary>
+    ///     Enumerates a node and everything below it, depth first.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <returns>The node and its descendants.</returns>
+    private static IEnumerable<SvgNode> AllNodes(SvgNode node) =>
+        new[] { node }.Concat(node.GetChildren().SelectMany(AllNodes));
 
     /// <summary>
     ///     Validates that the corpus is not vacuous: every folder holds exactly the diagrams the theories are written for (an

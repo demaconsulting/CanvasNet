@@ -105,6 +105,7 @@ sections:
           - ImageRenderer_Execute_MermaidToSvg_FollowsScaleSizeBackgroundAndTheme
           - ImageRenderer_Execute_MermaidToSvg_ReportsNotesStrictSyntaxErrorsAndPositions
           - ImageRenderer_Execute_MermaidToSvg_EmbedsThePicturesOfItsNodes
+          - ImageRenderer_Execute_MermaidToSvg_PictureEnlargingTheLayout_ReportsTheDrawnNaturalSize
           - ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable
           - ImageRenderer_Execute_SvgToSvg_UnsupportedElementsAreReportedAndStrictRefuses
           - ImageRenderer_Execute_SvgToSvg_StrictRefusesDropsAndMalformedIsCorrupt

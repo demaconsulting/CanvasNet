@@ -55,8 +55,10 @@ Three kinds of difference are named, bounded, and not skipped:
   picture; the shadow differs by up to 53 levels on up to 4% of the pixels. The tight comparison of these diagrams
   leaves the shadows out of both pictures (everything else is compared at the same tolerance as the other diagrams); the
   test `CanvasNetMermaid_ParityHarness_ShadowFixturesAreTheExpectedOnes` asserts that exactly these diagrams have
-  shadows and that each shadow is written as the filter of the scene's offset and blur; and the comparison with the
-  production picture below includes the shadows.
+  shadows and that every shadowed path has, one to one in paint order, its own filter of the scene's offset, blur, and
+  color that the path refers to (and that no filter is left unused), and
+  `CanvasNetMermaid_ParityHarness_AnOmittedShadow_IsDetected` proves the check fails when one shadow is left out; and
+  the comparison with the production picture below includes the shadows.
 - **Semicircle arcs in a fitted box.** Three diagrams (`Fixtures/pie/03-acc-comments.mmd`,
   `Fixtures/pie/06-legend-left-donut-textposition.mmd`, and `Fixtures/gitgraph/10-rotate-false.mmd`) draw a circle as
   two semicircle arcs, whose chord is the diameter: the center of each arc is only as well defined as the float rounding
@@ -127,7 +129,8 @@ Asserts that Mermaid's default family stack, `sans-serif`, and an unknown family
 
 **Tests**: `SceneSvgBuilderTests.MermaidSceneSvgBuilder_Build_DropShadow_IsAFilterOverARegionThatHoldsIt`,
 `SceneSvgBuilderTests.MermaidSceneSvgBuilder_Build_ShadowsThePainterSkips_AreNotWritten`,
-`MermaidSvgParityTests.CanvasNetMermaid_ParityHarness_ShadowFixturesAreTheExpectedOnes`
+`MermaidSvgParityTests.CanvasNetMermaid_ParityHarness_ShadowFixturesAreTheExpectedOnes`,
+`MermaidSvgParityTests.CanvasNetMermaid_ParityHarness_AnOmittedShadow_IsDetected`
 
 Asserts that a shadow is an `feDropShadow` of the offset, blur, and color (the RGB as the flood color, the alpha as the
 flood opacity) in a `defs` filter of a region in user space that holds the shape (and its stroke) and the moved shadow
