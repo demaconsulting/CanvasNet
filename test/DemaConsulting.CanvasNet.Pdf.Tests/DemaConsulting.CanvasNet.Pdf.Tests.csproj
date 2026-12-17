@@ -125,4 +125,13 @@
     </None>
   </ItemGroup>
 
+  <!-- JBIG2 known-answer fixtures reused from the core test project (single source of truth; linked, not
+       duplicated - see DemaConsulting.CanvasNet.Tests\Jbig2Fixtures\README.md for how the expected bitmaps were
+       obtained from independent decoders), used by the JBIG2Decode PDF tests -->
+  <ItemGroup>
+    <None Include="..\DemaConsulting.CanvasNet.Tests\Jbig2Fixtures\*" Link="Jbig2Fixtures\%(Filename)%(Extension)">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>

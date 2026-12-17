@@ -109,4 +109,12 @@
     </None>
   </ItemGroup>
 
+  <!-- JBIG2 known-answer fixtures: streams of the test-only encoder whose expected bitmaps come from independent
+       decoders (see Jbig2Fixtures\README.md for provenance) -->
+  <ItemGroup>
+    <None Include="Jbig2Fixtures\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
