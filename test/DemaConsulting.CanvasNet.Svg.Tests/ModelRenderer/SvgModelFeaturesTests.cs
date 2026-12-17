@@ -101,6 +101,7 @@ public class SvgModelFeaturesTests
         Assert.Equal([SvgModelFeatures.InvalidValues], Find("<rect fill=\"currentColor\"/>"));
         Assert.Empty(Find("<rect clip-path=\"none\" mask=\"initial\" marker-start=\"none\"/>"));
         Assert.Empty(Find("<marker id=\"k\" overflow=\"initial\"/>"));
+        Assert.Empty(Find("<g overflow=\"inherit\"><rect overflow=\"inherit\" width=\"5\" height=\"5\"/></g>"));
     }
 
     /// <summary>Proves that a position binding is reported.</summary>

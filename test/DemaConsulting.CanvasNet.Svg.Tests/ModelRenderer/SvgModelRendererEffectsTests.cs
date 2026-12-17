@@ -311,6 +311,54 @@ public class SvgModelRendererEffectsTests
         Assert.Contains("bounds pre-pass geometry-parsing work", message, StringComparison.Ordinal);
     }
 
+    /// <summary>Proves that blank path data is charged to the bounds pre-pass by its length, as in the element renderer.</summary>
+    [Fact]
+    public void SvgModelRenderer_Render_NestedClippedGroupsAroundBlankPathData_ChargeItsLengthToThePrePass()
+    {
+        // Arrange: 90 nested clipped groups around a path whose d holds 25,000 blanks, which draws nothing but is charged
+        // by its length at each level of the bounds pre-pass in the element renderer
+        var svg = Std(
+            "<defs><clipPath id='c'><rect width='100' height='100'/></clipPath></defs>"
+            + string.Concat(Enumerable.Repeat("<g clip-path='url(#c)'>", 90))
+            + $"<path d='{new string(' ', 25_000)}' fill='none' stroke='black'/>"
+            + string.Concat(Enumerable.Repeat("</g>", 90)));
+
+        // Act
+        var message = AssertBothReject(svg);
+
+        // Assert: the same limit message, not a silent success
+        Assert.Contains("bounds pre-pass geometry-parsing work", message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Proves that a pattern charges every surface it allocates to the shared budget before allocating, in both paths alike.</summary>
+    [Fact]
+    public void SvgModelRenderer_Render_ManyMagnifiedPatternStrokes_ChargeEveryAllocatedSurfaceBeforeAllocating()
+    {
+        // Arrange: fourteen strokes of a magnified line painted with a pattern, each needing a tile and two region buffers
+        var svg = Std(
+            "<defs><pattern id='p' width='50' height='50' patternUnits='userSpaceOnUse'><rect width='25' height='25'/></pattern>"
+            + "<line id='r' x2='100' y2='100' stroke='url(#p)' stroke-width='4'/></defs>"
+            + string.Concat(Enumerable.Repeat("<use href='#r' transform='scale(20)'/>", 14)));
+        var legacyDiagnostics = new SvgCodec.RenderDiagnostics();
+        var modelDiagnostics = new SvgCodec.RenderDiagnostics();
+
+        // Act
+        using var legacy = RenderLegacy(svg, null, legacyDiagnostics);
+        using var model = RenderModel(svg, null, modelDiagnostics);
+
+        // Assert: later applications are declined without allocating; every pixel allocated was charged first, and the
+        // charges never exceed the 50,000,000 unit budget
+        Assert.True(modelDiagnostics.BudgetRejections > 0);
+        Assert.Equal(legacyDiagnostics.BudgetRejections, modelDiagnostics.BudgetRejections);
+        Assert.Equal(legacyDiagnostics.WorkCharged, modelDiagnostics.WorkCharged);
+        Assert.Equal(legacyDiagnostics.EffectPixelsAllocated, modelDiagnostics.EffectPixelsAllocated);
+        Assert.Equal(legacyDiagnostics.EffectSurfacesAllocated, modelDiagnostics.EffectSurfacesAllocated);
+        Assert.Equal(modelDiagnostics.WorkCharged, modelDiagnostics.EffectPixelsAllocated);
+        Assert.Equal(0, modelDiagnostics.EffectSurfacesAllocated % 3);
+        Assert.InRange(modelDiagnostics.WorkCharged, 1, 50_000_000);
+        Assert.True(ModelRendererTestSupport.SamePixels(legacy, model));
+    }
+
     /// <summary>Proves that a chain of masks deeper than the element depth limit is rejected as in the element renderer.</summary>
     [Fact]
     public void SvgModelRenderer_Render_MaskChainAndMarkerCycle_ExceedTheirDepthLimits()

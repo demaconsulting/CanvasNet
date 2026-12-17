@@ -202,8 +202,8 @@ public static partial class SvgCodec
     ///     walk (element depth incremented by one) - the element depth is the sole guard against a
     ///     pattern-reference cycle, exactly mirroring <see cref="ApplyMask"/>'s identical reliance
     ///     (see this class's remarks). Its filter work budget (see <see cref="FilterWorkBudget"/>)
-    ///     is charged a nominal <c>1 * (tileArea + regionArea)</c> work unit before either offscreen
-    ///     buffer is allocated - deliberately reusing this same budget class rather than
+    ///     is charged a nominal <c>1 * (tileArea + 2 * regionArea)</c> work unit - the tile buffer,
+    ///     the coverage buffer and the sampled result - before any of the three buffers is allocated - deliberately reusing this same budget class rather than
     ///     introducing a parallel one, per this codebase's established "one shared cumulative
     ///     ceiling bounds every offscreen-buffer-allocating effect" philosophy. A decline
     ///     tolerantly falls back to painting nothing, matching <see cref="ResolvePaint"/>'s own
@@ -280,9 +280,10 @@ public static partial class SvgCodec
 
         var (tilePixelWidth, tilePixelHeight) = tilePixelSize.Value;
 
-        // Charge this application's own tile-buffer-plus-region-buffer allocation cost against the
-        // shared cumulative budget before allocating either - see this method's remarks
-        var workUnits = ((long)tilePixelWidth * tilePixelHeight) + ((long)pixelWidth * pixelHeight);
+        // Charge every surface this application allocates against the shared cumulative budget
+        // before allocating any of them: the tile buffer, the region-sized coverage buffer, and
+        // the region-sized buffer SampleTileIntoRegion returns - see this method's remarks
+        var workUnits = ((long)tilePixelWidth * tilePixelHeight) + (2L * pixelWidth * pixelHeight);
         if (!filterWorkBudget.TryCharge(workUnits))
         {
             return;
@@ -302,6 +303,7 @@ public static partial class SvgCodec
         // recursive RenderElement walk - see this class's remarks for why elementDepth + 1 is this
         // codec's sole guard against a pattern-reference cycle
         var tileBuffer = new Surface(tilePixelWidth, tilePixelHeight);
+        filterWorkBudget.RecordSurfaceAllocated(tilePixelWidth, tilePixelHeight);
         var tileContext = context with { Surface = tileBuffer };
         var tileBaseState = RenderState.InitialWithin(state) with
         {
@@ -318,9 +320,11 @@ public static partial class SvgCodec
         // approach, generalized here to a fractional (not merely binary) coverage-multiply since
         // this buffer also carries the sampled tile's own color, not only its alpha
         var coverage = new Surface(pixelWidth, pixelHeight);
+        filterWorkBudget.RecordSurfaceAllocated(pixelWidth, pixelHeight);
         var outlineInRegion = outline.Transform(Matrix3x2.CreateTranslation(-pixelX, -pixelY));
         PathFiller.Fill(coverage, outlineInRegion, OpaqueWhite, fillRule);
 
+        filterWorkBudget.RecordSurfaceAllocated(pixelWidth, pixelHeight);
         var finalSurface = SampleTileIntoRegion(tileBuffer, coverage, pixelX, pixelY, tile, inverseGridTransform);
 
         CompositeFilterResultOntoCanvas(finalSurface, pixelX, pixelY, context.Surface, alphaMultiplier);

@@ -42,6 +42,7 @@ sections:
             tests:
               - ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically
               - SvgParityHarness_Judge_BothRejected_ComparesTheLimitMessages
+              - ModelRenderer_ParityHarness_ComparesEveryDeterministicLimitMessage
 
           - id: CanvasNetSvg-ModelRenderer-CorpusCoverage
             title: >-

@@ -132,13 +132,17 @@ internal static class SvgParityHarness
     private static readonly string[] LimitMarkers =
     [
         "Exceeded the maximum",
-        "exceeds the maximum supported magnitude",
+        "exceeds the maximum",
+        "exceeds the supported depth",
+        "resolves to too",
         "contains a cycle",
         "commands and points",
         "nested deeper than",
         "is longer than",
         "contains more than",
-        "is larger than"
+        "is larger than",
+        "must not exceed",
+        "must be between"
     ];
 
     /// <summary>Gets the identity of a rejection for comparison: the message of a limit error, or none for a free-form fault.</summary>

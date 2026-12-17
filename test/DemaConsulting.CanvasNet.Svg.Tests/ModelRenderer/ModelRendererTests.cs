@@ -109,6 +109,39 @@ public class ModelRendererTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    ///     Proves that the harness treats every deterministic budget and depth message as a limit error that both paths must
+    ///     report identically, and a free-form fault as exempt.
+    /// </summary>
+    [Fact]
+    public void ModelRenderer_ParityHarness_ComparesEveryDeterministicLimitMessage()
+    {
+        // Arrange: the messages of the render budgets and limits of the element renderer
+        string[] limits =
+        [
+            "SVG element nesting exceeds the supported depth.",
+            "SVG document resolves to too many total rendered elements.",
+            "SVG document resolves to too much total path/point-list/text geometry-parsing work.",
+            "SVG document resolves to too much total nested-filtered-group bounds pre-pass work.",
+            "SVG document resolves to too much total nested-filtered-group bounds pre-pass geometry-parsing work.",
+            "Exceeded the maximum <use> reference nesting depth.",
+            "Exceeded the maximum <marker> reference nesting depth.",
+            "The pattern's href chain contains a cycle.",
+            "The numeric value '1e99' exceeds the maximum supported magnitude."
+        ];
+
+        // Act / Assert: each is a limit key equal to itself, and two different limits are a mismatch
+        foreach (var message in limits)
+        {
+            Assert.Equal(message, SvgParityHarness.LimitKey(message));
+        }
+
+        Assert.Null(SvgParityHarness.LimitKey("Malformed d attribute on <path>: expected a number."));
+        var verdict = SvgParityHarness.Judge(
+            "limits", null, limits[0], null, limits[1], [], [], new SvgCodec.RenderDiagnostics(), new SvgCodec.RenderDiagnostics());
+        Assert.Equal(ParityStatus.Mismatch, verdict.Status);
+    }
+
+    /// <summary>
     ///     Proves that the fixture files and the round-trip documents are part of the compared corpus, so the parity
     ///     claim covers the fixtures of the test project and not only the documents written for it.
     /// </summary>

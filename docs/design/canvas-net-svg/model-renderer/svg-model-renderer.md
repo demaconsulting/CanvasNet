@@ -120,14 +120,15 @@ to it. A deferred fault of a visited node is thrown by the pre-pass as well.
 
 ##### Patterns
 
-`RenderPatternFill` resolves the content node (the pattern itself when it has child elements, else the first node on
-its `href` chain that has; a title or description counts, a cycle is an `InvalidDataException`; cached per pattern),
+`RenderPatternFill` resolves the content node (the pattern itself when it has child elements, else the first node on its
+`href` chain that has; a title or description counts, a cycle is an `InvalidDataException`; cached per pattern),
 converts the outline being painted to a pixel region, reads the tile with the same percentage rules as a gradient,
 composes `patternTransform`, the units map, and the element transform (not finite or not invertible paints nothing),
-sizes the tile buffer, charges the tile and the region, computes the content transform through the shared
-`TryComputePatternContentTransform` (a `viewBox` wins over `patternContentUnits`), renders the content children with a
-fresh cascade one element level deeper, builds the antialiased coverage of the outline, and samples the tile into the
-region with the shared `SampleTileIntoRegion` before compositing with the paint opacity.
+sizes the tile buffer, charges the tile buffer and two region buffers (the coverage and the sampled result) to the
+shared effects budget before allocating any of them and records each allocation, computes the content transform through
+the shared `TryComputePatternContentTransform` (a `viewBox` wins over `patternContentUnits`), renders the content
+children with a fresh cascade one element level deeper, builds the antialiased coverage of the outline, and samples the
+tile into the region with the shared `SampleTileIntoRegion` before compositing with the paint opacity.
 
 ##### Markers
 

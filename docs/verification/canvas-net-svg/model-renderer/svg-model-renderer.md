@@ -114,12 +114,17 @@ the element renderer's.
 
 **Tests**: `SvgModelRenderer_Render_NestedClippedGroupsAroundLongPath_ExceedsPrePassGeometryBudget`,
 `SvgModelRenderer_Render_MaskChainAndMarkerCycle_ExceedTheirDepthLimits`,
-`SvgModelRenderer_Render_ManyClippedMagnifiedUses_DeclineTheEffectsBudgetLikeTheElementRenderer`
+`SvgModelRenderer_Render_ManyClippedMagnifiedUses_DeclineTheEffectsBudgetLikeTheElementRenderer`,
+`SvgModelRenderer_Render_NestedClippedGroupsAroundBlankPathData_ChargeItsLengthToThePrePass`,
+`SvgModelRenderer_Render_ManyMagnifiedPatternStrokes_ChargeEveryAllocatedSurfaceBeforeAllocating`
 
 Asserts the same message in both paths for 90 clipped groups around a path of 25,000 characters (the pre-pass geometry
-budget), for a chain of 110 masks (element depth), and for a marker that references itself (marker depth); renders eight
-clipped uses of a magnified line and asserts that charges were declined and that the rejected charges, the work
-charged, the surfaces and pixels allocated, and the raster equal the element renderer's.
+budget) and around a path whose `d` holds 25,000 blanks (drawn as nothing, yet charged by its length), for a chain of
+110 masks (element depth), and for a marker that references itself (marker depth); renders eight clipped uses of a
+magnified line and asserts that charges were declined and that the rejected charges, the work charged, the surfaces and
+pixels allocated, and the raster equal the element renderer's; renders fourteen pattern strokes of a magnified line and
+asserts the same, plus that the pixels allocated equal the work charged (the tile and both region buffers are charged
+before they are allocated, so a declined pattern allocates nothing) and stay within the 50,000,000 unit budget.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnitLengthPrecision: Unit Lengths Match At The Magnitude Limit
 

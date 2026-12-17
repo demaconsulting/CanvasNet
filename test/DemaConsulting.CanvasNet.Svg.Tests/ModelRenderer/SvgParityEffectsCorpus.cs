@@ -286,6 +286,13 @@ internal static class SvgParityEffectsCorpus
 
         yield return Doc("budget-pre-pass-geometry-work-exceeded-throws", Std(nested.ToString()));
 
+        // The same nesting around blank path data: nothing is drawn, yet each level charges the length of the text
+        var blank = new StringBuilder("<defs><clipPath id='c'><rect width='100' height='100'/></clipPath></defs>");
+        blank.Append(string.Concat(Enumerable.Repeat("<g clip-path='url(#c)'>", 90)));
+        blank.Append($"<path d='{new string(' ', 25_000)}' fill='none' stroke='black'/>");
+        blank.Append(string.Concat(Enumerable.Repeat("</g>", 90)));
+        yield return Doc("budget-pre-pass-blank-path-data-throws", Std(blank.ToString()));
+
         // The same nesting around a small shape stays well inside every budget
         var small = new StringBuilder("<defs><clipPath id='c'><rect width='100' height='100'/></clipPath></defs>");
         small.Append(string.Concat(Enumerable.Repeat("<g clip-path='url(#c)'>", 60)));

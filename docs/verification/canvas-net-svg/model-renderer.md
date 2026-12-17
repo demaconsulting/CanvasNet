@@ -60,9 +60,9 @@ part ended at 264 of 303 documents at exact parity and 24 not yet ported):
 
 | Verdict | Documents |
 | --- | --- |
-| Corpus size | 487 |
+| Corpus size | 488 |
 | At exact parity | 435 |
-| Rejected by both paths | 32 |
+| Rejected by both paths | 33 |
 | Not yet ported | 20 |
 | Mismatches | 0 |
 
@@ -97,12 +97,15 @@ effects work counters of every ported document are equal.
 #### CanvasNetSvg-ModelRenderer-RejectionParity: Rejections Agree On Their Limits
 
 **Tests**: `ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically`,
-`SvgParityHarness_Judge_BothRejected_ComparesTheLimitMessages`
+`SvgParityHarness_Judge_BothRejected_ComparesTheLimitMessages`,
+`ModelRenderer_ParityHarness_ComparesEveryDeterministicLimitMessage`
 
 When both paths reject a document, the harness compares the rejection: a deterministic limit message (a magnitude, a
-nesting depth, a cycle, or a budget; recognized by its fixed wording) must be identical on both paths, a limit on one
+nesting depth, a cycle, or any render budget: total elements, geometry work, bounds pre-pass work; recognized by its
+fixed wording) must be identical on both paths, a limit on one
 path against any other reason on the other is a mismatch, and two free-form fault messages (which the reader and the
-renderer word differently by design) agree. The unit test feeds the judge each combination. The corpus documents
+renderer word differently by design) agree. The unit tests feed the judge each combination and every budget message of
+the element renderer. The corpus documents
 `shape-coordinate-too-large-throws`, `stroke-width-too-large-throws`, `structure-use-cycle-throws`,
 `gradient-template-cycle-throws`, and the near-limit length documents exercise the real paths.
 

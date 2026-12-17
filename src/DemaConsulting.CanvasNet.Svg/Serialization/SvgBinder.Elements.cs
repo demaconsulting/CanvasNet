@@ -519,8 +519,16 @@ internal sealed partial class SvgBinder
     {
         string? fault = null;
         var data = SvgPathData.Empty;
-        if (Attr(index, "d") is { } text && !string.IsNullOrWhiteSpace(text))
+        if (Attr(index, "d") is { } text)
         {
+            // Text that draws nothing (blank or malformed) still counts its characters: the element renderer charges the raw
+            // length of the attribute to the bounds pre-pass whatever it holds
+            data = new SvgPathData(SvgPathData.Empty.Path, 0, text.Length);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return WithCommon(new SvgPath { D = data }, ReadCommon(index, ref fault, transform: true));
+            }
+
             if (SvgValueParser.TryParsePathData(text, SvgLimits.MaxGeometryWork - _geometryWork, out var path, out var work, out var budgetExceeded, out var error))
             {
                 ChargeGeometry(work);

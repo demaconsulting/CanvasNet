@@ -87,8 +87,8 @@ internal static partial class SvgModelRenderer
 
         var (tilePixelWidth, tilePixelHeight) = tilePixelSize;
 
-        // Charge the tile buffer and the region buffer before either is allocated
-        var workUnits = ((long)tilePixelWidth * tilePixelHeight) + ((long)pixelWidth * pixelHeight);
+        // Charge every surface allocated below before any is: the tile buffer, the coverage buffer and the sampled result
+        var workUnits = ((long)tilePixelWidth * tilePixelHeight) + (2L * pixelWidth * pixelHeight);
         if (!context.FilterBudget.TryCharge(workUnits))
         {
             return;
@@ -117,6 +117,7 @@ internal static partial class SvgModelRenderer
 
         // The content starts a fresh cascade with the viewport of the tile, and is never reported as a hand-drawn arrowhead
         var tileBuffer = new Surface(tilePixelWidth, tilePixelHeight);
+        context.FilterBudget.RecordSurfaceAllocated(tilePixelWidth, tilePixelHeight);
         var tileContext = context.WithSurface(tileBuffer);
         var tileBaseState = ModelState.InitialWithin(state) with
         {
@@ -130,8 +131,10 @@ internal static partial class SvgModelRenderer
 
         // The antialiased coverage of the outline, in a buffer aligned to the region
         var coverage = new Surface(pixelWidth, pixelHeight);
+        context.FilterBudget.RecordSurfaceAllocated(pixelWidth, pixelHeight);
         PathFiller.Fill(coverage, outline.Transform(Matrix3x2.CreateTranslation(-pixelX, -pixelY)), OpaqueWhite, fillRule);
 
+        context.FilterBudget.RecordSurfaceAllocated(pixelWidth, pixelHeight);
         var finalSurface = SampleTileIntoRegion(tileBuffer, coverage, pixelX, pixelY, tile, inverseGridTransform);
         CompositeFilterResultOntoCanvas(finalSurface, pixelX, pixelY, context.Surface, alphaMultiplier);
     }

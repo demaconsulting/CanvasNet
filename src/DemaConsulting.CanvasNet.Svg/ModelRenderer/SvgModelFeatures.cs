@@ -149,16 +149,17 @@ internal static class SvgModelFeatures
 
         if (node is SvgElement element && !ReferenceEquals(element.Style, SvgStyle.Empty))
         {
-            InspectStyle(element.Style, document, found, scan);
+            InspectStyle(element.Style, element is SvgMarker, document, found, scan);
         }
     }
 
     /// <summary>Inspects the specified style of an element.</summary>
     /// <param name="style">The style.</param>
+    /// <param name="isMarker">Whether the element is a marker, the only element whose overflow the renderer reads.</param>
     /// <param name="document">The document, for resolving references.</param>
     /// <param name="found">The findings so far.</param>
     /// <param name="scan">The font facts so far.</param>
-    private static void InspectStyle(SvgStyle style, SvgDocument document, SortedSet<string> found, Scan scan)
+    private static void InspectStyle(SvgStyle style, bool isMarker, SvgDocument document, SortedSet<string> found, Scan scan)
     {
         // A filter counts only where the reference names an element of the right kind; a dangling one is ignored
         if (Names(style.Filter, document))
@@ -174,7 +175,7 @@ internal static class SvgModelFeatures
             Wide(style.StrokeMiterLimit) || Wide(style.StrokeDashArray) || Wide(style.StrokeDashOffset) ||
             Wide(style.Opacity) || Wide(style.StopColor) || Wide(style.StopOpacity) || Wide(style.ImageRendering) ||
             style.MarkerStart.Kind == SvgValueKind.Inherit || style.MarkerMid.Kind == SvgValueKind.Inherit ||
-            style.MarkerEnd.Kind == SvgValueKind.Inherit || style.Overflow.Kind == SvgValueKind.Inherit)
+            style.MarkerEnd.Kind == SvgValueKind.Inherit || (isMarker && style.Overflow.Kind == SvgValueKind.Inherit))
         {
             found.Add(CssWideKeywords);
         }

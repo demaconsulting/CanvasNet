@@ -11608,10 +11608,10 @@ public class SvgCodecTests
 
     /// <summary>
     ///     Resource-safety regression test: <c>FilterWorkBudget</c> is a single shared cumulative
-    ///     ceiling, charged by every pattern-filled shape's own tile-plus-region buffer
-    ///     allocation cost. Four non-overlapping 4000x3750 (15,000,000-pixel-area) rects each
-    ///     charge just over 15,000,000 work units (the tile's own negligible 1-pixel area, plus
-    ///     the region's own 15,000,000-pixel area); the first three shapes' cumulative charge
+    ///     ceiling, charged by every pattern-filled shape's own tile buffer and two region buffers (the coverage and the sampled result)
+    ///     allocation cost. Four non-overlapping 3000x2500 (7,500,000-pixel-area) rects each
+    ///     charge just over 15,000,000 work units (the tile's own negligible 1-pixel area, plus twice
+    ///     the region's own 7,500,000-pixel area); the first three shapes' cumulative charge
     ///     (45,000,003) stays within the 50,000,000 ceiling, so each is genuinely pattern-filled -
     ///     but the fourth shape's charge would push the running total to 60,000,004, exceeding the
     ///     ceiling, so it tolerantly falls back to painting nothing at all (unlike a <c>clip-path</c>/
@@ -11622,38 +11622,38 @@ public class SvgCodecTests
     {
         // Arrange: a background rect, then four rects arranged as a non-overlapping 2x2 grid (so
         // each shape's own assertion pixel is never covered by any other shape, regardless of
-        // document/paint order) - each 4000 x 3750 units, giving a 15,000,000-pixel painted
+        // document/paint order) - each 3000 x 2500 units, giving a 7,500,000-pixel painted
         // region under this document's 1:1 viewBox-to-pixel mapping
         const string svg = """
-            <svg viewBox='0 0 8000 7500'>
+            <svg viewBox='0 0 6000 5000'>
               <defs>
                 <pattern id='p' patternUnits='userSpaceOnUse' x='0' y='0' width='1' height='1'>
                   <rect x='0' y='0' width='1' height='1' fill='rgb(0,255,0)'/>
                 </pattern>
               </defs>
-              <rect x='0' y='0' width='8000' height='7500' fill='rgb(255,0,0)'/>
-              <rect x='0' y='0' width='4000' height='3750' fill='url(#p)'/>
-              <rect x='4000' y='0' width='4000' height='3750' fill='url(#p)'/>
-              <rect x='0' y='3750' width='4000' height='3750' fill='url(#p)'/>
-              <rect x='4000' y='3750' width='4000' height='3750' fill='url(#p)'/>
+              <rect x='0' y='0' width='6000' height='5000' fill='rgb(255,0,0)'/>
+              <rect x='0' y='0' width='3000' height='2500' fill='url(#p)'/>
+              <rect x='3000' y='0' width='3000' height='2500' fill='url(#p)'/>
+              <rect x='0' y='2500' width='3000' height='2500' fill='url(#p)'/>
+              <rect x='3000' y='2500' width='3000' height='2500' fill='url(#p)'/>
             </svg>
             """;
 
         // Act: must complete without allocating unbounded offscreen buffers
         using var stream = ToStream(svg);
-        var surface = SvgCodec.Load(stream, 8000, 7500);
+        var surface = SvgCodec.Load(stream, 6000, 5000);
 
         // Assert: the first three grid cells (document order) stayed within the cumulative
         // budget, so each is genuinely pattern-filled green
-        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[2000, 1875]);
-        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[6000, 1875]);
-        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[2000, 5625]);
+        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[1500, 1250]);
+        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[4500, 1250]);
+        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[1500, 3750]);
 
         // Assert: the fourth (and only the fourth) grid cell's charge exhausted the shared
         // cumulative budget, so it tolerantly fell back to painting nothing, leaving the
         // background visible through it - deterministic proof the excess shape's pattern was
         // skipped rather than evaluated
-        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[6000, 5625]);
+        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[4500, 3750]);
     }
 
     /// <summary>
