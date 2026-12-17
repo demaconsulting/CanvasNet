@@ -16,6 +16,38 @@ public partial class SvgReaderTests
     /// <returns>The concatenation.</returns>
     private static string Repeat(string fragment, int count) => string.Concat(Enumerable.Repeat(fragment, count));
 
+    /// <summary>
+    ///     Proves that a number beyond 1,000,000 in magnitude in a number list, a points list, path data, or a transform
+    ///     is malformed, as it is for the element renderer, so the fault is deferred to the node, while the bound itself
+    ///     is accepted.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_CoordinateBeyondBound_IsDeferredFault()
+    {
+        // Arrange: the same number at the bound and one past it in each coordinate grammar
+        var cases = new (string Body, string Attribute)[]
+        {
+            ("<polygon points=\"0,0 {0},0\"/>", "points"),
+            ("<path d=\"M0 0 L{0} 0\"/>", "d"),
+            ("<rect width=\"1\" height=\"1\" transform=\"translate({0})\"/>", "transform"),
+        };
+
+        foreach (var (body, attribute) in cases)
+        {
+            // Act
+            var atBound = SvgModelTestSupport.LoadBody(string.Format(System.Globalization.CultureInfo.InvariantCulture, body, "1000000"));
+            var pastBound = SvgModelTestSupport.LoadBody(string.Format(System.Globalization.CultureInfo.InvariantCulture, body, "1000001"));
+
+            // Assert: the bound is accepted and one past it is a fault on the element
+            Assert.Null(atBound.Root.Children[0].Extras?.Fault);
+            Assert.Contains(attribute, pastBound.Root.Children[0].Extras!.Fault, StringComparison.Ordinal);
+        }
+
+        // Assert: a view box past the bound is a fault of the root, as for the element renderer
+        var root = SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1e20 1e20\"/>").Root;
+        Assert.Contains("viewBox", root.Extras!.Fault, StringComparison.Ordinal);
+    }
+
     /// <summary>Proves that a document with a DOCTYPE is rejected before any entity can be processed.</summary>
     [Fact]
     public void SvgReader_Read_DocumentWithDtd_ThrowsInvalidData()
@@ -192,14 +224,33 @@ public partial class SvgReaderTests
     [Fact]
     public void SvgReader_Read_NumberListOverLimit_IsDeferredFault()
     {
-        // Arrange
-        var points = Repeat("1 ", SvgLimits.MaxNumberListLength + 1);
+        // Arrange: a transform function with one more argument than a number list may hold
+        var arguments = Repeat("1 ", SvgLimits.MaxNumberListLength + 1);
 
         // Act
-        var document = SvgModelTestSupport.LoadBody($"<polygon points=\"{points}\"/>");
+        var document = SvgModelTestSupport.LoadBody($"<rect width=\"1\" height=\"1\" transform=\"translate({arguments})\"/>");
 
         // Assert
-        Assert.Contains("points", SvgModelTestSupport.First<SvgPolygon>(document.Root)!.Extras!.Fault, StringComparison.Ordinal);
+        Assert.Contains("transform", SvgModelTestSupport.First<SvgRect>(document.Root)!.Extras!.Fault, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a point list has no length limit of its own, as for the element renderer: only the geometry budget
+    ///     bounds it, so more points than a number list holds load.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_PointsBeyondNumberListLimit_LoadUpToTheGeometryBudget()
+    {
+        // Arrange: 6,000 points, which is 12,000 numbers
+        var points = string.Join(' ', Enumerable.Repeat("1,2", 6_000));
+
+        // Act
+        var document = SvgModelTestSupport.LoadBody($"<polyline points=\"{points}\"/>");
+
+        // Assert: the whole list is kept and there is no fault
+        var polyline = SvgModelTestSupport.First<SvgPolyline>(document.Root)!;
+        Assert.Equal(6_000, polyline.Points.Count);
+        Assert.Null(polyline.Extras?.Fault);
     }
 
     /// <summary>Proves that a malformed geometry attribute does not fail the load but is kept on its node.</summary>

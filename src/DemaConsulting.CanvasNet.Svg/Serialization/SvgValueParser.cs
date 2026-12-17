@@ -114,6 +114,18 @@ internal static class SvgValueParser
         return true;
     }
 
+    /// <summary>
+    ///     Reads one number of a coordinate list (a number list, a point, or path data) with the magnitude bound the
+    ///     element renderer applies at that point: a value beyond <see cref="SvgCodec.MaxCoordinateMagnitude"/> is not a
+    ///     number there, so the list is malformed.
+    /// </summary>
+    /// <param name="s">The text.</param>
+    /// <param name="i">The position, advanced past the number on success.</param>
+    /// <param name="value">The finite number within the bound.</param>
+    /// <returns><see langword="true"/> when a number within the bound was read.</returns>
+    private static bool TryReadCoordinate(string s, ref int i, out float value) =>
+        TryReadNumber(s, ref i, out value) && MathF.Abs(value) <= SvgCodec.MaxCoordinateMagnitude;
+
     /// <summary>Parses a whole string as one number.</summary>
     /// <param name="text">The text; white space around it is ignored.</param>
     /// <param name="value">The number.</param>
@@ -245,7 +257,7 @@ internal static class SvgValueParser
         var i = 0;
         while (i < s.Length)
         {
-            if (!TryReadNumber(s, ref i, out var value) || result.Count >= SvgLimits.MaxNumberListLength)
+            if (!TryReadCoordinate(s, ref i, out var value) || result.Count >= SvgLimits.MaxNumberListLength)
             {
                 numbers = [];
                 return false;
@@ -268,19 +280,19 @@ internal static class SvgValueParser
     /// <param name="maxPoints">The most points the caller can afford.</param>
     /// <param name="points">The points.</param>
     /// <param name="budgetExceeded"><see langword="true"/> when the list holds more than <paramref name="maxPoints"/> points.</param>
-    /// <returns><see langword="true"/> when the text is a valid number list within the list limit and the budget.</returns>
+    /// <returns><see langword="true"/> when the text is a valid number list within the budget.</returns>
     public static bool TryParsePoints(string text, long maxPoints, out Vector2[] points, out bool budgetExceeded)
     {
+        // A point list has no length limit of its own: like the element renderer, only the geometry budget bounds it
         var result = new List<Vector2>();
         var s = text.Trim();
         var i = 0;
-        var numbers = 0;
         float? pending = null;
         budgetExceeded = false;
         points = [];
         while (i < s.Length)
         {
-            if (!TryReadNumber(s, ref i, out var value) || ++numbers > SvgLimits.MaxNumberListLength)
+            if (!TryReadCoordinate(s, ref i, out var value))
             {
                 return false;
             }
@@ -1046,7 +1058,7 @@ internal static class SvgValueParser
         private bool Num(out float value)
         {
             SkipSeparators(_s, ref _i);
-            return TryReadNumber(_s, ref _i, out value) || Fail("expected a number");
+            return TryReadCoordinate(_s, ref _i, out value) || Fail("expected a number");
         }
 
         /// <summary>Reads two numbers as a point.</summary>

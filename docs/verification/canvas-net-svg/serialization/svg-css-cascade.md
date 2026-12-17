@@ -35,7 +35,9 @@ type, and the later of two classes wins; that a sheet placed after the content, 
 
 **Tests**: `SvgCssCascade_Selectors_CombinatorsCompoundsAndLists_Match`,
 `SvgCssCascade_Selectors_Unsupported_AreDroppedIndividually`,
-`SvgCssCascade_Stylesheet_AtRulesCommentsImportantAndType`, `SvgCssCascade_Stylesheet_UnterminatedRule_EndsSheet`
+`SvgCssCascade_Stylesheet_AtRulesCommentsImportantAndType`, `SvgCssCascade_Stylesheet_UnterminatedRule_EndsSheet`,
+`SvgCssCascade_Stylesheet_UnterminatedRule_ResumesAtNextSelector`,
+`SvgCssCascade_Stylesheet_NestedBlock_EndsAtTheBalancingBrace`
 
 Asserts descendant and child combinators match and do not match as CSS defines, compounds, lists, and the universal
 selector; asserts a pseudo-class, an attribute test, and a sibling combinator drop only their selector; asserts an

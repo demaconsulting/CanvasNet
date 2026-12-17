@@ -91,8 +91,10 @@ sections:
                   document exceeds 100,000 elements, a nesting depth of 100, an attribute of 1,000,000 characters, a
                   text run of 100,000 characters, or 1,000,000 path commands and points in total (stopping a path or a
                   point list before it builds geometry the budget cannot afford, and counting an attribute of any
-                  namespace against the attribute limit), accepting a document exactly at each limit, and shall treat a
-                  number list over 10,000 numbers as a malformed attribute.
+                  namespace against the attribute limit), accepting a document exactly at each limit, and shall treat
+                  a number list over 10,000 numbers
+                  (a transform argument list, for example) as a malformed attribute while bounding a point list by
+                  the geometry budget alone, as the renderer does.
                 justification: |
                   The limits apply to all content, referenced or not, so a hostile document cannot cost more than a
                   known amount; constants make the error identical on every machine.
@@ -104,6 +106,7 @@ sections:
                   - SvgReader_Read_TextMergedFromCData_IsChargedAsOneRun
                   - SvgReader_Read_GeometryWork_OverDocumentBudget_ThrowsInvalidData
                   - SvgReader_Read_NumberListOverLimit_IsDeferredFault
+                  - SvgReader_Read_PointsBeyondNumberListLimit_LoadUpToTheGeometryBudget
                   - SvgValueParser_TryParsePathData_OverBudget_StopsBeforeBuildingGeometry
                   - SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage
                   - SvgValueParser_TryParsePoints_OverBudget_StopsBeforeStoringThePoint
@@ -115,16 +118,19 @@ sections:
                   The SvgReader unit shall keep a malformed geometry attribute, path data, point list, transform, or
                   root view box as a deferred fault on its node instead of failing the load, shall fall back to the
                   default with an svg-invalid-value finding for a malformed attribute of a paint server, filter,
-                  marker, root size, or text list, and shall reject a non-finite number as malformed.
+                  marker, root size, or text list, and shall reject a non-finite number, and a number beyond 1,000,000
+                  in magnitude in a number list, point list, path data, or transform, as malformed.
                 justification: |
                   Today the renderer throws only for the elements it reaches, so an unreferenced defs child with a
-                  bad attribute never fails a document; the fault is deferred to keep that behavior.
+                  bad attribute never fails a document; the fault is deferred to keep that behavior. The magnitude
+                  bound is the renderer's own, so a document the renderer rejects is rejected through the model too.
                 tests:
                   - SvgReader_Read_MalformedGeometry_IsDeferredFaultNotException
                   - SvgReader_Read_MalformedTransformAndPath_AreDeferredFaults
                   - SvgReader_Read_RootViewBoxAndSize_FollowTheirErrorClasses
                   - SvgReader_Read_TolerantAttributes_FallBackWithDiagnostic
                   - SvgReader_Read_NonFiniteNumbers_AreRejectedAsMalformed
+                  - SvgReader_Read_CoordinateBeyondBound_IsDeferredFault
 
               - id: CanvasNetSvg-Serialization-SvgReader-DroppedContent
                 title: >-

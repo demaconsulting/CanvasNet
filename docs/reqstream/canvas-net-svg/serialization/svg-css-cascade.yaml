@@ -30,8 +30,9 @@ sections:
                   the descendant and child combinators, shall drop a selector with an attribute test, a
                   pseudo-class, or a sibling combinator without dropping the rest of its list, shall skip
                   at-rules, comments, and style elements whose type is not CSS, shall take an important
-                  declaration with normal precedence, and shall end a style sheet at a rule without its closing
-                  brace.
+                  declaration with normal precedence, shall end a rule body at the brace that balances its opening
+                  brace, and shall resume after a rule without its closing brace at the selector that stands
+                  directly before the next opening brace, ending the style sheet when there is none.
                 justification: |
                   Static rasterization has no use for state selectors; the dialect and the recovery rules are the
                   renderer's, so a document styles identically through either path.
@@ -40,6 +41,8 @@ sections:
                   - SvgCssCascade_Selectors_Unsupported_AreDroppedIndividually
                   - SvgCssCascade_Stylesheet_AtRulesCommentsImportantAndType
                   - SvgCssCascade_Stylesheet_UnterminatedRule_EndsSheet
+                  - SvgCssCascade_Stylesheet_UnterminatedRule_ResumesAtNextSelector
+                  - SvgCssCascade_Stylesheet_NestedBlock_EndsAtTheBalancingBrace
 
               - id: CanvasNetSvg-Serialization-SvgCssCascade-Declarations
                 title: >-

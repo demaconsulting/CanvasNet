@@ -16,12 +16,15 @@ and with the CSS cascade resolved so that nothing downstream parses a string or 
   text and CDATA are merged into one node. Attribute names are the local name, or `xlink:`, `xml:`, or `cn:` plus
   the local name; attributes in any other namespace are not kept. It implements `ICssElementSource`.
 - **Limits.** `SvgLimits` holds the budgets: 5,000,000 characters in the document, 100,000 elements, nesting depth
-  100, 1,000,000 characters in one attribute, 100,000 characters in one text run, 10,000 numbers in one list, 1,000,000
+  100, 1,000,000 characters in one attribute, 100,000 characters in one text run, 10,000 numbers in one list (a points
+  list has no list limit of its own, as for the renderer: only the geometry budget bounds it), 1,000,000
   path commands and points in the document, and the style budgets listed in the `SvgCssCascade` design. They are
   constants, not options, so a limit error is the same on every machine.
 - **Binder.** `SvgBinder` (partial classes for attributes, elements, style, and filters) holds the arena, the
   cascade, the style pool, the findings, and the geometry work count of one load.
-- **Parsers.** `SvgValueParser` has a total, non-throwing `Try` parser for each grammar: numbers (finite only),
+- **Parsers.** `SvgValueParser` has a total, non-throwing `Try` parser for each grammar: numbers (finite only; a
+  number beyond 1,000,000 in magnitude is malformed in a number list, a points list, path data, and a transform,
+  as it is for the renderer's own parser),
   lengths with units and symbolic expressions, number and length lists, points, `viewBox`, `preserveAspectRatio`,
   transform lists (composed into one matrix, first function outermost), colors (through core `CssColor`), `url(#id)`
   references, paints, font families and weights, marker `orient`, and path data (all commands, relative and shorthand

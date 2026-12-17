@@ -82,6 +82,7 @@ past the byte limit, and that the counting wrapper fails at its limit.
 `SvgReader_Read_TextRunLength_AcceptsLimitAndRejectsOneMore`, `SvgReader_Read_TextMergedFromCData_IsChargedAsOneRun`,
 `SvgReader_Read_GeometryWork_OverDocumentBudget_ThrowsInvalidData`,
 `SvgReader_Read_NumberListOverLimit_IsDeferredFault`,
+`SvgReader_Read_PointsBeyondNumberListLimit_LoadUpToTheGeometryBudget`,
 `SvgValueParser_TryParsePathData_OverBudget_StopsBeforeBuildingGeometry`,
 `SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage`,
 `SvgValueParser_TryParsePoints_OverBudget_StopsBeforeStoringThePoint`,
@@ -98,7 +99,7 @@ fails the load.
 **Tests**: `SvgReader_Read_MalformedGeometry_IsDeferredFaultNotException`,
 `SvgReader_Read_MalformedTransformAndPath_AreDeferredFaults`,
 `SvgReader_Read_RootViewBoxAndSize_FollowTheirErrorClasses`, `SvgReader_Read_TolerantAttributes_FallBackWithDiagnostic`,
-`SvgReader_Read_NonFiniteNumbers_AreRejectedAsMalformed`
+`SvgReader_Read_NonFiniteNumbers_AreRejectedAsMalformed`, `SvgReader_Read_CoordinateBeyondBound_IsDeferredFault`
 
 Asserts the fault text and the unchanged neighbors for a bad rectangle and for an unreferenced bad circle in `defs`;
 asserts the fault of each malformed transform and path; asserts the root view box is a fault and the root width a
