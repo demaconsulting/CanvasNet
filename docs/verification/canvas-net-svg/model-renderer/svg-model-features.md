@@ -75,9 +75,9 @@ number of other findings and no invalid value reports nothing.
 
 **Test**: `SvgModelFeatures_FindPending_UnrelatedFindings_DoNotFlagOtherNodes`
 
-Asserts that an invalid value elsewhere does not flag an empty pattern whose chain is followed, that the same chain
-beside a dropped element is flagged, that a clean document counts no occurrence, that three owners count three, and that
-a null document is refused.
+Asserts that an invalid value elsewhere does not flag an empty pattern whose chain is followed, that a dropped element
+elsewhere does not flag it while one inside the pattern does, that a clean document counts no occurrence, that three
+owners count three, and that a null document is refused.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report: The Report Is Stable
 

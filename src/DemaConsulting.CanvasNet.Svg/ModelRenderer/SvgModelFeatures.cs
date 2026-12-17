@@ -80,8 +80,7 @@ internal static class SvgModelFeatures
     /// </summary>
     /// <remarks>
     ///     The count lets a caller localize a finding: removing the element that owns a finding lowers the count, while
-    ///     removing an unrelated element does not (except for a pattern that is flagged only because the document dropped
-    ///     an element somewhere, whose flag goes away with that dropped element).
+    ///     removing an unrelated element does not.
     /// </remarks>
     /// <param name="document">The document; must not be null.</param>
     /// <returns>The number of contributing places; zero when <see cref="FindPending"/> is empty.</returns>

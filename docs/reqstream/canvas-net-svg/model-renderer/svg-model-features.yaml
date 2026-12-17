@@ -72,8 +72,9 @@ sections:
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-Occurrences
                 title: >-
                   The SvgModelFeatures unit shall count the places of a document that contribute a finding, one for each
-                  owning element or load finding, and shall flag a pattern without content only when the load dropped an
-                  element, so that a caller can remove the owners of a difference of meaning and compare the rest.
+                  owning element or load finding, and shall flag a pattern without content only when the reader dropped
+                  a child element of that pattern, so that a caller can remove the owners of a difference of meaning and
+                  compare the rest.
                 justification: |
                   A difference of meaning that is local to one element must not keep unrelated content out of the parity
                   comparison, so findings must stay tied to their owners.

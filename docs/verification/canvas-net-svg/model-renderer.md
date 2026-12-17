@@ -71,8 +71,8 @@ part ended at 435 of 488 documents at exact parity and 20 not yet ported):
 
 | Verdict | Documents |
 | --- | --- |
-| Corpus size | 731 |
-| At exact parity | 680 |
+| Corpus size | 754 |
+| At exact parity | 703 |
 | Rejected by both paths | 40 |
 | Not yet ported | 0 |
 | Not comparable as a whole (by design) | 0 |

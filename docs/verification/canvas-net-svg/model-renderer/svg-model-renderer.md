@@ -20,7 +20,8 @@ verification design.
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None
-- **Isolation**: Each test builds its own document and surface; no files or shared state; text uses the bundled fonts only
+- **Isolation**: Each test builds its own document and surface; no files or shared state; text uses the bundled fonts
+  only
 - **Time**: no timing is asserted; the budget tests prove the limit error and the work charged
 
 #### Acceptance Criteria
@@ -177,8 +178,8 @@ hint, the same connector without one reports a hint, and the same shapes inside 
 `SvgReader_Read_FontShorthand_ExpandsBelowTheLonghands`
 
 Renders documents whose `em`, `ex`, `rem`, and `ch` lengths depend on a font size, a family, a shorthand, and a root
-size in both paths and asserts identical pixels; asserts that the reader expands the `font` shorthand into longhands that
-rank below the longhands written beside it.
+size in both paths and asserts identical pixels; asserts that the reader expands the `font` shorthand into longhands
+that rank below the longhands written beside it.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Text: Text Is Laid Out And Drawn Like The Element Renderer
 
@@ -188,8 +189,8 @@ rank below the longhands written beside it.
 
 Renders text with position lists, anchors, spacing, tspan, an `a` element, and white space in both paths and asserts
 identical pixels and identical reports; asserts that an x or y entry that is not a length is rejected with the message
-of the element renderer; asserts that the reader keeps an anchor as a span and keeps the text of a dropped element on its
-tombstone.
+of the element renderer; asserts that the reader keeps an anchor as a span and keeps the text of a dropped element on
+its tombstone.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnsupportedText: Unsupported Text Is Reported Alike
 
@@ -221,5 +222,5 @@ a line-height attribute, which the element renderer ignores.
 `SvgReader_Read_PositionBinding_KeepsItsSourceOutOfEquality`
 
 Asserts that a bound element is painted at the matched point, rounded to three decimals, and reported; that a binding
-that cannot be resolved keeps its written numbers and reports its code; and that the source of a binding takes no part in
-model equality.
+that cannot be resolved keeps its written numbers and reports its code; and that the source of a binding takes no part
+in model equality.

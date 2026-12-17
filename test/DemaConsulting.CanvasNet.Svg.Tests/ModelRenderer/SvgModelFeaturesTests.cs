@@ -79,8 +79,9 @@ public class SvgModelFeaturesTests
         // Arrange / Act / Assert: an invalid value elsewhere is the only finding; the empty pattern chain is followed
         Assert.Equal([SvgModelFeatures.InvalidValues], Find("<pattern id=\"a\" href=\"#b\"/><pattern id=\"b\"/><rect fill=\"currentColor\"/>"));
 
-        // The same chain beside a dropped element is flagged, as the element renderer counts the dropped child
-        Assert.Contains(SvgModelFeatures.PatternTemplateChain, Find("<pattern id=\"a\" href=\"#b\"/><pattern id=\"b\"/><metadata/>"));
+        // A dropped element elsewhere does not flag it; one inside the pattern does, as the element renderer counts the dropped child
+        Assert.Empty(Find("<pattern id=\"a\" href=\"#b\"/><pattern id=\"b\"/><metadata/>"));
+        Assert.Contains(SvgModelFeatures.PatternTemplateChain, Find("<pattern id=\"a\" href=\"#b\"><metadata/></pattern><pattern id=\"b\"/>"));
 
         // Each owner counts once, and a clean document counts none
         Assert.Equal(0, SvgModelFeatures.CountOccurrences(SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"1\" height=\"1\"/></svg>")));
