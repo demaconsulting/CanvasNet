@@ -50,8 +50,8 @@ The test prints the coverage on every run (the standard output of
 
 | Verdict | Documents |
 | --- | --- |
-| Corpus size | 303 |
-| At exact parity | 264 |
+| Corpus size | 316 |
+| At exact parity | 277 |
 | Rejected by both paths | 15 |
 | Not yet ported | 24 |
 | Mismatches | 0 |

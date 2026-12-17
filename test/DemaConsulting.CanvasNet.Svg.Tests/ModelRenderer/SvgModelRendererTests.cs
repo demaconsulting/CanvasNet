@@ -333,6 +333,34 @@ public class SvgModelRendererTests
         Assert.Equal(Red, surface[50, 50]);
     }
 
+    /// <summary>
+    ///     Proves that a <c>switch</c> skips <c>title</c>, <c>desc</c>, and <c>metadata</c> and an unknown element that
+    ///     requires an extension, as the element renderer does, and that the choice is the same in both paths.
+    /// </summary>
+    [Fact]
+    public void SvgModelRenderer_Render_SwitchSkipsDescriptiveAndConditionalUnknownChildren_LikeTheElementRenderer()
+    {
+        // Arrange: each document has a leading child that must be passed over, then the red rectangle
+        string[] documents =
+        [
+            "<switch><title/><rect width=\"100\" height=\"100\" fill=\"red\"/></switch>",
+            "<switch><title/><desc/><metadata/><rect width=\"100\" height=\"100\" fill=\"red\"/></switch>",
+            "<switch><mystery requiredExtensions=\"x\"/><rect width=\"100\" height=\"100\" fill=\"red\"/></switch>",
+            "<switch><mystery requiredFeatures=\"#Extensibility\"/><rect width=\"100\" height=\"100\" fill=\"red\"/></switch>"
+        ];
+
+        foreach (var body in documents)
+        {
+            // Act
+            using var legacy = RenderLegacy(Std(body));
+            using var model = RenderModel(Std(body));
+
+            // Assert: both draw the rectangle
+            Assert.Equal(Red, legacy[50, 50]);
+            Assert.Equal(Red, model[50, 50]);
+        }
+    }
+
     /// <summary>Proves that a hand-drawn arrowhead is reported through the hint handler as the element renderer reports it.</summary>
     [Fact]
     public void SvgModelRenderer_Render_HandDrawnArrowhead_ReportsTheSameHint()

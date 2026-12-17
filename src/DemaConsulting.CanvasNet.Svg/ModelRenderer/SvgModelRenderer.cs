@@ -302,8 +302,9 @@ internal static partial class SvgModelRenderer
     }
 
     /// <summary>
-    ///     Chooses the child a <c>switch</c> draws: the first one that is not a <c>foreignObject</c>, is not a
-    ///     definition, requires no extension, and does not require the <c>Extensibility</c> feature.
+    ///     Chooses the child a <c>switch</c> draws: the first one that is not a <c>foreignObject</c>, <c>title</c>,
+    ///     <c>desc</c>, or <c>metadata</c>, is not a definition, requires no extension (an unknown element keeps its
+    ///     conditional-processing attributes for this test), and does not require the <c>Extensibility</c> feature.
     /// </summary>
     /// <param name="switchElement">The <c>switch</c>.</param>
     /// <returns>The chosen child, or <see langword="null"/> when none qualifies.</returns>
@@ -312,7 +313,7 @@ internal static partial class SvgModelRenderer
         foreach (var child in switchElement.Children)
         {
             var conditions = child.Extras?.Conditions;
-            if (child is SvgOpaqueElement { Name: "foreignObject" } || IsNonRendering(child) ||
+            if (child is SvgOpaqueElement { Name: "foreignObject" or "title" or "desc" or "metadata" } || IsNonRendering(child) ||
                 !string.IsNullOrWhiteSpace(conditions?.RequiredExtensions) ||
                 conditions?.RequiredFeatures?.Contains("#Extensibility", StringComparison.Ordinal) == true)
             {

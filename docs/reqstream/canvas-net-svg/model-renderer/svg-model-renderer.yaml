@@ -26,6 +26,7 @@ sections:
                   - SvgModelRenderer_Render_UseOfSymbol_FitsTheSymbolViewBox
                   - SvgModelRenderer_Render_SymbolInPlace_IsDrawnAsAGroup
                   - SvgModelRenderer_Render_Switch_DrawsTheFirstAcceptableChild
+                  - SvgModelRenderer_Render_SwitchSkipsDescriptiveAndConditionalUnknownChildren_LikeTheElementRenderer
                   - SvgModelRenderer_Render_NestedTransforms_PositionTheShape
                   - SvgModelRenderer_Render_MalformedRootViewBox_IsRejectedLikeTheElementRenderer
 

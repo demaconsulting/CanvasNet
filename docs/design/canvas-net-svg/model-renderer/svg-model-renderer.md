@@ -43,8 +43,10 @@ Checks the depth and total-element budgets, then draws by node type. A definitio
 `mask`, `marker`, `filter`) and anything that is not an element draws nothing and never throws its deferred fault;
 any other node throws its deferred fault first. The node's style is applied to the state and its transform composed
 with the parent's; a composed transform that is not finite skips the subtree. `g`, `a`, and `symbol` draw their
-children one level deeper; `switch` draws its first child that is not a `foreignObject`, not a definition, requires
-no extension, and does not require `#Extensibility`; `use` re-renders its target; a shape is built and painted.
+children one level deeper; `switch` draws its first child that is not a `foreignObject`, `title`, `desc`, or
+`metadata` (kept by the reader as opaque tombstones), not a definition, requires no extension, and does not require
+`#Extensibility` (a tombstone keeps its conditional-processing attributes for this test, so an unknown element that
+requires an extension is skipped as it is by `SvgCodec`); `use` re-renders its target; a shape is built and painted.
 Text, images, nested `svg`, and the stops of a gradient draw nothing yet.
 
 ##### ApplyStyle(parent, element)
