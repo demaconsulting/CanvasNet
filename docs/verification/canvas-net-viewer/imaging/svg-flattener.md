@@ -294,7 +294,17 @@ it as a PNG of 200 by 200 pixels when the drawing is flattened at scale 2; a fil
 picture of the placement with the warning `svg-flatten-vector-fallback` naming the reason.
 
 **SvgFlattener_Execute_InheritedFillAroundTheImage_DoesNotReachThePicture**: with a `fill="none"` group around the
-`image`, the group of the picture sets the fill to `#000` and the stroke to `none`.
+`image`, the group of the picture sets the fill to `#000`, the stroke to `none`, and the font size to `initial` in its
+inline `style`, and carries no `fill` attribute.
+
+**SvgFlattener_Execute_HostStyle_DoesNotChangeASplicedPicture** (`SvgFlattenerVectorIsolationTests`): a drawing with a
+`<style>` sheet (`text`, `path`, `rect`, `g`, `tspan`, `*`, `.node`, `.mermaid-node`, and id rules for the fill, stroke,
+opacity, font, and line properties) and a group around the `image` that inherits a fill, stroke, stroke width, font
+family and size, weight, and text anchor, and the same drawing without them, each with a Mermaid diagram, a PlantUML
+diagram, a MathML equation, and a linked SVG file (flattened self-contained), are drawn with the SVG renderer with the
+bundled fonts only: the pictures are identical pixel by pixel (the test is shown to fail when the sheet's properties
+are not stated: 200 to 24,000 pixels differ). **SvgFlattener_Execute_VectorSplice_RenamesTheClassesOfThePicture**: no
+element of the picture keeps a class a rule of the drawing names.
 
 **SvgFlattener_Execute_VectorSplice_MatchesTheEmbeddedPngPicture** and
 **SvgFlattener_VectorParityHarness_DetectsAPictureShiftedByOnePixel** (`SvgFlattenerVectorParityTests`): for a MathML
@@ -332,11 +342,18 @@ filter, pattern, group, and the root are prefixed; every `url(#id)` (with quotes
 alone; two copies share no id.
 
 **SvgPictureSplicer_Splice_InheritedProperties_AreResetAndRootAttributesApply**,
+**SvgPictureSplicer_Splice_PresentationAttributes_BecomeInlineStyleAndClassesAreRenamed**,
+**SvgPictureSplicer_Splice_HostProperties_AreStatedOnTheElements**,
+**SvgPictureSplicer_FindHostProperties_FindsThePropertiesOfTheStyleSheets**,
 **SvgPictureSplicer_Splice_TextAndAttributes_AreEscapedAndCommentsDropped**, and
-**SvgPictureSplicer_Splice_PrefixedHost_DeclaresTheDefaultNamespace**: the group resets the inherited properties and the
-root attributes of the picture override and add to them; a `style` sheet and a `script` are dropped; text, CDATA, and
-attribute values are escaped and comments dropped; a prefixed host declares the SVG namespace, and `xmlns:xlink` is
-declared only when the picture uses it.
+**SvgPictureSplicer_Splice_PrefixedHost_DeclaresTheDefaultNamespace**: the group resets the inherited properties (as
+inline style) and the root attributes of the picture override and add to them; the presentation attributes of the
+elements become inline style merged with a `style` attribute (which wins), with a bare number in `font-size` as pixels,
+and each class gets the prefix; for the properties a style sheet sets (found with the `font` shorthand as its longhands,
+in a CDATA section and a media block) every drawing element states `inherit` for a font property, the initial value for
+`opacity`, and the inherited value written out for the others (a value in `em` is left alone); a `style` sheet and a
+`script` are dropped; text, CDATA, and attribute values are escaped and comments dropped; a prefixed host declares the
+SVG namespace, and `xmlns:xlink` is declared only when the picture uses it.
 
 **SvgPictureSplicer_TryParseLength_ReadsAbsoluteLengthsOnly** and
 **SvgPictureSplicer_ParseAspect_ReadsAlignmentAndSlice**: the absolute units of CSS are read to user units, a

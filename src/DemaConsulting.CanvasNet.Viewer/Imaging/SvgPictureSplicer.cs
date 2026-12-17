@@ -116,9 +116,97 @@ internal static class SvgPictureSplicer
         ("marker-end", "none"),
         ("text-anchor", "start"),
         ("clip-rule", "nonzero"),
-        ("visibility", "visible"),
-        ("image-rendering", "auto")
+        ("image-rendering", "auto"),
+        ("font-family", "initial"),
+        ("font-size", "initial"),
+        ("font-weight", "initial"),
+        ("font-style", "initial"),
+        ("letter-spacing", "initial"),
+        ("word-spacing", "initial"),
+        ("line-height", "initial")
     ];
+
+    /// <summary>
+    ///     The presentation properties the SVG library cascades, which a picture carries as inline <c>style</c>
+    ///     declarations instead of attributes, so that a style sheet of the drawing (which beats an attribute) does not
+    ///     override them.
+    /// </summary>
+    private static readonly HashSet<string> CssProperties = new(StringComparer.Ordinal)
+    {
+        "fill", "fill-opacity", "fill-rule", "stroke", "stroke-opacity", "stroke-width", "stroke-linecap", "stroke-linejoin",
+        "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "opacity", "marker-start", "marker-mid", "marker-end",
+        "image-rendering", "font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing", "word-spacing",
+        "text-anchor", "clip-path", "mask", "filter", "stop-color", "stop-opacity", "overflow", "clip-rule", "baseline-shift"
+    };
+
+    /// <summary>
+    ///     The properties of <see cref="CssProperties"/> that are not inherited, with the value that undoes a rule of the
+    ///     drawing that sets them on an element the picture does not set them on.
+    /// </summary>
+    private static readonly Dictionary<string, string> NotInherited = new(StringComparer.Ordinal)
+    {
+        ["opacity"] = "1",
+        ["clip-path"] = "none",
+        ["mask"] = "none",
+        ["filter"] = "none"
+    };
+
+    /// <summary>
+    ///     The elements of a picture that a style rule of the drawing can paint.
+    /// </summary>
+    private static readonly HashSet<string> DrawingElements = new(StringComparer.Ordinal)
+    {
+        "g", "a", "switch", "symbol", "use", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan", "image"
+    };
+
+    /// <summary>
+    ///     The properties of <see cref="CssProperties"/> that are neither inherited nor have a value that is the same on
+    ///     every element, so a rule of the drawing for them is not undone.
+    /// </summary>
+    private static readonly HashSet<string> NotProtected = new(StringComparer.Ordinal)
+    {
+        "stop-color", "stop-opacity", "overflow", "baseline-shift"
+    };
+
+    /// <summary>
+    ///     The inherited properties the SVG library accepts the keyword <c>inherit</c> for.
+    /// </summary>
+    private static readonly HashSet<string> KeywordInherited = new(StringComparer.Ordinal)
+    {
+        "font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing", "word-spacing"
+    };
+
+    /// <summary>
+    ///     A value with a length in a relative unit, which means something else in another element.
+    /// </summary>
+    private static readonly Regex RelativeLength = new(
+        @"[0-9.](em|ex|ch|rem|lh|rlh|%)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    ///     A <c>style</c> element of a drawing: its text, with or without a CDATA section.
+    /// </summary>
+    private static readonly Regex StyleElement = new(
+        @"<style\b[^>]*>(?<text>.*?)</style\s*>",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    ///     The name of a declaration in a style sheet: it follows a brace or a semicolon.
+    /// </summary>
+    private static readonly Regex DeclarationName = new(
+        @"[{;]\s*(?<name>[A-Za-z-]+)\s*:",
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    ///     The properties whose value is a length that CSS (unlike an attribute) does not accept as a bare number.
+    /// </summary>
+    private static readonly HashSet<string> LengthProperties = new(StringComparer.Ordinal)
+    {
+        "font-size", "letter-spacing", "word-spacing", "baseline-shift"
+    };
 
     /// <summary>
     ///     The attributes of the root of a picture that are not carried to the group that holds it: they place or size the
@@ -163,10 +251,11 @@ internal static class SvgPictureSplicer
     /// <param name="preserveAspectRatio">The <c>preserveAspectRatio</c> of the <c>image</c> element, or <see langword="null"/> for <c>xMidYMid meet</c>.</param>
     /// <param name="idPrefix">The prefix of every id of the picture; it must start with a letter and be unique in the drawing.</param>
     /// <param name="host">The element that is replaced.</param>
+    /// <param name="hostProperties">The properties the style sheets of the drawing set (see <see cref="FindHostProperties"/>), or <see langword="null"/> for none.</param>
     /// <returns>The text of the group that replaces the <c>image</c> element.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
     /// <exception cref="SpliceException">Thrown when the picture cannot be placed: it is not an SVG document, has no size, or sizes it in units that need a context (a percentage).</exception>
-    public static string Splice(string svg, SpliceBox box, string? preserveAspectRatio, string idPrefix, SpliceHost host)
+    public static string Splice(string svg, SpliceBox box, string? preserveAspectRatio, string idPrefix, SpliceHost host, IReadOnlySet<string>? hostProperties = null)
     {
         ArgumentNullException.ThrowIfNull(svg);
         ArgumentException.ThrowIfNullOrEmpty(idPrefix);
@@ -192,7 +281,7 @@ internal static class SvgPictureSplicer
         {
             try
             {
-                return SpliceCore(reader, box, preserveAspectRatio, idPrefix, host);
+                return SpliceCore(reader, box, preserveAspectRatio, idPrefix, host, hostProperties ?? new HashSet<string>());
             }
             catch (XmlException ex)
             {
@@ -243,9 +332,10 @@ internal static class SvgPictureSplicer
     /// <param name="preserveAspectRatio">The <c>preserveAspectRatio</c> of the <c>image</c> element.</param>
     /// <param name="idPrefix">The id prefix.</param>
     /// <param name="host">The element that is replaced.</param>
+    /// <param name="hostProperties">The properties the style sheets of the drawing set.</param>
     /// <returns>The text of the replacement group.</returns>
     /// <exception cref="SpliceException">Thrown when the picture cannot be placed.</exception>
-    private static string SpliceCore(XmlReader reader, SpliceBox box, string? preserveAspectRatio, string idPrefix, SpliceHost host)
+    private static string SpliceCore(XmlReader reader, SpliceBox box, string? preserveAspectRatio, string idPrefix, SpliceHost host, IReadOnlySet<string> hostProperties)
     {
         // The root: its size and viewBox decide the mapping, and its other attributes go on the group of the picture
         reader.MoveToContent();
@@ -285,14 +375,42 @@ internal static class SvgPictureSplicer
         var isEmpty = reader.IsEmptyElement;
         var mapping = Map(viewBox, width, height, rootAspect, box, preserveAspectRatio);
 
+        // The group of the picture states its presentation as inline style, which a style sheet of the drawing does not
+        // override (short of !important): the initial values, then the root's own attributes
+        var rootStyle = new List<(string Name, string Value)>(InitialValues);
+        var rootAttributes = new List<(string Name, string Value)> { ("visibility", "visible") };
+        string? rootInlineStyle = null;
+        foreach (var (name, value) in root)
+        {
+            var rewritten = Rewrite(name, value, idPrefix);
+            if (name == "style")
+            {
+                rootInlineStyle = rewritten;
+            }
+            else if (name == "class")
+            {
+                SetDeclaration(rootAttributes, name, PrefixClasses(rewritten, idPrefix));
+            }
+            else if (CssProperties.Contains(name))
+            {
+                SetDeclaration(rootStyle, name, rewritten);
+            }
+            else
+            {
+                SetDeclaration(rootAttributes, name, rewritten);
+            }
+        }
+
+        MergeStyle(rootStyle, rootInlineStyle);
+        var rootValues = Protect(rootStyle, hostProperties, new Dictionary<string, string>(), true);
+
         // The content of the root, with its ids prefixed
         var content = new StringBuilder();
         if (!isEmpty)
         {
-            WriteContent(reader, content, idPrefix);
+            WriteContent(reader, content, idPrefix, hostProperties, rootValues);
         }
 
-        // The group of the picture: initial values, then the root's own attributes, then the placement
         var clipId = idPrefix + "clip";
         var xml = new StringBuilder(content.Length + 512);
         xml.Append('<').Append(host.GroupName);
@@ -316,28 +434,15 @@ internal static class SvgPictureSplicer
         xml.Append("<clipPath id=\"").Append(clipId).Append("\"><rect x=\"").Append(Number(mapping.Clip.X)).Append("\" y=\"")
             .Append(Number(mapping.Clip.Y)).Append("\" width=\"").Append(Number(mapping.Clip.Width)).Append("\" height=\"")
             .Append(Number(mapping.Clip.Height)).Append("\"/></clipPath>");
-        xml.Append("<g clip-path=\"url(#").Append(clipId).Append(")\"><g");
-        var attributes = new List<(string Name, string Value)>(InitialValues);
-        foreach (var (name, value) in root)
-        {
-            var rewritten = Rewrite(name, value, idPrefix);
-            var index = attributes.FindIndex(a => a.Name == name);
-            if (index >= 0)
-            {
-                attributes[index] = (name, rewritten);
-            }
-            else
-            {
-                attributes.Add((name, rewritten));
-            }
-        }
-
-        foreach (var (name, value) in attributes)
+        var clipStyle = new List<(string Name, string Value)> { ("clip-path", $"url(#{clipId})") };
+        Protect(clipStyle, hostProperties, new Dictionary<string, string>(), true);
+        xml.Append("<g style=\"").Append(EscapeAttribute(BuildStyle(clipStyle))).Append("\"><g");
+        foreach (var (name, value) in rootAttributes)
         {
             xml.Append(' ').Append(name).Append("=\"").Append(EscapeAttribute(value)).Append('"');
         }
 
-        xml.Append(" transform=\"").Append(mapping.Transform).Append("\">").Append(content).Append("</g></g></").Append(host.GroupName).Append('>');
+        xml.Append(" style=\"").Append(EscapeAttribute(BuildStyle(rootStyle))).Append("\" transform=\"").Append(mapping.Transform).Append("\">").Append(content).Append("</g></g></").Append(host.GroupName).Append('>');
         return xml.ToString();
     }
 
@@ -361,9 +466,15 @@ internal static class SvgPictureSplicer
     /// <param name="reader">The reader on the start tag of the root.</param>
     /// <param name="output">Where the text goes.</param>
     /// <param name="prefix">The id prefix.</param>
-    private static void WriteContent(XmlReader reader, StringBuilder output, string prefix)
+    /// <param name="hostProperties">The properties the style sheets of the drawing set.</param>
+    /// <param name="rootValues">The values of the properties the style sheets set, as the group of the picture states them.</param>
+    private static void WriteContent(
+        XmlReader reader, StringBuilder output, string prefix, IReadOnlySet<string> hostProperties, IReadOnlyDictionary<string, string> rootValues)
     {
         var rootDepth = reader.Depth;
+
+        // The values in force below each open element, by depth, so an element can be given its inherited value
+        var scopes = new Dictionary<int, IReadOnlyDictionary<string, string>> { [rootDepth] = rootValues };
         var more = reader.Read();
         while (more && !(reader.NodeType == XmlNodeType.EndElement && reader.Depth == rootDepth))
         {
@@ -378,7 +489,8 @@ internal static class SvgPictureSplicer
 
             if (reader.NodeType == XmlNodeType.Element)
             {
-                WriteElement(reader, output, prefix);
+                var depth = reader.Depth;
+                scopes[depth] = WriteElement(reader, output, prefix, hostProperties, scopes[depth - 1]);
             }
             else
             {
@@ -390,24 +502,259 @@ internal static class SvgPictureSplicer
     }
 
     /// <summary>
-    ///     Writes a start tag (or an empty element) with its attributes rewritten.
+    ///     Writes a start tag (or an empty element) with its attributes rewritten: ids prefixed, classes renamed so a class
+    ///     selector of the drawing cannot match, and the presentation properties as an inline <c>style</c>.
     /// </summary>
     /// <param name="reader">The reader, on the element.</param>
     /// <param name="output">Where the text goes.</param>
     /// <param name="prefix">The id prefix.</param>
-    private static void WriteElement(XmlReader reader, StringBuilder output, string prefix)
+    /// <param name="hostProperties">The properties the style sheets of the drawing set.</param>
+    /// <param name="parentValues">The values in force in the parent element.</param>
+    /// <returns>The values in force below the element.</returns>
+    private static IReadOnlyDictionary<string, string> WriteElement(
+        XmlReader reader, StringBuilder output, string prefix, IReadOnlySet<string> hostProperties, IReadOnlyDictionary<string, string> parentValues)
     {
         output.Append('<').Append(reader.Name);
         var empty = reader.IsEmptyElement;
+        var isSvg = reader.NamespaceURI == SvgNamespace;
+        var local = reader.LocalName;
+        var declarations = new List<(string Name, string Value)>();
+        string? inlineStyle = null;
         for (var more = reader.MoveToFirstAttribute(); more; more = reader.MoveToNextAttribute())
         {
             // A declaration is written as it is; every other value may hold an id or a reference to one
-            var value = reader.NamespaceURI == XmlnsNamespace || reader.Name == "xmlns" ? reader.Value : Rewrite(reader.Name, reader.Value, prefix);
+            if (reader.NamespaceURI == XmlnsNamespace || reader.Name == "xmlns")
+            {
+                output.Append(' ').Append(reader.Name).Append("=\"").Append(EscapeAttribute(reader.Value)).Append('"');
+                continue;
+            }
+
+            var value = Rewrite(reader.Name, reader.Value, prefix);
+            if (isSvg && reader.NamespaceURI.Length == 0 && reader.Name == "style")
+            {
+                inlineStyle = value;
+                continue;
+            }
+
+            if (isSvg && reader.NamespaceURI.Length == 0 && CssProperties.Contains(reader.Name))
+            {
+                SetDeclaration(declarations, reader.Name, value);
+                continue;
+            }
+
+            if (reader.NamespaceURI.Length == 0 && reader.Name == "class")
+            {
+                value = PrefixClasses(value, prefix);
+            }
+
             output.Append(' ').Append(reader.Name).Append("=\"").Append(EscapeAttribute(value)).Append('"');
         }
 
         reader.MoveToElement();
+        var below = parentValues;
+        if (isSvg)
+        {
+            MergeStyle(declarations, inlineStyle);
+            below = Protect(declarations, hostProperties, parentValues, DrawingElements.Contains(local));
+            if (declarations.Count > 0)
+            {
+                output.Append(" style=\"").Append(EscapeAttribute(BuildStyle(declarations))).Append('"');
+            }
+        }
+        else if (inlineStyle is not null)
+        {
+            output.Append(" style=\"").Append(EscapeAttribute(inlineStyle)).Append('"');
+        }
+
         output.Append(empty ? "/>" : ">");
+        return below;
+    }
+
+    /// <summary>
+    ///     Sets a declaration, replacing an earlier one of the same name.
+    /// </summary>
+    /// <param name="declarations">The declarations in order.</param>
+    /// <param name="name">The property.</param>
+    /// <param name="value">The value.</param>
+    private static void SetDeclaration(List<(string Name, string Value)> declarations, string name, string value)
+    {
+        var index = declarations.FindIndex(d => d.Name == name);
+        if (index >= 0)
+        {
+            declarations[index] = (name, value);
+        }
+        else
+        {
+            declarations.Add((name, value));
+        }
+    }
+
+    /// <summary>
+    ///     Adds the declarations of a <c>style</c> attribute; they win over the presentation attributes already collected.
+    /// </summary>
+    /// <param name="declarations">The declarations in order.</param>
+    /// <param name="style">The text of the <c>style</c> attribute, or <see langword="null"/>.</param>
+    private static void MergeStyle(List<(string Name, string Value)> declarations, string? style)
+    {
+        if (string.IsNullOrWhiteSpace(style))
+        {
+            return;
+        }
+
+        foreach (var part in style.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var colon = part.IndexOf(':', StringComparison.Ordinal);
+            if (colon > 0)
+            {
+                SetDeclaration(declarations, part[..colon].Trim(), part[(colon + 1)..].Trim());
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Adds, for every property a style sheet of the drawing sets, a declaration that the picture does not make itself, so
+    ///     the rule of the drawing cannot reach the element, and tracks the values the properties have below the element.
+    ///     A property that is not inherited takes its initial value. A font property takes <c>inherit</c>. Any other
+    ///     inherited property takes the value of its parent, written out: the SVG library does not accept the keyword for
+    ///     them. (A value in a relative unit is not copied down, since it would not mean the same there.)
+    /// </summary>
+    /// <param name="declarations">The declarations of the element.</param>
+    /// <param name="hostProperties">The properties the style sheets of the drawing set.</param>
+    /// <param name="parentValues">The values of the inherited properties in the parent element.</param>
+    /// <param name="drawing"><see langword="true"/> when a rule of the drawing can paint the element.</param>
+    /// <returns>The values of the inherited properties below the element.</returns>
+    private static IReadOnlyDictionary<string, string> Protect(
+        List<(string Name, string Value)> declarations, IReadOnlySet<string> hostProperties, IReadOnlyDictionary<string, string> parentValues, bool drawing)
+    {
+        if (hostProperties.Count == 0)
+        {
+            return parentValues;
+        }
+
+        Dictionary<string, string>? below = null;
+        foreach (var property in hostProperties)
+        {
+            var index = declarations.FindIndex(d => d.Name == property);
+            if (NotProtected.Contains(property))
+            {
+                continue;
+            }
+
+            if (NotInherited.TryGetValue(property, out var initial))
+            {
+                if (index < 0 && drawing)
+                {
+                    declarations.Add((property, initial));
+                }
+            }
+            else if (KeywordInherited.Contains(property))
+            {
+                if (index < 0 && drawing)
+                {
+                    declarations.Add((property, "inherit"));
+                }
+            }
+            else
+            {
+                // The value of the property in this element: its own, or the one it inherits
+                string? value = index >= 0 ? declarations[index].Value.Trim() : null;
+                if (value is not null && (value.Equals("inherit", StringComparison.OrdinalIgnoreCase) || value.Equals("unset", StringComparison.OrdinalIgnoreCase)))
+                {
+                    value = null;
+                }
+
+                var inherited = value is null && parentValues.TryGetValue(property, out var parent) ? parent : null;
+                if (inherited is not null && drawing)
+                {
+                    SetDeclaration(declarations, property, inherited);
+                }
+
+                value ??= inherited;
+                if (value is not null && RelativeLength.IsMatch(value))
+                {
+                    value = null;
+                }
+
+                if (value != (parentValues.TryGetValue(property, out var before) ? before : null))
+                {
+                    below ??= new Dictionary<string, string>(parentValues);
+                    if (value is null)
+                    {
+                        below.Remove(property);
+                    }
+                    else
+                    {
+                        below[property] = value;
+                    }
+                }
+            }
+        }
+
+        return below ?? parentValues;
+    }
+
+    /// <summary>
+    ///     Writes declarations as the text of a <c>style</c> attribute.
+    /// </summary>
+    /// <param name="declarations">The declarations.</param>
+    /// <returns>The text.</returns>
+    private static string BuildStyle(List<(string Name, string Value)> declarations)
+    {
+        return string.Join(';', declarations.Select(d => d.Name + ":" + (LengthProperties.Contains(d.Name) && IsNumber(d.Value) ? d.Value + "px" : d.Value)));
+    }
+
+    /// <summary>
+    ///     Tells whether a value is a bare number.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns><see langword="true"/> for a number without a unit.</returns>
+    private static bool IsNumber(string value)
+    {
+        return double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _);
+    }
+
+    /// <summary>
+    ///     Renames the classes of an element so that a class selector of the drawing cannot match it.
+    /// </summary>
+    /// <param name="classes">The value of <c>class</c>.</param>
+    /// <param name="prefix">The id prefix.</param>
+    /// <returns>The classes, each with the prefix.</returns>
+    private static string PrefixClasses(string classes, string prefix)
+    {
+        return string.Join(' ', classes.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(c => prefix + c));
+    }
+
+    /// <summary>
+    ///     Finds the presentation properties the style sheets of a drawing set.
+    /// </summary>
+    /// <param name="svg">The text of the drawing.</param>
+    /// <returns>The properties of the style sheets that the picture carries as style (the <c>font</c> shorthand as its parts).</returns>
+    public static IReadOnlySet<string> FindHostProperties(string svg)
+    {
+        ArgumentNullException.ThrowIfNull(svg);
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        if (!svg.Contains("<style", StringComparison.OrdinalIgnoreCase))
+        {
+            return found;
+        }
+
+        foreach (Match sheet in StyleElement.Matches(svg))
+        {
+            foreach (Match declaration in DeclarationName.Matches(sheet.Groups["text"].Value))
+            {
+                var name = declaration.Groups["name"].Value.ToLowerInvariant();
+                if (name == "font")
+                {
+                    found.UnionWith(["font-family", "font-size", "font-weight", "font-style", "line-height"]);
+                }
+                else if (CssProperties.Contains(name))
+                {
+                    found.Add(name);
+                }
+            }
+        }
+
+        return found;
     }
 
     /// <summary>

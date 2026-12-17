@@ -191,7 +191,9 @@ sections:
           been drawn with, so that the copy is one SVG whose text stays text: it shall wrap the picture in a group that
           carries over the attributes of the element, clip it to the placement box, map its viewBox onto the box with
           the preserveAspectRatio of the element (xMidYMid meet by default), isolate it from the properties the drawing
-          inherits, and prefix every id and every reference to one so that no id of two pictures or of the drawing
+          inherits and from the style sheets of the drawing (writing its style inline, renaming its classes, and
+          stating every property a style sheet sets on each of its elements; only an !important rule still wins), and
+          prefix every id and every reference to one so that no id of two pictures or of the drawing
           collide; shall sanitize a linked SVG file through the typed SVG model, reporting what it drops; shall keep the
           PNG picture for every other kind, for an element whose box is not absolute numbers, and for a picture that
           cannot be placed, with the warning svg-flatten-vector-fallback; shall count every spliced picture against the
@@ -236,6 +238,11 @@ sections:
           - SvgPictureSplicer_Splice_TwoCopiesAndHostIds_ShareNoId
           - SvgPictureSplicer_Rewrite_Attribute_PrefixesIdsAndReferences
           - SvgPictureSplicer_Splice_InheritedProperties_AreResetAndRootAttributesApply
+          - SvgPictureSplicer_Splice_PresentationAttributes_BecomeInlineStyleAndClassesAreRenamed
+          - SvgPictureSplicer_Splice_HostProperties_AreStatedOnTheElements
+          - SvgPictureSplicer_FindHostProperties_FindsThePropertiesOfTheStyleSheets
+          - SvgFlattener_Execute_HostStyle_DoesNotChangeASplicedPicture
+          - SvgFlattener_Execute_VectorSplice_RenamesTheClassesOfThePicture
           - SvgPictureSplicer_Splice_TextAndAttributes_AreEscapedAndCommentsDropped
           - SvgPictureSplicer_Splice_PrefixedHost_DeclaresTheDefaultNamespace
           - SvgPictureSplicer_TryParseLength_ReadsAbsoluteLengthsOnly

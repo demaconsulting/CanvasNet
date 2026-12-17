@@ -49,6 +49,19 @@ public class SvgPictureSplicerTests
     }
 
     /// <summary>
+    ///     Reads the inline style of an element.
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <returns>The declarations by property.</returns>
+    private static Dictionary<string, string> Style(XElement element)
+    {
+        return (element.Attribute("style")?.Value ?? string.Empty)
+            .Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(d => d.Split(':', 2))
+            .ToDictionary(p => p[0], p => p[1], StringComparer.Ordinal);
+    }
+
+    /// <summary>
     ///     Reads the placement a splice wrote: the translate and scale of the group that holds the content, and the clip
     ///     rectangle.
     /// </summary>
@@ -233,7 +246,7 @@ public class SvgPictureSplicerTests
         var group = Parse(xml);
         var clip = group.Elements().Single(e => e.Name.LocalName == "clipPath");
         Assert.Equal("p1-clip", clip.Attribute("id")!.Value);
-        Assert.Equal("url(#p1-clip)", group.Elements().Single(e => e.Attribute("clip-path") is not null).Attribute("clip-path")!.Value);
+        Assert.Equal("url(#p1-clip)", Style(group.Elements().Single(e => e.Name.LocalName == "g"))["clip-path"]);
     }
 
     /// <summary>
@@ -364,17 +377,99 @@ public class SvgPictureSplicerTests
         // Act
         var xml = SvgPictureSplicer.Splice(picture, new SpliceBox(0, 0, 10, 10), null, "p-", Plain);
 
-        // Assert
+        // Assert: the properties are inline style, which a style sheet of the drawing does not override
         var content = Parse(xml).Descendants().Single(e => e.Attribute("transform") is not null);
-        Assert.Equal("red", content.Attribute("fill")!.Value);
-        Assert.Equal("0.5", content.Attribute("opacity")!.Value);
-        Assert.Equal("none", content.Attribute("stroke")!.Value);
-        Assert.Equal("nonzero", content.Attribute("fill-rule")!.Value);
+        var style = Style(content);
+        Assert.Equal("red", style["fill"]);
+        Assert.Equal("0.5", style["opacity"]);
+        Assert.Equal("none", style["stroke"]);
+        Assert.Equal("nonzero", style["fill-rule"]);
+        Assert.Equal("initial", style["font-family"]);
         Assert.Equal("visible", content.Attribute("visibility")!.Value);
+        Assert.Null(content.Attribute("fill"));
         Assert.Null(content.Attribute("version"));
         Assert.Equal(["rect"], content.Elements().Select(e => e.Name.LocalName));
         Assert.DoesNotContain("alert", xml, StringComparison.Ordinal);
         Assert.DoesNotContain("blue", xml, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that the presentation attributes of the elements of a picture become inline style, merged with a
+    ///     <c>style</c> attribute (which wins), and that the classes are renamed with the prefix.
+    /// </summary>
+    [Fact]
+    public void SvgPictureSplicer_Splice_PresentationAttributes_BecomeInlineStyleAndClassesAreRenamed()
+    {
+        // Arrange
+        var picture = Picture(
+            "viewBox='0 0 10 10'",
+            "<g class='a b' stroke='red'><text class='node' font-size='12' font-family=\"'Liberation Sans', Arial\" fill='blue' style='fill:green;stroke-width:2'>x</text>"
+            + "<rect width='5' height='5' fill='url(#g)' stroke-opacity='.5'/></g>");
+
+        // Act
+        var xml = SvgPictureSplicer.Splice(picture, new SpliceBox(0, 0, 10, 10), null, "p-", Plain);
+
+        // Assert
+        var content = Parse(xml).Descendants().Single(e => e.Attribute("transform") is not null);
+        var group = content.Elements().Single();
+        Assert.Equal("p-a p-b", group.Attribute("class")!.Value);
+        Assert.Equal("red", Style(group)["stroke"]);
+        Assert.Null(group.Attribute("stroke"));
+        var text = group.Elements().First();
+        Assert.Equal("p-node", text.Attribute("class")!.Value);
+        var style = Style(text);
+        Assert.Equal(("green", "2", "12px", "'Liberation Sans', Arial"), (style["fill"], style["stroke-width"], style["font-size"], style["font-family"]));
+        Assert.Null(text.Attribute("fill"));
+        Assert.Null(text.Attribute("font-size"));
+        Assert.Equal("url(#p-g)", Style(group.Elements().Last())["fill"]);
+    }
+
+    /// <summary>
+    ///     Test that a property a style sheet of the drawing sets is stated on every element that does not set it: a
+    ///     font property as <c>inherit</c>, a property that is not inherited as its initial value, and any other
+    ///     inherited property as the value it would inherit, written out.
+    /// </summary>
+    [Fact]
+    public void SvgPictureSplicer_Splice_HostProperties_AreStatedOnTheElements()
+    {
+        // Arrange: a drawing that sets fill, font-family, opacity and stroke-width
+        var picture = Picture(
+            "viewBox='0 0 10 10' fill='teal'",
+            "<g stroke-width='3'><text>x</text><path d='M0 0' stroke-width='1em'/><rect width='1' height='1' fill='red' opacity='.5'/></g>");
+        var host = SvgPictureSplicer.FindHostProperties("<svg><style>text{fill:red;font:12px serif} g,path{opacity:.3;stroke-width:9}</style></svg>");
+
+        // Act
+        var xml = SvgPictureSplicer.Splice(picture, new SpliceBox(0, 0, 10, 10), null, "p-", Plain, host);
+
+        // Assert
+        var content = Parse(xml).Descendants().Single(e => e.Attribute("transform") is not null);
+        var group = content.Elements().Single();
+        Assert.Equal(("1", "3"), (Style(group)["opacity"], Style(group)["stroke-width"]));
+        var text = group.Elements().First();
+        var style = Style(text);
+        Assert.Equal(("teal", "inherit", "inherit", "1", "3"), (style["fill"], style["font-family"], style["font-size"], style["opacity"], style["stroke-width"]));
+        Assert.Equal("1em", Style(group.Elements().ElementAt(1))["stroke-width"]);
+        Assert.Equal(("red", ".5"), (Style(group.Elements().Last())["fill"], Style(group.Elements().Last())["opacity"]));
+        Assert.Equal("teal", Style(content)["fill"]);
+        Assert.Equal("1", Style(content)["opacity"]);
+    }
+
+    /// <summary>
+    ///     Test that the properties a style sheet sets are found, with the <c>font</c> shorthand as its parts, and that a
+    ///     drawing without a style sheet has none.
+    /// </summary>
+    [Fact]
+    public void SvgPictureSplicer_FindHostProperties_FindsThePropertiesOfTheStyleSheets()
+    {
+        // Act
+        var found = SvgPictureSplicer.FindHostProperties(
+            "<svg><style type='text/css'><![CDATA[ /* c */ .a{fill:red; Stroke-Width: 2} @media print { text { font: 10px x } } x{margin:1}]]></style><style>y{opacity:1}</style></svg>");
+
+        // Assert
+        Assert.Equal(
+            ["fill", "font-family", "font-size", "font-style", "font-weight", "line-height", "opacity", "stroke-width"],
+            found.Order(StringComparer.Ordinal));
+        Assert.Empty(SvgPictureSplicer.FindHostProperties("<svg><g fill='red'/></svg>"));
     }
 
     /// <summary>

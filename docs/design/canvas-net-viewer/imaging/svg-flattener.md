@@ -177,8 +177,18 @@ the viewport (`width` and `height`, with the root `preserveAspectRatio`), then t
 `preserveAspectRatio` of the element, `xMidYMid meet` by default). Every `id` is prefixed (`cnv{n}-`, with an `n` for
 which the drawing's text has no such prefix, so no id of the drawing can collide) and every reference to one is
 rewritten: `url(#id)` in any attribute, `href` and `xlink:href` to `#id`, and the lists of ids of the `aria-*`
-attributes; two copies of one picture get two prefixes. A `style` or `script` element is dropped. A style sheet of the
-drawing still applies to the spliced elements.
+attributes; two copies of one picture get two prefixes. A `style` or `script` element is dropped. Nothing of a style
+sheet of the drawing reaches the picture. The presentation properties the SVG library cascades (paint, stroke, font,
+text anchor, opacity, markers, `clip-path`, `mask`, `filter`, and the like) are written as inline `style` declarations
+on the elements of the picture and on the groups that hold it, which an author style sheet does not override; the group
+states every inherited property (`font-family` and the other font properties as `initial`) so no inheritance from the
+groups around the `image` leaks in; each class is renamed with the prefix (`cnv1-node`), so a class selector cannot
+match; and **SvgPictureSplicer.FindHostProperties(svg)** finds the properties the drawing's `<style>` elements set (the
+`font` shorthand as its longhands), which `Splice` takes as `hostProperties` and states on every drawing element of the
+picture that does not set them: as `inherit` for a font property, as the initial value for a property that is not
+inherited (`opacity`, `clip-path`, `mask`, `filter`), and as the value it would inherit, written out, for any other (the
+SVG library does not accept `inherit` for them; a value in a relative unit is left alone). A rule marked `!important` in
+the drawing still wins in a browser (an inline declaration does not beat it); that is the one limit.
 
 **Limits.** The SVG text counts against `MaxOutputBytes` when it is kept and again for each element as the copy grows
 (`ApplySplices`), so a picture linked many times is bounded deterministically; the image count, depth, and cycle limits

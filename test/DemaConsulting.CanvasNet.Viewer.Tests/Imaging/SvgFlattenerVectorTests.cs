@@ -478,10 +478,14 @@ public class SvgFlattenerVectorTests
         // Act
         Flatten(input, output);
 
-        // Assert: the group of the picture sets the initial fill and stroke again
+        // Assert: the group of the picture sets the initial fill, stroke and font size again, as inline style
         var document = XDocument.Load(output);
         XNamespace svg = "http://www.w3.org/2000/svg";
-        var content = document.Descendants(svg + "g").First(g => g.Attribute("transform") is not null && g.Attribute("fill") is not null);
-        Assert.Equal(("#000", "none"), (content.Attribute("fill")!.Value, content.Attribute("stroke")!.Value));
+        var content = document.Descendants(svg + "g").First(g => g.Attribute("transform") is not null && g.Attribute("style") is not null);
+        var declarations = content.Attribute("style")!.Value.Split(';');
+        Assert.Contains("fill:#000", declarations);
+        Assert.Contains("stroke:none", declarations);
+        Assert.Contains("font-size:initial", declarations);
+        Assert.Null(content.Attribute("fill"));
     }
 }

@@ -260,7 +260,8 @@ public static partial class SvgFlattener
 
         try
         {
-            return SvgPictureSplicer.Splice(picture.Svg, placement.Box, placement.Aspect, NextIdPrefix(document.Text, ref counter), placement.Host);
+            return SvgPictureSplicer.Splice(picture.Svg, placement.Box, placement.Aspect, NextIdPrefix(document.Text, ref counter), placement.Host,
+                SvgPictureSplicer.FindHostProperties(document.Text));
         }
         catch (SpliceException ex)
         {
