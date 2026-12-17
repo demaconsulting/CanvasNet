@@ -7,7 +7,8 @@ This document describes the unit-level verification strategy for the `SvgModelFe
 `SvgModelFeaturesTests.cs` loads small inline documents with `SvgReader` and asserts the exact list of feature codes
 `SvgModelFeatures.FindPending` returns: one document per element family, per kind of reference, per difference of
 meaning, plus documents that must report nothing (ported features only, text, filters, position bindings, font-relative
-lengths, dangling references, the keyword `none`). Ordering, distinctness, the null argument, and a 98-level tree complete the unit.
+lengths, dangling references, the keyword `none`). Ordering, distinctness, the null argument, and a 98-level tree
+complete the unit.
 
 #### Test Environment
 
@@ -64,11 +65,11 @@ Asserts no finding for `em`, `rem`, `ex`, and `ch` with and without a font prope
 Asserts `css-wide-keywords` for `inherit` and for `unset` on opacity, for a marker `overflow` and a `marker-end` that
 inherit, and for `initial` on `image-rendering`, `invalid-values` for `currentColor`, and nothing for `none`, `initial`
 on a reference, `initial` on a marker's `overflow`, `inherit` on the `overflow` of a group and a rectangle (only a
-marker reads it), and the markers' `none`. Asserts `differing-semantics` for the children a filter drops, a flood or lighting color set by a style sheet, a
-line-height attribute, and a fractional font-weight. Loads a document with more unknown elements than the findings cap keeps
-followed by one invalid value, asserts the report is truncated and holds no invalid-value finding, and asserts the flag
-and the `invalid-values` code are still present; a document with the same number of other findings and no invalid value
-reports nothing.
+marker reads it), and the markers' `none`. Asserts `differing-semantics` for the children a filter drops, a flood or
+lighting color set by a style sheet, a line-height attribute, and a fractional font-weight. Loads a document with more
+unknown elements than the findings cap keeps followed by one invalid value, asserts the report is truncated and holds no
+invalid-value finding, and asserts the flag and the `invalid-values` code are still present; a document with the same
+number of other findings and no invalid value reports nothing.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report: The Report Is Stable
 

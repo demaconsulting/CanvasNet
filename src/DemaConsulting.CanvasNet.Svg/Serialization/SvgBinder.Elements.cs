@@ -221,8 +221,8 @@ internal sealed partial class SvgBinder
             [.. attributes.Select(a => (a.Name[3..], a.Value))]);
         return new SvgPositionBindings(Attr(index, "cn:x1y1"), Attr(index, "cn:x2y2"), Attr(index, "cn:center"), Attr(index, "cn:xy"), source);
     }    /// <summary>Binds the element children of an element in general content.</summary>
-    /// <param name="index">The parent.</param>
-    /// <returns>The bound children in document order.</returns>
+         /// <param name="index">The parent.</param>
+         /// <returns>The bound children in document order.</returns>
     private EquatableArray<SvgNode> BindChildren(int index)
     {
         var children = new List<SvgNode>();
