@@ -1253,6 +1253,9 @@ words:
   - precomputation
   - underflowed
   - underflowing
+  # The state of an image element whose placement cannot be read as absolute numbers (vector flatten falls back to PNG)
+  - unplaceable
+  - Unplaceable
   # The plural of the SVG and HTML 'href' attribute
   - hrefs
   # PlantUML terms: the start and end tags, the preprocessor directives, the statement keywords, the skin parameters,

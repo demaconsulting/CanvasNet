@@ -233,7 +233,7 @@ the human-readable report on standard error: the JSON failure document is data, 
 | `compare` | Measure how much two images differ, write pictures of the differences, and check thresholds |
 | `montage` | Compose images and document pages into one contact sheet |
 | `inspect` | Report the dominant colors and luma statistics (`colors`), or the value of a pixel (`pixel`) |
-| `flatten` | Copy an SVG drawing, with the pictures only CanvasNet can draw as vector graphics or PNG pictures, for any SVG reader |
+| `flatten` | Copy an SVG drawing, its pictures as vector graphics or PNG pictures, for any SVG reader |
 | `pandoc-filter` | Draw the pictures of a Pandoc document for the Lua shim of the Pandoc filter, or write the shim |
 
 `crop`, `resize`, `rotate`, `flip`, and `pad` are `render` with one transformation placed first, so each of them takes

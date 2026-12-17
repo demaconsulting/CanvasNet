@@ -2269,10 +2269,10 @@ reviews:
       - "docs/verification/canvas-net-viewer/imaging/svg-flattener.md"  # unit verification
       - "docs/sysml2/model/canvas-net-viewer/imaging/svg-flattener.sysml"  # unit SysML2 model
       - "src/DemaConsulting.CanvasNet.Viewer/Imaging/SvgFlattener*.cs"  # unit source
-      - "src/DemaConsulting.CanvasNet.Viewer/Imaging/SvgPictureSplicer.cs"  # unit source (vector composition)
-      - "src/DemaConsulting.CanvasNet.Viewer/Imaging/VectorSink.cs"  # unit source (vector composition)
+      - "src/DemaConsulting.CanvasNet.Viewer/Imaging/SvgPictureSplicer.cs"  # unit source (vector)
+      - "src/DemaConsulting.CanvasNet.Viewer/Imaging/VectorSink.cs"  # unit source (vector)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/SvgFlattener*Tests.cs"  # unit tests
-      - "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/SvgPictureSplicerTests.cs"  # unit tests (vector composition)
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/SvgPictureSplicerTests.cs"  # unit tests (vector)
 
   # CanvasNetViewer-Help Review (one per subsystem)
   - id: CanvasNetViewer-Help
