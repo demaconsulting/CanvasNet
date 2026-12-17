@@ -1578,6 +1578,7 @@ sections:
               - PdfDocument_Jbig2_IndexedColorSpace_UsesPixelsAsIndices
               - PdfDocument_Jbig2_PageSize_IsBoundedByTheDeclaredSize
               - PdfDocument_Jbig2_InlineImage_RendersEncodedPixels
+              - PdfDocument_Jbig2_IndependentlyDecodedFixtures_RenderTheOracleBitmaps
 
           - id: CanvasNetPdf-PdfDocument-Jbig2Globals
             title: >-
@@ -1604,6 +1605,7 @@ sections:
             tests:
               - PdfDocument_Jbig2_SymbolDictionary_NotesTheUnsupportedSegmentType
               - PdfDocument_Jbig2_UnusableImages_AreSkippedWithANote
+              - PdfDocument_Jbig2_CutShortArithmeticData_SkipsTheImage
 
           - id: CanvasNetPdf-PdfDocument-LzwDecodeFilter
             title: >-

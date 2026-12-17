@@ -46,18 +46,24 @@ and line decoders shared with the PDF `CCITTFaxDecode` filter.
 
 #### Decoding Pipeline
 
-1. **Segments.** Each segment header is read (T.88 section 7.2): the segment number, the type, the count of
-   referred-to segments in the short or long form with the retain bits, the referred-to numbers (one, two or four
-   bytes each by the segment's own number), the page association (one or four bytes) and the data length. The
-   header is parsed far enough to skip any segment safely; the data is bounds-checked against the buffer before it
-   is used. A stream that starts with the eight-byte file identification string is reported, not misread.
+1. **Segments.** Each segment header is read (T.88 section 7.2) and validated: the segment number (unique), the type,
+   the count of referred-to segments in the short or long form with the retain bits (the flags of the unused bits must
+   be zero), the referred-to numbers (one, two or four bytes each by the segment's own number; each must be the
+   number of a segment read earlier, and the count cannot exceed the segments that precede), the page association
+   (one or four bytes) and the data length. The segments that make the page (page information, generic regions,
+   end of stripe, end of page) take no references; profiles and extensions may refer to earlier segments. The data is
+   bounds-checked against the buffer before it is used. A stream that starts with the eight-byte file identification
+   string is reported, not misread.
 2. **Dispatch.** Page information, immediate generic regions (types 38 and 39) and end of stripe are decoded; end
    of page, profiles and extensions (comments) do not change the page and are skipped; end of file stops the
    decoding. Every other type, including intermediate and refinement regions and custom tables, is rejected by
    `UnsupportedImageFeatureException` with the feature `jbig2-segment-type-N` and a message such as
-   `JBIG2 segment type 0 (symbol dictionary) is not supported.`, before its data is looked at.
-3. **Page.** The page information gives the width and height (or the unknown height `0xFFFFFFFF`) and the default
-   pixel value. A page of unknown height starts empty and grows geometrically as regions and end-of-stripe segments
+   `JBIG2 segment type 0 (symbol dictionary) is not supported.`, before its data is looked at. A region, end of
+   stripe or end of page must be associated with the page (its association equals that of the page information);
+   one that belongs to another page, or to no page (0, the global segments), is `InvalidDataException`.
+3. **Page.** The page information gives the width and height (or the unknown height `0xFFFFFFFF`), the default
+   pixel value, the default combination operator (OR, AND, XOR or XNOR) and whether a region may use another
+   operator. A page of unknown height starts empty and grows geometrically as regions and end-of-stripe segments
    reach further down; its final height is the last end-of-stripe row plus one, or else the extent of its regions.
    A second page is `UnsupportedImageFeatureException` (`jbig2-multiple-pages`).
 4. **Generic region.** The region segment information (size, position, external combination operator) and the
@@ -70,12 +76,17 @@ and line decoders shared with the PDF `CCITTFaxDecode` filter.
      `0x0195`) apply. The fixed neighbors come from three sliding windows (the current row and the two above); the
      adaptive pixels (A1 to A4, offsets validated to be already decoded) are looked up one by one and enter the
      context at their fixed bit positions wherever they are placed. With typical prediction one bit per row says that
-     the row repeats the one above.
+     the row repeats the one above. The MQ decoder is started with a bound of eight fill bytes (see *Error
+     Handling*).
    - A region of unknown data length (type 38 only) is found by its end marker (`0xFFAC` for arithmetic, `0x0000`
-     for MMR) followed by a row count that replaces the declared height.
-5. **Composition.** The region is combined onto the page at its position with OR, AND, XOR, XNOR or REPLACE (the
-   region's own operator; the page's default operator and the override flag are not consulted), clipped to the page.
-   Whole bytes are combined at a time when the position is byte aligned.
+     for MMR) followed by a row count that replaces the declared height. The scan starts after the adaptive pixel
+     bytes, which are parsed first (their values, such as `0xFF 0xAC`, are not markers), and stops where the
+     marker and the four-byte row count would exceed `MaxSegmentDataBytes`; rows beyond the row count keep the
+     page's value.
+5. **Composition.** The region is combined onto the page at its position with OR, AND, XOR, XNOR or REPLACE, clipped
+   to the page. The region's operator applies only when the page information allows an override (flag bit 6);
+   otherwise every region uses the page's default operator (T.88 section 7.4.8.5). Whole bytes are combined at a time
+   when the position is byte aligned.
 
 #### Resource Limits
 
@@ -95,17 +106,21 @@ A limit error is an `InvalidDataException` that names the limit. The PDF layer p
 #### Error Handling
 
 Every structural field is validated where it is read and fails with `InvalidDataException` and a specific message
-(`Invalid JBIG2 data: ...`) and no inner exception. The arithmetic decoder never throws: past the end of its segment
-it is fed the `0xFF` fill the standard specifies, so truncated arithmetic data decodes to some bitmap in bounded time
-(the surrounding structure is what is checked). A last-resort `Guard` converts an `IndexOutOfRangeException` or
-`OverflowException` into `InvalidDataException` (with the original as the inner exception); other exception types
-indicate defects and propagate. Null arguments throw `ArgumentNullException`, invalid limits
-`ArgumentOutOfRangeException`.
+(`Invalid JBIG2 data: ...`) and no inner exception. The shared MQ decoder is fed the `0xFF` fill that the standard
+specifies once its segment is exhausted (or at the end marker): a JPEG 2000 code-block may legitimately be decoded far
+into it, so by default it is unbounded, but the JBIG2 decoder starts it with a bound of eight fill bytes. A correctly
+terminated region needs at most four (the code register looks ahead two bytes plus the bits counted in CT; the unit
+tests assert the observed maximum), so data cut short, which would otherwise decode to noise, fails deterministically
+with `InvalidDataException` ("an arithmetic-coded generic region ends before all of its pixels are decoded"). A blank
+tail may still be cut: it decodes from fill without consuming more. A last-resort `Guard` converts an
+`IndexOutOfRangeException` or `OverflowException` into `InvalidDataException` (with the original as the inner
+exception); other exception types indicate defects and propagate. Null arguments throw `ArgumentNullException`, invalid
+limits `ArgumentOutOfRangeException`.
 
 #### Deliberately Lenient Behavior
 
-- The region's own combination operator is used even when the page information says the default operator may not be
-  overridden, as most decoders do.
+- The page information's association is taken as the page number even when it is 0 or not 1; the page segments
+  must then carry the same number.
 - The end-of-page segment is optional; a page without it decodes.
 - Extension segments (comments) and profiles are skipped without being interpreted.
 
@@ -119,8 +134,8 @@ The unit depends on the `Canvas` subsystem's `Surface` only for `Surface.MaxDime
 
 The unit tests (`Jbig2CodecTests.cs`, `Jbig2ValidationTests.cs`) round-trip streams made by the test-only
 `Jbig2TestEncoder`, which forms its contexts from explicit neighbor lists, independently of the decoder's sliding
-windows. See the *Jbig2Codec Unit Verification Design* for how that encoder was cross-checked against real-encoder
-streams and against the independent CCITT test encoder.
+windows; `Jbig2FixtureTests.cs` decodes committed streams (`Jbig2Fixtures/`) whose expected bitmaps came from pdf.js and
+poppler, and two MMR regions derived by hand. See the *Jbig2Codec Unit Verification Design*.
 
 #### Callers
 

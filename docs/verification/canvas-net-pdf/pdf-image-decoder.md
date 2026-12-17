@@ -213,11 +213,12 @@ The same pictures as the renderer tests, asserted on the PNG: every coding, `/De
 
 **Tests**: `PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter`,
 `PdfImageDecoder_Decode_Jbig2SymbolDictionary_ReportsUnsupportedJbig2`,
-`PdfImageDecoder_Decode_Jbig2UnusableImages_ReportTheirReasons`
+`PdfImageDecoder_Decode_Jbig2UnusableImages_ReportTheirReasons`,
+`PdfImageDecoder_Decode_Jbig2CutShortArithmeticData_IsInvalid`
 
 A pattern dictionary and a symbol dictionary are `Unsupported` with the code `unsupported-jbig2` and exactly the
 reason `JBIG2 segment type N (name) is not supported.`; an `/DeviceRGB` image is `unsupported-color-space`; damaged data
-is `Invalid`/`invalid-image-data`.
+and arithmetic data cut short are `Invalid`/`invalid-image-data`.
 
 #### CanvasNetPdf-PdfImageDecoder-UnsupportedCcittColorSpace: CCITT in a Multi-Component Color Space
 

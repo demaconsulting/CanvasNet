@@ -1761,13 +1761,15 @@ asserts the message names the maximum supported size), before the decoder alloca
 
 **Tests**: `PdfDocument_Jbig2_GenericRegionEncodings_RenderEncodedPixels`,
 `PdfDocument_Jbig2_DecodeAndImageMask_ApplyPolarity`, `PdfDocument_Jbig2_IndexedColorSpace_UsesPixelsAsIndices`,
-`PdfDocument_Jbig2_PageSize_IsBoundedByTheDeclaredSize`, `PdfDocument_Jbig2_InlineImage_RendersEncodedPixels`
-
+`PdfDocument_Jbig2_PageSize_IsBoundedByTheDeclaredSize`, `PdfDocument_Jbig2_InlineImage_RendersEncodedPixels`,
+`PdfDocument_Jbig2_IndependentlyDecodedFixtures_RenderTheOracleBitmaps` (`[Theory]`)
 Builds PDFs whose page is the size of the image (so a rendered pixel is a decoded pixel) from streams of the test-only
 JBIG2 encoder (a text-like picture shared with the CCITT tests) and asserts every pixel: every template and MMR render
 black as black; `/Decode [1 0]` inverts and `/ImageMask true` paints black over a transparent page; an `/Indexed`
 palette of red and blue gets index 0 for black; a page smaller than the declared size is accepted while a larger one is
-skipped; an inline image (`/F [/AHx /JBIG2Decode]`) renders like an XObject. The test encoder and the decoder
+skipped; an inline image (`/F [/AHx /JBIG2Decode]`) renders like an XObject. Seven of the committed known-answer
+streams of the codec (decoded to their expected bitmaps by pdf.js and poppler, see the fixture README) are also rendered
+through the PDF pipeline, globals included, and compared with the oracle bitmaps. The test encoder and the decoder
 (`Jbig2Codec`) are verified in *Jbig2Codec Unit Verification Design*.
 
 #### CanvasNetPdf-PdfDocument-Jbig2Globals: /JBIG2Globals Is Decoded First
@@ -1785,8 +1787,8 @@ JBIG2 data, skip the image with a `pdf-image-malformed` note.
 
 A page and a symbol dictionary with a text region leave the page blank with one `Unsupported` note whose code is
 `jbig2-segment-type-0` and whose message contains `JBIG2 segment type 0 (symbol dictionary) is not supported.`. A
-truncated stream and a `JBIG2Decode` combined with `CCITTFaxDecode` leave it blank with `pdf-image-malformed`, and a
-`/DeviceRGB` image with `pdf-jbig2-colorspace`.
+truncated stream, arithmetic data cut short and a `JBIG2Decode` combined with `CCITTFaxDecode` leave it blank with
+`pdf-image-malformed`, and a `/DeviceRGB` image with `pdf-jbig2-colorspace`.
 
 #### CanvasNetPdf-PdfDocument-ImageDownscale: Shrunk Images Are Filtered, Enlarged Images Stay Exact
 

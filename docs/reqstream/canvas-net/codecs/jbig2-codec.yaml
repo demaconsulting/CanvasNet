@@ -16,12 +16,20 @@ sections:
                   arithmetic coder (ITU-T T.88 section 6.2.5) with each of the four templates,
                   nominal and relocated adaptive template pixels, and typical prediction of rows
                   (TPGDON), reconstructing the coded bitmap exactly, through the MQ arithmetic
-                  decoder it shares with the JPEG 2000 codec.
+                  decoder it shares with the JPEG 2000 codec, started with a bound on the fill bytes
+                  so that coded data cut short is rejected, and agreeing with independent decoders
+                  on committed known-answer streams.
                 justification: |
                   Arithmetic-coded generic regions are the lossless output of most JBIG2 encoders;
                   the template contexts and the typical-prediction context must follow the standard
-                  exactly or every pixel after the first mismatch decodes wrongly.
+                  exactly or every pixel after the first mismatch decodes wrongly, and truncated
+                  data must not be returned as an image.
                 tests:
+                  - Jbig2Codec_Decode_IndependentlyDecodedFixture_MatchesTheOracleBitmap
+                  - Jbig2Fixtures_CommittedStreams_AreReproducibleFromTheirDefinitions
+                  - Jbig2Codec_Decode_FillBound_AcceptsEveryTerminatedRegion
+                  - MqArithmeticDecoder_FillBytes_TerminatedStream_StayWithinTheLookAhead
+                  - MqArithmeticDecoder_Init_FillBound_FailsOnlyWhenSet
                   - Jbig2Codec_Decode_ArithmeticTemplates_RoundTripsExactly
                   - Jbig2Codec_Decode_AdaptivePixels_RoundTripsExactly
                   - Jbig2Codec_Decode_OddSizes_RoundTripsExactly
@@ -40,13 +48,17 @@ sections:
                 tests:
                   - Jbig2Codec_Decode_Mmr_RoundTripsExactly
                   - Jbig2Codec_Decode_MmrLongRuns_RoundTripsExactly
+                  - Jbig2Codec_Decode_HandDerivedOneRowMmr_ReturnsTheRow
+                  - Jbig2Codec_Decode_HandDerivedTwoRowMmr_RepeatsTheRowWithVerticalCodes
                   - PdfDocument_Filters_CcittFaxRunLengthTables_RoundTripEveryCode
                   - PdfDocument_Filters_CcittFaxModeCodeTable_RoundTripEveryCode
 
               - id: CanvasNet-Codecs-Jbig2Codec-PageComposition
                 title: >-
                   The Jbig2Codec class shall combine each region onto the page bitmap at its
-                  position with the OR, AND, XOR, XNOR or REPLACE operator, clip a region that
+                  position with the OR, AND, XOR, XNOR or REPLACE operator (the region's own when the
+                  page information allows an override, otherwise the page's default operator),
+                  clip a region that
                   reaches beyond the page, start the page with its default pixel value, and size a
                   page of unknown height from its end-of-stripe segments (or, without them, from
                   the extent of its regions), delivering a Jbig2Image of packed rows with zero
@@ -57,6 +69,7 @@ sections:
                   rely on.
                 tests:
                   - Jbig2Codec_Decode_CombinationOperators_MatchPixelFormula
+                  - Jbig2Codec_Decode_PageDefaultOperator_AppliesWithoutOverride
                   - Jbig2Codec_Decode_RegionBeyondPage_IsClipped
                   - Jbig2Codec_Decode_SeveralRegions_CombineInOrder
                   - Jbig2Codec_Decode_StripedUnknownHeight_UsesTheLastStripe
@@ -83,6 +96,10 @@ sections:
                   - Jbig2Codec_Decode_UnknownDataLengthMmr_UsesTheRowCount
                   - Jbig2Codec_Decode_SkippableSegments_AreSkipped
                   - Jbig2Codec_Decode_SegmentHeaderForms_AreParsed
+                  - Jbig2Codec_Decode_UnknownLengthWithMarkerInTemplatePixels_ScansAfterThem
+                  - Jbig2Codec_Decode_UnknownLength_MarkerSearchIsBounded
+                  - Jbig2Codec_Decode_UnknownLength_TrailerIsChargedToTheLimit
+                  - Jbig2Codec_Decode_UnknownLengthExtendedTemplate_IsReported
 
               - id: CanvasNet-Codecs-Jbig2Codec-Unsupported
                 title: >-
@@ -107,7 +124,10 @@ sections:
                 title: >-
                   The Jbig2Codec class shall reject malformed data (a truncated header or segment,
                   a region before the page information, an invalid page, region, combination
-                  operator or template pixel, a damaged MMR region, a missing end marker) with
+                  operator or template pixel, a damaged MMR region, arithmetic-coded data cut short,
+                  a missing end marker, a reference to a segment that does not precede it, a
+                  duplicate segment number, retain flags beyond the references, a region of another
+                  page) with
                   InvalidDataException, no other exception type escaping for any corruption of a
                   valid stream, and shall reject null arguments with ArgumentNullException.
                 justification: |
@@ -117,7 +137,8 @@ sections:
                   - Jbig2Codec_Decode_EveryTruncation_FailsClosed
                   - Jbig2Codec_Decode_MalformedStructure_IsRejected
                   - Jbig2Codec_Decode_CorruptedStreams_OnlyDocumentedExceptionsEscape
-                  - Jbig2Codec_Decode_ArithmeticDataEndingEarly_StaysInBounds
+                  - Jbig2Codec_Decode_ArithmeticDataEndingEarly_IsRejected
+                  - Jbig2Codec_Decode_SegmentReferencesAndPages_AreValidated
                   - Jbig2Codec_Decode_NullArguments_Throw
 
               - id: CanvasNet-Codecs-Jbig2Codec-ResourceLimits

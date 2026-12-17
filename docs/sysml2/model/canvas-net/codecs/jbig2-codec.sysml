@@ -19,7 +19,10 @@ package CanvasNet_Jbig2Codec {
             testFiles = (
                 "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2CodecTests.cs",
                 "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2ValidationTests.cs",
-                "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TestEncoder.cs"
+                "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TestEncoder.cs",
+                "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2FixtureTests.cs",
+                "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2KnownAnswerVectors.cs",
+                "test/DemaConsulting.CanvasNet.Tests/Jbig2Fixtures/README.md"
             );
             designFiles = ("docs/design/canvas-net/codecs/jbig2-codec.md");
             verificationFiles = ("docs/verification/canvas-net/codecs/jbig2-codec.md");

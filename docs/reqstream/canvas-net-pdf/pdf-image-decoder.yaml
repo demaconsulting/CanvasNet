@@ -235,6 +235,7 @@ sections:
               - PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter
               - PdfImageDecoder_Decode_Jbig2SymbolDictionary_ReportsUnsupportedJbig2
               - PdfImageDecoder_Decode_Jbig2UnusableImages_ReportTheirReasons
+              - PdfImageDecoder_Decode_Jbig2CutShortArithmeticData_IsInvalid
 
           - id: CanvasNetPdf-PdfImageDecoder-UnsupportedCcittColorSpace
             title: >-

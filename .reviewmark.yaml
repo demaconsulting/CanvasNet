@@ -467,7 +467,9 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2CodecTests.cs"      # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2ValidationTests.cs"  # fail-closed validation tests
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TestEncoder.cs"      # test-only JBIG2 encoder
-
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2FixtureTests.cs"     # known-answer fixture tests
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2KnownAnswerVectors.cs"  # known-answer vector definitions
+      - "test/DemaConsulting.CanvasNet.Tests/Jbig2Fixtures/README.md"         # fixture provenance (oracle decoders)
   # CanvasNet-Codecs-ImageDecoder Review (one per unit)
   - id: CanvasNet-Codecs-ImageDecoder
     title: Review that CanvasNet Codecs ImageDecoder Implementation is Correct
