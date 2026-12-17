@@ -34,8 +34,8 @@ internal static partial class Jbig2TextVectors
             yield return Text($"text-strips{1 << log}", new TextOptions(LogStrips: log));
         }
 
-        yield return Text("text-dsoffset-neg", new TextOptions(DsOffset: -3));
-        yield return Text("text-dsoffset-pos", new TextOptions(DsOffset: 7));
+        yield return Text("text-delta-offset-neg", new TextOptions(DsOffset: -3));
+        yield return Text("text-delta-offset-pos", new TextOptions(DsOffset: 7));
 
         // Combination operators with overlapping instances (many on a small region), and a black default pixel
         for (var op = 0; op < 4; op++)
@@ -43,7 +43,7 @@ internal static partial class Jbig2TextVectors
             yield return Text($"text-op{op}", new TextOptions(Op: op), glyphs: 6, lines: 2, perLine: 9, regionWidth: 40, regionHeight: 40, pageWidth: 40, pageHeight: 40);
         }
 
-        yield return Text("text-defpixel-black", new TextOptions(DefPixel: true, Op: 2));
+        yield return Text("text-default-black", new TextOptions(DefPixel: true, Op: 2));
 
         // The region on the page: an offset, partly outside the page, with a page operator
         yield return Text("text-region-offset", new TextOptions(), regionX: 30, regionY: 20, regionWidth: 60, regionHeight: 40);
@@ -90,9 +90,9 @@ internal static partial class Jbig2TextVectors
                 ]));
 
         // Symbol ID codes of unequal lengths, and with runs of unused symbols (the run codes 32, 33 and 34)
-        yield return Text("huff-idcodes", new TextOptions(Huffman: true, IdLengths: [2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5]), new DictionaryOptions(Huffman: true, DwSel: 1), glyphs: 12);
+        yield return Text("huff-id-codes", new TextOptions(Huffman: true, IdLengths: [2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5]), new DictionaryOptions(Huffman: true, DwSel: 1), glyphs: 12);
         yield return Text(
-            "huff-idcodes-runs",
+            "huff-id-codes-runs",
             new TextOptions(Huffman: true, IdLengths: [.. Enumerable.Repeat(4, 10), 0, 0, 0, 4, 4, .. new int[25]]),
             new DictionaryOptions(Huffman: true, DwSel: 1),
             glyphs: 40,
@@ -109,19 +109,19 @@ internal static partial class Jbig2TextVectors
         yield return Text("huff-refine-t1", new TextOptions(Huffman: true, Refine: true, RefTemplate: 1, RsizeCustom: false), new DictionaryOptions(Huffman: true));
 
         // Dictionaries that refine and aggregate symbols, that import and export symbols, and that keep contexts
-        yield return RefAgg("dict-refagg-t0", huffman: false, refTemplate: 0);
-        yield return RefAgg("dict-refagg-t1", huffman: false, refTemplate: 1);
-        yield return RefAgg("dict-refagg-at", huffman: false, refTemplate: 0, refAdaptive: [(-2, -2), (2, -1)]);
-        yield return RefAgg("dict-refagg-huff", huffman: true, refTemplate: 0);
+        yield return RefAgg("dict-aggregate-t0", huffman: false, refTemplate: 0);
+        yield return RefAgg("dict-aggregate-t1", huffman: false, refTemplate: 1);
+        yield return RefAgg("dict-aggregate-at", huffman: false, refTemplate: 0, refAdaptive: [(-2, -2), (2, -1)]);
+        yield return RefAgg("dict-aggregate-huff", huffman: true, refTemplate: 0);
         yield return Inputs("dict-inputs-export");
         yield return Retained("dict-retained-contexts");
 
         // Generic refinement regions: of the page, of an intermediate generic region, of an intermediate text region
-        yield return PageRefinement("refine-region-page-t0", template: 0, tpgron: false);
-        yield return PageRefinement("refine-region-page-t1", template: 1, tpgron: false);
-        yield return PageRefinement("refine-region-page-tpgron-t0", template: 0, tpgron: true);
-        yield return PageRefinement("refine-region-page-tpgron-t1", template: 1, tpgron: true);
-        yield return PageRefinement("refine-region-page-at", template: 0, tpgron: false, adaptive: [(-3, -1), (2, 1)]);
+        yield return PageRefinement("refine-region-page-t0", template: 0, typical: false);
+        yield return PageRefinement("refine-region-page-t1", template: 1, typical: false);
+        yield return PageRefinement("refine-region-page-typical-t0", template: 0, typical: true);
+        yield return PageRefinement("refine-region-page-typical-t1", template: 1, typical: true);
+        yield return PageRefinement("refine-region-page-at", template: 0, typical: false, adaptive: [(-3, -1), (2, 1)]);
         yield return IntermediateRefinement("refine-region-intermediate-generic", textRegion: false);
         yield return IntermediateRefinement("refine-region-intermediate-text", textRegion: true);
     }
@@ -134,11 +134,11 @@ internal static partial class Jbig2TextVectors
         yield return Text("rt-transposed-refine", new TextOptions(Transposed: true, Corner: 2, Refine: true, LogStrips: 2));
         yield return Text("rt-huff-transposed", new TextOptions(Huffman: true, Transposed: true, Corner: 0), new DictionaryOptions(Huffman: true));
         yield return Text("rt-huff-strips8-refine", new TextOptions(Huffman: true, Refine: true, LogStrips: 3, Corner: 1), new DictionaryOptions(Huffman: true, Mmr: true));
-        yield return Text("rt-huff-defpixel-xnor", new TextOptions(Huffman: true, DefPixel: true, Op: 3, DsOffset: -2), new DictionaryOptions(Huffman: true));
+        yield return Text("rt-huff-default-xnor", new TextOptions(Huffman: true, DefPixel: true, Op: 3, DsOffset: -2), new DictionaryOptions(Huffman: true));
         yield return Text("rt-arith-initial-t", new TextOptions(InitialT: 3), glyphs: 5, lines: 2);
         yield return Text("rt-dict-t3-at", new TextOptions(), new DictionaryOptions(Template: 3, Adaptive: [(-5, -2)]));
-        yield return RefAgg("rt-refagg-huff-t1", huffman: true, refTemplate: 1);
-        yield return PageRefinement("rt-refine-region-op-xor", template: 1, tpgron: true, regionOperator: 2);
+        yield return RefAgg("rt-aggregate-huff-t1", huffman: true, refTemplate: 1);
+        yield return PageRefinement("rt-refine-region-op-xor", template: 1, typical: true, regionOperator: 2);
         yield return IntermediateRefinementChain("rt-refine-chain");
     }
 
@@ -182,7 +182,7 @@ internal static partial class Jbig2TextVectors
         all.Add(aggregate1);
 
         var second = SymbolDictionary(
-            new DictionaryOptions(Huffman: huffman, Refagg: true, RefTemplate: refTemplate, RefAdaptive: refAdaptive, Export: [.. Enumerable.Repeat(true, 10)]),
+            new DictionaryOptions(Huffman: huffman, RefineAggregate: true, RefTemplate: refTemplate, RefAdaptive: refAdaptive, Export: [.. Enumerable.Repeat(true, 10)]),
             glyphs,
             news,
             recipes);
@@ -280,7 +280,7 @@ internal static partial class Jbig2TextVectors
     }
 
     /// <summary>A page holding a generic region, and a refinement region of part of it (no referred-to segment: the page is the reference).</summary>
-    private static Vector PageRefinement(string name, int template, bool tpgron, (int X, int Y)[]? adaptive = null, int regionOperator = 4)
+    private static Vector PageRefinement(string name, int template, bool typical, (int X, int Y)[]? adaptive = null, int regionOperator = 4)
     {
         var content = Bmp.Of("text", 60, 40);
         var reference = new Bmp(32, 20, [.. Enumerable.Range(0, 32 * 20).Select(i => content.P[(((5 + (i / 32)) * 60) + 8) + (i % 32)])]);
@@ -289,7 +289,7 @@ internal static partial class Jbig2TextVectors
 
         // The refinement replaces (or combines with) the page content it refined
         var firstRegion = Jbig2TestEncoder.Segment(1, 38, Jbig2TestEncoder.GenericRegion(content.P, 60, 40, new Jbig2TestEncoder.RegionOptions()));
-        var refinement = Jbig2TestEncoder.Segment(2, 42, RefinementRegion(target, reference, 8, 5, regionOperator, template, tpgron, adaptive));
+        var refinement = Jbig2TestEncoder.Segment(2, 42, RefinementRegion(target, reference, 8, 5, regionOperator, template, typical, adaptive));
         return Assemble(name, 60, 40, false, [], [firstRegion, refinement], expected, global: false);
     }
 

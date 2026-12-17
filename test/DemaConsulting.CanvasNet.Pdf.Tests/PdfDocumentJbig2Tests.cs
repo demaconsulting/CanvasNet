@@ -222,7 +222,7 @@ public class PdfDocumentJbig2Tests
     [InlineData("sym-arith-t0")]
     [InlineData("huff-mmr")]
     [InlineData("text-refine-t0")]
-    [InlineData("dict-refagg-t0")]
+    [InlineData("dict-aggregate-t0")]
     [InlineData("huff-custom-tables")]
     [InlineData("refine-region-intermediate-text")]
     [InlineData("text-global-dictionary")]

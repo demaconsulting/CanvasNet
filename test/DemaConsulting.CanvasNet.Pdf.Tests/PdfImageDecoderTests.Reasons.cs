@@ -12,7 +12,7 @@ public partial class PdfImageDecoderTests
     {
         // The failures a document provokes, through the whole decode
         yield return ("jbig2", "unsupported-jbig2", PdfImageFixture.DecodeXObject(PdfImageFixture.Image(
-            "/Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /JBIG2Decode", Jbig2TestEncoder.Segment(0, 0, new byte[16]))));
+            "/Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /JBIG2Decode", Jbig2TestEncoder.Segment(0, 16, new byte[16]))));
         yield return ("damaged jbig2", "invalid-image-data", PdfImageFixture.DecodeXObject(PdfImageFixture.Image(
             "/Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /JBIG2Decode", Jbig2TestEncoder.Segment(0, 48, new byte[5]))));
         yield return ("unknown filter", "unsupported-filter", PdfImageFixture.DecodeXObject(

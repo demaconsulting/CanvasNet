@@ -622,7 +622,7 @@ internal static class Jbig2TextTestEncoder
     }
 
     /// <summary>Builds the data of a generic refinement region segment (types 40, 42, 43).</summary>
-    internal static byte[] RefinementRegion(Bmp target, Bmp reference, uint x, uint y, int op, int template, bool tpgron, (int X, int Y)[]? adaptive)
+    internal static byte[] RefinementRegion(Bmp target, Bmp reference, uint x, uint y, int op, int template, bool typicalPrediction, (int X, int Y)[]? adaptive)
     {
         var bytes = new List<byte>();
         AddUInt32(bytes, (uint)target.W);
@@ -630,7 +630,7 @@ internal static class Jbig2TextTestEncoder
         AddUInt32(bytes, x);
         AddUInt32(bytes, y);
         bytes.Add((byte)op);
-        bytes.Add((byte)(template | (tpgron ? 2 : 0)));
+        bytes.Add((byte)(template | (typicalPrediction ? 2 : 0)));
         adaptive ??= [(-1, -1), (-1, -1)];
         if (template == 0)
         {
@@ -643,7 +643,7 @@ internal static class Jbig2TextTestEncoder
         var mq = new Jpeg2000TestEncoder.MqEncoder(RefinementContexts);
         mq.ResetContexts(false);
         mq.Start();
-        EncodeRefinement(mq, 0, target, reference, 0, 0, template, adaptive, tpgron);
+        EncodeRefinement(mq, 0, target, reference, 0, 0, template, adaptive, typicalPrediction);
         bytes.AddRange(mq.Flush());
         bytes.AddRange([0xFF, 0xAC]);
         return [.. bytes];
@@ -970,7 +970,7 @@ internal static class Jbig2TextTestEncoder
     /// <summary>The options of a symbol dictionary (T.88 section 7.4.2.1).</summary>
     internal sealed record DictionaryOptions(
         bool Huffman = false,
-        bool Refagg = false,
+        bool RefineAggregate = false,
         int Template = 0,
         (int X, int Y)[]? Adaptive = null,
         int RefTemplate = 0,
@@ -1014,7 +1014,7 @@ internal static class Jbig2TextTestEncoder
         }
 
         var bytes = new List<byte>();
-        var flags = (o.Huffman ? 1 : 0) | (o.Refagg ? 2 : 0) | (o.DhSel << 2) | (o.DwSel << 4) | (o.BmSizeCustom ? 0x40 : 0) | (o.AggCustom ? 0x80 : 0)
+        var flags = (o.Huffman ? 1 : 0) | (o.RefineAggregate ? 2 : 0) | (o.DhSel << 2) | (o.DwSel << 4) | (o.BmSizeCustom ? 0x40 : 0) | (o.AggCustom ? 0x80 : 0)
             | (o.ContextUsed ? 0x100 : 0) | (o.ContextRetained ? 0x200 : 0) | (o.Template << 10) | (o.RefTemplate << 12);
         bytes.Add((byte)(flags >> 8));
         bytes.Add((byte)flags);
@@ -1029,7 +1029,7 @@ internal static class Jbig2TextTestEncoder
         }
 
         var refAdaptive = o.RefAdaptive ?? [(-1, -1), (-1, -1)];
-        if (o.Refagg && o.RefTemplate == 0)
+        if (o.RefineAggregate && o.RefTemplate == 0)
         {
             bytes.Add((byte)(sbyte)refAdaptive[0].X);
             bytes.Add((byte)(sbyte)refAdaptive[0].Y);
@@ -1082,7 +1082,7 @@ internal static class Jbig2TextTestEncoder
             {
                 coder.Number(Proc.Dw, dw, news[i].W - width);
                 width = news[i].W;
-                if (o.Refagg)
+                if (o.RefineAggregate)
                 {
                     EncodeRefAgg(coder, o, aggInst, bmSize, all, refAgg![i], symbolCodeLength);
                 }
@@ -1095,7 +1095,7 @@ internal static class Jbig2TextTestEncoder
             }
 
             coder.Number(Proc.Dw, dw, null);
-            if (o.Huffman && !o.Refagg)
+            if (o.Huffman && !o.RefineAggregate)
             {
                 WriteCollective(writer!, bmSize!, news.Skip(index).Take(end - index).ToArray(), classHeight, o.Mmr);
             }
