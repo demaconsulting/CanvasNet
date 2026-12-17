@@ -21,7 +21,7 @@ Note: SVG rasterization is not part of this subsystem; it is provided by the sep
 ### Purpose
 
 The `Codecs` subsystem groups the software units responsible for reading and writing pixel data
-in standard image file formats. The six codec units are flat: none of them depends on another.
+in standard image file formats. The seven codec units are flat: none of them depends on another.
 `BmpCodec`, `PngCodec`, `TiffCodec`, `JpegCodec`, `GifCodec`, and `Jpeg2000Codec` depend only on the `Canvas`
 subsystem's `Surface` unit for their in-memory pixel representation. `Jbig2Codec` (the embedded-stream decoder for PDF's
 `/JBIG2Decode`, which has no file format of its own and returns a bilevel `Jbig2Image`, not a `Surface`) is likewise

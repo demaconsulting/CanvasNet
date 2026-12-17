@@ -142,9 +142,10 @@ DEMA Consulting best practices. The system consists of ten implemented subsystem
 
 The `Codecs` subsystem depends on the `Canvas` subsystem's `Surface` unit (constructing surfaces
 and reading/writing rows via `Surface.GetRowSpanBytes`); the `Canvas` subsystem has no dependency
-on `Codecs` or on any other subsystem. Within the `Codecs` subsystem, its six units are flat and
+on `Codecs` or on any other subsystem. Within the `Codecs` subsystem, its seven codec units are flat and
 mutually independent — none of `BmpCodec`, `PngCodec`, `TiffCodec`, `JpegCodec`, `GifCodec`,
-or `Jpeg2000Codec` depends on any other codec. Each codec also exposes a pair of `GetInfo(Stream)`/`GetInfo(string)`
+`Jpeg2000Codec`, or `Jbig2Codec` depends on any other codec. Each of the six image codecs also exposes a pair of
+`GetInfo(Stream)`/`GetInfo(string)`
 overloads
 returning the shared `ImageInfo` record struct (width, height, channel count, and alpha presence)
 without fully decoding pixel data and without enforcing `Surface.MaxDimension` (now a public

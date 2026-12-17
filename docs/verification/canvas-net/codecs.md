@@ -11,7 +11,8 @@ provided by the separate `CanvasNetSvg` system (its own package,
 
 ### Verification Approach
 
-The `Codecs` subsystem is verified through its six constituent units' tests (see *BmpCodec Unit Verification Design*,
+The `Codecs` subsystem is verified through its seven constituent codec units' tests (see
+*BmpCodec Unit Verification Design*,
 *PngCodec Unit Verification Design*, *TiffCodec Unit Verification Design*, *JpegCodec Unit Verification Design*,
 *GifCodec Unit Verification Design*, *Jpeg2000Codec Unit Verification Design*, and *Jbig2Codec Unit Verification Design*
 under `codecs/`), together with the system-level round-trip (or, for the decode-only `GifCodec`, load-only) integration
@@ -24,20 +25,21 @@ verification evidence.
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None required; `BmpCodec`, `PngCodec`, `TiffCodec`, `JpegCodec`, `GifCodec`, and
-  `Jpeg2000Codec`'s only dependency is the in-house `Canvas` subsystem's `Surface` unit
+  `Jpeg2000Codec`'s only dependency is the in-house `Canvas` subsystem's `Surface` unit; `Jbig2Codec` has no dependency
+  outside the subsystem
 
 ### Acceptance Criteria
 
-The `Codecs` subsystem's verification passes when every unit test scenario described in the six
+The `Codecs` subsystem's verification passes when every unit test scenario described in the seven
 codec unit verification documents under `codecs/`, and every `CanvasNet_SystemIntegration_*`
 round-trip/load test referenced by the `Codecs` subsystem requirements, pass without error or
 unexpected exception.
 
 ### Test Scenarios
 
-The `Codecs` subsystem's test scenarios are those named in each of the six constituent unit
-verification documents under `codecs/` (*BmpCodec*, *PngCodec*, *TiffCodec*, *JpegCodec*, *GifCodec*, and
-*Jpeg2000Codec Unit Verification Design*), covering `Load`/`Save`/`GetInfo` normal-path round-trips,
+The `Codecs` subsystem's test scenarios are those named in each of the seven constituent codec unit
+verification documents under `codecs/` (*BmpCodec*, *PngCodec*, *TiffCodec*, *JpegCodec*, *GifCodec*,
+*Jpeg2000Codec*, and *Jbig2Codec Unit Verification Design*), covering `Load`/`Save`/`GetInfo` normal-path round-trips,
 malformed/truncated-input rejection, and `ImageInfo.CanDecode`/`UnsupportedImageFeatureException`
 well-formed-but-unsupported handling, plus the system-level `CanvasNet_SystemIntegration_*`
 round-trip (or, for `GifCodec`, load-only) tests that exercise each codec end-to-end against a
