@@ -77,8 +77,8 @@ public static partial class SourceLoader
     internal static ViewerException SvgOutputUnsupported(SourceInfo info) =>
         new(
             ErrorCodes.UnsupportedFormat,
-            $"'{info.Path}' is a {info.Format.ToFormatName()} file, which cannot be written as SVG yet: only a MathML equation (.mml), a Mermaid diagram (.mmd), a PlantUML diagram (.puml), a Vega-Lite chart (.vl.json), and an SVG drawing can.",
-            "Write a .png, .jpg, .bmp, or .tif, or render a .mml, .mmd, .puml, .vl.json, or .svg input.");
+            $"'{info.Path}' is a {info.Format.ToFormatName()} file, which cannot be written as SVG yet: only a MathML equation (.mml), a Mermaid diagram (.mmd), a PlantUML diagram (.puml), a Vega-Lite chart (.vl.json or .vl), and an SVG drawing can.",
+            "Write a .png, .jpg, .bmp, or .tif, or render a .mml, .mmd, .puml, .vl.json, .vl, or .svg input.");
 
     /// <summary>
     ///     Produces the SVG of a source: a MathML equation, a Mermaid diagram, a PlantUML diagram, or a Vega-Lite chart drawn through
