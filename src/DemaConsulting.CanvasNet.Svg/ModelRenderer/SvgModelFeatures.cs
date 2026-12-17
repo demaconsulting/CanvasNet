@@ -132,7 +132,7 @@ internal static class SvgModelFeatures
             case SvgOpaqueElement { TextLength: > 0 }:
                 found.Add(SkippedText);
                 break;
-            case SvgPattern { Template: { } template } pattern when IsUnfollowableChain(pattern, template, document):
+            case SvgPattern { Template: { } template } pattern when CannotFollowChain(pattern, template, document):
                 found.Add(PatternTemplateChain);
                 break;
         }
@@ -199,7 +199,7 @@ internal static class SvgModelFeatures
     ///     <c>href</c> of any element), or when a pattern without content may have lost child elements the model drops (the
     ///     element renderer stops at the first element with any child element, not only a drawable one).
     /// </returns>
-    private static bool IsUnfollowableChain(SvgPattern pattern, SvgRef<SvgPattern> template, SvgDocument document)
+    private static bool CannotFollowChain(SvgPattern pattern, SvgRef<SvgPattern> template, SvgDocument document)
     {
         if (document.Find(template.Id) is { } target && target is not SvgPattern)
         {
