@@ -6,12 +6,12 @@ examples:
     kind: command
     language: shell
     content: 'canvasnet flatten dashboard.svg -o dashboard-flat.svg --scale 2 --json'
-    description: Write a copy of a drawing whose linked diagrams and equations are spliced in as vector graphics, and whose models, charts, and document pages are PNG pictures twice their placement size, for an SVG reader that cannot draw them.
+    description: Write a copy whose diagrams and equations are vector and whose models, charts, and pages are PNG pictures twice their placement size.
   - name: self-contained
     kind: command
     language: shell
     content: 'canvasnet flatten board.svg -o board-standalone.svg --self-contained'
-    description: Write a copy of a drawing that also embeds the photos (PNG, JPEG, GIF, and WebP, which is checked by its signature only) it links and splices in the SVG files it links, so it needs no other file.
+    description: Write a copy that also embeds the photos it links and splices in the SVG files it links, so it needs no other file.
 ---
 
 ## Command line

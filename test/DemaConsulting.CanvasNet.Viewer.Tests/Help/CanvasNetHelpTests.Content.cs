@@ -646,7 +646,7 @@ public partial class CanvasNetHelpTests
     {
         // Arrange: what a cited identifier may be, and the text of the libraries to search for literals
         var allowed = Triggers.SelectMany(t => new[] { t.Cited, t.Code })
-            .Concat(["scad-warning", "vega-lite-warning", "svg-image-unresolved", "svg-image-too-large", FolderImageResolver.FragmentUnknownParameterCode, FolderImageResolver.FragmentDuplicateParameterCode, FolderImageResolver.FragmentInvalidCode, FolderImageResolver.PageOutOfRangeCode, FolderImageResolver.AccessDeniedCode, SvgFlattener.ImageNotDrawnCode, NamingRule])
+            .Concat(["scad-warning", "vega-lite-warning", "svg-image-unresolved", "svg-image-too-large", FolderImageResolver.FragmentUnknownParameterCode, FolderImageResolver.FragmentDuplicateParameterCode, FolderImageResolver.FragmentInvalidCode, FolderImageResolver.PageOutOfRangeCode, FolderImageResolver.AccessDeniedCode, SvgFlattener.ImageNotDrawnCode, SvgFlattener.VectorFallbackCode, NamingRule])
             .Concat(ErrorCodeValues())
             .ToHashSet(StringComparer.Ordinal);
         var literals = LibraryAssemblies.Select(a => File.ReadAllBytes(a.Location)).ToList();

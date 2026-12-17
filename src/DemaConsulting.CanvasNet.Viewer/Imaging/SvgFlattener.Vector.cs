@@ -340,7 +340,7 @@ public static partial class SvgFlattener
     /// </remarks>
     private static NestedOutcome FlattenNested(string path, int width, int height, FlattenRequest request, NestedContext context)
     {
-        var limits = new FolderImageResolverOptions();
+        FolderImageResolverOptions limits = new();
         var full = Path.GetFullPath(path);
         var comparer = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         if (context.Depth >= limits.MaxDepth)

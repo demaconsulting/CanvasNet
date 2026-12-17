@@ -506,7 +506,7 @@ public class CommandsSubsystemTests
         Assert.Contains("Error: usage-error:", failing.StdErr, StringComparison.Ordinal);
 
         // Assert: listed with its summary and its usage
-        Assert.Contains("only CanvasNet can draw with PNG pictures", Flat(top.StdOut), StringComparison.Ordinal);
+        Assert.Contains("only CanvasNet can draw with vector graphics (or PNG pictures)", Flat(top.StdOut), StringComparison.Ordinal);
         Assert.Contains("Usage: canvasnet flatten <input.svg> -o <output.svg>", byName.StdOut, StringComparison.Ordinal);
         Assert.Contains("--scale <factor>", byName.StdOut, StringComparison.Ordinal);
     }
@@ -534,12 +534,13 @@ public class CommandsSubsystemTests
         var plain = ToolHost.Invoke("flatten", input, "-o", directory.Combine("plain.svg"));
         var byName = ToolHost.Invoke("help", "flatten");
 
-        // Assert: the copy embeds the drawing; without the option there is nothing to flatten
+        // Assert: the copy embeds the drawing (spliced in, with its photo); without the option there is nothing to flatten
         Assert.Equal(0, flatten.ExitCode);
         Assert.StartsWith($"wrote {output} (", flatten.StdOut, StringComparison.Ordinal);
-        Assert.Contains("1 file embedded (panel.svg svg)", flatten.StdOut, StringComparison.Ordinal);
+        Assert.Contains("1 picture replaced (panel.svg 50x30 svg vector)", flatten.StdOut, StringComparison.Ordinal);
         var text = File.ReadAllText(output);
-        Assert.Contains("href='data:image/svg+xml;base64,", text, StringComparison.Ordinal);
+        Assert.Contains("href='data:image/png;base64,", text.Replace('"', '\''), StringComparison.Ordinal);
+        Assert.DoesNotContain("data:image/svg+xml", text, StringComparison.Ordinal);
         Assert.DoesNotContain("panel.svg", text, StringComparison.Ordinal);
         Assert.StartsWith("nothing to flatten:", plain.StdOut, StringComparison.Ordinal);
         Assert.Contains("--self-contained", byName.StdOut, StringComparison.Ordinal);
