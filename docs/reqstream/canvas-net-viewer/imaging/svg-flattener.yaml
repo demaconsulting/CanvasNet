@@ -211,6 +211,11 @@ sections:
           fallbacks keep every drawing flattening as it did.
         tests:
           - SvgPictureSplicer_Splice_RootTransform_IsComposedIntoTheContentTransform
+          - SvgPictureSplicer_Splice_PictureWithClipId_DoesNotCollideWithTheClipPath
+          - SvgPictureSplicer_Splice_XmlId_IsPrefixedAndReferencesFollow
+          - SvgPictureSplicer_Splice_PrefixUsedByARootAttribute_IsDeclared
+          - SvgFlattener_Execute_PrefixedImageWithOtherDefaultNamespace_KeepsThePictureInTheSvgNamespace
+          - SvgFlattener_Execute_VectorPictures_AreChargedAgainstThePixelBudget
           - SvgPictureSplicer_Splice_InvalidRootTransform_ThrowsSpliceException
           - SvgPictureSplicer_Splice_DeferredAspect_UsesTheRootAspectOfThePicture
           - SvgPictureSplicer_Splice_ExternalReference_ThrowsSpliceException

@@ -340,6 +340,9 @@ public class SvgPictureSplicerTests
     /// <param name="expected">The rewritten value.</param>
     [Theory]
     [InlineData("id", "a", "p-a")]
+    [InlineData("xml:id", "a", "p-a")]
+    [InlineData("fill", "URL(#a)", "url(#p-a)")]
+    [InlineData("fill", "Url('#a') red", "url('#p-a') red")]
     [InlineData("href", "#a", "#p-a")]
     [InlineData("xlink:href", "#a", "#p-a")]
     [InlineData("href", "other.svg#a", "other.svg#a")]
@@ -571,6 +574,72 @@ public class SvgPictureSplicerTests
 
         // Assert
         Assert.Equal((align, slice), (actualAlign, actualSlice));
+    }
+
+    /// <summary>
+    ///     Test that the clip path the splice adds has an id the picture does not use: a picture that has an element with the
+    ///     id <c>clip</c> (or <c>clip1</c>) keeps it, every id is unique, and the clip group references its own clip path.
+    /// </summary>
+    [Fact]
+    public void SvgPictureSplicer_Splice_PictureWithClipId_DoesNotCollideWithTheClipPath()
+    {
+        // Arrange
+        var picture = Picture(
+            "viewBox='0 0 10 10'",
+            "<clipPath id='clip'><rect width='5' height='5'/></clipPath><clipPath id='clip1'><rect width='4' height='4'/></clipPath>"
+            + "<rect width='9' height='9' clip-path='url(#clip)'/>");
+
+        // Act
+        var xml = SvgPictureSplicer.Splice(picture, new SpliceBox(0, 0, 10, 10), null, "p-", Plain);
+
+        // Assert
+        var group = Parse(xml);
+        var ids = group.DescendantsAndSelf().Select(e => e.Attribute("id")?.Value).OfType<string>().ToList();
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        Assert.Contains("p-clip", ids);
+        Assert.Contains("p-clip1", ids);
+        var own = group.Elements().Single(e => e.Name.LocalName == "clipPath").Attribute("id")!.Value;
+        Assert.Equal("p-clip2", own);
+        Assert.Equal($"url(#{own})", Style(group.Elements().Single(e => e.Name.LocalName == "g"))["clip-path"]);
+        Assert.Equal("url(#p-clip)", Style(group.Descendants().Single(e => e.Name.LocalName == "rect" && e.Attribute("width")!.Value == "9"))["clip-path"]);
+    }
+
+    /// <summary>
+    ///     Test that an <c>xml:id</c> is prefixed like an <c>id</c>, and the references to it follow.
+    /// </summary>
+    [Fact]
+    public void SvgPictureSplicer_Splice_XmlId_IsPrefixedAndReferencesFollow()
+    {
+        // Arrange
+        var picture = Picture("viewBox='0 0 10 10'", "<defs><g xml:id='shape'><rect width='1' height='1'/></g></defs><use href='#shape'/>");
+
+        // Act
+        var xml = SvgPictureSplicer.Splice(picture, new SpliceBox(0, 0, 10, 10), null, "p-", Plain);
+
+        // Assert
+        var group = Parse(xml);
+        XNamespace xmlNs = "http://www.w3.org/XML/1998/namespace";
+        Assert.Equal("p-shape", group.Descendants().Single(e => e.Attribute(xmlNs + "id") is not null).Attribute(xmlNs + "id")!.Value);
+        Assert.Equal("#p-shape", group.Descendants().Single(e => e.Name.LocalName == "use").Attribute("href")!.Value);
+    }
+
+    /// <summary>
+    ///     Test that a namespace prefix used only by an attribute of the root the group carries (<c>inkscape:label</c>) is
+    ///     declared, so the result is well-formed.
+    /// </summary>
+    [Fact]
+    public void SvgPictureSplicer_Splice_PrefixUsedByARootAttribute_IsDeclared()
+    {
+        // Arrange: the content does not use the prefix
+        var picture = Picture("viewBox='0 0 10 10' xmlns:inkscape='http://www.inkscape.org/namespaces/inkscape' inkscape:label='Layer'");
+
+        // Act
+        var xml = SvgPictureSplicer.Splice(picture, new SpliceBox(0, 0, 10, 10), null, "p-", Plain);
+
+        // Assert: Parse fails on an undeclared prefix, since its root declares only SVG and XLink
+        var group = Parse(xml);
+        XNamespace inkscape = "http://www.inkscape.org/namespaces/inkscape";
+        Assert.Equal("Layer", group.Descendants().Single(e => e.Attribute(inkscape + "label") is not null).Attribute(inkscape + "label")!.Value);
     }
 
     /// <summary>

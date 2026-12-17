@@ -1205,6 +1205,10 @@ sets a blue fill and a red stroke 2 units wide, and gives the `rect` `inherit` (
 stroke is the parent's red on both sides of the edge (pixels 3 and 4 of the row), and the pixel outside it is
 transparent. Before the keywords were handled, `stroke-width: inherit` made the load fail.
 
+**SvgCodec_Load_OpacityKeywordUnderTranslucentParent_FollowsNonInheritedSemantics** draws a black `rect` inside a `g` of
+opacity .5: `unset`, `revert`, and `initial` give the `rect` the initial opacity 1 (alpha 128 overall), `inherit` gives
+it the parent's own .5 (alpha 64), and `0.8` gives alpha 102.
+
 #### CanvasNetSvg-SvgCodec-LengthMath: calc(), min(), max() and clamp()
 
 **Tests**: `SvgCodec_Load_MathFunction_Evaluates`,

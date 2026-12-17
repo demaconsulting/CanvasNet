@@ -552,4 +552,33 @@ public class SvgFlattenerVectorTests
         Assert.DoesNotContain("other.svg", text, StringComparison.Ordinal);
         Assert.Single(PngUri.Matches(text));
     }
+
+    /// <summary>
+    ///     Test that the default namespace declaration of a prefixed <c>image</c> element is not carried to the group that
+    ///     replaces it: the unprefixed elements of the spliced picture stay in the SVG namespace, not in the one the
+    ///     element declared (<c>urn:host</c>).
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_PrefixedImageWithOtherDefaultNamespace_KeepsThePictureInTheSvgNamespace()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        CopyDiagram(directory);
+        var input = WriteSvg(
+            directory,
+            "a.svg",
+            "<s:image xmlns='urn:host' href='flow.mmd' x='10' y='10' width='80' height='60'/>",
+            "xmlns:s='http://www.w3.org/2000/svg'");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var result = Flatten(input, output);
+
+        // Assert: spliced as vector, and no element of the copy is in the host namespace
+        Assert.Equal(SvgFlattener.VectorMode, Assert.Single(result.Replaced).Mode);
+        var document = XDocument.Load(output);
+        XNamespace svg = "http://www.w3.org/2000/svg";
+        Assert.DoesNotContain(document.Descendants(), e => e.Name.NamespaceName == "urn:host");
+        Assert.NotEmpty(document.Descendants(svg + "text"));
+    }
 }

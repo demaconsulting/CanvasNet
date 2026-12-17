@@ -295,7 +295,7 @@ internal static partial class SvgPictureSplicer
     /// </summary>
     private static readonly Regex UrlReference = new(
         "url\\(\\s*(?<quote>['\"]?)#(?<id>[^)'\"\\s]+)\\k<quote>\\s*\\)",
-        RegexOptions.CultureInvariant,
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase,
         TimeSpan.FromSeconds(1));
 
     /// <summary>
@@ -476,12 +476,29 @@ internal static partial class SvgPictureSplicer
 
         // The content of the root, with its ids prefixed
         var content = new StringBuilder();
-        if (!isEmpty)
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (name, value) in rootAttributes)
         {
-            WriteContent(reader, content, idPrefix, hostProperties);
+            if (name is "id" or "xml:id")
+            {
+                ids.Add(value);
+            }
         }
 
+        if (!isEmpty)
+        {
+            WriteContent(reader, content, idPrefix, hostProperties, ids);
+        }
+
+        // The id of the clip path is one the picture does not use
         var clipId = idPrefix + "clip";
+        var suffix = 0;
+        while (ids.Contains(clipId))
+        {
+            suffix++;
+            clipId = string.Create(CultureInfo.InvariantCulture, $"{idPrefix}clip{suffix}");
+        }
+
         var xml = new StringBuilder(content.Length + 512);
         xml.Append('<').Append(host.GroupName);
         if (host.DeclareDefaultNamespace && !Declares(host.Attributes, "xmlns"))
@@ -489,7 +506,8 @@ internal static partial class SvgPictureSplicer
             xml.Append(" xmlns=\"").Append(SvgNamespace).Append('"');
         }
 
-        var body = content.ToString();
+        // A prefix is used by the content and by the attributes of the root that the group of the picture carries
+        var body = content.ToString() + " " + string.Join(' ', rootAttributes.Select(a => a.Name));
         foreach (var (name, value) in declarations)
         {
             // The default namespace is declared above (or already holds); a prefix is declared once, unless the element has
@@ -537,7 +555,8 @@ internal static partial class SvgPictureSplicer
     /// <param name="output">Where the text goes.</param>
     /// <param name="prefix">The id prefix.</param>
     /// <param name="hostProperties">The properties the style sheets of the drawing set.</param>
-    private static void WriteContent(XmlReader reader, StringBuilder output, string prefix, IReadOnlySet<string> hostProperties)
+    /// <param name="ids">Receives every id of the content, as written (prefixed).</param>
+    private static void WriteContent(XmlReader reader, StringBuilder output, string prefix, IReadOnlySet<string> hostProperties, HashSet<string> ids)
     {
         var rootDepth = reader.Depth;
         var more = reader.Read();
@@ -554,7 +573,7 @@ internal static partial class SvgPictureSplicer
 
             if (reader.NodeType == XmlNodeType.Element)
             {
-                WriteElement(reader, output, prefix, hostProperties);
+                WriteElement(reader, output, prefix, hostProperties, ids);
             }
             else
             {
@@ -573,7 +592,8 @@ internal static partial class SvgPictureSplicer
     /// <param name="output">Where the text goes.</param>
     /// <param name="prefix">The id prefix.</param>
     /// <param name="hostProperties">The properties the style sheets of the drawing set.</param>
-    private static void WriteElement(XmlReader reader, StringBuilder output, string prefix, IReadOnlySet<string> hostProperties)
+    /// <param name="ids">Receives every id of the element, as written (prefixed).</param>
+    private static void WriteElement(XmlReader reader, StringBuilder output, string prefix, IReadOnlySet<string> hostProperties, HashSet<string> ids)
     {
         var isSvg = reader.NamespaceURI == SvgNamespace;
         var local = reader.LocalName;
@@ -596,6 +616,10 @@ internal static partial class SvgPictureSplicer
             }
 
             var value = Rewrite(reader.Name, reader.Value, prefix);
+            if (reader.Name is "id" or "xml:id")
+            {
+                ids.Add(value);
+            }
             RejectExternalValue(reader.LocalName, reader.NamespaceURI, reader.Value, isSvg ? local : string.Empty);
             if (isSvg && reader.NamespaceURI.Length == 0 && reader.Name == "style")
             {
@@ -830,7 +854,7 @@ internal static partial class SvgPictureSplicer
     internal static string Rewrite(string name, string value, string prefix)
     {
         var local = name.Contains(':', StringComparison.Ordinal) ? name[(name.IndexOf(':', StringComparison.Ordinal) + 1)..] : name;
-        if (name == "id")
+        if (name is "id" or "xml:id")
         {
             return prefix + value;
         }
@@ -845,7 +869,7 @@ internal static partial class SvgPictureSplicer
             return string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(id => prefix + id));
         }
 
-        return value.Contains("url(", StringComparison.Ordinal)
+        return value.Contains("url(", StringComparison.OrdinalIgnoreCase)
             ? UrlReference.Replace(value, match => $"url({match.Groups["quote"].Value}#{prefix}{match.Groups["id"].Value}{match.Groups["quote"].Value})")
             : value;
     }

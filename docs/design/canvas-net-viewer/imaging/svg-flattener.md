@@ -184,7 +184,12 @@ which no effective id of the drawing starts with the prefix: `NextIdPrefix` read
 the drawing with the hardened XML reader, once per drawing, so an id written with character references, `cnv&#49;-x`,
 counts as `cnv1-x`; a drawing that cannot be read as XML is searched as text) and every reference to one is rewritten:
 `url(#id)` in any attribute, `href` and `xlink:href` to `#id`, and the lists of ids of the `aria-*` attributes; two
-copies of one picture get two prefixes. A `style` or `script` element is dropped.
+copies of one picture get two prefixes. A `style` or `script` element is dropped. An `xml:id` is prefixed like an `id`,
+`url(` is read in any case, the clip path the splice adds takes an id the picture does not use (`cnv1-clip`, else
+`cnv1-clip1`, and so on), a namespace prefix is declared on the group when the content or a carried root attribute uses
+it, and the default namespace declaration of the `image` element is not carried to the group (the group declares the SVG
+namespace itself when the element is prefixed or not in it). The picture is charged to the pixel budget of the resolver
+as its placement size (`LoaderImageSource`), as a raster picture is.
 
 **Nothing outside the document.** A spliced picture refers to nothing outside the drawing that holds it, so a reader
 of the copy loads nothing it was not shown. `SvgPictureSplicer.Splice` refuses (with a `SpliceException` naming the

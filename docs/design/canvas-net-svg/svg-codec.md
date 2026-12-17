@@ -432,17 +432,18 @@ because every font property is inherited and the user-agent sheet sets none): `i
 the `font-family`, `font-weight` and `font-style` longhands, so `font-family: inherit` is no longer stored as a literal
 family name (a quoted `"inherit"` still is a family name). The paint, stroke, marker, text-anchor and `image-rendering`
 properties read through the same cascade (`Styled` in `ApplyPresentationAttributes`) treat `inherit`, `unset`, and
-`revert` as having no value, so the parent's applies; before, `stroke-width: inherit` failed the load. An embedding
-drawing relies on this to keep the style sheets around a picture off its elements (`SvgPictureSplicer`). `oblique` may
-be followed by an angle: `TryParseObliqueAngle` accepts `<number><unit>` (no space) with `deg`, `grad` (400 per turn),
-`rad` or `turn` (ASCII case-insensitive, CSS Values 4 *Angle Units*) within `[-90deg, 90deg]` (CSS Fonts 4; a 1e-9
-epsilon keeps `100grad` and `0.25turn` exact), and a unitless number is rejected; the angle is consumed and ignored (the
-codec has no slant model), and a bad or out-of-range angle falls through to the size slot, fails its syntax check and
-drops the shorthand. The same validator backs `ParseFontStyle`, which now accepts only `normal`, `italic`, `oblique` or
-`oblique <angle>` (extra tokens or a bad angle are an invalid declaration, ignored). `left`/`right` (CSS Fonts 4) are
-not added. The `font` presentation attribute is expanded by `ExpandFontAttribute` as the lowest tier, below an explicit
-longhand attribute, an inline style and a stylesheet rule. `font-variant` and `font-stretch` components are parsed and
-ignored.
+`revert` as having no value, so the parent's applies; before, `stroke-width: inherit` failed the load. `opacity`, which
+is not inherited, takes the initial value 1 for `unset`, `revert`, and `initial`, and the parent's *own* opacity
+(`RenderState.OwnOpacity`, not the accumulated one) for `inherit`. An embedding drawing relies on this to keep the style
+sheets around a picture off its elements (`SvgPictureSplicer`). `oblique` may be followed by an angle:
+`TryParseObliqueAngle` accepts `<number><unit>` (no space) with `deg`, `grad` (400 per turn), `rad` or `turn` (ASCII
+case-insensitive, CSS Values 4 *Angle Units*) within `[-90deg, 90deg]` (CSS Fonts 4; a 1e-9 epsilon keeps `100grad` and
+`0.25turn` exact), and a unitless number is rejected; the angle is consumed and ignored (the codec has no slant model),
+and a bad or out-of-range angle falls through to the size slot, fails its syntax check and drops the shorthand. The same
+validator backs `ParseFontStyle`, which now accepts only `normal`, `italic`, `oblique` or `oblique <angle>` (extra
+tokens or a bad angle are an invalid declaration, ignored). `left`/`right` (CSS Fonts 4) are not added. The `font`
+presentation attribute is expanded by `ExpandFontAttribute` as the lowest tier, below an explicit longhand attribute, an
+inline style and a stylesheet rule. `font-variant` and `font-stretch` components are parsed and ignored.
 
 **Text positions.** Every entry of the `x`/`y`/`dx`/`dy` lists of `text` and `tspan` accepts any
 length, `em` and percentages included (Vega's `dy="0.71em"` is the canonical use of `em` in

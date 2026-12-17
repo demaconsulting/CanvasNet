@@ -2841,6 +2841,33 @@ public class SvgCodecTests
     }
 
     /// <summary>
+    ///     Proves the CSS-wide keywords on <c>opacity</c>, which is not inherited: under a parent of opacity .5, <c>unset</c>,
+    ///     <c>revert</c> and <c>initial</c> give the child the initial opacity 1 (so .5 overall), and <c>inherit</c> gives it
+    ///     the parent's own .5 (so .25 overall).
+    /// </summary>
+    /// <param name="keyword">The value of the child's <c>opacity</c>.</param>
+    /// <param name="expectedAlpha">The alpha of the child's pixels.</param>
+    [Theory]
+    [InlineData("unset", 128)]
+    [InlineData("revert", 128)]
+    [InlineData("initial", 128)]
+    [InlineData("inherit", 64)]
+    [InlineData("0.8", 102)]
+    public void SvgCodec_Load_OpacityKeywordUnderTranslucentParent_FollowsNonInheritedSemantics(string keyword, int expectedAlpha)
+    {
+        // Arrange
+        var svg = "<svg viewBox='0 0 20 20'><g opacity='.5'>"
+                  + $"<rect x='4' y='4' width='12' height='12' fill='black' style='opacity:{keyword}'/></g></svg>";
+
+        // Act
+        using var stream = ToStream(svg);
+        var surface = SvgCodec.Load(stream, 20, 20);
+
+        // Assert
+        Assert.InRange(surface[10, 10].A, expectedAlpha - 1, expectedAlpha + 1);
+    }
+
+    /// <summary>
     ///     Proves a marker with a <c>viewBox</c> clips to its viewport in user space: the 10x10 <c>viewBox</c>
     ///     is fitted into a 4x4 marker (scale 0.4) anchored at its center (5,5), so the viewport covers
     ///     (8,8) to (12,12) around the (10,10) vertex, while the 20x20 content (from -5 to 15 in the

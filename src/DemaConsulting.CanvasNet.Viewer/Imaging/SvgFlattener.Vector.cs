@@ -156,12 +156,14 @@ public static partial class SvgFlattener
             return null;
         }
 
-        // The group carries over what is not about the picture itself, as written
+        // The group carries over what is not about the picture itself, as written; the default namespace declaration of the
+        // element is not carried when the group declares the SVG one (the unprefixed elements of the picture are SVG)
+        var declareDefault = location.Prefixed || !location.InSvgNamespace;
         var carried = new StringBuilder();
         foreach (var (attribute, value, quote) in attributes)
         {
             var isHref = attribute == "href" || attribute.EndsWith(":href", StringComparison.Ordinal);
-            if (!isHref && !NotCarried.Contains(attribute))
+            if (!isHref && !NotCarried.Contains(attribute) && !(declareDefault && attribute == "xmlns"))
             {
                 carried.Append(' ').Append(attribute).Append('=').Append(quote).Append(value).Append(quote);
             }
@@ -171,7 +173,7 @@ public static partial class SvgFlattener
         return new Placement(
             new SpliceBox(x, y, width, height),
             Find("preserveAspectRatio"),
-            new SpliceHost(prefix + "g", carried.ToString(), location.Prefixed || !location.InSvgNamespace));
+            new SpliceHost(prefix + "g", carried.ToString(), declareDefault));
     }
 
     /// <summary>

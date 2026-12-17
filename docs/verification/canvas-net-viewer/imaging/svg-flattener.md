@@ -385,6 +385,19 @@ of a marker, a pattern, and a clip path and the `defs` state `fill` as `inherit`
 attribute `visibility` and `dominant-baseline` are also written as style, the group resets `visibility`, `color`, and
 `paint-order`, and a shape in `defs` that a `use` instantiates states `fill:inherit`.
 
+**SvgPictureSplicer_Splice_PictureWithClipId_DoesNotCollideWithTheClipPath**: a picture with elements `clip` and `clip1`
+keeps them (prefixed), and the clip path the splice adds takes the first id the picture does not use (`p-clip2`), which
+the clip group references. **SvgPictureSplicer_Splice_XmlId_IsPrefixedAndReferencesFollow**: an `xml:id` is prefixed
+like an `id` and a `use` of it follows. **SvgPictureSplicer_Splice_PrefixUsedByARootAttribute_IsDeclared**: a prefix
+used only by an attribute of the root the group carries (`inkscape:label`) is declared on the group, so the result is
+well-formed. The `Rewrite` cases also cover `URL(#a)` and `Url('#a')` (any case of `url(`) and `xml:id`.
+
+**SvgFlattener_Execute_PrefixedImageWithOtherDefaultNamespace_KeepsThePictureInTheSvgNamespace**: for an `s:image` that
+declares `xmlns='urn:host'`, the group does not carry that declaration, so no element of the copy is in `urn:host` and
+the picture's text is in the SVG namespace. **SvgFlattener_Execute_VectorPictures_AreChargedAgainstThePixelBudget**: two
+different diagrams shown 6000 by 6000 (36,000,000 pixels each) do not fit the budget of 64,000,000 together: the first
+is vector, the second gets the warning `svg-image-too-large` and stays a link.
+
 **SvgPictureSplicer_Splice_RootTransform_IsComposedIntoTheContentTransform** and
 **SvgPictureSplicer_Splice_InvalidRootTransform_ThrowsSpliceException**: a root with `translate(10 0)`, `rotate(90)`,
 `skewX(30) scale(0.5, 2)`, or `matrix(1 0 0 1 5 6)` has a content transform of the placement (`translate(10 70)

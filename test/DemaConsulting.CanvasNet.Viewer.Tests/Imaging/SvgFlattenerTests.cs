@@ -571,6 +571,37 @@ public class SvgFlattenerTests
     }
 
     /// <summary>
+    ///     Test that a picture kept as vector is charged against the pixel budget of the resolver as the pixels it stands for,
+    ///     like a raster picture: two diagrams of 6000 by 6000 units fit 64,000,000 pixels one at a time but not together, so
+    ///     the second is refused with the warning svg-image-too-large and left as a link.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_VectorPictures_AreChargedAgainstThePixelBudget()
+    {
+        // Arrange: two different diagrams, each shown 6000 by 6000 (36,000,000 pixels)
+        using var directory = new TempDirectory();
+        CopyDiagram(directory);
+        CopyDiagram(directory, "flow2.mmd");
+        var input = FixtureFactory.WriteText(
+            directory.Path,
+            "a.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6000 12000' width='6000' height='12000'>"
+            + "<image href='flow.mmd' width='6000' height='6000'/>"
+            + "<image href='flow2.mmd' y='6000' width='6000' height='6000'/></svg>");
+        var output = directory.Combine("b.svg");
+
+        // Act
+        var result = Flatten(input, output);
+
+        // Assert: the first is vector, the second does not fit and stays a link
+        var replaced = Assert.Single(result.Replaced);
+        Assert.Equal(("flow.mmd", SvgFlattener.VectorMode), (replaced.Href, replaced.Mode));
+        var note = Assert.Single(result.Diagnostics, d => d.Code == FolderImageResolver.TooLargeCode);
+        Assert.Contains("flow2.mmd", note.Message, StringComparison.Ordinal);
+        Assert.Contains("href='flow2.mmd'", File.ReadAllText(output), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that a diagram the drawing never shows is reported with its position and left as a link.
     /// </summary>
     [Fact]
