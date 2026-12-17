@@ -1407,7 +1407,7 @@ public static partial class SvgCodec
     ///     exceeds <see cref="MaxCoordinateMagnitude"/>, or its rounded pixel size exceeds
     ///     <see cref="Surface.MaxDimension"/> on either axis.
     /// </returns>
-    private static (int X, int Y, int Width, int Height)? ConvertLocalRegionToPixelBounds(Rect localRegion, Matrix3x2 transform)
+    internal static (int X, int Y, int Width, int Height)? ConvertLocalRegionToPixelBounds(Rect localRegion, Matrix3x2 transform)
     {
         var pixelRegion = localRegion.Transform(transform);
         if (!float.IsFinite(pixelRegion.X) || !float.IsFinite(pixelRegion.Y) ||
@@ -1519,23 +1519,37 @@ public static partial class SvgCodec
     /// </returns>
     private static Rect ExpandBoundsForStroke(Rect bounds, RenderState state)
     {
-        if (bounds.IsEmpty)
-        {
-            return bounds;
-        }
-
         var trimmedStroke = state.Stroke.Trim();
-        if (trimmedStroke.Length == 0 || string.Equals(trimmedStroke, "none", StringComparison.OrdinalIgnoreCase))
+        return ExpandBoundsForStrokeValues(
+            bounds,
+            trimmedStroke.Length != 0 && !string.Equals(trimmedStroke, "none", StringComparison.OrdinalIgnoreCase),
+            state.StrokeWidth);
+    }
+
+    /// <summary>
+    ///     Inflates <paramref name="bounds"/> by half of an effective <c>stroke-width</c> on every side when a stroke is
+    ///     painted: the plain-value core shared by the element renderer and the model renderer.
+    /// </summary>
+    /// <param name="bounds">The local-space fill/centerline bounds to inflate.</param>
+    /// <param name="hasStroke">Whether the <c>stroke</c> is anything other than <c>none</c>.</param>
+    /// <param name="strokeWidth">The local <c>stroke-width</c>.</param>
+    /// <returns>
+    ///     <paramref name="bounds"/> unchanged when it is empty, there is no stroke, or the width is not finite and positive;
+    ///     otherwise <paramref name="bounds"/> inflated by half the width on each side.
+    /// </returns>
+    internal static Rect ExpandBoundsForStrokeValues(Rect bounds, bool hasStroke, float strokeWidth)
+    {
+        if (bounds.IsEmpty || !hasStroke)
         {
             return bounds;
         }
 
-        if (!float.IsFinite(state.StrokeWidth) || state.StrokeWidth <= 0f)
+        if (!float.IsFinite(strokeWidth) || strokeWidth <= 0f)
         {
             return bounds;
         }
 
-        var halfStrokeWidth = state.StrokeWidth / 2f;
+        var halfStrokeWidth = strokeWidth / 2f;
         return new Rect(
             bounds.X - halfStrokeWidth,
             bounds.Y - halfStrokeWidth,
@@ -1622,7 +1636,7 @@ public static partial class SvgCodec
     ///     The total work-unit charge to pass to <see cref="FilterWorkBudget.TryCharge"/>, covering
     ///     every offscreen buffer this application will actually allocate.
     /// </returns>
-    private static long ComputeEffectsPipelineWorkUnits(
+    internal static long ComputeEffectsPipelineWorkUnits(
         bool filterApplies,
         int primitiveCount,
         bool sourceAlphaUsed,
@@ -1662,7 +1676,7 @@ public static partial class SvgCodec
     /// <param name="Y">The local Y origin.</param>
     /// <param name="Width">The local width.</param>
     /// <param name="Height">The local height.</param>
-    private readonly record struct PixelRect(int X, int Y, int Width, int Height)
+    internal readonly record struct PixelRect(int X, int Y, int Width, int Height)
     {
         /// <summary>Gets a value indicating whether this rectangle has no positive area.</summary>
         public bool IsEmpty => Width <= 0 || Height <= 0;
@@ -2871,7 +2885,7 @@ public static partial class SvgCodec
     ///     a whole exactly once, rather than the pre-filter <c>SourceGraphic</c> (see
     ///     <see cref="RenderShapeEffectsPipeline"/>'s remarks).
     /// </param>
-    private static void CompositeFilterResultOntoCanvas(Surface result, int pixelX, int pixelY, Surface canvas, float opacity)
+    internal static void CompositeFilterResultOntoCanvas(Surface result, int pixelX, int pixelY, Surface canvas, float opacity)
     {
         var coverage = new float[result.Width];
         Array.Fill(coverage, opacity);

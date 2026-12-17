@@ -339,7 +339,7 @@ public static partial class SvgCodec
     /// <param name="y">The rectangle's top edge.</param>
     /// <param name="width">The rectangle's width.</param>
     /// <param name="height">The rectangle's height.</param>
-    private static void AppendRectOutline(PathBuilder builder, float x, float y, float width, float height)
+    internal static void AppendRectOutline(PathBuilder builder, float x, float y, float width, float height)
     {
         builder.MoveTo(new Vector2(x, y));
         builder.LineTo(new Vector2(x + width, y));

@@ -260,6 +260,9 @@ internal sealed record SvgPolyline : SvgShape
 {
     /// <summary>Gets the points; a trailing unpaired number is dropped.</summary>
     public EquatableArray<Vector2> Points { get; init; }
+
+    /// <summary>Gets the length of the <c>points</c> text the reader parsed; not part of equality.</summary>
+    public SvgSourceLength SourceLength { get; init; }
 }
 
 /// <summary>A <c>polygon</c>.</summary>
@@ -267,6 +270,9 @@ internal sealed record SvgPolygon : SvgShape
 {
     /// <summary>Gets the points; a trailing unpaired number is dropped.</summary>
     public EquatableArray<Vector2> Points { get; init; }
+
+    /// <summary>Gets the length of the <c>points</c> text the reader parsed; not part of equality.</summary>
+    public SvgSourceLength SourceLength { get; init; }
 }
 
 /// <summary>A <c>path</c>.</summary>
@@ -485,6 +491,12 @@ internal sealed record SvgPattern : SvgPaintServer
     /// <summary>Gets the tile content.</summary>
     public EquatableArray<SvgNode> Children { get; init; }
 
+    /// <summary>
+    ///     Gets whether the pattern has no tile content in the model and no title or description, yet had a child element the
+    ///     reader dropped; the element renderer counts that element as content.
+    /// </summary>
+    public SvgDroppedChildren Dropped { get; init; }
+
     /// <inheritdoc/>
     internal override IEnumerable<SvgNode> GetChildren() => Children;
 }
@@ -544,7 +556,11 @@ internal enum SvgOrientKind
 /// <summary>A marker's <c>orient</c>.</summary>
 /// <param name="Kind">The kind.</param>
 /// <param name="Degrees">The angle in degrees when <paramref name="Kind"/> is <see cref="SvgOrientKind.Angle"/>.</param>
-internal readonly record struct SvgOrient(SvgOrientKind Kind, float Degrees);
+/// <param name="HasUnit">
+///     Whether the angle was written with a unit (<c>deg</c>, <c>grad</c>, <c>rad</c>, or <c>turn</c>); the element renderer
+///     reads such an <c>orient</c> as an invalid number, which is the angle 0, and the model renderer follows it.
+/// </param>
+internal readonly record struct SvgOrient(SvgOrientKind Kind, float Degrees, bool HasUnit = false);
 
 /// <summary>A <c>marker</c>.</summary>
 internal sealed record SvgMarker : SvgContainer
@@ -570,6 +586,10 @@ internal sealed record SvgMarker : SvgContainer
     /// <summary>Gets the <c>viewBox</c>, or <see langword="null"/>.</summary>
     public SvgViewBox? ViewBox { get; init; }
 
-    /// <summary>Gets the <c>preserveAspectRatio</c>.</summary>
-    public SvgAspectRatio AspectRatio { get; init; } = SvgAspectRatio.Default;
+    /// <summary>
+    ///     Gets the <c>preserveAspectRatio</c>, or <see langword="null"/> when it is not specified. An omitted value is not
+    ///     the same as an explicit <c>xMidYMid meet</c>: the element renderer fits a marker without the attribute by a plain
+    ///     uniform scale that ignores the <c>viewBox</c> origin, and honors the origin and the alignment only when it is written.
+    /// </summary>
+    public SvgAspectRatio? AspectRatio { get; init; }
 }

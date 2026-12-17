@@ -12,13 +12,19 @@ sections:
           - id: CanvasNetSvg-ModelRenderer-PixelParity
             title: >-
               The ModelRenderer subsystem shall render every document that it reports as fully ported to exactly the
-              same pixels, arrowhead hints, and effects work counters as SvgCodec renders the same document.
+              same pixels, arrowhead hints, effects work counters, and image resolver requests as SvgCodec renders the
+              same document.
             justification: |
               The renderer port must not change what any document looks like; comparing the two paths pixel for pixel
               on every document the port claims to handle is the proof.
             children:
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ShapesAndPaint
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ViewportAndStructure
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-Patterns
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ClipPathsAndMasks
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-Markers
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-Images
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-NestedSvg
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ArrowheadHints
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnitLengthPrecision
             tests:
@@ -36,18 +42,21 @@ sections:
             tests:
               - ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically
               - SvgParityHarness_Judge_BothRejected_ComparesTheLimitMessages
+              - ModelRenderer_ParityHarness_ComparesEveryDeterministicLimitMessage
 
           - id: CanvasNetSvg-ModelRenderer-CorpusCoverage
             title: >-
               The ModelRenderer subsystem shall compare a corpus of the fixture files, the inline round-trip
               documents, focused documents for each ported feature area, and a generated matrix, shall report the
               number of documents at exact parity, rejected by both paths, and not yet ported with their features, and
-              shall compare a minimum number of documents so that the comparison cannot pass empty.
+              shall compare a minimum number of documents so that the comparison cannot pass empty, and shall keep
+              the number of documents not yet ported below a ceiling so that a ported area cannot slip back.
             justification: |
               The coverage report states how far the port has come, and the minimum keeps the parity test honest.
             tests:
               - ModelRenderer_ParityCorpus_ReportsCoverageAndComparesEnough
               - ModelRenderer_ParityCorpus_ContainsFixturesAndRoundTripDocuments
+              - ModelRenderer_ParityCorpus_PortedAreasAreNeverPending
 
           - id: CanvasNetSvg-ModelRenderer-LegacyBaseline
             title: >-
@@ -63,14 +72,16 @@ sections:
           - id: CanvasNetSvg-ModelRenderer-ResourceSafety
             title: >-
               The ModelRenderer subsystem shall apply the render budgets of SvgCodec to a typed document (element
-              depth, total rendered elements, use depth, and geometry work charged on every visit of a path or point
-              list), fail with the same InvalidDataException messages, and throw a deferred fault of the reader only
-              where the walk reaches the node.
+              depth, total rendered elements, use and marker depth, geometry work charged on every visit of a path or
+              point list, the cumulative effects work, and the cumulative bounds pre-pass work), fail with the same
+              InvalidDataException messages, decline an effects buffer tolerantly when the effects budget is
+              exhausted, and throw a deferred fault of the reader only where the walk reaches the node.
             justification: |
               A hostile document must cost a bounded amount through either renderer, and a document the element
               renderer rejects must be rejected through the model.
             children:
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-Budgets
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-EffectsBudgets
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-DeferredFaults
             tests:
               - ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically
@@ -85,6 +96,7 @@ sections:
             children:
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-ElementFamilies
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences
+              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-PatternTemplateChain
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-FontRelativeLengths
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-DifferencesOfMeaning
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report

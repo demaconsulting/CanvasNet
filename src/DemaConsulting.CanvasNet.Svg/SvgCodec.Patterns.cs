@@ -202,8 +202,8 @@ public static partial class SvgCodec
     ///     walk (element depth incremented by one) - the element depth is the sole guard against a
     ///     pattern-reference cycle, exactly mirroring <see cref="ApplyMask"/>'s identical reliance
     ///     (see this class's remarks). Its filter work budget (see <see cref="FilterWorkBudget"/>)
-    ///     is charged a nominal <c>1 * (tileArea + regionArea)</c> work unit before either offscreen
-    ///     buffer is allocated - deliberately reusing this same budget class rather than
+    ///     is charged a nominal <c>1 * (tileArea + 2 * regionArea)</c> work unit - the tile buffer,
+    ///     the coverage buffer and the sampled result - before any of the three buffers is allocated - deliberately reusing this same budget class rather than
     ///     introducing a parallel one, per this codebase's established "one shared cumulative
     ///     ceiling bounds every offscreen-buffer-allocating effect" philosophy. A decline
     ///     tolerantly falls back to painting nothing, matching <see cref="ResolvePaint"/>'s own
@@ -280,9 +280,10 @@ public static partial class SvgCodec
 
         var (tilePixelWidth, tilePixelHeight) = tilePixelSize.Value;
 
-        // Charge this application's own tile-buffer-plus-region-buffer allocation cost against the
-        // shared cumulative budget before allocating either - see this method's remarks
-        var workUnits = ((long)tilePixelWidth * tilePixelHeight) + ((long)pixelWidth * pixelHeight);
+        // Charge every surface this application allocates against the shared cumulative budget
+        // before allocating any of them: the tile buffer, the region-sized coverage buffer, and
+        // the region-sized buffer SampleTileIntoRegion returns - see this method's remarks
+        var workUnits = ((long)tilePixelWidth * tilePixelHeight) + (2L * pixelWidth * pixelHeight);
         if (!filterWorkBudget.TryCharge(workUnits))
         {
             return;
@@ -302,6 +303,7 @@ public static partial class SvgCodec
         // recursive RenderElement walk - see this class's remarks for why elementDepth + 1 is this
         // codec's sole guard against a pattern-reference cycle
         var tileBuffer = new Surface(tilePixelWidth, tilePixelHeight);
+        filterWorkBudget.RecordSurfaceAllocated(tilePixelWidth, tilePixelHeight);
         var tileContext = context with { Surface = tileBuffer };
         var tileBaseState = RenderState.InitialWithin(state) with
         {
@@ -318,9 +320,11 @@ public static partial class SvgCodec
         // approach, generalized here to a fractional (not merely binary) coverage-multiply since
         // this buffer also carries the sampled tile's own color, not only its alpha
         var coverage = new Surface(pixelWidth, pixelHeight);
+        filterWorkBudget.RecordSurfaceAllocated(pixelWidth, pixelHeight);
         var outlineInRegion = outline.Transform(Matrix3x2.CreateTranslation(-pixelX, -pixelY));
         PathFiller.Fill(coverage, outlineInRegion, OpaqueWhite, fillRule);
 
+        filterWorkBudget.RecordSurfaceAllocated(pixelWidth, pixelHeight);
         var finalSurface = SampleTileIntoRegion(tileBuffer, coverage, pixelX, pixelY, tile, inverseGridTransform);
 
         CompositeFilterResultOntoCanvas(finalSurface, pixelX, pixelY, context.Surface, alphaMultiplier);
@@ -349,7 +353,7 @@ public static partial class SvgCodec
     ///     strictly necessary) rather than inventing new oriented-bounding-box sizing logic solely
     ///     for this one call site.
     /// </remarks>
-    private static (int Width, int Height)? ComputeTilePixelSize(
+    internal static (int Width, int Height)? ComputeTilePixelSize(
         float tileX, float tileY, float tileWidth, float tileHeight, Matrix3x2 gridTransform)
     {
         var tileRegion = ConvertLocalRegionToPixelBounds(new Rect(tileX, tileY, tileWidth, tileHeight), gridTransform);
@@ -431,9 +435,45 @@ public static partial class SvgCodec
         RenderState state)
     {
         var viewBox = ParseViewBox((string?)patternElement.Attribute("viewBox"));
+        return TryComputePatternContentTransform(
+            viewBox,
+            viewBox.HasValue ? GetPreserveAspectRatio(patternElement) : default,
+            string.Equals((string?)patternElement.Attribute("patternContentUnits"), "objectBoundingBox", StringComparison.Ordinal),
+            referenceBounds,
+            placementTransform,
+            tile,
+            tilePixelWidth,
+            tilePixelHeight,
+            state);
+    }
+
+    /// <summary>
+    ///     Computes the content transform of a pattern tile from plain values: the core shared by the element renderer and
+    ///     the model renderer.
+    /// </summary>
+    /// <param name="viewBox">The pattern's <c>viewBox</c>, or <see langword="null"/>.</param>
+    /// <param name="preserveAspectRatio">The pattern's <c>preserveAspectRatio</c>; read only with a <paramref name="viewBox"/>.</param>
+    /// <param name="contentUnitsIsObjectBoundingBox">Whether <c>patternContentUnits</c> is <c>objectBoundingBox</c>.</param>
+    /// <param name="referenceBounds">The referencing shape's own local-space outline bounds.</param>
+    /// <param name="placementTransform">The <c>patternUnits</c>-derived bounding-box map, or the identity.</param>
+    /// <param name="tile">The tile rectangle in grid space.</param>
+    /// <param name="tilePixelWidth">The tile buffer's pixel width.</param>
+    /// <param name="tilePixelHeight">The tile buffer's pixel height.</param>
+    /// <param name="state">The referencing shape's state, supplying the fallback content viewport.</param>
+    /// <returns>The transform and the content viewport, or <see langword="null"/> when it is degenerate.</returns>
+    internal static ContentRenderSetup? TryComputePatternContentTransform(
+        (Vector2 Origin, Vector2 Size)? viewBox,
+        PreserveAspectRatio preserveAspectRatio,
+        bool contentUnitsIsObjectBoundingBox,
+        Rect referenceBounds,
+        Matrix3x2 placementTransform,
+        TileRect tile,
+        int tilePixelWidth,
+        int tilePixelHeight,
+        RenderState state)
+    {
         if (viewBox.HasValue)
         {
-            var preserveAspectRatio = GetPreserveAspectRatio(patternElement);
             var fit = ComputePreserveAspectRatioFit(
                 viewBox.Value.Origin, viewBox.Value.Size, tilePixelWidth, tilePixelHeight, preserveAspectRatio);
             return IsFiniteTransform(fit)
@@ -446,8 +486,6 @@ public static partial class SvgCodec
             return null;
         }
 
-        var contentUnitsIsObjectBoundingBox = string.Equals(
-            (string?)patternElement.Attribute("patternContentUnits"), "objectBoundingBox", StringComparison.Ordinal);
         var contentUnitTransform = contentUnitsIsObjectBoundingBox
             ? ComputeObjectBoundingBoxMap(referenceBounds)
             : Matrix3x2.Identity;
@@ -472,7 +510,7 @@ public static partial class SvgCodec
     /// <param name="Transform">The transform mapping content coordinates into the tile buffer's pixel space.</param>
     /// <param name="ViewportWidth">The content viewport width.</param>
     /// <param name="ViewportHeight">The content viewport height.</param>
-    private readonly record struct ContentRenderSetup(Matrix3x2 Transform, float ViewportWidth, float ViewportHeight);
+    internal readonly record struct ContentRenderSetup(Matrix3x2 Transform, float ViewportWidth, float ViewportHeight);
 
     /// <summary>
     ///     Samples <paramref name="tileBuffer"/> into a fresh region-sized buffer, one pixel at a

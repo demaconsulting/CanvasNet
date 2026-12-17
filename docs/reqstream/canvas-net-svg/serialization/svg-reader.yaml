@@ -16,7 +16,9 @@ sections:
                   The SvgReader unit shall load an SVG document from a stream or a string into typed nodes: the
                   structure, shape, text, image, gradient, pattern, clip path, mask, marker, and filter elements
                   with their typed lengths, units, transforms composed into one matrix, view boxes, path data
-                  normalized to absolute commands, references, hrefs, titles, conditions, and position bindings.
+                  normalized to absolute commands, references, hrefs, titles, conditions, and position bindings, and
+                  keeping what the model renderer needs to agree with the element renderer: whether a marker's
+                  preserveAspectRatio was written, and the length of the text of a points list or path data.
                 justification: |
                   The model is only useful if every construct the renderer supports arrives in it typed, so that no
                   consumer parses strings.
@@ -38,6 +40,8 @@ sections:
                   - SvgReader_Read_PointsWithOddNumberCount_DropsTrailingNumber
                   - SvgReader_Read_RootWithoutNamespace_IsAccepted
                   - SvgReader_Read_FontFamily_IsQuoteAndEscapeAware
+                  - SvgReader_Read_MarkerAspectRatio_KeepsOmittedApartFromExplicitDefault
+                  - SvgReader_Read_GeometryText_RecordsItsLengthApartFromEquality
 
               - id: CanvasNetSvg-Serialization-SvgReader-TextPath
                 title: >-

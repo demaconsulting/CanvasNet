@@ -13,9 +13,9 @@ sections:
             requirements:
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-ElementFamilies
                 title: >-
-                  The SvgModelFeatures unit shall report text, image, nested svg, text held by a dropped element, and
-                  position bindings wherever they occur in a document, and nothing for a document of ported features
-                  only.
+                  The SvgModelFeatures unit shall report text, text held by a dropped element, and position bindings
+                  wherever they occur in a document, and nothing for a document of ported features only (shapes,
+                  paint, patterns, clip paths, masks, markers, images, and nested svg).
                 justification: |
                   These are the element families the renderer does not draw yet; a document without them is compared.
                 tests:
@@ -25,13 +25,26 @@ sections:
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences
                 title: >-
-                  The SvgModelFeatures unit shall report a clip path, mask, filter, marker, or pattern only when the
-                  reference resolves to an element of the right kind, ignoring a dangling reference, one to the wrong
-                  kind, and the keyword none.
+                  The SvgModelFeatures unit shall report a filter only when the reference resolves to a filter,
+                  ignoring a dangling reference, one to the wrong kind, and the keyword none, and shall not report a
+                  clip path, mask, marker, or pattern, which are ported.
                 justification: |
                   Both renderers ignore a reference that resolves to nothing usable, so such a document is ported.
                 tests:
-                  - SvgModelFeatures_FindPending_ReferencesThatResolve_AreReported
+                  - SvgModelFeatures_FindPending_ReferencesThatResolve_AreReportedForFilters
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-PatternTemplateChain
+                title: >-
+                  The SvgModelFeatures unit shall report a pattern whose content is inherited through an href chain that
+                  reaches an element that is not a pattern, or that has no model children, title, or description while
+                  the reader dropped a child element of that pattern, because the element renderer follows the href of
+                  any element and counts every child element, including ones the model does not keep.
+                justification: |
+                  The reader keeps a title and a description on their element and drops other elements, and records
+                  on the pattern that it dropped one, so only this combination can differ; it is kept out of the
+                  comparison, with its reason.
+                tests:
+                  - SvgModelFeatures_FindPending_PatternTemplateChain_IsReportedOnlyWhenItCannotBeFollowed
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-FontRelativeLengths
                 title: >-
@@ -46,7 +59,8 @@ sections:
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-DifferencesOfMeaning
                 title: >-
-                  The SvgModelFeatures unit shall report the CSS-wide keywords inherit and initial, and a value the
+                  The SvgModelFeatures unit shall report the CSS-wide keywords inherit and initial, an inherited marker
+                  reference or marker overflow, and a value the
                   reader dropped as invalid (also when the findings list was full and the finding itself was
                   discarded), under their own codes apart from the missing renderer areas.
                 justification: |

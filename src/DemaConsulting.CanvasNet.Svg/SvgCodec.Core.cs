@@ -39,7 +39,7 @@ public static partial class SvgCodec
     ///     conflating the two budgets would make an unrelated document's <c>use</c> nesting depth
     ///     affect how many marker references a separate part of the same document may chain).
     /// </summary>
-    private const int MaxMarkerDepth = 32;
+    internal const int MaxMarkerDepth = 32;
 
     /// <summary>
     ///     The maximum pixel-space effective <c>stdDeviation</c> a <c>feGaussianBlur</c> filter
@@ -326,7 +326,7 @@ public static partial class SvgCodec
     ///     stroke, markers or filter regions (SVG 2, "bounding box"). May have no width or height (a horizontal
     ///     line), or be <see cref="Rect.Empty"/> when only marker content paints.
     /// </param>
-    private readonly record struct SubtreeBounds(Rect Painted, Rect Geometry);
+    internal readonly record struct SubtreeBounds(Rect Painted, Rect Geometry);
 
     /// <summary>
     ///     Tracks the cumulative "geometry parsing work" - path <c>d</c> data commands,
@@ -441,7 +441,7 @@ public static partial class SvgCodec
     ///     the simpler of two structurally valid options.
     ///     </para>
     /// </remarks>
-    private sealed class FilterWorkBudget
+    internal sealed class FilterWorkBudget
     {
         /// <summary>
         ///     The optional per-<c>Load</c>-call diagnostics sink that receives deterministic work
@@ -625,7 +625,7 @@ public static partial class SvgCodec
     ///     rejection.
     ///     </para>
     /// </remarks>
-    private sealed class BoundsPrePassWorkBudget
+    internal sealed class BoundsPrePassWorkBudget
     {
         /// <summary>The running total of pre-pass element visits charged so far.</summary>
         private int _total;

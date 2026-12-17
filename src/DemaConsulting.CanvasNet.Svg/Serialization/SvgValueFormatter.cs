@@ -174,7 +174,7 @@ internal static class SvgValueFormatter
         {
             SvgOrientKind.Auto => "auto",
             SvgOrientKind.AutoStartReverse => "auto-start-reverse",
-            _ => Number(orient.Degrees),
+            _ => orient.HasUnit ? Number(orient.Degrees) + "deg" : Number(orient.Degrees),
         };
 
     /// <summary>Formats path data from core geometry.</summary>

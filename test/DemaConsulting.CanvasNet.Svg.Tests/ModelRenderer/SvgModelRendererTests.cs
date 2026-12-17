@@ -335,7 +335,8 @@ public class SvgModelRendererTests
     [Fact]
     public void SvgModelRenderer_Render_NotYetPortedContent_IsSkippedWithoutFailing()
     {
-        // Arrange: text, an image, and a nested svg, none of which this renderer draws yet, beside a rect
+        // Arrange: text, which this renderer does not draw yet, an image with an external reference and no resolver, and a
+        // nested svg, which the element renderer skips, beside a rect
         var svg = Std(
             "<text x=\"10\" y=\"50\">Hello</text><image width=\"10\" height=\"10\" href=\"x.png\"/>"
             + "<svg width=\"20\" height=\"20\"><rect width=\"20\" height=\"20\"/></svg><rect width=\"10\" height=\"10\" fill=\"red\"/>");

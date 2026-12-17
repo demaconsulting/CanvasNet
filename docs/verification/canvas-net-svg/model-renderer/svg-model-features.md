@@ -28,16 +28,26 @@ A unit test run passes when every scenario below passes on every target framewor
 **Tests**: `SvgModelFeatures_FindPending_PortedFeaturesOnly_ReportsNothing`,
 `SvgModelFeatures_FindPending_ElementFamilies_AreReported`, `SvgModelFeatures_FindPending_PositionBinding_IsReported`
 
-Asserts no finding for shapes, a gradient, a symbol instance, a switch, units without a font, dangling effects, and an
-unknown element without text; asserts `text` (also nested), `image`, `nested-svg`, and `skipped-text` for a
-`foreignObject` and an unknown element holding text; asserts `position-bindings`.
+Asserts no finding for shapes, a gradient, a pattern, a clip path, a mask, a marker, an image, a nested svg, a symbol
+instance, a switch, units without a font, dangling references, and an unknown element without text; asserts `text`
+(also nested) and `skipped-text` for a `foreignObject` and an unknown element holding text; asserts `position-bindings`.
 
-##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences: Only Resolving References Count
+##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences: Only Resolving Filters Count
 
-**Test**: `SvgModelFeatures_FindPending_ReferencesThatResolve_AreReported`
+**Test**: `SvgModelFeatures_FindPending_ReferencesThatResolve_AreReportedForFilters`
 
-Asserts `clip-path`, `mask`, `filter` (through an inline style), `markers`, and `pattern` (as a fill and as a stroke
-with a fallback), and no finding for references to an element of the wrong kind.
+Asserts `filter` (through an inline style) when the reference resolves to a filter, no finding for a filter, a clip
+path, or a fill that references an element of the wrong kind, and no finding for a resolving clip path, mask, marker,
+or pattern (all ported).
+
+##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-PatternTemplateChain: A Chain That Cannot Be Followed Is Reported
+
+**Test**: `SvgModelFeatures_FindPending_PatternTemplateChain_IsReportedOnlyWhenItCannotBeFollowed`
+
+Asserts no finding for a chain of patterns and for a pattern that only has a title (which the model keeps and counts),
+and `pattern-template-chain` for a template that names a group and for a pattern without children that itself had a
+dropped element (a `style` or a `metadata`), but none when the dropped element is elsewhere in the document or the
+pattern has content or a title.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-FontRelativeLengths: Fonts Matter Only When They Can Change A Length
 
@@ -53,16 +63,18 @@ and none for a math expression of absolute and viewport units.
 `SvgModelFeatures_FindPending_InvalidValueAfterDiagnosticsCap_StillReportsInvalidValues`,
 `SvgModelFeatures_FindPending_ManyOtherFindingsWithoutInvalidValue_ReportsNothing`
 
-Asserts `css-wide-keywords` for `inherit` and for `unset` on opacity, `invalid-values` for `currentColor`, and nothing
-for `none`, `initial` on a reference, and the markers' `none`. Loads a document with more unknown elements than the
-findings cap keeps followed by one invalid value, asserts the report is truncated and holds no invalid-value finding,
-and asserts the flag and the `invalid-values` code are still present; a document with the same number of other
-findings and no invalid value reports nothing.
+Asserts `css-wide-keywords` for `inherit` and for `unset` on opacity, for a marker `overflow` and a `marker-end` that
+inherit, and for `initial` on `image-rendering`, `invalid-values` for `currentColor`, and nothing for `none`, `initial`
+on a reference, `initial` on a marker's `overflow`, `inherit` on the `overflow` of a group and a rectangle (only a
+marker reads it), and the markers' `none`. Loads a document with more unknown elements than the findings cap keeps
+followed by one invalid value, asserts the report is truncated and holds no invalid-value finding, and asserts the flag
+and the `invalid-values` code are still present; a document with the same number of other findings and no invalid value
+reports nothing.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report: The Report Is Stable
 
 **Tests**: `SvgModelFeatures_FindPending_Findings_AreDistinctAndSorted`,
 `SvgModelFeatures_FindPending_DeepTree_IsWalkedIteratively`
 
-Asserts that two texts and an image give two sorted codes, a null document is refused, and a text under 98 nested
-groups is found.
+Asserts that two texts and a filtered rectangle give two sorted codes, a null document is refused, and a text under 98
+nested groups is found.

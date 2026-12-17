@@ -34,7 +34,11 @@ output can be proved lossless by comparing models. It replaces nothing in this s
   enumerations. `SvgRef<T>` is a typed id. `SvgHref` keeps the raw string and a Fragment, Data, or External
   classification; the model never loads anything. `SvgPathData` wraps the core path, in absolute `L`, `Q`, `C`, `A`
   and close commands, and records `Work`, the number of commands its `d` text executed, which the renderer charges
-  against the geometry budget on every visit (it is not part of equality).
+  against the geometry budget on every visit, and `SourceLength`, the length of that text (neither is part of
+  equality). A `polyline` and a `polygon` record the length of their `points` text the same way (`SvgSourceLength`),
+  which the bounds pre-pass of a group with effects charges to its cumulative geometry budget. A marker's
+  `preserveAspectRatio` is `null` when it was not written, because the element renderer fits an omitted one by a plain
+  scale and a written one (even `xMidYMid meet`) with the full fit.
 - **Document.** `SvgDocument` holds the `Root`, the `SvgDiagnostics` of its load (`SvgDiagnostic` code, message,
   element, line; at most 1,000, with a truncation flag and an independent `HasInvalidValue` flag that stays true when
   the finding of a dropped value no longer fit), and an id index built once at construction (the first node of

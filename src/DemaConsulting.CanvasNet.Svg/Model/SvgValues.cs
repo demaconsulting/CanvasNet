@@ -200,9 +200,13 @@ internal enum SvgHrefKind
 }
 
 /// <summary>An <c>href</c> kept verbatim with its classification; the model never performs I/O.</summary>
-/// <param name="Raw">The attribute text.</param>
+/// <param name="Raw">The attribute text without the surrounding white space, which is what the classification looks at.</param>
 /// <param name="Kind">The classification of <paramref name="Raw"/>.</param>
-internal readonly record struct SvgHref(string Raw, SvgHrefKind Kind)
+/// <param name="Source">
+///     The attribute text exactly as written. A renderer that must treat leading or trailing white space as part of the
+///     value (as <c>SvgCodec</c> does when it decodes a data URI) reads this rather than <paramref name="Raw"/>.
+/// </param>
+internal readonly record struct SvgHref(string Raw, SvgHrefKind Kind, string Source)
 {
     /// <summary>Classifies and wraps an <c>href</c> value.</summary>
     /// <param name="raw">The attribute text.</param>
@@ -220,8 +224,43 @@ internal readonly record struct SvgHref(string Raw, SvgHrefKind Kind)
             kind = SvgHrefKind.Data;
         }
 
-        return new SvgHref(trimmed, kind);
+        return new SvgHref(trimmed, kind, raw);
     }
+}
+
+/// <summary>
+///     Whether the reader dropped a child element of a node that the element renderer still counts as one (a <c>style</c>,
+///     a <c>metadata</c>, a script, or an element of another namespace), which decides where it looks for a pattern's tile
+///     content.
+/// </summary>
+/// <remarks>Ignored by equality, like <see cref="SvgSourceLength"/>, because a write drops the same elements.</remarks>
+/// <param name="Any">Whether such a child was dropped.</param>
+internal readonly record struct SvgDroppedChildren(bool Any)
+{
+    /// <summary>Always equal: dropped elements are not part of a node's value.</summary>
+    /// <param name="other">The other flag.</param>
+    /// <returns>Always <see langword="true"/>.</returns>
+    public bool Equals(SvgDroppedChildren other) => true;
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => 0;
+}
+
+/// <summary>
+///     The number of characters of the text a geometry attribute (<c>points</c> or <c>d</c>) was read from, which is what a
+///     bounds pre-pass charges to its cumulative geometry budget each time it re-measures the shape.
+/// </summary>
+/// <remarks>Ignored by equality, like <see cref="SvgTag"/>, because two spellings of one geometry are equal; zero for a model that was not read from text.</remarks>
+/// <param name="Characters">The character count.</param>
+internal readonly record struct SvgSourceLength(int Characters)
+{
+    /// <summary>Always equal: the length of the text is not part of a node's value.</summary>
+    /// <param name="other">The other length.</param>
+    /// <returns>Always <see langword="true"/>.</returns>
+    public bool Equals(SvgSourceLength other) => true;
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => 0;
 }
 
 /// <summary>
@@ -240,12 +279,14 @@ internal sealed class SvgPathData : IEquatable<SvgPathData>
     ///     The number of path commands (argument groups) the <c>d</c> text executed, which is what the geometry budget
     ///     charges for a visit; or a negative number to derive it from <paramref name="path"/>.
     /// </param>
+    /// <param name="sourceLength">The number of characters of the <c>d</c> text that was parsed; zero for geometry that was not read from text.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
-    public SvgPathData(Path path, int work = -1)
+    public SvgPathData(Path path, int work = -1, int sourceLength = 0)
     {
         ArgumentNullException.ThrowIfNull(path);
         Path = path;
         Work = work >= 0 ? work : CountCommands(path);
+        SourceLength = sourceLength;
     }
 
     /// <summary>Gets the empty path data.</summary>
@@ -253,6 +294,12 @@ internal sealed class SvgPathData : IEquatable<SvgPathData>
 
     /// <summary>Gets the geometry.</summary>
     public Path Path { get; }
+
+    /// <summary>
+    ///     Gets the number of characters of the <c>d</c> text that was parsed, which a bounds pre-pass charges to its
+    ///     cumulative geometry budget each time it re-measures the path. Like <see cref="Work"/>, it is not part of equality.
+    /// </summary>
+    public int SourceLength { get; }
 
     /// <summary>
     ///     Gets the geometry work of the path: the commands its text executed, charged against the render-time geometry

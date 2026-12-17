@@ -297,6 +297,64 @@ public partial class SvgReaderTests
         Assert.Equal(SvgValue<SvgOverflow>.Of(SvgOverflow.Visible), marker.Style.Overflow);
     }
 
+    /// <summary>
+    ///     Proves that a marker <c>orient</c> angle may carry a unit, that the unit is converted to degrees and remembered
+    ///     (the element renderer reads such a value as 0), and that the keywords match without regard to case.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_MarkerOrient_ConvertsUnitsAndKeepsTheUnitFlag()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read(
+            "<svg xmlns='http://www.w3.org/2000/svg'><marker id='a' orient='90deg'/><marker id='b' orient='0.25turn'/>" +
+            "<marker id='c' orient='200grad'/><marker id='d' orient='3.14159265rad'/><marker id='e' orient='30'/>" +
+            "<marker id='f' orient=' AUTO '/><marker id='g' orient='Auto-Start-Reverse'/><marker id='h' orient='90 deg'/></svg>");
+        SvgOrient Orient(string id) => ((SvgMarker)document.Find(id)!).Orient!.Value;
+
+        // Assert
+        Assert.Equal(new SvgOrient(SvgOrientKind.Angle, 90, true), Orient("a"));
+        Assert.Equal(new SvgOrient(SvgOrientKind.Angle, 90, true), Orient("b"));
+        Assert.Equal(SvgOrientKind.Angle, Orient("c").Kind);
+        Assert.Equal(180f, Orient("c").Degrees, 0.001f);
+        Assert.Equal(180f, Orient("d").Degrees, 0.001f);
+        Assert.True(Orient("d").HasUnit);
+        Assert.Equal(new SvgOrient(SvgOrientKind.Angle, 30), Orient("e"));
+        Assert.False(Orient("e").HasUnit);
+        Assert.Equal(SvgOrientKind.Auto, Orient("f").Kind);
+        Assert.Equal(SvgOrientKind.AutoStartReverse, Orient("g").Kind);
+    }
+
+    /// <summary>Proves that an image keeps its <c>href</c> as written beside the trimmed text its kind comes from.</summary>
+    [Fact]
+    public void SvgReader_Read_ImageHref_KeepsTheTextAsWritten()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read(
+            "<svg xmlns='http://www.w3.org/2000/svg'><image id='a' href=' data:image/png;base64,AA '/><image id='b' href='   '/></svg>");
+        var padded = ((SvgImage)document.Find("a")!).Href!.Value;
+
+        // Assert
+        Assert.Equal(SvgHrefKind.Data, padded.Kind);
+        Assert.Equal("data:image/png;base64,AA", padded.Raw);
+        Assert.Equal(" data:image/png;base64,AA ", padded.Source);
+        Assert.Null(((SvgImage)document.Find("b")!).Href);
+    }
+
+    /// <summary>Proves that a pattern records, for itself, that the reader dropped one of its child elements.</summary>
+    [Fact]
+    public void SvgReader_Read_Pattern_RecordsADroppedChildPerPattern()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read(
+            "<svg xmlns='http://www.w3.org/2000/svg'><metadata/><pattern id='a'><style>x{}</style></pattern><pattern id='b'><title>t</title></pattern>" +
+            "<pattern id='c'><rect width='1' height='1'/></pattern></svg>");
+
+        // Assert
+        Assert.True(((SvgPattern)document.Find("a")!).Dropped.Any);
+        Assert.False(((SvgPattern)document.Find("b")!).Dropped.Any);
+        Assert.False(((SvgPattern)document.Find("c")!).Dropped.Any);
+    }
+
     /// <summary>Proves that reference-valued properties load as typed references and that none is the initial value.</summary>
     [Fact]
     public void SvgReader_Read_ReferenceProperties_LoadAsTypedReferences()
@@ -474,5 +532,42 @@ public partial class SvgReaderTests
         Assert.Equal(SvgValueKind.Initial, style.Opacity.Kind);
         Assert.Equal(SvgValueKind.Inherit, style.Stroke.Kind);
         Assert.Equal(SvgValueKind.Initial, style.FontSize.Kind);
+    }
+
+    /// <summary>Proves that a marker keeps an omitted preserveAspectRatio apart from an explicit default one, through a write and a read.</summary>
+    [Fact]
+    public void SvgReader_Read_MarkerAspectRatio_KeepsOmittedApartFromExplicitDefault()
+    {
+        // Arrange / Act: one marker without the attribute and one with the default value written out
+        var document = SvgReader.Read(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><marker id=\"a\" viewBox=\"0 0 1 1\"/>"
+            + "<marker id=\"b\" viewBox=\"0 0 1 1\" preserveAspectRatio=\"xMidYMid meet\"/></svg>");
+        var omitted = (SvgMarker)document.Find("a")!;
+        var explicitDefault = (SvgMarker)document.Find("b")!;
+        var roundTrip = SvgReader.Read(SvgWriter.WriteToString(document));
+
+        // Assert: the two differ, and each survives a write and a read
+        Assert.Null(omitted.AspectRatio);
+        Assert.Equal(SvgAspectRatio.Default, explicitDefault.AspectRatio);
+        Assert.Equal(document, roundTrip);
+        Assert.Null(((SvgMarker)roundTrip.Find("a")!).AspectRatio);
+        Assert.Equal(SvgAspectRatio.Default, ((SvgMarker)roundTrip.Find("b")!).AspectRatio);
+    }
+
+    /// <summary>Proves that the reader records the length of the geometry text, and that the length is not part of equality.</summary>
+    [Fact]
+    public void SvgReader_Read_GeometryText_RecordsItsLengthApartFromEquality()
+    {
+        // Arrange / Act: the same geometry written with different spacing
+        var compact = SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0L1 1\"/><polyline points=\"0,0 1,1\"/><polygon points=\"0 0 1 1\"/></svg>");
+        var spaced = SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M 0 0   L 1 1\"/><polyline points=\"0 0   1 1\"/><polygon points=\"0,0  1,1\"/></svg>");
+        var children = compact.Root.Children;
+
+        // Assert: the lengths are those of the text, and the two documents are equal all the same
+        Assert.Equal(8, ((SvgPath)children[0]).D.SourceLength);
+        Assert.Equal(7, ((SvgPolyline)children[1]).SourceLength.Characters);
+        Assert.Equal(7, ((SvgPolygon)children[2]).SourceLength.Characters);
+        Assert.Equal(13, ((SvgPath)spaced.Root.Children[0]).D.SourceLength);
+        Assert.Equal(compact, spaced);
     }
 }

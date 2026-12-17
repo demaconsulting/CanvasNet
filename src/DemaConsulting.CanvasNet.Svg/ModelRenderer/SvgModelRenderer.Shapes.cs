@@ -20,10 +20,19 @@ internal static partial class SvgModelRenderer
     private static void RenderShapeNode(SvgShape shape, ModelState state, Matrix3x2 transform, Context context, Scope scope)
     {
         var path = BuildShapePath(shape, state, scope);
-        RenderShape(path, state, transform, context);
+        RenderShapeWithEffects(shape, path, state, transform, context, scope);
 
-        // Hand-drawn arrowheads are reported for shapes painted directly by the document, never through a use
-        if (context.Hints is { } hints && scope.UseDepth == 0 && shape is SvgLine or SvgPolyline or SvgPolygon or SvgPath)
+        // Only these shapes have vertices to place markers on or to take for an arrowhead
+        if (shape is not (SvgLine or SvgPolyline or SvgPolygon or SvgPath))
+        {
+            return;
+        }
+
+        RenderMarkers(path, state, transform, context, scope);
+
+        // Hand-drawn arrowheads are reported for shapes painted directly by the document, never through a use or as
+        // marker content
+        if (context.Hints is { } hints && scope.UseDepth == 0 && scope.MarkerDepth == 0)
         {
             CollectHint(hints, shape, path, state, transform, context, scope);
         }
@@ -116,7 +125,8 @@ internal static partial class SvgModelRenderer
     /// <param name="state">The computed state supplying paint and stroke properties.</param>
     /// <param name="transform">The accumulated transform from local space to pixels.</param>
     /// <param name="context">The render context.</param>
-    private static void RenderShape(Path localPath, ModelState state, Matrix3x2 transform, Context context)
+    /// <param name="scope">The recursion depths and the geometry budget, forwarded to the content of a pattern.</param>
+    private static void RenderShape(Path localPath, ModelState state, Matrix3x2 transform, Context context, Scope scope)
     {
         if (localPath.Subpaths.Count == 0)
         {
@@ -131,18 +141,47 @@ internal static partial class SvgModelRenderer
             return;
         }
 
-        var fill = ResolvePaint(state.Fill, state.FillOpacity * state.Opacity, localPath, transform, context, state);
-        FillWithPaint(context.Surface, pixelPath, fill, state.FillRule);
-        RenderStroke(localPath, pixelPath, state, transform, context);
+        RenderFill(localPath, pixelPath, state, transform, context, scope);
+        RenderStroke(localPath, pixelPath, state, transform, context, scope);
+    }
+
+    /// <summary>Fills a pixel-space outline per the <c>fill</c> paint of the state.</summary>
+    /// <param name="localPath">The local-space outline; also the object bounding box of a gradient or a pattern.</param>
+    /// <param name="pixelPath">The pixel-space outline.</param>
+    /// <param name="state">The computed state.</param>
+    /// <param name="transform">The accumulated transform from local space to pixels.</param>
+    /// <param name="context">The render context.</param>
+    /// <param name="scope">The recursion depths and the geometry budget, forwarded to the content of a pattern.</param>
+    /// <remarks>
+    ///     A pattern in <c>objectBoundingBox</c> units on a box with no width or no height is ignored: the fallback color
+    ///     after the reference is painted instead, or nothing.
+    /// </remarks>
+    private static void RenderFill(Path localPath, Path pixelPath, ModelState state, Matrix3x2 transform, Context context, Scope scope)
+    {
+        var alpha = state.FillOpacity * state.Opacity;
+        if (ResolvePatternServer(state.Fill, context) is { } pattern)
+        {
+            if (IsObjectBoundingBoxServerOnEmptyBox(pattern, localPath))
+            {
+                FillWithPaint(context.Surface, pixelPath, ResolvePaintFallback(state.Fill, alpha), state.FillRule);
+                return;
+            }
+
+            RenderPatternFill(pattern, localPath, pixelPath, state.FillRule, alpha, transform, state, context, scope);
+            return;
+        }
+
+        FillWithPaint(context.Surface, pixelPath, ResolvePaint(state.Fill, alpha, localPath, transform, context, state), state.FillRule);
     }
 
     /// <summary>Strokes a pixel-space outline per the stroke properties of the state.</summary>
-    /// <param name="localPath">The local-space outline, the bounding box of a gradient.</param>
+    /// <param name="localPath">The local-space outline, the bounding box of a gradient or a pattern.</param>
     /// <param name="pixelPath">The pixel-space outline.</param>
     /// <param name="state">The computed state.</param>
     /// <param name="transform">The accumulated transform, whose scale sizes the stroke.</param>
     /// <param name="context">The render context.</param>
-    private static void RenderStroke(Path localPath, Path pixelPath, ModelState state, Matrix3x2 transform, Context context)
+    /// <param name="scope">The recursion depths and the geometry budget, forwarded to the content of a pattern.</param>
+    private static void RenderStroke(Path localPath, Path pixelPath, ModelState state, Matrix3x2 transform, Context context, Scope scope)
     {
         // A stroke that cannot be sized is tolerantly skipped, never a failure
         var scale = EstimateUniformScale(transform);
@@ -152,9 +191,28 @@ internal static partial class SvgModelRenderer
             return;
         }
 
-        if (ResolvePaint(state.Stroke, state.StrokeOpacity * state.Opacity, localPath, transform, context, state) is not { } paint)
+        // A pattern stroke is resolved before the paint, which would find nothing to draw for it
+        var alpha = state.StrokeOpacity * state.Opacity;
+        var pattern = ResolvePatternServer(state.Stroke, context);
+        object? paint = null;
+        if (pattern != null && IsObjectBoundingBoxServerOnEmptyBox(pattern, localPath))
         {
-            return;
+            // A box-relative pattern on a box with no extent (a horizontal or vertical line) is ignored; the stroke is
+            // painted with the fallback color, if any
+            pattern = null;
+            paint = ResolvePaintFallback(state.Stroke, alpha);
+            if (paint == null)
+            {
+                return;
+            }
+        }
+        else if (pattern == null)
+        {
+            paint = ResolvePaint(state.Stroke, alpha, localPath, transform, context, state);
+            if (paint == null)
+            {
+                return;
+            }
         }
 
         var outline = BuildStrokeOutline(
@@ -166,11 +224,33 @@ internal static partial class SvgModelRenderer
             state.StrokeDashArray,
             state.StrokeDashOffset,
             scale);
-        if (outline != null)
+        if (outline == null)
         {
-            FillWithPaint(context.Surface, outline, paint, FillRule.NonZero);
+            return;
         }
+
+        if (pattern != null)
+        {
+            RenderPatternFill(pattern, localPath, outline, FillRule.NonZero, alpha, transform, state, context, scope);
+            return;
+        }
+
+        FillWithPaint(context.Surface, outline, paint, FillRule.NonZero);
     }
+
+    /// <summary>Resolves a paint to the <c>pattern</c> it references.</summary>
+    /// <param name="paint">The specified paint.</param>
+    /// <param name="context">The render context.</param>
+    /// <returns>The pattern, or <see langword="null"/> for any other paint or a reference that names no pattern.</returns>
+    private static SvgPattern? ResolvePatternServer(SvgPaint paint, Context context) =>
+        paint is SvgPaintReference reference ? context.Document.Resolve(reference.Server) as SvgPattern : null;
+
+    /// <summary>Resolves the fallback color written after a paint server reference, for a paint that is a reference.</summary>
+    /// <param name="paint">The specified paint.</param>
+    /// <param name="alpha">The combined opacity multiplier.</param>
+    /// <returns>The fallback color with its alpha scaled, or <see langword="null"/> for none.</returns>
+    private static Rgba32? ResolvePaintFallback(SvgPaint paint, float alpha) =>
+        paint is SvgPaintReference reference ? ResolveFallback(reference.Fallback, alpha) : null;
 
     /// <summary>Resolves a <c>fill</c> or <c>stroke</c> paint to something the rasterizer can fill with.</summary>
     /// <param name="paint">The specified paint.</param>
@@ -183,7 +263,8 @@ internal static partial class SvgModelRenderer
     /// <remarks>
     ///     A reference that names no paint server, or one that is ignored on a box with no width or no height, paints
     ///     its fallback color or nothing. A gradient without stops paints nothing even with a fallback. A pattern is not
-    ///     ported yet and paints nothing.
+    ///     resolved here: <c>RenderFill</c> and <c>RenderStroke</c> handle it before they ask for a paint, so a reference to
+    ///     one paints nothing through this method.
     /// </remarks>
     private static object? ResolvePaint(SvgPaint paint, float alpha, Path localPath, Matrix3x2 transform, Context context, ModelState state)
     {
