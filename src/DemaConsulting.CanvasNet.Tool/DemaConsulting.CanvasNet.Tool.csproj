@@ -54,11 +54,11 @@
     <!-- PackAsTool packs the publish output: this assembly is bundled under tools/<tfm>/any and the nuspec of a tool
          package carries no <dependencies>. Do not add PrivateAssets="all" here: it also drops the assembly from the
          publish output, which breaks the tool's self-validation at run time. -->
-    <PackageReference Include="DemaConsulting.TestResults" Version="1.10.0" />
+    <PackageReference Include="DemaConsulting.TestResults" Version="1.11.1" />
     <!-- DemaConsulting.HelpCards reads, composes, and renders the help cards, and runs the help command. The direct
          reference is required, not only the one that comes through the Viewer: its build targets, which embed the
          tool's help cards, apply only to a project that references the package itself. -->
-    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->
