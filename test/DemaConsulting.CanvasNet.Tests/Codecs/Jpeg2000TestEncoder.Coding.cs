@@ -82,6 +82,16 @@ internal static partial class Jpeg2000TestEncoder
             _ct = 12;
         }
 
+        /// <summary>Copies the states of a range of contexts from another encoder (the JBIG2 retained coding contexts).</summary>
+        /// <param name="from">The encoder whose contexts are copied.</param>
+        /// <param name="start">The first context of the range.</param>
+        /// <param name="count">The number of contexts.</param>
+        public void CopyContexts(MqEncoder from, int start, int count)
+        {
+            Array.Copy(from._state, start, _state, start, count);
+            Array.Copy(from._mps, start, _mps, start, count);
+        }
+
         /// <summary>Encodes one decision (ENCODE).</summary>
         /// <param name="d">The decision.</param>
         /// <param name="cx">The context.</param>

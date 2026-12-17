@@ -191,16 +191,16 @@ public class PdfDocumentJbig2Tests
         CcittHarness.AssertRenderSkipped(pdf, 64, 64);
     }
 
-    /// <summary>Proves that a JBIG2 feature beyond generic regions is noted as an unsupported feature that names the segment type.</summary>
+    /// <summary>Proves that a JBIG2 feature beyond the supported segments (here a pattern dictionary of a halftone image) is noted as an unsupported feature that names the segment type.</summary>
     [Fact]
-    public void PdfDocument_Jbig2_SymbolDictionary_NotesTheUnsupportedSegmentType()
+    public void PdfDocument_Jbig2_PatternDictionary_NotesTheUnsupportedSegmentType()
     {
-        // Arrange: a page with a symbol dictionary and a text region, as the text-heavy encoders write
+        // Arrange: a page with a pattern dictionary and a halftone region, as a halftone encoder writes
         byte[] data =
         [
             .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(24, 12)),
-            .. Jbig2TestEncoder.Segment(1, 0, [0, 0, 0, 0]),
-            .. Jbig2TestEncoder.Segment(2, 6, [0, 0, 0, 0], referred: [1]),
+            .. Jbig2TestEncoder.Segment(1, 16, [0, 0, 0, 0]),
+            .. Jbig2TestEncoder.Segment(2, 22, [0, 0, 0, 0], referred: [1]),
         ];
         var pdf = Jbig2Harness.Pdf(24, 12, Jbig2Harness.ImageEntries(24, 12), data);
 
@@ -209,9 +209,33 @@ public class PdfDocumentJbig2Tests
 
         // Assert
         Assert.True(outcome.IsBlank);
-        Assert.Equal("jbig2-segment-type-0", outcome.FirstCode);
+        Assert.Equal("jbig2-segment-type-16", outcome.FirstCode);
         Assert.Equal(ImageSources.ImageDiagnosticSeverity.Unsupported, outcome.FirstSeverity);
-        Assert.Contains("JBIG2 segment type 0 (symbol dictionary) is not supported.", outcome.Notes[0].Message, StringComparison.Ordinal);
+        Assert.Contains("JBIG2 segment type 16 (pattern dictionary) is not supported.", outcome.Notes[0].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that symbol dictionary, text region and refinement streams (the committed known-answer fixtures, whose expected
+    ///     bitmaps independent decoders produced), with and without <c>/JBIG2Globals</c> dictionaries, render those bitmaps.
+    /// </summary>
+    [Theory]
+    [InlineData("sym-arith-t0")]
+    [InlineData("huff-mmr")]
+    [InlineData("text-refine-t0")]
+    [InlineData("dict-refagg-t0")]
+    [InlineData("huff-custom-tables")]
+    [InlineData("refine-region-intermediate-text")]
+    [InlineData("text-global-dictionary")]
+    [InlineData("dict-inputs-export")]
+    public void PdfDocument_Jbig2_TextFixtures_RenderTheOracleBitmaps(string name)
+    {
+        // Arrange
+        var fixture = Jbig2Harness.Fixture(name);
+        var entries = Jbig2Harness.ImageEntries(fixture.Width, fixture.Height, decodeParms: fixture.Globals is null ? string.Empty : "/JBIG2Globals 6 0 R");
+        var pdf = Jbig2Harness.Pdf(fixture.Width, fixture.Height, entries, fixture.Stream, fixture.Globals);
+
+        // Act / Assert
+        CcittHarness.AssertRenders(pdf, fixture.Expected);
     }
 
     /// <summary>Proves that damaged JBIG2 data, a multi-component color space and a second filter each skip the image with the matching note.</summary>

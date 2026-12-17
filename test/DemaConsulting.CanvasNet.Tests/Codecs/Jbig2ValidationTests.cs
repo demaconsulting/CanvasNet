@@ -57,21 +57,12 @@ public class Jbig2ValidationTests
     // Unsupported features are reported by name
     // ------------------------------------------------------------------------------------------
 
-    /// <summary>Tests that each segment type of the later steps is reported with its type number and name.</summary>
+    /// <summary>Tests that each segment type of the later steps (pattern dictionaries and halftone regions) is reported with its type number and name.</summary>
     [Theory]
-    [InlineData(0, "symbol dictionary")]
-    [InlineData(4, "intermediate text region")]
-    [InlineData(6, "immediate text region")]
-    [InlineData(7, "immediate lossless text region")]
     [InlineData(16, "pattern dictionary")]
     [InlineData(20, "intermediate halftone region")]
     [InlineData(22, "immediate halftone region")]
     [InlineData(23, "immediate lossless halftone region")]
-    [InlineData(36, "intermediate generic region")]
-    [InlineData(40, "intermediate generic refinement region")]
-    [InlineData(42, "immediate generic refinement region")]
-    [InlineData(43, "immediate lossless generic refinement region")]
-    [InlineData(53, "custom Huffman tables")]
     [InlineData(5, "unknown segment type")]
     [InlineData(63, "unknown segment type")]
     public void Jbig2Codec_Decode_UnsupportedSegmentType_ReportsTheTypeByName(int type, string name)
@@ -91,14 +82,14 @@ public class Jbig2ValidationTests
     [Fact]
     public void Jbig2Codec_Decode_UnsupportedSegmentInGlobals_IsReported()
     {
-        // Arrange: a symbol dictionary in the globals, as a text-heavy PDF has
-        var globals = Jbig2TestEncoder.Segment(0, 0, [0, 0], page: 0);
+        // Arrange: a pattern dictionary in the globals, as a halftone PDF has
+        var globals = Jbig2TestEncoder.Segment(0, 16, [0, 0], page: 0);
 
         // Act
         var ex = Fails<UnsupportedImageFeatureException>(ValidPage(), globals);
 
         // Assert
-        Assert.Equal("jbig2-segment-type-0", ex.Feature);
+        Assert.Equal("jbig2-segment-type-16", ex.Feature);
     }
 
     /// <summary>Tests the extended template and the color extension flags.</summary>
@@ -232,14 +223,14 @@ public class Jbig2ValidationTests
     [Fact]
     public void Jbig2Codec_Decode_UnsupportedSegmentWithMissingData_IsStillReportedByName()
     {
-        // Arrange: a symbol dictionary header that claims more data than the stream has
-        var stream = Jbig2TestEncoder.Segment(0, 0, [1, 2, 3])[..^2];
+        // Arrange: a pattern dictionary header that claims more data than the stream has
+        var stream = Jbig2TestEncoder.Segment(0, 16, [1, 2, 3])[..^2];
 
         // Act
         var ex = Fails<UnsupportedImageFeatureException>(stream);
 
         // Assert
-        Assert.Equal("jbig2-segment-type-0", ex.Feature);
+        Assert.Equal("jbig2-segment-type-16", ex.Feature);
     }
 
     // ------------------------------------------------------------------------------------------

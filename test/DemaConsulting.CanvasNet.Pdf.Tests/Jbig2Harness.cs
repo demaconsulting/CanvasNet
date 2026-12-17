@@ -32,6 +32,39 @@ internal static class Jbig2Harness
     internal static byte[] Stream(byte[] pixels, int width, int height, Jbig2TestEncoder.RegionOptions? options = null) =>
         Jbig2TestEncoder.OnePage(pixels, width, height, options ?? new Jbig2TestEncoder.RegionOptions());
 
+    /// <summary>
+    ///     Reads a committed JBIG2 known-answer fixture (see <c>Jbig2Fixtures/README.md</c> of the core test project): the
+    ///     stream, its global segments if any, and the expected page as <c>[x, y]</c> black flags.
+    /// </summary>
+    /// <param name="name">The fixture name.</param>
+    /// <returns>The page size, the stream, the globals, and the expected pixels.</returns>
+    internal static (int Width, int Height, byte[] Stream, byte[]? Globals, bool[,] Expected) Fixture(string name)
+    {
+        var directory = Path.Combine(AppContext.BaseDirectory, "Jbig2Fixtures");
+        var stream = File.ReadAllBytes(Path.Combine(directory, name + ".jb2"));
+        var globalsPath = Path.Combine(directory, name + ".globals.jb2");
+        var globals = File.Exists(globalsPath) ? File.ReadAllBytes(globalsPath) : null;
+
+        // The expected page is a binary PBM: "P4", the size on its own line, then the rows padded to bytes (1 is black)
+        var pbm = File.ReadAllBytes(Path.Combine(directory, name + ".pbm"));
+        var newlines = 0;
+        var offset = 0;
+        while (newlines < 2)
+        {
+            if (pbm[offset++] == (byte)'\n')
+            {
+                newlines++;
+            }
+        }
+
+        var size = System.Text.Encoding.ASCII.GetString(pbm[3..(offset - 1)]).Split(' ');
+        var width = int.Parse(size[0], System.Globalization.CultureInfo.InvariantCulture);
+        var height = int.Parse(size[1], System.Globalization.CultureInfo.InvariantCulture);
+        var stride = (width + 7) / 8;
+        var expected = CcittHarness.Fill(width, height, (x, y) => ((pbm[offset + (y * stride) + (x / 8)] >> (7 - (x % 8))) & 1) == 1);
+        return (width, height, stream, globals, expected);
+    }
+
     /// <summary>Formats the entries of a <c>JBIG2Decode</c> image (a gray image, or an image mask).</summary>
     internal static string ImageEntries(int width, int height, string extra = "", bool imageMask = false, string decodeParms = "") =>
         $"/Width {width} /Height {height} "

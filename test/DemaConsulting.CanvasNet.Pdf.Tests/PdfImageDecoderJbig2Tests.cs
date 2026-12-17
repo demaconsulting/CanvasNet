@@ -119,15 +119,15 @@ public class PdfImageDecoderJbig2Tests
         Assert.Equal((width, height), (result.Width, result.Height));
     }
 
-    /// <summary>Proves that a segment type of a later step is reported as an unsupported JBIG2 feature that names the type.</summary>
+    /// <summary>Proves that a segment type of a later step (a pattern dictionary) is reported as an unsupported JBIG2 feature that names the type.</summary>
     [Fact]
-    public void PdfImageDecoder_Decode_Jbig2SymbolDictionary_ReportsUnsupportedJbig2()
+    public void PdfImageDecoder_Decode_Jbig2PatternDictionary_ReportsUnsupportedJbig2()
     {
         // Arrange
         byte[] data =
         [
             .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(24, 12)),
-            .. Jbig2TestEncoder.Segment(1, 0, [0, 0, 0, 0]),
+            .. Jbig2TestEncoder.Segment(1, 16, [0, 0, 0, 0]),
         ];
         var pdf = Jbig2Harness.Pdf(24, 12, Jbig2Harness.ImageEntries(24, 12), data);
 
@@ -136,7 +136,29 @@ public class PdfImageDecoderJbig2Tests
 
         // Assert
         PdfImageFixture.AssertFailure(result, PdfImageDecodeStatus.Unsupported, "unsupported-jbig2");
-        Assert.Equal("JBIG2 segment type 0 (symbol dictionary) is not supported.", result.Reason);
+        Assert.Equal("JBIG2 segment type 16 (pattern dictionary) is not supported.", result.Reason);
+    }
+
+    /// <summary>
+    ///     Proves that the committed symbol dictionary, text region and refinement fixtures (expected bitmaps from independent
+    ///     decoders), with and without <c>/JBIG2Globals</c> dictionaries, decode to those bitmaps.
+    /// </summary>
+    [Theory]
+    [InlineData("sym-arith-t1")]
+    [InlineData("huff-uncompressed")]
+    [InlineData("text-transposed-corner2")]
+    [InlineData("refine-region-page-t1")]
+    [InlineData("dict-retained-contexts")]
+    [InlineData("text-global-dictionary")]
+    public void PdfImageDecoder_Decode_Jbig2TextFixtures_DecodeTheOracleBitmaps(string name)
+    {
+        // Arrange
+        var fixture = Jbig2Harness.Fixture(name);
+        var entries = Jbig2Harness.ImageEntries(fixture.Width, fixture.Height, decodeParms: fixture.Globals is null ? string.Empty : "/JBIG2Globals 6 0 R");
+        var pdf = Jbig2Harness.Pdf(fixture.Width, fixture.Height, entries, fixture.Stream, fixture.Globals);
+
+        // Act / Assert
+        CcittHarness.AssertDecodes(pdf, fixture.Expected);
     }
 
     /// <summary>Proves that damaged JBIG2 data is invalid image data, and a multi-component color space an unsupported one.</summary>
