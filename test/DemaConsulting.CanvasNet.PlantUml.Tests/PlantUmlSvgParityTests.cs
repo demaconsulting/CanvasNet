@@ -48,6 +48,24 @@ public class PlantUmlSvgParityTests
     internal const float SvgRendererFlattenTolerance = 0.25f;
 
     /// <summary>
+    ///     The options with which the parity harness draws an SVG: the fonts installed on the host are not used. The parity
+    ///     must not depend on the host's fonts. The text of the SVG names Liberation Sans first and the SVG renderer looks
+    ///     a named family up among the installed fonts before it falls back to the bundled one, whereas the raster painter
+    ///     never uses installed fonts; a host with another build of that family would draw other glyphs and the comparison
+    ///     of the geometry and the scene would then differ from machine to machine.
+    /// </summary>
+    internal static readonly SvgLoadOptions BundledFontsOnly = new() { UseSystemFonts = false };
+
+    /// <summary>
+    ///     Draws an SVG with the bundled fonts only (see <see cref="BundledFontsOnly"/>).
+    /// </summary>
+    /// <param name="stream">The SVG text.</param>
+    /// <param name="width">The width of the picture.</param>
+    /// <param name="height">The height of the picture.</param>
+    /// <returns>The picture.</returns>
+    internal static Surface LoadSvg(Stream stream, int width, int height) => SvgCodec.Load(stream, width, height, null, BundledFontsOnly);
+
+    /// <summary>
     ///     The largest channel difference between the production raster picture and the picture drawn from the SVG, which
     ///     differ in how finely they flatten curves.
     /// </summary>
@@ -185,7 +203,7 @@ public class PlantUmlSvgParityTests
         using var production = document.Render(options, token);
         var picture = document.RenderSvg(options, token);
         using var stream = new MemoryStream(new UTF8Encoding(false).GetBytes(picture.ToSvgText()));
-        using var fromSvg = SvgCodec.Load(stream, picture.Width, picture.Height);
+        using var fromSvg = LoadSvg(stream, picture.Width, picture.Height);
         var (max, differing, total) = Compare(production, fromSvg, ChannelTolerance);
 
         // Assert
@@ -251,7 +269,7 @@ public class PlantUmlSvgParityTests
         {
             var picture = box is { } fit ? document.RenderSvg(fit.Width, fit.Height, options, token) : document.RenderSvg(options, token);
             using var stream = new MemoryStream(new UTF8Encoding(false).GetBytes(picture.ToSvgText()));
-            return (raster, SvgCodec.Load(stream, picture.Width, picture.Height), picture);
+            return (raster, LoadSvg(stream, picture.Width, picture.Height), picture);
         }
         catch
         {

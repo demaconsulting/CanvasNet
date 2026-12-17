@@ -187,7 +187,7 @@ public class SceneSvgBuilderTests
         // Act
         var document = SceneSvgBuilder.Build(scene, placement, 110, 60, new Rgba32(255, 255, 255, 255), null, new PlantUmlReportSink(10, false), token);
         using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(SvgWriter.WriteToString(document)));
-        using var fromSvg = DemaConsulting.CanvasNet.Svg.SvgCodec.Load(stream, 110, 60);
+        using var fromSvg = PlantUmlSvgParityTests.LoadSvg(stream, 110, 60);
         var painter = new ScenePainter(new TextLayout(TextLayout.CreateFontResolver())) { FlattenTolerance = PlantUmlSvgParityTests.SvgRendererFlattenTolerance };
         using var raster = painter.Paint(scene, 110, 60, placement, new Rgba32(255, 255, 255, 255), token);
 

@@ -49,6 +49,15 @@ public class MathMlSvgParityTests
     /// </summary>
     internal const double MaxDifferingFraction = 0.001;
 
+    /// <summary>
+    ///     The options with which the parity harness draws an SVG: the fonts installed on the host are not used. The parity
+    ///     must not depend on the host's fonts. The bundled math font is registered under the family the SVG names first,
+    ///     but a family that the registration does not cover (a fallback in the chain) is looked up among the installed
+    ///     fonts before the bundled ones, whereas the raster render never uses installed fonts; a host with another font
+    ///     of that name would draw other glyphs and the comparison would differ from machine to machine.
+    /// </summary>
+    internal static readonly SvgLoadOptions BundledFontsOnly = new() { UseSystemFonts = false };
+
     /// <summary>The corpus folders below the test assembly, each with the file pattern of its equations.</summary>
     private static readonly (string Folder, string Pattern)[] CorpusFolders =
     [
@@ -192,7 +201,7 @@ public class MathMlSvgParityTests
                 [MathMlSvgBuilder.BundledFontFamily] = MathFontPrimary(),
             };
             using var stream = new MemoryStream(new UTF8Encoding(false).GetBytes(picture.ToSvgText()));
-            return (raster, SvgCodec.Load(stream, picture.Width, picture.Height, fonts), picture);
+            return (raster, SvgCodec.Load(stream, picture.Width, picture.Height, fonts, BundledFontsOnly), picture);
         }
         catch
         {

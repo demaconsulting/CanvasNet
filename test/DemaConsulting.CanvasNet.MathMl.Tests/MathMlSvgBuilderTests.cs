@@ -379,7 +379,7 @@ public class MathMlSvgBuilderTests
         using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(picture.ToSvgText()));
 
         // Act
-        using var unregistered = DemaConsulting.CanvasNet.Svg.SvgCodec.Load(stream, picture.Width, picture.Height);
+        using var unregistered = DemaConsulting.CanvasNet.Svg.SvgCodec.Load(stream, picture.Width, picture.Height, null, MathMlSvgParityTests.BundledFontsOnly);
         var (_, differing, total) = MathMlSvgParityTests.Compare(raster, unregistered, MathMlSvgParityTests.ChannelTolerance);
 
         // Assert
