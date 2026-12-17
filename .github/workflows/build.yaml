@@ -754,7 +754,7 @@ jobs:
           dotnet versionmark --capture --job-id "build-docs" \
             --output "artifacts/versionmark-build-docs.json" -- \
             dotnet git pandoc weasyprint sarifmark sonarmark reqstream \
-            buildmark versionmark reviewmark fileassert sysml2tools
+            buildmark versionmark reviewmark fileassert sysml2tools sbommark
           echo "✓ Tool versions captured"
 
       # === PREPARE DOCUMENT OUTPUT ===
@@ -819,6 +819,43 @@ jobs:
         run: |
           echo "=== Build Notes Report ==="
           cat docs/build_notes/generated/build_notes.md
+
+      # SbomMark reports the SBOM embedded in each package of this run (the windows build, matching this job's OS,
+      # downloaded into packages/ above): one section per package, in the order of the packages in the build notes.
+      # The package ids share a prefix, so each package is named explicitly rather than globbed.
+      - name: Generate SBOM Reports with SbomMark
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          for id in \
+            DemaConsulting.CanvasNet \
+            DemaConsulting.CanvasNet.Charts \
+            DemaConsulting.CanvasNet.Layout \
+            DemaConsulting.CanvasNet.MathMl \
+            DemaConsulting.CanvasNet.Mermaid \
+            DemaConsulting.CanvasNet.Pdf \
+            DemaConsulting.CanvasNet.PlantUml \
+            DemaConsulting.CanvasNet.Pptx \
+            DemaConsulting.CanvasNet.Render3D \
+            DemaConsulting.CanvasNet.Scad \
+            DemaConsulting.CanvasNet.Svg \
+            DemaConsulting.CanvasNet.VegaLite \
+            DemaConsulting.CanvasNet.Viewer \
+            DemaConsulting.CanvasNet.Vsdx \
+            DemaConsulting.CanvasNet.Tool; do
+            dotnet sbommark report "packages/${id}.${VERSION}.nupkg" \
+              --depth 1 --dependencies all --group license --title "${id} Dependency Report" \
+              --output "docs/build_notes/generated/sbom-${id#DemaConsulting.}.md"
+          done
+
+      - name: Display SBOM Reports
+        shell: bash
+        run: |
+          for report in docs/build_notes/generated/sbom-*.md; do
+            echo "=== ${report} ==="
+            cat "${report}"
+          done
 
       - name: Publish Tool Versions
         shell: bash

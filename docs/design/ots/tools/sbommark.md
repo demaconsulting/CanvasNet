@@ -21,6 +21,7 @@ through the embedded SBOM. Shipped third-party packages carry reviewed concluded
   SBOM lists
 - Conformance checking (`sbommark check --profile ntia-2021`), which evaluates the SBOM against the NTIA 2021
   minimum elements
+- Dependency reports (`sbommark report`), which list the shipped components of a package grouped by license
 - Built-in self-validation suite (`--validate`)
 
 ### Integration Pattern
@@ -63,5 +64,6 @@ all packages are packed it loops over the packages in `packages/*.nupkg` and, fo
 build on any finding. A further informational step runs
 `dotnet sbommark check <package> --profile bsi-tr-03183-2` for each package and never fails the job. The build
 job also runs `dotnet fileassert --results artifacts/fileassert-sbommark-{os}.trx sbommark`, which asserts that
-each package contains both SBOMs and stores the results as OTS evidence. Each invocation is a single process call
-with no persistent state.
+each package contains both SBOMs and stores the results as OTS evidence. The build-docs job runs
+`dotnet sbommark report` for each package and adds the reports to the build notes, one section per package.
+Each invocation is a single process call with no persistent state.

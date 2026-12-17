@@ -5,8 +5,8 @@ This document provides the verification evidence for the `SbomMark` OTS software
 ### Required Functionality
 
 SbomMark embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in each package during `dotnet pack`, and its `sbommark`
-command verifies that the SBOMs describe the files of the package and checks them against a conformance
-profile.
+command verifies that the SBOMs describe the files of the package, checks them against a conformance profile,
+and reports the shipped components of each package for the build notes.
 
 ### Verification Approach
 
@@ -23,7 +23,9 @@ reports the BSI TR-03183-2 status and never fails the job.
 
 Third, the CI build job runs `dotnet fileassert --results artifacts/fileassert-sbommark-{os}.trx sbommark`,
 which asserts that each of the 15 packages contains exactly one CycloneDX 1.6 and one SPDX 2.3 SBOM at their
-standard paths.
+standard paths. The build-docs job then reports the shipped components of each package with
+`dotnet sbommark report`, and the FileAssert checks of the build notes (`Pandoc_BuildNotesHtml` and
+`WeasyPrint_BuildNotesPdf`) assert that the reports are present and list a bundled component.
 
 ### Test Scenarios
 
