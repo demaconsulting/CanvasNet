@@ -18,6 +18,15 @@ internal sealed partial class SvgBinder
         "stop-opacity", "flood-color", "flood-opacity", "lighting-color",
     };
 
+    /// <summary>
+    ///     The properties whose value is a keyword the model matches without regard to case or white space, where the element
+    ///     renderer matches the text exactly.
+    /// </summary>
+    private static readonly HashSet<string> KeywordProperties = new(StringComparer.Ordinal)
+    {
+        "fill-rule", "clip-rule", "image-rendering", "stroke-linecap", "stroke-linejoin", "font-style", "text-anchor", "overflow",
+    };
+
     /// <summary>The <c>font-size</c> keywords kept symbolically for the renderer to resolve.</summary>
     private static readonly string[] FontSizeKeywords =
     [
@@ -60,6 +69,12 @@ internal sealed partial class SvgBinder
         foreach (var attribute in _raw.GetAttributes(index).Where(a => PresentationProperties.Contains(a.Name)))
         {
             _declarations.Add((attribute.Name, attribute.Value));
+
+            // The element renderer reads an attribute exactly as written, so white space around a keyword spoils it
+            if (KeywordProperties.Contains(attribute.Name) && attribute.Value.Length != attribute.Value.Trim().Length)
+            {
+                _invalidSeen = true;
+            }
         }
 
         if (!_css.IsEmpty)
@@ -84,6 +99,12 @@ internal sealed partial class SvgBinder
             if (ApplyProperty(style, name, value) == ApplyResult.Invalid)
             {
                 Invalid(index, name, value);
+            }
+            else if (KeywordProperties.Contains(name) && value.Any(char.IsUpper) && value is not ("optimizeSpeed" or "optimizeQuality"))
+            {
+                // The keyword matches without regard to case here, but the element renderer matches it exactly (the two
+                // image-rendering keywords written with a capital are spelled so)
+                _invalidSeen = true;
             }
         }
 

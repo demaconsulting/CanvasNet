@@ -57,7 +57,10 @@ internal static class SvgModelFeatures
     /// </summary>
     public const string CssWideKeywords = "css-wide-keywords";
 
-    /// <summary>The reader dropped an invalid value, which the element renderer would have kept or rejected.</summary>
+    /// <summary>
+    ///     The reader dropped an invalid value, which the element renderer would have kept or rejected; or it accepted a
+    ///     keyword spelled in capitals or with white space around it, which the element renderer matches exactly and drops.
+    /// </summary>
     public const string InvalidValues = "invalid-values";
 
     /// <summary>An element carries a position binding.</summary>
@@ -132,7 +135,7 @@ internal static class SvgModelFeatures
             case SvgOpaqueElement { TextLength: > 0 }:
                 found.Add(SkippedText);
                 break;
-            case SvgPattern { Template: { } template } pattern when CannotFollowChain(pattern, template, document):
+            case SvgPattern pattern when CannotFollowChain(pattern, document):
                 found.Add(PatternTemplateChain);
                 break;
         }
@@ -192,24 +195,23 @@ internal static class SvgModelFeatures
     ///     Tells whether the content of a pattern is inherited through an <c>href</c> that the model cannot follow the way the
     ///     element renderer does.
     /// </summary>
-    /// <param name="pattern">The pattern that names a template.</param>
-    /// <param name="template">The template reference.</param>
+    /// <param name="pattern">The pattern.</param>
     /// <param name="document">The document.</param>
     /// <returns>
-    ///     <see langword="true"/> when the reference names an element that is not a pattern (the element renderer follows the
-    ///     <c>href</c> of any element), or when a pattern without content may have lost child elements the model drops (the
-    ///     element renderer stops at the first element with any child element, not only a drawable one).
+    ///     <see langword="true"/> when the pattern names a template that is not a pattern (the element renderer follows the
+    ///     <c>href</c> of any element), or when the pattern has no content of its own and no title or description but had a
+    ///     child element the model dropped (the element renderer stops at the first element with any child element, not only
+    ///     a drawable one, so it would use this pattern where the model would follow the template or paint nothing).
     /// </returns>
-    private static bool CannotFollowChain(SvgPattern pattern, SvgRef<SvgPattern> template, SvgDocument document)
+    private static bool CannotFollowChain(SvgPattern pattern, SvgDocument document)
     {
-        if (document.Find(template.Id) is { } target && target is not SvgPattern)
+        if (pattern.Template is { } template && document.Find(template.Id) is { } target && target is not SvgPattern)
         {
             return true;
         }
 
-        // A title and a description are kept on the element and count as children; a dropped element is a diagnostic
-        return pattern.Children.Count == 0 && pattern.Extras?.Title is null && pattern.Extras?.Desc is null &&
-               (document.Diagnostics.Items.Any() || document.Diagnostics.Truncated || document.Diagnostics.HasInvalidValue);
+        // A title and a description are kept on the element and count as children; the flag is set per pattern by the reader
+        return pattern.Dropped.Any && pattern.Children.Count == 0 && pattern.Extras?.Title is null && pattern.Extras?.Desc is null;
     }
 
     /// <summary>Tells whether a reference property names an element of its expected kind.</summary>

@@ -318,6 +318,9 @@ internal static partial class SvgModelRenderer
             }
 
             shapeCount++;
+            // clip-rule is inherited in CSS, but the element renderer reads only the child's own specified value (never the
+            // clip path's or an ancestor's), and the clip rule of an inherit keyword falls back to nonzero; the parity corpus
+            // pins this down, so the specified value is the one to use here
             var clipRule = element.Style.ClipRule.Kind == SvgValueKind.Value ? ToFillRule(element.Style.ClipRule.Value) : FillRule.NonZero;
             PathFiller.Fill(coverage, childPath.Transform(localToTemp), OpaqueWhite, clipRule);
         }

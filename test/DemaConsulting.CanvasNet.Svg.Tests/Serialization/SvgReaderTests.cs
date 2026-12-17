@@ -297,6 +297,64 @@ public partial class SvgReaderTests
         Assert.Equal(SvgValue<SvgOverflow>.Of(SvgOverflow.Visible), marker.Style.Overflow);
     }
 
+    /// <summary>
+    ///     Proves that a marker <c>orient</c> angle may carry a unit, that the unit is converted to degrees and remembered
+    ///     (the element renderer reads such a value as 0), and that the keywords match without regard to case.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_MarkerOrient_ConvertsUnitsAndKeepsTheUnitFlag()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read(
+            "<svg xmlns='http://www.w3.org/2000/svg'><marker id='a' orient='90deg'/><marker id='b' orient='0.25turn'/>" +
+            "<marker id='c' orient='200grad'/><marker id='d' orient='3.14159265rad'/><marker id='e' orient='30'/>" +
+            "<marker id='f' orient=' AUTO '/><marker id='g' orient='Auto-Start-Reverse'/><marker id='h' orient='90 deg'/></svg>");
+        SvgOrient Orient(string id) => ((SvgMarker)document.Find(id)!).Orient!.Value;
+
+        // Assert
+        Assert.Equal(new SvgOrient(SvgOrientKind.Angle, 90, true), Orient("a"));
+        Assert.Equal(new SvgOrient(SvgOrientKind.Angle, 90, true), Orient("b"));
+        Assert.Equal(SvgOrientKind.Angle, Orient("c").Kind);
+        Assert.Equal(180f, Orient("c").Degrees, 0.001f);
+        Assert.Equal(180f, Orient("d").Degrees, 0.001f);
+        Assert.True(Orient("d").HasUnit);
+        Assert.Equal(new SvgOrient(SvgOrientKind.Angle, 30), Orient("e"));
+        Assert.False(Orient("e").HasUnit);
+        Assert.Equal(SvgOrientKind.Auto, Orient("f").Kind);
+        Assert.Equal(SvgOrientKind.AutoStartReverse, Orient("g").Kind);
+    }
+
+    /// <summary>Proves that an image keeps its <c>href</c> as written beside the trimmed text its kind comes from.</summary>
+    [Fact]
+    public void SvgReader_Read_ImageHref_KeepsTheTextAsWritten()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read(
+            "<svg xmlns='http://www.w3.org/2000/svg'><image id='a' href=' data:image/png;base64,AA '/><image id='b' href='   '/></svg>");
+        var padded = ((SvgImage)document.Find("a")!).Href!.Value;
+
+        // Assert
+        Assert.Equal(SvgHrefKind.Data, padded.Kind);
+        Assert.Equal("data:image/png;base64,AA", padded.Raw);
+        Assert.Equal(" data:image/png;base64,AA ", padded.Source);
+        Assert.Null(((SvgImage)document.Find("b")!).Href);
+    }
+
+    /// <summary>Proves that a pattern records, for itself, that the reader dropped one of its child elements.</summary>
+    [Fact]
+    public void SvgReader_Read_Pattern_RecordsADroppedChildPerPattern()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read(
+            "<svg xmlns='http://www.w3.org/2000/svg'><metadata/><pattern id='a'><style>x{}</style></pattern><pattern id='b'><title>t</title></pattern>" +
+            "<pattern id='c'><rect width='1' height='1'/></pattern></svg>");
+
+        // Assert
+        Assert.True(((SvgPattern)document.Find("a")!).Dropped.Any);
+        Assert.False(((SvgPattern)document.Find("b")!).Dropped.Any);
+        Assert.False(((SvgPattern)document.Find("c")!).Dropped.Any);
+    }
+
     /// <summary>Proves that reference-valued properties load as typed references and that none is the initial value.</summary>
     [Fact]
     public void SvgReader_Read_ReferenceProperties_LoadAsTypedReferences()

@@ -200,9 +200,13 @@ internal enum SvgHrefKind
 }
 
 /// <summary>An <c>href</c> kept verbatim with its classification; the model never performs I/O.</summary>
-/// <param name="Raw">The attribute text.</param>
+/// <param name="Raw">The attribute text without the surrounding white space, which is what the classification looks at.</param>
 /// <param name="Kind">The classification of <paramref name="Raw"/>.</param>
-internal readonly record struct SvgHref(string Raw, SvgHrefKind Kind)
+/// <param name="Source">
+///     The attribute text exactly as written. A renderer that must treat leading or trailing white space as part of the
+///     value (as <c>SvgCodec</c> does when it decodes a data URI) reads this rather than <paramref name="Raw"/>.
+/// </param>
+internal readonly record struct SvgHref(string Raw, SvgHrefKind Kind, string Source)
 {
     /// <summary>Classifies and wraps an <c>href</c> value.</summary>
     /// <param name="raw">The attribute text.</param>
@@ -220,8 +224,26 @@ internal readonly record struct SvgHref(string Raw, SvgHrefKind Kind)
             kind = SvgHrefKind.Data;
         }
 
-        return new SvgHref(trimmed, kind);
+        return new SvgHref(trimmed, kind, raw);
     }
+}
+
+/// <summary>
+///     Whether the reader dropped a child element of a node that the element renderer still counts as one (a <c>style</c>,
+///     a <c>metadata</c>, a script, or an element of another namespace), which decides where it looks for a pattern's tile
+///     content.
+/// </summary>
+/// <remarks>Ignored by equality, like <see cref="SvgSourceLength"/>, because a write drops the same elements.</remarks>
+/// <param name="Any">Whether such a child was dropped.</param>
+internal readonly record struct SvgDroppedChildren(bool Any)
+{
+    /// <summary>Always equal: dropped elements are not part of a node's value.</summary>
+    /// <param name="other">The other flag.</param>
+    /// <returns>Always <see langword="true"/>.</returns>
+    public bool Equals(SvgDroppedChildren other) => true;
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => 0;
 }
 
 /// <summary>

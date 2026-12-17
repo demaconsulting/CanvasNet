@@ -44,7 +44,10 @@ internal sealed partial class SvgBinder
     /// <summary><see langword="true"/> once a finding was discarded for lack of room.</summary>
     private bool _truncated;
 
-    /// <summary><see langword="true"/> once a tolerated invalid value was dropped, independent of the findings cap.</summary>
+    /// <summary>
+    ///     <see langword="true"/> once a tolerated invalid value was dropped, or a keyword the element renderer would drop was
+    ///     accepted, independent of the findings cap.
+    /// </summary>
     private bool _invalidSeen;
 
     /// <summary>Initializes a binder over a raw document.</summary>
@@ -339,7 +342,12 @@ internal sealed partial class SvgBinder
     /// <summary>Reads an <c>href</c>, preferring the SVG 2 spelling over <c>xlink:href</c>.</summary>
     /// <param name="index">The element.</param>
     /// <returns>The trimmed value, or <see langword="null"/> when neither is present.</returns>
-    private string? HrefText(int index) => (Attr(index, "href") ?? Attr(index, "xlink:href"))?.Trim();
+    private string? HrefText(int index) => HrefSource(index)?.Trim();
+
+    /// <summary>Reads an <c>href</c> exactly as written, preferring the SVG 2 spelling over <c>xlink:href</c>.</summary>
+    /// <param name="index">The element.</param>
+    /// <returns>The untrimmed value, or <see langword="null"/> when neither is present.</returns>
+    private string? HrefSource(int index) => Attr(index, "href") ?? Attr(index, "xlink:href");
 
     /// <summary>Reads an <c>href</c> that must name an element of this document.</summary>
     /// <typeparam name="T">The kind of element expected.</typeparam>

@@ -212,11 +212,13 @@ internal static partial class SvgModelRenderer
             return false;
         }
 
-        // An absent orient is the fixed angle 0, not the tangent; only the keywords follow the vertex
+        // An absent orient is the fixed angle 0, not the tangent; only the keywords follow the vertex. An angle with a unit
+        // is read by the element renderer as an invalid number, which is also 0, so the model renderer reads it so too
         var angleDegrees = marker.Orient switch
         {
             { Kind: SvgOrientKind.Auto } => placement.AngleDegrees,
             { Kind: SvgOrientKind.AutoStartReverse } => placement.IsStartVertex ? placement.AngleDegrees + 180f : placement.AngleDegrees,
+            { HasUnit: true } => 0f,
             { } fixedAngle => fixedAngle.Degrees,
             _ => 0f
         };

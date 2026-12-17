@@ -56,6 +56,24 @@ public class SvgWriterTests
         Assert.Equal(document, reloaded);
     }
 
+    /// <summary>Proves that an orient with a unit and an image href with white space survive a write and a read.</summary>
+    [Fact]
+    public void SvgWriter_Write_OrientUnitAndImageHrefSource_RoundTrip()
+    {
+        // Arrange
+        var document = SvgReader.Read(
+            "<svg xmlns='http://www.w3.org/2000/svg'><marker id='m' orient='0.25turn'/><image href=' data:image/png;base64,AA ' width='1' height='1'/></svg>");
+
+        // Act
+        var text = SvgWriter.WriteToString(document);
+        var reloaded = SvgReader.Read(text);
+
+        // Assert
+        Assert.Contains("orient=\"90deg\"", text, StringComparison.Ordinal);
+        Assert.Contains("\" data:image/png;base64,AA \"", text, StringComparison.Ordinal);
+        Assert.Equal(document, reloaded);
+    }
+
     /// <summary>Proves that attributes appear in the documented fixed order and defaults are omitted.</summary>
     [Fact]
     public void SvgWriter_Write_Attributes_AreInFixedOrderWithDefaultsOmitted()

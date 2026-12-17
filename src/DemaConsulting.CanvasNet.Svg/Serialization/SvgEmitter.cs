@@ -144,7 +144,7 @@ internal sealed partial class SvgEmitter
             case SvgImage image:
                 Leaf("image", image, () =>
                 {
-                    Href(image.Href?.Raw);
+                    Href(image.Href?.Source);
                     LengthUnlessDefault("x", image.X);
                     LengthUnlessDefault("y", image.Y);
                     Length("width", image.Width);

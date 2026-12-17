@@ -555,7 +555,7 @@ internal sealed partial class SvgBinder
     private SvgNode BindImage(int index)
     {
         string? fault = null;
-        var href = HrefText(index);
+        var href = HrefSource(index);
         var image = new SvgImage
         {
             X = LengthStrict(index, "x", ref fault),
@@ -563,7 +563,9 @@ internal sealed partial class SvgBinder
             Width = LengthStrictOrNull(index, "width", ref fault),
             Height = LengthStrictOrNull(index, "height", ref fault),
             AspectRatio = AspectRatioTolerant(index) ?? SvgAspectRatio.Default,
-            Href = string.IsNullOrEmpty(href) ? null : SvgHref.Parse(href),
+
+            // The text is kept as written: the element renderer classifies the trimmed reference but decodes the raw one
+            Href = string.IsNullOrWhiteSpace(href) ? null : SvgHref.Parse(href),
         };
         return WithCommon(image, ReadCommon(index, ref fault, transform: true));
     }
@@ -771,6 +773,7 @@ internal sealed partial class SvgBinder
     private SvgNode BindPattern(int index)
     {
         string? fault = null;
+        var children = BindChildren(index);
         var pattern = new SvgPattern
         {
             X = LengthTolerant(index, "x"),
@@ -783,9 +786,27 @@ internal sealed partial class SvgBinder
             ViewBox = ViewBoxTolerant(index),
             AspectRatio = AspectRatioTolerant(index),
             Template = FragmentHref<SvgPattern>(index),
-            Children = BindChildren(index),
+            Children = children,
+            Dropped = new SvgDroppedChildren(CountElementChildren(index) > children.Count),
         };
         return WithCommon(pattern, ReadCommon(index, ref fault, transform: false));
+    }
+
+    /// <summary>Counts the element children of an element other than a <c>title</c> or a <c>desc</c>, which the model keeps apart.</summary>
+    /// <param name="index">The element.</param>
+    /// <returns>The number of child elements, whether the model represents them or not.</returns>
+    private int CountElementChildren(int index)
+    {
+        var count = 0;
+        for (var child = _raw[index].FirstChild; child >= 0; child = _raw[child].NextSibling)
+        {
+            if (!_raw[child].IsText && (_raw[child].Foreign || _raw[child].Name is not ("title" or "desc")))
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     /// <summary>Binds a <c>clipPath</c>.</summary>

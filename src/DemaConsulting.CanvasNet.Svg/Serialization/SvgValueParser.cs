@@ -785,33 +785,46 @@ internal static class SvgValueParser
     }
 
     /// <summary>Parses a marker <c>orient</c>.</summary>
-    /// <param name="text"><c>auto</c>, <c>auto-start-reverse</c>, or an angle with an optional <c>deg</c>.</param>
-    /// <param name="orient">The orientation.</param>
+    /// <param name="text"><c>auto</c>, <c>auto-start-reverse</c>, or an angle with an optional <c>deg</c>, <c>grad</c>, <c>rad</c>, or <c>turn</c>.</param>
+    /// <param name="orient">The orientation; an angle with a unit is converted to degrees and marked as having one.</param>
     /// <returns><see langword="true"/> for a valid value.</returns>
     public static bool TryParseOrient(string text, out SvgOrient orient)
     {
         var s = text.Trim();
         orient = default;
-        if (s == "auto")
+        if (string.Equals(s, "auto", StringComparison.OrdinalIgnoreCase))
         {
             orient = new SvgOrient(SvgOrientKind.Auto, 0);
             return true;
         }
 
-        if (s == "auto-start-reverse")
+        if (string.Equals(s, "auto-start-reverse", StringComparison.OrdinalIgnoreCase))
         {
             orient = new SvgOrient(SvgOrientKind.AutoStartReverse, 0);
             return true;
         }
 
-        if (!TryParseNumber(s.EndsWith("deg", StringComparison.Ordinal) ? s[..^3] : s, out var degrees))
+        // The unit, when there is one; "grad" is listed before "rad", which it ends with
+        var unitIndex = Array.FindIndex(OrientUnits, u => s.EndsWith(u.Suffix, StringComparison.OrdinalIgnoreCase));
+        var hasUnit = unitIndex >= 0;
+        var (suffix, toDegrees) = hasUnit ? OrientUnits[unitIndex] : (string.Empty, 1f);
+        if (!TryParseNumber(s[..^suffix.Length], out var angle))
         {
             return false;
         }
 
-        orient = new SvgOrient(SvgOrientKind.Angle, degrees);
+        orient = new SvgOrient(SvgOrientKind.Angle, hasUnit ? angle * toDegrees : angle, hasUnit);
         return true;
     }
+
+    /// <summary>The angle units of an <c>orient</c> with the factor to degrees.</summary>
+    private static readonly (string Suffix, float ToDegrees)[] OrientUnits =
+    [
+        ("deg", 1f),
+        ("grad", 0.9f),
+        ("rad", 180f / MathF.PI),
+        ("turn", 360f),
+    ];
 
     /// <summary>Tells whether text is a plain keyword list safe to keep and write back.</summary>
     /// <param name="text">The text.</param>

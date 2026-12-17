@@ -45,8 +45,9 @@ or pattern (all ported).
 **Test**: `SvgModelFeatures_FindPending_PatternTemplateChain_IsReportedOnlyWhenItCannotBeFollowed`
 
 Asserts no finding for a chain of patterns and for a pattern that only has a title (which the model keeps and counts),
-and `pattern-template-chain` for a template that names a group and for a pattern without children in a document that
-dropped an element (a `metadata`).
+and `pattern-template-chain` for a template that names a group and for a pattern without children that itself had a
+dropped element (a `style` or a `metadata`), but none when the dropped element is elsewhere in the document or the
+pattern has content or a title.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-FontRelativeLengths: Fonts Matter Only When They Can Change A Length
 

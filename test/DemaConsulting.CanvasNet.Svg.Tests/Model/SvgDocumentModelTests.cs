@@ -175,6 +175,7 @@ public class SvgDocumentModelTests
         // Act / Assert
         Assert.Equal(SvgHrefKind.Fragment, SvgHref.Parse(" #a ").Kind);
         Assert.Equal("#a", SvgHref.Parse(" #a ").Raw);
+        Assert.Equal(" #a ", SvgHref.Parse(" #a ").Source);
         Assert.Equal(SvgHrefKind.Data, SvgHref.Parse("DATA:image/png;base64,AA").Kind);
         Assert.Equal(SvgHrefKind.External, SvgHref.Parse("pic.png").Kind);
     }

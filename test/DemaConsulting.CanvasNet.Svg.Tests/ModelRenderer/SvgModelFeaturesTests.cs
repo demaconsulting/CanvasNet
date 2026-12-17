@@ -69,7 +69,13 @@ public class SvgModelFeaturesTests
         Assert.Empty(Find("<pattern id=\"a\" href=\"#b\"/><pattern id=\"b\"><rect width=\"1\" height=\"1\"/></pattern>"));
         Assert.Equal([SvgModelFeatures.PatternTemplateChain], Find("<g id=\"b\"><rect width=\"1\" height=\"1\"/></g><pattern id=\"a\" href=\"#b\"/>"));
         Assert.Contains(SvgModelFeatures.PatternTemplateChain, Find("<pattern id=\"a\" href=\"#b\"><metadata/></pattern><pattern id=\"b\"/>"));
+        Assert.Contains(SvgModelFeatures.PatternTemplateChain, Find("<pattern id=\"a\"><style>x{}</style></pattern>"));
         Assert.Empty(Find("<pattern id=\"a\" href=\"#b\"><title>t</title></pattern><pattern id=\"b\"/>"));
+
+        // A dropped element elsewhere in the document, or in a pattern that has content, does not matter
+        Assert.Empty(Find("<metadata/><pattern id=\"a\" href=\"#b\"/><pattern id=\"b\"><rect width=\"1\" height=\"1\"/></pattern>"));
+        Assert.Empty(Find("<pattern id=\"a\" href=\"#b\"><rect width=\"1\" height=\"1\"/><metadata/></pattern><pattern id=\"b\"/>"));
+        Assert.Empty(Find("<pattern id=\"a\"><title>t</title><metadata/></pattern>"));
     }
 
     /// <summary>Proves that font-relative lengths are reported only when the font can change their value.</summary>
@@ -175,5 +181,25 @@ public class SvgModelFeaturesTests
         Assert.True(document.Diagnostics.Truncated);
         Assert.False(document.Diagnostics.HasInvalidValue);
         Assert.Empty(SvgModelFeatures.FindPending(document));
+    }
+
+    /// <summary>
+    ///     Proves that a keyword the reader matches without regard to case or white space, but the element renderer matches
+    ///     exactly, is reported as an invalid value, and that an exact spelling is not.
+    /// </summary>
+    [Fact]
+    public void SvgModelFeatures_FindPending_KeywordSpelling_IsReportedOnlyWhenTheElementRendererWouldDropIt()
+    {
+        // Act / Assert: capitals and white space in an attribute, or capitals in a declaration, are reported
+        Assert.Contains(SvgModelFeatures.InvalidValues, Find("<clipPath id=\"c\"><path clip-rule=\"EVENODD\" d=\"M0 0L9 9\"/></clipPath>"));
+        Assert.Contains(SvgModelFeatures.InvalidValues, Find("<path fill-rule=\" evenodd \" d=\"M0 0L9 9\"/>"));
+        Assert.Contains(SvgModelFeatures.InvalidValues, Find("<path style=\"stroke-linecap: ROUND\" d=\"M0 0L9 9\"/>"));
+        Assert.Contains(SvgModelFeatures.InvalidValues, Find("<marker id=\"m\" overflow=\"Visible\"/>"));
+
+        // The exact spelling, the spaces a declaration allows, the mixed case image-rendering keywords, and a property that
+        // is not a keyword are all fine
+        Assert.Empty(Find("<path fill-rule=\"evenodd\" style=\"stroke-linecap:  round \" d=\"M0 0L9 9\"/>"));
+        Assert.Empty(Find("<image href=\"x.png\" width=\"1\" height=\"1\" image-rendering=\"optimizeSpeed\"/>"));
+        Assert.Empty(Find("<rect width=\"1\" height=\"1\" opacity=\" 0.5 \"/>"));
     }
 }
