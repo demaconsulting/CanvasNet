@@ -39,7 +39,7 @@
     type the tool does not draw is left as written (shown as code) with a warning, and the defaults-file filters run
     before a later command-line filter, which sees only the blocks left as written. An SVG picture that links no local file is left
     unchanged; one that links a local file (a diagram, a photo, or a nested SVG file) points at a self-contained copy whose
-    diagram is a PNG picture and whose photos are embedded as data: URIs, so no relative link is left (the reported case: a
+    diagram is spliced in as vector graphics and whose photos are embedded as data: URIs, so no relative link is left (the reported case: a
     drawing with text that links only a PNG), cached like the other pictures (the same drawing in another folder gets its own copy),
     and WeasyPrint ("dotnet weasyprint") is run over both to check that the flattened diagram reaches the PDF. The scan
     of an SVG drawing ignores image tags in comments, CDATA sections and processing instructions, reads past a ">" in a
@@ -843,10 +843,11 @@ include <lib.scad>
     Write-Result ($comp.ExitCode -eq 0 -and $compSrc) 'a composite SVG picture points at a flattened copy' "$($comp.Log)`n$($comp.Html)"
     $copyPath = if ($compSrc) { Join-Path (Split-Path $comp.HtmlPath) $compSrc } else { '' }
     $copy = if ($copyPath -and (Test-Path -LiteralPath $copyPath)) { Get-Content -LiteralPath $copyPath -Raw } else { '' }
-    Write-Result ($copy -match 'href="data:image/png;base64,' -and $copy -notmatch 'href="flow\.mmd"' -and
+    # The diagram is spliced in as vector graphics (its ids carry the prefix cnv1-), so the only PNG picture left is the photo
+    Write-Result ($copy -match 'href="data:image/png;base64,' -and $copy -notmatch 'href="flow\.mmd"' -and $copy -match 'id="cnv1-clip"' -and
         $copy -match '<!-- a frame drawn as vectors -->' -and $copy -match '<text x="10" y="190"') `
-        'the copy has the diagram as a PNG and keeps everything else' $copy
-    Write-Result ($copy -notmatch 'logo\.png' -and ([regex]::Matches($copy, 'href="data:image/png;base64,')).Count -eq 2) `
+        'the copy has the diagram as vector graphics and keeps everything else' $copy
+    Write-Result ($copy -notmatch 'logo\.png' -and ([regex]::Matches($copy, 'href="data:image/png;base64,')).Count -eq 1) `
         'the raster of the copy is embedded as a data: URI, so the copy needs no other file' $copy
 
     $svgStamp = (Get-Copies | Sort-Object Name | ForEach-Object { "$($_.Name):$($_.LastWriteTimeUtc.Ticks)" }) -join '|'
@@ -873,7 +874,7 @@ include <lib.scad>
     $movedPath = if ($movedSrc) { Join-Path (Split-Path $moved.HtmlPath) $movedSrc } else { '' }
     $movedCopy = if ($movedPath -and (Test-Path -LiteralPath $movedPath)) { Get-Content -LiteralPath $movedPath -Raw } else { '' }
     Write-Result ($moved.ExitCode -eq 0 -and @(Get-Copies).Count -eq $copies + 3 -and $movedCopy -notmatch 'logo\.png' -and
-        ([regex]::Matches($movedCopy, 'href="data:image/png;base64,')).Count -eq 2) `
+        ([regex]::Matches($movedCopy, 'href="data:image/png;base64,')).Count -eq 1 -and $movedCopy -match 'id="cnv1-clip"') `
         'the same drawing in another folder gets its own copy, which embeds the files of that folder' "$($moved.Log)`n$movedCopy"
     $nested = Invoke-Filter 'svg-nested' '![o](svg/outer.svg)'
     Write-Result ($nested.ExitCode -eq 0 -and $nested.Html -match 'generated/canvasnet/outer-[0-9a-f]+\.svg') `
@@ -939,7 +940,8 @@ include <lib.scad>
     $encoded = Invoke-Filter 'svg-encoded' '![e](svg/encoded.svg)'
     $encodedSrc = [regex]::Match($encoded.Html, 'src="(\.\./\.\./generated/canvasnet/encoded-[0-9a-f]+\.svg)"').Groups[1].Value
     $encodedCopy = if ($encodedSrc) { Get-Content -LiteralPath (Join-Path (Split-Path $encoded.HtmlPath) $encodedSrc) -Raw } else { '' }
-    Write-Result ($encoded.ExitCode -eq 0 -and $encodedCopy -match 'href="data:image/png;base64,' -and $encodedCopy -notmatch 'flow%2Emmd') `
+    Write-Result ($encoded.ExitCode -eq 0 -and $encodedCopy -match 'id="cnv1-clip"' -and $encodedCopy -notmatch 'flow%2Emmd' -and
+        $encodedCopy -notmatch 'data:image/png') `
         'a percent-encoded link to a diagram (flow%2Emmd) is flattened' "$($encoded.Log)`n$($encoded.Html)"
     $otherPrefix = Invoke-Filter 'svg-other-prefix' '![o](svg/other-prefix.svg)'
     Write-Result ($otherPrefix.ExitCode -eq 0 -and $otherPrefix.Html -match 'generated/canvasnet/other-prefix-[0-9a-f]+\.svg') `
