@@ -1085,7 +1085,7 @@ src/DemaConsulting.CanvasNet.Svg/
 │   └── SvgWriter.cs, SvgEmitter*.cs, SvgValueFormatter.cs
 │                                 — `SvgWriter` unit: options, emitter, value formatter
 └── ModelRenderer/              — `ModelRenderer` subsystem (namespace `...Svg.ModelRenderer`, internal)
-    ├── SvgModelRenderer*.cs    — `SvgModelRenderer` unit: viewport, structure, shapes, paint, gradients, budgets, hints
+    ├── SvgModelRenderer*.cs    — `SvgModelRenderer` unit: viewport, structure, shapes, paint, patterns, effects, markers, images, budgets, hints
     └── SvgModelFeatures.cs     — `SvgModelFeatures` unit: the features of a document not yet drawn from the model
 ```
 

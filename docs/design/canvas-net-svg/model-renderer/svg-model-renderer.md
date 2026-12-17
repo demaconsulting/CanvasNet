@@ -15,17 +15,26 @@ those of the element renderer until the element renderer is retired.
 
 - **ModelState.** The computed presentation state that cascades down the walk: the typed `fill` and `stroke` paints,
   `fill-opacity`, `stroke-opacity`, the accumulated `opacity` product, the fill rule, the stroke width, cap, join,
-  miter limit, dash array, and dash offset (lengths already in user units, resolved where they are declared), and the
-  `RenderState` basis that length resolution reads (viewport, root viewport, font bases). Opacity is multiplied down
-  the tree and folded into each paint, as in the element renderer.
-- **Scope.** The `use` depth, the element depth, the shared `GeometryWorkBudget`, and whether the walk is inside a
-  `symbol` met in place (whose shapes never report a hint).
-- **Context.** The document (for id resolution), the surface, the total-element counter, the hint collector, and a
-  cache of each gradient's resolved stops. One context serves one render.
+  miter limit, dash array, and dash offset (lengths already in user units, resolved where they are declared), the
+  inherited `marker-start`, `marker-mid`, and `marker-end` references, whether `image-rendering` selects nearest-neighbor
+  sampling, and the `RenderState` basis that length resolution reads (viewport, root viewport, font bases). Opacity is
+  multiplied down the tree and folded into each paint, as in the element renderer. `ModelState.InitialWithin` starts
+  the fresh cascade of clip, mask, marker, and pattern content, keeping the viewport and the root bases.
+- **Scope.** The `use` depth, the element depth, the `marker` depth, the shared `GeometryWorkBudget` (replaced by a
+  scratch budget in the bounds pre-pass), and whether the walk is inside content that never reports a hint (a `symbol`
+  met in place, a mask, or a pattern).
+- **Context.** The document (for id resolution) and the surface of the walk, over state that every context of one
+  render shares: the total-element counter, the hint collector, the caches (each gradient's resolved stops, each
+  pattern's content node, each marker's painted content bounds), the cumulative effects work budget with its
+  `RenderDiagnostics` counters, the cumulative bounds pre-pass budget, and the host's image resolver. The effects
+  pipeline renders into an offscreen surface through `WithSurface`, which keeps everything else shared, as the
+  element renderer's `with` copies of its context do.
 - **Budgets.** Those of `SvgCodec`, shared as constants and classes: 100 levels of element nesting, 100,000 rendered
-  elements, 32 levels of `use`, and 200,000 units of geometry work. A `path` is charged its command count
-  (`SvgPathData.Work`, recorded by the reader) and a `polyline` or `polygon` its point count, on every visit, as the
-  element renderer charges what parsing costs it.
+  elements, 32 levels of `use`, 32 levels of `marker`, 200,000 units of geometry work, 50,000,000 units of
+  cumulative effects work (a declined charge is tolerated), and 1,000,000 visits and 2,000,000 characters of geometry
+  text for the cumulative bounds pre-pass. A `path` is charged its command count (`SvgPathData.Work`, recorded by the
+  reader) and a `polyline` or `polygon` its point count, on every visit, as the element renderer charges what parsing
+  costs it; the pre-pass charges the length of the `points` or `d` text the reader recorded.
 
 #### Key Methods
 
@@ -47,7 +56,7 @@ children one level deeper; `switch` draws its first child that is not a `foreign
 `metadata` (kept by the reader as opaque tombstones), not a definition, requires no extension, and does not require
 `#Extensibility` (a tombstone keeps its conditional-processing attributes for this test, so an unknown element that
 requires an extension is skipped as it is by `SvgCodec`); `use` re-renders its target; a shape is built and painted.
-Text, images, nested `svg`, and the stops of a gradient draw nothing yet.
+Text and the stops of a gradient draw nothing; an `image`, a shape, and the containers are drawn as described below.
 
 ##### ApplyStyle(parent, element)
 
@@ -72,7 +81,8 @@ state (`rect` reads its radii only when it has an area). A shape is transformed 
 geometry exceeds the magnitude bound is skipped. The fill resolves its paint and fills with the fill rule; the stroke
 skips when its effective width is not finite, not positive, or beyond the bound, resolves its paint, builds the
 outline with the shared `BuildStrokeOutline`, and fills it. A paint reference that names no paint server, or a
-bounding-box server on a box with no extent, paints its fallback color or nothing; a pattern paints nothing yet.
+bounding-box server on a box with no extent, paints its fallback color or nothing; a pattern is handled before the
+paint is resolved (see *Patterns*).
 
 ##### Gradients
 
@@ -84,10 +94,65 @@ specification's percentage default.
 
 ##### Arrowhead hints
 
-For a `line`, `polyline`, `polygon`, or `path` drawn directly (no `use`, not inside a `symbol`), the unit reports
-facts about the shape to the shared analysis of `SvgCodec` (visible fill and stroke, open ends, head shape), which
-collects connector ends and head candidates by reference and reports one `SvgHint`. Markers are not ported, so no end
-counts as marked.
+For a `line`, `polyline`, `polygon`, or `path` drawn directly (no `use`, not marker content, not inside a `symbol`,
+a mask, or a pattern), the unit reports facts about the shape to the shared analysis of `SvgCodec` (visible fill and
+stroke, open ends, head shape), which collects connector ends and head candidates by reference and reports one
+`SvgHint`. An end counts as marked when its reference names an existing `marker`.
+
+##### Effects pipeline
+
+`ResolveEffects` reads the `clip-path` and `mask` of an element's own style (they are not inherited; a missing,
+dangling, or wrongly typed reference does not apply, and marker content never resolves them). A shape with an effect is
+painted fully opaque into a buffer of its region (the mask region when there is a mask, else the stroke-expanded
+painted bounds), after the shared work formula was charged to the cumulative budget (a declined charge paints the shape
+directly); the clip then the mask attenuate the buffer's alpha; and the result is composited with the element opacity
+applied once. A bounding box effect on a box with no extent draws nothing. `ApplyClipPath` rasterizes the rect,
+circle, ellipse, polyline, polygon, path, and text children of the clip path (at most 256) as opaque white with their
+own `clip-rule`, in a fresh cascade seeded from the clip path itself; a `line`, a group, a `use`, and a clip of its own
+on a child have no effect. `ApplyMask` renders the children of the mask through the ordinary walk into a fresh buffer
+(a fresh cascade; the element depth is the only guard against a mask that uses itself) and scales the alpha by
+luminance times alpha. A group, `switch`, `symbol`, or `use` with an effect renders its children as one unit through
+`RenderGroupWithEffects`, whose region comes from the bounds pre-pass `ComputeSubtreeLocalBounds`: a mirror of the walk
+with a scratch element counter and geometry budget (so it does not charge the real pass twice) and the shared
+cumulative pre-pass budget, which unions the stroke-expanded bounds of the shapes and of the markers they place, and the
+fill geometry of the shapes for the box that `objectBoundingBox` units map onto; an `image` and a `text` add nothing
+to it. A deferred fault of a visited node is thrown by the pre-pass as well.
+
+##### Patterns
+
+`RenderPatternFill` resolves the content node (the pattern itself when it has child elements, else the first node on
+its `href` chain that has; a title or description counts, a cycle is an `InvalidDataException`; cached per pattern),
+converts the outline being painted to a pixel region, reads the tile with the same percentage rules as a gradient,
+composes `patternTransform`, the units map, and the element transform (not finite or not invertible paints nothing),
+sizes the tile buffer, charges the tile and the region, computes the content transform through the shared
+`TryComputePatternContentTransform` (a `viewBox` wins over `patternContentUnits`), renders the content children with a
+fresh cascade one element level deeper, builds the antialiased coverage of the outline, and samples the tile into the
+region with the shared `SampleTileIntoRegion` before compositing with the paint opacity.
+
+##### Markers
+
+`RenderMarkers` builds the vertices with the shared `BuildMarkerVertices`, picks the start, mid, or end reference per
+vertex, and calls `RenderOneMarker`, which throws at 32 levels of `marker`, resolves the marker's lengths (`markerWidth`
+and `markerHeight` default to 3), skips a degenerate instance, computes the content transform and the viewport with the
+shared `TryComputeMarkerInstanceTransform` (an omitted `preserveAspectRatio` is a plain scale, a written one the full
+fit), starts the content cascade from the marker element, and draws the children directly when `overflow` is `visible`
+or `auto` (or `initial`) or when the content bounds fit the viewport (measured once per marker and viewport size), else
+through the shared clip plan: a layer covering the viewport, the antialiased viewport coverage, and a composite.
+
+##### Images
+
+`RenderImage` resolves `x`, `y`, `width`, and `height` (an absent size is 0), draws nothing for a placement that is not
+positive and finite or a transform that is not finite, resolves the effects region with the placement standing for the
+box and the painted bounds, classifies the reference (a data URI is decoded here, a reference that is neither a data
+URI nor a fragment goes to the host's resolver when there is one, anything else draws nothing), charges the effects
+formula plus the payload length or the requested pixels and the fixed resolver overhead before decoding or calling,
+fits the picture per `preserveAspectRatio`, samples it into the region buffer with the shared resampler (nearest
+neighbor for `pixelated`, `crisp-edges`, and `optimizeSpeed`), and applies the effects.
+
+##### Nested svg
+
+A nested `svg` is skipped before its fault or style is read, as the element renderer skips it, so an element inside it
+is drawn only through a `use`.
 
 ##### Unit-bearing lengths
 
@@ -103,9 +168,11 @@ the float's shortest round-trip text, which is the literal itself whenever it ha
 `InvalidDataException` for: a deferred fault reached by the walk; a length that is not finite or beyond the
 magnitude bound; a viewport whose fit is not finite; a gradient template cycle; and each budget (with the messages
 of `SvgCodec`). A tolerated condition never throws: a dangling reference, an empty shape, an overflowing composed
-transform, a stroke that cannot be sized, and geometry beyond the magnitude bound skip only the affected shape.
-`ArgumentNullException` for a null document and `ArgumentOutOfRangeException` for an unusable surface size. A resolver
-or handler is never invoked by this unit except the hint handler.
+transform, a stroke that cannot be sized, geometry beyond the magnitude bound, a region that cannot be sized, and a
+declined effects budget skip or simplify only the affected shape.
+`ArgumentNullException` for a null document and `ArgumentOutOfRangeException` for an unusable surface size. The host's
+resolver is called only for an `image` as described above (an exception of the resolver propagates, a `FormatException`
+wrapped), and the hint handler is the only other handler invoked.
 
 #### Dependencies
 

@@ -36,11 +36,15 @@ A unit test run passes when every scenario below passes on every target framewor
 `SvgReader_Read_PaintServersAndResources_LoadWithUnitsAndTemplates`,
 `SvgReader_Read_ReferenceProperties_LoadAsTypedReferences`, `SvgReader_Read_Filters_LoadEveryPrimitiveAsTypedRecord`,
 `SvgReader_Read_Turbulence_LoadsParameters`, `SvgReader_Read_PointsWithOddNumberCount_DropsTrailingNumber`,
-`SvgReader_Read_RootWithoutNamespace_IsAccepted`, `SvgReader_Read_FontFamily_IsQuoteAndEscapeAware`
+`SvgReader_Read_RootWithoutNamespace_IsAccepted`, `SvgReader_Read_FontFamily_IsQuoteAndEscapeAware`,
+`SvgReader_Read_MarkerAspectRatio_KeepsOmittedApartFromExplicitDefault`,
+`SvgReader_Read_GeometryText_RecordsItsLengthApartFromEquality`
 
 Loads the corpus documents and asserts node types in order, lengths with their units and expressions, composed
 transform results at a probe point, absolute path commands with arcs kept, merged text runs with white space untouched,
-template references, units, typed filter parameters, and raw bindings.
+template references, units, typed filter parameters, and raw bindings; asserts that a marker keeps an omitted
+preserveAspectRatio apart from the explicit default through a write and a read, and that a path, polyline, and polygon
+record the length of their source text without it taking part in equality.
 
 ##### CanvasNetSvg-Serialization-SvgReader-TextPath: textPath Is Modeled
 

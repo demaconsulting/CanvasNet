@@ -93,14 +93,104 @@ sections:
                   - SvgModelRenderer_Render_DeferredFault_IsThrownOnlyWhereReached
                   - SvgModelRenderer_Render_MalformedRadiusOnEmptyRect_ThrowsWhereTheElementRendererDoesNot
                   - SvgModelRenderer_Render_UnusableArguments_Throw
+                  - SvgModelRenderer_Render_FaultsInEffectContent_AreThrownOnlyWhereTheContentIsUsed
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-ArrowheadHints
                 title: >-
                   The SvgModelRenderer unit shall report the hand-drawn arrowhead hint for shapes painted directly by
                   the document, with the same message and count as SvgCodec, and none for shapes reached through a
-                  use.
+                  use or inside marker, mask, pattern, or symbol content, treating an end that names an existing
+                  marker as marked.
                 justification: |
                   The hint is a diagnostic of the shapes this unit draws; reporting the same hint keeps the authoring
                   guidance independent of which renderer runs.
                 tests:
                   - SvgModelRenderer_Render_HandDrawnArrowhead_ReportsTheSameHint
+                  - SvgModelRenderer_Render_Hints_FollowMarkersAndExcludeEffectContent
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-Patterns
+                title: >-
+                  The SvgModelRenderer unit shall paint a fill or stroke that references a pattern by rendering the
+                  pattern content once into a tile buffer and sampling the tile across the painted outline, honoring
+                  patternUnits, patternContentUnits, patternTransform, viewBox with preserveAspectRatio, and the
+                  content inherited through an href chain (the geometry never is), painting the fallback color for a
+                  bounding box pattern on a box with no extent, and painting nothing for a pattern without content, a
+                  tile that is not a valid pixel box, or an exhausted effects budget.
+                justification: |
+                  Patterns are the last paint kind; the tile and sampling code is shared with the element renderer so
+                  the pixels agree, and the tolerant cases must not become failures.
+                tests:
+                  - SvgModelRenderer_Render_Pattern_RepeatsTheTileAndInheritsContentThroughHref
+                  - SvgModelRenderer_Render_PatternOnFlatBox_PaintsTheFallbackColor
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-ClipPathsAndMasks
+                title: >-
+                  The SvgModelRenderer unit shall apply the clip-path and mask of a shape, group, switch, symbol, or
+                  use as the element renderer does: paint the content once into an offscreen buffer sized by the mask
+                  region or the painted bounds (a bounds pre-pass for a group), clip to the union of the rect, circle,
+                  ellipse, polyline, polygon, path, and text children of the clip path with their own clip-rule, scale
+                  the alpha by the luminance of the mask content with maskUnits and maskContentUnits honored, apply
+                  the element opacity once to the result, draw nothing for a bounding box effect on a box with no
+                  extent, and draw directly when no region can be established or the effects budget declines.
+                justification: |
+                  Clipping and masking size, allocate, and charge offscreen buffers; the order, the budgets, and the
+                  tolerant fallbacks decide the pixels and the work counters, so they must be those of SvgCodec.
+                tests:
+                  - SvgModelRenderer_Render_ClipPath_ClipsToTheUnionOfItsShapes
+                  - SvgModelRenderer_Render_ClipPath_IgnoresLinesGroupsAndUses
+                  - SvgModelRenderer_Render_Mask_ScalesAlphaByLuminance
+                  - SvgModelRenderer_Render_ClippedGroupWithOpacity_AppliesTheOpacityOnce
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-Markers
+                title: >-
+                  The SvgModelRenderer unit shall draw the marker-start, marker-mid, and marker-end markers of a
+                  line, polyline, polygon, and path with the placement, scale (markerUnits), orientation (a fixed
+                  angle, auto, and auto-start-reverse), viewBox fit (a plain scale when preserveAspectRatio is omitted,
+                  the full fit when it is written), and viewport clip of SvgCodec, with a fresh cascade for the
+                  content, no effects on marker content, and the marker nesting limit.
+                justification: |
+                  Markers are placed by shared code so that both renderers agree; what the model must carry is
+                  whether preserveAspectRatio was written and the inheritance of the three references.
+                tests:
+                  - SvgModelRenderer_Render_MarkerEnd_IsPlacedAndOrientedAtTheVertex
+                  - SvgModelRenderer_Render_MarkerOverflow_ClipsUnlessVisible
+                  - SvgModelRenderer_Render_MarkerAspectRatio_ExplicitValueChangesTheFit
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-Images
+                title: >-
+                  The SvgModelRenderer unit shall draw an image whose href is a base64 data URI of a raster format
+                  into its placement per preserveAspectRatio and image-rendering through the clip-path and mask
+                  pipeline, offer a reference that is neither a data URI nor a fragment to the host's resolver only
+                  (with the device size of the placement, a charge before the call, and the excess of an oversized
+                  result), never read the file system or the network, and draw nothing for a placement that is not
+                  positive, a reference that cannot be decoded, or a declined budget.
+                justification: |
+                  The external reference is the one place a document reaches the host; the unit must ask exactly as
+                  the element renderer asks, and never itself.
+                tests:
+                  - SvgModelRenderer_Render_Image_DrawsDataUrisAndNothingElse
+                  - SvgModelRenderer_Render_ImageResolver_IsAskedForTheDeviceSize
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-NestedSvg
+                title: >-
+                  The SvgModelRenderer unit shall not draw a nested svg element, as the element renderer does not,
+                  without reading its style or transform, while content inside it remains reachable through use.
+                justification: |
+                  Nested viewports are a later step (step 5 of issue #184); until then parity means skipping them.
+                tests:
+                  - SvgModelRenderer_Render_NestedSvg_IsSkippedButItsContentCanBeUsed
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-EffectsBudgets
+                title: >-
+                  The SvgModelRenderer unit shall charge the offscreen buffers of the effects pipeline to the shared
+                  cumulative effects budget and decline tolerantly with the same work counters as SvgCodec, charge the
+                  bounds pre-pass of a group with effects to its own cumulative element and geometry budgets and fail
+                  with the same messages, and fail with the same messages when mask content or marker content nests too
+                  deep.
+                justification: |
+                  A document with many effects, or effects nested around large geometry, costs far more than its size;
+                  these cumulative budgets are what bound it, and the counters make the equality observable.
+                tests:
+                  - SvgModelRenderer_Render_NestedClippedGroupsAroundLongPath_ExceedsPrePassGeometryBudget
+                  - SvgModelRenderer_Render_MaskChainAndMarkerCycle_ExceedTheirDepthLimits
+                  - SvgModelRenderer_Render_ManyClippedMagnifiedUses_DeclineTheEffectsBudgetLikeTheElementRenderer

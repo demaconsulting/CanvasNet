@@ -58,9 +58,68 @@ Asserts the colors of a rect, a stroked circle, and a polygon and untouched tran
 gradient, blue at the right, a mix between, and a fallback color for a missing reference; asserts the alpha of
 half-opacity red at half fill opacity; asserts that `inherit` and `unset` on the fill, stroke, and stroke width, and
 `unset` and `inherit` on the opacity under a translucent parent (initial 1, and the parent's own), give the same pixels
-through the model renderer and the element renderer; asserts that text, an image, and a nested svg draw nothing and do
-not fail;
-asserts the command count the reader records for path data.
+through the model renderer and the element renderer; asserts that text draws nothing and does not fail, that an image
+with an external reference and no resolver draws nothing, and that a nested svg is not drawn; asserts the command count
+the reader records for path data.
+
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Patterns: Patterns Tile And Inherit Content
+
+**Tests**: `SvgModelRenderer_Render_Pattern_RepeatsTheTileAndInheritsContentThroughHref`,
+`SvgModelRenderer_Render_PatternOnFlatBox_PaintsTheFallbackColor`
+
+Fills a rectangle with a 10 by 10 tile whose content comes through an `href` chain and asserts the red square repeating
+every 10 units with clear space between; strokes a horizontal line with a bounding box pattern and asserts the fallback
+color.
+
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-ClipPathsAndMasks: Clips And Masks Attenuate The Buffer
+
+**Tests**: `SvgModelRenderer_Render_ClipPath_ClipsToTheUnionOfItsShapes`,
+`SvgModelRenderer_Render_ClipPath_IgnoresLinesGroupsAndUses`, `SvgModelRenderer_Render_Mask_ScalesAlphaByLuminance`,
+`SvgModelRenderer_Render_ClippedGroupWithOpacity_AppliesTheOpacityOnce`
+
+Clips a rectangle to a circle and another to the right half of its box (`objectBoundingBox`) and asserts inside, outside,
+and the half; asserts that a clip of a line, a group, and a use clips everything while a rect after a use still counts;
+masks with white, black, and half-opaque white and asserts opaque, clear, and about half alpha; asserts that two
+overlapping rectangles in a half-opaque clipped group are exactly as transparent in the overlap as outside it.
+
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Markers: Markers Are Placed, Oriented, And Clipped
+
+**Tests**: `SvgModelRenderer_Render_MarkerEnd_IsPlacedAndOrientedAtTheVertex`,
+`SvgModelRenderer_Render_MarkerOverflow_ClipsUnlessVisible`,
+`SvgModelRenderer_Render_MarkerAspectRatio_ExplicitValueChangesTheFit`
+
+Asserts that a bar marker extends along the line direction from the end of a horizontal and of a vertical line; that a
+marker content larger than its viewport is clipped unless `overflow` is visible; and that a marker without
+`preserveAspectRatio` is fitted by the plain scale (matching the element renderer) while one asking to slice is twice
+as large.
+
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Images: Images Decode Data URIs And Ask The Host
+
+**Tests**: `SvgModelRenderer_Render_Image_DrawsDataUrisAndNothingElse`,
+`SvgModelRenderer_Render_ImageResolver_IsAskedForTheDeviceSize`
+
+Draws a 4 by 4 PNG and asserts its four quadrant colors, and that a file reference, a fragment, and a data URI of an SVG
+draw nothing; asserts that the resolver of the harness receives exactly one request, at the device size (40 by 20
+under `scale(2)`), for a painted image, none for an unpainted one or a data URI, and the same pixels and requests as the
+element renderer.
+
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-NestedSvg: A Nested svg Is Skipped
+
+**Test**: `SvgModelRenderer_Render_NestedSvg_IsSkippedButItsContentCanBeUsed`
+
+Asserts that a nested svg draws nothing while a use of a rectangle inside it draws the rectangle, with pixels equal to
+the element renderer's.
+
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-EffectsBudgets: The Effects Budgets Are The Element Renderer's
+
+**Tests**: `SvgModelRenderer_Render_NestedClippedGroupsAroundLongPath_ExceedsPrePassGeometryBudget`,
+`SvgModelRenderer_Render_MaskChainAndMarkerCycle_ExceedTheirDepthLimits`,
+`SvgModelRenderer_Render_ManyClippedMagnifiedUses_DeclineTheEffectsBudgetLikeTheElementRenderer`
+
+Asserts the same message in both paths for 90 clipped groups around a path of 25,000 characters (the pre-pass geometry
+budget), for a chain of 110 masks (element depth), and for a marker that references itself (marker depth); renders eight
+clipped uses of a magnified line and asserts that charges were declined and that the rejected charges, the work
+charged, the surfaces and pixels allocated, and the raster equal the element renderer's.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnitLengthPrecision: Unit Lengths Match At The Magnitude Limit
 
@@ -89,15 +148,20 @@ effects.
 
 **Tests**: `SvgModelRenderer_Render_DeferredFault_IsThrownOnlyWhereReached`,
 `SvgModelRenderer_Render_MalformedRadiusOnEmptyRect_ThrowsWhereTheElementRendererDoesNot`,
-`SvgModelRenderer_Render_UnusableArguments_Throw`
+`SvgModelRenderer_Render_UnusableArguments_Throw`,
+`SvgModelRenderer_Render_FaultsInEffectContent_AreThrownOnlyWhereTheContentIsUsed`
 
 Asserts that a bad rectangle in an unreferenced `defs` is ignored and the same rectangle drawn through a use throws and
 names the attribute; asserts the documented difference (an empty rectangle with a malformed radius draws nothing in
-the element renderer and throws in the model renderer); asserts the argument exceptions.
+the element renderer and throws in the model renderer); asserts the argument exceptions; asserts that a malformed `line`
+child of a clip path is never read, a malformed drawn clip shape and malformed mask content are rejected by both paths,
+and unused definitions never fault.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-ArrowheadHints: The Hint Matches
 
-**Test**: `SvgModelRenderer_Render_HandDrawnArrowhead_ReportsTheSameHint`
+**Tests**: `SvgModelRenderer_Render_HandDrawnArrowhead_ReportsTheSameHint`,
+`SvgModelRenderer_Render_Hints_FollowMarkersAndExcludeEffectContent`
 
 Renders a connector with a hand-drawn head in both paths and asserts one identical hint naming the head by its id, and
-that the same shapes reached through a use report nothing.
+that the same shapes reached through a use report nothing; asserts that a connector with a marker at its end reports no
+hint, the same connector without one reports a hint, and the same shapes inside a pattern report nothing.

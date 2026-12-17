@@ -35,12 +35,13 @@ system consists of the following items:
   Subsystem Design* (`canvas-net-svg/model-renderer.md`).
 
 `SvgCodec` does not yet load through `Model` or `Serialization`: it still walks an `XElement` tree, and production
-loads through it. The first part of the renderer port (issue #184, step 3) adds `ModelRenderer`, which draws the root
-viewport, structure, transforms, shapes, path data, and fill and stroke with solid colors and gradients from the
-typed model; it shares the helpers of `SvgCodec` that need no XML element (those helpers take plain values, and
-`SvgCodec` calls them too, with its output unchanged) and is proved by rendering a corpus through both paths and
-comparing the pixels exactly. Text, markers, masks, clip paths, filters, patterns, images, and nested `svg` follow;
-until the last of them is ported the two paths are independent and `SvgCodec` stays the one production uses.
+loads through it. The first two parts of the renderer port (issue #184, step 3) add `ModelRenderer`, which draws the root
+viewport, structure, transforms, shapes, path data, fill and stroke with solid colors, gradients, and patterns, clip
+paths and masks, markers, and images from the typed model (a nested `svg` is skipped, as `SvgCodec` skips it); it shares
+the helpers of `SvgCodec` that need no XML element (those helpers take plain values, and `SvgCodec` calls them too, with
+its output unchanged) and is proved by rendering a corpus through both paths and comparing the pixels exactly. Text and
+filters follow; until the last of them is ported the two paths are independent and `SvgCodec` stays the one production
+uses.
 
 `CanvasNetSvg` is modeled as its own top-level software system (rather than as a further unit of the `CanvasNet`
 system's `Codecs` subsystem, as it was in an earlier revision of this design) because it is distributed as its own
