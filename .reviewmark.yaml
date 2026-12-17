@@ -1503,7 +1503,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/ParityImageResolver.cs"    # image resolver of the harness
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityHarness.cs"       # dual-path parity harness
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityCorpus.cs"        # parity corpus documents
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityEffectsCorpus.cs" # parity corpus documents (effects and resources)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityEffectsCorpus.cs"  # parity corpus documents (effects and resources)
 
   # CanvasNetSvg-ModelRenderer-SvgModelFeatures Review (one per unit)
   - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures

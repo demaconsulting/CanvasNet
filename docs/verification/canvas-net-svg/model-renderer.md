@@ -9,30 +9,30 @@ The subsystem is verified by the dual-path parity harness in `test/DemaConsultin
 `SvgParityHarness.cs` renders one document twice: through `SvgCodec` (the XML tree, with a hint handler and a
 diagnostics sink) and through `SvgReader`, the typed model, and `SvgModelRenderer` (with the same hint handler and a
 diagnostics sink). `SvgModelFeatures` is asked first: a document with any finding is counted as not yet ported, with its
-features, and is not compared; every other document must either render to **exactly** the same pixels (byte for byte,
-no tolerance), the same hints, and the same effects work counters, or be rejected with an `InvalidDataException` by
-both paths; when both paths reject a document, a deterministic limit message (magnitude, nesting, cycle, or budget)
-must be identical on both paths and must not be paired with a different reason, while the free-form fault messages,
-which the reader and the renderer word differently by design, are exempt. Anything else (different pixels, hints, or
-counters, only one path rejecting the document, or rejections for different reasons) is a failure. A separate set of
-legacy golden baselines (`SvgLegacyGoldenTests.cs`) pins the output of `SvgCodec` alone to hashes recorded before the
-helper refactoring, because the harness cannot see a change that alters both paths identically.
-`SvgParityCorpus.cs` supplies the documents: the fixture files of the test project, the inline round-trip
-corpus documents, about a hundred focused documents (one feature each, including malformed documents, documents that
-break each budget, and documents that must be classified as not yet ported), and a generated matrix (eight shapes
-against seven stroke styles, every `preserveAspectRatio` alignment with `meet` and `slice` on three raster shapes,
-the same alignments for a `symbol` viewport, and forty transforms). `SvgParityEffectsCorpus.cs` adds the focused
-documents of the second part of the port, over 180 of them: patterns (units, transform, `viewBox`, `href` chains and
-cycles, strokes, fallbacks, scale), clip paths (every child kind, units, `clip-rule`, the 256 shape cap, groups, `use`,
-`symbol`, `switch`), masks (units, luminance, nested effects, cycles), markers (placement, orientation, units, fit,
-`overflow`, clipping at the surface edge, cascade, hints), images (PNG and BMP data URIs, placement, rendering hints,
-unsupported references, and the resolver with its request sizes and budgets), nested `svg`, group effects, and budgets
-(the bounds pre-pass geometry budget, mask depth, the effects and pattern budgets that decline tolerantly with equal
-counters, a fan-out that exceeds the element budget). Documents that need the host's resolver are rendered with
-`ParityImageResolver`, which answers a few links with generated pictures and records every request; the requests of the
-two paths must be equal. `ModelRendererTests.cs` runs the whole corpus once and asserts the properties below. The unit tests of
-the two units (`SvgModelRendererTests`, `SvgModelRendererEffectsTests`, `SvgModelFeaturesTests`) cover each unit in
-isolation, including every render budget against the element renderer.
+features, and is not compared; every other document must either render to **exactly** the same pixels (byte for byte, no
+tolerance), the same hints, and the same effects work counters, or be rejected with an `InvalidDataException` by both
+paths; when both paths reject a document, a deterministic limit message (magnitude, nesting, cycle, or budget) must be
+identical on both paths and must not be paired with a different reason, while the free-form fault messages, which the
+reader and the renderer word differently by design, are exempt. Anything else (different pixels, hints, or counters,
+only one path rejecting the document, or rejections for different reasons) is a failure. A separate set of legacy golden
+baselines (`SvgLegacyGoldenTests.cs`) pins the output of `SvgCodec` alone to hashes recorded before the helper
+refactoring, because the harness cannot see a change that alters both paths identically. `SvgParityCorpus.cs` supplies
+the documents: the fixture files of the test project, the inline round-trip corpus documents, about a hundred focused
+documents (one feature each, including malformed documents, documents that break each budget, and documents that must be
+classified as not yet ported), and a generated matrix (eight shapes against seven stroke styles, every
+`preserveAspectRatio` alignment with `meet` and `slice` on three raster shapes, the same alignments for a `symbol`
+viewport, and forty transforms). `SvgParityEffectsCorpus.cs` adds the focused documents of the second part of the port,
+over 180 of them: patterns (units, transform, `viewBox`, `href` chains and cycles, strokes, fallbacks, scale), clip
+paths (every child kind, units, `clip-rule`, the 256 shape cap, groups, `use`, `symbol`, `switch`), masks (units,
+luminance, nested effects, cycles), markers (placement, orientation, units, fit, `overflow`, clipping at the surface
+edge, cascade, hints), images (PNG and BMP data URIs, placement, rendering hints, unsupported references, and the
+resolver with its request sizes and budgets), nested `svg`, group effects, and budgets (the bounds pre-pass geometry
+budget, mask depth, the effects and pattern budgets that decline tolerantly with equal counters, a fan-out that exceeds
+the element budget). Documents that need the host's resolver are rendered with `ParityImageResolver`, which answers a
+few links with generated pictures and records every request; the requests of the two paths must be equal.
+`ModelRendererTests.cs` runs the whole corpus once and asserts the properties below. The unit tests of the two units
+(`SvgModelRendererTests`, `SvgModelRendererEffectsTests`, `SvgModelFeaturesTests`) cover each unit in isolation,
+including every render budget against the element renderer.
 
 ### Test Environment
 
@@ -121,26 +121,26 @@ marker, and image families has compared documents.
 
 **Test**: `SvgCodec_LegacyBaseline_RendersTheRecordedOutput`
 
-`SvgLegacyGoldenTests.cs` renders eleven text-free documents through `SvgCodec` alone (unit lengths including a length at
-the magnitude limit, strokes with dashes, caps, joins, and a miter limit, rounded and even-odd shapes and an arc,
-linear and radial gradients with a transform and a spread method, `use` of a symbol and a group with composed
-transforms and a viewport with `slice`, a hand-drawn arrowhead hint, and, for the second part of the port, patterns with
-units, a transform, an `href` chain, and a `viewBox`; clip paths and masks on groups and shapes with opacity; markers
-with automatic and reversed orientation and a clipping viewport; data URI images with placement, rotation, and
+`SvgLegacyGoldenTests.cs` renders eleven text-free documents through `SvgCodec` alone (unit lengths including a length
+at the magnitude limit, strokes with dashes, caps, joins, and a miter limit, rounded and even-odd shapes and an arc,
+linear and radial gradients with a transform and a spread method, `use` of a symbol and a group with composed transforms
+and a viewport with `slice`, a hand-drawn arrowhead hint, and, for the second part of the port, patterns with units, a
+transform, an `href` chain, and a `viewBox`; clip paths and masks on groups and shapes with opacity; markers with
+automatic and reversed orientation and a clipping viewport; data URI images with placement, rotation, and
 `image-rendering`; and a nested `svg` skipped beside a marker and a hint) and asserts the SHA-256 of the raster size,
 all pixel bytes, and the hint codes and counts. The hashes were recorded from the code of `origin/main` before the
-helper refactoring of this port, in a separate checkout (the five documents of the second part from a temporary
-worktree of `origin/main`), so a refactor that changed both paths identically would fail here. A deliberate change of
-the renderer's output must record new hashes and say why.
+helper refactoring of this port, in a separate checkout (the five documents of the second part from a temporary worktree
+of `origin/main`), so a refactor that changed both paths identically would fail here. A deliberate change of the
+renderer's output must record new hashes and say why.
 
 #### CanvasNetSvg-ModelRenderer-ResourceSafety: The Budgets And Faults Are The Element Renderer's
 
 **Test**: `ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically`
 
 The corpus includes malformed geometry, a use cycle, a gradient template cycle, oversized coordinates, an overflowing
-composed transform, a pattern `href` cycle and self reference, a mask that uses itself and a chain of 110 masks, a marker
-that references itself, nested clipped groups around a path of 25,000 characters (the pre-pass geometry budget), and
-clipped and patterned uses on a magnified raster that exhaust the effects budget (declined tolerantly, with equal
+composed transform, a pattern `href` cycle and self reference, a mask that uses itself and a chain of 110 masks, a
+marker that references itself, nested clipped groups around a path of 25,000 characters (the pre-pass geometry budget),
+and clipped and patterned uses on a magnified raster that exhaust the effects budget (declined tolerantly, with equal
 counters), each of which both paths must reject, decline, or skip alike; the unit verification names the budget tests.
 
 #### CanvasNetSvg-ModelRenderer-FeatureGate: Pending Features Are Reported

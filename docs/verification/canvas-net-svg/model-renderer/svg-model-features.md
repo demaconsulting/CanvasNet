@@ -64,9 +64,9 @@ and none for a math expression of absolute and viewport units.
 
 Asserts `css-wide-keywords` for `inherit` and for `unset` on opacity, for a marker `overflow` and a `marker-end` that
 inherit, and for `initial` on `image-rendering`, `invalid-values` for `currentColor`, and nothing for `none`, `initial`
-on a reference, `initial` on a marker's `overflow`, and the markers' `none`. Loads a document with more unknown elements than the
-findings cap keeps followed by one invalid value, asserts the report is truncated and holds no invalid-value finding,
-and asserts the flag and the `invalid-values` code are still present; a document with the same number of other
+on a reference, `initial` on a marker's `overflow`, and the markers' `none`. Loads a document with more unknown elements
+than the findings cap keeps followed by one invalid value, asserts the report is truncated and holds no invalid-value
+finding, and asserts the flag and the `invalid-values` code are still present; a document with the same number of other
 findings and no invalid value reports nothing.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report: The Report Is Stable

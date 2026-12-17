@@ -77,9 +77,9 @@ color.
 `SvgModelRenderer_Render_ClipPath_IgnoresLinesGroupsAndUses`, `SvgModelRenderer_Render_Mask_ScalesAlphaByLuminance`,
 `SvgModelRenderer_Render_ClippedGroupWithOpacity_AppliesTheOpacityOnce`
 
-Clips a rectangle to a circle and another to the right half of its box (`objectBoundingBox`) and asserts inside, outside,
-and the half; asserts that a clip of a line, a group, and a use clips everything while a rect after a use still counts;
-masks with white, black, and half-opaque white and asserts opaque, clear, and about half alpha; asserts that two
+Clips a rectangle to a circle and another to the right half of its box (`objectBoundingBox`) and asserts inside,
+outside, and the half; asserts that a clip of a line, a group, and a use clips everything while a rect after a use still
+counts; masks with white, black, and half-opaque white and asserts opaque, clear, and about half alpha; asserts that two
 overlapping rectangles in a half-opaque clipped group are exactly as transparent in the overlap as outside it.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Markers: Markers Are Placed, Oriented, And Clipped

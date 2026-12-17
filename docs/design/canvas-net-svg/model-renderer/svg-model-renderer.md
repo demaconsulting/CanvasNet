@@ -14,12 +14,12 @@ those of the element renderer until the element renderer is retired.
 #### Data Model
 
 - **ModelState.** The computed presentation state that cascades down the walk: the typed `fill` and `stroke` paints,
-  `fill-opacity`, `stroke-opacity`, the accumulated `opacity` product, the fill rule, the stroke width, cap, join,
-  miter limit, dash array, and dash offset (lengths already in user units, resolved where they are declared), the
-  inherited `marker-start`, `marker-mid`, and `marker-end` references, whether `image-rendering` selects nearest-neighbor
+  `fill-opacity`, `stroke-opacity`, the accumulated `opacity` product, the fill rule, the stroke width, cap, join, miter
+  limit, dash array, and dash offset (lengths already in user units, resolved where they are declared), the inherited
+  `marker-start`, `marker-mid`, and `marker-end` references, whether `image-rendering` selects nearest-neighbor
   sampling, and the `RenderState` basis that length resolution reads (viewport, root viewport, font bases). Opacity is
-  multiplied down the tree and folded into each paint, as in the element renderer. `ModelState.InitialWithin` starts
-  the fresh cascade of clip, mask, marker, and pattern content, keeping the viewport and the root bases.
+  multiplied down the tree and folded into each paint, as in the element renderer. `ModelState.InitialWithin` starts the
+  fresh cascade of clip, mask, marker, and pattern content, keeping the viewport and the root bases.
 - **Scope.** The `use` depth, the element depth, the `marker` depth, the shared `GeometryWorkBudget` (replaced by a
   scratch budget in the bounds pre-pass), and whether the walk is inside content that never reports a hint (a `symbol`
   met in place, a mask, or a pattern).

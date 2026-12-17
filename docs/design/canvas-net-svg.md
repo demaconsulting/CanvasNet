@@ -34,8 +34,8 @@ system consists of the following items:
   does not draw yet (the `SvgModelFeatures` unit). Internal, and used only by tests, in this step. See *ModelRenderer
   Subsystem Design* (`canvas-net-svg/model-renderer.md`).
 
-`SvgCodec` does not yet load through `Model` or `Serialization`: it still walks an `XElement` tree, and production
-loads through it. The first two parts of the renderer port (issue #184, step 3) add `ModelRenderer`, which draws the root
+`SvgCodec` does not yet load through `Model` or `Serialization`: it still walks an `XElement` tree, and production loads
+through it. The first two parts of the renderer port (issue #184, step 3) add `ModelRenderer`, which draws the root
 viewport, structure, transforms, shapes, path data, fill and stroke with solid colors, gradients, and patterns, clip
 paths and masks, markers, and images from the typed model (a nested `svg` is skipped, as `SvgCodec` skips it); it shares
 the helpers of `SvgCodec` that need no XML element (those helpers take plain values, and `SvgCodec` calls them too, with
