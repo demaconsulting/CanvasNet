@@ -251,7 +251,7 @@ public class SceneSvgBuilderTests
         // Act
         var document = SceneSvgBuilder.Build(scene, placement, 110, 60, new Rgba32(255, 255, 255, 255), null, Fonts, long.MaxValue, new MermaidReportSink(10, false), token);
         using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(SvgWriter.WriteToString(document)));
-        using var fromSvg = DemaConsulting.CanvasNet.Svg.SvgCodec.Load(stream, 110, 60);
+        using var fromSvg = MermaidSvgParityTests.LoadSvg(stream, 110, 60);
         var painter = new ScenePainter(Fonts) { FlattenTolerance = MermaidSvgParityTests.SvgRendererFlattenTolerance };
         using var raster = painter.Paint(scene, 110, 60, placement, new Rgba32(255, 255, 255, 255), token);
 

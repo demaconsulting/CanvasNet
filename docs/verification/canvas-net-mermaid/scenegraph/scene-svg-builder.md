@@ -46,6 +46,14 @@ the SVG renderer (an internal property of the painter that the production painte
 from one scene (`LayoutScene`), so the comparison is of the two outputs and not of two layouts; a test asserts that the
 SVG of the document is the SVG of that scene (`CanvasNetMermaid_SvgExport_IsTheBuildOfTheLayoutScene`).
 
+The SVG is drawn with the bundled fonts only (`SvgLoadOptions.UseSystemFonts` is off), as in the other SVG tests of the
+repository. The text of the SVG names Liberation Sans first and the SVG renderer looks a named family up among the
+installed fonts before it uses the bundled one, whereas the raster painter never uses installed fonts; a host that has
+another build of that family would draw other glyphs and the comparison, which is of the geometry and the scene, would
+then depend on the machine (a macOS runner reported 146 pixels of `Fixtures/flowchart/06-decision.mmd` in the fitted box
+that differed by up to 21 levels, which no run on the development machines reproduced; the font lookup is the one input
+of the comparison that depends on the host).
+
 Three kinds of difference are named, bounded, and not skipped:
 
 - **Shadows.** Four diagrams have a drop shadow (`Fixtures/sequence/16-boxes.mmd`,

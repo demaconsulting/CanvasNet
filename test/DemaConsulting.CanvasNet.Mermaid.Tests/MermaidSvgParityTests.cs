@@ -50,6 +50,24 @@ public class MermaidSvgParityTests
     internal const float SvgRendererFlattenTolerance = 0.25f;
 
     /// <summary>
+    ///     The options with which the parity harness draws an SVG: the fonts of the host are not used. The text of the SVG
+    ///     names Liberation Sans first, and the SVG renderer looks a named family up among the installed fonts before it
+    ///     falls back to the bundled one, so a host that has another build of that family (or a font of another name that
+    ///     it maps to) would draw glyphs that are not the ones the raster painter draws and the comparison would depend on
+    ///     the machine; the painter itself never uses installed fonts.
+    /// </summary>
+    internal static readonly SvgLoadOptions BundledFontsOnly = new() { UseSystemFonts = false };
+
+    /// <summary>
+    ///     Draws an SVG with the bundled fonts only (see <see cref="BundledFontsOnly"/>).
+    /// </summary>
+    /// <param name="stream">The SVG text.</param>
+    /// <param name="width">The width of the picture.</param>
+    /// <param name="height">The height of the picture.</param>
+    /// <returns>The picture.</returns>
+    internal static Surface LoadSvg(Stream stream, int width, int height) => SvgCodec.Load(stream, width, height, null, BundledFontsOnly);
+
+    /// <summary>
     ///     The largest channel difference between the production raster picture and the picture drawn from the SVG, which
     ///     differ in how finely they flatten curves: half the range, because a curve of a hairline stroke has two edges that
     ///     each move by up to a quarter of a pixel (the flattening tolerances differ by 0.15 pixel and the deviation of a
@@ -316,7 +334,7 @@ public class MermaidSvgParityTests
         using var production = document.Render(options, token);
         var picture = document.RenderSvg(options, token);
         using var stream = new MemoryStream(new UTF8Encoding(false).GetBytes(picture.ToSvgText()));
-        using var fromSvg = SvgCodec.Load(stream, picture.Width, picture.Height);
+        using var fromSvg = LoadSvg(stream, picture.Width, picture.Height);
         var (max, differing, total) = Compare(production, fromSvg, ChannelTolerance);
 
         // Assert
@@ -533,7 +551,7 @@ public class MermaidSvgParityTests
         {
             var picture = SvgOfScene(scene, placement, width, height, options, null, token);
             using var stream = new MemoryStream(new UTF8Encoding(false).GetBytes(picture.ToSvgText()));
-            return (raster, SvgCodec.Load(stream, picture.Width, picture.Height), picture);
+            return (raster, LoadSvg(stream, picture.Width, picture.Height), picture);
         }
         catch
         {
