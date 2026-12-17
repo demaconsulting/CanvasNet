@@ -506,9 +506,10 @@ internal sealed partial class SvgBinder
         }
 
         var common = ReadCommon(index, ref fault, transform: true);
+        var sourceLength = new SvgSourceLength(Attr(index, "points")?.Length ?? 0);
         return closed
-            ? WithCommon(new SvgPolygon { Points = points }, common)
-            : WithCommon(new SvgPolyline { Points = points }, common);
+            ? WithCommon(new SvgPolygon { Points = points, SourceLength = sourceLength }, common)
+            : WithCommon(new SvgPolyline { Points = points, SourceLength = sourceLength }, common);
     }
 
     /// <summary>Binds a <c>path</c>.</summary>
@@ -523,7 +524,7 @@ internal sealed partial class SvgBinder
             if (SvgValueParser.TryParsePathData(text, SvgLimits.MaxGeometryWork - _geometryWork, out var path, out var work, out var budgetExceeded, out var error))
             {
                 ChargeGeometry(work);
-                data = new SvgPathData(path, work);
+                data = new SvgPathData(path, work, text.Length);
             }
             else if (budgetExceeded)
             {
@@ -836,7 +837,7 @@ internal sealed partial class SvgBinder
             MarkerUnits = Keyword(index, "markerUnits", SvgKeywords.MarkerUnits),
             Orient = orient,
             ViewBox = ViewBoxTolerant(index),
-            AspectRatio = AspectRatioTolerant(index) ?? SvgAspectRatio.Default,
+            AspectRatio = AspectRatioTolerant(index),
             Children = BindChildren(index),
         };
         return WithCommon(marker, ReadCommon(index, ref fault, transform: false));

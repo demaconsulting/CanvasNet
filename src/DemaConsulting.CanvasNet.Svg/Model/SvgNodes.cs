@@ -260,6 +260,9 @@ internal sealed record SvgPolyline : SvgShape
 {
     /// <summary>Gets the points; a trailing unpaired number is dropped.</summary>
     public EquatableArray<Vector2> Points { get; init; }
+
+    /// <summary>Gets the length of the <c>points</c> text the reader parsed; not part of equality.</summary>
+    public SvgSourceLength SourceLength { get; init; }
 }
 
 /// <summary>A <c>polygon</c>.</summary>
@@ -267,6 +270,9 @@ internal sealed record SvgPolygon : SvgShape
 {
     /// <summary>Gets the points; a trailing unpaired number is dropped.</summary>
     public EquatableArray<Vector2> Points { get; init; }
+
+    /// <summary>Gets the length of the <c>points</c> text the reader parsed; not part of equality.</summary>
+    public SvgSourceLength SourceLength { get; init; }
 }
 
 /// <summary>A <c>path</c>.</summary>
@@ -570,6 +576,10 @@ internal sealed record SvgMarker : SvgContainer
     /// <summary>Gets the <c>viewBox</c>, or <see langword="null"/>.</summary>
     public SvgViewBox? ViewBox { get; init; }
 
-    /// <summary>Gets the <c>preserveAspectRatio</c>.</summary>
-    public SvgAspectRatio AspectRatio { get; init; } = SvgAspectRatio.Default;
+    /// <summary>
+    ///     Gets the <c>preserveAspectRatio</c>, or <see langword="null"/> when it is not specified. An omitted value is not
+    ///     the same as an explicit <c>xMidYMid meet</c>: the element renderer fits a marker without the attribute by a plain
+    ///     uniform scale that ignores the <c>viewBox</c> origin, and honors the origin and the alignment only when it is written.
+    /// </summary>
+    public SvgAspectRatio? AspectRatio { get; init; }
 }

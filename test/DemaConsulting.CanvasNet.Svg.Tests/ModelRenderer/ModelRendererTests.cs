@@ -1,4 +1,5 @@
 using System.Text;
+using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 namespace DemaConsulting.CanvasNet.Svg.Tests.ModelRenderer;
 
@@ -9,14 +10,20 @@ namespace DemaConsulting.CanvasNet.Svg.Tests.ModelRenderer;
 public class ModelRendererTests(ITestOutputHelper output)
 {
     /// <summary>The fewest corpus documents that must be fully ported and compared, so the parity test cannot pass empty.</summary>
-    private const int MinimumComparedDocuments = 150;
+    private const int MinimumComparedDocuments = 400;
 
     /// <summary>The fewest documents that must be rejected by both paths, which proves the fault and budget paths agree.</summary>
-    private const int MinimumBothRejected = 10;
+    private const int MinimumBothRejected = 25;
+
+    /// <summary>
+    ///     The most documents that may still be not yet ported (text, filters, and the few documents that differ by design),
+    ///     so that a regression of the detector that sends a ported area back to "not yet ported" fails the test.
+    /// </summary>
+    private const int MaximumNotPortedDocuments = 25;
 
     /// <summary>Compares every document of the corpus once and caches the verdicts for the tests of the class.</summary>
     private static readonly Lazy<IReadOnlyList<ParityResult>> Results = new(() =>
-        [.. SvgParityCorpus.All().Select(d => SvgParityHarness.Compare(d.Name, d.Svg, d.Width, d.Height))]);
+        [.. SvgParityCorpus.All().Select(d => SvgParityHarness.Compare(d.Name, d.Svg, d.Width, d.Height, d.UseResolver))]);
 
     /// <summary>
     ///     Proves the dual-path parity of the ported feature areas: every document that the feature detector accepts
@@ -60,7 +67,45 @@ public class ModelRendererTests(ITestOutputHelper output)
         // Assert: enough documents were really compared, and none of the document count was lost
         Assert.True(identical + rejected >= MinimumComparedDocuments, $"Only {identical + rejected} documents were compared.");
         Assert.True(rejected >= MinimumBothRejected, $"Only {rejected} documents were rejected by both paths.");
+        Assert.True(notPorted.Count <= MaximumNotPortedDocuments, $"{notPorted.Count} documents are not yet ported.");
         Assert.Equal(results.Count, identical + rejected + notPorted.Count + mismatched);
+    }
+
+    /// <summary>
+    ///     Proves that the areas ported so far are never reported as pending: no document is kept out of the comparison for
+    ///     a pattern, a clip path, a mask, a marker, an image, or a nested svg, so those areas stand at exact parity.
+    /// </summary>
+    [Fact]
+    public void ModelRenderer_ParityCorpus_PortedAreasAreNeverPending()
+    {
+        // Arrange: the verdicts of the whole corpus, and the features that are still pending in the port
+        var results = Results.Value;
+        string[] pending =
+        [
+            SvgModelFeatures.Text,
+            SvgModelFeatures.Filter,
+            SvgModelFeatures.SkippedText,
+            SvgModelFeatures.FontRelativeLengths,
+            SvgModelFeatures.CssWideKeywords,
+            SvgModelFeatures.InvalidValues,
+            SvgModelFeatures.PositionBindings,
+            SvgModelFeatures.PatternTemplateChain
+        ];
+
+        // Act: find any document that is kept out for another reason
+        var unexpected = results
+            .Where(r => r.Status == ParityStatus.NotPorted && r.Features.Any(f => !pending.Contains(f)))
+            .Select(r => r.Name)
+            .ToList();
+
+        // Assert: and that the effects corpus is really compared (it holds no document that is only pending)
+        Assert.Empty(unexpected);
+        Assert.Contains(results, r => r.Name.StartsWith("effects:marker-", StringComparison.Ordinal) && r.Status == ParityStatus.Identical);
+        Assert.Contains(results, r => r.Name.StartsWith("effects:pattern-", StringComparison.Ordinal) && r.Status == ParityStatus.Identical);
+        Assert.Contains(results, r => r.Name.StartsWith("effects:clip-", StringComparison.Ordinal) && r.Status == ParityStatus.Identical);
+        Assert.Contains(results, r => r.Name.StartsWith("effects:mask-", StringComparison.Ordinal) && r.Status == ParityStatus.Identical);
+        Assert.Contains(results, r => r.Name.StartsWith("effects:image-", StringComparison.Ordinal) && r.Status == ParityStatus.Identical);
+        Assert.DoesNotContain(results, r => r.Name.StartsWith("effects:", StringComparison.Ordinal) && r.Status == ParityStatus.NotPorted);
     }
 
     /// <summary>

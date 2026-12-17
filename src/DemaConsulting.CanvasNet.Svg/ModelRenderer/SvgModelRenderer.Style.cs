@@ -27,6 +27,10 @@ namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 /// <param name="StrokeMiterLimit">The <c>stroke-miterlimit</c>.</param>
 /// <param name="StrokeDashArray">The resolved <c>stroke-dasharray</c>, or <see langword="null"/> for a solid stroke.</param>
 /// <param name="StrokeDashOffset">The <c>stroke-dashoffset</c> in local user units.</param>
+/// <param name="MarkerStart">The <c>marker-start</c> reference, or <see langword="null"/> for <c>none</c>.</param>
+/// <param name="MarkerMid">The <c>marker-mid</c> reference, or <see langword="null"/> for <c>none</c>.</param>
+/// <param name="MarkerEnd">The <c>marker-end</c> reference, or <see langword="null"/> for <c>none</c>.</param>
+/// <param name="PixelatedImages">Whether the inherited <c>image-rendering</c> selects nearest-neighbor sampling.</param>
 /// <param name="Basis">The state length resolution reads: the viewport and the font and root bases.</param>
 /// <param name="OwnOpacity">The element's own <c>opacity</c> (not accumulated), which a child's <c>opacity: inherit</c> takes.</param>
 internal sealed record ModelState(
@@ -42,6 +46,10 @@ internal sealed record ModelState(
     float StrokeMiterLimit,
     IReadOnlyList<float>? StrokeDashArray,
     float StrokeDashOffset,
+    SvgRef<SvgMarker>? MarkerStart,
+    SvgRef<SvgMarker>? MarkerMid,
+    SvgRef<SvgMarker>? MarkerEnd,
+    bool PixelatedImages,
     RenderState Basis,
     float OwnOpacity = 1f)
 {
@@ -64,7 +72,20 @@ internal sealed record ModelState(
         4f,
         null,
         0f,
+        null,
+        null,
+        null,
+        false,
         basis);
+
+    /// <summary>
+    ///     Starts a fresh cascade (the initial values) for content that does not inherit its referencing element's
+    ///     presentation (<c>clipPath</c>, <c>mask</c>, <c>marker</c>, and <c>pattern</c> content), keeping the viewport and
+    ///     the root bases.
+    /// </summary>
+    /// <param name="outer">The state of the referencing element.</param>
+    /// <returns>The initial state carrying the viewport and root bases of <paramref name="outer"/>.</returns>
+    public static ModelState InitialWithin(ModelState outer) => Initial(RenderState.InitialWithin(outer.Basis));
 }
 
 internal static partial class SvgModelRenderer
@@ -119,9 +140,30 @@ internal static partial class SvgModelRenderer
             StrokeLineJoin = style.StrokeLineJoin.Kind == SvgValueKind.Value ? ToLineJoin(style.StrokeLineJoin.Value, parent.StrokeLineJoin) : parent.StrokeLineJoin,
             StrokeMiterLimit = Pick(style.StrokeMiterLimit, parent.StrokeMiterLimit, 4f),
             StrokeDashArray = ResolveDashArray(style.StrokeDashArray, parent.StrokeDashArray, basis),
-            StrokeDashOffset = ResolveLengthProperty(style.StrokeDashOffset, "stroke-dashoffset", basis, parent.StrokeDashOffset, 0f)
+            StrokeDashOffset = ResolveLengthProperty(style.StrokeDashOffset, "stroke-dashoffset", basis, parent.StrokeDashOffset, 0f),
+            MarkerStart = PickMarker(style.MarkerStart, parent.MarkerStart),
+            MarkerMid = PickMarker(style.MarkerMid, parent.MarkerMid),
+            MarkerEnd = PickMarker(style.MarkerEnd, parent.MarkerEnd),
+            PixelatedImages = style.ImageRendering.Kind == SvgValueKind.Value ? IsPixelated(style.ImageRendering.Value) : parent.PixelatedImages
         };
     }
+
+    /// <summary>Picks the computed value of an inherited marker reference from its specified value.</summary>
+    /// <param name="specified">The specified value.</param>
+    /// <param name="inherited">The parent's computed value.</param>
+    /// <returns>The reference for an explicit one, <see langword="null"/> for <c>none</c>, otherwise <paramref name="inherited"/>.</returns>
+    private static SvgRef<SvgMarker>? PickMarker(SvgValue<SvgRef<SvgMarker>> specified, SvgRef<SvgMarker>? inherited) => specified.Kind switch
+    {
+        SvgValueKind.Value => specified.Value,
+        SvgValueKind.Initial => null,
+        _ => inherited
+    };
+
+    /// <summary>Tells whether an <c>image-rendering</c> keyword selects nearest-neighbor sampling.</summary>
+    /// <param name="rendering">The keyword.</param>
+    /// <returns><see langword="true"/> for <c>pixelated</c>, <c>crisp-edges</c>, and <c>optimizeSpeed</c>.</returns>
+    private static bool IsPixelated(SvgImageRendering rendering) =>
+        rendering is SvgImageRendering.Pixelated or SvgImageRendering.CrispEdges or SvgImageRendering.OptimizeSpeed;
 
     /// <summary>Picks the computed value of one property from its specified value.</summary>
     /// <typeparam name="T">The value type.</typeparam>

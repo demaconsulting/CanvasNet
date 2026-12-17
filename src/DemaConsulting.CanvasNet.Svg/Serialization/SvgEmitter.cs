@@ -313,7 +313,7 @@ internal sealed partial class SvgEmitter
             Keyword("markerUnits", marker.MarkerUnits, SvgKeywords.MarkerUnits);
             Attribute("orient", marker.Orient is { } orient ? SvgValueFormatter.Orient(orient) : null);
             ViewBox(marker.ViewBox);
-            AspectRatio(marker.AspectRatio, SvgAspectRatio.Default);
+            Attribute("preserveAspectRatio", marker.AspectRatio is { } ratio ? SvgValueFormatter.AspectRatio(ratio) : null);
         });
 
     /// <summary>Writes a <c>text</c>, <c>tspan</c>, or <c>textPath</c>.</summary>

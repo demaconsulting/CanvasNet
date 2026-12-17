@@ -21,10 +21,10 @@ internal static partial class SvgModelRenderer
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion state; a shape inside a <c>symbol</c> never reports.</param>
     /// <remarks>
-    ///     Markers are not ported yet, so no end counts as marked; <see cref="SvgModelFeatures"/> reports a document
-    ///     whose shapes reference a marker that exists. The other excluded containers (<c>defs</c>, <c>marker</c>,
-    ///     <c>pattern</c>, <c>mask</c>, <c>clipPath</c>) are never walked in place, so only a <c>symbol</c> can enclose a
-    ///     shape that is painted directly.
+    ///     A marker end counts as marked when its reference names a <c>marker</c> element that exists. The other excluded
+    ///     containers (<c>defs</c>, <c>marker</c>, <c>pattern</c>, <c>mask</c>, <c>clipPath</c>) are never reported either: a
+    ///     <c>defs</c>, <c>marker</c>, and <c>clipPath</c> is not walked in place, and the walk marks the content of a
+    ///     <c>symbol</c>, a <c>mask</c>, and a <c>pattern</c> as excluded.
     /// </remarks>
     private static void CollectHint(
         ArrowheadHintCollector hints,
@@ -50,12 +50,19 @@ internal static partial class SvgModelRenderer
             path,
             transform,
             state.StrokeWidth,
-            () => scope.InSymbol,
+            () => scope.InExcludedContainer,
             () => name != "line" && HasVisiblePaint(state.Fill, state.FillOpacity * state.Opacity, path, transform, context, state),
             () => state.StrokeWidth > 0 && HasVisiblePaint(state.Stroke, state.StrokeOpacity * state.Opacity, path, transform, context, state),
-            () => false,
-            () => false);
+            () => HasMarker(state.MarkerStart, context),
+            () => HasMarker(state.MarkerEnd, context));
     }
+
+    /// <summary>Tells whether a marker reference names a <c>marker</c> element that exists, so a marker is drawn at that end.</summary>
+    /// <param name="marker">The <c>marker-start</c> or <c>marker-end</c> reference, or <see langword="null"/> for <c>none</c>.</param>
+    /// <param name="context">The render context.</param>
+    /// <returns><see langword="true"/> when the reference resolves.</returns>
+    private static bool HasMarker(SvgRef<SvgMarker>? marker, Context context) =>
+        marker is { } reference && context.Document.Resolve(reference) is not null;
 
     /// <summary>
     ///     Tells whether a <c>fill</c> or <c>stroke</c> draws anything, following the paint path of the renderer: a

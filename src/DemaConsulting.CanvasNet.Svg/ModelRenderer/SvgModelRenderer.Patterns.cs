@@ -1,0 +1,188 @@
+using System.Numerics;
+using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Drawing;
+using DemaConsulting.CanvasNet.Geometry;
+using DemaConsulting.CanvasNet.Svg.Model;
+using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using Path = DemaConsulting.CanvasNet.Geometry.Path;
+
+namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
+
+// The pattern paint of the model renderer: the typed counterpart of RenderPatternFill of SvgCodec (issue #184, step 3). A
+// pattern paints no gradient: its content is rendered into one tile buffer, and the tile is then sampled across the
+// outline that is filled or stroked.
+internal static partial class SvgModelRenderer
+{
+    /// <summary>
+    ///     Renders a <c>pattern</c> as a tiled paint, sampled per pixel across the painted outline, and composites the result
+    ///     onto the surface.
+    /// </summary>
+    /// <param name="pattern">The referenced pattern.</param>
+    /// <param name="localPath">The shape's local-space outline, the object bounding box for both the tile and its content.</param>
+    /// <param name="outline">The pixel-space outline being painted: the fill outline, or the outline of the stroke.</param>
+    /// <param name="fillRule">The fill rule that rasterizes the coverage of <paramref name="outline"/>.</param>
+    /// <param name="alphaMultiplier">The combined opacity applied uniformly to the sampled result.</param>
+    /// <param name="elementTransform">The accumulated transform from the shape's local space into pixel space.</param>
+    /// <param name="state">The shape's computed state, whose viewport is the basis of the tile's percentages.</param>
+    /// <param name="context">The render context.</param>
+    /// <param name="scope">The recursion depths and the budgets.</param>
+    /// <exception cref="InvalidDataException">Thrown when the <c>href</c> chain of the pattern is a cycle or the tile content fails.</exception>
+    /// <remarks>
+    ///     Only the content of a pattern is inherited through its <c>href</c> chain; the units, the tile, the transform, and
+    ///     the <c>viewBox</c> are read from the referenced pattern alone. Nothing is painted for a pattern without content, a
+    ///     tile or region that is not a valid pixel box, a composed grid transform that is not finite and invertible, or a
+    ///     declined effects budget. The content is walked with the element depth one deeper, which is the only guard against a
+    ///     pattern whose content paints with the pattern itself.
+    /// </remarks>
+    private static void RenderPatternFill(
+        SvgPattern pattern,
+        Path localPath,
+        Path outline,
+        FillRule fillRule,
+        float alphaMultiplier,
+        Matrix3x2 elementTransform,
+        ModelState state,
+        Context context,
+        Scope scope)
+    {
+        var contentNode = ResolvePatternContent(pattern, context);
+        if (contentNode == null)
+        {
+            return;
+        }
+
+        // The painted region is the outline being painted, already in pixel space
+        var region = ConvertLocalRegionToPixelBounds(outline.GetBounds(), Matrix3x2.Identity);
+        if (region == null)
+        {
+            return;
+        }
+
+        var (pixelX, pixelY, pixelWidth, pixelHeight) = region.Value;
+
+        var referenceBounds = localPath.GetBounds();
+        var unitsAreUserSpace = pattern.Units == SvgUnits.UserSpaceOnUse;
+        var placementTransform = unitsAreUserSpace ? Matrix3x2.Identity : ComputeObjectBoundingBoxMap(referenceBounds);
+
+        var basis = state.Basis;
+        var tileX = Coordinate(pattern.X, "x", 0f, basis, unitsAreUserSpace);
+        var tileY = Coordinate(pattern.Y, "y", 0f, basis, unitsAreUserSpace);
+        var tileWidth = Coordinate(pattern.Width, "width", 0f, basis, unitsAreUserSpace);
+        var tileHeight = Coordinate(pattern.Height, "height", 0f, basis, unitsAreUserSpace);
+        if (!float.IsFinite(tileWidth) || !float.IsFinite(tileHeight) || tileWidth <= 0f || tileHeight <= 0f)
+        {
+            return;
+        }
+
+        var gridTransform = (pattern.PatternTransform ?? Matrix3x2.Identity) * placementTransform * elementTransform;
+        if (!IsFiniteTransform(gridTransform) || !Matrix3x2.Invert(gridTransform, out var inverseGridTransform))
+        {
+            return;
+        }
+
+        if (ComputeTilePixelSize(tileX, tileY, tileWidth, tileHeight, gridTransform) is not { } tilePixelSize)
+        {
+            return;
+        }
+
+        var (tilePixelWidth, tilePixelHeight) = tilePixelSize;
+
+        // Charge the tile buffer and the region buffer before either is allocated
+        var workUnits = ((long)tilePixelWidth * tilePixelHeight) + ((long)pixelWidth * pixelHeight);
+        if (!context.FilterBudget.TryCharge(workUnits))
+        {
+            return;
+        }
+
+        var tile = new TileRect(tileX, tileY, tileWidth, tileHeight);
+        var viewBox = pattern.ViewBox is { } box
+            ? (new Vector2(box.X, box.Y), new Vector2(box.Width, box.Height))
+            : ((Vector2 Origin, Vector2 Size)?)null;
+        var contentSetup = TryComputePatternContentTransform(
+            viewBox,
+            ToCodecAspectRatio(pattern.AspectRatio ?? SvgAspectRatio.Default),
+            pattern.ContentUnits == SvgUnits.ObjectBoundingBox,
+            referenceBounds,
+            placementTransform,
+            tile,
+            tilePixelWidth,
+            tilePixelHeight,
+            basis);
+        if (contentSetup == null)
+        {
+            return;
+        }
+
+        var (contentRenderTransform, contentViewportWidth, contentViewportHeight) = contentSetup.Value;
+
+        // The content starts a fresh cascade with the viewport of the tile, and is never reported as a hand-drawn arrowhead
+        var tileBuffer = new Surface(tilePixelWidth, tilePixelHeight);
+        var tileContext = context.WithSurface(tileBuffer);
+        var tileBaseState = ModelState.InitialWithin(state) with
+        {
+            Basis = RenderState.InitialWithin(basis) with { ViewportWidth = contentViewportWidth, ViewportHeight = contentViewportHeight }
+        };
+        var childScope = scope.Nested() with { InExcludedContainer = true };
+        foreach (var child in contentNode.GetChildren())
+        {
+            RenderNode(child, tileBaseState, contentRenderTransform, tileContext, childScope);
+        }
+
+        // The antialiased coverage of the outline, in a buffer aligned to the region
+        var coverage = new Surface(pixelWidth, pixelHeight);
+        PathFiller.Fill(coverage, outline.Transform(Matrix3x2.CreateTranslation(-pixelX, -pixelY)), OpaqueWhite, fillRule);
+
+        var finalSurface = SampleTileIntoRegion(tileBuffer, coverage, pixelX, pixelY, tile, inverseGridTransform);
+        CompositeFilterResultOntoCanvas(finalSurface, pixelX, pixelY, context.Surface, alphaMultiplier);
+    }
+
+    /// <summary>
+    ///     Resolves the node whose children are rendered into each tile: the pattern itself when it has content, otherwise the
+    ///     first node along its <c>href</c> chain that has some. The result is cached per pattern.
+    /// </summary>
+    /// <param name="start">The pattern that was referenced.</param>
+    /// <param name="context">The render context holding the cache and the document.</param>
+    /// <returns>The node with content (not merged across the chain), or <see langword="null"/> when the chain ends without one.</returns>
+    /// <exception cref="InvalidDataException">Thrown when the chain revisits a node.</exception>
+    /// <remarks>
+    ///     As in the element renderer, an <c>href</c> to an element that is not a pattern is followed too, and a child
+    ///     element of any kind (a <c>title</c> or a <c>desc</c> as well) counts as content. The model keeps a title and a
+    ///     description on the element, so they count here; <see cref="SvgModelFeatures"/> reports a chain this walk cannot
+    ///     follow the way the element renderer does.
+    /// </remarks>
+    private static SvgNode? ResolvePatternContent(SvgPattern start, Context context)
+    {
+        if (context.PatternContent.TryGetValue(start, out var cached))
+        {
+            return cached;
+        }
+
+        var visited = new HashSet<SvgNode>(ReferenceEqualityComparer.Instance);
+        SvgNode current = start;
+        while (visited.Add(current))
+        {
+            if (HasChildElement(current))
+            {
+                context.PatternContent[start] = current;
+                return current;
+            }
+
+            if (current is not SvgPattern { Template: { } template } || context.Document.Find(template.Id) is not { } next)
+            {
+                // The terminal case is cached too, so a chain without content is not walked again
+                context.PatternContent[start] = null;
+                return null;
+            }
+
+            current = next;
+        }
+
+        throw new InvalidDataException("The pattern's href chain contains a cycle.");
+    }
+
+    /// <summary>Tells whether a node has at least one child element, as the element renderer counts them.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns><see langword="true"/> for any bound child, a title, or a description.</returns>
+    private static bool HasChildElement(SvgNode node) =>
+        node.GetChildren().Any() || node.Extras?.Title is not null || node.Extras?.Desc is not null;
+}

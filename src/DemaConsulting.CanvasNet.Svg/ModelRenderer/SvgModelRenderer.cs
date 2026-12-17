@@ -1,6 +1,8 @@
 using System.Numerics;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
+using DemaConsulting.CanvasNet.Geometry;
+using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Svg.Model;
 using static DemaConsulting.CanvasNet.Svg.SvgCodec;
 
@@ -12,21 +14,24 @@ namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         This is the first part of the port of the element renderer to the typed model. It reuses the
+///         This is the second part of the port of the element renderer to the typed model. It reuses the
 ///         <see cref="SvgCodec"/> helpers that never needed an XML element (length resolution, the viewport fit, the
-///         shape outlines, the stroke outliner, the budgets) so the pixel code exists once, and walks model nodes where
-///         the element renderer walks XML elements. It covers the root viewport and <c>viewBox</c> fit, <c>g</c>,
-///         <c>a</c>, <c>switch</c>, <c>symbol</c>, <c>defs</c>, and <c>use</c>, transforms, every basic shape and path
-///         data, and fill and stroke with solid colors, linear and radial gradients, dashes, caps, joins, miter limits,
-///         opacities, and fill rules. Everything else (text, markers, masks, clip paths, filters, images, patterns,
-///         nested <c>svg</c>, font-relative lengths) is reported by <see cref="SvgModelFeatures"/> as not yet ported and
-///         is not drawn here.
+///         shape outlines, the stroke outliner, the budgets, the marker placement, the tile and image sampling) so the
+///         pixel code exists once, and walks model nodes where the element renderer walks XML elements. It covers the root
+///         viewport and <c>viewBox</c> fit, <c>g</c>, <c>a</c>, <c>switch</c>, <c>symbol</c>, <c>defs</c>, and <c>use</c>,
+///         transforms, every basic shape and path data, fill and stroke with solid colors, linear and radial gradients, and
+///         <c>pattern</c> paints, dashes, caps, joins, miter limits, opacities, and fill rules, the effects pipeline of
+///         <c>clip-path</c> and <c>mask</c> on shapes, groups, and <c>use</c> (with the bounds pre-pass that sizes the
+///         offscreen buffers), markers, and <c>image</c> (raster data URIs and the host's resolver). A nested <c>svg</c> is
+///         not drawn, which is what the element renderer does with it. Everything else (text, filters, position bindings,
+///         font-relative lengths) is reported by <see cref="SvgModelFeatures"/> as not yet ported and is not drawn here.
 ///     </para>
 ///     <para>
 ///         The renderer applies the render budgets of the element renderer (element depth and total elements, the
-///         <c>use</c> depth, and the geometry work) and throws the same <see cref="InvalidDataException"/> types. A
-///         deferred fault the reader stored on a node is thrown when the walk reaches the node. Production code still
-///         loads through <see cref="SvgCodec"/>; this renderer is only used by tests until the port is complete.
+///         <c>use</c> and <c>marker</c> depths, the geometry work, the cumulative effects work, and the cumulative bounds
+///         pre-pass work) and throws the same <see cref="InvalidDataException"/> types. A deferred fault the reader stored on
+///         a node is thrown when the walk reaches the node. Production code still loads through <see cref="SvgCodec"/>; this
+///         renderer is only used by tests until the port is complete.
 ///     </para>
 ///     <para>The class is stateless and thread-safe; every render uses its own context.</para>
 /// </remarks>
@@ -159,8 +164,12 @@ internal static partial class SvgModelRenderer
     /// <param name="UseDepth">The current <c>use</c> nesting depth.</param>
     /// <param name="ElementDepth">The current element recursion depth.</param>
     /// <param name="WorkBudget">The shared geometry work budget.</param>
-    /// <param name="InSymbol">Whether the walk is inside a <c>symbol</c> met in place, whose shapes never report a hint.</param>
-    private readonly record struct Scope(int UseDepth, int ElementDepth, GeometryWorkBudget WorkBudget, bool InSymbol = false)
+    /// <param name="MarkerDepth">The current <c>marker</c> nesting depth; above zero the walk is inside marker content.</param>
+    /// <param name="InExcludedContainer">
+    ///     Whether the walk is inside content that never reports an arrowhead hint: a <c>symbol</c> met in place, or the
+    ///     content of a <c>mask</c> or a <c>pattern</c>.
+    /// </param>
+    private readonly record struct Scope(int UseDepth, int ElementDepth, GeometryWorkBudget WorkBudget, int MarkerDepth = 0, bool InExcludedContainer = false)
     {
         /// <summary>Gets this scope one element level deeper.</summary>
         /// <returns>The nested scope.</returns>
@@ -169,32 +178,126 @@ internal static partial class SvgModelRenderer
         /// <summary>Gets this scope one <c>use</c> level and one element level deeper.</summary>
         /// <returns>The nested scope.</returns>
         public Scope NestedUse() => this with { UseDepth = UseDepth + 1, ElementDepth = ElementDepth + 1 };
+
+        /// <summary>Gets this scope one <c>marker</c> level and one element level deeper.</summary>
+        /// <returns>The nested scope.</returns>
+        public Scope NestedMarker() => this with { MarkerDepth = MarkerDepth + 1, ElementDepth = ElementDepth + 1 };
     }
 
     /// <summary>The per-render data shared by the whole walk.</summary>
-    /// <param name="document">The document, for id resolution.</param>
-    /// <param name="surface">The pixel target.</param>
-    /// <param name="options">The load options, or <see langword="null"/>.</param>
-    /// <param name="diagnostics">The optional work-counter sink.</param>
-    private sealed class Context(SvgDocument document, Surface surface, SvgLoadOptions? options, RenderDiagnostics? diagnostics)
+    /// <remarks>
+    ///     A context targets one surface. The effects pipeline renders content onto offscreen surfaces through
+    ///     <see cref="WithSurface"/>, which shares everything else (the counters, the budgets, and the caches), as the
+    ///     element renderer shares them through <c>with</c> copies of its context.
+    /// </remarks>
+    private sealed class Context
     {
+        /// <summary>What every context of one render shares.</summary>
+        private readonly SharedState _shared;
+
+        /// <summary>Initializes a new instance of the <see cref="Context"/> class.</summary>
+        /// <param name="document">The document, for id resolution.</param>
+        /// <param name="surface">The pixel target.</param>
+        /// <param name="options">The load options, or <see langword="null"/>.</param>
+        /// <param name="diagnostics">The optional work-counter sink.</param>
+        public Context(SvgDocument document, Surface surface, SvgLoadOptions? options, RenderDiagnostics? diagnostics)
+        {
+            Document = document;
+            Surface = surface;
+            _shared = new SharedState(options, diagnostics);
+        }
+
+        /// <summary>Initializes a new instance of the <see cref="Context"/> class over another surface.</summary>
+        /// <param name="other">The context to copy.</param>
+        /// <param name="surface">The pixel target.</param>
+        private Context(Context other, Surface surface)
+        {
+            Document = other.Document;
+            Surface = surface;
+            _shared = other._shared;
+        }
+
         /// <summary>Gets the document.</summary>
-        public SvgDocument Document { get; } = document;
+        public SvgDocument Document { get; }
 
         /// <summary>Gets the pixel target.</summary>
-        public Surface Surface { get; } = surface;
-
-        /// <summary>Gets the work-counter sink, or <see langword="null"/>.</summary>
-        public RenderDiagnostics? Diagnostics { get; } = diagnostics;
+        public Surface Surface { get; }
 
         /// <summary>Gets or sets the number of nodes visited so far, charged against the total-element budget.</summary>
-        public int TotalElements { get; set; }
+        public int TotalElements
+        {
+            get => _shared.TotalElements;
+            set => _shared.TotalElements = value;
+        }
 
         /// <summary>Gets the arrowhead hint collector, or <see langword="null"/> when no hint handler is set.</summary>
-        public ArrowheadHintCollector? Hints { get; } = options?.HintHandler is { } handler ? new ArrowheadHintCollector(handler) : null;
+        public ArrowheadHintCollector? Hints => _shared.Hints;
 
         /// <summary>Gets each gradient's resolved stops, computed once per gradient however often it is referenced.</summary>
+        public Dictionary<SvgGradient, IReadOnlyList<GradientStop>> GradientStops => _shared.GradientStops;
+
+        /// <summary>Gets each pattern's content node, resolved once per pattern.</summary>
+        public Dictionary<SvgPattern, SvgNode?> PatternContent => _shared.PatternContent;
+
+        /// <summary>Gets the painted bounds of each marker's content by marker and viewport size, computed once.</summary>
+        public Dictionary<(SvgMarker Marker, float ViewportWidth, float ViewportHeight), Rect> MarkerContentBounds => _shared.MarkerContentBounds;
+
+        /// <summary>Gets the shared effects work budget.</summary>
+        public FilterWorkBudget FilterBudget => _shared.FilterBudget;
+
+        /// <summary>Gets the shared cumulative bounds pre-pass budget.</summary>
+        public BoundsPrePassWorkBudget BoundsBudget => _shared.BoundsBudget;
+
+        /// <summary>Gets the host's image resolver, or <see langword="null"/> when the host did not opt in.</summary>
+        public IImageResolver? ImageResolver => _shared.ImageResolver;
+
+        /// <summary>Creates a context that targets another surface and shares everything else.</summary>
+        /// <param name="surface">The pixel target.</param>
+        /// <returns>The context.</returns>
+        public Context WithSurface(Surface surface) => new(this, surface);
+    }
+
+    /// <summary>What every context of one render shares.</summary>
+    /// <param name="options">The load options, or <see langword="null"/>.</param>
+    /// <param name="diagnostics">The optional work-counter sink.</param>
+    private sealed class SharedState(SvgLoadOptions? options, RenderDiagnostics? diagnostics)
+    {
+        /// <summary>Gets or sets the number of nodes visited so far.</summary>
+        public int TotalElements { get; set; }
+
+        /// <summary>Gets the arrowhead hint collector, or <see langword="null"/>.</summary>
+        public ArrowheadHintCollector? Hints { get; } = options?.HintHandler is { } handler ? new ArrowheadHintCollector(handler) : null;
+
+        /// <summary>Gets the gradient stop cache, keyed by reference.</summary>
         public Dictionary<SvgGradient, IReadOnlyList<GradientStop>> GradientStops { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Gets the pattern content cache, keyed by reference.</summary>
+        public Dictionary<SvgPattern, SvgNode?> PatternContent { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Gets the marker content bounds cache, keyed by marker reference and viewport size.</summary>
+        public Dictionary<(SvgMarker Marker, float ViewportWidth, float ViewportHeight), Rect> MarkerContentBounds { get; } =
+            new(new MarkerBoundsKeyComparer());
+
+        /// <summary>Gets the shared effects work budget.</summary>
+        public FilterWorkBudget FilterBudget { get; } = new(diagnostics);
+
+        /// <summary>Gets the shared cumulative bounds pre-pass budget.</summary>
+        public BoundsPrePassWorkBudget BoundsBudget { get; } = new();
+
+        /// <summary>Gets the host's image resolver, or <see langword="null"/>.</summary>
+        public IImageResolver? ImageResolver { get; } = options?.ImageResolver;
+    }
+
+    /// <summary>Compares marker bounds keys by the marker's identity: a model node is a value record that hashes its whole subtree.</summary>
+    private sealed class MarkerBoundsKeyComparer : IEqualityComparer<(SvgMarker Marker, float ViewportWidth, float ViewportHeight)>
+    {
+        /// <inheritdoc/>
+        public bool Equals((SvgMarker Marker, float ViewportWidth, float ViewportHeight) x, (SvgMarker Marker, float ViewportWidth, float ViewportHeight) y) =>
+            ReferenceEquals(x.Marker, y.Marker) && x.ViewportWidth.CompareTo(y.ViewportWidth) == 0 && x.ViewportHeight.CompareTo(y.ViewportHeight) == 0;
+
+        /// <inheritdoc/>
+        public int GetHashCode((SvgMarker Marker, float ViewportWidth, float ViewportHeight) key) =>
+            HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(key.Marker), key.ViewportWidth, key.ViewportHeight);
     }
 
     /// <summary>Tells whether a node only defines content for reference and is never drawn in place.</summary>
@@ -202,6 +305,14 @@ internal static partial class SvgModelRenderer
     /// <returns><see langword="true"/> for <c>defs</c>, paint servers, <c>clipPath</c>, <c>mask</c>, <c>marker</c>, and <c>filter</c>.</returns>
     private static bool IsNonRendering(SvgNode node) =>
         node is SvgDefs or SvgPaintServer or SvgClipPath or SvgMask or SvgMarker or SvgFilter;
+
+    /// <summary>
+    ///     Tells whether a node is never drawn in place and never walked by the element renderer: a definition, or an
+    ///     element it skips (<c>svg</c> nested in the document, and the tombstones of elements the model does not keep).
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <returns><see langword="true"/> when the node paints nothing in place.</returns>
+    private static bool IsSkipped(SvgNode node) => IsNonRendering(node) || node is SvgNestedSvg || node is not SvgElement;
 
     /// <summary>Renders one node and, for a container, its children, on top of the inherited state and transform.</summary>
     /// <param name="node">The node.</param>
@@ -229,12 +340,14 @@ internal static partial class SvgModelRenderer
 
         context.TotalElements++;
 
-        // Definitions are never drawn in place, and a deferred fault in them is never thrown
-        if (IsNonRendering(node) || node is not SvgElement element)
+        // Definitions and the elements the element renderer skips are never drawn in place, and a deferred fault in
+        // them is never thrown
+        if (IsSkipped(node))
         {
             return;
         }
 
+        var element = (SvgElement)node;
         if (element.Extras?.Fault is { } fault)
         {
             throw new InvalidDataException(fault);
@@ -252,22 +365,22 @@ internal static partial class SvgModelRenderer
         switch (element)
         {
             case SvgGroup group:
-                RenderChildren(group.Children, state, transform, context, scope);
+                RenderGroupElement(group, group.Children, state, transform, context, scope);
                 break;
 
             case SvgAnchor anchor:
-                RenderChildren(anchor.Children, state, transform, context, scope);
+                RenderGroupElement(anchor, anchor.Children, state, transform, context, scope);
                 break;
 
             case SvgSymbol symbol:
                 // A symbol met in place is a plain group, but its shapes never report an arrowhead hint
-                RenderChildren(symbol.Children, state, transform, context, scope with { InSymbol = true });
+                RenderGroupElement(symbol, symbol.Children, state, transform, context, scope with { InExcludedContainer = true });
                 break;
 
             case SvgSwitch switchElement:
                 if (SelectSwitchChild(switchElement) is { } chosen)
                 {
-                    RenderChildren([chosen], state, transform, context, scope);
+                    RenderGroupElement(switchElement, [chosen], state, transform, context, scope);
                 }
 
                 break;
@@ -280,21 +393,53 @@ internal static partial class SvgModelRenderer
                 RenderShapeNode(shape, state, transform, context, scope);
                 break;
 
+            case SvgImage image:
+                RenderImage(image, state, transform, context, scope);
+                break;
+
             default:
-                // Text, images, nested svg, and the stop of a gradient are not drawn by this renderer
+                // Text is not drawn by this renderer yet
                 break;
         }
     }
 
-    /// <summary>Renders the children of a container one level deeper.</summary>
-    /// <param name="children">The children to draw.</param>
+    /// <summary>
+    ///     Renders the children of a <c>g</c>, <c>a</c>, <c>symbol</c>, or <c>switch</c> directly, or as one combined unit
+    ///     through the effects pipeline when the element carries its own <c>clip-path</c> or <c>mask</c>.
+    /// </summary>
+    /// <param name="element">The container, whose own effects apply to all of <paramref name="children"/>.</param>
+    /// <param name="children">The children to draw; a <c>switch</c> passes only the child it chose.</param>
     /// <param name="state">The container's computed state.</param>
     /// <param name="transform">The container's composed transform.</param>
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the geometry budget.</param>
-    private static void RenderChildren(IReadOnlyList<SvgNode> children, ModelState state, Matrix3x2 transform, Context context, Scope scope)
+    private static void RenderGroupElement(
+        SvgElement element,
+        IReadOnlyList<SvgNode> children,
+        ModelState state,
+        Matrix3x2 transform,
+        Context context,
+        Scope scope)
     {
-        var childScope = scope.Nested();
+        // The effects of an element that is part of marker content are never resolved
+        var effects = ResolveEffects(element, context, scope.MarkerDepth > 0);
+        if (effects.IsEmpty)
+        {
+            RenderChildrenDirect(children, state, transform, context, scope.Nested());
+            return;
+        }
+
+        RenderGroupWithEffects(effects, children, state, transform, context, scope);
+    }
+
+    /// <summary>Renders the children of a container one level deeper, directly onto the surface of the context.</summary>
+    /// <param name="children">The children to draw.</param>
+    /// <param name="state">The container's computed state.</param>
+    /// <param name="transform">The transform into the surface of <paramref name="context"/>.</param>
+    /// <param name="context">The render context.</param>
+    /// <param name="childScope">The scope the children are rendered with, already one level deeper.</param>
+    private static void RenderChildrenDirect(IReadOnlyList<SvgNode> children, ModelState state, Matrix3x2 transform, Context context, Scope childScope)
+    {
         foreach (var child in children)
         {
             RenderNode(child, state, transform, context, childScope);
@@ -357,7 +502,16 @@ internal static partial class SvgModelRenderer
         }
 
         var useTransform = viewportFit * Matrix3x2.CreateTranslation(offset) * transform;
-        RenderNode(target, targetState, useTransform, context, scope.NestedUse());
+
+        // A use that carries its own effects renders its target as one combined unit
+        var effects = ResolveEffects(use, context, scope.MarkerDepth > 0);
+        if (effects.IsEmpty)
+        {
+            RenderNode(target, targetState, useTransform, context, scope.NestedUse());
+            return;
+        }
+
+        RenderGroupWithEffects(effects, [target], targetState, useTransform, context, scope.NestedUse());
     }
 
     /// <summary>Resolves the nested viewport a <c>use</c> of a <c>symbol</c> establishes.</summary>

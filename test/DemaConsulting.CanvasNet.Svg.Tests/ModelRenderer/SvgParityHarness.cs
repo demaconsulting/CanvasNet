@@ -38,8 +38,9 @@ internal sealed record ParityResult(string Name, ParityStatus Status, IReadOnlyL
 /// </summary>
 /// <remarks>
 ///     A document is compared only when <c>SvgModelFeatures</c> finds nothing it does not draw yet. Pixels are compared
-///     byte for byte; there is no tolerance. The arrowhead hints reported through the hint handler and the work counters
-///     of the effects pipeline are compared as well. Two rejections count as agreement when both are an
+///     byte for byte; there is no tolerance. The arrowhead hints reported through the hint handler, the work counters
+///     of the effects pipeline, and the requests made to the image resolver (when a document asks for one) are compared as
+///     well. Two rejections count as agreement when both are an
 ///     <see cref="InvalidDataException"/> and have the same deterministic limit message (a magnitude, depth, cycle, or
 ///     budget error); the messages of a free-form fault differ by design, because the reader and the renderer name the
 ///     fault in their own words, but a limit error on one path against a fault on the other is a mismatch.
@@ -57,8 +58,9 @@ internal static class SvgParityHarness
     /// <param name="svg">The document text.</param>
     /// <param name="width">The raster width.</param>
     /// <param name="height">The raster height.</param>
+    /// <param name="useResolver">Whether both paths get a <see cref="ParityImageResolver"/>, whose requests are compared too.</param>
     /// <returns>The result.</returns>
-    public static ParityResult Compare(string name, string svg, int width = DefaultWidth, int height = DefaultHeight)
+    public static ParityResult Compare(string name, string svg, int width = DefaultWidth, int height = DefaultHeight, bool useResolver = false)
     {
         // Load the model first: its findings decide whether the document is compared at all
         SvgDocument? document = null;
@@ -81,6 +83,7 @@ internal static class SvgParityHarness
         // Render through the element path with hint capture and diagnostics
         var legacyHints = new List<SvgHint>();
         var legacyDiagnostics = new SvgCodec.RenderDiagnostics();
+        var legacyResolver = useResolver ? new ParityImageResolver() : null;
         var (legacy, legacyError) = Try(() =>
         {
             using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
@@ -88,13 +91,14 @@ internal static class SvgParityHarness
                 stream,
                 width,
                 height,
-                new SvgLoadOptions { UseSystemFonts = false, HintHandler = legacyHints.Add },
+                new SvgLoadOptions { UseSystemFonts = false, HintHandler = legacyHints.Add, ImageResolver = legacyResolver },
                 legacyDiagnostics);
         });
 
         // Render through the model path; a document the reader rejects counts as a model rejection
         var modelHints = new List<SvgHint>();
         var modelDiagnostics = new SvgCodec.RenderDiagnostics();
+        var modelResolver = useResolver ? new ParityImageResolver() : null;
         Surface? model = null;
         string? modelError = loadError;
         if (document is not null)
@@ -103,14 +107,24 @@ internal static class SvgParityHarness
                 document,
                 width,
                 height,
-                new SvgLoadOptions { UseSystemFonts = false, HintHandler = modelHints.Add },
+                new SvgLoadOptions { UseSystemFonts = false, HintHandler = modelHints.Add, ImageResolver = modelResolver },
                 modelDiagnostics));
         }
 
         using (legacy)
         using (model)
         {
-            return Judge(name, legacy, legacyError, model, modelError, legacyHints, modelHints, legacyDiagnostics, modelDiagnostics);
+            var verdict = Judge(name, legacy, legacyError, model, modelError, legacyHints, modelHints, legacyDiagnostics, modelDiagnostics);
+
+            // What each path asked the host for is part of the observable result
+            if (verdict.Status == ParityStatus.Identical && legacyResolver is not null && modelResolver is not null &&
+                !legacyResolver.Requests.SequenceEqual(modelResolver.Requests))
+            {
+                return new ParityResult(name, ParityStatus.Mismatch, [], "the resolver requests differ: " +
+                    $"[{string.Join("; ", legacyResolver.Requests)}] against [{string.Join("; ", modelResolver.Requests)}]");
+            }
+
+            return verdict;
         }
     }
 

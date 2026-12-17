@@ -19,7 +19,9 @@ namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 ///         first value and ignores the paint it names (<see cref="InvalidValues"/>), and the CSS-wide keyword
 ///         <c>initial</c> is honored by the model but not by the element renderer, which takes <c>inherit</c> and
 ///         <c>unset</c> as the model does, so a document with a keyword is still kept apart
-///         (<see cref="CssWideKeywords"/>). Each such finding is kept apart so its reason stays visible.
+///         (<see cref="CssWideKeywords"/>). A <c>pattern</c> that inherits its content through an <c>href</c> chain the model
+///         cannot follow as the element renderer does is kept apart as well (<see cref="PatternTemplateChain"/>). Each such
+///         finding is kept apart so its reason stays visible.
 ///     </para>
 ///     <para>The class is stateless and thread-safe.</para>
 /// </remarks>
@@ -28,29 +30,18 @@ internal static class SvgModelFeatures
     /// <summary>A <c>text</c>, <c>tspan</c>, or <c>textPath</c> is present.</summary>
     public const string Text = "text";
 
-    /// <summary>An <c>image</c> is present.</summary>
-    public const string Image = "image";
-
-    /// <summary>A nested <c>svg</c> is present.</summary>
-    public const string NestedSvg = "nested-svg";
-
     /// <summary>An unknown element or a <c>foreignObject</c> holds text that the element renderer reports as not drawn.</summary>
     public const string SkippedText = "skipped-text";
-
-    /// <summary>A paint reference names a <c>pattern</c>.</summary>
-    public const string Pattern = "pattern";
-
-    /// <summary>A <c>clip-path</c> names a <c>clipPath</c>.</summary>
-    public const string ClipPath = "clip-path";
-
-    /// <summary>A <c>mask</c> names a <c>mask</c>.</summary>
-    public const string Mask = "mask";
 
     /// <summary>A <c>filter</c> names a <c>filter</c>.</summary>
     public const string Filter = "filter";
 
-    /// <summary>A <c>marker-start</c>, <c>marker-mid</c>, or <c>marker-end</c> names a <c>marker</c>.</summary>
-    public const string Markers = "markers";
+    /// <summary>
+    ///     A <c>pattern</c> inherits its content through an <c>href</c> chain that the model cannot follow the way the
+    ///     element renderer does: the chain reaches an element that is not a pattern, or the pattern may have child
+    ///     elements the model dropped.
+    /// </summary>
+    public const string PatternTemplateChain = "pattern-template-chain";
 
     /// <summary>
     ///     A length depends on the font: <c>ex</c> or <c>ch</c> anywhere, or <c>em</c>, <c>rem</c>, <c>lh</c>, or <c>rlh</c>
@@ -58,7 +49,12 @@ internal static class SvgModelFeatures
     /// </summary>
     public const string FontRelativeLengths = "font-relative-lengths";
 
-    /// <summary>A property uses <c>inherit</c>, <c>unset</c>, or <c>initial</c>; the element renderer takes <c>inherit</c> and <c>unset</c> as the parent's value (the initial 1 for the opacity), but does not interpret <c>initial</c>.</summary>
+    /// <summary>
+    ///     A property uses <c>inherit</c>, <c>unset</c>, or <c>initial</c>; the element renderer takes <c>inherit</c> and
+    ///     <c>unset</c> as the parent's value (the initial 1 for the opacity), but does not interpret <c>initial</c>; or a
+    ///     marker's <c>overflow</c> is <c>inherit</c>, which needs a parent the model does not keep; or a marker reference
+    ///     is <c>inherit</c>, which the element renderer reads as a reference that names nothing.
+    /// </summary>
     public const string CssWideKeywords = "css-wide-keywords";
 
     /// <summary>The reader dropped an invalid value, which the element renderer would have kept or rejected.</summary>
@@ -133,14 +129,11 @@ internal static class SvgModelFeatures
             case SvgText or SvgTspan or SvgTextPath:
                 found.Add(Text);
                 break;
-            case SvgImage:
-                found.Add(Image);
-                break;
-            case SvgNestedSvg:
-                found.Add(NestedSvg);
-                break;
             case SvgOpaqueElement { TextLength: > 0 }:
                 found.Add(SkippedText);
+                break;
+            case SvgPattern { Template: { } template } pattern when IsUnfollowableChain(pattern, template, document):
+                found.Add(PatternTemplateChain);
                 break;
         }
 
@@ -167,37 +160,21 @@ internal static class SvgModelFeatures
     /// <param name="scan">The font facts so far.</param>
     private static void InspectStyle(SvgStyle style, SvgDocument document, SortedSet<string> found, Scan scan)
     {
-        // Effects count only where the reference names an element of the right kind; a dangling one is ignored
-        if (Names(style.ClipPath, document))
-        {
-            found.Add(ClipPath);
-        }
-
-        if (Names(style.Mask, document))
-        {
-            found.Add(Mask);
-        }
-
+        // A filter counts only where the reference names an element of the right kind; a dangling one is ignored
         if (Names(style.Filter, document))
         {
             found.Add(Filter);
         }
 
-        if (Names(style.MarkerStart, document) || Names(style.MarkerMid, document) || Names(style.MarkerEnd, document))
-        {
-            found.Add(Markers);
-        }
-
-        if (NamesPattern(style.Fill, document) || NamesPattern(style.Stroke, document))
-        {
-            found.Add(Pattern);
-        }
-
-        // The keywords of the properties the renderer reads; none is the initial value of a reference, not a keyword
+        // The keywords of the properties the renderer reads; none is the initial value of a reference, not a keyword. The
+        // image-rendering keywords are read by the element renderer as an unknown value that inherits, and a marker
+        // reference that inherits is read there as a reference that names nothing
         if (Wide(style.Fill) || Wide(style.Stroke) || Wide(style.FillOpacity) || Wide(style.StrokeOpacity) ||
             Wide(style.FillRule) || Wide(style.StrokeWidth) || Wide(style.StrokeLineCap) || Wide(style.StrokeLineJoin) ||
             Wide(style.StrokeMiterLimit) || Wide(style.StrokeDashArray) || Wide(style.StrokeDashOffset) ||
-            Wide(style.Opacity) || Wide(style.StopColor) || Wide(style.StopOpacity))
+            Wide(style.Opacity) || Wide(style.StopColor) || Wide(style.StopOpacity) || Wide(style.ImageRendering) ||
+            style.MarkerStart.Kind == SvgValueKind.Inherit || style.MarkerMid.Kind == SvgValueKind.Inherit ||
+            style.MarkerEnd.Kind == SvgValueKind.Inherit || style.Overflow.Kind == SvgValueKind.Inherit)
         {
             found.Add(CssWideKeywords);
         }
@@ -210,6 +187,30 @@ internal static class SvgModelFeatures
         }
     }
 
+    /// <summary>
+    ///     Tells whether the content of a pattern is inherited through an <c>href</c> that the model cannot follow the way the
+    ///     element renderer does.
+    /// </summary>
+    /// <param name="pattern">The pattern that names a template.</param>
+    /// <param name="template">The template reference.</param>
+    /// <param name="document">The document.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the reference names an element that is not a pattern (the element renderer follows the
+    ///     <c>href</c> of any element), or when a pattern without content may have lost child elements the model drops (the
+    ///     element renderer stops at the first element with any child element, not only a drawable one).
+    /// </returns>
+    private static bool IsUnfollowableChain(SvgPattern pattern, SvgRef<SvgPattern> template, SvgDocument document)
+    {
+        if (document.Find(template.Id) is { } target && target is not SvgPattern)
+        {
+            return true;
+        }
+
+        // A title and a description are kept on the element and count as children; a dropped element is a diagnostic
+        return pattern.Children.Count == 0 && pattern.Extras?.Title is null && pattern.Extras?.Desc is null &&
+               document.Diagnostics.Items.Any();
+    }
+
     /// <summary>Tells whether a reference property names an element of its expected kind.</summary>
     /// <typeparam name="T">The expected kind.</typeparam>
     /// <param name="value">The specified value.</param>
@@ -218,14 +219,6 @@ internal static class SvgModelFeatures
     private static bool Names<T>(SvgValue<SvgRef<T>> value, SvgDocument document)
         where T : SvgNode =>
         value.Kind == SvgValueKind.Value && document.Resolve(value.Value) is not null;
-
-    /// <summary>Tells whether a paint is a reference to a pattern, in its server or its fallback position.</summary>
-    /// <param name="value">The specified paint.</param>
-    /// <param name="document">The document.</param>
-    /// <returns><see langword="true"/> when the paint references a <c>pattern</c>.</returns>
-    private static bool NamesPattern(SvgValue<SvgPaint> value, SvgDocument document) =>
-        value.Kind == SvgValueKind.Value && value.Value is SvgPaintReference reference &&
-        document.Resolve(reference.Server) is SvgPattern;
 
     /// <summary>Tells whether a value is a CSS-wide keyword.</summary>
     /// <typeparam name="T">The value type.</typeparam>
@@ -275,6 +268,10 @@ internal static class SvgModelFeatures
             SvgLine l => [l.X1, l.Y1, l.X2, l.Y2],
             SvgUse u => [u.X, u.Y, u.Width, u.Height],
             SvgSymbol s => [s.Width, s.Height],
+            SvgImage i => [i.X, i.Y, i.Width, i.Height],
+            SvgPattern p => [p.X, p.Y, p.Width, p.Height],
+            SvgMask m => [m.X, m.Y, m.Width, m.Height],
+            SvgMarker k => [k.RefX, k.RefY, k.MarkerWidth, k.MarkerHeight],
             SvgLinearGradient g => [g.X1, g.Y1, g.X2, g.Y2],
             SvgRadialGradient g => [g.Cx, g.Cy, g.R, g.Fx, g.Fy, g.Fr],
             _ => []

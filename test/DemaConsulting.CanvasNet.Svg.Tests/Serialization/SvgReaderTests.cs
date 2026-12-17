@@ -475,4 +475,41 @@ public partial class SvgReaderTests
         Assert.Equal(SvgValueKind.Inherit, style.Stroke.Kind);
         Assert.Equal(SvgValueKind.Initial, style.FontSize.Kind);
     }
+
+    /// <summary>Proves that a marker keeps an omitted preserveAspectRatio apart from an explicit default one, through a write and a read.</summary>
+    [Fact]
+    public void SvgReader_Read_MarkerAspectRatio_KeepsOmittedApartFromExplicitDefault()
+    {
+        // Arrange / Act: one marker without the attribute and one with the default value written out
+        var document = SvgReader.Read(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><marker id=\"a\" viewBox=\"0 0 1 1\"/>"
+            + "<marker id=\"b\" viewBox=\"0 0 1 1\" preserveAspectRatio=\"xMidYMid meet\"/></svg>");
+        var omitted = (SvgMarker)document.Find("a")!;
+        var explicitDefault = (SvgMarker)document.Find("b")!;
+        var roundTrip = SvgReader.Read(SvgWriter.WriteToString(document));
+
+        // Assert: the two differ, and each survives a write and a read
+        Assert.Null(omitted.AspectRatio);
+        Assert.Equal(SvgAspectRatio.Default, explicitDefault.AspectRatio);
+        Assert.Equal(document, roundTrip);
+        Assert.Null(((SvgMarker)roundTrip.Find("a")!).AspectRatio);
+        Assert.Equal(SvgAspectRatio.Default, ((SvgMarker)roundTrip.Find("b")!).AspectRatio);
+    }
+
+    /// <summary>Proves that the reader records the length of the geometry text, and that the length is not part of equality.</summary>
+    [Fact]
+    public void SvgReader_Read_GeometryText_RecordsItsLengthApartFromEquality()
+    {
+        // Arrange / Act: the same geometry written with different spacing
+        var compact = SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0 0L1 1\"/><polyline points=\"0,0 1,1\"/><polygon points=\"0 0 1 1\"/></svg>");
+        var spaced = SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M 0 0   L 1 1\"/><polyline points=\"0 0   1 1\"/><polygon points=\"0,0  1,1\"/></svg>");
+        var children = compact.Root.Children;
+
+        // Assert: the lengths are those of the text, and the two documents are equal all the same
+        Assert.Equal(7, ((SvgPath)children[0]).D.SourceLength);
+        Assert.Equal(7, ((SvgPolyline)children[1]).SourceLength.Characters);
+        Assert.Equal(7, ((SvgPolygon)children[2]).SourceLength.Characters);
+        Assert.Equal(16, ((SvgPath)spaced.Root.Children[0]).D.SourceLength);
+        Assert.Equal(compact, spaced);
+    }
 }
