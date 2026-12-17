@@ -535,6 +535,43 @@ public partial class SvgReaderTests
         Assert.Equal(SvgValueKind.Initial, style.FontSize.Kind);
     }
 
+    /// <summary>
+    ///     Proves <c>revert</c> and <c>revert-layer</c> roll the cascade back past the whole author origin (CSS Cascade 4,
+    ///     7.3.2; CSS Cascade 5, 6.4.2): a presentation attribute below them is discarded, and the user-agent value, which
+    ///     SVG gives none of these properties, is the inherited one for an inherited property and the initial one otherwise.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_RevertKeywords_RollBackToTheUserAgentValue()
+    {
+        // Arrange / Act: the attributes are overridden by a declaration that reverts, in the case the keyword is written in
+        var style = ((SvgElement)SvgModelTestSupport.LoadBody(
+            "<g fill=\"red\" opacity=\"0.5\" stroke-linejoin=\"bevel\" overflow=\"visible\" display=\"none\" "
+            + "style=\"fill: REVERT; opacity: revert-layer; stroke-linejoin: revert; overflow: revert; display: revert\"/>").Root.Children[0]).Style;
+
+        // Assert: an inherited property inherits, a property that is not inherited takes its initial value, and overflow
+        // is left unspecified so that the element's user-agent value (hidden for a marker) applies
+        Assert.Equal(SvgValueKind.Inherit, style.Fill.Kind);
+        Assert.Equal(SvgValueKind.Initial, style.Opacity.Kind);
+        Assert.Equal(SvgValueKind.Inherit, style.StrokeLineJoin.Kind);
+        Assert.Equal(SvgValueKind.Unspecified, style.Overflow.Kind);
+        Assert.Equal(SvgValueKind.Initial, style.Display.Kind);
+    }
+
+    /// <summary>Proves <c>font: revert</c> reverts every longhand of the shorthand, the family included.</summary>
+    [Fact]
+    public void SvgReader_Read_FontShorthandRevert_RevertsEveryLonghand()
+    {
+        // Arrange / Act
+        var style = ((SvgElement)SvgModelTestSupport.LoadBody(
+            "<text font-size=\"40\" font-weight=\"bold\" font-family=\"serif\" style=\"font: revert\"/>").Root.Children[0]).Style;
+
+        // Assert: all are inherited properties, so all inherit
+        Assert.Equal(SvgValueKind.Inherit, style.FontSize.Kind);
+        Assert.Equal(SvgValueKind.Inherit, style.FontWeight.Kind);
+        Assert.Equal(SvgValueKind.Inherit, style.FontFamily.Kind);
+        Assert.Equal(SvgValueKind.Inherit, style.FontStyle.Kind);
+    }
+
     /// <summary>Proves that a marker keeps an omitted preserveAspectRatio apart from an explicit default one, through a write and a read.</summary>
     [Fact]
     public void SvgReader_Read_MarkerAspectRatio_KeepsOmittedApartFromExplicitDefault()

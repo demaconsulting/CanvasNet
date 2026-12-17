@@ -16,23 +16,24 @@ removed. The unit exists for the parity harness and is deleted with the walker.
 #### Data Model
 
 The feature codes are constants, and `ByDesign` lists them all (every one is a difference the renderer keeps for
-compliance, never a missing renderer): `css-wide-keywords` (`inherit`, `unset`, and `initial` on the properties the
-renderer reads other than the font properties, whose keywords both renderers interpret, including `text-anchor` and
-`clip-rule`; an inherited `marker-start`, `marker-mid`, or `marker-end`, which the walker reads as a reference that
-names nothing; and `image-rendering`; the walker takes `inherit` and `unset` as the renderer does, so only `initial`
-differs, but the keywords are kept apart), `invalid-values` (an invalid value the reader dropped, CSS Syntax 3, or a
-keyword such as `clip-rule`, `fill-rule`, or `stroke-linecap` that the reader accepts in capitals or, in an attribute,
-with white space around it, which the walker matches exactly), `pattern-template-chain` (a pattern whose template names
-an element that is not a pattern, which the walker follows through any `href`, or a pattern without model children,
-title, or description that had a child element the reader dropped, which the walker counts as a child; the reader
-records that on the pattern itself), `differing-semantics` (a filter whose child elements the reader dropped, which the
-walker counts as primitives; a flood or lighting color that a style sheet or a `style` attribute sets, which the walker
-does not read; and a fractional `font-weight`, which the walker drops), `current-color` (`currentColor` in a paint or a
-color property, or the `color` property), `display` (the property specified), `content-inheritance` (a marker or clip
-path with a styled ancestor, or a pattern or mask with a style of its own or a styled ancestor), `clip-rule-inheritance`
-(a clip path that specifies `clip-rule`), `orient-units` (a marker `orient` with an angle unit), `image-href-url` (a
-data URI whose text the URL Standard changes), and `image-rendering-keywords` (`smooth` or `high-quality`). A marker
-`overflow: inherit` and a `line-height` attribute are no findings any more: both renderers agree on them.
+compliance, never a missing renderer): `css-wide-keywords` (`inherit`, `unset`, `revert`, `revert-layer`, and `initial`
+on the properties the renderer reads other than the font properties, whose keywords both renderers interpret, including
+`text-anchor` and `clip-rule`; an inherited `marker-start`, `marker-mid`, or `marker-end`, which the walker reads as a
+reference that names nothing; and `image-rendering`; the walker takes `inherit` and `unset` as the renderer does, so
+only `initial` differs, but the keywords are kept apart), `invalid-values` (an invalid value the reader dropped, CSS
+Syntax 3, or a keyword such as `clip-rule`, `fill-rule`, or `stroke-linecap` that the reader accepts in capitals or, in
+an attribute, with white space around it, which the walker matches exactly), `pattern-template-chain` (a pattern whose
+template names an element that is not a pattern, which the walker follows through any `href`, or a pattern without model
+children, title, or description that had a child element the reader dropped, which the walker counts as a child; the
+reader records that on the pattern itself), `differing-semantics` (a filter whose child elements the reader dropped,
+which the walker counts as primitives; a flood or lighting color that a style sheet or a `style` attribute sets, which
+the walker does not read; and a fractional `font-weight`, which the walker drops), `current-color` (`currentColor` in a
+paint or a color property, or the `color` property), `display` (the property specified), `content-inheritance` (a marker
+or clip path with a styled ancestor, or a pattern or mask with a style of its own or a styled ancestor),
+`clip-rule-inheritance` (a clip path that specifies `clip-rule`), `orient-units` (a marker `orient` with an angle unit),
+`image-href-url` (a data URI whose text the URL Standard changes), and `image-rendering-keywords` (`smooth` or
+`high-quality`). A marker `overflow: inherit` and a `line-height` attribute are no findings any more: both renderers
+agree on them.
 
 #### Key Methods
 

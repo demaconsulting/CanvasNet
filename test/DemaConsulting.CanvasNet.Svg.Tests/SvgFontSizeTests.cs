@@ -306,7 +306,7 @@ public class SvgFontSizeTests
         Assert.Equal(Bold, numericWeight, 1.0);
     }
 
-    /// <summary>Proves an invalid shorthand (no family, bad size, system-font keyword, CSS-wide revert) is dropped whole, leaving other sources in force.</summary>
+    /// <summary>Proves an invalid shorthand (no family, bad size, system-font keyword) is dropped whole, leaving other sources in force.</summary>
     /// <param name="style">The inline style holding the invalid shorthand.</param>
     [Theory]
     [InlineData("font: 12px")]
@@ -319,10 +319,19 @@ public class SvgFontSizeTests
     [InlineData("font: 12px/-5px TestFont")]
     [InlineData("font: 12px/-2 TestFont")]
     [InlineData("font: 12px/-10% TestFont")]
-    [InlineData("font: revert")]
     public void SvgCodec_Load_InvalidFontShorthand_IsDropped(string style) =>
         Assert.Equal(30.0, SvgLengthTestSupport.MeasureFontSizeOf(
             $"<text x='20' y='150' font-family='TestFont' font-size='30' style='{style}'>A</text>"), Tolerance);
+
+    /// <summary>
+    ///     Proves <c>font: revert</c> reverts every longhand of the shorthand (CSS Cascade 4, 7.3.2): the author's
+    ///     <c>font-size</c> attribute below it is discarded, and the user-agent value, which for an inherited property is the
+    ///     parent's, applies.
+    /// </summary>
+    [Fact]
+    public void SvgCodec_Load_FontShorthandRevert_RollsBackToTheInheritedSize() =>
+        Assert.Equal(20.0, SvgLengthTestSupport.MeasureFontSizeOf(
+            "<g font-size='20' font-family='TestFont'><text x='20' y='150' font-family='Other' font-size='30' style='font: revert'>A</text></g>"), Tolerance);
 
     /// <summary>
     ///     Proves the CSS-wide keywords work as the whole shorthand value: <c>inherit</c> takes the

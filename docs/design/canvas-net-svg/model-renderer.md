@@ -62,7 +62,11 @@ resolution, the unsupported-feature collector, and the position-binding matching
 length-resolution basis. Content that is reached by a reference does not inherit from the referencing element: a marker,
 a pattern, a mask, and a clip path start from the initial values and apply the styles of their own ancestors
 (`ContentState`), and a gradient stop, a filter primitive, and a marker's `overflow: inherit` find their place with
-`SvgDocument.ParentOf`.
+`SvgDocument.ParentOf`. The stops and the children a gradient or a pattern takes through its `href` are children of the
+referenced paint server, the host of the shadow tree (SVG 2, Paint Servers 14.1.1), so they inherit from it and not from
+the template they are written in. `display: none` has its normal effect on an instance of a `use` but never reaches it
+from an ancestor of the referenced element, and does not apply to a `symbol` (SVG 2, Rendering Model 3.2.4; Structure
+5.9).
 
 **Parity harness.** The tests render a corpus through the walker (the XML tree) and through the reader, the model, and
 `SvgModelRenderer`, and compare the pixels byte for byte (no tolerance), the hints, the effects work counters, the

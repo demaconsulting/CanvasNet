@@ -119,7 +119,9 @@ internal static partial class SvgModelRenderer
         var tileBuffer = new Surface(tilePixelWidth, tilePixelHeight);
         context.FilterBudget.RecordSurfaceAllocated(tilePixelWidth, tilePixelHeight);
         var tileContext = context.WithSurface(tileBuffer);
-        var tileBaseState = ContentState(state, contentNode, context, includeOwner: true);
+        // The content inherits from the referenced pattern, the host of its shadow tree when it came through href (SVG 2,
+        // Paint Servers 14.1.1), and not from the pattern it is written in
+        var tileBaseState = ContentState(state, pattern, context, includeOwner: true);
         tileBaseState = tileBaseState with
         {
             Basis = tileBaseState.Basis with { ViewportWidth = contentViewportWidth, ViewportHeight = contentViewportHeight }

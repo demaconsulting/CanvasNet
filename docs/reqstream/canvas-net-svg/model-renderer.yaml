@@ -122,7 +122,10 @@ sections:
               The ModelRenderer subsystem shall render a document as SVG 2, CSS Cascade 4, CSS Values 4, CSS Color 4,
               CSS Masking 1, Filter Effects 1 and the URL Standard say, where the retired element renderer did not:
               currentColor and the inherited color property (also through a use, and from the own ancestors of a
-              gradient stop, a filter primitive, and marker content), display none, the clip-rule inherited by the
+              gradient stop, a filter primitive, and marker content), display none (with its normal effect on a use
+              instance and on the content of an effect element, and none from an ancestor of the referenced element or
+              on a symbol), the stops and children a paint server takes through href inheriting from the referencing
+              paint server, revert and revert-layer rolling back past the author origin, the clip-rule inherited by the
               children of a clip path, a marker orient in every angle unit, a marker overflow that inherits from its
               parent, an image href parsed as a URL, a paint that names another document using its fallback, keywords
               and function names matched without regard to case, the CSS-wide keyword initial giving the initial value,
@@ -141,8 +144,17 @@ sections:
               - Conformance_ColorProperty_CurrentColorInheritsAndInvalidIsIgnored
               - Conformance_Display_NoneRemovesTheSubtree
               - Conformance_Display_NoneOnAReferencedElementOrItsUse_DrawsNothing
+              - Conformance_Display_NoneOnAnAncestorOfTheTarget_StillDrawsThroughUse
+              - Conformance_Display_NoneOnASymbol_StillDrawsThroughUse
+              - Conformance_Display_NoneOnAnAncestorOfTheUse_DrawsNothing
+              - Conformance_Display_NoneOnAnEffectElementOrAncestor_DoesNotAlterTheEffect_ButHidesItsContent
               - Conformance_Display_NoneOnAClipPathChild_ContributesNothing
               - Conformance_Display_InvalidValueIsIgnored
+              - Conformance_GradientStopsThroughHref_InheritFromTheReferencingGradient
+              - Conformance_PatternChildrenThroughHref_InheritFromTheReferencingPattern
+              - Conformance_Revert_RollsBackToTheUserAgentValue
+              - Conformance_Revert_OverflowOfAMarker_IsTheUserAgentHidden
+              - SvgCodec_Load_FontShorthandRevert_RollsBackToTheInheritedSize
               - Conformance_LineHeight_IsNotAPresentationAttribute
               - Conformance_MarkerOverflowInherit_TakesTheParentsComputedValue
               - Conformance_PaintServerInAnotherDocument_UsesTheFallbackAndOtherwiseNothing

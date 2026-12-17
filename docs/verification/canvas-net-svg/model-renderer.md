@@ -73,16 +73,16 @@ The test prints the coverage on every run (the standard output of
 
 | Verdict | Documents |
 | --- | --- |
-| Corpus size | 767 |
-| At exact parity | 693 |
+| Corpus size | 769 |
+| At exact parity | 694 |
 | Rejected by both paths | 40 |
 | Not comparable as a whole | 0 |
-| A compliance difference, the rest compared with the owning elements removed | 34 (all identical) |
+| A compliance difference, the rest compared with the owning elements removed | 35 (all identical) |
 | Mismatches | 0 |
 
-The 34 documents with a compliance difference are not excluded as a whole: the harness removes the elements that own the
-difference from both paths and compares the remainder exactly, and all 34 remainders are identical. By code they are:
-`orient-units` 8, `content-inheritance` 7, `invalid-values` 5, `clip-rule-inheritance` 4, `css-wide-keywords` 4,
+The 35 documents with a compliance difference are not excluded as a whole: the harness removes the elements that own the
+difference from both paths and compares the remainder exactly, and all 35 remainders are identical. By code they are:
+`orient-units` 8, `content-inheritance` 7, `invalid-values` 5, `css-wide-keywords` 5, `clip-rule-inheritance` 4,
 `image-href-url` 2, `current-color` 2, `display` 1, `image-rendering-keywords` 1, and `pattern-template-chain` 1 (a
 document can carry more than one code). All twelve fixture files are compared. The mismatch count is zero, and the
 pixels, hints, counters, unsupported-feature reports, binding reports, and rejection messages of every compared document
@@ -107,11 +107,41 @@ the test is the conformance test that checks the new behavior against pixels der
 
 #### `display`
 
-- **Spec**: CSS Display 3; SVG 2, Rendering Model.
+- **Spec**: CSS Display 3; SVG 2, Rendering Model 3.2.3 and 3.2.4, Structure 5.9 (`symbol`).
 - **Old**: the property was unknown; the element was drawn.
-- **New**: `none` removes the element and its subtree from rendering, also as the target of a `use` and as a clip path
-  child; a descendant cannot undo it; every other CSS value, and an invalid one, renders.
+- **New**: `none` removes the element and its subtree from rendering, and a descendant cannot undo it; it has its normal
+  effect on the shadow instance of a `use` ("the display property has its normal effect on shadow elements"), so an
+  element that says `none` is not drawn through a `use`, and neither is a `use` that says it or sits under such an
+  element, and on the children of a clip path, mask, marker, or pattern; `none` on an ancestor of the element a `use`
+  references does not reach the instance (a sprite sheet in a hidden `svg`, `defs`, or `g` draws), and `none` on the
+  `symbol`, `clipPath`, `mask`, `marker`, or `pattern` element or on its ancestors changes nothing, as the property does
+  not apply to them; every other CSS value, and an invalid one, renders.
 - **Code**: `display`. **Tests**: `Conformance_Display_*`.
+
+#### Paint server templates (`href`)
+
+- **Spec**: SVG 2, Paint Servers 14.1.1 (the template's children are cloned into a shadow tree hosted by the
+  referencing paint server).
+- **Old**: the stops and children were styled from the template element's own ancestors (the model) or not styled
+  at all (the element renderer).
+- **New**: the stops of a gradient and the children of a pattern taken through `href` inherit from the referenced paint
+  server (the first element of the chain) and its ancestors: `currentColor`, `stop-color: inherit`, an inherited `fill`,
+  and the like are the host's, whatever the template says, and a template used on its own keeps its own.
+- **Code**: `current-color`, `css-wide-keywords`, `content-inheritance` (the documents that use the values).
+  **Tests**: `Conformance_GradientStopsThroughHref_*`, `Conformance_PatternChildrenThroughHref_*`.
+
+#### `revert` and `revert-layer`
+
+- **Spec**: CSS Cascade 4, 7.3.2 (`revert`); CSS Cascade 5, 6.4.2 (`revert-layer`).
+- **Old**: the reader dropped the declaration (the lower source, such as a presentation attribute, then applied); the
+  element renderer took the parent's value.
+- **New**: the declaration rolls back past the whole author origin, presentation attributes included, to the user-agent
+  value; the user-agent style sheet sets none of the properties read except `overflow` (`hidden` for marker, pattern,
+  symbol, image, nested `svg`), so an inherited property inherits, the others take the initial value, a reverted
+  `overflow` is the element's user-agent value, and `font: revert` reverts each font longhand. There are no cascade
+  layers, so `revert-layer` rolls back to the same place.
+- **Code**: `css-wide-keywords`. **Tests**: `Conformance_Revert_*`, `SvgReader_Read_RevertKeywords_*`,
+  `SvgReader_Read_FontShorthandRevert_*`, `SvgCodec_Load_FontShorthandRevert_*`.
 
 #### `clip-rule`
 
@@ -243,8 +273,12 @@ the test is the conformance test that checks the new behavior against pixels der
 - **Code**: none (both agree). **Test**: `SvgCodec_Load_FontFamilyBackslashNewline_JoinsLinesInStringAndDropsInIdent`.
 
 Known remaining limits (not differences between the two renderers): `display: contents`, `visibility`, `paint-order`,
-and `color-interpolation-filters` are not read; `stop-color: inherit` and the like are followed through the document
-parent only for a stop, a flood, and a lighting color.
+and `color-interpolation-filters` are not read, and nested `svg` viewports are not drawn (the element renderer did
+none of these either; the corpus document `unsupported-visibility-paint-order-nested-svg` renders identically through
+both paths); a `symbol` met where it is written is drawn like a group, where SVG 2 draws it only through a `use`; the
+attributes of a gradient or a pattern (coordinates, units, tile, transform) are read from the referenced element alone
+and not taken through `href`, only the stops and the children are; `stop-color: inherit` and the like are followed
+through the document parent only for a stop, a flood, and a lighting color.
 
 ### Budgets and Diagnostics
 
@@ -326,7 +360,13 @@ black, the fallback of a missing paint server, and a color from a `style`, a `us
 through the `use`, and a gradient stop, a filter flood, and marker content take the lime color of their own ancestors
 and not the red of the element that references them; `color: currentColor` inherits and an invalid color is ignored;
 `display` set to `none`, `NONE`, or in `style` removes the element and its subtree whatever a descendant says, also as
-the target of a `use`, and as a clip path child, while `inline`, `block`, and an invalid value render; a `1lh` root size
+the target of a `use`, and as a clip path child, while `inline`, `block`, and an invalid value render; `display: none`
+on an ancestor of the element a `use` references, on a `symbol`, or on a mask, clip path, marker, or pattern and its
+ancestors changes nothing, while on the element itself, on the `use`, on an ancestor of the `use`, and on a child of an
+effect element it hides; a gradient and a pattern that take their stops and children through `href` (also through a
+chain) use the `color` and `fill` of the referenced one (blue and lime), and the template used alone uses its own (red);
+`revert`, `REVERT`, and `revert-layer` discard the attribute below them (a lime inherited fill and an `evenodd` rule, an
+opaque rect, a clipped marker); a `1lh` root size
 is 19 with a `line-height` attribute and 80 with `style="line-height: 5"`; a marker with `overflow="inherit"` draws past
 its viewport under a plain parent and is clipped under a parent that sets `overflow="hidden"`; a paint with a `url()` to
 another document paints its fallback and otherwise nothing; `EVENODD`, `CALC(1PX + 1PX)`, and `rx="AUTO"` are read;

@@ -74,7 +74,7 @@ internal sealed partial class SvgBinder
         _declarations.Clear();
 
         // The font shorthand attribute ranks below every other source of the font longhands it expands to
-        if (Attr(index, "font") is { } fontShorthand && SvgCodec.ExpandFontShorthand(fontShorthand) is { } fontLonghands)
+        if (Attr(index, "font") is { } fontShorthand && ExpandFont(fontShorthand) is { } fontLonghands)
         {
             _declarations.AddRange(fontLonghands);
         }
@@ -157,7 +157,7 @@ internal sealed partial class SvgBinder
             {
                 expanded.Add(declaration);
             }
-            else if (SvgCodec.ExpandFontShorthand(declaration.Value) is { } longhands)
+            else if (ExpandFont(declaration.Value) is { } longhands)
             {
                 expanded.AddRange(longhands.Select(l => (l.Property, l.Value)));
             }
@@ -287,6 +287,9 @@ internal sealed partial class SvgBinder
                 if (ParseReference<SvgMarker>(v) is { } me) { s.MarkerEnd = me; break; }
                 return ApplyResult.Invalid;
             case "overflow":
+                // The user-agent style sheet gives overflow: hidden to a marker, a pattern, a symbol, an image, and a nested
+                // svg, so a revert takes the element's user-agent value, which the renderer finds for an unspecified one
+                if (IsRevert(v)) { s.Overflow = default; break; }
                 if (ParseKeyword(v, false, SvgKeywords.Overflow) is { } ov) { s.Overflow = ov; break; }
                 return ApplyResult.Invalid;
             case "stop-color":
@@ -322,7 +325,16 @@ internal sealed partial class SvgBinder
     /// <param name="text">The trimmed value.</param>
     /// <param name="inherited"><see langword="true"/> when the property is inherited, so <c>unset</c> means <c>inherit</c>.</param>
     /// <param name="value">The keyword as a value.</param>
-    /// <returns><see langword="true"/> when the text is <c>inherit</c>, <c>initial</c>, or <c>unset</c>.</returns>
+    /// <returns><see langword="true"/> when the text is <c>inherit</c>, <c>initial</c>, <c>unset</c>, <c>revert</c>, or <c>revert-layer</c>.</returns>
+    /// <remarks>
+    ///     <c>revert</c> rolls the cascade back to the origin below the author's, which is the user-agent style sheet
+    ///     (CSS Cascade 4, 7.3.2): the author origin includes the presentation attributes and every style sheet, so a
+    ///     lower declaration of the same element is discarded as well. The user-agent style sheet of SVG sets none of the
+    ///     properties the model carries except <c>overflow</c> and <c>display</c> (which <see cref="ApplyProperty"/>
+    ///     handles), so for the rest <c>revert</c> computes as <c>unset</c>. With no cascade layers in a style sheet,
+    ///     <c>revert-layer</c> rolls back to the same place (CSS Cascade 5, 6.4.2: the layer below the author's one is the
+    ///     user-agent origin).
+    /// </remarks>
     private static bool TryWide<T>(string text, bool inherited, out SvgValue<T> value)
     {
         value = default;
@@ -334,7 +346,7 @@ internal sealed partial class SvgBinder
         {
             value = SvgValue<T>.Initial;
         }
-        else if (text.Equals("unset", StringComparison.OrdinalIgnoreCase))
+        else if (IsUnsetOrRevert(text))
         {
             value = inherited ? SvgValue<T>.Inherit : SvgValue<T>.Initial;
         }
@@ -344,6 +356,31 @@ internal sealed partial class SvgBinder
         }
 
         return true;
+    }
+
+    /// <summary>Tells whether a value is <c>unset</c>, <c>revert</c>, or <c>revert-layer</c>, which all compute as <c>unset</c> here.</summary>
+    /// <param name="text">The trimmed value.</param>
+    /// <returns><see langword="true"/> for one of the three keywords.</returns>
+    private static bool IsUnsetOrRevert(string text) =>
+        text.Equals("unset", StringComparison.OrdinalIgnoreCase) ||
+        IsRevert(text);
+
+    /// <summary>Tells whether a value is <c>revert</c> or <c>revert-layer</c>.</summary>
+    /// <param name="text">The trimmed value.</param>
+    /// <returns><see langword="true"/> for one of the two keywords.</returns>
+    private static bool IsRevert(string text) =>
+        text.Equals("revert", StringComparison.OrdinalIgnoreCase) ||
+        text.Equals("revert-layer", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Expands a <c>font</c> shorthand, where <c>revert</c> reverts every longhand it stands for.</summary>
+    /// <param name="value">The shorthand value.</param>
+    /// <returns>The longhands, or <see langword="null"/> when the shorthand is invalid.</returns>
+    private static IReadOnlyList<(string Property, string Value)>? ExpandFont(string value)
+    {
+        var text = value.Trim();
+        return IsRevert(text)
+            ? [("font-style", text), ("font-weight", text), ("font-size", text), ("line-height", text), ("font-family", text)]
+            : SvgCodec.ExpandFontShorthand(value);
     }
 
     /// <summary>Parses a value with a parser, or a CSS-wide keyword.</summary>

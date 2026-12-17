@@ -101,8 +101,20 @@ CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox
   mask, or clip path take the `color` of their own place in the document and not of the element that references them.
   With no `color` anywhere the initial color is black. `color: currentColor` means `inherit`.
 - **`display`**: `display: none` (attribute, `style`, or style sheet) removes the element and everything below it from
-  the rendering, also as the target of a `use` and as a child of a clip path; a descendant cannot undo it. Every other
-  value renders the element.
+  the rendering; a descendant cannot undo it. Every other value renders the element. It has its normal effect on the
+  instance of a `use` (an element that says `display: none` is not drawn through a `use` either, and neither is a `use`
+  that says it or sits under an element that does), and on the children of a clip path, mask, marker, or pattern, but
+  `display: none` on a `symbol`, `clipPath`, `mask`, `marker`, `pattern`, gradient, or on any ancestor of an element
+  that a `use` references changes nothing: a sprite sheet inside `<svg style="display:none">`, a hidden `defs`, or a
+  hidden `g` is drawn through its `use` elements, as in a browser.
+- **`revert`**: `revert` and `revert-layer` roll a property back past the whole author origin, so a presentation
+  attribute on the same element is discarded too; the SVG user-agent style sheet sets none of the properties read here
+  except `overflow` (`hidden` for a marker, pattern, symbol, image, and nested `svg`), so the result is the inherited
+  value for an inherited property and the initial value for the others.
+- **Paint server templates**: the stops of a gradient and the children of a pattern that are taken through `href` are
+  treated as children of the gradient or pattern that was referenced: they inherit `color`, `fill`,
+  `stop-color: inherit` and the like from it and from its ancestors, so `currentColor` in a template means the `color`
+  of the gradient that uses the template.
 - **Invalid values are dropped**: a property value that does not parse (`fill="oops"`, `stroke-width="3furlong"`, an
   invalid `rgba()`) is ignored as if it were not written, so the next source (a style sheet beneath an inline style) or
   the inherited or initial value applies, as in a browser. A malformed geometry attribute of a shape (`width`, `d`,
@@ -120,7 +132,10 @@ CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox
 - **Content that is referenced**: a marker, pattern, mask, or clip path inherits its presentation from its own ancestors
   in the document (for example the `fill` of the root `svg`), never from the shape that references it.
 
-Not read: `visibility`, `paint-order`, `display: contents` (rendered like `inline`), and nested `svg` viewports.
+Not read: `visibility`, `paint-order`, `display: contents` (rendered like `inline`), and nested `svg` viewports. A
+`symbol` met where it is written is drawn like a group (a browser draws it only through a `use`), and the attributes of
+a gradient or pattern (`x1`, `gradientUnits`, `width`, ...) are not taken from its `href` template, only its stops and
+children.
 
 #### Lengths, Units, and font-size
 
@@ -239,9 +254,10 @@ only `0` may be bare). It accepts:
 - `larger` and `smaller`, which multiply and divide the parent's size by 1.2;
 - `inherit`, `initial` (16) and `unset`.
 
-The CSS-wide keywords `inherit`, `initial` and `unset` (and `revert`, which acts like `inherit`) work
+The CSS-wide keywords `inherit`, `initial`, `unset` and `revert` (and `revert-layer`) work
 the same way on `font-family`, `font-weight` and `font-style` (`initial` is the default family,
-weight `400` and `normal`), and used alone as the `font` value (`font: inherit`) they reset every
+weight `400` and `normal`; `revert` discards the attribute written below it and gives the inherited value, as `unset`
+does for these properties), and used alone as the `font` value (`font: inherit`, `font: revert`) they reset every
 font property - `font-family` included - not just the size. A quoted `"inherit"` is a family name, not
 a keyword. The `font-weight` and `font-style` keywords (`normal`, `bold`, `italic`, `oblique`) are
 accepted in any letter case in an attribute, a `style` attribute and a `style` element rule.

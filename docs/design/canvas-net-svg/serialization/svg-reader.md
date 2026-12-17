@@ -67,8 +67,11 @@ attributes) are dropped without a finding because nothing is lost.
 For each element the binder gathers declarations in ascending precedence (presentation attributes, then the matching
 style sheet rules by specificity and source order, then the inline `style`) and applies them to a fresh `SvgStyle`;
 a later valid value overrides an earlier one and an invalid value is dropped, so a lower tier applies. CSS-wide
-keywords are kept as kinds (`unset` becomes `inherit` for an inherited property, otherwise `initial`). The finished
-style is interned.
+keywords are kept as kinds (`unset` becomes `inherit` for an inherited property, otherwise `initial`). `revert` and
+`revert-layer` roll back past the whole author origin, presentation attributes included, to the user-agent value; the
+user-agent style sheet sets none of the properties of the model except `overflow`, so they read as `unset`, and a
+reverted `overflow` is left unspecified so the renderer finds the element's user-agent value; `font: revert` reverts
+each font longhand. The finished style is interned.
 
 ##### textPath
 

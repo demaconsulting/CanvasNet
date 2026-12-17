@@ -609,7 +609,7 @@ internal static partial class SvgModelRenderer
         }
 
         var element = (SvgElement)node;
-        if (element.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.None })
+        if (element is not SvgSymbol && element.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.None })
         {
             return null;
         }

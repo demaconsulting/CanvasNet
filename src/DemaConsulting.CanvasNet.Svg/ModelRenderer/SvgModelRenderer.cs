@@ -514,8 +514,12 @@ internal static partial class SvgModelRenderer
         var element = (SvgElement)node;
 
         // display: none removes the element and its whole subtree from the rendering tree (CSS Display 3; SVG 2, Rendering
-        // Model); it is not inherited, so only an element's own value counts, and a referenced element is hidden as well
-        if (element.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.None })
+        // Model); it is not inherited, so only an element's own value counts, and the element a use instantiates is hidden
+        // as well because the display property has its normal effect on shadow elements (SVG 2, Rendering Model 3.2.4). A
+        // display of none on an ancestor of the referenced element never reaches here, since the walk starts at the target
+        // (a sprite sheet inside a hidden svg or defs still renders). The display property does not apply to a symbol, whose
+        // instance always computes to inline (SVG 2, Structure 5.9)
+        if (element is not SvgSymbol && element.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.None })
         {
             return;
         }

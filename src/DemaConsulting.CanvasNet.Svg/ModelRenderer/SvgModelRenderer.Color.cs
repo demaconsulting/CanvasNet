@@ -17,10 +17,15 @@ internal static partial class SvgModelRenderer
     /// </remarks>
     /// <param name="document">The document.</param>
     /// <param name="node">The node, or <see langword="null"/> for the initial color.</param>
+    /// <param name="host">
+    ///     The element that <paramref name="node"/> is a shadow instance under, when it is not in its own place in the
+    ///     document, or <see langword="null"/>. A gradient stop reached through <c>href</c> inherits from the referencing
+    ///     gradient (SVG 2, Paint Servers 14.1.1), not from the gradient it is written in.
+    /// </param>
     /// <returns>The computed <c>color</c>.</returns>
-    private static Rgba32 ComputedColor(SvgDocument document, SvgNode? node)
+    private static Rgba32 ComputedColor(SvgDocument document, SvgNode? node, SvgNode? host = null)
     {
-        for (var current = node; current is not null; current = document.ParentOf(current))
+        for (var current = node; current is not null; current = ParentInContext(document, current, node, host))
         {
             if (current is not SvgElement element)
             {
@@ -39,6 +44,15 @@ internal static partial class SvgModelRenderer
         return ModelState.InitialColor;
     }
 
+    /// <summary>The parent a node inherits from: the document parent, or the host for the shadow instance itself.</summary>
+    /// <param name="document">The document.</param>
+    /// <param name="current">The node whose parent is wanted.</param>
+    /// <param name="instance">The shadow instance the walk started at.</param>
+    /// <param name="host">The host of <paramref name="instance"/>, or <see langword="null"/> when it is in its own place.</param>
+    /// <returns>The parent, or <see langword="null"/> at the top.</returns>
+    private static SvgNode? ParentInContext(SvgDocument document, SvgNode current, SvgNode? instance, SvgNode? host) =>
+        host is not null && ReferenceEquals(current, instance) ? host : document.ParentOf(current);
+
     /// <summary>
     ///     Resolves a color-valued property that does not inherit (<c>stop-color</c>, <c>flood-color</c>,
     ///     <c>lighting-color</c>) for a node, following <c>inherit</c> to the DOM parent and giving <c>currentColor</c> the
@@ -48,10 +62,16 @@ internal static partial class SvgModelRenderer
     /// <param name="node">The node the property is used on.</param>
     /// <param name="select">Selects the property of a style.</param>
     /// <param name="initial">The property's initial value.</param>
+    /// <param name="host">The element that <paramref name="node"/> is a shadow instance under, or <see langword="null"/>.</param>
     /// <returns>The color, opaque or not as the property says.</returns>
-    private static Rgba32 ResolveColorProperty(SvgDocument document, SvgNode node, Func<SvgStyle, SvgValue<Rgba32>> select, Rgba32 initial)
+    private static Rgba32 ResolveColorProperty(
+        SvgDocument document,
+        SvgNode node,
+        Func<SvgStyle, SvgValue<Rgba32>> select,
+        Rgba32 initial,
+        SvgNode? host = null)
     {
-        for (var current = node; current is not null; current = document.ParentOf(current))
+        for (var current = node; current is not null; current = ParentInContext(document, current, node, host))
         {
             if (current is not SvgElement element)
             {
@@ -65,7 +85,7 @@ internal static partial class SvgModelRenderer
                     return specified.Value;
                 case SvgValueKind.CurrentColor:
                     // The keyword is inherited as itself and resolves against the color of the element that uses it
-                    return ComputedColor(document, node);
+                    return ComputedColor(document, node, host);
                 case SvgValueKind.Inherit:
                     continue;
                 default:

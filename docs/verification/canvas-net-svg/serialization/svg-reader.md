@@ -57,11 +57,14 @@ load produced no findings.
 
 **Tests**: `SvgReader_Read_EqualStyles_ShareOneInstance`,
 `SvgReader_Read_PresentationProperties_EachAttributeHasATypedHome`, `SvgReader_Read_CssWideKeywords_LoadAsKinds`,
-`SvgReader_Read_InvalidStyleValue_LowerTierApplies`
+`SvgReader_Read_InvalidStyleValue_LowerTierApplies`, `SvgReader_Read_RevertKeywords_RollBackToTheUserAgentValue`,
+`SvgReader_Read_FontShorthandRevert_RevertsEveryLonghand`
 
 Loads equal styles written three ways and asserts one instance; loads each of the 41 properties as an attribute and as
 an inline declaration and asserts the typed value and that both spellings give equal styles; asserts `unset` follows
-inheritance; asserts that an invalid inline value is dropped with a finding and the attribute value remains.
+inheritance; asserts that `revert` and `revert-layer` (in any case) override the attribute below them and read as
+`inherit` or `initial` by inheritance, leave `overflow` unspecified, and that `font: revert` reverts the five font
+longhands; asserts that an invalid inline value is dropped with a finding and the attribute value remains.
 
 ##### CanvasNetSvg-Serialization-SvgReader-HardenedXml: Untrusted XML Is Refused Safely
 

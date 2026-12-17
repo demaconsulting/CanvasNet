@@ -57,8 +57,9 @@ surface is disposed on any exception.
 
 Checks the depth and total-element budgets, then draws by node type. A definition (`defs`, a paint server, `clipPath`,
 `mask`, `marker`, `filter`) and anything that is not an element draws nothing and never throws its deferred fault; any
-other node throws its deferred fault first, unless its own `display` is `none`, in which case it and its subtree draw
-nothing (also as the target of a `use`, in the bounds pre-pass, and as a clip path child). The node's style is applied
+other node throws its deferred fault first, unless its own `display` is `none` (a `symbol` ignores `display`), in which
+case it and its subtree draw nothing (also as the element a `use` instantiates, whose ancestors' `display` never
+reaches it, in the bounds pre-pass, and as a clip path child). The node's style is applied
 to the state and its transform composed with the parent's; a composed transform that is not finite skips the subtree.
 `g`, `a`, and `symbol` draw their children one level deeper; `switch` draws its first child that is not a
 `foreignObject`, `title`, `desc`, or `metadata` (kept by the reader as opaque tombstones), not a definition, requires no
@@ -100,7 +101,10 @@ paint is resolved (see *Patterns*).
 
 A gradient builds from the referenced element alone (units, transform, spread, and coordinates are not inherited
 through the template chain); only the stops are, through the first gradient on the chain that has any (a cycle is an
-`InvalidDataException`; the result is cached). Offsets are clamped and made non-decreasing; stop alpha is scaled by the
+`InvalidDataException`; the result is cached). The stops taken through the chain are children of the referenced
+gradient, the host of the shadow tree (SVG 2, Paint Servers 14.1.1), so their `currentColor` and `inherit` resolve from
+that gradient and its ancestors, not from the gradient they are written in (`ParseStops` passes the host to
+`ResolveColorProperty`). Offsets are clamped and made non-decreasing; stop alpha is scaled by the
 combined paint opacity; a gradient with no stops paints nothing; a coordinate that does not resolve falls back to the
 specification's percentage default.
 
