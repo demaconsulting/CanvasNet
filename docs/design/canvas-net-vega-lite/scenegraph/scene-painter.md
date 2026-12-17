@@ -84,8 +84,10 @@ pixels: about ten seconds in the worst case.
 - The geometry builders and drawing rules that the `SceneSvgBuilder` unit shares are internal static members of the
   painter, so the two outputs draw one scene: `SegmentsPath` (the path of drawing commands, which `PaintSegments` fills
   and strokes), `TrailPath` (all the capsules of a trail as one path, which the SVG export writes while the painter
-  fills it in chunks), `RectanglePath`, `SymbolPath`, `DashArray`, `TryStrokeWidth`, `ResolveMiterLimit`, `IsDrawable`
-  (text), `TryPlace` (the box of a picture), `ToDevicePixels`, `IsValidLength`, and the bounds checks.
+  fills it in chunks), `RectanglePath`, `SymbolPath`, `Rotation` (the one definition of an angle: the angle itself as
+  single-precision radians, never reduced modulo a turn, which the painter and the SVG export both turn symbols and text
+  by) with `IsRotated`, `DashArray`, `TryStrokeWidth`, `ResolveMiterLimit`, `IsDrawable` (text), `TryPlace` (the box of
+  a picture), `ToDevicePixels`, `IsValidLength`, and the bounds checks.
 - The stroke values are validated after their conversion to the `float` of the stroker, because a value that is
   finite as a `double` can overflow to infinity or underflow to zero: a stroke width that does not stay finite and
   positive draws nothing, a dash offset that overflows counts as zero, and a dash pattern with an entry that overflows,

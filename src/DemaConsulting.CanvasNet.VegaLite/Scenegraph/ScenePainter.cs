@@ -584,11 +584,45 @@ internal sealed partial class ScenePainter
         }
 
         // Rotate about the center first, then move the center to its position
-        var placed = Matrix3x2.CreateRotation((float)(symbol.Angle * Math.PI / 180))
+        var placed = Rotation(symbol.Angle)
             * Matrix3x2.CreateTranslation((float)symbol.X, (float)symbol.Y)
             * local.Transform;
         FillAndStroke(SymbolPath(symbol.Shape, symbol.Size), symbol, local, placed);
     }
+
+    /// <summary>
+    ///     Determines whether an angle in degrees turns anything: the one rule of the painter and the SVG export for text and
+    ///     symbols (an angle of zero, positive or negative, does not).
+    /// </summary>
+    /// <param name="degrees">The angle in degrees, clockwise.</param>
+    /// <returns><see langword="true"/> when the angle is not zero.</returns>
+    internal static bool IsRotated(double degrees) => degrees != 0;
+
+    /// <summary>
+    ///     Creates the rotation of an angle in degrees, clockwise: the one definition of the angle that the painter (symbols;
+    ///     text turns the canvas by the same single-precision radians) and the SVG export (symbols and text) share. The
+    ///     angle is not reduced modulo a turn, because a reduction in double precision would turn a legal large angle
+    ///     differently from the raster picture, which converts the angle itself to single precision.
+    /// </summary>
+    /// <param name="degrees">The angle in degrees, finite (callers reject any other angle before drawing).</param>
+    /// <returns>The rotation matrix about the origin.</returns>
+    internal static Matrix3x2 Rotation(double degrees) => Matrix3x2.CreateRotation(RotationRadians(degrees));
+
+    /// <summary>
+    ///     Creates the rotation of an angle in degrees, clockwise, about a center.
+    /// </summary>
+    /// <param name="degrees">The angle in degrees.</param>
+    /// <param name="center">The center of the rotation.</param>
+    /// <returns>The rotation matrix.</returns>
+    internal static Matrix3x2 Rotation(double degrees, Vector2 center) => Matrix3x2.CreateRotation(RotationRadians(degrees), center);
+
+    /// <summary>
+    ///     Converts an angle in degrees to the single-precision radians that both outputs rotate by, in the arithmetic of
+    ///     <c>Canvas.RotateDegrees</c>.
+    /// </summary>
+    /// <param name="degrees">The angle in degrees.</param>
+    /// <returns>The angle in radians.</returns>
+    internal static float RotationRadians(double degrees) => (float)degrees * (MathF.PI / 180f);
 
     /// <summary>
     ///     Determines whether a text item is drawn at a placement scale: the single rule that both the painter and the
@@ -652,8 +686,9 @@ internal sealed partial class ScenePainter
         var anchor = Vector2.Transform(new Vector2((float)text.X, (float)text.Y), local.Transform);
         var canvas = new RenderCanvas(local.Target);
         canvas.Translate(anchor.X, anchor.Y);
-        if (text.Angle != 0)
+        if (IsRotated(text.Angle))
         {
+            // The same angle as Rotation(angle): RotateDegrees turns by (float)angle * (pi / 180) in single precision
             canvas.RotateDegrees((float)text.Angle);
         }
 

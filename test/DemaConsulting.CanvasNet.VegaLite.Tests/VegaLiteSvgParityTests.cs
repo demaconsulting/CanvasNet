@@ -58,6 +58,9 @@ public class VegaLiteSvgParityTests
     /// <summary>The curve flattening tolerance, in pixels, of the SVG renderer (the default of the core path filler).</summary>
     internal const float SvgRendererFlattenTolerance = 0.25f;
 
+    /// <summary>The smallest side, in device pixels, of a picture of an image mark whose edge ring is left out of the comparison (see <see cref="IsRingPixel"/>).</summary>
+    internal const double MinRingBoxSide = 3;
+
     /// <summary>
     ///     The largest channel difference between the production raster picture and the picture drawn from the SVG, which differ in how
     ///     finely they flatten curves: half the range, because a curve of a hairline stroke has two edges that each move by up to a quarter
@@ -304,11 +307,10 @@ public class VegaLiteSvgParityTests
         var top = (int)Math.Ceiling(pictures.ImageBoxes[0].Top) + 2;
         var skipped = Enumerable.Range(0, pictures.Raster.Height).Sum(y => Enumerable.Range(0, pictures.Raster.Width).Count(x => InEdgeBand(pictures.ImageBoxes, x, y)));
 
-        // Assert: no pictures, no exception; five pictures of about 32 by 32 pixels, each with a ring two pixels wide (one outside, one inside) and
-        // about 4 * 32 pixels long
+        // Assert: no pictures, no exception; five pictures of about 32 by 32 pixels, each with a ring one pixel wide and about 4 * 32 pixels long
         Assert.Empty(none.ImageBoxes);
         Assert.Equal(5, pictures.ImageBoxes.Count);
-        Assert.InRange(skipped, 5 * 2 * 4 * 30, 5 * 2 * 4 * 45);
+        Assert.InRange(skipped, 5 * 4 * 10, 5 * 4 * 45);
         Assert.False(InEdgeBand(pictures.ImageBoxes, left, top));
         Assert.Equal(pictures.Raster[left, top], pictures.FromSvg[left, top]);
         Assert.Equal(new Rgba32(0x2a, 0x9d, 0x8f, 255), pictures.FromSvg[left, top]);
@@ -632,7 +634,7 @@ public class VegaLiteSvgParityTests
 
     /// <summary>
     ///     Asserts that the two pictures of a scene agree within the tolerance, leaving out the one pixel ring around the edge of every picture
-    ///     of an image mark (see <see cref="InEdgeBand"/>).
+    ///     of an image mark that is cut by a pixel boundary (see <see cref="InEdgeBand"/>).
     /// </summary>
     /// <param name="pictures">The two pictures.</param>
     /// <param name="what">What is compared, for the message.</param>
@@ -698,6 +700,7 @@ public class VegaLiteSvgParityTests
     ///         and the SVG is right: it holds the exact box, which a browser draws with anti-aliased edges as the painter does.
     ///     </para>
     ///     <para>
+    ///         The ring is the one layer of pixels that the boundary of the box cuts (<see cref="IsRingPixel"/>), not the pixels beside it.
     ///         The exception is this ring and nothing else: the inside of every picture, its place, and everything else of the chart are
     ///         compared as for every other chart, and a chart that has no picture has no ring (see
     ///         <see cref="CanvasNetVegaLite_ParityHarness_ImageEdgeExceptionIsOnlyTheRingOfThePictures"/>).
@@ -708,9 +711,49 @@ public class VegaLiteSvgParityTests
     /// <param name="y">The row of the pixel.</param>
     /// <returns><see langword="true"/> when the pixel is within one pixel of the boundary of a box.</returns>
     internal static bool InEdgeBand(IReadOnlyList<(double Left, double Top, double Right, double Bottom)> boxes, int x, int y) =>
-        boxes.Any(b =>
-            x + 1 > b.Left - 1 && x < b.Right + 1 && y + 1 > b.Top - 1 && y < b.Bottom + 1
-            && !(x >= b.Left + 1 && x + 1 <= b.Right - 1 && y >= b.Top + 1 && y + 1 <= b.Bottom - 1));
+        boxes.Any(b => IsRingPixel(b, x, y));
+
+    /// <summary>
+    ///     Determines whether a pixel is in the ring of one box: the layer of pixels that the boundary of the box cuts, and only where it cuts them.
+    /// </summary>
+    /// <remarks>
+    ///     A side of the box that lies on a whole pixel cuts no pixel, so both renderers draw it the same and it has no ring (the pixels of
+    ///     that side are compared); a side that lies between pixels has the one layer of pixels that it partly covers. A box that is narrower or
+    ///     lower than <see cref="MinRingBoxSide"/> pixels has no ring at all: its pixels are all edge, so an exception would hide the whole
+    ///     picture, and it is compared strictly. The pixel one step outside the ring, or one step inside it, is never in it.
+    /// </remarks>
+    /// <param name="box">The device box.</param>
+    /// <param name="x">The column of the pixel.</param>
+    /// <param name="y">The row of the pixel.</param>
+    /// <returns><see langword="true"/> when the pixel is in the ring of the box.</returns>
+    internal static bool IsRingPixel((double Left, double Top, double Right, double Bottom) box, int x, int y)
+    {
+        if (box.Right - box.Left < MinRingBoxSide || box.Bottom - box.Top < MinRingBoxSide)
+        {
+            return false;
+        }
+
+        var left = (int)Math.Floor(box.Left);
+        var top = (int)Math.Floor(box.Top);
+        var right = (int)Math.Ceiling(box.Right) - 1;
+        var bottom = (int)Math.Ceiling(box.Bottom) - 1;
+        if (x < left || x > right || y < top || y > bottom)
+        {
+            return false;
+        }
+
+        return (x == left && IsCut(box.Left))
+            || (x == right && IsCut(box.Right))
+            || (y == top && IsCut(box.Top))
+            || (y == bottom && IsCut(box.Bottom));
+    }
+
+    /// <summary>
+    ///     Determines whether a coordinate lies between two pixels (so that the pixel it is in is only partly covered).
+    /// </summary>
+    /// <param name="edge">The coordinate in device pixels.</param>
+    /// <returns><see langword="true"/> when the coordinate is not (within rounding) a whole number.</returns>
+    private static bool IsCut(double edge) => Math.Abs(edge - Math.Round(edge)) > 1e-6;
 
     /// <summary>
     ///     The two pictures of one scene, and where the pictures of its image marks are.
@@ -736,4 +779,122 @@ public class VegaLiteSvgParityTests
     /// <param name="alpha">The alpha of the pixel.</param>
     /// <returns>The channel value over white.</returns>
     private static int OverWhite(byte channel, byte alpha) => ((channel * alpha) + (255 * (255 - alpha)) + 127) / 255;
+
+    /// <summary>
+    ///     Validates that the ring of the exception is exactly the layer of pixels the boundary of a picture cuts: the pixels of the left, right,
+    ///     top, and bottom layers of a picture with fractional edges are in it; the pixel one step outside, one step inside, and the inside are
+    ///     not; a side that lies on a whole pixel has no ring; and a picture narrower or lower than <see cref="MinRingBoxSide"/> has none at all.
+    /// </summary>
+    [Fact]
+    public void CanvasNetVegaLite_ParityHarness_RingIsExactlyTheCutBoundaryLayer()
+    {
+        // Arrange: pixels 10 to 42 by 20 to 52 are cut (the box is 10.4 to 42.4 by 20.5 to 52.5)
+        (double, double, double, double) box = (10.4, 20.5, 42.4, 52.5);
+        (double, double, double, double) whole = (10, 20, 42, 52);
+        (double, double, double, double) tiny = (10.5, 10.5, 12.5, 12.5);
+        (double, double, double, double) thin = (10.5, 10.5, 40.5, 12.4);
+
+        // Act and Assert: the four layers
+        Assert.All(new[] { (10, 30), (42, 30), (25, 20), (25, 52), (10, 20), (42, 52) }, p => Assert.True(IsRingPixel(box, p.Item1, p.Item2), $"{p} is in the ring"));
+
+        // Assert: one step outside, one step inside, and the inside are not in the ring
+        Assert.All(
+            new[] { (9, 30), (43, 30), (25, 19), (25, 53), (11, 30), (41, 30), (25, 21), (25, 51), (25, 35), (9, 19), (43, 53) },
+            p => Assert.False(IsRingPixel(box, p.Item1, p.Item2), $"{p} is not in the ring"));
+
+        // Assert: a box on whole pixels is not cut, so it has no ring; a box under the least side has no ring
+        Assert.All(new[] { (10, 30), (41, 30), (25, 20), (25, 51), (9, 30) }, p => Assert.False(IsRingPixel(whole, p.Item1, p.Item2)));
+        Assert.All(new[] { (10, 10), (11, 11), (12, 12), (9, 9) }, p => Assert.False(IsRingPixel(tiny, p.Item1, p.Item2)));
+        Assert.All(new[] { (10, 10), (25, 11), (40, 11) }, p => Assert.False(IsRingPixel(thin, p.Item1, p.Item2)));
+        Assert.True(InEdgeBand([box], 10, 30));
+        Assert.False(InEdgeBand([box], 9, 30));
+    }
+
+    /// <summary>
+    ///     Validates that the comparison counts a difference one pixel outside the ring of a picture (and inside it, and beside an adjacent
+    ///     picture, and in a picture too small to have a ring), and leaves out only the difference in the ring: the harness cannot pass a chart
+    ///     whose content next to a picture is wrong.
+    /// </summary>
+    [Fact]
+    public void CanvasNetVegaLite_ParityHarness_DifferenceOutsideTheRingIsCounted()
+    {
+        // Arrange: a picture with its box at 10.4 to 42.4 by 20.5 to 52.5, a second one adjacent to it, and a tiny one
+        (double, double, double, double) box = (10.4, 20.5, 42.4, 52.5);
+        (double, double, double, double) adjacentBox = (42.4, 20.5, 74.4, 52.5);
+        (double, double, double, double) tiny = (80.5, 10.5, 82.5, 12.5);
+        List<(double Left, double Top, double Right, double Bottom)> boxes = [box, adjacentBox, tiny];
+        var white = new Rgba32(255, 255, 255, 255);
+        var black = new Rgba32(0, 0, 0, 255);
+
+        // Act: the count of a picture that differs from a white one at one pixel
+        (int Differing, int Total) Count(int x, int y)
+        {
+            using var a = new Surface(100, 60);
+            using var b = new Surface(100, 60);
+            a.Clear(white);
+            b.Clear(white);
+            b.GetRowSpan(y)[x] = black;
+            var (_, differing, total) = Compare(a, b, ChannelTolerance, boxes);
+            return (differing, total);
+        }
+
+        var inRing = Count(10, 30);
+        var outside = Count(9, 30);
+        var inside = Count(11, 30);
+        var inTheMiddle = Count(25, 35);
+        var inTheTiny = Count(81, 11);
+        var seamRing = Count(42, 30);
+        var beside = Count(43, 30);
+        using var one = new Surface(100, 60);
+        using var two = new Surface(100, 60);
+        var plain = Compare(one, two, ChannelTolerance);
+
+        // Assert: in the ring nothing counts (and the pixel is not counted); everywhere else the difference does
+        Assert.Equal(0, inRing.Differing);
+        Assert.Equal(0, seamRing.Differing);
+        Assert.Equal(1, outside.Differing);
+        Assert.Equal(1, inside.Differing);
+        Assert.Equal(1, inTheMiddle.Differing);
+        Assert.Equal(1, inTheTiny.Differing);
+        Assert.Equal(1, beside.Differing);
+        Assert.True(inRing.Total < plain.Total);
+        Assert.Equal(inRing.Total, outside.Total);
+    }
+
+    /// <summary>
+    ///     Validates that text and symbols at the extreme angles (a full turn either way, a hair under a right angle, a large angle) are
+    ///     drawn the same by the two outputs: the angle is converted once, as the painter converts it, and not reduced modulo a turn in
+    ///     another precision.
+    /// </summary>
+    /// <param name="degrees">The angle in degrees.</param>
+    [Theory]
+    [InlineData(720)]
+    [InlineData(-720)]
+    [InlineData(89.999)]
+    [InlineData(30000.5)]
+    [InlineData(-0.0)]
+    public void CanvasNetVegaLite_SvgExport_MatchesRasterAtExtremeAngles(double degrees)
+    {
+        // Arrange
+        var token = TestContext.Current.CancellationToken;
+        var scene = new Scene(
+            160,
+            100,
+            "#ffffff",
+            new SceneGroup("root", 0, 0)
+            {
+                Children =
+                [
+                    new SceneText("axis-title", 30, 50, ["Turned text"]) { Fill = "#111111", FontSize = 13, Angle = degrees },
+                    new SceneSymbol("mark-point", 110, 30) { Shape = "triangle-up", Size = 600, Angle = degrees, Fill = "#e45756", Stroke = "#000000" },
+                    new SceneSymbol("mark-point", 120, 75) { Shape = "cross", Size = 500, Angle = degrees, Fill = "#4c78a8" },
+                ],
+            });
+
+        // Act
+        using var both = RenderBoth(scene, ScenePlacement.Uniform(1), 160, 100, new VegaLiteRenderOptions(), token);
+
+        // Assert
+        AssertParity(both, $"the scene at {degrees} degrees");
+    }
 }

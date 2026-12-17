@@ -60,14 +60,21 @@ made by the code of the painter (`ScenePainter.SegmentsPath`, `SymbolPath`, `Arc
     stops with the fill opacity as `stop-opacity`, equal gradients shared; an unusable gradient is the solid fill;
   - a `SceneText` is one `SvgText` for each line the measurer draws (trimmed, truncated, not empty) at its baseline,
     with `xml:space="preserve"`, the anchor, the font family chain, size, weight, style, and fill; a rotated item is an
-    `SvgGroup` that turns about the position; text the painter does not draw (`ScenePainter.IsDrawable`) is not written;
+    `SvgGroup` that turns about the position, by `ScenePainter.Rotation` (the angle itself, as the painter turns, not
+    reduced modulo a turn; a symbol turns by the same definition, and an angle of zero of either sign does not turn);
+    text the painter does not draw (`ScenePainter.IsDrawable`) is not written;
   - a `SceneImage` is asked of the `SceneImageSource` as the painter asks (once for each link and device size, limited
     by `MaxImages`), placed by `ScenePainter.TryPlace`, and written as an `SvgImage` of that box with
     `preserveAspectRatio` none, the opacity, `image-rendering: pixelated` when not smoothed, and a PNG `data:` URI of
     the picture at its own size (encoded once for a picture shown again); the pixels of the picture count against the
     limit before it is written and the picture that would pass it fails with the located `VegaLiteRenderException`
-    naming `MaxPaintedPixels`; a picture the resolver does not give is reported by the loader
-    (`vl-mark-image-unresolved`); a chart without a resolver draws no picture, as for pixels;
+    naming `MaxPaintedPixels`; the size of the document is bounded as well, by the limits of the SVG reader of this
+    library: a picture as a data URI may have at most `SvgLimits.MaxAttributeLength` (1,000,000) characters, and all the
+    written copies of all pictures together at most `SvgLimits.MaxDocumentCharacters` (5,000,000), each failing with a
+    located `VegaLiteRenderException` that names the limit and the item before the document is built, and
+    `VegaLiteSvgPicture.ToSvgText` refuses a whole document longer than the same total; a picture the resolver does not
+    give is reported by the loader (`vl-mark-image-unresolved`); a chart without a resolver draws no picture, as for
+    pixels;
   - any other kind of item throws a located `VegaLiteRenderException` naming the kind.
 - Characters that XML cannot carry are replaced by U+FFFD and reported as `vl-text-missing-glyph`, in a line of text and
   in the title alike; a valid surrogate pair is kept. A number that is not finite as a single is never written: the item
@@ -88,8 +95,9 @@ shares no state, so a failure leaves nothing behind.
   browser draws as the painter does; the parity harness leaves out the one pixel ring around each picture and compares
   everything else.
 - **Pictures** are embedded in each `image` that shows them, at the size the resolver gave, so a chart with a picture
-  for every row grows with the number of rows (bounded by the limit of painted pixels); sharing one embedded picture by
-  reference is deferred.
+  for every row grows with the number of rows (bounded by the limit of painted pixels and by the size limits above,
+  which every copy counts against); sharing one embedded picture by reference (a shared `image` in `defs` that `use`
+  shows) is deferred (the box of each picture differs, so a shared image needs more than a plain `use`).
 - **Control characters.** The painter draws a missing-glyph box for a line feed inside a line; the SVG carries the
   character, which a reader shows as white space. Both are reported as `vl-text-missing-glyph` by the render.
 - **Fonts.** The text is real text in the named fonts, so its appearance in another viewer depends on the fonts

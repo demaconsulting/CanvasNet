@@ -825,4 +825,156 @@ public class SceneSvgBuilderTests
             new VegaLiteReportSink(10, false),
             canceled.Token));
     }
+
+    /// <summary>
+    ///     Validates that text and symbols turn by the same rotation as the painter's (the angle itself, as single-precision radians, about its
+    ///     position) for the extreme angles: not reduced modulo a turn, so a legal large angle is written as the matrix the painter turns by.
+    /// </summary>
+    /// <param name="degrees">The angle in degrees.</param>
+    [Theory]
+    [InlineData(720)]
+    [InlineData(-720)]
+    [InlineData(89.999)]
+    [InlineData(30000.5)]
+    public void VegaLiteSceneSvgBuilder_Build_ExtremeAngles_AreTheRotationOfThePainter(double degrees)
+    {
+        // Arrange
+        var scene = SceneOf(
+            new SceneText("t", 40, 30, ["Turned"]) { Fill = "#000000", Angle = degrees },
+            new SceneSymbol("mark-point", 70, 50) { Shape = "square", Size = 100, Angle = degrees, Fill = "#ff0000" });
+
+        // Act
+        var items = Items(Build(scene));
+
+        // Assert
+        var text = Assert.IsType<SvgGroup>(items[0]);
+        Assert.Equal(ScenePainter.Rotation(degrees, new Vector2(40, 30)), text.Transform);
+        Assert.Equal(ScenePainter.Rotation(degrees) * Matrix3x2.CreateTranslation(70, 50), Assert.IsType<SvgPath>(items[1]).Transform);
+    }
+
+    /// <summary>
+    ///     Validates that an angle of zero (of either sign) writes no rotation, and that an angle the painter does not draw (not a number, an
+    ///     infinity, or for text beyond the bound) writes nothing, so the two outputs agree on what is drawn.
+    /// </summary>
+    [Fact]
+    public void VegaLiteSceneSvgBuilder_Build_ZeroAngleIsNotRotated_AndAnAngleThePainterRejectsIsNotWritten()
+    {
+        // Arrange
+        var scene = SceneOf(
+            new SceneText("t", 0, 10, ["zero"]) { Fill = "#000000", Angle = 0 },
+            new SceneText("t", 0, 20, ["negative zero"]) { Fill = "#000000", Angle = -0.0 },
+            new SceneText("t", 0, 30, ["infinity"]) { Fill = "#000000", Angle = double.PositiveInfinity },
+            new SceneText("t", 0, 40, ["negative infinity"]) { Fill = "#000000", Angle = double.NegativeInfinity },
+            new SceneText("t", 0, 50, ["huge"]) { Fill = "#000000", Angle = 1e9 },
+            new SceneSymbol("mark-point", 10, 60) { Fill = "#ff0000", Size = 100, Angle = double.NaN },
+            new SceneSymbol("mark-point", 20, 60) { Fill = "#ff0000", Size = 100, Angle = double.PositiveInfinity },
+            new SceneSymbol("mark-point", 30, 60) { Fill = "#ff0000", Size = 100, Angle = double.NegativeInfinity },
+            new SceneSymbol("mark-point", 40, 60) { Shape = "square", Fill = "#ff0000", Size = 100, Angle = -0.0 });
+
+        // Act
+        var items = Items(Build(scene));
+
+        // Assert: the two texts at zero are bare text elements, the symbol at minus zero has no rotation, and nothing else is written
+        Assert.Equal(3, items.Count);
+        Assert.All(items.Take(2), item => Assert.IsType<SvgText>(item));
+        Assert.Equal(Matrix3x2.CreateTranslation(40, 60), Assert.IsType<SvgPath>(items[2]).Transform);
+    }
+
+    /// <summary>
+    ///     Creates a picture of noise that does not compress, so its PNG is about as large as its pixels.
+    /// </summary>
+    private sealed class NoiseResolver(int side) : IImageResolver
+    {
+        /// <inheritdoc />
+        public Surface? Resolve(string href, int pixelWidth, int pixelHeight)
+        {
+            var random = new Random(184);
+            var surface = new Surface(side, side);
+            for (var y = 0; y < side; y++)
+            {
+                var row = surface.GetRowSpan(y);
+                for (var x = 0; x < row.Length; x++)
+                {
+                    row[x] = new Rgba32((byte)random.Next(256), (byte)random.Next(256), (byte)random.Next(256), 255);
+                }
+            }
+
+            return surface;
+        }
+    }
+
+    /// <summary>
+    ///     Validates the size limit of one embedded picture: a picture that is noise and large enough that its PNG as a data URI passes the longest
+    ///     attribute the SVG reader accepts fails the build with the located limit error that names the limit and the item, while a smaller one
+    ///     is written and reads back.
+    /// </summary>
+    [Fact]
+    public void VegaLiteSceneSvgBuilder_Build_PictureTooLargeForAnAttribute_FailsWithTheLimit()
+    {
+        // Arrange: noise of 400 by 400 pixels is about 640 KB (under the limit as base64), and of 700 by 700 about 1.5 MB (over it)
+        var location = new VegaLiteLocation("chart.vl.json", "/layer/0", 7, 3);
+        var scene = SceneOf(new SceneImage("mark-image", "noise.png", 0, 0) { Width = 20, Height = 20, Source = location });
+        using var small = new SceneImageSource(new NoiseResolver(400), 10, (_, _, _) => { });
+        using var large = new SceneImageSource(new NoiseResolver(700), 10, (_, _, _) => { });
+
+        // Act
+        var written = Build(scene, images: small);
+        var failure = Assert.Throws<VegaLiteRenderException>(() => Build(scene, images: large));
+
+        // Assert
+        var href = Descendants(Items(written)).OfType<SvgImage>().Single().Href!.Value.Raw;
+        Assert.InRange(href.Length, 1, SceneSvgBuilder.MaxImageCharacters);
+        Assert.Contains("SvgLimits.MaxAttributeLength", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("mark-image", failure.Message, StringComparison.Ordinal);
+        Assert.Equal(location, failure.Location);
+    }
+
+    /// <summary>
+    ///     Validates the size limit of all the embedded pictures together: the same picture shown again is written again, each copy carries its
+    ///     data, so the copies are charged each time and a chart of many pictures fails with the located limit error that names the limit before the
+    ///     document is built, instead of allocating the whole file; and the limit is that of the SVG document, so what is written reads back.
+    /// </summary>
+    [Fact]
+    public void VegaLiteSceneSvgBuilder_Build_RepeatedPicturesPastTheDocumentSize_FailWithTheLimit()
+    {
+        // Arrange: one noise picture of 300 by 300 pixels is about 360 KB as base64, so the limit of 5 million characters is passed by the fifteenth copy
+        var location = new VegaLiteLocation("chart.vl.json", "/layer/1", 9, 5);
+        using var images = new SceneImageSource(new NoiseResolver(300), 100, (_, _, _) => { });
+        var copies = Enumerable.Range(0, 40).Select(i => (SceneItem)new SceneImage("mark-image", "noise.png", i, 0) { Width = 10, Height = 10, Source = location }).ToArray();
+        var few = Enumerable.Range(0, 3).Select(i => (SceneItem)new SceneImage("mark-image", "noise.png", i, 0) { Width = 10, Height = 10 }).ToArray();
+
+        // Act
+        var failure = Assert.Throws<VegaLiteRenderException>(() => Build(SceneOf(copies), images: images));
+        var written = Build(SceneOf(few), images: images);
+
+        // Assert: the three copies are written, each with its own copy of the data, and the document reads back
+        var hrefs = Descendants(Items(written)).OfType<SvgImage>().Select(i => i.Href!.Value.Raw).ToList();
+        Assert.Equal(3, hrefs.Count);
+        Assert.Equal(hrefs[0], hrefs[2]);
+        Assert.True(hrefs.Sum(h => (long)h.Length) <= SceneSvgBuilder.MaxEmbeddedCharacters);
+        Assert.Contains("SvgLimits.MaxDocumentCharacters", failure.Message, StringComparison.Ordinal);
+        Assert.Equal(location, failure.Location);
+        var text = new VegaLiteSvgPicture(written, 200, 100).ToSvgText();
+        using var reader = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
+        Assert.Equal(3, Descendants(SvgReader.Read(reader).Root.Children).OfType<SvgImage>().Count());
+    }
+
+    /// <summary>
+    ///     Validates that a document longer than the size limit of an SVG document is not written as text: the picture refuses with the limit
+    ///     error that names the limit, instead of a file the reader of this library would refuse.
+    /// </summary>
+    [Fact]
+    public void VegaLiteSvgPicture_ToSvgText_DocumentPastTheLimit_FailsWithTheLimit()
+    {
+        // Arrange: a title of more than 5 million characters is not a picture of pictures, but it is a document past the limit
+        var scene = SceneOf(new SceneRect("mark-bar", 0, 0, 10, 10) { Fill = "#ff0000" });
+        var document = Build(scene, title: new string('t', SvgLimits.MaxDocumentCharacters + 1));
+        var picture = new VegaLiteSvgPicture(document, 200, 100);
+
+        // Act
+        var failure = Assert.Throws<VegaLiteRenderException>(picture.ToSvgText);
+
+        // Assert
+        Assert.Contains("SvgLimits.MaxDocumentCharacters", failure.Message, StringComparison.Ordinal);
+    }
 }

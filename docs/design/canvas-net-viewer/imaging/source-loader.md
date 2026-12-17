@@ -25,18 +25,19 @@ and applied by the core `Surface.ApplyExifOrientation`. The pixel helpers that u
 #### Data Model
 
 **SourceKind** (enum): `Png`, `Jpeg`, `Bmp`, `Tiff`, `Gif`, `Jpeg2000`, `Svg`, `Pdf`, `Pptx`, `Vsdx`, `Scad`,
-`VegaLite`, `Mermaid`, `PlantUml`, `MathMl`, in the
-order the `formats` command lists them; `ToFormatName` gives the lower-case member name used in output and JSON
-(`vega-lite` for `VegaLite`, the one name that is not the lower-case member name). `IsChart(kind)` is true for
-`VegaLite`, and `IsDiagram(kind)` is true for `Mermaid` and `PlantUml` (a PlantUML diagram is described by the same
-`DiagramFacts`: the type `sequence`, `activity`, or a recognized type that is not drawn; the participants, messages,
-and boxes of a sequence diagram, or the nodes, arrows, and swimlanes plus partitions of an activity diagram, as the
-nodes, edges, and subgraphs; no direction and no accessible title). `IsEquation(kind)` is true for `MathMl`, which is
-described by an `EquationFacts` (`SourceInfo.Equation`): the display mode it was laid out in (`block` or `inline`),
-the element count, the text alternative, the encodings of the annotations, and the row of the baseline. The display
-mode is an option of the load, `SourceOptions.MathMl` (an `EquationOptions` with a nullable `MathMlDisplay Display`),
-which `InputSelection.MathMl` sets from the `display=` fragment of an input.
-**OutputFormat** (enum): `Png`, `Jpeg`, `Bmp`, `Tiff`.
+`VegaLite`, `Mermaid`, `PlantUml`, `MathMl`, in the order the `formats` command lists them; `ToFormatName` gives the
+lower-case member name used in output and JSON (`vega-lite` for `VegaLite`, the one name that is not the lower-case
+member name). `IsChart(kind)` is true for `VegaLite`, and `IsDiagram(kind)` is true for `Mermaid` and `PlantUml` (a
+PlantUML diagram is described by the same `DiagramFacts`: the type `sequence`, `activity`, or a recognized type that is
+not drawn; the participants, messages, and boxes of a sequence diagram, or the nodes, arrows, and swimlanes plus
+partitions of an activity diagram, as the nodes, edges, and subgraphs; no direction and no accessible title).
+`IsEquation(kind)` is true for `MathMl`, which is described by an `EquationFacts` (`SourceInfo.Equation`): the display
+mode it was laid out in (`block` or `inline`), the element count, the text alternative, the encodings of the
+annotations, and the row of the baseline. The display mode is an option of the load, `SourceOptions.MathMl` (an
+`EquationOptions` with a nullable `MathMlDisplay Display`), which `InputSelection.MathMl` sets from the `display=`
+fragment of an input. **OutputFormat** (enum): `Png`, `Jpeg`, `Bmp`, `Tiff`, `Svg`. `Svg` writes SVG text for a MathML
+equation, a Mermaid or PlantUML diagram, a Vega-Lite chart, or an SVG drawing (see `LoadSvgOutput`); the pixel writers
+(`ImageWriter.Write`, `MontageBuilder`, `ImageComparer`) refuse it with `usage-error`.
 
 **SourceInfo** (record): `Path`, `Format`, `Bytes`, `Width`, `Height` (stored size; for a document the size of page 1
 at 96 dots per inch; for a model 800 by 800, the natural size of a view; for a chart or a diagram the size the library

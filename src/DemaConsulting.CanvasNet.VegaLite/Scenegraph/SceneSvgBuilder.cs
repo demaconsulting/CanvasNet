@@ -132,6 +132,9 @@ internal sealed partial class SceneSvgBuilder
     /// <summary>The picture pixels embedded so far.</summary>
     private long _embedded;
 
+    /// <summary>The characters of the data URIs written so far.</summary>
+    private long _embeddedCharacters;
+
     /// <summary>The encoded pictures by the surface they came from, so that a picture drawn again is encoded once.</summary>
     private readonly Dictionary<Surface, string> _encoded = new(ReferenceEqualityComparer.Instance);
 
@@ -681,7 +684,7 @@ internal sealed partial class SceneSvgBuilder
         }
 
         // Rotate about the center first, then move the center to its position
-        var placed = Matrix3x2.CreateRotation((float)(symbol.Angle % 360 * Math.PI / 180)) * Matrix3x2.CreateTranslation((float)symbol.X, (float)symbol.Y);
+        var placed = ScenePainter.Rotation(symbol.Angle) * Matrix3x2.CreateTranslation((float)symbol.X, (float)symbol.Y);
         AddGeometry(nodes, symbol, path, placed);
     }
 

@@ -9,7 +9,7 @@ namespace DemaConsulting.CanvasNet.Tool.Commands;
 
 /// <summary>
 ///     The <c>render</c> command (alias <c>convert</c>): loads an image or drawing, and writes it as PNG, JPEG, BMP, or
-///     TIFF.
+///     TIFF, or as SVG (for a MathML equation, a Mermaid or PlantUML diagram, a Vega-Lite chart, or an SVG drawing).
 /// </summary>
 /// <remarks>
 ///     <para>

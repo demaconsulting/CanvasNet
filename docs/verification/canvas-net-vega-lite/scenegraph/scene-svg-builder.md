@@ -64,11 +64,15 @@ Two kinds of difference are named, bounded, and not skipped:
 - **Edges of pictures.** One chart of the gallery has pictures (`Gallery/14-image-marks.vl.json`, five of 32 by 32
   pixels). The painter draws the box of a picture on fractional pixels with anti-aliased edges; the SVG renderer draws
   an `image` into the whole pixels of its box, so the pixels at the edge differ by up to the share of the picture they
-  cover (128 levels measured). The comparison leaves out the ring one pixel wide on each side of the boundary of every
-  drawn picture and nothing else (`InEdgeBand`);
+  cover (128 levels measured). The comparison leaves out the ring one pixel wide at each side of the boundary of every
+  drawn picture and nothing else (`InEdgeBand`: the layer of pixels the boundary cuts, and only where it cuts them; a
+  side on a whole pixel has no ring, and a picture under three pixels on a side has none);
   `CanvasNetVegaLite_ParityHarness_ImageEdgeExceptionIsOnlyTheRingOfThePictures` asserts that a chart without pictures
   has no ring, that the chart with pictures has five rings of the expected size, and that a pixel inside a picture is
-  compared and has the color of the picture in both outputs.
+  compared and has the color of the picture in both outputs; `..._RingIsExactlyTheCutBoundaryLayer` pins the ring pixel
+  by pixel (the pixel one step outside or inside it is not in it), and `..._DifferenceOutsideTheRingIsCounted` proves
+  that a difference one pixel outside the ring, inside it, beside an adjacent picture, or in a tiny picture fails the
+  comparison while one in the ring does not.
 - **The production painter.** A second test compares the production picture with the SVG picture at the natural scale
   and bounds the difference that the flattening tolerances cause: no channel differs by more than
   `ProductionChannelBound` (128: a hairline stroke has two edges that each move by up to a quarter of a pixel) and at
@@ -129,13 +133,22 @@ a number hides the children and keeps the background, and that a clip beyond the
 ##### CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Text: Text
 
 **Tests**: `SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_Text_IsTextOnItsBaselineWithTheAnchorOfTheScene`,
-`SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_TextThePainterSkips_IsNotWritten`
+`SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_TextThePainterSkips_IsNotWritten`,
+`SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_ExtremeAngles_AreTheRotationOfThePainter`,
+`SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_ZeroAngleIsNotRotated_AndAnAngleThePainterRejectsIsNotWritten`,
+`ScenePainterTests.ScenePainter_Rotation_IsTheRotationOfTheAngleInSinglePrecisionRadians`,
+`ScenePainterTests.ScenePainter_Paint_ZeroOfEitherSignDoesNotTurn_AndAFullTurnsDrawsTheSameShape`,
+`VegaLiteSvgParityTests.CanvasNetVegaLite_SvgExport_MatchesRasterAtExtremeAngles`
 
 Asserts that the lines of an item are separate `text` elements on the baselines of Vega's text mark (trimmed, empty
 lines skipped), at the offset position, bold and italic with the alpha of the fill and the anchor of the scene,
 truncated with the ellipsis the measurer gives, in the serif family for a serif request, and that a rotated item is a
 group turning about its position; and that text with no fill, a transparent fill, no size, a position beyond the bound,
-only white space, no opacity, or an angle that is not a number is not written.
+only white space, no opacity, or an angle that is not a number is not written. The angle is one definition shared with
+the painter (`ScenePainter.Rotation`: the angle itself as single-precision radians): the extreme angles (plus and minus
+720, 89.999, 30000.5) are written as the rotation the painter turns by and drawn the same by both outputs, a zero of
+either sign turns nothing, and an angle that is infinite or not a number (or a text angle beyond the bound) writes
+nothing, as the painter draws nothing.
 
 ##### CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Fonts: Font Chains
 
@@ -150,6 +163,9 @@ the chain in the written SVG.
 **Tests**: `SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_Pictures_AreImagesInTheBoxOfThePainter`,
 `SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_PictureThatCannotBeWritten_IsReportedOrNotDrawn`,
 `SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_PicturesPastTheLimits_Fail`,
+`SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_PictureTooLargeForAnAttribute_FailsWithTheLimit`,
+`SceneSvgBuilderTests.VegaLiteSceneSvgBuilder_Build_RepeatedPicturesPastTheDocumentSize_FailWithTheLimit`,
+`SceneSvgBuilderTests.VegaLiteSvgPicture_ToSvgText_DocumentPastTheLimit_FailsWithTheLimit`,
 `VegaLiteSvgExportTests.CanvasNetVegaLite_SvgExport_ImageMarkPictures_AreEmbedded`,
 `VegaLiteSvgExportTests.CanvasNetVegaLite_SvgExport_PicturesThatAreNotDrawn_AreReported`,
 `VegaLiteSvgExportTests.CanvasNetVegaLite_SvgExport_Limits_AreThoseOfThePictures`
@@ -160,7 +176,11 @@ another aspect fitted inside a wide box and centered, and `image-rendering: pixe
 that a resolver that finds nothing gives the unresolved warning and no node and a chart without a resolver draws no
 picture; that the picture that would pass the limit of pixels fails with the located error naming
 `VegaLiteLimits.MaxPaintedPixels` and the limit of resolver calls is the loader's; and that the gallery's picture chart
-embeds five PNG images of 32 by 32 units, asks the resolver once for each link, and fails under a small limit.
+embeds five PNG images of 32 by 32 units, asks the resolver once for each link, and fails under a small limit. The size
+limits are tested with pictures of noise (a deterministic generator, so the PNG does not compress): one that is too
+large for an attribute fails with the located error that names `SvgLimits.MaxAttributeLength`, a picture shown again
+many times fails when the copies pass the size of an SVG document (and the copies that fit are written with their own
+data and read back), and a document longer than the size limit is refused when it is written as text.
 
 ##### CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Document: The Document
 
@@ -209,7 +229,9 @@ policy with no warning, the size of its measure, and marks and text.
 `VegaLiteSvgParityTests.CanvasNetVegaLite_ParityHarness_DetectsAPictureShiftedByOnePixel`,
 `VegaLiteSvgParityTests.CanvasNetVegaLite_ParityHarness_CorpusHasEveryExpectedChart`,
 `VegaLiteSvgParityTests.CanvasNetVegaLite_ParityHarness_CorpusReachesEveryKindOfSceneItemAndPaint`,
-`VegaLiteSvgParityTests.CanvasNetVegaLite_ParityHarness_ImageEdgeExceptionIsOnlyTheRingOfThePictures`
+`VegaLiteSvgParityTests.CanvasNetVegaLite_ParityHarness_ImageEdgeExceptionIsOnlyTheRingOfThePictures`,
+`VegaLiteSvgParityTests.CanvasNetVegaLite_ParityHarness_RingIsExactlyTheCutBoundaryLayer`,
+`VegaLiteSvgParityTests.CanvasNetVegaLite_ParityHarness_DifferenceOutsideTheRingIsCounted`
 
 Asserts, for every chart of the corpus and the scene built by hand, that the picture drawn from the SVG has the size of
 the raster picture and differs from the raster picture at the same flattening within the tolerance above (the ring of

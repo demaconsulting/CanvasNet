@@ -369,7 +369,7 @@ internal static class ScenePositions
                 return (Normalized(rule.X, rule.Y, rule.X2, rule.Y2), ((rule.X + rule.X2) / 2, (rule.Y + rule.Y2) / 2));
             case SceneSymbol symbol:
                 var shape = ScenePainter.SymbolPath(symbol.Shape, symbol.Size)
-                    .Transform(Matrix3x2.CreateRotation((float)(symbol.Angle * Math.PI / 180)) * Matrix3x2.CreateTranslation((float)symbol.X, (float)symbol.Y));
+                    .Transform(ScenePainter.Rotation(symbol.Angle) * Matrix3x2.CreateTranslation((float)symbol.X, (float)symbol.Y));
                 var symbolBounds = shape.GetBounds(0.01f);
                 return (symbolBounds.IsEmpty ? new SceneBounds(symbol.X, symbol.Y, symbol.X, symbol.Y) : new SceneBounds(symbolBounds.X, symbolBounds.Y, symbolBounds.X + symbolBounds.Width, symbolBounds.Y + symbolBounds.Height), (symbol.X, symbol.Y));
             case SceneText text:

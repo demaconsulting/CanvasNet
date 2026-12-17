@@ -2,6 +2,7 @@ using System.Globalization;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 
@@ -25,6 +26,13 @@ namespace DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 ///         written in each <c>image</c> that shows it, so the file grows with the number of pictures drawn.
 ///     </para>
 ///     <para>
+///         <b>Size limits.</b> An embedded picture is also bounded by what the SVG reader accepts, so the file this builder writes can be
+///         read back: one picture may be at most <see cref="MaxImageCharacters"/> characters as a data URI (the longest attribute,
+///         <c>SvgLimits.MaxAttributeLength</c>), and all the copies of all pictures together at most <see cref="MaxEmbeddedCharacters"/>
+///         (<c>SvgLimits.MaxDocumentCharacters</c>). Each is a deterministic <see cref="VegaLiteRenderException"/> that names the limit and the
+///         item; the whole document is checked against the same total when it is written (<see cref="VegaLiteSvgPicture.ToSvgText"/>).
+///     </para>
+///     <para>
 ///         <b>Limits.</b> The pixels of every embedded picture count against <see cref="VegaLiteLimits.MaxPaintedPixels"/> (the
 ///         pictures are the memory of the file, as painted pixels are the memory of a surface), and the failure names that limit. A
 ///         chart without a resolver draws no picture (and reports <c>vl-mark-image</c>, as for pixels); a picture the resolver does not
@@ -33,13 +41,19 @@ namespace DemaConsulting.CanvasNet.VegaLite.Scenegraph;
 /// </remarks>
 internal sealed partial class SceneSvgBuilder
 {
+    /// <summary>The most characters of one picture as a data URI: the longest attribute the SVG reader accepts.</summary>
+    internal const int MaxImageCharacters = SvgLimits.MaxAttributeLength;
+
+    /// <summary>The most characters the data URIs of all the images of a document may have together: the size limit of an SVG document.</summary>
+    internal const int MaxEmbeddedCharacters = SvgLimits.MaxDocumentCharacters;
+
     /// <summary>
     ///     Adds the <c>image</c> of a picture item, when the painter would draw it.
     /// </summary>
     /// <param name="nodes">The nodes of the enclosing group.</param>
     /// <param name="item">The picture item.</param>
     /// <param name="location">The location of the enclosing group.</param>
-    /// <exception cref="VegaLiteRenderException">Thrown when the pictures would pass the limit of pixels, or the chart draws more pictures than <see cref="VegaLiteLimits.MaxImages"/>.</exception>
+    /// <exception cref="VegaLiteRenderException">Thrown when the pictures would pass the limit of pixels, the chart draws more pictures than <see cref="VegaLiteLimits.MaxImages"/>, a picture passes <see cref="MaxImageCharacters"/>, or the pictures pass <see cref="MaxEmbeddedCharacters"/>.</exception>
     private void AddImage(List<SvgNode> nodes, SceneImage item, VegaLiteLocation location)
     {
         if (_images is null || !_images.HasResolver || item.Opacity <= 0 || item.Url.Length == 0 || !ScenePainter.IsBoundedAt(_scale, item.X, item.Y))
@@ -79,7 +93,27 @@ internal sealed partial class SceneSvgBuilder
         if (!_encoded.TryGetValue(surface, out var href))
         {
             href = EncodePng(surface);
+            if (href.Length > MaxImageCharacters)
+            {
+                throw new VegaLiteRenderException(
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"The picture of the '{item.Role}' item is {href.Length} characters as an embedded PNG, more than the {MaxImageCharacters} of one SVG attribute (the limit of the SVG format, SvgLimits.MaxAttributeLength): it was not written; use a smaller or simpler picture."),
+                    item.Source.IsKnown ? item.Source : location);
+            }
+
             _encoded.Add(surface, href);
+        }
+
+        // A picture that is shown again is written again (each image carries its own data), so every copy is charged
+        _embeddedCharacters += href.Length;
+        if (_embeddedCharacters > MaxEmbeddedCharacters)
+        {
+            throw new VegaLiteRenderException(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The embedded pictures of the chart pass {MaxEmbeddedCharacters} characters (the size limit of an SVG document, SvgLimits.MaxDocumentCharacters): the '{item.Role}' item was not written; draw fewer or smaller pictures."),
+                item.Source.IsKnown ? item.Source : location);
         }
 
         var style = new SvgStyle();

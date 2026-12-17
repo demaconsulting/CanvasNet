@@ -1165,4 +1165,59 @@ public class ScenePainterTests
         Assert.Equal(2, capsules.Subpaths.Count);
         Assert.Throws<OperationCanceledException>(() => ScenePainter.TrailPath(long_, 1, canceled.Token));
     }
+
+    /// <summary>
+    ///     Validates the one definition of an angle that the painter and the SVG export share: the rotation is that of the angle itself as
+    ///     single-precision radians (not reduced modulo a turn first), a zero of either sign turns nothing, and the extreme and the awkward angles
+    ///     (plus and minus 720, 89.999, a fraction of a turn, the bound) give the rotation of the same radians.
+    /// </summary>
+    /// <param name="degrees">The angle in degrees.</param>
+    [Theory]
+    [InlineData(720)]
+    [InlineData(-720)]
+    [InlineData(89.999)]
+    [InlineData(360.5)]
+    [InlineData(-359.999)]
+    [InlineData(32768)]
+    [InlineData(1e-9)]
+    public void ScenePainter_Rotation_IsTheRotationOfTheAngleInSinglePrecisionRadians(double degrees)
+    {
+        // Act
+        var rotation = ScenePainter.Rotation(degrees);
+        var about = ScenePainter.Rotation(degrees, new System.Numerics.Vector2(3, 4));
+
+        // Assert
+        Assert.Equal((float)degrees * (MathF.PI / 180f), ScenePainter.RotationRadians(degrees));
+        Assert.Equal(System.Numerics.Matrix3x2.CreateRotation(ScenePainter.RotationRadians(degrees)), rotation);
+        Assert.Equal(System.Numerics.Matrix3x2.CreateRotation(ScenePainter.RotationRadians(degrees), new System.Numerics.Vector2(3, 4)), about);
+        Assert.True(ScenePainter.IsRotated(degrees));
+    }
+
+    /// <summary>
+    ///     Validates that a zero angle of either sign does not turn anything, and that a symbol and a text at an extreme angle are drawn by the
+    ///     painter at the angle itself: the picture of a symbol at 720 degrees is the picture at 0, to within the single-precision rounding of the
+    ///     turn, and the text at minus zero is the picture of the text without an angle.
+    /// </summary>
+    [Fact]
+    public void ScenePainter_Paint_ZeroOfEitherSignDoesNotTurn_AndAFullTurnsDrawsTheSameShape()
+    {
+        // Arrange
+        SceneItem Symbol(double angle) => new SceneSymbol("mark-point", 30, 30) { Shape = "square", Size = 400, Angle = angle, Fill = "#ff0000" };
+        SceneItem Text(double angle) => new SceneText("axis-label", 10, 40, ["Turn"]) { Fill = "#000000", FontSize = 14, Angle = angle };
+
+        // Act
+        using var plainSymbol = PaintAtOne(MakeScene(60, 60, Symbol(0)), 60, 60);
+        using var negativeZeroSymbol = PaintAtOne(MakeScene(60, 60, Symbol(-0.0)), 60, 60);
+        using var fullTurnSymbol = PaintAtOne(MakeScene(60, 60, Symbol(720)), 60, 60);
+        using var plainText = PaintAtOne(MakeScene(60, 60, Text(0)), 60, 60);
+        using var negativeZeroText = PaintAtOne(MakeScene(60, 60, Text(-0.0)), 60, 60);
+
+        // Assert
+        Assert.False(ScenePainter.IsRotated(0));
+        Assert.False(ScenePainter.IsRotated(-0.0));
+        Assert.True(Same(plainSymbol, negativeZeroSymbol));
+        Assert.True(Same(plainText, negativeZeroText));
+        Assert.True(CountPixels(fullTurnSymbol, Red) > 0);
+        Assert.InRange(Math.Abs(CountPixels(fullTurnSymbol, Red) - CountPixels(plainSymbol, Red)), 0, 4);
+    }
 }

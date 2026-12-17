@@ -17,7 +17,20 @@ internal sealed record VegaLiteSvgPicture(SvgDocument Document, int Width, int H
     ///     Writes the document as SVG text.
     /// </summary>
     /// <returns>The SVG text (UTF-8 content, no XML declaration), the same for the same chart and options.</returns>
-    public string ToSvgText() => SvgWriter.WriteToString(Document);
+    /// <exception cref="VegaLiteRenderException">Thrown when the text is longer than <see cref="SvgLimits.MaxDocumentCharacters"/> characters, the size the SVG reader of this library accepts.</exception>
+    public string ToSvgText()
+    {
+        var text = SvgWriter.WriteToString(Document);
+        if (text.Length > SvgLimits.MaxDocumentCharacters)
+        {
+            throw new VegaLiteRenderException(
+                string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"The SVG of the chart is {text.Length} characters, more than the {SvgLimits.MaxDocumentCharacters} of the size limit of an SVG document (SvgLimits.MaxDocumentCharacters); draw a smaller chart or fewer pictures."));
+        }
+
+        return text;
+    }
 }
 
 /// <content>

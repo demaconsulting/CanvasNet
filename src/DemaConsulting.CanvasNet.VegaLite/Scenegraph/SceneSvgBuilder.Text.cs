@@ -85,12 +85,11 @@ internal sealed partial class SceneSvgBuilder
         }
 
         // A rotated item turns clockwise about its position
-        if (item.Angle % 360 != 0)
+        if (ScenePainter.IsRotated(item.Angle))
         {
-            var radians = (float)(item.Angle % 360 * Math.PI / 180);
             nodes.Add(new SvgGroup
             {
-                Transform = Matrix3x2.CreateRotation(radians, new Vector2((float)item.X, (float)item.Y)),
+                Transform = ScenePainter.Rotation(item.Angle, new Vector2((float)item.X, (float)item.Y)),
                 Children = new EquatableArray<SvgNode>([.. lines]),
             });
             return;

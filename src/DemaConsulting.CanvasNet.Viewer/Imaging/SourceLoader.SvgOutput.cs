@@ -338,7 +338,8 @@ public static partial class SourceLoader
         // As for pixels: the files that were drawn are embed operations, and the library's note of a link the resolver reported itself is left out
         operations.AddRange(images.Operations());
         notes.AddRange(images.Notes());
-        return new SvgOutputPage(picture.ToSvgText(), picture.Width, picture.Height, info, DropDuplicateUnresolved(notes, images.Resolver.Diagnostics, "vl-mark-image-unresolved"), operations);
+        var text = RenderChartCore(picture.ToSvgText, info.Path);
+        return new SvgOutputPage(text, picture.Width, picture.Height, info, DropDuplicateUnresolved(notes, images.Resolver.Diagnostics, "vl-mark-image-unresolved"), operations);
     }
 
     /// <summary>

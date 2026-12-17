@@ -73,14 +73,22 @@ sections:
                   The SceneSvgBuilder unit shall write every line of a text item, trimmed and truncated to the limit as
                   the painter draws it, as a text element on its baseline with the baseline offsets of Vega's text mark,
                   the anchor of the scene as text-anchor, the font size, weight, style, and fill of the item, and white
-                  space preserved, and a rotated item as a group that turns about the position of the item, and shall
-                  not write text the painter does not draw.
+                  space preserved, and a rotated item (text or symbol) as a rotation by the angle itself, which for any
+                  finite angle, a full turn either way, a hair under a right angle, or a large angle, is the rotation
+                  the painter draws (a zero of either sign is no rotation), and shall not write text or a symbol the
+                  painter does not draw (an angle that is not a number or is infinite included).
                 justification: |
-                  Text keeps the chart searchable and selectable, and the lines the painter draws are the lines the
-                  layout measured.
+                  Text keeps the chart searchable and selectable, the lines the painter draws are the lines the
+                  layout measured, and a legal angle must turn the SVG as it turns the raster picture on every
+                  processor.
                 tests:
                   - VegaLiteSceneSvgBuilder_Build_Text_IsTextOnItsBaselineWithTheAnchorOfTheScene
                   - VegaLiteSceneSvgBuilder_Build_TextThePainterSkips_IsNotWritten
+                  - VegaLiteSceneSvgBuilder_Build_ExtremeAngles_AreTheRotationOfThePainter
+                  - VegaLiteSceneSvgBuilder_Build_ZeroAngleIsNotRotated_AndAnAngleThePainterRejectsIsNotWritten
+                  - ScenePainter_Rotation_IsTheRotationOfTheAngleInSinglePrecisionRadians
+                  - ScenePainter_Paint_ZeroOfEitherSignDoesNotTurn_AndAFullTurnsDrawsTheSameShape
+                  - CanvasNetVegaLite_SvgExport_MatchesRasterAtExtremeAngles
 
               - id: CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Fonts
                 title: >-
@@ -104,15 +112,21 @@ sections:
                   picture the resolver gave at its own size, ask the resolver as the painter does (once for each link
                   and device size, within the limit of pictures), count the pixels of the pictures against the limit of
                   painted pixels and fail with the located error that names it before a picture that would pass it is
-                  written, and report a picture the resolver did not give as vl-mark-image-unresolved instead of
-                  dropping it silently.
+                  written, bound the size of the document the pictures make (one picture as a data URI to the longest
+                  attribute, and every written copy of every picture together to the size of an SVG document, the
+                  limits of the SVG reader of this library) by failing with the located error that names the limit, and
+                  report a picture the resolver did not give as vl-mark-image-unresolved instead of dropping it
+                  silently.
                 justification: |
-                  The SVG must hold what the raster picture shows, must not embed without bound, and must not lose a
-                  picture without a word.
+                  The SVG must hold what the raster picture shows, must not embed without bound, must be a file that
+                  the SVG reader can read back, and must not lose a picture without a word.
                 tests:
                   - VegaLiteSceneSvgBuilder_Build_Pictures_AreImagesInTheBoxOfThePainter
                   - VegaLiteSceneSvgBuilder_Build_PictureThatCannotBeWritten_IsReportedOrNotDrawn
                   - VegaLiteSceneSvgBuilder_Build_PicturesPastTheLimits_Fail
+                  - VegaLiteSceneSvgBuilder_Build_PictureTooLargeForAnAttribute_FailsWithTheLimit
+                  - VegaLiteSceneSvgBuilder_Build_RepeatedPicturesPastTheDocumentSize_FailWithTheLimit
+                  - VegaLiteSvgPicture_ToSvgText_DocumentPastTheLimit_FailsWithTheLimit
                   - CanvasNetVegaLite_SvgExport_ImageMarkPictures_AreEmbedded
                   - CanvasNetVegaLite_SvgExport_PicturesThatAreNotDrawn_AreReported
                   - CanvasNetVegaLite_SvgExport_Limits_AreThoseOfThePictures
@@ -161,7 +175,8 @@ sections:
                   reach) and a scene built by hand that holds what no chart draws, with the same pixels as the raster
                   painter at the same curve flattening, within two levels of a color channel on at most one pixel in a
                   thousand, at the natural scale, at a larger scale over a background, and fitted into a box, with the
-                  stated exception of the one pixel ring around the edge of a picture of an image mark, and with the
+                  stated exception of the one layer of pixels that the boundary of a picture of an image mark cuts (not
+                  the pixels beside it, and none for a picture under three pixels on a side), and with the
                   production painter within the bound that the difference of the flattening tolerances sets.
                 justification: |
                   Parity of the pixels is the proof that the SVG is the chart that the layout drew, not an
@@ -178,3 +193,5 @@ sections:
                   - CanvasNetVegaLite_ParityHarness_CorpusHasEveryExpectedChart
                   - CanvasNetVegaLite_ParityHarness_CorpusReachesEveryKindOfSceneItemAndPaint
                   - CanvasNetVegaLite_ParityHarness_ImageEdgeExceptionIsOnlyTheRingOfThePictures
+                  - CanvasNetVegaLite_ParityHarness_RingIsExactlyTheCutBoundaryLayer
+                  - CanvasNetVegaLite_ParityHarness_DifferenceOutsideTheRingIsCounted

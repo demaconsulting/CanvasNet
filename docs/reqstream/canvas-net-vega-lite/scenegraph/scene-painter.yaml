@@ -318,12 +318,13 @@ sections:
 
               - id: CanvasNetVegaLite-Scenegraph-ScenePainter-FlattenTolerance
                 title: >-
-                  The ScenePainter unit shall flatten curves at 0.02 pixel (ScenePainter.DefaultFlattenTolerance) unless
-                  its internal FlattenTolerance property says otherwise, and shall expose the geometry of the path of
-                  drawing commands and of the capsules of a trail as static members that give the geometry it draws.
+                  The ScenePainter unit shall draw curves flattened to a deviation of 0.02 pixel in production, so that
+                  the pictures of a chart do not change when the SVG export is added, and the SVG export shall draw the
+                  same outlines for paths and trails as the painter does.
                 justification: |
-                  The SVG export writes the geometry the painter draws, and its parity harness draws the raster
-                  reference with the flattening of the SVG renderer; the production painter must not change.
+                  The SVG export writes the geometry the painter draws, so that the two outputs of one chart agree
+                  and a parity comparison of them is meaningful; the production picture of a chart must not change.
+                  How the geometry is shared (the members and the property the tests use) is in the design document.
                 tests:
                   - ScenePainter_Paint_FlattenTolerance_DefaultIsTheProductionOneAndAnOverrideFlattensCoarser
                   - ScenePainter_SegmentsPathAndTrailPath_GiveTheGeometryThePainterDraws

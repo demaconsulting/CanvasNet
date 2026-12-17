@@ -127,7 +127,7 @@ internal sealed partial class ScenePainter
         var step = TextMeasurer.LineHeight(text.FontSize, text.LineHeight);
         var baseline = text.Dy + TextMeasurer.BaselineOffset(text.Baseline, text.FontSize, text.LineHeight);
         var limit = text.Limit > 0 ? text.Limit * scale : double.PositiveInfinity;
-        var rotated = text.Angle != 0;
+        var rotated = IsRotated(text.Angle);
 
         // For a rotated item the reach from the anchor of every line box, over all the lines
         double reachX = 0, reachY = 0;
