@@ -603,7 +603,7 @@ public partial class SvgReaderTests
         // Act
         var over = SvgValueParser.TryParsePoints("1 2 3 4 5 6 7", 2, out var points, out var exceeded);
         var exact = SvgValueParser.TryParsePoints("1 2 3 4 5", 2, out var kept, out var notExceeded);
-        var tooLong = SvgValueParser.TryParsePoints(Repeat("1 ", SvgLimits.MaxNumberListLength + 1), 1_000_000, out _, out var listExceeded);
+        var longList = SvgValueParser.TryParsePoints(Repeat("1 ", SvgLimits.MaxNumberListLength + 1), 1_000_000, out var longPoints, out var listExceeded);
 
         // Assert: the third point is refused and nothing is returned; an odd trailing number is still dropped
         Assert.False(over);
@@ -612,8 +612,11 @@ public partial class SvgReaderTests
         Assert.True(exact);
         Assert.False(notExceeded);
         Assert.Equal(2, kept.Length);
-        Assert.False(tooLong);
+
+        // Assert: a points list has no list limit of its own, so 10,001 numbers are 5,000 points
+        Assert.True(longList);
         Assert.False(listExceeded);
+        Assert.Equal(SvgLimits.MaxNumberListLength / 2, longPoints.Length);
     }
 
     /// <summary>Proves that the document geometry budget fails the load for point lists as it does for paths.</summary>
