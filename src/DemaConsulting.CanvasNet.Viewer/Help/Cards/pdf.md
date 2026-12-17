@@ -47,7 +47,7 @@ support. Only that image, shading, pattern fill, or run of text is left out.
 ## Unsupported
 
 - These are left out, and the rest of the page is still drawn: function-based
-  shadings (type 1), JBIG2 symbol, text, halftone and refinement segments and
+  shadings (type 1), JBIG2 pattern dictionary and halftone segments and
   other image filters no decoder supports,
   symbolic fonts that are not embedded and have no substitute, and any
   malformed image, color space, function, shading, pattern, or font program.

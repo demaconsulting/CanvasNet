@@ -51,6 +51,28 @@ public sealed record Jbig2DecoderLimits
     /// <summary>Gets the maximum data length of one segment in bytes. The default is 64 MiB.</summary>
     public long MaxSegmentDataBytes { get; init; } = 64L * 1024 * 1024;
 
+    /// <summary>
+    ///     Gets the maximum number of symbols of one symbol dictionary (the input symbols it takes from the dictionaries it
+    ///     refers to plus the new ones it defines) and of one text region (the symbols it can draw). The default is 2^18.
+    /// </summary>
+    public int MaxSymbols { get; init; } = 1 << 18;
+
+    /// <summary>
+    ///     Gets the maximum number of pixels of the symbols decoded in total, summed over all symbol dictionaries
+    ///     including the symbols a dictionary does not export. The default is 2^27 (16 MiB of bitmap data).
+    /// </summary>
+    public long MaxSymbolPixels { get; init; } = 1L << 27;
+
+    /// <summary>
+    ///     Gets the maximum number of symbol instances of one text region, the count its header declares. The default is 2^22.
+    /// </summary>
+    public int MaxTextInstances { get; init; } = 1 << 22;
+
+    /// <summary>
+    ///     Gets the maximum number of lines of a user-defined Huffman table (a code table segment). The default is 65536.
+    /// </summary>
+    public int MaxHuffmanTableLines { get; init; } = 1 << 16;
+
     /// <summary>Checks that every limit is positive and within the range the decoder can honor.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when a limit is not positive or is too large.</exception>
     internal void Validate()
@@ -62,7 +84,12 @@ public sealed record Jbig2DecoderLimits
         Check(MaxRegionPixels, long.MaxValue / 2, nameof(MaxRegionPixels));
         Check(MaxSegments, int.MaxValue, nameof(MaxSegments));
         Check(MaxSegmentDataBytes, int.MaxValue, nameof(MaxSegmentDataBytes));
+        Check(MaxSymbols, 1 << 24, nameof(MaxSymbols));
+        Check(MaxSymbolPixels, long.MaxValue / 2, nameof(MaxSymbolPixels));
+        Check(MaxTextInstances, int.MaxValue, nameof(MaxTextInstances));
+        Check(MaxHuffmanTableLines, 1 << 24, nameof(MaxHuffmanTableLines));
     }
+
 
     /// <summary>Checks one limit.</summary>
     private static void Check(long value, long max, string name)

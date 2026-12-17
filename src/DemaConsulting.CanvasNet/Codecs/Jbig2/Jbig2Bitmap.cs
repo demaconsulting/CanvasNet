@@ -175,15 +175,21 @@ internal sealed class Jbig2Bitmap
             throw new InvalidDataException($"Invalid JBIG2 data: combination operator {combinationOperator} is not defined.");
         }
 
-        // The part of the source that lands inside this bitmap
-        var sx0 = (int)Math.Max(0, -x);
-        var sx1 = (int)Math.Min(source.Width, Width - x);
-        var sy0 = (int)Math.Max(0, -y);
-        var sy1 = (int)Math.Min(source.Height, Height - y);
-        if (sx0 >= sx1 || sy0 >= sy1)
+        // The part of the source that lands inside this bitmap, worked out in 64 bits and checked before it is narrowed
+        // (a text region places symbols at coordinates far outside the region)
+        var sx0Long = Math.Max(0, -x);
+        var sx1Long = Math.Min(source.Width, Width - x);
+        var sy0Long = Math.Max(0, -y);
+        var sy1Long = Math.Min(source.Height, Height - y);
+        if (sx0Long >= sx1Long || sy0Long >= sy1Long)
         {
             return;
         }
+
+        var sx0 = (int)sx0Long;
+        var sx1 = (int)sx1Long;
+        var sy0 = (int)sy0Long;
+        var sy1 = (int)sy1Long;
 
         // A byte-aligned destination is combined a byte at a time; everything else (and the tail) pixel by pixel
         var aligned = x >= 0 && (x & 7) == 0;
