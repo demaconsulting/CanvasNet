@@ -45,6 +45,7 @@ sections:
                   - SvgModelRenderer_Render_ShapesDocument_PaintsExpectedColors
                   - SvgModelRenderer_Render_Gradients_InterpolateAndFallBack
                   - SvgModelRenderer_Render_NestedOpacity_MultipliesIntoTheAlpha
+                  - SvgModelRenderer_Render_InheritAndUnset_MatchTheElementRenderer
                   - SvgModelRenderer_Render_NotYetPortedContent_IsSkippedWithoutFailing
                   - SvgModelRenderer_PathData_WorkCountsTheExecutedCommands
 

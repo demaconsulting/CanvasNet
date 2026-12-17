@@ -50,12 +50,16 @@ rectangle's position; asserts that a malformed viewBox is rejected by both paths
 **Tests**: `SvgModelRenderer_Render_ShapesDocument_PaintsExpectedColors`,
 `SvgModelRenderer_Render_Gradients_InterpolateAndFallBack`,
 `SvgModelRenderer_Render_NestedOpacity_MultipliesIntoTheAlpha`,
+`SvgModelRenderer_Render_InheritAndUnset_MatchTheElementRenderer`,
 `SvgModelRenderer_Render_NotYetPortedContent_IsSkippedWithoutFailing`,
 `SvgModelRenderer_PathData_WorkCountsTheExecutedCommands`
 
 Asserts the colors of a rect, a stroked circle, and a polygon and untouched transparency; asserts red at the left of a
 gradient, blue at the right, a mix between, and a fallback color for a missing reference; asserts the alpha of
-half-opacity red at half fill opacity; asserts that text, an image, and a nested svg draw nothing and do not fail;
+half-opacity red at half fill opacity; asserts that `inherit` and `unset` on the fill, stroke, and stroke width, and
+`unset` and `inherit` on the opacity under a translucent parent (initial 1, and the parent's own), give the same pixels
+through the model renderer and the element renderer; asserts that text, an image, and a nested svg draw nothing and do
+not fail;
 asserts the command count the reader records for path data.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnitLengthPrecision: Unit Lengths Match At The Magnitude Limit

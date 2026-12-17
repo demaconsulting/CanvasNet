@@ -52,10 +52,11 @@ Text, images, nested `svg`, and the stops of a gradient draw nothing yet.
 ##### ApplyStyle(parent, element)
 
 Applies the element's specified style: an unspecified value and `inherit` take the parent's value, `initial` the
-property's initial value; opacity multiplies; `stroke-width`, `stroke-dashoffset`, and each dash entry resolve against
-the viewport basis (the diagonal percentage basis) and throw `InvalidDataException` when not finite or out of bounds;
-a dash array with a negative entry or only zeros is no dashing; a line join the element renderer does not know
-(`miter-clip`, `arcs`) keeps the inherited join.
+property's initial value; opacity multiplies, and since it is not inherited `inherit` takes the parent's own opacity
+(`ModelState.OwnOpacity`) and `initial` and `unset` the initial 1, as the element renderer does; `stroke-width`,
+`stroke-dashoffset`, and each dash entry resolve against the viewport basis (the diagonal percentage basis) and throw
+`InvalidDataException` when not finite or out of bounds; a dash array with a negative entry or only zeros is no dashing;
+a line join the element renderer does not know (`miter-clip`, `arcs`) keeps the inherited join.
 
 ##### RenderUse(use, state, transform, context, scope)
 

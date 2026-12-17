@@ -58,8 +58,9 @@ recorded in the verification document.
 **Deliberate differences.** Three differences are by design and are kept out of the comparison or documented:
 a deferred fault the reader stored (a malformed geometry attribute) is thrown when the walk reaches the node, even
 for an attribute the element renderer would not have read (the radius of an empty `rect`); the model honors the
-CSS-wide keywords `inherit` and `initial` and drops an invalid value so that a lower cascade source applies, which the
-element renderer does not (both reported by `SvgModelFeatures`); and the messages of an `InvalidDataException`
+CSS-wide keyword `initial` and drops an invalid value so that a lower cascade source applies, which the
+element renderer does not (both reported by `SvgModelFeatures`; the element renderer takes `inherit` and `unset` as the
+model does); and the messages of an `InvalidDataException`
 differ where the reader names the fault, while the exception type and the budget messages are the same. The reader
 was made to agree with the element renderer where its behavior had differed without a reason: a number beyond
 1,000,000 in magnitude in a number list, a points list, path data, or a transform is malformed, a points list has no

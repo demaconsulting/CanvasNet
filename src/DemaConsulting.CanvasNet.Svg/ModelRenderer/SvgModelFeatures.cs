@@ -16,8 +16,9 @@ namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 ///     <para>
 ///         Some findings do not mean a missing renderer but a difference of meaning that the model makes on purpose: the
 ///         reader drops an invalid property value and lets the next source apply, where the element renderer keeps the
-///         first value and ignores the paint it names (<see cref="InvalidValues"/>), and the CSS-wide keywords
-///         <c>inherit</c> and <c>initial</c> are honored by the model but not by the element renderer
+///         first value and ignores the paint it names (<see cref="InvalidValues"/>), and the CSS-wide keyword
+///         <c>initial</c> is honored by the model but not by the element renderer, which takes <c>inherit</c> and
+///         <c>unset</c> as the model does, so a document with a keyword is still kept apart
 ///         (<see cref="CssWideKeywords"/>). Each such finding is kept apart so its reason stays visible.
 ///     </para>
 ///     <para>The class is stateless and thread-safe.</para>
@@ -57,7 +58,7 @@ internal static class SvgModelFeatures
     /// </summary>
     public const string FontRelativeLengths = "font-relative-lengths";
 
-    /// <summary>A property uses <c>inherit</c> or <c>initial</c>, which the element renderer does not interpret.</summary>
+    /// <summary>A property uses <c>inherit</c>, <c>unset</c>, or <c>initial</c>; the element renderer takes <c>inherit</c> and <c>unset</c> as the parent's value (the initial 1 for the opacity), but does not interpret <c>initial</c>.</summary>
     public const string CssWideKeywords = "css-wide-keywords";
 
     /// <summary>The reader dropped an invalid value, which the element renderer would have kept or rejected.</summary>
