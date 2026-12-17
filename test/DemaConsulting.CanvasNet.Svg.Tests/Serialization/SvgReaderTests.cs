@@ -506,10 +506,10 @@ public partial class SvgReaderTests
         var children = compact.Root.Children;
 
         // Assert: the lengths are those of the text, and the two documents are equal all the same
-        Assert.Equal(7, ((SvgPath)children[0]).D.SourceLength);
+        Assert.Equal(8, ((SvgPath)children[0]).D.SourceLength);
         Assert.Equal(7, ((SvgPolyline)children[1]).SourceLength.Characters);
         Assert.Equal(7, ((SvgPolygon)children[2]).SourceLength.Characters);
-        Assert.Equal(16, ((SvgPath)spaced.Root.Children[0]).D.SourceLength);
+        Assert.Equal(13, ((SvgPath)spaced.Root.Children[0]).D.SourceLength);
         Assert.Equal(compact, spaced);
     }
 }

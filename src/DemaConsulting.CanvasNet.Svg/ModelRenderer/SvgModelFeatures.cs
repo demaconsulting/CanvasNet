@@ -208,7 +208,7 @@ internal static class SvgModelFeatures
 
         // A title and a description are kept on the element and count as children; a dropped element is a diagnostic
         return pattern.Children.Count == 0 && pattern.Extras?.Title is null && pattern.Extras?.Desc is null &&
-               document.Diagnostics.Items.Any();
+               (document.Diagnostics.Items.Any() || document.Diagnostics.Truncated || document.Diagnostics.HasInvalidValue);
     }
 
     /// <summary>Tells whether a reference property names an element of its expected kind.</summary>

@@ -12,8 +12,11 @@ namespace DemaConsulting.CanvasNet.Svg.Tests.ModelRenderer;
 /// </summary>
 /// <remarks>
 ///     Each hash covers the raster size, every pixel byte, and the code and count of every hint. The documents contain no
-///     text and use no system font, so the hashes do not depend on the machine. When a hash differs after a deliberate
-///     change of the renderer's output, record the new value from the failure message and say why in the commit.
+///     text and use no system font, so the hashes do not depend on the machine. The documents of the second part of the
+///     port (patterns, clip paths and masks, markers, data URI images, and nested svg) were recorded from <c>origin/main</c>
+///     before the effects, marker, pattern, and image helpers were refactored to take plain values. When a hash differs
+///     after a deliberate change of the renderer's output, record the new value from the failure message and say why in
+///     the commit.
 /// </remarks>
 public class SvgLegacyGoldenTests
 {
@@ -46,7 +49,27 @@ public class SvgLegacyGoldenTests
         (
             "hints-arrowhead",
             $"<svg {Ns} viewBox=\"0 0 100 100\"><line x1=\"10\" y1=\"50\" x2=\"80\" y2=\"50\" stroke=\"black\" stroke-width=\"2\"/><polygon points=\"80,44 92,50 80,56\" fill=\"black\"/></svg>",
-            "A12C48A468421B5699B27C60C0632176C7A606D251AB7F140B67D0C872CDF8D9")
+            "A12C48A468421B5699B27C60C0632176C7A606D251AB7F140B67D0C872CDF8D9"),
+        (
+            "patterns-units-transform-href",
+            $"<svg {Ns} viewBox=\"0 0 100 100\"><defs><pattern id=\"a\" width=\"12\" height=\"12\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(20)\" href=\"#b\"/><pattern id=\"b\"><circle cx=\"5\" cy=\"5\" r=\"4\" fill=\"blue\"/><rect width=\"3\" height=\"3\" fill=\"red\"/></pattern><pattern id=\"c\" width=\"0.25\" height=\"0.25\" patternContentUnits=\"objectBoundingBox\" viewBox=\"0 0 10 10\" preserveAspectRatio=\"xMinYMin slice\"><rect width=\"6\" height=\"6\" fill=\"orange\"/></pattern></defs><rect width=\"100\" height=\"50\" fill=\"url(#a)\"/><circle cx=\"50\" cy=\"75\" r=\"22\" fill=\"url(#c)\" stroke=\"url(#a)\" stroke-width=\"6\"/></svg>",
+            "167C6D0583E727A7C05A497F5AD085BDBF46D3E1DF92CE9113C8F92301F1A21A"),
+        (
+            "clip-paths-and-masks-on-groups",
+            $"<svg {Ns} viewBox=\"0 0 100 100\"><defs><clipPath id=\"c\"><circle cx=\"30\" cy=\"30\" r=\"25\"/><path clip-rule=\"evenodd\" d=\"M50 50 H95 V95 H50 Z M60 60 V85 H85 V60 Z\"/></clipPath><clipPath id=\"b\" clipPathUnits=\"objectBoundingBox\"><rect width=\"0.5\" height=\"1\"/></clipPath><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"white\"/><stop offset=\"1\" stop-color=\"black\"/></linearGradient><mask id=\"m\" maskUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" width=\"100\" height=\"100\"><rect width=\"100\" height=\"100\" fill=\"url(#g)\"/></mask></defs><g clip-path=\"url(#c)\" opacity=\"0.8\"><rect width=\"100\" height=\"100\" fill=\"tomato\"/></g><rect x=\"5\" y=\"60\" width=\"40\" height=\"30\" fill=\"navy\" clip-path=\"url(#b)\"/><g mask=\"url(#m)\"><rect x=\"50\" y=\"0\" width=\"50\" height=\"50\" fill=\"green\"/></g></svg>",
+            "6863CEC2E88B0EE5E97C0A2E7535235DB1CA95F5084BAFFB7CD5D51D133AAD86"),
+        (
+            "markers-orient-viewport-clip",
+            $"<svg {Ns} viewBox=\"0 0 100 100\"><defs><marker id=\"a\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M0 0 L10 5 L0 10 z\" fill=\"crimson\"/></marker><marker id=\"h\" markerUnits=\"userSpaceOnUse\" markerWidth=\"4\" markerHeight=\"4\" refX=\"2\" refY=\"2\" preserveAspectRatio=\"xMinYMin slice\" viewBox=\"0 0 8 4\"><rect x=\"-4\" y=\"-4\" width=\"16\" height=\"12\" fill=\"navy\"/></marker></defs><polyline points=\"10,80 30,20 60,70 90,15\" fill=\"none\" stroke=\"black\" stroke-width=\"2\" marker-start=\"url(#a)\" marker-mid=\"url(#h)\" marker-end=\"url(#a)\"/><polygon points=\"20,90 50,90 35,60\" fill=\"none\" stroke=\"black\" marker-end=\"url(#a)\"/></svg>",
+            "D71A6F8C062EB20246A47E0CCD094E6AF2F14B174F110369DD091386787096CA"),
+        (
+            "images-data-uri-placement",
+            $"<svg {Ns} viewBox=\"0 0 100 100\"><image href=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAHUlEQVR42mP4z8DwH4SRIJoAlA8EDGCMIgDkMAAAXh4g4JEMckAAAAAASUVORK5CYII=\" x=\"10\" y=\"10\" width=\"40\" height=\"30\" preserveAspectRatio=\"xMaxYMid meet\"/><image href=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAHUlEQVR42mP4z8DwH4SRIJoAlA8EDGCMIgDkMAAAXh4g4JEMckAAAAAASUVORK5CYII=\" x=\"55\" y=\"10\" width=\"40\" height=\"40\" transform=\"rotate(15 75 30)\" image-rendering=\"pixelated\" opacity=\"0.8\"/></svg>",
+            "86D16FF528AEAC151E95764D3E1EB032583D514DDD2DF439E8E45D58B93F4A8E"),
+        (
+            "nested-svg-skipped-markers-hint",
+            $"<svg {Ns} viewBox=\"0 0 100 100\"><defs><marker id=\"a\" markerWidth=\"4\" markerHeight=\"4\" refX=\"2\" refY=\"2\"><circle cx=\"2\" cy=\"2\" r=\"1\"/></marker></defs><svg x=\"0\" y=\"0\" width=\"50\" height=\"50\"><rect id=\"r\" width=\"50\" height=\"50\" fill=\"red\"/></svg><use href=\"#r\" x=\"50\" y=\"50\"/><line x1=\"10\" y1=\"50\" x2=\"40\" y2=\"50\" stroke=\"black\" stroke-width=\"2\" marker-start=\"url(#a)\"/><polygon points=\"40,44 52,50 40,56\" fill=\"black\"/></svg>",
+            "ADDC876E186A030401BA13C24C4546750EE4716902ABEA3CDBF1FC9053595BF4")
     ];
 
     /// <summary>Gets the names of the golden cases, one test row each.</summary>
