@@ -41,7 +41,8 @@ sections:
                   any element and counts every child element, including ones the model does not keep.
                 justification: |
                   The reader keeps a title and a description on their element and drops other elements, and records
-                  on the pattern that it dropped one, so only this combination can differ; it is kept out of the comparison, with its reason.
+                  on the pattern that it dropped one, so only this combination can differ; it is kept out of the
+                  comparison, with its reason.
                 tests:
                   - SvgModelFeatures_FindPending_PatternTemplateChain_IsReportedOnlyWhenItCannotBeFollowed
 
