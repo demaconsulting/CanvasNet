@@ -85,7 +85,7 @@ The corpus includes malformed geometry, a use cycle, a gradient template cycle, 
 overflowing composed transform, each of which both paths must reject or skip alike; the unit verification names the
 budget tests.
 
-#### CanvasNetSvg-ModelRenderer-FeatureGate: Unported Features Are Reported
+#### CanvasNetSvg-ModelRenderer-FeatureGate: Pending Features Are Reported
 
 **Test**: `ModelRenderer_ParityCorpus_ReportsCoverageAndComparesEnough`
 

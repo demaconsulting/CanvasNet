@@ -4,22 +4,22 @@ using DemaConsulting.CanvasNet.Svg.Serialization;
 namespace DemaConsulting.CanvasNet.Svg.Tests.ModelRenderer;
 
 /// <summary>
-///     Unit tests for the SvgModelFeatures unit: what the detector reports as not yet ported and what it lets through.
+///     Unit tests for the SvgModelFeatures unit: what the detector reports as pending in the port and what it lets through.
 /// </summary>
 public class SvgModelFeaturesTests
 {
     /// <summary>The SVG namespace declaration of an inline document.</summary>
     private const string Ns = "xmlns=\"http://www.w3.org/2000/svg\"";
 
-    /// <summary>Finds the unported features of a body inside the standard root.</summary>
+    /// <summary>Finds the pending features of a body inside the standard root.</summary>
     /// <param name="body">The markup inside the root.</param>
     /// <returns>The feature codes.</returns>
     private static IReadOnlyList<string> Find(string body) =>
-        SvgModelFeatures.FindUnported(SvgReader.Read($"<svg {Ns} viewBox=\"0 0 100 100\">{body}</svg>"));
+        SvgModelFeatures.FindPending(SvgReader.Read($"<svg {Ns} viewBox=\"0 0 100 100\">{body}</svg>"));
 
     /// <summary>Proves that a document of ported features only has no finding.</summary>
     [Fact]
-    public void SvgModelFeatures_FindUnported_PortedFeaturesOnly_ReportsNothing()
+    public void SvgModelFeatures_FindPending_PortedFeaturesOnly_ReportsNothing()
     {
         // Arrange / Act: shapes, paint, a gradient, a use of a symbol, a switch, units without a font, and dangling effects
         var found = Find(
@@ -33,7 +33,7 @@ public class SvgModelFeaturesTests
 
     /// <summary>Proves that each element family that is not drawn yet is reported under its own code.</summary>
     [Fact]
-    public void SvgModelFeatures_FindUnported_ElementFamilies_AreReported()
+    public void SvgModelFeatures_FindPending_ElementFamilies_AreReported()
     {
         // Arrange / Act / Assert: one document per family
         Assert.Equal([SvgModelFeatures.Text], Find("<text>a</text>"));
@@ -46,7 +46,7 @@ public class SvgModelFeaturesTests
 
     /// <summary>Proves that an effect, a marker, or a pattern is reported only when its reference resolves to the right kind.</summary>
     [Fact]
-    public void SvgModelFeatures_FindUnported_ReferencesThatResolve_AreReported()
+    public void SvgModelFeatures_FindPending_ReferencesThatResolve_AreReported()
     {
         // Arrange / Act / Assert: each resolving reference is reported, a reference to the wrong kind is not
         Assert.Equal([SvgModelFeatures.ClipPath], Find("<clipPath id=\"c\"/><rect clip-path=\"url(#c)\"/>"));
@@ -60,7 +60,7 @@ public class SvgModelFeaturesTests
 
     /// <summary>Proves that font-relative lengths are reported only when the font can change their value.</summary>
     [Fact]
-    public void SvgModelFeatures_FindUnported_FontRelativeLengths_DependOnTheFont()
+    public void SvgModelFeatures_FindPending_FontRelativeLengths_DependOnTheFont()
     {
         // Arrange / Act / Assert
         Assert.Empty(Find("<rect width=\"2em\" height=\"1rem\"/>"));
@@ -74,7 +74,7 @@ public class SvgModelFeaturesTests
 
     /// <summary>Proves that CSS-wide keywords and invalid values are reported as differences of meaning.</summary>
     [Fact]
-    public void SvgModelFeatures_FindUnported_KeywordsAndInvalidValues_AreReportedApart()
+    public void SvgModelFeatures_FindPending_KeywordsAndInvalidValues_AreReportedApart()
     {
         // Arrange / Act / Assert
         Assert.Equal([SvgModelFeatures.CssWideKeywords], Find("<g fill=\"red\"><rect fill=\"inherit\"/></g>"));
@@ -85,30 +85,30 @@ public class SvgModelFeaturesTests
 
     /// <summary>Proves that a position binding is reported.</summary>
     [Fact]
-    public void SvgModelFeatures_FindUnported_PositionBinding_IsReported()
+    public void SvgModelFeatures_FindPending_PositionBinding_IsReported()
     {
         // Arrange / Act
         var document = SvgReader.Read($"<svg {Ns} xmlns:cn=\"https://demaconsulting.com/canvasnet\"><circle r=\"1\" cn:center=\"#i node:a\"/></svg>");
 
         // Assert
-        Assert.Equal([SvgModelFeatures.PositionBindings], SvgModelFeatures.FindUnported(document));
+        Assert.Equal([SvgModelFeatures.PositionBindings], SvgModelFeatures.FindPending(document));
     }
 
     /// <summary>Proves that findings are distinct and sorted, and that a null document is refused.</summary>
     [Fact]
-    public void SvgModelFeatures_FindUnported_Findings_AreDistinctAndSorted()
+    public void SvgModelFeatures_FindPending_Findings_AreDistinctAndSorted()
     {
         // Arrange / Act: two texts and an image
         var found = Find("<text>a</text><text>b</text><image href=\"x.png\"/>");
 
         // Assert
         Assert.Equal([SvgModelFeatures.Image, SvgModelFeatures.Text], found);
-        Assert.Throws<ArgumentNullException>(() => SvgModelFeatures.FindUnported(null!));
+        Assert.Throws<ArgumentNullException>(() => SvgModelFeatures.FindPending(null!));
     }
 
     /// <summary>Proves that the walk handles the deepest tree the reader accepts without recursing.</summary>
     [Fact]
-    public void SvgModelFeatures_FindUnported_DeepTree_IsWalkedIteratively()
+    public void SvgModelFeatures_FindPending_DeepTree_IsWalkedIteratively()
     {
         // Arrange: 98 nested groups with a text at the bottom
         var body = string.Concat(Enumerable.Repeat("<g>", 98)) + "<text>deep</text>" + string.Concat(Enumerable.Repeat("</g>", 98));

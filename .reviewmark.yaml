@@ -1480,7 +1480,7 @@ reviews:
       - "docs/design/canvas-net-svg/model-renderer.md"                # subsystem design
       - "docs/verification/canvas-net-svg/model-renderer.md"          # subsystem verification
       - "docs/sysml2/model/canvas-net-svg/model-renderer.sysml"       # subsystem model
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/ModelRendererTests.cs"  # subsystem tests (parity harness run)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/ModelRendererTests.cs"  # subsystem tests (parity run)
 
   # CanvasNetSvg-ModelRenderer-SvgModelRenderer Review (one per unit)
   - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer

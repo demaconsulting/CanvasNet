@@ -73,7 +73,7 @@ internal static class SvgModelFeatures
     /// <param name="document">The document; must not be null.</param>
     /// <returns>The distinct feature codes in alphabetical order; empty when the document is fully ported.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
-    public static IReadOnlyList<string> FindUnported(SvgDocument document)
+    public static IReadOnlyList<string> FindPending(SvgDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
         var found = new SortedSet<string>(StringComparer.Ordinal);

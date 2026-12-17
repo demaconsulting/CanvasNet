@@ -26,7 +26,7 @@ matters only when the font can differ: `ex` or `ch` anywhere (the font must be m
 
 #### Key Methods
 
-##### FindUnported(document)
+##### FindPending(document)
 
 Returns the distinct feature codes in alphabetical order. It reports `invalid-values` when the load recorded an
 `svg-invalid-value` finding, walks every node (referenced or not) with an explicit stack so that a deep tree cannot

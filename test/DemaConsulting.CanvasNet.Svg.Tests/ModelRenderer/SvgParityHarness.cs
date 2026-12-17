@@ -71,7 +71,7 @@ internal static class SvgParityHarness
             loadError = ex.Message;
         }
 
-        IReadOnlyList<string> features = document is null ? Array.Empty<string>() : SvgModelFeatures.FindUnported(document);
+        IReadOnlyList<string> features = document is null ? Array.Empty<string>() : SvgModelFeatures.FindPending(document);
         if (features.Count > 0)
         {
             return new ParityResult(name, ParityStatus.NotPorted, features, string.Empty);

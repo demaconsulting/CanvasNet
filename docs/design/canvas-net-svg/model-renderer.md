@@ -27,7 +27,7 @@ compared exactly.
 ### Interfaces
 
 The subsystem exposes only `internal` types: `SvgModelRenderer.Render(document, width, height, options, diagnostics)`
-returning a new `Surface`, and `SvgModelFeatures.FindUnported(document)` returning feature codes. It consumes the
+returning a new `Surface`, and `SvgModelFeatures.FindPending(document)` returning feature codes. It consumes the
 `Model` subsystem (the nodes and the specified styles), the internal helpers of `SvgCodec` (length resolution, the
 viewport fit, shape outlines, the stroke outliner, the budgets, the hint collector, `SvgLoadOptions`, and the
 `RenderDiagnostics` counters), and the core `Canvas`, `Geometry`, and `Drawing` subsystems.

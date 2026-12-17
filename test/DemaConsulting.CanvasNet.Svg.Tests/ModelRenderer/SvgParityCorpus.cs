@@ -68,11 +68,11 @@ internal static class SvgParityCorpus
         yield return Doc("viewport-width-height-only", Wrap("width=\"80\" height=\"40\"", "<circle cx=\"40\" cy=\"20\" r=\"18\" fill=\"crimson\"/>"));
         yield return Doc("viewport-units-mm", Wrap("width=\"50mm\" height=\"30mm\"", "<rect width=\"100\" height=\"60\" fill=\"navy\"/>"));
         yield return Doc("viewport-percent-size-ignored", Wrap("width=\"100%\" height=\"100%\"", "<rect width=\"200\" height=\"100\" fill=\"gold\"/>"));
-        yield return Doc("viewport-viewbox-offset", Wrap("viewBox=\"-10 -10 60 60\"", "<rect x=\"-5\" y=\"-5\" width=\"30\" height=\"30\" fill=\"orange\"/>"));
+        yield return Doc("viewport-view-box-offset", Wrap("viewBox=\"-10 -10 60 60\"", "<rect x=\"-5\" y=\"-5\" width=\"30\" height=\"30\" fill=\"orange\"/>"));
         yield return Doc("viewport-root-fill-inherited", Wrap("viewBox=\"0 0 100 100\" fill=\"seagreen\" stroke=\"black\" stroke-width=\"3\"", "<rect x=\"20\" y=\"20\" width=\"60\" height=\"60\"/>"));
         yield return Doc("viewport-root-transform-ignored", Wrap("viewBox=\"0 0 100 100\" transform=\"translate(50 50)\"", "<rect width=\"40\" height=\"40\" fill=\"red\"/>"));
-        yield return Doc("viewport-malformed-viewbox-throws", Wrap("viewBox=\"0 0 100\"", "<rect width=\"10\" height=\"10\"/>"));
-        yield return Doc("viewport-zero-viewbox-throws", Wrap("viewBox=\"0 0 0 100\"", "<rect width=\"10\" height=\"10\"/>"));
+        yield return Doc("viewport-malformed-view-box-throws", Wrap("viewBox=\"0 0 100\"", "<rect width=\"10\" height=\"10\"/>"));
+        yield return Doc("viewport-zero-view-box-throws", Wrap("viewBox=\"0 0 0 100\"", "<rect width=\"10\" height=\"10\"/>"));
         yield return Doc("viewport-empty-document", Std(string.Empty));
 
         // ---- Structure ----
@@ -81,9 +81,9 @@ internal static class SvgParityCorpus
         yield return Doc("structure-defs-not-drawn", Std("<defs><rect width=\"100\" height=\"100\" fill=\"red\"/></defs><circle cx=\"50\" cy=\"50\" r=\"20\"/>"));
         yield return Doc("structure-use-group", Std("<defs><g id=\"g\"><rect width=\"20\" height=\"20\" fill=\"red\"/><circle cx=\"30\" cy=\"10\" r=\"8\" fill=\"blue\"/></g></defs><use href=\"#g\" x=\"10\" y=\"10\"/><use href=\"#g\" x=\"40\" y=\"50\" fill=\"green\"/>"));
         yield return Doc("structure-use-transform-chain", Std("<defs><rect id=\"r\" width=\"20\" height=\"10\"/><use id=\"u\" href=\"#r\" x=\"5\"/></defs><use href=\"#u\" transform=\"rotate(30 50 50) translate(30 30)\" fill=\"maroon\"/>"));
-        yield return Doc("structure-use-symbol-viewbox", Std("<defs><symbol id=\"s\" viewBox=\"0 0 10 10\" width=\"30\" height=\"30\"><rect width=\"10\" height=\"10\" fill=\"red\"/><circle cx=\"5\" cy=\"5\" r=\"3\" fill=\"white\"/></symbol></defs><use href=\"#s\" x=\"10\" y=\"10\"/><use href=\"#s\" x=\"50\" y=\"50\" width=\"40\" height=\"20\"/>"));
+        yield return Doc("structure-use-symbol-view-box", Std("<defs><symbol id=\"s\" viewBox=\"0 0 10 10\" width=\"30\" height=\"30\"><rect width=\"10\" height=\"10\" fill=\"red\"/><circle cx=\"5\" cy=\"5\" r=\"3\" fill=\"white\"/></symbol></defs><use href=\"#s\" x=\"10\" y=\"10\"/><use href=\"#s\" x=\"50\" y=\"50\" width=\"40\" height=\"20\"/>"));
         yield return Doc("structure-use-symbol-slice", Std("<defs><symbol id=\"s\" viewBox=\"0 0 10 20\" preserveAspectRatio=\"xMaxYMax slice\"><rect width=\"10\" height=\"20\" fill=\"teal\"/></symbol></defs><use href=\"#s\" width=\"50\" height=\"50\"/>"));
-        yield return Doc("structure-use-symbol-no-viewbox", Std("<defs><symbol id=\"s\"><rect width=\"10%\" height=\"10%\" fill=\"red\"/></symbol></defs><use href=\"#s\" width=\"50\" height=\"50\" x=\"20\" y=\"20\"/>"));
+        yield return Doc("structure-use-symbol-no-view-box", Std("<defs><symbol id=\"s\"><rect width=\"10%\" height=\"10%\" fill=\"red\"/></symbol></defs><use href=\"#s\" width=\"50\" height=\"50\" x=\"20\" y=\"20\"/>"));
         yield return Doc("structure-use-symbol-bad-size", Std("<defs><symbol id=\"s\" viewBox=\"0 0 10 10\" width=\"0\" height=\"10\"><rect width=\"10\" height=\"10\"/></symbol></defs><use href=\"#s\" width=\"0\"/>"));
         yield return Doc("structure-symbol-in-place", Std("<symbol id=\"s\"><rect width=\"30\" height=\"30\" fill=\"orange\"/></symbol>"));
         yield return Doc("structure-use-dangling", Std("<use href=\"#nothing\"/><use/><use href=\"other.svg#x\"/>"));
@@ -184,20 +184,20 @@ internal static class SvgParityCorpus
         yield return Doc("hint-notched-head", Std("<polyline points=\"10,70 60,70\" stroke=\"black\" stroke-width=\"3\" fill=\"none\"/><path d=\"M60 62 L 76 70 L 60 78 L 64 70 Z\" fill=\"black\"/>"));
 
         // ---- Not yet ported: the detector must keep these out of the comparison ----
-        yield return Doc("notported-text", Std("<text x=\"10\" y=\"50\">Hello</text>"));
-        yield return Doc("notported-marker", Std("<defs><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\"><path d=\"M0 0 L4 2 L0 4z\"/></marker></defs><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"url(#m)\"/>"));
-        yield return Doc("notported-clip-path", Std("<defs><clipPath id=\"c\"><circle cx=\"50\" cy=\"50\" r=\"30\"/></clipPath></defs><rect width=\"100\" height=\"100\" clip-path=\"url(#c)\"/>"));
-        yield return Doc("notported-mask", Std("<defs><mask id=\"m\"><rect width=\"50\" height=\"100\" fill=\"white\"/></mask></defs><rect width=\"100\" height=\"100\" mask=\"url(#m)\"/>"));
-        yield return Doc("notported-filter", Std("<defs><filter id=\"f\"><feGaussianBlur stdDeviation=\"2\"/></filter></defs><rect x=\"20\" y=\"20\" width=\"60\" height=\"60\" filter=\"url(#f)\"/>"));
-        yield return Doc("notported-pattern", Std("<defs><pattern id=\"p\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\"><rect width=\"5\" height=\"5\"/></pattern></defs><rect width=\"100\" height=\"100\" fill=\"url(#p)\"/>"));
-        yield return Doc("notported-image", Std("<image width=\"10\" height=\"10\" href=\"data:image/png;base64,iVBORw0KGgo=\"/>"));
-        yield return Doc("notported-nested-svg", Std("<svg x=\"10\" y=\"10\" width=\"50\" height=\"50\"><rect width=\"100\" height=\"100\"/></svg>"));
-        yield return Doc("notported-foreign-object-text", Std("<switch><foreignObject width=\"10\" height=\"10\"><p>Words</p></foreignObject><rect width=\"5\" height=\"5\"/></switch>"));
-        yield return Doc("notported-font-relative-length", Std("<g font-size=\"20\"><rect width=\"2em\" height=\"2em\"/></g>"));
-        yield return Doc("notported-ex-unit", Std("<rect width=\"4ex\" height=\"4ch\"/>"));
-        yield return Doc("notported-css-wide-keyword", Std("<g fill=\"red\"><rect width=\"20\" height=\"20\" fill=\"inherit\"/></g>"));
-        yield return Doc("notported-invalid-value", Std("<rect width=\"20\" height=\"20\" fill=\"currentColor\"/>"));
-        yield return Doc("notported-position-binding", $"<svg {Ns} xmlns:cn=\"https://demaconsulting.com/canvasnet\" viewBox=\"0 0 100 100\"><circle r=\"3\" cn:center=\"#img node:c\"/></svg>");
+        yield return Doc("pending-text", Std("<text x=\"10\" y=\"50\">Hello</text>"));
+        yield return Doc("pending-marker", Std("<defs><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\"><path d=\"M0 0 L4 2 L0 4z\"/></marker></defs><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"url(#m)\"/>"));
+        yield return Doc("pending-clip-path", Std("<defs><clipPath id=\"c\"><circle cx=\"50\" cy=\"50\" r=\"30\"/></clipPath></defs><rect width=\"100\" height=\"100\" clip-path=\"url(#c)\"/>"));
+        yield return Doc("pending-mask", Std("<defs><mask id=\"m\"><rect width=\"50\" height=\"100\" fill=\"white\"/></mask></defs><rect width=\"100\" height=\"100\" mask=\"url(#m)\"/>"));
+        yield return Doc("pending-filter", Std("<defs><filter id=\"f\"><feGaussianBlur stdDeviation=\"2\"/></filter></defs><rect x=\"20\" y=\"20\" width=\"60\" height=\"60\" filter=\"url(#f)\"/>"));
+        yield return Doc("pending-pattern", Std("<defs><pattern id=\"p\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\"><rect width=\"5\" height=\"5\"/></pattern></defs><rect width=\"100\" height=\"100\" fill=\"url(#p)\"/>"));
+        yield return Doc("pending-image", Std("<image width=\"10\" height=\"10\" href=\"data:image/png;base64,iVBORw0KGgo=\"/>"));
+        yield return Doc("pending-nested-svg", Std("<svg x=\"10\" y=\"10\" width=\"50\" height=\"50\"><rect width=\"100\" height=\"100\"/></svg>"));
+        yield return Doc("pending-foreign-object-text", Std("<switch><foreignObject width=\"10\" height=\"10\"><p>Words</p></foreignObject><rect width=\"5\" height=\"5\"/></switch>"));
+        yield return Doc("pending-font-relative-length", Std("<g font-size=\"20\"><rect width=\"2em\" height=\"2em\"/></g>"));
+        yield return Doc("pending-ex-unit", Std("<rect width=\"4ex\" height=\"4ch\"/>"));
+        yield return Doc("pending-css-wide-keyword", Std("<g fill=\"red\"><rect width=\"20\" height=\"20\" fill=\"inherit\"/></g>"));
+        yield return Doc("pending-invalid-value", Std("<rect width=\"20\" height=\"20\" fill=\"currentColor\"/>"));
+        yield return Doc("pending-position-binding", $"<svg {Ns} xmlns:cn=\"https://demaconsulting.com/canvasnet\" viewBox=\"0 0 100 100\"><circle r=\"3\" cn:center=\"#img node:c\"/></svg>");
     }
 
     /// <summary>Creates a document at the default raster size.</summary>

@@ -19,9 +19,9 @@ sections:
                 justification: |
                   These are the element families the renderer does not draw yet; a document without them is compared.
                 tests:
-                  - SvgModelFeatures_FindUnported_PortedFeaturesOnly_ReportsNothing
-                  - SvgModelFeatures_FindUnported_ElementFamilies_AreReported
-                  - SvgModelFeatures_FindUnported_PositionBinding_IsReported
+                  - SvgModelFeatures_FindPending_PortedFeaturesOnly_ReportsNothing
+                  - SvgModelFeatures_FindPending_ElementFamilies_AreReported
+                  - SvgModelFeatures_FindPending_PositionBinding_IsReported
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences
                 title: >-
@@ -31,7 +31,7 @@ sections:
                 justification: |
                   Both renderers ignore a reference that resolves to nothing usable, so such a document is ported.
                 tests:
-                  - SvgModelFeatures_FindUnported_ReferencesThatResolve_AreReported
+                  - SvgModelFeatures_FindPending_ReferencesThatResolve_AreReported
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-FontRelativeLengths
                 title: >-
@@ -42,7 +42,7 @@ sections:
                   The renderer keeps the initial font until fonts are ported, which is exact when no font property
                   is specified and no font measurement is needed.
                 tests:
-                  - SvgModelFeatures_FindUnported_FontRelativeLengths_DependOnTheFont
+                  - SvgModelFeatures_FindPending_FontRelativeLengths_DependOnTheFont
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-DifferencesOfMeaning
                 title: >-
@@ -52,7 +52,7 @@ sections:
                   The model deliberately differs from the element renderer here, so such documents are not compared,
                   and the reason must stay visible.
                 tests:
-                  - SvgModelFeatures_FindUnported_KeywordsAndInvalidValues_AreReportedApart
+                  - SvgModelFeatures_FindPending_KeywordsAndInvalidValues_AreReportedApart
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report
                 title: >-
@@ -61,5 +61,5 @@ sections:
                 justification: |
                   The report is read by tests and by the coverage listing; the order must be stable.
                 tests:
-                  - SvgModelFeatures_FindUnported_Findings_AreDistinctAndSorted
-                  - SvgModelFeatures_FindUnported_DeepTree_IsWalkedIteratively
+                  - SvgModelFeatures_FindPending_Findings_AreDistinctAndSorted
+                  - SvgModelFeatures_FindPending_DeepTree_IsWalkedIteratively
