@@ -72,17 +72,20 @@ recorded in the verification document.
 **Deliberate differences.** Differences by design are kept out of the comparison or documented: a deferred fault the
 reader stored (a malformed geometry attribute) is thrown when the walk reaches the node, even for an attribute the
 element renderer would not have read (the radius of an empty `rect`; a `line` child of a clip path is handled the other
-way and its geometry is never read, as there); the model honors the CSS-wide keyword `initial` and drops an
-invalid value so that a lower cascade source applies, which the element renderer does not (both reported by
-`SvgModelFeatures`, as is a document with `inherit` or `unset`, which the element renderer takes as the model does,
-and an inherited marker reference, an inherited marker `overflow`, which would need
-the parent the model does not keep, and a pattern template chain it cannot follow as the element renderer does); a
-marker `orient` written with a `deg` suffix is an angle in the model and `0` in the element renderer; the leading white
-space of an `image` reference that the element renderer does not trim for a data URI is not kept; and the messages of
-an `InvalidDataException` differ where the reader names the fault, while the exception type and the budget messages
-are the same. The reader was made to agree with the element renderer where its behavior had differed without a reason:
-a number beyond 1,000,000 in magnitude in a number list, a points list, path data, or a transform is malformed, a
-points list has no length limit of its own, and a style sheet resumes after a rule without its closing brace. The model
-also gained what the renderer needs to agree: a marker's `preserveAspectRatio` is `null` when omitted (the element
-renderer fits an omitted one by a plain scale), and the reader records the length of the `points` and `d` text (outside
-equality) that the bounds pre-pass charges.
+way and its geometry is never read, as there); the model honors the CSS-wide keyword `initial` and drops an invalid
+value so that a lower cascade source applies, which the element renderer does not (both reported by `SvgModelFeatures`,
+as is a document with `inherit` or `unset`, which the element renderer takes as the model does, and an inherited marker
+reference, an inherited marker `overflow`, which would need the parent the model does not keep, and a pattern template
+chain it cannot follow as the element renderer does); a marker `orient` written with an angle unit (`deg`, `grad`,
+`rad`, or `turn`) is an angle in the model and `0` in the element renderer, so the reader flags the unit and the model
+renderer follows the element renderer; an `image` reference is kept as written (`SvgHref.Source`) because the element
+renderer classifies the trimmed text but decodes the raw attribute, so white space in front of a data URI defeats it in
+both paths; a keyword the reader matches without regard to case or white space (`clip-rule`, `fill-rule`,
+`stroke-linecap`, and the like), which the element renderer matches exactly, is reported with the invalid values; and
+the messages of an `InvalidDataException` differ where the reader names the fault, while the exception type and the
+budget messages are the same. The reader was made to agree with the element renderer where its behavior had differed
+without a reason: a number beyond 1,000,000 in magnitude in a number list, a points list, path data, or a transform is
+malformed, a points list has no length limit of its own, and a style sheet resumes after a rule without its closing
+brace. The model also gained what the renderer needs to agree: a marker's `preserveAspectRatio` is `null` when omitted
+(the element renderer fits an omitted one by a plain scale), and the reader records the length of the `points` and `d`
+text (outside equality) that the bounds pre-pass charges.

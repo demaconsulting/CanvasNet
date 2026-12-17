@@ -60,8 +60,8 @@ part ended at 264 of 303 documents at exact parity and 24 not yet ported):
 
 | Verdict | Documents |
 | --- | --- |
-| Corpus size | 501 |
-| At exact parity | 448 |
+| Corpus size | 524 |
+| At exact parity | 471 |
 | Rejected by both paths | 33 |
 | Not yet ported | 20 |
 | Mismatches | 0 |
