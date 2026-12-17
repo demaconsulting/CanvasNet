@@ -201,7 +201,7 @@ internal static partial class SvgModelRenderer
             layout[node] = new BindingLayout(state, transform);
             switch (element)
             {
-                case SvgGroup or SvgAnchor or SvgSymbol:
+                case SvgGroup or SvgAnchor:
                     foreach (var child in ((SvgContainer)element).Children.Reverse())
                     {
                         pending.Push((child, state, transform, depth + 1));

@@ -572,6 +572,23 @@ public partial class SvgReaderTests
         Assert.Equal(SvgValueKind.Inherit, style.FontStyle.Kind);
     }
 
+    /// <summary>Proves a symbol keeps its x and y (SVG 2) apart from the use's, through a write and a read.</summary>
+    [Fact]
+    public void SvgReader_Read_SymbolPosition_RoundTrips()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\"><symbol id=\"s\" x=\"3\" y=\"4%\" width=\"5\"/><symbol id=\"n\"/></svg>");
+        var roundTrip = SvgReader.Read(SvgWriter.WriteToString(document));
+        var symbol = (SvgSymbol)roundTrip.Find("s")!;
+
+        // Assert: the position survives, an omitted one stays omitted
+        Assert.Equal(document, roundTrip);
+        Assert.Equal(new SvgLength(3), symbol.X);
+        Assert.NotNull(symbol.Y);
+        Assert.Null(symbol.Height);
+        Assert.Null(((SvgSymbol)roundTrip.Find("n")!).X);
+    }
+
     /// <summary>Proves that a marker keeps an omitted preserveAspectRatio apart from an explicit default one, through a write and a read.</summary>
     [Fact]
     public void SvgReader_Read_MarkerAspectRatio_KeepsOmittedApartFromExplicitDefault()

@@ -163,6 +163,12 @@ internal sealed record SvgSymbol : SvgContainer
     /// <summary>Gets the <c>preserveAspectRatio</c>.</summary>
     public SvgAspectRatio AspectRatio { get; init; } = SvgAspectRatio.Default;
 
+    /// <summary>Gets the <c>x</c>, or <see langword="null"/>: the offset of the viewport an instance establishes (SVG 2).</summary>
+    public SvgLength? X { get; init; }
+
+    /// <summary>Gets the <c>y</c>, or <see langword="null"/>.</summary>
+    public SvgLength? Y { get; init; }
+
     /// <summary>Gets the <c>width</c>, or <see langword="null"/>.</summary>
     public SvgLength? Width { get; init; }
 

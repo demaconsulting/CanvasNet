@@ -114,7 +114,15 @@ CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox
 - **Paint server templates**: the stops of a gradient and the children of a pattern that are taken through `href` are
   treated as children of the gradient or pattern that was referenced: they inherit `color`, `fill`,
   `stop-color: inherit` and the like from it and from its ancestors, so `currentColor` in a template means the `color`
-  of the gradient that uses the template.
+  of the gradient that uses the template. The attributes the referenced element does not specify are taken from the
+  first template along the chain that does: `x1` to `y2`, `cx` to `fr`, `gradientUnits`, `gradientTransform`,
+  `spreadMethod`, and for a pattern `x`, `y`, `width`, `height`, `patternUnits`, `patternContentUnits`,
+  `patternTransform`, `viewBox`, and `preserveAspectRatio`; a linear and a radial gradient share only the units, the
+  transform, and the spread method, and a chain that loops ends where it closes.
+- **`symbol`**: a `symbol` is drawn only through a `use`, never where it is written. The `use` gives it a viewport at
+  the `x` and `y` of the `use` plus those of the symbol, with the `width` and `height` of the `use`, else of the symbol,
+  else 100%; the `viewBox` is fitted with the symbol's `preserveAspectRatio`, and the content is clipped to the viewport
+  unless `overflow` is `visible` or `auto`. A viewport with no width or height draws nothing.
 - **Invalid values are dropped**: a property value that does not parse (`fill="oops"`, `stroke-width="3furlong"`, an
   invalid `rgba()`) is ignored as if it were not written, so the next source (a style sheet beneath an inline style) or
   the inherited or initial value applies, as in a browser. A malformed geometry attribute of a shape (`width`, `d`,
@@ -132,10 +140,8 @@ CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox
 - **Content that is referenced**: a marker, pattern, mask, or clip path inherits its presentation from its own ancestors
   in the document (for example the `fill` of the root `svg`), never from the shape that references it.
 
-Not read: `visibility`, `paint-order`, `display: contents` (rendered like `inline`), and nested `svg` viewports. A
-`symbol` met where it is written is drawn like a group (a browser draws it only through a `use`), and the attributes of
-a gradient or pattern (`x1`, `gradientUnits`, `width`, ...) are not taken from its `href` template, only its stops and
-children.
+Not read: `visibility`, `paint-order`, `display: contents` (rendered like `inline`), and nested `svg` viewports.
+The content of a pattern without a `viewBox` is not moved by the `x` and `y` of the pattern, only the tile is.
 
 #### Lengths, Units, and font-size
 

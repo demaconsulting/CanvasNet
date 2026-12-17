@@ -400,6 +400,8 @@ internal sealed partial class SvgBinder
         {
             ViewBox = ViewBoxTolerant(index),
             AspectRatio = AspectRatioTolerant(index) ?? SvgAspectRatio.Default,
+            X = LengthTolerant(index, "x"),
+            Y = LengthTolerant(index, "y"),
             Width = LengthTolerant(index, "width"),
             Height = LengthTolerant(index, "height"),
             Children = BindChildren(index),

@@ -9968,13 +9968,14 @@ public class SvgCodecTests
               <style>g > .a .target { fill: red; }</style>
               <g>
                 <g class='a'>
-                  <symbol>
+                  <symbol id='s'>
                     <g class='a'>
                       <rect class='target' x='0' y='0' width='100' height='100'/>
                     </g>
                   </symbol>
                 </g>
               </g>
+              <use href='#s'/>
             </svg>
             """;
 
@@ -10004,10 +10005,11 @@ public class SvgCodecTests
             <svg viewBox='0 0 100 100'>
               <style>g > .a { fill: red; }</style>
               <g>
-                <symbol>
+                <symbol id='s'>
                   <rect class='a' x='0' y='0' width='100' height='100'/>
                 </symbol>
               </g>
+              <use href='#s'/>
             </svg>
             """;
 
@@ -10016,7 +10018,7 @@ public class SvgCodecTests
         var surface = SvgCodec.Load(stream, 100, 100);
 
         // Assert: no backtracking past the immediate parent - the rect kept its default black fill
-        Assert.Equal(0, surface[50, 50].R);
+        Assert.Equal(new Rgba32(0, 0, 0, 255), surface[50, 50]);
     }
 
     /// <summary>

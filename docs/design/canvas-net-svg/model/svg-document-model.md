@@ -17,11 +17,12 @@ output can be proved lossless by comparing models. It replaces nothing in this s
 - **Nodes.** `SvgNode` (`Id`, `Class`, `Extras`) is the closed base; `SvgElement` adds `Style`, `Transform`
   (`Matrix3x2?`, one composed matrix) and `Space` (`xml:space`); `SvgContainer` adds `Children`. Sealed records:
   `SvgRoot` (the viewport: `Width`, `Height`, `ViewBox`, `AspectRatio`), `SvgGroup`, `SvgAnchor`, `SvgSwitch`,
-  `SvgDefs`, `SvgSymbol`, `SvgNestedSvg`, `SvgUse` (un-expanded, with an `SvgRef<SvgNode>`), the shapes `SvgRect`,
-  `SvgCircle`, `SvgEllipse`, `SvgLine`, `SvgPolyline`, `SvgPolygon`, `SvgPath` (`SvgPathData`), the text nodes
-  `SvgText`, `SvgTspan`, `SvgTextPath`, `SvgTextRun` (raw characters, white space untouched), `SvgImage`, the paint
-  servers `SvgLinearGradient`, `SvgRadialGradient` (with `SvgStop` children and an optional template reference) and
-  `SvgPattern`, `SvgClipPath`, `SvgMask`, `SvgMarker`, and the tombstone `SvgOpaqueElement`.
+  `SvgDefs`, `SvgSymbol` (with its `x`, `y`, `width`, `height`, `viewBox`, and `preserveAspectRatio`), `SvgNestedSvg`,
+  `SvgUse` (un-expanded, with an `SvgRef<SvgNode>`), the shapes `SvgRect`, `SvgCircle`, `SvgEllipse`, `SvgLine`,
+  `SvgPolyline`, `SvgPolygon`, `SvgPath` (`SvgPathData`), the text nodes `SvgText`, `SvgTspan`, `SvgTextPath`,
+  `SvgTextRun` (raw characters, white space untouched), `SvgImage`, the paint servers `SvgLinearGradient`,
+  `SvgRadialGradient` (with `SvgStop` children and an optional template reference) and `SvgPattern`, `SvgClipPath`,
+  `SvgMask`, `SvgMarker`, and the tombstone `SvgOpaqueElement`.
 - **Extras.** `SvgExtras` holds what is rare, behind one reference: the `title` and `desc` text, the conditional
   processing attributes, the raw position bindings, the producer `Tag`, and `Fault`, the deferred load error of the
   node (the renderer throws it only when it reaches the node).

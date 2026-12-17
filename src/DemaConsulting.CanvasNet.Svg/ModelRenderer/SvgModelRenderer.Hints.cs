@@ -82,7 +82,7 @@ internal static partial class SvgModelRenderer
         if (paint is SvgPaintReference { } reference && context.Document.Resolve(reference.Server) is SvgPattern pattern)
         {
             // A box-relative pattern on a box with no extent is ignored and the fallback color is what shows
-            return IsObjectBoundingBoxServerOnEmptyBox(pattern, path)
+            return IsObjectBoundingBoxServerOnEmptyBox(pattern, path, context)
                 ? ResolveFallback(reference.Fallback, alpha) is { } fallback && fallback.A > 0
                 : alpha > 0;
         }

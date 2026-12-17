@@ -628,8 +628,15 @@ internal static partial class SvgModelRenderer
 
         switch (element)
         {
-            case SvgGroup or SvgAnchor or SvgSymbol:
+            case SvgGroup or SvgAnchor:
                 return ComputeGroupBounds(element, ((SvgContainer)element).Children, state, transform, context, scope, ref totalElements);
+
+            case SvgSymbol symbol:
+                // Never drawn in place, so it measures nothing; an instance is measured with its viewBox fit and, as the
+                // viewport clip is only a refinement of the bounds, unclipped
+                return scope.Symbol is { } instance
+                    ? ComputeGroupBounds(symbol, symbol.Children, state, instance.Fit * transform, context, scope with { Symbol = null }, ref totalElements)
+                    : null;
 
             case SvgSwitch switchElement:
                 return SelectSwitchChild(switchElement) is { } chosen
@@ -919,16 +926,17 @@ internal static partial class SvgModelRenderer
         var offset = new Vector2(
             ResolveStrict(use.X, "x", state.Basis, PercentageAxis.Horizontal),
             ResolveStrict(use.Y, "y", state.Basis, PercentageAxis.Vertical));
-        if (!TryResolveUseTarget(use, target, state, out var viewportFit, out var targetState))
+        if (!TryResolveUseTarget(use, target, state, out var symbolInstance, out var viewportOrigin, out var targetState))
         {
             return null;
         }
 
         // A use that carries its own filter has its target measured in the target's own frame, as a filtered group does
-        var useTransform = viewportFit * Matrix3x2.CreateTranslation(offset) * transform;
+        var useTransform = Matrix3x2.CreateTranslation(offset + viewportOrigin) * transform;
         var ownFilter = ResolveOwnFilter(use, context, scope.MarkerDepth);
         var targetRelativeTransform = ownFilter == null ? useTransform : Matrix3x2.Identity;
-        var targetBounds = ComputeSubtreeLocalBounds(target, targetState, targetRelativeTransform, context, scope.NestedUse(), ref totalElements);
+        var targetBounds = ComputeSubtreeLocalBounds(
+            target, targetState, targetRelativeTransform, context, scope.NestedUse() with { Symbol = symbolInstance }, ref totalElements);
         if (targetBounds == null)
         {
             return null;

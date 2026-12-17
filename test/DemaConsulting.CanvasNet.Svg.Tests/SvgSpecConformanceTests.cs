@@ -12,7 +12,7 @@ namespace DemaConsulting.CanvasNet.Svg.Tests;
 /// <remarks>
 ///     The rows of the compliance table in the verification document of the Svg package name these tests.
 /// </remarks>
-public class SvgSpecConformanceTests
+public partial class SvgSpecConformanceTests
 {
     /// <summary>The standard 100 by 100 root that the documents of these tests use.</summary>
     private const string Root = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'";

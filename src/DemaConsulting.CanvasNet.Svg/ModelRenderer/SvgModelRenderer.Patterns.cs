@@ -28,8 +28,9 @@ internal static partial class SvgModelRenderer
     /// <param name="scope">The recursion depths and the budgets.</param>
     /// <exception cref="InvalidDataException">Thrown when the <c>href</c> chain of the pattern is a cycle or the tile content fails.</exception>
     /// <remarks>
-    ///     Only the content of a pattern is inherited through its <c>href</c> chain; the units, the tile, the transform, and
-    ///     the <c>viewBox</c> are read from the referenced pattern alone. Nothing is painted for a pattern without content, a
+    ///     The content of a pattern is inherited through its <c>href</c> chain, and so is each of the units, the tile, the
+    ///     transform, and the <c>viewBox</c> that the referenced pattern does not specify (see
+    ///     <see cref="ResolvePatternAttributes"/>). Nothing is painted for a pattern without content, a
     ///     tile or region that is not a valid pixel box, a composed grid transform that is not finite and invertible, or a
     ///     declined effects budget. The content is walked with the element depth one deeper, which is the only guard against a
     ///     pattern whose content paints with the pattern itself.
@@ -51,6 +52,9 @@ internal static partial class SvgModelRenderer
             return;
         }
 
+        // The tile, the units, the transform, and the viewBox the pattern does not specify come from its template chain
+        var attributes = ResolvePatternAttributes(pattern, context);
+
         // The painted region is the outline being painted, already in pixel space
         var region = ConvertLocalRegionToPixelBounds(outline.GetBounds(), Matrix3x2.Identity);
         if (region == null)
@@ -61,20 +65,20 @@ internal static partial class SvgModelRenderer
         var (pixelX, pixelY, pixelWidth, pixelHeight) = region.Value;
 
         var referenceBounds = localPath.GetBounds();
-        var unitsAreUserSpace = pattern.Units == SvgUnits.UserSpaceOnUse;
+        var unitsAreUserSpace = attributes.Units == SvgUnits.UserSpaceOnUse;
         var placementTransform = unitsAreUserSpace ? Matrix3x2.Identity : ComputeObjectBoundingBoxMap(referenceBounds);
 
         var basis = state.Basis;
-        var tileX = Coordinate(pattern.X, "x", 0f, basis, unitsAreUserSpace);
-        var tileY = Coordinate(pattern.Y, "y", 0f, basis, unitsAreUserSpace);
-        var tileWidth = Coordinate(pattern.Width, "width", 0f, basis, unitsAreUserSpace);
-        var tileHeight = Coordinate(pattern.Height, "height", 0f, basis, unitsAreUserSpace);
+        var tileX = Coordinate(attributes.X, "x", 0f, basis, unitsAreUserSpace);
+        var tileY = Coordinate(attributes.Y, "y", 0f, basis, unitsAreUserSpace);
+        var tileWidth = Coordinate(attributes.Width, "width", 0f, basis, unitsAreUserSpace);
+        var tileHeight = Coordinate(attributes.Height, "height", 0f, basis, unitsAreUserSpace);
         if (!float.IsFinite(tileWidth) || !float.IsFinite(tileHeight) || tileWidth <= 0f || tileHeight <= 0f)
         {
             return;
         }
 
-        var gridTransform = (pattern.PatternTransform ?? Matrix3x2.Identity) * placementTransform * elementTransform;
+        var gridTransform = (attributes.PatternTransform ?? Matrix3x2.Identity) * placementTransform * elementTransform;
         if (!IsFiniteTransform(gridTransform) || !Matrix3x2.Invert(gridTransform, out var inverseGridTransform))
         {
             return;
@@ -95,13 +99,13 @@ internal static partial class SvgModelRenderer
         }
 
         var tile = new TileRect(tileX, tileY, tileWidth, tileHeight);
-        var viewBox = pattern.ViewBox is { } box
+        var viewBox = attributes.ViewBox is { } box
             ? (new Vector2(box.X, box.Y), new Vector2(box.Width, box.Height))
             : ((Vector2 Origin, Vector2 Size)?)null;
         var contentSetup = TryComputePatternContentTransform(
             viewBox,
-            ToCodecAspectRatio(pattern.AspectRatio ?? SvgAspectRatio.Default),
-            pattern.ContentUnits == SvgUnits.ObjectBoundingBox,
+            ToCodecAspectRatio(attributes.AspectRatio ?? SvgAspectRatio.Default),
+            attributes.ContentUnits == SvgUnits.ObjectBoundingBox,
             referenceBounds,
             placementTransform,
             tile,
@@ -140,6 +144,53 @@ internal static partial class SvgModelRenderer
         context.FilterBudget.RecordSurfaceAllocated(pixelWidth, pixelHeight);
         var finalSurface = SampleTileIntoRegion(tileBuffer, coverage, pixelX, pixelY, tile, inverseGridTransform);
         CompositeFilterResultOntoCanvas(finalSurface, pixelX, pixelY, context.Surface, alphaMultiplier);
+    }
+
+    /// <summary>
+    ///     Resolves a pattern's effective attributes: each one it does not specify (<c>x</c>, <c>y</c>, <c>width</c>,
+    ///     <c>height</c>, <c>patternUnits</c>, <c>patternContentUnits</c>, <c>patternTransform</c>, <c>viewBox</c>, and
+    ///     <c>preserveAspectRatio</c>) is taken from the first pattern along its <c>href</c> chain that specifies it (SVG 2,
+    ///     Paint Servers 14.1.1 and 14.3). The result is cached per pattern.
+    /// </summary>
+    /// <param name="start">The pattern that was referenced.</param>
+    /// <param name="context">The render context holding the cache and the id index.</param>
+    /// <returns>
+    ///     A copy of <paramref name="start"/> with the attributes filled in (the copy only supplies values: it is not a node
+    ///     of the document), or <paramref name="start"/> itself when nothing is inherited.
+    /// </returns>
+    /// <remarks>
+    ///     A template that is not a pattern ends the chain, and so does a pattern met twice, so a cycle ends where it closes
+    ///     (the content of a pattern that has none is what reports it).
+    /// </remarks>
+    private static SvgPattern ResolvePatternAttributes(SvgPattern start, Context context)
+    {
+        if (context.PatternAttributes.TryGetValue(start, out var cached))
+        {
+            return cached;
+        }
+
+        var merged = start;
+        var visited = new HashSet<SvgPattern>(ReferenceEqualityComparer.Instance) { start };
+        var current = start;
+        while (current.Template is { } template && context.Document.Resolve(template) is { } next && visited.Add(next))
+        {
+            merged = merged with
+            {
+                X = merged.X ?? next.X,
+                Y = merged.Y ?? next.Y,
+                Width = merged.Width ?? next.Width,
+                Height = merged.Height ?? next.Height,
+                Units = merged.Units ?? next.Units,
+                ContentUnits = merged.ContentUnits ?? next.ContentUnits,
+                PatternTransform = merged.PatternTransform ?? next.PatternTransform,
+                ViewBox = merged.ViewBox ?? next.ViewBox,
+                AspectRatio = merged.AspectRatio ?? next.AspectRatio,
+            };
+            current = next;
+        }
+
+        context.PatternAttributes[start] = merged;
+        return merged;
     }
 
     /// <summary>

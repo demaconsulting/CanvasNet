@@ -1490,6 +1490,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/ModelRendererTests.cs"  # subsystem tests (parity run)
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgLegacyGoldenTests.cs"  # golden baselines
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceTests.cs"  # spec-conformance tests
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceSymbolAndTemplateTests.cs"  # symbol, templates
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSingleRendererGuardTests.cs"  # single render path guard
 
   # CanvasNetSvg-ModelRenderer-SvgModelRenderer Review (one per unit)

@@ -158,15 +158,15 @@ internal static partial class SvgModelRenderer
     ///     Tells whether a marker clips its content to its viewport: <c>overflow</c> is <c>hidden</c> by default for a marker
     ///     (the user-agent style sheet), and only <c>visible</c> and <c>auto</c> leave the content unclipped.
     /// </summary>
-    /// <param name="marker">The marker.</param>
-    /// <param name="document">The document, which holds the marker's ancestors.</param>
+    /// <param name="marker">The marker, or the symbol whose instance is clipped to its viewport the same way.</param>
+    /// <param name="document">The document, which holds the element's ancestors.</param>
     /// <returns><see langword="true"/> when the content is clipped.</returns>
     /// <remarks>
     ///     <c>initial</c> gives <c>visible</c>, and <c>inherit</c> takes the computed value of the DOM parent (<c>visible</c>
     ///     above the root), which for a parent that sets nothing is its user-agent value: <c>hidden</c> for a marker, a
     ///     pattern, a symbol, an image, and a nested <c>svg</c> (SVG 2, user-agent style sheet), otherwise <c>visible</c>.
     /// </remarks>
-    private static bool MarkerClipsToViewport(SvgMarker marker, SvgDocument document)
+    private static bool MarkerClipsToViewport(SvgElement marker, SvgDocument document)
     {
         SvgNode? current = marker;
         while (current is not null)

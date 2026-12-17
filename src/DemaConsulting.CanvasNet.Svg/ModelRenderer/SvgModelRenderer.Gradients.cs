@@ -10,7 +10,7 @@ namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 internal static partial class SvgModelRenderer
 {
     /// <summary>Resolves a gradient reached through a <c>fill</c> or <c>stroke</c> reference into a drawable gradient.</summary>
-    /// <param name="gradient">The referenced gradient.</param>
+    /// <param name="referenced">The referenced gradient.</param>
     /// <param name="alpha">The combined opacity multiplier folded into every stop's alpha.</param>
     /// <param name="localPath">The shape's local-space outline, the object bounding box.</param>
     /// <param name="elementTransform">The accumulated transform from local space to pixels.</param>
@@ -22,23 +22,25 @@ internal static partial class SvgModelRenderer
     /// </returns>
     /// <exception cref="InvalidDataException">Thrown when the <c>href</c> chain that supplies the stops is a cycle.</exception>
     /// <remarks>
-    ///     As in the element renderer, the units, the transform, the spread method, and the coordinates are read from the
-    ///     referenced gradient alone; only the stops are inherited through the template chain.
+    ///     The units, the transform, the spread method, and the coordinates that the referenced gradient does not specify
+    ///     are taken from the first gradient along its <c>href</c> chain that specifies them, and the stops from the first
+    ///     that has any (SVG 2, Paint Servers 14.2 and 14.1.1; see <see cref="ResolveGradientAttributes"/>).
     /// </remarks>
     private static Gradient? BuildGradient(
-        SvgGradient gradient,
+        SvgGradient referenced,
         float alpha,
         Path localPath,
         Matrix3x2 elementTransform,
         Context context,
         ModelState state)
     {
-        var stops = ApplyAlphaToStops([.. ResolveGradientStops(gradient, context)], alpha);
+        var stops = ApplyAlphaToStops([.. ResolveGradientStops(referenced, context)], alpha);
         if (stops.Count == 0)
         {
             return null;
         }
 
+        var gradient = ResolveGradientAttributes(referenced, context);
         var isUserSpace = gradient.Units == SvgUnits.UserSpaceOnUse;
         var bboxMap = isUserSpace ? Matrix3x2.Identity : ComputeObjectBoundingBoxMap(localPath.GetBounds());
         var transform = (gradient.GradientTransform ?? Matrix3x2.Identity) * bboxMap * elementTransform;
@@ -138,6 +140,67 @@ internal static partial class SvgModelRenderer
     {
         var value = Coordinate(length, name, fallback, basis, isUserSpace);
         return value >= 0f ? value : fallback;
+    }
+
+    /// <summary>
+    ///     Resolves a gradient's effective attributes: each one it does not specify is taken from the first gradient along its
+    ///     <c>href</c> chain that specifies it (SVG 2, Paint Servers 14.1.1 and 14.2). The result is cached per gradient.
+    /// </summary>
+    /// <param name="start">The gradient that was referenced.</param>
+    /// <param name="context">The render context holding the cache and the id index.</param>
+    /// <returns>
+    ///     A copy of <paramref name="start"/> with the attributes filled in (the copy only supplies values: it is not a node
+    ///     of the document), or <paramref name="start"/> itself when nothing is inherited.
+    /// </returns>
+    /// <remarks>
+    ///     The units, the transform, and the spread method are common to both kinds of gradient and pass between a
+    ///     <c>linearGradient</c> and a <c>radialGradient</c>; <c>x1</c> to <c>y2</c> and <c>cx</c> to <c>fr</c> pass only
+    ///     between gradients of the same kind. A template that is not a gradient ends the chain, and so does a gradient
+    ///     met twice, so a cycle ends where it closes (the stops of a gradient that has none are what reports it).
+    /// </remarks>
+    private static SvgGradient ResolveGradientAttributes(SvgGradient start, Context context)
+    {
+        if (context.GradientAttributes.TryGetValue(start, out var cached))
+        {
+            return cached;
+        }
+
+        var merged = start;
+        var visited = new HashSet<SvgGradient>(ReferenceEqualityComparer.Instance) { start };
+        var current = start;
+        while (current.Template is { } template && context.Document.Resolve(template) is { } next && visited.Add(next))
+        {
+            merged = merged with
+            {
+                Units = merged.Units ?? next.Units,
+                GradientTransform = merged.GradientTransform ?? next.GradientTransform,
+                Spread = merged.Spread ?? next.Spread,
+            };
+            merged = (merged, next) switch
+            {
+                (SvgLinearGradient own, SvgLinearGradient from) => own with
+                {
+                    X1 = own.X1 ?? from.X1,
+                    Y1 = own.Y1 ?? from.Y1,
+                    X2 = own.X2 ?? from.X2,
+                    Y2 = own.Y2 ?? from.Y2,
+                },
+                (SvgRadialGradient own, SvgRadialGradient from) => own with
+                {
+                    Cx = own.Cx ?? from.Cx,
+                    Cy = own.Cy ?? from.Cy,
+                    R = own.R ?? from.R,
+                    Fx = own.Fx ?? from.Fx,
+                    Fy = own.Fy ?? from.Fy,
+                    Fr = own.Fr ?? from.Fr,
+                },
+                _ => merged,
+            };
+            current = next;
+        }
+
+        context.GradientAttributes[start] = merged;
+        return merged;
     }
 
     /// <summary>

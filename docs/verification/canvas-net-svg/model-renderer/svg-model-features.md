@@ -29,9 +29,9 @@ A unit test run passes when every scenario below passes on every target framewor
 `SvgModelFeatures_FindPending_TextFiltersAndSkippedContent_AreNotReported`,
 `SvgModelFeatures_FindPending_PositionBinding_IsNotReported`
 
-Asserts no finding for shapes, a gradient, a pattern, a clip path, a mask, a marker, an image, a nested svg, a symbol
-instance, a switch, units without a font, dangling references, and an unknown element without text; asserts no finding
-for text (also nested), for a `foreignObject` and an unknown element holding text, and for a position binding.
+Asserts no finding for shapes, a gradient, a pattern, a clip path, a mask, a marker, an image, a nested svg, a use of a
+group, a switch, units without a font, dangling references, and an unknown element without text; asserts no finding for
+text (also nested), for a `foreignObject` and an unknown element holding text, and for a position binding.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences: No Reference Is Reported
 
@@ -79,7 +79,9 @@ Asserts one code per case of the compliance table and a neighbor that is no diff
 keyword, for the `color` property, for a fallback, and for a stop color; `display`; `content-inheritance` for a marker
 under a styled group and for a pattern with a style of its own, but not for a marker with a style of its own;
 `clip-rule-inheritance`; `orient-units` for `1rad` but not for `45`; `image-href-url` for a data URI with a leading
-space; and `image-rendering-keywords`.
+space; `image-rendering-keywords`; `symbol-instance` for a `symbol`; and `template-attributes` for a gradient
+and a pattern whose template specifies an attribute, but not for a template that specifies none or for a cycle of
+templates with none.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-Occurrences: A Finding Is Tied To Its Owner
 

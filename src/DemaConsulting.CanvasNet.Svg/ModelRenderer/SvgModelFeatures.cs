@@ -92,11 +92,26 @@ internal static class SvgModelFeatures
     /// </summary>
     public const string ImageRenderingKeywords = "image-rendering-keywords";
 
+    /// <summary>
+    ///     A <c>symbol</c> is in the document: it is never drawn where it is written, only as the instance a <c>use</c> makes
+    ///     of it, in a viewport that has the <c>x</c>, <c>y</c>, <c>width</c>, and <c>height</c> of the symbol and the <c>use</c>
+    ///     and clips its content unless <c>overflow</c> says otherwise (SVG 2, Structure 5.5); the element renderer draws a
+    ///     symbol in place, and clips an instance to nothing.
+    /// </summary>
+    public const string SymbolInstance = "symbol-instance";
+
+    /// <summary>
+    ///     A gradient or a pattern has an <c>href</c> to a template that specifies attributes (coordinates, units, transform,
+    ///     spread method, tile, <c>viewBox</c>): they are inherited when the referencing element does not specify them (SVG
+    ///     2, Paint Servers 14.1.1), where the element renderer reads them from the referenced element alone.
+    /// </summary>
+    public const string TemplateAttributes = "template-attributes";
+
     /// <summary>The features that are differences the model keeps for compliance, never a missing renderer.</summary>
     public static readonly IReadOnlyList<string> ByDesign =
     [
         CssWideKeywords, InvalidValues, PatternTemplateChain, DifferingSemantics, CurrentColor, Display, ContentInheritance,
-        ClipRuleInheritance, OrientUnits, ImageHrefUrl, ImageRenderingKeywords
+        ClipRuleInheritance, OrientUnits, ImageHrefUrl, ImageRenderingKeywords, SymbolInstance, TemplateAttributes
     ];
 
     /// <summary>Lists the differences of a document between the model renderer and the element renderer.</summary>
@@ -188,6 +203,18 @@ internal static class SvgModelFeatures
         if (node is SvgPattern pattern && CannotFollowChain(pattern, document))
         {
             found.Add(PatternTemplateChain);
+            count++;
+        }
+
+        if (node is SvgSymbol)
+        {
+            found.Add(SymbolInstance);
+            count++;
+        }
+
+        if (node is SvgGradient or SvgPattern && TemplateSpecifiesAttributes(node, document))
+        {
+            found.Add(TemplateAttributes);
             count++;
         }
 
@@ -327,6 +354,53 @@ internal static class SvgModelFeatures
         // A title and a description are kept on the element and count as children; the flag is set per pattern by the reader
         return pattern.Dropped.Any && pattern.Children.Count == 0 && pattern.Extras?.Title is null && pattern.Extras?.Desc is null;
     }
+
+    /// <summary>Tells whether a gradient or a pattern has a template along its <c>href</c> chain that specifies an attribute.</summary>
+    /// <param name="node">The gradient or pattern.</param>
+    /// <param name="document">The document.</param>
+    /// <returns><see langword="true"/> when an attribute could be inherited.</returns>
+    private static bool TemplateSpecifiesAttributes(SvgNode node, SvgDocument document)
+    {
+        var visited = new HashSet<SvgNode>(ReferenceEqualityComparer.Instance) { node };
+        var current = node;
+        while (TemplateOf(current, document) is { } next && visited.Add(next))
+        {
+            if (SpecifiesAttribute(next))
+            {
+                return true;
+            }
+
+            current = next;
+        }
+
+        return false;
+    }
+
+    /// <summary>Gets the template of a gradient or a pattern.</summary>
+    /// <param name="node">The gradient or pattern.</param>
+    /// <param name="document">The document.</param>
+    /// <returns>The template, or <see langword="null"/>.</returns>
+    private static SvgNode? TemplateOf(SvgNode node, SvgDocument document) => node switch
+    {
+        SvgGradient { Template: { } template } => document.Resolve(template),
+        SvgPattern { Template: { } template } => document.Resolve(template),
+        _ => null,
+    };
+
+    /// <summary>Tells whether a gradient or a pattern specifies an attribute a referencing element could inherit.</summary>
+    /// <param name="node">The gradient or pattern.</param>
+    /// <returns><see langword="true"/> when one is specified.</returns>
+    private static bool SpecifiesAttribute(SvgNode node) => node switch
+    {
+        SvgLinearGradient g => g.Units is not null || g.GradientTransform is not null || g.Spread is not null ||
+            g.X1 is not null || g.Y1 is not null || g.X2 is not null || g.Y2 is not null,
+        SvgRadialGradient g => g.Units is not null || g.GradientTransform is not null || g.Spread is not null ||
+            g.Cx is not null || g.Cy is not null || g.R is not null || g.Fx is not null || g.Fy is not null || g.Fr is not null,
+        SvgPattern p => p.X is not null || p.Y is not null || p.Width is not null || p.Height is not null ||
+            p.Units is not null || p.ContentUnits is not null || p.PatternTransform is not null || p.ViewBox is not null ||
+            p.AspectRatio is not null,
+        _ => false,
+    };
 
     /// <summary>Tells whether a value is a CSS-wide keyword.</summary>
     /// <typeparam name="T">The value type.</typeparam>

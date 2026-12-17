@@ -22,10 +22,10 @@ public class SvgModelFeaturesTests
     [Fact]
     public void SvgModelFeatures_FindPending_PortedFeaturesOnly_ReportsNothing()
     {
-        // Arrange / Act: shapes, paint, a gradient, a pattern, a use of a symbol, a switch, units without a font, effects
+        // Arrange / Act: shapes, paint, a gradient, a pattern, a use of a group, a switch, units without a font, effects
         // that resolve, markers, an image, a nested svg, and dangling references
         var found = Find(
-            "<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"red\"/></linearGradient><symbol id=\"s\"><rect width=\"1\" height=\"1\"/></symbol>"
+            "<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"red\"/></linearGradient><g id=\"s\"><rect width=\"1\" height=\"1\"/></g>"
             + "<pattern id=\"p\" width=\"4\" height=\"4\"><rect width=\"2\" height=\"2\"/></pattern><clipPath id=\"c\"><rect width=\"5\" height=\"5\"/></clipPath>"
             + "<mask id=\"m\"><rect width=\"5\" height=\"5\" fill=\"white\"/></mask><marker id=\"k\"><path d=\"M0 0L1 1\"/></marker></defs>"
             + "<rect width=\"2em\" height=\"10mm\" fill=\"url(#g)\" stroke=\"url(#p)\" clip-path=\"url(#c)\" mask=\"url(#m)\" marker-end=\"url(#nothing)\"/>"
@@ -135,6 +135,11 @@ public class SvgModelFeaturesTests
         Assert.Empty(Find("<marker id=\"k\" orient=\"45\"/>"));
         Assert.Equal([SvgModelFeatures.ImageHrefUrl], Find("<image href=\" data:image/png;base64,AAAA\"/>"));
         Assert.Equal([SvgModelFeatures.ImageRenderingKeywords], Find("<image href=\"x.png\" image-rendering=\"high-quality\"/>"));
+        Assert.Equal([SvgModelFeatures.SymbolInstance], Find("<symbol id=\"s\"/>"));
+        Assert.Equal([SvgModelFeatures.TemplateAttributes], Find("<linearGradient id=\"t\" x2=\"0\"/><linearGradient id=\"g\" href=\"#t\"/>"));
+        Assert.Equal([SvgModelFeatures.TemplateAttributes], Find("<pattern id=\"t\" width=\"2\"/><pattern id=\"p\" href=\"#t\"/>"));
+        Assert.Empty(Find("<linearGradient id=\"t\"><stop/></linearGradient><linearGradient id=\"g\" href=\"#t\"/>"));
+        Assert.Empty(Find("<linearGradient id=\"a\" href=\"#b\"/><linearGradient id=\"b\" href=\"#a\"/>"));
         Assert.All(SvgModelFeatures.ByDesign, feature => Assert.NotEmpty(feature));
     }
 

@@ -31,9 +31,10 @@ the walker does not read; and a fractional `font-weight`, which the walker drops
 paint or a color property, or the `color` property), `display` (the property specified), `content-inheritance` (a marker
 or clip path with a styled ancestor, or a pattern or mask with a style of its own or a styled ancestor),
 `clip-rule-inheritance` (a clip path that specifies `clip-rule`), `orient-units` (a marker `orient` with an angle unit),
-`image-href-url` (a data URI whose text the URL Standard changes), and `image-rendering-keywords` (`smooth` or
-`high-quality`). A marker `overflow: inherit` and a `line-height` attribute are no findings any more: both renderers
-agree on them.
+`image-href-url` (a data URI whose text the URL Standard changes), `image-rendering-keywords` (`smooth` or
+`high-quality`), `symbol-instance` (any `symbol`: drawn only through a `use`, in a clipped viewport with its own `x` and
+`y`), and `template-attributes` (a gradient or a pattern whose `href` chain has a template that specifies an attribute).
+A marker `overflow: inherit` and a `line-height` attribute are no findings any more: both renderers agree on them.
 
 #### Key Methods
 

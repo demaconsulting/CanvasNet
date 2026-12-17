@@ -74,19 +74,19 @@ The test prints the coverage on every run (the standard output of
 | Verdict | Documents |
 | --- | --- |
 | Corpus size | 769 |
-| At exact parity | 694 |
-| Rejected by both paths | 40 |
+| At exact parity | 665 |
+| Rejected by both paths | 39 |
 | Not comparable as a whole | 0 |
-| A compliance difference, the rest compared with the owning elements removed | 35 (all identical) |
+| A compliance difference, the rest compared with the owning elements removed | 65 (all identical) |
 | Mismatches | 0 |
 
-The 35 documents with a compliance difference are not excluded as a whole: the harness removes the elements that own the
-difference from both paths and compares the remainder exactly, and all 35 remainders are identical. By code they are:
-`orient-units` 8, `content-inheritance` 7, `invalid-values` 5, `css-wide-keywords` 5, `clip-rule-inheritance` 4,
-`image-href-url` 2, `current-color` 2, `display` 1, `image-rendering-keywords` 1, and `pattern-template-chain` 1 (a
-document can carry more than one code). All twelve fixture files are compared. The mismatch count is zero, and the
-pixels, hints, counters, unsupported-feature reports, binding reports, and rejection messages of every compared document
-are equal.
+The 65 documents with a compliance difference are not excluded as a whole: the harness removes the elements that own the
+difference from both paths and compares the remainder exactly, and all 65 remainders are identical. By code they are:
+`symbol-instance` 22, `template-attributes` 9, `orient-units` 8, `content-inheritance` 7, `invalid-values` 5,
+`css-wide-keywords` 5, `clip-rule-inheritance` 4, `image-href-url` 2, `current-color` 2, `display` 1,
+`image-rendering-keywords` 1, and `pattern-template-chain` 1 (a document can carry more than one code). All twelve
+fixture files are compared. The mismatch count is zero, and the pixels, hints, counters, unsupported-feature reports,
+binding reports, and rejection messages of every compared document are equal.
 
 ### Compliance Table
 
@@ -129,6 +129,29 @@ the test is the conformance test that checks the new behavior against pixels der
   and the like are the host's, whatever the template says, and a template used on its own keeps its own.
 - **Code**: `current-color`, `css-wide-keywords`, `content-inheritance` (the documents that use the values).
   **Tests**: `Conformance_GradientStopsThroughHref_*`, `Conformance_PatternChildrenThroughHref_*`.
+
+#### `symbol`
+
+- **Spec**: SVG 2, Structure 5.5 (`symbol`) and 5.6 (`use`).
+- **Old**: a `symbol` was drawn where it was written, as a group; an instance was not clipped to its viewport and the
+  `x` and `y` of the symbol were not read.
+- **New**: a `symbol` draws nothing in place and only a `use` draws it, in a viewport at the `x` and `y` of the `use`
+  plus those of the symbol, with the `width` and `height` of the `use`, else of the symbol, else 100%; the `viewBox` is
+  fitted with the `preserveAspectRatio` of the symbol, and the content is clipped to the viewport unless `overflow` is
+  `visible` or `auto`; a viewport with no size draws nothing; a position binding reaches no element inside a `symbol`.
+- **Code**: `symbol-instance`. **Tests**: `Conformance_Symbol_*`, `SvgModelRenderer_Render_SymbolInPlace_IsNotDrawn`.
+
+#### Paint server attributes (`href`)
+
+- **Spec**: SVG 2, Paint Servers 14.1.1, 14.2 (gradients), 14.3 (patterns).
+- **Old**: the coordinates, units, transform, spread method, tile, and `viewBox` were read from the referenced element
+  alone; only the stops and the children were taken through `href`.
+- **New**: each attribute the referenced gradient or pattern does not specify is taken from the first element along the
+  `href` chain that specifies it, and the units given by a template apply to the lengths of the element itself; a
+  `linearGradient` and a `radialGradient` share only `gradientUnits`, `gradientTransform`, and `spreadMethod`; a
+  template that is not a gradient (or a pattern) ends the chain, and so does an element met twice, so a cycle does no
+  harm.
+- **Code**: `template-attributes`. **Tests**: `Conformance_GradientAttributes_*`, `Conformance_PatternAttributes_*`.
 
 #### `revert` and `revert-layer`
 
@@ -275,10 +298,11 @@ the test is the conformance test that checks the new behavior against pixels der
 Known remaining limits (not differences between the two renderers): `display: contents`, `visibility`, `paint-order`,
 and `color-interpolation-filters` are not read, and nested `svg` viewports are not drawn (the element renderer did
 none of these either; the corpus document `unsupported-visibility-paint-order-nested-svg` renders identically through
-both paths); a `symbol` met where it is written is drawn like a group, where SVG 2 draws it only through a `use`; the
-attributes of a gradient or a pattern (coordinates, units, tile, transform) are read from the referenced element alone
-and not taken through `href`, only the stops and the children are; `stop-color: inherit` and the like are followed
-through the document parent only for a stop, a flood, and a lighting color.
+both paths); the content of a pattern is placed by the tile only through the `viewBox` fit, so the `x` and `y` of a
+pattern without a `viewBox` move the tile and not the origin of its content as SVG 2 says (Paint Servers 14.3); the
+bounds a filter on a `use` of a `symbol` is laid out on are those of the content before the viewport clip;
+`stop-color: inherit` and the like are followed through the document parent only for a stop, a flood, and a lighting
+color.
 
 ### Budgets and Diagnostics
 
@@ -365,8 +389,12 @@ on an ancestor of the element a `use` references, on a `symbol`, or on a mask, c
 ancestors changes nothing, while on the element itself, on the `use`, on an ancestor of the `use`, and on a child of an
 effect element it hides; a gradient and a pattern that take their stops and children through `href` (also through a
 chain) use the `color` and `fill` of the referenced one (blue and lime), and the template used alone uses its own (red);
-`revert`, `REVERT`, and `revert-layer` discard the attribute below them (a lime inherited fill and an `evenodd` rule, an
-opaque rect, a clipped marker); a `1lh` root size
+a symbol draws nothing in place, and through a use it fills the viewport of the use (the size of the use over that of
+the symbol, the position of the use plus the symbol's), fitted by `viewBox` and `preserveAspectRatio`, and is clipped to
+it unless `overflow` says otherwise; a gradient and a pattern take the coordinates, units, transform, spread method,
+tile, and `viewBox` they do not specify from their template (nearest first, also across the two gradient kinds for the
+common ones), and a cycle of templates ends where it closes; `revert`, `REVERT`, and `revert-layer` discard the
+attribute below them (a lime inherited fill and an `evenodd` rule, an opaque rect, a clipped marker); a `1lh` root size
 is 19 with a `line-height` attribute and 80 with `style="line-height: 5"`; a marker with `overflow="inherit"` draws past
 its viewport under a plain parent and is clipped under a parent that sets `overflow="hidden"`; a paint with a `url()` to
 another document paints its fallback and otherwise nothing; `EVENODD`, `CALC(1PX + 1PX)`, and `rx="AUTO"` are read;

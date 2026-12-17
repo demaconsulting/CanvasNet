@@ -77,7 +77,8 @@ sections:
                   the retired walker does not under its own code: currentColor and the color property, display, the
                   inheritance of marker, pattern, mask, and clip path content from styled ancestors, a clip-rule on a
                   clip path, a marker orient with an angle unit, a data URI href that the URL Standard changes, and the
-                  image-rendering keywords smooth and high-quality.
+                  image-rendering keywords smooth and high-quality, a symbol, and the attributes a gradient or a pattern
+                  could take from its template.
                 justification: |
                   Each code is a row of the compliance table; a difference without a code would silently shrink the
                   parity comparison, and a code without a document would be untested.

@@ -166,7 +166,7 @@ internal static partial class SvgModelRenderer
         var fill = ConcretePaint(state.Fill, state.Color);
         if (ResolvePatternServer(fill, context) is { } pattern)
         {
-            if (IsObjectBoundingBoxServerOnEmptyBox(pattern, localPath))
+            if (IsObjectBoundingBoxServerOnEmptyBox(pattern, localPath, context))
             {
                 FillWithPaint(context.Surface, pixelPath, ResolvePaintFallback(fill, alpha), state.FillRule);
                 return;
@@ -215,7 +215,7 @@ internal static partial class SvgModelRenderer
         var stroke = ConcretePaint(state.Stroke, state.Color);
         var pattern = ResolvePatternServer(stroke, context);
         object? paint = null;
-        if (pattern != null && IsObjectBoundingBoxServerOnEmptyBox(pattern, localPath))
+        if (pattern != null && IsObjectBoundingBoxServerOnEmptyBox(pattern, localPath, context))
         {
             // A box-relative pattern on a box with no extent (a horizontal or vertical line) is ignored; the stroke is
             // painted with the fallback color, if any
@@ -294,7 +294,7 @@ internal static partial class SvgModelRenderer
                 return ApplyAlpha(color.Color, alpha);
 
             case SvgPaintReference reference:
-                if (context.Document.Resolve(reference.Server) is not { } server || IsObjectBoundingBoxServerOnEmptyBox(server, localPath))
+                if (context.Document.Resolve(reference.Server) is not { } server || IsObjectBoundingBoxServerOnEmptyBox(server, localPath, context))
                 {
                     return ResolveFallback(reference.Fallback, alpha);
                 }
@@ -319,8 +319,9 @@ internal static partial class SvgModelRenderer
     /// </summary>
     /// <param name="server">The paint server.</param>
     /// <param name="localPath">The shape's local-space outline.</param>
+    /// <param name="context">The render context, which resolves the attributes a paint server takes from its template.</param>
     /// <returns><see langword="true"/> when the box cannot map the unit square.</returns>
-    private static bool IsObjectBoundingBoxServerOnEmptyBox(SvgPaintServer server, Path localPath)
+    private static bool IsObjectBoundingBoxServerOnEmptyBox(SvgPaintServer server, Path localPath, Context context)
     {
         // A box with extent on both axes can always be mapped, whatever the units
         var bounds = localPath.GetBounds();
@@ -332,12 +333,18 @@ internal static partial class SvgModelRenderer
         return server switch
         {
             // objectBoundingBox is the default gradientUnits
-            SvgGradient gradient => gradient.Units != SvgUnits.UserSpaceOnUse,
+            SvgGradient gradient => ResolveGradientAttributes(gradient, context).Units != SvgUnits.UserSpaceOnUse,
 
             // The tile uses the box by default; the content only when asked, and a viewBox overrides that
-            SvgPattern pattern => pattern.Units != SvgUnits.UserSpaceOnUse
-                || (pattern.ContentUnits == SvgUnits.ObjectBoundingBox && pattern.ViewBox is null),
+            SvgPattern pattern => IsPatternBoxRelative(ResolvePatternAttributes(pattern, context)),
             _ => false
         };
     }
+
+    /// <summary>Tells whether the tile of a pattern, or its content when no <c>viewBox</c> overrides it, is in box units.</summary>
+    /// <param name="pattern">The pattern with its attributes resolved.</param>
+    /// <returns><see langword="true"/> when an empty bounding box cannot be mapped.</returns>
+    private static bool IsPatternBoxRelative(SvgPattern pattern) =>
+        pattern.Units != SvgUnits.UserSpaceOnUse
+        || (pattern.ContentUnits == SvgUnits.ObjectBoundingBox && pattern.ViewBox is null);
 }

@@ -83,9 +83,15 @@ dash array with a negative entry or only zeros is no dashing; a line join the el
 ##### RenderUse(use, state, transform, context, scope)
 
 Throws at 32 levels of `use`; a dangling or absent reference draws nothing; resolves `x` and `y`; for a `symbol`
-target resolves the viewport (the `use`'s size, else the symbol's, else the current viewport; not positive or not
-finite skips the instance), fits the symbol's `viewBox` with the symbol's `preserveAspectRatio`, and replaces the
-viewport of the state for the symbol's content; then renders the target one `use` level deeper.
+target resolves the viewport (`TryResolveUseTarget`): the size is the `use`'s, else the symbol's, else the current
+viewport (not positive or not finite skips the instance), the position is the `use`'s `x` and `y` plus the symbol's
+(SVG 2), the symbol's `viewBox` is fitted with its `preserveAspectRatio`, and the state's viewport is replaced for the
+symbol's content. The target is then rendered one `use` level deeper with the instance in the scope
+(`Scope.Symbol`): a `symbol` is drawn only when the scope carries its instance, so one met in place, or reached by a
+`use` of an ancestor, draws nothing (SVG 2, Structure 5.5), and `RenderSymbolInstance` draws its content under the
+`viewBox` fit and, unless `overflow` is `visible` or `auto` (the user-agent value is `hidden`; `MarkerClipsToViewport`
+resolves it), clips it to the viewport through the layer helpers of the marker clip, skipping the layer when the content
+bounds, measured once per symbol and viewport size, lie inside the viewport.
 
 ##### Shapes, paint, and stroke
 
@@ -99,8 +105,11 @@ paint is resolved (see *Patterns*).
 
 ##### Gradients
 
-A gradient builds from the referenced element alone (units, transform, spread, and coordinates are not inherited
-through the template chain); only the stops are, through the first gradient on the chain that has any (a cycle is an
+A gradient builds from its effective attributes (`ResolveGradientAttributes`): each of the units, the transform, the
+spread method, and the coordinates that the referenced gradient does not specify comes from the first gradient on its
+`href` chain that specifies it (a linear and a radial gradient share only the first three; a template that is not a
+gradient, or a gradient met twice, ends the chain; the result is cached). The stops are inherited through the first
+gradient on the chain that has any (a cycle is an
 `InvalidDataException`; the result is cached). The stops taken through the chain are children of the referenced
 gradient, the host of the shadow tree (SVG 2, Paint Servers 14.1.1), so their `currentColor` and `inherit` resolve from
 that gradient and its ancestors, not from the gradient they are written in (`ParseStops` passes the host to
@@ -143,7 +152,11 @@ without an effect, so the runs share one opacity.
 
 `RenderPatternFill` resolves the content node (the pattern itself when it has child elements, else the first node on its
 `href` chain that has; a title or description counts, a cycle is an `InvalidDataException`; cached per pattern),
-converts the outline being painted to a pixel region, reads the tile with the same percentage rules as a gradient,
+converts the outline being painted to a pixel region, resolves the effective attributes of the pattern
+(`ResolvePatternAttributes`: each of `x`, `y`, `width`, `height`, `patternUnits`, `patternContentUnits`,
+`patternTransform`, `viewBox`, and `preserveAspectRatio` that the referenced pattern does not specify comes from the
+first pattern on its `href` chain that specifies it; a template that is not a pattern, or a pattern met twice, ends the
+chain), reads the tile with the same percentage rules as a gradient,
 composes `patternTransform`, the units map, and the element transform (not finite or not invertible paints nothing),
 sizes the tile buffer, charges the tile buffer and two region buffers (the coverage and the sampled result) to the
 shared effects budget before allocating any of them and records each allocation, computes the content transform through

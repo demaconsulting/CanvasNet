@@ -33,18 +33,19 @@ A unit test run passes when every scenario below passes on every target framewor
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-ViewportAndStructure: The Viewport And Structure Match
 
 **Tests**: `SvgModelRenderer_Render_ViewBoxAspectRatio_MeetLetterboxesAndSliceCrops`,
-`SvgModelRenderer_Render_UseOfSymbol_FitsTheSymbolViewBox`, `SvgModelRenderer_Render_SymbolInPlace_IsDrawnAsAGroup`,
+`SvgModelRenderer_Render_UseOfSymbol_FitsTheSymbolViewBox`, `SvgModelRenderer_Render_SymbolInPlace_IsNotDrawn`,
 `SvgModelRenderer_Render_Switch_DrawsTheFirstAcceptableChild`,
 `SvgModelRenderer_Render_SwitchSkipsDescriptiveAndConditionalUnknownChildren_LikeTheElementRenderer`,
 `SvgModelRenderer_Render_NestedTransforms_PositionTheShape`,
 `SvgModelRenderer_Render_MalformedRootViewBox_IsRejectedLikeTheElementRenderer`
 
 Renders a square viewBox into a 40 by 20 raster with `meet` and `slice` and asserts the bars and the fill; draws a
-symbol at 40 by 40 and asserts its edges; draws a symbol in place in both paths; asserts that a `switch` skips a
-`foreignObject` and a child that needs an extension, and (in both paths) a leading `title`, `desc`, `metadata`, and an
-unknown element that requires an extension or `#Extensibility`; the parity corpus adds empty and all-failing switches,
-`systemLanguage` match and mismatch, and a nested switch; composes two translations and a scale and asserts the
-rectangle's position; asserts that a malformed viewBox is rejected by both paths.
+symbol at 40 by 40 and asserts its edges; draws a symbol in place, which the element renderer draws and the model
+renderer does not (SVG 2); asserts that a `switch` skips a `foreignObject` and a child that needs an extension, and (in
+both paths) a leading `title`, `desc`, `metadata`, and an unknown element that requires an extension or
+`#Extensibility`; the parity corpus adds empty and all-failing switches, `systemLanguage` match and mismatch, and a
+nested switch; composes two translations and a scale and asserts the rectangle's position; asserts that a malformed
+viewBox is rejected by both paths.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-ShapesAndPaint: Shapes And Paint Draw As Expected
 
