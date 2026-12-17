@@ -33,8 +33,9 @@ examples:
   for a JPEG output.
 - `--no-auto-orient`: Do not turn a JPEG upright by its EXIF orientation.
 - `--format <format>`: Output format (png, jpeg, jpg, bmp, tiff, tif, or svg);
-  overrides the output extension. svg writes SVG for a MathML equation or an
-  SVG drawing only (see 'canvasnet help mathml options').
+  overrides the output extension. svg writes SVG for a MathML equation, a
+  Mermaid or PlantUML diagram, a Vega-Lite chart, or an SVG drawing only (see
+  'canvasnet help mathml options').
 - `--quality <1-100>`: JPEG quality (default {{qualityDefault}}).
 - `--no-clobber`: Fail with output-exists instead of replacing an existing
   output.

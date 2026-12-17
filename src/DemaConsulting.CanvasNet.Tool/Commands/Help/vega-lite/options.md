@@ -43,6 +43,15 @@ examples:
   takes the param. fragment too: canvasnet render
   "chart.vl.json#param.cutoff=50" -o c.png (the fragment wins over --param for
   that input).
+- `.svg output`: canvasnet render bar.vl.json -o bar.svg writes the chart as SVG
+  instead of pixels, at the size of its picture (--scale, --width, --height, and
+  --size apply). Marks are rect, line, and path elements, axis and legend
+  text is text in the bundled Liberation fonts first (then Arial, Helvetica,
+  Times, Courier, and the CSS generic family), clips and gradients are kept,
+  the pictures of image marks are embedded as PNG, and the chart keeps its own
+  background unless --background replaces it; --format svg selects it for any
+  output name, and the image operations (--crop, --rotate, and so on) and
+  --positions do not apply.
 - The model options (-D, --view, ...) are a usage-error for a chart: -D is for
   the variables of a model and --param for the params of a chart.
   `canvasnet info` reports the laid-out size, marks, and data references without

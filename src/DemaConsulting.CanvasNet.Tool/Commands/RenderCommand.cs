@@ -57,7 +57,7 @@ internal sealed partial class RenderCommand : ICommand
 
     /// <inheritdoc />
     public string Summary => _verb == null
-        ? "Render or convert an image, drawing, or document page to PNG, JPEG, BMP, or TIFF (or a MathML equation, Mermaid or PlantUML diagram, or SVG drawing to SVG), with optional transformations"
+        ? "Render or convert an image, drawing, or document page to PNG, JPEG, BMP, or TIFF (or a MathML equation, Mermaid or PlantUML diagram, Vega-Lite chart, or SVG drawing to SVG), with optional transformations"
         : VerbTexts[_verb].Summary;
 
     /// <inheritdoc />
@@ -104,7 +104,9 @@ internal sealed partial class RenderCommand : ICommand
         + "its picture would have, transparent unless --background is given), for a Mermaid diagram (drawn as paths, text, and its pictures at" + Environment.NewLine
         + "the size its picture would have, transparent unless --background is given; --theme applies and --positions does not)," + Environment.NewLine
         + "for a PlantUML diagram (drawn as paths and text at the size" + Environment.NewLine
-        + "its picture would have, over its own background unless --background is given), and for an SVG drawing (read and written back as" + Environment.NewLine
+        + "its picture would have, over its own background unless --background is given), for a Vega-Lite chart (drawn as rectangles, lines," + Environment.NewLine
+        + "paths, text, and its pictures at the size its picture would have, over its own background unless --background is given;" + Environment.NewLine
+        + "--param applies and --positions does not), and for an SVG drawing (read and written back as" + Environment.NewLine
         + "clean SVG; unknown and foreign elements are dropped and reported). Any other input is an unsupported-format error, and the image" + Environment.NewLine
         + "operations below are a usage-error." + Environment.NewLine
         + "An SVG drawing can embed a picture, model, chart, Mermaid or PlantUML diagram, MathML equation, SVG file, or document page that sits" + Environment.NewLine
@@ -144,6 +146,7 @@ internal sealed partial class RenderCommand : ICommand
         + "  canvasnet render quadratic.mml -o quadratic.svg" + Environment.NewLine
         + "  canvasnet render flow.mmd -o flow.svg" + Environment.NewLine
         + "  canvasnet render seq.puml -o seq.svg" + Environment.NewLine
+        + "  canvasnet render chart.vl.json -o chart.svg" + Environment.NewLine
         + "  canvasnet render diagram.svg --file-access roots,no-symlinks -o diagram.png" + Environment.NewLine
         + "  canvasnet render photo.jpg --crop 10%,10%,80%,80% --resize 800x600 -o small.png" + Environment.NewLine
         + "  canvasnet render logo.png --fit 256x256 --pad 8 --pad-color white -o icon.png" + Environment.NewLine

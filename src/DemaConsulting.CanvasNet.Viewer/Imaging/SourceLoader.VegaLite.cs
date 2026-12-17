@@ -155,7 +155,17 @@ public static partial class SourceLoader
     ///     argument failure of the library: the target size was validated before the render, so such a failure is a
     ///     chart the library cannot draw and never a usage error.
     /// </exception>
-    internal static Surface RenderChart(Func<Surface> render, string path)
+    internal static Surface RenderChart(Func<Surface> render, string path) => RenderChartCore(render, path);
+
+    /// <summary>
+    ///     Draws a chart, whatever it is drawn as, mapping the failures of the library to a <see cref="ViewerException"/>.
+    /// </summary>
+    /// <typeparam name="T">What the chart is drawn as: a surface, or the SVG picture of the export.</typeparam>
+    /// <param name="render">The render of the chart.</param>
+    /// <param name="path">The path of the file, for messages.</param>
+    /// <returns>The result of the render.</returns>
+    /// <exception cref="ViewerException">Thrown as for <see cref="RenderChart(Func{Surface}, string)"/>.</exception>
+    private static T RenderChartCore<T>(Func<T> render, string path)
     {
         try
         {
@@ -180,6 +190,7 @@ public static partial class SourceLoader
     /// </param>
     /// <param name="parameters">The values of the chart's parameters (all of them declared by the chart), or <see langword="null"/> for the defaults.</param>
     /// <param name="positions">The collector of the feature positions the load asks for, or <see langword="null"/> for none.</param>
+    /// <param name="scale">The scale of a chart drawn at its natural size times a factor (the SVG output); 1 for a chart that is fitted into a size.</param>
     /// <returns>The options.</returns>
     private static VegaLiteRenderOptions CreateVegaLiteOptions(
         SourceOptions options,
@@ -187,10 +198,12 @@ public static partial class SourceLoader
         VegaLiteLimits? limits,
         IImageResolver? resolver = null,
         IReadOnlyDictionary<string, object?>? parameters = null,
-        PositionCollector? positions = null)
+        PositionCollector? positions = null,
+        double scale = 1)
     {
         return new VegaLiteRenderOptions
         {
+            Scale = scale,
             Limits = limits ?? VegaLiteLimits.Default,
             PositionHandler = positions is null ? null : position => positions.Offer(position),
             PositionKindFilter = positions is null ? null : positions.IncludesKind,
@@ -356,7 +369,7 @@ public static partial class SourceLoader
         protected override LoadedSource LoadPageCore(int page)
         {
             var notes = new List<ImageDiagnostic>();
-            var parameters = SelectParameters(notes);
+            var parameters = SelectVegaLiteParameters(_document, Info, Options, notes);
 
             // A parameter can change the layout (a filter that changes a band scale's step), and the probe measured the chart with
             // the defaults, so a parameterized chart is measured again before the target size is worked out from its natural size
@@ -437,44 +450,48 @@ public static partial class SourceLoader
             }
         }
 
-        /// <summary>
-        ///     Chooses the parameters to draw the chart with: the ones the options set that the chart declares.
-        /// </summary>
-        /// <param name="notes">The list the warning for each parameter the chart does not declare is added to.</param>
-        /// <returns>The values by name, or <see langword="null"/> when the chart is drawn with the defaults of its specification.</returns>
-        /// <exception cref="ViewerException">
-        ///     Thrown with code <c>vega-lite-error</c> when the options name a parameter the chart does not declare and
-        ///     <see cref="ChartOptions.WarnOnUnknownParameters"/> is not set; the message lists the declared names.
-        /// </exception>
-        private IReadOnlyDictionary<string, object?>? SelectParameters(List<ImageDiagnostic> notes)
+    }
+
+    /// <summary>
+    ///     Chooses the parameters to draw a chart with: the ones the options set that the chart declares.
+    /// </summary>
+    /// <param name="document">The chart.</param>
+    /// <param name="info">The facts about the file, for messages.</param>
+    /// <param name="options">The loading options.</param>
+    /// <param name="notes">The list the warning for each parameter the chart does not declare is added to.</param>
+    /// <returns>The values by name, or <see langword="null"/> when the chart is drawn with the defaults of its specification.</returns>
+    /// <exception cref="ViewerException">
+    ///     Thrown with code <c>vega-lite-error</c> when the options name a parameter the chart does not declare and
+    ///     <see cref="ChartOptions.WarnOnUnknownParameters"/> is not set; the message lists the declared names.
+    /// </exception>
+    private static IReadOnlyDictionary<string, object?>? SelectVegaLiteParameters(VegaLiteDocument document, SourceInfo info, SourceOptions options, List<ImageDiagnostic> notes)
+    {
+        if (options.VegaLite is not { Parameters.Count: > 0 } chart)
         {
-            if (Options.VegaLite is not { Parameters.Count: > 0 } chart)
-            {
-                return null;
-            }
-
-            var declared = new HashSet<string>(_document.ParameterNames, StringComparer.Ordinal);
-            var unknown = chart.Parameters.Keys.Where(name => !declared.Contains(name)).Order(StringComparer.Ordinal).ToList();
-            if (unknown.Count == 0)
-            {
-                return chart.Parameters;
-            }
-
-            var known = DescribeDeclaredParameters(declared);
-            if (!chart.WarnOnUnknownParameters)
-            {
-                throw new ViewerException(
-                    ErrorCodes.VegaLiteError,
-                    $"The chart '{Info.Path}' declares no parameter named {ShowName(unknown[0])} ({known}).",
-                    declared.Count == 0 ? "Add a params entry to the specification, or remove the parameter." : "Check the spelling of the parameter name.");
-            }
-
-            // A link is not a command line: the chart is drawn without the parameters it does not declare, and says so
-            notes.AddRange(unknown.Select(name => UnknownParameterNote(name, known)));
-
-            var kept = chart.Parameters.Where(p => declared.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
-            return kept.Count == 0 ? null : kept;
+            return null;
         }
+
+        var declared = new HashSet<string>(document.ParameterNames, StringComparer.Ordinal);
+        var unknown = chart.Parameters.Keys.Where(name => !declared.Contains(name)).Order(StringComparer.Ordinal).ToList();
+        if (unknown.Count == 0)
+        {
+            return chart.Parameters;
+        }
+
+        var known = DescribeDeclaredParameters(declared);
+        if (!chart.WarnOnUnknownParameters)
+        {
+            throw new ViewerException(
+                ErrorCodes.VegaLiteError,
+                $"The chart '{info.Path}' declares no parameter named {ShowName(unknown[0])} ({known}).",
+                declared.Count == 0 ? "Add a params entry to the specification, or remove the parameter." : "Check the spelling of the parameter name.");
+        }
+
+        // A link is not a command line: the chart is drawn without the parameters it does not declare, and says so
+        notes.AddRange(unknown.Select(name => UnknownParameterNote(name, known)));
+
+        var kept = chart.Parameters.Where(p => declared.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        return kept.Count == 0 ? null : kept;
     }
 
     /// <summary>

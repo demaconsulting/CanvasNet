@@ -5,8 +5,8 @@ namespace DemaConsulting.CanvasNet.Tool.Tests;
 
 /// <summary>
 ///     System-level tests of the SVG output of the render command: an output named <c>.svg</c> writes SVG for a MathML
-///     equation, a Mermaid diagram, a PlantUML diagram, and an SVG drawing, and fails with a stable code for every other
-///     input, run through the whole tool (the
+///     equation, a Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, and an SVG drawing, and fails with a stable code for
+///     every other input, run through the whole tool (the
 ///     process test also proves that the SVG model assembly loads next to the tool).
 /// </summary>
 public partial class CanvasNetToolTests
@@ -371,5 +371,108 @@ public partial class CanvasNetToolTests
     {
         using var document = JsonDocument.Parse(json);
         return document.RootElement.GetProperty("error").GetProperty("code").GetString();
+    }
+
+    /// <summary>
+    ///     Test that a Vega-Lite chart is written as SVG at the size <c>info</c> reports for its picture (and at the scale and
+    ///     box that size the pixels), as rectangles and text over the white background of the chart (none for a transparent
+    ///     background), that the result document names the format, that a construct that is not drawn is a note (an error under
+    ///     <c>--strict</c>), that a parameter the chart does not declare is the error of the pixels, and that feature positions
+    ///     are refused.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_SvgOutput_VegaLite_WritesRectsAndTextAtThePictureSize()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var chart = FixtureFactory.WriteText(directory.Path, "bars.vl.json", FixtureFactory.TwoBarChart);
+        var shapes = FixtureFactory.WriteText(
+            directory.Path,
+            "shapes.vl.json",
+            "{\"data\": {\"values\": [{\"v\": 1}]}, \"mark\": \"geoshape\", \"encoding\": {\"longitude\": {\"field\": \"v\", \"type\": \"quantitative\"}}}");
+        var output = directory.Combine("bars.svg");
+
+        // Act
+        var (infoExit, infoOut, _) = ToolHost.Invoke("info", chart, "--json");
+        var (renderExit, renderOut, _) = ToolHost.Invoke("render", chart, "-o", output, "--strict", "--json");
+        var (doubleExit, doubleOut, _) = ToolHost.Invoke("render", chart, "--scale", "2", "-o", directory.Combine("double.svg"), "--json");
+        var (boxExit, boxOut, _) = ToolHost.Invoke("render", chart, "--width", "300", "--height", "200", "-o", directory.Combine("box.svg"), "--json");
+        var (clearExit, _, _) = ToolHost.Invoke("render", chart, "--background", "transparent", "-o", directory.Combine("clear.svg"), "--json");
+        var (shapesExit, shapesOut, _) = ToolHost.Invoke("render", shapes, "-o", directory.Combine("shapes.svg"), "--json");
+        var (strictExit, strictOut, _) = ToolHost.Invoke("render", shapes, "-o", directory.Combine("strict.svg"), "--strict", "--json");
+        var (positionsExit, positionsOut, _) = ToolHost.Invoke("render", chart, "--positions", "all", "-o", directory.Combine("positions.svg"), "--json");
+        var (paramExit, paramOut, _) = ToolHost.Invoke("render", chart, "--param", "nope=1", "-o", directory.Combine("param.svg"), "--json");
+
+        // Assert: the result document names the SVG format and the size info reported
+        Assert.Equal((0, 0, 0, 0, 0, 0), (infoExit, renderExit, doubleExit, boxExit, clearExit, shapesExit));
+        using var infoDocument = JsonDocument.Parse(infoOut);
+        using var renderDocument = JsonDocument.Parse(renderOut);
+        var size = infoDocument.RootElement.GetProperty("image");
+        var written = renderDocument.RootElement.GetProperty("outputs")[0];
+        Assert.Equal("svg", written.GetProperty("format").GetString());
+        Assert.Equal(size.GetProperty("width").GetInt32(), written.GetProperty("width").GetInt32());
+        Assert.Equal(size.GetProperty("height").GetInt32(), written.GetProperty("height").GetInt32());
+        Assert.Equal(new FileInfo(output).Length, written.GetProperty("bytes").GetInt64());
+        Assert.Empty(renderDocument.RootElement.GetProperty("diagnostics").EnumerateArray());
+
+        // Assert: the file is SVG with the two bars as rectangles, the text of the axes, and the white background first
+        var root = XDocument.Load(output).Root!;
+        Assert.Equal(SvgNamespace + "svg", root.Name);
+        Assert.Equal(2, root.Descendants(SvgNamespace + "rect").Count(r => (string?)r.Attribute("class") == "vl-mark-bar"));
+        Assert.Contains(root.Descendants(SvgNamespace + "text"), text => text.Value == "a");
+        Assert.Equal("#ffffff", (string?)root.Elements(SvgNamespace + "rect").First().Attribute("fill"), ignoreCase: true);
+        var clear = XDocument.Load(directory.Combine("clear.svg")).Root!;
+        Assert.DoesNotContain(clear.Elements(SvgNamespace + "rect"), rect => (string?)rect.Attribute("width") == clear.Attribute("width")!.Value);
+
+        // Assert: the scale and the box size the picture as they size the pixels
+        var natural = WrittenSize(renderOut);
+        var doubled = WrittenSize(doubleOut);
+        Assert.InRange(doubled.Width, (natural.Width * 2) - 2, (natural.Width * 2) + 2);
+        Assert.Equal((300, 200), WrittenSize(boxOut));
+
+        // Assert: a construct that is not drawn is a note, strict refuses it and writes nothing, and positions and an unknown parameter are refused
+        using var shapesDocument = JsonDocument.Parse(shapesOut);
+        Assert.Contains(shapesDocument.RootElement.GetProperty("diagnostics").EnumerateArray(), d => d.GetProperty("code").GetString() == "vl-mark-geoshape");
+        Assert.Equal((1, "unsupported-feature"), (strictExit, ErrorCodeOf(strictOut)));
+        Assert.False(File.Exists(directory.Combine("strict.svg")));
+        Assert.Equal((1, "usage-error"), (positionsExit, ErrorCodeOf(positionsOut)));
+        Assert.False(File.Exists(directory.Combine("positions.svg")));
+        Assert.Equal((1, "vega-lite-error"), (paramExit, ErrorCodeOf(paramOut)));
+        Assert.False(File.Exists(directory.Combine("param.svg")));
+    }
+
+    /// <summary>
+    ///     Test that <c>--format svg</c> writes a Vega-Lite chart as SVG under any output name, with the size and the content of
+    ///     the <c>.svg</c> output, that <c>--format png</c> wins over an <c>.svg</c> name, that the file is identical on every
+    ///     run, and that the image operations stay a usage error.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_SvgOutput_VegaLite_FormatOptionSelectsSvgLikeTheExtension()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var chart = FixtureFactory.WriteText(directory.Path, "bars.vl.json", FixtureFactory.TwoBarChart);
+
+        // Act
+        var (formatExit, formatOut, _) = ToolHost.Invoke("render", chart, "--format", "svg", "-o", directory.Combine("named.txt"), "--json");
+        var (extensionExit, extensionOut, _) = ToolHost.Invoke("render", chart, "-o", directory.Combine("bars.svg"), "--json");
+        var (again, _, _) = ToolHost.Invoke("render", chart, "-o", directory.Combine("again.svg"), "--json");
+        var (pixelExit, _, _) = ToolHost.Invoke("render", chart, "--format", "png", "-o", directory.Combine("pixels.svg"));
+        var (operationExit, operationOut, _) = ToolHost.Invoke("render", chart, "--format", "svg", "--rotate", "90", "-o", directory.Combine("rot.txt"), "--json");
+
+        // Assert: SVG text under the given name, the same size and text as the extension gives, a PNG under an .svg name
+        Assert.Equal((0, 0, 0, 0), (formatExit, extensionExit, again, pixelExit));
+        using (var document = JsonDocument.Parse(formatOut))
+        {
+            Assert.Equal("svg", document.RootElement.GetProperty("outputs")[0].GetProperty("format").GetString());
+        }
+
+        Assert.Equal(WrittenSize(extensionOut), WrittenSize(formatOut));
+        Assert.Equal(File.ReadAllText(directory.Combine("bars.svg")), File.ReadAllText(directory.Combine("named.txt")));
+        Assert.Equal(File.ReadAllText(directory.Combine("bars.svg")), File.ReadAllText(directory.Combine("again.svg")));
+        Assert.Contains(XDocument.Parse(File.ReadAllText(directory.Combine("named.txt"))).Descendants(SvgNamespace + "text"), text => text.Value == "b");
+        Assert.Equal(0x89, File.ReadAllBytes(directory.Combine("pixels.svg"))[0]);
+        Assert.Equal((1, "usage-error"), (operationExit, ErrorCodeOf(operationOut)));
+        Assert.False(File.Exists(directory.Combine("rot.txt")));
     }
 }

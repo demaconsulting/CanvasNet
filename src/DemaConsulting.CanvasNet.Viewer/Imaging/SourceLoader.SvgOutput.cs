@@ -5,6 +5,7 @@ using DemaConsulting.CanvasNet.Mermaid;
 using DemaConsulting.CanvasNet.PlantUml;
 using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.Svg.Serialization;
+using DemaConsulting.CanvasNet.VegaLite;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 
@@ -38,7 +39,11 @@ internal sealed record SvgOutputPage(
 ///         paths, text, and the pictures of its nodes embedded as PNG (see <c>MermaidDocument.RenderSvg</c>), at the size
 ///         its raster picture would have (<c>--scale</c>, <c>--width</c>, <c>--height</c>, and <c>--theme</c> apply);
 ///         the picture is transparent, as Mermaid's own SVG is, unless a background is given, and feature positions (which
-///         are positions in the pixels of a picture) are refused. A PlantUML diagram is exported by the PlantUML library the same way: the scene it draws,
+///         are positions in the pixels of a picture) are refused. A Vega-Lite chart is exported by the Vega-Lite library the same way: the
+///         scene it draws, as rectangles, lines, paths, text, and the pictures of its image marks embedded as PNG, with its gradients and
+///         clips (see <c>VegaLiteDocument.RenderSvg</c>), at the size its raster picture would have (<c>--scale</c>, <c>--width</c>,
+///         <c>--height</c>, and the <c>param.</c> parameters apply), over the background of the chart (white unless it says otherwise)
+///         unless a background is given, as for pixels; feature positions are refused. A PlantUML diagram is exported by the PlantUML library the same way: the scene it draws,
 ///         as paths and text (see <c>PlantUmlDocument.RenderSvg</c>), at the size its raster picture would have
 ///         (<c>--scale</c>, <c>--width</c>, <c>--height</c>), over the background of the diagram (white unless its
 ///         <c>skinparam backgroundColor</c> says otherwise) unless a background is given, as for pixels. An SVG drawing
@@ -61,8 +66,8 @@ public static partial class SourceLoader
     ///     Determines whether a kind of source can be written as SVG.
     /// </summary>
     /// <param name="kind">The kind.</param>
-    /// <returns><see langword="true"/> for a MathML equation, a Mermaid diagram, a PlantUML diagram, and an SVG drawing.</returns>
-    internal static bool CanWriteSvg(SourceKind kind) => kind is SourceKind.MathMl or SourceKind.Mermaid or SourceKind.PlantUml or SourceKind.Svg;
+    /// <returns><see langword="true"/> for a MathML equation, a Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, and an SVG drawing.</returns>
+    internal static bool CanWriteSvg(SourceKind kind) => kind is SourceKind.MathMl or SourceKind.Mermaid or SourceKind.PlantUml or SourceKind.VegaLite or SourceKind.Svg;
 
     /// <summary>
     ///     Creates the error of a source that cannot be written as SVG yet.
@@ -72,12 +77,12 @@ public static partial class SourceLoader
     internal static ViewerException SvgOutputUnsupported(SourceInfo info) =>
         new(
             ErrorCodes.UnsupportedFormat,
-            $"'{info.Path}' is a {info.Format.ToFormatName()} file, which cannot be written as SVG yet: only a MathML equation (.mml), a Mermaid diagram (.mmd), a PlantUML diagram (.puml), and an SVG drawing can.",
-            "Write a .png, .jpg, .bmp, or .tif, or render a .mml, .mmd, .puml, or .svg input.");
+            $"'{info.Path}' is a {info.Format.ToFormatName()} file, which cannot be written as SVG yet: only a MathML equation (.mml), a Mermaid diagram (.mmd), a PlantUML diagram (.puml), a Vega-Lite chart (.vl.json), and an SVG drawing can.",
+            "Write a .png, .jpg, .bmp, or .tif, or render a .mml, .mmd, .puml, .vl.json, or .svg input.");
 
     /// <summary>
-    ///     Produces the SVG of a source: a MathML equation, a Mermaid diagram, or a PlantUML diagram drawn through the typed
-    ///     SVG model, or an SVG drawing read and written back through it.
+    ///     Produces the SVG of a source: a MathML equation, a Mermaid diagram, a PlantUML diagram, or a Vega-Lite chart drawn through
+    ///     the typed SVG model, or an SVG drawing read and written back through it.
     /// </summary>
     /// <param name="info">The facts about the source, from <see cref="Probe(string)"/>.</param>
     /// <param name="options">The loading options; the fragment of the input is applied over them.</param>
@@ -85,7 +90,7 @@ public static partial class SourceLoader
     /// <exception cref="ViewerException">
     ///     Thrown with code <c>unsupported-format</c> for a kind that cannot be written as SVG, with the codes of the loader
     ///     for a source that cannot be read or drawn (<c>mathml-error</c>, <c>mermaid-error</c>, <c>plantuml-error</c>,
-    ///     <c>corrupt-input</c>, <c>budget-exceeded</c>), and with <c>unsupported-feature</c> under
+    ///     <c>vega-lite-error</c>, <c>file-access-denied</c>, <c>corrupt-input</c>, <c>budget-exceeded</c>), and with <c>unsupported-feature</c> under
     ///     <see cref="SourceOptions.Strict"/> when the
     ///     SVG of a drawing loses something or a diagram uses a feature that is not drawn.
     /// </exception>
@@ -108,6 +113,7 @@ public static partial class SourceLoader
             SourceKind.MathMl => ExportMathMl(info, options, input),
             SourceKind.PlantUml => ExportPlantUml(info, options, input),
             SourceKind.Mermaid => ExportMermaid(info, options, input),
+            SourceKind.VegaLite => ExportVegaLite(info, options, input),
             _ => RewriteSvg(info, options, input),
         };
     }
@@ -247,6 +253,92 @@ public static partial class SourceLoader
         notes.AddRange(images.Notes().Distinct());
         var reported = DropDuplicateUnresolved(notes, images.Resolver.Diagnostics, MermaidImageUnresolved);
         return new SvgOutputPage(picture.ToSvgText(), picture.Width, picture.Height, info, reported, operations);
+    }
+
+    /// <summary>
+    ///     Draws a Vega-Lite chart as SVG at the size its raster picture would have.
+    /// </summary>
+    /// <param name="info">The facts about the file.</param>
+    /// <param name="options">The loading options.</param>
+    /// <param name="input">Where the bytes of the file come from.</param>
+    /// <returns>The SVG and what was reported.</returns>
+    /// <exception cref="ViewerException">
+    ///     Thrown with code <c>usage-error</c> when feature positions are asked for (they are positions in the pixels of a
+    ///     picture), and with the codes of the loader for a chart that cannot be read or drawn (a parameter the chart does not declare is
+    ///     <c>vega-lite-error</c> as for pixels).
+    /// </exception>
+    private static SvgOutputPage ExportVegaLite(SourceInfo info, SourceOptions options, SourceInput input)
+    {
+        // Positions are positions in the pixels of a picture, which an SVG has not got; refuse them rather than drop them
+        if (options.Positions is not null)
+        {
+            throw new ViewerException(
+                ErrorCodes.UsageError,
+                "Feature positions are positions in the pixels of a picture and cannot be reported for an SVG output.",
+                "Remove --positions, or write a .png, .jpg, .bmp, or .tif.");
+        }
+
+        var notes = new List<ImageDiagnostic>();
+        var limits = LoadContext.Default.Limits.VegaLite;
+        var document = Read(info.Path, SourceKind.VegaLite, () => OpenVegaLite(input, options.FileAccess, limits));
+        var parameters = SelectVegaLiteParameters(document, info, options, notes);
+
+        // A parameter can change the layout (a filter that changes a band scale's step), and the probe measured the chart with the defaults
+        if (parameters is not null)
+        {
+            var measured = Read(
+                info.Path,
+                SourceKind.VegaLite,
+                () => MeasureChart(() => document.Measure(CreateVegaLiteOptions(options, null, limits, null, parameters)), info.Path));
+            info = info with { Width = measured.Width, Height = measured.Height };
+        }
+
+        // Without a width or a height the chart is drawn at its natural size times the scale; a box is fitted
+        var exact = options.Width is null && options.Height is null;
+        var (width, height) = ComputeTargetSize(info.Path, info.Width, info.Height, options);
+
+        // The chart keeps its own background (white unless it says otherwise) unless the options replace it, as for pixels. The pictures of
+        // its image marks come through the resolver based at the folder of the chart
+        var images = new SvgImages(info.Path, options);
+        var renderOptions = CreateVegaLiteOptions(options, notes, limits, images.Resolver, parameters, null, exact ? options.Scale ?? 1 : 1);
+        VegaLiteSvgPicture picture;
+        try
+        {
+            picture = RenderChartCore(
+                () => exact
+                    ? document.RenderSvg(renderOptions, CancellationToken.None)
+                    : document.RenderSvg(width, height, renderOptions, CancellationToken.None),
+                info.Path);
+        }
+        catch (ImageSourceException ex)
+        {
+            throw images.Map(ex);
+        }
+
+        // A reference that was not drawn is an error in strict mode, as it is for the pictures of an SVG file
+        if (options.Strict)
+        {
+            images.ThrowForUnresolved();
+        }
+
+        var fields = new List<(string Name, object Value)> { ("width", picture.Width), ("height", picture.Height), ("timeZone", "UTC") };
+        if (options.Background is { } background)
+        {
+            fields.Add(("background", FormatColor(background)));
+        }
+
+        if (parameters is not null)
+        {
+            fields.Add(("params", parameters.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={FormatParameterValue(p.Value)}").ToList()));
+        }
+
+        fields.Add(("format", "svg"));
+        var operations = new List<AppliedOperation> { Operation("render", [.. fields]) };
+
+        // As for pixels: the files that were drawn are embed operations, and the library's note of a link the resolver reported itself is left out
+        operations.AddRange(images.Operations());
+        notes.AddRange(images.Notes());
+        return new SvgOutputPage(picture.ToSvgText(), picture.Width, picture.Height, info, DropDuplicateUnresolved(notes, images.Resolver.Diagnostics, "vl-mark-image-unresolved"), operations);
     }
 
     /// <summary>
