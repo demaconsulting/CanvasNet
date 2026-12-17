@@ -469,12 +469,14 @@ images, so `/ImageMask` needs no code of its own) and inline images (`/F [/AHx /
 name globals) all arrive there.
 
 - **Globals.** `/DecodeParms /JBIG2Globals` must be a stream (otherwise the image is malformed); its data is decoded of
-  its own filters and passed to the codec, which decodes it before the image's segments.
+  its own filters and passed to the codec, which decodes it before the image's segments, so the symbol dictionaries
+  (and code tables) it holds are available to the text regions of the image.
 - **Size.** The declared `/Width` and `/Height` are the codec's `MaxWidth` and `MaxHeight`, and their product (limited
   to 2^34) its `MaxPixels`, so the decode cannot spend more than what the renderer or the export has already charged: a
   page larger than declared is a limit error (malformed data), a smaller one is taken as it is, as the decoded size of a
   `DCTDecode` or `CCITTFaxDecode` image is. An export has no per-side ceiling, so a page wider than
-  `Surface.MaxDimension` is delivered when its pixel count is within `MaxPixels`.
+  `Surface.MaxDimension` is delivered when its pixel count is within `MaxPixels`. The symbol, instance and table limits
+  keep their defaults (`Jbig2DecoderLimits`), which suit scanned documents.
 - **Samples.** JBIG2 black (1) becomes the `DeviceGray` sample 0 and white 255 (1 and 0 for an `/Indexed` image, whose
   samples are palette indices), one row at a time, so the image is never held as a byte per pixel; `/Decode` is applied
   to the row and each pixel goes through `SamplesToColor`. `/ColorSpace` defaults to `DeviceGray` and must have one

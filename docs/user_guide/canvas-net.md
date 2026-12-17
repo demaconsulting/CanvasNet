@@ -1362,12 +1362,15 @@ var image = Jpeg2000Codec.Decode(untrustedBytes, limits);
 
 The `Jbig2Codec` static class decodes JBIG2 (ITU-T T.88) bilevel images in the embedded stream organization that PDF
 uses for the `/JBIG2Decode` filter: the segments only, with no file header. It is decode-only. It decodes the segment
-structure, the page (including a page of unknown height built from stripes), and immediate generic regions, MMR or
-arithmetic coded with templates 0 to 3, adaptive template pixels and typical prediction, combined onto the page with
-any of the five combination operators. Symbol dictionaries, text regions, pattern dictionaries, halftone regions,
-refinement regions and intermediate regions are not supported yet and are rejected with
+structure, the page (including a page of unknown height built from stripes), immediate and intermediate generic regions
+(MMR or arithmetic coded, templates 0 to 3, adaptive template pixels and typical prediction), and the text mode of the
+scanned-document encoders: symbol dictionaries (arithmetic or Huffman coded, with refinement and aggregation, imported
+and exported symbols and retained coding contexts), text regions (arithmetic or Huffman coded, every reference corner,
+transposition, strips, refinement of instances) with the standard Huffman tables and user-defined code tables, and
+generic refinement regions (of the page or of an intermediate region), all combined onto the page with any of the five
+combination operators. Pattern dictionaries and halftone regions are not supported yet and are rejected with
 `UnsupportedImageFeatureException`; its message names the segment type, for example
-`JBIG2 segment type 0 (symbol dictionary) is not supported.` The PDF renderer and `PdfImageDecoder` use it for
+`JBIG2 segment type 16 (pattern dictionary) is not supported.` The PDF renderer and `PdfImageDecoder` use it for
 `/JBIG2Decode` images; call it directly only when you hold the segments of a page yourself.
 
 #### Jbig2Codec Methods
@@ -1390,13 +1393,15 @@ first, a set bit is black, padding bits zero), `GetRow(y)` and `IsBlack(x, y)`. 
 - `ArgumentOutOfRangeException`: Thrown when a limit is not positive or is too large.
 - `InvalidDataException`: Thrown when the data is malformed or exceeds the limits.
 - `UnsupportedImageFeatureException`: Thrown for an unsupported segment type or feature; `Feature` is a token such as
-  `jbig2-segment-type-0`, `jbig2-file-header` or `jbig2-multiple-pages`.
+  `jbig2-segment-type-16`, `jbig2-file-header` or `jbig2-multiple-pages`.
 
 `Jbig2DecoderLimits` is a record with `init` properties: `MaxInputBytes` 256 MiB, `MaxWidth`/`MaxHeight`
 `Surface.MaxDimension`, `MaxPixels` 2^26 (the page and any one region), `MaxRegionPixels` 2^28 (the total pixels
-decoded over all regions, which bounds the work: an arithmetic-coded region costs a few bytes however large it is),
-`MaxSegments` 65536 and `MaxSegmentDataBytes` 64 MiB. Pass tighter limits for untrusted input, for example the size the
-PDF dictionary declares.
+decoded over all regions, symbols and symbol instances, which bounds the work: an arithmetic-coded region costs a few
+bytes however large it is), `MaxSegments` 65536, `MaxSegmentDataBytes` 64 MiB, `MaxSymbols` 2^18 (the symbols of one
+dictionary or text region), `MaxSymbolPixels` 2^27 (the pixels of all symbols decoded), `MaxTextInstances` 2^22 (the
+instances of one text region) and `MaxHuffmanTableLines` 65536 (the lines of a user-defined Huffman table). Pass tighter
+limits for untrusted input, for example the size the PDF dictionary declares.
 
 ### ImageDecoder
 

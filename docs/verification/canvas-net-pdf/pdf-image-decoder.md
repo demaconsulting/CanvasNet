@@ -202,23 +202,27 @@ An unknown filter is `Unsupported` with the code `unsupported-filter`.
 `PdfImageDecoder_Decode_Jbig2Globals_DecodesExpectedPixels`,
 `PdfImageDecoder_Decode_Jbig2StripedPage_UsesTheStripeHeight`,
 `PdfImageDecoder_Decode_Jbig2WiderThanTheSurfaceLimit_Decodes`,
-`PdfImageDecoder_Decode_Jbig2OverMaxPixels_ReportsImageTooLarge`
+`PdfImageDecoder_Decode_Jbig2OverMaxPixels_ReportsImageTooLarge`,
+`PdfImageDecoder_Decode_Jbig2TextFixtures_DecodeTheOracleBitmaps` (`[Theory]`)
 
 The same pictures as the renderer tests, asserted on the PNG: every coding, `/Decode [1 0]` and `/ImageMask` (with the
 `stencil-drawn-black` conversion), globals, a striped page of unknown height that is shorter than the declared one
 (the delivered image has the stripe height), a 9000-pixel-wide page that an export delivers although it is wider than
 `Surface.MaxDimension`, and a pixel limit that rejects an image from its declared size as `TooLarge`/`image-too-large`.
+Six committed symbol dictionary, text region and refinement fixtures (arithmetic, Huffman, a transposed text region, a
+page refinement, retained coding contexts and a dictionary from the globals) decode to the bitmaps independent decoders
+produced.
 
 #### CanvasNetPdf-PdfImageDecoder-Jbig2Unsupported: Unsupported and Damaged JBIG2
 
 **Tests**: `PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter`,
-`PdfImageDecoder_Decode_Jbig2SymbolDictionary_ReportsUnsupportedJbig2`,
+`PdfImageDecoder_Decode_Jbig2PatternDictionary_ReportsUnsupportedJbig2`,
 `PdfImageDecoder_Decode_Jbig2UnusableImages_ReportTheirReasons`,
 `PdfImageDecoder_Decode_Jbig2CutShortArithmeticData_IsInvalid`
 
-A pattern dictionary and a symbol dictionary are `Unsupported` with the code `unsupported-jbig2` and exactly the
-reason `JBIG2 segment type N (name) is not supported.`; an `/DeviceRGB` image is `unsupported-color-space`; damaged data
-and arithmetic data cut short are `Invalid`/`invalid-image-data`.
+A pattern dictionary (a halftone image's) is `Unsupported` with the code `unsupported-jbig2` and exactly the reason
+`JBIG2 segment type 16 (pattern dictionary) is not supported.`; an `/DeviceRGB` image is `unsupported-color-space`;
+damaged data and arithmetic data cut short are `Invalid`/`invalid-image-data`.
 
 #### CanvasNetPdf-PdfImageDecoder-UnsupportedCcittColorSpace: CCITT in a Multi-Component Color Space
 

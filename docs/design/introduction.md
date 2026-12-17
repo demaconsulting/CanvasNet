@@ -31,14 +31,13 @@ software items, specifically:
   and skew estimation), `SurfaceComparison` (metrics, grid, and difference pictures), and `SurfaceAnalysis` (dominant
   colors, luma statistics, and pixel samples) parts, the `Rgba32` unit, and the `CssColor` unit
   (the shared CSS color parser)
-- **Codecs (Subsystem)** — Image format codecs: `BmpCodec`, `PngCodec`, `TiffCodec`, and
-  `JpegCodec`, each converting to and from a `Surface` pixel buffer; `GifCodec`, a decode-only
-  unit that loads a `Surface` from the first frame of a GIF file; `Jpeg2000Codec`, a decode-only
-  JPEG 2000 Part 1 decoder (JP2 and raw codestreams) also used for PDF `/JPXDecode` images; `Jbig2Codec`, a
-  decode-only JBIG2 decoder (embedded streams, lossless generic regions) used for PDF `/JBIG2Decode` images; and
-  `ImageDecoder`, a format-neutral facade (`ImageFormat`, `ImageFormats`, `ImageDecoder`) that
-  recognizes an image's format from its signature or media type and decodes it through the
-  matching codec
+- **Codecs (Subsystem)** — Image format codecs: `BmpCodec`, `PngCodec`, `TiffCodec`, and `JpegCodec`, each converting to
+  and from a `Surface` pixel buffer; `GifCodec`, a decode-only unit that loads a `Surface` from the first frame of a GIF
+  file; `Jpeg2000Codec`, a decode-only JPEG 2000 Part 1 decoder (JP2 and raw codestreams) also used for PDF `/JPXDecode`
+  images; `Jbig2Codec`, a decode-only JBIG2 decoder (embedded streams: generic, symbol dictionary, text and refinement
+  regions) used for PDF `/JBIG2Decode` images; and `ImageDecoder`, a format-neutral facade (`ImageFormat`,
+  `ImageFormats`, `ImageDecoder`) that recognizes an image's format from its signature or media type and decodes it
+  through the matching codec
 - **Geometry (Subsystem)** — Vector-geometry primitives, distinct from the `Drawing`
   subsystem (which covers rasterization built on top of these primitives): the `Rect` unit
   (axis-aligned bounding rectangle), the `Path` unit (immutable vector path and its

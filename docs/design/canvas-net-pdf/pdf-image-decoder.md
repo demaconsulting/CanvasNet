@@ -106,17 +106,17 @@ provides exactly that, with a contract that differs on purpose from `PdfDocument
   four-component JPEG); CCITT data (Group 3 and Group 4, see the `PdfDocument` design, *CCITT Fax Decoding*) is decoded
   the same way, a repair of damaged rows is reported as `ccitt-damaged-rows-repaired`, and damage beyond
   `/DamagedRowsBeforeError`, truncated data and garbage are `InvalidDataException` (`Invalid`/`invalid-image-data`);
-  JBIG2 data (generic regions, with `/JBIG2Globals`; see the `PdfDocument` design, *JBIG2 Decoding*) is decoded the same
-  way, bounded by the declared size, a segment type the codec does not support is `Unsupported`/`unsupported-jbig2` with
-  a reason that names it, and damaged data is `Invalid`/`invalid-image-data`; and a `/Mask` color key that cannot be
-  applied to JPEG 2000 or CCITT data is reported as `color-key-mask-ignored`. The renderer shares `ApplyImageSoftMask`,
-  the PdfKit image-stream bridging (`ApplyImageDecodeResult`) and the sample/raster conversions
-  (`ConvertSamplesToRaster`, `SamplesToRaster`, `FinishDctSamples`) with the decoder. The renderer asks for
-  surface-backed rasters and keeps the per-side limit of `Surface.MaxDimension` (`ValidateImageDimensions`,
-  `JpegCodec.DecodeComponents` with its dimension check, the JPEG 2000 limits and the CCITT bounds); an export asks for
-  array-backed ones and passes the limits it enforces itself: the JPEG decoder's dimension check is turned off
-  (`enforceMaxDimension: false`) and the JPEG 2000 limits have no per-side maximum and sample budgets that follow
-  `MaxPixels`.
+  JBIG2 data (generic, symbol dictionary, text and refinement regions, with `/JBIG2Globals`; see the `PdfDocument`
+  design, *JBIG2 Decoding*) is decoded the same way, bounded by the declared size, a segment type the codec does not
+  support is `Unsupported`/`unsupported-jbig2` with a reason that names it, and damaged data is
+  `Invalid`/`invalid-image-data`; and a `/Mask` color key that cannot be applied to JPEG 2000 or CCITT data is reported
+  as `color-key-mask-ignored`. The renderer shares `ApplyImageSoftMask`, the PdfKit image-stream bridging
+  (`ApplyImageDecodeResult`) and the sample/raster conversions (`ConvertSamplesToRaster`, `SamplesToRaster`,
+  `FinishDctSamples`) with the decoder. The renderer asks for surface-backed rasters and keeps the per-side limit of
+  `Surface.MaxDimension` (`ValidateImageDimensions`, `JpegCodec.DecodeComponents` with its dimension check, the JPEG
+  2000 limits and the CCITT bounds); an export asks for array-backed ones and passes the limits it enforces itself: the
+  JPEG decoder's dimension check is turned off (`enforceMaxDimension: false`) and the JPEG 2000 limits have no per-side
+  maximum and sample budgets that follow `MaxPixels`.
 - **JPEG decoding** (`DecodeDctImageXObject`, shared) — reads the header with `JpegCodec.GetInfo`, resolves `/Decode`,
   and calls the internal `JpegCodec.DecodeComponents` with the `/DecodeParms /ColorTransform` value (0 or 1). The color
   transform is decided in this order (ISO 32000-1, Table 8, and pdf.js): the Adobe `APP14` marker's transform byte (0

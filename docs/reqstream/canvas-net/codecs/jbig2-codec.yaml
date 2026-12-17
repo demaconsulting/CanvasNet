@@ -101,17 +101,111 @@ sections:
                   - Jbig2Codec_Decode_UnknownLength_TrailerIsChargedToTheLimit
                   - Jbig2Codec_Decode_UnknownLengthExtendedTemplate_IsReported
 
+              - id: CanvasNet-Codecs-Jbig2Codec-SymbolDictionaries
+                title: >-
+                  The Jbig2Codec class shall decode symbol dictionary segments (type 0, ITU-T T.88
+                  sections 6.5 and 7.4.2) coded arithmetically (templates 0 to 3 with nominal and
+                  relocated adaptive pixels) or with Huffman coding (the standard tables B.2 to B.5
+                  and user-defined code tables, collective bitmaps uncompressed or MMR coded), by
+                  height class, including symbols that refine or aggregate earlier symbols
+                  (arithmetic and Huffman, both refinement templates), the input symbols of the
+                  dictionaries a dictionary refers to, the run-length coded export flags, and the
+                  bitmap coding contexts a dictionary retains for the next one, reconstructing every
+                  symbol exactly and agreeing with independent decoders on committed known-answer
+                  streams.
+                justification: |
+                  Symbol dictionaries hold the glyph bitmaps of the lossy, text-heavy JBIG2 encoders
+                  that scanned documents use; a text page cannot be drawn without them, and an
+                  error in any coding mode changes every symbol that follows it.
+                tests:
+                  - Jbig2Codec_Decode_EncodedVector_ReproducesTheRenderedPage
+                  - Jbig2Codec_Decode_IndependentlyDecodedFixture_MatchesTheOracleBitmap
+                  - Jbig2Fixtures_CommittedStreams_AreReproducibleFromTheirDefinitions
+                  - Jbig2Codec_Decode_ZeroSizeSymbols_DrawNothing
+                  - PdfDocument_Jbig2_TextFixtures_RenderTheOracleBitmaps
+                  - PdfImageDecoder_Decode_Jbig2TextFixtures_DecodeTheOracleBitmaps
+
+              - id: CanvasNet-Codecs-Jbig2Codec-TextRegions
+                title: >-
+                  The Jbig2Codec class shall decode text region segments (types 4, 6 and 7, ITU-T
+                  T.88 sections 6.4 and 7.4.3), arithmetic or Huffman coded, placing the symbol
+                  instances of the dictionaries the region refers to in strips of 1, 2, 4 or 8 rows
+                  by their reference corner (all four corners, plain and transposed), with the S
+                  delta offset, the default pixel and the OR, AND, XOR and XNOR combination
+                  operators, refining instances (both templates, relocated adaptive pixels,
+                  arithmetic and Huffman coded) and combining the region onto the page, clipping
+                  instances that reach beyond it, and reading the symbol ID code table of a Huffman
+                  region with its run codes.
+                justification: |
+                  A text region is where the page's text is drawn; a wrong corner, strip or delta
+                  convention misplaces every glyph, so the placement is checked against independent
+                  decoders and the standard's own rules.
+                tests:
+                  - Jbig2Codec_Decode_EncodedVector_ReproducesTheRenderedPage
+                  - Jbig2Codec_Decode_IndependentlyDecodedFixture_MatchesTheOracleBitmap
+                  - Jbig2Codec_Decode_InstancesFarOutsideTheRegion_AreClipped
+                  - Jbig2Decoder_ReadSymbolCodeTable_HandDerivedLengthsWithAZeroRun_GivesTheCanonicalCodes
+                  - Jbig2Decoder_ReadSymbolCodeTable_RepeatPreviousLength_FillsTheRun
+                  - Jbig2Decoder_ReadSymbolCodeTable_LongZeroRun_LeavesUnusedSymbols
+                  - Jbig2Decoder_ReadSymbolCodeTable_BadRuns_AreRejected
+                  - PdfDocument_Jbig2_TextFixtures_RenderTheOracleBitmaps
+                  - PdfImageDecoder_Decode_Jbig2TextFixtures_DecodeTheOracleBitmaps
+
+              - id: CanvasNet-Codecs-Jbig2Codec-HuffmanTables
+                title: >-
+                  The Jbig2Codec class shall decode numbers with the fifteen standard Huffman tables
+                  B.1 to B.15 of ITU-T T.88 Annex B (lines and prefix codes equal to the
+                  standard's, including lower range, upper range and out-of-band lines) and with
+                  user-defined tables read from code table segments (type 53), rejecting a table
+                  with a prefix longer than 32 bits, codes that cannot all exist, reserved flag
+                  bits, bounds out of order, range lengths over 32 bits or more lines than the
+                  limit, and data that ends inside a code.
+                justification: |
+                  Every Huffman-coded dictionary and text region reads its numbers through these
+                  tables; a wrong line or code corrupts every number after it, and a hostile table
+                  must not overflow the code arithmetic or allocate without bound.
+                tests:
+                  - Jbig2HuffmanTable_Standard_MatchesTheTabulatedLinesAndCodes
+                  - Jbig2HuffmanTable_Standard_DecodesHandDerivedCodes
+                  - Jbig2HuffmanTable_Decode_UndefinedCodeOrTruncatedData_IsRejected
+                  - Jbig2HuffmanTable_Standard_UnknownTable_Throws
+                  - Jbig2HuffmanTable_Parse_HandDerivedSegment_HasTheExpectedLinesAndCodes
+                  - Jbig2HuffmanTable_Parse_NegativeLowAndOutOfBand_DecodesBothEnds
+                  - Jbig2HuffmanTable_Parse_InvalidSegment_IsRejected
+                  - Jbig2HuffmanTable_Parse_TooManyLines_RaisesTheLimitError
+                  - Jbig2HuffmanTable_FromCodeLengths_InvalidLengths_AreRejected
+                  - Jbig2BitReader_Reads_BitsAcrossBytesAlignsAndStopsAtTheEnd
+                  - Jbig2Codec_Decode_IndependentlyDecodedFixture_MatchesTheOracleBitmap
+
+              - id: CanvasNet-Codecs-Jbig2Codec-RefinementRegions
+                title: >-
+                  The Jbig2Codec class shall decode generic refinement region segments (types 40,
+                  42 and 43, ITU-T T.88 sections 6.3 and 7.4.7) with both refinement templates,
+                  relocated adaptive pixels and typical prediction (TPGRON), refining the page area
+                  they cover or the one intermediate region (types 4, 36 and 40) they refer to, and
+                  either combining the result onto the page or keeping it as an intermediate region.
+                justification: |
+                  Refinement regions let an encoder correct an earlier approximation of a region;
+                  the reference bitmap, its offset and the typical-prediction rule must follow the
+                  standard exactly or the corrected pixels decode wrongly.
+                tests:
+                  - Jbig2Codec_Decode_EncodedVector_ReproducesTheRenderedPage
+                  - Jbig2Codec_Decode_IndependentlyDecodedFixture_MatchesTheOracleBitmap
+                  - Jbig2Codec_Decode_BaselineRefinementStream_Decodes
+                  - Jbig2Codec_Decode_RefinementOfADictionary_IsRejected
+                  - PdfDocument_Jbig2_TextFixtures_RenderTheOracleBitmaps
+                  - PdfImageDecoder_Decode_Jbig2TextFixtures_DecodeTheOracleBitmaps
+
               - id: CanvasNet-Codecs-Jbig2Codec-Unsupported
                 title: >-
                   The Jbig2Codec class shall reject a stream that uses a segment type or feature it
-                  does not support (symbol dictionaries, text regions, pattern dictionaries, halftone
-                  regions, refinement regions, intermediate regions, custom tables, unknown types,
-                  the extended template, the color extension, a second page and a file header) with
+                  does not support (pattern dictionaries, halftone regions, unknown types, the
+                  extended template, the color extension, a second page and a file header) with
                   UnsupportedImageFeatureException whose message names the segment type, instead of
                   ignoring the segment or drawing a page without it.
                 justification: |
-                  A page missing its text must be reported as such: a caller can then say what is not
-                  supported rather than present a silently incomplete image.
+                  A page missing its halftones must be reported as such: a caller can then say what is
+                  not supported rather than present a silently incomplete image.
                 tests:
                   - Jbig2Codec_Decode_UnsupportedSegmentType_ReportsTheTypeByName
                   - Jbig2Codec_Decode_UnsupportedSegmentInGlobals_IsReported
@@ -127,7 +221,10 @@ sections:
                   operator or template pixel, a damaged MMR region, arithmetic-coded data cut short,
                   a missing end marker, a reference to a segment that does not precede it, a
                   duplicate segment number, retain flags beyond the references, a region of another
-                  page) with
+                  page, and in symbol dictionaries, text regions, code tables and refinement regions
+                  a bad flag, count, table selection, symbol or segment reference, an export that
+                  disagrees with its count, a refinement of a segment that is not a region of the
+                  same size, or data that ends early) with
                   InvalidDataException, no other exception type escaping for any corruption of a
                   valid stream, and shall reject null arguments with ArgumentNullException.
                 justification: |
@@ -140,20 +237,37 @@ sections:
                   - Jbig2Codec_Decode_ArithmeticDataEndingEarly_IsRejected
                   - Jbig2Codec_Decode_SegmentReferencesAndPages_AreValidated
                   - Jbig2Codec_Decode_NullArguments_Throw
+                  - Jbig2Codec_Decode_BadSymbolDictionary_IsRejected
+                  - Jbig2Codec_Decode_TruncatedSymbolDictionaryData_IsRejected
+                  - Jbig2Codec_Decode_BadTextRegion_IsRejected
+                  - Jbig2Codec_Decode_RegionBeforeThePage_IsRejected
+                  - Jbig2Codec_Decode_BadRefinementRegion_IsRejected
+                  - Jbig2Codec_Decode_SegmentThatMayNotRefer_IsRejected
+                  - Jbig2Codec_Decode_RegionFarOutsideThePage_IsClipped
+                  - Jbig2Codec_Decode_DamagedKnownAnswerStreams_FailOnlyAsMalformedOrUnsupported
 
               - id: CanvasNet-Codecs-Jbig2Codec-ResourceLimits
                 title: >-
                   The Jbig2Codec class shall enforce the Jbig2DecoderLimits (input bytes, page and
                   region width, height and pixels, total region pixels, segment count and segment
-                  data length), checking each against the header fields before the memory or work it
-                  guards is spent, rejecting an excess with InvalidDataException and invalid limits
-                  with ArgumentOutOfRangeException.
+                  data length, symbols per dictionary and text region, total symbol pixels, symbol
+                  instances per text region, lines of a user-defined Huffman table), and the number
+                  of dictionaries that retain coding contexts, checking each against the header
+                  fields before the memory or work it guards is spent, charging every symbol and
+                  symbol instance to the work total, rejecting an excess with InvalidDataException
+                  with the same message every time and invalid limits with
+                  ArgumentOutOfRangeException.
                 justification: |
-                  A few bytes of arithmetic-coded data can describe a huge region; bounding sizes and
-                  total work up front prevents decompression bombs.
+                  A few bytes of arithmetic-coded data can describe a huge region or millions of
+                  symbols; bounding sizes, counts and total work up front prevents decompression
+                  bombs.
                 tests:
                   - Jbig2Codec_Decode_Limits_AreEnforced
                   - Jbig2Codec_Decode_PageGrowth_IsBounded
                   - Jbig2Codec_Decode_StripeEndBeyondLimit_IsRejected
                   - Jbig2Codec_Decode_PageWithoutRows_IsRejected
                   - Jbig2DecoderLimits_InvalidValues_AreRejected
+                  - Jbig2Codec_Decode_SymbolLimits_RaiseTheirOwnErrors
+                  - Jbig2Codec_Decode_TooManyRetainedContextSets_IsRejected
+                  - Jbig2Codec_Decode_InvalidSymbolLimits_AreRejectedUpFront
+                  - Jbig2Codec_Decode_LimitErrors_AreDeterministic

@@ -460,13 +460,20 @@ reviews:
       - "src/DemaConsulting.CanvasNet/Codecs/Jbig2Codec.cs"             # unit source (public API entry point)
       - "src/DemaConsulting.CanvasNet/Codecs/Jbig2Image.cs"             # unit source (public decoded-page result type)
       - "src/DemaConsulting.CanvasNet/Codecs/Jbig2DecoderLimits.cs"     # unit source (public decoder resource limits)
-      - "src/DemaConsulting.CanvasNet/Codecs/Jbig2/**/*.cs"             # unit source (decoder, generic regions, bitmap)
+      - "src/DemaConsulting.CanvasNet/Codecs/Jbig2/**/*.cs"             # unit source (decoder, dictionaries, tables)
       - "src/DemaConsulting.CanvasNet/Codecs/MqArithmeticDecoder.cs"    # shared internal MQ arithmetic decoder
       - "src/DemaConsulting.CanvasNet/Codecs/CcittFaxCoding.cs"         # shared T.4/T.6 code tables, line decoders
       - "src/DemaConsulting.CanvasNet/Codecs/CcittBitReader.cs"         # shared internal T.4/T.6 bit reader
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2CodecTests.cs"      # unit tests
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2ValidationTests.cs"  # fail-closed validation tests
-      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TestEncoder.cs"      # test-only JBIG2 encoder
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2SymbolValidationTests.cs"  # fail-closed symbol tests
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2HuffmanTests.cs"     # Huffman table and bit reader tests
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TextRegionTests.cs"  # symbol, text and refinement round trips
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TestEncoder.cs"      # test-only JBIG2 encoder (generic regions)
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TextTestEncoder.cs"  # test-only symbol and text encoder
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2StandardTableData.cs"  # standard Huffman table data
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TextVectors.cs"      # text vector builders
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TextVectors.Cases.cs"  # text vector definitions
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2FixtureTests.cs"     # known-answer fixture tests
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2KnownAnswerVectors.cs"  # known-answer vector definitions
       - "test/DemaConsulting.CanvasNet.Tests/Jbig2Fixtures/README.md"         # fixture provenance (oracle decoders)

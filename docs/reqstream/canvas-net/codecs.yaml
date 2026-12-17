@@ -1016,22 +1016,29 @@ sections:
             title: >-
               The Codecs subsystem shall decode a JBIG2 embedded stream (ITU-T T.88, the PDF
               organization, with optional global segments) to a bilevel Jbig2Image: the segment
-              structure, the page with its stripes and default pixel, and immediate generic regions
-              (MMR and arithmetic, templates 0 to 3, adaptive pixels, typical prediction) combined
-              onto it.
+              structure, the page with its stripes and default pixel, immediate generic regions
+              (MMR and arithmetic, templates 0 to 3, adaptive pixels, typical prediction), symbol
+              dictionaries, text regions (arithmetic and Huffman coded, with standard and
+              user-defined tables) and generic refinement regions, combined onto it.
             justification: |
               Scanned PDF pages are commonly bilevel JBIG2 images, so the PDF renderer needs a
-              managed decoder; lossless generic regions are the first part of the format that
-              covers real encoders' output.
+              managed decoder; lossless generic regions cover lossless encoders' output, and
+              symbol dictionaries with text regions (and refinement) cover the text-heavy
+              encoders that most scanned documents use.
             children:
               - CanvasNet-Codecs-Jbig2Codec-ArithmeticRegions
               - CanvasNet-Codecs-Jbig2Codec-MmrRegions
               - CanvasNet-Codecs-Jbig2Codec-PageComposition
               - CanvasNet-Codecs-Jbig2Codec-SegmentStructure
+              - CanvasNet-Codecs-Jbig2Codec-SymbolDictionaries
+              - CanvasNet-Codecs-Jbig2Codec-TextRegions
+              - CanvasNet-Codecs-Jbig2Codec-HuffmanTables
+              - CanvasNet-Codecs-Jbig2Codec-RefinementRegions
             tests:
               - Jbig2Codec_Decode_ArithmeticTemplates_RoundTripsExactly
               - Jbig2Codec_Decode_Mmr_RoundTripsExactly
               - Jbig2Codec_Decode_CombinationOperators_MatchPixelFormula
+              - Jbig2Codec_Decode_EncodedVector_ReproducesTheRenderedPage
 
           - id: CanvasNet-Codecs-Jbig2Validation
             title: >-
@@ -1041,7 +1048,7 @@ sections:
               Jbig2DecoderLimits, without unhandled exceptions or unbounded resource consumption.
             justification: |
               Callers must be able to tell a malformed stream from a valid but unsupported one, and
-              a page that needs symbol or text segments must be reported, not drawn incomplete.
+              a page that needs halftone segments must be reported, not drawn incomplete.
             children:
               - CanvasNet-Codecs-Jbig2Codec-Unsupported
               - CanvasNet-Codecs-Jbig2Codec-Malformed
@@ -1050,6 +1057,7 @@ sections:
               - Jbig2Codec_Decode_UnsupportedSegmentType_ReportsTheTypeByName
               - Jbig2Codec_Decode_MalformedStructure_IsRejected
               - Jbig2Codec_Decode_Limits_AreEnforced
+              - Jbig2Codec_Decode_SymbolLimits_RaiseTheirOwnErrors
 
           - id: CanvasNet-Codecs-ImageDecoderFormatRecognition
             title: >-

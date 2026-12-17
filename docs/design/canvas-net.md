@@ -29,8 +29,8 @@ DEMA Consulting best practices. The system consists of ten implemented subsystem
   the file's true total frame count without resolving later frames into a `Surface`), and
   `Jpeg2000Codec` (decode-only JPEG 2000 Part 1 decoder for JP2 files and raw codestreams, also
   exposing the decoded color space and opacity channel for PDF `/JPXDecode` images), and `Jbig2Codec` (decode-only
-  JBIG2 decoder for the embedded streams of PDF `/JBIG2Decode` images: segments, pages and stripes, and
-  lossless generic regions). See
+  JBIG2 decoder for the embedded streams of PDF `/JBIG2Decode` images: segments, pages and stripes, generic
+  regions, symbol dictionaries, text regions and refinement regions). See
   *Codecs Subsystem Design* (`codecs.md`).
 - **Geometry subsystem** (namespace `DemaConsulting.CanvasNet.Geometry`, folder
   `src/DemaConsulting.CanvasNet/Geometry/`, flat — no further nesting): vector-geometry
