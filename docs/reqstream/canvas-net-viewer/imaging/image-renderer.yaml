@@ -83,13 +83,15 @@ sections:
           SVG of the source instead of its pixels for a MathML equation (at the size of its raster picture, transparent
           unless a background is given, with the scale, size, and display of the options), for a Mermaid diagram (at the
           size of its raster picture, transparent unless a background is given, with the scale, size, and theme of the
-          options, its node pictures embedded, and feature positions refused), for a PlantUML diagram (at
-          the size of its raster picture, over its own background unless a background is given, with the scale and size
-          of the options), and for an SVG drawing (read and written back, with an unsupported note for each element
-          dropped and an unsupported-feature failure under the strict option), fail with unsupported-format for every
-          other kind of source and with usage-error when image operations are requested, before anything is loaded or
-          written, apply the checks of every output (the input is never overwritten, no-clobber, the page placeholder),
-          and report the SVG format, the size of the picture, and the operations in the result.
+          options, its node pictures embedded, and feature positions refused), for a PlantUML diagram (at the size of
+          its raster picture, over its own background unless a background is given, with the scale and size of the
+          options), for a Vega-Lite chart (at the size of its raster picture, over the background of the chart unless a
+          background is given, with the scale, size, and parameters of the options, its image-mark pictures embedded,
+          and feature positions refused), and for an SVG drawing (read and written back, with an unsupported note for
+          each element dropped and an unsupported-feature failure under the strict option), fail with unsupported-format
+          for every other kind of source and with usage-error when image operations are requested, before anything is
+          loaded or written, apply the checks of every output (the input is never overwritten, no-clobber, the page
+          placeholder), and report the SVG format, the size of the picture, and the operations in the result.
         justification: |
           An equation or a drawing that is written as SVG can be placed in documents and themed, and a source with no
           SVG
@@ -106,6 +108,11 @@ sections:
           - ImageRenderer_Execute_MermaidToSvg_ReportsNotesStrictSyntaxErrorsAndPositions
           - ImageRenderer_Execute_MermaidToSvg_EmbedsThePicturesOfItsNodes
           - ImageRenderer_Execute_MermaidToSvg_PictureEnlargingTheLayout_ReportsTheDrawnNaturalSize
+          - ImageRenderer_Execute_VegaLiteToSvg_WritesTheChartAtThePictureSize
+          - ImageRenderer_Execute_VegaLiteToSvg_FollowsScaleSizeAndBackground
+          - ImageRenderer_Execute_VegaLiteToSvg_AppliesParameters
+          - ImageRenderer_Execute_VegaLiteToSvg_ReportsNotesStrictErrorsAndPositions
+          - ImageRenderer_Execute_VegaLiteToSvg_EmbedsThePicturesOfItsImageMarks
           - ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable
           - ImageRenderer_Execute_SvgToSvg_UnsupportedElementsAreReportedAndStrictRefuses
           - ImageRenderer_Execute_SvgToSvg_StrictRefusesDropsAndMalformedIsCorrupt

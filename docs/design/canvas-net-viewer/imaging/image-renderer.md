@@ -48,13 +48,14 @@ the outputs published together with `ImageWriter.PublishAll`; the staged files t
 in every case. The input is never modified.
 
 **SVG output** (`ImageRenderer.SvgOutput.cs`). When the first target is named `*.svg` (any case) and the write options
-name no pixel format, or the write options name `OutputFormat.Svg`, `Execute` takes the SVG path (`IsSvgOutput`)
-instead of loading pixels: `ExecuteSvg` first judges the kind of the source (`SourceLoader.CanWriteSvg`; any other kind
-is `unsupported-format` naming the kind), then refuses a request with operations as `usage-error` (they work on
-pixels), checks every target with `ImageWriter.CheckTarget`, and for each page asks `SourceLoader.LoadSvgOutput` for the
-SVG text, stages it with `ImageWriter.StageSvg`, and builds the `RenderedPage` (the facts, the notes, no echo, the
-operations of the loader, the staged `WriteResult` with the format `Svg`, no anchors). The staged files are published
-together and removed on every path exactly as for pixels.
+name no pixel format, or the write options name `OutputFormat.Svg`, `Execute` takes the SVG path (`IsSvgOutput`) instead
+of loading pixels: `ExecuteSvg` first judges the kind of the source (`SourceLoader.CanWriteSvg`; any other kind is
+`unsupported-format` naming the kind), then refuses a request with operations as `usage-error` (they work on pixels),
+checks every target with `ImageWriter.CheckTarget`, and for each page asks `SourceLoader.LoadSvgOutput` for the SVG text
+(for a MathML equation, a Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, or an SVG drawing), stages it with
+`ImageWriter.StageSvg`, and builds the `RenderedPage` (the facts, the notes, no echo, the operations of the loader, the
+staged `WriteResult` with the format `Svg`, no anchors). The staged files are published together and removed on every
+path exactly as for pixels.
 
 **Input fragment.** When the facts carry a `SourceInfo.Selection` (an input path with a fragment, from
 `SourceLoader.Probe(InputReference)`), `Execute` renders the page the selection names instead of

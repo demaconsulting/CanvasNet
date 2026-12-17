@@ -953,3 +953,21 @@ height of 20 its box is the drawn rectangle (60, 40, 80, 20) and without a size 
 with the pixel (100, 50), the picture red at the corners inside the box and the background white just outside it, and
 one resolver call per render. Asserts that the title `Crates` of a single view named `stalls` and of a layered view
 named `overlay` reports the root view path and the name of its view, as its data rectangle does.
+
+#### CanvasNetVegaLite-VegaLiteDocument-SvgExport: The SVG Export Of Render
+
+**Tests**: `VegaLiteSvgExportTests.CanvasNetVegaLite_SvgExport_Chart_HasTheRasterSizeAndItsShapesAndText`,
+`VegaLiteSvgExportTests.CanvasNetVegaLite_SvgExport_ExactSize_FitsTheBox`,
+`VegaLiteSvgExportTests.CanvasNetVegaLite_SvgExport_Reports_AreThoseOfTheRender`,
+`VegaLiteSvgExportTests.CanvasNetVegaLite_SvgExport_Positions_AreNotReported`,
+`VegaLiteSvgExportTests.CanvasNetVegaLite_SvgExport_Cancellation_StopsTheWork`
+
+Asserts that a titled bar chart is exported at the size of the surface `Render` returns at scale 1 and 2, with its two
+bars as `rect` elements, its title and axis text, the title of the chart as the document title, and the scale as the
+placement; that the exact-size overload gives the size and view box of the box and the uniform scale and offset of the
+fit, and refuses a side of zero or beyond the largest surface; that a chart with a construct that is not drawn gives the
+same warnings, notes, and unsupported features in the same order as its render, strict mode stops at the same first
+feature, an unknown parameter and a scale beyond the limits fail the export as they fail the render, and a scene limit
+gives the same message; that a position handler is called by the render and not by the export; and that a pre-canceled
+token and a token canceled when the paint stage starts stop the export, the stage never finishing. The scenarios of the
+builder are in the *SceneSvgBuilder Unit Verification Design*.

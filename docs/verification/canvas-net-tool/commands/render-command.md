@@ -845,6 +845,19 @@ box of 300 by 200 sizes it exactly, the dark theme changes the file, a journey d
 output of the size and with the text of the `.svg` output, a `.mermaid` input gives the same SVG, `--format png` with an
 `.svg` output writes a PNG, and `--format svg` with `--rotate` is a `usage-error`, with nothing written.
 
+**CanvasNetTool_SvgOutput_VegaLite_WritesRectsAndTextAtThePictureSize** (the requirement
+`CanvasNetTool-Commands-RenderCommand-SvgOutput`): `render bars.vl.json -o bars.svg --strict --json` writes SVG of the
+size `info` reports, with its two bars as rectangles, the text of its axes, the white background of the chart as the
+first rectangle, and no diagnostic; `--scale 2` doubles the size, a box of 300 by 200 sizes it exactly,
+`--background transparent` leaves no rectangle of the picture's size, a geoshape chart is written with a
+`vl-mark-geoshape` diagnostic (exit 1 with `unsupported-feature` under `--strict`, nothing written), `--positions` is a
+`usage-error`, and `--param nope=1` is a `vega-lite-error`, with nothing written.
+
+**CanvasNetTool_SvgOutput_VegaLite_FormatOptionSelectsSvgLikeTheExtension** (the requirement
+`CanvasNetTool-Commands-RenderCommand-SvgOutput`): `render bars.vl.json --format svg -o named.txt --json` reports an
+`svg` output of the size and with the text of the `.svg` output, two runs write the same file, `--format png` with an
+`.svg` output writes a PNG, and `--format svg` with `--rotate` is a `usage-error`, with nothing written.
+
 **CanvasNetTool_SvgOutput_FormatOption_SelectsSvgLikeTheExtension** (the requirement
 `CanvasNetTool-Commands-RenderCommand-SvgOutput`): `render quadratic.mml --format svg -o named.txt --json` reports an
 `svg` output and the file is SVG text, `--format png` with an `.svg` output writes a PNG, a PNG input with

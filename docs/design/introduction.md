@@ -286,8 +286,8 @@ software items, specifically:
   `CanvasNetVsdx`, or `CanvasNetCharts`
 - **CanvasNetVegaLite (System)** — A separate software system (packable as `DemaConsulting.CanvasNet.VegaLite`)
   providing a static renderer for the public Vega-Lite specification language that parses, describes, measures, and
-  renders charts, derived with attribution from Vega, Vega-Lite, and d3 (ISC and BSD-3-Clause license texts ship in
-  the package; not affiliated with those projects). It contains one direct unit, `VegaLiteDocument` (the public
+  renders charts, derived with attribution from Vega, Vega-Lite, and d3 (ISC and BSD-3-Clause license texts ship in the
+  package; not affiliated with those projects). It contains one direct unit, `VegaLiteDocument` (the public
   `Parse`/`Open`/`Measure`/`Render` API with `VegaLiteOpenOptions`, `VegaLiteRenderOptions`, `VegaLiteLimits`,
   `VegaLiteFontOptions`, `VegaLiteLocation`, `VegaLiteDiagnostic`, `VegaLiteUnsupportedFeature`, `VegaLiteSize`,
   `VegaLiteDataReference`, `VegaLiteSpecException`, `VegaLiteRenderException`, and
@@ -301,10 +301,9 @@ software items, specifically:
   layers, under the `MaxViews` and `MaxCompositionDepth` limits), and `ExpressionReferenceFolder` (the evaluation, once
   per call, of the `{"expr": ...}` references of the static sites of a specification - the title, the padding and
   background, the properties of the guides, scales, and marks that no row reads, and the configuration - and the rewrite
-  of the tree so that every later stage reads values). The `Data` subsystem has six units: `DataTable` (typed
-  values and tables), `DataLoader` (the source of a view - inline rows, a local file, a named dataset, or a sequence -
-  under data limits), `DataFileResolver` (policy-checked, bounded, strict-UTF-8 reading of local data files, or through
-  the
+  of the tree so that every later stage reads values). The `Data` subsystem has six units: `DataTable` (typed values and
+  tables), `DataLoader` (the source of a view - inline rows, a local file, a named dataset, or a sequence - under data
+  limits), `DataFileResolver` (policy-checked, bounded, strict-UTF-8 reading of local data files, or through the
   caller's callback), `DelimitedTextParser` (CSV, TSV, and DSV, the `parse` conversions, and the per-column type
   inference), `TimeCalendar` (ECMAScript time arithmetic over the years 1 to 9999 in UTC or the caller's time zone, the
   d3-time intervals, the Vega-Lite time units, and the `DateTime` object), and `TimeFormat` (d3-time-format formatting
@@ -312,57 +311,54 @@ software items, specifically:
   has three units: `ExpressionParser` (a bounded compiler of the Vega expression language into an immutable postfix
   program), `ExpressionEvaluator` (a culture-invariant interpreter with JavaScript coercion under a step budget), and
   `ExpressionFunctions` (the closed table of 113 pure functions, including the date and time functions, the number
-  `format`, the selection functions, and the probability distribution functions, with the safe
-  regular expression translation). The `Transforms` subsystem has five units: `RowTransforms` (the static parameter
-  environment and the `calculate`, `filter`, `fold`, `flatten`, `sample`, `pivot`, `lookup`, and `timeUnit` transforms
-  between the loader and the scales), `SelectionModel` (the initial state of the selection parameters: their stores and
-  resolved values), `AggregateTransforms` (the `aggregate`, `joinaggregate`, `window`, `bin`, `stack`,
-  and `impute` transforms with the aggregate operations, the bin algorithm, and the stack rules), `EncodingPlan` (the
-  implicit bin, time unit, aggregate, impute, and stack of a view's encoding, with the path grouping and order fields
-  and the field names and titles that every channel reads), `TimeUnitTransform` (the start and the end of a time
-  unit for every row, and the fields that are read as dates), and `StatTransforms` (the `regression`, `loess`,
-  `density`, `quantile`, and `extent` transforms, with the regression models, the curve sampling, the locally weighted
-  regression, and the kernel density). The `Scales` subsystem has six units: `ScaleModel` (the
-  linear, time, UTC, logarithmic, power, symlog, band, point, ordinal, sequential, diverging, and discretizing
-  mappings), `ScaleResolver` (the Vega-Lite inference of scale types, domains, ranges, and paddings, including the polar
-  `theta` and `radius` scales, and the channels that each mark draws), `Ticks` (the d3-array and d3-time tick
-  algorithms), `NumberFormat` (the d3-format number formatter), `ColorSchemes` (the 68 Vega color schemes and the
-  configuration of a color range), and `ColorInterpolator` (the sRGB, HSL, CIELAB, and HCL color interpolation). The
-  `Guides` subsystem has seven units: `TextMeasurer` (bundled-font resolution, measurement, and truncation),
-  `TitleBuilder` (title and subtitle), `AxisBuilder` (grid, ticks, labels, domain, and title of an axis), `LabelOverlap`
-  (parity and greedy removal of overlapping labels), `LegendBuilder` (symbol, gradient, and discrete gradient legends),
-  `TimeLabels` (the label format, interval tick count, and default tick count of time axes and legends), and
-  `LabelExpressions` (the `labelExpr` of axes, legends, and facet headers). The
-  `Layout` subsystem has three units, `ViewLayout` (data rectangle, padding, autosize including fit and container sizes,
-  title placement, view border, and
-  the helpers of composed charts), `LegendLayout` (the placement of the legends around the data rectangle and the axes,
-  and their extents), and `CompositionLayout` (the grid of the cells of a concatenation or a facet with its headers,
-  footers, and titles). The `Marks` subsystem has two units: `MarkBuilder` (bar, rect, point, circle, square, rule,
-  tick, line, area, trail, text, and arc geometry and paint, with the color, size, shape, opacity, stroke, and angle
-  channels, the point and line overlays, the invalid data modes, the draw order, the polar and text rules, time-unit
-  bands, and conditional encodings) and `CurveBuilder` (the d3-shape curves and the line and area generators that turn
-  the defined points of a path into segments). The `Scenegraph` subsystem has six units: `SceneModel` (the immutable
-  scene), `ScenePainter` (drawing a scene onto a `Surface`), `ArcGeometry` (the d3-shape arc and the d3-path emulation
-  behind the arc and trail items), `CssPaint` (the chart paint rules on top of the core `CssColor` parser),
-  `SymbolPathParser` (the parser, drawing, and bounds of the SVG path data of a custom symbol shape), and
-  `ScenePositions` (the feature positions of a laid-out chart: titles, views, axes, legends, and marks).
-  Selection parameters are drawn in their initial state since phase 12, and the parts that are not modeled are reported
-  with stable identifiers
-  (local CSV, TSV, DSV, and JSON data files, named datasets, and sequences, a bounded subset of the Vega expression
-  language, static variable parameters (their expression references at the static sites included), the row transforms
-  `calculate`, `filter`, `fold`, `flatten`, `sample`, `pivot`,
-  `lookup`, and `timeUnit`, the aggregating transforms `aggregate`, `joinaggregate`, `window`, `bin`, `stack`, and
-  `impute`, the aggregate, bin, stack, and sort properties of a channel, time (temporal fields, time units, time scales
-  and axes, date formats, and the `TimeZone` option, with the calendar in UTC by default), the line, area, trail,
-  text, and arc marks with curve interpolation, overlays, `impute`, and polar channels, layers, concatenations
-  (`concat`, `hconcat`, `vconcat`), facets (the `facet` operator and the `row`/`column` channels), and repeats, with
-  their headers and titles, `autosize` of `fit`, `fit-x`, and `fit-y`, and container sizes are supported; remote data
-  is never fetched) — see *CanvasNetVegaLite System Design* (`canvas-net-vega-lite.md`) for the full supported/deferred
-  boundary and its Implementation Phase Plan. `CanvasNetVegaLite` depends on the `CanvasNet` system's `Canvas`,
-  `Geometry`, `Drawing`, `Fonts`, `Files`, `Rendering`, and `Positions` subsystems through their public API, and must
-  never reference
-  `CanvasNetCharts`, `CanvasNetSvg`, `CanvasNetPdf`, `CanvasNetPptx`, `CanvasNetVsdx`, `CanvasNetRender3D`, or
-  `CanvasNetScad`
+  `format`, the selection functions, and the probability distribution functions, with the safe regular expression
+  translation). The `Transforms` subsystem has five units: `RowTransforms` (the static parameter environment and the
+  `calculate`, `filter`, `fold`, `flatten`, `sample`, `pivot`, `lookup`, and `timeUnit` transforms between the loader
+  and the scales), `SelectionModel` (the initial state of the selection parameters: their stores and resolved values),
+  `AggregateTransforms` (the `aggregate`, `joinaggregate`, `window`, `bin`, `stack`, and `impute` transforms with the
+  aggregate operations, the bin algorithm, and the stack rules), `EncodingPlan` (the implicit bin, time unit, aggregate,
+  impute, and stack of a view's encoding, with the path grouping and order fields and the field names and titles that
+  every channel reads), `TimeUnitTransform` (the start and the end of a time unit for every row, and the fields that are
+  read as dates), and `StatTransforms` (the `regression`, `loess`, `density`, `quantile`, and `extent` transforms, with
+  the regression models, the curve sampling, the locally weighted regression, and the kernel density). The `Scales`
+  subsystem has six units: `ScaleModel` (the linear, time, UTC, logarithmic, power, symlog, band, point, ordinal,
+  sequential, diverging, and discretizing mappings), `ScaleResolver` (the Vega-Lite inference of scale types, domains,
+  ranges, and paddings, including the polar `theta` and `radius` scales, and the channels that each mark draws), `Ticks`
+  (the d3-array and d3-time tick algorithms), `NumberFormat` (the d3-format number formatter), `ColorSchemes` (the 68
+  Vega color schemes and the configuration of a color range), and `ColorInterpolator` (the sRGB, HSL, CIELAB, and HCL
+  color interpolation). The `Guides` subsystem has seven units: `TextMeasurer` (bundled-font resolution, measurement,
+  and truncation), `TitleBuilder` (title and subtitle), `AxisBuilder` (grid, ticks, labels, domain, and title of an
+  axis), `LabelOverlap` (parity and greedy removal of overlapping labels), `LegendBuilder` (symbol, gradient, and
+  discrete gradient legends), `TimeLabels` (the label format, interval tick count, and default tick count of time axes
+  and legends), and `LabelExpressions` (the `labelExpr` of axes, legends, and facet headers). The `Layout` subsystem has
+  three units, `ViewLayout` (data rectangle, padding, autosize including fit and container sizes, title placement, view
+  border, and the helpers of composed charts), `LegendLayout` (the placement of the legends around the data rectangle
+  and the axes, and their extents), and `CompositionLayout` (the grid of the cells of a concatenation or a facet with
+  its headers, footers, and titles). The `Marks` subsystem has two units: `MarkBuilder` (bar, rect, point, circle,
+  square, rule, tick, line, area, trail, text, and arc geometry and paint, with the color, size, shape, opacity, stroke,
+  and angle channels, the point and line overlays, the invalid data modes, the draw order, the polar and text rules,
+  time-unit bands, and conditional encodings) and `CurveBuilder` (the d3-shape curves and the line and area generators
+  that turn the defined points of a path into segments). The `Scenegraph` subsystem has seven units: `SceneModel` (the
+  immutable scene), `ScenePainter` (drawing a scene onto a `Surface`), `SceneSvgBuilder` (writing a scene as the typed
+  SVG document of the `Svg` package), `ArcGeometry` (the d3-shape arc and the d3-path emulation behind the arc and trail
+  items), `CssPaint` (the chart paint rules on top of the core `CssColor` parser), `SymbolPathParser` (the parser,
+  drawing, and bounds of the SVG path data of a custom symbol shape), and `ScenePositions` (the feature positions of a
+  laid-out chart: titles, views, axes, legends, and marks). Selection parameters are drawn in their initial state since
+  phase 12, and the parts that are not modeled are reported with stable identifiers (local CSV, TSV, DSV, and JSON data
+  files, named datasets, and sequences, a bounded subset of the Vega expression language, static variable parameters
+  (their expression references at the static sites included), the row transforms `calculate`, `filter`, `fold`,
+  `flatten`, `sample`, `pivot`, `lookup`, and `timeUnit`, the aggregating transforms `aggregate`, `joinaggregate`,
+  `window`, `bin`, `stack`, and `impute`, the aggregate, bin, stack, and sort properties of a channel, time (temporal
+  fields, time units, time scales and axes, date formats, and the `TimeZone` option, with the calendar in UTC by
+  default), the line, area, trail, text, and arc marks with curve interpolation, overlays, `impute`, and polar channels,
+  layers, concatenations (`concat`, `hconcat`, `vconcat`), facets (the `facet` operator and the `row`/`column`
+  channels), and repeats, with their headers and titles, `autosize` of `fit`, `fit-x`, and `fit-y`, and container sizes
+  are supported; remote data is never fetched) — see *CanvasNetVegaLite System Design* (`canvas-net-vega-lite.md`) for
+  the full supported/deferred boundary and its Implementation Phase Plan. `CanvasNetVegaLite` depends on the `CanvasNet`
+  system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, `Files`, `Rendering`, and `Positions` subsystems through their
+  public API and on the `CanvasNetSvg` system's internal typed model and writer (through internal friend access) for the
+  SVG export, and must never reference `CanvasNetCharts`, `CanvasNetPdf`, `CanvasNetPptx`, `CanvasNetVsdx`,
+  `CanvasNetRender3D`, or `CanvasNetScad`
 - **CanvasNetLayout (System)** — A separate software system (packable as `DemaConsulting.CanvasNet.Layout`) providing
   the shared graph layout of the diagram packages: a port, derived with attribution from dagre-d3-es (dagre and
   graphlib) and lodash (their license texts ship in the package; not affiliated with those projects), of graphlib and
@@ -707,16 +703,17 @@ holds the `ScaleModel`, `ScaleResolver`, `Ticks`, `NumberFormat`, `ColorSchemes`
 internal `Guides` subsystem holds the `TextMeasurer`, `TitleBuilder`, `AxisBuilder`, `LabelOverlap`, `LegendBuilder`,
 `TimeLabels`, and `LabelExpressions` units, its internal `Layout` subsystem holds the `ViewLayout`, `LegendLayout`, and
 `CompositionLayout` units, its internal `Marks` subsystem holds the `MarkBuilder` and `CurveBuilder` units, and its
-internal `Scenegraph` subsystem holds the `SceneModel`, `ScenePainter`, `ArcGeometry`, `CssPaint`, `SymbolPathParser`,
-and `ScenePositions` units (each
+internal `Scenegraph` subsystem holds the `SceneModel`, `ScenePainter`, `SceneSvgBuilder`, `ArcGeometry`, `CssPaint`,
+`SymbolPathParser`, and `ScenePositions` units (each
 subsystem lives in the sub-namespace and the sub-folder of its own name). In the SysML2 model the subsystem `part def`
 names carry the prefix `VegaLite` (`VegaLiteSpecModel`, `VegaLiteExpressions`, `VegaLiteTransforms`,
-`VegaLiteScenegraph`, and so on), the scene unit is `VegaLiteSceneModel`, and the positions unit is
+`VegaLiteScenegraph`, and so on), the scene unit is `VegaLiteSceneModel`, the SVG unit is
+`VegaLiteSceneSvgBuilder`, and the positions unit is
 `VegaLiteScenePositions`, because part def names stay unique across the model (the design views import every
 system's package) and `SceneModel` already names a `CanvasNetRender3D` subsystem (and `ScenePositions` a unit of
 `CanvasNetMermaid`). It depends on the `CanvasNet` system's
 `Canvas` (`Surface`, `Rgba32`), `Geometry`, `Drawing`, `Fonts`, `Rendering`, and `Positions` subsystems through their
-public API. See
+public API, and on the `CanvasNetSvg` system's internal typed model and writer through internal friend access. See
 the Folder Layout section below and *CanvasNetVegaLite System Design* (`canvas-net-vega-lite.md`).
 
 A further sibling top-level system, `CanvasNetLayout`, likewise lives in this same repository and is distributed as its
@@ -1552,6 +1549,7 @@ src/DemaConsulting.CanvasNet.VegaLite/
 ├── VegaLiteDocument.Render.cs     — VegaLiteDocument: Measure, Render, and the pipeline
 ├── VegaLiteDocument.Layers.cs     — VegaLiteDocument: the layers of a view (data walk, axes, legends, and marks per layer)
 ├── VegaLiteDocument.Composition.cs — VegaLiteDocument: the cell and the composition (concat, repeat)
+├── VegaLiteDocument.Svg.cs        — VegaLiteDocument: the SVG export (RenderSvg) and the record VegaLiteSvgPicture
 ├── VegaLiteOpenOptions.cs         — VegaLiteDocument: immutable, validated open options
 ├── VegaLiteRenderOptions.cs       — VegaLiteDocument: immutable, validated render options
 ├── VegaLiteFontOptions.cs         — VegaLiteDocument: font resolution options
@@ -1738,17 +1736,21 @@ src/DemaConsulting.CanvasNet.VegaLite/
     ├── SceneBudget.cs             — SceneModel: scene-item budget
     ├── ScenePainter.cs            — ScenePainter: drawing a scene onto a Surface and placement
     ├── ScenePainter.Paths.cs      — ScenePainter: segment paths, arcs, trails, and the miter limit
+    ├── SceneSvgBuilder.cs         — SceneSvgBuilder: the typed SVG document of a scene (items, groups, clips, document)
+    ├── SceneSvgBuilder.Paint.cs   — SceneSvgBuilder: fills, gradients, and strokes
+    ├── SceneSvgBuilder.Text.cs    — SceneSvgBuilder: text lines
+    ├── SceneSvgBuilder.Images.cs  — SceneSvgBuilder: pictures of image marks as embedded PNG images
     ├── ArcGeometry.cs             — ArcGeometry: the d3-shape arc and the d3-path emulation
     ├── SymbolPathParser.cs        — SymbolPathParser: SVG path data of a custom symbol shape (parse, draw, bounds)
     ├── ScenePositions.cs          — ScenePositions: the positions of titles, views, axes, legends, and marks
     └── CssPaint.cs                — CssPaint: chart paint rules (none, opacity) on the core CssColor parser
 ```
 
-`CanvasNetVegaLite` uses only the `CanvasNet` system (`Surface`, `Rgba32`, and `CssColor` of `Canvas`, `Path` of
-`Geometry`,
+`CanvasNetVegaLite` uses the `CanvasNet` system (`Surface`, `Rgba32`, and `CssColor` of `Canvas`, `Path` of `Geometry`,
 `PathFiller` and `PathStroker` of `Drawing`, `TrueTypeFont` and `SystemFontCatalog` of `Fonts`, and `TextRenderer` of
-`Rendering`) through its public API, and declares it as its only package dependency; the `ScenePainter`, `ArcGeometry`,
-`SymbolPathParser`, and `TextMeasurer` units use it — see *CanvasNetVegaLite System Design* (`canvas-net-vega-lite.md`).
+`Rendering`) through its public API, and declares it as its package dependency, with the `CanvasNetSvg` project
+reference of the `SceneSvgBuilder` unit (internal friend access); the `ScenePainter`, `ArcGeometry`, `SymbolPathParser`,
+and `TextMeasurer` units use the core — see *CanvasNetVegaLite System Design* (`canvas-net-vega-lite.md`).
 
 The `CanvasNetLayout` system lives in the `src/DemaConsulting.CanvasNet.Layout/` project folder (the separate
 `DemaConsulting.CanvasNet.Layout` package). It has no direct unit; its two internal subsystems occupy the sub-folders

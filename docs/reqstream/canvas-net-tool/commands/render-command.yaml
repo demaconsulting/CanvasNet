@@ -614,11 +614,11 @@ sections:
       - id: CanvasNetTool-Commands-RenderCommand-SvgOutput
         title: >-
           The RenderCommand class shall write SVG when the output ends in .svg, for a MathML equation, a Mermaid
-          diagram, a PlantUML
-          diagram, and an SVG drawing, print the result line and the JSON outputs entry with the format svg and the
-          size of the picture, write SVG also for the format option svg (which wins over the extension, as the other
-          formats do), fail with the code unsupported-format for every other input and with usage-error for the image
-          operations, the verbs, the contact sheet, and the comparison, and write nothing in a failure.
+          diagram, a PlantUML diagram, a Vega-Lite chart, and an SVG drawing, print the result line and the JSON outputs
+          entry with the format svg and the size of the picture, write SVG also for the format option svg (which wins
+          over the extension, as the other formats do), fail with the code unsupported-format for every other input and
+          with usage-error for the image operations, the verbs, the contact sheet, and the comparison, and write nothing
+          in a failure.
         justification: |
           The extension of the output is how a user asks for SVG; the failure codes are what scripts and agents
           branch on.
@@ -629,5 +629,7 @@ sections:
           - CanvasNetTool_SvgOutput_PlantUml_FormatOptionSelectsSvgLikeTheExtension
           - CanvasNetTool_SvgOutput_Mermaid_WritesPathsAndTextAtThePictureSize
           - CanvasNetTool_SvgOutput_Mermaid_FormatOptionSelectsSvgLikeTheExtension
+          - CanvasNetTool_SvgOutput_VegaLite_WritesRectsAndTextAtThePictureSize
+          - CanvasNetTool_SvgOutput_VegaLite_FormatOptionSelectsSvgLikeTheExtension
           - CanvasNetTool_SvgOutput_UnsupportedInputsAndOperations_FailWithStableCodes
           - CanvasNetTool_SvgOutput_FormatOption_SelectsSvgLikeTheExtension

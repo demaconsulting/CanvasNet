@@ -65,6 +65,7 @@ sections:
               - CanvasNetVegaLite-Scenegraph-ScenePainter-MiterLimit
               - CanvasNetVegaLite-Scenegraph-ScenePainter-Bounds
               - CanvasNetVegaLite-Scenegraph-ScenePainter-PaintBudget
+              - CanvasNetVegaLite-Scenegraph-ScenePainter-FlattenTolerance
             tests:
               - ScenePainter_Paint_RectAndRuleHonorsFillStrokeOpacity
               - ScenePainter_Paint_GradientFillRunsAlongTheItemBox
@@ -179,3 +180,27 @@ sections:
               - ScenePositions_Collect_ViewAndBars_BoxesCentersAndIds
               - ScenePositions_Geometry_RuleSymbolTextArc_AimAsDocumented
               - ScenePositions_Collect_LineVertices_OnePositionPerVertex
+
+          - id: CanvasNetVegaLite-Scenegraph-SvgExport
+            title: >-
+              The Scenegraph subsystem shall write a scene as an SVG document of the typed model of the Svg package, as
+              rectangles, lines, paths, text, clip paths, gradients, and embedded pictures with the placement as one
+              group transform, drawing exactly what the painter draws, so that the SVG, drawn by the SVG renderer, has
+              the pixels of the raster picture within a stated tolerance.
+            justification: |
+              SVG is the intermediate format of the project: a chart that leaves the library as scalable, searchable
+              vector shapes and text can be placed in documents, themed, and checked, and its parity with the raster
+              picture is the proof that nothing of the layout is lost on the way.
+            children:
+              - CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Items
+              - CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Paints
+              - CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Groups
+              - CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Text
+              - CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Fonts
+              - CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Pictures
+              - CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Document
+              - CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Reports
+              - CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Parity
+            tests:
+              - CanvasNetVegaLite_SvgExport_MatchesRasterAtNaturalScale
+              - CanvasNetVegaLite_SvgExport_MatchesRasterInAFittedBox

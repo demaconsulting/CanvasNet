@@ -770,10 +770,10 @@ unsupported image. Requirement: `CanvasNetViewer-Imaging-SourceLoader-SvgUnsuppo
 #### SVG Output
 
 `SourceLoader.SvgOutput.cs` produces SVG text instead of pixels for the render operation's `.svg` output.
-`CanWriteSvg(kind)` is true for `MathMl`, `Mermaid`, `PlantUml`, and `Svg`; `SvgOutputUnsupported(info)` is the
-`unsupported-format` `ViewerException` of every other kind (its message names the kind and the hint says which inputs
-and outputs work). `LoadSvgOutput(info, options)` applies the selection of the input, validates the options and the
-probe policy exactly as `OpenPages` does, and then:
+`CanWriteSvg(kind)` is true for `MathMl`, `Mermaid`, `PlantUml`, `VegaLite`, and `Svg`; `SvgOutputUnsupported(info)` is
+the `unsupported-format` `ViewerException` of every other kind (its message names the kind and the hint says which
+inputs and outputs work). `LoadSvgOutput(info, options)` applies the selection of the input, validates the options and
+the probe policy exactly as `OpenPages` does, and then:
 
 - **MathML** (`ExportMathMl`) opens the equation with `OpenMathMl`, re-measures it when the fragment names another
   display mode (carrying the new display and baseline into the facts of the result, as `MathMlPageSource` does), takes
@@ -804,6 +804,20 @@ probe policy exactly as `OpenPages` does, and then:
   (`SvgImages.ThrowForUnresolved`). The operation is `render` with the size, the background, the theme, and `format` =
   `svg`, followed by one `embed` operation for each picture that was drawn, and the notes are those of the pixels (the
   library's duplicate `mermaid-image-unresolved` notes are dropped where the resolver reported the same link).
+- **Vega-Lite** (`ExportVegaLite`) refuses `SourceOptions.Positions` with a `usage-error` first, opens the chart with
+  `OpenVegaLite`, chooses the parameters with `SelectVegaLiteParameters` (shared with `VegaLitePageSource`; an unknown
+  parameter is a `vega-lite-error`, or the warning `vl-param-unknown` for a fragment) and re-measures the chart with
+  them when there are any, takes the same target size as `VegaLitePageSource`, builds the render options with
+  `CreateVegaLiteOptions` (UTC, the bundled fonts, the strictness, the limits, the handlers that turn the reports into
+  notes, the background of the options, none by default so the chart keeps its own, the scale of a chart drawn at its
+  natural size, and the resolver of the `SvgImages` of the file for the pictures of the image marks), and calls
+  `VegaLiteDocument.RenderSvg` (the internal export, the sized overload for a box) through `RenderChartCore`, so its
+  failures map as for pixels (`vega-lite-error`, `file-access-denied`, `budget-exceeded`, `size-limit`,
+  `unsupported-feature`); a failure of the picture resolver maps as for pixels (`SvgImages.Map`). Under `--strict` a
+  picture that was not drawn is an error (`SvgImages.ThrowForUnresolved`). The operation is `render` with the size, the
+  time zone, the background, the parameters, and `format` = `svg`, followed by one `embed` operation for each picture
+  that was drawn, and the notes are those of the pixels (the library's duplicate `vl-mark-image-unresolved` notes are
+  dropped where the resolver reported the same link).
 - **SVG** (`RewriteSvg`) reads the file with the `SvgReader` of the Svg package (bounded by its load budgets; malformed
   markup is `corrupt-input` through `Read`) and writes the document with the `SvgWriter`. Each finding of the load
   (`SvgDiagnostic`: an unknown or unsupported element such as `foreignObject`, a script, metadata, or animation, foreign

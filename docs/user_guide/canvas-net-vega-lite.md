@@ -5,15 +5,16 @@
 ### VegaLiteDocument
 
 `VegaLiteDocument` (namespace `DemaConsulting.CanvasNet.VegaLite`) is distributed via the separate
-`DemaConsulting.CanvasNet.VegaLite` NuGet package, whose only dependency is the core `DemaConsulting.CanvasNet`
-package - see the Installation section of the project README. It is the single entry point for Vega-Lite
-specifications and draws them as **static pictures**: a chart is a still image, so interaction (tooltips, links,
-selections, bindings) has no meaning. The package implements a **defined subset** of the public Vega-Lite language
-(see *Supported Vega-Lite Subset*); it does not imply general Vega-Lite support, and everything outside the subset is
-reported, never skipped silently. It is derived with attribution from the Vega-Lite, Vega, and d3 projects and is not
-affiliated with or endorsed by them (see *Vega-Lite Third-Party Attribution*). A document is **immutable and
-thread-safe**: it is created from specification text (JSON), validated once, and can then be measured and rendered any
-number of times, from several threads at once, each call giving the same result for the same options.
+`DemaConsulting.CanvasNet.VegaLite` NuGet package, whose dependencies are the core `DemaConsulting.CanvasNet` package
+and, for the SVG export, the `DemaConsulting.CanvasNet.Svg` package - see the Installation section of the project
+README. It is the single entry point for Vega-Lite specifications and draws them as **static pictures**: a chart is a
+still image, so interaction (tooltips, links, selections, bindings) has no meaning. The package implements a **defined
+subset** of the public Vega-Lite language (see *Supported Vega-Lite Subset*); it does not imply general Vega-Lite
+support, and everything outside the subset is reported, never skipped silently. It is derived with attribution from the
+Vega-Lite, Vega, and d3 projects and is not affiliated with or endorsed by them (see *Vega-Lite Third-Party
+Attribution*). A document is **immutable and thread-safe**: it is created from specification text (JSON), validated
+once, and can then be measured and rendered any number of times, from several threads at once, each call giving the same
+result for the same options.
 
 ```csharp
 public sealed partial class VegaLiteDocument
@@ -3680,6 +3681,37 @@ assembly), and `src/DemaConsulting.CanvasNet.VegaLite/third-party/README.md` rec
 version, and by which unit. The package is **not affiliated with, endorsed by, or promoted by** the Vega project, the
 Vega-Lite project, the d3 project, or the University of Washington Interactive Data Lab; the names are used only to
 describe the language that is implemented.
+
+### Vega-Lite SVG Export
+
+The chart can also leave as SVG instead of pixels. The `canvasnet` tool writes it for an output named `.svg` or for
+`--format svg` (`canvasnet render chart.vl.json -o chart.svg`, see the tool guide); the package does the drawing through
+the internal typed SVG model of the `DemaConsulting.CanvasNet.Svg` package, which the package therefore references (the
+public API of both packages is unchanged, and the model is not public). The entry point is internal: the SVG is written
+by the `canvasnet` tool and the Viewer package, not by `VegaLiteDocument`.
+
+- **What is written.** The marks of the chart, in the units of the chart inside one group whose `transform` is the
+  placement of the picture: `rect` for bars, ticks, and backgrounds (a `path` when the corners have different radii),
+  `line` for rules, and `path` for lines, areas, arcs, symbols, and trails; fills, strokes, stroke widths, dashes (in
+  the units of the chart), and opacities as presentation attributes; linear gradients as `linearGradient`; clips as
+  `clipPath`; every line of text (axis labels, titles, legends) as a `text` element on its baseline with `text-anchor`,
+  a rotated line in a `g` that turns; the pictures of image marks as PNG `image` elements embedded as data (the same
+  loader, limits, and `vl-mark-image-unresolved` warning as pixels, and the pixels embedded count toward
+  `VegaLiteLimits.MaxPaintedPixels`). The geometry comes from the same code that paints the pixels, so the two outputs
+  are one scene drawn twice.
+- **Fonts.** The `font-family` names the bundled Liberation face the text was measured with first, then the installed
+  equivalents (Arial, Helvetica, Times, Courier) and a CSS generic family. Text is real text, so another viewer with
+  other fonts draws other glyph shapes and widths.
+- **Nothing is lost silently.** Every kind of scene item is written. A construct that the pixels leave out is left out
+  and reported the same way (and an error with `--strict`); a character the font lacks is the warning
+  `vl-text-missing-glyph`.
+- **Agreement with the pixels.** The test suite renders every fixture, gallery chart, and inline chart (56 in all)
+  through both outputs and compares the pictures at the scale of the chart, at another scale over a background, and
+  fitted to a box: they agree to within the rounding of the rasterizer, with one documented exception, the one-pixel
+  edge of a picture of an image mark, because the SVG renderer places an image on whole pixels without smoothing its
+  edge.
+- **Not supported.** Feature positions are not reported with an SVG output (`--positions` is a `usage-error`), and a
+  picture that is used by several marks is embedded once per mark.
 
 ### Using As An Embedded Image
 

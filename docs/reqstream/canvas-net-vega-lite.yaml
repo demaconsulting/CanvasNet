@@ -2286,3 +2286,23 @@ sections:
           - CanvasNetVegaLite-Marks-MarkBuilder-PositionRows
         tests:
           - CanvasNetVegaLite_SystemIntegration_PositionHandler_ReportsFeaturePixels
+
+      - id: CanvasNetVegaLite-SvgExport
+        title: >-
+          The library shall be able to write a laid-out chart as an SVG document of the typed model of the Svg package,
+          at the size and with the layout of its raster render, as rectangles, lines, and paths for every mark and
+          guide, as text for every line of text, as clip paths and gradients, and as embedded images for the pictures of
+          image marks, so that the SVG, drawn by the SVG renderer, has the pixels of the raster render within a stated
+          tolerance, and shall report and limit the export as it does a render.
+        tags: [system]
+        justification: |
+          SVG is the intermediate format of the project: a chart that leaves the library as scalable, searchable vector
+          shapes and text can be placed in documents, themed, and checked, and its parity with the raster picture is the
+          proof that nothing of the layout is lost on the way.
+        children:
+          - CanvasNetVegaLite-Scenegraph-SvgExport
+          - CanvasNetVegaLite-VegaLiteDocument-SvgExport
+        tests:
+          - CanvasNetVegaLite_SvgExport_MatchesRasterAtNaturalScale
+          - CanvasNetVegaLite_SvgExport_MatchesRasterInAFittedBox
+          - CanvasNetVegaLite_SvgExport_Gallery_ExportsEveryChartStrict

@@ -319,7 +319,9 @@ sections:
           transparent unless a background is given), for a Mermaid diagram (drawn through the typed SVG model at the
           size of its raster picture, transparent unless a background is given), for a PlantUML diagram (drawn through
           the typed SVG model at the
-          size of its raster picture over its own background unless a background is given), and for an SVG drawing (read
+          size of its raster picture over its own background unless a background is given), for a Vega-Lite chart (drawn
+          through the typed SVG model at the size of its raster picture over the background of the chart unless a
+          background is given), and for an SVG drawing (read
           and written back through the model, reporting each unknown or foreign element that is dropped, an error under
           the strict option), shall refuse every other kind of source with unsupported-format before anything is loaded
           and the image operations with usage-error, shall refuse an .svg output from every writer of pixels, and shall
@@ -338,6 +340,7 @@ sections:
           - ImageRenderer_Execute_MathMlToSvg_WritesTheEquationAtThePictureSize
           - ImageRenderer_Execute_PlantUmlToSvg_WritesTheDiagramAtThePictureSize
           - ImageRenderer_Execute_MermaidToSvg_WritesTheDiagramAtThePictureSize
+          - ImageRenderer_Execute_VegaLiteToSvg_WritesTheChartAtThePictureSize
           - ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable
           - ImageRenderer_Execute_OtherSources_AreUnsupportedFormat
 

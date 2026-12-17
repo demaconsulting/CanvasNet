@@ -410,10 +410,15 @@ the core `Surface` and `Rgba32`. The dependency is modeled in the SysML2 model a
 records dependencies at the system level only, as for every other satellite system). No `InternalsVisibleTo` entry was
 added for the system: the `Files` subsystem is public core API.
 
-**`CanvasNetVegaLite` must never reference `DemaConsulting.CanvasNet.Charts`, `DemaConsulting.CanvasNet.Svg`,
-`DemaConsulting.CanvasNet.Pdf`, `DemaConsulting.CanvasNet.Pptx`, `DemaConsulting.CanvasNet.Vsdx`,
-`DemaConsulting.CanvasNet.Render3D`, or `DemaConsulting.CanvasNet.Scad`.** It is a chart-specification front end
-unrelated to those systems, and the consumers that host it (such as `CanvasNetTool`) depend on it, never the reverse.
+`CanvasNetVegaLite` also references the `DemaConsulting.CanvasNet.Svg` package (a project reference, with
+`InternalsVisibleTo` from the Svg project to the VegaLite project): the `SceneSvgBuilder` unit of the `Scenegraph`
+subsystem builds the SVG export with its internal typed model and writer. The Svg package references only the core
+library, so the dependency has no cycle, and the public API of both packages is unchanged.
+
+**`CanvasNetVegaLite` must never reference `DemaConsulting.CanvasNet.Charts`, `DemaConsulting.CanvasNet.Pdf`,
+`DemaConsulting.CanvasNet.Pptx`, `DemaConsulting.CanvasNet.Vsdx`, `DemaConsulting.CanvasNet.Render3D`, or
+`DemaConsulting.CanvasNet.Scad`.** It is a chart-specification front end unrelated to those systems, and the consumers
+that host it (such as `CanvasNetTool`) depend on it, never the reverse.
 
 Beyond the project reference, `CanvasNetVegaLite` uses only the .NET base class library: `System.Text.Json`
 (`Utf8JsonReader`, for the specification parser, and `JsonDocument`, for checking a configuration text),
@@ -862,8 +867,9 @@ into the surface, centered (a chart without area is not scaled); and the paintin
 - **Compliance**: All functionality must be traceable to requirements
 - **Quality**: Zero warnings, full test coverage, complete documentation
 - **Portability**: Compatible across supported .NET platforms
-- **Dependency direction**: `CanvasNetVegaLite` must never reference `CanvasNetCharts`, `CanvasNetSvg`,
-  `CanvasNetPdf`, `CanvasNetPptx`, `CanvasNetVsdx`, `CanvasNetRender3D`, or `CanvasNetScad` (see Dependencies above)
+- **Dependency direction**: `CanvasNetVegaLite` must never reference `CanvasNetCharts`, `CanvasNetPdf`, `CanvasNetPptx`,
+  `CanvasNetVsdx`, `CanvasNetRender3D`, or `CanvasNetScad`; it references `CanvasNetSvg` only for the internal typed
+  model of the SVG export (see Dependencies above)
 - **Static rendering**: A chart is a still picture. Interaction (events, bindings, tooltips, links, cursors,
   accessibility annotations) has no meaning and is either ignored without a report (`tooltip`, `href`, `description`,
   `key`, and the `bind`, `on`, `clear`, `toggle`, `nearest`, `translate`, and `zoom` of a parameter) or, when it changes

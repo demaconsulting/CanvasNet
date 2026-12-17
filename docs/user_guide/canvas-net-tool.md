@@ -521,7 +521,7 @@ On success `render` prints one line per output, for example
 
 An output whose extension is `.svg` (in any case), or any output with `--format svg`, writes **SVG text instead of
 pixels**. `--format` wins over the extension, as for the other formats: `--format svg` with an `out.png` name writes SVG
-text into `out.png`, and `--format png` with an `.svg` name writes a PNG. Four kinds of input have an SVG
+text into `out.png`, and `--format png` with an `.svg` name writes a PNG. Five kinds of input have an SVG
 producer; every other input is refused with `unsupported-format` (the message names the kind of the input), and
 nothing is written:
 
@@ -577,6 +577,23 @@ nothing is written:
   those of the pixels; the limit on painted pixels does not apply, because nothing is painted. The text is real text, so
   its appearance in another viewer depends on the fonts installed there (the position of every run is kept); the SVG
   drawn by CanvasNet matches the raster picture to within the rounding of the rasterizer.
+- **A Vega-Lite chart** (`.vl.json` or `.vl`) is written as SVG at the size its picture would have as pixels (`--scale`,
+  `--width`, `--height`, `--size`, and `--param` apply, and `info` reports the natural size). Every mark of the chart is
+  an element in the units of the chart inside one group whose `transform` is the placement of the picture: bars and
+  backgrounds are `rect` elements (`rx` and `ry`, or a `path`, for rounded corners), rules are `line` elements, and
+  lines, areas, arcs, symbols, and trails are `path` elements with their `fill`, `stroke`, `stroke-width`, and
+  `stroke-dasharray`; a gradient is a `linearGradient`, a clip is a `clipPath`, and the pictures of image marks are
+  embedded as PNG images. Every line of text (axis labels, titles, and legends) is a `text` element on its baseline with
+  `text-anchor`, and a rotated line is a `g` that turns; the `font-family` names the bundled Liberation face the text
+  was measured with first and then its usual installed equivalents and a CSS generic family. The coordinates are pixels
+  of the picture (`width`, `height`, and a matching `viewBox`), the title of the chart is the `title` of the SVG, and
+  the role of each item is its class (`vl-mark-rect`, `vl-axis-label`, and so on). Like the chart as pixels, the picture
+  keeps the background of the chart (white unless the specification declares another) unless `--background` replaces it
+  (`transparent` writes none). The warnings, the unsupported-feature notes, the limits, and `--strict` are those of the
+  pixels (the limit on painted pixels counts only the embedded pictures); `--positions` is a `usage-error`, because
+  positions are positions in the pixels of a picture. The text is real text, so its appearance in another viewer depends
+  on the fonts installed there; the SVG drawn by CanvasNet matches the raster picture to within the rounding of the
+  rasterizer (the edge of a picture is the one exception, see *Vega-Lite SVG Export* in the Vega-Lite guide).
 - **An SVG drawing** is read
   into the typed SVG model and written back as standard SVG: the style sheet is resolved into presentation attributes,
   `title` and `desc` are kept, and everything else the model does not represent is dropped and reported as an
@@ -596,6 +613,7 @@ canvasnet render quadratic.mml -o quadratic.svg
 canvasnet render quadratic.mml --scale 2 --background white -o quadratic-2x.svg --json
 canvasnet render checkout.puml -o checkout.svg
 canvasnet render flow.mmd -o flow.svg
+canvasnet render chart.vl.json -o chart.svg
 canvasnet render drawing.svg -o clean.svg --strict
 ```
 
