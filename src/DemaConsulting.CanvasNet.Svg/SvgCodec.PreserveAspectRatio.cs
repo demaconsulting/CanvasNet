@@ -14,7 +14,7 @@ public static partial class SvgCodec
     ///     value - the 9 <c>x{Min,Mid,Max}Y{Min,Mid,Max}</c> combinations, plus <c>none</c> (an
     ///     exact, non-uniform stretch-to-fit with no alignment concept at all).
     /// </summary>
-    private enum PreserveAspectRatioAlign
+    internal enum PreserveAspectRatioAlign
     {
         /// <summary>Stretch non-uniformly to exactly fill the viewport - no letterbox/pillarbox, no centering.</summary>
         None,
@@ -59,7 +59,7 @@ public static partial class SvgCodec
     ///     within the viewport, letterboxing/pillarboxing any remainder) - the SVG/CSS default.
     ///     Meaningless when <see cref="Align"/> is <see cref="PreserveAspectRatioAlign.None"/>.
     /// </param>
-    private readonly record struct PreserveAspectRatio(PreserveAspectRatioAlign Align, bool Slice)
+    internal readonly record struct PreserveAspectRatio(PreserveAspectRatioAlign Align, bool Slice)
     {
         /// <summary>
         ///     The value used for every fit computation this codec performs when no
@@ -167,7 +167,7 @@ public static partial class SvgCodec
     ///     bit-for-bit - see <c>ComputeFitTransform</c>'s own remarks for the regression contract
     ///     this guarantees.
     /// </remarks>
-    private static Matrix3x2 ComputePreserveAspectRatioFit(
+    internal static Matrix3x2 ComputePreserveAspectRatioFit(
         Vector2 origin,
         Vector2 size,
         float viewportWidth,

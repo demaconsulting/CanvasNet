@@ -88,7 +88,7 @@ public static partial class SvgCodec
     ///     already been converted to cubic Bezier segments - this method therefore never needs to
     ///     handle <see cref="PathCommandType.ArcTo"/> itself.
     /// </remarks>
-    private static bool IsWithinCoordinateMagnitudeBudget(Path path)
+    internal static bool IsWithinCoordinateMagnitudeBudget(Path path)
     {
         return path.Subpaths.All(subpath =>
             IsFiniteAndWithinCoordinateMagnitude(subpath.Start) &&
@@ -285,50 +285,17 @@ public static partial class SvgCodec
             }
         }
 
-        // The scaled dasharray/dashoffset - not just their raw, already-finite parsed values -
-        // must be validated: 'scale' (like strokeWidth's own scale above) can itself be extreme
-        // from a composed transform, overflowing an individually-finite dash entry/offset to a
-        // non-finite value that would otherwise reach StrokeStyle's constructor and throw an
-        // uncaught ArgumentOutOfRangeException/ArgumentException. Tolerantly fall back to "no
-        // dashing" (a solid stroke) rather than skipping the whole stroke - the stroke geometry
-        // itself is still perfectly valid, only its dash pattern overflowed - mirroring
-        // ParseDashArray's own existing tolerant "malformed dash array -> no dashing" convention.
-        var scaledDashArray = ScaleDashArray(state.StrokeDashArray, scale);
-        var scaledDashOffset = state.StrokeDashOffset * scale;
-        if (!float.IsFinite(scaledDashOffset) || (scaledDashArray?.Any(v => !float.IsFinite(v)) ?? false))
-        {
-            scaledDashArray = null;
-            scaledDashOffset = 0f;
-        }
-
-        var style = new StrokeStyle(
+        // The dash scaling, stroking and post-stroke magnitude check are shared with the model renderer
+        var outline = BuildStrokeOutline(
+            pixelPath,
             strokeWidth,
             state.StrokeLineCap,
             state.StrokeLineJoin,
             state.StrokeMiterLimit,
-            scaledDashArray,
-            scaledDashOffset);
-
-        var outline = PathStroker.Stroke(pixelPath, style);
-
-        // Post-stroke coordinate-magnitude re-check: pixelPath and strokeWidth each already
-        // passed their own magnitude checks above (IsWithinCoordinateMagnitudeBudget on
-        // pixelPath in RenderShape, and the strokeWidth <= MaxCoordinateMagnitude check above),
-        // but Drawing.StrokeOutliner's miter-join synthesis (TryCreateMiter) only rejects a
-        // miter point whose ratio to half the stroke width exceeds StrokeStyle.MiterLimit - a
-        // ratio check that says nothing about the miter point's own absolute magnitude.
-        // stroke-miterlimit is parsed (see ParseValidMiterLimit) with no upper bound beyond
-        // "finite and >= 1", so an in-bound-but-large stroke-width composed with an in-bound-but-
-        // extreme miterlimit and a near-straight (acute-spike) vertex can still synthesize a
-        // miter point many orders of magnitude beyond MaxCoordinateMagnitude, even though every
-        // individual literal involved - each pixelPath coordinate, strokeWidth, and miterlimit -
-        // passed its own check. Reusing IsWithinCoordinateMagnitudeBudget here, on the actual
-        // synthesized outline, closes this gap directly at its source instead of guessing a
-        // conservative-but-arbitrary miterlimit ceiling: it composes with every path command type
-        // IsWithinCoordinateMagnitudeBudget already understands, since PathStroker.Stroke only
-        // ever emits LineTo commands into its returned outline. On failure, tolerantly skip
-        // rendering this stroke entirely, mirroring RenderShape's own tolerant-skip convention.
-        if (!IsWithinCoordinateMagnitudeBudget(outline))
+            state.StrokeDashArray,
+            state.StrokeDashOffset,
+            scale);
+        if (outline == null)
         {
             return;
         }
@@ -344,12 +311,57 @@ public static partial class SvgCodec
         FillWithPaint(context.Surface, outline, paint, FillRule.NonZero);
     }
 
+    /// <summary>
+    ///     Converts a pixel-space outline into the fillable outline of its stroke: scales the dash pattern, strokes with
+    ///     <see cref="Drawing.PathStroker"/>, and re-checks the magnitude of the synthesized geometry.
+    /// </summary>
+    /// <param name="pixelPath">The shape's pixel-space outline.</param>
+    /// <param name="strokeWidth">The effective pixel-space stroke width, already validated finite, positive, and in bounds.</param>
+    /// <param name="cap">The line cap.</param>
+    /// <param name="join">The line join.</param>
+    /// <param name="miterLimit">The miter limit, finite and at least 1.</param>
+    /// <param name="dashArray">The local-space dash array, or <see langword="null"/> for a solid stroke.</param>
+    /// <param name="dashOffset">The local-space dash offset.</param>
+    /// <param name="scale">The local-to-pixel scale of <see cref="EstimateUniformScale"/>.</param>
+    /// <returns>The stroke outline, or <see langword="null"/> when it is tolerantly skipped for exceeding the magnitude bound.</returns>
+    /// <remarks>
+    ///     The scaled dasharray/dashoffset - not just their raw, already-finite parsed values - must be validated:
+    ///     <paramref name="scale"/> can itself be extreme from a composed transform, overflowing an individually-finite
+    ///     dash entry to a non-finite value that would reach <see cref="StrokeStyle"/>'s constructor and throw. A solid
+    ///     stroke is the tolerant fallback, since the stroke geometry itself is valid. After stroking, an in-bound
+    ///     width composed with an extreme miter limit and a spike vertex can synthesize a miter point far beyond
+    ///     <see cref="MaxCoordinateMagnitude"/>, because the outliner only rejects a miter by its ratio to the width;
+    ///     the actual outline is therefore re-checked, and the whole stroke is skipped on failure.
+    /// </remarks>
+    internal static Path? BuildStrokeOutline(
+        Path pixelPath,
+        float strokeWidth,
+        LineCap cap,
+        LineJoin join,
+        float miterLimit,
+        IReadOnlyList<float>? dashArray,
+        float dashOffset,
+        float scale)
+    {
+        var scaledDashArray = ScaleDashArray(dashArray, scale);
+        var scaledDashOffset = dashOffset * scale;
+        if (!float.IsFinite(scaledDashOffset) || (scaledDashArray?.Any(v => !float.IsFinite(v)) ?? false))
+        {
+            scaledDashArray = null;
+            scaledDashOffset = 0f;
+        }
+
+        var style = new StrokeStyle(strokeWidth, cap, join, miterLimit, scaledDashArray, scaledDashOffset);
+        var outline = PathStroker.Stroke(pixelPath, style);
+        return IsWithinCoordinateMagnitudeBudget(outline) ? outline : null;
+    }
+
     /// <summary>Fills <paramref name="path"/> with a resolved paint value, tolerating a <see langword="null"/> (no-op) paint.</summary>
     /// <param name="surface">The surface to fill into.</param>
     /// <param name="path">The pixel-space path to fill.</param>
     /// <param name="paint">The resolved paint: a boxed <see cref="Rgba32"/>, a <see cref="Gradient"/>, or <see langword="null"/>.</param>
     /// <param name="fillRule">The fill rule to apply.</param>
-    private static void FillWithPaint(Surface surface, Path path, object? paint, FillRule fillRule)
+    internal static void FillWithPaint(Surface surface, Path path, object? paint, FillRule fillRule)
     {
         switch (paint)
         {
@@ -377,7 +389,7 @@ public static partial class SvgCodec
     ///     reasonable for the common case of uniform-scale-only transforms, but not exact for
     ///     skewed or non-uniformly scaled ones.
     /// </remarks>
-    private static float EstimateUniformScale(Matrix3x2 transform) =>
+    internal static float EstimateUniformScale(Matrix3x2 transform) =>
         MathF.Sqrt(MathF.Abs((transform.M11 * transform.M22) - (transform.M12 * transform.M21)));
 
     /// <summary>
@@ -398,7 +410,7 @@ public static partial class SvgCodec
     ///     for its own tolerant-skip validation of the result, matching <see cref="RenderStroke"/>'s
     ///     existing guard.
     /// </returns>
-    private static float EstimateEffectiveStrokeWidth(float strokeWidth, float uniformScale) =>
+    internal static float EstimateEffectiveStrokeWidth(float strokeWidth, float uniformScale) =>
         strokeWidth * uniformScale;
 
     /// <summary>Scales every entry of a dash array by <paramref name="scale"/>.</summary>

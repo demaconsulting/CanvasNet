@@ -24,7 +24,7 @@ public static partial class SvgCodec
     ///     guarding against a reference cycle (direct or indirect self-reference) that would
     ///     otherwise recurse indefinitely.
     /// </summary>
-    private const int MaxUseDepth = 32;
+    internal const int MaxUseDepth = 32;
 
     /// <summary>
     ///     The maximum number of nested <c>marker</c> references this codec follows before giving
@@ -129,7 +129,7 @@ public static partial class SvgCodec
     ///     many levels of nested container elements. Real-world documents, including deeply
     ///     grouped output from illustration tools, essentially never approach this depth.
     /// </summary>
-    private const int MaxElementDepth = 100;
+    internal const int MaxElementDepth = 100;
 
     /// <summary>
     ///     The maximum total number of elements this codec will render across a single
@@ -144,7 +144,7 @@ public static partial class SvgCodec
     ///     but small enough to keep worst-case rendering CPU/memory bounded to a small, practical
     ///     amount regardless of how a malicious/pathological document is structured.
     /// </summary>
-    private const int MaxTotalRenderedElements = 100_000;
+    internal const int MaxTotalRenderedElements = 100_000;
 
     /// <summary>
     ///     The maximum combined number of element visits <see cref="ComputeSubtreeLocalBounds"/>
@@ -346,7 +346,7 @@ public static partial class SvgCodec
     ///     instance by ordinary object reference achieves the same "one counter, many call sites"
     ///     effect without that constraint.
     /// </remarks>
-    private sealed class GeometryWorkBudget
+    internal sealed class GeometryWorkBudget
     {
         /// <summary>
         ///     The maximum combined total of path-data commands, points-list coordinate pairs,

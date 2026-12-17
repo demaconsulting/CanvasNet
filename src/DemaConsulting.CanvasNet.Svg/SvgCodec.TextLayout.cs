@@ -148,7 +148,7 @@ public static partial class SvgCodec
     /// </remarks>
     /// <param name="Length">The length part, in user units.</param>
     /// <param name="FontSizeFraction">The part relative to the font size (0.5 for <c>50%</c>).</param>
-    private readonly record struct TextSpacing(float Length, float FontSizeFraction)
+    internal readonly record struct TextSpacing(float Length, float FontSizeFraction)
     {
         /// <summary>Resolves the spacing for a character of the given font size.</summary>
         /// <param name="fontSize">The character's font size, in user units.</param>

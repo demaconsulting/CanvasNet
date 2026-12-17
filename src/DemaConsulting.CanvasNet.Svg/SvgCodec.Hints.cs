@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Geometry;
+using DemaConsulting.CanvasNet.Svg.Model;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Svg;
@@ -77,27 +78,68 @@ public static partial class SvgCodec
         Matrix3x2 transform,
         RenderContext context)
     {
-        if (!hints.TryVisit(element) || path.Subpaths.Count == 0 || element.Ancestors().Any(a => HintExcludedContainers.Contains(a.Name.LocalName)))
+        // Visibility follows the renderer's own paint path (a pattern first, then ResolvePaint), so a dangling or invalid
+        // url(#...) without a fallback color, a color that resolves to full transparency, or a gradient whose stops are all
+        // transparent counts as no paint, exactly as it is (not) drawn; with a fallback color the fallback decides
+        var name = element.Name.LocalName;
+        CollectArrowheadHint(
+            hints,
+            element,
+            name,
+            path,
+            transform,
+            state.StrokeWidth,
+            () => element.Ancestors().Any(a => HintExcludedContainers.Contains(a.Name.LocalName)),
+            () => name != "line" && HasVisiblePaint(state.Fill, state.FillOpacity * state.Opacity, path, transform, context, state),
+            () => state.StrokeWidth > 0 && HasVisiblePaint(state.Stroke, state.StrokeOpacity * state.Opacity, path, transform, context, state),
+            () => HasMarker(state.MarkerStart, context),
+            () => HasMarker(state.MarkerEnd, context));
+    }
+
+    /// <summary>
+    ///     Records a shape as a connector and/or a head candidate for the hand-drawn-arrowhead hint, from the facts the
+    ///     caller derives from its own tree: the analysis shared by the element renderer and the model renderer.
+    /// </summary>
+    /// <param name="hints">The collector of the document.</param>
+    /// <param name="element">The shape's identity in the collector: an XML element or a model node, compared by reference.</param>
+    /// <param name="name">The shape's element name: <c>line</c>, <c>polyline</c>, <c>polygon</c>, or <c>path</c>.</param>
+    /// <param name="path">The shape's local-space outline.</param>
+    /// <param name="transform">The shape's composed transform to device pixels.</param>
+    /// <param name="strokeWidth">The shape's local-space <c>stroke-width</c>.</param>
+    /// <param name="isExcluded">Whether the shape lies inside a container that never reports a hint; evaluated after the shape is first visited.</param>
+    /// <param name="hasFill">Whether the fill paints anything; evaluated only when the shape qualifies.</param>
+    /// <param name="hasStroke">Whether the stroke paints anything; evaluated only when the shape qualifies.</param>
+    /// <param name="hasStartMarker">Whether a marker is drawn at the first point; evaluated only for a connector.</param>
+    /// <param name="hasEndMarker">Whether a marker is drawn at the last point; evaluated only for a connector.</param>
+    internal static void CollectArrowheadHint(
+        ArrowheadHintCollector hints,
+        object element,
+        string name,
+        Path path,
+        Matrix3x2 transform,
+        float strokeWidth,
+        Func<bool> isExcluded,
+        Func<bool> hasFill,
+        Func<bool> hasStroke,
+        Func<bool> hasStartMarker,
+        Func<bool> hasEndMarker)
+    {
+        if (!hints.TryVisit(element) || path.Subpaths.Count == 0 || isExcluded())
         {
             return;
         }
 
-        var name = element.Name.LocalName;
+        var filled = hasFill();
+        var stroked = hasStroke();
 
-        // Visibility follows the renderer's own paint path (a pattern first, then ResolvePaint), so a dangling or invalid
-        // url(#...) without a fallback color, a color that resolves to full transparency, or a gradient whose stops are all
-        // transparent counts as no paint, exactly as it is (not) drawn; with a fallback color the fallback decides
-        var hasFill = name != "line" && HasVisiblePaint(state.Fill, state.FillOpacity * state.Opacity, path, transform, context, state);
-        var hasStroke = state.StrokeWidth > 0 && HasVisiblePaint(state.Stroke, state.StrokeOpacity * state.Opacity, path, transform, context, state);
-
-        if (hasStroke && !hasFill && name != "polygon")
+        if (stroked && !filled && name != "polygon")
         {
-            CollectConnectorEnds(hints, element, path, state, transform, context);
+            CollectConnectorEnds(hints, element, path, strokeWidth, transform, hasStartMarker, hasEndMarker);
         }
 
-        if (hasFill && (name is "polygon" or "path") && TryMeasureHead(path, transform, out var centroid, out var longestEdge))
+        if (filled && (name is "polygon" or "path") && TryMeasureHead(path, transform, out var centroid, out var longestEdge))
         {
-            hints.AddHead(new HintHead(element, centroid, longestEdge));
+            hints.AddHead(new HintHead(element, name, centroid, longestEdge));
         }
     }
 
@@ -105,34 +147,36 @@ public static partial class SvgCodec
     ///     Records the open, unmarked ends of a stroked connector.
     /// </summary>
     /// <param name="hints">The collector of the document.</param>
-    /// <param name="element">The connector element.</param>
+    /// <param name="element">The connector's identity.</param>
     /// <param name="path">The connector's local-space outline.</param>
-    /// <param name="state">The connector's cascaded render state.</param>
+    /// <param name="strokeWidth">The connector's local-space <c>stroke-width</c>.</param>
     /// <param name="transform">The connector's composed transform to device pixels.</param>
-    /// <param name="context">The fixed per-document render context.</param>
+    /// <param name="hasStartMarker">Whether a marker is drawn at the first point.</param>
+    /// <param name="hasEndMarker">Whether a marker is drawn at the last point.</param>
     private static void CollectConnectorEnds(
         ArrowheadHintCollector hints,
-        XElement element,
+        object element,
         Path path,
-        RenderState state,
+        float strokeWidth,
         Matrix3x2 transform,
-        RenderContext context)
+        Func<bool> hasStartMarker,
+        Func<bool> hasEndMarker)
     {
         var scale = MathF.Sqrt(MathF.Abs(transform.GetDeterminant()));
-        var deviceStrokeWidth = state.StrokeWidth * scale;
+        var deviceStrokeWidth = strokeWidth * scale;
         if (!float.IsFinite(deviceStrokeWidth) || deviceStrokeWidth <= 0)
         {
             return;
         }
 
         var first = path.Subpaths[0];
-        if (!first.IsClosed && first.Commands.Count > 0 && !HasMarker(state.MarkerStart, context))
+        if (!first.IsClosed && first.Commands.Count > 0 && !hasStartMarker())
         {
             hints.AddConnectorEnd(new HintConnectorEnd(element, Vector2.Transform(first.Start, transform), deviceStrokeWidth));
         }
 
         var last = path.Subpaths[^1];
-        if (!last.IsClosed && last.Commands.Count > 0 && !HasMarker(state.MarkerEnd, context))
+        if (!last.IsClosed && last.Commands.Count > 0 && !hasEndMarker())
         {
             hints.AddConnectorEnd(new HintConnectorEnd(element, Vector2.Transform(last.Commands[^1].EndPoint, transform), deviceStrokeWidth));
         }
@@ -288,26 +332,31 @@ public static partial class SvgCodec
     }
 
     /// <summary>One open, unmarked end of a stroked connector, in device pixels.</summary>
-    /// <param name="Element">The connector element.</param>
+    /// <param name="Element">The connector's identity: an XML element or a model node.</param>
     /// <param name="Point">The end point.</param>
     /// <param name="StrokeWidth">The connector's stroke width.</param>
-    private readonly record struct HintConnectorEnd(XElement Element, Vector2 Point, float StrokeWidth);
+    internal readonly record struct HintConnectorEnd(object Element, Vector2 Point, float StrokeWidth);
 
     /// <summary>One filled arrowhead-shaped outline, in device pixels.</summary>
-    /// <param name="Element">The head element.</param>
+    /// <param name="Element">The head's identity: an XML element or a model node.</param>
+    /// <param name="Name">The head's element name, for the message.</param>
     /// <param name="Centroid">The centroid of its area.</param>
     /// <param name="LongestEdge">The length of its longest edge.</param>
-    private readonly record struct HintHead(XElement Element, Vector2 Centroid, float LongestEdge);
+    internal readonly record struct HintHead(object Element, string Name, Vector2 Centroid, float LongestEdge);
 
     /// <summary>
     ///     Collects connector ends and head candidates while a document is painted, then reports one
     ///     <see cref="SvgHint"/> for the heads that sit on a connector end.
     /// </summary>
     /// <param name="handler">The host callback.</param>
-    private sealed class ArrowheadHintCollector(Action<SvgHint> handler)
+    /// <remarks>
+    ///     Elements are keys by reference, not by value: a model node is a value record, so two identical shapes are equal
+    ///     but must still be analyzed once each.
+    /// </remarks>
+    internal sealed class ArrowheadHintCollector(Action<SvgHint> handler)
     {
         /// <summary>The elements already analyzed (a filtered element can be painted twice).</summary>
-        private readonly HashSet<XElement> _visited = [];
+        private readonly HashSet<object> _visited = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>The connector ends, in document order.</summary>
         private readonly List<HintConnectorEnd> _ends = [];
@@ -318,7 +367,7 @@ public static partial class SvgCodec
         /// <summary>Marks an element as analyzed.</summary>
         /// <param name="element">The element.</param>
         /// <returns><see langword="true"/> the first time; <see langword="false"/> when already analyzed or over the caps.</returns>
-        public bool TryVisit(XElement element) =>
+        public bool TryVisit(object element) =>
             (_ends.Count < MaxHintConnectorEnds || _heads.Count < MaxHintHeads) && _visited.Add(element);
 
         /// <summary>Records a connector end, up to <see cref="MaxHintConnectorEnds"/>.</summary>
@@ -353,8 +402,13 @@ public static partial class SvgCodec
             var count = matched.Count;
             var found = matched[0];
 
-            var id = (string?)found.Element.Attribute("id");
-            var name = id == null ? $"<{found.Element.Name.LocalName}>" : $"<{found.Element.Name.LocalName} id=\"{id}\">";
+            var id = found.Element switch
+            {
+                XElement xml => (string?)xml.Attribute("id"),
+                SvgNode node => node.Id,
+                _ => null
+            };
+            var name = id == null ? $"<{found.Name}>" : $"<{found.Name} id=\"{id}\">";
             var x = MathF.Round(found.Centroid.X).ToString(CultureInfo.InvariantCulture);
             var y = MathF.Round(found.Centroid.Y).ToString(CultureInfo.InvariantCulture);
             var shapes = count == 1 ? "1 filled shape looks" : $"{count.ToString(CultureInfo.InvariantCulture)} filled shapes look";

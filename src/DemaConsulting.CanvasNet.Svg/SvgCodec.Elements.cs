@@ -22,7 +22,7 @@ public static partial class SvgCodec
     ///     Identifies the horizontal text-alignment behavior of the <c>text-anchor</c> presentation
     ///     attribute, implemented via an advance-width offset applied before laying out glyphs.
     /// </summary>
-    private enum TextAnchor
+    internal enum TextAnchor
     {
         /// <summary>The text's first character starts at the given position (the SVG/CSS default).</summary>
         Start,
@@ -133,7 +133,7 @@ public static partial class SvgCodec
     ///     default is zero (<c>normal</c>).
     /// </param>
     /// <param name="WordSpacing">The inherited <c>word-spacing</c>, in the same form as <paramref name="LetterSpacing"/>.</param>
-    private sealed record RenderState(
+    internal sealed record RenderState(
         string Fill,
         string Stroke,
         float FillOpacity,
