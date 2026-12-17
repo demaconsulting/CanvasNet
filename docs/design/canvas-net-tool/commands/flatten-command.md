@@ -5,10 +5,10 @@
 #### Purpose
 
 `FlattenCommand` is the `flatten` command: it writes a copy of an SVG drawing in which every `image` link that only
-CanvasNet can draw is replaced by the picture (a diagram or an equation as vector graphics spliced in, every other kind a PNG picture), so that any SVG reader shows it. Its single responsibility is to turn a command
-line into one `SvgFlattener` request and to report the result; the drawing, the rewrite, and the writing are the
-`SvgFlattener` of the Viewer library. The unit is the class `FlattenCommand` in `FlattenCommand.cs`. The command has no
-alias.
+CanvasNet can draw is replaced by the picture (a diagram or an equation as vector graphics spliced in, every other kind
+a PNG picture), so that any SVG reader shows it. Its single responsibility is to turn a command line into one
+`SvgFlattener` request and to report the result; the drawing, the rewrite, and the writing are the `SvgFlattener` of the
+Viewer library. The unit is the class `FlattenCommand` in `FlattenCommand.cs`. The command has no alias.
 
 #### Data Model
 
@@ -29,10 +29,10 @@ line, `wrote <output> (<bytes> bytes): <N> pictures replaced (<href> <width>x<he
 `nothing to flatten: <input> links no picture that only CanvasNet draws; <output> was not written`, and the notes and
 echo with `Context.WriteDiagnostics` (standard error). With `--json` it writes one document with `ResultWriter.Success`
 whose keys, in order, are `tool`, `input` (`path`, `format`, `natural`), `scale`, `flattened`, `replaced` (`href`,
-`format`, `width`, `height`, `elements`, `bytes`, `mode`), `rebased` (`href`, `newHref`), `outputs` (`path`, `format`, `bytes`;
-empty when nothing was written), `diagnostics` (the shape of `render`: `source`, `severity`, `code`, `message`, `page`
-when the report belongs to a page of a linked document, then `ResultWriter.WriteDiagnosticExtras`), and `echo`. Nothing
-to flatten is a success (exit code 0).
+`format`, `width`, `height`, `elements`, `bytes`, `mode`), `rebased` (`href`, `newHref`), `outputs` (`path`, `format`,
+`bytes`; empty when nothing was written), `diagnostics` (the shape of `render`: `source`, `severity`, `code`, `message`,
+`page` when the report belongs to a page of a linked document, then `ResultWriter.WriteDiagnosticExtras`), and `echo`.
+Nothing to flatten is a success (exit code 0).
 
 **Execute(args)** (`internal static`): everything `Run` does except the formatting: it parses the arguments, reads the
 output and the scale, builds the file-access policy, probes the input, and calls `SvgFlattener.Execute`, and returns the

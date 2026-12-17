@@ -189,8 +189,8 @@ sections:
           file only CanvasNet draws or, in a self-contained copy, any linked SVG file, into the copy in place of its
           image element as vector graphics, with the sizing, fragment, theme, and options the PNG picture would have
           been drawn with, so that the copy is one SVG whose text stays text: it shall wrap the picture in a group that
-          carries over the attributes of the element, clip it to the placement box, map its viewBox onto the box with the
-          preserveAspectRatio of the element (xMidYMid meet by default), isolate it from the properties the drawing
+          carries over the attributes of the element, clip it to the placement box, map its viewBox onto the box with
+          the preserveAspectRatio of the element (xMidYMid meet by default), isolate it from the properties the drawing
           inherits, and prefix every id and every reference to one so that no id of two pictures or of the drawing
           collide; shall sanitize a linked SVG file through the typed SVG model, reporting what it drops; shall keep the
           PNG picture for every other kind, for an element whose box is not absolute numbers, and for a picture that

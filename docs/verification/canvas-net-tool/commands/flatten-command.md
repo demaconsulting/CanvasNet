@@ -38,7 +38,8 @@ replaced entry has `href`, `format`, `width`, `height`, `elements`, `bytes`, and
 **CanvasNetTool_Flatten_VectorComposite_KeepsDiagramsAsVectorAndPngAsRaster** (the tool run as a process): a drawing
 that links a MathML equation, a PlantUML diagram, a Mermaid diagram, an SVG file, and a PNG file is flattened with
 `--self-contained` into one SVG: the four vector pictures are `vector` in `replaced`, the PNG is in `inlined`, the copy
-has `text`, `path`, and `circle` elements and no `image/svg+xml` URI, and its only PNG data URI is the photo's own bytes.
+has `text`, `path`, and `circle` elements and no `image/svg+xml` URI, and its only PNG data URI is the photo's own
+bytes.
 
 **FlattenCommand_Run_Json_LinkedDocumentNote_HasPage**: the note about the skipped picture on slide 1 of a linked
 presentation has `page` 1 right after `message`.

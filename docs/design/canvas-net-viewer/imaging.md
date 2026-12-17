@@ -23,18 +23,19 @@ bundled font, and `GridOverlay`, which draws a labeled coordinate grid over pixe
 those units: `ImageRenderer` (load, transform, and write the pages of a source), `ImageInspector` (load, transform, and
 analyze), `ImageComparer` (load two inputs, measure, check thresholds, write pictures), `MontageBuilder` (load several
 sources into one contact sheet), and `SvgFlattener` (draw the links of an SVG drawing that only CanvasNet draws, and
-write a copy in which they are vector graphics (those that can be written as SVG) or PNG pictures; on request a self-contained copy that also embeds the local rasters and
-SVG files the drawing links). The failures of every unit are `ViewerException` values with the stable
-`ErrorCodes` (the `ViewerException` unit of the `CanvasNetViewer` system). The pixel arithmetic that is not specific to
-the tool is part of the core `Surface` class and its units of the `Canvas` subsystem: flip, pad, trim, fit, flatten, and
-the EXIF orientation (*SurfaceTransforms Unit Design*), the tone adjustments (*SurfaceAdjustments Unit Design*), the
-rotation by any angle and the skew estimation (*SurfaceGeometry Unit Design*), the comparison of two surfaces and the
-difference pictures (*SurfaceComparison Unit Design*), and the analysis of colors (*SurfaceAnalysis Unit Design*); the
-units here delegate to it. The supporting types shared by the units (`SourceKind`, `OutputFormat`, `SourceInfo`,
-`SourceOptions`, `ScadViewOptions`, `ChartFacts`, `DiagramFacts`, `DiagramOptions`, `LoadedSource`, `SourceAnchor`,
-`AppliedOperation`, `ImageDiagnostic`, and `SourcePage`) are documented in the design of the unit that owns them; the
-operation records of the pipeline (and the `Dimension`, `GeometrySpec`, `PadSpec`, and `FlipAxis` values they carry) are
-documented with `ImagePipeline`, and the request and result records of an operation with the operation unit.
+write a copy in which they are vector graphics (those that can be written as SVG) or PNG pictures; on request a
+self-contained copy that also embeds the local rasters and SVG files the drawing links). The failures of every unit are
+`ViewerException` values with the stable `ErrorCodes` (the `ViewerException` unit of the `CanvasNetViewer` system). The
+pixel arithmetic that is not specific to the tool is part of the core `Surface` class and its units of the `Canvas`
+subsystem: flip, pad, trim, fit, flatten, and the EXIF orientation (*SurfaceTransforms Unit Design*), the tone
+adjustments (*SurfaceAdjustments Unit Design*), the rotation by any angle and the skew estimation (*SurfaceGeometry Unit
+Design*), the comparison of two surfaces and the difference pictures (*SurfaceComparison Unit Design*), and the analysis
+of colors (*SurfaceAnalysis Unit Design*); the units here delegate to it. The supporting types shared by the units
+(`SourceKind`, `OutputFormat`, `SourceInfo`, `SourceOptions`, `ScadViewOptions`, `ChartFacts`, `DiagramFacts`,
+`DiagramOptions`, `LoadedSource`, `SourceAnchor`, `AppliedOperation`, `ImageDiagnostic`, and `SourcePage`) are
+documented in the design of the unit that owns them; the operation records of the pipeline (and the `Dimension`,
+`GeometrySpec`, `PadSpec`, and `FlipAxis` values they carry) are documented with `ImagePipeline`, and the request and
+result records of an operation with the operation unit.
 
 **Record style.** One rule applies to every request and option record of the subsystem (`RenderRequest`,
 `InspectRequest`, `CompareRequest`, `CompareInput`, `MontageRequest`, `FlattenRequest`, `SheetOptions`, and

@@ -237,8 +237,8 @@ sections:
       - id: CanvasNetViewer-Imaging-FlattenVector
         title: >-
           The Imaging subsystem shall keep the pictures a flatten replaces that can be written as SVG (a diagram, an
-          equation, and a linked SVG file) as vector graphics spliced into the copy, with their text as text, so the copy
-          is one SVG, and shall report for each picture whether it is vector or raster.
+          equation, and a linked SVG file) as vector graphics spliced into the copy, with their text as text, so the
+          copy is one SVG, and shall report for each picture whether it is vector or raster.
         justification: |
           A diagram or an equation is crisp at any size and its text is selectable and searchable when it stays vector,
           and the copy is far smaller than one that embeds a high resolution PNG; the pictures that only exist as pixels

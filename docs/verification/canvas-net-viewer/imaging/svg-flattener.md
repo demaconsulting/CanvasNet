@@ -6,15 +6,14 @@
 `SvgFlattener` is verified with unit tests in `SvgFlattenerTests.cs` (the operation), `SvgFlattenerLinkTests.cs` (the
 link scanner and the rebasing), `SvgFlattenerSelfContainedTests.cs` (the self-contained copies),
 `SvgFlattenerVectorTests.cs` (the vector composition), `SvgFlattenerVectorParityTests.cs` (the parity harness), and
-`SvgPictureSplicerTests.cs` (the placement and the ids of a spliced picture) in the Viewer test
-project. The tests write small SVG drawings to a temporary
-directory next to copies of the Mermaid diagram and the OpenSCAD model of the fixtures, the PDF of the fixture factory,
-and solid PNG files, call `SvgFlattener.Execute` on the probed drawing, and examine the copy as text (or as XML for the
-ids): the data URIs are
-decoded and their PNG headers read for the sizes, and, for the pictures that stay pixels, putting the original link back
-over the data URI must give the
-input byte for byte (the byte-for-byte tests use an OpenSCAD model, which cannot be written as SVG). Nothing is mocked; the drawing of the pictures is the resolver of render, verified with
-`SourceLoader` and the core resolver. The tests assert outcomes only (bytes, sizes, codes), never time.
+`SvgPictureSplicerTests.cs` (the placement and the ids of a spliced picture) in the Viewer test project. The tests write
+small SVG drawings to a temporary directory next to copies of the Mermaid diagram and the OpenSCAD model of the
+fixtures, the PDF of the fixture factory, and solid PNG files, call `SvgFlattener.Execute` on the probed drawing, and
+examine the copy as text (or as XML for the ids): the data URIs are decoded and their PNG headers read for the sizes,
+and, for the pictures that stay pixels, putting the original link back over the data URI must give the input byte for
+byte (the byte-for-byte tests use an OpenSCAD model, which cannot be written as SVG). Nothing is mocked; the drawing of
+the pictures is the resolver of render, verified with `SourceLoader` and the core resolver. The tests assert outcomes
+only (bytes, sizes, codes), never time.
 
 #### Test Environment
 
@@ -49,8 +48,8 @@ N/A - standard test environment; the tests write only to temporary directories t
 is replaced by its SVG: the mode is `vector`, the size is that of the placement, the copy has `text` and `path` elements
 and no PNG data URI, the link is gone, and no note is given.
 
-**SvgFlattener_Execute_ModelImage_ReplacedWithPngDataUri**: a 60 by 40 placement of an OpenSCAD model becomes one PNG of 60
-by 40 pixels, in the mode `raster`.
+**SvgFlattener_Execute_ModelImage_ReplacedWithPngDataUri**: a 60 by 40 placement of an OpenSCAD model becomes one PNG of
+60 by 40 pixels, in the mode `raster`.
 
 **SvgFlattener_Execute_ReplacedLink_OnlyAttributeValueChanges** and
 **SvgFlattener_Execute_BomAndLineEndings_Preserved**: a comment that contains an `image` tag, an unknown element,
@@ -258,10 +257,10 @@ with the prefix and namespace recorded, and an `image` without a link is not fou
 
 **SvgFlattener_ReadPlacement_Element_BoxAspectAndCarriedAttributes**,
 **SvgFlattener_ReadPlacement_BoxNotAbsoluteNumbers_HasNoPlacement**, and
-**SvgFlattener_ReadPlacement_PrefixedElement_GroupKeepsPrefixAndDeclaresNamespace**: the box of an element in `in`, `mm`,
-and plain numbers, its `preserveAspectRatio`, and the attributes carried over exactly as written (everything but the
-box, the aspect, `image-rendering`, `crossorigin`, and the links); a percentage, a font-relative size, a missing or zero
-size, and a malformed start tag have no placement; a prefixed element keeps its prefix and declares the default
+**SvgFlattener_ReadPlacement_PrefixedElement_GroupKeepsPrefixAndDeclaresNamespace**: the box of an element in `in`,
+`mm`, and plain numbers, its `preserveAspectRatio`, and the attributes carried over exactly as written (everything but
+the box, the aspect, `image-rendering`, `crossorigin`, and the links); a percentage, a font-relative size, a missing or
+zero size, and a malformed start tag have no placement; a prefixed element keeps its prefix and declares the default
 namespace.
 
 **SvgFlattener_Execute_ImageAttributes_AreCarriedToTheGroup**: `id`, `class`, `opacity`, `transform`, and `clip-path` of
@@ -322,13 +321,15 @@ viewport is twice its size, centered, and clipped to what it covers), and
 `viewBox`, malformed XML, and a box with no area are refused with the reason, and a usable root passes without the rest
 being read.
 
-**SvgPictureSplicer_Splice_Content_IsClippedByAClipPath**: the `clipPath` has the id of the prefix and a group clips to it.
+**SvgPictureSplicer_Splice_Content_IsClippedByAClipPath**: the `clipPath` has the id of the prefix and a group clips to
+it.
 
 **SvgPictureSplicer_Splice_IdsAndReferences_ArePrefixedConsistently**,
-**SvgPictureSplicer_Splice_TwoCopiesAndHostIds_ShareNoId**, and **SvgPictureSplicer_Rewrite_Attribute_PrefixesIdsAndReferences**:
-the ids of a gradient, marker, clip path, mask, filter, pattern, group, and the root are prefixed; every `url(#id)`
-(with quotes and spaces), `#id` link in `href` and `xlink:href`, and `aria-*` list is rewritten; a link to another file,
-a `data:` URI, and a URL with a file are left alone; two copies share no id.
+**SvgPictureSplicer_Splice_TwoCopiesAndHostIds_ShareNoId**, and
+**SvgPictureSplicer_Rewrite_Attribute_PrefixesIdsAndReferences**: the ids of a gradient, marker, clip path, mask,
+filter, pattern, group, and the root are prefixed; every `url(#id)` (with quotes and spaces), `#id` link in `href` and
+`xlink:href`, and `aria-*` list is rewritten; a link to another file, a `data:` URI, and a URL with a file are left
+alone; two copies share no id.
 
 **SvgPictureSplicer_Splice_InheritedProperties_AreResetAndRootAttributesApply**,
 **SvgPictureSplicer_Splice_TextAndAttributes_AreEscapedAndCommentsDropped**, and
@@ -337,6 +338,7 @@ root attributes of the picture override and add to them; a `style` sheet and a `
 attribute values are escaped and comments dropped; a prefixed host declares the SVG namespace, and `xmlns:xlink` is
 declared only when the picture uses it.
 
-**SvgPictureSplicer_TryParseLength_ReadsAbsoluteLengthsOnly** and **SvgPictureSplicer_ParseAspect_ReadsAlignmentAndSlice**:
-the absolute units of CSS are read to user units, a percentage, a font-relative unit, and an overflow are not; the
-alignment and `slice` of a `preserveAspectRatio` are read, anything else is `xMidYMid meet`.
+**SvgPictureSplicer_TryParseLength_ReadsAbsoluteLengthsOnly** and
+**SvgPictureSplicer_ParseAspect_ReadsAlignmentAndSlice**: the absolute units of CSS are read to user units, a
+percentage, a font-relative unit, and an overflow are not; the alignment and `slice` of a `preserveAspectRatio` are
+read, anything else is `xMidYMid meet`.

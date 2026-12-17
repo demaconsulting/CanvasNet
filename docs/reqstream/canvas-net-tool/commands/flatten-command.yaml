@@ -26,12 +26,11 @@ sections:
       - id: CanvasNetTool-Commands-FlattenCommand-Result
         title: >-
           The flatten command shall write the copy and report it as one text line that names the output, its size, and
-          each replaced link with the size, format, and mode (vector, raster, or mixed) of its picture, or, with the JSON
-          option, as one JSON document
-          with the tool, input, scale, flattened, replaced (each entry ending with its mode), rebased, outputs,
-          diagnostics, and echo keys in that order,
-          with each diagnostic in the shape of the render command, including the page of a report about a page of a
-          linked document, and shall write the notes to standard error when the JSON option is not given.
+          each replaced link with the size, format, and mode (vector, raster, or mixed) of its picture, or, with the
+          JSON option, as one JSON document with the tool, input, scale, flattened, replaced (each entry ending with its
+          mode), rebased, outputs, diagnostics, and echo keys in that order, with each diagnostic in the shape of the
+          render command, including the page of a report about a page of a linked document, and shall write the notes to
+          standard error when the JSON option is not given.
         justification: |
           A person reads one line; a script or an agent reads a fixed JSON shape to decide whether to use the copy and
           whether a diagram stayed vector; a link that was not drawn must not be silent.
