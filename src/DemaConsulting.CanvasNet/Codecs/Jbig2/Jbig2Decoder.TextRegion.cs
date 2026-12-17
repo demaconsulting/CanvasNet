@@ -136,6 +136,7 @@ internal sealed partial class Jbig2Decoder
             }
         }
 
+        ChargeRegion(info.Width, info.Height, header.Number, what);
         var refinementAdaptive = NominalRefinementAdaptive;
         if (refine && refinementTemplate == 0)
         {

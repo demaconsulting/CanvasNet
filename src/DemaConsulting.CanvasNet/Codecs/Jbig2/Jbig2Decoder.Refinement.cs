@@ -200,6 +200,7 @@ internal sealed partial class Jbig2Decoder
             throw Malformed($"{what} segment {header.Number} sets a reserved flag bit.");
         }
 
+        ChargeRegion(info.Width, info.Height, header.Number, what);
         var template = flags & 1;
         var typicalPrediction = (flags & 2) != 0;
         var position = start + RegionInformationLength + 1;

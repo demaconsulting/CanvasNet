@@ -88,11 +88,17 @@ internal sealed partial class Jbig2Decoder
         var mmr = (flags & 0x01) != 0;
         var template = (flags >> 1) & 0x03;
         var typicalPrediction = (flags & 0x08) != 0;
+        if ((flags & 0xE0) != 0)
+        {
+            throw Malformed($"{what} segment {header.Number} sets a reserved flag bit.");
+        }
+
         if ((flags & 0x10) != 0)
         {
             throw new UnsupportedImageFeatureException("jbig2-extended-template", "The JBIG2 extended generic region template is not supported.");
         }
 
+        ChargeRegion(width, height, header.Number, what);
         // The adaptive template pixels (none for MMR): four pairs for template 0, one pair for the others
         var position = start + RegionInformationLength + 1;
         var adaptiveCount = 0;
@@ -145,8 +151,8 @@ internal sealed partial class Jbig2Decoder
     private readonly record struct RegionInformation(uint Width, uint Height, long X, long Y, int CombinationOperator);
 
     /// <summary>
-    ///     Reads the region segment information field and checks the region's size against the limits, charging its pixels
-    ///     before anything is allocated for it.
+    ///     Reads the region segment information field and validates its flags; the caller charges the region's pixels
+    ///     (<see cref="ChargeRegion"/>) after validating the flags of its own, before anything is allocated.
     /// </summary>
     /// <param name="data">The buffer.</param>
     /// <param name="start">The first byte of the segment data.</param>
@@ -169,6 +175,19 @@ internal sealed partial class Jbig2Decoder
         long x = ReadUInt32(data, start + 8);
         long y = ReadUInt32(data, start + 12);
         var regionFlags = data[start + 16];
+
+        // Bits 4 to 7 are reserved (T.88 section 7.4.1.5) and the operators 5 to 7 do not exist: both are rejected before
+        // anything is charged or allocated, whether or not the page lets the region use its own operator
+        if ((regionFlags & 0xF0) != 0)
+        {
+            throw Malformed($"{what} segment {header.Number} sets a reserved region flag bit.");
+        }
+
+        if ((regionFlags & 0x07) > Jbig2Bitmap.OperatorReplace)
+        {
+            throw Malformed($"{what} segment {header.Number} uses the reserved combination operator {regionFlags & 0x07}.");
+        }
+
         if ((regionFlags & 0x08) != 0)
         {
             throw new UnsupportedImageFeatureException("jbig2-color-extension", "JBIG2 regions with the color extension are not supported.");
@@ -177,8 +196,8 @@ internal sealed partial class Jbig2Decoder
         // The region's own operator applies only when the page information allows it to override the page's default
         var combinationOperator = _operatorOverride ? regionFlags & 0x07 : _pageOperator;
 
-        // The size is checked first: it is cheap, and nothing is allocated or charged before it passes
-        ChargeRegion(width, height, header.Number, what);
+        // The caller charges the region (ChargeRegion) once it has validated the flags that follow: nothing is allocated
+        // or charged for a segment with a reserved value anywhere in its header fields
         return new RegionInformation(width, height, x, y, combinationOperator);
     }
 

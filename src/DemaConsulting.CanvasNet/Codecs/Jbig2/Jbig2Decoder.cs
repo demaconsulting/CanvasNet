@@ -36,6 +36,9 @@ internal sealed partial class Jbig2Decoder
     /// <summary>The segment type of an extension (comments and the like).</summary>
     private const int TypeExtension = 62;
 
+    /// <summary>The segment type of an intermediate halftone region (a refinement region may refine one; it is not decoded yet).</summary>
+    private const int TypeIntermediateHalftoneRegion = 20;
+
     /// <summary>The data length value that means "unknown": only an immediate generic region may use it.</summary>
     private const uint UnknownDataLength = 0xFFFFFFFF;
 
@@ -68,6 +71,9 @@ internal sealed partial class Jbig2Decoder
 
     /// <summary>The numbers of the segments read so far (the referred-to segments must be among them).</summary>
     private readonly HashSet<uint> _segmentNumbers = [];
+
+    /// <summary>The type and the page association of each segment read so far, for the validation of what a segment refers to.</summary>
+    private readonly Dictionary<uint, (int Type, uint Page)> _segmentOrigins = [];
 
     /// <summary>The page's default combination operator (0 OR, 1 AND, 2 XOR, 3 XNOR), from the page information.</summary>
     private int _pageOperator;
@@ -295,7 +301,63 @@ internal sealed partial class Jbig2Decoder
             throw Malformed($"segment {number} (type {type}) refers to other segments, which a segment of this type cannot do.");
         }
 
+        ValidateReferences(number, type, pageAssociation, referredNumbers);
+        _segmentOrigins[number] = (type, pageAssociation);
         return new SegmentHeader(number, type, dataLength, pageAssociation, referredNumbers);
+    }
+
+    /// <summary>
+    ///     Checks what a segment refers to against the rules of T.88 sections 7.3.1 and 7.3.2, in one place for every segment
+    ///     type: the type of each referred-to segment, how many there may be, and the page it belongs to.
+    /// </summary>
+    /// <remarks>
+    ///     Symbol dictionaries and text regions use symbol dictionaries and code tables; a refinement region refines the
+    ///     one intermediate region it refers to, and an intermediate refinement region (type 40) must refer to one, as
+    ///     the page bitmap is not an admissible reference for it. A dictionary or table belongs to the page of its user or
+    ///     to no page (the global segments, page 0); an intermediate region only to the page of its user.
+    /// </remarks>
+    /// <param name="number">The number of the referring segment.</param>
+    /// <param name="type">The type of the referring segment.</param>
+    /// <param name="page">The page association of the referring segment.</param>
+    /// <param name="referred">The numbers of the referred-to segments (each has been read before).</param>
+    /// <exception cref="InvalidDataException">Thrown when a reference breaks a rule.</exception>
+    private void ValidateReferences(uint number, int type, uint page, uint[] referred)
+    {
+        var refinement = type is TypeIntermediateRefinementRegion or TypeImmediateRefinementRegion or TypeImmediateLosslessRefinementRegion;
+        if (refinement && (referred.Length > 1 || (type == TypeIntermediateRefinementRegion && referred.Length == 0)))
+        {
+            throw Malformed($"segment {number} (type {type}) refers to {referred.Length} segments, but it must refine exactly " +
+                $"{(type == TypeIntermediateRefinementRegion ? "one intermediate region" : "no more than one intermediate region")}.");
+        }
+
+        foreach (var referredNumber in referred)
+        {
+            var (referredType, referredPage) = _segmentOrigins[referredNumber];
+            if (refinement)
+            {
+                if (referredType is not (TypeIntermediateTextRegion or TypeIntermediateGenericRegion or TypeIntermediateRefinementRegion or TypeIntermediateHalftoneRegion))
+                {
+                    throw Malformed($"segment {number} (type {type}) refers to segment {referredNumber} (type {referredType}), which is not an intermediate region.");
+                }
+
+                if (referredPage != page)
+                {
+                    throw Malformed($"segment {number} refers to the region of segment {referredNumber}, which belongs to page {referredPage}, not to page {page}.");
+                }
+            }
+            else if (type is TypeSymbolDictionary or TypeIntermediateTextRegion or TypeImmediateTextRegion or TypeImmediateLosslessTextRegion)
+            {
+                if (referredType is not (TypeSymbolDictionary or TypeCodeTable))
+                {
+                    throw Malformed($"segment {number} (type {type}) refers to segment {referredNumber} (type {referredType}), which is neither a symbol dictionary nor a code table.");
+                }
+
+                if (referredPage != 0 && referredPage != page)
+                {
+                    throw Malformed($"segment {number} refers to segment {referredNumber}, which belongs to page {referredPage}, not to page {page} or to the global segments.");
+                }
+            }
+        }
     }
 
     /// <summary>Determines whether a segment of a type may refer to other segments.</summary>
@@ -458,6 +520,12 @@ internal sealed partial class Jbig2Decoder
         var height = ReadUInt32(data, start + 4);
         var flags = data[start + 16];
         var defaultBlack = (flags & 0x04) != 0;
+
+        // Bit 7 of the page flags is reserved (T.88 section 7.4.8.5)
+        if ((flags & 0x80) != 0)
+        {
+            throw Malformed("the page information sets a reserved flag bit.");
+        }
 
         // Bits 3-4 are the page's default combination operator (OR, AND, XOR or XNOR), bit 6 says whether a region may
         // use another one (T.88 section 7.4.8.5)

@@ -177,13 +177,15 @@ internal sealed class Jbig2HuffmanTable
         }
 
         // The lines of the ranges between the bounds: each takes at least two bits of the data, so the data bounds the
-        // loop as well as the limit does
+        // loop as well as the limit does; the lower range, upper range and out-of-band lines that follow count against
+        // the limit too
         var reader = new Jbig2BitReader(data, start + 9, length - 9);
         var lines = new List<Line>();
         var rangeLow = low;
+        var specialLines = hasOutOfBand ? 3 : 2;
         while (rangeLow < high)
         {
-            if (lines.Count >= maxLines)
+            if (lines.Count + specialLines >= maxLines)
             {
                 throw Jbig2Decoder.Malformed($"a code table has more than the limit of {maxLines} lines.");
             }
