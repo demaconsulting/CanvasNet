@@ -71,6 +71,14 @@ unknown elements than the findings cap keeps followed by one invalid value, asse
 invalid-value finding, and asserts the flag and the `invalid-values` code are still present; a document with the same
 number of other findings and no invalid value reports nothing.
 
+##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-Occurrences: A Finding Is Tied To Its Owner
+
+**Test**: `SvgModelFeatures_FindPending_UnrelatedFindings_DoNotFlagOtherNodes`
+
+Asserts that an invalid value elsewhere does not flag an empty pattern whose chain is followed, that the same chain
+beside a dropped element is flagged, that a clean document counts no occurrence, that three owners count three, and that
+a null document is refused.
+
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report: The Report Is Stable
 
 **Tests**: `SvgModelFeatures_FindPending_Findings_AreDistinctAndSorted`,

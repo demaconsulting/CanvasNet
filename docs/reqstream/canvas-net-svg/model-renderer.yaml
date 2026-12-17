@@ -60,14 +60,16 @@ sections:
               The coverage report states how far the port has come, and the minimum keeps the parity test honest.
             tests:
               - ModelRenderer_ParityCorpus_ReportsCoverageAndComparesEnough
+              - ModelRenderer_ParityHarness_LocalDifferencesOfMeaning_DoNotHideTheRestOfTheDocument
               - ModelRenderer_ParityCorpus_ContainsFixturesAndRoundTripDocuments
               - ModelRenderer_ParityCorpus_NoAreaIsPending
 
           - id: CanvasNetSvg-ModelRenderer-LegacyBaseline
             title: >-
               The ModelRenderer subsystem shall keep the output of SvgCodec for a set of baseline documents (lengths,
-              strokes, shapes, gradients, structure, and hints) identical to the hashes recorded before the shared
-              helpers were refactored.
+              strokes, shapes, gradients, structure, and hints) identical to the hashes and the render work counters
+              (work charged, budget rejections, effects surfaces and pixels) recorded before the shared helpers were
+              refactored.
             justification: |
               The parity harness compares the two paths with each other, so a change to a shared helper that alters
               both identically is invisible to it; recorded hashes of the element path's output are not.
@@ -94,8 +96,9 @@ sections:
           - id: CanvasNetSvg-ModelRenderer-FeatureGate
             title: >-
               The ModelRenderer subsystem shall report the features of a document that it does not draw yet, so that
-              only fully ported documents are compared, and shall keep the findings that are differences of meaning
-              apart from the missing renderer areas.
+              only fully ported documents are compared, shall keep the findings that are differences of meaning apart
+              from the missing renderer areas, and shall compare the rest of a document with such a difference with
+              the elements that own it removed, so that a local difference never excludes the whole document.
             justification: |
               The gate is what makes "not yet ported" explicit and countable instead of silently drawing less.
             children:
@@ -104,6 +107,8 @@ sections:
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-PatternTemplateChain
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-FontRelativeLengths
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-DifferencesOfMeaning
+              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-Occurrences
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report
             tests:
               - ModelRenderer_ParityCorpus_ReportsCoverageAndComparesEnough
+              - ModelRenderer_ParityHarness_LocalDifferencesOfMeaning_DoNotHideTheRestOfTheDocument

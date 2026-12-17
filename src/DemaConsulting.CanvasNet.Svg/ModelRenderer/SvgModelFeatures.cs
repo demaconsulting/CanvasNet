@@ -68,11 +68,44 @@ internal static class SvgModelFeatures
     {
         ArgumentNullException.ThrowIfNull(document);
         var found = new SortedSet<string>(StringComparer.Ordinal);
+        Scan(document, found);
+        return [.. found];
+    }
+
+    /// <summary>
+    ///     Counts the places of a document that contribute a finding: each element whose specified style holds a CSS-wide
+    ///     keyword or a fractional font weight, each pattern that cannot follow its template chain, and each load finding
+    ///     that is a dropped invalid value, a dropped filter child, a filter color from a style sheet, or a line-height
+    ///     attribute (one for a flag or a truncated report that has no such item).
+    /// </summary>
+    /// <remarks>
+    ///     The count lets a caller localize a finding: removing the element that owns a finding lowers the count, while
+    ///     removing an unrelated element does not (except for a pattern that is flagged only because the document dropped
+    ///     an element somewhere, whose flag goes away with that dropped element).
+    /// </remarks>
+    /// <param name="document">The document; must not be null.</param>
+    /// <returns>The number of contributing places; zero when <see cref="FindPending"/> is empty.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
+    public static int CountOccurrences(SvgDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return Scan(document, new SortedSet<string>(StringComparer.Ordinal));
+    }
+
+    /// <summary>Walks a document and records its findings.</summary>
+    /// <param name="document">The document.</param>
+    /// <param name="found">Receives the distinct codes.</param>
+    /// <returns>The number of contributing places.</returns>
+    private static int Scan(SvgDocument document, SortedSet<string> found)
+    {
+        var occurrences = 0;
 
         // The flag is independent of the capped findings list, so a truncated report never hides a dropped value
-        if (document.Diagnostics.HasInvalidValue || document.Diagnostics.Items.Any(item => item.Code == "svg-invalid-value"))
+        var invalidItems = document.Diagnostics.Items.Count(item => item.Code == "svg-invalid-value");
+        if (document.Diagnostics.HasInvalidValue || invalidItems > 0)
         {
             found.Add(InvalidValues);
+            occurrences += Math.Max(1, invalidItems);
         }
 
         var hasFilter = false;
@@ -86,7 +119,7 @@ internal static class SvgModelFeatures
             var node = stack.Pop();
             hasFilter |= node is SvgFilter;
             hasLineHeight |= node is SvgElement { Style.LineHeight.IsSpecified: true };
-            Inspect(node, document, found);
+            occurrences += Inspect(node, document, found);
             foreach (var child in node.GetChildren())
             {
                 stack.Push(child);
@@ -96,40 +129,48 @@ internal static class SvgModelFeatures
         // A dropped filter child or a style-sheet filter color changes what the element renderer counts or reads; a
         // truncated report cannot rule either out when the document has a filter
         var diagnostics = document.Diagnostics;
-        if (diagnostics.Items.Any(item =>
-                (item.Code == "svg-unexpected-element" && item.Message.Contains("inside a filter", StringComparison.Ordinal)) ||
-                item.Code is "svg-filter-color-style" or "svg-line-height-attribute") ||
-            (diagnostics.Truncated && (hasFilter || hasLineHeight)))
+        var differing = diagnostics.Items.Count(item =>
+            (item.Code == "svg-unexpected-element" && item.Message.Contains("inside a filter", StringComparison.Ordinal)) ||
+            item.Code is "svg-filter-color-style" or "svg-line-height-attribute");
+        if (differing > 0 || (diagnostics.Truncated && (hasFilter || hasLineHeight)))
         {
             found.Add(DifferingSemantics);
+            occurrences += Math.Max(1, differing);
         }
 
-        return [.. found];
+        return occurrences;
     }
 
     /// <summary>Inspects one node.</summary>
     /// <param name="node">The node.</param>
     /// <param name="document">The document, for resolving references.</param>
     /// <param name="found">The findings so far.</param>
-    private static void Inspect(SvgNode node, SvgDocument document, SortedSet<string> found)
+    /// <returns>The number of findings the node contributes.</returns>
+    private static int Inspect(SvgNode node, SvgDocument document, SortedSet<string> found)
     {
+        var count = 0;
         if (node is SvgPattern pattern && CannotFollowChain(pattern, document))
         {
             found.Add(PatternTemplateChain);
+            count++;
         }
 
         if (node is SvgElement element && !ReferenceEquals(element.Style, SvgStyle.Empty))
         {
-            InspectStyle(element.Style, element is SvgMarker, found);
+            count += InspectStyle(element.Style, element is SvgMarker, found);
         }
+
+        return count;
     }
 
     /// <summary>Inspects the specified style of an element.</summary>
     /// <param name="style">The style.</param>
     /// <param name="isMarker">Whether the element is a marker, the only element whose overflow the renderer reads.</param>
     /// <param name="found">The findings so far.</param>
-    private static void InspectStyle(SvgStyle style, bool isMarker, SortedSet<string> found)
+    /// <returns>The number of findings the style contributes.</returns>
+    private static int InspectStyle(SvgStyle style, bool isMarker, SortedSet<string> found)
     {
+        var count = 0;
         // The keywords of the properties the renderer reads; none is the initial value of a reference, not a keyword. The
         // image-rendering keywords are read by the element renderer as an unknown value that inherits, and a marker
         // reference that inherits is read there as a reference that names nothing. The font properties are not listed:
@@ -142,6 +183,7 @@ internal static class SvgModelFeatures
             style.MarkerEnd.Kind == SvgValueKind.Inherit || (isMarker && style.Overflow.Kind == SvgValueKind.Inherit))
         {
             found.Add(CssWideKeywords);
+            count++;
         }
 
         // The element renderer reads a weight as a whole number and keeps the inherited one for anything else
@@ -149,8 +191,12 @@ internal static class SvgModelFeatures
             !float.IsInteger(weight.Value))
         {
             found.Add(DifferingSemantics);
+            count++;
         }
+
+        return count;
     }
+
     /// <summary>
     ///     Tells whether the content of a pattern is inherited through an <c>href</c> that the model cannot follow the way the
     ///     element renderer does.
@@ -173,6 +219,7 @@ internal static class SvgModelFeatures
         // A title and a description are kept on the element and count as children; the flag is set per pattern by the reader
         return pattern.Dropped.Any && pattern.Children.Count == 0 && pattern.Extras?.Title is null && pattern.Extras?.Desc is null;
     }
+
     /// <summary>Tells whether a value is a CSS-wide keyword.</summary>
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="value">The specified value.</param>

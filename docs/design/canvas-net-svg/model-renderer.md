@@ -65,19 +65,22 @@ element-based entry points call them, and `SvgLegacyGoldenTests` pins the unchan
 recorded from `origin/main` (and, for filters and text, from the code before they were refactored) for documents that
 use each area, with the reports of what is not drawn in the hash.
 
-**Parity harness.** The tests render a corpus through `SvgCodec` (the XML tree) and through the reader, the model,
-and `SvgModelRenderer`, and compare the pixels byte for byte (no tolerance), the hints, the effects work counters, the
-reports of what is not drawn, the position-binding reports, and the requests made to a deterministic image resolver.
-A document is compared only when `SvgModelFeatures` reports nothing for it; a document it reports for a feature that
-is not drawn is counted as not yet ported, and one it reports only for a difference of meaning the model keeps on
-purpose is counted apart as not comparable by design. The harness asserts that every compared document is identical
-(or rejected by both paths with the same limit message, a quoted value in the message being ignored), that a minimum
-number of documents is compared, and that no document is not yet ported, so the test cannot pass empty or slip back. The corpus is the fixture files of the test project, the inline round-trip documents, focused
-documents per feature area (including malformed and budget-breaking ones: over 190 documents for patterns, clip
+**Parity harness.** The tests render a corpus through `SvgCodec` (the XML tree) and through the reader, the model, and
+`SvgModelRenderer`, and compare the pixels byte for byte (no tolerance), the hints, the effects work counters, the
+reports of what is not drawn, the position-binding reports, and the requests made to a deterministic image resolver. A
+document is compared only when `SvgModelFeatures` reports nothing for it; a document it reports for a feature that is
+not drawn is counted as not yet ported, and one it reports only for a difference of meaning the model keeps on purpose
+is counted apart as by design, but only as a whole when the difference cannot be localized: the harness removes the
+elements that own the difference (children first, an element goes when its removal lowers
+`SvgModelFeatures.CountOccurrences`) from the document text, and renders and compares the remainder exactly through both
+paths, so that a local difference never hides a mismatch elsewhere in the document. The harness asserts that every
+compared document is identical (or rejected by both paths with the same limit message, a quoted value in the message
+being ignored), that a minimum number of documents is compared, and that no document is not yet ported, so the test
+cannot pass empty or slip back. The corpus is the fixture files of the test project, the inline round-trip documents,
+focused documents per feature area (including malformed and budget-breaking ones: over 190 documents for patterns, clip
 paths, masks, markers, images, nested `svg`, and group effects, and over 230 for text, fonts, filters, and position
-bindings), and a generated matrix of shapes against strokes,
-every `preserveAspectRatio` against three raster shapes, and transforms. The coverage is printed in the test output and
-recorded in the verification document.
+bindings), and a generated matrix of shapes against strokes, every `preserveAspectRatio` against three raster shapes,
+and transforms. The coverage is printed in the test output and recorded in the verification document.
 
 **Deliberate differences.** Differences by design are kept out of the comparison or documented: a deferred fault the
 reader stored (a malformed geometry attribute) is thrown when the walk reaches the node, even for an attribute the

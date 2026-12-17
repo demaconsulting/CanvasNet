@@ -44,6 +44,16 @@ overflow the call stack, inspects each node's type and specified style, and read
 reader sees (a truncated findings list is conservative when the document has a filter or a line height). A CSS-wide keyword is reported for `inherit` on any property
 the renderer reads, and for `initial` on those that are not references (`none` is the initial value of a reference).
 
+##### CountOccurrences(document)
+
+Walks the document like `FindPending` and returns the number of places that contribute a finding: each element whose
+specified style holds a CSS-wide keyword or a fractional font weight, each pattern that cannot follow its template
+chain, and each load finding of the kinds above (one for a flag or a truncated report with no such item). A pattern
+without content is flagged only when the load dropped an element (an unknown, unsupported, unexpected, or
+foreign-namespace element, which the element renderer still counts as a child), not for any other finding. The count
+lets the parity harness localize a difference: removing the element that owns a finding lowers the count, removing an
+unrelated element does not.
+
 #### Error Handling
 
 `ArgumentNullException` for a null document. The walk never throws for a well-formed model.

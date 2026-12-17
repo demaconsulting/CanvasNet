@@ -62,6 +62,7 @@ public class ModelRendererTests(ITestOutputHelper output)
         var rejected = results.Count(r => r.Status == ParityStatus.BothRejected);
         var notPorted = results.Where(r => r.Status == ParityStatus.NotPorted).ToList();
         var byDesign = results.Count(r => r.Status == ParityStatus.ByDesign);
+        var masked = results.Count(r => r.Status is ParityStatus.MaskedIdentical or ParityStatus.MaskedBothRejected);
         var mismatched = results.Count(r => r.Status is ParityStatus.Mismatch or ParityStatus.OutcomeMismatch);
         output.WriteLine(DescribeCoverage(results, identical, rejected, notPorted, byDesign, mismatched));
 
@@ -69,7 +70,7 @@ public class ModelRendererTests(ITestOutputHelper output)
         Assert.True(identical + rejected >= MinimumComparedDocuments, $"Only {identical + rejected} documents were compared.");
         Assert.True(rejected >= MinimumBothRejected, $"Only {rejected} documents were rejected by both paths.");
         Assert.True(notPorted.Count <= MaximumNotPortedDocuments, $"{notPorted.Count} documents are not yet ported.");
-        Assert.Equal(results.Count, identical + rejected + notPorted.Count + byDesign + mismatched);
+        Assert.Equal(results.Count, identical + rejected + notPorted.Count + byDesign + masked + mismatched);
     }
 
     /// <summary>
@@ -93,6 +94,33 @@ public class ModelRendererTests(ITestOutputHelper output)
         {
             Assert.Contains(results, r => r.Name.StartsWith(family, StringComparison.Ordinal) && r.Status == ParityStatus.Identical);
         }
+    }
+    /// <summary>
+    ///     Proves that a difference of meaning does not keep the rest of a document out of the comparison: the elements that
+    ///     own it are removed from both paths and everything else is compared exactly, and only a difference that cannot be
+    ///     removed (on the root element) keeps the whole document out.
+    /// </summary>
+    [Fact]
+    public void ModelRenderer_ParityHarness_LocalDifferencesOfMeaning_DoNotHideTheRestOfTheDocument()
+    {
+        // Arrange: visible shapes beside a keyword, an invalid value in unused defs, and a keyword on the root
+        const string Ns = "xmlns=\"http://www.w3.org/2000/svg\"";
+        var visible = "<rect width=\"40\" height=\"40\" fill=\"red\"/><circle cx=\"70\" cy=\"40\" r=\"20\" fill=\"blue\" stroke=\"black\"/>";
+        var keyword = $"<svg {Ns} width=\"128\" height=\"96\">{visible}<g><rect y=\"50\" width=\"9\" height=\"9\" fill=\"inherit\"/></g></svg>";
+        var unusedDefs = $"<svg {Ns} width=\"128\" height=\"96\">{visible}<defs><rect id=\"u\" width=\"5\" height=\"5\" fill=\"currentColor\"/></defs></svg>";
+        var onRoot = $"<svg {Ns} width=\"128\" height=\"96\" fill=\"inherit\">{visible}</svg>";
+
+        // Act
+        var keywordResult = SvgParityHarness.Compare("keyword", keyword);
+        var unusedResult = SvgParityHarness.Compare("unused", unusedDefs);
+        var rootResult = SvgParityHarness.Compare("root", onRoot);
+
+        // Assert: the local differences are masked and the rest is at exact parity; the root's is not removable
+        Assert.Equal(ParityStatus.MaskedIdentical, keywordResult.Status);
+        Assert.Contains(SvgModelFeatures.CssWideKeywords, keywordResult.Features);
+        Assert.Equal(ParityStatus.MaskedIdentical, unusedResult.Status);
+        Assert.Contains(SvgModelFeatures.InvalidValues, unusedResult.Features);
+        Assert.Equal(ParityStatus.ByDesign, rootResult.Status);
     }
     /// <summary>
     ///     Proves that the harness treats every deterministic budget and depth message as a limit error that both paths must
@@ -169,8 +197,9 @@ public class ModelRendererTests(ITestOutputHelper output)
         report.AppendLine($"  rejected by both paths: {rejected}");
         report.AppendLine($"  not yet ported:         {notPorted.Count}");
         report.AppendLine($"  not comparable by design: {byDesign}");
+        report.AppendLine($"  by design, rest compared with the owning elements removed: {results.Count(r => r.Status == ParityStatus.MaskedIdentical)} identical, {results.Count(r => r.Status == ParityStatus.MaskedBothRejected)} rejected by both");
         foreach (var group in results
-                     .Where(r => r.Status == ParityStatus.ByDesign)
+                     .Where(r => r.Status is ParityStatus.ByDesign or ParityStatus.MaskedIdentical or ParityStatus.MaskedBothRejected)
                      .SelectMany(r => r.Features)
                      .GroupBy(f => f)
                      .OrderBy(g => g.Key, StringComparer.Ordinal))

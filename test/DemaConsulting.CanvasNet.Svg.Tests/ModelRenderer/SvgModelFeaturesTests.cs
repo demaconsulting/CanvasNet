@@ -69,6 +69,25 @@ public class SvgModelFeaturesTests
         Assert.Empty(Find("<pattern id=\"a\"><title>t</title><metadata/></pattern>"));
     }
 
+    /// <summary>
+    ///     Proves that a finding is tied to its own cause: an unrelated load finding does not flag a pattern without content,
+    ///     and the occurrences of findings are counted per owner.
+    /// </summary>
+    [Fact]
+    public void SvgModelFeatures_FindPending_UnrelatedFindings_DoNotFlagOtherNodes()
+    {
+        // Arrange / Act / Assert: an invalid value elsewhere is the only finding; the empty pattern chain is followed
+        Assert.Equal([SvgModelFeatures.InvalidValues], Find("<pattern id=\"a\" href=\"#b\"/><pattern id=\"b\"/><rect fill=\"currentColor\"/>"));
+
+        // The same chain beside a dropped element is flagged, as the element renderer counts the dropped child
+        Assert.Contains(SvgModelFeatures.PatternTemplateChain, Find("<pattern id=\"a\" href=\"#b\"/><pattern id=\"b\"/><metadata/>"));
+
+        // Each owner counts once, and a clean document counts none
+        Assert.Equal(0, SvgModelFeatures.CountOccurrences(SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"1\" height=\"1\"/></svg>")));
+        Assert.Equal(3, SvgModelFeatures.CountOccurrences(SvgReader.Read(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"inherit\"/><rect stroke=\"initial\"/><rect fill=\"currentColor\"/></svg>")));
+        Assert.Throws<ArgumentNullException>(() => SvgModelFeatures.CountOccurrences(null!));
+    }
     /// <summary>Proves that font-relative lengths are ported: none is reported, with or without a font property.</summary>
     [Fact]
     public void SvgModelFeatures_FindPending_FontRelativeLengths_AreNotReported()

@@ -69,6 +69,17 @@ sections:
                   - SvgModelFeatures_FindPending_InvalidValueAfterDiagnosticsCap_StillReportsInvalidValues
                   - SvgModelFeatures_FindPending_ManyOtherFindingsWithoutInvalidValue_ReportsNothing
 
+              - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-Occurrences
+                title: >-
+                  The SvgModelFeatures unit shall count the places of a document that contribute a finding, one for each
+                  owning element or load finding, and shall flag a pattern without content only when the load dropped an
+                  element, so that a caller can remove the owners of a difference of meaning and compare the rest.
+                justification: |
+                  A difference of meaning that is local to one element must not keep unrelated content out of the parity
+                  comparison, so findings must stay tied to their owners.
+                tests:
+                  - SvgModelFeatures_FindPending_UnrelatedFindings_DoNotFlagOtherNodes
+
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report
                 title: >-
                   The SvgModelFeatures unit shall return each finding once in alphabetical order, walk a tree of the
