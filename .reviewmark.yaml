@@ -469,7 +469,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2SymbolValidationTests.cs"  # fail-closed symbol tests
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2HuffmanTests.cs"     # Huffman table and bit reader tests
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TextRegionTests.cs"  # symbol, text and refinement round trips
-      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TestEncoder.cs"      # test-only JBIG2 encoder (generic regions)
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TestEncoder.cs"      # test-only JBIG2 encoder (generic)
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TextTestEncoder.cs"  # test-only symbol and text encoder
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2StandardTableData.cs"  # standard Huffman table data
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TextVectors.cs"      # text vector builders
