@@ -1585,7 +1585,7 @@ public static partial class SvgCodec
     /// <param name="width">The filter region's pixel width.</param>
     /// <param name="height">The filter region's pixel height.</param>
     /// <returns><see langword="true"/> if the chain may be evaluated; otherwise <see langword="false"/>.</returns>
-    private static bool IsFilterPrimitiveWorkWithinBudget(int primitiveCount, int width, int height) =>
+    internal static bool IsFilterPrimitiveWorkWithinBudget(int primitiveCount, int width, int height) =>
         primitiveCount <= MaxFilterPrimitivesPerFilter &&
         (long)primitiveCount * width * height <= MaxFilterPrimitiveWorkUnits;
 

@@ -64,11 +64,28 @@ public static partial class SvgCodec
         RenderContext context,
         string? fontFamily,
         int requestedWeight,
+        SvgFontStyle requestedStyle) =>
+        ResolveFontCore(context.Fonts, context.DefaultFonts, fontFamily, requestedWeight, requestedStyle);
+
+    /// <summary>
+    ///     Resolves the font of a run from plain values, the core shared by the element renderer and the model renderer.
+    /// </summary>
+    /// <param name="fonts">The caller-registered font faces, or <see langword="null"/>.</param>
+    /// <param name="defaultFonts">The default font resolver of the render.</param>
+    /// <param name="fontFamily">The <c>font-family</c> list text, or <see langword="null"/>.</param>
+    /// <param name="requestedWeight">The computed font weight.</param>
+    /// <param name="requestedStyle">The computed font style.</param>
+    /// <returns>The font; never <see langword="null"/>.</returns>
+    internal static TrueTypeFont ResolveFontCore(
+        IReadOnlyDictionary<string, IReadOnlyList<SvgFontFace>>? fonts,
+        FontResolver defaultFonts,
+        string? fontFamily,
+        int requestedWeight,
         SvgFontStyle requestedStyle)
     {
-        if (context.Fonts != null)
+        if (fonts != null)
         {
-            var registered = MatchFont(fontFamily, requestedWeight, requestedStyle, context.Fonts);
+            var registered = MatchFont(fontFamily, requestedWeight, requestedStyle, fonts);
             if (registered != null)
             {
                 return registered;
@@ -77,6 +94,6 @@ public static partial class SvgCodec
 
         var bold = requestedWeight >= BoldWeightThreshold;
         var italic = requestedStyle == SvgFontStyle.Italic;
-        return context.DefaultFonts.Resolve(fontFamily, bold, italic, out _).Font;
+        return defaultFonts.Resolve(fontFamily, bold, italic, out _).Font;
     }
 }

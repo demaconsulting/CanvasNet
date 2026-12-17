@@ -175,7 +175,7 @@ public static partial class SvgCodec
     /// <summary>Extracts the fragment id from a bare <c>#id</c>-form <c>href</c> value.</summary>
     /// <param name="raw">The raw <c>href</c>/<c>xlink:href</c> attribute value.</param>
     /// <returns>The referenced id, or <see langword="null"/> if not a <c>#id</c>-form reference.</returns>
-    private static string? ExtractFragmentId(string raw) => raw.StartsWith('#') ? raw[1..] : null;
+    internal static string? ExtractFragmentId(string raw) => raw.StartsWith('#') ? raw[1..] : null;
 
     /// <summary>Parses a gradient element's direct <c>stop</c> children into color stops.</summary>
     /// <param name="gradientElement">The gradient element to inspect.</param>

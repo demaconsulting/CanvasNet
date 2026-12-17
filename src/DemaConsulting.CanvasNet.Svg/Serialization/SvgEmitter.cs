@@ -206,7 +206,7 @@ internal sealed partial class SvgEmitter
                 WriteText("text", text, text.Position, text.Content, null);
                 break;
             case SvgTspan tspan:
-                WriteText("tspan", tspan, tspan.Position, tspan.Content, null);
+                WriteText(tspan.Anchor ? "a" : "tspan", tspan, tspan.Position, tspan.Content, null);
                 break;
             case SvgTextPath textPath:
                 WriteText("textPath", textPath, textPath.Position, textPath.Content, () =>

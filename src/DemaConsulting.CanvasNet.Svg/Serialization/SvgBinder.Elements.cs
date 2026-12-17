@@ -176,10 +176,7 @@ internal sealed partial class SvgBinder
 
         // Conditional processing and position bindings are kept raw
         var conditions = ReadConditions(index);
-        var binding = Attr(index, "cn:x1y1") is not null || Attr(index, "cn:x2y2") is not null ||
-                      Attr(index, "cn:center") is not null || Attr(index, "cn:xy") is not null
-            ? new SvgPositionBindings(Attr(index, "cn:x1y1"), Attr(index, "cn:x2y2"), Attr(index, "cn:center"), Attr(index, "cn:xy"))
-            : null;
+        var binding = ReadBinding(index);
 
         if (title is null && desc is null && conditions is null && binding is null && fault is null)
         {
@@ -197,18 +194,33 @@ internal sealed partial class SvgBinder
         Attr(index, "systemLanguage") is not null
             ? new SvgConditions(Attr(index, "requiredExtensions"), Attr(index, "requiredFeatures"), Attr(index, "systemLanguage"))
             : null;
-
-    /// <summary>Creates the tombstone of an element the model does not represent, keeping what <c>switch</c> selection reads.</summary>
+    /// <summary>Creates the tombstone of an element the model does not represent, keeping what <c>switch</c> selection reads and what a report about its text needs.</summary>
     /// <param name="index">The element.</param>
     /// <param name="name">The element's local name.</param>
-    /// <returns>The tombstone, carrying the element's conditional-processing attributes.</returns>
+    /// <returns>The tombstone, carrying the element's conditional-processing attributes, the start of its text, and whether it holds a <c>text</c>.</returns>
     private SvgOpaqueElement Tombstone(int index, string name) =>
-        new(name, _raw.CountTextCharacters(index))
+        new(name, _raw.CountTextCharacters(index), _raw.SampleText(index), _raw.HasDescendantNamed(index, "text"))
         {
             Extras = ReadConditions(index) is { } conditions ? new SvgExtras(Conditions: conditions) : null
         };
 
-    /// <summary>Binds the element children of an element in general content.</summary>
+    /// <summary>Reads the position-binding attributes of an element, with where they were written.</summary>
+    /// <param name="index">The element.</param>
+    /// <returns>The bindings, or <see langword="null"/> when the element has no attribute of the namespace.</returns>
+    private SvgPositionBindings? ReadBinding(int index)
+    {
+        var attributes = _raw.GetAttributes(index).Where(a => a.Name.StartsWith("cn:", StringComparison.Ordinal)).ToList();
+        if (attributes.Count == 0)
+        {
+            return null;
+        }
+
+        var source = new SvgBindingSource(
+            attributes[0].Prefix is { Length: > 0 } prefix ? prefix : "cn",
+            _raw[index].Ordinal,
+            [.. attributes.Select(a => (a.Name[3..], a.Value))]);
+        return new SvgPositionBindings(Attr(index, "cn:x1y1"), Attr(index, "cn:x2y2"), Attr(index, "cn:center"), Attr(index, "cn:xy"), source);
+    }    /// <summary>Binds the element children of an element in general content.</summary>
     /// <param name="index">The parent.</param>
     /// <returns>The bound children in document order.</returns>
     private EquatableArray<SvgNode> BindChildren(int index)
@@ -620,9 +632,9 @@ internal sealed partial class SvgBinder
             {
                 Diagnose("svg-foreign-namespace", $"Dropped element <{node.Name}> outside the SVG namespace.", child);
             }
-            else if (node.Name == "tspan")
+            else if (node.Name is "tspan" or "a")
             {
-                content.Add(BindTspan(child));
+                content.Add(BindTspan(child, node.Name == "a"));
             }
             else if (node.Name == "textPath")
             {
@@ -631,10 +643,18 @@ internal sealed partial class SvgBinder
             else if (IsIgnoredElement(node.Name))
             {
                 DiagnoseIgnored(child);
+
+                // A title, a description, and metadata are never reported as text that is not drawn; any other dropped
+                // element leaves a tombstone, so the report can still name its text
+                if (node.Name is not ("title" or "desc" or "metadata"))
+                {
+                    content.Add(Tombstone(child, node.Name));
+                }
             }
             else
             {
                 Diagnose("svg-unexpected-element", $"Dropped element <{node.Name}> inside text.", child);
+                content.Add(Tombstone(child, node.Name));
             }
         }
 
@@ -651,13 +671,14 @@ internal sealed partial class SvgBinder
         return WithCommon(text, ReadCommon(index, ref fault, transform: true));
     }
 
-    /// <summary>Binds a <c>tspan</c>.</summary>
+    /// <summary>Binds a <c>tspan</c>, or an <c>a</c> inside text, which the element renderer lays out as a <c>tspan</c>.</summary>
     /// <param name="index">The element.</param>
+    /// <param name="anchor"><see langword="true"/> for an <c>a</c>.</param>
     /// <returns>The span.</returns>
-    private SvgNode BindTspan(int index)
+    private SvgNode BindTspan(int index, bool anchor = false)
     {
         string? fault = null;
-        var span = new SvgTspan { Position = ReadTextPosition(index), Content = BindTextContent(index) };
+        var span = new SvgTspan { Anchor = anchor, Position = ReadTextPosition(index), Content = BindTextContent(index) };
         return WithCommon(span, ReadCommon(index, ref fault, transform: false));
     }
 

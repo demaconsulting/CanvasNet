@@ -9,20 +9,21 @@ using Path = DemaConsulting.CanvasNet.Geometry.Path;
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 // The effects pipeline of the model renderer: the typed counterpart of RenderShapeWithEffects, RenderGroupWithEffects,
-// ApplyClipPath, and ApplyMask of SvgCodec (issue #184, step 3). An element with a clip-path or a mask is painted once into
-// an offscreen buffer of its effects region, the buffer's alpha is attenuated by the clip and then by the mask, and the
-// result is composited onto the surface with the opacity of the element applied once, last. A filter would be applied
-// between the mask and the composite; filters are ported with text in the last part of the port, so a document that names
-// a filter is reported by SvgModelFeatures and never reaches this code.
+// ApplyClipPath, and ApplyMask of SvgCodec (issue #184, step 3). An element with a clip-path, a mask, or a filter is painted
+// once into an offscreen buffer of its effects region, the buffer's alpha is attenuated by the clip and then by the mask,
+// the filter evaluates its primitives against the result, and the outcome is composited onto the surface with the opacity
+// of the element applied once, last. A text of several runs and an opacity between 0 and 1 takes the same path, so its runs
+// share the one opacity.
 internal static partial class SvgModelRenderer
 {
-    /// <summary>The <c>clip-path</c> and <c>mask</c> of one element that resolve to an element of the right kind.</summary>
+    /// <summary>The <c>filter</c>, <c>clip-path</c>, and <c>mask</c> of one element that resolve to an element of the right kind.</summary>
+    /// <param name="Filter">The referenced <c>filter</c>, or <see langword="null"/>.</param>
     /// <param name="ClipPath">The referenced <c>clipPath</c>, or <see langword="null"/>.</param>
     /// <param name="Mask">The referenced <c>mask</c>, or <see langword="null"/>.</param>
-    private readonly record struct EffectsSet(SvgClipPath? ClipPath, SvgMask? Mask)
+    private readonly record struct EffectsSet(SvgFilter? Filter, SvgClipPath? ClipPath, SvgMask? Mask)
     {
         /// <summary>Gets a value indicating whether no effect applies.</summary>
-        public bool IsEmpty => ClipPath is null && Mask is null;
+        public bool IsEmpty => Filter is null && ClipPath is null && Mask is null;
     }
 
     /// <summary>The offscreen buffer an effects pipeline operates on, with the geometry that maps it back to its element.</summary>
@@ -50,51 +51,74 @@ internal static partial class SvgModelRenderer
 
         var style = element.Style;
         return new EffectsSet(
+            style.Filter.Kind == SvgValueKind.Value ? context.Document.Resolve(style.Filter.Value) : null,
             style.ClipPath.Kind == SvgValueKind.Value ? context.Document.Resolve(style.ClipPath.Value) : null,
             style.Mask.Kind == SvgValueKind.Value ? context.Document.Resolve(style.Mask.Value) : null);
     }
 
-    /// <summary>Paints one shape through its own effects, if any, otherwise directly.</summary>
-    /// <param name="shape">The shape, whose own <c>clip-path</c> and <c>mask</c> apply.</param>
-    /// <param name="localPath">The shape's local-space outline.</param>
-    /// <param name="state">The shape's computed state.</param>
+    /// <summary>Paints one shape, or a text, through its own effects, if any, otherwise directly.</summary>
+    /// <param name="element">The shape or text, whose own <c>filter</c>, <c>clip-path</c>, and <c>mask</c> apply.</param>
+    /// <param name="localPath">The element's local-space outline; for a text, the union of its runs.</param>
+    /// <param name="state">The element's computed state.</param>
     /// <param name="transform">The accumulated transform into pixel space.</param>
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the budgets.</param>
-    private static void RenderShapeWithEffects(SvgShape shape, Path localPath, ModelState state, Matrix3x2 transform, Context context, Scope scope)
+    /// <param name="runs">
+    ///     The styled runs of a text whose runs differ from <paramref name="state"/>, painted one by one in place of
+    ///     <paramref name="localPath"/>; <see langword="null"/> to paint <paramref name="localPath"/> with the state.
+    /// </param>
+    private static void RenderShapeWithEffects(
+        SvgElement element,
+        Path localPath,
+        ModelState state,
+        Matrix3x2 transform,
+        Context context,
+        Scope scope,
+        IReadOnlyList<ModelTextRun>? runs = null)
     {
-        var effects = ResolveEffects(shape, context, scope.MarkerDepth > 0);
-        if (effects.IsEmpty)
+        var effects = ResolveEffects(element, context, scope.MarkerDepth > 0);
+        if (effects.IsEmpty && !NeedsTextRunsLayer(runs, state))
         {
-            RenderShape(localPath, state, transform, context, scope);
+            RenderShapeOrRuns(localPath, runs, state, transform, context, scope);
             return;
         }
 
-        RenderShapeEffectsPipeline(effects, localPath, state, transform, context, scope);
+        RenderShapeEffectsPipeline(effects, localPath, state, transform, context, scope, runs);
     }
 
     /// <summary>
-    ///     Paints a shape into an offscreen buffer, applies the clip and the mask to the buffer, and composites it onto the
-    ///     surface with the opacity of the shape applied once, last.
+    ///     Paints a shape into an offscreen buffer, applies the clip, the mask, and the filter to the buffer, and
+    ///     composites it onto the surface with the opacity of the shape applied once, last.
     /// </summary>
-    /// <param name="effects">The resolved effects; at least one applies.</param>
+    /// <param name="effects">The resolved effects.</param>
     /// <param name="localPath">The shape's local-space outline.</param>
     /// <param name="state">The shape's computed state.</param>
     /// <param name="transform">The accumulated transform into pixel space.</param>
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the budgets.</param>
+    /// <param name="runs">The runs of a text, or <see langword="null"/>.</param>
     /// <remarks>
-    ///     The buffer is sized by the region of the mask when there is one, otherwise by the painted, stroke-expanded
-    ///     bounds. An <c>objectBoundingBox</c> effect on an element whose box has no width or no height paints nothing. If no
-    ///     region can be established, or the shared effects budget declines the buffers, the shape is painted directly, as
-    ///     if it had no effect.
+    ///     The buffer is sized by the region of the filter when there is one, then by the region of the mask, otherwise by
+    ///     the painted, stroke-expanded bounds. An <c>objectBoundingBox</c> effect on an element whose box has no width or
+    ///     no height paints nothing. If no region can be established, or the shared effects budget declines the buffers, the
+    ///     shape is painted directly; a filter that does not survive its own guard never applies, but a clip or a mask that
+    ///     is also present still does.
     /// </remarks>
-    private static void RenderShapeEffectsPipeline(EffectsSet effects, Path localPath, ModelState state, Matrix3x2 transform, Context context, Scope scope)
+    private static void RenderShapeEffectsPipeline(
+        EffectsSet effects,
+        Path localPath,
+        ModelState state,
+        Matrix3x2 transform,
+        Context context,
+        Scope scope,
+        IReadOnlyList<ModelTextRun>? runs = null)
     {
         // Two boxes: the object bounding box that objectBoundingBox units map onto, and the painted, stroke-expanded box
         // that sizes a clip-only buffer
         var geometryBounds = localPath.GetBounds();
-        var paintedBounds = ExpandBoundsForStrokeValues(geometryBounds, state.Stroke is not SvgPaintNone, state.StrokeWidth);
+        var paintedBounds = runs == null
+            ? ExpandBoundsForStrokeValues(geometryBounds, state.Stroke is not SvgPaintNone, state.StrokeWidth)
+            : ComputeTextRunsBounds(runs);
         if (IsObjectBoundingBoxEffectOnEmptyBox(effects, geometryBounds))
         {
             return;
@@ -103,17 +127,34 @@ internal static partial class SvgModelRenderer
         var region = ResolveEffectsRegionPixelBounds(effects, geometryBounds, paintedBounds, transform, state);
         if (region == null)
         {
-            RenderShape(localPath, state, transform, context, scope);
+            RenderShapeOrRuns(localPath, runs, state, transform, context, scope);
             return;
         }
 
         var (pixelX, pixelY, pixelWidth, pixelHeight) = region.Value;
 
+        // A filter that has no primitive, or does not fit the work budget, never applies
+        var primitiveCount = effects.Filter == null ? 0 : CountFilterPrimitiveWorkUnits(effects.Filter);
+        var filterApplies = effects.Filter != null && primitiveCount != 0 &&
+            IsFilterPrimitiveWorkWithinBudget(primitiveCount, pixelWidth, pixelHeight);
+        if (!filterApplies && effects.ClipPath == null && effects.Mask == null && !NeedsTextRunsLayer(runs, state))
+        {
+            RenderShapeOrRuns(localPath, runs, state, transform, context, scope);
+            return;
+        }
+
         // Charge the one buffer of the content plus the buffer of each effect before any of them is allocated
-        var workUnits = ComputeEffectsPipelineWorkUnits(false, 0, false, effects.ClipPath is not null, effects.Mask is not null, pixelWidth, pixelHeight);
+        var workUnits = ComputeEffectsPipelineWorkUnits(
+            filterApplies,
+            primitiveCount,
+            effects.Filter != null && FilterUsesSourceAlpha(effects.Filter),
+            effects.ClipPath is not null,
+            effects.Mask is not null,
+            pixelWidth,
+            pixelHeight);
         if (!context.FilterBudget.TryCharge(workUnits))
         {
-            RenderShape(localPath, state, transform, context, scope);
+            RenderShapeOrRuns(localPath, runs, state, transform, context, scope);
             return;
         }
 
@@ -122,10 +163,9 @@ internal static partial class SvgModelRenderer
         var localToTemp = transform * Matrix3x2.CreateTranslation(-pixelX, -pixelY);
 
         // The content is painted fully opaque; the opacity of the shape applies once, to the result
-        RenderShape(localPath, state with { Opacity = 1f }, localToTemp, context.WithSurface(content), scope);
-        ApplyEffectsAndComposite(effects, new EffectsTarget(content, geometryBounds, pixelX, pixelY, transform), state, context, scope);
+        RenderShapeOrRuns(localPath, runs, state with { Opacity = 1f }, localToTemp, context.WithSurface(content), scope);
+        ApplyEffectsAndComposite(effects, filterApplies, new EffectsTarget(content, geometryBounds, pixelX, pixelY, transform), state, context, scope);
     }
-
     /// <summary>
     ///     Tells whether an element is not drawn because one of its effects is laid out in <c>objectBoundingBox</c> units and
     ///     its object bounding box has no width or no height.
@@ -141,10 +181,11 @@ internal static partial class SvgModelRenderer
             return false;
         }
 
+        var filterUsesBox = effects.Filter is { } filter && filter.Units != SvgUnits.UserSpaceOnUse;
         var maskUsesBox = effects.Mask is { } mask &&
             (mask.Units != SvgUnits.UserSpaceOnUse || mask.ContentUnits == SvgUnits.ObjectBoundingBox);
         var clipUsesBox = effects.ClipPath is { Units: SvgUnits.ObjectBoundingBox };
-        return maskUsesBox || clipUsesBox;
+        return filterUsesBox || maskUsesBox || clipUsesBox;
     }
 
     /// <summary>
@@ -164,6 +205,14 @@ internal static partial class SvgModelRenderer
         Matrix3x2 transform,
         ModelState state)
     {
+        // A filter's own region wins (it may need to expand beyond the painted bounds), then a mask's, otherwise the plain
+        // painted bounds with no expansion
+        if (effects.Filter is { } filter)
+        {
+            var filterRegion = ComputeFilterRegionLocalBounds(filter, geometryBounds, state.Basis);
+            return filterRegion == null ? null : ConvertLocalRegionToPixelBounds(filterRegion.Value, transform);
+        }
+
         if (effects.Mask is null)
         {
             return ConvertLocalRegionToPixelBounds(paintedBounds, transform);
@@ -250,11 +299,12 @@ internal static partial class SvgModelRenderer
     ///     opacity of the element applied once.
     /// </summary>
     /// <param name="effects">The resolved effects.</param>
+    /// <param name="filterApplies">Whether the filter survived its own primitive-count and region-area guard.</param>
     /// <param name="target">The painted buffer and the geometry that maps it back to its element.</param>
     /// <param name="state">The element's computed state, which supplies its opacity.</param>
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the budgets, forwarded to the content of a mask.</param>
-    private static void ApplyEffectsAndComposite(EffectsSet effects, EffectsTarget target, ModelState state, Context context, Scope scope)
+    private static void ApplyEffectsAndComposite(EffectsSet effects, bool filterApplies, EffectsTarget target, ModelState state, Context context, Scope scope)
     {
         // Clip-path is applied before mask, and both before filter
         if (effects.ClipPath is { } clipPath)
@@ -267,7 +317,8 @@ internal static partial class SvgModelRenderer
             ApplyMask(mask, target, state, context, scope);
         }
 
-        CompositeFilterResultOntoCanvas(target.Content, target.PixelX, target.PixelY, context.Surface, state.Opacity);
+        var finalSurface = filterApplies ? EvaluateFilterChain(effects.Filter!, target, state, context, scope) : target.Content;
+        CompositeFilterResultOntoCanvas(finalSurface, target.PixelX, target.PixelY, context.Surface, state.Opacity);
     }
 
     /// <summary>
@@ -431,7 +482,26 @@ internal static partial class SvgModelRenderer
         }
 
         var (pixelX, pixelY, pixelWidth, pixelHeight) = region.Value;
-        var workUnits = ComputeEffectsPipelineWorkUnits(false, 0, false, effects.ClipPath is not null, effects.Mask is not null, pixelWidth, pixelHeight);
+
+        // The same guards as a shape: a filter that cannot apply leaves a clip or a mask in force, and nothing at all
+        // leaves the children painted directly
+        var primitiveCount = effects.Filter == null ? 0 : CountFilterPrimitiveWorkUnits(effects.Filter);
+        var filterApplies = effects.Filter != null && primitiveCount != 0 &&
+            IsFilterPrimitiveWorkWithinBudget(primitiveCount, pixelWidth, pixelHeight);
+        if (!filterApplies && effects.ClipPath == null && effects.Mask == null)
+        {
+            RenderChildrenDirect(children, state, childrenTransform, context, childScope);
+            return;
+        }
+
+        var workUnits = ComputeEffectsPipelineWorkUnits(
+            filterApplies,
+            primitiveCount,
+            effects.Filter != null && FilterUsesSourceAlpha(effects.Filter),
+            effects.ClipPath is not null,
+            effects.Mask is not null,
+            pixelWidth,
+            pixelHeight);
         if (!context.FilterBudget.TryCharge(workUnits))
         {
             RenderChildrenDirect(children, state, childrenTransform, context, childScope);
@@ -444,7 +514,7 @@ internal static partial class SvgModelRenderer
 
         // Every child is painted fully opaque; the opacity of the group applies once, to the result
         RenderChildrenDirect(children, state with { Opacity = 1f }, localToTemp, context.WithSurface(content), childScope);
-        ApplyEffectsAndComposite(effects, new EffectsTarget(content, localBounds.Geometry, pixelX, pixelY, childrenTransform), state, context, childScope);
+        ApplyEffectsAndComposite(effects, filterApplies, new EffectsTarget(content, localBounds.Geometry, pixelX, pixelY, childrenTransform), state, context, childScope);
     }
 
     /// <summary>
@@ -513,6 +583,11 @@ internal static partial class SvgModelRenderer
 
         totalElements++;
         context.BoundsBudget.Charge();
+        if (context.Overrides.Count > 0 && context.Overrides.TryGetValue(node, out var rewritten))
+        {
+            node = rewritten;
+        }
+
         if (IsSkipped(node))
         {
             return null;
@@ -534,41 +609,62 @@ internal static partial class SvgModelRenderer
         switch (element)
         {
             case SvgGroup or SvgAnchor or SvgSymbol:
-                return ComputeGroupBounds(((SvgContainer)element).Children, state, transform, context, scope, ref totalElements);
+                return ComputeGroupBounds(element, ((SvgContainer)element).Children, state, transform, context, scope, ref totalElements);
 
             case SvgSwitch switchElement:
                 return SelectSwitchChild(switchElement) is { } chosen
-                    ? ComputeGroupBounds([chosen], state, transform, context, scope, ref totalElements)
+                    ? ComputeGroupBounds(element, [chosen], state, transform, context, scope, ref totalElements)
                     : null;
 
             case SvgRect or SvgCircle or SvgEllipse:
-                return ShapeBounds(BuildShapePath((SvgShape)element, state, scope), state, transform);
+                return ShapeBoundsRespectingOwnFilter(element, BuildShapePath((SvgShape)element, state, scope), state, transform, context, scope.MarkerDepth);
 
             case SvgPolyline polyline:
                 context.BoundsBudget.ChargeGeometry(polyline.SourceLength.Characters);
-                return ShapeAndMarkerBounds(BuildShapePath(polyline, state, scope), state, transform, context, scope, ref totalElements);
+                return ShapeAndMarkerBounds(polyline, BuildShapePath(polyline, state, scope), state, transform, context, scope, ref totalElements);
 
             case SvgPolygon polygon:
                 context.BoundsBudget.ChargeGeometry(polygon.SourceLength.Characters);
-                return ShapeAndMarkerBounds(BuildShapePath(polygon, state, scope), state, transform, context, scope, ref totalElements);
+                return ShapeAndMarkerBounds(polygon, BuildShapePath(polygon, state, scope), state, transform, context, scope, ref totalElements);
 
             case SvgPath path:
                 context.BoundsBudget.ChargeGeometry(path.D.SourceLength);
-                return ShapeAndMarkerBounds(BuildShapePath(path, state, scope), state, transform, context, scope, ref totalElements);
+                return ShapeAndMarkerBounds(path, BuildShapePath(path, state, scope), state, transform, context, scope, ref totalElements);
 
             case SvgLine line:
-                return ShapeAndMarkerBounds(BuildShapePath(line, state, scope), state, transform, context, scope, ref totalElements);
+                return ShapeAndMarkerBounds(line, BuildShapePath(line, state, scope), state, transform, context, scope, ref totalElements);
 
             case SvgUse use:
                 return ComputeUseBounds(use, state, transform, context, scope, ref totalElements);
 
+            case SvgText text:
+                return ComputeTextBounds(text, state, transform, context, scope);
+
             default:
-                // An image, a text, and anything else paint nothing as far as the pre-pass is concerned
+                // An image and anything else paint nothing as far as the pre-pass is concerned
                 return null;
         }
     }
 
-    /// <summary>Computes the bounds of a group's children, each visited in the frame already composed with the group's transform.</summary>
+    /// <summary>
+    ///     Resolves the <c>filter</c> of an element for the bounds pre-pass, which never resolves the effects of marker
+    ///     content, as the paint does not.
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <param name="context">The render context.</param>
+    /// <param name="markerDepth">The marker nesting depth; above zero the walk is inside marker content.</param>
+    /// <returns>The referenced <c>filter</c>, or <see langword="null"/>.</returns>
+    private static SvgFilter? ResolveOwnFilter(SvgElement element, Context context, int markerDepth) =>
+        markerDepth > 0 || ReferenceEquals(element.Style, SvgStyle.Empty) || element.Style.Filter.Kind != SvgValueKind.Value
+            ? null
+            : context.Document.Resolve(element.Style.Filter.Value);
+
+    /// <summary>
+    ///     Computes the bounds of a group's children, each visited in the frame of the group: relative to the group's own
+    ///     local space when the group carries a filter of its own, so the filter region is laid out on the right frame, and
+    ///     otherwise already composed with the group's transform.
+    /// </summary>
+    /// <param name="element">The container whose own filter applies to its children as one unit.</param>
     /// <param name="children">The children to measure.</param>
     /// <param name="state">The group's computed state.</param>
     /// <param name="transform">The group's composed transform.</param>
@@ -577,6 +673,7 @@ internal static partial class SvgModelRenderer
     /// <param name="totalElements">The scratch count of visited nodes.</param>
     /// <returns>The union of the children's bounds, or <see langword="null"/> when nothing paints.</returns>
     private static SubtreeBounds? ComputeGroupBounds(
+        SvgElement element,
         IReadOnlyList<SvgNode> children,
         ModelState state,
         Matrix3x2 transform,
@@ -584,12 +681,14 @@ internal static partial class SvgModelRenderer
         Scope scope,
         ref int totalElements)
     {
+        var ownFilter = ResolveOwnFilter(element, context, scope.MarkerDepth);
+        var childRelativeTransform = ownFilter == null ? transform : Matrix3x2.Identity;
         var childScope = scope.Nested();
         var painted = Rect.Empty;
         var geometry = Rect.Empty;
         foreach (var child in children)
         {
-            var childBounds = ComputeSubtreeLocalBounds(child, state, transform, context, childScope, ref totalElements);
+            var childBounds = ComputeSubtreeLocalBounds(child, state, childRelativeTransform, context, childScope, ref totalElements);
             if (childBounds != null)
             {
                 painted = painted.Union(childBounds.Value.Painted);
@@ -597,25 +696,151 @@ internal static partial class SvgModelRenderer
             }
         }
 
-        return painted.IsEmpty ? null : new SubtreeBounds(painted, geometry);
+        if (painted.IsEmpty)
+        {
+            return null;
+        }
+
+        return ownFilter == null
+            ? new SubtreeBounds(painted, geometry)
+            : ApplyOwnFilterToLocalBounds(ownFilter, new SubtreeBounds(painted, geometry), transform, state);
     }
 
-    /// <summary>Computes the bounds of one shape: its stroke-expanded bounds and its geometry box, both transformed.</summary>
+    /// <summary>
+    ///     Computes the bounds of one shape: its stroke-expanded bounds and its geometry box, both transformed, or the
+    ///     region of its own filter.
+    /// </summary>
+    /// <param name="element">The shape, whose own filter widens its bounds.</param>
     /// <param name="localPath">The shape's local-space outline.</param>
     /// <param name="state">The shape's computed state.</param>
     /// <param name="transform">The shape's composed transform.</param>
+    /// <param name="context">The render context.</param>
+    /// <param name="markerDepth">The marker nesting depth.</param>
     /// <returns>The bounds, or <see langword="null"/> when the painted box is empty.</returns>
-    private static SubtreeBounds? ShapeBounds(Path localPath, ModelState state, Matrix3x2 transform)
+    private static SubtreeBounds? ShapeBoundsRespectingOwnFilter(
+        SvgElement element,
+        Path localPath,
+        ModelState state,
+        Matrix3x2 transform,
+        Context context,
+        int markerDepth)
     {
         var geometry = localPath.GetBounds();
-        var painted = ExpandBoundsForStrokeValues(geometry, state.Stroke is not SvgPaintNone, state.StrokeWidth).Transform(transform);
-        return painted.IsEmpty ? null : new SubtreeBounds(painted, geometry.Transform(transform));
+        return BoundsRespectingOwnFilter(
+            element,
+            new SubtreeBounds(ExpandBoundsForStrokeValues(geometry, state.Stroke is not SvgPaintNone, state.StrokeWidth), geometry),
+            state,
+            transform,
+            context,
+            markerDepth);
+    }
+
+    /// <summary>Transforms local bounds into the caller's frame, replacing the painted box by the region of the element's own filter.</summary>
+    /// <param name="element">The element.</param>
+    /// <param name="localBounds">The element's local-space bounds.</param>
+    /// <param name="state">The element's computed state.</param>
+    /// <param name="transform">The element's composed transform.</param>
+    /// <param name="context">The render context.</param>
+    /// <param name="markerDepth">The marker nesting depth.</param>
+    /// <returns>The bounds, or <see langword="null"/> when the painted box is empty.</returns>
+    private static SubtreeBounds? BoundsRespectingOwnFilter(
+        SvgElement element,
+        SubtreeBounds localBounds,
+        ModelState state,
+        Matrix3x2 transform,
+        Context context,
+        int markerDepth)
+    {
+        var ownFilter = ResolveOwnFilter(element, context, markerDepth);
+        if (ownFilter == null)
+        {
+            var painted = localBounds.Painted.Transform(transform);
+            return painted.IsEmpty ? null : new SubtreeBounds(painted, localBounds.Geometry.Transform(transform));
+        }
+
+        return ApplyOwnFilterToLocalBounds(ownFilter, localBounds, transform, state);
+    }
+
+    /// <summary>
+    ///     Widens local bounds to the region of the filter the element carries, so an ancestor's offscreen buffer is large
+    ///     enough for the filtered result.
+    /// </summary>
+    /// <param name="filter">The element's own filter.</param>
+    /// <param name="localBounds">The element's local-space bounds.</param>
+    /// <param name="transform">The element's composed transform.</param>
+    /// <param name="state">The element's computed state.</param>
+    /// <returns>The transformed bounds, or <see langword="null"/> when nothing paints.</returns>
+    /// <remarks>
+    ///     A filter with no primitive never changes the output, and a region that is far beyond the coordinate bound is
+    ///     certain to be rejected at paint time, so both keep the raw bounds, as the element renderer does.
+    /// </remarks>
+    private static SubtreeBounds? ApplyOwnFilterToLocalBounds(SvgFilter filter, SubtreeBounds localBounds, Matrix3x2 transform, ModelState state)
+    {
+        if (localBounds.Painted.IsEmpty)
+        {
+            return null;
+        }
+
+        var filterLocalRegion = CountFilterPrimitiveWorkUnits(filter) == 0
+            ? null
+            : ComputeFilterRegionLocalBounds(filter, localBounds.Geometry, state.Basis);
+        var isObviouslyDoomed = filterLocalRegion is { } candidateRegion &&
+            (MathF.Abs(candidateRegion.X) > MaxCoordinateMagnitude ||
+             MathF.Abs(candidateRegion.Y) > MaxCoordinateMagnitude ||
+             candidateRegion.Width > MaxCoordinateMagnitude ||
+             candidateRegion.Height > MaxCoordinateMagnitude);
+
+        var effectiveLocalBounds = filterLocalRegion == null || isObviouslyDoomed ? localBounds.Painted : filterLocalRegion.Value;
+        var transformed = effectiveLocalBounds.Transform(transform);
+        return transformed.IsEmpty ? null : new SubtreeBounds(transformed, localBounds.Geometry.Transform(transform));
+    }
+
+    /// <summary>Computes the bounds of a <c>text</c> from the same layout as the paint, without reporting.</summary>
+    /// <param name="text">The <c>text</c>.</param>
+    /// <param name="state">The text's computed state.</param>
+    /// <param name="transform">The text's composed transform.</param>
+    /// <param name="context">The render context.</param>
+    /// <param name="scope">The recursion depths and the budgets at the text.</param>
+    /// <returns>The bounds, or <see langword="null"/> when the text has no characters or paints nothing.</returns>
+    private static SubtreeBounds? ComputeTextBounds(SvgText text, ModelState state, Matrix3x2 transform, Context context, Scope scope)
+    {
+        var characterCount = CountTextCharacters(text);
+        if (characterCount == 0)
+        {
+            return null;
+        }
+
+        // Charged like the paint, subject to the same scratch budgets, and to the cumulative bounds budget as well, since the
+        // glyph layout below is proportional to the characters and repeats once per nesting level of filtered groups
+        scope.WorkBudget.Charge(characterCount);
+        context.BoundsBudget.ChargeGeometry(characterCount);
+
+        // A single run of the text element itself keeps the plain-shape bounds; each other run is expanded by its own stroke
+        var runs = LayoutText(text, state, context, report: false);
+        if (runs.Count == 0)
+        {
+            return ShapeBoundsRespectingOwnFilter(text, Path.Empty, state, transform, context, scope.MarkerDepth);
+        }
+
+        if (runs.Count == 1 && ReferenceEquals(runs[0].Element, text))
+        {
+            return ShapeBoundsRespectingOwnFilter(text, runs[0].Path, state, transform, context, scope.MarkerDepth);
+        }
+
+        return BoundsRespectingOwnFilter(
+            text,
+            new SubtreeBounds(ComputeTextRunsBounds(runs), ComputeTextRunsGeometryBounds(runs)),
+            state,
+            transform,
+            context,
+            scope.MarkerDepth);
     }
 
     /// <summary>
     ///     Computes the bounds of a <c>line</c>, <c>polyline</c>, <c>polygon</c>, or <c>path</c> together with the content of
     ///     the markers it places; marker content paints but is not part of the object bounding box.
     /// </summary>
+    /// <param name="element">The shape.</param>
     /// <param name="path">The shape's built path.</param>
     /// <param name="state">The shape's computed state.</param>
     /// <param name="transform">The shape's composed transform.</param>
@@ -624,6 +849,7 @@ internal static partial class SvgModelRenderer
     /// <param name="totalElements">The scratch count of visited nodes.</param>
     /// <returns>The union of the shape and marker painted bounds with the shape's geometry box, or <see langword="null"/>.</returns>
     private static SubtreeBounds? ShapeAndMarkerBounds(
+        SvgElement element,
         Path path,
         ModelState state,
         Matrix3x2 transform,
@@ -631,7 +857,7 @@ internal static partial class SvgModelRenderer
         Scope scope,
         ref int totalElements)
     {
-        var shapeBounds = ShapeBounds(path, state, transform);
+        var shapeBounds = ShapeBoundsRespectingOwnFilter(element, path, state, transform, context, scope.MarkerDepth);
         var markerBounds = ComputeMarkerContentLocalBounds(path, state, transform, context, scope, ref totalElements);
         if (markerBounds == null)
         {
@@ -678,7 +904,16 @@ internal static partial class SvgModelRenderer
             return null;
         }
 
+        // A use that carries its own filter has its target measured in the target's own frame, as a filtered group does
         var useTransform = viewportFit * Matrix3x2.CreateTranslation(offset) * transform;
-        return ComputeSubtreeLocalBounds(target, targetState, useTransform, context, scope.NestedUse(), ref totalElements);
+        var ownFilter = ResolveOwnFilter(use, context, scope.MarkerDepth);
+        var targetRelativeTransform = ownFilter == null ? useTransform : Matrix3x2.Identity;
+        var targetBounds = ComputeSubtreeLocalBounds(target, targetState, targetRelativeTransform, context, scope.NestedUse(), ref totalElements);
+        if (targetBounds == null)
+        {
+            return null;
+        }
+
+        return ownFilter == null ? targetBounds : ApplyOwnFilterToLocalBounds(ownFilter, targetBounds.Value, useTransform, state);
     }
 }

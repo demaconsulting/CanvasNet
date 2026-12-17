@@ -938,7 +938,7 @@ public static partial class SvgCodec
     ///     <see langword="false"/> when absent, blank, a CSS-wide keyword, or one of <paramref name="defaults"/>;
     ///     otherwise <see langword="true"/>.
     /// </returns>
-    private static bool IsUnsupportedTextValue(string? value, params ReadOnlySpan<string> defaults)
+    internal static bool IsUnsupportedTextValue(string? value, params ReadOnlySpan<string> defaults)
     {
         var trimmed = value?.Trim();
         if (string.IsNullOrEmpty(trimmed) || ParseCssWideKeyword(trimmed) != CssWideKeyword.None)
@@ -981,7 +981,7 @@ public static partial class SvgCodec
     ///     character, and any other length (a unitless number too, as browsers accept it) is resolved here. Negative
     ///     values are valid.
     /// </remarks>
-    private static TextSpacing ResolveTextSpacing(string? css, string? attribute, RenderState fontState, TextSpacing parent)
+    internal static TextSpacing ResolveTextSpacing(string? css, string? attribute, RenderState fontState, TextSpacing parent)
     {
         foreach (var raw in (ReadOnlySpan<string?>)[css, attribute])
         {

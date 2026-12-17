@@ -40,7 +40,7 @@ public static partial class SvgCodec
     ///     The elements and binding attributes that receive a coordinate pair, by element local name and attribute
     ///     local name, with the names of the attributes that receive the x and y coordinates.
     /// </summary>
-    private static readonly Dictionary<(string Element, string Attribute), (string X, string Y)> BindingTargets = new()
+    internal static readonly Dictionary<(string Element, string Attribute), (string X, string Y)> BindingTargets = new()
     {
         [("line", "x1y1")] = ("x1", "y1"),
         [("line", "x2y2")] = ("x2", "y2"),
@@ -320,7 +320,7 @@ public static partial class SvgCodec
     /// <param name="selector">The parsed selector.</param>
     /// <param name="problem">Why the value is not valid.</param>
     /// <returns><see langword="true"/> when the value is valid.</returns>
-    private static bool TryParseBindingValue(string value, out string? imageId, out PositionSelector? selector, out string? problem)
+    internal static bool TryParseBindingValue(string value, out string? imageId, out PositionSelector? selector, out string? problem)
     {
         imageId = null;
         selector = null;
@@ -501,60 +501,99 @@ public static partial class SvgCodec
         Affine imageToDevice,
         Matrix3x2 elementTransform)
     {
-        // Exactly one position must match
-        var matches = positions.Where(work.Selector!.Matches).Take(2).ToList();
-        if (matches.Count > 1)
+        if (MatchBindingPoint(work.Selector!, work.ImageId, positions, truncated, imageToDevice, elementTransform, out var code, out var problem) is not { } point)
         {
-            work.Fail(SvgPositionBinding.AmbiguousCode, $"the selector '{work.Selector.Text}' matched more than one position; exactly one is needed");
-            return;
-        }
-
-        if (truncated)
-        {
-            work.Fail(SvgPositionBinding.AmbiguousCode, $"more than {PositionCollector.MaxPositions} positions matched the selectors of the image, so the match is not known to be unique");
-            return;
-        }
-
-        if (matches.Count == 0)
-        {
-            work.Fail(SvgPositionBinding.UnmatchedCode, $"the selector '{work.Selector.Text}' matched no position of the image '{work.ImageId}'");
-            return;
-        }
-
-        if (matches[0].Pixel is not { } pixel)
-        {
-            work.Fail(SvgPositionBinding.UnavailableCode, $"the position matched by '{work.Selector.Text}' has no pixel");
-            return;
-        }
-
-        // pixel x imageToDevice x inverse(elementToDevice), in double; both transforms must be invertible
-        if (!imageToDevice.TryInvert(out _) || !Affine.From(elementTransform).TryInvert(out var deviceToElement))
-        {
-            work.Fail(SvgPositionBinding.SingularCode, "the transform of the element or of the image cannot be inverted");
-            return;
-        }
-
-        var device = imageToDevice.Apply(pixel.X, pixel.Y);
-        var local = deviceToElement.Apply(device.X, device.Y);
-        if (!double.IsFinite(local.X) || !double.IsFinite(local.Y))
-        {
-            work.Fail(SvgPositionBinding.SingularCode, "the transform of the element or of the image cannot be inverted");
+            work.Fail(code!, problem!);
             return;
         }
 
         // Both coordinates are written together, rounded, before the element is painted
-        var point = (X: RoundCoordinate(local.X), Y: RoundCoordinate(local.Y));
         work.Element.SetAttributeValue(work.Target!.Value.X, FormatCoordinate(point.X));
         work.Element.SetAttributeValue(work.Target.Value.Y, FormatCoordinate(point.Y));
         work.Point = point;
     }
 
     /// <summary>
+    ///     Matches one selector against the positions of a picture and maps the single match into the user space of the
+    ///     receiving element, the plain-value core shared by the element renderer and the model renderer.
+    /// </summary>
+    /// <param name="selector">The selector of the binding.</param>
+    /// <param name="imageId">The id of the picture's <c>image</c>, for messages.</param>
+    /// <param name="positions">The positions of the picture, in its pixels.</param>
+    /// <param name="truncated">Whether matching positions were cut by the cap.</param>
+    /// <param name="imageToDevice">The painter's transform from the picture's pixels to device pixels.</param>
+    /// <param name="elementTransform">The receiving element's local-to-device transform.</param>
+    /// <param name="code">The failure code when there is no point.</param>
+    /// <param name="problem">The failure description when there is no point.</param>
+    /// <returns>The rounded point in the element's user space, or <see langword="null"/> with <paramref name="code"/> set.</returns>
+    internal static (double X, double Y)? MatchBindingPoint(
+        PositionSelector selector,
+        string? imageId,
+        IReadOnlyList<ImagePosition> positions,
+        bool truncated,
+        Affine imageToDevice,
+        Matrix3x2 elementTransform,
+        out string? code,
+        out string? problem)
+    {
+        code = null;
+        problem = null;
+
+        // Exactly one position must match
+        var matches = positions.Where(selector.Matches).Take(2).ToList();
+        if (matches.Count > 1)
+        {
+            code = SvgPositionBinding.AmbiguousCode;
+            problem = $"the selector '{selector.Text}' matched more than one position; exactly one is needed";
+            return null;
+        }
+
+        if (truncated)
+        {
+            code = SvgPositionBinding.AmbiguousCode;
+            problem = $"more than {PositionCollector.MaxPositions} positions matched the selectors of the image, so the match is not known to be unique";
+            return null;
+        }
+
+        if (matches.Count == 0)
+        {
+            code = SvgPositionBinding.UnmatchedCode;
+            problem = $"the selector '{selector.Text}' matched no position of the image '{imageId}'";
+            return null;
+        }
+
+        if (matches[0].Pixel is not { } pixel)
+        {
+            code = SvgPositionBinding.UnavailableCode;
+            problem = $"the position matched by '{selector.Text}' has no pixel";
+            return null;
+        }
+
+        // pixel x imageToDevice x inverse(elementToDevice), in double; both transforms must be invertible
+        if (!imageToDevice.TryInvert(out _) || !Affine.From(elementTransform).TryInvert(out var deviceToElement))
+        {
+            code = SvgPositionBinding.SingularCode;
+            problem = "the transform of the element or of the image cannot be inverted";
+            return null;
+        }
+
+        var device = imageToDevice.Apply(pixel.X, pixel.Y);
+        var local = deviceToElement.Apply(device.X, device.Y);
+        if (!double.IsFinite(local.X) || !double.IsFinite(local.Y))
+        {
+            code = SvgPositionBinding.SingularCode;
+            problem = "the transform of the element or of the image cannot be inverted";
+            return null;
+        }
+
+        return (RoundCoordinate(local.X), RoundCoordinate(local.Y));
+    }
+    /// <summary>
     ///     Rounds a resolved coordinate to 3 decimals, without a negative zero.
     /// </summary>
     /// <param name="value">The coordinate.</param>
     /// <returns>The rounded coordinate.</returns>
-    private static double RoundCoordinate(double value)
+    internal static double RoundCoordinate(double value)
     {
         var rounded = Math.Round(value, 3, MidpointRounding.AwayFromZero);
         return rounded == 0 ? 0 : rounded;
@@ -565,7 +604,7 @@ public static partial class SvgCodec
     /// </summary>
     /// <param name="value">The rounded coordinate.</param>
     /// <returns>The text.</returns>
-    private static string FormatCoordinate(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+    internal static string FormatCoordinate(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
     /// <summary>
     ///     Builds the report of a binding.
@@ -575,26 +614,67 @@ public static partial class SvgCodec
     private static SvgPositionBinding ToReport(BindingWork work)
     {
         var element = work.Element;
-        var id = (string?)element.Attribute("id");
-        var prefix = element.GetPrefixOfNamespace(SvgPositionBinding.Namespace) ?? "cn";
-        var subject = $"<{element.Name.LocalName}{(id is null ? string.Empty : $" id=\"{id}\"")}> {prefix}:{work.Attribute.Name.LocalName}=\"{work.Attribute.Value}\"";
-        var message = work.Point is { } point
-            ? $"{subject} is at {FormatCoordinate(point.X)},{FormatCoordinate(point.Y)}"
-            : $"{subject} was not resolved, so the numbers in the file are kept: {work.Problem}";
+        return BuildBindingReport(
+            element.Name.LocalName,
+            (string?)element.Attribute("id"),
+            element.GetPrefixOfNamespace(SvgPositionBinding.Namespace) ?? "cn",
+            work.Index,
+            work.Attribute.Name.LocalName,
+            work.Attribute.Value,
+            work.ImageId,
+            work.Selector?.Text,
+            work.Target,
+            work.Point,
+            work.Code,
+            work.Problem);
+    }
+
+    /// <summary>Builds the report of a binding from plain values, the core shared by the element renderer and the model renderer.</summary>
+    /// <param name="elementName">The local name of the element.</param>
+    /// <param name="id">The element's <c>id</c>, or <see langword="null"/>.</param>
+    /// <param name="prefix">The namespace prefix the attribute was written with.</param>
+    /// <param name="index">The number of elements before the element in document order.</param>
+    /// <param name="attributeName">The local name of the binding attribute.</param>
+    /// <param name="attributeValue">The attribute value.</param>
+    /// <param name="imageId">The id of the named image, or <see langword="null"/>.</param>
+    /// <param name="selector">The selector text, or <see langword="null"/>.</param>
+    /// <param name="target">The names of the attributes the point is written to, or <see langword="null"/>.</param>
+    /// <param name="point">The resolved point, or <see langword="null"/> when the binding was not resolved.</param>
+    /// <param name="code">The failure code, or <see langword="null"/>.</param>
+    /// <param name="problem">The failure description, or <see langword="null"/>.</param>
+    /// <returns>The report.</returns>
+    internal static SvgPositionBinding BuildBindingReport(
+        string elementName,
+        string? id,
+        string prefix,
+        int index,
+        string attributeName,
+        string attributeValue,
+        string? imageId,
+        string? selector,
+        (string X, string Y)? target,
+        (double X, double Y)? point,
+        string? code,
+        string? problem)
+    {
+        var subject = $"<{elementName}{(id is null ? string.Empty : $" id=\"{id}\"")}> {prefix}:{attributeName}=\"{attributeValue}\"";
+        var message = point is { } resolved
+            ? $"{subject} is at {FormatCoordinate(resolved.X)},{FormatCoordinate(resolved.Y)}"
+            : $"{subject} was not resolved, so the numbers in the file are kept: {problem}";
         return new SvgPositionBinding
         {
-            Element = element.Name.LocalName,
+            Element = elementName,
             ElementId = id,
-            ElementIndex = work.Index,
-            Attribute = work.Attribute.Name.LocalName,
-            Value = work.Attribute.Value,
-            ImageId = work.ImageId,
-            Selector = work.Selector?.Text,
-            XAttribute = work.Target?.X,
-            YAttribute = work.Target?.Y,
-            X = work.Point?.X,
-            Y = work.Point?.Y,
-            Code = work.Point is null ? work.Code ?? SvgPositionBinding.UnavailableCode : null,
+            ElementIndex = index,
+            Attribute = attributeName,
+            Value = attributeValue,
+            ImageId = imageId,
+            Selector = selector,
+            XAttribute = target?.X,
+            YAttribute = target?.Y,
+            X = point?.X,
+            Y = point?.Y,
+            Code = point is null ? code ?? SvgPositionBinding.UnavailableCode : null,
             Message = message
         };
     }
@@ -610,7 +690,7 @@ public static partial class SvgCodec
     /// <param name="M22">The second element of the second row.</param>
     /// <param name="M31">The horizontal translation.</param>
     /// <param name="M32">The vertical translation.</param>
-    private readonly record struct Affine(double M11, double M12, double M21, double M22, double M31, double M32)
+    internal readonly record struct Affine(double M11, double M12, double M21, double M22, double M31, double M32)
     {
         /// <summary>
         ///     Converts a single-precision transform.

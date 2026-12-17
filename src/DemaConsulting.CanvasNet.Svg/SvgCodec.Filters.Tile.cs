@@ -11,7 +11,7 @@ public static partial class SvgCodec
     /// <param name="input">The already-resolved input buffer.</param>
     /// <param name="inputSubregion">The input primitive's own resolved subregion.</param>
     /// <returns>A new, independent tiled buffer.</returns>
-    private static Surface ApplyFeTile(Surface input, PixelRect inputSubregion)
+    internal static Surface ApplyFeTile(Surface input, PixelRect inputSubregion)
     {
         if (inputSubregion.IsEmpty)
         {

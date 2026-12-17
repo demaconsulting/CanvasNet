@@ -43,6 +43,7 @@ internal static partial class SvgModelRenderer
     /// <param name="height">The height of the surface in pixels.</param>
     /// <param name="options">The load options, or <see langword="null"/> for the defaults.</param>
     /// <param name="diagnostics">The optional work-counter sink, filled as <see cref="SvgCodec"/> fills it.</param>
+    /// <param name="fonts">The optional registry of font faces, as <see cref="SvgCodec.LoadWithFontFaces(Stream, int, int, IReadOnlyDictionary{string, IReadOnlyList{SvgFontFace}}?)"/> takes it.</param>
     /// <returns>A new surface holding the rasterized document.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the size is not a valid <see cref="Surface"/> size.</exception>
@@ -54,7 +55,8 @@ internal static partial class SvgModelRenderer
         int width,
         int height,
         SvgLoadOptions? options = null,
-        RenderDiagnostics? diagnostics = null)
+        RenderDiagnostics? diagnostics = null,
+        IReadOnlyDictionary<string, IReadOnlyList<SvgFontFace>>? fonts = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         var surface = new Surface(width, height);
@@ -62,7 +64,7 @@ internal static partial class SvgModelRenderer
         // Any exceptional exit must release the surface that was allocated above
         try
         {
-            RenderOnto(document, surface, options, diagnostics);
+            RenderOnto(document, surface, options, diagnostics, fonts);
         }
         catch
         {
@@ -78,7 +80,13 @@ internal static partial class SvgModelRenderer
     /// <param name="surface">The surface to render onto.</param>
     /// <param name="options">The load options, or <see langword="null"/>.</param>
     /// <param name="diagnostics">The optional work-counter sink.</param>
-    private static void RenderOnto(SvgDocument document, Surface surface, SvgLoadOptions? options, RenderDiagnostics? diagnostics)
+    /// <param name="fonts">The optional registry of font faces.</param>
+    private static void RenderOnto(
+        SvgDocument document,
+        Surface surface,
+        SvgLoadOptions? options,
+        RenderDiagnostics? diagnostics,
+        IReadOnlyDictionary<string, IReadOnlyList<SvgFontFace>>? fonts)
     {
         var root = document.Root;
 
@@ -106,15 +114,36 @@ internal static partial class SvgModelRenderer
             RootViewportWidth = size.X,
             RootViewportHeight = size.Y
         };
-        var rootState = ApplyStyle(ModelState.Initial(basis), root);
+        var fontEnvironment = new FontEnvironment(fonts, options?.UseSystemFonts ?? true);
+        var rootState = ApplyStyle(ModelState.Initial(basis, fontEnvironment), root, isRoot: true);
         var context = new Context(document, surface, options, diagnostics);
         var scope = new Scope(0, 0, new GeometryWorkBudget());
-        foreach (var child in root.Children)
+        try
         {
-            RenderNode(child, rootState, fitTransform, context, scope);
-        }
+            // The bindings are resolved first, so the elements they position are painted at their bound coordinates
+            if (HasPositionBindings(document))
+            {
+                ResolvePositionBindings(rootState, fitTransform, context);
+            }
 
-        context.Hints?.Report();
+            foreach (var child in root.Children)
+            {
+                RenderNode(child, rootState, fitTransform, context, scope);
+            }
+
+            context.Hints?.Report();
+            context.Unsupported?.Report();
+        }
+        finally
+        {
+            // The pictures a binding loaded are owned by the render
+            foreach (var preloaded in context.PreloadedImages.Values)
+            {
+                preloaded?.Dispose();
+            }
+
+            context.PreloadedImages.Clear();
+        }
     }
 
     /// <summary>Resolves the root's intrinsic origin and size: the <c>viewBox</c>, then <c>width</c> and <c>height</c>, then 300 by 150.</summary>
@@ -128,13 +157,7 @@ internal static partial class SvgModelRenderer
         }
 
         // A percentage or viewport unit has no basis yet (the state carries NaN for it), so it counts as absent
-        var sizeState = RenderState.Initial with
-        {
-            ViewportWidth = float.NaN,
-            ViewportHeight = float.NaN,
-            RootViewportWidth = float.NaN,
-            RootViewportHeight = float.NaN
-        };
+        var sizeState = CreateRootSizeState(root);
         var width = ResolveRootLength(root.Width, sizeState);
         var height = ResolveRootLength(root.Height, sizeState);
         if (width is > 0f && height is > 0f)
@@ -145,6 +168,47 @@ internal static partial class SvgModelRenderer
         return (Vector2.Zero, new Vector2(300f, 150f));
     }
 
+    /// <summary>
+    ///     Creates the state the root's own <c>width</c> and <c>height</c> resolve against: the root's font size and line
+    ///     height with no viewport, the typed counterpart of <c>CreateRootSizeState</c>.
+    /// </summary>
+    /// <param name="root">The root element.</param>
+    /// <returns>
+    ///     The state; a font size or line height that depends on the viewport (probed with two viewport sizes) is NaN, so a
+    ///     length that needs it counts as absent.
+    /// </returns>
+    private static RenderState CreateRootSizeState(SvgRoot root)
+    {
+        var style = root.Style;
+        float ReadFontSize(RenderState parent) => ResolveFontSize(null, ValueText(style.FontSize), null, parent);
+        LineHeightSpec? ReadLineHeight(RenderState fontState) =>
+            ResolveComputedLineHeight(ValueText(style.LineHeight), null, fontState, RenderState.Initial);
+
+        var fontSize = ReadFontSize(WithProbeViewport(RenderState.Initial, SmallProbeViewport));
+        if (ProbesDiffer(fontSize, ReadFontSize(WithProbeViewport(RenderState.Initial, LargeProbeViewport))))
+        {
+            fontSize = float.NaN;
+        }
+
+        var fontState = RenderState.Initial with
+        {
+            FontSize = fontSize,
+            RootFontSize = fontSize,
+            ViewportWidth = float.NaN,
+            ViewportHeight = float.NaN,
+            RootViewportWidth = float.NaN,
+            RootViewportHeight = float.NaN
+        };
+
+        var lineHeight = ReadLineHeight(WithProbeViewport(fontState, SmallProbeViewport));
+        var largeLineHeight = ReadLineHeight(WithProbeViewport(fontState, LargeProbeViewport));
+        if (lineHeight?.IsMultiplier != largeLineHeight?.IsMultiplier || ProbesDiffer(lineHeight?.Value, largeLineHeight?.Value))
+        {
+            lineHeight = new LineHeightSpec(float.NaN, IsMultiplier: false);
+        }
+
+        return fontState with { LineHeight = lineHeight, RootLineHeight = lineHeight };
+    }
     /// <summary>Resolves a root <c>width</c> or <c>height</c> leniently: anything unusable counts as absent.</summary>
     /// <param name="length">The specified length, or <see langword="null"/>.</param>
     /// <param name="state">The root-size state.</param>
@@ -242,6 +306,23 @@ internal static partial class SvgModelRenderer
         /// <summary>Gets the painted bounds of each marker's content by marker and viewport size, computed once.</summary>
         public Dictionary<(SvgMarker Marker, float ViewportWidth, float ViewportHeight), Rect> MarkerContentBounds => _shared.MarkerContentBounds;
 
+        /// <summary>Gets the collector of the features that are not drawn, or <see langword="null"/> when no handler is set.</summary>
+        public UnsupportedFeatureCollector? Unsupported => _shared.Unsupported;
+
+        /// <summary>Gets the host's position-binding handler, or <see langword="null"/>.</summary>
+        public Action<SvgPositionBinding>? BindingHandler => _shared.BindingHandler;
+
+        /// <summary>Gets the pictures that bindings loaded, by <c>image</c>; <see langword="null"/> for one that is not drawn.</summary>
+        public Dictionary<SvgNode, Surface?> PreloadedImages => _shared.PreloadedImages;
+
+        /// <summary>Gets the elements that bindings rewrote, by the node they replace.</summary>
+        public Dictionary<SvgNode, SvgNode> Overrides => _shared.Overrides;
+
+        /// <summary>Enumerates the elements that contain a node, nearest first, in the place the node was written.</summary>
+        /// <param name="node">The node.</param>
+        /// <returns>The ancestors up to the root; none for the root.</returns>
+        public IEnumerable<SvgElement> AncestorsOf(SvgNode node) => _shared.AncestorsOf(Document, node);
+
         /// <summary>Gets the shared effects work budget.</summary>
         public FilterWorkBudget FilterBudget => _shared.FilterBudget;
 
@@ -267,6 +348,61 @@ internal static partial class SvgModelRenderer
 
         /// <summary>Gets the arrowhead hint collector, or <see langword="null"/>.</summary>
         public ArrowheadHintCollector? Hints { get; } = options?.HintHandler is { } handler ? new ArrowheadHintCollector(handler) : null;
+
+        /// <summary>The parent of each node, built on first use because few documents need it.</summary>
+        private Dictionary<SvgNode, SvgNode>? _parents;
+
+        /// <summary>Gets the host's position-binding handler, or <see langword="null"/>.</summary>
+        public Action<SvgPositionBinding>? BindingHandler { get; } = options?.BindingHandler;
+
+        /// <summary>Gets the pictures that bindings loaded, keyed by reference.</summary>
+        public Dictionary<SvgNode, Surface?> PreloadedImages { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Gets the elements that bindings rewrote, keyed by the node they replace.</summary>
+        public Dictionary<SvgNode, SvgNode> Overrides { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Gets the collector of the features that are not drawn, or <see langword="null"/>.</summary>
+        public UnsupportedFeatureCollector? Unsupported { get; } =
+            options?.UnsupportedFeatureHandler is { } handler ? new UnsupportedFeatureCollector(handler) : null;
+
+        /// <summary>Enumerates the elements that contain a node, nearest first.</summary>
+        /// <param name="document">The document.</param>
+        /// <param name="node">The node.</param>
+        /// <returns>The ancestors up to the root.</returns>
+        public IEnumerable<SvgElement> AncestorsOf(SvgDocument document, SvgNode node)
+        {
+            _parents ??= BuildParents(document.Root);
+            while (_parents.TryGetValue(node, out var parent))
+            {
+                if (parent is SvgElement element)
+                {
+                    yield return element;
+                }
+
+                node = parent;
+            }
+        }
+
+        /// <summary>Maps every node to the node that contains it.</summary>
+        /// <param name="root">The root.</param>
+        /// <returns>The map, keyed by reference.</returns>
+        private static Dictionary<SvgNode, SvgNode> BuildParents(SvgRoot root)
+        {
+            var parents = new Dictionary<SvgNode, SvgNode>(ReferenceEqualityComparer.Instance);
+            var stack = new Stack<SvgNode>();
+            stack.Push(root);
+            while (stack.Count > 0)
+            {
+                var parent = stack.Pop();
+                foreach (var child in parent.GetChildren())
+                {
+                    parents.TryAdd(child, parent);
+                    stack.Push(child);
+                }
+            }
+
+            return parents;
+        }
 
         /// <summary>Gets the gradient stop cache, keyed by reference.</summary>
         public Dictionary<SvgGradient, IReadOnlyList<GradientStop>> GradientStops { get; } = new(ReferenceEqualityComparer.Instance);
@@ -340,10 +476,17 @@ internal static partial class SvgModelRenderer
 
         context.TotalElements++;
 
+        // An element that a position binding rewrote is drawn as rewritten
+        if (context.Overrides.Count > 0 && context.Overrides.TryGetValue(node, out var rewritten))
+        {
+            node = rewritten;
+        }
+
         // Definitions and the elements the element renderer skips are never drawn in place, and a deferred fault in
         // them is never thrown
         if (IsSkipped(node))
         {
+            ReportSkippedContent(node, context);
             return;
         }
 
@@ -359,6 +502,7 @@ internal static partial class SvgModelRenderer
         // A composed transform can overflow although every factor is finite; the subtree is then skipped
         if (!IsFiniteTransform(transform))
         {
+            ReportSkippedText(element, context, "a non-finite transform");
             return;
         }
 
@@ -382,6 +526,10 @@ internal static partial class SvgModelRenderer
                 {
                     RenderGroupElement(switchElement, [chosen], state, transform, context, scope);
                 }
+                else
+                {
+                    ReportSkippedText(switchElement, context, "<switch> without a drawable child");
+                }
 
                 break;
 
@@ -397,8 +545,33 @@ internal static partial class SvgModelRenderer
                 RenderImage(image, state, transform, context, scope);
                 break;
 
+            case SvgText text:
+                RenderText(text, state, transform, context, scope);
+                break;
+
             default:
-                // Text is not drawn by this renderer yet
+                break;
+        }
+    }
+
+    /// <summary>
+    ///     Reports the text of a node that is skipped when it holds any: a nested <c>svg</c>, a <c>foreignObject</c>, and an
+    ///     element the model does not know are never drawn.
+    /// </summary>
+    /// <param name="node">The skipped node.</param>
+    /// <param name="context">The render context.</param>
+    private static void ReportSkippedContent(SvgNode node, Context context)
+    {
+        switch (node)
+        {
+            case SvgNestedSvg:
+                ReportSkippedText(node, context, "text inside a nested <svg>");
+                break;
+            case SvgOpaqueElement { Name: "foreignObject" }:
+                ReportSkippedText(node, context, "HTML content of <foreignObject>");
+                break;
+            case SvgOpaqueElement opaque:
+                ReportSkippedText(node, context, $"text inside unsupported element <{opaque.Name}>");
                 break;
         }
     }
