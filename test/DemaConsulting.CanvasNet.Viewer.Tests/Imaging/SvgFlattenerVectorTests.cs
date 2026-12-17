@@ -488,4 +488,68 @@ public class SvgFlattenerVectorTests
         Assert.Contains("font-size:initial", declarations);
         Assert.Null(content.Attribute("fill"));
     }
+
+    /// <summary>
+    ///     Test that the prefix of a spliced picture is chosen against the effective ids of the drawing: an id written with
+    ///     character references (<c>cnv&amp;#49;-x</c> is <c>cnv1-x</c>) reserves its prefix, so no id of the picture starts
+    ///     with the prefix of one the drawing owns, and every id of the copy is unique.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_EncodedHostIds_ReserveTheirPrefix()
+    {
+        // Arrange: a drawing whose ids are cnv1-x and cnv2-y (the first with decimal, the second with hexadecimal references)
+        using var directory = new TempDirectory();
+        CopyDiagram(directory);
+        var input = WriteSvg(
+            directory,
+            "a.svg",
+            "<rect id='cnv&#49;-x' width='5' height='5'/><rect id='cnv&#x32;-y' width='5' height='5'/>"
+            + "<image href='flow.mmd' x='10' y='10' width='80' height='60'/>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var result = Flatten(input, output);
+
+        // Assert: the picture is vector, with a prefix neither id owns
+        Assert.Equal(SvgFlattener.VectorMode, Assert.Single(result.Replaced).Mode);
+        var (ids, references) = IdsAndReferences(File.ReadAllText(output));
+        Assert.Equal(ids.Count, ids.Distinct().Count());
+        Assert.Contains("cnv1-x", ids);
+        Assert.Contains("cnv2-y", ids);
+        Assert.Equal(["cnv1-x", "cnv2-y"], ids.Where(id => id.StartsWith("cnv1-", StringComparison.Ordinal) || id.StartsWith("cnv2-", StringComparison.Ordinal)));
+        Assert.Contains("cnv3-clip", ids);
+        Assert.All(references, reference => Assert.Contains(reference, ids));
+    }
+
+    /// <summary>
+    ///     Test that a linked SVG file that refers to a resource outside itself is not spliced: its drawing is embedded as
+    ///     a PNG picture, with the warning, and the copy holds no reference to the resource.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_LinkedSvgWithExternalReference_IsEmbeddedAsPngWithoutTheReference()
+    {
+        // Arrange: a file that links a network picture, a file beside it, and a style that imports a sheet
+        using var directory = new TempDirectory();
+        FixtureFactory.WriteText(
+            directory.Path,
+            "ext.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 40 40' width='40' height='40'>"
+            + "<rect width='40' height='40' fill='green'/><image href='https://example.com/p.png' width='10' height='10'/>"
+            + "<use xlink:href='other.svg#a'/></svg>");
+        var input = WriteSvg(directory, "a.svg", "<image href='ext.svg' x='10' y='10' width='80' height='60'/>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var result = Flatten(input, output, selfContained: true);
+
+        // Assert
+        var picture = Assert.Single(result.Replaced);
+        Assert.Equal(SvgFlattener.RasterMode, picture.Mode);
+        var note = Assert.Single(result.Diagnostics, d => d.Code == SvgFlattener.VectorFallbackCode);
+        Assert.Contains("not part of the document", note.Message, StringComparison.Ordinal);
+        var text = File.ReadAllText(output);
+        Assert.DoesNotContain("example.com", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("other.svg", text, StringComparison.Ordinal);
+        Assert.Single(PngUri.Matches(text));
+    }
 }

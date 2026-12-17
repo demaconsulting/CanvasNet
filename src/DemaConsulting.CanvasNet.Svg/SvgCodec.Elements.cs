@@ -836,8 +836,13 @@ public static partial class SvgCodec
         string? FromFontAttribute(string property) =>
             fontAttribute != null && fontAttribute.TryGetValue(property, out var expanded) ? expanded : null;
 
-        string? Styled(string property) =>
-            ResolveStyledValue(styleContext, property) ?? (string?)element.Attribute(property) ?? FromFontAttribute(property);
+        // The CSS-wide keywords inherit and unset (and revert) take the parent's value: every property read through here is
+        // inherited, except opacity, which is not accumulated through a keyword
+        string? Styled(string property)
+        {
+            var value = ResolveStyledValue(styleContext, property) ?? (string?)element.Attribute(property) ?? FromFontAttribute(property);
+            return ParseCssWideKeyword(value) == CssWideKeyword.Inherit ? null : value;
+        }
 
         // The first source (CSS, then the presentation attribute, then the 'font' attribute) whose
         // value is valid for the property: an invalid declaration is dropped, so it never masks a

@@ -29,6 +29,19 @@ namespace DemaConsulting.CanvasNet.Viewer.Tests.Imaging;
 ///         <see cref="EquationMaxDifferingFraction"/> at the larger difference, and compared at whole multiples of its
 ///         natural size.
 ///     </para>
+///     <para>
+///         <b>Measured evidence for the constants</b> (every case of <see cref="Cases"/>, 35 of them, each with ink: a case
+///         that draws nothing fails). The splice against the picture drawn alone: 0 pixels differ by more than
+///         <see cref="ChannelTolerance"/> in all 35 cases (the limit is <see cref="MaxDifferingFraction"/> of the pixels).
+///         A diagram against its PNG picture (33 cases): no pixel differs by more than <see cref="FittedChannelBound"/> levels,
+///         and at most 121 pixels (0.16% of the 320 by 240 page, a PlantUML use case diagram at its natural size) by more
+///         than <see cref="FittedChannelTolerance"/>, where <see cref="FittedMaxDifferingFraction"/> is 0.3%. The equation
+///         against its PNG picture: 173 pixels (0.23% of the page) differ by more than <see cref="FittedChannelBound"/> levels
+///         at its natural size and 668 (0.87%) at twice it, where <see cref="EquationMaxDifferingFraction"/> is 1.5%. The
+///         limits are about twice the worst measured value, so a change that doubles the difference is caught and rounding
+///         noise is not. A one pixel shift is caught as well (see
+///         <see cref="SvgFlattener_VectorParityHarness_DetectsAPictureShiftedByOnePixel"/>).
+///     </para>
 /// </remarks>
 public class SvgFlattenerVectorParityTests
 {
@@ -49,6 +62,9 @@ public class SvgFlattenerVectorParityTests
 
     /// <summary>The largest fraction of the pixels of an equation that may differ from its PNG picture by more than <see cref="FittedChannelBound"/> (the glyphs' placement).</summary>
     internal const double EquationMaxDifferingFraction = 0.015;
+
+    /// <summary>The smallest fraction of the pixels of the placement that must be ink, for a case to count as drawing something (every fixture measured far above it).</summary>
+    internal const double MinInkFraction = 0.005;
 
     /// <summary>The kinds of placement: the natural size of the picture, twice it, a wide box, and a tall box.</summary>
     public enum Placement
@@ -77,8 +93,8 @@ public class SvgFlattenerVectorParityTests
         [
             "mermaid/flow.mmd",
             "mermaid/class.mmd",
-            "mermaid/journey.mmd",
             "mermaid/sequence.mmd",
+            "mermaid/shipping.mermaid",
             "plantuml/sequence.puml",
             "plantuml/class.pu",
             "plantuml/activity.plantuml",
@@ -132,6 +148,33 @@ public class SvgFlattenerVectorParityTests
                 var p = OverWhite(a[x, y]);
                 var q = OverWhite(b[x, y]);
                 if (Math.Abs(p.R - q.R) > tolerance || Math.Abs(p.G - q.G) > tolerance || Math.Abs(p.B - q.B) > tolerance)
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    ///     Counts the pixels of a rectangle of a picture that are not white after compositing over white: the ink of the
+    ///     picture.
+    /// </summary>
+    /// <param name="surface">The picture.</param>
+    /// <param name="x">The left of the rectangle.</param>
+    /// <param name="y">The top of the rectangle.</param>
+    /// <param name="width">The width of the rectangle.</param>
+    /// <param name="height">The height of the rectangle.</param>
+    /// <returns>The number of pixels that are not white.</returns>
+    private static int CountInk(Surface surface, int x, int y, int width, int height)
+    {
+        var count = 0;
+        for (var py = y; py < y + height; py++)
+        {
+            for (var px = x; px < x + width; px++)
+            {
+                if (OverWhite(surface[px, py]) != (255, 255, 255))
                 {
                     count++;
                 }
@@ -231,6 +274,15 @@ public class SvgFlattenerVectorParityTests
         }
 
         Assert.True(shifted <= MaxDifferingFraction * width * height, $"{fixture} {placement}: {shifted} pixels of the splice differ from the picture drawn alone");
+
+        // The case draws something: the picture has ink on the page (not just the background), in the splice, the picture
+        // alone, and the PNG picture alike
+        var inkVector = CountInk(drawnVector, x, y, width, height);
+        var inkAlone = CountInk(alone, 0, 0, width, height);
+        var inkRaster = CountInk(drawnRaster, x, y, width, height);
+        Assert.True(inkVector > MinInkFraction * width * height, $"{fixture} {placement}: the splice draws only {inkVector} pixels of ink");
+        Assert.True(inkAlone > MinInkFraction * width * height, $"{fixture} {placement}: the picture alone draws only {inkAlone} pixels of ink");
+        Assert.True(inkRaster > MinInkFraction * width * height, $"{fixture} {placement}: the PNG picture draws only {inkRaster} pixels of ink");
 
         // The copy looks like the PNG picture it replaces: shapes agree to the rounding of the two renderers; an equation's
         // glyphs are placed by the text layout of the SVG renderer, which differs from the painter's by more

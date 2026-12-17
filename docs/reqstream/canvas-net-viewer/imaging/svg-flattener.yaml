@@ -190,21 +190,34 @@ sections:
           image element as vector graphics, with the sizing, fragment, theme, and options the PNG picture would have
           been drawn with, so that the copy is one SVG whose text stays text: it shall wrap the picture in a group that
           carries over the attributes of the element, clip it to the placement box, map its viewBox onto the box with
-          the preserveAspectRatio of the element (xMidYMid meet by default), isolate it from the properties the drawing
-          inherits and from the style sheets of the drawing (writing its style inline, renaming its classes, and
-          stating every property a style sheet sets on each of its elements; only an !important rule still wins), and
-          prefix every id and every reference to one so that no id of two pictures or of the drawing
-          collide; shall sanitize a linked SVG file through the typed SVG model, reporting what it drops; shall keep the
-          PNG picture for every other kind, for an element whose box is not absolute numbers, and for a picture that
-          cannot be placed, with the warning svg-flatten-vector-fallback; shall count every spliced picture against the
-          output limit as the copy grows; and shall report for each replaced picture whether it is vector, raster, or
-          mixed.
+          the preserveAspectRatio of the element (xMidYMid meet by default, with a leading defer yielding to the
+          preserveAspectRatio of the picture's own root) and compose the transform of the picture's root into the
+          placement, isolate it from the properties the drawing inherits and from the style sheets of the drawing
+          (writing its style inline, renaming its classes, and stating every presentation property a style sheet sets on
+          each element it applies to, resource and container elements included; only an !important rule still wins), and
+          prefix every id and every reference to one with a prefix that no effective id of the drawing (as an XML reader
+          reads it) starts with, so that no id of two pictures or of the drawing collide; shall splice only a picture
+          that refers to nothing outside the document (no foreignObject, no link that is not a fragment or a raster data
+          URI except that of an a element, and no url() that is not a fragment), embedding any other as a PNG picture;
+          shall sanitize a linked SVG file through the typed SVG model, reporting what it drops; shall keep the PNG
+          picture for every other kind, for an element whose box is not absolute numbers, and for a picture that cannot
+          be placed, with the warning svg-flatten-vector-fallback; shall count every spliced picture against the output
+          limit as the copy grows; and shall report for each replaced picture whether it is vector, raster, or mixed.
         justification: |
           A diagram or equation kept as vector graphics is crisp at any size, its text is selectable and searchable, and
           the copy is far smaller than a high resolution PNG; a composite made of such pictures should not become
-          pixels. Unique ids and an isolated group make the splice safe next to anything else in the drawing, and the
+          pixels. Unique ids and an isolated group make the splice safe next to anything else in the drawing, a picture
+          that refers outside itself would make a reader of the copy load what it was not shown, and the
           fallbacks keep every drawing flattening as it did.
         tests:
+          - SvgPictureSplicer_Splice_RootTransform_IsComposedIntoTheContentTransform
+          - SvgPictureSplicer_Splice_InvalidRootTransform_ThrowsSpliceException
+          - SvgPictureSplicer_Splice_DeferredAspect_UsesTheRootAspectOfThePicture
+          - SvgPictureSplicer_Splice_ExternalReference_ThrowsSpliceException
+          - SvgPictureSplicer_Splice_InternalReferences_AreKept
+          - SvgPictureSplicer_Splice_HostPropertiesOfEveryElement_AreStated
+          - SvgFlattener_Execute_EncodedHostIds_ReserveTheirPrefix
+          - SvgFlattener_Execute_LinkedSvgWithExternalReference_IsEmbeddedAsPngWithoutTheReference
           - SvgFlattener_Execute_MermaidImage_SplicedAsVector
           - SvgFlattener_Execute_PlantUmlImage_SplicedAsVector
           - SvgFlattener_Execute_MathMlImage_SplicedAsVector

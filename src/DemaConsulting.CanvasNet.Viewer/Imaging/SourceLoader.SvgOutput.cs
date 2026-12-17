@@ -52,7 +52,8 @@ internal sealed record SvgOutputPage(
 ///         back as such, and each unknown or unsupported element it drops (<c>foreignObject</c>, scripts, metadata,
 ///         animation) is reported as an <c>svg-unsupported-element</c> or <c>svg-unknown-element</c> finding; <c>title</c> and
 ///         <c>desc</c> are kept and a link
-///         to another file is kept as written, not embedded.
+///         to another file is kept as written, not embedded (a flatten splices a drawing into another only when it refers to
+///         nothing outside itself; see <c>SvgPictureSplicer.CheckSelfContained</c>).
 ///         Every other kind has no SVG producer yet and fails with <c>unsupported-format</c>.
 ///     </para>
 ///     <para>

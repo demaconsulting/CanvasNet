@@ -19,15 +19,29 @@ public sealed class SvgFlattenerVectorIsolationTests
     private const string HostileStyle =
         "<style>text{fill:red;font-family:serif;font-size:30px} path{stroke:blue;stroke-width:5} rect{fill:lime;opacity:.4} "
         + ".node{fill:yellow;stroke:red} .mermaid-node{fill:orange} g{fill:fuchsia;stroke-linecap:round} *{stroke-linejoin:bevel} "
-        + "tspan{fill:red;font:italic bold 30px serif} #flow{fill:red} #page{fill:red}</style>";
+        + "tspan{fill:red;font:italic bold 30px serif} #flow{fill:red} #page{fill:red} "
+        + "stop{stop-color:red;stop-opacity:.2} marker,pattern,clipPath,defs,symbol{fill:red;stroke:blue;stroke-width:4} "
+        + "feFlood{flood-color:red;flood-opacity:.1} "
+        + "text,tspan,path,circle,line,polygon,use{visibility:hidden;paint-order:stroke;color:red;text-decoration:underline;"
+        + "mix-blend-mode:multiply;dominant-baseline:hanging;display:block;shape-rendering:crispEdges;text-rendering:optimizeSpeed;"
+        + "letter-spacing:5px;word-spacing:9px;font-weight:bold;text-anchor:end;clip-path:url(#nothing);mask:url(#nothing)}</style>";
 
     /// <summary>
-    ///     A picture of the drawing's own kind of content, as a linked SVG: a class a rule of the drawing names, and text
-    ///     that sets no font.
+    ///     A picture of the drawing's own kind of content, as a linked SVG: a class a rule of the drawing names, text that
+    ///     sets no font, and a gradient, a marker, a pattern, a clip path, and a <c>use</c> of a shape.
     /// </summary>
     private const string LinkedSvg =
-        "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='60'><rect class='node' x='4' y='4' width='60' height='40' "
-        + "fill='green'/><text x='8' y='30' fill='navy' font-size='14'>Hi</text><path d='M70 10 L110 50' stroke-width='2' stroke='black'/></svg>";
+        "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='60' viewBox='0 0 120 60'>"
+        + "<defs><linearGradient id='g'><stop offset='0' stop-color='green'/><stop offset='1' stop-color='navy'/></linearGradient>"
+        + "<marker id='m' markerWidth='6' markerHeight='6' refX='3' refY='3' markerUnits='userSpaceOnUse'><path d='M0 0 L6 3 L0 6 Z' fill='black'/></marker>"
+        + "<pattern id='p' width='4' height='4' patternUnits='userSpaceOnUse'><rect width='2' height='2' fill='gray'/></pattern>"
+        + "<clipPath id='c'><rect x='0' y='0' width='100' height='50'/></clipPath>"
+        + "<g id='dot'><circle cx='5' cy='5' r='4'/></g></defs>"
+        + "<rect class='node' x='4' y='4' width='60' height='40' fill='url(#g)' clip-path='url(#c)'/>"
+        + "<rect x='70' y='4' width='40' height='20' fill='url(#p)'/>"
+        + "<text x='8' y='30' fill='navy' font-size='14'>Hi</text>"
+        + "<path d='M70 50 L110 30' stroke-width='2' stroke='black' marker-end='url(#m)'/>"
+        + "<use href='#dot' x='80' y='30' fill='maroon'/></svg>";
 
     /// <summary>
     ///     Draws an SVG text with the bundled fonts only, so the comparison does not depend on the fonts of the machine.

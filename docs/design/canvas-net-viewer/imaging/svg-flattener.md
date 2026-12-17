@@ -159,7 +159,8 @@ returns a surface of one pixel for the contract. The Recorder takes the picture;
 would have. A kind that gains an SVG producer is picked up through `CanWriteSvg` with no change here. A link whose
 bindings ask for positions, and a link that at least one element places where a splice cannot read (`UnplaceableLinks`),
 is also drawn as pixels, since positions are positions in pixels and such an element keeps the PNG picture; a picture
-whose SVG cannot be placed (`SvgPictureSplicer.Validate`) falls back to the PNG picture with the warning
+whose SVG cannot be placed (`SvgPictureSplicer.Validate`) or refers outside itself (`CheckSelfContained`) falls back to
+the PNG picture with the warning
 `svg-flatten-vector-fallback`.
 
 **Placing it.** `FindImageLinks` locates each `image` element (`ImageElement`). **ReadPlacement** reads its start tag
@@ -174,21 +175,48 @@ the attributes and declares the SVG namespace when the element has a prefix; it 
 initial values of the inherited paint, stroke, and text properties (so a `fill="none"` around the element does not reach
 the picture) and the root's own presentation attributes, maps the picture with `translate` and `scale`: the viewBox into
 the viewport (`width` and `height`, with the root `preserveAspectRatio`), then the viewport into the box (the
-`preserveAspectRatio` of the element, `xMidYMid meet` by default). Every `id` is prefixed (`cnv{n}-`, with an `n` for
-which the drawing's text has no such prefix, so no id of the drawing can collide) and every reference to one is
-rewritten: `url(#id)` in any attribute, `href` and `xlink:href` to `#id`, and the lists of ids of the `aria-*`
-attributes; two copies of one picture get two prefixes. A `style` or `script` element is dropped. Nothing of a style
-sheet of the drawing reaches the picture. The presentation properties the SVG library cascades (paint, stroke, font,
-text anchor, opacity, markers, `clip-path`, `mask`, `filter`, and the like) are written as inline `style` declarations
-on the elements of the picture and on the groups that hold it, which an author style sheet does not override; the group
-states every inherited property (`font-family` and the other font properties as `initial`) so no inheritance from the
-groups around the `image` leaks in; each class is renamed with the prefix (`cnv1-node`), so a class selector cannot
-match; and **SvgPictureSplicer.FindHostProperties(svg)** finds the properties the drawing's `<style>` elements set (the
-`font` shorthand as its longhands), which `Splice` takes as `hostProperties` and states on every drawing element of the
-picture that does not set them: as `inherit` for a font property, as the initial value for a property that is not
-inherited (`opacity`, `clip-path`, `mask`, `filter`), and as the value it would inherit, written out, for any other (the
-SVG library does not accept `inherit` for them; a value in a relative unit is left alone). A rule marked `!important` in
-the drawing still wins in a browser (an inline declaration does not beat it); that is the one limit.
+`preserveAspectRatio` of the element, `xMidYMid meet` by default; when the element's value starts with `defer`, the
+`preserveAspectRatio` of the picture's own root applies when it has one, and the value after the keyword when it has
+none). A `transform` on the root of the picture lies between the two: the content's transform is the placement, then the
+root transform, then the viewBox into the viewport (and the picture is then clipped to the box only); a root transform
+that is not a list of numeric transform functions cannot be placed. Every `id` is prefixed (`cnv{n}-`, with an `n` for
+which no effective id of the drawing starts with the prefix: `NextIdPrefix` reads the `id` and `xml:id` attributes of
+the drawing with the hardened XML reader, once per drawing, so an id written with character references, `cnv&#49;-x`,
+counts as `cnv1-x`; a drawing that cannot be read as XML is searched as text) and every reference to one is rewritten:
+`url(#id)` in any attribute, `href` and `xlink:href` to `#id`, and the lists of ids of the `aria-*` attributes; two
+copies of one picture get two prefixes. A `style` or `script` element is dropped.
+
+**Nothing outside the document.** A spliced picture refers to nothing outside the drawing that holds it, so a reader
+of the copy loads nothing it was not shown. `SvgPictureSplicer.Splice` refuses (with a `SpliceException` naming the
+reference) a picture with a `foreignObject`, a link (`href` or `xlink:href`) of any element but `a` that is not a
+fragment (`#id`) or a `data:` URI of a PNG, JPEG, GIF, or WebP picture (so an `image`, a `use` of another file, an
+`feImage`, and a `data:image/svg+xml` document are refused), and a `url()` in any attribute or `style` that is not a
+fragment. A link of an `a` element only navigates and is kept; a `style` element (an `@import` or a font) is dropped.
+`SvgPictureSplicer.CheckSelfContained` makes the same check on the whole picture without placing it; the Recorder runs
+it on the SVG of a diagram and on a flattened linked SVG file, so a picture that fails it is not kept as vector but
+embedded as a PNG picture with the warning `svg-flatten-vector-fallback` naming the reference (a linked SVG file that
+still links something the self-contained flatten could not embed, a missing file or a cycle, is such a picture).
+
+**Isolation from the drawing's styles.** Nothing of a style sheet of the drawing reaches the picture. The presentation
+properties the SVG library cascades (paint, stroke, font, text anchor, opacity, markers, `clip-path`, `mask`, `filter`,
+`overflow`, stops, baseline shift, and the like) are written as inline `style` declarations on the elements of the
+picture and on the groups that hold it, which an author style sheet does not override. The group states every inherited
+property with its initial value (the font properties as `initial`; and `visibility`, `color`, `paint-order`,
+`shape-rendering`, `text-rendering`, `font-stretch`, `font-variant`, `direction`, `writing-mode`, and `white-space`), so
+no inheritance from the groups around the `image` leaks in. Each class is renamed with the prefix (`cnv1-node`), so a
+class selector cannot match. **SvgPictureSplicer.FindHostProperties(svg)** finds the properties the drawing's `<style>`
+elements set (the `font`, `marker`, and `all` shorthands as their longhands), and `Splice` takes them as
+`hostProperties` and states each on every element of the picture that does not set it, so no rule of the drawing finds
+anything to change: an inherited property as `inherit` (on the elements that paint and on the containers whose children
+inherit from them: `svg`, `marker`, `pattern`, `clipPath`, `mask`, and `defs`), and a property that is not inherited as
+its initial value on the elements it applies to (`opacity`, `clip-path`, `mask`, `filter`, `mix-blend-mode`,
+`isolation`, `display` on the elements that are drawn, `overflow` on the elements that clip, the text baseline
+properties and `text-decoration` on text, `stop-color` and `stop-opacity` on stops, `flood-*` on `feFlood` and
+`feDropShadow`, and `lighting-color` on the lighting primitives). An attribute of such a property that the SVG library
+reads only as an attribute (`flood-color`, `lighting-color`, `visibility`, and the others) is kept and also written as
+style. The SVG library accepts the CSS-wide keywords `inherit` and `unset` on the properties it cascades (`SvgCodec`),
+so a shape in `defs` that a `use` instantiates inherits from the `use`, as it does in a browser. A rule marked
+`!important` in the drawing still wins in a browser (an inline declaration does not beat it); that is the one limit.
 
 **Limits.** The SVG text counts against `MaxOutputBytes` when it is kept and again for each element as the copy grows
 (`ApplySplices`), so a picture linked many times is bounded deterministically; the image count, depth, and cycle limits

@@ -425,9 +425,8 @@ public class SvgPictureSplicerTests
     }
 
     /// <summary>
-    ///     Test that a property a style sheet of the drawing sets is stated on every element that does not set it: a
-    ///     font property as <c>inherit</c>, a property that is not inherited as its initial value, and any other
-    ///     inherited property as the value it would inherit, written out.
+    ///     Test that a property a style sheet of the drawing sets is stated on every element that does not set it: an
+    ///     inherited property as <c>inherit</c>, and a property that is not inherited as its initial value.
     /// </summary>
     [Fact]
     public void SvgPictureSplicer_Splice_HostProperties_AreStatedOnTheElements()
@@ -447,7 +446,7 @@ public class SvgPictureSplicerTests
         Assert.Equal(("1", "3"), (Style(group)["opacity"], Style(group)["stroke-width"]));
         var text = group.Elements().First();
         var style = Style(text);
-        Assert.Equal(("teal", "inherit", "inherit", "1", "3"), (style["fill"], style["font-family"], style["font-size"], style["opacity"], style["stroke-width"]));
+        Assert.Equal(("inherit", "inherit", "inherit", "1", "inherit"), (style["fill"], style["font-family"], style["font-size"], style["opacity"], style["stroke-width"]));
         Assert.Equal("1em", Style(group.Elements().ElementAt(1))["stroke-width"]);
         Assert.Equal(("red", ".5"), (Style(group.Elements().Last())["fill"], Style(group.Elements().Last())["opacity"]));
         Assert.Equal("teal", Style(content)["fill"]);
@@ -572,5 +571,177 @@ public class SvgPictureSplicerTests
 
         // Assert
         Assert.Equal((align, slice), (actualAlign, actualSlice));
+    }
+
+    /// <summary>
+    ///     Test that the <c>transform</c> of the root of a picture is composed into the transform of its content: the
+    ///     placement, then the root transform, then the viewBox into the viewport, with the box as the clip.
+    /// </summary>
+    /// <param name="transform">The <c>transform</c> of the root.</param>
+    /// <param name="expected">The transform of the content.</param>
+    [Theory]
+    [InlineData("translate(10 0)", "translate(10 70) scale(2) translate(10 0) translate(0 0)")]
+    [InlineData("rotate(90)", "translate(10 70) scale(2) rotate(90) translate(0 0)")]
+    [InlineData("skewX(30) scale(0.5, 2)", "translate(10 70) scale(2) skewX(30) scale(0.5, 2) translate(0 0)")]
+    [InlineData("matrix(1 0 0 1 5 6)", "translate(10 70) scale(2) matrix(1 0 0 1 5 6) translate(0 0)")]
+    public void SvgPictureSplicer_Splice_RootTransform_IsComposedIntoTheContentTransform(string transform, string expected)
+    {
+        // Arrange: a 100 by 50 picture in a square box of 200 at 10,20, the default aspect centering it (translate 10 70, scale 2)
+        var picture = Picture($"viewBox='0 0 100 50' width='100' height='50' transform='{transform}'");
+
+        // Act
+        var xml = SvgPictureSplicer.Splice(picture, new SpliceBox(10, 20, 200, 200), null, "p-", Plain);
+
+        // Assert: the root transform is not dropped, and the content is clipped to the box (the root transform moves the viewport)
+        var group = Parse(xml);
+        Assert.Equal(expected, group.Descendants().Single(e => e.Attribute("transform") is not null).Attribute("transform")!.Value);
+        var rect = group.Descendants().Single(e => e.Name.LocalName == "clipPath").Elements().Single();
+        Assert.Equal(["10", "20", "200", "200"], new[] { "x", "y", "width", "height" }.Select(a => rect.Attribute(a)!.Value));
+    }
+
+    /// <summary>
+    ///     Test that a root transform that is not a list of transform functions is refused.
+    /// </summary>
+    [Fact]
+    public void SvgPictureSplicer_Splice_InvalidRootTransform_ThrowsSpliceException()
+    {
+        // Arrange
+        var picture = Picture("viewBox='0 0 10 10' transform='translate(a b)'");
+
+        // Act / Assert
+        var ex = Assert.Throws<SpliceException>(() => SvgPictureSplicer.Splice(picture, new SpliceBox(0, 0, 10, 10), null, "p-", Plain));
+        Assert.Contains("transform", ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that <c>defer</c> on the <c>preserveAspectRatio</c> of the <c>image</c> element yields to the aspect of the
+    ///     root of the picture when it has one, and to the value after the keyword when it has none.
+    /// </summary>
+    /// <param name="imageAspect">The value of the <c>image</c> element.</param>
+    /// <param name="rootAspect">The attribute text of the root, or empty.</param>
+    /// <param name="expected">The translation, the scales, and the clip rectangle of the 100 by 50 picture in the box 10,20,200,200.</param>
+    [Theory]
+    [InlineData("defer xMaxYMax slice", "preserveAspectRatio='xMinYMin meet'", new double[] { 10, 20, 2, 2, 10, 20, 200, 100 })]
+    [InlineData("defer xMaxYMax slice", "", new double[] { -190, 20, 4, 4, 10, 20, 200, 200 })]
+    [InlineData("defer", "preserveAspectRatio='xMaxYMax meet'", new double[] { 10, 120, 2, 2, 10, 120, 200, 100 })]
+    [InlineData("xMaxYMax slice", "preserveAspectRatio='xMinYMin meet'", new double[] { -190, 20, 4, 4, 10, 20, 200, 200 })]
+    public void SvgPictureSplicer_Splice_DeferredAspect_UsesTheRootAspectOfThePicture(string imageAspect, string rootAspect, double[] expected)
+    {
+        // Arrange
+        var picture = Picture($"viewBox='0 0 100 50' width='100' height='50' {rootAspect}");
+
+        // Act
+        var xml = SvgPictureSplicer.Splice(picture, new SpliceBox(10, 20, 200, 200), imageAspect, "p-", Plain);
+
+        // Assert
+        AssertPlacement(xml, expected);
+    }
+
+    /// <summary>
+    ///     Test that a picture that refers to a resource outside its document is refused with the reference named, and that
+    ///     the references that stay inside it (fragments, raster data URIs, links of an <c>a</c> element) are kept.
+    /// </summary>
+    /// <param name="content">The markup inside the root.</param>
+    [Theory]
+    [InlineData("<image href='https://example.com/a.png' width='5' height='5'/>")]
+    [InlineData("<image xlink:href='photo.png' width='5' height='5'/>")]
+    [InlineData("<image href='data:image/svg+xml;base64,PHN2Zy8+' width='5' height='5'/>")]
+    [InlineData("<use href='other.svg#shape'/>")]
+    [InlineData("<defs><filter id='f'><feImage href='http://example.com/x.png'/></filter></defs><rect width='5' height='5'/>")]
+    [InlineData("<rect width='5' height='5' style='fill:url(http://example.com/a.svg#g)'/>")]
+    [InlineData("<rect width='5' height='5' filter=\"url('f.svg#blur')\"/>")]
+    [InlineData("<rect width='5' height='5' fill='url(  file:///c:/x.svg#g)'/>")]
+    [InlineData("<foreignObject width='5' height='5'><div xmlns='http://www.w3.org/1999/xhtml'><img src='x.png'/></div></foreignObject>")]
+    public void SvgPictureSplicer_Splice_ExternalReference_ThrowsSpliceException(string content)
+    {
+        // Arrange
+        var picture = Picture("viewBox='0 0 10 10'", content);
+
+        // Act / Assert: the splice and the check both refuse it
+        Assert.Throws<SpliceException>(() => SvgPictureSplicer.Splice(picture, new SpliceBox(0, 0, 10, 10), null, "p-", Plain));
+        Assert.Throws<SpliceException>(() => SvgPictureSplicer.CheckSelfContained(picture));
+    }
+
+    /// <summary>
+    ///     Test that the references inside the document are kept, a style sheet that imports a resource is dropped, and a
+    ///     <c>style</c> attribute that stays inside the document is fine.
+    /// </summary>
+    [Fact]
+    public void SvgPictureSplicer_Splice_InternalReferences_AreKept()
+    {
+        // Arrange
+        var picture = Picture(
+            "viewBox='0 0 10 10'",
+            "<style>@import url(http://example.com/x.css); @font-face{font-family:F;src:url(http://example.com/f.woff)}</style>"
+            + "<defs><linearGradient id='g'><stop offset='0' stop-color='red'/></linearGradient></defs>"
+            + "<a href='https://example.com/page'><rect width='5' height='5' style='fill:url(#g)'/></a>"
+            + "<image href='data:image/png;base64,AAAA' width='1' height='1'/><use xlink:href='#g'/>");
+
+        // Act
+        SvgPictureSplicer.CheckSelfContained(picture);
+        var xml = SvgPictureSplicer.Splice(picture, new SpliceBox(0, 0, 10, 10), null, "p-", Plain);
+
+        // Assert: the sheet is gone (with what it named), the links and the fragment references remain
+        Assert.DoesNotContain("@import", xml, StringComparison.Ordinal);
+        Assert.DoesNotContain("woff", xml, StringComparison.Ordinal);
+        Assert.Contains("https://example.com/page", xml, StringComparison.Ordinal);
+        Assert.Contains("fill:url(#p-g)", xml, StringComparison.Ordinal);
+        Assert.Contains("href=\"#p-g\"", xml, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that the presentation of every kind of element of a picture is protected from the style sheets of the
+    ///     drawing: the stops of a gradient, the content of a marker, a pattern, and a clip path, filter primitives, text
+    ///     properties, and the properties no cascade of the SVG library covers; and that what a <c>use</c> element
+    ///     instantiates inherits from the <c>use</c>.
+    /// </summary>
+    [Fact]
+    public void SvgPictureSplicer_Splice_HostPropertiesOfEveryElement_AreStated()
+    {
+        // Arrange: a picture with resources, text, and a symbol and a use, and a drawing whose style rules set what they hold
+        var picture = Picture(
+            "viewBox='0 0 10 10' fill='teal'",
+            "<defs><linearGradient id='g'><stop offset='0'/></linearGradient>"
+            + "<marker id='m' markerWidth='4' markerHeight='4'><path d='M0 0 L4 2 L0 4 Z'/></marker>"
+            + "<pattern id='p' width='4' height='4' patternUnits='userSpaceOnUse'><rect width='2' height='2'/></pattern>"
+            + "<clipPath id='c'><rect width='5' height='5'/></clipPath>"
+            + "<filter id='f'><feFlood flood-color='blue'/></filter>"
+            + "<symbol id='s'><rect width='1' height='1'/></symbol><g id='shape'><rect width='1' height='1'/></g></defs>"
+            + "<text x='1' y='2' dominant-baseline='middle'>x</text><use href='#shape' fill='green'/><rect width='9' height='9' visibility='hidden'/>");
+        var host = SvgPictureSplicer.FindHostProperties(
+            "<svg><style>stop{stop-color:red;stop-opacity:.3} marker,pattern,clipPath,defs{fill:red;stroke:blue} "
+            + "text{visibility:hidden;paint-order:stroke;color:red;text-decoration:underline;dominant-baseline:hanging} "
+            + "feFlood{flood-color:red;flood-opacity:.2} *{mix-blend-mode:multiply;display:none} symbol{overflow:visible} "
+            + "marker{marker:url(#x)}</style></svg>");
+
+        // Act
+        var xml = SvgPictureSplicer.Splice(picture, new SpliceBox(0, 0, 10, 10), null, "p-", Plain, host);
+
+        // Assert
+        var group = Parse(xml);
+        XElement Find(string name) => group.Descendants().First(e => e.Name.LocalName == name);
+        var content = group.Descendants().Single(e => e.Attribute("transform") is not null);
+        var contentStyle = Style(content);
+        Assert.Equal(("visible", "black", "normal"), (contentStyle["visibility"], contentStyle["color"], contentStyle["paint-order"]));
+        Assert.Equal(("black", "1"), (Style(Find("stop"))["stop-color"], Style(Find("stop"))["stop-opacity"]));
+        Assert.Equal(("1", "blue"), (Style(Find("feFlood"))["flood-opacity"], Style(Find("feFlood"))["flood-color"]));
+        Assert.Equal("blue", Find("feFlood").Attribute("flood-color")!.Value);
+        Assert.Equal("hidden", Style(Find("symbol"))["overflow"]);
+        Assert.Equal("hidden", Style(Find("marker"))["overflow"]);
+
+        // The content of a marker, a pattern, and a clip path inherits from them, as it does without a rule of the drawing
+        Assert.Equal("inherit", Style(Find("marker").Elements().First())["fill"]);
+        Assert.Equal("inherit", Style(Find("pattern").Elements().First())["fill"]);
+        Assert.Equal("inherit", Style(group.Descendants().Single(e => e.Attribute("id")?.Value == "p-c").Elements().First())["fill"]);
+        Assert.Equal("inherit", Style(Find("marker"))["marker-start"]);
+        Assert.Equal("inherit", Style(Find("defs"))["fill"]);
+        Assert.Equal("inherit", Style(Find("text"))["visibility"]);
+        Assert.Equal(("normal", "none", "inline"), (Style(Find("text"))["mix-blend-mode"], Style(Find("text"))["text-decoration"], Style(Find("text"))["display"]));
+        Assert.Equal("middle", Style(Find("text"))["dominant-baseline"]);
+        Assert.Equal("hidden", Style(group.Descendants().First(e => e.Name.LocalName == "rect" && e.Attribute("visibility") is not null))["visibility"]);
+
+        // What a use element instantiates inherits from the use, which it does with the keyword
+        var shape = group.Descendants().Single(e => e.Attribute("id")?.Value == "p-shape").Elements().Single();
+        Assert.Equal(("inherit", "inherit"), (Style(shape)["fill"], Style(shape)["visibility"]));
     }
 }

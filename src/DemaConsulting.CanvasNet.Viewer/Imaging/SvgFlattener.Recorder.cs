@@ -139,6 +139,11 @@ public static partial class SvgFlattener
         private readonly List<ImageDiagnostic> _notes = [];
 
         /// <summary>
+        ///     The links of SVG files that are drawn as pixels because the file refers to something outside itself.
+        /// </summary>
+        private readonly HashSet<string> _rasterFallbacks = [with(StringComparer.Ordinal)];
+
+        /// <summary>
         ///     The text the linked models printed while the SVG files kept as vector were flattened.
         /// </summary>
         private readonly List<string> _echo = [];
@@ -351,6 +356,7 @@ public static partial class SvgFlattener
             try
             {
                 SvgPictureSplicer.Validate(picture.Svg);
+                SvgPictureSplicer.CheckSelfContained(picture.Svg);
             }
             catch (SpliceException ex)
             {
@@ -403,7 +409,7 @@ public static partial class SvgFlattener
                     return;
                 }
 
-                if (!composite)
+                if (!composite && !_rasterFallbacks.Contains(href))
                 {
                     return;
                 }
@@ -443,6 +449,18 @@ public static partial class SvgFlattener
                     _notes.Add(FallbackNote(href, outcome.Failure ?? "the file cannot be flattened", composite ? "it was embedded as a PNG picture" : "it is embedded as a data: URI"));
                 }
 
+                return false;
+            }
+
+            // A file that refers to something outside itself is not spliced: what it names would be loaded from the copy
+            try
+            {
+                SvgPictureSplicer.CheckSelfContained(outcome.Picture.Svg);
+            }
+            catch (SpliceException ex)
+            {
+                _notes.Add(FallbackNote(href, ex.Message, "it was embedded as a PNG picture"));
+                _rasterFallbacks.Add(href);
                 return false;
             }
 

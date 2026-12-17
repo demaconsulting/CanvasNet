@@ -412,40 +412,37 @@ also covers a value that is only invalid against its parent. `ReadRootFontSize` 
 `ResolveFontSize`. Other properties (`fill`, `stroke-*`) still pick the highest raw source before
 parsing, unchanged.
 
-**font shorthand.** `ExpandFontShorthand` parses `[style || variant || weight || stretch]? size
-[/ line-height]? family` and expands it into the longhands `font-style`, `font-weight`,
-`font-size`, `line-height` and `font-family`, omitted components reset to `normal`. Each of the
-four optional components may appear at most once, in any order (`||`): a repeated component
-(`bold bold`, `bold 700`, `italic oblique`, `condensed expanded`) drops the whole declaration, while
-`normal` belongs to all four components and may fill any free slot, so it may repeat up to the
-number of unfilled slots (`normal normal 12px F` is valid, five components are not). The size must
-carry a unit (a unitless non-zero number is not a length, CSS Values 4; only `0` may be bare), so
-`font: 0.5 F` is invalid, and `font: 12 F` is invalid because the `12` is read as the weight and
-leaves no size; the family list must contain at least one name. The expansion
-happens in `ParseDeclarationBlock`, so inline styles and stylesheet rules see only longhands and the
-existing last-declaration-wins and specificity rules apply unchanged; the `MaxCssDeclarationsPerRule`
-cap counts source declarations, not expansions. A system-font keyword, a missing family or an
-invalid size drops the whole declaration (as does `revert`/`revert-layer`). A CSS-wide keyword
-(`inherit`, `initial`, `unset`) as the whole value expands to that keyword for **every** longhand -
-`font-style`, `font-weight`, `font-size`, `line-height` and `font-family` (CSS Fonts 4 and Values 4:
-the shorthand resets all of its sub-properties) - and the keyword itself reaches the cascade.
-`ApplyPresentationAttributes` resolves it through `ParseCssWideKeyword` (ASCII case-insensitive, whole
-unquoted value; `unset` and `revert` act as `inherit` because every font property is inherited and
-the user-agent sheet sets none): `inherit` takes the parent's value and `initial` the initial one
-(default family, weight 400, `normal`, 16, `normal` line height). The same handling applies to the
-`font-family`, `font-weight` and `font-style` longhands, so `font-family: inherit` is no longer
-stored as a literal family name (a quoted `"inherit"` still is a family name).
-`oblique` may be followed by an angle: `TryParseObliqueAngle` accepts `<number><unit>` (no space)
-with `deg`, `grad` (400 per turn), `rad` or `turn` (ASCII case-insensitive, CSS Values 4 *Angle
-Units*) within `[-90deg, 90deg]` (CSS Fonts 4; a 1e-9 epsilon keeps `100grad` and `0.25turn` exact),
-and a unitless number is rejected; the angle is consumed and ignored (the codec has no slant model),
-and a bad or out-of-range angle falls through to the size slot, fails its syntax check and drops
-the shorthand. The same validator backs `ParseFontStyle`, which now accepts only `normal`, `italic`,
-`oblique` or `oblique <angle>` (extra tokens or a bad angle are an invalid declaration, ignored).
-`left`/`right` (CSS Fonts 4) are not added.
-The `font` presentation attribute is expanded by `ExpandFontAttribute` as the lowest tier, below an
-explicit longhand attribute, an inline style and a stylesheet rule. `font-variant` and
-`font-stretch` components are parsed and ignored.
+**font shorthand.** `ExpandFontShorthand` parses `[style || variant || weight || stretch]? size [/ line-height]? family`
+and expands it into the longhands `font-style`, `font-weight`, `font-size`, `line-height` and `font-family`, omitted
+components reset to `normal`. Each of the four optional components may appear at most once, in any order (`||`): a
+repeated component (`bold bold`, `bold 700`, `italic oblique`, `condensed expanded`) drops the whole declaration, while
+`normal` belongs to all four components and may fill any free slot, so it may repeat up to the number of unfilled slots
+(`normal normal 12px F` is valid, five components are not). The size must carry a unit (a unitless non-zero number is
+not a length, CSS Values 4; only `0` may be bare), so `font: 0.5 F` is invalid, and `font: 12 F` is invalid because the
+`12` is read as the weight and leaves no size; the family list must contain at least one name. The expansion happens in
+`ParseDeclarationBlock`, so inline styles and stylesheet rules see only longhands and the existing last-declaration-wins
+and specificity rules apply unchanged; the `MaxCssDeclarationsPerRule` cap counts source declarations, not expansions. A
+system-font keyword, a missing family or an invalid size drops the whole declaration (as does `revert`/`revert-layer`).
+A CSS-wide keyword (`inherit`, `initial`, `unset`) as the whole value expands to that keyword for **every** longhand -
+`font-style`, `font-weight`, `font-size`, `line-height` and `font-family` (CSS Fonts 4 and Values 4: the shorthand
+resets all of its sub-properties) - and the keyword itself reaches the cascade. `ApplyPresentationAttributes` resolves
+it through `ParseCssWideKeyword` (ASCII case-insensitive, whole unquoted value; `unset` and `revert` act as `inherit`
+because every font property is inherited and the user-agent sheet sets none): `inherit` takes the parent's value and
+`initial` the initial one (default family, weight 400, `normal`, 16, `normal` line height). The same handling applies to
+the `font-family`, `font-weight` and `font-style` longhands, so `font-family: inherit` is no longer stored as a literal
+family name (a quoted `"inherit"` still is a family name). The paint, stroke, marker, text-anchor and `image-rendering`
+properties read through the same cascade (`Styled` in `ApplyPresentationAttributes`) treat `inherit`, `unset`, and
+`revert` as having no value, so the parent's applies; before, `stroke-width: inherit` failed the load. An embedding
+drawing relies on this to keep the style sheets around a picture off its elements (`SvgPictureSplicer`). `oblique` may
+be followed by an angle: `TryParseObliqueAngle` accepts `<number><unit>` (no space) with `deg`, `grad` (400 per turn),
+`rad` or `turn` (ASCII case-insensitive, CSS Values 4 *Angle Units*) within `[-90deg, 90deg]` (CSS Fonts 4; a 1e-9
+epsilon keeps `100grad` and `0.25turn` exact), and a unitless number is rejected; the angle is consumed and ignored (the
+codec has no slant model), and a bad or out-of-range angle falls through to the size slot, fails its syntax check and
+drops the shorthand. The same validator backs `ParseFontStyle`, which now accepts only `normal`, `italic`, `oblique` or
+`oblique <angle>` (extra tokens or a bad angle are an invalid declaration, ignored). `left`/`right` (CSS Fonts 4) are
+not added. The `font` presentation attribute is expanded by `ExpandFontAttribute` as the lowest tier, below an explicit
+longhand attribute, an inline style and a stylesheet rule. `font-variant` and `font-stretch` components are parsed and
+ignored.
 
 **Text positions.** Every entry of the `x`/`y`/`dx`/`dy` lists of `text` and `tspan` accepts any
 length, `em` and percentages included (Vega's `dy="0.71em"` is the canonical use of `em` in

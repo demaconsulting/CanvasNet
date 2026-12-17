@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Xml;
 using DemaConsulting.CanvasNet.ImageSources;
+using DemaConsulting.CanvasNet.Packaging;
 using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
@@ -214,18 +215,75 @@ public static partial class SvgFlattener
     }
 
     /// <summary>
-    ///     Chooses the id prefix of the next spliced picture: one that nothing in the drawing starts with.
+    ///     The ids of a drawing as an XML reader reads them (an entity or a character reference decoded), found once for each
+    ///     drawing.
+    /// </summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SvgText, HostIds> HostIdCache = new();
+
+    /// <summary>
+    ///     The effective ids of a drawing.
+    /// </summary>
+    /// <param name="Ids">The ids, or <see langword="null"/> when the drawing could not be read as XML.</param>
+    private sealed record HostIds(string[]? Ids);
+
+    /// <summary>
+    ///     Reads the effective ids of a drawing: the values of its <c>id</c> and <c>xml:id</c> attributes after the XML reader
+    ///     decoded entity and character references, so <c>cnv&amp;#49;-x</c> is <c>cnv1-x</c>.
     /// </summary>
     /// <param name="text">The text of the drawing.</param>
-    /// <param name="counter">The number of the last prefix used; advanced.</param>
-    /// <returns>A prefix such as <c>cnv1-</c> that does not occur in the drawing, so no id of the drawing can collide with an id of the picture.</returns>
-    private static string NextIdPrefix(string text, ref int counter)
+    /// <returns>The ids, or <see langword="null"/> when the text is not well-formed XML.</returns>
+    private static string[]? ReadHostIds(string text)
     {
+        try
+        {
+            var ids = new List<string>();
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text), false);
+            using var reader = SafeXml.CreateReader(stream, MaxInputCharacters * 2);
+            while (reader.Read())
+            {
+                if (reader.NodeType != XmlNodeType.Element)
+                {
+                    continue;
+                }
+
+                for (var more = reader.MoveToFirstAttribute(); more; more = reader.MoveToNextAttribute())
+                {
+                    if (reader.LocalName == "id" && (reader.NamespaceURI.Length == 0 || reader.NamespaceURI == "http://www.w3.org/XML/1998/namespace"))
+                    {
+                        ids.Add(reader.Value);
+                    }
+                }
+
+                reader.MoveToElement();
+            }
+
+            return [.. ids];
+        }
+        catch (Exception ex) when (ex is XmlException or ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Chooses the id prefix of the next spliced picture: one that no id of the drawing starts with.
+    /// </summary>
+    /// <param name="document">The drawing.</param>
+    /// <param name="counter">The number of the last prefix used; advanced.</param>
+    /// <returns>A prefix such as <c>cnv1-</c> that no effective id of the drawing starts with, so no id of the drawing can collide with an id of the picture.</returns>
+    private static string NextIdPrefix(SvgText document, ref int counter)
+    {
+        var ids = HostIdCache.GetValue(document, d => new HostIds(ReadHostIds(d.Text))).Ids;
         while (true)
         {
             counter++;
             var prefix = string.Create(CultureInfo.InvariantCulture, $"cnv{counter}-");
-            if (!text.Contains(prefix, StringComparison.Ordinal))
+
+            // A drawing that cannot be read as XML is checked as text
+            var collides = ids is null
+                ? document.Text.Contains(prefix, StringComparison.Ordinal)
+                : Array.Exists(ids, id => id.StartsWith(prefix, StringComparison.Ordinal));
+            if (!collides)
             {
                 return prefix;
             }
@@ -260,7 +318,7 @@ public static partial class SvgFlattener
 
         try
         {
-            return SvgPictureSplicer.Splice(picture.Svg, placement.Box, placement.Aspect, NextIdPrefix(document.Text, ref counter), placement.Host,
+            return SvgPictureSplicer.Splice(picture.Svg, placement.Box, placement.Aspect, NextIdPrefix(document, ref counter), placement.Host,
                 SvgPictureSplicer.FindHostProperties(document.Text));
         }
         catch (SpliceException ex)

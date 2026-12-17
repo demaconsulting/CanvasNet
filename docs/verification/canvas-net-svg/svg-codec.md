@@ -1197,6 +1197,14 @@ a valid angle but ignores extra tokens and bad angles. The keyword-case test ass
 `Bold`, `bOlD`, `NORMAL`, `ITALIC`, `Oblique` and `OBLIQUE 10DEG` select the right face from a
 presentation attribute, an inline style and a stylesheet rule.
 
+#### CanvasNetSvg-SvgCodec-CssWideKeywordsOnPaintAndStroke: inherit and unset on paint and stroke
+
+**SvgCodec_Load_InheritAndUnsetOnPaintAndStroke_TakeTheParentValue** draws a `rect` with a lime fill inside a `g` that
+sets a blue fill and a red stroke 2 units wide, and gives the `rect` `inherit` (as attributes), `inherit`, or `unset`
+(as an inline style) for the fill, the stroke, and the stroke width: the center of the `rect` is the parent's blue, the
+stroke is the parent's red on both sides of the edge (pixels 3 and 4 of the row), and the pixel outside it is
+transparent. Before the keywords were handled, `stroke-width: inherit` made the load fail.
+
 #### CanvasNetSvg-SvgCodec-LengthMath: calc(), min(), max() and clamp()
 
 **Tests**: `SvgCodec_Load_MathFunction_Evaluates`,

@@ -1978,16 +1978,23 @@ so on, chosen so no id of the drawing starts with it), so nothing collides, also
 group sets the inherited paint, stroke, and text properties to their initial values, so a `fill="none"` around the
 `image` does not reach the picture. The picture's classes are renamed with the prefix, and its presentation properties
 are written as inline `style`, so a style sheet of the drawing (type, class, id, and universal selectors) does not
-change it either: for each property such a style sheet sets, every spliced element states it (the inherited value,
-written out, or the initial one), so the rule finds nothing to change; only an `!important` rule of the drawing's style
-sheet still wins, in a browser. An `image` element whose `x`, `y`, `width`, and `height` are not absolute numbers (a
+change it either: for each property such a style sheet sets (paint, stroke, font, text, opacity, `visibility`,
+`display`, `clip-path`, `mask`, `filter`, the gradient stops, the filter floods, and the like), every spliced element
+states it (as `inherit`, or the initial value for a property that is not inherited), so the rule finds nothing to
+change; only an `!important` rule of the drawing's style sheet still wins, in a browser. An `image` element whose `x`,
+`y`, `width`, and `height` are not absolute numbers (a
 percentage, say) and a picture that cannot be placed keep the PNG picture, with the warning
 `svg-flatten-vector-fallback`. The text of a vector picture is `text` in the font families the diagram names (a fallback
 chain), so a reader that lacks them uses the next. The copy counts against the 64 MiB limit as it grows. An SVG file
 that links a diagram, or any linked SVG file in a self-contained copy, is spliced the same way, after its own links are
 flattened (and, in a self-contained copy, embedded); it is read through the typed SVG model and written back, which
 drops what the model does not carry (a `script`, an event handler, a `foreignObject`), each reported as an
-`svg-unsupported-element` or `svg-unknown-element` note.
+`svg-unsupported-element` or `svg-unknown-element` note. A picture or linked SVG file that refers to anything outside
+itself (a `foreignObject`, a link to a network or to a file that is not a fragment or a `data:` PNG, JPEG, GIF, or WebP
+URI, or a `url()` that is not a fragment) is not spliced: it is embedded as a PNG picture with the warning
+`svg-flatten-vector-fallback`, so the copy never loads what it was not shown (the link of an `a` element only navigates
+and is kept). The `transform` on the root of a linked SVG file is applied between its `viewBox` and the placement, and
+a `preserveAspectRatio` of `defer` on the `image` yields to the one the file's root declares.
 
 **Self-contained copies.** A drawing whose photos are linked by relative paths (`<image href="photos/front.png">`) shows
 them only next to those files. When the drawing is itself embedded as a `data:` URI (Pandoc does this for a picture of

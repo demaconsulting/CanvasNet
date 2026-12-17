@@ -330,6 +330,7 @@ sections:
           - CanvasNetSvg-SvgCodec-FontSizeSourcesAndKeywords
           - CanvasNetSvg-SvgCodec-LengthMath
           - CanvasNetSvg-SvgCodec-LengthMalformedPolicy
+          - CanvasNetSvg-SvgCodec-CssWideKeywordsOnPaintAndStroke
         tests:
           - CanvasNetSvg_SystemIntegration_SvgLengthUnits_AcceptsFontSizePxAndConvertsInches
           - CanvasNetTool_Render_SvgWithLengthUnits_RendersWithoutCorruptInput

@@ -198,10 +198,12 @@ nothing written.
 
 **SvgFlattener_Execute_SelfContainedSvgCycle_StopsWithWarning**,
 **SvgFlattener_Execute_SelfContainedDeepNesting_StopsAtFourLevels**, and
-**SvgFlattener_Execute_SelfContainedMissingRasterInNestedSvg_ReportedOnce**: an SVG file that links itself is spliced
-once with its own link left as written and one cycle warning with the origin `["loop.svg"]`; a chain of five nested
+**SvgFlattener_Execute_SelfContainedMissingRasterInNestedSvg_ReportedOnce**: an SVG file that links itself keeps its own
+link, so it is not spliced (it refers outside itself): it is embedded as a PNG picture, with one cycle warning with the
+origin `["loop.svg"]` and the warning `svg-flatten-vector-fallback`; a chain of five nested
 files stops with the warning `more than 4 levels deep`; a missing PNG in a shown nested file, which the resolver and the
-flatten of the nested file both find, is reported once.
+flatten of the nested file both find, is reported once (and the file, which still links it, is a PNG picture with the
+fallback warning).
 
 **SvgFlattener_Execute_SelfContainedOverOutputLimit_ThrowsSizeLimitAndWritesNothing** and
 **SvgFlattener_Execute_SelfContainedRasterWithWrongSignature_ThrowsCorruptInput**: a 64 by 64 PNG under a 2000-byte
@@ -299,22 +301,42 @@ inline `style`, and carries no `fill` attribute.
 
 **SvgFlattener_Execute_HostStyle_DoesNotChangeASplicedPicture** (`SvgFlattenerVectorIsolationTests`): a drawing with a
 `<style>` sheet (`text`, `path`, `rect`, `g`, `tspan`, `*`, `.node`, `.mermaid-node`, and id rules for the fill, stroke,
-opacity, font, and line properties) and a group around the `image` that inherits a fill, stroke, stroke width, font
-family and size, weight, and text anchor, and the same drawing without them, each with a Mermaid diagram, a PlantUML
-diagram, a MathML equation, and a linked SVG file (flattened self-contained), are drawn with the SVG renderer with the
-bundled fonts only: the pictures are identical pixel by pixel (the test is shown to fail when the sheet's properties
-are not stated: 200 to 24,000 pixels differ). **SvgFlattener_Execute_VectorSplice_RenamesTheClassesOfThePicture**: no
-element of the picture keeps a class a rule of the drawing names.
+opacity, font, and line properties; `stop`, `marker`, `pattern`, `clipPath`, `defs`, `symbol`, and `feFlood` rules for
+the stop color and opacity, the flood color, and the fill, stroke, and stroke width of resource content; and rules on
+`text`, `tspan`, `path`, `circle`, `line`, `polygon`, and `use` for `visibility`, `paint-order`, `color`,
+`text-decoration`, `mix-blend-mode`, `dominant-baseline`, `display`, `shape-rendering`, `text-rendering`, the spacing
+and weight, `text-anchor`, `clip-path`, and `mask`) and a group around the `image` that inherits a fill, stroke, stroke
+width, font family and size, weight, and text anchor, and the same drawing without them, each with a Mermaid diagram, a
+PlantUML diagram, a MathML equation, and a linked SVG file with a gradient, a marker, a pattern, a clip path, and a
+`use` of a shape in `defs` (flattened self-contained), are drawn with the SVG renderer with the bundled fonts only: the
+pictures are identical pixel by pixel (without the properties stated, 200 to 24,000 pixels differ; a shape that a `use`
+instantiates differed by 549 until it inherited with the `inherit` keyword).
+**SvgFlattener_Execute_VectorSplice_RenamesTheClassesOfThePicture**: no element of the picture keeps a class a rule of
+the drawing names.
+
+**SvgFlattener_Execute_EncodedHostIds_ReserveTheirPrefix**: a drawing with the ids `cnv&#49;-x` and `cnv&#x32;-y` (which
+are `cnv1-x` and `cnv2-y`) and a Mermaid diagram gives a vector copy in which the picture's ids start with `cnv3-`, no
+id but the two of the drawing starts with `cnv1-` or `cnv2-`, every id is unique, and every reference finds an id.
+
+**SvgFlattener_Execute_LinkedSvgWithExternalReference_IsEmbeddedAsPngWithoutTheReference**: a linked SVG file (flattened
+self-contained) with an `image` of a network URL and a `use` of another file is a PNG picture (mode `raster`, one PNG
+data URI) with the warning `svg-flatten-vector-fallback` that says the reference is not part of the document, and the
+copy holds neither the URL nor the file name.
 
 **SvgFlattener_Execute_VectorSplice_MatchesTheEmbeddedPngPicture** and
 **SvgFlattener_VectorParityHarness_DetectsAPictureShiftedByOnePixel** (`SvgFlattenerVectorParityTests`): for a MathML
-equation at its natural size and twice it, and for every Mermaid and PlantUML fixture of the Viewer test project at its
-natural size and fitted into a wide and a tall box (36 cases), a drawing flattened with the picture spliced as vector
-and the same drawing with the PNG picture a flatten embedded before are drawn with the SVG renderer with the bundled
-fonts only (`UseSystemFonts = false`) and compared over white: the splice equals the picture's SVG drawn alone within
-2 levels on at most 0.1% of the pixels; no pixel of a diagram differs from the PNG picture by more than 64 levels and at
-most 0.3% by more than 16 (an equation: at most 1.5% by more than 64, its glyphs being placed by the text layout of the
-SVG renderer); and the same drawing shifted by one pixel is far outside the tolerance.
+equation at its natural size and twice it, and for every Mermaid and PlantUML fixture of the Viewer test project that
+draws something (the Mermaid `journey` fixture is a placeholder that draws nothing and was replaced by `shipping`) at
+its natural size and fitted into a wide and a tall box (35 cases), a drawing flattened with the picture spliced as
+vector and the same drawing with the PNG picture a flatten embedded before are drawn with the SVG renderer with the
+bundled fonts only (`UseSystemFonts = false`) and compared over white. Each case must have ink: at least 0.5% of the
+placement is not white in the splice, in the picture drawn alone, and in the PNG picture, so a blank case fails. The
+splice equals the picture's SVG drawn alone within 2 levels on at most 0.1% of the pixels (measured: 0 pixels in all 35
+cases); no pixel of a diagram differs from the PNG picture by more than 64 levels (measured: 0) and at most 0.3% by
+more than 16 (measured worst: 121 pixels, 0.16%, a PlantUML use case diagram at its natural size); an equation: at most
+1.5% by more than 64 (measured: 0.23% at its natural size and 0.87% at twice it), its glyphs being placed by the text
+layout of the SVG renderer; and the same drawing shifted by one pixel is far outside the tolerance. The limits are about
+twice the worst measured value.
 
 **SvgPictureSplicer_Splice_PreserveAspectRatio_PlacesThePictureInTheBox** and the tests of its other placements: a
 100 by 50 picture in a 200 by 200 box at 10,20 has the translation, scale, and clip rectangle of `xMidYMid meet` (10,70,
@@ -350,10 +372,36 @@ alone; two copies share no id.
 inline style) and the root attributes of the picture override and add to them; the presentation attributes of the
 elements become inline style merged with a `style` attribute (which wins), with a bare number in `font-size` as pixels,
 and each class gets the prefix; for the properties a style sheet sets (found with the `font` shorthand as its longhands,
-in a CDATA section and a media block) every drawing element states `inherit` for a font property, the initial value for
-`opacity`, and the inherited value written out for the others (a value in `em` is left alone); a `style` sheet and a
+in a CDATA section and a media block) every element states `inherit` for an inherited property and the initial value
+for `opacity`; a `style` sheet and a
 `script` are dropped; text, CDATA, and attribute values are escaped and comments dropped; a prefixed host declares the
 SVG namespace, and `xmlns:xlink` is declared only when the picture uses it.
+
+**SvgPictureSplicer_Splice_HostPropertiesOfEveryElement_AreStated**: with rules for stops, markers, patterns, clip
+paths, `defs`, text, `feFlood`, `symbol`, and everything, the stops state `stop-color` and `stop-opacity`, the content
+of a marker, a pattern, and a clip path and the `defs` state `fill` as `inherit`, a marker and a symbol state
+`overflow: hidden`, text states `visibility:inherit`, `mix-blend-mode:normal`, `text-decoration:none`, and
+`display:inline`, `feFlood` keeps its `flood-color` attribute and writes it as style with `flood-opacity:1`, an
+attribute `visibility` and `dominant-baseline` are also written as style, the group resets `visibility`, `color`, and
+`paint-order`, and a shape in `defs` that a `use` instantiates states `fill:inherit`.
+
+**SvgPictureSplicer_Splice_RootTransform_IsComposedIntoTheContentTransform** and
+**SvgPictureSplicer_Splice_InvalidRootTransform_ThrowsSpliceException**: a root with `translate(10 0)`, `rotate(90)`,
+`skewX(30) scale(0.5, 2)`, or `matrix(1 0 0 1 5 6)` has a content transform of the placement (`translate(10 70)
+scale(2)` for the 100 by 50 picture in the 200 by 200 box at 10,20), the root transform, and the viewBox into the
+viewport, with the box as the clip; a root transform with a non-number is refused.
+
+**SvgPictureSplicer_Splice_DeferredAspect_UsesTheRootAspectOfThePicture**: an `image` aspect of `defer xMaxYMax slice`
+with a root `xMinYMin meet` is placed as `xMinYMin meet` (10,20, scale 2, clip 10,20,200,100); without a root aspect as
+`xMaxYMax slice` (-190,20, scale 4); a bare `defer` with a root `xMaxYMax meet` as that; and without `defer` the value
+of the `image` wins over the root's.
+
+**SvgPictureSplicer_Splice_ExternalReference_ThrowsSpliceException** and
+**SvgPictureSplicer_Splice_InternalReferences_AreKept**: an `image` of an `https` URL, of a file, and of a
+`data:image/svg+xml` URI, a `use` of `other.svg#shape`, an `feImage` of a URL, a `url()` with a file or a URL in a
+`style`, a `filter`, or a `fill` (also with spaces and quotes), and a `foreignObject` each make both `Splice` and
+`CheckSelfContained` throw a `SpliceException`; fragments (`url(#g)`, `href="#g"`), a raster `data:` URI, and the link
+of an `a` element are kept, and a `style` element with an `@import` and a font face is dropped.
 
 **SvgPictureSplicer_TryParseLength_ReadsAbsoluteLengthsOnly** and
 **SvgPictureSplicer_ParseAspect_ReadsAlignmentAndSlice**: the absolute units of CSS are read to user units, a

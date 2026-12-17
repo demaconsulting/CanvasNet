@@ -2814,6 +2814,33 @@ public class SvgCodecTests
     }
 
     /// <summary>
+    ///     Proves the CSS-wide keywords <c>inherit</c> and <c>unset</c> on the inherited paint and stroke properties (as a
+    ///     style or an attribute) take the parent's value instead of failing: the element declares a lime fill and no
+    ///     stroke of its own, and the keywords give it the parent's blue fill and 2 unit red stroke.
+    /// </summary>
+    /// <param name="attributes">Extra attributes for the <c>rect</c> element.</param>
+    [Theory]
+    [InlineData("fill='lime' style='fill:inherit;stroke:inherit;stroke-width:inherit;fill-opacity:inherit;stroke-linejoin:inherit'")]
+    [InlineData("fill='lime' style='fill:unset;stroke:unset;stroke-width:unset;stroke-dasharray:unset'")]
+    [InlineData("fill='inherit' stroke='inherit' stroke-width='inherit'")]
+    public void SvgCodec_Load_InheritAndUnsetOnPaintAndStroke_TakeTheParentValue(string attributes)
+    {
+        // Arrange
+        var svg = "<svg viewBox='0 0 20 20'><g fill='blue' stroke='red' stroke-width='2'>"
+                  + $"<rect x='4' y='4' width='12' height='12' {attributes}/></g></svg>";
+
+        // Act
+        using var stream = ToStream(svg);
+        var surface = SvgCodec.Load(stream, 20, 20);
+
+        // Assert: the fill is the parent's blue, and the stroke is the parent's red 2 units wide, centered on the edge
+        Assert.Equal(new Rgba32(0, 0, 255, 255), surface[10, 10]);
+        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[4, 10]);
+        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[3, 10]);
+        Assert.Equal(0, surface[1, 10].A);
+    }
+
+    /// <summary>
     ///     Proves a marker with a <c>viewBox</c> clips to its viewport in user space: the 10x10 <c>viewBox</c>
     ///     is fitted into a 4x4 marker (scale 0.4) anchored at its center (5,5), so the viewport covers
     ///     (8,8) to (12,12) around the (10,10) vertex, while the 20x20 content (from -5 to 15 in the
