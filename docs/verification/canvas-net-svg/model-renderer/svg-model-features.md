@@ -5,10 +5,9 @@ This document describes the unit-level verification strategy for the `SvgModelFe
 #### Verification Approach
 
 `SvgModelFeaturesTests.cs` loads small inline documents with `SvgReader` and asserts the exact list of feature codes
-`SvgModelFeatures.FindPending` returns: one document per element family, per kind of reference, per font-relative
-case, and per difference of meaning, plus documents that must report nothing (ported features only, dangling
-references, a reference to the wrong kind, the keyword `none`, `em` without a font property, a math expression with no
-font unit). Ordering, distinctness, the null argument, and a 98-level tree complete the unit.
+`SvgModelFeatures.FindPending` returns: one document per element family, per kind of reference, per difference of
+meaning, plus documents that must report nothing (ported features only, text, filters, position bindings, font-relative
+lengths, dangling references, the keyword `none`). Ordering, distinctness, the null argument, and a 98-level tree complete the unit.
 
 #### Test Environment
 
@@ -26,19 +25,19 @@ A unit test run passes when every scenario below passes on every target framewor
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-ElementFamilies: Element Families Are Reported
 
 **Tests**: `SvgModelFeatures_FindPending_PortedFeaturesOnly_ReportsNothing`,
-`SvgModelFeatures_FindPending_ElementFamilies_AreReported`, `SvgModelFeatures_FindPending_PositionBinding_IsReported`
+`SvgModelFeatures_FindPending_TextFiltersAndSkippedContent_AreNotReported`,
+`SvgModelFeatures_FindPending_PositionBinding_IsNotReported`
 
 Asserts no finding for shapes, a gradient, a pattern, a clip path, a mask, a marker, an image, a nested svg, a symbol
-instance, a switch, units without a font, dangling references, and an unknown element without text; asserts `text`
-(also nested) and `skipped-text` for a `foreignObject` and an unknown element holding text; asserts `position-bindings`.
+instance, a switch, units without a font, dangling references, and an unknown element without text; asserts no finding
+for text (also nested), for a `foreignObject` and an unknown element holding text, and for a position binding.
 
-##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences: Only Resolving Filters Count
+##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences: No Reference Is Reported
 
-**Test**: `SvgModelFeatures_FindPending_ReferencesThatResolve_AreReportedForFilters`
+**Test**: `SvgModelFeatures_FindPending_TextFiltersAndSkippedContent_AreNotReported`
 
-Asserts `filter` (through an inline style) when the reference resolves to a filter, no finding for a filter, a clip
-path, or a fill that references an element of the wrong kind, and no finding for a resolving clip path, mask, marker,
-or pattern (all ported).
+Asserts no finding for a filter, a clip path, a mask, a marker, or a pattern that resolves, and none for a dangling
+reference or a reference to the wrong kind.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-PatternTemplateChain: A Chain That Cannot Be Followed Is Reported
 
@@ -49,24 +48,24 @@ and `pattern-template-chain` for a template that names a group and for a pattern
 dropped element (a `style` or a `metadata`), but none when the dropped element is elsewhere in the document or the
 pattern has content or a title.
 
-##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-FontRelativeLengths: Fonts Matter Only When They Can Change A Length
+##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-FontRelativeLengths: Font-Relative Lengths Are Not Reported
 
-**Test**: `SvgModelFeatures_FindPending_FontRelativeLengths_DependOnTheFont`
+**Test**: `SvgModelFeatures_FindPending_FontRelativeLengths_AreNotReported`
 
-Asserts no finding for `em` and `rem` without a font property and for a font property without a font unit, and
-`font-relative-lengths` for `em` with `font-size`, for `ex`, for `ch` inside `calc()`, and for `em` with a font family,
-and none for a math expression of absolute and viewport units.
+Asserts no finding for `em`, `rem`, `ex`, and `ch` with and without a font property, also inside `calc()`.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-DifferencesOfMeaning: Differences Of Meaning Are Kept Apart
 
 **Test**: `SvgModelFeatures_FindPending_KeywordsAndInvalidValues_AreReportedApart`,
+`SvgModelFeatures_FindPending_DifferingSemantics_AreReportedApart`,
 `SvgModelFeatures_FindPending_InvalidValueAfterDiagnosticsCap_StillReportsInvalidValues`,
 `SvgModelFeatures_FindPending_ManyOtherFindingsWithoutInvalidValue_ReportsNothing`
 
 Asserts `css-wide-keywords` for `inherit` and for `unset` on opacity, for a marker `overflow` and a `marker-end` that
 inherit, and for `initial` on `image-rendering`, `invalid-values` for `currentColor`, and nothing for `none`, `initial`
 on a reference, `initial` on a marker's `overflow`, `inherit` on the `overflow` of a group and a rectangle (only a
-marker reads it), and the markers' `none`. Loads a document with more unknown elements than the findings cap keeps
+marker reads it), and the markers' `none`. Asserts `differing-semantics` for the children a filter drops, a flood or lighting color set by a style sheet, a
+line-height attribute, and a fractional font-weight. Loads a document with more unknown elements than the findings cap keeps
 followed by one invalid value, asserts the report is truncated and holds no invalid-value finding, and asserts the flag
 and the `invalid-values` code are still present; a document with the same number of other findings and no invalid value
 reports nothing.

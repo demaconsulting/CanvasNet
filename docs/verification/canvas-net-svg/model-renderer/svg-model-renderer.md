@@ -20,7 +20,7 @@ verification design.
 - **Framework**: xUnit v3 running under the .NET SDK
 - **Execution**: `dotnet test` invoked by `build.ps1` and the CI pipeline
 - **Mocking**: None
-- **Isolation**: Each test builds its own document and surface; no files, fonts, or shared state
+- **Isolation**: Each test builds its own document and surface; no files or shared state; text uses the bundled fonts only
 - **Time**: no timing is asserted; the budget tests prove the limit error and the work charged
 
 #### Acceptance Criteria
@@ -51,16 +51,16 @@ rectangle's position; asserts that a malformed viewBox is rejected by both paths
 `SvgModelRenderer_Render_Gradients_InterpolateAndFallBack`,
 `SvgModelRenderer_Render_NestedOpacity_MultipliesIntoTheAlpha`,
 `SvgModelRenderer_Render_InheritAndUnset_MatchTheElementRenderer`,
-`SvgModelRenderer_Render_NotYetPortedContent_IsSkippedWithoutFailing`,
+`SvgModelRenderer_Render_UnresolvedImageAndNestedSvg_AreSkippedWithoutFailing`,
 `SvgModelRenderer_PathData_WorkCountsTheExecutedCommands`
 
 Asserts the colors of a rect, a stroked circle, and a polygon and untouched transparency; asserts red at the left of a
 gradient, blue at the right, a mix between, and a fallback color for a missing reference; asserts the alpha of
 half-opacity red at half fill opacity; asserts that `inherit` and `unset` on the fill, stroke, and stroke width, and
 `unset` and `inherit` on the opacity under a translucent parent (initial 1, and the parent's own), give the same pixels
-through the model renderer and the element renderer; asserts that text draws nothing and does not fail, that an image
-with an external reference and no resolver draws nothing, and that a nested svg is not drawn; asserts the command count
-the reader records for path data.
+through the model renderer and the element renderer; asserts that an image with an external reference and no resolver
+draws nothing without failing, and that a nested svg is not drawn; asserts the command count the reader records for path
+data.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Patterns: Patterns Tile And Inherit Content
 
@@ -170,3 +170,56 @@ and unused definitions never fault.
 Renders a connector with a hand-drawn head in both paths and asserts one identical hint naming the head by its id, and
 that the same shapes reached through a use report nothing; asserts that a connector with a marker at its end reports no
 hint, the same connector without one reports a hint, and the same shapes inside a pattern report nothing.
+
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-FontCascade: The Font Cascade And Font-Relative Lengths Match
+
+**Tests**: `SvgModelRenderer_Render_FontRelativeLengths_FollowTheFontCascade`,
+`SvgReader_Read_FontShorthand_ExpandsBelowTheLonghands`
+
+Renders documents whose `em`, `ex`, `rem`, and `ch` lengths depend on a font size, a family, a shorthand, and a root
+size in both paths and asserts identical pixels; asserts that the reader expands the `font` shorthand into longhands that
+rank below the longhands written beside it.
+
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Text: Text Is Laid Out And Drawn Like The Element Renderer
+
+**Tests**: `SvgModelRenderer_Render_Text_DrawsTheSamePixelsAsTheElementRenderer`,
+`SvgModelRenderer_Render_InvalidTextPositionEntry_IsRejectedLikeTheElementRenderer`,
+`SvgReader_Read_TextContent_KeepsAnchorsAndTombstonesWithTheirText`
+
+Renders text with position lists, anchors, spacing, tspan, an `a` element, and white space in both paths and asserts
+identical pixels and identical reports; asserts that an x or y entry that is not a length is rejected with the message
+of the element renderer; asserts that the reader keeps an anchor as a span and keeps the text of a dropped element on its
+tombstone.
+
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnsupportedText: Unsupported Text Is Reported Alike
+
+**Tests**: `SvgModelRenderer_Render_TextPath_IsReportedAsNotDrawnLikeTheElementRenderer`,
+`SvgModelRenderer_Render_UnsupportedPropertyOnAnAncestor_IsReportedForTheText`,
+`SvgModelRenderer_Render_SkippedContentHoldingText_IsReported`
+
+Asserts the same unsupported-feature codes, counts, and messages as the element renderer for a `textPath`, for an
+unsupported property on the text or on an ancestor, and for text inside a foreignObject, an unknown element, a nested
+svg, and a switch with no drawable child.
+
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Filters: Filters Match Primitive By Primitive
+
+**Tests**: `SvgModelRenderer_Render_FilterFlood_FillsTheRegionAndChargesTheSameWork`,
+`SvgModelRenderer_Render_FilterChain_NamedResultsAndSubregions_MatchTheElementRenderer`,
+`SvgModelRenderer_Render_FilterOverTheWorkBudget_IsNotApplied`,
+`SvgModelRenderer_Render_FilterPrimitiveOutOfRange_IsRejectedLikeTheElementRenderer`,
+`SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReported`
+
+Asserts that a flood fills the filter region and charges the work counters the element renderer charges; that a chain of
+named results and subregions gives the same pixels; that a filter over the work guard is not applied; that a convolution
+order out of range is rejected with the same message; and that the reader reports a flood color set by a style sheet and
+a line-height attribute, which the element renderer ignores.
+
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-PositionBindings: Position Bindings Place And Report
+
+**Tests**: `SvgModelRenderer_Render_PositionBinding_PositionsTheElementAndReportsIt`,
+`SvgModelRenderer_Render_UnresolvedPositionBinding_KeepsTheNumbersAndReportsTheCode`,
+`SvgReader_Read_PositionBinding_KeepsItsSourceOutOfEquality`
+
+Asserts that a bound element is painted at the matched point, rounded to three decimals, and reported; that a binding
+that cannot be resolved keeps its written numbers and reports its code; and that the source of a binding takes no part in
+model equality.

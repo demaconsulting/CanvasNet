@@ -2,7 +2,7 @@
 # Software Unit Requirements for SvgModelFeatures
 #
 # These requirements describe the design-level behavior of the SvgModelFeatures unit: the gate that lists the features
-# of a document the model renderer does not draw yet.
+# of a document the model renderer does not draw, or draws differently on purpose.
 
 sections:
   - title: CanvasNetSvg Requirements
@@ -13,26 +13,24 @@ sections:
             requirements:
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-ElementFamilies
                 title: >-
-                  The SvgModelFeatures unit shall report text, text held by a dropped element, and position bindings
-                  wherever they occur in a document, and nothing for a document of ported features only (shapes,
-                  paint, patterns, clip paths, masks, markers, images, and nested svg).
+                  The SvgModelFeatures unit shall report nothing for a document of ported features only (shapes, paint,
+                  patterns, clip paths, masks, markers, images, nested svg, text, filters, position bindings, and
+                  font-relative lengths), so that every area of the element renderer is compared.
                 justification: |
-                  These are the element families the renderer does not draw yet; a document without them is compared.
+                  The port is complete: a feature code that remained would hide a document from the comparison.
                 tests:
                   - SvgModelFeatures_FindPending_PortedFeaturesOnly_ReportsNothing
-                  - SvgModelFeatures_FindPending_ElementFamilies_AreReported
-                  - SvgModelFeatures_FindPending_PositionBinding_IsReported
+                  - SvgModelFeatures_FindPending_TextFiltersAndSkippedContent_AreNotReported
+                  - SvgModelFeatures_FindPending_PositionBinding_IsNotReported
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences
                 title: >-
-                  The SvgModelFeatures unit shall report a filter only when the reference resolves to a filter,
-                  ignoring a dangling reference, one to the wrong kind, and the keyword none, and shall not report a
-                  clip path, mask, marker, or pattern, which are ported.
+                  The SvgModelFeatures unit shall not report a reference that resolves to nothing usable, a clip path,
+                  a mask, a marker, a pattern, or a filter.
                 justification: |
-                  Both renderers ignore a reference that resolves to nothing usable, so such a document is ported.
+                  Both renderers ignore a reference that resolves to nothing usable, and every effect is ported.
                 tests:
-                  - SvgModelFeatures_FindPending_ReferencesThatResolve_AreReportedForFilters
-
+                  - SvgModelFeatures_FindPending_TextFiltersAndSkippedContent_AreNotReported
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-PatternTemplateChain
                 title: >-
                   The SvgModelFeatures unit shall report a pattern whose content is inherited through an href chain that
@@ -48,26 +46,26 @@ sections:
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-FontRelativeLengths
                 title: >-
-                  The SvgModelFeatures unit shall report a font-relative length only when the font can change its
-                  value: ex or ch anywhere, or em, rem, lh, or rlh together with a specified font property,
+                  The SvgModelFeatures unit shall not report a font-relative length, with or without a font property,
                   including inside a math expression.
                 justification: |
-                  The renderer keeps the initial font until fonts are ported, which is exact when no font property
-                  is specified and no font measurement is needed.
+                  The font cascade is ported, so the length is drawn with the font it depends on.
                 tests:
-                  - SvgModelFeatures_FindPending_FontRelativeLengths_DependOnTheFont
-
+                  - SvgModelFeatures_FindPending_FontRelativeLengths_AreNotReported
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-DifferencesOfMeaning
                 title: >-
                   The SvgModelFeatures unit shall report the CSS-wide keywords inherit and initial, an inherited marker
                   reference or marker overflow, and a value the
                   reader dropped as invalid (also when the findings list was full and the finding itself was
-                  discarded), under their own codes apart from the missing renderer areas.
+                  discarded), and the differences of meaning of dropped filter children, filter colors set by a style
+                  sheet, a line-height attribute, and a fractional font-weight, under their own codes apart from the
+                  missing renderer areas.
                 justification: |
                   The model deliberately differs from the element renderer here, so such documents are not compared,
                   and the reason must stay visible.
                 tests:
                   - SvgModelFeatures_FindPending_KeywordsAndInvalidValues_AreReportedApart
+                  - SvgModelFeatures_FindPending_DifferingSemantics_AreReportedApart
                   - SvgModelFeatures_FindPending_InvalidValueAfterDiagnosticsCap_StillReportsInvalidValues
                   - SvgModelFeatures_FindPending_ManyOtherFindingsWithoutInvalidValue_ReportsNothing
 

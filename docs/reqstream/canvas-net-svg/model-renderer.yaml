@@ -12,8 +12,8 @@ sections:
           - id: CanvasNetSvg-ModelRenderer-PixelParity
             title: >-
               The ModelRenderer subsystem shall render every document that it reports as fully ported to exactly the
-              same pixels, arrowhead hints, effects work counters, and image resolver requests as SvgCodec renders the
-              same document.
+              same pixels, arrowhead hints, effects work counters, reports of what is not drawn, position-binding
+              reports, and image resolver requests as SvgCodec renders the same document.
             justification: |
               The renderer port must not change what any document looks like; comparing the two paths pixel for pixel
               on every document the port claims to handle is the proof.
@@ -26,6 +26,11 @@ sections:
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-Images
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-NestedSvg
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ArrowheadHints
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-FontCascade
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-Text
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnsupportedText
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-Filters
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-PositionBindings
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnitLengthPrecision
             tests:
               - ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically
@@ -48,15 +53,15 @@ sections:
             title: >-
               The ModelRenderer subsystem shall compare a corpus of the fixture files, the inline round-trip
               documents, focused documents for each ported feature area, and a generated matrix, shall report the
-              number of documents at exact parity, rejected by both paths, and not yet ported with their features, and
-              shall compare a minimum number of documents so that the comparison cannot pass empty, and shall keep
-              the number of documents not yet ported below a ceiling so that a ported area cannot slip back.
+              number of documents at exact parity, rejected by both paths, not yet ported with their features, and not
+              comparable by design, shall compare a minimum number of documents so that the comparison cannot pass
+              empty, and shall leave no document not yet ported so that a ported area cannot slip back.
             justification: |
               The coverage report states how far the port has come, and the minimum keeps the parity test honest.
             tests:
               - ModelRenderer_ParityCorpus_ReportsCoverageAndComparesEnough
               - ModelRenderer_ParityCorpus_ContainsFixturesAndRoundTripDocuments
-              - ModelRenderer_ParityCorpus_PortedAreasAreNeverPending
+              - ModelRenderer_ParityCorpus_NoAreaIsPending
 
           - id: CanvasNetSvg-ModelRenderer-LegacyBaseline
             title: >-

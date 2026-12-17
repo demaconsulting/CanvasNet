@@ -3,7 +3,7 @@
 ![ModelRenderer Structure](CanvasNetSvgModelRendererView.svg)
 
 `SvgModelRenderer` is the first unit of the `ModelRenderer` subsystem: it renders a typed `SvgDocument` onto a
-`Surface` with the semantics and the pixels of `SvgCodec`.
+`Surface` with the semantics and the pixels of `SvgCodec`, for every feature area of the element renderer.
 
 #### Purpose
 
@@ -17,14 +17,16 @@ those of the element renderer until the element renderer is retired.
   `fill-opacity`, `stroke-opacity`, the accumulated `opacity` product, the fill rule, the stroke width, cap, join, miter
   limit, dash array, and dash offset (lengths already in user units, resolved where they are declared), the inherited
   `marker-start`, `marker-mid`, and `marker-end` references, whether `image-rendering` selects nearest-neighbor
-  sampling, and the `RenderState` basis that length resolution reads (viewport, root viewport, font bases). Opacity is
+  sampling, the `RenderState` basis that length resolution reads (viewport, root viewport, the font and its metrics, the line height, the text
+  anchor, and the letter and word spacing), and the `FontEnvironment` that resolves the font of a family, weight, and style. Opacity is
   multiplied down the tree and folded into each paint, as in the element renderer. `ModelState.InitialWithin` starts the
   fresh cascade of clip, mask, marker, and pattern content, keeping the viewport and the root bases.
 - **Scope.** The `use` depth, the element depth, the `marker` depth, the shared `GeometryWorkBudget` (replaced by a
   scratch budget in the bounds pre-pass), and whether the walk is inside content that never reports a hint (a `symbol`
   met in place, a mask, or a pattern).
 - **Context.** The document (for id resolution) and the surface of the walk, over state that every context of one
-  render shares: the total-element counter, the hint collector, the caches (each gradient's resolved stops, each
+  render shares: the total-element counter, the hint collector, the collector of what is not drawn, the parent of each
+  node (built on first use, for the ancestors of a text), the pictures and the rewritten elements of position bindings, the caches (each gradient's resolved stops, each
   pattern's content node, each marker's painted content bounds), the cumulative effects work budget with its
   `RenderDiagnostics` counters, the cumulative bounds pre-pass budget, and the host's image resolver. The effects
   pipeline renders into an offscreen surface through `WithSurface`, which keeps everything else shared, as the
@@ -56,16 +58,20 @@ children one level deeper; `switch` draws its first child that is not a `foreign
 `metadata` (kept by the reader as opaque tombstones), not a definition, requires no extension, and does not require
 `#Extensibility` (a tombstone keeps its conditional-processing attributes for this test, so an unknown element that
 requires an extension is skipped as it is by `SvgCodec`); `use` re-renders its target; a shape is built and painted.
-Text and the stops of a gradient draw nothing; an `image`, a shape, and the containers are drawn as described below.
+A `text` is laid out and painted as described under *Text*; the stops of a gradient draw nothing; an `image`, a shape,
+and the containers are drawn as described below. A skipped node that holds text (a nested `svg`, a `foreignObject`, an
+unknown element), a subtree under a transform that is not finite, and a `switch` with no drawable child are reported as
+text that is not drawn.
 
-##### ApplyStyle(parent, element)
+##### ApplyStyle(parent, element, isRoot)
 
-Applies the element's specified style: an unspecified value and `inherit` take the parent's value, `initial` the
-property's initial value; opacity multiplies, and since it is not inherited `inherit` takes the parent's own opacity
-(`ModelState.OwnOpacity`) and `initial` and `unset` the initial 1, as the element renderer does; `stroke-width`,
-`stroke-dashoffset`, and each dash entry resolve against the viewport basis (the diagonal percentage basis) and throw
-`InvalidDataException` when not finite or out of bounds; a dash array with a negative entry or only zeros is no dashing;
-a line join the element renderer does not know (`miter-clip`, `arcs`) keeps the inherited join.
+The font properties are applied first (see *Fonts and font-relative lengths*), then the element's specified style: an
+unspecified value and `inherit` take the parent's value, `initial` the property's initial value; opacity multiplies, and
+since it is not inherited `inherit` takes the parent's own opacity (`ModelState.OwnOpacity`) and `initial` and `unset` the
+initial 1, as the element renderer does; `stroke-width`, `stroke-dashoffset`, and each dash entry resolve against the
+viewport basis (the diagonal percentage basis) and throw `InvalidDataException` when not finite or out of bounds; a dash
+array with a negative entry or only zeros is no dashing; a line join the element renderer does not know (`miter-clip`,
+`arcs`) keeps the inherited join.
 
 ##### RenderUse(use, state, transform, context, scope)
 
@@ -101,12 +107,13 @@ stroke, open ends, head shape), which collects connector ends and head candidate
 
 ##### Effects pipeline
 
-`ResolveEffects` reads the `clip-path` and `mask` of an element's own style (they are not inherited; a missing,
+`ResolveEffects` reads the `filter`, `clip-path`, and `mask` of an element's own style (they are not inherited; a missing,
 dangling, or wrongly typed reference does not apply, and marker content never resolves them). A shape with an effect is
 painted fully opaque into a buffer of its region (the mask region when there is a mask, else the stroke-expanded
-painted bounds), after the shared work formula was charged to the cumulative budget (a declined charge paints the shape
-directly); the clip then the mask attenuate the buffer's alpha; and the result is composited with the element opacity
-applied once. A bounding box effect on a box with no extent draws nothing. `ApplyClipPath` rasterizes the rect,
+painted bounds; the filter region when there is a filter), after the shared work formula was charged to the cumulative
+budget (a declined charge paints the shape directly; a filter that has no primitive or does not fit the per-filter work
+guard never applies, but a clip or mask still does); the clip then the mask attenuate the buffer's alpha; the filter
+evaluates its primitives against the result; and the outcome is composited with the element opacity applied once. A bounding box effect on a box with no extent draws nothing. `ApplyClipPath` rasterizes the rect,
 circle, ellipse, polyline, polygon, path, and text children of the clip path (at most 256) as opaque white with their
 own `clip-rule`, in a fresh cascade seeded from the clip path itself; a `line`, a group, a `use`, and a clip of its own
 on a child have no effect. `ApplyMask` renders the children of the mask through the ordinary walk into a fresh buffer
@@ -115,8 +122,11 @@ luminance times alpha. A group, `switch`, `symbol`, or `use` with an effect rend
 `RenderGroupWithEffects`, whose region comes from the bounds pre-pass `ComputeSubtreeLocalBounds`: a mirror of the walk
 with a scratch element counter and geometry budget (so it does not charge the real pass twice) and the shared
 cumulative pre-pass budget, which unions the stroke-expanded bounds of the shapes and of the markers they place, and the
-fill geometry of the shapes for the box that `objectBoundingBox` units map onto; an `image` and a `text` add nothing
-to it. A deferred fault of a visited node is thrown by the pre-pass as well.
+fill geometry of the shapes for the box that `objectBoundingBox` units map onto; an `image` adds nothing to it, a `text`
+adds the bounds of its laid-out runs, and an element that carries a filter of its own is measured by the region of that
+filter (a group or `use` with a filter has its children measured in its own frame). A deferred fault of a visited node
+is thrown by the pre-pass as well. A `text` of several runs with an opacity between 0 and 1 takes the pipeline even
+without an effect, so the runs share one opacity.
 
 ##### Patterns
 
@@ -150,6 +160,62 @@ formula plus the payload length or the requested pixels and the fixed resolver o
 fits the picture per `preserveAspectRatio`, samples it into the region buffer with the shared resampler (nearest
 neighbor for `pixelated`, `crisp-edges`, and `optimizeSpeed`), and applies the effects.
 
+##### Fonts and font-relative lengths
+
+The font properties are handed to the shared helpers as the text the element renderer reads (a length is written back
+from its literal): `ResolveFontSize` (keywords, `larger`, `smaller`, percentages, expressions), `ResolveComputedLineHeight`,
+and `ResolveTextSpacing`. The family list is formatted back to the text the shared font resolution splits; a relative
+`font-weight` keeps the inherited weight and `oblique` is `italic`, as there; `text-anchor` ignores `inherit` and
+`initial`. The metrics behind `ex` and `ch` are created once per font and measured on first use, the root's font size and
+line height are the `rem` and `rlh` basis, and the root's own `width` and `height` resolve against a root-size state whose
+font size and line height are probed with two viewport sizes (one that depends on the viewport is NaN). The reader
+expands the `font` shorthand (attribute and style) into the longhands. `FontEnvironment` holds the caller's faces and the
+default resolver and resolves through the shared `ResolveFontCore`.
+
+##### Text
+
+`RenderText` counts the characters (the characters of a dropped element inside the text included), charges them to the
+geometry budget, lays the text out, and paints it. The layout collects the characters and the content elements with the
+shared white-space processing (collapsing, `xml:space` from the text and its ancestors), reads the baseline shift and
+the position lists (strict for `x` and `y`, tolerant for `dx` and `dy`) of each element, reports what is not drawn, and
+places the runs with the shared `PlaceTextRunsCore` (chunks, anchoring, spacing, the font of each run, the glyph
+outlines). One run of the text itself paints as a plain shape; several runs paint one by one with the whole text as the
+box of their paint servers. A text in a `clipPath` clips with the union of its runs. A `textPath` is not drawn and is
+reported with the same message (issue #267).
+
+##### Unsupported-text reports
+
+The shared collector records, per code, the first element, the distinct elements, and up to 16 features. The model
+reports `textPath`, an element dropped inside the text, `rotate`, `textLength`, a vertical writing mode, `direction: rtl`,
+`dominant-baseline`, `alignment-baseline`, `text-decoration`, `baseline-shift` it cannot use, a negative font size, a glyph
+no font has, coordinates beyond the supported range, and the skipped content listed under *RenderNode*. The properties of
+the ancestors of the text are read from the parent map. The reader keeps a dropped element inside text as a tombstone
+with its character count, the start of its text, and whether it holds a `text`, which is all a report quotes.
+
+##### Filters
+
+`EvaluateFilterChain` builds the shared `FilterChain` (primitive units, the transform, the scales), and for each
+primitive resolves its default subregion (the union of its inputs' subregions, or the whole region for a generator),
+reads a declared subregion in the primitive units, resolves its input by name (previous result, `SourceGraphic`,
+`SourceAlpha`, a named result, else the source graphic), applies it with the shared plain-value primitive, and
+finishes it with the shared `FinishPrimitive` (the surfaces it allocated are recorded, an explicit subregion clips a copy,
+the result is stored by name). The region of a filter is laid out on the object bounding box (fractions or percentages,
+anything else taking the initial value) or in user space; the work formula and the per-filter guard are the element
+renderer's, so the surfaces are charged before they are allocated, and `feImage` charges the region before it renders a
+referenced element. A convolution order or a turbulence octave count out of range is an `InvalidDataException` at the
+count of the primitives, as there. The flood, lighting, and drop shadow colors are read from the style of the primitive.
+
+##### Position bindings
+
+When any element carries a binding, the document is laid out without painting (the state and transform of every
+element painted in place), each binding is checked (the supported attribute and element, the value, the image, both ends
+painted directly and not referenced, a single text position, an external image, a resolver that reports positions), each
+image is loaded once through the resolver for the union of its selectors and kept for the painter, and each selector is
+matched by the shared `MatchBindingPoint`. A resolved binding records a copy of the element with the rounded coordinates
+(read back from their three-decimal text, as the element renderer reads the attribute it wrote), which the walk and the
+pre-pass use in its place; every binding is reported through the handler with the shared report builder. The reader keeps
+the prefix, the element index, and every attribute of the namespace of each element, outside equality.
+
 ##### Nested svg
 
 A nested `svg` is skipped before its fault or style is read, as the element renderer skips it, so an element inside it
@@ -172,18 +238,18 @@ of `SvgCodec`). A tolerated condition never throws: a dangling reference, an emp
 transform, a stroke that cannot be sized, geometry beyond the magnitude bound, a region that cannot be sized, and a
 declined effects budget skip or simplify only the affected shape.
 `ArgumentNullException` for a null document and `ArgumentOutOfRangeException` for an unusable surface size. The host's
-resolver is called only for an `image` as described above (an exception of the resolver propagates, a `FormatException`
-wrapped), and the hint handler is the only other handler invoked.
+resolver is called for an `image`, an `feImage` data URI is decoded here, and a bound image goes to the resolver once as
+described above (an exception of the resolver propagates, a `FormatException` wrapped); the hint, unsupported-feature, and
+binding handlers are the only other handlers invoked.
 
 #### Dependencies
 
 `Model` (nodes, styles, `SvgDocument.Find` and `Resolve`), the internal helpers of `SvgCodec` (see the subsystem
-design), and the core `Canvas`, `Geometry`, and `Drawing` subsystems.
+design), and the core `Canvas`, `Geometry`, `Drawing`, `Fonts`, `Positions`, and `ImageSources` subsystems.
 
 #### Callers
 
-Tests only in this step (the parity harness and the unit tests); `SvgCodec` becomes its caller when the port is
-complete.
+Tests only (the parity harness and the unit tests); `SvgCodec` becomes its caller when the element renderer is retired.
 
 #### Thread Safety
 

@@ -36,8 +36,8 @@ sections:
                   polygon, and path, fill and stroke them with solid colors, linear and radial gradients (with a
                   fallback color for a reference that names no usable paint server), fill rules, opacities that
                   multiply down the tree, dash arrays and offsets, caps, joins, and miter limits, resolving every
-                  length with the units, percentages, and expressions of SvgCodec, and leave content that it does not
-                  draw yet undrawn without failing.
+                  length with the units, percentages, and expressions of SvgCodec, and leave an image it cannot
+                  resolve and a nested svg undrawn without failing.
                 justification: |
                   Shapes and paint are most of what any document draws; the shared builders and the shared stroker
                   keep the pixels identical.
@@ -46,7 +46,7 @@ sections:
                   - SvgModelRenderer_Render_Gradients_InterpolateAndFallBack
                   - SvgModelRenderer_Render_NestedOpacity_MultipliesIntoTheAlpha
                   - SvgModelRenderer_Render_InheritAndUnset_MatchTheElementRenderer
-                  - SvgModelRenderer_Render_NotYetPortedContent_IsSkippedWithoutFailing
+                  - SvgModelRenderer_Render_UnresolvedImageAndNestedSvg_AreSkippedWithoutFailing
                   - SvgModelRenderer_PathData_WorkCountsTheExecutedCommands
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnitLengthPrecision
@@ -196,3 +196,80 @@ sections:
                   - SvgModelRenderer_Render_ManyClippedMagnifiedUses_DeclineTheEffectsBudgetLikeTheElementRenderer
                   - SvgModelRenderer_Render_NestedClippedGroupsAroundBlankPathData_ChargeItsLengthToThePrePass
                   - SvgModelRenderer_Render_ManyMagnifiedPatternStrokes_ChargeEveryAllocatedSurfaceBeforeAllocating
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-FontCascade
+                title: >-
+                  The SvgModelRenderer unit shall resolve font-size (keywords, larger and smaller, percentages, and
+                  expressions), font-family, font-weight, font-style, line-height, letter-spacing, and word-spacing
+                  down the tree with the rules of SvgCodec, read the font shorthand as its longhands, and resolve the
+                  font-relative lengths em, ex, ch, rem, lh, and rlh against the font and the root of the element,
+                  including the size of the root itself.
+                justification: |
+                  Every length in a document with a font property depends on this cascade, and ex and ch depend on the
+                  measured font; the two renderers must agree on each.
+                tests:
+                  - SvgModelRenderer_Render_FontRelativeLengths_FollowTheFontCascade
+                  - SvgReader_Read_FontShorthand_ExpandsBelowTheLonghands
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-Text
+                title: >-
+                  The SvgModelRenderer unit shall lay out and draw text, tspan, and an a inside text with the shared
+                  placement of SvgCodec (position lists, text-anchor, baseline-shift, letter and word spacing,
+                  white-space processing, the font of each run, gradients over the whole text, one opacity layer for
+                  several runs), clip with the runs of a text in a clip path, and reject an x or y entry that is not
+                  a length with an InvalidDataException.
+                justification: |
+                  Text is the content a reader misses most; the glyph outlines and their positions must be those of
+                  the element renderer to the pixel.
+                tests:
+                  - SvgModelRenderer_Render_Text_DrawsTheSamePixelsAsTheElementRenderer
+                  - SvgModelRenderer_Render_InvalidTextPositionEntry_IsRejectedLikeTheElementRenderer
+                  - SvgReader_Read_TextContent_KeepsAnchorsAndTombstonesWithTheirText
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnsupportedText
+                title: >-
+                  The SvgModelRenderer unit shall report, through the unsupported-feature handler and with the codes,
+                  counts, and messages of SvgCodec, a textPath, text of a dropped element, rotate, textLength,
+                  vertical writing mode, direction rtl, dominant-baseline, alignment-baseline, text-decoration of the
+                  text or of any ancestor, and text inside a nested svg, a foreignObject, an unknown element, a
+                  subtree under a transform that is not finite, and a switch with no drawable child.
+                justification: |
+                  A text that silently disappears is the worst failure of a renderer; the reports must be the same
+                  whichever renderer draws the document (textPath stays unsupported, issue 267).
+                tests:
+                  - SvgModelRenderer_Render_TextPath_IsReportedAsNotDrawnLikeTheElementRenderer
+                  - SvgModelRenderer_Render_UnsupportedPropertyOnAnAncestor_IsReportedForTheText
+                  - SvgModelRenderer_Render_SkippedContentHoldingText_IsReported
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-Filters
+                title: >-
+                  The SvgModelRenderer unit shall apply a filter to a shape, a group, a switch, a use, a text, and an
+                  image between the mask and the composite, evaluating all seventeen primitives with the shared pixel
+                  code, resolving the filter region and the primitive units and subregions, chaining inputs and named
+                  results, never applying a filter that has no primitive or does not fit the work guard, and rejecting
+                  a convolution order, turbulence octave count, or morphology radius out of range with the message of
+                  SvgCodec.
+                justification: |
+                  Filters are the most expensive effect and have the most inputs; the surfaces, the region, and the
+                  faults must be the element renderer's.
+                tests:
+                  - SvgModelRenderer_Render_FilterFlood_FillsTheRegionAndChargesTheSameWork
+                  - SvgModelRenderer_Render_FilterChain_NamedResultsAndSubregions_MatchTheElementRenderer
+                  - SvgModelRenderer_Render_FilterOverTheWorkBudget_IsNotApplied
+                  - SvgModelRenderer_Render_FilterPrimitiveOutOfRange_IsRejectedLikeTheElementRenderer
+                  - SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReported
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-PositionBindings
+                title: >-
+                  The SvgModelRenderer unit shall resolve the position bindings of an element against the image it
+                  names (checking the element, the value, the image, direct painting, and the resolver), load each
+                  bound image once for the union of its selectors, paint the element at the matched point rounded to
+                  three decimals, keep the written numbers for a binding it cannot resolve, and report every binding
+                  with the code and message of SvgCodec.
+                justification: |
+                  A binding changes what is drawn and is the one handler that reports how; the unit must position
+                  the element and describe the outcome exactly as the element renderer does.
+                tests:
+                  - SvgModelRenderer_Render_PositionBinding_PositionsTheElementAndReportsIt
+                  - SvgModelRenderer_Render_UnresolvedPositionBinding_KeepsTheNumbersAndReportsTheCode
+                  - SvgReader_Read_PositionBinding_KeepsItsSourceOutOfEquality

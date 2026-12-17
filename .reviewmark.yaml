@@ -1497,13 +1497,18 @@ reviews:
       - "docs/verification/canvas-net-svg/model-renderer/svg-model-renderer.md"      # unit verification
       - "docs/sysml2/model/canvas-net-svg/model-renderer/svg-model-renderer.sysml"   # unit model
       - "src/DemaConsulting.CanvasNet.Svg/ModelRenderer/SvgModelRenderer*.cs"         # unit source (renderer partials)
+      - "src/DemaConsulting.CanvasNet.Svg/ModelRenderer/FontEnvironment.cs"           # unit source (font catalog)
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgModelRendererTests.cs"  # unit tests
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgModelRendererEffectsTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgModelRendererTextTests.cs"  # unit tests (text, fonts)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgModelRendererFilterTests.cs"  # unit tests (filters)
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/ModelRendererTestSupport.cs"  # shared test helpers
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/ParityImageResolver.cs"  # harness image resolver
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityHarness.cs"       # dual-path parity harness
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityCorpus.cs"        # parity corpus documents
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityEffectsCorpus.cs"  # parity corpus
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityTextCorpus.cs"  # parity corpus (text, fonts)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityFilterCorpus.cs"  # parity corpus (filters, bindings)
 
   # CanvasNetSvg-ModelRenderer-SvgModelFeatures Review (one per unit)
   - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures
