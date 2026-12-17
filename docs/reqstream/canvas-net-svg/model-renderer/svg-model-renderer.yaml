@@ -1,0 +1,93 @@
+---
+# Software Unit Requirements for SvgModelRenderer
+#
+# These requirements describe the design-level behavior of the SvgModelRenderer unit: rendering a typed document with
+# the pixels of SvgCodec for the ported feature areas, with the same budgets and a deferred fault thrown where reached.
+
+sections:
+  - title: CanvasNetSvg Requirements
+    sections:
+      - title: ModelRenderer Requirements
+        sections:
+          - title: SvgModelRenderer Requirements
+            requirements:
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-ViewportAndStructure
+                title: >-
+                  The SvgModelRenderer unit shall fit the root viewBox, or the root size, or 300 by 150, onto the
+                  surface per preserveAspectRatio (meet letterboxing and slice cropping, all ten alignments), draw
+                  g, a, symbol, and defs content as SvgCodec does, draw the first acceptable child of a switch, draw
+                  a use of a symbol in the symbol's own fitted viewport, compose nested transforms, and reject a
+                  malformed root viewBox with an InvalidDataException.
+                justification: |
+                  Viewport, structure, and transforms position everything else; they must agree with the element
+                  renderer before any shape can.
+                tests:
+                  - SvgModelRenderer_Render_ViewBoxAspectRatio_MeetLetterboxesAndSliceCrops
+                  - SvgModelRenderer_Render_UseOfSymbol_FitsTheSymbolViewBox
+                  - SvgModelRenderer_Render_SymbolInPlace_IsDrawnAsAGroup
+                  - SvgModelRenderer_Render_Switch_DrawsTheFirstAcceptableChild
+                  - SvgModelRenderer_Render_NestedTransforms_PositionTheShape
+                  - SvgModelRenderer_Render_MalformedRootViewBox_IsRejectedLikeTheElementRenderer
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-ShapesAndPaint
+                title: >-
+                  The SvgModelRenderer unit shall draw rect (with rounded corners), circle, ellipse, line, polyline,
+                  polygon, and path, fill and stroke them with solid colors, linear and radial gradients (with a
+                  fallback color for a reference that names no usable paint server), fill rules, opacities that
+                  multiply down the tree, dash arrays and offsets, caps, joins, and miter limits, resolving every
+                  length with the units, percentages, and expressions of SvgCodec, and leave content that it does not
+                  draw yet undrawn without failing.
+                justification: |
+                  Shapes and paint are most of what any document draws; the shared builders and the shared stroker
+                  keep the pixels identical.
+                tests:
+                  - SvgModelRenderer_Render_ShapesDocument_PaintsExpectedColors
+                  - SvgModelRenderer_Render_Gradients_InterpolateAndFallBack
+                  - SvgModelRenderer_Render_NestedOpacity_MultipliesIntoTheAlpha
+                  - SvgModelRenderer_Render_NotYetPortedContent_IsSkippedWithoutFailing
+                  - SvgModelRenderer_PathData_WorkCountsTheExecutedCommands
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-Budgets
+                title: >-
+                  The SvgModelRenderer unit shall fail with an InvalidDataException carrying the message of SvgCodec
+                  when use nesting reaches 32 levels, when element nesting through use references reaches 100
+                  levels, when more than 100,000 elements are rendered, or when the geometry work of the paths and
+                  point lists drawn, charged on every visit, exceeds 200,000, accepting a document exactly at the
+                  geometry budget, and shall charge no effects work for a document without effects.
+                justification: |
+                  Exponential use fan-out and repeatedly drawn geometry cost far more than the size of the document;
+                  the budgets are what bound a hostile document, and they must be the ones the element renderer has.
+                tests:
+                  - SvgModelRenderer_Render_UseChainTooDeep_ThrowsLikeTheElementRenderer
+                  - SvgModelRenderer_Render_UseFanOut_ExceedsTotalElementBudgetLikeTheElementRenderer
+                  - SvgModelRenderer_Render_NestingThroughUse_ExceedsElementDepthLikeTheElementRenderer
+                  - SvgModelRenderer_Render_PathUsedRepeatedly_ExceedsGeometryBudgetLikeTheElementRenderer
+                  - SvgModelRenderer_Render_PolylineUsedRepeatedly_ExceedsGeometryBudgetLikeTheElementRenderer
+                  - SvgModelRenderer_Render_PathJustInsideGeometryBudget_Renders
+                  - SvgModelRenderer_Render_PortedDocument_ChargesNoEffectWork
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-DeferredFaults
+                title: >-
+                  The SvgModelRenderer unit shall throw the deferred fault the reader stored on a node as an
+                  InvalidDataException when the walk reaches the node, never for content in an unreferenced
+                  definition, and shall refuse a null document and an unusable surface size with argument
+                  exceptions.
+                justification: |
+                  Today a malformed attribute fails a document only where it is drawn; the deferred fault keeps that.
+                  The fault is thrown for every attribute of a reached node, including one the element renderer would
+                  not have read (the radius of an empty rectangle), which is a documented difference.
+                tests:
+                  - SvgModelRenderer_Render_DeferredFault_IsThrownOnlyWhereReached
+                  - SvgModelRenderer_Render_MalformedRadiusOnEmptyRect_ThrowsWhereTheElementRendererDoesNot
+                  - SvgModelRenderer_Render_UnusableArguments_Throw
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-ArrowheadHints
+                title: >-
+                  The SvgModelRenderer unit shall report the hand-drawn arrowhead hint for shapes painted directly by
+                  the document, with the same message and count as SvgCodec, and none for shapes reached through a
+                  use.
+                justification: |
+                  The hint is a diagnostic of the shapes this unit draws; reporting the same hint keeps the authoring
+                  guidance independent of which renderer runs.
+                tests:
+                  - SvgModelRenderer_Render_HandDrawnArrowhead_ReportsTheSameHint

@@ -30,7 +30,8 @@ output can be proved lossless by comparing models. It replaces nothing in this s
   `SvgAspectRatio`, and the `SvgUnits`, `SvgSpread`, `SvgMarkerUnits`, and `SvgOrient` values are small records and
   enumerations. `SvgRef<T>` is a typed id. `SvgHref` keeps the raw string and a Fragment, Data, or External
   classification; the model never loads anything. `SvgPathData` wraps the core path, in absolute `L`, `Q`, `C`, `A`
-  and close commands.
+  and close commands, and records `Work`, the number of commands its `d` text executed, which the renderer charges
+  against the geometry budget on every visit (it is not part of equality).
 - **Document.** `SvgDocument` holds the `Root`, the `SvgDiagnostics` of its load (`SvgDiagnostic` code, message,
   element, line; at most 1,000, with a truncation flag), and an id index built once at construction (the first node of
   an id wins). `Find` and `Resolve<T>` look nodes up; `Resolve<T>` returns `null` for a dangling or wrongly typed

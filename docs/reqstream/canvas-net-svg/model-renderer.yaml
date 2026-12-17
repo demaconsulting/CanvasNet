@@ -1,0 +1,62 @@
+---
+# Software Subsystem Requirements for ModelRenderer
+#
+# The ModelRenderer subsystem draws the typed SVG document model with the pixels of SvgCodec: the SvgModelRenderer and
+# SvgModelFeatures units. Each requirement here links down to the unit requirements that implement it.
+
+sections:
+  - title: CanvasNetSvg Requirements
+    sections:
+      - title: ModelRenderer Requirements
+        requirements:
+          - id: CanvasNetSvg-ModelRenderer-PixelParity
+            title: >-
+              The ModelRenderer subsystem shall render every document that it reports as fully ported to exactly the
+              same pixels, arrowhead hints, and effects work counters as SvgCodec renders the same document, or
+              reject it with an InvalidDataException as SvgCodec does, over a corpus of the fixture files, the inline
+              round-trip documents, focused documents for each ported feature area, and a generated matrix, and shall
+              report the number of documents at exact parity, rejected by both paths, and not yet ported with their
+              features, comparing a minimum number of documents so that the comparison cannot pass empty.
+            justification: |
+              The renderer port must not change what any document looks like; comparing the two paths pixel for pixel
+              on every document the port claims to handle is the proof, and the coverage report states how far the
+              port has come.
+            children:
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ShapesAndPaint
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ViewportAndStructure
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ArrowheadHints
+            tests:
+              - ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically
+              - ModelRenderer_ParityCorpus_ReportsCoverageAndComparesEnough
+              - ModelRenderer_ParityCorpus_ContainsFixturesAndRoundTripDocuments
+
+          - id: CanvasNetSvg-ModelRenderer-ResourceSafety
+            title: >-
+              The ModelRenderer subsystem shall apply the render budgets of SvgCodec to a typed document (element
+              depth, total rendered elements, use depth, and geometry work charged on every visit of a path or point
+              list), fail with the same InvalidDataException messages, and throw a deferred fault of the reader only
+              where the walk reaches the node.
+            justification: |
+              A hostile document must cost a bounded amount through either renderer, and a document the element
+              renderer rejects must be rejected through the model.
+            children:
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-Budgets
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-DeferredFaults
+            tests:
+              - ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically
+
+          - id: CanvasNetSvg-ModelRenderer-FeatureGate
+            title: >-
+              The ModelRenderer subsystem shall report the features of a document that it does not draw yet, so that
+              only fully ported documents are compared, and shall keep the findings that are differences of meaning
+              apart from the missing renderer areas.
+            justification: |
+              The gate is what makes "not yet ported" explicit and countable instead of silently drawing less.
+            children:
+              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-ElementFamilies
+              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences
+              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-FontRelativeLengths
+              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-DifferencesOfMeaning
+              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report
+            tests:
+              - ModelRenderer_ParityCorpus_ReportsCoverageAndComparesEnough

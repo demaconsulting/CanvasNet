@@ -2066,8 +2066,13 @@ CanvasNetSvg's target frameworks with no new runtime NuGet dependency.
 ### Callers
 
 `SvgCodec` is a public API entry point invoked directly by consumers of the
-`DemaConsulting.CanvasNet.Svg` package; it is not called by any other unit within this system
-(the sole unit of `CanvasNetSvg`). It calls into the `CanvasNet` system's `Canvas.Surface`,
+`DemaConsulting.CanvasNet.Svg` package. Within the system the `ModelRenderer` subsystem's `SvgModelRenderer` also
+calls it: the `SvgCodec` helpers that never needed an XML element (the length resolver for a typed `SvgLength`, the
+viewport fit, the rect, ellipse, line, and polygon outline builders from plain values, the stroke outline builder, the
+magnitude checks, the budgets, the gradient helpers, and the arrowhead hint analysis with its collector) are `internal`
+members that both renderers call, so the pixel code exists once. Making them callable from values changed how they
+are reached, not what they compute: the element renderer's own output is unchanged and its tests run untouched. It
+calls into the `CanvasNet` system's `Canvas.Surface`,
 `Geometry`, `Drawing`, and `Fonts` (see *Dependencies* above) but nothing in `CanvasNet` calls
 into it.
 

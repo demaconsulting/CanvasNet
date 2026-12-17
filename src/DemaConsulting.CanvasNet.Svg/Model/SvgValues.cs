@@ -219,11 +219,16 @@ internal sealed class SvgPathData : IEquatable<SvgPathData>
 {
     /// <summary>Initializes a new instance over <paramref name="path"/>.</summary>
     /// <param name="path">The geometry; must not be null.</param>
+    /// <param name="work">
+    ///     The number of path commands (argument groups) the <c>d</c> text executed, which is what the geometry budget
+    ///     charges for a visit; or a negative number to derive it from <paramref name="path"/>.
+    /// </param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
-    public SvgPathData(Path path)
+    public SvgPathData(Path path, int work = -1)
     {
         ArgumentNullException.ThrowIfNull(path);
         Path = path;
+        Work = work >= 0 ? work : CountCommands(path);
     }
 
     /// <summary>Gets the empty path data.</summary>
@@ -231,6 +236,27 @@ internal sealed class SvgPathData : IEquatable<SvgPathData>
 
     /// <summary>Gets the geometry.</summary>
     public Path Path { get; }
+
+    /// <summary>
+    ///     Gets the geometry work of the path: the commands its text executed, charged against the render-time geometry
+    ///     budget each time the path is drawn. It is not part of equality, because two spellings of one geometry are
+    ///     equal.
+    /// </summary>
+    public int Work { get; }
+
+    /// <summary>Counts the commands of a path as the nearest equivalent of the commands that produced it.</summary>
+    /// <param name="path">The geometry.</param>
+    /// <returns>One per subpath start, one per drawing command, and one per closed subpath.</returns>
+    private static int CountCommands(Path path)
+    {
+        var count = 0;
+        foreach (var subpath in path.Subpaths)
+        {
+            count += 1 + subpath.Commands.Count + (subpath.IsClosed ? 1 : 0);
+        }
+
+        return count;
+    }
 
     /// <inheritdoc/>
     public bool Equals(SvgPathData? other)

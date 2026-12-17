@@ -507,7 +507,7 @@ internal sealed partial class SvgBinder
             if (SvgValueParser.TryParsePathData(text, SvgLimits.MaxGeometryWork - _geometryWork, out var path, out var work, out var budgetExceeded, out var error))
             {
                 ChargeGeometry(work);
-                data = new SvgPathData(path);
+                data = new SvgPathData(path, work);
             }
             else if (budgetExceeded)
             {

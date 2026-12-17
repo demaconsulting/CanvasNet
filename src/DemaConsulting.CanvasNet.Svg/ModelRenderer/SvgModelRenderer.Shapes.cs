@@ -1,0 +1,242 @@
+using System.Numerics;
+using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Drawing;
+using DemaConsulting.CanvasNet.Geometry;
+using DemaConsulting.CanvasNet.Svg.Model;
+using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using Path = DemaConsulting.CanvasNet.Geometry.Path;
+
+namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
+
+internal static partial class SvgModelRenderer
+{
+    /// <summary>Builds the outline of a basic shape or path and paints it.</summary>
+    /// <param name="shape">The shape node.</param>
+    /// <param name="state">The shape's computed state.</param>
+    /// <param name="transform">The shape's composed transform.</param>
+    /// <param name="context">The render context.</param>
+    /// <param name="scope">The recursion depths and the geometry budget.</param>
+    /// <exception cref="InvalidDataException">Thrown when a geometry value is invalid or the geometry budget is exceeded.</exception>
+    private static void RenderShapeNode(SvgShape shape, ModelState state, Matrix3x2 transform, Context context, Scope scope)
+    {
+        var path = BuildShapePath(shape, state, scope);
+        RenderShape(path, state, transform, context);
+
+        // Hand-drawn arrowheads are reported for shapes painted directly by the document, never through a use
+        if (context.Hints is { } hints && scope.UseDepth == 0 && shape is SvgLine or SvgPolyline or SvgPolygon or SvgPath)
+        {
+            CollectHint(hints, shape, path, state, transform, context, scope);
+        }
+    }
+
+    /// <summary>Builds the local-space outline of a shape from its typed geometry.</summary>
+    /// <param name="shape">The shape node.</param>
+    /// <param name="state">The computed state supplying the length bases.</param>
+    /// <param name="scope">The shared geometry budget, charged for path commands and points.</param>
+    /// <returns>The outline; empty when the shape has no area or length.</returns>
+    /// <exception cref="InvalidDataException">Thrown when a geometry value is invalid or the geometry budget is exceeded.</exception>
+    private static Path BuildShapePath(SvgShape shape, ModelState state, Scope scope)
+    {
+        var basis = state.Basis;
+        switch (shape)
+        {
+            case SvgRect rect:
+                return BuildRect(rect, basis);
+
+            case SvgCircle circle:
+                var r = ResolveStrict(circle.R, "r", basis, PercentageAxis.Diagonal);
+                return BuildEllipsePathFromValues(
+                    ResolveStrict(circle.Cx, "cx", basis, PercentageAxis.Horizontal),
+                    ResolveStrict(circle.Cy, "cy", basis, PercentageAxis.Vertical),
+                    new Vector2(r, r));
+
+            case SvgEllipse ellipse:
+                return BuildEllipsePathFromValues(
+                    ResolveStrict(ellipse.Cx, "cx", basis, PercentageAxis.Horizontal),
+                    ResolveStrict(ellipse.Cy, "cy", basis, PercentageAxis.Vertical),
+                    new Vector2(
+                        ResolveOptional(ellipse.Rx, "rx", basis, PercentageAxis.Horizontal) ?? 0f,
+                        ResolveOptional(ellipse.Ry, "ry", basis, PercentageAxis.Vertical) ?? 0f));
+
+            case SvgLine line:
+                return BuildLinePathFromValues(
+                    new Vector2(
+                        ResolveStrict(line.X1, "x1", basis, PercentageAxis.Horizontal),
+                        ResolveStrict(line.Y1, "y1", basis, PercentageAxis.Vertical)),
+                    new Vector2(
+                        ResolveStrict(line.X2, "x2", basis, PercentageAxis.Horizontal),
+                        ResolveStrict(line.Y2, "y2", basis, PercentageAxis.Vertical)));
+
+            case SvgPolyline polyline:
+                scope.WorkBudget.Charge(polyline.Points.Count);
+                return BuildPolyPathFromPoints(polyline.Points, closed: false);
+
+            case SvgPolygon polygon:
+                scope.WorkBudget.Charge(polygon.Points.Count);
+                return BuildPolyPathFromPoints(polygon.Points, closed: true);
+
+            case SvgPath pathElement:
+                // The reader parsed the data once; every visit is charged what parsing it costs the element renderer
+                scope.WorkBudget.Charge(pathElement.D.Work);
+                return pathElement.D.Path;
+
+            default:
+                return new PathBuilder().Build();
+        }
+    }
+
+    /// <summary>Builds a <c>rect</c> outline, including rounded corners.</summary>
+    /// <param name="rect">The rectangle.</param>
+    /// <param name="basis">The state supplying the length bases.</param>
+    /// <returns>The outline; empty when the width or the height is not positive.</returns>
+    private static Path BuildRect(SvgRect rect, RenderState basis)
+    {
+        var x = ResolveStrict(rect.X, "x", basis, PercentageAxis.Horizontal);
+        var y = ResolveStrict(rect.Y, "y", basis, PercentageAxis.Vertical);
+        var width = ResolveStrict(rect.Width, "width", basis, PercentageAxis.Horizontal);
+        var height = ResolveStrict(rect.Height, "height", basis, PercentageAxis.Vertical);
+
+        // An empty rectangle returns before its radii are read, as in the element renderer
+        if (width <= 0f || height <= 0f)
+        {
+            return new PathBuilder().Build();
+        }
+
+        return BuildRectPathFromValues(
+            x,
+            y,
+            width,
+            height,
+            ResolveOptional(rect.Rx, "rx", basis, PercentageAxis.Horizontal) ?? float.NaN,
+            ResolveOptional(rect.Ry, "ry", basis, PercentageAxis.Vertical) ?? float.NaN);
+    }
+
+    /// <summary>Transforms an outline to pixel space once and paints its fill and its stroke.</summary>
+    /// <param name="localPath">The outline in local user space; also the bounding box of a gradient.</param>
+    /// <param name="state">The computed state supplying paint and stroke properties.</param>
+    /// <param name="transform">The accumulated transform from local space to pixels.</param>
+    /// <param name="context">The render context.</param>
+    private static void RenderShape(Path localPath, ModelState state, Matrix3x2 transform, Context context)
+    {
+        if (localPath.Subpaths.Count == 0)
+        {
+            return;
+        }
+
+        var pixelPath = localPath.Transform(transform);
+
+        // Valid factors can multiply into geometry the rasterizer was never meant to see; skip only this shape
+        if (!IsWithinCoordinateMagnitudeBudget(pixelPath))
+        {
+            return;
+        }
+
+        var fill = ResolvePaint(state.Fill, state.FillOpacity * state.Opacity, localPath, transform, context, state);
+        FillWithPaint(context.Surface, pixelPath, fill, state.FillRule);
+        RenderStroke(localPath, pixelPath, state, transform, context);
+    }
+
+    /// <summary>Strokes a pixel-space outline per the stroke properties of the state.</summary>
+    /// <param name="localPath">The local-space outline, the bounding box of a gradient.</param>
+    /// <param name="pixelPath">The pixel-space outline.</param>
+    /// <param name="state">The computed state.</param>
+    /// <param name="transform">The accumulated transform, whose scale sizes the stroke.</param>
+    /// <param name="context">The render context.</param>
+    private static void RenderStroke(Path localPath, Path pixelPath, ModelState state, Matrix3x2 transform, Context context)
+    {
+        // A stroke that cannot be sized is tolerantly skipped, never a failure
+        var scale = EstimateUniformScale(transform);
+        var strokeWidth = EstimateEffectiveStrokeWidth(state.StrokeWidth, scale);
+        if (!float.IsFinite(strokeWidth) || strokeWidth <= 0f || strokeWidth > MaxCoordinateMagnitude)
+        {
+            return;
+        }
+
+        if (ResolvePaint(state.Stroke, state.StrokeOpacity * state.Opacity, localPath, transform, context, state) is not { } paint)
+        {
+            return;
+        }
+
+        var outline = BuildStrokeOutline(
+            pixelPath,
+            strokeWidth,
+            state.StrokeLineCap,
+            state.StrokeLineJoin,
+            state.StrokeMiterLimit,
+            state.StrokeDashArray,
+            state.StrokeDashOffset,
+            scale);
+        if (outline != null)
+        {
+            FillWithPaint(context.Surface, outline, paint, FillRule.NonZero);
+        }
+    }
+
+    /// <summary>Resolves a <c>fill</c> or <c>stroke</c> paint to something the rasterizer can fill with.</summary>
+    /// <param name="paint">The specified paint.</param>
+    /// <param name="alpha">The combined opacity multiplier folded into the paint's alpha.</param>
+    /// <param name="localPath">The shape's local-space outline, the bounding box of a gradient.</param>
+    /// <param name="transform">The accumulated transform, composed into a gradient's own.</param>
+    /// <param name="context">The render context.</param>
+    /// <param name="state">The computed state supplying the length bases of a gradient.</param>
+    /// <returns>A boxed <see cref="Rgba32"/>, a <see cref="Gradient"/>, or <see langword="null"/> to paint nothing.</returns>
+    /// <remarks>
+    ///     A reference that names no paint server, or one that is ignored on a box with no width or no height, paints
+    ///     its fallback color or nothing. A gradient without stops paints nothing even with a fallback. A pattern is not
+    ///     ported yet and paints nothing.
+    /// </remarks>
+    private static object? ResolvePaint(SvgPaint paint, float alpha, Path localPath, Matrix3x2 transform, Context context, ModelState state)
+    {
+        switch (paint)
+        {
+            case SvgPaintColor color:
+                return ApplyAlpha(color.Color, alpha);
+
+            case SvgPaintReference reference:
+                if (context.Document.Resolve(reference.Server) is not { } server || IsObjectBoundingBoxServerOnEmptyBox(server, localPath))
+                {
+                    return ResolveFallback(reference.Fallback, alpha);
+                }
+
+                return server is SvgGradient gradient ? BuildGradient(gradient, alpha, localPath, transform, context, state) : null;
+
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>Resolves the fallback color written after a paint server reference.</summary>
+    /// <param name="fallback">The fallback paint, or <see langword="null"/>.</param>
+    /// <param name="alpha">The combined opacity multiplier.</param>
+    /// <returns>The fallback color with its alpha scaled, or <see langword="null"/> for none.</returns>
+    private static Rgba32? ResolveFallback(SvgPaint? fallback, float alpha) =>
+        fallback is SvgPaintColor color ? ApplyAlpha(color.Color, alpha) : null;
+
+    /// <summary>
+    ///     Tells whether a paint server must be ignored because it is laid out in <c>objectBoundingBox</c> units and the
+    ///     shape's bounding box has no width or no height.
+    /// </summary>
+    /// <param name="server">The paint server.</param>
+    /// <param name="localPath">The shape's local-space outline.</param>
+    /// <returns><see langword="true"/> when the box cannot map the unit square.</returns>
+    private static bool IsObjectBoundingBoxServerOnEmptyBox(SvgPaintServer server, Path localPath)
+    {
+        // A box with extent on both axes can always be mapped, whatever the units
+        var bounds = localPath.GetBounds();
+        if (!bounds.IsEmpty && bounds.Width > 0f && bounds.Height > 0f)
+        {
+            return false;
+        }
+
+        return server switch
+        {
+            // objectBoundingBox is the default gradientUnits
+            SvgGradient gradient => gradient.Units != SvgUnits.UserSpaceOnUse,
+
+            // The tile uses the box by default; the content only when asked, and a viewBox overrides that
+            SvgPattern pattern => pattern.Units != SvgUnits.UserSpaceOnUse
+                || (pattern.ContentUnits == SvgUnits.ObjectBoundingBox && pattern.ViewBox is null),
+            _ => false
+        };
+    }
+}

@@ -1,0 +1,65 @@
+---
+# Software Unit Requirements for SvgModelFeatures
+#
+# These requirements describe the design-level behavior of the SvgModelFeatures unit: the gate that lists the features
+# of a document the model renderer does not draw yet.
+
+sections:
+  - title: CanvasNetSvg Requirements
+    sections:
+      - title: ModelRenderer Requirements
+        sections:
+          - title: SvgModelFeatures Requirements
+            requirements:
+              - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-ElementFamilies
+                title: >-
+                  The SvgModelFeatures unit shall report text, image, nested svg, text held by a dropped element, and
+                  position bindings wherever they occur in a document, and nothing for a document of ported features
+                  only.
+                justification: |
+                  These are the element families the renderer does not draw yet; a document without them is compared.
+                tests:
+                  - SvgModelFeatures_FindUnported_PortedFeaturesOnly_ReportsNothing
+                  - SvgModelFeatures_FindUnported_ElementFamilies_AreReported
+                  - SvgModelFeatures_FindUnported_PositionBinding_IsReported
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences
+                title: >-
+                  The SvgModelFeatures unit shall report a clip path, mask, filter, marker, or pattern only when the
+                  reference resolves to an element of the right kind, ignoring a dangling reference, one to the wrong
+                  kind, and the keyword none.
+                justification: |
+                  Both renderers ignore a reference that resolves to nothing usable, so such a document is ported.
+                tests:
+                  - SvgModelFeatures_FindUnported_ReferencesThatResolve_AreReported
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-FontRelativeLengths
+                title: >-
+                  The SvgModelFeatures unit shall report a font-relative length only when the font can change its
+                  value: ex or ch anywhere, or em, rem, lh, or rlh together with a specified font property,
+                  including inside a math expression.
+                justification: |
+                  The renderer keeps the initial font until fonts are ported, which is exact when no font property
+                  is specified and no font measurement is needed.
+                tests:
+                  - SvgModelFeatures_FindUnported_FontRelativeLengths_DependOnTheFont
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-DifferencesOfMeaning
+                title: >-
+                  The SvgModelFeatures unit shall report the CSS-wide keywords inherit and initial, and a value the
+                  reader dropped as invalid, under their own codes apart from the missing renderer areas.
+                justification: |
+                  The model deliberately differs from the element renderer here, so such documents are not compared,
+                  and the reason must stay visible.
+                tests:
+                  - SvgModelFeatures_FindUnported_KeywordsAndInvalidValues_AreReportedApart
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report
+                title: >-
+                  The SvgModelFeatures unit shall return each finding once in alphabetical order, walk a tree of the
+                  deepest nesting the reader accepts without recursion, and refuse a null document.
+                justification: |
+                  The report is read by tests and by the coverage listing; the order must be stable.
+                tests:
+                  - SvgModelFeatures_FindUnported_Findings_AreDistinctAndSorted
+                  - SvgModelFeatures_FindUnported_DeepTree_IsWalkedIteratively

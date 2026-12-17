@@ -28,21 +28,29 @@ system consists of the following items:
   `src/DemaConsulting.CanvasNet.Svg/Serialization/`): the reader that loads an SVG document into the model (hardened
   XML read, CSS cascade, load budgets) and the writer that emits the model as standard SVG text. Internal in this
   step. See *Serialization Subsystem Design* (`canvas-net-svg/serialization.md`).
+- **ModelRenderer** (subsystem, namespace `DemaConsulting.CanvasNet.Svg.ModelRenderer`, folder
+  `src/DemaConsulting.CanvasNet.Svg/ModelRenderer/`): the renderer of the typed model, being ported from `SvgCodec`
+  area by area with the pixels of `SvgCodec` (the `SvgModelRenderer` unit), and the gate that reports the features it
+  does not draw yet (the `SvgModelFeatures` unit). Internal, and used only by tests, in this step. See *ModelRenderer
+  Subsystem Design* (`canvas-net-svg/model-renderer.md`).
 
-`SvgCodec` does not yet use `Model` or `Serialization`: it still walks an `XElement` tree. Porting the renderer to the
-typed model (so SVG, and not an XML tree, is the intermediate format of every producer that draws through this
-package, issue #184) is the next step; until then the two paths are independent and the model is verified on its own
-through its round-trip tests.
+`SvgCodec` does not yet load through `Model` or `Serialization`: it still walks an `XElement` tree, and production
+loads through it. The first part of the renderer port (issue #184, step 3) adds `ModelRenderer`, which draws the root
+viewport, structure, transforms, shapes, path data, and fill and stroke with solid colors and gradients from the
+typed model; it shares the helpers of `SvgCodec` that need no XML element (those helpers take plain values, and
+`SvgCodec` calls them too, with its output unchanged) and is proved by rendering a corpus through both paths and
+comparing the pixels exactly. Text, markers, masks, clip paths, filters, patterns, images, and nested `svg` follow;
+until the last of them is ported the two paths are independent and `SvgCodec` stays the one production uses.
 
 `CanvasNetSvg` is modeled as its own top-level software system (rather than as a further unit of
 the `CanvasNet` system's `Codecs` subsystem, as it was in an earlier revision of this design)
 because it is distributed as its own independently-versioned NuGet package — per
 `software-items.md`'s rule that a software package contains exactly one software system, a system
 whose entire content ships in a distinct package must itself be modeled as a distinct system, not
-folded into the package it depends on. The `Model` and `Serialization` subsystems are interposed because they
-are two cohesive groups of units with their own boundaries and their own dependency direction (`Serialization`
-depends on `Model`, never the reverse), and `SvgCodec` stays a direct unit of the system so that its documents
-do not move.
+folded into the package it depends on. The `Model`, `Serialization`, and `ModelRenderer` subsystems are interposed because they
+are cohesive groups of units with their own boundaries and their own dependency direction (`Serialization` and
+`ModelRenderer` depend on `Model`, never the reverse; `ModelRenderer` also uses the internal helpers of `SvgCodec`),
+and `SvgCodec` stays a direct unit of the system so that its documents do not move.
 
 ## External Interfaces
 
@@ -141,7 +149,7 @@ See *SvgCodec Unit Design* (`canvas-net-svg/svg-codec.md`) for the complete in-s
 subset (shapes, path data, transforms, gradients, patterns, filters, clip-path/mask, markers,
 image, text, and CSS styling) and every method's full parameter and exception detail.
 
-The `Model` and `Serialization` subsystems add no external interface: every type in them is `internal` (visible to the
+The `Model`, `Serialization`, and `ModelRenderer` subsystems add no external interface: every type in them is `internal` (visible to the
 test assembly, and by friend access to the `DemaConsulting.CanvasNet.MathMl` package, whose `MathMlSvgBuilder` is the
 first producer of the model, to the `DemaConsulting.CanvasNet.PlantUml` package, whose `SceneSvgBuilder` is the second,
 to the `DemaConsulting.CanvasNet.Mermaid` package, whose `SceneSvgBuilder` is the third, to the

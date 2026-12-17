@@ -1469,6 +1469,53 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgValueFormatter.cs"  # unit source (value formatter)
       - "test/DemaConsulting.CanvasNet.Svg.Tests/Serialization/SvgWriterTests.cs"  # unit tests
 
+  # CanvasNetSvg-ModelRenderer Review (one per subsystem)
+  - id: CanvasNetSvg-ModelRenderer
+    title: Review that CanvasNetSvg ModelRenderer Subsystem Satisfies Subsystem Requirements
+    context:
+      - "docs/design/canvas-net-svg.md"
+      - "docs/reqstream/canvas-net-svg.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-svg/model-renderer.yaml"           # subsystem requirements
+      - "docs/design/canvas-net-svg/model-renderer.md"                # subsystem design
+      - "docs/verification/canvas-net-svg/model-renderer.md"          # subsystem verification
+      - "docs/sysml2/model/canvas-net-svg/model-renderer.sysml"       # subsystem model
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/ModelRendererTests.cs"  # subsystem tests (parity harness run)
+
+  # CanvasNetSvg-ModelRenderer-SvgModelRenderer Review (one per unit)
+  - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer
+    title: Review that CanvasNetSvg ModelRenderer SvgModelRenderer Implementation is Correct
+    context:
+      - "docs/design/canvas-net-svg.md"
+      - "docs/reqstream/canvas-net-svg.yaml"
+      - "docs/design/canvas-net-svg/model-renderer.md"
+      - "docs/reqstream/canvas-net-svg/model-renderer.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-svg/model-renderer/svg-model-renderer.yaml"        # unit requirements
+      - "docs/design/canvas-net-svg/model-renderer/svg-model-renderer.md"            # unit design
+      - "docs/verification/canvas-net-svg/model-renderer/svg-model-renderer.md"      # unit verification
+      - "docs/sysml2/model/canvas-net-svg/model-renderer/svg-model-renderer.sysml"   # unit model
+      - "src/DemaConsulting.CanvasNet.Svg/ModelRenderer/SvgModelRenderer*.cs"         # unit source (renderer partials)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgModelRendererTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityHarness.cs"       # dual-path parity harness
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityCorpus.cs"        # parity corpus documents
+
+  # CanvasNetSvg-ModelRenderer-SvgModelFeatures Review (one per unit)
+  - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures
+    title: Review that CanvasNetSvg ModelRenderer SvgModelFeatures Implementation is Correct
+    context:
+      - "docs/design/canvas-net-svg.md"
+      - "docs/reqstream/canvas-net-svg.yaml"
+      - "docs/design/canvas-net-svg/model-renderer.md"
+      - "docs/reqstream/canvas-net-svg/model-renderer.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-svg/model-renderer/svg-model-features.yaml"        # unit requirements
+      - "docs/design/canvas-net-svg/model-renderer/svg-model-features.md"            # unit design
+      - "docs/verification/canvas-net-svg/model-renderer/svg-model-features.md"      # unit verification
+      - "docs/sysml2/model/canvas-net-svg/model-renderer/svg-model-features.sysml"   # unit model
+      - "src/DemaConsulting.CanvasNet.Svg/ModelRenderer/SvgModelFeatures.cs"          # unit source
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgModelFeaturesTests.cs"  # unit tests
+
   # CanvasNetPdf-Architecture Review (one per system)
   - id: CanvasNetPdf-Architecture
     title: Review that CanvasNetPdf Architecture Satisfies Requirements
