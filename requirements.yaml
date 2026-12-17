@@ -273,6 +273,7 @@ includes:
   - docs/reqstream/canvas-net-plant-uml/scenegraph/scene-model.yaml
   - docs/reqstream/canvas-net-plant-uml/scenegraph/text-layout.yaml
   - docs/reqstream/canvas-net-plant-uml/scenegraph/scene-painter.yaml
+  - docs/reqstream/canvas-net-plant-uml/scenegraph/scene-svg-builder.yaml
   - docs/reqstream/canvas-net-plant-uml/sequence.yaml
   - docs/reqstream/canvas-net-plant-uml/sequence/sequence-parser.yaml
   - docs/reqstream/canvas-net-plant-uml/sequence/sequence-model.yaml

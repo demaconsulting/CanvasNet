@@ -3,6 +3,7 @@ package CanvasNetPlantUml_PlantUmlDocument {
     private import CanvasNetPlantUml_PlantUmlDiagramDetector::*;
     private import CanvasNetPlantUml_PlantUmlPreprocessor::*;
     private import CanvasNetPlantUml_PlantUmlScenePainter::*;
+    private import CanvasNetPlantUml_PlantUmlSceneSvgBuilder::*;
     private import CanvasNetPlantUml_PlantUmlTextLayout::*;
 
     part def PlantUmlDocument {
@@ -12,6 +13,7 @@ package CanvasNetPlantUml_PlantUmlDocument {
             sourceFiles = (
                 "src/DemaConsulting.CanvasNet.PlantUml/PlantUmlDocument.cs",
                 "src/DemaConsulting.CanvasNet.PlantUml/PlantUmlDocument.Render.cs",
+                "src/DemaConsulting.CanvasNet.PlantUml/PlantUmlDocument.Svg.cs",
                 "src/DemaConsulting.CanvasNet.PlantUml/PlantUmlDocument.Pipeline.cs",
                 "src/DemaConsulting.CanvasNet.PlantUml/PlantUmlOpenOptions.cs",
                 "src/DemaConsulting.CanvasNet.PlantUml/PlantUmlRenderOptions.cs",
@@ -34,7 +36,8 @@ package CanvasNetPlantUml_PlantUmlDocument {
                 "test/DemaConsulting.CanvasNet.PlantUml.Tests/PlantUmlLimitsTests.cs",
                 "test/DemaConsulting.CanvasNet.PlantUml.Tests/PlantUmlRecordsAndExceptionsTests.cs",
                 "test/DemaConsulting.CanvasNet.PlantUml.Tests/PlantUmlReportSinkTests.cs",
-                "test/DemaConsulting.CanvasNet.PlantUml.Tests/PlantUmlImageSourceTests.cs"
+                "test/DemaConsulting.CanvasNet.PlantUml.Tests/PlantUmlImageSourceTests.cs",
+                "test/DemaConsulting.CanvasNet.PlantUml.Tests/PlantUmlSvgExportTests.cs"
             );
             designFiles = ("docs/design/canvas-net-plant-uml/plant-uml-document.md");
             verificationFiles = ("docs/verification/canvas-net-plant-uml/plant-uml-document.md");
@@ -48,6 +51,8 @@ package CanvasNetPlantUml_PlantUmlDocument {
         // Every measure and render lays text out and paints the scene with the call's own text layout and painter
         dependency usesTextLayout from PlantUmlDocument to PlantUmlTextLayout;
         dependency usesScenePainter from PlantUmlDocument to PlantUmlScenePainter;
+        // The SVG export builds the typed SVG document of the same scene
+        dependency usesSceneSvgBuilder from PlantUmlDocument to PlantUmlSceneSvgBuilder;
         dependency usesCanvas from PlantUmlDocument to CanvasNet_CanvasSubsystem::Canvas;
 
         // The open options carry the file-access policy of the include files; the image source plugs into the image resolvers

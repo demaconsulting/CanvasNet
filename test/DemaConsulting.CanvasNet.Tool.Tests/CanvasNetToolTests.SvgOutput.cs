@@ -5,7 +5,8 @@ namespace DemaConsulting.CanvasNet.Tool.Tests;
 
 /// <summary>
 ///     System-level tests of the SVG output of the render command: an output named <c>.svg</c> writes SVG for a MathML
-///     equation and an SVG drawing, and fails with a stable code for every other input, run through the whole tool (the
+///     equation, a PlantUML diagram, and an SVG drawing, and fails with a stable code for every other input, run through
+///     the whole tool (the
 ///     process test also proves that the SVG model assembly loads next to the tool).
 /// </summary>
 public partial class CanvasNetToolTests
@@ -96,6 +97,61 @@ public partial class CanvasNetToolTests
     }
 
     /// <summary>
+    ///     Test that a PlantUML diagram is written as SVG at the size <c>info</c> reports for its picture (and at the scale
+    ///     and box that size the pixels), as paths and text over the diagram's own background, that the result document
+    ///     names the format, and that a diagram that is not drawn is a note (an error under <c>--strict</c>).
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_SvgOutput_PlantUml_WritesPathsAndTextAtThePictureSize()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var diagram = FixtureFactory.WriteText(directory.Path, "talk.puml", "@startuml\ntitle Talk\nAlice -> Bob : Hello\nBob --> Alice : Hi\n@enduml\n");
+        var legacy = FixtureFactory.WriteText(directory.Path, "legacy.puml", "@startuml\n(*) --> First\nFirst --> Second\n@enduml\n");
+        var output = directory.Combine("talk.svg");
+
+        // Act
+        var (infoExit, infoOut, _) = ToolHost.Invoke("info", diagram, "--json");
+        var (renderExit, renderOut, _) = ToolHost.Invoke("render", diagram, "-o", output, "--strict", "--json");
+        var (doubleExit, doubleOut, _) = ToolHost.Invoke("render", diagram, "--scale", "2", "-o", directory.Combine("double.svg"), "--json");
+        var (boxExit, boxOut, _) = ToolHost.Invoke("render", diagram, "--width", "300", "--height", "200", "-o", directory.Combine("box.svg"), "--json");
+        var (legacyExit, legacyOut, _) = ToolHost.Invoke("render", legacy, "-o", directory.Combine("legacy.svg"), "--json");
+        var (strictExit, strictOut, _) = ToolHost.Invoke("render", legacy, "-o", directory.Combine("strict.svg"), "--strict", "--json");
+
+        // Assert: the result document names the SVG format and the size info reported
+        Assert.Equal((0, 0, 0, 0, 0), (infoExit, renderExit, doubleExit, boxExit, legacyExit));
+        using var infoDocument = JsonDocument.Parse(infoOut);
+        using var renderDocument = JsonDocument.Parse(renderOut);
+        var size = infoDocument.RootElement.GetProperty("image");
+        var written = renderDocument.RootElement.GetProperty("outputs")[0];
+        Assert.Equal("svg", written.GetProperty("format").GetString());
+        Assert.Equal(size.GetProperty("width").GetInt32(), written.GetProperty("width").GetInt32());
+        Assert.Equal(size.GetProperty("height").GetInt32(), written.GetProperty("height").GetInt32());
+        Assert.Equal(new FileInfo(output).Length, written.GetProperty("bytes").GetInt64());
+        Assert.Empty(renderDocument.RootElement.GetProperty("diagnostics").EnumerateArray());
+
+        // Assert: the file is SVG with the diagram as paths and text, and its title
+        var root = XDocument.Load(output).Root!;
+        Assert.Equal(SvgNamespace + "svg", root.Name);
+        Assert.Equal("Talk", root.Element(SvgNamespace + "title")!.Value);
+        Assert.NotEmpty(root.Descendants(SvgNamespace + "path"));
+        Assert.Contains(root.Descendants(SvgNamespace + "text"), text => text.Value == "Hello");
+
+        // Assert: the scale and the box size the picture as they size the pixels
+        var natural = WrittenSize(renderOut);
+        var doubled = WrittenSize(doubleOut);
+        Assert.InRange(doubled.Width, (natural.Width * 2) - 2, (natural.Width * 2) + 2);
+        Assert.Equal((300, 200), WrittenSize(boxOut));
+
+        // Assert: a diagram that is not drawn is a note, and strict refuses it and writes nothing
+        using var legacyDocument = JsonDocument.Parse(legacyOut);
+        Assert.Contains(legacyDocument.RootElement.GetProperty("diagnostics").EnumerateArray(), d => d.GetProperty("code").GetString() == "plantuml-diagram-unsupported");
+        Assert.Equal(1, strictExit);
+        Assert.Equal("unsupported-feature", ErrorCodeOf(strictOut));
+        Assert.False(File.Exists(directory.Combine("strict.svg")));
+    }
+
+    /// <summary>
     ///     Test that every other input fails with <c>unsupported-format</c> and the pixel operations with
     ///     <c>usage-error</c>, as the JSON failure document, writing nothing; and that another command that writes pixels
     ///     refuses an SVG output.
@@ -161,6 +217,39 @@ public partial class CanvasNetToolTests
         Assert.Equal((1, "unsupported-format"), (otherExit, ErrorCodeOf(otherOut)));
         Assert.Equal((1, "usage-error"), (operationExit, ErrorCodeOf(operationOut)));
         Assert.False(File.Exists(directory.Combine("other.txt")));
+        Assert.False(File.Exists(directory.Combine("rot.txt")));
+    }
+
+    /// <summary>
+    ///     Test that <c>--format svg</c> writes a PlantUML diagram as SVG under any output name, with the size and the
+    ///     content of the <c>.svg</c> output, that <c>--format png</c> wins over an <c>.svg</c> name, and that the image
+    ///     operations stay a usage error.
+    /// </summary>
+    [Fact]
+    public void CanvasNetTool_SvgOutput_PlantUml_FormatOptionSelectsSvgLikeTheExtension()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var diagram = FixtureFactory.WriteText(directory.Path, "talk.puml", "@startuml\nAlice -> Bob : Hello\n@enduml\n");
+
+        // Act
+        var (formatExit, formatOut, _) = ToolHost.Invoke("render", diagram, "--format", "svg", "-o", directory.Combine("named.txt"), "--json");
+        var (extensionExit, extensionOut, _) = ToolHost.Invoke("render", diagram, "-o", directory.Combine("talk.svg"), "--json");
+        var (pixelExit, _, _) = ToolHost.Invoke("render", diagram, "--format", "png", "-o", directory.Combine("pixels.svg"));
+        var (operationExit, operationOut, _) = ToolHost.Invoke("render", diagram, "--format", "svg", "--rotate", "90", "-o", directory.Combine("rot.txt"), "--json");
+
+        // Assert: SVG text under the given name, the same size and text as the extension gives, a PNG under an .svg name
+        Assert.Equal((0, 0, 0), (formatExit, extensionExit, pixelExit));
+        using (var document = JsonDocument.Parse(formatOut))
+        {
+            Assert.Equal("svg", document.RootElement.GetProperty("outputs")[0].GetProperty("format").GetString());
+        }
+
+        Assert.Equal(WrittenSize(extensionOut), WrittenSize(formatOut));
+        Assert.Equal(File.ReadAllText(directory.Combine("talk.svg")), File.ReadAllText(directory.Combine("named.txt")));
+        Assert.Contains(XDocument.Parse(File.ReadAllText(directory.Combine("named.txt"))).Descendants(SvgNamespace + "text"), text => text.Value == "Hello");
+        Assert.Equal(0x89, File.ReadAllBytes(directory.Combine("pixels.svg"))[0]);
+        Assert.Equal((1, "usage-error"), (operationExit, ErrorCodeOf(operationOut)));
         Assert.False(File.Exists(directory.Combine("rot.txt")));
     }
 

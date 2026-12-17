@@ -1,5 +1,6 @@
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.MathMl;
+using DemaConsulting.CanvasNet.PlantUml;
 using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.Svg.Serialization;
 
@@ -31,7 +32,11 @@ internal sealed record SvgOutputPage(
 ///         layout as its raster picture, as text, paths, and rectangles (see <c>MathMlDocument.RenderSvg</c>), at the size
 ///         the raster picture would have (<c>--scale</c>, <c>--width</c>, <c>--height</c>, and the <c>display=</c>
 ///         fragment apply as for pixels); the picture is transparent unless a background is given, because an SVG is not
-///         flattened over white. An SVG drawing is read into the typed model and written back, which drops what the model
+///         flattened over white. A PlantUML diagram is exported by the PlantUML library the same way: the scene it draws,
+///         as paths and text (see <c>PlantUmlDocument.RenderSvg</c>), at the size its raster picture would have
+///         (<c>--scale</c>, <c>--width</c>, <c>--height</c>), over the background of the diagram (white unless its
+///         <c>skinparam backgroundColor</c> says otherwise) unless a background is given, as for pixels. An SVG drawing
+///         is read into the typed model and written back, which drops what the model
 ///         does not carry: the style sheet, whose cascade the model resolves into presentation attributes, is not written
 ///         back as such, and each unknown or unsupported element it drops (<c>foreignObject</c>, scripts, metadata,
 ///         animation) is reported as an <c>svg-unsupported-element</c> or <c>svg-unknown-element</c> finding; <c>title</c> and
@@ -50,8 +55,8 @@ public static partial class SourceLoader
     ///     Determines whether a kind of source can be written as SVG.
     /// </summary>
     /// <param name="kind">The kind.</param>
-    /// <returns><see langword="true"/> for a MathML equation and an SVG drawing.</returns>
-    internal static bool CanWriteSvg(SourceKind kind) => kind is SourceKind.MathMl or SourceKind.Svg;
+    /// <returns><see langword="true"/> for a MathML equation, a PlantUML diagram, and an SVG drawing.</returns>
+    internal static bool CanWriteSvg(SourceKind kind) => kind is SourceKind.MathMl or SourceKind.PlantUml or SourceKind.Svg;
 
     /// <summary>
     ///     Creates the error of a source that cannot be written as SVG yet.
@@ -61,21 +66,21 @@ public static partial class SourceLoader
     internal static ViewerException SvgOutputUnsupported(SourceInfo info) =>
         new(
             ErrorCodes.UnsupportedFormat,
-            $"'{info.Path}' is a {info.Format.ToFormatName()} file, which cannot be written as SVG yet: only a MathML equation (.mml) and an SVG drawing can.",
-            "Write a .png, .jpg, .bmp, or .tif, or render a .mml or .svg input.");
+            $"'{info.Path}' is a {info.Format.ToFormatName()} file, which cannot be written as SVG yet: only a MathML equation (.mml), a PlantUML diagram (.puml), and an SVG drawing can.",
+            "Write a .png, .jpg, .bmp, or .tif, or render a .mml, .puml, or .svg input.");
 
     /// <summary>
-    ///     Produces the SVG of a source: a MathML equation drawn through the typed SVG model, or an SVG drawing read and
-    ///     written back through it.
+    ///     Produces the SVG of a source: a MathML equation or a PlantUML diagram drawn through the typed SVG model, or an
+    ///     SVG drawing read and written back through it.
     /// </summary>
     /// <param name="info">The facts about the source, from <see cref="Probe(string)"/>.</param>
     /// <param name="options">The loading options; the fragment of the input is applied over them.</param>
     /// <returns>The SVG and what was reported.</returns>
     /// <exception cref="ViewerException">
     ///     Thrown with code <c>unsupported-format</c> for a kind that cannot be written as SVG, with the codes of the loader
-    ///     for a source that cannot be read or drawn (<c>mathml-error</c>, <c>corrupt-input</c>, <c>budget-exceeded</c>), and
-    ///     with <c>unsupported-feature</c> under <see cref="SourceOptions.Strict"/> when the SVG of a drawing loses
-    ///     something.
+    ///     for a source that cannot be read or drawn (<c>mathml-error</c>, <c>plantuml-error</c>, <c>corrupt-input</c>,
+    ///     <c>budget-exceeded</c>), and with <c>unsupported-feature</c> under <see cref="SourceOptions.Strict"/> when the
+    ///     SVG of a drawing loses something or a diagram uses a feature that is not drawn.
     /// </exception>
     internal static SvgOutputPage LoadSvgOutput(SourceInfo info, SourceOptions options)
     {
@@ -91,7 +96,57 @@ public static partial class SourceLoader
         ValidateOptions(options);
         RequireProbePolicy(info, options.FileAccess);
         var input = SourceInput.FromFile(info.Path);
-        return info.Format == SourceKind.MathMl ? ExportMathMl(info, options, input) : RewriteSvg(info, options, input);
+        return info.Format switch
+        {
+            SourceKind.MathMl => ExportMathMl(info, options, input),
+            SourceKind.PlantUml => ExportPlantUml(info, options, input),
+            _ => RewriteSvg(info, options, input),
+        };
+    }
+
+    /// <summary>
+    ///     Draws a PlantUML diagram as SVG at the size its raster picture would have.
+    /// </summary>
+    /// <param name="info">The facts about the file.</param>
+    /// <param name="options">The loading options.</param>
+    /// <param name="input">Where the bytes of the file come from.</param>
+    /// <returns>The SVG and what was reported.</returns>
+    private static SvgOutputPage ExportPlantUml(SourceInfo info, SourceOptions options, SourceInput input)
+    {
+        var notes = new List<ImageDiagnostic>();
+        var limits = LoadContext.Default.Limits.PlantUml;
+        var document = Read(info.Path, SourceKind.PlantUml, () => OpenPlantUml(input, options.FileAccess, limits));
+
+        // Without a width or a height the diagram is drawn at its natural size times the scale; a box is fitted
+        var exact = options.Width is null && options.Height is null;
+        var (width, height) = ComputeTargetSize(info.Path, info.Width, info.Height, options);
+
+        // The diagram keeps its own background unless the options replace it, as for pixels
+        var renderOptions = CreatePlantUmlOptions(options.Background, notes, options.Strict, exact ? options.Scale ?? 1 : 1, limits);
+        PlantUmlSvgPicture picture;
+        try
+        {
+            picture = Read(
+                info.Path,
+                SourceKind.PlantUml,
+                () => exact
+                    ? document.RenderSvg(renderOptions, CancellationToken.None)
+                    : document.RenderSvg(width, height, renderOptions, CancellationToken.None));
+        }
+        catch (ArgumentException ex)
+        {
+            // The target size was validated before the export, so such a failure is a diagram the library cannot draw
+            throw new ViewerException(ErrorCodes.PlantUmlError, $"PlantUML render error: {OneLine(ex.Message)}", null, ex);
+        }
+
+        var fields = new List<(string Name, object Value)> { ("width", picture.Width), ("height", picture.Height) };
+        if (options.Background is { } background)
+        {
+            fields.Add(("background", FormatColor(background)));
+        }
+
+        fields.Add(("format", "svg"));
+        return new SvgOutputPage(picture.ToSvgText(), picture.Width, picture.Height, info, notes, [Operation("render", [.. fields])]);
     }
 
     /// <summary>

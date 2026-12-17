@@ -1,0 +1,112 @@
+---
+# Software Unit Requirements for SceneSvgBuilder
+#
+# These requirements describe the design-level behavior of the SceneSvgBuilder unit of the Scenegraph subsystem
+# (internal namespace DemaConsulting.CanvasNet.PlantUml.Scenegraph; the internal producer of the typed SVG document of
+# a diagram, with the internal entry points PlantUmlDocument.RenderSvg): which SVG nodes the items of a scene become,
+# the document around them, the font-family chains, the reports, and its parity with the raster picture. See
+# docs/verification/canvas-net-plant-uml/scenegraph/scene-svg-builder.md for the test-evidence mapping.
+
+sections:
+  - title: CanvasNetPlantUml Requirements
+    sections:
+      - title: Scenegraph Requirements
+        sections:
+          - title: SceneSvgBuilder Requirements
+            requirements:
+              - id: CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Paths
+                title: >-
+                  The SceneSvgBuilder unit shall write every path item of a scene as a path with its geometry, its fill
+                  color or none, and, when the painter would draw a stroke, the stroke color, width, the miter limit of
+                  the painter, and the dash pattern the painter would draw (solid when the painter draws it solid), in
+                  the units of the scene so that the placement scales it once, with its role as the class, and shall not
+                  write what the painter does not draw.
+                justification: |
+                  Every shape, line, arrowhead, and decoration of every diagram type is a path of the scene, so the
+                  paint and the skipping rules must be those of the raster picture.
+                tests:
+                  - PlantUmlSceneSvgBuilder_Build_FilledAndStrokedPath_IsAPathWithPaints
+                  - PlantUmlSceneSvgBuilder_Build_StrokeOnlyFillOnlyAndDash_AreWrittenAsPaints
+                  - PlantUmlSceneSvgBuilder_Build_ItemsThePainterSkips_AreNotWritten
+                  - PlantUmlSceneSvgBuilder_Build_TooFineDash_IsSolid
+                  - PlantUmlSceneSvgBuilder_Build_DashUnderPlacement_IsInSceneUnitsAndDrawsLikeTheRaster
+
+              - id: CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Text
+                title: >-
+                  The SceneSvgBuilder unit shall write every text line of a scene as a text element at the start of the
+                  line on its baseline, with one tspan and an explicit x for each run of a line of several runs, the
+                  font size, weight, style, and fill of each run, white space preserved, and an underlined or struck run
+                  as a bar of the geometry the painter draws.
+                justification: |
+                  Text keeps the diagram searchable and selectable, and an explicit position per run keeps the layout of
+                  the line whatever the shaping of the consumer.
+                tests:
+                  - PlantUmlSceneSvgBuilder_Build_SingleRunLine_IsTextAtTheBaseline
+                  - PlantUmlSceneSvgBuilder_Build_MultiRunLine_IsTspansAtMeasuredStarts
+                  - PlantUmlSceneSvgBuilder_Build_UnderlineStrikeAndInvisibleRun_AreBarsAndAnAdvance
+
+              - id: CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Fonts
+                title: >-
+                  The SceneSvgBuilder unit shall name for every run the font families of the bundled face the text was
+                  measured with, first the bundled Liberation family, then its usual installed equivalents, and last a
+                  CSS generic family: Liberation Sans, Arial, Helvetica, sans-serif; Liberation Serif, Times New Roman,
+                  Times, serif; or Liberation Mono, Courier New, Courier, monospace.
+                justification: |
+                  The text is real text in named fonts; a portable chain keeps its appearance close to the measured
+                  one in a consumer that does not have the bundled fonts.
+                tests:
+                  - PlantUmlSceneSvgBuilder_Families_AreTheBundledFontThenEquivalentsThenAGeneric
+
+              - id: CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Document
+                title: >-
+                  The SceneSvgBuilder unit shall build a document whose size and view box are the picture size in
+                  pixels, whose first child is the background of the call when it is not transparent, whose items are in
+                  one group whose transform is the placement (none for the identity), whose title is the title of the
+                  diagram, which the SVG writer writes as well-formed SVG that reads back as an equal document,
+                  identically on every call.
+                justification: |
+                  The document must be usable as a file, by the SVG reader, and by a build that compares outputs.
+                tests:
+                  - PlantUmlSceneSvgBuilder_Build_Document_HasSizeBackgroundTitleAndPlacement
+                  - PlantUmlSceneSvgBuilder_Build_WrittenSvg_IsWellFormedAndRoundTrips
+                  - CanvasNetPlantUml_SvgExport_Sequence_HasTheRasterSizeAndItsShapesAndText
+                  - CanvasNetPlantUml_SvgExport_Background_IsTheDiagramsOwnUnlessTheOptionsReplaceIt
+                  - CanvasNetPlantUml_SvgExport_ExactSize_FitsTheBox
+                  - CanvasNetPlantUml_SvgExport_WrittenSvg_IsWellFormedAndDeterministic
+
+              - id: CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Reports
+                title: >-
+                  The SceneSvgBuilder unit shall replace a character that XML cannot carry, in a text line or in the
+                  title, with U+FFFD and report it as plantuml-text-missing-glyph, fail with the located
+                  plantuml-render-failed for a scene item of a kind it cannot write rather than drop it, stop with an
+                  OperationCanceledException for a canceled token, and deliver, through PlantUmlDocument.RenderSvg, the
+                  reports, the strict policy, and the limits of the layout of a render.
+                justification: |
+                  An export must not lose anything silently, must be stoppable as a render is, and must not hide what
+                  the diagram reports.
+                tests:
+                  - PlantUmlSceneSvgBuilder_Build_CharacterXmlCannotCarry_IsReplacedAndReported
+                  - PlantUmlSceneSvgBuilder_Build_TitleXmlCannotCarry_IsReplacedAndReported
+                  - PlantUmlSceneSvgBuilder_Build_UnknownItemAndCanceledToken_Fail
+                  - CanvasNetPlantUml_SvgExport_Reports_AreThoseOfTheRender
+                  - CanvasNetPlantUml_SvgExport_Limits_AreThoseOfTheLayoutNotThePainting
+                  - CanvasNetPlantUml_SvgExport_Gallery_ExportsEveryDrawnTypeStrict
+
+              - id: CanvasNetPlantUml-Scenegraph-SceneSvgBuilder-Parity
+                title: >-
+                  The SceneSvgBuilder unit shall draw, when its SVG is rendered by the SVG renderer, every diagram of
+                  the test corpus (the reference fixtures of every diagram type and the gallery) with the same pixels as
+                  the raster painter at the same curve flattening, within two levels of a color channel on at most one
+                  pixel in a thousand, at the natural scale, at a larger scale over a background, and fitted into a box,
+                  and with the production painter within the bound that the difference of the flattening tolerances
+                  sets.
+                justification: |
+                  Parity of the pixels is the proof that the SVG is the diagram that the layout drew, not an
+                  approximation of it; a tolerance that a misplaced shape could not hide is part of the proof.
+                tests:
+                  - CanvasNetPlantUml_SvgExport_MatchesRasterAtNaturalScale
+                  - CanvasNetPlantUml_SvgExport_MatchesRasterAtLargerScaleOverBackground
+                  - CanvasNetPlantUml_SvgExport_MatchesRasterInAFittedBox
+                  - CanvasNetPlantUml_SvgExport_ProductionRasterDiffersOnlyByCurveFlattening
+                  - CanvasNetPlantUml_ParityHarness_DetectsAPictureShiftedByOnePixel
+                  - CanvasNetPlantUml_ParityHarness_CorpusHasEveryExpectedDiagram

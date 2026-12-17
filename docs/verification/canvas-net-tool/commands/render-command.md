@@ -812,17 +812,26 @@ a render without `--positions` has neither `positions` nor `positionsTruncated`;
 `--positions all` fails naming `--positions`.
 
 **CanvasNetTool_SvgOutput_MathMlAsProcess_WritesSvgOfThePictureSize**,
-**CanvasNetTool_SvgOutput_SvgDrawingAndEquationOptions**, and
+**CanvasNetTool_SvgOutput_SvgDrawingAndEquationOptions**,
+**CanvasNetTool_SvgOutput_PlantUml_WritesPathsAndTextAtThePictureSize**, and
 **CanvasNetTool_SvgOutput_UnsupportedInputsAndOperations_FailWithStableCodes** (`CanvasNetToolTests.SvgOutput.cs`; the
 requirement `CanvasNetTool-Commands-RenderCommand-SvgOutput`): as a real process,
 `render quadratic.mml -o quadratic.svg --strict --json` exits 0 with an `outputs` entry of the format `svg` whose size
 is the `image` size `info` reported, no diagnostic, and the byte count of the file, which is SVG with text, and
 `formats --json` lists the `svg` output; in process, an SVG drawing with an unknown element is written clean with an
 `unsupported` diagnostic (exit 1 with `unsupported-feature` under `--strict`, nothing written), `--scale 2` doubles the
-written size, and the fragment `#display=inline` narrows it; a PNG input gives exit 1 with `unsupported-format` on
-standard error and in the JSON failure document, and `--rotate`, the verb `crop`, and `montage` give
-`usage-error`, with no file written; `--format svg` with a `.txt` output writes SVG text, and `--format png` with an
-`.svg` output writes a PNG.
+written size, and the fragment `#display=inline` narrows it; a PlantUML diagram is written as SVG of the size info
+reports (with `--strict`, no diagnostic, paths, the text of its messages, and its title), at twice the size with
+`--scale 2` and at 300 by 200 in a box, a legacy diagram is written empty with a `plantuml-diagram-unsupported`
+diagnostic (exit 1 with `unsupported-feature` under `--strict`, nothing written); a PNG input gives exit 1 with
+`unsupported-format` on standard error and in the JSON failure document, and `--rotate`, the verb `crop`, and `montage`
+give `usage-error`, with no file written; `--format svg` with a `.txt` output writes SVG text, and `--format png` with
+an `.svg` output writes a PNG.
+
+**CanvasNetTool_SvgOutput_PlantUml_FormatOptionSelectsSvgLikeTheExtension** (the requirement
+`CanvasNetTool-Commands-RenderCommand-SvgOutput`): `render talk.puml --format svg -o named.txt --json` reports an `svg`
+output of the size and with the text of the `.svg` output, `--format png` with an `.svg` output writes a PNG, and
+`--format svg` with `--rotate` is a `usage-error`, with nothing written.
 
 **CanvasNetTool_SvgOutput_FormatOption_SelectsSvgLikeTheExtension** (the requirement
 `CanvasNetTool-Commands-RenderCommand-SvgOutput`): `render quadratic.mml --format svg -o named.txt --json` reports an

@@ -5,13 +5,14 @@
 ### PlantUmlDocument
 
 `PlantUmlDocument` (namespace `DemaConsulting.CanvasNet.PlantUml`) is distributed via the separate
-`DemaConsulting.CanvasNet.PlantUml` NuGet package, whose only dependency is the core `DemaConsulting.CanvasNet` package.
-It reads diagrams written in the PlantUML text language and draws **sequence diagrams**, **activity diagrams** (the new
-syntax), **class diagrams**, **object diagrams**, **state diagrams**, **use case diagrams**, **component diagrams**,
-and **deployment diagrams** as static pictures with PlantUML's default look, using only managed code and the fonts
-bundled with the libraries: no Java, no Graphviz, and no network. Every other PlantUML diagram type is recognized and
-reported, never drawn wrongly. The package is derived with attribution
-from the MIT-licensed PlantUML sources and is **not affiliated with or endorsed by** the PlantUML project (see *PlantUML
+`DemaConsulting.CanvasNet.PlantUml` NuGet package, whose dependencies are the core `DemaConsulting.CanvasNet` package,
+the `DemaConsulting.CanvasNet.Layout` package (the graph layout), and the `DemaConsulting.CanvasNet.Svg` package (the
+typed SVG model of the SVG export). It reads diagrams written in the PlantUML text language and draws **sequence
+diagrams**, **activity diagrams** (the new syntax), **class diagrams**, **object diagrams**, **state diagrams**, **use
+case diagrams**, **component diagrams**, and **deployment diagrams** as static pictures with PlantUML's default look,
+using only managed code and the fonts bundled with the libraries: no Java, no Graphviz, and no network. Every other
+PlantUML diagram type is recognized and reported, never drawn wrongly. The package is derived with attribution from the
+MIT-licensed PlantUML sources and is **not affiliated with or endorsed by** the PlantUML project (see *PlantUML
 Third-Party Attribution*).
 
 Install it next to the core package (see also the Installation section of the project README); the `canvasnet` tool and
@@ -642,6 +643,51 @@ relationship, transition, and link. The known differences from PlantUML are:
 - **Interaction.** The picture is static and has no links.
 - **Version.** The target is the PlantUML release named in the library's third-party notice; later PlantUML versions are
   not followed automatically.
+
+### SVG Output
+
+A diagram can also be written as **SVG** instead of pixels: `canvasnet render checkout.puml -o checkout.svg` (the
+extension selects it; see *Writing SVG* in the tool guide). The package builds the scene that `Render` paints into the
+internal typed SVG model, and the SVG writer of the `DemaConsulting.CanvasNet.Svg` package, which this package now
+references, writes it; the model and the export (`PlantUmlDocument.RenderSvg`) are `internal` until the public API of
+the model is decided, so the tool is the way to reach them today.
+
+- **Paths.** Every shape, line, arrowhead, and decoration that the renderer fills or strokes is a `path` with its
+  geometry, `fill`, `stroke`, `stroke-width`, `stroke-miterlimit` (10, as the painter), and `stroke-dasharray` (in the
+  units of the diagram; a pattern that the painter draws solid, because it is finer than a quarter pixel or would make
+  too many dashes, is written solid too), and its role as the class (`plantuml-participant-head`, `plantuml-message`,
+  and so on). What the painter does not draw (a transparent paint, a stroke of no width, a coordinate that is not finite
+  or beyond 32,768 pixels) is not written either.
+- **Text.** A line of text is a `text` element at the start of the line on its baseline with `xml:space="preserve"`; a
+  line of several runs has one `tspan` per run with an explicit `x` (the start the text layout measured), the font, and
+  the color of the run, so the consumer's kerning and shaping cannot move a run. The `font-family` is the bundled
+  Liberation face the text was measured with, then its usual installed equivalents, then a CSS generic family:
+  `'Liberation Sans', Arial, Helvetica, sans-serif` (PlantUML's `SansSerif`, `Arial`, and any name that is not bundled),
+  `'Liberation Serif', 'Times New Roman', Times, serif` (`Serif` and `Times`), or
+  `'Liberation Mono', 'Courier New', Courier, monospace` (`Monospaced` and `Courier`), with `font-size`, `font-weight`
+  (700 for bold), `font-style`, and `fill`. An underline or a strike is a thin `rect` of the geometry the painter draws,
+  not a `text-decoration`, whose position is the consumer's choice. A character that XML cannot carry (a control
+  character or an unpaired surrogate), in a line of text or in the title, is written as U+FFFD and reported as
+  `plantuml-text-missing-glyph`.
+- **Document.** The root is `width` by `height` pixels with a matching `viewBox`, the size `Render` gives the surface
+  for the same options (`Scale`, the `scale` statement of the diagram, or an exact size). The diagram's coordinates are
+  kept inside one `g` whose `transform` is the placement of the picture (omitted when it is the identity). The
+  background of the options, or else the diagram's own (white unless `skinparam backgroundColor` says otherwise), is the
+  first rectangle, none for a transparent one. The `title` of the diagram is the `title` of the SVG.
+- **Reports and limits.** The reports of the call, the strict policy, and the limits of the layout are those of
+  `Render` (the export lays the diagram out and reports exactly as a render does); the limit on painted pixels
+  does not apply, because nothing is painted. A scene item of a kind with no SVG form would fail with
+  `plantuml-render-failed` rather than be dropped; every item this version draws has a form.
+- **Fonts.** The text is real text in the named fonts, so its appearance in another viewer depends on the fonts
+  installed there: the position of every run is kept, but another font has other shapes and widths. The SVG renderer of
+  CanvasNet resolves the Liberation names to the bundled fonts, so it draws what `Render` draws.
+- **Parity.** A test draws every diagram of the test corpus (the reference fixtures of every diagram type and the
+  gallery) the raster way, writes the SVG, draws it with `SvgCodec`, and compares the pixels at the natural scale, at
+  scale 2.5 over a background, and fitted into a box. With the same curve flattening in both renderers, no pixel of any
+  picture differs by more than two levels of a color channel (in fact none differs at all). The production painter
+  flattens curves at 0.1 pixel and the SVG renderer at 0.25 pixel, so the glyph edges and the rounded corners of the two
+  pictures differ by up to about 50 levels on the edge pixels (at most about 3% of the pixels of a picture); a second
+  test bounds that difference.
 
 ### PlantUML Third-Party Attribution
 

@@ -521,7 +521,7 @@ On success `render` prints one line per output, for example
 
 An output whose extension is `.svg` (in any case), or any output with `--format svg`, writes **SVG text instead of
 pixels**. `--format` wins over the extension, as for the other formats: `--format svg` with an `out.png` name writes SVG
-text into `out.png`, and `--format png` with an `.svg` name writes a PNG. Two kinds of input have an SVG
+text into `out.png`, and `--format png` with an `.svg` name writes a PNG. Three kinds of input have an SVG
 producer; every other input is refused with `unsupported-format` (the message names the kind of the input), and
 nothing is written:
 
@@ -539,12 +539,30 @@ nothing is written:
   lacks come from the bundled Noto Sans and Noto Sans Symbols 2, as for pixels. The warnings, the unsupported-feature
   notes, and `--strict` are those of the pixels, and the equation is drawn from the same layout, so the SVG and the PNG
   agree to within the rounding of the rasterizer when the fonts are the bundled ones.
-- **An SVG drawing** is read into the typed SVG model and written back as standard SVG: the style sheet is resolved into
-  presentation attributes, `title` and `desc` are kept, and everything else the model does not represent is dropped and
-  reported as an `unsupported` note (`svg-unsupported-element` for `foreignObject`, scripts, metadata, and animation,
+- **A PlantUML diagram** is written as SVG at the size its picture would have as pixels (`--scale`, `--width`,
+  `--height`, and `--size` apply, and `info` reports the natural size). Every shape, line, arrowhead, and decoration of
+  the diagram is a `path` with its `fill`, `stroke`, `stroke-width`, and `stroke-dasharray` (the diagram's own
+  coordinates inside one group whose `transform` is the placement of the picture), and every line of text is a `text`
+  element on its baseline, with one `tspan` and an explicit `x` for each run of a line that has several, so no consumer
+  shaping moves a run. The `font-family` names the bundled Liberation face the text was measured with first and then its
+  usual installed equivalents and a CSS generic family (`'Liberation Sans', Arial, Helvetica, sans-serif`,
+  `'Liberation Serif', 'Times New Roman', Times, serif`, or `'Liberation Mono', 'Courier New', Courier, monospace`),
+  with the size, the weight (700 for bold), the style, and the fill of the run; an underline or a strike is a thin
+  `rect` where the raster painter draws it. The coordinates are pixels of the picture (`width`, `height`, and a matching
+  `viewBox`), the `title` of the diagram is the `title` of the SVG, and the role of each item is its class
+  (`plantuml-lifeline`, `plantuml-message`, and so on). Unlike an equation, the picture keeps the background of the
+  diagram (white unless `skinparam backgroundColor` says otherwise) unless `--background` replaces it (`transparent`
+  writes none), as for pixels. The warnings, the unsupported-feature notes, the limits of the layout, and `--strict` are
+  those of the pixels; the limit on painted pixels does not apply, because nothing is painted. The text is real text, so
+  its appearance in another viewer depends on the fonts installed there (the position of every run is kept); the SVG
+  drawn by CanvasNet matches the raster picture to within the rounding of the rasterizer.
+- **An SVG drawing** is read
+  into the typed SVG model and written back as standard SVG: the style sheet is resolved into presentation attributes,
+  `title` and `desc` are kept, and everything else the model does not represent is dropped and reported as an
+  `unsupported` note (`svg-unsupported-element` for `foreignObject`, scripts, metadata, and animation,
   `svg-unknown-element` and `svg-foreign-namespace` for unknown and foreign elements; an `unsupported-feature` failure
-  with `--strict`), and a link to another file is kept as
-  written, not embedded (`flatten` embeds it). Malformed XML is `corrupt-input`.
+  with `--strict`), and a link to another file is kept as written, not embedded (`flatten` embeds it). Malformed XML is
+  `corrupt-input`.
 
 The image operations (`--crop`, `--resize`, `--rotate`, the photo tools, and the verbs `crop`, `resize`, `rotate`,
 `flip`, and `pad`) work on pixels and are a `usage-error` with an SVG output, as are `montage` and `compare` with an
@@ -555,6 +573,7 @@ the output with the other formats.
 ```bash
 canvasnet render quadratic.mml -o quadratic.svg
 canvasnet render quadratic.mml --scale 2 --background white -o quadratic-2x.svg --json
+canvasnet render checkout.puml -o checkout.svg
 canvasnet render drawing.svg -o clean.svg --strict
 ```
 
@@ -1006,6 +1025,8 @@ with `"supported": false`, and `render` writes an empty picture of 20 by 20 pixe
 PlantUML diagram reports no feature positions. Only the bundled fonts are used (PlantUML's default sans-serif maps to
 Liberation Sans, which has Arial's advances), so the picture is the same on every machine.
 
+**SVG.** An output named `.svg` writes the diagram as paths and text instead of pixels (see *Writing SVG*).
+
 **Includes.** `!include`, `!include_once`, and `!include_many` read a local file relative to the file that names it,
 under the mode of `--file-access` and `--allow-root` (see *File Access*): a file the mode denies is the error
 `file-access-denied`, and a missing file is `plantuml-error` (`plantuml-include-failed`). A URL, the standard library
@@ -1035,6 +1056,7 @@ makes it fit.
 canvasnet info checkout.puml --json
 canvasnet render checkout.puml -o checkout.png --json
 canvasnet render ticket.puml --strict --scale 2 -o ticket.png
+canvasnet render checkout.puml -o checkout.svg
 canvasnet render docs/order.puml --file-access roots --allow-root docs -o order.png --json
 canvasnet help plantuml --example sequence > sequence.puml
 canvasnet help plantuml --example activity > activity.puml

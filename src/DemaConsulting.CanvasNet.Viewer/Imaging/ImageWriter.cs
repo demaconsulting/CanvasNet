@@ -174,7 +174,7 @@ public static class ImageWriter
         return format == OutputFormat.Svg
             ? throw new ViewerException(
                 ErrorCodes.UsageError,
-                $"The output '{outputPath}' is an SVG file, which only the render command writes (for a MathML equation or an SVG drawing).",
+                $"The output '{outputPath}' is an SVG file, which only the render command writes (for a MathML equation, a PlantUML diagram, or an SVG drawing).",
                 "Use .png, .jpg, .bmp, or .tif.")
             : format;
     }

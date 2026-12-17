@@ -5842,6 +5842,24 @@ reviews:
       - "src/DemaConsulting.CanvasNet.PlantUml/Scenegraph/ScenePainter.Text.cs"  # unit source
       - "test/DemaConsulting.CanvasNet.PlantUml.Tests/Scenegraph/ScenePainterTests.cs"  # unit tests
 
+  # CanvasNetPlantUml-Scenegraph-SceneSvgBuilder Review (one per unit)
+  - id: CanvasNetPlantUml-Scenegraph-SceneSvgBuilder
+    title: Review that CanvasNetPlantUml Scenegraph SceneSvgBuilder Implementation is Correct
+    context:
+      - "docs/design/canvas-net-plant-uml.md"
+      - "docs/reqstream/canvas-net-plant-uml.yaml"
+      - "docs/design/canvas-net-plant-uml/scenegraph.md"
+      - "docs/reqstream/canvas-net-plant-uml/scenegraph.yaml"
+    paths:
+      - "docs/reqstream/canvas-net-plant-uml/scenegraph/scene-svg-builder.yaml"  # unit requirements
+      - "docs/design/canvas-net-plant-uml/scenegraph/scene-svg-builder.md"  # unit design
+      - "docs/verification/canvas-net-plant-uml/scenegraph/scene-svg-builder.md"  # unit verification
+      - "docs/sysml2/model/canvas-net-plant-uml/scenegraph/scene-svg-builder.sysml"  # unit SysML2 model
+      - "src/DemaConsulting.CanvasNet.PlantUml/Scenegraph/SceneSvgBuilder.cs"  # unit source
+      - "test/DemaConsulting.CanvasNet.PlantUml.Tests/Scenegraph/SceneSvgBuilderTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.PlantUml.Tests/PlantUmlSvgExportTests.cs"  # unit tests (the document export)
+      - "test/DemaConsulting.CanvasNet.PlantUml.Tests/PlantUmlSvgParityTests.cs"  # unit tests (pixel parity)
+
   # CanvasNetPlantUml-Sequence Review (one per subsystem)
   - id: CanvasNetPlantUml-Sequence
     title: Review that CanvasNetPlantUml Sequence Subsystem Implementation is Correct

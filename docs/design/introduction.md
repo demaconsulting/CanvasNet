@@ -399,27 +399,28 @@ software items, specifically:
   `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, `Rendering`, `ImageSources`, and `Positions` subsystems
   through their public API only, and on the `CanvasNetLayout` system's `Graphlib` and `Dagre` subsystems (the graph
   layout of its flowchart, class, state, and ER diagrams) through internal friend access
-- **CanvasNetPlantUml (System)** — A separate software system (packable as
-  `DemaConsulting.CanvasNet.PlantUml`) providing a static, offline renderer for the PlantUML diagram language,
-  derived with attribution from the MIT-licensed distribution of PlantUML (its license text ships in the package; not
-  affiliated with the PlantUML project). It contains one direct unit, `PlantUmlDocument` (the public `Parse`/`Open`
-  API with `PlantUmlOpenOptions`, `PlantUmlRenderOptions`, `PlantUmlLimits`, `PlantUmlLocation`, `PlantUmlDiagnostic`,
-  `PlantUmlUnsupportedFeature`, `PlantUmlSize`, `PlantUmlDiagnosticCodes`, `PlantUmlSyntaxException`,
-  `PlantUmlRenderException`, `PlantUmlUnsupportedFeatureException`, the internal report sink, and
+- **CanvasNetPlantUml (System)** — A separate software system (packable as `DemaConsulting.CanvasNet.PlantUml`)
+  providing a static, offline renderer for the PlantUML diagram language, derived with attribution from the MIT-licensed
+  distribution of PlantUML (its license text ships in the package; not affiliated with the PlantUML project). It
+  contains one direct unit, `PlantUmlDocument` (the public `Parse`/`Open` API with `PlantUmlOpenOptions`,
+  `PlantUmlRenderOptions`, `PlantUmlLimits`, `PlantUmlLocation`, `PlantUmlDiagnostic`, `PlantUmlUnsupportedFeature`,
+  `PlantUmlSize`, `PlantUmlDiagnosticCodes`, `PlantUmlSyntaxException`, `PlantUmlRenderException`,
+  `PlantUmlUnsupportedFeatureException`, the internal report sink, the internal SVG export `RenderSvg`, and
   `PlantUmlImageSource`), and the internal subsystems `Syntax` (`Preprocessor` and `DiagramDetector`), `Styling`
-  (`SkinTheme` and `SkinParams`), `Scenegraph` (`SceneModel`, `TextLayout`, and `ScenePainter`), `Sequence`
-  (`SequenceParser`, `SequenceModel`, `SequenceLayout`, and `SequenceRenderer`), `Activity` (`ActivityParser`,
-  `ActivityModel`, `ActivityLayout`, and `ActivityRenderer`), `Svek` (`SvekModel`, `SvekSyntax`, `SvekLayout`,
-  `SvekGeometry`, and `SvekRenderer`: the shared engine of the diagrams that PlantUML lays out with Graphviz), and
-  `Class` (`ClassParser`, `ClassModel`, and `ClassRenderer`), `State` (`StateParser`, `StateModel`, and
-  `StateRenderer`), and `Description` (`DescriptionParser`, `DescriptionModel`, and `DescriptionRenderer`). Sequence
-  diagrams, activity diagrams (the new syntax), class and object diagrams, state diagrams, and use case, component,
-  and deployment diagrams are drawn; every PlantUML diagram type is recognized; the types
-  this version does not draw are reported as unsupported — see *CanvasNetPlantUml System Design*
-  (`canvas-net-plant-uml.md`) for the known differences from PlantUML and its Phase Plan. `CanvasNetPlantUml` depends
-  on the `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, `Rendering`, `Files`, and `ImageSources`
-  subsystems through their public API and on the `CanvasNetLayout` system's `Graphlib` and `Dagre` subsystems (the
-  graph layout of the diagrams that PlantUML lays out with Graphviz) through internal friend access
+  (`SkinTheme` and `SkinParams`), `Scenegraph` (`SceneModel`, `TextLayout`, `ScenePainter`, and `SceneSvgBuilder`, the
+  producer of the typed SVG document of a scene), `Sequence` (`SequenceParser`, `SequenceModel`, `SequenceLayout`, and
+  `SequenceRenderer`), `Activity` (`ActivityParser`, `ActivityModel`, `ActivityLayout`, and `ActivityRenderer`), `Svek`
+  (`SvekModel`, `SvekSyntax`, `SvekLayout`, `SvekGeometry`, and `SvekRenderer`: the shared engine of the diagrams that
+  PlantUML lays out with Graphviz), and `Class` (`ClassParser`, `ClassModel`, and `ClassRenderer`), `State`
+  (`StateParser`, `StateModel`, and `StateRenderer`), and `Description` (`DescriptionParser`, `DescriptionModel`, and
+  `DescriptionRenderer`). Sequence diagrams, activity diagrams (the new syntax), class and object diagrams, state
+  diagrams, and use case, component, and deployment diagrams are drawn; every PlantUML diagram type is recognized; the
+  types this version does not draw are reported as unsupported — see *CanvasNetPlantUml System Design*
+  (`canvas-net-plant-uml.md`) for the known differences from PlantUML and its Phase Plan. `CanvasNetPlantUml` depends on
+  the `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, `Rendering`, `Files`, and `ImageSources` subsystems
+  through their public API and on the `CanvasNetLayout` system's `Graphlib` and `Dagre` subsystems (the graph layout of
+  the diagrams that PlantUML lays out with Graphviz) through internal friend access, and on the `CanvasNetSvg` system's
+  internal typed model and writer (through internal friend access) for the SVG export
 - **CanvasNetMathMl (System)** — A separate software system (packable as `DemaConsulting.CanvasNet.MathMl`)
   providing a static, offline, deterministic renderer of MathML Core equations with the bundled Noto Sans Math font and
   its OpenType `MATH` table (five data tables are derived with attribution from W3C and Unicode data; their license
@@ -757,38 +758,39 @@ package. It is a static, offline renderer for the PlantUML diagram language, der
 MIT-licensed distribution of PlantUML (the license ships in the package): its direct unit, `PlantUmlDocument` (namespace
 `DemaConsulting.CanvasNet.PlantUml`), is the public API and the image source; its internal `Syntax` subsystem holds the
 `Preprocessor` and `DiagramDetector` units, its internal `Styling` subsystem holds the `SkinTheme` and `SkinParams`
-units, its internal `Scenegraph` subsystem holds the `SceneModel`, `TextLayout`, and `ScenePainter` units, its internal
-`Sequence` subsystem holds the `SequenceParser`, `SequenceModel`, `SequenceLayout`, and `SequenceRenderer` units, its
-internal `Activity` subsystem holds the `ActivityParser`, `ActivityModel`, `ActivityLayout`, and `ActivityRenderer`
-units, its internal `Svek` subsystem (the shared engine of the diagrams that PlantUML lays out with Graphviz) holds the
-`SvekModel`, `SvekSyntax`, `SvekLayout`, `SvekGeometry`, and `SvekRenderer` units, its internal `Class` subsystem holds
-the `ClassParser`, `ClassModel`, and `ClassRenderer` units, its internal `State` subsystem holds the `StateParser`,
-`StateModel`, and `StateRenderer` units, and its internal `Description` subsystem holds the `DescriptionParser`,
-`DescriptionModel`, and `DescriptionRenderer` units (each in the sub-namespace and the sub-folder of its name). In the
-SysML2 model the system is `CanvasNetPlantUmlSystem` and its subsystem and unit `part def` names carry the prefix
-`PlantUml` (`PlantUmlSyntax`, `PlantUmlPreprocessor`, `PlantUmlDiagramDetector`, `PlantUmlStyling`, `PlantUmlSkinTheme`,
-`PlantUmlSkinParams`, `PlantUmlScenegraph`, `PlantUmlSceneModel`, `PlantUmlTextLayout`, `PlantUmlScenePainter`,
-`PlantUmlSequence`, `PlantUmlSequenceParser`, `PlantUmlSequenceModel`, `PlantUmlSequenceLayout`,
-`PlantUmlSequenceRenderer`, `PlantUmlActivity`, `PlantUmlActivityParser`, `PlantUmlActivityModel`,
-`PlantUmlActivityLayout`, `PlantUmlActivityRenderer`, `PlantUmlSvek`, `PlantUmlSvekModel`, `PlantUmlSvekSyntax`,
-`PlantUmlSvekLayout`, `PlantUmlSvekGeometry`, `PlantUmlSvekRenderer`, `PlantUmlClass`, `PlantUmlClassParser`,
-`PlantUmlClassModel`, `PlantUmlClassRenderer`, `PlantUmlState`, `PlantUmlStateParser`, `PlantUmlStateModel`,
-`PlantUmlStateRenderer`, `PlantUmlDescription`, `PlantUmlDescriptionParser`, `PlantUmlDescriptionModel`, and
-`PlantUmlDescriptionRenderer`), because part def names stay unique across the model (the design views import every
-system's package) and the Mermaid system already uses the short names. It depends on the `CanvasNet` system's `Canvas`,
-`Geometry`, `Drawing`, `Fonts`, `Rendering`, `Files`, and `ImageSources` subsystems through their public API, and on the
-`CanvasNetLayout` system (its graph layout and work meter) through internal friend access. See the Folder Layout section
-below and *CanvasNetPlantUml System Design* (`canvas-net-plant-uml.md`). A further sibling top-level system,
-`CanvasNetMathMl`, likewise lives in this same repository and is distributed as its own NuGet package. It is a static,
-offline renderer of MathML Core equations: its direct unit `MathMlDocument` (namespace
-`DemaConsulting.CanvasNet.MathMl`) is the public API, its direct unit `MathMlPainter` paints the laid-out boxes, its
-internal `Syntax` subsystem holds the `MathMlReader`, `CharacterReferences`, `MathTree`, and `AttributeValues` units,
-and its internal `Layout` subsystem holds the `LayoutEngine`, `StyleResolver`, `MathFont`, `MathBox`, `TokenLayout`,
-`RowLayout`, `FractionLayout`, `RadicalLayout`, `ScriptLayout`, `UnderOverLayout`, `TableLayout`, `OperatorDictionary`,
-and `StretchyGlyphs` units (each in the sub-namespace and the sub-folder of its name). In the SysML2 model the system is
-`CanvasNetMathMlSystem` and its subsystem and unit `part def` names carry the prefix `MathMl` (`MathMlSyntax`,
-`MathMlReader`, `MathMlCharacterReferences`, `MathMlMathTree`, `MathMlAttributeValues`, `MathMlLayout`,
-`MathMlLayoutEngine`, `MathMlStyleResolver`, `MathMlMathFont`, `MathMlMathBox`, `MathMlTokenLayout`, `MathMlRowLayout`,
+units, its internal `Scenegraph` subsystem holds the `SceneModel`, `TextLayout`, `ScenePainter`, and `SceneSvgBuilder`
+units, its internal `Sequence` subsystem holds the `SequenceParser`, `SequenceModel`, `SequenceLayout`, and
+`SequenceRenderer` units, its internal `Activity` subsystem holds the `ActivityParser`, `ActivityModel`,
+`ActivityLayout`, and `ActivityRenderer` units, its internal `Svek` subsystem (the shared engine of the diagrams that
+PlantUML lays out with Graphviz) holds the `SvekModel`, `SvekSyntax`, `SvekLayout`, `SvekGeometry`, and `SvekRenderer`
+units, its internal `Class` subsystem holds the `ClassParser`, `ClassModel`, and `ClassRenderer` units, its internal
+`State` subsystem holds the `StateParser`, `StateModel`, and `StateRenderer` units, and its internal `Description`
+subsystem holds the `DescriptionParser`, `DescriptionModel`, and `DescriptionRenderer` units (each in the sub-namespace
+and the sub-folder of its name). In the SysML2 model the system is `CanvasNetPlantUmlSystem` and its subsystem and unit
+`part def` names carry the prefix `PlantUml` (`PlantUmlSyntax`, `PlantUmlPreprocessor`, `PlantUmlDiagramDetector`,
+`PlantUmlStyling`, `PlantUmlSkinTheme`, `PlantUmlSkinParams`, `PlantUmlScenegraph`, `PlantUmlSceneModel`,
+`PlantUmlTextLayout`, `PlantUmlScenePainter`, `PlantUmlSceneSvgBuilder`, `PlantUmlSequence`, `PlantUmlSequenceParser`,
+`PlantUmlSequenceModel`, `PlantUmlSequenceLayout`, `PlantUmlSequenceRenderer`, `PlantUmlActivity`,
+`PlantUmlActivityParser`, `PlantUmlActivityModel`, `PlantUmlActivityLayout`, `PlantUmlActivityRenderer`, `PlantUmlSvek`,
+`PlantUmlSvekModel`, `PlantUmlSvekSyntax`, `PlantUmlSvekLayout`, `PlantUmlSvekGeometry`, `PlantUmlSvekRenderer`,
+`PlantUmlClass`, `PlantUmlClassParser`, `PlantUmlClassModel`, `PlantUmlClassRenderer`, `PlantUmlState`,
+`PlantUmlStateParser`, `PlantUmlStateModel`, `PlantUmlStateRenderer`, `PlantUmlDescription`,
+`PlantUmlDescriptionParser`, `PlantUmlDescriptionModel`, and `PlantUmlDescriptionRenderer`), because part def names stay
+unique across the model (the design views import every system's package) and the Mermaid system already uses the short
+names. It depends on the `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`, `Rendering`, `Files`, and
+`ImageSources` subsystems through their public API, and on the `CanvasNetLayout` system (its graph layout and work
+meter) through internal friend access. See the Folder Layout section below and *CanvasNetPlantUml System Design*
+(`canvas-net-plant-uml.md`). A further sibling top-level system, `CanvasNetMathMl`, likewise lives in this same
+repository and is distributed as its own NuGet package. It is a static, offline renderer of MathML Core equations: its
+direct unit `MathMlDocument` (namespace `DemaConsulting.CanvasNet.MathMl`) is the public API, its direct unit
+`MathMlPainter` paints the laid-out boxes, its internal `Syntax` subsystem holds the `MathMlReader`,
+`CharacterReferences`, `MathTree`, and `AttributeValues` units, and its internal `Layout` subsystem holds the
+`LayoutEngine`, `StyleResolver`, `MathFont`, `MathBox`, `TokenLayout`, `RowLayout`, `FractionLayout`, `RadicalLayout`,
+`ScriptLayout`, `UnderOverLayout`, `TableLayout`, `OperatorDictionary`, and `StretchyGlyphs` units (each in the
+sub-namespace and the sub-folder of its name). In the SysML2 model the system is `CanvasNetMathMlSystem` and its
+subsystem and unit `part def` names carry the prefix `MathMl` (`MathMlSyntax`, `MathMlReader`,
+`MathMlCharacterReferences`, `MathMlMathTree`, `MathMlAttributeValues`, `MathMlLayout`, `MathMlLayoutEngine`,
+`MathMlStyleResolver`, `MathMlMathFont`, `MathMlMathBox`, `MathMlTokenLayout`, `MathMlRowLayout`,
 `MathMlFractionLayout`, `MathMlRadicalLayout`, `MathMlScriptLayout`, `MathMlUnderOverLayout`, `MathMlTableLayout`,
 `MathMlOperatorDictionary`, and `MathMlStretchyGlyphs`; the direct units are `MathMlDocument` and `MathMlPainter`),
 because part def names stay unique across the model. It depends on the `CanvasNet` system's `Canvas`, `Geometry`,
@@ -1878,6 +1880,7 @@ src/DemaConsulting.CanvasNet.PlantUml/
 ├── NamespaceDoc.cs                — PlantUmlDocument: namespace-level XML documentation
 ├── PlantUmlDocument.cs            — PlantUmlDocument: Parse/Open entry points and the metadata properties
 ├── PlantUmlDocument.Render.cs     — PlantUmlDocument: Measure, Render, natural size, and report delivery
+├── PlantUmlDocument.Svg.cs        — PlantUmlDocument: the internal SVG export RenderSvg and the PlantUmlSvgPicture record
 ├── PlantUmlDocument.Pipeline.cs   — PlantUmlDocument: the internal diagram seam and registry
 ├── PlantUmlOpenOptions.cs         — PlantUmlDocument: validated open options
 ├── PlantUmlRenderOptions.cs       — PlantUmlDocument: validated render options
@@ -1904,7 +1907,8 @@ src/DemaConsulting.CanvasNet.PlantUml/
 ├── Scenegraph/                    — Scenegraph subsystem
 │   ├── SceneModel*.cs             — SceneModel: the scene records, the shape builders, and the page texts
 │   ├── TextLayout*.cs             — TextLayout: text metrics with the bundled fonts, line breaks, and creole
-│   └── ScenePainter*.cs           — ScenePainter: the placement and the painting of a scene
+│   ├── ScenePainter*.cs           — ScenePainter: the placement and the painting of a scene
+│   └── SceneSvgBuilder.cs         — SceneSvgBuilder: the typed SVG document of a scene (paths and text)
 ├── Sequence/                      — Sequence subsystem
 │   ├── SequenceParser*.cs         — SequenceParser: the sequence statements
 │   ├── SequenceModel*.cs          — SequenceModel: participants, boxes, events, and the facts
@@ -1937,8 +1941,8 @@ src/DemaConsulting.CanvasNet.PlantUml/
 ```
 
 Each sub-folder also holds a `NamespaceDoc.cs` with the namespace documentation. `CanvasNetPlantUml` uses the
-`CanvasNet` system through its public API and the `CanvasNetLayout` system through internal friend access, and declares
-both as its package dependencies.
+`CanvasNet` system through its public API and the `CanvasNetLayout` and `CanvasNetSvg` systems through internal friend
+access, and declares all three as its package dependencies.
 
 The `CanvasNetMathMl` system lives in the `src/DemaConsulting.CanvasNet.MathMl/` project folder (the separate
 `DemaConsulting.CanvasNet.MathMl` package). The `MathMlDocument` and `MathMlPainter` units occupy the project root and
