@@ -110,7 +110,7 @@
   </ItemGroup>
 
   <!-- JBIG2 known-answer fixtures: streams of the test-only encoder whose expected bitmaps come from independent
-       decoders (see Jbig2Fixtures\README.md for provenance) -->
+       decoders, and streams of jbig2enc (jbig2enc subfolder; see Jbig2Fixtures\README.md for provenance) -->
   <ItemGroup>
     <None Include="Jbig2Fixtures\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

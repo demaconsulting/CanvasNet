@@ -26,7 +26,7 @@ canonical assignment, which it is compared with), assigns the codes of its own u
 implementation of T.88 section B.3, and forms the refinement contexts from explicit pixel lists whose typical-prediction
 context is derived from the pixel pattern, not typed in.
 
-An encoder written alongside a decoder could share a misreading of the standard. Three things guard against that:
+An encoder written alongside a decoder could share a misreading of the standard. Four things guard against that:
 
 - **Committed known-answer streams with independently obtained expected bitmaps.** `Jbig2Fixtures/` holds 26 small
   generic-region streams (every template with and without typical prediction, relocated adaptive pixels, MMR, page
@@ -49,6 +49,17 @@ An encoder written alongside a decoder could share a misreading of the standard.
   (a prefix, then the range bits, for lines of B.1 to B.15 including the lower range, upper range and out-of-band
   lines), a user-defined table segment and three symbol ID code tables (with each of the run codes 32, 33 and 34) are
   built from bytes worked out by hand.
+- **Streams from an independent encoder, and hand-written ones.** `Jbig2Fixtures/jbig2enc/` holds five streams written
+  by **jbig2enc** 0.29 (Apache-2.0; the Ubuntu `jbig2` package, run under WSL) from three bitmaps drawn for this
+  project (`text.png`, `text-noisy.png`, `shapes.png`, committed beside them): a generic region, a generic region with
+  typical prediction (`-d`), the text page as a generic region, and the text page in symbol mode (`-s`, a global symbol
+  dictionary and a text region), clean and with one stray pixel on some glyphs. The generic streams and the clean text
+  stream decode to the source bitmap; the noisy one is lossy (the strays are lost), so its expected bitmap is the
+  agreed output of pdf.js and poppler. jbig2enc's refinement mode (`-r`) is broken in release 0.29 (it says so and
+  writes nothing), so there is no independent refinement stream. A Huffman symbol dictionary and text region
+  (standard tables B.1, B.2, B.4, B.6, B.8, B.11) written by hand from the standard, bit by bit, without the test
+  encoder, is in `Jbig2FixtureTests` as byte arrays with the derivation in its remarks; pdf.js and poppler decode it to
+  the page derived by hand.
 - **Real-encoder streams (development evidence, not committed).** Streams from other tools were also compared pixel for
   pixel with poppler and pdf.js: a 2550 x 3300 template 0 arithmetic region and a 431 x 359 template 0 region combined
   with XOR (both from public PDF test suites), and the generic-region segments of the ITU-T T.88 Annex H conformance
@@ -87,6 +98,7 @@ bitmap kinds), `Jbig2Codec_Decode_AdaptivePixels_RoundTripsExactly` (`[Theory]`)
 `MqArithmeticDecoder_DecodeBit_ManyContexts_RecoversTheEncodedBits`,
 `Jpeg2000Codec_MqDecoder_T88ReferenceCodeStream_RecoversTestSequence`,
 `Jbig2Codec_Decode_IndependentlyDecodedFixture_MatchesTheOracleBitmap` (`[Theory]`),
+`Jbig2Codec_Decode_Jbig2EncStream_MatchesTheOracleBitmap` (`[Theory]`),
 `Jbig2Fixtures_CommittedStreams_AreReproducibleFromTheirDefinitions` (`[Theory]`),
 `Jbig2Codec_Decode_FillBound_AcceptsEveryTerminatedRegion`,
 `MqArithmeticDecoder_FillBytes_TerminatedStream_StayWithinTheLookAhead`,
@@ -154,7 +166,10 @@ Asserts the feature token and the exact message that names the type, and that no
 **Tests**: `Jbig2Codec_Decode_EncodedVector_ReproducesTheRenderedPage` (`[Theory]`: 65 vectors),
 `Jbig2Codec_Decode_IndependentlyDecodedFixture_MatchesTheOracleBitmap` (`[Theory]`),
 `Jbig2Fixtures_CommittedStreams_AreReproducibleFromTheirDefinitions` (`[Theory]`),
-`Jbig2Codec_Decode_ZeroSizeSymbols_DrawNothing` (`[Theory]`), `PdfDocument_Jbig2_TextFixtures_RenderTheOracleBitmaps`,
+`Jbig2Codec_Decode_ZeroSizeSymbols_DrawNothing` (`[Theory]`),
+`Jbig2Codec_Decode_Jbig2EncStream_MatchesTheOracleBitmap` (`[Theory]`),
+`Jbig2Codec_Decode_HandCraftedHuffmanSymbolDictionaryAndTextRegion_DrawsTheDerivedPage`,
+`PdfDocument_Jbig2_TextFixtures_RenderTheOracleBitmaps`,
 `PdfImageDecoder_Decode_Jbig2TextFixtures_DecodeTheOracleBitmaps`
 
 Every vector is a dictionary and a text region: the dictionary templates 0 to 3 with relocated pixels, Huffman coding
@@ -170,6 +185,8 @@ renderer's.
 
 **Tests**: `Jbig2Codec_Decode_EncodedVector_ReproducesTheRenderedPage`,
 `Jbig2Codec_Decode_IndependentlyDecodedFixture_MatchesTheOracleBitmap`,
+`Jbig2Codec_Decode_Jbig2EncStream_MatchesTheOracleBitmap` (`[Theory]`),
+`Jbig2Codec_Decode_HandCraftedHuffmanSymbolDictionaryAndTextRegion_DrawsTheDerivedPage`,
 `Jbig2Codec_Decode_InstancesFarOutsideTheRegion_AreClipped` (`[Theory]`),
 `Jbig2Decoder_ReadSymbolCodeTable_HandDerivedLengthsWithAZeroRun_GivesTheCanonicalCodes`,
 `Jbig2Decoder_ReadSymbolCodeTable_RepeatPreviousLength_FillsTheRun`,
@@ -194,6 +211,7 @@ refinement of instances in both modes, and the intermediate (type 4) and lossles
 (`[Theory]`), `Jbig2HuffmanTable_Parse_HandDerivedSegment_HasTheExpectedLinesAndCodes`,
 `Jbig2HuffmanTable_Parse_NegativeLowAndOutOfBand_DecodesBothEnds`, `Jbig2HuffmanTable_Parse_InvalidSegment_IsRejected`
 (`[Theory]`: six scenarios), `Jbig2HuffmanTable_Parse_TooManyLines_RaisesTheLimitError`,
+`Jbig2HuffmanTable_Parse_SpecialLines_CountAgainstTheLimit` (`[Theory]`),
 `Jbig2HuffmanTable_FromCodeLengths_InvalidLengths_AreRejected`,
 `Jbig2BitReader_Reads_BitsAcrossBytesAlignsAndStopsAtTheEnd`
 
@@ -228,6 +246,12 @@ reference from a region, and regions or stripes of another page or of the global
 (`[Theory]`: 10 scenarios), `Jbig2Codec_Decode_RegionBeforeThePage_IsRejected` (`[Theory]`),
 `Jbig2Codec_Decode_BadRefinementRegion_IsRejected` (`[Theory]`: 8 scenarios),
 `Jbig2Codec_Decode_SegmentThatMayNotRefer_IsRejected` (`[Theory]`),
+`Jbig2Codec_Decode_ReservedFlagsAndOperators_AreRejectedBeforeCharging` (`[Theory]`: nine scenarios),
+`Jbig2Codec_Decode_RegionWithValidFlagsOverTheLimit_IsChargedAndRejected`,
+`Jbig2Codec_Decode_IntermediateRefinementWithoutReference_IsRejected`,
+`Jbig2Codec_Decode_RefinementOfAnImmediateRegion_IsRejected` (`[Theory]`),
+`Jbig2Codec_Decode_DictionaryOfAnotherPage_IsRejected` (`[Theory]`),
+`Jbig2Codec_Decode_DictionaryReferringToARegion_IsRejected`,
 `Jbig2Codec_Decode_RegionFarOutsideThePage_IsClipped`,
 `Jbig2Codec_Decode_DamagedKnownAnswerStreams_FailOnlyAsMalformedOrUnsupported`
 
@@ -236,7 +260,14 @@ Cuts a valid stream at every length, sets every byte of three streams (arithmeti
 tight limits so that a mutated size cannot allocate much. The symbol tests change one field of a valid dictionary,
 text region or refinement region at a time (a reserved flag, a count, a table selection, a reference, an export count,
 an adaptive pixel, a size) and assert the specific message; the last test damages seeded copies of every text vector
-(40 each, bytes and cuts, in the stream and in the globals) within tightened limits. A development run of 40000
+(40 each, bytes and cuts, in the stream and in the globals) within tightened limits. The references of every segment
+are checked in one place against T.88 sections 7.3.1 and 7.3.2: a dictionary or text region may refer only to
+dictionaries and code tables, a refinement region to at most one intermediate region and an intermediate refinement
+region to exactly one (the page bitmap is no reference for it), and a dictionary may belong to no page (the globals)
+or to the page of the segment that uses it; one test per rule. Reserved region flag bits, generic region flag bits,
+the page flag bit 7 and the combination operators 5 to 7 are rejected before the region is charged (shown with a
+region-pixel limit the region would exceed, and the same region with valid flags hitting that limit). A development
+run of 40000
 damaged streams under the default limits (not part of the test run) produced no other exception and no decode over
 17 ms.
 

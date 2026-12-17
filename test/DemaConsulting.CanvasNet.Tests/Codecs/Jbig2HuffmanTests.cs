@@ -224,6 +224,34 @@ public class Jbig2HuffmanTests
         Assert.Contains("more than the limit of 8 lines", ex.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    ///     Tests that the lower range, upper range and out-of-band lines count against the line limit: a table of exactly
+    ///     the limit is accepted, one line more is rejected (two normal lines plus lower and upper make 4; with OOB, 5).
+    /// </summary>
+    [Theory]
+    [InlineData(false, 4, true)]
+    [InlineData(false, 3, false)]
+    [InlineData(true, 5, true)]
+    [InlineData(true, 4, false)]
+    public void Jbig2HuffmanTable_Parse_SpecialLines_CountAgainstTheLimit(bool outOfBand, int limit, bool accepted)
+    {
+        // Arrange: the two hand-derived tables of the tests above
+        byte[] data = outOfBand
+            ? [0x03, 0xFF, 0xFF, 0xFF, 0xFE, 0, 0, 0, 2, .. Pack(["10", "1", "10", "1", "11", "11", "10"])]
+            : [0x02, 0, 0, 0, 0, 0, 0, 0, 4, 0x77, 0xC0];
+
+        // Act / Assert
+        if (accepted)
+        {
+            Assert.Equal(limit, Jbig2HuffmanTable.Parse(data, 0, data.Length, limit).Lines.Count);
+        }
+        else
+        {
+            var ex = Assert.Throws<InvalidDataException>(() => Jbig2HuffmanTable.Parse(data, 0, data.Length, limit));
+            Assert.Contains($"more than the limit of {limit} lines", ex.Message, StringComparison.Ordinal);
+        }
+    }
+
     /// <summary>Tests that prefix lengths over 32 bits and codes that cannot all exist are rejected when a table is built.</summary>
     [Fact]
     public void Jbig2HuffmanTable_FromCodeLengths_InvalidLengths_AreRejected()

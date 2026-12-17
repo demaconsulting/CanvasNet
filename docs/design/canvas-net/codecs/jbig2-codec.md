@@ -75,7 +75,14 @@ and line decoders shared with the PDF `CCITTFaxDecode` filter.
    code tables may be global (association 0) or belong to the page. Of the segments that are decoded only the symbol
    dictionaries, text regions and refinement regions may refer to others; the decoder keeps the symbol dictionaries, the
    code tables and the intermediate region bitmaps by segment number, and a referred-to number must be one of the right
-   kind (a cycle is impossible: a segment can only refer to earlier segments).
+   kind (a cycle is impossible: a segment can only refer to earlier segments). The references are validated in one place
+   (`ValidateReferences`, T.88 sections 7.3.1 and 7.3.2) when the header is read, from the type and the page
+   association kept for every earlier segment: a dictionary or text region refers only to symbol dictionaries and code
+   tables, a refinement region to no more than one intermediate region (types 4, 20, 36 and 40; an immediate region is
+   no reference), an intermediate refinement region (40) to exactly one, a dictionary or table to the page of its user
+   or the global segments, and an intermediate region to the page of its user. Reserved flag bits (the region flags 4
+   to 7, the generic region flags 5 to 7, the page flag 7) and the combination operators 5 to 7 are rejected as soon as
+   the flags are read, before the region is charged to the limits or any bitmap is allocated.
 3. **Page.** The page information gives the width and height (or the unknown height `0xFFFFFFFF`), the default
    pixel value, the default combination operator (OR, AND, XOR or XNOR) and whether a region may use another
    operator. A page of unknown height starts empty and grows geometrically as regions and end-of-stripe segments
@@ -166,7 +173,7 @@ memory or work it guards is spent:
   and the `2^SBSYMCODELEN` symbol ID contexts are allocated; `MaxSymbolPixels` (2^27) bounds the pixels of all the
   symbols decoded, including those a dictionary does not export and the collective bitmap of a height class (which may be
   wider than a page); `MaxTextInstances` (2^22) bounds the instance count a text region declares; `MaxHuffmanTableLines`
-  (65536) bounds the lines of a user-defined table (each line also takes at least two bits of the data).
+  (65536) bounds the lines of a user-defined table, its lower range, upper range and out-of-band lines included (each line also takes at least two bits of the data).
 - Two bounds are fixed: at most 256 dictionaries may retain coding contexts (each keeps up to 80 KB), and a height class
   may not be empty more often than the dictionary has symbols (so a stream of empty classes cannot loop). There is no
   recursion: aggregate symbols draw only on symbols that are already decoded, and refinement is a loop, so no refinement

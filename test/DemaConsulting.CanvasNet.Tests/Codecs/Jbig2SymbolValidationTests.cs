@@ -29,10 +29,10 @@ public class Jbig2SymbolValidationTests
     }
 
     /// <summary>Builds a stream: the page, a dictionary (segment 1), a text region (segment 2) and the end of the page.</summary>
-    private static byte[] Stream(byte[] dictionary, byte[] text, uint[]? dictionaryReferred = null, uint[]? textReferred = null, uint textPage = 1) =>
+    private static byte[] Stream(byte[] dictionary, byte[] text, uint[]? dictionaryReferred = null, uint[]? textReferred = null, uint textPage = 1, uint dictionaryPage = 1) =>
     [
         .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(Size, Size)),
-        .. Jbig2TestEncoder.Segment(1, 0, dictionary, referred: dictionaryReferred),
+        .. Jbig2TestEncoder.Segment(1, 0, dictionary, page: dictionaryPage, referred: dictionaryReferred),
         .. Jbig2TestEncoder.Segment(2, 6, text, page: textPage, referred: textReferred ?? [1]),
         .. Jbig2TestEncoder.Segment(3, 49, []),
     ];
@@ -168,7 +168,7 @@ public class Jbig2SymbolValidationTests
     [InlineData("too few declared", "more symbol instances than the 3")]
     [InlineData("no symbols", "draws symbol")]
     [InlineData("refers to the page", "neither a symbol dictionary nor a code table")]
-    [InlineData("other page", "is associated with page 2")]
+    [InlineData("other page", "belongs to page 1, not to page 2")]
     [InlineData("huffman reserved", "reserved Huffman flag bit")]
     [InlineData("huffman missing table", "does not refer to enough code tables")]
     [InlineData("huffman undefined table", "undefined Huffman table")]
@@ -236,7 +236,7 @@ public class Jbig2SymbolValidationTests
     }
 
     /// <summary>Builds a page with an intermediate generic region (segment 1) and a refinement region (segment 2) of it.</summary>
-    private static byte[] RefinementStream(Func<byte[], byte[]> change, uint[]? referred = null, int type = 42)
+    private static byte[] RefinementStream(Func<byte[], byte[]> change, uint[]? referred = null, int type = 42, int firstType = 36)
     {
         var reference = Bmp.Of("structured", 40, 30);
         var target = Jbig2TextVectors.Refine(reference, 0, 0, 5);
@@ -244,7 +244,7 @@ public class Jbig2SymbolValidationTests
         return
         [
             .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(40, 30)),
-            .. Jbig2TestEncoder.Segment(1, 36, Jbig2TestEncoder.GenericRegion(reference.P, 40, 30, new Jbig2TestEncoder.RegionOptions())),
+            .. Jbig2TestEncoder.Segment(1, firstType, Jbig2TestEncoder.GenericRegion(reference.P, 40, 30, new Jbig2TestEncoder.RegionOptions())),
             .. Jbig2TestEncoder.Segment(2, type, change(region), referred: referred ?? [1]),
             .. Jbig2TestEncoder.Segment(3, 49, []),
         ];
@@ -342,6 +342,74 @@ public class Jbig2SymbolValidationTests
 
         // Act / Assert
         AssertMalformed(stream, "cannot do");
+    }
+
+    /// <summary>
+    ///     Tests that an intermediate refinement region (type 40) must refine one intermediate region: the page bitmap is
+    ///     no admissible reference for it, while an immediate refinement region may refine the page.
+    /// </summary>
+    [Fact]
+    public void Jbig2Codec_Decode_IntermediateRefinementWithoutReference_IsRejected()
+    {
+        // Arrange: a refinement of the blank page; the same region data is valid as an immediate region (type 42)
+        var blank = new Bmp(40, 30, new byte[40 * 30]);
+        var region = RefinementRegion(Jbig2TextVectors.Refine(Bmp.Of("structured", 40, 30), 0, 0, 5), blank, 0, 0, 4, 0, false, null);
+        byte[] Build(int type) =>
+        [
+            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(40, 30)),
+            .. Jbig2TestEncoder.Segment(1, type, region),
+        ];
+
+        // Act / Assert
+        AssertMalformed(Build(40), "must refine exactly one intermediate region");
+        var image = Jbig2Codec.Decode(Build(42));
+        Assert.Equal((40, 30), (image.Width, image.Height));
+    }
+
+    /// <summary>Tests that a refinement region cannot refine an immediate region (it is on the page already): only intermediate regions are references.</summary>
+    [Theory]
+    [InlineData(38)]
+    [InlineData(39)]
+    public void Jbig2Codec_Decode_RefinementOfAnImmediateRegion_IsRejected(int firstType)
+    {
+        // Act / Assert
+        AssertMalformed(RefinementStream(r => r, firstType: firstType), $"(type {firstType}), which is not an intermediate region");
+    }
+
+    /// <summary>Tests that a text region cannot use a symbol dictionary that belongs to another page, while the global ones (page 0) are fine.</summary>
+    [Theory]
+    [InlineData(2u, false)]
+    [InlineData(0u, true)]
+    [InlineData(1u, true)]
+    public void Jbig2Codec_Decode_DictionaryOfAnotherPage_IsRejected(uint dictionaryPage, bool accepted)
+    {
+        // Arrange
+        var stream = Stream(DictionaryData(), TextData(), dictionaryPage: dictionaryPage);
+
+        // Act / Assert
+        if (accepted)
+        {
+            Assert.NotNull(Jbig2Codec.Decode(stream));
+        }
+        else
+        {
+            AssertMalformed(stream, "belongs to page 2, not to page 1 or to the global segments");
+        }
+    }
+
+    /// <summary>Tests that a symbol dictionary cannot refer to a text region or another segment that is no dictionary or table.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_DictionaryReferringToARegion_IsRejected()
+    {
+        // Arrange: segment 2 is a text region, segment 3 a dictionary that refers to it
+        byte[] stream =
+        [
+            .. Stream(DictionaryData(), TextData()),
+            .. Jbig2TestEncoder.Segment(4, 0, DictionaryData(), referred: [2]),
+        ];
+
+        // Act / Assert
+        AssertMalformed(stream, "segment 4 (type 0) refers to segment 2 (type 6), which is neither a symbol dictionary nor a code table");
     }
 
     /// <summary>Tests that a generic region placed far outside the page (an unsigned coordinate near 2^32) is clipped, not mistaken for a position inside.</summary>

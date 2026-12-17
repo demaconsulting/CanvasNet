@@ -118,3 +118,39 @@ Also compared during development, not committed: four text-mode JBIG2 images of 
 a global dictionary) against pdf.js and poppler, and damaged copies of every stream (see the verification design). The
 vectors that `Jbig2TextVectors.RoundTripOnly()` adds are not committed: they combine the same modes in ways the oracles
 above cannot all decode.
+
+## Streams written by an independent encoder (`jbig2enc/`)
+
+The vectors above are all written by this project's test-only encoder. The streams in `jbig2enc/` are not: they were
+written by **jbig2enc** 0.29 (Apache-2.0; the Ubuntu 24.04 `jbig2` package, version 0.29-2.1build1, with its encoder
+library, run under WSL), an encoder with no shared code with this project, from bitmaps drawn for this
+project (the `.png` files in that folder: seven glyph shapes of a 5 x 7 pixel font written for the purpose, scaled by 3,
+laid out in three lines of text, `text.png` 290 x 100; `text-noisy.png`, the same with one extra black pixel on some
+glyphs; and `shapes.png` 130 x 90, a ring, a diagonal bar and a row of ticks). No third-party content is used. All were
+encoded as PDF-ready embedded streams (`jbig2 -p`):
+
+- `shapes-generic`: `jbig2 -p shapes.png`: a generic region (arithmetic, template 0).
+- `shapes-tpgd`: `jbig2 -p -d shapes.png`: the same with typical prediction (TPGDON).
+- `text-generic`: `jbig2 -p text.png`: the text page as a generic region.
+- `text-symbol` (`.jb2` and `.globals.jb2`): `jbig2 -p -s -b text text.png`: symbol mode: a symbol dictionary (the
+  `.sym` file, which a PDF puts in `/JBIG2Globals`) with seven symbols and a text region (the `.0000` file).
+- `text-symbol-noisy` (`.jb2` and `.globals.jb2`): the same for `text-noisy.png`: jbig2enc matches the glyphs with a
+  stray pixel to the clean symbols, so the page it codes is not the source (the encoding is lossy).
+
+`jbig2 -r` (refinement) prints that refinement is broken in recent releases and writes nothing, so there is no
+independent refinement stream; those are covered by the vectors above and the PDFium comparison described there.
+
+Expected bitmaps (`{name}.pbm`): the generic streams are lossless, so the expected page is the source image thresholded
+at 50 percent (ImageMagick), and pdf.js and poppler decode the streams to exactly that. `text-symbol` decodes to the
+source image too (each of its glyph instances equals its symbol). The page of `text-symbol-noisy` is the decode of
+pdf.js, which poppler reproduces byte for byte.
+`Jbig2FixtureTests.Jbig2Codec_Decode_Jbig2EncStream_MatchesTheOracleBitmap` decodes each stream (with its globals) and
+compares it with its `.pbm`.
+
+## Hand-written stream
+
+`Jbig2FixtureTests.Jbig2Codec_Decode_HandCraftedHuffmanSymbolDictionaryAndTextRegion_DrawsTheDerivedPage` holds, as
+bytes, a Huffman symbol dictionary (three symbols in two height classes; tables B.4, B.2, B.1) and a Huffman text region
+(a symbol ID table with run codes; tables B.6, B.8, B.11, four instances in two strips), written bit by bit from the
+rules of ITU-T T.88 without any encoder; the derivation is in the remarks of the test. The expected 16 x 8 page was
+worked out by hand from the placement rules; pdf.js and poppler decode the same bytes to the same page.

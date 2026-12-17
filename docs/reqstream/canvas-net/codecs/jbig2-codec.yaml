@@ -26,6 +26,7 @@ sections:
                   data must not be returned as an image.
                 tests:
                   - Jbig2Codec_Decode_IndependentlyDecodedFixture_MatchesTheOracleBitmap
+                  - Jbig2Codec_Decode_Jbig2EncStream_MatchesTheOracleBitmap
                   - Jbig2Fixtures_CommittedStreams_AreReproducibleFromTheirDefinitions
                   - Jbig2Codec_Decode_FillBound_AcceptsEveryTerminatedRegion
                   - MqArithmeticDecoder_FillBytes_TerminatedStream_StayWithinTheLookAhead
@@ -122,6 +123,8 @@ sections:
                   - Jbig2Codec_Decode_IndependentlyDecodedFixture_MatchesTheOracleBitmap
                   - Jbig2Fixtures_CommittedStreams_AreReproducibleFromTheirDefinitions
                   - Jbig2Codec_Decode_ZeroSizeSymbols_DrawNothing
+                  - Jbig2Codec_Decode_Jbig2EncStream_MatchesTheOracleBitmap
+                  - Jbig2Codec_Decode_HandCraftedHuffmanSymbolDictionaryAndTextRegion_DrawsTheDerivedPage
                   - PdfDocument_Jbig2_TextFixtures_RenderTheOracleBitmaps
                   - PdfImageDecoder_Decode_Jbig2TextFixtures_DecodeTheOracleBitmaps
 
@@ -144,6 +147,7 @@ sections:
                   - Jbig2Codec_Decode_EncodedVector_ReproducesTheRenderedPage
                   - Jbig2Codec_Decode_IndependentlyDecodedFixture_MatchesTheOracleBitmap
                   - Jbig2Codec_Decode_InstancesFarOutsideTheRegion_AreClipped
+                  - Jbig2Codec_Decode_HandCraftedHuffmanSymbolDictionaryAndTextRegion_DrawsTheDerivedPage
                   - Jbig2Decoder_ReadSymbolCodeTable_HandDerivedLengthsWithAZeroRun_GivesTheCanonicalCodes
                   - Jbig2Decoder_ReadSymbolCodeTable_RepeatPreviousLength_FillsTheRun
                   - Jbig2Decoder_ReadSymbolCodeTable_LongZeroRun_LeavesUnusedSymbols
@@ -173,6 +177,7 @@ sections:
                   - Jbig2HuffmanTable_Parse_NegativeLowAndOutOfBand_DecodesBothEnds
                   - Jbig2HuffmanTable_Parse_InvalidSegment_IsRejected
                   - Jbig2HuffmanTable_Parse_TooManyLines_RaisesTheLimitError
+                  - Jbig2HuffmanTable_Parse_SpecialLines_CountAgainstTheLimit
                   - Jbig2HuffmanTable_FromCodeLengths_InvalidLengths_AreRejected
                   - Jbig2BitReader_Reads_BitsAcrossBytesAlignsAndStopsAtTheEnd
                   - Jbig2Codec_Decode_IndependentlyDecodedFixture_MatchesTheOracleBitmap
@@ -222,7 +227,11 @@ sections:
                   a missing end marker, a reference to a segment that does not precede it, a
                   duplicate segment number, retain flags beyond the references, a region of another
                   page, and in symbol dictionaries, text regions, code tables and refinement regions
-                  a bad flag, count, table selection, symbol or segment reference, an export that
+                  a bad flag, count, table selection, symbol or segment reference, a reference to a
+                  segment of the wrong type (a dictionary or text region may refer to dictionaries and
+                  code tables only; a refinement region to one intermediate region, an intermediate one
+                  to exactly one) or of another page, a reserved flag bit or combination operator
+                  (rejected before the region is charged), an export that
                   disagrees with its count, a refinement of a segment that is not a region of the
                   same size, or data that ends early) with
                   InvalidDataException, no other exception type escaping for any corruption of a
@@ -243,6 +252,12 @@ sections:
                   - Jbig2Codec_Decode_RegionBeforeThePage_IsRejected
                   - Jbig2Codec_Decode_BadRefinementRegion_IsRejected
                   - Jbig2Codec_Decode_SegmentThatMayNotRefer_IsRejected
+                  - Jbig2Codec_Decode_ReservedFlagsAndOperators_AreRejectedBeforeCharging
+                  - Jbig2Codec_Decode_RegionWithValidFlagsOverTheLimit_IsChargedAndRejected
+                  - Jbig2Codec_Decode_IntermediateRefinementWithoutReference_IsRejected
+                  - Jbig2Codec_Decode_RefinementOfAnImmediateRegion_IsRejected
+                  - Jbig2Codec_Decode_DictionaryOfAnotherPage_IsRejected
+                  - Jbig2Codec_Decode_DictionaryReferringToARegion_IsRejected
                   - Jbig2Codec_Decode_RegionFarOutsideThePage_IsClipped
                   - Jbig2Codec_Decode_DamagedKnownAnswerStreams_FailOnlyAsMalformedOrUnsupported
 

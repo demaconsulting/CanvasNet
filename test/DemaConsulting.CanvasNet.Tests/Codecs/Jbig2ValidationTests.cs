@@ -171,7 +171,7 @@ public class Jbig2ValidationTests
     [InlineData("region too short", "has only 10 data bytes")]
     [InlineData("zero region width", "a region needs both sides")]
     [InlineData("zero region height", "a region needs both sides")]
-    [InlineData("bad combination operator", "combination operator 5 is not defined")]
+    [InlineData("bad combination operator", "reserved combination operator 5")]
     [InlineData("template pixel below", "which is not yet decoded")]
     [InlineData("template pixel right", "which is not yet decoded")]
     [InlineData("template pixels truncated", "truncated in its template pixels")]
@@ -217,6 +217,85 @@ public class Jbig2ValidationTests
         // Assert
         Assert.StartsWith("Invalid JBIG2 data: ", ex.Message, StringComparison.Ordinal);
         Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Tests that reserved flag bits and reserved combination operators are rejected as malformed data, with the page
+    ///     allowing a region to override the operator or not, and before the region is charged (a region-pixel limit that
+    ///     the region would exceed does not change the error).
+    /// </summary>
+    [Theory]
+    [InlineData("region flag 4", "reserved region flag bit")]
+    [InlineData("region flag 7", "reserved region flag bit")]
+    [InlineData("operator 5", "reserved combination operator 5")]
+    [InlineData("operator 6", "reserved combination operator 6")]
+    [InlineData("operator 7 without override", "reserved combination operator 7")]
+    [InlineData("generic flag 5", "sets a reserved flag bit")]
+    [InlineData("generic flag 6", "sets a reserved flag bit")]
+    [InlineData("generic flag 7", "sets a reserved flag bit")]
+    [InlineData("page flag 7", "page information sets a reserved flag bit")]
+    public void Jbig2Codec_Decode_ReservedFlagsAndOperators_AreRejectedBeforeCharging(string scenario, string expectedMessage)
+    {
+        // Arrange: a region of 288 pixels with a total-pixel limit of 100, so that charging it would fail first
+        var adaptive = new sbyte[] { 3, -1, -3, -1, 2, -2, -2, -2 };
+        var page = PageSegment();
+        var region = RegionData(adaptive: adaptive);
+        switch (scenario)
+        {
+            case "region flag 4":
+                region = RegionData(regionFlags: 0x10, adaptive: adaptive);
+                break;
+            case "region flag 7":
+                region = RegionData(regionFlags: 0x80, adaptive: adaptive);
+                break;
+            case "operator 5":
+                region = RegionData(regionFlags: 5, adaptive: adaptive);
+                break;
+            case "operator 6":
+                region = RegionData(regionFlags: 6, adaptive: adaptive);
+                break;
+            case "operator 7 without override":
+                page = Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(24, 12, overrideAllowed: false));
+                region = RegionData(regionFlags: 7, adaptive: adaptive);
+                break;
+            case "generic flag 5":
+                region = RegionData(flags: 0x20, adaptive: adaptive);
+                break;
+            case "generic flag 6":
+                region = RegionData(flags: 0x40, adaptive: adaptive);
+                break;
+            case "generic flag 7":
+                region = RegionData(flags: 0x80, adaptive: adaptive);
+                break;
+            default:
+                page = Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(24, 12).Select((b, i) => i == 16 ? (byte)(b | 0x80) : b).ToArray());
+                break;
+        }
+
+        byte[] stream = [.. page, .. Jbig2TestEncoder.Segment(1, 38, region)];
+        var limits = new Jbig2DecoderLimits { MaxRegionPixels = 100 };
+
+        // Act
+        var ex = Fails<InvalidDataException>(stream, limits: limits);
+
+        // Assert
+        Assert.StartsWith("Invalid JBIG2 data: ", ex.Message, StringComparison.Ordinal);
+        Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("limit", ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Tests that the same region with its flags valid is charged against the limit (so the test above proves the order).</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_RegionWithValidFlagsOverTheLimit_IsChargedAndRejected()
+    {
+        // Arrange
+        byte[] stream = [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(adaptive: [3, -1, -3, -1, 2, -2, -2, -2]))];
+
+        // Act
+        var ex = Fails<InvalidDataException>(stream, limits: new Jbig2DecoderLimits { MaxRegionPixels = 100 });
+
+        // Assert
+        Assert.Contains("limit of 100 pixels", ex.Message, StringComparison.Ordinal);
     }
 
     /// <summary>Tests that an unknown segment type is reported even when its data length is huge or the data is missing.</summary>
