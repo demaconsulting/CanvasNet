@@ -18,7 +18,7 @@ public enum PdfImageDecodeStatus
     Passthrough,
 
     /// <summary>
-    ///     The image uses a feature this decoder does not support (for example <c>JBIG2Decode</c> or a 12-bit or
+    ///     The image uses a feature this decoder does not support (for example a JBIG2 symbol dictionary or a 12-bit or
     ///     arithmetic-coded JPEG); <see cref="PdfImageDecodeResult.ReasonCode"/> and
     ///     <see cref="PdfImageDecodeResult.Reason"/> say which.
     /// </summary>

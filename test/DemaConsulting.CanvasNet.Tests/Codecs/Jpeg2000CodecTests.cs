@@ -199,7 +199,7 @@ public class Jpeg2000CodecTests
     [Fact]
     public void Jpeg2000Codec_MqDecoder_T88ReferenceCodeStream_RecoversTestSequence()
     {
-        var dec = new Jpeg2000Codec.MqDecoder();
+        var dec = new MqArithmeticDecoder(19);
         dec.ResetContexts();
         dec.Init(MqTestOutput, 0, MqTestOutput.Length);
         var decoded = new byte[MqTestInput.Length];

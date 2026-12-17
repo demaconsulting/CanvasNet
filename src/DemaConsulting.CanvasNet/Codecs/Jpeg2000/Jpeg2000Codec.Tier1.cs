@@ -43,7 +43,7 @@ public static partial class Jpeg2000Codec
     /// <summary>Decodes code-blocks; one instance owns the scratch buffers and is reused across blocks.</summary>
     internal sealed class Tier1Decoder
     {
-        private readonly MqDecoder _mq = new();
+        private readonly MqArithmeticDecoder _mq = new(MqContextCount);
         private readonly RawBitReader _raw = new();
         private byte[] _flags = [];
         private int[] _mag = [];
@@ -110,7 +110,7 @@ public static partial class Jpeg2000Codec
 
             _orient = orient;
             _vcausal = (style & StyleVCausal) != 0;
-            _mq.ResetContexts();
+            ResetTier1Contexts(_mq);
         }
 
         private void RunPasses(CodeBlock block, int style, int numPlanes)
@@ -178,7 +178,7 @@ public static partial class Jpeg2000Codec
         {
             if ((style & StyleReset) != 0)
             {
-                _mq.ResetContexts();
+                ResetTier1Contexts(_mq);
             }
 
             switch (type)

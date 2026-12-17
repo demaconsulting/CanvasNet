@@ -443,7 +443,33 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jpeg2000TestEncoder*.cs"    # test-only JPEG 2000 encoder
       - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jpeg2000FixtureTests.cs"    # real-encoder fixture tests
       - "test/DemaConsulting.CanvasNet.Tests/Jpeg2000Fixtures/**"               # real-encoder fixture corpus + README
+      - "src/DemaConsulting.CanvasNet/Codecs/MqArithmeticDecoder.cs"    # shared internal MQ arithmetic decoder
 
+  # CanvasNet-Codecs-Jbig2Codec Review (one per unit)
+  - id: CanvasNet-Codecs-Jbig2Codec
+    title: Review that CanvasNet Codecs Jbig2Codec Implementation is Correct
+    context:
+      - "docs/design/canvas-net.md"
+      - "docs/reqstream/canvas-net.yaml"
+      - "docs/design/canvas-net/codecs.md"
+      - "docs/reqstream/canvas-net/codecs.yaml"
+    paths:
+      - "docs/reqstream/canvas-net/codecs/jbig2-codec.yaml"    # unit requirements
+      - "docs/design/canvas-net/codecs/jbig2-codec.md"        # unit design
+      - "docs/verification/canvas-net/codecs/jbig2-codec.md"  # unit verification
+      - "src/DemaConsulting.CanvasNet/Codecs/Jbig2Codec.cs"             # unit source (public API entry point)
+      - "src/DemaConsulting.CanvasNet/Codecs/Jbig2Image.cs"             # unit source (public decoded-page result type)
+      - "src/DemaConsulting.CanvasNet/Codecs/Jbig2DecoderLimits.cs"     # unit source (public decoder resource limits)
+      - "src/DemaConsulting.CanvasNet/Codecs/Jbig2/**/*.cs"             # unit source (decoder, generic regions, bitmap)
+      - "src/DemaConsulting.CanvasNet/Codecs/MqArithmeticDecoder.cs"    # shared internal MQ arithmetic decoder
+      - "src/DemaConsulting.CanvasNet/Codecs/CcittFaxCoding.cs"         # shared T.4/T.6 code tables, line decoders
+      - "src/DemaConsulting.CanvasNet/Codecs/CcittBitReader.cs"         # shared internal T.4/T.6 bit reader
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2CodecTests.cs"      # unit tests
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2ValidationTests.cs"  # fail-closed validation tests
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2TestEncoder.cs"      # test-only JBIG2 encoder
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2FixtureTests.cs"     # known-answer fixture tests
+      - "test/DemaConsulting.CanvasNet.Tests/Codecs/Jbig2KnownAnswerVectors.cs"  # known-answer vector definitions
+      - "test/DemaConsulting.CanvasNet.Tests/Jbig2Fixtures/README.md"         # fixture provenance (oracle decoders)
   # CanvasNet-Codecs-ImageDecoder Review (one per unit)
   - id: CanvasNet-Codecs-ImageDecoder
     title: Review that CanvasNet Codecs ImageDecoder Implementation is Correct
@@ -1509,6 +1535,7 @@ reviews:
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.ColorKernel.cs"    # CIE color kernel (CalGray/CalRGB/Lab)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Images.cs"         # phase 3 unit source (image XObjects)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.CcittFax.cs"      # phase 15 unit source (CCITT G4 fax)
+      - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Jbig2.cs"         # unit source (JBIG2Decode images and globals)
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Stencil.cs"       # stencil masks painted with the fill paint
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.InlineImages.cs"  # inline image bridge
       - "src/DemaConsulting.CanvasNet.Pdf/PdfDocument.Fonts.cs"          # font substitution and font-file sniffing
@@ -1544,6 +1571,8 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentTransparencyTests.cs"  # ExtGState opacity/blend tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentShadingFidelityTests.cs"  # shading fidelity tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentJpxTests.cs"  # JPXDecode/SMask unit tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentJbig2Tests.cs"  # JBIG2Decode rendering tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/Jbig2Harness.cs"           # JBIG2 test pictures and PDF builder
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentCcittTests.cs"  # CCITT Group 3/4 rendering tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentStencilTests.cs"  # stencil mask rendering tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfDocumentInlineImageTests.cs"  # inline image rendering tests
@@ -1598,6 +1627,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.JpegColorModels.cs"  # CMYK/YCCK/RGB JPEG tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderTests.Inline.cs"  # inline image tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderCcittTests.cs"  # CCITT Group 3/4 decode tests
+      - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageDecoderJbig2Tests.cs"  # JBIG2Decode decode tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageLowBitDecodeTests.cs"  # low-bit /Decode tests
       - "test/DemaConsulting.CanvasNet.Pdf.Tests/PdfImageFixture.cs"   # synthetic image PDF helper
       - "test/DemaConsulting.CanvasNet.Tests/JpegFixtures/progressive_420.jpg"  # progressive DCT fixture

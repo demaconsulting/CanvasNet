@@ -6,8 +6,8 @@ namespace DemaConsulting.CanvasNet.Pdf.Tests;
 ///     synthesize <c>CCITTFaxDecode</c> test streams; it is never shipped.
 /// </summary>
 /// <remarks>
-///     The run-length codes come from the production tables (<c>PdfDocument.WhiteCodeTable</c> and
-///     <c>PdfDocument.BlackCodeTable</c>, which have their own every-code round-trip tests); the line coding
+///     The run-length codes come from the production tables (<c>CcittFaxCoding.WhiteCodeTable</c> and
+///     <c>CcittFaxCoding.BlackCodeTable</c>, which have their own every-code round-trip tests); the line coding
 ///     (changing elements, mode selection, EOL, fill, tag, byte alignment, RTC and EOFB) is written separately from the
 ///     decoder's, from the recommendations. Hand-derived byte vectors in the tests cross-check both.
 /// </remarks>
@@ -300,12 +300,12 @@ internal static class CcittTestEncoder
     private static Dictionary<(bool Black, int Run), (int Length, int Code)> BuildRunCodes()
     {
         var codes = new Dictionary<(bool, int), (int, int)>();
-        foreach (var ((length, code), run) in PdfDocument.WhiteCodeTable)
+        foreach (var ((length, code), run) in DemaConsulting.CanvasNet.Codecs.CcittFaxCoding.WhiteCodeTable)
         {
             codes[(false, run)] = (length, code);
         }
 
-        foreach (var ((length, code), run) in PdfDocument.BlackCodeTable)
+        foreach (var ((length, code), run) in DemaConsulting.CanvasNet.Codecs.CcittFaxCoding.BlackCodeTable)
         {
             codes[(true, run)] = (length, code);
         }

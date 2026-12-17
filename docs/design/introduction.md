@@ -33,8 +33,9 @@ software items, specifically:
   (the shared CSS color parser)
 - **Codecs (Subsystem)** — Image format codecs: `BmpCodec`, `PngCodec`, `TiffCodec`, and
   `JpegCodec`, each converting to and from a `Surface` pixel buffer; `GifCodec`, a decode-only
-  unit that loads a `Surface` from the first frame of a GIF file; and `Jpeg2000Codec`, a decode-only
-  JPEG 2000 Part 1 decoder (JP2 and raw codestreams) also used for PDF `/JPXDecode` images; and
+  unit that loads a `Surface` from the first frame of a GIF file; `Jpeg2000Codec`, a decode-only
+  JPEG 2000 Part 1 decoder (JP2 and raw codestreams) also used for PDF `/JPXDecode` images; `Jbig2Codec`, a
+  decode-only JBIG2 decoder (embedded streams, lossless generic regions) used for PDF `/JBIG2Decode` images; and
   `ImageDecoder`, a format-neutral facade (`ImageFormat`, `ImageFormats`, `ImageDecoder`) that
   recognizes an image's format from its signature or media type and decodes it through the
   matching codec

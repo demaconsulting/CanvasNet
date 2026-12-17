@@ -28,10 +28,10 @@ constituent software items, specifically:
   32-bit RGBA pixel buffer with span-based row access) with its `SurfaceAdjustments` and `SurfaceTransforms` parts, the
   `Rgba32` unit, and the `CssColor` unit
   (the shared CSS color parser)
-- **Codecs (Subsystem)** — Image format codecs: `BmpCodec`, `PngCodec`, `TiffCodec`,
-  `JpegCodec`, `GifCodec`, `Jpeg2000Codec`, and `ImageDecoder`; the first four convert to and from a `Surface`
-  pixel buffer, `GifCodec` and `Jpeg2000Codec` are decode-only loaders, and `ImageDecoder` is the
-  format-recognition and dispatch facade over them
+- **Codecs (Subsystem)** — Image format codecs: `BmpCodec`, `PngCodec`, `TiffCodec`, `JpegCodec`, `GifCodec`,
+  `Jpeg2000Codec`, `Jbig2Codec`, and `ImageDecoder`; the first four convert to and from a `Surface` pixel buffer,
+  `GifCodec` and `Jpeg2000Codec` are decode-only loaders, `Jbig2Codec` is the decode-only decoder of PDF's embedded
+  JBIG2 streams, and `ImageDecoder` is the format-recognition and dispatch facade over them
 - **Geometry (Subsystem)** — Vector-geometry primitives: `Rect`, `Path`, `BezierFlattening`,
   `SvgArcConverter`, and `CornerRoundEffect`
 - **Drawing (Subsystem)** — Vector rasterization and stroke conversion: `PathFiller`,

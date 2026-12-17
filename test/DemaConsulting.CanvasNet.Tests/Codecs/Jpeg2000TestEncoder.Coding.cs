@@ -42,13 +42,21 @@ internal static partial class Jpeg2000TestEncoder
     /// <summary>The MQ arithmetic encoder of ITU-T T.800 Annex C (software conventions).</summary>
     internal sealed class MqEncoder
     {
-        private readonly int[] _state = new int[19];
-        private readonly int[] _mps = new int[19];
+        private readonly int[] _state;
+        private readonly int[] _mps;
         private List<byte> _buf = [0];
         private int _bp;
         private long _a;
         private long _c;
         private int _ct;
+
+        /// <summary>Initializes an encoder with <paramref name="contexts"/> contexts (19 for the tier-1 coder; more for JBIG2).</summary>
+        /// <param name="contexts">The number of contexts.</param>
+        public MqEncoder(int contexts = 19)
+        {
+            _state = new int[contexts];
+            _mps = new int[contexts];
+        }
 
         /// <summary>Sets the contexts to the initial states of Table D.7 (all zero for generic use).</summary>
         /// <param name="tier1">Whether to use the tier-1 initial states (UNI 46, RL 3, ZC0 4).</param>

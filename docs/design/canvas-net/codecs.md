@@ -10,6 +10,8 @@ convert to and from a `DemaConsulting.CanvasNet.Canvas.Surface` pixel buffer; `G
 decode-only — it loads a `Surface` from the first frame of a GIF file but has no `Save` method;
 `Jpeg2000Codec` is likewise decode-only — it loads a `Surface` from a JPEG 2000 (JP2 or raw
 codestream) image and also exposes the decoded color space and opacity channel via `Decode`.
+`Jbig2Codec` is decode-only too, but returns a bilevel `Jbig2Image` from the embedded JBIG2 stream a PDF
+`/JBIG2Decode` image holds.
 
 Note: SVG rasterization is not part of this subsystem; it is provided by the separate
 `CanvasNetSvg` system (its own package, `DemaConsulting.CanvasNet.Svg`)
@@ -19,9 +21,13 @@ Note: SVG rasterization is not part of this subsystem; it is provided by the sep
 ### Purpose
 
 The `Codecs` subsystem groups the software units responsible for reading and writing pixel data
-in standard image file formats. The six codec units are flat: none of them depends on another.
+in standard image file formats. The seven codec units are flat: none of them depends on another.
 `BmpCodec`, `PngCodec`, `TiffCodec`, `JpegCodec`, `GifCodec`, and `Jpeg2000Codec` depend only on the `Canvas`
-subsystem's `Surface` unit for their in-memory pixel representation. `ImageDecoder` is the one unit
+subsystem's `Surface` unit for their in-memory pixel representation. `Jbig2Codec` (the embedded-stream decoder for PDF's
+`/JBIG2Decode`, which has no file format of its own and returns a bilevel `Jbig2Image`, not a `Surface`) is likewise
+independent of the other codecs; the two internal helpers it shares, `MqArithmeticDecoder` (with `Jpeg2000Codec`) and
+`CcittFaxCoding`/`CcittBitReader` (with the PDF `CCITTFaxDecode` filter), are not units of their own but parts of it.
+`ImageDecoder` is the one unit
 that depends on the others: it adds no decoding logic, only format recognition and dispatch to each
 codec's `Load(Stream)`.
 
@@ -43,6 +49,10 @@ codec's `Load(Stream)`.
   codestreams); `Decode` additionally exposes the decoded color space and opacity channel, and
   is used by the PDF renderer for `/JPXDecode` images; see *Jpeg2000Codec Unit Design*
   (`codecs/jpeg2000-codec.md`)
+- **Jbig2Codec** — hand-rolled, decode-only JBIG2 decoder for the embedded stream organization of PDF
+  (`/JBIG2Decode`): the segment structure, the page and its stripes, and immediate generic regions (MMR and
+  arithmetic); it returns a bilevel `Jbig2Image`, reports every other segment type by name, and is used by the PDF
+  renderer for `/JBIG2Decode` images; see *Jbig2Codec Unit Design* (`codecs/jbig2-codec.md`)
 - **ImageDecoder** — public `ImageFormat` enum, `ImageFormats.Detect`/`FromMediaType` recognizers
   (signature and media type), and `ImageDecoder.Load` dispatcher that decodes a stream or byte span
   of any of the six formats into a `Surface`; see *ImageDecoder Unit Design*

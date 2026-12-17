@@ -579,6 +579,9 @@ sections:
           - CanvasNetPdf-PdfDocument-CcittFaxMultiComponentColorSpace
           - CanvasNetPdf-PdfDocument-CcittFaxInvalidDimensions
           - CanvasNetPdf-PdfDocument-CcittFaxOversizedDimensions
+          - CanvasNetPdf-PdfDocument-Jbig2DecodeFilter
+          - CanvasNetPdf-PdfDocument-Jbig2Globals
+          - CanvasNetPdf-PdfDocument-Jbig2Unsupported
           - CanvasNetPdf-PdfDocument-ImageSoftMask
           - CanvasNetPdf-PdfDocument-ImageSoftMaskBitDepths
           - CanvasNetPdf-PdfDocument-ImageSoftMaskOwnSMaskIgnored
@@ -1190,6 +1193,8 @@ sections:
           - CanvasNetPdf-PdfImageDecoder-CcittGroup3
           - CanvasNetPdf-PdfImageDecoder-CcittDamagedRows
           - CanvasNetPdf-PdfImageDecoder-CcittLimits
+          - CanvasNetPdf-PdfImageDecoder-Jbig2Decode
+          - CanvasNetPdf-PdfImageDecoder-Jbig2Unsupported
           - CanvasNetPdf-PdfImageDecoder-BitDepths
           - CanvasNetPdf-PdfImageDecoder-BitDepthReduction
           - CanvasNetPdf-PdfImageDecoder-DeviceColorSpaces

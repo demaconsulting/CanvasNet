@@ -11,10 +11,10 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///     </para>
 ///     <para>
 ///         <strong>Reason codes.</strong> When <see cref="Status"/> is not a success, <see cref="ReasonCode"/> is one of:
-///         <c>unsupported-filter</c> (an image filter this decoder has no decoder for, such as <c>JBIG2Decode</c>),
+///         <c>unsupported-filter</c> (an image filter this decoder has no decoder for),
 ///         <c>unsupported-color-space</c>, <c>unsupported-bit-depth</c>, <c>unsupported-jpeg</c> (an encoding other than
 ///         baseline or progressive 8-bit Huffman: 12-bit, arithmetic-coded, lossless or hierarchical),
-///         <c>unsupported-jpx</c>,
+///         <c>unsupported-jpx</c>, <c>unsupported-jbig2</c> (a JBIG2 feature beyond generic regions, named in the reason),
 ///         <c>unsupported-feature</c> (anything else unsupported), <c>invalid-image-data</c> (a malformed image or object,
 ///         including sample data that is shorter than the image's size needs and CCITT data that is damaged beyond
 ///         <c>/DamagedRowsBeforeError</c>),
@@ -86,7 +86,7 @@ public sealed class PdfImageDecodeResult
 
     /// <summary>
     ///     Gets a plain-language, single-line explanation of <see cref="ReasonCode"/> that ends with a period, for example
-    ///     <c>JBIG2Decode is not supported.</c>; <see langword="null"/> for a success.
+    ///     <c>An image filter is not supported.</c>; <see langword="null"/> for a success.
     /// </summary>
     public string? Reason { get; }
 

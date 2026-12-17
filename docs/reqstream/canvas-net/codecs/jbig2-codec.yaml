@@ -1,0 +1,159 @@
+---
+# Software Unit Requirements for Jbig2Codec
+#
+# These requirements describe the design-level behavior of the Jbig2Codec unit.
+
+sections:
+  - title: CanvasNet Requirements
+    sections:
+      - title: Codecs Requirements
+        sections:
+          - title: Jbig2Codec Requirements
+            requirements:
+              - id: CanvasNet-Codecs-Jbig2Codec-ArithmeticRegions
+                title: >-
+                  The Jbig2Codec class shall decode immediate generic regions coded with the MQ
+                  arithmetic coder (ITU-T T.88 section 6.2.5) with each of the four templates,
+                  nominal and relocated adaptive template pixels, and typical prediction of rows
+                  (TPGDON), reconstructing the coded bitmap exactly, through the MQ arithmetic
+                  decoder it shares with the JPEG 2000 codec, started with a bound on the fill bytes
+                  so that coded data cut short is rejected, and agreeing with independent decoders
+                  on committed known-answer streams.
+                justification: |
+                  Arithmetic-coded generic regions are the lossless output of most JBIG2 encoders;
+                  the template contexts and the typical-prediction context must follow the standard
+                  exactly or every pixel after the first mismatch decodes wrongly, and truncated
+                  data must not be returned as an image.
+                tests:
+                  - Jbig2Codec_Decode_IndependentlyDecodedFixture_MatchesTheOracleBitmap
+                  - Jbig2Fixtures_CommittedStreams_AreReproducibleFromTheirDefinitions
+                  - Jbig2Codec_Decode_FillBound_AcceptsEveryTerminatedRegion
+                  - MqArithmeticDecoder_FillBytes_TerminatedStream_StayWithinTheLookAhead
+                  - MqArithmeticDecoder_Init_FillBound_FailsOnlyWhenSet
+                  - Jbig2Codec_Decode_ArithmeticTemplates_RoundTripsExactly
+                  - Jbig2Codec_Decode_AdaptivePixels_RoundTripsExactly
+                  - Jbig2Codec_Decode_OddSizes_RoundTripsExactly
+                  - MqArithmeticDecoder_DecodeBit_ManyContexts_RecoversTheEncodedBits
+                  - Jpeg2000Codec_MqDecoder_T88ReferenceCodeStream_RecoversTestSequence
+
+              - id: CanvasNet-Codecs-Jbig2Codec-MmrRegions
+                title: >-
+                  The Jbig2Codec class shall decode immediate generic regions coded with MMR (ITU-T
+                  T.6 two-dimensional coding, black as 1), with and without the end-of-block marker
+                  and with runs longer than the largest make-up code, through the T.4/T.6 line coding
+                  it shares with the PDF CCITTFaxDecode filter.
+                justification: |
+                  MMR generic regions are written by fax-derived encoders; sharing the code tables
+                  and the line decoder with the CCITT filter means one implementation to verify.
+                tests:
+                  - Jbig2Codec_Decode_Mmr_RoundTripsExactly
+                  - Jbig2Codec_Decode_MmrLongRuns_RoundTripsExactly
+                  - Jbig2Codec_Decode_HandDerivedOneRowMmr_ReturnsTheRow
+                  - Jbig2Codec_Decode_HandDerivedTwoRowMmr_RepeatsTheRowWithVerticalCodes
+                  - PdfDocument_Filters_CcittFaxRunLengthTables_RoundTripEveryCode
+                  - PdfDocument_Filters_CcittFaxModeCodeTable_RoundTripEveryCode
+
+              - id: CanvasNet-Codecs-Jbig2Codec-PageComposition
+                title: >-
+                  The Jbig2Codec class shall combine each region onto the page bitmap at its
+                  position with the OR, AND, XOR, XNOR or REPLACE operator (the region's own when the
+                  page information allows an override, otherwise the page's default operator),
+                  clip a region that
+                  reaches beyond the page, start the page with its default pixel value, and size a
+                  page of unknown height from its end-of-stripe segments (or, without them, from
+                  the extent of its regions), delivering a Jbig2Image of packed rows with zero
+                  padding bits.
+                justification: |
+                  A page is built by composing regions; the combination operators, the clipping and
+                  the striped page of unknown height are what real multi-region and striped streams
+                  rely on.
+                tests:
+                  - Jbig2Codec_Decode_CombinationOperators_MatchPixelFormula
+                  - Jbig2Codec_Decode_PageDefaultOperator_AppliesWithoutOverride
+                  - Jbig2Codec_Decode_RegionBeyondPage_IsClipped
+                  - Jbig2Codec_Decode_SeveralRegions_CombineInOrder
+                  - Jbig2Codec_Decode_StripedUnknownHeight_UsesTheLastStripe
+                  - Jbig2Codec_Decode_StripeEndBeyondRegions_ExtendsWithDefaultPixel
+                  - Jbig2Codec_Decode_UnknownHeightWithoutStripes_UsesTheRegionExtent
+                  - Jbig2Codec_Decode_ManyStripes_RoundTripsExactly
+                  - Jbig2Image_Accessors_ReportTheDecodedPage
+                  - Jbig2Image_Accessors_OutOfRange_Throw
+
+              - id: CanvasNet-Codecs-Jbig2Codec-SegmentStructure
+                title: >-
+                  The Jbig2Codec class shall read the embedded stream organization: segment headers
+                  of every form (short and long referred-to lists, one- to four-byte segment
+                  references, short and long page association), the global segments of a PDF image
+                  before the image's own, immediate generic regions of unknown data length found by
+                  their end marker and row count, and the segments that do not change the page
+                  (profiles, extensions, end of page, end of file).
+                justification: |
+                  PDF streams are the embedded organization with optional shared globals; a decoder
+                  that mis-sizes one header form would lose every following segment.
+                tests:
+                  - Jbig2Codec_Decode_Globals_AreDecodedBeforeTheImageSegments
+                  - Jbig2Codec_Decode_UnknownDataLengthArithmetic_UsesTheRowCount
+                  - Jbig2Codec_Decode_UnknownDataLengthMmr_UsesTheRowCount
+                  - Jbig2Codec_Decode_SkippableSegments_AreSkipped
+                  - Jbig2Codec_Decode_SegmentHeaderForms_AreParsed
+                  - Jbig2Codec_Decode_UnknownLengthWithMarkerInTemplatePixels_ScansAfterThem
+                  - Jbig2Codec_Decode_UnknownLength_MarkerSearchIsBounded
+                  - Jbig2Codec_Decode_UnknownLength_TrailerIsChargedToTheLimit
+                  - Jbig2Codec_Decode_UnknownLengthExtendedTemplate_IsReported
+
+              - id: CanvasNet-Codecs-Jbig2Codec-Unsupported
+                title: >-
+                  The Jbig2Codec class shall reject a stream that uses a segment type or feature it
+                  does not support (symbol dictionaries, text regions, pattern dictionaries, halftone
+                  regions, refinement regions, intermediate regions, custom tables, unknown types,
+                  the extended template, the color extension, a second page and a file header) with
+                  UnsupportedImageFeatureException whose message names the segment type, instead of
+                  ignoring the segment or drawing a page without it.
+                justification: |
+                  A page missing its text must be reported as such: a caller can then say what is not
+                  supported rather than present a silently incomplete image.
+                tests:
+                  - Jbig2Codec_Decode_UnsupportedSegmentType_ReportsTheTypeByName
+                  - Jbig2Codec_Decode_UnsupportedSegmentInGlobals_IsReported
+                  - Jbig2Codec_Decode_UnsupportedSegmentWithMissingData_IsStillReportedByName
+                  - Jbig2Codec_Decode_ExtendedTemplateAndColor_AreReported
+                  - Jbig2Codec_Decode_FileHeader_IsReported
+                  - Jbig2Codec_Decode_SecondPage_IsReported
+
+              - id: CanvasNet-Codecs-Jbig2Codec-Malformed
+                title: >-
+                  The Jbig2Codec class shall reject malformed data (a truncated header or segment,
+                  a region before the page information, an invalid page, region, combination
+                  operator or template pixel, a damaged MMR region, arithmetic-coded data cut short,
+                  a missing end marker, a reference to a segment that does not precede it, a
+                  duplicate segment number, retain flags beyond the references, a region of another
+                  page) with
+                  InvalidDataException, no other exception type escaping for any corruption of a
+                  valid stream, and shall reject null arguments with ArgumentNullException.
+                justification: |
+                  JBIG2 data comes from untrusted documents; every structural field is checked where
+                  it is read so that bad data fails closed with a specific message.
+                tests:
+                  - Jbig2Codec_Decode_EveryTruncation_FailsClosed
+                  - Jbig2Codec_Decode_MalformedStructure_IsRejected
+                  - Jbig2Codec_Decode_CorruptedStreams_OnlyDocumentedExceptionsEscape
+                  - Jbig2Codec_Decode_ArithmeticDataEndingEarly_IsRejected
+                  - Jbig2Codec_Decode_SegmentReferencesAndPages_AreValidated
+                  - Jbig2Codec_Decode_NullArguments_Throw
+
+              - id: CanvasNet-Codecs-Jbig2Codec-ResourceLimits
+                title: >-
+                  The Jbig2Codec class shall enforce the Jbig2DecoderLimits (input bytes, page and
+                  region width, height and pixels, total region pixels, segment count and segment
+                  data length), checking each against the header fields before the memory or work it
+                  guards is spent, rejecting an excess with InvalidDataException and invalid limits
+                  with ArgumentOutOfRangeException.
+                justification: |
+                  A few bytes of arithmetic-coded data can describe a huge region; bounding sizes and
+                  total work up front prevents decompression bombs.
+                tests:
+                  - Jbig2Codec_Decode_Limits_AreEnforced
+                  - Jbig2Codec_Decode_PageGrowth_IsBounded
+                  - Jbig2Codec_Decode_StripeEndBeyondLimit_IsRejected
+                  - Jbig2Codec_Decode_PageWithoutRows_IsRejected
+                  - Jbig2DecoderLimits_InvalidValues_AreRejected

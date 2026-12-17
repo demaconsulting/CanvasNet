@@ -1552,14 +1552,60 @@ sections:
           - id: CanvasNetPdf-PdfDocument-UnsupportedFilterSkipped
             title: >-
               The PdfDocument class shall skip an image whose filter neither the stream filters
-              nor the library's pixel decoders support (for example JBIG2Decode or an unknown
-              filter name), and note it as an unsupported feature, without failing the render.
+              nor the library's pixel decoders support (an unknown filter name), and note it as an
+              unsupported feature, without failing the render.
             justification: |
               Treating the still-encoded bytes of an unsupported filter as pixels would paint
               garbage that is indistinguishable from a real image; leaving that one image out is
               honest and keeps the rest of the page.
             tests:
               - PdfDocument_Images_UnsupportedFilter_SkipsImageAndNotesUnsupportedFeature
+
+          - id: CanvasNetPdf-PdfDocument-Jbig2DecodeFilter
+            title: >-
+              The PdfDocument class shall decode the JBIG2Decode image filter (ISO 32000-1 section
+              7.4.7) through the Jbig2Codec for image XObjects, stencil masks and inline images,
+              mapping a black JBIG2 pixel to the DeviceGray sample 0, applying /Decode and
+              /ImageMask, interpreting an /Indexed image's pixels as palette indices, and holding
+              the decoded page to the declared /Width and /Height.
+            justification: |
+              Scanned PDF pages are commonly JBIG2 images; the polarity (JBIG2 black is 1, PDF black
+              is 0) and the declared size, which bounds the decode, must be applied exactly or the
+              page shows an inverted image or spends unbounded memory.
+            tests:
+              - PdfDocument_Jbig2_GenericRegionEncodings_RenderEncodedPixels
+              - PdfDocument_Jbig2_DecodeAndImageMask_ApplyPolarity
+              - PdfDocument_Jbig2_IndexedColorSpace_UsesPixelsAsIndices
+              - PdfDocument_Jbig2_PageSize_IsBoundedByTheDeclaredSize
+              - PdfDocument_Jbig2_InlineImage_RendersEncodedPixels
+              - PdfDocument_Jbig2_IndependentlyDecodedFixtures_RenderTheOracleBitmaps
+
+          - id: CanvasNetPdf-PdfDocument-Jbig2Globals
+            title: >-
+              The PdfDocument class shall decode a JBIG2Decode image's /JBIG2Globals stream (itself
+              filtered) before the image's own segments, and skip the image, noting it as malformed
+              data, when the entry is not a stream or its segments are damaged.
+            justification: |
+              Encoders share symbol and page segments between the images of a document through
+              /JBIG2Globals; reading an image without them would draw it wrongly or not at all.
+            tests:
+              - PdfDocument_Jbig2_Globals_AreDecodedBeforeTheImageSegments
+              - PdfDocument_Jbig2_BadGlobals_SkipTheImage
+
+          - id: CanvasNetPdf-PdfDocument-Jbig2Unsupported
+            title: >-
+              The PdfDocument class shall skip a JBIG2Decode image that uses a JBIG2 segment type
+              the codec does not support, noting it as an unsupported feature whose code is
+              jbig2-segment-type-N and whose message names the segment type, and shall skip a
+              damaged JBIG2 image, a JBIG2 image in a multi-component color space and a JBIG2Decode
+              filter combined with another image filter, noting each, without failing the render.
+            justification: |
+              A page whose text lives in symbol dictionaries must say what it could not draw, so
+              that the omission is not silent and a caller can decide what to do.
+            tests:
+              - PdfDocument_Jbig2_SymbolDictionary_NotesTheUnsupportedSegmentType
+              - PdfDocument_Jbig2_UnusableImages_AreSkippedWithANote
+              - PdfDocument_Jbig2_CutShortArithmeticData_SkipsTheImage
 
           - id: CanvasNetPdf-PdfDocument-LzwDecodeFilter
             title: >-

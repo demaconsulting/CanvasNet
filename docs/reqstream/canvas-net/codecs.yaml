@@ -1012,6 +1012,45 @@ sections:
               - Jpeg2000Codec_Load_NotJpeg2000_ThrowsInvalidData
               - Jpeg2000Codec_Decode_Part2Capabilities_ThrowsUnsupported
 
+          - id: CanvasNet-Codecs-Jbig2Decode
+            title: >-
+              The Codecs subsystem shall decode a JBIG2 embedded stream (ITU-T T.88, the PDF
+              organization, with optional global segments) to a bilevel Jbig2Image: the segment
+              structure, the page with its stripes and default pixel, and immediate generic regions
+              (MMR and arithmetic, templates 0 to 3, adaptive pixels, typical prediction) combined
+              onto it.
+            justification: |
+              Scanned PDF pages are commonly bilevel JBIG2 images, so the PDF renderer needs a
+              managed decoder; lossless generic regions are the first part of the format that
+              covers real encoders' output.
+            children:
+              - CanvasNet-Codecs-Jbig2Codec-ArithmeticRegions
+              - CanvasNet-Codecs-Jbig2Codec-MmrRegions
+              - CanvasNet-Codecs-Jbig2Codec-PageComposition
+              - CanvasNet-Codecs-Jbig2Codec-SegmentStructure
+            tests:
+              - Jbig2Codec_Decode_ArithmeticTemplates_RoundTripsExactly
+              - Jbig2Codec_Decode_Mmr_RoundTripsExactly
+              - Jbig2Codec_Decode_CombinationOperators_MatchPixelFormula
+
+          - id: CanvasNet-Codecs-Jbig2Validation
+            title: >-
+              The Codecs subsystem shall reject malformed JBIG2 data with InvalidDataException and
+              a JBIG2 feature it does not support with UnsupportedImageFeatureException naming the
+              segment type, and shall bound the memory and work of a decode by the
+              Jbig2DecoderLimits, without unhandled exceptions or unbounded resource consumption.
+            justification: |
+              Callers must be able to tell a malformed stream from a valid but unsupported one, and
+              a page that needs symbol or text segments must be reported, not drawn incomplete.
+            children:
+              - CanvasNet-Codecs-Jbig2Codec-Unsupported
+              - CanvasNet-Codecs-Jbig2Codec-Malformed
+              - CanvasNet-Codecs-Jbig2Codec-ResourceLimits
+            tests:
+              - Jbig2Codec_Decode_UnsupportedSegmentType_ReportsTheTypeByName
+              - Jbig2Codec_Decode_MalformedStructure_IsRejected
+              - Jbig2Codec_Decode_Limits_AreEnforced
+
           - id: CanvasNet-Codecs-ImageDecoderFormatRecognition
             title: >-
               The Codecs subsystem shall recognize an image's format (PNG, JPEG, GIF, BMP, TIFF, or

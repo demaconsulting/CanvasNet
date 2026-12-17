@@ -28,7 +28,9 @@ DEMA Consulting best practices. The system consists of ten implemented subsystem
   first image frame, including LZW decompression and deinterlacing, plus a `GetInfo` that reports
   the file's true total frame count without resolving later frames into a `Surface`), and
   `Jpeg2000Codec` (decode-only JPEG 2000 Part 1 decoder for JP2 files and raw codestreams, also
-  exposing the decoded color space and opacity channel for PDF `/JPXDecode` images). See
+  exposing the decoded color space and opacity channel for PDF `/JPXDecode` images), and `Jbig2Codec` (decode-only
+  JBIG2 decoder for the embedded streams of PDF `/JBIG2Decode` images: segments, pages and stripes, and
+  lossless generic regions). See
   *Codecs Subsystem Design* (`codecs.md`).
 - **Geometry subsystem** (namespace `DemaConsulting.CanvasNet.Geometry`, folder
   `src/DemaConsulting.CanvasNet/Geometry/`, flat — no further nesting): vector-geometry
@@ -140,9 +142,10 @@ DEMA Consulting best practices. The system consists of ten implemented subsystem
 
 The `Codecs` subsystem depends on the `Canvas` subsystem's `Surface` unit (constructing surfaces
 and reading/writing rows via `Surface.GetRowSpanBytes`); the `Canvas` subsystem has no dependency
-on `Codecs` or on any other subsystem. Within the `Codecs` subsystem, its six units are flat and
+on `Codecs` or on any other subsystem. Within the `Codecs` subsystem, its seven codec units are flat and
 mutually independent — none of `BmpCodec`, `PngCodec`, `TiffCodec`, `JpegCodec`, `GifCodec`,
-or `Jpeg2000Codec` depends on any other codec. Each codec also exposes a pair of `GetInfo(Stream)`/`GetInfo(string)`
+`Jpeg2000Codec`, or `Jbig2Codec` depends on any other codec. Each of the six image codecs also exposes a pair of
+`GetInfo(Stream)`/`GetInfo(string)`
 overloads
 returning the shared `ImageInfo` record struct (width, height, channel count, and alpha presence)
 without fully decoding pixel data and without enforcing `Surface.MaxDimension` (now a public

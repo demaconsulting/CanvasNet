@@ -453,7 +453,7 @@ public sealed partial class PdfDocument
     }
 
     /// <summary>
-    ///     Decodes an image whose sole filter is DCT, JPX, or CCITT fax (each with its own
+    ///     Decodes an image whose sole filter is DCT, JPX, CCITT fax or JBIG2 (each with its own
     ///     decoder), rejecting those filters when combined with others; returns
     ///     <see langword="null"/> for any other pipeline.
     /// </summary>
@@ -495,8 +495,18 @@ public sealed partial class PdfDocument
             throw new InvalidDataException("CCITTFaxDecode combined with another filter is not supported.");
         }
 
+        if (filterNames.Count == 1 && filterNames[0] == "JBIG2Decode")
+        {
+            return DecodeJbig2ImageXObject(stream, filterParms[0], export);
+        }
+
+        if (filterNames.Contains("JBIG2Decode"))
+        {
+            throw new InvalidDataException("JBIG2Decode combined with another filter is not supported.");
+        }
+
         // PdfKit decodes every general-purpose filter, so a filter still listed here is an image codec this
-        // class has no decoder for (JBIG2Decode): fail closed rather than read its data as raw samples.
+        // class has no decoder for: fail closed rather than read its data as raw samples.
         if (filterNames.Count > 0)
         {
             throw new UnsupportedImageFeatureException(

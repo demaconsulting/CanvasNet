@@ -37,8 +37,8 @@ units, mirroring `CanvasNetSvg`'s own flat precedent (see
 damaged files), reads the page tree, decrypts the document, decodes the stream filters, interprets content streams and
 resolves font dictionaries. CanvasNetPdf adapts PdfKit's content events to its rasterizer and keeps the readers that
 turn PDF objects into pixels: color spaces, functions, shadings, tiling patterns, image dictionaries and pixel decoders
-(raw samples, `DCTDecode`, `JPXDecode`, `CCITTFaxDecode` Groups 3 and 4), glyph outlines of embedded font programs, font
-fallback, opacity and blend modes, transparency groups and soft masks.
+(raw samples, `DCTDecode`, `JPXDecode`, `CCITTFaxDecode` Groups 3 and 4, `JBIG2Decode` generic regions), glyph outlines
+of embedded font programs, font fallback, opacity and blend modes, transparency groups and soft masks.
 
 **Leniency and fail-closed behavior.** CanvasNetPdf renders whatever can be rendered. It fails closed — with
 `InvalidDataException`, `Codecs.UnsupportedImageFeatureException` or `ArgumentOutOfRangeException` — only for the
@@ -72,12 +72,12 @@ password; a non-empty password is tried as the user password and then as the own
 
 **Current limitations of rendering.** `/Mask` stencil-mask streams, `/Matte`, knockout (`/K`) and non-isolated
 (`/I false`) group semantics, a page-level `/Group`, overprint, transfer functions, `/UserUnit` and ICC profile data are
-not applied when a page is rendered; function-based shadings (`/ShadingType 1`), and `JBIG2Decode` are unsupported, so
-the shading or image that needs them is skipped and noted; annotations and AcroForms are not rendered. Inline images are
-painted like image XObjects, and stencil masks (`/ImageMask true`, image XObjects and inline images) are painted with
-the current fill paint (see *Inline Images* and *Stencil Masks* in the *PdfDocument Unit Design*). `PdfImageDecoder`
-also applies explicit masks and `/Matte` to the images it extracts (see *PdfImageDecoder Unit Design*); the page
-renderer does not.
+not applied when a page is rendered; function-based shadings (`/ShadingType 1`) are unsupported, so the shading that
+needs them is skipped and noted, and so is a `JBIG2Decode` image that uses symbol, text, halftone or refinement segments
+(only generic regions are decoded so far); annotations and AcroForms are not rendered. Inline images are painted like
+image XObjects, and stencil masks (`/ImageMask true`, image XObjects and inline images) are painted with the current
+fill paint (see *Inline Images* and *Stencil Masks* in the *PdfDocument Unit Design*). `PdfImageDecoder` also applies
+explicit masks and `/Matte` to the images it extracts (see *PdfImageDecoder Unit Design*); the page renderer does not.
 
 **Image decoding.** `PdfImageDecoder` is the only part of the system that exposes PdfKit types (`PdfDocument` and
 `PdfPageImage`) on its public API, which ties the versions of the two packages together; this is accepted because PdfKit
@@ -229,7 +229,8 @@ which construct was encountered — the complete current set (note codes for uns
 non-`/Standard` security handler), `pdf-colorspace-{name}` (an unrecognized or undeclared color-space name),
 `pdf-colorspace-{name}-alternate` (a `Separation`/`DeviceN` alternate of an unsupported family),
 `pdf-colorspace-Pattern`, `pdf-colorspace-Pattern-nested`, `pdf-colorspace-ICCBased`, `pdf-image-lab-decode`,
-`pdf-image-tint-budget`, `pdf-filter-{name}` (a remaining image filter no decoder handles, such as `JBIG2Decode`),
+`pdf-image-tint-budget`, `pdf-filter-{name}` (a remaining image filter no decoder handles), `pdf-jbig2-colorspace`,
+`jbig2-segment-type-{n}` and other `jbig2-*` features (a JBIG2 segment type or feature the codec does not support),
 `pdf-image-bitdepth-{n}`, `pdf-jpx-colorspace`, `pdf-jpx-palette-colorspace`, `pdf-jpx-indexed-bit-depth`,
 `pdf-jpx-smaskindata-indexed`, `pdf-pattern-not-declared`, `pdf-pattern-type-{n}`, `pdf-pattern-tile-too-large`,
 `pdf-shading-type-{n}`, `pdf-shading-colorspace-{family}`, `pdf-shading-mesh-too-many-vertices`,

@@ -18,8 +18,8 @@ this unit as follows:
   PdfKit's `PdfContentDevice` and paints each event onto a `Surface`, an object-model bridge that presents PdfKit's
   objects as this unit's internal `PdfObject`, the readers of color spaces (device, CIE-based, ICCBased, Separation,
   DeviceN, Indexed, Pattern), functions (types 0, 2, 3 and 4), shadings (types 2 to 7), tiling patterns, image
-  dictionaries and pixel decoders (raw samples, DCT, JPX, CCITT Group 3 and Group 4), glyph outlines from embedded font
-  programs, font fallback, blend modes, transparency groups and soft masks.
+  dictionaries and pixel decoders (raw samples, DCT, JPX, CCITT Group 3 and Group 4, JBIG2), glyph outlines from
+  embedded font programs, font fallback, blend modes, transparency groups and soft masks.
 
 The unit's public surface is `Open` (stream, path and open-PdfKit-document overloads), `PageCount`, `GetPageInfo`,
 `Render` and `Dispose`, plus `PdfPageInfo` and `PdfRenderOptions`; `PdfImageSource` is the `IImageSource` for `.pdf`
@@ -140,8 +140,9 @@ exactly this region to the surface, so content outside the crop box is not shown
   CID, through the charset of a CID-keyed program and as the glyph index itself otherwise) or from a substitute font
   chosen by the Unicode value — under PdfKit's text-rendering matrix.
 - `PaintImage` decodes an image XObject or an inline image through the pixel decoders, fed with the data PdfKit
-  partially decoded and its `RemainingFilters` (DCT, JPX, CCITT; see *Inline Images* below). A remaining filter that no
-  decoder handles (JBIG2) is not drawn and is noted as unsupported. A stencil mask (`/ImageMask true`, an image XObject
+  partially decoded and its `RemainingFilters` (DCT, JPX, CCITT, JBIG2; see *Inline Images* below). A remaining filter
+  that no decoder handles (an unknown name) is not drawn and is noted as unsupported, and so is a JBIG2 image that uses
+  a segment type the codec does not support. A stencil mask (`/ImageMask true`, an image XObject
   or an inline image) is painted with the fill paint (see *Stencil Masks* below).
 - `PaintShading` paints the `sh` operator through the shading reader.
 - `BeginContent` and `EndContent` make a scope's effective resources current; a transparency group renders into a
@@ -268,8 +269,9 @@ token or message.
   content.`
 - **Any other `PdfContentIssue`** (operand mismatch, undefined resource, malformed font, recursive form, and so on) →
   no exception; tolerated and recorded in `ContentIssues`.
-- **An image filter left in `RemainingFilters` that no decoder supports** (JBIG2, unknown) → no exception; the image
-  is skipped and an `Unsupported` note with the feature `pdf-filter-{name}` is recorded.
+- **An image filter left in `RemainingFilters` that no decoder supports** (an unknown name) → no exception; the image
+  is skipped and an `Unsupported` note with the feature `pdf-filter-{name}` is recorded. A JBIG2 image with an
+  unsupported segment type is skipped the same way, with the codec's feature `jbig2-segment-type-{n}`.
 - **An image, color space, function, shading, pattern or font program this unit's readers cannot interpret** → no
   exception; the object is skipped and an `Unsupported` note (the reader's feature token: `pdf-colorspace-*`,
   `pdf-shading-*`, `pdf-pattern-*`, `pdf-functiontype-*`, `pdf-font-*`, `pdf-jpx-*`, `pdf-ccittfax-*`, and so on) or a
@@ -336,7 +338,7 @@ Color-space, function and image reading is this unit's own code and is unchanged
 and PostScript calculator functions; image XObjects with `/Decode`, `/Mask` color-key arrays, `/SMask` soft masks,
 DCT through `Codecs.JpegCodec` (baseline and progressive; gray, YCbCr or RGB, CMYK and YCCK, honoring
 `/DecodeParms /ColorTransform`, `/Decode` and the color space), JPX through `Codecs.Jpeg2000Codec` (including
-`/SMaskInData`) and CCITT Group 3 and Group 4 (see *CCITT Fax Decoding*).
+`/SMaskInData`) and CCITT Group 3 and Group 4 (see *CCITT Fax Decoding*) and JBIG2 (see *JBIG2 Decoding*).
 These readers throw `InvalidDataException` for malformed input and `UnsupportedImageFeatureException` for
 unsupported features, as documented in the requirements; the adapter catches those exceptions and skips the one object
 (see *Leniency and the Fail-Closed Boundary*).
@@ -410,14 +412,17 @@ renderer and for `PdfImageDecoder` alike. The image XObject branch resolves `/K`
 then go through the general `/ColorSpace` pipeline (so `/Decode`, `/ImageMask` and `/BlackIs1` act the same for every
 `/K`).
 
-- **Row coding.** A row is read one-dimensionally (`Decode1DLine`: alternating white and black runs, each a chain of
-  make-up codes ending in a terminating code, the extended make-up codes 1792 to 2560 included) or two-dimensionally
-  (`Decode2DLine`: pass, horizontal and vertical modes against the changing elements of the row above, the first row
-  being compared with an all-white line). Group 4 (`/K < 0`) rows are all two-dimensional; `/K = 0` rows are all
-  one-dimensional; with `/K > 0` the tag bit after each `EOL` selects the coding of the next row (`1` one-dimensional).
-  `Decode2DLine` is shared by Group 4 and the two-dimensional rows of mixed Group 3. A row must cover exactly
-  `/Columns` pixels: a run past the end of the row, a vertical mode code pointing outside it, a code no table accepts
-  and data that ends inside the row all make the row damaged.
+- **Row coding.** A row is read one-dimensionally (`CcittFaxCoding.Decode1DLine`: alternating white and black runs, each
+  a chain of make-up codes ending in a terminating code, the extended make-up codes 1792 to 2560 included) or
+  two-dimensionally (`CcittFaxCoding.Decode2DLine`: pass, horizontal and vertical modes against the changing elements of
+  the row above, the first row being compared with an all-white line). Group 4 (`/K < 0`) rows are all two-dimensional;
+  `/K = 0` rows are all one-dimensional; with `/K > 0` the tag bit after each `EOL` selects the coding of the next row
+  (`1` one-dimensional). `Decode2DLine` is shared by Group 4 and the two-dimensional rows of mixed Group 3. The code
+  tables, the bit reader and the two line decoders live in the core `Codecs` subsystem (`CcittFaxCoding`,
+  `CcittBitReader`), because the JBIG2 MMR generic region (see *JBIG2 Decoding*) uses the same T.6 coding; this unit
+  keeps the row framing, repair and packing. A row must cover exactly `/Columns` pixels: a run past the end of the row,
+  a vertical mode code pointing outside it, a code no table accepts and data that ends inside the row all make the row
+  damaged.
 - **Row framing.** `FrameGroup3Row` finds where the next row starts: an `EOL` is eleven or more zero bits (the extra
   zeros are fill bits) and a one bit, recognized whether or not `/EndOfLine` announces it (the parameter only says that
   it is required). With `/EndOfBlock` true, six in a row, each with a tag bit of `1` for `/K > 0`, are the `RTC` and end
@@ -453,6 +458,31 @@ then go through the general `/ColorSpace` pipeline (so `/Decode`, `/ImageMask` a
   cannot overflow the sum. With `/Rows` absent the rows are accumulated one by one, never beyond `/Height`, so
   data that is shorter than the declared height allocates only for the rows it holds. The packed rows and the gray
   samples are allocated by the decoded row count.
+
+### JBIG2 Decoding
+
+`PdfDocument.Jbig2.cs` decodes `JBIG2Decode` image data (ISO 32000-1 section 7.4.7) through the core `Jbig2Codec` (see
+*Jbig2Codec Unit Design*) for the renderer and for `PdfImageDecoder` alike, in the same branch of the pixel pipeline as
+CCITT: an image whose only remaining filter is `JBIG2Decode` goes to `DecodeJbig2ImageXObject`, and one that combines
+it with another remaining image filter is malformed. Image XObjects, stencil masks (which are bridged as gray 1-bit
+images, so `/ImageMask` needs no code of its own) and inline images (`/F [/AHx /JBIG2Decode]`; an inline image cannot
+name globals) all arrive there.
+
+- **Globals.** `/DecodeParms /JBIG2Globals` must be a stream (otherwise the image is malformed); its data is decoded of
+  its own filters and passed to the codec, which decodes it before the image's segments.
+- **Size.** The declared `/Width` and `/Height` are the codec's `MaxWidth` and `MaxHeight`, and their product (limited
+  to 2^34) its `MaxPixels`, so the decode cannot spend more than what the renderer or the export has already charged: a
+  page larger than declared is a limit error (malformed data), a smaller one is taken as it is, as the decoded size of a
+  `DCTDecode` or `CCITTFaxDecode` image is. An export has no per-side ceiling, so a page wider than
+  `Surface.MaxDimension` is delivered when its pixel count is within `MaxPixels`.
+- **Samples.** JBIG2 black (1) becomes the `DeviceGray` sample 0 and white 255 (1 and 0 for an `/Indexed` image, whose
+  samples are palette indices), one row at a time, so the image is never held as a byte per pixel; `/Decode` is applied
+  to the row and each pixel goes through `SamplesToColor`. `/ColorSpace` defaults to `DeviceGray` and must have one
+  component (`pdf-jbig2-colorspace` otherwise, reported by the decoder as `unsupported-color-space`).
+- **Failures.** A codec `UnsupportedImageFeatureException` (feature `jbig2-segment-type-N`, `jbig2-file-header`, ...)
+  skips the image and is noted with its own feature as the code and the message that names the segment type; the
+  decoder reports it as `Unsupported` with the reason code `unsupported-jbig2`. Damaged data is `InvalidDataException`:
+  the renderer notes `pdf-image-malformed`, the decoder returns `Invalid` with `invalid-image-data`.
 
 **Tint-transform work and caches.** A multi-component `/DeviceN` image converts each pixel through the tint transform.
 The converter charges every uncached evaluation its estimated cost against a per-image budget of 2^30 cost units and

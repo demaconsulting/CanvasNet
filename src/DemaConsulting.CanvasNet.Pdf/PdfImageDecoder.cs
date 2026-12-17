@@ -19,10 +19,11 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         <c>ASCII85Decode</c> and <c>ASCIIHexDecode</c> (removed by PdfKit), <c>DCTDecode</c>, <c>JPXDecode</c> (always
 ///         delivered as PNG) and <c>CCITTFaxDecode</c> (Group 3, one- and two-dimensional, and Group 4, with
 ///         <c>/EndOfLine</c>, <c>/EncodedByteAlign</c>, <c>/EndOfBlock</c>, an absent <c>/Rows</c> and
-///         <c>/DamagedRowsBeforeError</c>); samples of 1, 2, 4, 8 and 16 bits; and the color spaces
+///         <c>/DamagedRowsBeforeError</c>) and <c>JBIG2Decode</c> (generic regions, with <c>/JBIG2Globals</c>); samples of 1, 2, 4, 8 and 16 bits; and the color spaces
 ///         DeviceGray, DeviceRGB, DeviceCMYK, CalGray, CalRGB, Lab, ICCBased (through its <c>/Alternate</c> or its
 ///         <c>/N</c>; the profile itself is not applied), Indexed over any of them (the palette as a string or a stream),
-///         and Separation and DeviceN through function types 0, 2, 3 and 4. <c>JBIG2Decode</c>, a CCITT image in a
+///         and Separation and DeviceN through function types 0, 2, 3 and 4. A JBIG2 image that uses symbol, text,
+///         halftone or refinement segments, a CCITT or JBIG2 image in a
 ///         multi-component color space, and JPEG data that is not baseline or progressive 8-bit Huffman
 ///         (12-bit, arithmetic-coded, lossless, hierarchical) are <see cref="PdfImageDecodeStatus.Unsupported"/>. CMYK and
 ///         YCCK JPEG data and JPEG data with RGB components decode like any other JPEG (never passed through). The color
@@ -438,10 +439,11 @@ public static class PdfImageDecoder
 
         var code = feature switch
         {
-            _ when feature.StartsWith("pdf-colorspace-", StringComparison.Ordinal) || feature == "pdf-ccittfax-colorspace" => "unsupported-color-space",
+            _ when feature.StartsWith("pdf-colorspace-", StringComparison.Ordinal) || feature is "pdf-ccittfax-colorspace" or "pdf-jbig2-colorspace" => "unsupported-color-space",
             _ when feature.StartsWith("pdf-image-bitdepth", StringComparison.Ordinal) => "unsupported-bit-depth",
             _ when feature.StartsWith("pdf-jpeg", StringComparison.Ordinal) => "unsupported-jpeg",
             _ when feature.StartsWith("pdf-jpx", StringComparison.Ordinal) => "unsupported-jpx",
+            _ when feature.StartsWith("jbig2-", StringComparison.Ordinal) => "unsupported-jbig2",
             _ => "unsupported-feature",
         };
         return PdfImageDecodeResult.Failed(PdfImageDecodeStatus.Unsupported, code, reason);
