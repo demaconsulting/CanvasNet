@@ -73,10 +73,10 @@ public static partial class SvgCodec
     ///     <c>clipPath</c> definition whose own per-child rasterization cost (independent of the
     ///     buffer it is rasterized into) could otherwise grow unbounded.
     /// </summary>
-    private const int MaxClipPathShapesPerClipPath = 256;
+    internal const int MaxClipPathShapesPerClipPath = 256;
 
     /// <summary>A pre-built fully opaque white pixel, used to paint every clip-path child shape's own coverage.</summary>
-    private static readonly Rgba32 OpaqueWhite = new(255, 255, 255, 255);
+    internal static readonly Rgba32 OpaqueWhite = new(255, 255, 255, 255);
 
     /// <summary>
     ///     Resolves <paramref name="element"/>'s own <c>clip-path</c> property (<c>url(#id)</c>) to
@@ -313,7 +313,7 @@ public static partial class SvgCodec
     ///     so <see cref="ApplyClipPath"/>'s own child-rasterization loop above is not interleaved
     ///     with per-pixel arithmetic.
     /// </summary>
-    private static void ApplyCoverageClip(Surface content, Surface coverage)
+    internal static void ApplyCoverageClip(Surface content, Surface coverage)
     {
         for (var y = 0; y < content.Height; y++)
         {
@@ -426,7 +426,7 @@ public static partial class SvgCodec
     ///     identical to a mask pixel explicitly painted fully transparent, matching the SVG
     ///     specification's own defined mask algorithm (both are "no coverage").
     /// </remarks>
-    private static void ApplyLuminanceMask(Surface content, Surface maskSource)
+    internal static void ApplyLuminanceMask(Surface content, Surface maskSource)
     {
         for (var y = 0; y < content.Height; y++)
         {
@@ -536,23 +536,41 @@ public static partial class SvgCodec
     private static float ReadEffectRegionValue(
         string? raw, float defaultFraction, float origin, float extent, bool isUserSpaceOnUse, RenderState state, PercentageAxis axis)
     {
-        if (isUserSpaceOnUse)
+        // userSpaceOnUse: an absolute length; objectBoundingBox: a fraction of the bounds, where a percentage is a
+        // fraction of 1 and a math expression may be a number or a length/percentage (see PercentageAxis.Fraction)
+        float? resolved = null;
+        if (raw != null)
         {
-            // userSpaceOnUse: an absolute length. A percentage - plain, inside a math function, or the
-            // initial value of an omitted attribute - is relative to the current viewport on this
-            // axis; units convert to user units against the referencing element's state
-            return raw != null && TryResolveLength(raw, state, axis, out var literal, out _)
-                ? literal
-                : defaultFraction * ResolvePercentageBasis(state, axis);
+            if (isUserSpaceOnUse)
+            {
+                resolved = TryResolveLength(raw, state, axis, out var literal, out _) ? literal : null;
+            }
+            else
+            {
+                resolved = TryResolveLength(raw, state, PercentageAxis.Fraction, out var value, out _, enforceMagnitude: false) ? value : null;
+            }
         }
 
-        // objectBoundingBox: a fraction of the bounds; a percentage is a fraction of 1 and a math
-        // expression may be a number or a length/percentage (see PercentageAxis.Fraction)
-        var fraction = raw != null && TryResolveLength(raw, state, PercentageAxis.Fraction, out var value, out _, enforceMagnitude: false)
-            ? value
-            : defaultFraction;
-        return origin + (fraction * extent);
+        return ComposeEffectRegionValue(resolved, defaultFraction, origin, extent, isUserSpaceOnUse, state, axis);
     }
+
+    /// <summary>
+    ///     Places one resolved region attribute: the plain-value core shared by the element renderer and the model
+    ///     renderer.
+    /// </summary>
+    /// <param name="resolved">The attribute resolved in the mode's own way, or <see langword="null"/> when absent or unusable.</param>
+    /// <param name="defaultFraction">The initial value as a fraction (<c>-0.1</c> or <c>1.2</c>).</param>
+    /// <param name="origin">The bounds' origin on this axis for a coordinate, or <c>0</c> for an extent.</param>
+    /// <param name="extent">The bounds' extent on this axis.</param>
+    /// <param name="isUserSpaceOnUse">Whether the units are <c>userSpaceOnUse</c>.</param>
+    /// <param name="state">The state supplying the viewport.</param>
+    /// <param name="axis">The viewport axis a percentage default resolves against.</param>
+    /// <returns>The local-space coordinate or extent.</returns>
+    internal static float ComposeEffectRegionValue(
+        float? resolved, float defaultFraction, float origin, float extent, bool isUserSpaceOnUse, RenderState state, PercentageAxis axis) =>
+        isUserSpaceOnUse
+            ? resolved ?? (defaultFraction * ResolvePercentageBasis(state, axis))
+            : origin + ((resolved ?? defaultFraction) * extent);
 
     /// <summary>
     ///     Computes <paramref name="maskElement"/>'s own mask region and converts it to an integer

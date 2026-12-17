@@ -239,7 +239,7 @@ public static partial class SvgCodec
     /// <param name="AngleDegrees">The vertex's own computed tangent angle.</param>
     /// <param name="IsStartVertex">Whether this vertex is the shape's very first vertex.</param>
     /// <param name="LocalStrokeWidth">The shape's own <c>stroke-width</c>, in local user-space units.</param>
-    private readonly record struct MarkerPlacement(Vector2 Position, float AngleDegrees, bool IsStartVertex, float LocalStrokeWidth);
+    internal readonly record struct MarkerPlacement(Vector2 Position, float AngleDegrees, bool IsStartVertex, float LocalStrokeWidth);
 
     /// <summary>
     ///     One marker instance's viewport: the <c>markerWidth</c> by <c>markerHeight</c> box its content
@@ -249,7 +249,7 @@ public static partial class SvgCodec
     /// <param name="Height">The viewport height (<c>markerHeight</c>), in viewport units.</param>
     /// <param name="Fit">The transform from marker content space (the <c>viewBox</c> space) into viewport space.</param>
     /// <param name="ToShape">The transform from viewport space into the referencing shape's reference frame.</param>
-    private readonly record struct MarkerViewport(float Width, float Height, Matrix3x2 Fit, Matrix3x2 ToShape);
+    internal readonly record struct MarkerViewport(float Width, float Height, Matrix3x2 Fit, Matrix3x2 ToShape);
 
     /// <summary>
     ///     Builds the ordered, whole-shape list of marker-eligible vertices (and their tangents)
@@ -716,6 +716,15 @@ public static partial class SvgCodec
             context.MarkerContentBounds[key] = bounds;
         }
 
+        return MarkerBoundsFitViewport(bounds, viewport);
+    }
+
+    /// <summary>Tells whether painted marker content bounds lie inside the marker viewport, so clipping would change nothing.</summary>
+    /// <param name="bounds">The content bounds in marker content space; empty when nothing paints.</param>
+    /// <param name="viewport">The marker instance's viewport.</param>
+    /// <returns><see langword="true"/> when nothing paints outside the viewport.</returns>
+    internal static bool MarkerBoundsFitViewport(Rect bounds, MarkerViewport viewport)
+    {
         if (bounds.IsEmpty)
         {
             return true;
@@ -758,13 +767,63 @@ public static partial class SvgCodec
         ref int totalElements)
     {
         var canvas = context.Surface;
+        var plan = PlanMarkerClip(canvas, viewport, childScope.FilterWorkBudget);
+        switch (plan.Kind)
+        {
+            case MarkerClipKind.Direct:
+                RenderChildrenDirect(children, markerState, contentTransform, context, childScope, ref totalElements);
+                return;
+            case MarkerClipKind.Nothing:
+                return;
+        }
+
+        var content = AllocateMarkerLayer(plan, childScope.FilterWorkBudget);
+        RenderChildrenDirect(
+            children, markerState, contentTransform * plan.ToBuffer, context with { Surface = content }, childScope, ref totalElements);
+        FinishClippedMarker(content, plan, viewport, canvas, childScope.FilterWorkBudget);
+    }
+
+    /// <summary>How a marker whose <c>overflow</c> clips its content is to be drawn.</summary>
+    internal enum MarkerClipKind
+    {
+        /// <summary>The viewport cannot be represented or the effects budget is exhausted: draw the content unclipped.</summary>
+        Direct,
+
+        /// <summary>The viewport lies entirely off the surface: draw nothing.</summary>
+        Nothing,
+
+        /// <summary>Draw the content into an offscreen layer and clip it to the viewport.</summary>
+        Clipped
+    }
+
+    /// <summary>The decision and the pixel window of a clipped marker.</summary>
+    /// <param name="Kind">How the marker is drawn.</param>
+    /// <param name="Left">The left edge of the layer on the surface, for a clipped marker.</param>
+    /// <param name="Top">The top edge of the layer on the surface, for a clipped marker.</param>
+    /// <param name="Width">The layer width.</param>
+    /// <param name="Height">The layer height.</param>
+    internal readonly record struct MarkerClipPlan(MarkerClipKind Kind, int Left, int Top, int Width, int Height)
+    {
+        /// <summary>Gets the translation from the surface into the layer.</summary>
+        public Matrix3x2 ToBuffer => Matrix3x2.CreateTranslation(-Left, -Top);
+    }
+
+    /// <summary>
+    ///     Decides how a clipped marker is drawn and charges the two offscreen buffers to the shared effects budget: the
+    ///     plain-value first half of <see cref="RenderMarkerClipped"/>, shared with the model renderer.
+    /// </summary>
+    /// <param name="canvas">The target surface.</param>
+    /// <param name="viewport">The marker instance's viewport.</param>
+    /// <param name="budget">The shared effects budget.</param>
+    /// <returns>The plan.</returns>
+    internal static MarkerClipPlan PlanMarkerClip(Surface canvas, MarkerViewport viewport, FilterWorkBudget budget)
+    {
         var region = IsFiniteTransform(viewport.ToShape)
             ? ConvertLocalRegionToPixelBounds(new Rect(0f, 0f, viewport.Width, viewport.Height), viewport.ToShape)
             : null;
         if (region == null)
         {
-            RenderChildrenDirect(children, markerState, contentTransform, context, childScope, ref totalElements);
-            return;
+            return new MarkerClipPlan(MarkerClipKind.Direct, 0, 0, 0, 0);
         }
 
         var (regionX, regionY, regionWidth, regionHeight) = region.Value;
@@ -774,30 +833,45 @@ public static partial class SvgCodec
         var bottom = Math.Min(regionY + regionHeight, canvas.Height);
         if (right <= left || bottom <= top)
         {
-            return;
+            return new MarkerClipPlan(MarkerClipKind.Nothing, 0, 0, 0, 0);
         }
 
         var width = right - left;
         var height = bottom - top;
-        if (!childScope.FilterWorkBudget.TryCharge(2L * width * height))
-        {
-            RenderChildrenDirect(children, markerState, contentTransform, context, childScope, ref totalElements);
-            return;
-        }
+        return budget.TryCharge(2L * width * height)
+            ? new MarkerClipPlan(MarkerClipKind.Clipped, left, top, width, height)
+            : new MarkerClipPlan(MarkerClipKind.Direct, 0, 0, 0, 0);
+    }
 
-        var toBuffer = Matrix3x2.CreateTranslation(-left, -top);
-        childScope.FilterWorkBudget.RecordSurfaceAllocated(width, height);
-        var content = new Surface(width, height);
-        RenderChildrenDirect(children, markerState, contentTransform * toBuffer, context with { Surface = content }, childScope, ref totalElements);
+    /// <summary>Allocates the layer a clipped marker's content is drawn into.</summary>
+    /// <param name="plan">The plan of a clipped marker.</param>
+    /// <param name="budget">The shared effects budget, which records the allocation.</param>
+    /// <returns>The transparent layer.</returns>
+    internal static Surface AllocateMarkerLayer(MarkerClipPlan plan, FilterWorkBudget budget)
+    {
+        budget.RecordSurfaceAllocated(plan.Width, plan.Height);
+        return new Surface(plan.Width, plan.Height);
+    }
 
-        childScope.FilterWorkBudget.RecordSurfaceAllocated(width, height);
-        var coverage = new Surface(width, height);
+    /// <summary>
+    ///     Clips a drawn marker layer to the marker viewport and composites it onto the target: the plain-value second half
+    ///     of <see cref="RenderMarkerClipped"/>, shared with the model renderer.
+    /// </summary>
+    /// <param name="content">The layer the content was drawn into.</param>
+    /// <param name="plan">The plan of a clipped marker.</param>
+    /// <param name="viewport">The marker instance's viewport.</param>
+    /// <param name="canvas">The target surface.</param>
+    /// <param name="budget">The shared effects budget, which records the coverage buffer.</param>
+    internal static void FinishClippedMarker(Surface content, MarkerClipPlan plan, MarkerViewport viewport, Surface canvas, FilterWorkBudget budget)
+    {
+        budget.RecordSurfaceAllocated(plan.Width, plan.Height);
+        var coverage = new Surface(plan.Width, plan.Height);
         var outline = new PathBuilder();
         AppendRectOutline(outline, 0f, 0f, viewport.Width, viewport.Height);
-        PathFiller.Fill(coverage, outline.Build().Transform(viewport.ToShape * toBuffer), OpaqueWhite, FillRule.NonZero);
+        PathFiller.Fill(coverage, outline.Build().Transform(viewport.ToShape * plan.ToBuffer), OpaqueWhite, FillRule.NonZero);
 
         ApplyCoverageClip(content, coverage);
-        CompositeFilterResultOntoCanvas(content, left, top, canvas, 1f);
+        CompositeFilterResultOntoCanvas(content, plan.Left, plan.Top, canvas, 1f);
     }
 
     /// <summary>
@@ -867,10 +941,6 @@ public static partial class SvgCodec
     {
         contentTransform = Matrix3x2.Identity;
         viewport = default;
-        var vertexPosition = placement.Position;
-        var vertexAngleDegrees = placement.AngleDegrees;
-        var isStartVertex = placement.IsStartVertex;
-        var localStrokeWidth = placement.LocalStrokeWidth;
 
         var markerWidth = GetFloatAttribute(markerElement, "markerWidth", viewportState, PercentageAxis.Horizontal, 3f);
         var markerHeight = GetFloatAttribute(markerElement, "markerHeight", viewportState, PercentageAxis.Vertical, 3f);
@@ -884,23 +954,67 @@ public static partial class SvgCodec
 
         var isUserSpaceOnUse = string.Equals(
             (string?)markerElement.Attribute("markerUnits"), "userSpaceOnUse", StringComparison.OrdinalIgnoreCase);
-        var unitsScale = isUserSpaceOnUse ? 1f : localStrokeWidth;
+        var unitsScale = isUserSpaceOnUse ? 1f : placement.LocalStrokeWidth;
         if (!float.IsFinite(unitsScale) || unitsScale <= 0f || unitsScale > MaxCoordinateMagnitude)
         {
             return false;
         }
 
-        var angleDegrees = ParseMarkerOrient((string?)markerElement.Attribute("orient"), vertexAngleDegrees, isStartVertex);
-
+        var angleDegrees = ParseMarkerOrient((string?)markerElement.Attribute("orient"), placement.AngleDegrees, placement.IsStartVertex);
         var viewBox = ParseViewBox((string?)markerElement.Attribute("viewBox"));
         var explicitParRaw = (string?)markerElement.Attribute("preserveAspectRatio");
+        return TryComputeMarkerInstanceTransform(
+            markerWidth,
+            markerHeight,
+            new Vector2(refX, refY),
+            unitsScale,
+            angleDegrees,
+            viewBox,
+            explicitParRaw != null ? ParsePreserveAspectRatio(explicitParRaw) : null,
+            placement.Position,
+            shapeTransform,
+            out contentTransform,
+            out viewport);
+    }
+
+    /// <summary>
+    ///     Computes one marker instance's content transform and viewport from plain values: the core shared by the element
+    ///     renderer and the model renderer, so both place, scale, and orient a marker identically.
+    /// </summary>
+    /// <param name="markerWidth">The viewport width; finite and positive.</param>
+    /// <param name="markerHeight">The viewport height; finite and positive.</param>
+    /// <param name="reference">The <c>refX</c> and <c>refY</c> anchor in marker content space.</param>
+    /// <param name="unitsScale">The <c>markerUnits</c> scale; finite, positive, and within the coordinate bound.</param>
+    /// <param name="angleDegrees">The resolved orientation angle.</param>
+    /// <param name="viewBox">The marker's <c>viewBox</c>, or <see langword="null"/>.</param>
+    /// <param name="explicitAspectRatio">The marker's <c>preserveAspectRatio</c> when it was written, otherwise <see langword="null"/>.</param>
+    /// <param name="vertexPosition">The vertex in the shape's local space.</param>
+    /// <param name="shapeTransform">The shape's accumulated transform.</param>
+    /// <param name="contentTransform">The content transform, or the identity when this method returns <see langword="false"/>.</param>
+    /// <param name="viewport">The marker viewport that <c>overflow</c> clips to.</param>
+    /// <returns><see langword="false"/> when the composed transform is not finite.</returns>
+    internal static bool TryComputeMarkerInstanceTransform(
+        float markerWidth,
+        float markerHeight,
+        Vector2 reference,
+        float unitsScale,
+        float angleDegrees,
+        (Vector2 Origin, Vector2 Size)? viewBox,
+        PreserveAspectRatio? explicitAspectRatio,
+        Vector2 vertexPosition,
+        Matrix3x2 shapeTransform,
+        out Matrix3x2 contentTransform,
+        out MarkerViewport viewport)
+    {
+        viewport = default;
+        var refX = reference.X;
+        var refY = reference.Y;
 
         Matrix3x2 fitTransform;
         Vector2 refInFitSpace;
-        if (explicitParRaw != null && viewBox.HasValue)
+        if (explicitAspectRatio is { } par && viewBox.HasValue)
         {
             // Explicit-preserveAspectRatio path - new capability, see this method's remarks
-            var par = ParsePreserveAspectRatio(explicitParRaw);
             fitTransform = ComputePreserveAspectRatioFit(viewBox.Value.Origin, viewBox.Value.Size, markerWidth, markerHeight, par);
             refInFitSpace = Vector2.Transform(new Vector2(refX, refY), fitTransform);
         }
@@ -936,7 +1050,7 @@ public static partial class SvgCodec
         // content itself, but not for the viewport, so the viewport is placed through the full fit
         var viewportFit = viewBox.HasValue
             ? ComputePreserveAspectRatioFit(
-                viewBox.Value.Origin, viewBox.Value.Size, markerWidth, markerHeight, ParsePreserveAspectRatio(explicitParRaw))
+                viewBox.Value.Origin, viewBox.Value.Size, markerWidth, markerHeight, explicitAspectRatio ?? PreserveAspectRatio.Default)
             : Matrix3x2.Identity;
         viewport = Matrix3x2.Invert(viewportFit, out var viewportToContent)
             ? new MarkerViewport(markerWidth, markerHeight, viewportFit, viewportToContent * contentTransform)

@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Geometry;
+using DemaConsulting.CanvasNet.ImageSources;
 
 namespace DemaConsulting.CanvasNet.Svg;
 
@@ -337,7 +338,7 @@ public static partial class SvgCodec
     ///     50,000,000-unit cumulative filter budget this allows fewer than 500 calls per document,
     ///     which bounds a <c>use</c> fan-out of external images.
     /// </summary>
-    private const long ResolverCallOverheadUnits = 100_000L;
+    internal const long ResolverCallOverheadUnits = 100_000L;
 
     /// <summary>
     ///     Classifies a trimmed <c>href</c>: <c>data:</c> URIs go to the codec's own decoder, an
@@ -446,7 +447,7 @@ public static partial class SvgCodec
     ///     exactly the size the painter would have requested.
     ///     </para>
     /// </remarks>
-    private static (int Width, int Height) ComputeImageDevicePixels(float width, float height, Matrix3x2 transform)
+    internal static (int Width, int Height) ComputeImageDevicePixels(float width, float height, Matrix3x2 transform)
     {
         // The largest singular value of the 2x2 linear part: the longest a unit vector can become
         double a = transform.M11;
@@ -489,7 +490,19 @@ public static partial class SvgCodec
     ///     The memory itself is protected by the resolver, which refuses a picture that exceeds its own
     ///     pixel budget before it allocates it (FolderImageResolver does).
     /// </remarks>
-    private static Surface? ChargeResolvedExcess(Surface? surface, int pixelWidth, int pixelHeight, RenderScope scope)
+    private static Surface? ChargeResolvedExcess(Surface? surface, int pixelWidth, int pixelHeight, RenderScope scope) =>
+        ChargeResolvedExcess(surface, pixelWidth, pixelHeight, scope.FilterWorkBudget);
+
+    /// <summary>
+    ///     Charges the part of a resolved surface that exceeds the requested size, discarding the surface when the shared
+    ///     budget declines: the plain-value core shared with the model renderer.
+    /// </summary>
+    /// <param name="surface">The resolved surface, or <see langword="null"/>.</param>
+    /// <param name="pixelWidth">The requested width in device pixels.</param>
+    /// <param name="pixelHeight">The requested height in device pixels.</param>
+    /// <param name="budget">The shared effects budget.</param>
+    /// <returns>The surface, or <see langword="null"/> when it was null or was disposed for the budget.</returns>
+    internal static Surface? ChargeResolvedExcess(Surface? surface, int pixelWidth, int pixelHeight, FilterWorkBudget budget)
     {
         if (surface == null)
         {
@@ -497,7 +510,7 @@ public static partial class SvgCodec
         }
 
         var excess = ((long)surface.Width * surface.Height) - ((long)pixelWidth * pixelHeight);
-        if (excess > 0 && !scope.FilterWorkBudget.TryCharge(excess))
+        if (excess > 0 && !budget.TryCharge(excess))
         {
             surface.Dispose();
             return null;
@@ -540,19 +553,32 @@ public static partial class SvgCodec
     ///     not untrusted document content. A <see cref="FormatException"/> is wrapped so that
     ///     <c>LoadCore</c> does not mislabel it as invalid SVG numeric data.
     /// </remarks>
-    private static Surface? InvokeImageResolver(RenderContext context, RenderScope scope, string href, int pixelWidth, int pixelHeight)
+    private static Surface? InvokeImageResolver(RenderContext context, RenderScope scope, string href, int pixelWidth, int pixelHeight) =>
+        InvokeImageResolver(context.ImageResolver!, scope.FilterWorkBudget, href, pixelWidth, pixelHeight);
+
+    /// <summary>
+    ///     Calls the host's image resolver for one request and validates its result: the plain-value core shared with the
+    ///     model renderer.
+    /// </summary>
+    /// <param name="resolver">The host's resolver.</param>
+    /// <param name="budget">The shared effects budget, charged for a result larger than requested.</param>
+    /// <param name="href">The trimmed <c>href</c> to resolve.</param>
+    /// <param name="pixelWidth">The placement width in device pixels.</param>
+    /// <param name="pixelHeight">The placement height in device pixels.</param>
+    /// <returns>The surface (owned by the caller), or <see langword="null"/> for a tolerant no-op.</returns>
+    internal static Surface? InvokeImageResolver(IImageResolver resolver, FilterWorkBudget budget, string href, int pixelWidth, int pixelHeight)
     {
         Surface? surface;
         try
         {
-            surface = context.ImageResolver!.Resolve(href, pixelWidth, pixelHeight);
+            surface = resolver.Resolve(href, pixelWidth, pixelHeight);
         }
         catch (FormatException ex)
         {
             throw new InvalidOperationException("The SVG image resolver threw a FormatException.", ex);
         }
 
-        return ChargeResolvedExcess(surface, pixelWidth, pixelHeight, scope);
+        return ChargeResolvedExcess(surface, pixelWidth, pixelHeight, budget);
     }
 
     /// <summary>
@@ -650,7 +676,7 @@ public static partial class SvgCodec
     /// <param name="decodeRaster">The raster decoder.</param>
     /// <param name="base64Payload">The raw base64 payload.</param>
     /// <returns>The decoded surface, or <see langword="null"/> on any decode failure.</returns>
-    private static Surface? TryDecodeImageSurface(Func<Stream, Surface> decodeRaster, string base64Payload)
+    internal static Surface? TryDecodeImageSurface(Func<Stream, Surface> decodeRaster, string base64Payload)
     {
         try
         {
@@ -694,7 +720,7 @@ public static partial class SvgCodec
     ///     itself validate whether <paramref name="mimeType"/> is a supported raster format - that
     ///     is <see cref="ResolveRasterDecoder"/>'s own, separate responsibility.
     /// </returns>
-    private static bool TryParseDataUri(string href, out string mimeType, out string base64Payload)
+    internal static bool TryParseDataUri(string href, out string mimeType, out string base64Payload)
     {
         mimeType = string.Empty;
         base64Payload = string.Empty;
@@ -749,7 +775,7 @@ public static partial class SvgCodec
     ///     codec's own deliberate scope decision, not an oversight (see this class's remarks on
     ///     nested-SVG-in-image scoping).
     /// </returns>
-    private static Func<Stream, Surface>? ResolveRasterDecoder(string mimeType)
+    internal static Func<Stream, Surface>? ResolveRasterDecoder(string mimeType)
     {
         var format = ImageFormats.FromMediaType(mimeType);
         return format is null or ImageFormat.Jpeg2000
@@ -783,7 +809,7 @@ public static partial class SvgCodec
     ///     pixel space, so every destination pixel is either "inside the fitted image" (sampled) or
     ///     "outside it" (left transparent) - there is no third, partially-covered case to blend.
     /// </remarks>
-    private static Surface SampleImageIntoRegion(
+    internal static Surface SampleImageIntoRegion(
         Surface decodedSurface,
         PixelRect region,
         Matrix3x2 imageToPixel,
