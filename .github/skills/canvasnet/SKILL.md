@@ -135,8 +135,8 @@ release may add properties, and does not remove or rename one without a breaking
   diagram as SVG (paths and live text in the Liberation font families first, over the diagram's own background), and
   `render chart.vl.json -o chart.svg` writes a Vega-Lite chart as SVG (marks as rect, line, and path elements, live
   text, clips, gradients, and embedded pictures, over the chart's own background); `--format svg` does the same for any
-  output name; an `.svg` output works for a `.mml`, `.mmd`, `.puml`, `.vl.json`, `.vl`, or `.svg` input only, and any other
-  input fails with `unsupported-format` (`help mathml options`, `help mermaid options`, `help plantuml options`,
+  output name; an `.svg` output works for a `.mml`, `.mmd`, `.puml`, `.vl.json`, `.vl`, or `.svg` input only, and any
+  other input fails with `unsupported-format` (`help mathml options`, `help mermaid options`, `help plantuml options`,
   `help vega-lite options`).
 - **Keep the files together.** Keep data files, includes, and embedded pictures in the source's
   folder or below, so the figure moves with its folder and still draws when a build restricts file
