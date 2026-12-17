@@ -4,12 +4,14 @@ package CanvasNetSvg_ModelRendererSubsystem {
     public import CanvasNetSvg_SvgModelFeatures::*;
 
     part def ModelRendererSubsystem {
-        doc /* Renders the typed SVG document model onto a Surface with the pixels of SvgCodec (internal in this step, used only by tests): the renderer (SvgModelRenderer) walks model nodes where SvgCodec walks XML elements and reuses the SvgCodec helpers that need no XML element, and the feature gate (SvgModelFeatures) lists the differences of meaning that keep a document out of the comparison. The first part of the port of issue #184 covers the root viewport, structure, transforms, shapes, path data, solid, gradient, and dashed fill and stroke, the render budgets, and the arrowhead hints; the second adds patterns, clip paths and masks with the effects pipeline, markers, and images (a nested svg is skipped as SvgCodec skips it); the third adds text and the font cascade, filters, position bindings, and font-relative lengths, completing the port; the dual-path parity harness of its tests renders a corpus through both paths and compares the pixels exactly. Production still loads through SvgCodec. */
+        doc /* Renders the typed SVG document model onto a Surface: the one SVG renderer of the library (issue #184). Every SvgCodec load reads the document with the reader and draws it here (internal; SvgCodec is the public face). The renderer (SvgModelRenderer) walks model nodes, follows SVG 2, CSS Cascade 4, CSS Values 4, CSS Color 4, CSS Masking 1, Filter Effects 1, and the URL Standard where the retired element-tree walker did not (currentColor and display among them), and reuses the SvgCodec helpers that need no XML element. The list (SvgModelFeatures) names each place where it differs from the walker, which stays compiled for the dual-path parity harness of the tests, reachable from nothing else (a test guards that), until it is deleted. */
 
         metadata info : SoftwareInfo {
             testFiles = (
                 "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/ModelRendererTests.cs",
-                "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgLegacyGoldenTests.cs"
+                "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgLegacyGoldenTests.cs",
+                "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceTests.cs",
+                "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSingleRendererGuardTests.cs"
             );
             designFiles = ("docs/design/canvas-net-svg/model-renderer.md");
             verificationFiles = ("docs/verification/canvas-net-svg/model-renderer.md");

@@ -257,7 +257,7 @@ sections:
                   - SvgModelRenderer_Render_FilterChain_NamedResultsAndSubregions_MatchTheElementRenderer
                   - SvgModelRenderer_Render_FilterOverTheWorkBudget_IsNotApplied
                   - SvgModelRenderer_Render_FilterPrimitiveOutOfRange_IsRejectedLikeTheElementRenderer
-                  - SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReported
+                  - SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReportedAndIgnoredAsTheSpecSays
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-PositionBindings
                 title: >-

@@ -22,26 +22,29 @@ system consists of the following items:
   *SvgCodec Unit Design* (`canvas-net-svg/svg-codec.md`).
 - **Model** (subsystem, namespace `DemaConsulting.CanvasNet.Svg.Model`, folder
   `src/DemaConsulting.CanvasNet.Svg/Model/`): the typed, immutable, value-comparable object model of an SVG document
-  (nodes, interned cascade-resolved styles, filter primitives, and the document with its id index). Internal in
-  this step. See *Model Subsystem Design* (`canvas-net-svg/model.md`).
+  (nodes, interned cascade-resolved styles, filter primitives, and the document with its id and parent indexes).
+  Internal. See *Model Subsystem Design* (`canvas-net-svg/model.md`).
 - **Serialization** (subsystem, namespace `DemaConsulting.CanvasNet.Svg.Serialization`, folder
   `src/DemaConsulting.CanvasNet.Svg/Serialization/`): the reader that loads an SVG document into the model (hardened
-  XML read, CSS cascade, load budgets) and the writer that emits the model as standard SVG text. Internal in this
-  step. See *Serialization Subsystem Design* (`canvas-net-svg/serialization.md`).
+  XML read, CSS cascade, load budgets) and the writer that emits the model as standard SVG text. Internal. See
+  *Serialization Subsystem Design* (`canvas-net-svg/serialization.md`).
 - **ModelRenderer** (subsystem, namespace `DemaConsulting.CanvasNet.Svg.ModelRenderer`, folder
-  `src/DemaConsulting.CanvasNet.Svg/ModelRenderer/`): the renderer of the typed model, being ported from `SvgCodec`
-  area by area with the pixels of `SvgCodec` (the `SvgModelRenderer` unit), and the gate that reports the features it
-  does not draw yet (the `SvgModelFeatures` unit). Internal, and used only by tests, in this step. See *ModelRenderer
-  Subsystem Design* (`canvas-net-svg/model-renderer.md`).
+  `src/DemaConsulting.CanvasNet.Svg/ModelRenderer/`): the one renderer of the library (the `SvgModelRenderer` unit), and
+  the list of places where it follows the specifications and the retired element-tree walker does not (the
+  `SvgModelFeatures` unit, used by the parity harness). Internal. See *ModelRenderer Subsystem Design*
+  (`canvas-net-svg/model-renderer.md`).
 
-`SvgCodec` does not yet load through `Model` or `Serialization`: it still walks an `XElement` tree, and production loads
-through it. The first two parts of the renderer port (issue #184, step 3) add `ModelRenderer`, which draws the root
-viewport, structure, transforms, shapes, path data, fill and stroke with solid colors, gradients, and patterns, clip
-paths and masks, markers, and images from the typed model (a nested `svg` is skipped, as `SvgCodec` skips it); it shares
-the helpers of `SvgCodec` that need no XML element (those helpers take plain values, and `SvgCodec` calls them too, with
-its output unchanged) and is proved by rendering a corpus through both paths and comparing the pixels exactly. Text and
-filters follow; until the last of them is ported the two paths are independent and `SvgCodec` stays the one production
-uses.
+`SvgCodec` is the public facade over the other items. Every load (`Load`, `LoadWithFontFaces`) reads the document with
+the `Serialization` reader into the `Model` and draws it with the `ModelRenderer`, and `GetInfo` reads the root start
+tag through the same reader (and the body only when a font-relative root size needs a style sheet); `SvgImageSource`,
+the PPTX `svgBlip` rendering, the Viewer, the tool, and the flattener reach the renderer through these entry points, so
+there is one render path and a compliance fix applies to all of them. The renderer follows SVG 2 (SVG 1.1 where SVG 2 is
+silent), CSS Cascade 4, CSS Values 4, CSS Color 4, CSS Masking 1, Filter Effects 1, the URL Standard, and mainstream
+browser behavior, not the dialect of the walker it replaced; the differences are the compliance table of the
+verification document. It shares the helpers of `SvgCodec` that need no XML element (those helpers take plain values).
+The element-tree walker (the `SvgCodec` partials that take an `XElement`) stays compiled only so that the parity tests
+can compare against it, behind one `internal` entry point that no production code calls (a test fails when any method of
+the assembly does); it is deleted in the next step.
 
 `CanvasNetSvg` is modeled as its own top-level software system (rather than as a further unit of the `CanvasNet`
 system's `Codecs` subsystem, as it was in an earlier revision of this design) because it is distributed as its own
@@ -195,11 +198,11 @@ see `docs/design/canvas-net-pptx.md`'s own Dependencies section for that integra
 This is an ordinary, same-repository, system-to-system dependency: both `CanvasNet` and `CanvasNetSvg` are produced by
 this repository, so it is neither an OTS Software Item (not a third-party/external-program dependency) nor a Shared
 Package (that category is scoped to a package produced by a *different* repository within the same program). Beyond
-`CanvasNet`, `SvgCodec` uses only the .NET base class library's `System.Xml.Linq` (`XDocument`/`XElement`) and
-`System.Numerics` (`Matrix3x2`/`Vector2`) namespaces, and the `Serialization` subsystem uses `System.Xml`
-(`XmlReader`/`XmlWriter`) and `System.Numerics`, available on every one of CanvasNetSvg's target frameworks with no
-new runtime NuGet dependency. `CanvasNetSvg` has no runtime OTS dependency; the OTS tools that build and verify the
-repository are parts of the Toolchain — see *OTS Integration Design* (`docs/design/ots.md`).
+`CanvasNet`, `SvgCodec` uses only the .NET base class library's `System.Numerics` (`Matrix3x2`/`Vector2`) namespace
+(and, in the element-tree walker kept for the parity tests, `System.Xml.Linq`), and the `Serialization` subsystem uses
+`System.Xml` (`XmlReader`/`XmlWriter`) and `System.Numerics`, available on every one of CanvasNetSvg's target frameworks
+with no new runtime NuGet dependency. `CanvasNetSvg` has no runtime OTS dependency; the OTS tools that build and verify
+the repository are parts of the Toolchain — see *OTS Integration Design* (`docs/design/ots.md`).
 
 **Image sources.** The package takes the core `ImageSources` subsystem's `IImageResolver` in
 `SvgLoadOptions.ImageResolver` and ships `SvgImageSource`, an `IImageSource` for `.svg` files (see *ImageSources
@@ -221,7 +224,7 @@ own consistently-applied behavior:
   render the rest of its content rather than failing outright: a dangling `url(#id)` reference
   (gradient, pattern, filter, clip-path, or mask) that resolves to no element (a `fill` or `stroke`
   paints the fallback color written after the reference, if any), a well-formed but
-  out-of-scope/unrecognized element or filter primitive, an external (non-`data:`) `image` `href`
+  out-of-scope/unrecognized element, an external (non-`data:`) `image` `href`
   when the caller supplied no `ImageResolver` (the library itself never performs file or network
   I/O: the resolver is an explicit, opt-in `IImageResolver` whose calls are charged against the shared
   work budget before they are made), and a nested `data:image/svg+xml` document.
@@ -231,17 +234,16 @@ own consistently-applied behavior:
   is explicitly detected and rejected with a thrown `InvalidDataException`, rather than being
   tolerated or silently skipped: recursing into a genuine cycle would otherwise never terminate.
 
-Beyond these two categories, explicit DTD/external-entity hardening (rejecting any document
-containing a DOCTYPE declaration) and bounded element-nesting depth, total-element,
-geometry-work, and number-list-length budgets likewise reject the offending document with a
-thrown `InvalidDataException` once exceeded, rather than tolerating it — see *SvgCodec Unit
-Design* (`canvas-net-svg/svg-codec.md`) for the complete set of budgets and fallback behaviors.
-The `Serialization` subsystem's reader applies the same hardening to the typed-model path and adds stricter,
-document-wide load budgets (elements, depth, attribute and text size, style rules, selector-matching work, and
-geometry work) that fail the load with a named limit error; it never builds an `XElement`, never resolves an
+Beyond these two categories, explicit DTD/external-entity hardening (rejecting any document containing a DOCTYPE
+declaration) and bounded element-nesting depth, total-element, geometry-work, and attribute-length budgets likewise
+reject the offending document with a thrown `InvalidDataException` once exceeded, rather than tolerating it — see
+*SvgCodec Unit Design* (`canvas-net-svg/svg-codec.md`) for the budgets and fallback behaviors (the load budgets are
+those of the reader, the render budgets those of the renderer). The `Serialization` subsystem's reader applies the
+hardening and the document-wide load budgets (elements, depth, attribute and text size, style rules, selector-matching
+work, and geometry work) that fail the load with a named limit error; it never builds an `XElement`, never resolves an
 external resource, and performs no I/O beyond the stream it is given — see *Serialization Subsystem Design*
-(`canvas-net-svg/serialization.md`). No other segregation is required at the system level: the untrusted-input
-parsing is contained in `SvgCodec` and in the `SvgReader` unit (IEC 62304 §5.3.3).
+(`canvas-net-svg/serialization.md`). No other segregation is required at the system level: the untrusted-input parsing
+is contained in `SvgCodec` and in the `SvgReader` unit (IEC 62304 §5.3.3).
 
 ## Data Flow
 
@@ -255,11 +257,12 @@ parsing is contained in `SvgCodec` and in the `SvgReader` unit (IEC 62304 §5.3.
    `viewBox`/`transform`/path `d` attribute, or a budget exceeded) with `InvalidDataException`;
    a non-positive `width`/`height`, or a `width`/`height` exceeding `Surface.MaxDimension` (8192),
    propagates, unwrapped, as `Surface`'s own `ArgumentOutOfRangeException`
-3. **Processing**: Parses the document with `System.Xml.Linq`, builds an id→element index,
-   resolves the root `viewBox`/`width`/`height` into an intrinsic size and computes the
-   `preserveAspectRatio`-driven fit transform into the requested raster, then recursively walks
-   the element tree — baking every composed transform directly into `Geometry.Path` points,
-   resolving presentation attributes/CSS cascade, gradients, patterns, clip-path/mask, and
+3. **Processing**: Reads the document with the hardened `SvgReader` (a budgeted `XmlReader` into an arena, then the
+   binder, which resolves the CSS cascade into the typed `Model`), resolves the root
+   `viewBox`/`width`/`height` into an intrinsic size and computes the
+   `preserveAspectRatio`-driven fit transform into the requested raster, then walks the model with `SvgModelRenderer`
+   — baking every composed transform directly into `Geometry.Path` points,
+   resolving the computed style (inheritance, `currentColor`, `display`), gradients, patterns, clip-path/mask, and
    filters, and rasterizing each renderable element via `Drawing.PathFiller`/`Drawing.PathStroker`
    onto a new `Canvas.Surface`, with text elements shaped through `Fonts.TrueTypeFont` glyph
    outlines (the font being a caller-registered one, else an installed or bundled one resolved via
@@ -272,10 +275,11 @@ parsing is contained in `SvgCodec` and in the `SvgReader` unit (IEC 62304 §5.3.
 2. **Validation**: Rejects a null `stream`/`path` with `ArgumentNullException`, an empty/
    whitespace `path` with `ArgumentException`, and malformed SVG data (up to and including the
    root `svg` start-tag) with `InvalidDataException`
-3. **Processing**: Reads the root `svg` start-tag's own attributes via a forward-only,
-   character-budget-capped `XmlReader` (and the rest of the document only for a font-relative root
-   size without a `viewBox`, for its stylesheet font), resolving intrinsic size by falling back from
-   `viewBox` to `width`/`height` to a 300x150 CSS default
+3. **Processing**: Reads the root `svg` start-tag's own attributes via `SvgReader.ReadRoot` (a forward-only,
+   character-budget-capped `XmlReader` into a one-node arena, and the rest of the document only for a font-relative root
+   size without a `viewBox`, for its stylesheet font, falling back to the start-tag when the body cannot be read),
+   resolving intrinsic size with the renderer's own `ResolveViewBoxOrSize` by falling back from `viewBox` to
+   `width`/`height` to a 300x150 CSS default
 4. **Output**: A `Codecs.ImageInfo` record struct reporting the resolved width, height,
    `Channels = 4`, and `HasAlpha = true`
 

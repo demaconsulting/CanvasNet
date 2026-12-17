@@ -3,25 +3,29 @@
 ![ModelRenderer Structure](CanvasNetSvgModelRendererView.svg)
 
 `SvgModelRenderer` is the first unit of the `ModelRenderer` subsystem: it renders a typed `SvgDocument` onto a
-`Surface` with the semantics and the pixels of `SvgCodec`, for every feature area of the element renderer.
+`Surface`, for every feature area of SVG that the library draws, and is the one renderer behind every `SvgCodec` load.
 
 #### Purpose
 
-Draw the model without an XML tree, so that a document a producer built (or the reader loaded) is rasterized
-directly, and keep the render semantics (units, budgets, tolerance of bad references, the order of painting) exactly
-those of the element renderer until the element renderer is retired.
+Draw the model without an XML tree, so that a document a producer built (or the reader loaded) is rasterized directly,
+following SVG 2, CSS Cascade 4, CSS Values 4, CSS Color 4, CSS Masking 1, Filter Effects 1, and the URL Standard (the
+places where the retired element renderer differed are the compliance table of the verification document), with the
+units, budgets, tolerance of bad references, and order of painting of the library.
 
 #### Data Model
 
-- **ModelState.** The computed presentation state that cascades down the walk: the typed `fill` and `stroke` paints,
-  `fill-opacity`, `stroke-opacity`, the accumulated `opacity` product, the fill rule, the stroke width, cap, join, miter
-  limit, dash array, and dash offset (lengths already in user units, resolved where they are declared), the inherited
-  `marker-start`, `marker-mid`, and `marker-end` references, whether `image-rendering` selects nearest-neighbor
-  sampling, the `RenderState` basis that length resolution reads (viewport, root viewport, the font and its metrics, the
-  line height, the text anchor, and the letter and word spacing), and the `FontEnvironment` that resolves the font of a
-  family, weight, and style. Opacity is multiplied down the tree and folded into each paint, as in the element renderer.
+- **ModelState.** The computed presentation state that cascades down the walk: the typed `fill` and `stroke` paints
+  (`currentColor` stays the keyword and is resolved against `Color` where it paints), `fill-opacity`, `stroke-opacity`,
+  the accumulated `opacity` product, the fill rule, the inherited clip rule, the inherited `color`, the stroke width,
+  cap, join, miter limit, dash array, and dash offset (lengths already in user units, resolved where they are declared),
+  the inherited `marker-start`, `marker-mid`, and `marker-end` references, whether `image-rendering` selects
+  nearest-neighbor sampling, the `RenderState` basis that length resolution reads (viewport, root viewport, the font and
+  its metrics, the line height, the text anchor, and the letter and word spacing), and the `FontEnvironment` that
+  resolves the font of a family, weight, and style. Opacity is multiplied down the tree and folded into each paint.
   `ModelState.InitialWithin` starts the fresh cascade of clip, mask, marker, and pattern content, keeping the viewport
-  and the root bases.
+  and the root bases, and `ContentState` then applies the styles of the content's own ancestors (and of a pattern's or a
+  mask's own element), found with `SvgDocument.ParentOf`; the same index resolves a marker's `overflow: inherit`, and
+  the `color` of a gradient stop and a filter primitive.
 - **Scope.** The `use` depth, the element depth, the `marker` depth, the shared `GeometryWorkBudget` (replaced by a
   scratch budget in the bounds pre-pass), and whether the walk is inside content that never reports a hint (a `symbol`
   met in place, a mask, or a pattern).
@@ -52,17 +56,18 @@ surface is disposed on any exception.
 ##### RenderNode(node, state, transform, context, scope)
 
 Checks the depth and total-element budgets, then draws by node type. A definition (`defs`, a paint server, `clipPath`,
-`mask`, `marker`, `filter`) and anything that is not an element draws nothing and never throws its deferred fault;
-any other node throws its deferred fault first. The node's style is applied to the state and its transform composed
-with the parent's; a composed transform that is not finite skips the subtree. `g`, `a`, and `symbol` draw their
-children one level deeper; `switch` draws its first child that is not a `foreignObject`, `title`, `desc`, or
-`metadata` (kept by the reader as opaque tombstones), not a definition, requires no extension, and does not require
-`#Extensibility` (a tombstone keeps its conditional-processing attributes for this test, so an unknown element that
-requires an extension is skipped as it is by `SvgCodec`); `use` re-renders its target; a shape is built and painted.
-A `text` is laid out and painted as described under *Text*; the stops of a gradient draw nothing; an `image`, a shape,
-and the containers are drawn as described below. A skipped node that holds text (a nested `svg`, a `foreignObject`, an
-unknown element), a subtree under a transform that is not finite, and a `switch` with no drawable child are reported as
-text that is not drawn.
+`mask`, `marker`, `filter`) and anything that is not an element draws nothing and never throws its deferred fault; any
+other node throws its deferred fault first, unless its own `display` is `none`, in which case it and its subtree draw
+nothing (also as the target of a `use`, in the bounds pre-pass, and as a clip path child). The node's style is applied
+to the state and its transform composed with the parent's; a composed transform that is not finite skips the subtree.
+`g`, `a`, and `symbol` draw their children one level deeper; `switch` draws its first child that is not a
+`foreignObject`, `title`, `desc`, or `metadata` (kept by the reader as opaque tombstones), not a definition, requires no
+extension, and does not require `#Extensibility` (a tombstone keeps its conditional-processing attributes for this test,
+so an unknown element that requires an extension is skipped as it is by `SvgCodec`); `use` re-renders its target; a
+shape is built and painted. A `text` is laid out and painted as described under *Text*; the stops of a gradient draw
+nothing; an `image`, a shape, and the containers are drawn as described below. A skipped node that holds text (a nested
+`svg`, a `foreignObject`, an unknown element), a subtree under a transform that is not finite, and a `switch` with no
+drawable child are reported as text that is not drawn.
 
 ##### ApplyStyle(parent, element, isRoot)
 

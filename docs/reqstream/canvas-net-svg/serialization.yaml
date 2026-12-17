@@ -26,6 +26,8 @@ sections:
               - Serialization_RoundTrip_InlineCorpus_ReloadsEqualModel
               - Serialization_RoundTrip_SecondWrite_IsByteStable
               - Serialization_WriteAndRead_Stream_RoundTrips
+              - Serialization_Read_CurrentColorAndColor_AreValues
+              - Serialization_RoundTrip_CurrentColorColorAndDisplay_AreKept
 
           - id: CanvasNetSvg-Serialization-CascadeResolvedAtLoad
             title: >-
@@ -67,7 +69,6 @@ sections:
               - CanvasNetSvg-Serialization-SvgWriter-Errors
             tests:
               - Serialization_RoundTrip_UnknownContent_IsDroppedWithDiagnostics
-              - Serialization_Read_CurrentColor_IsInvalidUntilSupported
 
           - id: CanvasNetSvg-Serialization-TextPathModeled
             title: >-

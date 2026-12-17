@@ -20,14 +20,17 @@ handful of style objects instead of 100,000.
 - **SvgStyle.** A sealed record of 41 properties: paint (`fill`, `fill-opacity`, `fill-rule`, `stroke`,
   `stroke-opacity`, `clip-rule`, `image-rendering`), stroke (`stroke-width`, `-linecap`, `-linejoin`, `-miterlimit`,
   `-dasharray`, `-dashoffset`), font (`font-family`, `-size`, `-weight`, `-style`, `line-height`, `letter-spacing`,
-  `word-spacing`), text (`text-anchor`, `baseline-shift`, `dominant-baseline`, `alignment-baseline`,
-  `text-decoration`, `writing-mode`, `direction`, `white-space`), effects (`opacity`, `clip-path`, `mask`, `filter`,
-  `marker-start`, `-mid`, `-end`, `overflow`), and colors (`stop-color`, `stop-opacity`, `flood-color`,
-  `flood-opacity`, `lighting-color`). Not modeled yet, by decision: `display`, `visibility`, `currentColor`,
-  `paint-order`, and `color-interpolation-filters`, which are added after pixel parity (a `currentColor` paint is read
-  as an invalid value), and the `font` shorthand, which is not expanded yet. The record has value equality.
-- **Paints.** `SvgPaintNone`, `SvgPaintColor` (an `Rgba32`), and `SvgPaintReference` (an `SvgRef<SvgPaintServer>` with
-  an optional fallback paint).
+  `word-spacing`), text (`text-anchor`, `baseline-shift`, `dominant-baseline`, `alignment-baseline`, `text-decoration`,
+  `writing-mode`, `direction`, `white-space`), effects (`opacity`, `clip-path`, `mask`, `filter`, `marker-start`,
+  `-mid`, `-end`, `overflow`, `display`), and colors (`color`, `stop-color`, `stop-opacity`, `flood-color`,
+  `flood-opacity`, `lighting-color`). Not modeled yet, by decision: `visibility`, `paint-order`, and
+  `color-interpolation-filters`, and the `font` shorthand, which is not expanded yet. `currentColor` is a paint
+  (`SvgPaintCurrentColor`) and, for the other color properties, a value kind (`SvgValueKind.CurrentColor`).
+  `line-height` is a property of the style and a CSS declaration only: it is not a presentation attribute, so the reader
+  does not read it from an attribute and the writer writes it into a `style` attribute. The record has value equality.
+- **Paints.** `SvgPaintNone`, `SvgPaintCurrentColor`, `SvgPaintColor` (an `Rgba32`), and `SvgPaintReference` (an
+  `SvgRef<SvgPaintServer>` with an optional fallback paint, and, for a `url()` that names another document, that
+  address, so the reference never resolves and the fallback is used).
 - **SvgStylePool.** A per-load dictionary from style to its canonical instance.
 
 Invariant: a style is mutable only through its `internal` setters, and only while the reader is filling it in; once

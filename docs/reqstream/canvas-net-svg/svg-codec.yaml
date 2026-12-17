@@ -114,8 +114,8 @@ sections:
               lighting-color) with the shared CSS color grammar of the core CssColor unit - named colors,
               hexadecimal forms with and without alpha, rgb()/rgba(), and hsl()/hsla() in comma or
               space-and-slash syntax, rounding fractional channels half away from zero - and shall treat
-              an unrecognized color as no paint. An opacity applied to a color's alpha shall also round
-              half away from zero.
+              an unrecognized color as an invalid value (the declaration is dropped, CSS Syntax 3). An opacity
+              applied to a color's alpha shall also round half away from zero.
             justification: |
               One color grammar across every CanvasNet package means a color written in an SVG document
               resolves to the same pixel as the same text in a chart specification or a script; the
@@ -124,7 +124,7 @@ sections:
               - SvgCodec_Load_FillSharedCssGrammar_ResolvesExtendedColorForms
               - SvgCodec_Load_FillRgbPercentHalfwayChannel_RoundsHalfAwayFromZero
               - SvgCodec_Load_FillOpacityHalfwayAlpha_RoundsHalfAwayFromZero
-              - SvgCodec_Load_RgbaAlphaInfinity_TreatsColorAsUnrecognizedNoPaint
+              - SvgCodec_Load_RgbaAlphaInfinity_IsAnInvalidColorThatInheritsTheParentPaint
           - id: CanvasNetSvg-SvgCodec-Gradients
             title: >-
               The SvgCodec class shall paint a fill or stroke referencing a linearGradient or
@@ -531,8 +531,8 @@ sections:
               text chunk at that position and a dx or dy shift persists for the text that follows,
               and shall shift a text, tspan, or a element's characters up or down by its
               baseline-shift (a length, a percentage of its font size, or super/sub by half the
-              font's ascent plus descent), rejecting an x or y entry that is not a valid length as
-              invalid data.
+              font's ascent plus descent), ignoring an x, y, dx, or dy list that holds an entry that
+              is not a valid length, as an invalid attribute value.
             justification: |
               Multi-line labels (tspan x/y), superscripts, and per-character placement are common
               in exported SVG; ignoring them stacks lines on top of each other and misplaces text.
@@ -541,7 +541,7 @@ sections:
               - SvgCodec_Load_TspanDxDy_ShiftsTheRunAndTheFollowingText
               - SvgCodec_Load_TspanAbsoluteXY_StartsANewChunk
               - SvgCodec_Load_TextPositionLists_PlaceEachCharacter
-              - SvgCodec_Load_TextPositionListMalformed_XIsInvalidAndDxEnds
+              - SvgCodec_Load_TextPositionListMalformed_IsIgnoredAsAWhole
               - SvgCodec_Load_TspanBaselineShift_ShiftsOnlyItsRun
               - SvgCodec_Load_LongPositionedText_Renders
               - SvgCodec_Binding_TextCoordinateList_IsUnsupported
@@ -972,7 +972,7 @@ sections:
               - SvgCodec_Load_InvalidFontSizeDeclaration_FallsThroughToNextSource
               - SvgCodec_Load_InvalidFontWeightStyleFamily_FallsThroughToNextSource
               - SvgCodec_Load_InvalidLineHeightDeclaration_FallsThroughToNextSource
-              - SvgCodec_Load_InvalidNonFontDeclaration_StillMasksLowerSources
+              - SvgCodec_Load_InvalidNonFontDeclaration_IsDroppedSoLowerSourcesShowThrough
               - SvgCodec_GetInfoAndLoad_RootInvalidInlineFontSize_FallsThroughToAttribute
               - SvgCodec_Load_FontShorthandDuplicateComponent_IsDropped
               - SvgCodec_Load_FontShorthandRepeatedNormal_IsAccepted
@@ -1057,25 +1057,25 @@ sections:
               expression such as calc(1 + 1px), a number-typed math expression in a font-size
               declared in CSS, or a non-finite or over-magnitude
               result) consistently by class and never let a raw exception escape:
-              on shape, text, use, image and marker geometry, stroke-width, stroke-dashoffset and
-              each stroke-dasharray entry, it shall throw InvalidDataException; on the root
-              width/height and on gradient, pattern and mask-region coordinates, it shall be
-              treated as absent so the default applies; and on font-size, line-height, the
-              other font properties and the font shorthand, and on the text dx and dy, it shall be
+              on shape, text-container, use, image and marker geometry attributes, it shall throw
+              InvalidDataException; on the root width/height, on gradient, pattern and mask-region
+              coordinates and on the text x, y, dx and dy lists, it shall be
+              treated as absent so the default applies; and on every CSS property (stroke-width,
+              stroke-dashoffset, stroke-dasharray, font-size, line-height, the
+              other font properties, the font shorthand), it shall be
               dropped so the next lower source applies, else the inherited
-              value remains, a font shorthand whose line-height is a negative literal (such as
+              or initial value remains, a font shorthand whose line-height is a negative literal (such as
               font: 10px/-5px serif) being invalid and dropped as a whole.
             justification: |
-              Geometry keeps its strict InvalidDataException behavior because existing callers and
-              tests rely on it, and a missing geometry value cannot be defaulted meaningfully.
-              Optional and presentation-level values follow the CSS invalid-declaration rule so a
-              document with one bad value still renders, as it does in a browser. Stating the
+              Geometry keeps its strict InvalidDataException behavior because existing callers rely on it, and a
+              missing geometry value cannot be defaulted meaningfully. Properties follow the CSS invalid-declaration
+              rule (CSS Syntax 3) so a document with one bad value still renders, as it does in a browser. Stating the
               classes explicitly lets a caller predict the outcome of any malformed value. A
               shorthand with an invalid component is invalid as a whole (CSS Cascade 4), and Edge
               ignores font: 10px/-5px serif entirely, its font size included.
             tests:
               - SvgCodec_Load_MalformedGeometryLength_ThrowsInvalidDataException
-              - SvgCodec_Load_MalformedStrokeLength_ThrowsInvalidDataException
+              - SvgCodec_Load_MalformedStrokeLength_IsIgnoredAsIfAbsent
               - SvgCodec_Load_OverComplexMathExpression_ThrowsInvalidDataException
               - SvgCodec_Load_GradientCoordinateMalformed_FallsBackToDefault
               - SvgCodec_Load_MaskRegionWithUnits_ConvertsAndMalformedFallsBack

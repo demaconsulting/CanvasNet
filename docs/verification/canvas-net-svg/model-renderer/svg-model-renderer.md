@@ -208,12 +208,12 @@ svg, and a switch with no drawable child.
 `SvgModelRenderer_Render_FilterChain_NamedResultsAndSubregions_MatchTheElementRenderer`,
 `SvgModelRenderer_Render_FilterOverTheWorkBudget_IsNotApplied`,
 `SvgModelRenderer_Render_FilterPrimitiveOutOfRange_IsRejectedLikeTheElementRenderer`,
-`SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReported`
+`SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReportedAndIgnoredAsTheSpecSays`
 
 Asserts that a flood fills the filter region and charges the work counters the element renderer charges; that a chain of
 named results and subregions gives the same pixels; that a filter over the work guard is not applied; that a convolution
 order out of range is rejected with the same message; and that the reader reports a flood color set by a style sheet and
-a line-height attribute, which the element renderer ignores.
+ignores a line-height attribute (`line-height` is not a presentation attribute, SVG 2).
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-PositionBindings: Position Bindings Place And Report
 

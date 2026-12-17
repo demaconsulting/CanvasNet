@@ -6,7 +6,7 @@ package CanvasNetSvg {
     public import CanvasNetSvg_ModelRendererSubsystem::*;
 
     part def CanvasNetSvgSystem {
-        doc /* CanvasNetSvg is a decode/rasterize-only SVG codec system with an internal typed SVG model, its reader and writer, and a model renderer being ported from the codec, distributed as the separate DemaConsulting.CanvasNet.Svg NuGet package, which depends on the core CanvasNet system's Canvas, Geometry, Drawing, Fonts, and Codecs subsystems. */
+        doc /* CanvasNetSvg is a decode/rasterize-only SVG codec system: a public SvgCodec facade over an internal typed SVG model, its reader and writer, and the one model renderer, which follows SVG 2 and the CSS modules it builds on; it is distributed as the separate DemaConsulting.CanvasNet.Svg NuGet package, which depends on the core CanvasNet system's Canvas, Geometry, Drawing, Fonts, and Codecs subsystems. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.CanvasNet.Svg.Tests/SvgSystemIntegrationTests.cs");

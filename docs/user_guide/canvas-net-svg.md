@@ -28,7 +28,7 @@ subtree as a single unit - with `x`/`y`/`width`/`height` filter-region attribute
 `feOffset`/`feSpecularLighting`/`feTile`/`feTurbulence` primitive children), `clipPath` elements
 (referenced via the `clip-path` presentation attribute, hard-clipping to the union of the
 `clipPath` element's own rect/circle/ellipse/polyline/polygon/path/text children, honoring
-`clipPathUnits` and each child's own `clip-rule`), `mask` elements (referenced via the `mask`
+`clipPathUnits` and the `clip-rule` they inherit), `mask` elements (referenced via the `mask`
 presentation attribute, attenuating alpha by the referenced content's own computed luminance,
 honoring `maskUnits`/`x`/`y`/`width`/`height` and `maskContentUnits` as independent attributes) -
 `clip-path`/`mask` apply to the same per-shape/per-group targets `filter` does, and, when
@@ -69,8 +69,8 @@ descendant/child combinators) against elements, with standard CSS specificity/ca
 resolution and a 3-tier precedence (presentation attribute, then any matching stylesheet rule,
 then an inline `style="..."` attribute, which always wins). Well-formed but
 out-of-scope constructs (`animate`/SMIL,
-`foreignObject`, nested `svg`, and any remaining unrecognized filter primitive type)
-are skipped/passed through so the rest of the document still
+`foreignObject`, nested `svg`, and any element inside a `filter` that is not a filter primitive)
+are skipped/dropped so the rest of the document still
 renders (text that is skipped this way is reported, see *Unsupported Features* below); malformed/unparseable input
 throws `InvalidDataException`; for a document that is not well-formed XML the
 message names the line and column of the error (and says that `--` is not allowed inside an XML comment when that is
@@ -86,6 +86,41 @@ renders unfiltered rather than throwing; exceeding the document, depth or elemen
 `InvalidDataException`. The deterministic effect counters used to verify these budgets (work
 charged, charges rejected, effects surfaces and pixels allocated) are internal to the library and
 are not part of the public API.
+
+#### Standards and Compliance
+
+Every load reads the document into a typed model and draws it with one renderer; there is no second path and no
+private dialect. The renderer follows SVG 2 (SVG 1.1 where SVG 2 is silent), CSS Cascade 4, CSS Values 4, CSS Color 4,
+CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox do. What that means in practice:
+
+- **`currentColor` and `color`**: `color` is an inherited property (attribute, `style`, or style sheet) and
+  `currentColor` is a valid `fill`, `stroke` (also as the fallback after a `url()`), `stop-color`, `flood-color` and
+  `lighting-color`. The keyword stands for the `color` of the element that is painted, so
+  `<g fill="currentColor" color="red"><rect color="blue"/></g>` draws a blue rectangle; a `use` instance takes the
+  `color` inherited through its `use`, and a gradient stop, a filter primitive, and the content of a marker, pattern,
+  mask, or clip path take the `color` of their own place in the document and not of the element that references them.
+  With no `color` anywhere the initial color is black. `color: currentColor` means `inherit`.
+- **`display`**: `display: none` (attribute, `style`, or style sheet) removes the element and everything below it from
+  the rendering, also as the target of a `use` and as a child of a clip path; a descendant cannot undo it. Every other
+  value renders the element.
+- **Invalid values are dropped**: a property value that does not parse (`fill="oops"`, `stroke-width="3furlong"`, an
+  invalid `rgba()`) is ignored as if it were not written, so the next source (a style sheet beneath an inline style) or
+  the inherited or initial value applies, as in a browser. A malformed geometry attribute of a shape (`width`, `d`,
+  `points`, `transform`, the root `viewBox`) is a fault of the document and throws `InvalidDataException` when the
+  renderer reaches the element, and a list of text positions (`x`, `dx`, ...) with a bad entry is ignored as a whole.
+- **Keywords are case-insensitive**: `fill-rule="EVENODD"`, `CALC(1PX + 1PX)`, `rx="AUTO"` and `display="NONE"` work.
+  CSS-wide `initial` gives the property's own initial value; `inherit`, `unset` follow CSS.
+- **Properties**: `clip-rule` is inherited (a `clip-rule` on a `clipPath` applies to its children); a marker `orient`
+  takes an angle in `deg`, `grad`, `rad` or `turn`; a marker with `overflow="inherit"` takes the computed `overflow` of
+  its parent; an `image` `href` is parsed as a URL (leading and trailing white space and control characters, and tabs
+  and newlines inside, are removed); a `url()` that names another document never resolves, so the fallback color is
+  painted; `font-style: oblique <angle>` and `image-rendering: smooth`/`high-quality` are accepted; `line-height` is not
+  a presentation attribute (only a style sheet or `style` sets it); a `pattern` takes content only from a `pattern`
+  named by its `href`; only the filter primitive elements are primitives of a `filter`.
+- **Content that is referenced**: a marker, pattern, mask, or clip path inherits its presentation from its own ancestors
+  in the document (for example the `fill` of the root `svg`), never from the shape that references it.
+
+Not read: `visibility`, `paint-order`, `display: contents` (rendered like `inline`), and nested `svg` viewports.
 
 #### Lengths, Units, and font-size
 

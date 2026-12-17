@@ -1,8 +1,9 @@
 ---
 # Software Unit Requirements for SvgModelFeatures
 #
-# These requirements describe the design-level behavior of the SvgModelFeatures unit: the gate that lists the features
-# of a document the model renderer does not draw, or draws differently on purpose.
+# These requirements describe the design-level behavior of the SvgModelFeatures unit: the list of places where the
+# renderer follows the specifications and the retired element-tree walker, kept only for the parity harness, does
+# something else.
 
 sections:
   - title: CanvasNetSvg Requirements
@@ -54,20 +55,34 @@ sections:
                   - SvgModelFeatures_FindPending_FontRelativeLengths_AreNotReported
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-DifferencesOfMeaning
                 title: >-
-                  The SvgModelFeatures unit shall report the CSS-wide keywords inherit and initial, an inherited marker
-                  reference or marker overflow, and a value the
+                  The SvgModelFeatures unit shall report the CSS-wide keywords inherit and initial (also on text-anchor
+                  and clip-rule), an inherited marker reference, and a value the
                   reader dropped as invalid (also when the findings list was full and the finding itself was
                   discarded), and the differences of meaning of dropped filter children, filter colors set by a style
-                  sheet, a line-height attribute, and a fractional font-weight, under their own codes apart from the
-                  missing renderer areas.
+                  sheet, and a fractional font-weight, under their own codes apart from the compliance
+                  differences, and shall not report a marker overflow or a line-height attribute, on which both
+                  renderers agree.
                 justification: |
-                  The model deliberately differs from the element renderer here, so such documents are not compared,
-                  and the reason must stay visible.
+                  The model deliberately differs from the retired walker here, so such documents are not compared as a
+                  whole, and the reason must stay visible.
                 tests:
                   - SvgModelFeatures_FindPending_KeywordsAndInvalidValues_AreReportedApart
                   - SvgModelFeatures_FindPending_DifferingSemantics_AreReportedApart
                   - SvgModelFeatures_FindPending_InvalidValueAfterDiagnosticsCap_StillReportsInvalidValues
                   - SvgModelFeatures_FindPending_ManyOtherFindingsWithoutInvalidValue_ReportsNothing
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-ComplianceDifferences
+                title: >-
+                  The SvgModelFeatures unit shall report each place where the renderer follows the specifications and
+                  the retired walker does not under its own code: currentColor and the color property, display, the
+                  inheritance of marker, pattern, mask, and clip path content from styled ancestors, a clip-rule on a
+                  clip path, a marker orient with an angle unit, a data URI href that the URL Standard changes, and the
+                  image-rendering keywords smooth and high-quality.
+                justification: |
+                  Each code is a row of the compliance table; a difference without a code would silently shrink the
+                  parity comparison, and a code without a document would be untested.
+                tests:
+                  - SvgModelFeatures_FindPending_ComplianceDifferences_AreReportedUnderTheirOwnCode
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-Occurrences
                 title: >-

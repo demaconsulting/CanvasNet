@@ -42,6 +42,15 @@ only then read into one array of exactly its size, scanning in place without a t
 `InvalidDataException` with the line and column. Phase B: `SvgBinder.Bind` builds the cascade from the style sheets,
 then binds the root and, recursively, its children by element name.
 
+##### ReadRoot(stream)
+
+The size query of `SvgCodec.GetInfo`: `SvgRawDocument.ReadHeader` reads only the root start tag into a one-node arena
+(with the same reader, character cap, and attribute limit), binds it, and, only when the root has no `viewBox` and a
+`width` or `height` in a font-relative unit, reads the rest of the document, because a style sheet may set the root
+font; a body that cannot be read (malformed, or over a budget) leaves the arena with the root alone, so the size still
+comes from the start tag. The root is bound by the same binder, so its `viewBox` fault, its lengths, and its style are
+those of a full load.
+
 ##### Element binding
 
 A known element becomes its record. `foreignObject` becomes an `SvgOpaqueElement` tombstone with an
