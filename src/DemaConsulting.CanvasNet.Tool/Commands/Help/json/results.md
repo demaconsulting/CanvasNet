@@ -88,8 +88,10 @@ see-also:
   compare', 'canvasnet help montage', or 'canvasnet help inspect'.
 - `flatten`: tool, input {path, format, natural}, scale, flattened (false when
   nothing was replaced and nothing was written), replaced[] ({href, format,
-  width, height, elements, bytes}: each link that became a PNG picture, with the
-  number of image elements that use it and the size of the PNG), rebased[]
+  width, height, elements, bytes, mode}: each link that became a picture, with
+  the number of image elements that use it, the size of the picture (the SVG
+  text of a vector picture, the PNG of a raster one), and its mode: vector,
+  raster, or mixed), rebased[]
   ({href, newHref}: the relative links rewritten for the folder of the copy),
   inlined[] ({href, format, mediaType, elements, bytes}: each local file the
   copy embeds as a data: URI; only with --self-contained), bindings ({resolved,

@@ -30,6 +30,12 @@ public static partial class SvgFlattener
     internal sealed record Capture(string Format, int Width, int Height, long PngBytes, string DataUri)
     {
         /// <summary>
+        ///     Gets the SVG of the picture, when it was kept as vector; <see langword="null"/> for a picture that is only a
+        ///     PNG picture. A picture can have both (the elements whose placement cannot be read, and the positions of its
+        ///     bindings, need the PNG picture).
+        /// </summary>
+        public VectorPicture? Vector { get; init; }
+        /// <summary>
         ///     Gets the selector texts the position bindings of the drawing asked of this picture; empty when none did.
         /// </summary>
         public IReadOnlyCollection<string> Selectors { get; init; } = [];
@@ -117,17 +123,86 @@ public static partial class SvgFlattener
         private long _dataBytes;
 
         /// <summary>
+        ///     The sink that takes the SVG of the pictures kept as vector (the resolver's sources hand it over).
+        /// </summary>
+        private readonly VectorSink _sink;
+
+        /// <summary>
+        ///     The links that at least one element places in a way a splice cannot read, whose pictures are drawn as pixels
+        ///     too.
+        /// </summary>
+        private readonly Func<IReadOnlySet<string>> _rasterLinks;
+
+        /// <summary>
+        ///     The notes of the pictures that were meant to be vector but fell back to pixels.
+        /// </summary>
+        private readonly List<ImageDiagnostic> _notes = [];
+
+        /// <summary>
+        ///     The links of SVG files that are drawn as pixels because the file refers to something outside itself.
+        /// </summary>
+        private readonly HashSet<string> _rasterFallbacks = [with(StringComparer.Ordinal)];
+
+        /// <summary>
+        ///     The text the linked models printed while the SVG files kept as vector were flattened.
+        /// </summary>
+        private readonly List<string> _echo = [];
+
+        /// <summary>
+        ///     The full path of the folder of the drawing.
+        /// </summary>
+        private readonly string _folder;
+
+        /// <summary>
+        ///     Whether the copy is self-contained.
+        /// </summary>
+        private readonly bool _selfContained;
+
+        /// <summary>
+        ///     Flattens a linked SVG file for splicing.
+        /// </summary>
+        private readonly Func<string, int, int, NestedOutcome> _nested;
+
+        /// <summary>
         ///     Initializes a new instance of the <see cref="Recorder"/> class.
         /// </summary>
         /// <param name="resolver">The resolver of <c>canvasnet render</c> that draws the pictures.</param>
+        /// <param name="sink">The sink the resolver's sources hand the SVG of a picture to when it is armed.</param>
+        /// <param name="rasterLinks">Finds the links whose pictures are also drawn as pixels, because an element places them where a splice cannot; called once the drawing has been drawn.</param>
         /// <param name="enlarge">The factor that turns a placement on the canvas into the size to draw.</param>
         /// <param name="maxOutputBytes">The output limit.</param>
-        public Recorder(FolderImageResolver resolver, double enlarge, long maxOutputBytes)
+        /// <param name="folder">The full path of the folder of the drawing, which the names of the linked files are relative to.</param>
+        /// <param name="selfContained">Whether the copy is self-contained, so an SVG file the drawing shows is spliced too.</param>
+        /// <param name="nested">Flattens a linked SVG file (its full path and the size of its placement) for splicing.</param>
+        public Recorder(
+            FolderImageResolver resolver,
+            VectorSink sink,
+            Func<IReadOnlySet<string>> rasterLinks,
+            double enlarge,
+            long maxOutputBytes,
+            string folder,
+            bool selfContained,
+            Func<string, int, int, NestedOutcome> nested)
         {
             _resolver = resolver;
+            _sink = sink;
+            _rasterLinks = rasterLinks;
             _enlarge = enlarge;
             _maxOutputBytes = maxOutputBytes;
+            _folder = folder;
+            _selfContained = selfContained;
+            _nested = nested;
         }
+
+        /// <summary>
+        ///     Gets the notes of the pictures that were meant to be vector but fell back to pixels, in the order they were drawn.
+        /// </summary>
+        public IReadOnlyList<ImageDiagnostic> Notes => _notes;
+
+        /// <summary>
+        ///     Gets the text the linked models printed while the SVG files that were spliced as vector were flattened.
+        /// </summary>
+        public IReadOnlyList<string> Echo => _echo;
 
         /// <summary>
         ///     Gets every link the SVG library asked for, as it was written (trimmed).
@@ -224,29 +299,191 @@ public static partial class SvgFlattener
             foreach (var (href, kind) in _order)
             {
                 var (width, height) = _largest[href];
-
-                // The resolver lists what it drew, nested pictures before the one that embeds them
-                // A link that bindings target is drawn once with its positions, so they describe the very picture kept
-                var before = _resolver.Embedded.Count;
-                var texts = _selectors.GetValueOrDefault(href);
-                var resolution = texts is { Count: > 0 }
-                    ? _resolver.ResolveWithPositions(href, width, height, PositionSelection.Parse(texts))
-                    : null;
-                using var surface = texts is { Count: > 0 } ? resolution?.Surface : _resolver.Resolve(href, width, height);
-                if (surface is null)
+                if (IsVectorKind(kind))
                 {
-                    continue;
+                    DrawVector(href, kind, width, height);
                 }
-
-                // An SVG file is kept only when it links a file only CanvasNet draws at any depth
-                var composite = _resolver.Embedded.Skip(before).Any(e => e.Depth > 0 && !PlainFormats.Contains(e.Format));
-                if (kind == SourceKind.Svg && !composite)
+                else
                 {
-                    continue;
+                    DrawPixels(href, kind, width, height);
                 }
-
-                Keep(href, kind, surface, texts, resolution);
             }
+        }
+
+        /// <summary>
+        ///     Draws a link of a kind that can be written as SVG, and keeps its SVG; also draws its pixels when a binding asks
+        ///     for the positions in them, when an element places it where a splice cannot, or when its SVG cannot be placed.
+        /// </summary>
+        /// <param name="href">The link.</param>
+        /// <param name="kind">The kind of the linked file.</param>
+        /// <param name="width">The width to draw.</param>
+        /// <param name="height">The height to draw.</param>
+        /// <exception cref="ImageSourceException">Thrown when a linked file is found but broken.</exception>
+        /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> when the kept pictures exceed the output limit.</exception>
+        private void DrawVector(string href, SourceKind kind, int width, int height)
+        {
+            // The link is drawn through the resolver, which applies the policy, the fragment, and the limits; the source
+            // that draws it writes SVG with the options of the pixels and hands it to the sink
+            _sink.Arm();
+            Surface? drawn;
+            try
+            {
+                drawn = _resolver.Resolve(href, width, height);
+            }
+            finally
+            {
+                _sink.Disarm();
+            }
+
+            var picture = _sink.Take();
+            using (drawn)
+            {
+                // A link that was not drawn was reported by the resolver
+                if (drawn is null)
+                {
+                    return;
+                }
+
+                // A source that did not write SVG drew the pixels
+                if (picture is null)
+                {
+                    Keep(href, kind, drawn, null, null);
+                    return;
+                }
+            }
+
+            var usable = true;
+            try
+            {
+                SvgPictureSplicer.Validate(picture.Svg);
+                SvgPictureSplicer.CheckSelfContained(picture.Svg);
+            }
+            catch (SpliceException ex)
+            {
+                usable = false;
+                _notes.Add(FallbackNote(href, ex.Message, "it was embedded as a PNG picture"));
+            }
+
+            if (usable)
+            {
+                KeepVector(href, kind, picture);
+            }
+
+            if (!usable || _selectors.GetValueOrDefault(href) is { Count: > 0 } || _rasterLinks().Contains(href))
+            {
+                DrawPixels(href, kind, width, height);
+            }
+        }
+
+        /// <summary>
+        ///     Draws a link as pixels, at its largest placement, and keeps the PNG picture of it.
+        /// </summary>
+        /// <param name="href">The link.</param>
+        /// <param name="kind">The kind of the linked file.</param>
+        /// <param name="width">The width to draw.</param>
+        /// <param name="height">The height to draw.</param>
+        /// <exception cref="ImageSourceException">Thrown when a linked file is found but broken.</exception>
+        /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> when the kept pictures exceed the output limit.</exception>
+        private void DrawPixels(string href, SourceKind kind, int width, int height)
+        {
+            // The resolver lists what it drew, nested pictures before the one that embeds them
+            // A link that bindings target is drawn once with its positions, so they describe the very picture kept
+            var before = _resolver.Embedded.Count;
+            var texts = _selectors.GetValueOrDefault(href);
+            var resolution = texts is { Count: > 0 }
+                ? _resolver.ResolveWithPositions(href, width, height, PositionSelection.Parse(texts))
+                : null;
+            using var surface = texts is { Count: > 0 } ? resolution?.Surface : _resolver.Resolve(href, width, height);
+            if (surface is null)
+            {
+                return;
+            }
+
+            // An SVG file is kept only when it links a file only CanvasNet draws at any depth, or, in a self-contained copy,
+            // always; it is spliced as vector after its own links were flattened, and kept as a PNG picture when it cannot be
+            var composite = _resolver.Embedded.Skip(before).Any(e => e.Depth > 0 && !PlainFormats.Contains(e.Format));
+            if (kind == SourceKind.Svg)
+            {
+                if ((composite || _selfContained) && KeepNested(href, composite, width, height))
+                {
+                    return;
+                }
+
+                if (!composite && !_rasterFallbacks.Contains(href))
+                {
+                    return;
+                }
+            }
+
+            Keep(href, kind, surface, texts, resolution);
+        }
+
+        /// <summary>
+        ///     Flattens a linked SVG file and keeps the result as the vector picture of its link.
+        /// </summary>
+        /// <param name="href">The link.</param>
+        /// <param name="composite">Whether the file links a file only CanvasNet draws (so, if it cannot be spliced, it is kept as a PNG picture).</param>
+        /// <param name="width">The width of the placement to draw it at.</param>
+        /// <param name="height">The height of the placement to draw it at.</param>
+        /// <returns><see langword="true"/> when the picture was kept as vector; otherwise a note says why not.</returns>
+        /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> when the kept pictures exceed the output limit.</exception>
+        private bool KeepNested(string href, bool composite, int width, int height)
+        {
+            // The resolver named the file it drew, relative to the folder of the drawing
+            var name = _resolver.Requested.LastOrDefault(r => r.Origin.Count == 0 && r.Href == href && r.Name is not null)?.Name;
+            if (name is null)
+            {
+                return false;
+            }
+
+            var outcome = _nested(Path.Combine(_folder, name), width, height);
+
+            // The notes of the flatten of the file are added, with the file in front of their origin
+            _notes.AddRange(outcome.Notes.Select(note => note with { Origin = [name, .. note.Origin] }));
+
+            _echo.AddRange(outcome.Echo);
+            if (outcome.Picture is null)
+            {
+                if (!outcome.Reported)
+                {
+                    _notes.Add(FallbackNote(href, outcome.Failure ?? "the file cannot be flattened", composite ? "it was embedded as a PNG picture" : "it is embedded as a data: URI"));
+                }
+
+                return false;
+            }
+
+            // A file that refers to something outside itself is not spliced: what it names would be loaded from the copy
+            try
+            {
+                SvgPictureSplicer.CheckSelfContained(outcome.Picture.Svg);
+            }
+            catch (SpliceException ex)
+            {
+                _notes.Add(FallbackNote(href, ex.Message, "it was embedded as a PNG picture"));
+                _rasterFallbacks.Add(href);
+                return false;
+            }
+
+            KeepVector(href, SourceKind.Svg, outcome.Picture);
+            return true;
+        }
+
+        /// <summary>
+        ///     Keeps the SVG of a picture, counting its length against the output limit.
+        /// </summary>
+        /// <param name="href">The link.</param>
+        /// <param name="kind">The kind of the linked file.</param>
+        /// <param name="picture">The picture.</param>
+        /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> when the kept pictures exceed the output limit.</exception>
+        private void KeepVector(string href, SourceKind kind, VectorPicture picture)
+        {
+            var length = StrictUtf8.GetByteCount(picture.Svg);
+            CheckSize(_dataBytes + length, _maxOutputBytes);
+            _dataBytes += length;
+            var capture = _captures.TryGetValue(href, out var prior)
+                ? prior
+                : new Capture(kind.ToFormatName(), picture.Width, picture.Height, 0, string.Empty);
+            _captures[href] = capture with { Vector = picture };
         }
 
         /// <summary>
@@ -284,7 +521,8 @@ public static partial class SvgFlattener
             {
                 Selectors = selectors ?? [],
                 Positions = resolution?.Positions,
-                PositionsTruncated = resolution?.PositionsTruncated ?? false
+                PositionsTruncated = resolution?.PositionsTruncated ?? false,
+                Vector = _captures.GetValueOrDefault(href)?.Vector
             };
         }
     }

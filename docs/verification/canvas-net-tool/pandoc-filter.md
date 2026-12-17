@@ -50,6 +50,11 @@ with the text `Board` and two PNG photos linked by relative paths in a subfolder
 `../docs/generated/canvasnet/board-<40 hex>.svg`, whose text keeps the `text` element and holds each photo's bytes as a
 `data:image/png` link, with no `href` left that is not a `data:` URI, and the run returns no warning.
 
+**PandocFilter_Run_FramedFigureWithDiagrams_CopyKeepsDiagramsAsVector**: with the real drawer, a framed figure (a frame,
+a callout line and its text, and a linked Mermaid and PlantUML diagram) points at a copy whose diagrams are vector
+graphics spliced into it: it holds the callout's text and the diagrams' labels as `text` elements and paths, has no PNG
+data URI, and the run returns no warning.
+
 **PandocFilter_Run_SvgLinkedPngChanged_DrawsANewCopy**: with the real drawer, a drawing that links a PNG photo is
 flattened, the photo is rewritten in another color, and a second run flattens again into a new copy that holds the new
 photo's bytes.

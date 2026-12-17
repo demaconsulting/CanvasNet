@@ -6,21 +6,25 @@
 #### Purpose
 
 `SvgFlattener` is the flatten operation of the library: it writes a copy of an SVG drawing in which every `image` link
-that only CanvasNet can draw (a Mermaid or PlantUML diagram, a MathML equation, an OpenSCAD model, a Vega-Lite chart,
-a page of a PDF,
-PPTX, or VSDX
-document, with or without a fragment, and a nested SVG file that links one at any depth) is a PNG picture of its
-placement size, as a `data:image/png;base64,...` URI, so that any SVG reader (a browser, WeasyPrint) shows the drawing
-as `canvasnet render` draws it. Its single responsibility is to decide which links to replace, at what size, and to
-change exactly their attribute values; the drawing of the pictures is the resolver of the render operation
-(`SourceLoader.SvgImages` over `CanvasNetViewer.CreateImageResolver`), the placement sizes are those the SVG library
-computes, and the publishing is `ImageWriter`. It is the library form of the `flatten` command of the `canvasnet` tool.
-On request (`FlattenRequest.SelfContained`) it also embeds every local file the drawing links, so that the copy needs no
-other file: this is the copy for a drawing that is itself embedded as a `data:` URI (Pandoc embeds an SVG picture this
-way), in which a relative link has nothing to be relative to. The unit is the static partial class `SvgFlattener` in
-`SvgFlattener.cs` (the records and the orchestration), `SvgFlattener.Links.cs` (the link scanner, the rewrite, and the
-rebasing), `SvgFlattener.Recorder.cs` (the recording resolver), and `SvgFlattener.Inline.cs` (the embedding of the
-self-contained copy).
+that only CanvasNet can draw (a Mermaid or PlantUML diagram, a MathML equation, an OpenSCAD model, a Vega-Lite chart, a
+page of a PDF, PPTX, or VSDX document, with or without a fragment, and a nested SVG file that links one at any depth) is
+replaced by the picture, so that any SVG reader (a browser, WeasyPrint) shows the drawing as `canvasnet render` draws
+it. A picture of a kind that `SourceLoader.CanWriteSvg` says can be written as SVG (a MathML equation, a Mermaid
+diagram, a PlantUML diagram, a Vega-Lite chart, and every kind that gains an SVG producer) is **spliced into the copy as
+vector graphics** in place of its `image` element, its text staying text, so a drawing of such pictures is one SVG made
+of vector graphics; every other kind is a PNG picture of its placement size, as a `data:image/png;base64,...` URI. Its
+single responsibility is to decide which links to replace, at what size, and how, and to change exactly their elements
+or attribute values; the drawing of the pictures is the resolver of the render operation (`SourceLoader.SvgImages` over
+`CanvasNetViewer.CreateImageResolver`), the placement sizes are those the SVG library computes, the placement of a
+vector picture in its box is `SvgPictureSplicer`, and the publishing is `ImageWriter`. It is the library form of the
+`flatten` command of the `canvasnet` tool. On request (`FlattenRequest.SelfContained`) it also embeds every local file
+the drawing links, so that the copy needs no other file: this is the copy for a drawing that is itself embedded as a
+`data:` URI (Pandoc embeds an SVG picture this way), in which a relative link has nothing to be relative to; an SVG file
+it links is spliced in as vector graphics too. The unit is the static partial class `SvgFlattener` in `SvgFlattener.cs`
+(the records and the orchestration), `SvgFlattener.Links.cs` (the link scanner, the rewrite, and the rebasing),
+`SvgFlattener.Recorder.cs` (the recording resolver), `SvgFlattener.Inline.cs` (the embedding of the self-contained
+copy), and `SvgFlattener.Vector.cs` (the vector composition), with the internal classes `SvgPictureSplicer`
+(`SvgPictureSplicer.cs`) and `VectorSink` (`VectorSink.cs`).
 
 #### Data Model
 
@@ -32,10 +36,14 @@ MiB), and `SelfContained` (off; a copy that also embeds the local files the draw
 not flattened: it is the warning `image-access-denied`, and with `Strict` the error `file-access-denied`.
 
 **FlattenedImage** (record): `Href` (as the SVG library reads it), `Format` (the format name of the linked file, `svg`
-for a nested drawing), `Width` and `Height` of the PNG picture, `Elements` (the `image` elements that use the link), and
-`Bytes` (the size of the PNG). **RebasedLink** (record): `Href` and `NewHref`. **InlinedImage** (record): `Href`,
-`Format` (the format name of the linked file: `png`, `jpeg`, `gif`, `webp`, `bmp`, `tiff`, `jpeg2000`, or `svg`),
-`MediaType` (of the `data:` URI: `image/png`, `image/jpeg`, `image/gif`, `image/webp`, or `image/svg+xml`), `Elements`,
+for a nested drawing), `Width` and `Height` of the picture (the PNG picture, or the size the SVG picture was written
+at), `Elements` (the `image` elements that use the link), `Bytes` (the size of the PNG, or of the SVG text), and the
+`init` property `Mode` (`vector` when every element was replaced by the SVG of the picture, `raster` when every one
+holds a PNG picture, `mixed` for both; `raster` by default, so the positional constructor is unchanged).
+**RebasedLink** (record): `Href` and `NewHref`. **InlinedImage** (record): `Href`,
+`Format` (the format name of the linked file: `png`, `jpeg`, `gif`, `webp`, `bmp`, or `tiff`, `jpeg2000`; an SVG file is
+spliced and is in `Replaced`),
+`MediaType` (of the `data:` URI: `image/png`, `image/jpeg`, `image/gif`, or `image/webp`), `Elements`,
 and `Bytes` (what was
 embedded, before base64). **FlattenResult** (record): `Info`, `Output` (`null` when nothing was written), `Bytes`,
 `Replaced`, `Rebased`, `Diagnostics`, `Echo`, the `init` property `Inlined` (empty unless `SelfContained`; the drawing's
@@ -43,9 +51,12 @@ own links only, in order of first appearance; the positional constructor is unch
 (`Output` is not `null`: the copy was written).
 
 **ImageLink** (internal record): the start and length of the raw attribute value in the text, its quote, the value as
-the SVG library reads it (entities decoded, trimmed), and the line and column of the attribute. **Capture** (internal
-record): the format, size, PNG size, and data URI of a kept picture. **EmbeddedLink** (internal record): the data URI,
-format, media type, and size of an embedded file.
+the SVG library reads it (entities decoded, trimmed), the line and column of the attribute, and the `Element`
+(**ImageElement**: where the whole `image` element is, from its `<` to the end of its end tag or `/>`, whether it is in
+the SVG namespace, and whether its name has a prefix; `null` when it cannot be located). **Capture** (internal
+record): the format, size, PNG size, and data URI of a kept picture, and its `Vector` (a **VectorPicture**: the SVG text
+and size of the picture) when it was kept as vector; a capture can have both. **EmbeddedLink** (internal record): the
+data URI, format, media type, and size of an embedded file.
 
 #### Key Methods
 
@@ -95,9 +106,11 @@ and the order in which the links were first shown. It always returns `null`: the
 **Recorder.DrawRecorded()**: called once the SVG library has drawn the drawing, it draws each recorded link exactly
 once, in the order first shown, with the resolver of render at its largest placement, so the image count and the pixel
 budget of the resolver are charged once per link (a smaller placement drawn first can never use up what the larger one
-needs). An SVG file is kept only when the pictures the resolver drew for it (`FolderImageResolver.Embedded`, nested
-before outer) include one of another format than a raster or SVG at depth 1 or more. A kept picture is encoded as PNG,
-and the sum of the data URIs is checked against `MaxOutputBytes` as they are kept.
+needs). A link of a kind that is kept as vector is drawn with the sink armed (see *Vector Composition*); the others are
+drawn as pixels. An SVG file is kept only when the pictures the resolver drew for it (`FolderImageResolver.Embedded`,
+nested before outer) include one of another format than a raster or SVG at depth 1 or more, or, with `SelfContained`,
+always; it is then flattened and kept as vector, or as a PNG picture when that fails. A kept PNG picture is encoded as
+PNG, and the sum of the data URIs and of the SVG texts is checked against `MaxOutputBytes` as they are kept.
 
 **FindImageLinks(bytes, text)**: reads the bytes with the hardened XML reader of the SVG library
 (`SafeXml.CreateReader`, no DTD, at most 5,000,000 characters) and, for each element whose local name is `image`, takes
@@ -107,12 +120,14 @@ the column of the attribute name; the value is found from there in the raw text 
 data, or the text of another attribute is never taken for a link. A position that does not match the text is a defect
 (`InvalidOperationException`).
 
-**Rewrite**: copies the text and replaces, link by link in document order, the raw value of a kept link by its data URI,
+**Rewrite**: copies the text and replaces, link by link in document order, a link that was kept as vector and whose
+element can be read by the whole element (see *Vector Composition*), else the raw value of a kept link by its data URI,
 else the raw value of an embedded link by the URI of its file, else, when the output folder is not the folder of the
 input, the raw value of a relative link that is left by **RebaseLink**; the edits are applied by **ApplySplices**, which
 the copies of embedded SVG files share, and the size of the copy is checked as it grows, in UTF-8 bytes (the byte count
 of the new value minus that of the old one, with the strict UTF-8 encoding the copy is written with), so a link with
-other than ASCII characters is counted as it will be written. **RebaseLink(href, quote, inputFolder, outputFolder)**
+other than ASCII characters is counted as it will be written. An edit that falls inside a replaced element (the baked
+binding of the element itself) is applied to its group instead. **RebaseLink(href, quote, inputFolder, outputFolder)**
 leaves a link with a URI scheme, a `#` link, an empty link, and a rooted path alone, and so is a Windows drive or UNC
 path (`C:\x.png`, `C:/x.png`, `\\server\share\x.png`, `\x.png`) on every platform, because `IsWindowsRootedPath`
 classifies it without the platform's own path rules (on Linux and macOS `Path.IsPathRooted` reads it as a relative file
@@ -127,6 +142,103 @@ escaped for the attribute.
 `file:` URI with a host, and a link that is only a query or a fragment, have none) that is not a network path (`//` or
 `\\`). It is the rule by which the resolver looks for a file, so flatten and render agree; the `DependencyHasher` of the
 Pandoc filter applies the same rule.
+
+#### Vector Composition
+
+`SvgFlattener.Vector.cs`, `SvgPictureSplicer.cs`, and `VectorSink.cs` keep a picture of a kind that can be written as
+SVG as vector graphics. Requirement: `CanvasNetViewer-Imaging-SvgFlattener-VectorComposition`.
+
+**Getting the SVG.** The Recorder draws the link through the same resolver as for pixels, so the file-access policy, the
+fragment rules, the limits, and the notes are the resolver's. It arms a **VectorSink** for that one call; the built-in
+`LoaderImageSource` of a kind that `SourceLoader.CanWriteSvg` accepts (not SVG itself), when it is asked for a link with
+no position selectors, claims the sink (the first claim wins, so the pictures a diagram shows are drawn as pixels),
+writes the SVG with `SourceLoader.LoadSvgOutput(info, options, input, context)` using the very options it would draw the
+pixels with (the placement size, the fragment's theme or display mode, strict, the file-access policy, the transparent
+background, the resolver of the embedding drawing for the pictures of a diagram's nodes), stores it in the sink, and
+returns a surface of one pixel for the contract. The Recorder takes the picture; the SVG is the size its raster picture
+would have. A kind that gains an SVG producer is picked up through `CanWriteSvg` with no change here. A link whose
+bindings ask for positions, and a link that at least one element places where a splice cannot read (`UnplaceableLinks`),
+is also drawn as pixels, since positions are positions in pixels and such an element keeps the PNG picture; a picture
+whose SVG cannot be placed (`SvgPictureSplicer.Validate`) or refers outside itself (`CheckSelfContained`) falls back to
+the PNG picture with the warning
+`svg-flatten-vector-fallback`.
+
+**Placing it.** `FindImageLinks` locates each `image` element (`ImageElement`). **ReadPlacement** reads its start tag
+with a small reader (not the XML reader: it works on the text of the element after the baked bindings were applied to
+it): the box from `x`, `y` (0 when absent), `width`, and `height` in absolute lengths (`px`, `pt`, `pc`, `in`, `cm`,
+`mm`, `Q`; a percentage, a font-relative unit, or no size has no placement), the `preserveAspectRatio`, and the
+attributes to carry over (all but `x`, `y`, `width`, `height`, `preserveAspectRatio`, `image-rendering`, `crossorigin`,
+`decoding`, `referrerpolicy`, and the links), as written. **SvgPictureSplicer.Splice(svg, box, aspect, idPrefix, host)**
+reads the picture with the hardened XML reader and writes a group with the name and prefix of the element: it carries
+the attributes and declares the SVG namespace when the element has a prefix; it holds a `clipPath` of the visible region
+(the viewBox as placed, within the viewport of the picture, within the box) and a group that clips to it and, with the
+initial values of the inherited paint, stroke, and text properties (so a `fill="none"` around the element does not reach
+the picture) and the root's own presentation attributes, maps the picture with `translate` and `scale`: the viewBox into
+the viewport (`width` and `height`, with the root `preserveAspectRatio`), then the viewport into the box (the
+`preserveAspectRatio` of the element, `xMidYMid meet` by default; when the element's value starts with `defer`, the
+`preserveAspectRatio` of the picture's own root applies when it has one, and the value after the keyword when it has
+none). A `transform` on the root of the picture lies between the two: the content's transform is the placement, then the
+root transform, then the viewBox into the viewport (and the picture is then clipped to the box only); a root transform
+that is not a list of numeric transform functions cannot be placed. Every `id` is prefixed (`cnv{n}-`, with an `n` for
+which no effective id of the drawing starts with the prefix: `NextIdPrefix` reads the `id` and `xml:id` attributes of
+the drawing with the hardened XML reader, once per drawing, so an id written with character references, `cnv&#49;-x`,
+counts as `cnv1-x`; a drawing that cannot be read as XML is searched as text) and every reference to one is rewritten:
+`url(#id)` in any attribute, `href` and `xlink:href` to `#id`, and the lists of ids of the `aria-*` attributes; two
+copies of one picture get two prefixes. A `style` or `script` element is dropped. An `xml:id` is prefixed like an `id`,
+`url(` is read in any case, the clip path the splice adds takes an id the picture does not use (`cnv1-clip`, else
+`cnv1-clip1`, and so on), a namespace prefix is declared on the group when the content or a carried root attribute uses
+it, and the default namespace declaration of the `image` element is not carried to the group (the group declares the SVG
+namespace itself when the element is prefixed or not in it). The picture is charged to the pixel budget of the resolver
+as its placement size (`LoaderImageSource`), as a raster picture is.
+
+**Nothing outside the document.** A spliced picture refers to nothing outside the drawing that holds it, so a reader
+of the copy loads nothing it was not shown. `SvgPictureSplicer.Splice` refuses (with a `SpliceException` naming the
+reference) a picture with a `foreignObject`, a link (`href` or `xlink:href`) of any element but `a` that is not a
+fragment (`#id`) or a `data:` URI of a PNG, JPEG, GIF, or WebP picture (so an `image`, a `use` of another file, an
+`feImage`, and a `data:image/svg+xml` document are refused), and a `url()` in any attribute or `style` that is not a
+fragment. A link of an `a` element only navigates and is kept; a `style` element (an `@import` or a font) is dropped.
+`SvgPictureSplicer.CheckSelfContained` makes the same check on the whole picture without placing it; the Recorder runs
+it on the SVG of a diagram and on a flattened linked SVG file, so a picture that fails it is not kept as vector but
+embedded as a PNG picture with the warning `svg-flatten-vector-fallback` naming the reference (a linked SVG file that
+still links something the self-contained flatten could not embed, a missing file or a cycle, is such a picture).
+
+**Isolation from the drawing's styles.** Nothing of a style sheet of the drawing reaches the picture. The presentation
+properties the SVG library cascades (paint, stroke, font, text anchor, opacity, markers, `clip-path`, `mask`, `filter`,
+`overflow`, stops, baseline shift, and the like) are written as inline `style` declarations on the elements of the
+picture and on the groups that hold it, which an author style sheet does not override. The group states every inherited
+property with its initial value (the font properties as `initial`; and `visibility`, `color`, `paint-order`,
+`shape-rendering`, `text-rendering`, `font-stretch`, `font-variant`, `direction`, `writing-mode`, and `white-space`), so
+no inheritance from the groups around the `image` leaks in. Each class is renamed with the prefix (`cnv1-node`), so a
+class selector cannot match. **SvgPictureSplicer.FindHostProperties(svg)** finds the properties the drawing's `<style>`
+elements set (the `font`, `marker`, and `all` shorthands as their longhands), and `Splice` takes them as
+`hostProperties` and states each on every element of the picture that does not set it, so no rule of the drawing finds
+anything to change: an inherited property as `inherit` (on the elements that paint and on the containers whose children
+inherit from them: `svg`, `marker`, `pattern`, `clipPath`, `mask`, and `defs`), and a property that is not inherited as
+its initial value on the elements it applies to (`opacity`, `clip-path`, `mask`, `filter`, `mix-blend-mode`,
+`isolation`, `display` on the elements that are drawn, `overflow` on the elements that clip, the text baseline
+properties and `text-decoration` on text, `stop-color` and `stop-opacity` on stops, `flood-*` on `feFlood` and
+`feDropShadow`, and `lighting-color` on the lighting primitives). An attribute of such a property that the SVG library
+reads only as an attribute (`flood-color`, `lighting-color`, `visibility`, and the others) is kept and also written as
+style. The SVG library accepts the CSS-wide keywords `inherit` and `unset` on the properties it cascades (`SvgCodec`),
+so a shape in `defs` that a `use` instantiates inherits from the `use`, as it does in a browser. A rule marked
+`!important` in the drawing still wins in a browser (an inline declaration does not beat it); that is the one limit.
+
+**Limits.** The SVG text counts against `MaxOutputBytes` when it is kept and again for each element as the copy grows
+(`ApplySplices`), so a picture linked many times is bounded deterministically; the image count, depth, and cycle limits
+are the resolver's.
+
+**Linked SVG files.** An SVG file that links a file only CanvasNet draws (any depth), or any linked SVG file with
+`SelfContained`, is flattened by `Run` at the scale of its placement with `SelfContained` always on (once spliced it has
+no folder, so every local link must be embedded; its own SVG files are spliced the same way, recursively), through a
+`NestedContext` that bounds the chain by the resolver's depth, a cycle, and its file count. The result is read into the
+typed SVG model and written back (`SvgReader`, `SvgWriter`), which drops what the model does not carry (`script`, event
+handlers, `foreignObject`) with each finding reported as an `svg-unsupported-element` or `svg-unknown-element` note
+whose origin is the file; under `Strict` such a loss is a reason not to splice. The notes the resolver gave while it
+drew the file are the drawing's; the flatten of the file adds the findings of the model and the fallbacks. When the file
+cannot be spliced (a cycle, a limit, a broken file, a size that needs a context, or a loss under `Strict`) today's
+embedding is kept: the composite is a PNG picture, a plain file a `data:` URI (which CanvasNet's own renderer does not
+draw), with the warning `svg-flatten-vector-fallback` unless the embedding reports the reason itself. Without
+`SelfContained` a plain SVG file is not replaced.
 
 #### Self-Contained Copies
 
@@ -171,15 +283,18 @@ The embedding depends on the kind:
   declares (`SourceLoader.ReadDeclaredRasterSize`) is charged to the pixel budget before anything is decoded
   (**TryCharge**); a file over the budget, or wider or taller than `Surface.MaxDimension`, is `svg-image-too-large` and
   keeps its link. A decode failure is the error of render naming both files.
-- **SVG**: the file is read by the rules of the drawing (`ReadDocument` on its bytes: strict UTF-8, no null character,
-  the declared encoding; then `FindImageLinks`), its own local links are embedded by the same **Embed** at the next
-  depth, relative to the file, and spliced into its text with **ApplySplices**; every other byte, a byte order mark
-  included, is kept, and nothing is rebased (the copy has no folder). The copy is embedded as
-  `data:image/svg+xml;base64`. A link in it to a file only CanvasNet draws stays as written (the Recorder would have
-  replaced the nested file as one picture had it drawn one) and is reported as `svg-flatten-image-not-drawn` when the
-  resolver never asked for it in that file. A file that is not a well-formed UTF-8 drawing is `corrupt-input` or
-  `unsupported-feature` naming both files. CanvasNet's own SVG library does not draw a `data:image/svg+xml` picture, so
-  only other readers (browsers, WeasyPrint) show an embedded SVG file; render of the copy shows its rasters.
+- **SVG**: an SVG file that is shown is spliced as vector graphics (see *Vector Composition*) and so is not embedded
+  here. The rest of this item is the embedding that remains: the copy of an SVG file the drawing links where it was not
+  shown (hidden, an unused definition) or that could not be spliced, and the fallback. The file is read by the rules of
+  the drawing itself (`ReadDocument` on its bytes: strict UTF-8, no null character, the declared encoding; then
+  `FindImageLinks`), its own local links are embedded by the same **Embed** at the next depth, relative to the file, and
+  spliced into its text with **ApplySplices**; every other byte, a byte order mark included, is kept, and nothing is
+  rebased (the copy has no folder). The copy is embedded as `data:image/svg+xml;base64`. A link in it to a file only
+  CanvasNet draws stays as written (the Recorder would have replaced the nested file as one picture had it drawn one)
+  and is reported as `svg-flatten-image-not-drawn` when the resolver never asked for it in that file. A file that is not
+  a well-formed UTF-8 drawing is `corrupt-input` or `unsupported-feature` naming both files. CanvasNet's own SVG library
+  does not draw a `data:image/svg+xml` picture, so only other readers (browsers, WeasyPrint) show an embedded SVG file;
+  render of the copy shows its rasters.
 - **WebP**: the bytes of the file, unchanged, as `data:image/webp`, after the signature alone is checked (`RIFF`, four
   bytes of size, `WEBP`; a mismatch is `corrupt-input` naming both files). CanvasNet has no WebP decoder, so a WebP file
   that is broken after its signature is embedded as it is (its readers report it), it takes nothing from the pixel
@@ -245,9 +360,11 @@ through `SourceLoader.Read`, with the message `'holder' embeds 'href': ...`). `A
 #### Dependencies
 
 - **SourceLoader** - `SvgImages` (the resolver of render, its notes, the strict policy, the error mapping, and
-  `KindOfName`), `Read` (the mapping of library exceptions), and `FindOptionProblem` (the scale).
+  `KindOfName`), `Read` (the mapping of library exceptions), `FindOptionProblem` (the scale), `CanWriteSvg` and
+  `LoadSvgOutput` (the SVG of a picture, through `LoaderImageSource` and the `VectorSink`), and `SvgModelNotes`.
 - **ImageWriter** - `CheckTarget`, `StagedOutput`, and `PublishAll`.
-- **CanvasNetSvg** - `SvgCodec.LoadWithFontFaces` with `SvgLoadOptions.ImageResolver`.
+- **CanvasNetSvg** - `SvgCodec.LoadWithFontFaces` with `SvgLoadOptions.ImageResolver`, and the typed model
+  (`SvgReader`, `SvgWriter`) that sanitizes a linked SVG file.
 - **CanvasNet core library** - `FolderImageResolver` (with its internal static `ToReferencePath`, `DescribeFailure`,
   `DescribeDenial`, and `DescribeUnknownFormat`, shared so that the notes of the embedding are those of the resolver),
   `FolderImageResolverOptions` (the default limits), `FileReferenceResolver` (the engine of the embedded files),

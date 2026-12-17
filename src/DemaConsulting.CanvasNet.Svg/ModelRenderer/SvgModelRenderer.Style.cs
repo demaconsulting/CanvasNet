@@ -28,6 +28,7 @@ namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 /// <param name="StrokeDashArray">The resolved <c>stroke-dasharray</c>, or <see langword="null"/> for a solid stroke.</param>
 /// <param name="StrokeDashOffset">The <c>stroke-dashoffset</c> in local user units.</param>
 /// <param name="Basis">The state length resolution reads: the viewport and the font and root bases.</param>
+/// <param name="OwnOpacity">The element's own <c>opacity</c> (not accumulated), which a child's <c>opacity: inherit</c> takes.</param>
 internal sealed record ModelState(
     SvgPaint Fill,
     SvgPaint Stroke,
@@ -41,7 +42,8 @@ internal sealed record ModelState(
     float StrokeMiterLimit,
     IReadOnlyList<float>? StrokeDashArray,
     float StrokeDashOffset,
-    RenderState Basis)
+    RenderState Basis,
+    float OwnOpacity = 1f)
 {
     /// <summary>The initial <c>fill</c>: opaque black.</summary>
     public static readonly SvgPaint InitialFill = new SvgPaintColor(new Rgba32(0, 0, 0, 255));
@@ -77,19 +79,29 @@ internal static partial class SvgModelRenderer
     /// <exception cref="InvalidDataException">Thrown when a length property does not resolve to a finite, in-bound value.</exception>
     /// <remarks>
     ///     An unspecified value and the CSS-wide <c>inherit</c> take the parent's value and <c>initial</c> takes the
-    ///     property's initial one; the element renderer does not treat those keywords specially, so
-    ///     <see cref="SvgModelFeatures"/> reports a document that uses them. A line join the element renderer does not
+    ///     property's initial one, as the element renderer does for <c>inherit</c> (and for <c>unset</c>, which the reader
+    ///     already turns into one of the two); the element renderer does not interpret <c>initial</c>, so
+    ///     <see cref="SvgModelFeatures"/> still reports a document that uses a keyword. The <c>opacity</c> is not
+    ///     inherited: <c>inherit</c> takes the parent's own opacity and <c>initial</c> and <c>unset</c> the initial 1, as there. A line join the element renderer does not
     ///     know (<c>miter-clip</c>, <c>arcs</c>) keeps the inherited value, as it does there.
     /// </remarks>
     private static ModelState ApplyStyle(ModelState parent, SvgElement element)
     {
         var style = element.Style;
 
-        // Nothing specified: the state is the parent's, exactly
+        // Nothing specified: the state is the parent's, exactly (the element's own opacity is the initial 1)
         if (ReferenceEquals(style, SvgStyle.Empty))
         {
-            return parent;
+            return parent with { OwnOpacity = 1f };
         }
+
+        // opacity is not inherited: inherit takes the parent's own opacity, and unset and initial the initial value 1
+        var ownOpacity = style.Opacity.Kind switch
+        {
+            SvgValueKind.Value => style.Opacity.Value,
+            SvgValueKind.Inherit => parent.OwnOpacity,
+            _ => 1f
+        };
 
         // Every length of this element resolves against the viewport and font in force at the element
         var basis = parent.Basis;
@@ -99,7 +111,8 @@ internal static partial class SvgModelRenderer
             Stroke = Pick(style.Stroke, parent.Stroke, SvgPaintNone.Instance),
             FillOpacity = Pick(style.FillOpacity, parent.FillOpacity, 1f),
             StrokeOpacity = Pick(style.StrokeOpacity, parent.StrokeOpacity, 1f),
-            Opacity = parent.Opacity * (style.Opacity.Kind == SvgValueKind.Value ? style.Opacity.Value : 1f),
+            Opacity = parent.Opacity * ownOpacity,
+            OwnOpacity = ownOpacity,
             FillRule = style.FillRule.Kind == SvgValueKind.Value ? ToFillRule(style.FillRule.Value) : parent.FillRule,
             StrokeWidth = ResolveLengthProperty(style.StrokeWidth, "stroke-width", basis, parent.StrokeWidth, 1f),
             StrokeLineCap = style.StrokeLineCap.Kind == SvgValueKind.Value ? ToLineCap(style.StrokeLineCap.Value) : parent.StrokeLineCap,

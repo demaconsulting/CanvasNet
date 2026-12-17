@@ -2814,6 +2814,60 @@ public class SvgCodecTests
     }
 
     /// <summary>
+    ///     Proves the CSS-wide keywords <c>inherit</c> and <c>unset</c> on the inherited paint and stroke properties (as a
+    ///     style or an attribute) take the parent's value instead of failing: the element declares a lime fill and no
+    ///     stroke of its own, and the keywords give it the parent's blue fill and 2 unit red stroke.
+    /// </summary>
+    /// <param name="attributes">Extra attributes for the <c>rect</c> element.</param>
+    [Theory]
+    [InlineData("fill='lime' style='fill:inherit;stroke:inherit;stroke-width:inherit;fill-opacity:inherit;stroke-linejoin:inherit'")]
+    [InlineData("fill='lime' style='fill:unset;stroke:unset;stroke-width:unset;stroke-dasharray:unset'")]
+    [InlineData("fill='inherit' stroke='inherit' stroke-width='inherit'")]
+    public void SvgCodec_Load_InheritAndUnsetOnPaintAndStroke_TakeTheParentValue(string attributes)
+    {
+        // Arrange
+        var svg = "<svg viewBox='0 0 20 20'><g fill='blue' stroke='red' stroke-width='2'>"
+                  + $"<rect x='4' y='4' width='12' height='12' {attributes}/></g></svg>";
+
+        // Act
+        using var stream = ToStream(svg);
+        var surface = SvgCodec.Load(stream, 20, 20);
+
+        // Assert: the fill is the parent's blue, and the stroke is the parent's red 2 units wide, centered on the edge
+        Assert.Equal(new Rgba32(0, 0, 255, 255), surface[10, 10]);
+        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[4, 10]);
+        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[3, 10]);
+        Assert.Equal(0, surface[1, 10].A);
+    }
+
+    /// <summary>
+    ///     Proves the CSS-wide keywords on <c>opacity</c>, which is not inherited: under a parent of opacity .5, <c>unset</c>,
+    ///     <c>revert</c> and <c>initial</c> give the child the initial opacity 1 (so .5 overall), and <c>inherit</c> gives it
+    ///     the parent's own .5 (so .25 overall).
+    /// </summary>
+    /// <param name="keyword">The value of the child's <c>opacity</c>.</param>
+    /// <param name="expectedAlpha">The alpha of the child's pixels.</param>
+    [Theory]
+    [InlineData("unset", 128)]
+    [InlineData("revert", 128)]
+    [InlineData("initial", 128)]
+    [InlineData("inherit", 64)]
+    [InlineData("0.8", 102)]
+    public void SvgCodec_Load_OpacityKeywordUnderTranslucentParent_FollowsNonInheritedSemantics(string keyword, int expectedAlpha)
+    {
+        // Arrange
+        var svg = "<svg viewBox='0 0 20 20'><g opacity='.5'>"
+                  + $"<rect x='4' y='4' width='12' height='12' fill='black' style='opacity:{keyword}'/></g></svg>";
+
+        // Act
+        using var stream = ToStream(svg);
+        var surface = SvgCodec.Load(stream, 20, 20);
+
+        // Assert
+        Assert.InRange(surface[10, 10].A, expectedAlpha - 1, expectedAlpha + 1);
+    }
+
+    /// <summary>
     ///     Proves a marker with a <c>viewBox</c> clips to its viewport in user space: the 10x10 <c>viewBox</c>
     ///     is fitted into a 4x4 marker (scale 0.4) anchored at its center (5,5), so the viewport covers
     ///     (8,8) to (12,12) around the (10,10) vertex, while the 20x20 content (from -5 to 15 in the

@@ -153,6 +153,38 @@ public class SvgModelRendererTests
         Assert.Equal(new Rgba32(255, 0, 0, 64), surface[50, 50]);
     }
 
+    /// <summary>
+    ///     Proves that the CSS-wide keywords <c>inherit</c> and <c>unset</c> (and the opacity under a translucent parent)
+    ///     render the same through the model renderer and the element renderer: paint and stroke take the parent's value,
+    ///     and the opacity, which is not inherited, takes the initial 1 for <c>unset</c> and the parent's own for
+    ///     <c>inherit</c>.
+    /// </summary>
+    /// <param name="body">The markup inside the root.</param>
+    [Theory]
+    [InlineData("<g fill=\"blue\" stroke=\"red\" stroke-width=\"8\"><rect x=\"20\" y=\"20\" width=\"60\" height=\"60\" fill=\"inherit\" stroke=\"unset\" stroke-width=\"inherit\"/></g>")]
+    [InlineData("<g opacity=\"0.5\"><rect width=\"100\" height=\"100\" opacity=\"unset\"/></g>")]
+    [InlineData("<g opacity=\"0.5\"><rect width=\"100\" height=\"100\" opacity=\"inherit\"/></g>")]
+    [InlineData("<g opacity=\"0.5\"><g><rect width=\"100\" height=\"100\" style=\"opacity:inherit\"/></g></g>")]
+    [InlineData("<g opacity=\"0.5\"><g opacity=\"0.8\"><rect width=\"100\" height=\"100\" opacity=\"inherit\"/></g></g>")]
+    public void SvgModelRenderer_Render_InheritAndUnset_MatchTheElementRenderer(string body)
+    {
+        // Arrange
+        var svg = Std(body);
+
+        // Act
+        using var model = RenderModel(svg);
+        using var legacy = RenderLegacy(svg);
+
+        // Assert: the same pixels
+        for (var y = 0; y < 100; y++)
+        {
+            for (var x = 0; x < 100; x++)
+            {
+                Assert.Equal(legacy[x, y], model[x, y]);
+            }
+        }
+    }
+
     /// <summary>Proves that the use depth budget fails a long reference chain with the element renderer's message.</summary>
     [Fact]
     public void SvgModelRenderer_Render_UseChainTooDeep_ThrowsLikeTheElementRenderer()

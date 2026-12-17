@@ -983,6 +983,25 @@ sections:
               - SvgCodec_Load_VegaPxFontSizeFixture_RendersSameAsStrippedPx
               - SvgCodec_Load_VegaPxFontSizeFixture_RendersTenUnitLabelsBelowAxis
 
+          - id: CanvasNetSvg-SvgCodec-CssWideKeywordsOnPaintAndStroke
+            title: >-
+              The SvgCodec class shall treat the CSS-wide keywords inherit and unset (as the value of an
+              attribute, an inline style, or a stylesheet declaration) of the inherited paint, stroke,
+              marker, text and image-rendering properties (fill, fill-opacity, fill-rule, stroke,
+              stroke-opacity, stroke-width, stroke-linecap, stroke-linejoin, stroke-miterlimit,
+              stroke-dasharray, stroke-dashoffset, text-anchor, marker-start, marker-mid, marker-end
+              and image-rendering) as taking the parent's value, instead of failing or ignoring the
+              declaration, and shall give opacity, which is not inherited, the initial value 1 for unset, revert and
+              initial and the parent's own opacity for inherit.
+            justification: |
+              CSS Values 4 applies the CSS-wide keywords to every property. A drawing that embeds a
+              picture states inherit on its elements so that a style sheet of the embedding drawing
+              cannot change them (the vector composition of the flatten does so); a renderer that
+              rejected stroke-width: inherit would fail to draw that picture at all.
+            tests:
+              - SvgCodec_Load_InheritAndUnsetOnPaintAndStroke_TakeTheParentValue
+              - SvgCodec_Load_OpacityKeywordUnderTranslucentParent_FollowsNonInheritedSemantics
+
           - id: CanvasNetSvg-SvgCodec-LengthMath
             title: >-
               The SvgCodec class shall evaluate calc() (with +, -, * and /, whitespace around +

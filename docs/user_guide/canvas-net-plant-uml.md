@@ -905,7 +905,8 @@ canvasnet render docs/user_guide/examples/plantuml-figure.svg --strict --scale 2
 ```
 
 In a Pandoc document, link the SVG as a picture: the filter sees that it links diagrams that the writer cannot draw and
-runs `canvasnet flatten`, so the frame and the captions stay vector and only the diagrams become PNG pictures.
+runs `canvasnet flatten`, so the frame, the captions, and the diagrams all stay vector (the diagrams are spliced in as
+vector graphics, their text staying text).
 
 ```markdown
 ![An order, two views](examples/plantuml-figure.svg){scale=2 width=100%}

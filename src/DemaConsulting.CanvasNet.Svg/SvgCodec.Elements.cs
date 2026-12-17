@@ -133,6 +133,10 @@ public static partial class SvgCodec
     ///     default is zero (<c>normal</c>).
     /// </param>
     /// <param name="WordSpacing">The inherited <c>word-spacing</c>, in the same form as <paramref name="LetterSpacing"/>.</param>
+    /// <param name="OwnOpacity">
+    ///     The element's own computed <c>opacity</c> (not accumulated through its ancestors, as <paramref name="Opacity"/> is),
+    ///     which a child's <c>opacity: inherit</c> takes.
+    /// </param>
     internal sealed record RenderState(
         string Fill,
         string Stroke,
@@ -164,7 +168,8 @@ public static partial class SvgCodec
         LineHeightSpec? RootLineHeight = null,
         FontRelativeMetrics? FontMetrics = null,
         TextSpacing LetterSpacing = default,
-        TextSpacing WordSpacing = default)
+        TextSpacing WordSpacing = default,
+        float OwnOpacity = 1f)
     {
         /// <summary>
         ///     The default render state every document starts with, matching the SVG/CSS initial
@@ -836,8 +841,25 @@ public static partial class SvgCodec
         string? FromFontAttribute(string property) =>
             fontAttribute != null && fontAttribute.TryGetValue(property, out var expanded) ? expanded : null;
 
-        string? Styled(string property) =>
-            ResolveStyledValue(styleContext, property) ?? (string?)element.Attribute(property) ?? FromFontAttribute(property);
+        // The CSS-wide keywords inherit, unset, and revert of the inherited properties read through here take the parent's
+        // value (no value here, so the parent's applies); opacity is not inherited and is handled apart
+        string? Styled(string property)
+        {
+            var value = ResolveStyledValue(styleContext, property) ?? (string?)element.Attribute(property) ?? FromFontAttribute(property);
+            return ParseCssWideKeyword(value) == CssWideKeyword.Inherit ? null : value;
+        }
+
+        // opacity is not inherited: inherit takes the parent's own opacity, and unset, revert and initial the initial value 1
+        var rawOpacity = ResolveStyledValue(styleContext, "opacity") ?? (string?)element.Attribute("opacity") ?? FromFontAttribute("opacity");
+        float ownOpacity;
+        if (rawOpacity is not null && rawOpacity.Trim().Equals("inherit", StringComparison.OrdinalIgnoreCase))
+        {
+            ownOpacity = parent.OwnOpacity;
+        }
+        else
+        {
+            ownOpacity = ParseCssWideKeyword(rawOpacity) != CssWideKeyword.None ? 1f : ParseStyledOptionalOpacity(rawOpacity) ?? 1f;
+        }
 
         // The first source (CSS, then the presentation attribute, then the 'font' attribute) whose
         // value is valid for the property: an invalid declaration is dropped, so it never masks a
@@ -927,7 +949,8 @@ public static partial class SvgCodec
             Stroke = Styled("stroke") ?? parent.Stroke,
             FillOpacity = ParseStyledOptionalOpacity(Styled("fill-opacity")) ?? parent.FillOpacity,
             StrokeOpacity = ParseStyledOptionalOpacity(Styled("stroke-opacity")) ?? parent.StrokeOpacity,
-            Opacity = parent.Opacity * (ParseStyledOptionalOpacity(Styled("opacity")) ?? 1f),
+            Opacity = parent.Opacity * ownOpacity,
+            OwnOpacity = ownOpacity,
             FillRule = ParseFillRule(Styled("fill-rule")) ?? parent.FillRule,
             StrokeWidth = GetOptionalFloat(Styled("stroke-width"), "stroke-width", fontState, PercentageAxis.Diagonal) ?? parent.StrokeWidth,
             StrokeLineCap = ParseLineCap(Styled("stroke-linecap")) ?? parent.StrokeLineCap,

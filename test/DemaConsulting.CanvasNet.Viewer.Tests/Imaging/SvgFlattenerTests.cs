@@ -44,6 +44,17 @@ public class SvgFlattenerTests
     }
 
     /// <summary>
+    ///     Copies the OpenSCAD model of the fixtures into a folder: a picture that cannot be written as SVG, so it stays a
+    ///     PNG picture.
+    /// </summary>
+    /// <param name="directory">The folder.</param>
+    /// <param name="name">The file name of the copy.</param>
+    private static void CopyModel(TempDirectory directory, string name = "part.scad")
+    {
+        File.Copy(FixtureFactory.FixturePath("cube.scad"), directory.Combine(name));
+    }
+
+    /// <summary>
     ///     Writes a small PNG file that is one solid color.
     /// </summary>
     /// <param name="path">The path of the file.</param>
@@ -84,10 +95,10 @@ public class SvgFlattenerTests
     }
 
     /// <summary>
-    ///     Test that a linked Mermaid diagram is replaced by a PNG picture of its placement size.
+    ///     Test that a linked Mermaid diagram is spliced into the copy as vector graphics: its paths and text, not a PNG picture.
     /// </summary>
     [Fact]
-    public void SvgFlattener_Execute_MermaidImage_ReplacedWithPngDataUri()
+    public void SvgFlattener_Execute_MermaidImage_SplicedAsVector()
     {
         // Arrange: a 60 by 40 placement of the diagram
         using var directory = new TempDirectory();
@@ -98,23 +109,25 @@ public class SvgFlattenerTests
         // Act
         var result = Flatten(input, output);
 
-        // Assert: one picture of the placement size replaces the link, and the copy was written
+        // Assert: one picture replaces the link, and the copy is vector graphics only
         Assert.True(result.Flattened);
         Assert.Equal(output, result.Output);
         var replaced = Assert.Single(result.Replaced);
-        Assert.Equal(("flow.mmd", "mermaid", 1), (replaced.Href, replaced.Format, replaced.Elements));
+        Assert.Equal(("flow.mmd", "mermaid", 1, SvgFlattener.VectorMode), (replaced.Href, replaced.Format, replaced.Elements, replaced.Mode));
         Assert.Equal((60, 40), (replaced.Width, replaced.Height));
         var text = File.ReadAllText(output);
-        Assert.Equal([(60, 40)], PictureSizes(text));
+        Assert.DoesNotContain("data:image/png", text, StringComparison.Ordinal);
         Assert.DoesNotContain("flow.mmd", text, StringComparison.Ordinal);
+        Assert.Contains("<text", text, StringComparison.Ordinal);
+        Assert.Contains("<path", text, StringComparison.Ordinal);
         Assert.Empty(result.Diagnostics);
     }
 
     /// <summary>
-    ///     Test that a linked PlantUML diagram is replaced by a PNG picture of its placement size, like a Mermaid diagram.
+    ///     Test that a linked PlantUML diagram is spliced as vector graphics, like a Mermaid diagram.
     /// </summary>
     [Fact]
-    public void SvgFlattener_Execute_PlantUmlImage_ReplacedWithPngDataUri()
+    public void SvgFlattener_Execute_PlantUmlImage_SplicedAsVector()
     {
         // Arrange: a 60 by 40 placement of the diagram
         using var directory = new TempDirectory();
@@ -125,23 +138,23 @@ public class SvgFlattenerTests
         // Act
         var result = Flatten(input, output);
 
-        // Assert: one picture of the placement size replaces the link
+        // Assert
         Assert.True(result.Flattened);
         var replaced = Assert.Single(result.Replaced);
-        Assert.Equal(("seq.puml", "plantuml", 1), (replaced.Href, replaced.Format, replaced.Elements));
+        Assert.Equal(("seq.puml", "plantuml", 1, SvgFlattener.VectorMode), (replaced.Href, replaced.Format, replaced.Elements, replaced.Mode));
         Assert.Equal((60, 40), (replaced.Width, replaced.Height));
         var text = File.ReadAllText(output);
-        Assert.Equal([(60, 40)], PictureSizes(text));
+        Assert.DoesNotContain("data:image/png", text, StringComparison.Ordinal);
         Assert.DoesNotContain("seq.puml", text, StringComparison.Ordinal);
+        Assert.Contains("<text", text, StringComparison.Ordinal);
         Assert.Empty(result.Diagnostics);
     }
 
     /// <summary>
-    ///     Test that a linked MathML equation is replaced by a PNG picture of its placement size, like a diagram, because
-    ///     only CanvasNet draws it.
+    ///     Test that a linked MathML equation is spliced as vector graphics, like a diagram.
     /// </summary>
     [Fact]
-    public void SvgFlattener_Execute_MathMlImage_ReplacedWithPngDataUri()
+    public void SvgFlattener_Execute_MathMlImage_SplicedAsVector()
     {
         // Arrange: a 120 by 40 placement of the equation
         using var directory = new TempDirectory();
@@ -152,15 +165,65 @@ public class SvgFlattenerTests
         // Act
         var result = Flatten(input, output);
 
-        // Assert: one picture of the placement size replaces the link
+        // Assert
         Assert.True(result.Flattened);
         var replaced = Assert.Single(result.Replaced);
-        Assert.Equal(("eq.mml", "mathml", 1), (replaced.Href, replaced.Format, replaced.Elements));
+        Assert.Equal(("eq.mml", "mathml", 1, SvgFlattener.VectorMode), (replaced.Href, replaced.Format, replaced.Elements, replaced.Mode));
         Assert.Equal((120, 40), (replaced.Width, replaced.Height));
         var text = File.ReadAllText(output);
-        Assert.Equal([(120, 40)], PictureSizes(text));
+        Assert.DoesNotContain("data:image/png", text, StringComparison.Ordinal);
         Assert.DoesNotContain("eq.mml", text, StringComparison.Ordinal);
+        Assert.Contains("<text", text, StringComparison.Ordinal);
         Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Test that a linked Vega-Lite chart is spliced as vector graphics (its text stays text), like a diagram.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_VegaLiteImage_SplicedAsVector()
+    {
+        // Arrange: a 160 by 100 placement of the chart
+        using var directory = new TempDirectory();
+        File.Copy(FixtureFactory.FixturePath("baskets.vl.json"), directory.Combine("chart.vl.json"));
+        var input = WriteSvg(directory, "figure.svg", "<image href='chart.vl.json' x='10' y='10' width='160' height='100'/>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var result = Flatten(input, output);
+
+        // Assert
+        Assert.True(result.Flattened);
+        var replaced = Assert.Single(result.Replaced);
+        Assert.Equal(("chart.vl.json", "vega-lite", 1, SvgFlattener.VectorMode), (replaced.Href, replaced.Format, replaced.Elements, replaced.Mode));
+        var text = File.ReadAllText(output);
+        Assert.DoesNotContain("data:image/png", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("chart.vl.json", text, StringComparison.Ordinal);
+        Assert.Contains("<text", text, StringComparison.Ordinal);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Test that a linked OpenSCAD model, which cannot be written as SVG, is replaced by a PNG picture of its placement
+    ///     size.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_ModelImage_ReplacedWithPngDataUri()
+    {
+        // Arrange: a 60 by 40 placement of the model
+        using var directory = new TempDirectory();
+        CopyModel(directory);
+        var input = WriteSvg(directory, "dashboard.svg", "<image href='part.scad' x='10' y='10' width='60' height='40'/>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var result = Flatten(input, output);
+
+        // Assert: the picture is raster, of the placement size
+        var replaced = Assert.Single(result.Replaced);
+        Assert.Equal(("part.scad", "scad", 1, SvgFlattener.RasterMode), (replaced.Href, replaced.Format, replaced.Elements, replaced.Mode));
+        Assert.Equal((60, 40), (replaced.Width, replaced.Height));
+        Assert.Equal([(60, 40)], PictureSizes(File.ReadAllText(output)));
     }
 
     /// <summary>
@@ -200,14 +263,14 @@ public class SvgFlattenerTests
     {
         // Arrange: markup that a rewrite of the document tree would change
         using var directory = new TempDirectory();
-        CopyDiagram(directory);
+        CopyModel(directory);
         const string before = "<svg xmlns=\"http://www.w3.org/2000/svg\"   viewBox=\"0 0 100 100\" width=\"100\" height=\"100\">\n"
-                              + "  <!-- <image href=\"flow.mmd\"/> stays a comment -->\n"
+                              + "  <!-- <image href=\"part.scad\"/> stays a comment -->\n"
                               + "  <foo:bar xmlns:foo=\"urn:x\"  a = \"1\" />\n"
                               + "  <style><![CDATA[ rect { fill: red } ]]></style>\n"
                               + "  <image   width=\"50\" height=\"50\"  href\t=\n '";
         const string after = "' />\n</svg>\n";
-        var input = FixtureFactory.WriteText(directory.Path, "a.svg", before + "flow.mmd" + after);
+        var input = FixtureFactory.WriteText(directory.Path, "a.svg", before + "part.scad" + after);
         var output = directory.Combine("b.svg");
 
         // Act
@@ -227,9 +290,9 @@ public class SvgFlattenerTests
     {
         // Arrange: a byte order mark, CRLF, and lone CR line breaks
         using var directory = new TempDirectory();
-        CopyDiagram(directory);
+        CopyModel(directory);
         var text = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' width='100' height='100'>\r\n"
-                   + "<rect width='10' height='10'/>\r<image href='flow.mmd' width='40' height='40'/>\r\n</svg>";
+                   + "<rect width='10' height='10'/>\r<image href='part.scad' width='40' height='40'/>\r\n</svg>";
         byte[] bytes = [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(text)];
         var input = directory.Combine("a.svg");
         File.WriteAllBytes(input, bytes);
@@ -241,7 +304,7 @@ public class SvgFlattenerTests
         // Assert: putting the link back gives the input, byte for byte
         var copy = File.ReadAllBytes(output);
         Assert.Equal(bytes[..3], copy[..3]);
-        var restored = DataUri.Replace(Encoding.UTF8.GetString(copy, 3, copy.Length - 3), "flow.mmd");
+        var restored = DataUri.Replace(Encoding.UTF8.GetString(copy, 3, copy.Length - 3), "part.scad");
         Assert.Equal(bytes, [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(restored)]);
     }
 
@@ -439,8 +502,8 @@ public class SvgFlattenerTests
     {
         // Arrange: href wins over xlink:href
         using var directory = new TempDirectory();
-        CopyDiagram(directory);
-        var input = WriteSvg(directory, "a.svg", "<image xlink:href='other.mmd' href='flow.mmd' width='40' height='40'/>");
+        CopyModel(directory);
+        var input = WriteSvg(directory, "a.svg", "<image xlink:href='other.scad' href='part.scad' width='40' height='40'/>");
         var output = directory.Combine("b.svg");
 
         // Act
@@ -448,7 +511,7 @@ public class SvgFlattenerTests
 
         // Assert
         var text = File.ReadAllText(output);
-        Assert.Contains("xlink:href='other.mmd'", text, StringComparison.Ordinal);
+        Assert.Contains("xlink:href='other.scad'", text, StringComparison.Ordinal);
         Assert.Contains(" href='data:image/png;base64,", text, StringComparison.Ordinal);
     }
 
@@ -460,8 +523,8 @@ public class SvgFlattenerTests
     {
         // Arrange
         using var directory = new TempDirectory();
-        CopyDiagram(directory);
-        var input = WriteSvg(directory, "a.svg", "<image href='flow.mmd' width='20' height='10'/><image href='flow.mmd' y='50' width='80' height='40'/>");
+        CopyModel(directory);
+        var input = WriteSvg(directory, "a.svg", "<image href='part.scad' width='20' height='10'/><image href='part.scad' y='50' width='80' height='40'/>");
         var output = directory.Combine("b.svg");
 
         // Act
@@ -531,6 +594,37 @@ public class SvgFlattenerTests
         Assert.DoesNotContain(result.Diagnostics, d => d.Code == FolderImageResolver.TooLargeCode);
         var replaced = Assert.Single(result.Replaced);
         Assert.Equal((2, 5800, 5800), (replaced.Elements, replaced.Width, replaced.Height));
+    }
+
+    /// <summary>
+    ///     Test that a picture kept as vector is charged against the pixel budget of the resolver as the pixels it stands for,
+    ///     like a raster picture: two diagrams of 6000 by 6000 units fit 64,000,000 pixels one at a time but not together, so
+    ///     the second is refused with the warning svg-image-too-large and left as a link.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_VectorPictures_AreChargedAgainstThePixelBudget()
+    {
+        // Arrange: two different diagrams, each shown 6000 by 6000 (36,000,000 pixels)
+        using var directory = new TempDirectory();
+        CopyDiagram(directory);
+        CopyDiagram(directory, "flow2.mmd");
+        var input = FixtureFactory.WriteText(
+            directory.Path,
+            "a.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6000 12000' width='6000' height='12000'>"
+            + "<image href='flow.mmd' width='6000' height='6000'/>"
+            + "<image href='flow2.mmd' y='6000' width='6000' height='6000'/></svg>");
+        var output = directory.Combine("b.svg");
+
+        // Act
+        var result = Flatten(input, output);
+
+        // Assert: the first is vector, the second does not fit and stays a link
+        var replaced = Assert.Single(result.Replaced);
+        Assert.Equal(("flow.mmd", SvgFlattener.VectorMode), (replaced.Href, replaced.Mode));
+        var note = Assert.Single(result.Diagnostics, d => d.Code == FolderImageResolver.TooLargeCode);
+        Assert.Contains("flow2.mmd", note.Message, StringComparison.Ordinal);
+        Assert.Contains("href='flow2.mmd'", File.ReadAllText(output), StringComparison.Ordinal);
     }
 
     /// <summary>

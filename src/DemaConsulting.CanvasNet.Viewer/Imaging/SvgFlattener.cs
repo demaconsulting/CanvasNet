@@ -99,15 +99,28 @@ public sealed record FlattenRequest(string Output)
 }
 
 /// <summary>
-///     One link of the drawing that was replaced by a PNG picture.
+///     One link of the drawing that was replaced by a picture: spliced into the copy as SVG, or embedded as a PNG picture.
 /// </summary>
 /// <param name="Href">The link as written in the drawing (the attribute value, with entities decoded and trimmed).</param>
 /// <param name="Format">The format of the linked file, for example <c>mermaid</c>, <c>scad</c>, <c>pdf</c>, or <c>svg</c> for a nested SVG file that links such a file.</param>
-/// <param name="Width">The width in pixels of the PNG picture.</param>
-/// <param name="Height">The height in pixels of the PNG picture.</param>
+/// <param name="Width">The width in pixels of the picture: of the PNG picture, or the size the SVG picture was written at.</param>
+/// <param name="Height">The height in pixels of the picture: of the PNG picture, or the size the SVG picture was written at.</param>
 /// <param name="Elements">How many <c>image</c> elements link it and were rewritten (a link used twice is drawn once, at the larger placement).</param>
-/// <param name="Bytes">The size in bytes of the PNG picture before base64 encoding.</param>
-public sealed record FlattenedImage(string Href, string Format, int Width, int Height, int Elements, long Bytes);
+/// <param name="Bytes">The size in bytes of the picture before it was put in the copy: the PNG picture before base64 encoding, or the SVG text of the picture.</param>
+/// <remarks>
+///     A picture of a kind that can be written as SVG (<see cref="SvgFlattener.VectorMode"/>) is spliced into the copy
+///     as vector graphics in place of its <c>image</c> element, once for each element that links it; every other kind is a
+///     PNG picture (<see cref="SvgFlattener.RasterMode"/>), as are the elements whose placement cannot be read as numbers.
+/// </remarks>
+public sealed record FlattenedImage(string Href, string Format, int Width, int Height, int Elements, long Bytes)
+{
+    /// <summary>
+    ///     Gets how the picture is in the copy: <see cref="SvgFlattener.VectorMode"/> when every element that links it was
+    ///     replaced by the SVG of the picture, <see cref="SvgFlattener.RasterMode"/> when every one holds a PNG picture,
+    ///     and <see cref="SvgFlattener.MixedMode"/> for both; <see cref="SvgFlattener.RasterMode"/> by default.
+    /// </summary>
+    public string Mode { get; init; } = SvgFlattener.RasterMode;
+}
 
 /// <summary>
 ///     One relative link of the drawing that was rewritten so it still finds its file from the folder of the copy.
@@ -340,13 +353,52 @@ public static partial class SvgFlattener
         // The drawing must have been probed under the policy its links are read with
         SourceLoader.RequireProbePolicy(info, request.FileAccess);
         ImageWriter.CheckTarget(request.Output, info.Path, request.NoClobber);
+        var run = Run(info, request, null);
+        if (run.Text is not { } text)
+        {
+            return run.Result;
+        }
 
+        var content = Encode(text, text.Text);
+        CheckSize(content.LongLength, request.MaxOutputBytes);
+        Publish(content, request.Output, request.NoClobber);
+        return run.Result with { Output = request.Output, Bytes = content.LongLength };
+    }
+
+    /// <summary>
+    ///     What a run of the flatten produced: the result, and the text of the copy that was not written yet.
+    /// </summary>
+    /// <param name="Result">The result, without the output path and size when the copy is not written yet.</param>
+    /// <param name="Text">The drawing and the text of the copy, or <see langword="null"/> when there is nothing to write.</param>
+    private sealed record RunOutput(FlattenResult Result, SvgText? Text);
+
+    /// <summary>
+    ///     Flattens one drawing: the work of <see cref="Execute"/> and of the flatten of a linked SVG file that is spliced.
+    /// </summary>
+    /// <param name="info">The facts about the drawing, probed under the policy of the request.</param>
+    /// <param name="request">The request; the output path is only used to rebase the relative links that are left.</param>
+    /// <param name="nested">The chain of files this drawing is linked through, or <see langword="null"/> for the drawing the caller named.</param>
+    /// <returns>The result and the text of the copy; the text is <see langword="null"/> when nothing was replaced.</returns>
+    /// <exception cref="ViewerException">See <see cref="Execute"/>.</exception>
+    private static RunOutput Run(SourceInfo info, FlattenRequest request, NestedContext? nested)
+    {
         // Read the drawing, draw it once to learn which links are shown and draw each picture to replace, and apply the
         // --strict policy of render to what the resolver reported (a self-contained copy embeds a WebP file itself, so
         // the resolver's note that it cannot draw one does not apply)
+        var context = nested ?? new NestedContext(0, [Path.GetFullPath(info.Path)], new int[1]);
         var document = ReadDocument(info.Path);
-        var images = new SourceLoader.SvgImages(info.Path, new SourceOptions { Strict = request.Strict, FileAccess = request.FileAccess });
-        var recorder = Detect(info, request, document, images);
+        var sink = new VectorSink();
+        var images = new SourceLoader.SvgImages(info.Path, new SourceOptions { Strict = request.Strict, FileAccess = request.FileAccess }, sink);
+        List<ImageLink>? found = null;
+        List<ImageLink> FindLinks() => found ??= SourceLoader.Read(info.Path, SourceKind.Svg, () => FindImageLinks(document.Bytes, document.Text));
+        var recorder = Detect(
+            info,
+            request,
+            document,
+            images,
+            sink,
+            () => UnplaceableLinks(document, FindLinks()),
+            (path, width, height) => FlattenNested(path, width, height, request, context));
         var resolverNotes = ResolverNotes(images, request.SelfContained);
         if (request.Strict)
         {
@@ -364,12 +416,14 @@ public static partial class SvgFlattener
         }
 
         // Find the link attributes in the text, and report the links only CanvasNet draws that were never drawn
-        var links = SourceLoader.Read(info.Path, SourceKind.Svg, () => FindImageLinks(document.Bytes, document.Text));
+        var links = FindLinks();
         var diagnostics = resolverNotes.ConvertAll(SourceLoader.SvgImages.ToImageDiagnostic);
+        diagnostics.AddRange(recorder.Notes);
         diagnostics.AddRange(NotDrawn(info.Path, links, recorder.Requested));
         diagnostics.AddRange(NotDrawnNested(info.Path, images.Resolver.Requested));
         diagnostics.AddRange(bindingNotes);
         var echo = images.Resolver.Echo.ToList();
+        echo.AddRange(recorder.Echo);
         var resolved = bindings.Count(b => b.IsResolved);
         var unresolved = bindings.Count - resolved;
 
@@ -392,20 +446,20 @@ public static partial class SvgFlattener
         // Rewrite the link values and bake the bindings; nothing is written when nothing changed (a self-contained copy
         // is written whenever the drawing links a local file)
         var rewrite = Rewrite(document, links, recorder, embedded, info.Path, request, BindingSplices(sites, bindings));
+        diagnostics.AddRange(rewrite.Notes);
         if (rewrite.Replaced.Count == 0 && resolved == 0 && !linksLocalFile)
         {
-            return new FlattenResult(info, null, 0, [], [], diagnostics, echo) { UnresolvedBindings = unresolved };
+            return new RunOutput(new FlattenResult(info, null, 0, [], [], diagnostics, echo) { UnresolvedBindings = unresolved }, null);
         }
 
-        var content = Encode(document, rewrite.Text);
-        CheckSize(content.LongLength, request.MaxOutputBytes);
-        Publish(content, request.Output, request.NoClobber);
-        return new FlattenResult(info, request.Output, content.LongLength, rewrite.Replaced, rewrite.Rebased, diagnostics, echo)
+        // The size of the copy is checked as it is encoded and written; a nested copy is checked with the drawing it joins
+        var result = new FlattenResult(info, null, 0, rewrite.Replaced, rewrite.Rebased, diagnostics, echo)
         {
             ResolvedBindings = resolved,
             UnresolvedBindings = unresolved,
             Inlined = rewrite.Inlined
         };
+        return new RunOutput(result, document with { Text = rewrite.Text });
     }
 
     /// <summary>
@@ -535,12 +589,22 @@ public static partial class SvgFlattener
     /// <param name="request">The request.</param>
     /// <param name="document">The drawing.</param>
     /// <param name="images">The embedded pictures of the drawing: the resolver of <c>canvasnet render</c> and its error mapping.</param>
+    /// <param name="sink">The sink the sources of the resolver hand the SVG of a picture to.</param>
+    /// <param name="rasterLinks">Finds the links whose pictures are also drawn as pixels.</param>
+    /// <param name="nested">Flattens a linked SVG file for splicing.</param>
     /// <returns>The recorder, with what the drawing asked for and the pictures it kept.</returns>
     /// <exception cref="ViewerException">Thrown with the codes of <c>canvasnet render</c> for a broken drawing or linked file, and <c>size-limit</c> for pictures over the output limit.</exception>
-    private static Recorder Detect(SourceInfo info, FlattenRequest request, SvgText document, SourceLoader.SvgImages images)
+    private static Recorder Detect(
+        SourceInfo info,
+        FlattenRequest request,
+        SvgText document,
+        SourceLoader.SvgImages images,
+        VectorSink sink,
+        Func<IReadOnlySet<string>> rasterLinks,
+        Func<string, int, int, NestedOutcome> nested)
     {
         var (width, height, enlarge) = DetectionCanvas(info.Width, info.Height, request.Scale);
-        var recorder = new Recorder(images.Resolver, enlarge, request.MaxOutputBytes);
+        var recorder = new Recorder(images.Resolver, sink, rasterLinks, enlarge, request.MaxOutputBytes, FolderOf(info.Path), request.SelfContained, nested);
         try
         {
             SourceLoader.Read(info.Path, SourceKind.Svg, () =>

@@ -190,11 +190,11 @@ public class SvgFlattenerSelfContainedTests
     }
 
     /// <summary>
-    ///     Test that a linked SVG file that links a PNG file is embedded as a self-contained copy of its own, which embeds
-    ///     the PNG file, with no relative link left at any level.
+    ///     Test that a linked SVG file that links a PNG file is spliced into the copy as vector graphics, with the PNG file
+    ///     embedded in it as its own bytes: one SVG, no relative link left at any level.
     /// </summary>
     [Fact]
-    public void SvgFlattener_Execute_SelfContainedNestedSvgLinkingPng_EmbeddedRecursively()
+    public void SvgFlattener_Execute_SelfContainedNestedSvgLinkingPng_SplicedWithPngEmbedded()
     {
         // Arrange: board.svg links parts/panel.svg, which links photo.png beside it
         using var directory = new TempDirectory();
@@ -206,13 +206,14 @@ public class SvgFlattenerSelfContainedTests
         // Act
         var result = Flatten(input, output);
 
-        // Assert: the nested copy is embedded, and it embeds the photo as its own bytes
-        var inlined = Assert.Single(result.Inlined);
-        Assert.Equal(("parts/panel.svg", "svg", "image/svg+xml"), (inlined.Href, inlined.Format, inlined.MediaType));
-        var nested = Encoding.UTF8.GetString(Decode(Assert.Single(Hrefs(File.ReadAllText(output))), "image/svg+xml"));
-        Assert.Contains("<text x='5' y='20'>Board</text>", nested, StringComparison.Ordinal);
-        Assert.Equal(File.ReadAllBytes(directory.Combine("parts", "photo.png")), Decode(Assert.Single(Hrefs(nested)), "image/png"));
-        Assert.DoesNotContain(".png'", nested, StringComparison.Ordinal);
+        // Assert: the nested file is part of the copy, and it embeds the photo as its own bytes
+        var replaced = Assert.Single(result.Replaced);
+        Assert.Equal(("parts/panel.svg", "svg", SvgFlattener.VectorMode), (replaced.Href, replaced.Format, replaced.Mode));
+        Assert.Empty(result.Inlined);
+        var copy = File.ReadAllText(output);
+        Assert.Contains(">Board</text>", copy, StringComparison.Ordinal);
+        Assert.DoesNotContain("data:image/svg+xml", copy, StringComparison.Ordinal);
+        Assert.Equal(File.ReadAllBytes(directory.Combine("parts", "photo.png")), Decode(Assert.Single(Hrefs(copy)), "image/png"));
         Assert.Empty(result.Diagnostics);
     }
 
@@ -404,13 +405,14 @@ public class SvgFlattenerSelfContainedTests
         var result = Flatten(input, directory.Combine("flat.svg"));
 
         // Assert
-        Assert.Equal("svg", Assert.Single(result.Inlined).Format);
-        var note = Assert.Single(result.Diagnostics);
-        Assert.Equal(FolderImageResolver.UnresolvedCode, note.Code);
+        Assert.Equal("svg", Assert.Single(result.Replaced).Format);
+        var note = Assert.Single(result.Diagnostics, d => d.Code == FolderImageResolver.UnresolvedCode);
         Assert.Contains("cycle", note.Message, StringComparison.Ordinal);
         Assert.Equal(["loop.svg"], note.Origin);
-        var nested = Encoding.UTF8.GetString(Decode(Assert.Single(Hrefs(File.ReadAllText(directory.Combine("flat.svg")))), "image/svg+xml"));
-        Assert.Equal(["loop.svg"], Hrefs(nested));
+
+        // A file that still links something outside itself is not spliced: it is embedded as a PNG picture, with a note
+        Assert.Equal(SvgFlattener.VectorFallbackCode, Assert.Single(result.Diagnostics, d => d.Code != FolderImageResolver.UnresolvedCode).Code);
+        Assert.StartsWith(SvgFlattener.DataUriPrefix, Assert.Single(Hrefs(File.ReadAllText(directory.Combine("flat.svg")))), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -429,9 +431,9 @@ public class SvgFlattenerSelfContainedTests
         var result = Flatten(input, directory.Combine("flat.svg"));
 
         // Assert
-        var note = Assert.Single(result.Diagnostics);
-        Assert.Equal(FolderImageResolver.UnresolvedCode, note.Code);
+        var note = Assert.Single(result.Diagnostics, d => d.Code == FolderImageResolver.UnresolvedCode);
         Assert.Equal(["panel.svg"], note.Origin);
+        Assert.Contains(result.Diagnostics, d => d.Code == SvgFlattener.VectorFallbackCode);
     }
 
     /// <summary>
@@ -602,9 +604,9 @@ public class SvgFlattenerSelfContainedTests
         var result = Flatten(input, directory.Combine("flat.svg"), strict: true);
 
         // Assert
-        Assert.Equal("panel.svg", Assert.Single(result.Inlined).Href);
-        var nested = Encoding.UTF8.GetString(Decode(Assert.Single(Hrefs(File.ReadAllText(directory.Combine("flat.svg")))), "image/svg+xml"));
-        Assert.Equal(webp, Decode(Assert.Single(Hrefs(nested)), "image/webp"));
+        Assert.Equal("panel.svg", Assert.Single(result.Replaced).Href);
+        var webpHref = Assert.Single(Hrefs(File.ReadAllText(directory.Combine("flat.svg"))));
+        Assert.Equal(webp, Decode(webpHref, "image/webp"));
         Assert.Empty(result.Diagnostics);
     }
 
@@ -743,7 +745,7 @@ public class SvgFlattenerSelfContainedTests
 
         // Assert
         Assert.Contains(result.Diagnostics, d => d.Code == FolderImageResolver.UnresolvedCode && d.Message.Contains("more than 4 levels deep", StringComparison.Ordinal));
-        Assert.Equal("l1.svg", Assert.Single(result.Inlined).Href);
+        Assert.Equal("l1.svg", Assert.Single(result.Replaced).Href);
     }
 
     /// <summary>

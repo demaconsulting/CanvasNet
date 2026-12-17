@@ -146,6 +146,20 @@ public static class CanvasNetViewer
     }
 
     /// <summary>
+    ///     Creates a resolver whose built-in sources hand the SVG of the links of a kind that can be written as SVG to a
+    ///     sink when it is armed (see <see cref="VectorSink"/>), for <see cref="SvgFlattener"/>.
+    /// </summary>
+    /// <param name="folder">The folder relative links are resolved against.</param>
+    /// <param name="options">The limits and switches.</param>
+    /// <param name="sink">The sink.</param>
+    /// <returns>A new resolver; it serves one flatten and is not thread-safe.</returns>
+    internal static FolderImageResolver CreateImageResolver(string folder, FolderImageResolverOptions options, VectorSink sink)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        return new FolderImageResolver(folder, BuiltInSources.Cast<LoaderImageSource>().Select(source => source.WithVectorSink(sink)), options);
+    }
+
+    /// <summary>
     ///     Creates a resolver that embeds every built-in format and your own sources from a folder.
     /// </summary>
     /// <remarks>

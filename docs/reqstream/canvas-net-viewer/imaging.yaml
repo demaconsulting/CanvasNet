@@ -216,8 +216,8 @@ sections:
       - id: CanvasNetViewer-Imaging-Flatten
         title: >-
           The Imaging subsystem shall write a copy of an SVG drawing in which every image link that only CanvasNet can
-          draw (a model, a chart, a diagram, a document page, or a nested SVG file that links one) is a PNG picture of
-          its placement size drawn by the loader, and every other byte is kept.
+          draw (a model, a chart, a diagram, a document page, or a nested SVG file that links one) is replaced by the
+          picture the loader draws, at its placement size, and every other byte is kept.
         justification: |
           A drawing that embeds models, charts, diagrams, and document pages must be shown by other SVG readers (a
           browser, WeasyPrint when a document is turned into a PDF); the loader already draws those links, so the copy
@@ -233,6 +233,20 @@ sections:
           - CanvasNetViewer-Imaging-SvgFlattener-Errors
         tests:
           - Imaging_Flatten_ComposedSvg_ReplacesOnlyCanvasNetImages
+
+      - id: CanvasNetViewer-Imaging-FlattenVector
+        title: >-
+          The Imaging subsystem shall keep the pictures a flatten replaces that can be written as SVG (a diagram, an
+          equation, and a linked SVG file) as vector graphics spliced into the copy, with their text as text, so the
+          copy is one SVG, and shall report for each picture whether it is vector or raster.
+        justification: |
+          A diagram, chart, or equation is crisp at any size and its text is selectable and searchable when it stays
+          vector, and the copy is far smaller than one that embeds a high resolution PNG; the pictures that exist only
+          as pixels stay PNG.
+        children:
+          - CanvasNetViewer-Imaging-SvgFlattener-VectorComposition
+        tests:
+          - Imaging_Flatten_DiagramsAndEquation_SplicedAsVector
 
       - id: CanvasNetViewer-Imaging-FlattenSelfContained
         title: >-

@@ -654,8 +654,8 @@ An `image` mark of a Vega-Lite chart shows it through its `url` channel:
 
 Each of the three is drawn by `CanvasNetViewer.Render` (or `canvasnet render`) in strict mode without a diagnostic, and
 lists the equation once among its embedded images. The equation stays transparent, so the page color shows around it.
-Flattening (`SvgFlattener`, `canvasnet flatten`) replaces the linked `.mml` with a PNG picture for SVG readers that
-cannot draw MathML.
+Flattening (`SvgFlattener`, `canvasnet flatten`) replaces the linked `.mml` with vector graphics spliced into the
+drawing (its text staying text) for SVG readers that cannot draw MathML.
 
 ### Example 81: Drawing an Equation in a Pandoc Document
 

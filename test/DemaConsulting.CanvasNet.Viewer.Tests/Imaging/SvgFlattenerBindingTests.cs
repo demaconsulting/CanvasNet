@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
-using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Positions;
 using DemaConsulting.CanvasNet.Svg;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
@@ -16,9 +14,6 @@ public class SvgFlattenerBindingTests
 {
     /// <summary>A flowchart with two nodes.</summary>
     private const string Flowchart = "flowchart LR\n    A[Start] --> B[End]\n";
-
-    /// <summary>The pattern of the PNG data URI of the copy.</summary>
-    private static readonly Regex DataUri = new("data:image/png;base64,[A-Za-z0-9+/=]+", RegexOptions.None, TimeSpan.FromSeconds(5));
 
     /// <summary>
     ///     Writes a 400 by 200 drawing whose image <c>pic</c> places <c>flow.mmd</c> at 20,30 in a 300 by 120 box.
@@ -37,26 +32,23 @@ public class SvgFlattenerBindingTests
     }
 
     /// <summary>
-    ///     Computes, independently of the flattener, where a node of the diagram lands in the copy: the PNG picture of the
-    ///     copy is drawn alone at its own size, and its pixel is fitted into the 300 by 120 placement at 20,30 the way an
-    ///     SVG reader fits the picture (<c>xMidYMid meet</c>).
+    ///     Computes, independently of the flattener, where a node of the diagram lands in the copy: the diagram is drawn
+    ///     alone at the size of the picture of the copy, and its pixel is fitted into the 300 by 120 placement at 20,30 the
+    ///     way an SVG reader fits the picture (<c>xMidYMid meet</c>).
     /// </summary>
     /// <param name="directory">The folder of the diagram.</param>
-    /// <param name="copy">The text of the copy.</param>
+    /// <param name="picture">The picture the flatten reported.</param>
     /// <param name="node">The node id.</param>
     /// <returns>The expected coordinates, formatted as the copy writes them.</returns>
-    private static (string X, string Y) Expected(TempDirectory directory, string copy, string node)
+    private static (string X, string Y) Expected(TempDirectory directory, FlattenedImage picture, string node)
     {
-        var bytes = Convert.FromBase64String(DataUri.Match(copy).Value[SvgFlattener.DataUriPrefix.Length..]);
-        using var stream = new MemoryStream(bytes);
-        var info = PngCodec.GetInfo(stream);
         using var alone = SourceLoader.Load(
             directory.Combine("flow.mmd"),
-            new SourceOptions { Width = info.Width, Height = info.Height, Positions = PositionSelection.Parse(["node:" + node]) });
+            new SourceOptions { Width = picture.Width, Height = picture.Height, Positions = PositionSelection.Parse(["node:" + node]) });
         var pixel = Assert.Single(alone.Positions).Pixel!.Value;
-        var scale = Math.Min(300.0 / info.Width, 120.0 / info.Height);
-        var x = 20 + ((300 - (info.Width * scale)) / 2) + (pixel.X * scale);
-        var y = 30 + ((120 - (info.Height * scale)) / 2) + (pixel.Y * scale);
+        var scale = Math.Min(300.0 / picture.Width, 120.0 / picture.Height);
+        var x = 20 + ((300 - (picture.Width * scale)) / 2) + (pixel.X * scale);
+        var y = 30 + ((120 - (picture.Height * scale)) / 2) + (pixel.Y * scale);
         static string Format(double value) => Math.Round(value, 3, MidpointRounding.AwayFromZero).ToString("0.###", CultureInfo.InvariantCulture);
         return (Format(x), Format(y));
     }
@@ -74,8 +66,9 @@ public class SvgFlattenerBindingTests
     }
 
     /// <summary>
-    ///     Test that a resolved binding writes the numbers of the captured picture into the existing coordinates, removes
-    ///     its attribute and the namespace declaration, counts as a change, and keeps every other byte.
+    ///     Test that a resolved binding writes the numbers of the picture into the existing coordinates, removes its
+    ///     attribute and the namespace declaration, counts as a change, and keeps every other byte; the diagram itself is
+    ///     spliced as vector, and the positions are those of the pixels of the same diagram.
     /// </summary>
     /// <param name="prefix">The prefix of the CanvasNet namespace.</param>
     [Theory]
@@ -91,16 +84,20 @@ public class SvgFlattenerBindingTests
         var result = Flatten(directory, path);
         var copy = File.ReadAllText(directory.Combine("flat.svg"));
 
-        // Assert: the copy is the drawing with the link, the two numbers, the binding, and the declaration changed
-        var (x, y) = Expected(directory, copy, "B");
-        var expected = text
-            .Replace($" xmlns:{prefix}='https://demaconsulting.com/canvasnet'", string.Empty, StringComparison.Ordinal)
-            .Replace("href='flow.mmd'", $"href='{DataUri.Match(copy).Value}'", StringComparison.Ordinal)
-            .Replace($"x2='1' y2='1' {prefix}:x2y2='#pic node:B'", $"x2='{x}' y2='{y}'", StringComparison.Ordinal);
-        Assert.Equal(expected, copy);
+        // Assert: the copy is the drawing with the image replaced by its picture, the two numbers, the binding, and the
+        // declaration changed
+        var picture = Assert.Single(result.Replaced);
+        var (x, y) = Expected(directory, picture, "B");
+        var line = $"  <line x1='0' y1='0' x2='{x}' y2='{y}'/>\n</svg>\n";
+        Assert.StartsWith("<svg xmlns='http://www.w3.org/2000/svg' width='400' height='200' viewBox='0 0 400 200'>\n  <g id='pic'", copy, StringComparison.Ordinal);
+        Assert.EndsWith("</g>\n" + line, copy, StringComparison.Ordinal);
+        Assert.DoesNotContain("flow.mmd", copy, StringComparison.Ordinal);
+        Assert.DoesNotContain(prefix + ":", copy, StringComparison.Ordinal);
+        Assert.Equal(SvgFlattener.VectorMode, picture.Mode);
         Assert.True(result.Flattened);
         Assert.Equal((1, 0), (result.ResolvedBindings, result.UnresolvedBindings));
         Assert.Empty(result.Diagnostics);
+        Assert.NotEqual(text, copy);
     }
 
     /// <summary>
@@ -118,7 +115,7 @@ public class SvgFlattenerBindingTests
         var copy = File.ReadAllText(directory.Combine("flat.svg"));
 
         // Assert
-        var (x, y) = Expected(directory, copy, "A");
+        var (x, y) = Expected(directory, Assert.Single(result.Replaced), "A");
         Assert.Contains($"<circle r='2' cx='{x}' cy='{y}'/>", copy, StringComparison.Ordinal);
         Assert.Equal(1, result.ResolvedBindings);
     }

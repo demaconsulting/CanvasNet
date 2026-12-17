@@ -79,4 +79,5 @@ and [[vega-lite/style#styled]] (`styled-chart.vl.json`).
   (see [[limits]]); links may read any local file unless the
   file-access policy says otherwise (see [[files]]).
 - For a browser, WeasyPrint, or any other SVG reader, write a flattened copy
-  whose links are PNG pictures (see [[svg/flatten]]).
+  whose links are replaced by the pictures, diagrams, charts, and equations as
+  vector graphics (see [[svg/flatten]]).

@@ -73,6 +73,7 @@ sections:
           - PandocFilter_Run_VegaLiteAndOpenScadBlocks_DrawnWithTheirAttributes
           - PandocFilter_Run_ChartFieldWithoutType_GivesNoWarning
           - PandocFilter_Run_SvgLinkingLocalPhotos_CopyHasNoRelativeLinks
+          - PandocFilter_Run_FramedFigureWithDiagrams_CopyKeepsDiagramsAsVector
 
       - id: CanvasNetTool-PandocFilter-Cache
         title: >-
