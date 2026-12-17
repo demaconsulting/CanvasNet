@@ -222,7 +222,7 @@ internal sealed partial class ScenePainter
         using var transientCopy = transient;
         var mapping = Matrix3x2.CreateScale(width / tile.Width, height / tile.Height) * Matrix3x2.CreateTranslation(corner);
         var paint = new TilePaint(tile, mapping, tile.Width, tile.Height);
-        PathFiller.Fill(local.Target, Path.Rectangle(corner.X, corner.Y, width, height), paint, FillRule.NonZero, FlattenTolerance);
+        PathFiller.Fill(local.Target, Path.Rectangle(corner.X, corner.Y, width, height), paint, FillRule.NonZero, local.Tolerance);
     }
 
     /// <summary>
@@ -230,7 +230,7 @@ internal sealed partial class ScenePainter
     /// </summary>
     /// <param name="length">The length, or null.</param>
     /// <returns><see langword="true"/> for a usable length.</returns>
-    private static bool IsValidLength(double? length) => length is null || (double.IsFinite(length.Value) && length.Value >= 0);
+    internal static bool IsValidLength(double? length) => length is null || (double.IsFinite(length.Value) && length.Value >= 0);
 
     /// <summary>
     ///     Rounds a length in device pixels up to whole pixels and clamps it to the sizes a surface can have.
@@ -238,6 +238,6 @@ internal sealed partial class ScenePainter
     /// <param name="length">The length in device pixels.</param>
     /// <returns>A value from 1 to <see cref="Surface.MaxDimension"/>.</returns>
     /// <remarks>A small tolerance is subtracted before rounding up, so a length that is whole up to floating-point noise does not gain a pixel.</remarks>
-    private static int ToDevicePixels(double length) =>
+    internal static int ToDevicePixels(double length) =>
         double.IsNaN(length) ? 1 : NumericConversions.ToInt32Saturating(Math.Clamp(Math.Ceiling(length - 1e-3), 1d, Surface.MaxDimension));
 }

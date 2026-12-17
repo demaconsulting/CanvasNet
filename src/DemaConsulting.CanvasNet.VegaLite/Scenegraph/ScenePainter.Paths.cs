@@ -105,10 +105,26 @@ internal sealed partial class ScenePainter
     /// <param name="local">The context of the enclosing group.</param>
     private static void PaintSegments(ScenePath item, Context local)
     {
-        // A coordinate that is not finite, or an end point beyond MaxMagnitude surface pixels, makes the whole item draw nothing
-        if (item.Opacity <= 0 || item.Segments.Any(s => !s.IsFinite() || !IsEndPointBounded(s, local.Scale)))
+        if (item.Opacity <= 0)
         {
             return;
+        }
+
+        FillAndStroke(SegmentsPath(item, local.Scale), item, local, local.Transform);
+    }
+
+    /// <summary>
+    ///     Builds the path of the drawing commands of a path item (the geometry of <see cref="PaintSegments"/>, which the SVG export writes as it is).
+    /// </summary>
+    /// <param name="item">The path item.</param>
+    /// <param name="scale">The uniform scale of the placement.</param>
+    /// <returns>The path; empty when a coordinate is not finite or an end point is beyond <see cref="MaxMagnitude"/> surface pixels (the whole item then draws nothing).</returns>
+    internal static Path SegmentsPath(ScenePath item, float scale)
+    {
+        // A coordinate that is not finite, or an end point beyond MaxMagnitude surface pixels, makes the whole item draw nothing
+        if (item.Segments.Any(s => !s.IsFinite() || !IsEndPointBounded(s, scale)))
+        {
+            return Path.Empty;
         }
 
         var builder = new PathBuilder();
@@ -144,7 +160,7 @@ internal sealed partial class ScenePainter
                     break;
                 case ScenePathSegmentKind.CubicTo:
                     // A control point beyond MaxMagnitude (a spline with a huge tension, for example) would make the flattening of the curve expensive: a line instead
-                    if (IsBoundedAt(local.Scale, segment.X1, segment.Y1, segment.X2, segment.Y2))
+                    if (IsBoundedAt(scale, segment.X1, segment.Y1, segment.X2, segment.Y2))
                     {
                         builder.CubicBezierTo(
                             new Vector2((float)segment.X1, (float)segment.Y1),
@@ -164,7 +180,7 @@ internal sealed partial class ScenePainter
             }
         }
 
-        FillAndStroke(builder.Build(), item, local, local.Transform);
+        return builder.Build();
     }
 
     /// <summary>
@@ -271,6 +287,51 @@ internal sealed partial class ScenePainter
         {
             layers?.Dispose();
         }
+    }
+
+    /// <summary>
+    ///     Builds the outline of a trail as one path: the capsules of every pair of consecutive points of every run (the geometry that <see cref="PaintTrail"/> fills in chunks), which is the one
+    ///     path of Vega's trail, filled and stroked once with the non-zero rule.
+    /// </summary>
+    /// <remarks>The SVG export writes this path as it is: a document needs no chunks, because writing a path is not the filling work that the chunks bound.</remarks>
+    /// <param name="trail">The trail item.</param>
+    /// <param name="scale">The uniform scale of the placement.</param>
+    /// <param name="cancellationToken">A token that stops the work; polled every <see cref="TrailPollInterval"/> points.</param>
+    /// <returns>The path; empty when no run has two drawable points in a row.</returns>
+    internal static Path TrailPath(SceneTrail trail, float scale, CancellationToken cancellationToken)
+    {
+        var writer = new ArcPathWriter();
+        var visited = 0;
+        foreach (var run in trail.Runs)
+        {
+            var ready = false;
+            double x1 = 0;
+            double y1 = 0;
+            double r1 = 0;
+            foreach (var point in run)
+            {
+                if (++visited % TrailPollInterval == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                if (!IsDrawable(point, scale))
+                {
+                    ready = false;
+                    continue;
+                }
+
+                var r2 = point.Size / 2;
+                if (ready)
+                {
+                    AppendCapsule(writer, x1, y1, r1, point.X, point.Y, r2);
+                }
+
+                (ready, x1, y1, r1) = (true, point.X, point.Y, r2);
+            }
+        }
+
+        return writer.Build();
     }
 
     /// <summary>
@@ -504,7 +565,7 @@ internal sealed partial class ScenePainter
                 // The fill is painted into its layer, in the coordinates of the layer, so it is charged there as the stroke below is: the box of the chunk shifted by the origin of the layer, cut to the layer
                 ChargePath(local with { Target = _fill, Transform = shifted }, path, shifted, 0, trail);
                 var opaque = new Rgba32(_fillColor.R, _fillColor.G, _fillColor.B, 255);
-                PathFiller.Fill(_fill, path.Transform(shifted), opaque, FillRule.NonZero, FlattenTolerance);
+                PathFiller.Fill(_fill, path.Transform(shifted), opaque, FillRule.NonZero, local.Tolerance);
             }
             else if (!TryFillWithGradient(path, trail, local, local.Transform)
                 && CssPaint.TryResolvePaint(trail.Fill, trail.FillOpacity * trail.Opacity, out var color))
@@ -512,7 +573,7 @@ internal sealed partial class ScenePainter
                 // An opaque solid fill (no seam, so no layer) or a gradient fill (or a fallback to its solid fill) is not layered: it is painted chunk by chunk
                 // straight onto the target, below the composite of the stroke layer
                 ChargePath(local, path, local.Transform, 0, trail);
-                PathFiller.Fill(local.Target, path.Transform(local.Transform), color, FillRule.NonZero, FlattenTolerance);
+                PathFiller.Fill(local.Target, path.Transform(local.Transform), color, FillRule.NonZero, local.Tolerance);
             }
 
             if (_stroke is not null)
@@ -589,7 +650,7 @@ internal sealed partial class ScenePainter
     /// <param name="radius">The larger radius of the capsule in scene units.</param>
     /// <param name="scale">The uniform scale of the placement.</param>
     /// <returns>The weight; at least one.</returns>
-    internal static double TrailCapsuleWeight(double radius, float scale) => 1 + Math.Sqrt(radius * scale / FlattenTolerance);
+    internal static double TrailCapsuleWeight(double radius, float scale) => 1 + Math.Sqrt(radius * scale / DefaultFlattenTolerance);
 
     /// <summary>
     ///     Determines whether a trail point can be drawn.
@@ -597,7 +658,7 @@ internal sealed partial class ScenePainter
     /// <param name="point">The point.</param>
     /// <param name="scale">The uniform scale of the placement.</param>
     /// <returns><see langword="true"/> when the coordinates and the size are bounded (see <see cref="IsBoundedAt"/>) and the size is positive.</returns>
-    private static bool IsDrawable(SceneTrailPoint point, float scale) => IsBoundedAt(scale, point.X, point.Y, point.Size) && point.Size > 0;
+    internal static bool IsDrawable(SceneTrailPoint point, float scale) => IsBoundedAt(scale, point.X, point.Y, point.Size) && point.Size > 0;
 
     /// <summary>
     ///     Determines whether the end point of a path command can be drawn.
@@ -617,7 +678,7 @@ internal sealed partial class ScenePainter
     /// <param name="x2">The x coordinate of the point.</param>
     /// <param name="y2">The y coordinate of the point.</param>
     /// <param name="r2">The radius (half the size) at the point.</param>
-    private static void AppendCapsule(ArcPathWriter writer, double x1, double y1, double r1, double x2, double y2, double r2)
+    internal static void AppendCapsule(ArcPathWriter writer, double x1, double y1, double r1, double x2, double y2, double r2)
     {
         var ux = y1 - y2;
         var uy = x2 - x1;
