@@ -9,6 +9,14 @@ internal sealed partial class Jbig2Decoder
     private const int GenericContextCount = 1 << 16;
 
     /// <summary>
+    ///     The most 0xFF fill bytes the MQ decoder may consume past (or at the marker that ends) the coded data of a
+    ///     region. The decoder's code register looks ahead at most three bytes (two for the register and the bits
+    ///     counted in CT), so a correctly terminated region needs at most four; eight leaves a margin and still turns a
+    ///     cut-short region, which would otherwise decode to noise, into a deterministic error.
+    /// </summary>
+    private const long MaxArithmeticFillBytes = 8;
+
+    /// <summary>
     ///     The coding templates of the arithmetic generic region (T.88 section 6.2.5, figures 3 to 6), one per
     ///     <c>GBTEMPLATE</c> value.
     /// </summary>
@@ -81,7 +89,8 @@ internal sealed partial class Jbig2Decoder
             throw new UnsupportedImageFeatureException("jbig2-color-extension", "JBIG2 regions with the color extension are not supported.");
         }
 
-        var combinationOperator = regionFlags & 0x07;
+        // The region's own operator applies only when the page information allows it to override the page's default
+        var combinationOperator = _operatorOverride ? regionFlags & 0x07 : _pageOperator;
 
         // The size is checked first: it is cheap, and nothing is allocated or charged before it passes
         ChargeRegion(width, height, header.Number);
@@ -203,9 +212,8 @@ internal sealed partial class Jbig2Decoder
         return offsets;
     }
 
-    /// <summary>
-    ///     Finds the end of an immediate generic region of unknown length: the end marker of its coding (0xFFAC for
-    ///     arithmetic, 0x0000 for MMR) followed by the four-byte row count (T.88 section 7.2.7).
+    /// <summary>Finds the end of an immediate generic region of unknown length: the end marker of its coding (0xFFAC for
+    ///     arithmetic, 0x0000 for MMR) after the adaptive pixel bytes, followed by the four-byte row count (T.88 section 7.2.7).
     /// </summary>
     /// <param name="data">The buffer.</param>
     /// <param name="start">The first byte of the segment data.</param>
@@ -213,25 +221,40 @@ internal sealed partial class Jbig2Decoder
     /// <exception cref="InvalidDataException">Thrown when no end marker follows within the limits.</exception>
     private int FindGenericRegionEnd(byte[] data, int start)
     {
-        // The coding is told by the generic region flags after the region information field
+        // The coding, the template and so the number of adaptive pixel bytes are told by the generic region flags after
+        // the region information field; the scan must begin after those bytes, which may hold any value (such as 0xFF 0xAC)
         Require(data, start, RegionInformationLength + 1, "a generic region of unknown length");
-        var mmr = (data[start + RegionInformationLength] & 0x01) != 0;
+        var flags = data[start + RegionInformationLength];
+        var mmr = (flags & 0x01) != 0;
+        if ((flags & 0x10) != 0)
+        {
+            throw new UnsupportedImageFeatureException("jbig2-extended-template", "The JBIG2 extended generic region template is not supported.");
+        }
+
+        var adaptiveBytes = 0;
+        if (!mmr)
+        {
+            adaptiveBytes = ((flags >> 1) & 0x03) == 0 ? 8 : 2;
+        }
+
+        var codedStart = start + RegionInformationLength + 1 + adaptiveBytes;
         var marker0 = mmr ? (byte)0x00 : (byte)0xFF;
         var marker1 = mmr ? (byte)0x00 : (byte)0xAC;
 
-        // The scan starts after the fixed header, and never goes further than a segment may be long
-        var scanEnd = Math.Min(data.Length, start + _limits.MaxSegmentDataBytes);
-        for (var p = start + RegionInformationLength + 1; p + 1 < scanEnd; p++)
+        // The marker and the four-byte row count count against the segment limit: the whole segment data may not be
+        // longer than MaxSegmentDataBytes, so the marker cannot start later than that leaves room for
+        var lastMarker = Math.Min(data.Length - 2L, start + _limits.MaxSegmentDataBytes - 6);
+        for (long p = codedStart; p <= lastMarker; p++)
         {
             if (data[p] == marker0 && data[p + 1] == marker1)
             {
-                var total = (long)p + 2 + 4 - start;
+                var total = p + 2 + 4 - start;
                 Require(data, start, total, "a generic region of unknown length");
                 return (int)total;
             }
         }
 
-        throw Malformed("a generic region of unknown data length has no end marker.");
+        throw Malformed("a generic region of unknown data length has no end marker within the segment limit and the data.");
     }
 
     /// <summary>
@@ -300,9 +323,37 @@ internal sealed partial class Jbig2Decoder
     {
         var mq = _arithmetic ??= new MqArithmeticDecoder(GenericContextCount);
         mq.ResetContexts();
-        mq.Init(data, start, length);
 
         var bitmap = new Jbig2Bitmap(width, height, false);
+        try
+        {
+            mq.Init(data, start, length, MaxArithmeticFillBytes);
+            DecodeArithmeticRows(mq, bitmap, template, typicalPrediction, adaptive);
+        }
+        catch (InvalidDataException)
+        {
+            // The MQ decoder was fed more fill than a terminated segment can need: the coded data is cut short
+            throw Malformed("an arithmetic-coded generic region ends before all of its pixels are decoded.");
+        }
+
+        return bitmap;
+    }
+
+    /// <summary>Decodes every row of an arithmetic-coded region into <paramref name="bitmap"/> with the MQ coder already started.</summary>
+    /// <param name="mq">The started MQ decoder with reset contexts.</param>
+    /// <param name="bitmap">The region bitmap, all white.</param>
+    /// <param name="template">The coding template.</param>
+    /// <param name="typicalPrediction">Whether each row starts with a typical-prediction bit.</param>
+    /// <param name="adaptive">The offsets of the adaptive template pixels.</param>
+    private static void DecodeArithmeticRows(
+        MqArithmeticDecoder mq,
+        Jbig2Bitmap bitmap,
+        GenericTemplate template,
+        bool typicalPrediction,
+        int[] adaptive)
+    {
+        var width = bitmap.Width;
+        var height = bitmap.Height;
         var pixels = bitmap.Data;
         var stride = bitmap.Stride;
         var mask0 = (1 << template.W0Bits) - 1;
@@ -359,7 +410,5 @@ internal sealed partial class Jbig2Decoder
                 }
             }
         }
-
-        return bitmap;
     }
 }

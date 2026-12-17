@@ -404,20 +404,145 @@ public class Jbig2ValidationTests
         }
     }
 
-    /// <summary>Tests that an arithmetic region whose data ends early decodes (the coder reads fill bytes) without running past the buffer.</summary>
-    [Fact]
-    public void Jbig2Codec_Decode_ArithmeticDataEndingEarly_StaysInBounds()
+    /// <summary>Tests that an arithmetic region whose coded data is cut short is rejected, for every template and prediction setting.</summary>
+    [Theory]
+    [InlineData(0, false, 8)]
+    [InlineData(0, true, 100)]
+    [InlineData(1, false, 100)]
+    [InlineData(2, true, 8)]
+    [InlineData(3, false, 200)]
+    public void Jbig2Codec_Decode_ArithmeticDataEndingEarly_IsRejected(int template, bool typical, int keptBytes)
     {
-        // Arrange: the region's coded data is cut to a few bytes, so most of the image is fill
+        // Arrange: noise coded in full, then the coded data cut to keptBytes (which also removes the end marker)
         var pixels = Jbig2CodecTests.Bitmap("random", 64, 64);
-        var region = Jbig2TestEncoder.GenericRegion(pixels, 64, 64, new Jbig2TestEncoder.RegionOptions());
-        byte[] stream = [.. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(64, 64)), .. Jbig2TestEncoder.Segment(1, 38, region[..(18 + 8 + 6)])];
+        var options = new Jbig2TestEncoder.RegionOptions(Template: template, Typical: typical);
+        var region = Jbig2TestEncoder.GenericRegion(pixels, 64, 64, options);
+        var header = 18 + (template == 0 ? 8 : 2);
+        byte[] cut = [.. region[..(header + keptBytes)]];
+        byte[] stream = [.. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(64, 64)), .. Jbig2TestEncoder.Segment(1, 38, cut)];
 
         // Act
-        var image = Jbig2Codec.Decode(stream);
+        var ex = Fails<InvalidDataException>(stream);
 
-        // Assert: it decodes to a page of the declared size
-        Assert.Equal(64, image.Width);
-        Assert.Equal(64, image.Height);
+        // Assert
+        Assert.Contains("ends before all of its pixels are decoded", ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Tests that a valid region is never rejected by the fill bound, whatever it codes, and that a blank tail may be cut.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_FillBound_AcceptsEveryTerminatedRegion()
+    {
+        // Arrange / Act / Assert: every kind of bitmap at several sizes, in every template
+        foreach (var template in Enumerable.Range(0, 4))
+        {
+            foreach (var kind in Jbig2CodecTests.Kinds)
+            {
+                foreach (var (w, h) in new[] { (1, 1), (13, 9), (64, 64), (200, 40) })
+                {
+                    var pixels = Jbig2CodecTests.Bitmap(kind, w, h);
+                    var stream = Jbig2CodecTests.OnePage(pixels, w, h, new Jbig2TestEncoder.RegionOptions(Template: template, Typical: template % 2 == 1));
+                    Assert.Equal(pixels, Jbig2CodecTests.Pixels(Jbig2Codec.Decode(stream)));
+                }
+            }
+        }
+    }
+
+    /// <summary>Tests the reference and retain-flag rules of the segment header, each with its own message.</summary>
+    [Theory]
+    [InlineData("unknown reference", "does not precede it")]
+    [InlineData("self reference", "does not precede it")]
+    [InlineData("forward reference", "does not precede it")]
+    [InlineData("duplicate number", "used by more than one segment")]
+    [InlineData("too many references", "but only 2 precede it")]
+    [InlineData("retain flags short form", "sets retain flags beyond its 0 referred-to")]
+    [InlineData("retain flags long form", "sets retain flags beyond its 5 referred-to")]
+    [InlineData("region with reference", "refers to other segments")]
+    [InlineData("region of another page", "is associated with page 2, but the page is 1")]
+    [InlineData("region of the globals", "is associated with page 0, but the page is 1")]
+    [InlineData("stripe of another page", "is associated with page 3, but the page is 1")]
+    public void Jbig2Codec_Decode_SegmentReferencesAndPages_AreValidated(string scenario, string expectedMessage)
+    {
+        // Arrange: a page (number 0), an extension segment (1) and a region or another segment that breaks one rule
+        var region = Jbig2TestEncoder.GenericRegion(Jbig2CodecTests.Bitmap("random", 24, 12), 24, 12, new Jbig2TestEncoder.RegionOptions());
+        byte[] comment = [0x20, 0, 0, 0, 65];
+        var prefix = (byte[])[.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 62, comment)];
+        byte[] stream = scenario switch
+        {
+            "unknown reference" => [.. prefix, .. Jbig2TestEncoder.Segment(5, 62, comment, referred: [3])],
+            "self reference" => [.. prefix, .. Jbig2TestEncoder.Segment(5, 62, comment, referred: [5])],
+            "forward reference" => [.. prefix, .. Jbig2TestEncoder.Segment(2, 62, comment, referred: [5])],
+            "duplicate number" => [.. prefix, .. Jbig2TestEncoder.Segment(1, 62, comment)],
+            "too many references" => [.. prefix, .. Jbig2TestEncoder.Segment(2, 62, comment, referred: [0, 1, 0])],
+            "retain flags short form" => [.. prefix, .. PatchRetain(Jbig2TestEncoder.Segment(2, 62, comment), 0x04)],
+            "retain flags long form" => [.. prefix, .. Jbig2TestEncoder.Segment(2, 62, comment), .. Jbig2TestEncoder.Segment(3, 62, comment), .. Jbig2TestEncoder.Segment(4, 62, comment), .. Jbig2TestEncoder.Segment(5, 62, comment), .. Jbig2TestEncoder.Segment(6, 62, comment), .. PatchLongRetain(Jbig2TestEncoder.Segment(7, 62, comment, referred: [1, 2, 3, 4, 5]), 0x40)],
+            "region with reference" => [.. prefix, .. Jbig2TestEncoder.Segment(2, 38, region, referred: [1])],
+            "region of another page" => [.. prefix, .. Jbig2TestEncoder.Segment(2, 38, region, page: 2)],
+            "region of the globals" => [.. prefix, .. Jbig2TestEncoder.Segment(2, 38, region, page: 0)],
+            _ => [.. prefix, .. Jbig2TestEncoder.Segment(2, 50, Jbig2TestEncoder.EndOfStripe(3), page: 3)],
+        };
+
+        // Act
+        var ex = Fails<InvalidDataException>(stream);
+
+        // Assert
+        Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Sets retain bits in the count byte of a short-form segment header (the byte after the number and flags).</summary>
+    private static byte[] PatchRetain(byte[] segment, byte bits)
+    {
+        segment[5] |= bits;
+        return segment;
+    }
+
+    /// <summary>Sets bits in the retain byte of a long-form segment header (after the four-byte count).</summary>
+    private static byte[] PatchLongRetain(byte[] segment, byte bits)
+    {
+        segment[9] |= bits;
+        return segment;
+    }
+
+    /// <summary>Tests that the search for the end marker of an unknown-length region is bounded by the segment limit and ignores a marker that is only template pixel bytes.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_UnknownLength_MarkerSearchIsBounded()
+    {
+        // Arrange: a region whose end marker lies beyond a tight segment limit
+        var region = Jbig2TestEncoder.GenericRegion(Jbig2CodecTests.Bitmap("random", 40, 30), 40, 30, new Jbig2TestEncoder.RegionOptions(), unknownLength: true);
+        byte[] stream = [.. PageSegment(40, 30), .. Jbig2TestEncoder.Segment(1, 38, region, unknownLength: true)];
+
+        // Act
+        var ex = Fails<InvalidDataException>(stream, limits: new Jbig2DecoderLimits { MaxSegmentDataBytes = 100 });
+
+        // Assert: with the limit lifted the same stream decodes
+        Assert.Contains("no end marker within the segment limit", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(40, Jbig2Codec.Decode(stream).Width);
+    }
+
+    /// <summary>Tests that the marker and the row-count trailer are charged to the segment limit.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_UnknownLength_TrailerIsChargedToTheLimit()
+    {
+        // Arrange: a small region; the limit allows exactly its data (marker and trailer included) or one byte less
+        var region = Jbig2TestEncoder.GenericRegion(Jbig2CodecTests.Bitmap("black", 8, 4), 8, 4, new Jbig2TestEncoder.RegionOptions(Mmr: true), unknownLength: true);
+        byte[] stream = [.. PageSegment(8, 4), .. Jbig2TestEncoder.Segment(1, 38, region, unknownLength: true)];
+
+        // Act / Assert
+        Assert.Equal(8, Jbig2Codec.Decode(stream, null, new Jbig2DecoderLimits { MaxSegmentDataBytes = region.Length }).Width);
+        Fails<InvalidDataException>(stream, limits: new Jbig2DecoderLimits { MaxSegmentDataBytes = region.Length - 1 });
+    }
+
+    /// <summary>Tests that the extended template is reported for an unknown-length region before any scan.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_UnknownLengthExtendedTemplate_IsReported()
+    {
+        // Arrange
+        var region = RegionData(flags: 0x10);
+        byte[] stream = [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, region, unknownLength: true)];
+
+        // Act
+        var ex = Fails<UnsupportedImageFeatureException>(stream);
+
+        // Assert
+        Assert.Equal("jbig2-extended-template", ex.Feature);
     }
 }

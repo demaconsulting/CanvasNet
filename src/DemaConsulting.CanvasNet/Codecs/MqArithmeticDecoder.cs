@@ -13,9 +13,11 @@ namespace DemaConsulting.CanvasNet.Codecs;
 ///         states are set by the caller (see <see cref="SetContext"/>).
 ///     </para>
 ///     <para>
-///         The decoder never throws for bad data: bytes read past the end of the segment are the 0xFF fill that
+///         By default the decoder never throws for bad data: bytes read past the end of the segment are the 0xFF fill that
 ///         the recommendations specify (as if a marker followed), so a truncated or hostile stream decodes to
-///         some bit sequence in bounded time and the caller's own structure checks decide whether it is valid.
+///         some bit sequence in bounded time and the caller's own structure checks decide whether it is valid. A caller
+///         that knows its segments are complete passes a fill bound to <see cref="Init"/> and gets
+///         <see cref="InvalidDataException"/> once the decoder has consumed more fill than a terminated segment can need.
 ///         One instance is not thread-safe.
 ///     </para>
 /// </remarks>
@@ -75,6 +77,12 @@ internal sealed class MqArithmeticDecoder
     /// <summary>The number of bits left to shift before the next byte is needed (CT).</summary>
     private int _ct;
 
+    /// <summary>The number of fill bytes the decoder has been fed (marker or end-of-segment 0xFF).</summary>
+    private long _fillBytes;
+
+    /// <summary>The most fill bytes the decoder may be fed before it reports exhausted data.</summary>
+    private long _maxFillBytes = long.MaxValue;
+
     /// <summary>Initializes a decoder with <paramref name="contextCount"/> contexts, all in state 0 with MPS 0.</summary>
     /// <param name="contextCount">The number of contexts; the caller sizes it to the largest context index it uses plus one.</param>
     public MqArithmeticDecoder(int contextCount)
@@ -106,17 +114,30 @@ internal sealed class MqArithmeticDecoder
     /// <param name="data">The buffer holding the segment.</param>
     /// <param name="start">The first byte of the segment.</param>
     /// <param name="length">The segment length in bytes.</param>
-    public void Init(byte[] data, int start, int length)
+    /// <param name="maxFillBytes">
+    ///     The most 0xFF fill bytes (the marker bytes of a terminated segment, or the bytes past its end) the decoder may
+    ///     consume before it throws <see cref="InvalidDataException"/>. The recommendations specify the fill, and a
+    ///     JPEG 2000 code-block segment may legitimately be decoded far into it, so the default is unbounded; a codec
+    ///     whose segments are always complete (JBIG2) passes a small bound so that truncated data is detected. A
+    ///     correctly terminated segment never needs more than the few bytes the decoder registers look ahead.
+    /// </param>
+    /// <exception cref="InvalidDataException">Thrown (by this method or a later decode) when the fill bound is exceeded.</exception>
+    public void Init(byte[] data, int start, int length, long maxFillBytes = long.MaxValue)
     {
         _data = data;
         _pos = start;
         _end = start + length;
+        _fillBytes = 0;
+        _maxFillBytes = maxFillBytes;
         _c = (uint)ByteAt(_pos) << 16;
         ByteIn();
         _c <<= 7;
         _ct -= 7;
         _a = 0x8000;
     }
+
+    /// <summary>Gets the number of fill bytes consumed since <see cref="Init"/>; for tests and diagnostics.</summary>
+    public long FillBytes => _fillBytes;
 
     /// <summary>Decodes one decision in context <paramref name="cx"/> (DECODE).</summary>
     /// <param name="cx">The context index, below <see cref="ContextCount"/>.</param>
@@ -175,6 +196,7 @@ internal sealed class MqArithmeticDecoder
     private int ByteAt(int index) => index < _end ? _data[index] : 0xFF;
 
     /// <summary>Loads the next byte into the code register (BYTEIN), honoring the marker and bit-stuffing rules.</summary>
+    /// <exception cref="InvalidDataException">Thrown when more fill bytes are consumed than <see cref="Init"/> allowed.</exception>
     private void ByteIn()
     {
         var cur = ByteAt(_pos);
@@ -183,6 +205,12 @@ internal sealed class MqArithmeticDecoder
         {
             if (next > 0x8F)
             {
+                // A marker (or the end of the segment): 1-bits are fed without advancing, and counted
+                if (++_fillBytes > _maxFillBytes)
+                {
+                    throw new InvalidDataException("The arithmetic-coded data ends before the decoding is complete.");
+                }
+
                 _c += 0xFF00;
                 _ct = 8;
             }

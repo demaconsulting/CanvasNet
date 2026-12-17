@@ -122,15 +122,18 @@ internal static class Jbig2TestEncoder
     /// <param name="height">The page height, or <see cref="UnknownHeight"/>.</param>
     /// <param name="defaultBlack">Whether the default pixel value is black.</param>
     /// <param name="striped">Whether the striping flag is set.</param>
+    /// <param name="defaultOperator">The page's default combination operator (0 OR, 1 AND, 2 XOR, 3 XNOR).</param>
+    /// <param name="overrideAllowed">Whether a region may use another operator than the default.</param>
     /// <returns>The 19 data bytes.</returns>
-    internal static byte[] PageInformation(uint width, uint height, bool defaultBlack = false, bool striped = false)
+    internal static byte[] PageInformation(
+        uint width, uint height, bool defaultBlack = false, bool striped = false, int defaultOperator = 0, bool overrideAllowed = true)
     {
         var bytes = new List<byte>();
         AddUInt32(bytes, width);
         AddUInt32(bytes, height);
         AddUInt32(bytes, 0);
         AddUInt32(bytes, 0);
-        bytes.Add((byte)(defaultBlack ? 0x04 : 0x00));
+        bytes.Add((byte)((defaultBlack ? 0x04 : 0x00) | (defaultOperator << 3) | (overrideAllowed ? 0x40 : 0x00)));
         bytes.Add((byte)(striped ? 0x80 : 0x00));
         bytes.Add(0);
         return [.. bytes];

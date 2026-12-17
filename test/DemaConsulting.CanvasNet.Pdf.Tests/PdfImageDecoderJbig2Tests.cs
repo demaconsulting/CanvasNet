@@ -60,8 +60,8 @@ public class PdfImageDecoderJbig2Tests
         var pixels = Jbig2Harness.Picture(width, height);
         byte[] globals =
         [
-            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(width, height), page: 0),
-            .. Jbig2TestEncoder.Segment(1, 38, Jbig2TestEncoder.GenericRegion(pixels, width, height, new Jbig2TestEncoder.RegionOptions(Template: 1)), page: 0),
+            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(width, height)),
+            .. Jbig2TestEncoder.Segment(1, 38, Jbig2TestEncoder.GenericRegion(pixels, width, height, new Jbig2TestEncoder.RegionOptions(Template: 1))),
         ];
         var pdf = Jbig2Harness.Pdf(
             width, height, Jbig2Harness.ImageEntries(width, height, decodeParms: "/JBIG2Globals 6 0 R"), Jbig2TestEncoder.Segment(2, 49, []), globals);
@@ -151,6 +151,29 @@ public class PdfImageDecoderJbig2Tests
         // Act / Assert
         CcittHarness.AssertDecodeInvalid(damaged);
         PdfImageFixture.AssertFailure(PdfImageFixture.DecodeImage(rgb), PdfImageDecodeStatus.Unsupported, "unsupported-color-space");
+    }
+
+    /// <summary>Proves that a JBIG2 image whose arithmetic data is cut short is reported as damaged, not decoded to noise.</summary>
+    [Fact]
+    public void PdfImageDecoder_Decode_Jbig2CutShortArithmeticData_IsInvalid()
+    {
+        // Arrange: a noise region whose coded data keeps only a few bytes, in a consistent segment
+        var pixels = Jbig2Harness.Picture(64, 64, "alternating");
+        for (var i = 0; i < pixels.Length; i += 3)
+        {
+            pixels[i] ^= 1;
+        }
+
+        var region = Jbig2TestEncoder.GenericRegion(pixels, 64, 64, new Jbig2TestEncoder.RegionOptions());
+        byte[] data =
+        [
+            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(64, 64)),
+            .. Jbig2TestEncoder.Segment(1, 38, region[..(18 + 8 + 12)]),
+        ];
+        var pdf = Jbig2Harness.Pdf(64, 64, Jbig2Harness.ImageEntries(64, 64), data);
+
+        // Act / Assert
+        CcittHarness.AssertDecodeInvalid(pdf);
     }
 
     /// <summary>Proves that the pixel limit of the decoder is enforced from the declared size, before anything is decoded.</summary>

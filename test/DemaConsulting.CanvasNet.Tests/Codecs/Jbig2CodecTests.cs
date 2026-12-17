@@ -477,8 +477,8 @@ public class Jbig2CodecTests
         var second = Bitmap("random", 24, 12);
         byte[] globals =
         [
-            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(24, 12), page: 0),
-            .. Jbig2TestEncoder.Segment(1, 38, Jbig2TestEncoder.GenericRegion(first, 24, 12, new Jbig2TestEncoder.RegionOptions()), page: 0),
+            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(24, 12)),
+            .. Jbig2TestEncoder.Segment(1, 38, Jbig2TestEncoder.GenericRegion(first, 24, 12, new Jbig2TestEncoder.RegionOptions())),
         ];
         var data = Jbig2TestEncoder.Segment(2, 38, Jbig2TestEncoder.GenericRegion(second, 24, 12, new Jbig2TestEncoder.RegionOptions(Operator: 2)));
         var expected = first.Zip(second, (a, b) => (byte)(a ^ b)).ToArray();
@@ -561,24 +561,96 @@ public class Jbig2CodecTests
     [Fact]
     public void Jbig2Codec_Decode_SegmentHeaderForms_AreParsed()
     {
-        // Arrange: a region with five referred-to segments (long form) and a number above 65536, a 4-byte page association,
-        // and one with a 2-byte reference size
+        // Arrange: extension segments (which may refer to earlier segments) with a long-form list of six references and a
+        // number above 65536 (four-byte references) and a four-byte page association, one with two-byte references
+        // (number above 256) and one with one-byte references, then a region
         var a = Bitmap("structured", 16, 8);
-        var b = Bitmap("random", 16, 8);
+        byte[] comment = [0x20, 0, 0, 0, 65];
         byte[] stream =
         [
             .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(16, 8)),
-            .. Jbig2TestEncoder.Segment(70000, 38, Jbig2TestEncoder.GenericRegion(a, 16, 8, new Jbig2TestEncoder.RegionOptions()), page: 300, referred: [1, 2, 3, 4, 5]),
-            .. Jbig2TestEncoder.Segment(300, 38, Jbig2TestEncoder.GenericRegion(b, 16, 8, new Jbig2TestEncoder.RegionOptions(Operator: 2)), referred: [1, 2]),
-            .. Jbig2TestEncoder.Segment(4, 38, Jbig2TestEncoder.GenericRegion(b, 16, 8, new Jbig2TestEncoder.RegionOptions(Operator: 2)), referred: [1, 2, 3]),
+            .. Jbig2TestEncoder.Segment(1, 62, comment),
+            .. Jbig2TestEncoder.Segment(2, 62, comment),
+            .. Jbig2TestEncoder.Segment(3, 62, comment),
+            .. Jbig2TestEncoder.Segment(4, 62, comment),
+            .. Jbig2TestEncoder.Segment(5, 62, comment),
+            .. Jbig2TestEncoder.Segment(70000, 62, comment, page: 300, referred: [0, 1, 2, 3, 4, 5]),
+            .. Jbig2TestEncoder.Segment(300, 62, comment, referred: [1, 2]),
+            .. Jbig2TestEncoder.Segment(200, 62, comment, referred: [1, 2, 3]),
+            .. Jbig2TestEncoder.Segment(6, 38, Jbig2TestEncoder.GenericRegion(a, 16, 8, new Jbig2TestEncoder.RegionOptions())),
         ];
-        var expected = (byte[])a.Clone();
 
         // Act
         var image = Jbig2Codec.Decode(stream);
 
-        // Assert: b is XORed in twice, so only a remains
-        Assert.Equal(expected, Pixels(image));
+        // Assert
+        Assert.Equal(a, Pixels(image));
+    }
+
+    /// <summary>Tests that the page's default combination operator applies when the page information does not allow an override.</summary>
+    [Theory]
+    [InlineData(0, 4)]
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    [InlineData(3, 4)]
+    public void Jbig2Codec_Decode_PageDefaultOperator_AppliesWithoutOverride(int pageOperator, int regionOperator)
+    {
+        // Arrange: a black-default page whose information says operator pageOperator and no override; the region asks for another
+        var region = Bitmap("random", 24, 10);
+        var page = Jbig2TestEncoder.PageInformation(24, 10, defaultBlack: true, defaultOperator: pageOperator, overrideAllowed: false);
+        byte[] withoutOverride =
+        [
+            .. Jbig2TestEncoder.Segment(0, 48, page),
+            .. Jbig2TestEncoder.Segment(1, 38, Jbig2TestEncoder.GenericRegion(region, 24, 10, new Jbig2TestEncoder.RegionOptions(Operator: regionOperator))),
+        ];
+        byte[] withOverride =
+        [
+            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(24, 10, defaultBlack: true, defaultOperator: pageOperator, overrideAllowed: true)),
+            .. Jbig2TestEncoder.Segment(1, 38, Jbig2TestEncoder.GenericRegion(region, 24, 10, new Jbig2TestEncoder.RegionOptions(Operator: regionOperator))),
+        ];
+
+        // Act
+        var page1 = Pixels(Jbig2Codec.Decode(withoutOverride));
+        var page2 = Pixels(Jbig2Codec.Decode(withOverride));
+
+        // Assert: the pixel formula of each operator on a black page
+        Assert.Equal(region.Select(s => Combine(1, s, pageOperator)).ToArray(), page1);
+        Assert.Equal(region.Select(s => Combine(1, s, regionOperator)).ToArray(), page2);
+    }
+
+    /// <summary>Combines one destination and one source pixel with a combination operator.</summary>
+    private static byte Combine(int destination, int source, int combinationOperator) => (byte)(combinationOperator switch
+    {
+        0 => destination | source,
+        1 => destination & source,
+        2 => destination ^ source,
+        3 => 1 ^ destination ^ source,
+        _ => source,
+    });
+
+    /// <summary>Tests an unknown-length arithmetic region whose adaptive pixel bytes are the end marker 0xFF 0xAC.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Jbig2Codec_Decode_UnknownLengthWithMarkerInTemplatePixels_ScansAfterThem(int template)
+    {
+        // Arrange: the first adaptive pixel is (-1, -84): the bytes 0xFF 0xAC, right after the generic region flags
+        var pixels = Bitmap("text", 40, 12);
+        (int X, int Y)[] adaptive = template == 0 ? [(-1, -84), (-3, -1), (2, -2), (-2, -2)] : [(-1, -84)];
+        var region = Jbig2TestEncoder.GenericRegion(pixels, 40, 12, new Jbig2TestEncoder.RegionOptions(Template: template, Adaptive: adaptive), unknownLength: true);
+        byte[] stream =
+        [
+            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(40, 12)),
+            .. Jbig2TestEncoder.Segment(1, 38, region, unknownLength: true),
+            .. Jbig2TestEncoder.Segment(2, 49, []),
+        ];
+
+        // Act
+        var image = Jbig2Codec.Decode(stream);
+
+        // Assert
+        Assert.Equal(pixels, Pixels(image));
     }
 
     // ------------------------------------------------------------------------------------------
@@ -625,6 +697,70 @@ public class Jbig2CodecTests
         // Arrange / Act / Assert
         Assert.Throws<ArgumentNullException>(() => Jbig2Codec.Decode(null!));
         Assert.Throws<ArgumentNullException>(() => Jbig2Codec.Decode([], null, null!));
+    }
+
+    /// <summary>Tests that the shared MQ decoder recovers a stream the independent test encoder wrote, through every context count.</summary>
+    [Fact]
+    public void MqArithmeticDecoder_FillBytes_TerminatedStream_StayWithinTheLookAhead()
+    {
+        // Arrange: many streams of different lengths and skew, each flushed as the standard says
+        var random = new Random(11);
+        var worst = 0L;
+        for (var length = 1; length < 400; length += 7)
+        {
+            var bits = new int[length];
+            var encoder = new Jpeg2000TestEncoder.MqEncoder(4);
+            encoder.ResetContexts(false);
+            encoder.Start();
+            for (var i = 0; i < length; i++)
+            {
+                bits[i] = random.Next(8) == 0 ? 1 : 0;
+                encoder.Encode(bits[i], i & 3);
+            }
+
+            var coded = encoder.Flush();
+            byte[] terminated = [.. coded, 0xFF, 0xAC];
+
+            // Act
+            var decoder = new MqArithmeticDecoder(4);
+            decoder.ResetContexts();
+            decoder.Init(terminated, 0, terminated.Length, 4);
+            var decoded = Enumerable.Range(0, length).Select(i => decoder.DecodeBit(i & 3)).ToArray();
+            worst = Math.Max(worst, decoder.FillBytes);
+
+            // Assert
+            Assert.Equal(bits, decoded);
+        }
+
+        Assert.InRange(worst, 0, 4);
+    }
+
+    /// <summary>Tests the fill bound: with the default (unbounded) bound decoding past the data is the standard fill, with a bound it fails.</summary>
+    [Fact]
+    public void MqArithmeticDecoder_Init_FillBound_FailsOnlyWhenSet()
+    {
+        // Arrange: three bytes of data decoded far beyond their end
+        byte[] data = [0x12, 0x34, 0x56];
+        var unbounded = new MqArithmeticDecoder(1);
+        unbounded.Init(data, 0, data.Length);
+        var bounded = new MqArithmeticDecoder(1);
+        bounded.Init(data, 0, data.Length, 3);
+
+        // Act
+        for (var i = 0; i < 20000; i++)
+        {
+            unbounded.DecodeBit(0);
+        }
+
+        // Assert: the JPEG 2000 behavior (fill without limit) is kept, and the bound raises the documented exception
+        Assert.True(unbounded.FillBytes > 3);
+        Assert.Throws<InvalidDataException>(() =>
+        {
+            for (var i = 0; i < 20000; i++)
+            {
+                bounded.DecodeBit(0);
+            }
+        });
     }
 
     /// <summary>Tests that the shared MQ decoder recovers a stream the independent test encoder wrote, through every context count.</summary>

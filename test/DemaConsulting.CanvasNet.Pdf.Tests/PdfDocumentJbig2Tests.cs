@@ -39,8 +39,8 @@ public class PdfDocumentJbig2Tests
         var second = Jbig2Harness.Picture(width, height, "stripes");
         byte[] globals =
         [
-            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(width, height), page: 0),
-            .. Jbig2TestEncoder.Segment(1, 38, Jbig2TestEncoder.GenericRegion(first, width, height, new Jbig2TestEncoder.RegionOptions()), page: 0),
+            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(width, height)),
+            .. Jbig2TestEncoder.Segment(1, 38, Jbig2TestEncoder.GenericRegion(first, width, height, new Jbig2TestEncoder.RegionOptions())),
         ];
         var data = Jbig2TestEncoder.Segment(2, 38, Jbig2TestEncoder.GenericRegion(second, width, height, new Jbig2TestEncoder.RegionOptions(Operator: 2)));
         var expected = first.Zip(second, (a, b) => (byte)(a ^ b)).ToArray();
@@ -129,6 +129,66 @@ public class PdfDocumentJbig2Tests
         // Assert
         Assert.Empty(accepted.Notes);
         CcittHarness.AssertRenderSkipped(larger, 16, 8);
+    }
+
+    /// <summary>Proves that committed streams whose bitmaps came from independent decoders render and decode to those bitmaps, globals included.</summary>
+    [Theory]
+    [InlineData("generic-t0")]
+    [InlineData("tpgd-t2")]
+    [InlineData("mmr-text")]
+    [InlineData("striped")]
+    [InlineData("unknown-length-ffac")]
+    [InlineData("page-white-xnor")]
+    [InlineData("globals")]
+    public void PdfDocument_Jbig2_IndependentlyDecodedFixtures_RenderTheOracleBitmaps(string name)
+    {
+        // Arrange: the PDF holds the committed stream (and globals) at the size of the expected bitmap
+        var directory = Path.Combine(AppContext.BaseDirectory, "Jbig2Fixtures");
+        var stream = File.ReadAllBytes(Path.Combine(directory, name + ".jb2"));
+        var globalsPath = Path.Combine(directory, name + ".globals.jb2");
+        var globals = File.Exists(globalsPath) ? File.ReadAllBytes(globalsPath) : null;
+        var pbm = File.ReadAllBytes(Path.Combine(directory, name + ".pbm"));
+        var newlines = 0;
+        var offset = 0;
+        while (newlines < 2)
+        {
+            newlines += pbm[offset++] == (byte)'\n' ? 1 : 0;
+        }
+
+        var size = System.Text.Encoding.ASCII.GetString(pbm[3..(offset - 1)]).Split(' ');
+        var width = int.Parse(size[0], System.Globalization.CultureInfo.InvariantCulture);
+        var height = int.Parse(size[1], System.Globalization.CultureInfo.InvariantCulture);
+        var stride = (width + 7) / 8;
+        var expected = CcittHarness.Fill(width, height, (x, y) => ((pbm[offset + (y * stride) + (x >> 3)] >> (7 - (x & 7))) & 1) == 1);
+        var decodeParms = globals is null ? string.Empty : "/JBIG2Globals 6 0 R";
+        var pdf = Jbig2Harness.Pdf(width, height, Jbig2Harness.ImageEntries(width, height, decodeParms: decodeParms), stream, globals);
+
+        // Act / Assert: the renderer and the image decoder both give the oracle's bitmap
+        CcittHarness.AssertRenders(pdf, expected);
+        CcittHarness.AssertDecodes(pdf, expected);
+    }
+
+    /// <summary>Proves that a JBIG2 image whose arithmetic data is cut short is skipped as malformed, not painted as noise.</summary>
+    [Fact]
+    public void PdfDocument_Jbig2_CutShortArithmeticData_SkipsTheImage()
+    {
+        // Arrange: a noise region whose coded data keeps only a few bytes, in a consistent segment
+        var pixels = Jbig2Harness.Picture(64, 64, "alternating");
+        for (var i = 0; i < pixels.Length; i += 3)
+        {
+            pixels[i] ^= 1;
+        }
+
+        var region = Jbig2TestEncoder.GenericRegion(pixels, 64, 64, new Jbig2TestEncoder.RegionOptions());
+        byte[] data =
+        [
+            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(64, 64)),
+            .. Jbig2TestEncoder.Segment(1, 38, region[..(18 + 8 + 12)]),
+        ];
+        var pdf = Jbig2Harness.Pdf(64, 64, Jbig2Harness.ImageEntries(64, 64), data);
+
+        // Act / Assert
+        CcittHarness.AssertRenderSkipped(pdf, 64, 64);
     }
 
     /// <summary>Proves that a JBIG2 feature beyond generic regions is noted as an unsupported feature that names the segment type.</summary>

@@ -64,6 +64,18 @@ internal sealed partial class Jbig2Decoder
     /// <summary>The number of rows the last end-of-stripe segment declared, or 0 when there was none.</summary>
     private int _stripeRows;
 
+    /// <summary>The numbers of the segments read so far (the referred-to segments must be among them).</summary>
+    private readonly HashSet<uint> _segmentNumbers = [];
+
+    /// <summary>The page's default combination operator (0 OR, 1 AND, 2 XOR, 3 XNOR), from the page information.</summary>
+    private int _pageOperator;
+
+    /// <summary>Whether a region may use a combination operator other than the page's default.</summary>
+    private bool _operatorOverride;
+
+    /// <summary>The page number: the page association of the page information segment.</summary>
+    private uint _pageNumber;
+
     /// <summary>Initializes a decoder.</summary>
     /// <param name="limits">The validated resource limits.</param>
     public Jbig2Decoder(Jbig2DecoderLimits limits) => _limits = limits;
@@ -169,12 +181,16 @@ internal sealed partial class Jbig2Decoder
         }
     }
 
-    /// <summary>Reads one segment header (ITU-T T.88 section 7.2), skipping the fields no supported segment needs.</summary>
+    /// <summary>
+    ///     Reads one segment header (ITU-T T.88 section 7.2) and validates its structure: the retain flags against the
+    ///     number of referred-to segments, each referred-to number against the segments read so far, and the segment's
+    ///     own number for uniqueness.
+    /// </summary>
     /// <param name="data">The buffer.</param>
     /// <param name="position">The start of the header; advanced to the first byte of the segment data.</param>
     /// <returns>The header.</returns>
     /// <exception cref="InvalidDataException">Thrown when the header is truncated or invalid.</exception>
-    private static SegmentHeader ReadSegmentHeader(byte[] data, ref int position)
+    private SegmentHeader ReadSegmentHeader(byte[] data, ref int position)
     {
         // Segment number (4 bytes) and flags (type in bits 0-5, page association size in bit 6)
         Require(data, position, 5, "a segment header");
@@ -183,6 +199,10 @@ internal sealed partial class Jbig2Decoder
         position += 5;
         var type = flags & 0x3F;
         var longPageAssociation = (flags & 0x40) != 0;
+        if (!_segmentNumbers.Add(number))
+        {
+            throw Malformed($"segment number {number} is used by more than one segment.");
+        }
 
         // The count of referred-to segments and their retain bits: one byte for up to four, else a four-byte count
         Require(data, position, 1, "a segment header");
@@ -193,13 +213,26 @@ internal sealed partial class Jbig2Decoder
             referredCount = ReadUInt32(data, position) & 0x1FFFFFFF;
             position += 4;
 
-            // One retain bit for the segment itself and one for each referred-to segment
+            // One retain bit for the segment itself and one for each referred-to segment, in as many bytes as they need;
+            // the bits after them are unused and zero
             var retainBytes = (referredCount + 8) / 8;
             Require(data, position, retainBytes, "a segment header");
+            var usedBits = (int)((referredCount + 1) & 7);
+            if (usedBits != 0 && (data[position + retainBytes - 1] >> usedBits) != 0)
+            {
+                throw Malformed($"segment {number} sets retain flags beyond its {referredCount} referred-to segments.");
+            }
+
             position += (int)retainBytes;
         }
         else if (referredCount <= 4)
         {
+            // The low five bits are the retain flags of the segment and of up to four referred-to segments
+            if ((data[position] & 0x1F) >> (int)(referredCount + 1) != 0)
+            {
+                throw Malformed($"segment {number} sets retain flags beyond its {referredCount} referred-to segments.");
+            }
+
             position++;
         }
         else
@@ -207,7 +240,14 @@ internal sealed partial class Jbig2Decoder
             throw Malformed($"a segment header declares {referredCount} referred-to segments, which is not a valid count.");
         }
 
-        // The referred-to segment numbers take as many bytes each as the segment's own number needs (T.88 7.2.5)
+        // A segment cannot refer to more segments than precede it: bounds the count before anything is read for it
+        if (referredCount > _segmentNumbers.Count - 1)
+        {
+            throw Malformed($"segment {number} refers to {referredCount} segments, but only {_segmentNumbers.Count - 1} precede it.");
+        }
+
+        // The referred-to segment numbers take as many bytes each as the segment's own number needs (T.88 7.2.5);
+        // each must be the number of a segment that was read before this one
         var referenceSize = 4;
         if (number <= 256)
         {
@@ -217,17 +257,47 @@ internal sealed partial class Jbig2Decoder
         {
             referenceSize = 2;
         }
+
         Require(data, position, referredCount * referenceSize, "a segment header");
+        for (var i = 0; i < referredCount; i++)
+        {
+            uint referred = 0;
+            for (var b = 0; b < referenceSize; b++)
+            {
+                referred = (referred << 8) | data[position + (i * referenceSize) + b];
+            }
+
+            if (referred >= number || !_segmentNumbers.Contains(referred))
+            {
+                throw Malformed($"segment {number} refers to segment {referred}, which does not precede it.");
+            }
+        }
+
         position += (int)(referredCount * referenceSize);
 
-        // The page association (1 or 4 bytes, unused here: PDF streams hold one page) and the data length
+        // The page association (1 or 4 bytes) and the data length
         var associationSize = longPageAssociation ? 4 : 1;
         Require(data, position, associationSize + 4, "a segment header");
+        var pageAssociation = associationSize == 4 ? ReadUInt32(data, position) : data[position];
         position += associationSize;
         var dataLength = ReadUInt32(data, position);
         position += 4;
-        return new SegmentHeader(number, type, dataLength);
+
+        // The segments that make the page take no references (T.88 7.4.6 to 7.4.10); only profiles and extensions may refer
+        if (referredCount != 0 && type is not (TypeProfiles or TypeExtension or TypeEndOfFile) && IsSupportedType(type))
+        {
+            throw Malformed($"segment {number} (type {type}) refers to other segments, which a segment of this type cannot do.");
+        }
+
+        return new SegmentHeader(number, type, dataLength, pageAssociation);
     }
+
+    /// <summary>Determines whether a segment type is one the decoder decodes or skips (see <see cref="RejectUnsupportedType"/>).</summary>
+    /// <param name="type">The segment type.</param>
+    /// <returns><see langword="true"/> for a supported type.</returns>
+    private static bool IsSupportedType(int type) =>
+        type is TypeImmediateGenericRegion or TypeImmediateLosslessGenericRegion or TypePageInformation or TypeEndOfPage
+            or TypeEndOfStripe or TypeEndOfFile or TypeProfiles or TypeExtension;
 
     /// <summary>
     ///     Reports a segment type the decoder cannot use, naming it, so that the caller learns what is missing instead
@@ -314,18 +384,37 @@ internal sealed partial class Jbig2Decoder
         switch (header.Type)
         {
             case TypePageInformation:
-                ReadPageInformation(data, start, length);
+                ReadPageInformation(data, start, length, header);
                 break;
             case TypeImmediateGenericRegion:
             case TypeImmediateLosslessGenericRegion:
+                RequirePageAssociation(header);
                 DecodeGenericRegionSegment(data, start, length, header);
                 break;
             case TypeEndOfStripe:
+                RequirePageAssociation(header);
                 ReadEndOfStripe(data, start, length);
                 break;
-            default:
-                // End of page, profiles and extensions (comments) do not change the page: the data is skipped
+            case TypeEndOfPage:
+                RequirePageAssociation(header);
                 break;
+            default:
+                // Profiles and extensions (comments) do not change the page: the data is skipped
+                break;
+        }
+    }
+
+    /// <summary>
+    ///     Checks that a page segment (a region, an end of stripe or the end of the page) belongs to the page the page
+    ///     information started: the association of a page segment is the page number, never 0 (the global segments).
+    /// </summary>
+    /// <param name="header">The segment header.</param>
+    /// <exception cref="InvalidDataException">Thrown when the segment belongs to no page or to another page.</exception>
+    private void RequirePageAssociation(SegmentHeader header)
+    {
+        if (_page is not null && header.PageAssociation != _pageNumber)
+        {
+            throw Malformed($"segment {header.Number} (type {header.Type}) is associated with page {header.PageAssociation}, but the page is {_pageNumber}.");
         }
     }
 
@@ -333,9 +422,10 @@ internal sealed partial class Jbig2Decoder
     /// <param name="data">The buffer.</param>
     /// <param name="start">The first byte of the segment data.</param>
     /// <param name="length">The data length.</param>
+    /// <param name="header">The segment header; its page association becomes the page number.</param>
     /// <exception cref="InvalidDataException">Thrown for an invalid or oversized page.</exception>
     /// <exception cref="UnsupportedImageFeatureException">Thrown when a second page starts.</exception>
-    private void ReadPageInformation(byte[] data, int start, int length)
+    private void ReadPageInformation(byte[] data, int start, int length, SegmentHeader header)
     {
         if (_page is not null)
         {
@@ -351,6 +441,12 @@ internal sealed partial class Jbig2Decoder
         var height = ReadUInt32(data, start + 4);
         var flags = data[start + 16];
         var defaultBlack = (flags & 0x04) != 0;
+
+        // Bits 3-4 are the page's default combination operator (OR, AND, XOR or XNOR), bit 6 says whether a region may
+        // use another one (T.88 section 7.4.8.5)
+        _pageOperator = (flags >> 3) & 0x03;
+        _operatorOverride = (flags & 0x40) != 0;
+        _pageNumber = header.PageAssociation;
         if (width == 0 || width > _limits.MaxWidth)
         {
             throw Malformed($"the page width {width} is outside 1 to the limit of {_limits.MaxWidth}.");
@@ -417,5 +513,6 @@ internal sealed partial class Jbig2Decoder
     /// <param name="Number">The segment number.</param>
     /// <param name="Type">The segment type (0 to 63).</param>
     /// <param name="DataLength">The declared data length, or <c>0xFFFFFFFF</c> for unknown.</param>
-    private readonly record struct SegmentHeader(uint Number, int Type, uint DataLength);
+    /// <param name="PageAssociation">The page the segment belongs to (0 for a global segment).</param>
+    private readonly record struct SegmentHeader(uint Number, int Type, uint DataLength, uint PageAssociation);
 }
