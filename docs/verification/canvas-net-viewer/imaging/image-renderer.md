@@ -96,7 +96,15 @@ a background of the options is the first rectangle and a transparent one leaves 
 and changes the file, a diagram of a type that is not drawn is an `unsupported` note with an empty picture (an
 `unsupported-feature` failure under strict, nothing written), a syntax error is `mermaid-error`, feature positions are a
 `usage-error` with nothing written, and the pictures of its nodes are embedded as PNG images with an `embed` operation
-for each, a picture that is not there being a warning with no image (an `unsupported-feature` failure under strict); an
+for each, a picture that is not there being a warning with no image (an `unsupported-feature` failure under strict); a
+Vega-Lite chart (`ImageRendererSvgOutputVegaLiteTests.cs`) rendered to `bars.svg` is one page of the format `svg` with
+the natural size of the probe, with its bars as rectangles, its text, and the white background of the chart as the first
+rectangle, the scale and a requested box size it as they size the pixels, a background of the options replaces the
+chart's and a transparent one leaves none, a parameter of the options is applied and named in the operation (the chart
+being measured again with it), an unknown parameter is `vega-lite-error`, a construct that is not drawn is an
+`unsupported` note (an `unsupported-feature` failure under strict, nothing written), feature positions are a
+`usage-error` with nothing written, and the pictures of its image marks are embedded as PNG images with an `embed`
+operation, a picture that is not there being a warning with no image (an `unsupported-feature` failure under strict); an
 `mfenced` is an `unsupported` note (an `unsupported-feature` failure under strict, nothing written) and invalid text is
 `mathml-error`; an SVG drawing with an unknown element is written back without it and with `svg` `unsupported` notes,
 written again it has no note and the same text, strict mode refuses the drop, and malformed markup is `corrupt-input`; a

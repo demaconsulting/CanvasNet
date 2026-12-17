@@ -219,6 +219,14 @@ rendering, diagnostics, unsupported features, limits and cancellation, determini
   path of the view that owns them. `BuildMarks` gives the
   `SceneMarkContext` of each marks group the view path, view name, and facet values of its layer, and `WithView` gives
   the title of a chart or composition the path of its view (see *ScenePositions Unit Design*).
+- **SVG export** (`RenderSvg`, both overloads, in `VegaLiteDocument.Svg.cs`) - the same steps as the two `Render`
+  overloads (prepare the chart, validate the scaled size and the parameters, place the scene uniformly or fitted, and
+  deliver the reports through `Run`), with the last step `BuildSvg` in place of `PaintAndReport`: it creates the
+  `SceneImageSource` of the call (the resolver, `MaxImages`, and the warning for a link not resolved), reports the paint
+  stage, and calls `SceneSvgBuilder.Build` with the scene, the placement, the picture size, the title of the chart, the
+  measurer of the plan, the loader, and `MaxPaintedPixels`. The result is the internal record `VegaLiteSvgPicture` (the
+  `SvgDocument`, the size, and `ToSvgText`). The positions are not reported (the handler is not called); the background
+  is that of the scene (the chart's, or the option's).
 - `Run(options, token, plan, finish)` - creates the sink, records the reports (`BuildPlan` ->
   `RecordReports`: warnings through `Warn`, informational notes (`FeatureReportKind.Info`, the catalog's
   `vl-type-inferred`, which `Reports` and `ReportsFor` ask the catalog for) through `Info`, which never throws, and
@@ -519,7 +527,9 @@ the stage stopped before it reported its end. The whole pipeline runs on the cal
 - **`Layout` subsystem** - `ViewLayout` and its request and measure records, and `LegendLayout`
 - **`Marks` subsystem** - `MarkBuilder`
 - **`Scenegraph` subsystem** - `Scene`, `SceneItem`, `SceneBudget`, `ScenePainter`, `ScenePlacement`, `ScenePositions`,
-  `ScenePositionTag`, and `SceneMarkContext`
+  `ScenePositionTag`, `SceneMarkContext`, `SceneImageSource`, and `SceneSvgBuilder` (the SVG export)
+- **`Svg` package (internal friend access)** - `SvgDocument`, `SvgWriter` (the export; see *SceneSvgBuilder Unit
+  Design*)
 - **Core `CanvasNet`** - `Surface`, `Rgba32`, and `CssColor` (`ToCss` turns the caller's `Background` option into the
   scene's string), and `ImagePosition` (the type of the position handler) (public API); see *CanvasNetVegaLite System
   Design*

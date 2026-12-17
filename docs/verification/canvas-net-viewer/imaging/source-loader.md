@@ -1117,12 +1117,16 @@ and the strict load throws `svg-binding-failed` naming it.
 **ImageRenderer_Execute_MermaidToSvg_WritesTheDiagramAtThePictureSize**,
 **ImageRenderer_Execute_MermaidToSvg_EmbedsThePicturesOfItsNodes**,
 **ImageRenderer_Execute_MermaidToSvg_PictureEnlargingTheLayout_ReportsTheDrawnNaturalSize**,
+**ImageRenderer_Execute_VegaLiteToSvg_WritesTheChartAtThePictureSize**,
+**ImageRenderer_Execute_VegaLiteToSvg_EmbedsThePicturesOfItsImageMarks**,
 **ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable**, and
 **ImageRenderer_Execute_OtherSources_AreUnsupportedFormat** (`ImageRendererSvgOutputTests.cs`,
-`ImageRendererSvgOutputPlantUmlTests.cs`, and `ImageRendererSvgOutputMermaidTests.cs`, which exercise the SVG output of
-the loader through the render operation; the requirement `CanvasNetViewer-Imaging-SourceLoader-SvgOutput`): an equation
-is produced as SVG of its natural size through the equation library, a PlantUML diagram as SVG of its natural size
-through the diagram library (over its own white background, with its title), a Mermaid diagram as SVG of its natural
-size through the diagram library (transparent, with its paths and text, and the pictures of its nodes through the
-resolver of its file embedded as PNG), an SVG drawing with an unknown element is written back clean with `svg` notes of
-severity `unsupported`, and a PNG is refused with `unsupported-format` that names the kind.
+`ImageRendererSvgOutputPlantUmlTests.cs`, `ImageRendererSvgOutputMermaidTests.cs`, and
+`ImageRendererSvgOutputVegaLiteTests.cs`, which exercise the SVG output of the loader through the render operation; the
+requirement `CanvasNetViewer-Imaging-SourceLoader-SvgOutput`): an equation is produced as SVG of its natural size
+through the equation library, a PlantUML diagram as SVG of its natural size through the diagram library (over its own
+white background, with its title), a Mermaid diagram as SVG of its natural size through the diagram library
+(transparent, with its paths and text, and the pictures of its nodes through the resolver of its file embedded as PNG),
+a Vega-Lite chart as SVG of its natural size through the chart library (with the white background of the chart, its
+parameters, and the pictures of its image marks embedded as PNG), an SVG drawing with an unknown element is written back
+clean with `svg` notes of severity `unsupported`, and a PNG is refused with `unsupported-format` that names the kind.

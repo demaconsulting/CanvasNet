@@ -80,8 +80,8 @@ public enum OutputFormat
 
     /// <summary>
     ///     SVG text, chosen by the <c>.svg</c> extension of an output or by the format name <c>svg</c>: written for a MathML
-    ///     equation
-    ///     and an SVG drawing, through the typed SVG model; every other source fails with <c>unsupported-format</c>.
+    ///     equation, a Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, and an SVG drawing, through the typed SVG model; every
+    ///     other source fails with <c>unsupported-format</c>.
     /// </summary>
     Svg
 }

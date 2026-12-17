@@ -8,7 +8,7 @@ The `Scenegraph` subsystem (namespace `DemaConsulting.CanvasNet.VegaLite.Scenegr
 `src/DemaConsulting.CanvasNet.VegaLite/Scenegraph/`) is where a chart becomes pixels, in two steps: an immutable scene
 that holds every resolved item (the **assertion surface** of the tests) and a painter that draws the scene onto a
 core `Surface`. It is **internal**: its types are visible only to the other subsystems of the system and, through
-`InternalsVisibleTo`, to the test assembly. It contains six units:
+`InternalsVisibleTo`, to the test assembly. It contains seven units:
 
 - **SceneModel** - the internal scene types: `Scene`, the items `SceneItem`, `SceneGroup`, `SceneRect`, `SceneRule`,
   `ScenePath` (points or drawing segments), `SceneSymbol`, `SceneText`, `SceneImage`, `SceneArc`, and `SceneTrail`, the
@@ -33,14 +33,19 @@ core `Surface`. It is **internal**: its types are visible only to the other subs
 - **SymbolPathParser** - the internal sealed `SymbolPathParser`: the parser, the canvas-rule drawing, and the bounds of
   the SVG path data of a custom symbol shape (a port of vega-scenegraph's path parser and renderer), with a cache of
   parsed paths; see *SymbolPathParser Unit Design* (`scenegraph/symbol-path-parser.md`)
+- **SceneSvgBuilder** - the internal sealed partial `SceneSvgBuilder` (`SceneSvgBuilder.cs`, `SceneSvgBuilder.Paint.cs`,
+  `SceneSvgBuilder.Text.cs`, and `SceneSvgBuilder.Images.cs`): the producer of the typed SVG document of a chart, which
+  writes the scene the painter paints as `rect`, `line`, `path`, `text`, `image`, clip path, and gradient nodes of the
+  `Svg` package with the same placement and drawing rules; see *SceneSvgBuilder Unit Design*
+  (`scenegraph/scene-svg-builder.md`)
 - **ScenePositions** - the internal static `ScenePositions`: the feature positions of a laid-out chart (titles, views,
   axes, legends, and marks) with their canonical view paths, ids, normalized values, data fields, geometry boxes, and
   attachment pixels in the pixels of the surface; see *ScenePositions Unit Design* (`scenegraph/scene-positions.md`)
 
 The subsystem's namespace documentation is in `Scenegraph/NamespaceDoc.cs`. Its behavior is specified by the
 `CanvasNetVegaLite-Scenegraph-*` requirements in `docs/reqstream/canvas-net-vega-lite/scenegraph.yaml`. The SysML2 model
-names the subsystem `VegaLiteScenegraph`, the scene unit `VegaLiteSceneModel`, and the positions unit
-`VegaLiteScenePositions` (see *CanvasNetVegaLite System
+names the subsystem `VegaLiteScenegraph`, the scene unit `VegaLiteSceneModel`, the positions unit
+`VegaLiteScenePositions`, and the SVG unit `VegaLiteSceneSvgBuilder` (see *CanvasNetVegaLite System
 Design*).
 
 ### Interfaces
@@ -51,7 +56,8 @@ Design*).
 CancellationToken)`, `ScenePainter.SymbolPath`, `ScenePainter.ResolveMiterLimit`, and `ScenePlacement.Uniform` and
 `ScenePlacement.Fit`; `CssPaint.IsNone`, `TryResolvePaint`, and `WithOpacity`; and
 `ArcGeometry.Build`, and `SymbolPathParser.TryParse`, `TryGet`, `IsValid`, and `Render`; and
-`ScenePositions.Report`, `Collect`, `Geometry`, `ViewPath`, `ViewName`, and `FacetValues`.
+`ScenePositions.Report`, `Collect`, `Geometry`, `ViewPath`, `ViewName`, and `FacetValues`; and
+`SceneSvgBuilder.Build` (the SVG export, reached through `VegaLiteDocument.RenderSvg`).
 
 **Consumed**: `TextMeasurer` from the `Guides` subsystem (the painter resolves fonts and draws the lines the measurer
 produces, and the positions measure the box of a text mark with it); `MarkBuilder.TryConvert` from the `Marks`
@@ -65,7 +71,7 @@ public `VegaLiteLocation`, `VegaLiteRenderException`, and `VegaLiteRenderOptions
 
 **Consumers**: the builders of the `Guides`, `Layout`, and `Marks` subsystems create the items (and tag them for the
 positions); `VegaLiteDocument` reports the positions and paints
-the scene.
+the scene, or writes it as SVG with the `SceneSvgBuilder`.
 
 ### Design
 
@@ -113,3 +119,10 @@ the returned surface at any scale or exact size; a kind the filter rejects is sk
 (`Surface.MaxDimension`); a clip layer is only as large as the clip's pixel box. The geometry of an arc costs a constant
 (at most about 20 path commands), and the painting of a path or a trail is proportional to its commands or points, which
 the builders have already charged to the segment and item limits.
+
+**The same scene can leave as SVG.** `SceneSvgBuilder` reads the scene, the placement, and the picture loader exactly as
+the painter does and writes the items as nodes of the typed SVG model of the `Svg` package, in the units of the scene
+under one placement group, taking the geometry and the drawing rules from the painter (what is skipped, what is solid,
+what is unusable), so the two outputs are one scene drawn twice and a test can compare their pixels. A clip is a
+`clipPath`, a gradient a user-space `linearGradient`, a picture an embedded PNG, and text is text; positions are not
+reported, because they are positions in the pixels of a surface.

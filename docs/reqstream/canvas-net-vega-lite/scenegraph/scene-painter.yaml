@@ -315,3 +315,16 @@ sections:
                   - ScenePainter_Paint_NonSmoothPictureCopy_IsMadeOnceForTheItemsThatShareIt
                   - SceneImageSource_GetTile_SharesCopiesAndBoundsWhatItKeeps
                   - VegaLiteDocument_Render_ImageMarkWithoutSize_IsBoundedByThePaintLimitAndResamplesOnce
+
+              - id: CanvasNetVegaLite-Scenegraph-ScenePainter-FlattenTolerance
+                title: >-
+                  The ScenePainter unit shall draw curves flattened to a deviation of 0.02 pixel in production, so that
+                  the pictures of a chart do not change when the SVG export is added, and the SVG export shall draw the
+                  same outlines for paths and trails as the painter does.
+                justification: |
+                  The SVG export writes the geometry the painter draws, so that the two outputs of one chart agree
+                  and a parity comparison of them is meaningful; the production picture of a chart must not change.
+                  How the geometry is shared (the members and the property the tests use) is in the design document.
+                tests:
+                  - ScenePainter_Paint_FlattenTolerance_DefaultIsTheProductionOneAndAnOverrideFlattensCoarser
+                  - ScenePainter_SegmentsPathAndTrailPath_GiveTheGeometryThePainterDraws

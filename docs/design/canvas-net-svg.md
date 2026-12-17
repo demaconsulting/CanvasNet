@@ -143,11 +143,12 @@ image, text, and CSS styling) and every method's full parameter and exception de
 
 The `Model` and `Serialization` subsystems add no external interface: every type in them is `internal` (visible to the
 test assembly, and by friend access to the `DemaConsulting.CanvasNet.MathMl` package, whose `MathMlSvgBuilder` is the
-first producer of the model, to the `DemaConsulting.CanvasNet.PlantUml` package, whose `SceneSvgBuilder` is the
-second, to the `DemaConsulting.CanvasNet.Mermaid` package, whose `SceneSvgBuilder` is the third, and to the
-`DemaConsulting.CanvasNet.Viewer` package, which reads and writes it for the
-`.svg` output of the tool, and the test assemblies of the MathMl, PlantUml, and Mermaid packages) until the producers
-settle the public API, so the public API of the package is unchanged.
+first producer of the model, to the `DemaConsulting.CanvasNet.PlantUml` package, whose `SceneSvgBuilder` is the second,
+to the `DemaConsulting.CanvasNet.Mermaid` package, whose `SceneSvgBuilder` is the third, to the
+`DemaConsulting.CanvasNet.VegaLite` package, whose `SceneSvgBuilder` is the fourth, and to the
+`DemaConsulting.CanvasNet.Viewer` package, which reads and writes it for the `.svg` output of the tool, and the test
+assemblies of the MathMl, PlantUml, Mermaid, and VegaLite packages) until the producers settle the public API, so the
+public API of the package is unchanged.
 
 ## Dependencies
 

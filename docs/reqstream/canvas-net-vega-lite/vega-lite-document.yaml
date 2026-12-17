@@ -760,3 +760,19 @@ sections:
               - VegaLiteDocument_Render_ArcAndLegend_AimInsideTheSlice
               - VegaLiteDocument_Render_ImageMarkWithoutSize_ReportsTheDrawnBox
               - VegaLiteDocument_Render_NamedViewTitle_ReportsTheViewName
+
+          - id: CanvasNetVegaLite-VegaLiteDocument-SvgExport
+            title: >-
+              The VegaLiteDocument class shall provide an internal RenderSvg, with an exact-size overload, that runs the
+              pipeline of Render (the same size, reports, strict policy, limits, failures, and cancellation) and writes
+              the scene as the typed SVG document at the size of the surface Render returns (the background of the chart
+              or of the options, the pictures of image marks embedded, no positions reported).
+            justification: |
+              An export that sized, reported, or failed differently from the render would hide problems that rendering
+              reports; the same pipeline keeps the two outputs one chart.
+            tests:
+              - CanvasNetVegaLite_SvgExport_Chart_HasTheRasterSizeAndItsShapesAndText
+              - CanvasNetVegaLite_SvgExport_ExactSize_FitsTheBox
+              - CanvasNetVegaLite_SvgExport_Reports_AreThoseOfTheRender
+              - CanvasNetVegaLite_SvgExport_Positions_AreNotReported
+              - CanvasNetVegaLite_SvgExport_Cancellation_StopsTheWork

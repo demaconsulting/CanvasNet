@@ -1,0 +1,197 @@
+---
+# Software Unit Requirements for SceneSvgBuilder
+#
+# These requirements describe the design-level behavior of the SceneSvgBuilder unit of the Scenegraph subsystem
+# (internal namespace DemaConsulting.CanvasNet.VegaLite.Scenegraph; the internal producer of the typed SVG document of
+# a chart, with the internal entry points VegaLiteDocument.RenderSvg): which SVG nodes the items of a scene become, the
+# paints (colors, gradients, strokes, and dashes), the groups with their backgrounds and clips, the text and the
+# font-family chains, the pictures, the document around them, the reports, and its parity with the raster picture. See
+# docs/verification/canvas-net-vega-lite/scenegraph/scene-svg-builder.md for the test-evidence mapping.
+
+sections:
+  - title: CanvasNetVegaLite Requirements
+    sections:
+      - title: Scenegraph Requirements
+        sections:
+          - title: SceneSvgBuilder Requirements
+            requirements:
+              - id: CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Items
+                title: >-
+                  The SceneSvgBuilder unit shall write every rectangle of a scene as a rect (a path when its corners
+                  have their own radii), every rule as a line, every path of points as a polyline or polygon and every
+                  path of commands as the path the painter builds, every arc as the outline of the arc geometry
+                  translated to its center, every trail as one path of the capsules of all its runs, and every symbol as
+                  a circle or as its outline placed by its position and rotation, with the role of the item as the
+                  class, and shall not write what the painter does not draw or a number that cannot be written.
+                justification: |
+                  Every mark, axis, grid line, and legend symbol of a chart is one of these items, so the shapes and
+                  the rules for skipping them must be those of the raster picture; the geometry comes from the code of
+                  the painter so that the two outputs share their outlines.
+                tests:
+                  - VegaLiteSceneSvgBuilder_Build_Rectangles_AreRectsWithCornersAndPaints
+                  - VegaLiteSceneSvgBuilder_Build_Rules_AreStrokedLines
+                  - VegaLiteSceneSvgBuilder_Build_Paths_ArePolylinesPolygonsAndCommandPaths
+                  - VegaLiteSceneSvgBuilder_Build_ArcsTrailsAndSymbols_AreOutlinesWithTheirPlacement
+                  - VegaLiteSceneSvgBuilder_Build_NumbersThatCannotBeWritten_AreNotWritten
+
+              - id: CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Paints
+                title: >-
+                  The SceneSvgBuilder unit shall write the fill of an item as its color with the fill and item opacities
+                  folded into the alpha as the painter folds them (none for a paint that is none, not a color, or fully
+                  transparent), and, when the painter would draw a stroke, the stroke color, width, cap, join, miter
+                  limit, and the dash pattern and offset the painter would draw (solid when the painter draws it solid),
+                  in the units of the scene so that the placement scales them once, and a gradient of an item as a
+                  linear gradient in the user space of the item whose vector is placed on the bounding box of the
+                  geometry as the painter places it, with the fill opacity in the stop opacities, the unusable stops
+                  dropped, the offsets clamped, equal gradients shared, an unusable gradient falling back to the solid
+                  fill, and a gradient with no opacity drawing nothing.
+                justification: |
+                  The legend gradients, the translucent marks, and the dashed rules of a chart carry its meaning; the
+                  paint and the skipping rules must be those of the raster picture.
+                tests:
+                  - VegaLiteSceneSvgBuilder_Build_Paints_FoldOpacityAndWriteTheStroke
+                  - VegaLiteSceneSvgBuilder_Build_DashesUnderPlacement_AreInSceneUnitsAndSolidWhenTooFine
+                  - VegaLiteSceneSvgBuilder_Build_Gradients_AreLinearGradientsOnTheBoundingBox
+
+              - id: CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Groups
+                title: >-
+                  The SceneSvgBuilder unit shall write every group of a scene as a group with its translation, with its
+                  background first (a box filled and stroked as the painter draws it, offset as Vega offsets a stroked
+                  group, with its corner radius) and then its children, the children of a group with a clip inside a
+                  group whose clip-path is a clipPath of the clip rectangle in a defs (one clipPath for every distinct
+                  rectangle, the corner radius of the clip not applied, a clip with no area hiding the children but not
+                  the background), and shall not write a group the painter does not draw.
+                justification: |
+                  The plot area, the facets, and the clipped marks of a chart are groups; the order, the offset, and the
+                  clip must be those of the raster picture.
+                tests:
+                  - VegaLiteSceneSvgBuilder_Build_Groups_AreTranslatedGroupsWithTheirBackgroundFirst
+                  - VegaLiteSceneSvgBuilder_Build_Clips_AreClipPathsOfTheClipRectangle
+
+              - id: CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Text
+                title: >-
+                  The SceneSvgBuilder unit shall write every line of a text item, trimmed and truncated to the limit as
+                  the painter draws it, as a text element on its baseline with the baseline offsets of Vega's text mark,
+                  the anchor of the scene as text-anchor, the font size, weight, style, and fill of the item, and white
+                  space preserved, and a rotated item (text or symbol) as a rotation by the angle itself, which for any
+                  finite angle, a full turn either way, a hair under a right angle, or a large angle, is the rotation
+                  the painter draws (a zero of either sign is no rotation), and shall not write text or a symbol the
+                  painter does not draw (an angle that is not a number or is infinite included).
+                justification: |
+                  Text keeps the chart searchable and selectable, the lines the painter draws are the lines the
+                  layout measured, and a legal angle must turn the SVG as it turns the raster picture on every
+                  processor.
+                tests:
+                  - VegaLiteSceneSvgBuilder_Build_Text_IsTextOnItsBaselineWithTheAnchorOfTheScene
+                  - VegaLiteSceneSvgBuilder_Build_TextThePainterSkips_IsNotWritten
+                  - VegaLiteSceneSvgBuilder_Build_ExtremeAngles_AreTheRotationOfThePainter
+                  - VegaLiteSceneSvgBuilder_Build_ZeroAngleIsNotRotated_AndAnAngleThePainterRejectsIsNotWritten
+                  - ScenePainter_Rotation_IsTheRotationOfTheAngleInSinglePrecisionRadians
+                  - ScenePainter_Paint_ZeroOfEitherSignDoesNotTurn_AndAFullTurnsDrawsTheSameShape
+                  - CanvasNetVegaLite_SvgExport_MatchesRasterAtExtremeAngles
+
+              - id: CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Fonts
+                title: >-
+                  The SceneSvgBuilder unit shall name for every line of text the font families of the bundled face the
+                  text was measured with, first the bundled Liberation family, then its usual installed equivalents, and
+                  last a CSS generic family (Liberation Sans, Arial, Helvetica, sans-serif; Liberation Serif, Times New
+                  Roman, Times, serif; or Liberation Mono, Courier New, Courier, monospace), and for a face that is not
+                  a bundled one its own family first.
+                justification: |
+                  The text is real text in named fonts; a portable chain keeps its appearance close to the measured one
+                  in a consumer that does not have the bundled fonts.
+                tests:
+                  - VegaLiteSceneSvgBuilder_Families_AreTheBundledFontThenEquivalentsThenAGeneric
+                  - CanvasNetVegaLite_SvgExport_WrittenSvg_IsWellFormedAndDeterministic
+
+              - id: CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Pictures
+                title: >-
+                  The SceneSvgBuilder unit shall write every picture of an image mark as an image of the box the painter
+                  draws it in (the aspect rule, the anchor, and the natural size of the painter), with the opacity of
+                  the item, image-rendering pixelated for a picture that is not smoothed, and a PNG data URI of the
+                  picture the resolver gave at its own size, ask the resolver as the painter does (once for each link
+                  and device size, within the limit of pictures), count the pixels of the pictures against the limit of
+                  painted pixels and fail with the located error that names it before a picture that would pass it is
+                  written, bound the size of the document the pictures make (one picture as a data URI to the longest
+                  attribute, and every written copy of every picture together to the size of an SVG document, the
+                  limits of the SVG reader of this library) by failing with the located error that names the limit, and
+                  report a picture the resolver did not give as vl-mark-image-unresolved instead of dropping it
+                  silently.
+                justification: |
+                  The SVG must hold what the raster picture shows, must not embed without bound, must be a file that
+                  the SVG reader can read back, and must not lose a picture without a word.
+                tests:
+                  - VegaLiteSceneSvgBuilder_Build_Pictures_AreImagesInTheBoxOfThePainter
+                  - VegaLiteSceneSvgBuilder_Build_PictureThatCannotBeWritten_IsReportedOrNotDrawn
+                  - VegaLiteSceneSvgBuilder_Build_PicturesPastTheLimits_Fail
+                  - VegaLiteSceneSvgBuilder_Build_PictureTooLargeForAnAttribute_FailsWithTheLimit
+                  - VegaLiteSceneSvgBuilder_Build_RepeatedPicturesPastTheDocumentSize_FailWithTheLimit
+                  - VegaLiteSvgPicture_ToSvgText_DocumentPastTheLimit_FailsWithTheLimit
+                  - CanvasNetVegaLite_SvgExport_ImageMarkPictures_AreEmbedded
+                  - CanvasNetVegaLite_SvgExport_PicturesThatAreNotDrawn_AreReported
+                  - CanvasNetVegaLite_SvgExport_Limits_AreThoseOfThePictures
+
+              - id: CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Document
+                title: >-
+                  The SceneSvgBuilder unit shall build a document whose size and view box are the picture size in
+                  pixels, whose clip paths and gradients are in a defs, whose background of the scene is the first
+                  rectangle when it is a color that is not transparent, whose items are in one group whose transform is
+                  the placement (none for the identity), whose title is the title of the chart, which the SVG writer
+                  writes as well-formed SVG that reads back as an equal document, identically on every call.
+                justification: |
+                  The document must be usable as a file, by the SVG reader, and by a build that compares outputs.
+                tests:
+                  - VegaLiteSceneSvgBuilder_Build_Document_HasSizeBackgroundTitleAndPlacement
+                  - VegaLiteSceneSvgBuilder_Build_WrittenSvg_IsWellFormedAndRoundTrips
+                  - CanvasNetVegaLite_SvgExport_Chart_HasTheRasterSizeAndItsShapesAndText
+                  - CanvasNetVegaLite_SvgExport_Background_IsTheChartsUnlessTheOptionsGiveOne
+                  - CanvasNetVegaLite_SvgExport_ExactSize_FitsTheBox
+                  - CanvasNetVegaLite_SvgExport_WrittenSvg_IsWellFormedAndDeterministic
+
+              - id: CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Reports
+                title: >-
+                  The SceneSvgBuilder unit shall replace a character that XML cannot carry, in a line of text or in the
+                  title, with U+FFFD and report it as vl-text-missing-glyph, fail with the located
+                  VegaLiteRenderException for a scene item of a kind it cannot write rather than drop it, stop with an
+                  OperationCanceledException for a canceled token (also when the paint stage starts), and deliver,
+                  through VegaLiteDocument.RenderSvg, the reports, the strict policy, the limits, and the failures of a
+                  render, without reporting positions.
+                justification: |
+                  An export must not lose anything silently, must be stoppable as a render is, and must not hide what
+                  the chart reports.
+                tests:
+                  - VegaLiteSceneSvgBuilder_Build_CharacterXmlCannotCarry_IsReplacedAndReported
+                  - VegaLiteSceneSvgBuilder_Build_UnknownItemAndCanceledToken_Fail
+                  - CanvasNetVegaLite_SvgExport_TextXmlCannotCarry_IsReplacedAndReported
+                  - CanvasNetVegaLite_SvgExport_Reports_AreThoseOfTheRender
+                  - CanvasNetVegaLite_SvgExport_Positions_AreNotReported
+                  - CanvasNetVegaLite_SvgExport_Cancellation_StopsTheWork
+                  - CanvasNetVegaLite_SvgExport_Gallery_ExportsEveryChartStrict
+
+              - id: CanvasNetVegaLite-Scenegraph-SceneSvgBuilder-Parity
+                title: >-
+                  The SceneSvgBuilder unit shall draw, when its SVG is rendered by the SVG renderer, every chart of the
+                  test corpus (the fixtures, the documentation gallery, and the charts added for the marks they do not
+                  reach) and a scene built by hand that holds what no chart draws, with the same pixels as the raster
+                  painter at the same curve flattening, within two levels of a color channel on at most one pixel in a
+                  thousand, at the natural scale, at a larger scale over a background, and fitted into a box, with the
+                  stated exception of the one layer of pixels that the boundary of a picture of an image mark cuts (not
+                  the pixels beside it, and none for a picture under three pixels on a side), and with the
+                  production painter within the bound that the difference of the flattening tolerances sets.
+                justification: |
+                  Parity of the pixels is the proof that the SVG is the chart that the layout drew, not an
+                  approximation of it; a tolerance that a misplaced shape could not hide is part of the proof, and the
+                  difference that is not at parity is named and bounded rather than skipped.
+                tests:
+                  - CanvasNetVegaLite_SvgExport_MatchesRasterAtNaturalScale
+                  - CanvasNetVegaLite_SvgExport_MatchesRasterAtLargerScaleOverBackground
+                  - CanvasNetVegaLite_SvgExport_MatchesRasterInAFittedBox
+                  - CanvasNetVegaLite_SvgExport_MatchesRasterForAHandBuiltScene
+                  - CanvasNetVegaLite_SvgExport_ProductionRasterDiffersOnlyByCurveFlattening
+                  - CanvasNetVegaLite_SvgExport_IsTheBuildOfTheLayoutScene
+                  - CanvasNetVegaLite_ParityHarness_DetectsAPictureShiftedByOnePixel
+                  - CanvasNetVegaLite_ParityHarness_CorpusHasEveryExpectedChart
+                  - CanvasNetVegaLite_ParityHarness_CorpusReachesEveryKindOfSceneItemAndPaint
+                  - CanvasNetVegaLite_ParityHarness_ImageEdgeExceptionIsOnlyTheRingOfThePictures
+                  - CanvasNetVegaLite_ParityHarness_RingIsExactlyTheCutBoundaryLayer
+                  - CanvasNetVegaLite_ParityHarness_DifferenceOutsideTheRingIsCounted

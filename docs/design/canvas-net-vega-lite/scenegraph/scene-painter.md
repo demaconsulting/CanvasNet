@@ -76,10 +76,18 @@ pixels: about ten seconds in the worst case.
   alpha of the color; a paint that is `none`, invalid, or fully transparent draws nothing; an item of opacity zero or a
   non-finite coordinate is skipped.
 - Every path is transformed by the placement and the enclosing groups' translations before it is filled. The stroke of
-  an
-  item is built in the item's own units with the core `PathStroker` (width, dash, cap, join, and miter limit) and then
-  filled, so widths and dashes scale with the chart. Fills are flattened to 0.02 pixel so that symbols a few
-  pixels wide stay round.
+  an item is built in the item's own units with the core `PathStroker` (width, dash, cap, join, and miter limit) and
+  then filled, so widths and dashes scale with the chart. Fills are flattened to 0.02 pixel (`DefaultFlattenTolerance`)
+  so that symbols a few pixels wide stay round; the tolerance travels in the drawing context from the internal
+  `FlattenTolerance` property, which only the parity harness of the SVG export sets (to the 0.25 pixel of the SVG
+  renderer, to compare the two outputs at one flattening), and which no production path sets.
+- The geometry builders and drawing rules that the `SceneSvgBuilder` unit shares are internal static members of the
+  painter, so the two outputs draw one scene: `SegmentsPath` (the path of drawing commands, which `PaintSegments` fills
+  and strokes), `TrailPath` (all the capsules of a trail as one path, which the SVG export writes while the painter
+  fills it in chunks), `RectanglePath`, `SymbolPath`, `Rotation` (the one definition of an angle: the angle itself as
+  single-precision radians, never reduced modulo a turn, which the painter and the SVG export both turn symbols and text
+  by) with `IsRotated`, `DashArray`, `TryStrokeWidth`, `ResolveMiterLimit`, `IsDrawable` (text), `TryPlace` (the box of
+  a picture), `ToDevicePixels`, `IsValidLength`, and the bounds checks.
 - The stroke values are validated after their conversion to the `float` of the stroker, because a value that is
   finite as a `double` can overflow to infinity or underflow to zero: a stroke width that does not stay finite and
   positive draws nothing, a dash offset that overflows counts as zero, and a dash pattern with an entry that overflows,

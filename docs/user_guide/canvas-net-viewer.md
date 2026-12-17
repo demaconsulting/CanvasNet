@@ -766,13 +766,16 @@ pixels: `ImageRenderer.Execute` writes it for a MathML equation (drawn through t
 of its raster picture, transparent unless `SourceOptions.Background` is set), for a Mermaid diagram (its paths, text,
 shadow filters, and the pictures of its nodes embedded as PNG, at the size of its raster picture, transparent unless
 `SourceOptions.Background` is set; feature positions are refused with `usage-error`), for a PlantUML diagram (its paths
-and text, at the size of its raster picture, over its own background unless `SourceOptions.Background` replaces it), and
-for an SVG drawing (read and written back through the model; each element the model does not represent (`foreignObject`,
-scripts, metadata, animation, an unknown or foreign element) that is dropped is an `unsupported` note, and an error
-under `SourceOptions.Strict`). Every other kind fails with `unsupported-format` before anything is loaded, `Operations`
-are refused with `usage-error` (they work on pixels), `WriteResult.Format` is `OutputFormat.Svg`, and the pixel writers
-(`ImageWriter.Write`, `MontageBuilder`, `ImageComparer`) refuse an `.svg` output or the format `Svg` with `usage-error`.
-`OutputFormat.Svg` is also the `--format svg` name of the tool.
+and text, at the size of its raster picture, over its own background unless `SourceOptions.Background` replaces it), for
+a Vega-Lite chart (its marks, text, clip paths, gradients, and the pictures of its image marks embedded as PNG, at the
+size of its raster picture, over the background of the chart unless `SourceOptions.Background` replaces it; feature
+positions are refused with `usage-error`), and for an SVG drawing (read and written back through the model; each element
+the model does not represent (`foreignObject`, scripts, metadata, animation, an unknown or foreign element) that is
+dropped is an `unsupported` note, and an error under `SourceOptions.Strict`). Every other kind fails with
+`unsupported-format` before anything is loaded, `Operations` are refused with `usage-error` (they work on pixels),
+`WriteResult.Format` is `OutputFormat.Svg`, and the pixel writers (`ImageWriter.Write`, `MontageBuilder`,
+`ImageComparer`) refuse an `.svg` output or the format `Svg` with `usage-error`. `OutputFormat.Svg` is also the
+`--format svg` name of the tool.
 
 The command verbs are these operations: `crop` is `CropOperation(GeometrySpec)`, `resize` is `ResizeOperation(width,
 height)`, `fit` is `FitOperation(width, height)` (add `allowUpscale: true` to enlarge), `rotate` is

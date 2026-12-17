@@ -186,6 +186,7 @@ includes:
   - docs/reqstream/canvas-net-vega-lite/scenegraph/arc-geometry.yaml
   - docs/reqstream/canvas-net-vega-lite/scenegraph/symbol-path-parser.yaml
   - docs/reqstream/canvas-net-vega-lite/scenegraph/css-paint.yaml
+  - docs/reqstream/canvas-net-vega-lite/scenegraph/scene-svg-builder.yaml
   - docs/reqstream/canvas-net-layout.yaml
   - docs/reqstream/canvas-net-layout/platform-requirements.yaml
   - docs/reqstream/canvas-net-layout/graphlib.yaml

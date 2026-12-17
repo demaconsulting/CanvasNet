@@ -65,13 +65,17 @@
     </PackageReference>
   </ItemGroup>
 
-  <!-- Project References: the core library only (no Charts, Svg, Pdf, Pptx, Vsdx, Render3D or Scad dependency) -->
+  <!-- Project References: the core library and the Svg package, whose internal typed model the SVG export builds (no Charts,
+       Pdf, Pptx, Vsdx, Render3D or Scad dependency) -->
   <ItemGroup>
     <ProjectReference Include="..\DemaConsulting.CanvasNet\DemaConsulting.CanvasNet.csproj" />
+    <ProjectReference Include="..\DemaConsulting.CanvasNet.Svg\DemaConsulting.CanvasNet.Svg.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.VegaLite.Tests" />
+    <!-- The viewer writes the SVG that the chart produces for the .svg output of the tool -->
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Viewer" />
   </ItemGroup>
 
   <ItemGroup>

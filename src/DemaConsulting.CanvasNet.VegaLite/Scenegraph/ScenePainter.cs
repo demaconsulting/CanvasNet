@@ -109,8 +109,8 @@ internal sealed partial class ScenePainter
     /// <summary>The tangent of 30 degrees.</summary>
     private const double Tan30 = 0.5773502691896257;
 
-    /// <summary>The largest distance in surface pixels between a curve and the polyline that approximates it when filling; small enough for symbols of a few pixels to stay round.</summary>
-    private const float FlattenTolerance = 0.02f;
+    /// <summary>The largest distance in surface pixels between a curve and the polyline that approximates it when filling, by default; small enough for symbols of a few pixels to stay round.</summary>
+    internal const float DefaultFlattenTolerance = 0.02f;
 
     /// <summary>The smallest dash pattern period, in surface pixels, that is stroked as dashes; a finer pattern is drawn solid.</summary>
     private const double MinDashPeriod = 0.25;
@@ -172,6 +172,12 @@ internal sealed partial class ScenePainter
     public Dictionary<SceneImage, SceneBounds>? DrawnImages { get; init; }
 
     /// <summary>
+    ///     Gets the largest distance in surface pixels between a curve and the polyline that fills it: <see cref="DefaultFlattenTolerance"/>, unless a test of the SVG export sets the tolerance of the
+    ///     SVG renderer to compare the two pictures with the same flattening (the picture of a chart is never drawn with another tolerance).
+    /// </summary>
+    internal float FlattenTolerance { get; init; } = DefaultFlattenTolerance;
+
+    /// <summary>
     ///     Draws a scene onto a new surface.
     /// </summary>
     /// <param name="scene">The scene.</param>
@@ -218,7 +224,7 @@ internal sealed partial class ScenePainter
 
         surface.Clear(CssColor.TryParse(scene.Background, out var background) ? background : new Rgba32(0, 0, 0, 0));
         var transform = Matrix3x2.CreateScale(placement.PaintScale) * Matrix3x2.CreateTranslation((float)placement.OffsetX, (float)placement.OffsetY);
-        PaintGroup(scene.Root, new Context(surface, transform, placement.PaintScale, CreateMeter()), cancellationToken);
+        PaintGroup(scene.Root, new Context(surface, transform, placement.PaintScale, CreateMeter(), default, FlattenTolerance), cancellationToken);
     }
 
     /// <summary>The names of the symbol shapes that <see cref="SymbolPath"/> draws; any other name is drawn as a circle.</summary>
@@ -578,11 +584,45 @@ internal sealed partial class ScenePainter
         }
 
         // Rotate about the center first, then move the center to its position
-        var placed = Matrix3x2.CreateRotation((float)(symbol.Angle * Math.PI / 180))
+        var placed = Rotation(symbol.Angle)
             * Matrix3x2.CreateTranslation((float)symbol.X, (float)symbol.Y)
             * local.Transform;
         FillAndStroke(SymbolPath(symbol.Shape, symbol.Size), symbol, local, placed);
     }
+
+    /// <summary>
+    ///     Determines whether an angle in degrees turns anything: the one rule of the painter and the SVG export for text and
+    ///     symbols (an angle of zero, positive or negative, does not).
+    /// </summary>
+    /// <param name="degrees">The angle in degrees, clockwise.</param>
+    /// <returns><see langword="true"/> when the angle is not zero.</returns>
+    internal static bool IsRotated(double degrees) => degrees != 0;
+
+    /// <summary>
+    ///     Creates the rotation of an angle in degrees, clockwise: the one definition of the angle that the painter (symbols;
+    ///     text turns the canvas by the same single-precision radians) and the SVG export (symbols and text) share. The
+    ///     angle is not reduced modulo a turn, because a reduction in double precision would turn a legal large angle
+    ///     differently from the raster picture, which converts the angle itself to single precision.
+    /// </summary>
+    /// <param name="degrees">The angle in degrees, finite (callers reject any other angle before drawing).</param>
+    /// <returns>The rotation matrix about the origin.</returns>
+    internal static Matrix3x2 Rotation(double degrees) => Matrix3x2.CreateRotation(RotationRadians(degrees));
+
+    /// <summary>
+    ///     Creates the rotation of an angle in degrees, clockwise, about a center.
+    /// </summary>
+    /// <param name="degrees">The angle in degrees.</param>
+    /// <param name="center">The center of the rotation.</param>
+    /// <returns>The rotation matrix.</returns>
+    internal static Matrix3x2 Rotation(double degrees, Vector2 center) => Matrix3x2.CreateRotation(RotationRadians(degrees), center);
+
+    /// <summary>
+    ///     Converts an angle in degrees to the single-precision radians that both outputs rotate by, in the arithmetic of
+    ///     <c>Canvas.RotateDegrees</c>.
+    /// </summary>
+    /// <param name="degrees">The angle in degrees.</param>
+    /// <returns>The angle in radians.</returns>
+    internal static float RotationRadians(double degrees) => (float)degrees * (MathF.PI / 180f);
 
     /// <summary>
     ///     Determines whether a text item is drawn at a placement scale: the single rule that both the painter and the
@@ -646,8 +686,9 @@ internal sealed partial class ScenePainter
         var anchor = Vector2.Transform(new Vector2((float)text.X, (float)text.Y), local.Transform);
         var canvas = new RenderCanvas(local.Target);
         canvas.Translate(anchor.X, anchor.Y);
-        if (text.Angle != 0)
+        if (IsRotated(text.Angle))
         {
+            // The same angle as Rotation(angle): RotateDegrees turns by (float)angle * (pi / 180) in single precision
             canvas.RotateDegrees((float)text.Angle);
         }
 
@@ -673,7 +714,7 @@ internal sealed partial class ScenePainter
     /// <param name="height">The height.</param>
     /// <param name="radius">The corner radius.</param>
     /// <returns>The path; empty when the rectangle has no area.</returns>
-    private static Path RectanglePath(double x, double y, double width, double height, double radius) =>
+    internal static Path RectanglePath(double x, double y, double width, double height, double radius) =>
         radius > 0
             ? Path.RoundRectangle((float)x, (float)y, (float)width, (float)height, (float)radius)
             : Path.Rectangle((float)x, (float)y, (float)width, (float)height);
@@ -693,7 +734,7 @@ internal sealed partial class ScenePainter
     /// <param name="height">The height.</param>
     /// <param name="radii">The radius of each corner.</param>
     /// <returns>The path; empty when the rectangle has no area, and a plain rectangle when no corner is rounded.</returns>
-    private static Path RectanglePath(double x, double y, double width, double height, SceneCornerRadii radii)
+    internal static Path RectanglePath(double x, double y, double width, double height, SceneCornerRadii radii)
     {
         // A rectangle without area draws nothing
         if (!(width > 0) || !(height > 0))
@@ -779,7 +820,7 @@ internal sealed partial class ScenePainter
             && CssPaint.TryResolvePaint(item.Fill, item.FillOpacity * item.Opacity, out var fill))
         {
             ChargePath(context, path, transform, 0, item);
-            PathFiller.Fill(context.Target, path.Transform(transform), fill, FillRule.NonZero, FlattenTolerance);
+            PathFiller.Fill(context.Target, path.Transform(transform), fill, FillRule.NonZero, context.Tolerance);
         }
 
         StrokeOnly(path, item, context, transform);
@@ -823,7 +864,7 @@ internal sealed partial class ScenePainter
             stops.Add(new GradientStop((float)Math.Clamp(stop.Offset, 0, 1), CssPaint.WithOpacity(color, opacity)));
         }
 
-        var bounds = path.GetBounds(FlattenTolerance);
+        var bounds = path.GetBounds(context.Tolerance);
         if (stops.Count == 0 || bounds.IsEmpty)
         {
             return false;
@@ -847,7 +888,7 @@ internal sealed partial class ScenePainter
         }
 
         ChargePath(context, path, transform, 0, item);
-        PathFiller.Fill(context.Target, path.Transform(transform), new LinearGradient(start, end, stops), FillRule.NonZero, FlattenTolerance);
+        PathFiller.Fill(context.Target, path.Transform(transform), new LinearGradient(start, end, stops), FillRule.NonZero, context.Tolerance);
         return true;
     }
 
@@ -863,7 +904,7 @@ internal sealed partial class ScenePainter
     /// <param name="scale">The uniform scale from the item's units to surface pixels.</param>
     /// <param name="width">Receives the width as a float.</param>
     /// <returns><see langword="true"/> when the stroke has a width that can be drawn.</returns>
-    private static bool TryStrokeWidth(double? requested, float scale, out float width)
+    internal static bool TryStrokeWidth(double? requested, float scale, out float width)
     {
         var value = requested ?? 1;
         width = 0;
@@ -917,9 +958,9 @@ internal sealed partial class ScenePainter
         ChargePath(context, path, transform, width * context.Scale / 2, item);
 
         // The outline is made in the item's units and then transformed, so widths and dashes scale with the chart
-        var tolerance = FlattenTolerance / Math.Max(context.Scale, 1e-3f);
+        var tolerance = context.Tolerance / Math.Max(context.Scale, 1e-3f);
         var outline = PathStroker.Stroke(path, style, tolerance);
-        PathFiller.Fill(context.Target, outline.Transform(transform), color, FillRule.NonZero, FlattenTolerance);
+        PathFiller.Fill(context.Target, outline.Transform(transform), color, FillRule.NonZero, context.Tolerance);
     }
 
     /// <summary>
@@ -937,7 +978,7 @@ internal sealed partial class ScenePainter
     /// <param name="path">The path in the item's own units, whose length bounds the number of dashes.</param>
     /// <param name="scale">The uniform scale from the item's units to surface pixels.</param>
     /// <returns>The pattern, or null for a solid stroke.</returns>
-    private static float[]? DashArray(IReadOnlyList<double>? dash, Path path, float scale)
+    internal static float[]? DashArray(IReadOnlyList<double>? dash, Path path, float scale)
     {
         if (dash is null || dash.Count == 0 || dash.Any(d => !double.IsFinite(d) || d < 0))
         {
@@ -1045,5 +1086,6 @@ internal sealed partial class ScenePainter
     /// <param name="Scale">The uniform scale of the matrix.</param>
     /// <param name="Meter">The meter that counts the painted pixels of the painting against the limit, or null for no limit.</param>
     /// <param name="Location">The location of the nearest enclosing group that has one (the mark of the items inside it); unknown when none has.</param>
-    private readonly record struct Context(Surface Target, Matrix3x2 Transform, float Scale, PaintMeter? Meter = null, VegaLiteLocation Location = default);
+    /// <param name="Tolerance">The largest distance in surface pixels between a curve and the polyline that fills it (<see cref="FlattenTolerance"/>).</param>
+    private readonly record struct Context(Surface Target, Matrix3x2 Transform, float Scale, PaintMeter? Meter = null, VegaLiteLocation Location = default, float Tolerance = DefaultFlattenTolerance);
 }

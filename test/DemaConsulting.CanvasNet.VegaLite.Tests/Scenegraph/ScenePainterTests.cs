@@ -1094,4 +1094,130 @@ public class ScenePainterTests
 
         return true;
     }
+
+    /// <summary>
+    ///     Determines whether two surfaces of one size have the same pixels.
+    /// </summary>
+    /// <param name="a">The first surface.</param>
+    /// <param name="b">The second surface.</param>
+    /// <returns><see langword="true"/> when every pixel is equal.</returns>
+    private static bool SamePixels(Surface a, Surface b) =>
+        Enumerable.Range(0, a.Height).All(y => a.GetRowSpan(y).SequenceEqual(b.GetRowSpan(y)));
+
+    /// <summary>
+    ///     Validates the flattening tolerance of the painter: the production painter flattens curves at 0.02 pixel, a painter whose tolerance
+    ///     is set (the parity harness of the SVG export sets that of the SVG renderer) draws the same scene with coarser curves and nothing else
+    ///     changed, and the shared helpers that the SVG export reads (the path of drawing commands, the capsules of a trail) give the same
+    ///     geometry as the painter draws.
+    /// </summary>
+    [Fact]
+    public void ScenePainter_Paint_FlattenTolerance_DefaultIsTheProductionOneAndAnOverrideFlattensCoarser()
+    {
+        // Arrange: a big circle, whose polygon is visibly coarser at a tolerance of 4 pixels, and a square that no tolerance changes
+        var scene = MakeScene(
+            100,
+            100,
+            new SceneSymbol("circle", 50, 50) { Size = 6400, Fill = "#000000" },
+            new SceneRect("square", 2, 2, 10, 10) { Fill = "#ff0000" });
+        var measurer = new TextMeasurer();
+
+        // Act
+        using var normal = new ScenePainter(measurer).Paint(scene, 100, 100, ScenePlacement.Uniform(1), Ct);
+        using var explicitDefault = new ScenePainter(measurer) { FlattenTolerance = ScenePainter.DefaultFlattenTolerance }.Paint(scene, 100, 100, ScenePlacement.Uniform(1), Ct);
+        using var coarse = new ScenePainter(measurer) { FlattenTolerance = 4f }.Paint(scene, 100, 100, ScenePlacement.Uniform(1), Ct);
+
+        // Assert: the default is 0.02 and is what an unset painter uses, the override changes the circle and not the square
+        Assert.Equal(0.02f, ScenePainter.DefaultFlattenTolerance);
+        Assert.Equal(ScenePainter.DefaultFlattenTolerance, new ScenePainter(measurer).FlattenTolerance);
+        Assert.True(SamePixels(normal, explicitDefault));
+        Assert.False(SamePixels(normal, coarse));
+        Assert.Equal(Red, coarse[5, 5]);
+        Assert.Equal(Red, normal[5, 5]);
+    }
+
+    /// <summary>
+    ///     Validates that the path of drawing commands and the path of the capsules of a trail that the painter draws are available to the SVG
+    ///     export as geometry: the commands give subpaths with a command after a close continuing at its start, a coordinate that is not finite
+    ///     gives nothing, and a trail gives one subpath for each capsule, never for a run of one point.
+    /// </summary>
+    [Fact]
+    public void ScenePainter_SegmentsPathAndTrailPath_GiveTheGeometryThePainterDraws()
+    {
+        // Arrange
+        var commands = new ScenePath(
+            "mark-line",
+            [ScenePathSegment.Line(1, 1), ScenePathSegment.Move(0, 0), ScenePathSegment.Line(10, 0), ScenePathSegment.Close(), ScenePathSegment.Line(0, 10)]);
+        var broken = new ScenePath("mark-line", [ScenePathSegment.Move(0, 0), ScenePathSegment.Line(double.NaN, 1)]);
+        var trail = new SceneTrail("mark-trail", [[new SceneTrailPoint(0, 0, 4), new SceneTrailPoint(20, 0, 8), new SceneTrailPoint(40, 10, 4)], [new SceneTrailPoint(0, 30, 3)]]);
+
+        // Act
+        var path = ScenePainter.SegmentsPath(commands, 1);
+        var nothing = ScenePainter.SegmentsPath(broken, 1);
+        var capsules = ScenePainter.TrailPath(trail, 1, Ct);
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        var long_ = new SceneTrail("mark-trail", [Enumerable.Range(0, 2048).Select(i => new SceneTrailPoint(i, 0, 2)).ToList()]);
+
+        // Assert
+        Assert.Equal(2, path.Subpaths.Count);
+        Assert.Equal(new System.Numerics.Vector2(0, 0), path.Subpaths[1].Start);
+        Assert.Empty(nothing.Subpaths);
+        Assert.Equal(2, capsules.Subpaths.Count);
+        Assert.Throws<OperationCanceledException>(() => ScenePainter.TrailPath(long_, 1, canceled.Token));
+    }
+
+    /// <summary>
+    ///     Validates the one definition of an angle that the painter and the SVG export share: the rotation is that of the angle itself as
+    ///     single-precision radians (not reduced modulo a turn first), a zero of either sign turns nothing, and the extreme and the awkward angles
+    ///     (plus and minus 720, 89.999, a fraction of a turn, the bound) give the rotation of the same radians.
+    /// </summary>
+    /// <param name="degrees">The angle in degrees.</param>
+    [Theory]
+    [InlineData(720)]
+    [InlineData(-720)]
+    [InlineData(89.999)]
+    [InlineData(360.5)]
+    [InlineData(-359.999)]
+    [InlineData(32768)]
+    [InlineData(1e-9)]
+    public void ScenePainter_Rotation_IsTheRotationOfTheAngleInSinglePrecisionRadians(double degrees)
+    {
+        // Act
+        var rotation = ScenePainter.Rotation(degrees);
+        var about = ScenePainter.Rotation(degrees, new System.Numerics.Vector2(3, 4));
+
+        // Assert
+        Assert.Equal((float)degrees * (MathF.PI / 180f), ScenePainter.RotationRadians(degrees));
+        Assert.Equal(System.Numerics.Matrix3x2.CreateRotation(ScenePainter.RotationRadians(degrees)), rotation);
+        Assert.Equal(System.Numerics.Matrix3x2.CreateRotation(ScenePainter.RotationRadians(degrees), new System.Numerics.Vector2(3, 4)), about);
+        Assert.True(ScenePainter.IsRotated(degrees));
+    }
+
+    /// <summary>
+    ///     Validates that a zero angle of either sign does not turn anything, and that a symbol and a text at an extreme angle are drawn by the
+    ///     painter at the angle itself: the picture of a symbol at 720 degrees is the picture at 0, to within the single-precision rounding of the
+    ///     turn, and the text at minus zero is the picture of the text without an angle.
+    /// </summary>
+    [Fact]
+    public void ScenePainter_Paint_ZeroOfEitherSignDoesNotTurn_AndAFullTurnsDrawsTheSameShape()
+    {
+        // Arrange
+        SceneItem Symbol(double angle) => new SceneSymbol("mark-point", 30, 30) { Shape = "square", Size = 400, Angle = angle, Fill = "#ff0000" };
+        SceneItem Text(double angle) => new SceneText("axis-label", 10, 40, ["Turn"]) { Fill = "#000000", FontSize = 14, Angle = angle };
+
+        // Act
+        using var plainSymbol = PaintAtOne(MakeScene(60, 60, Symbol(0)), 60, 60);
+        using var negativeZeroSymbol = PaintAtOne(MakeScene(60, 60, Symbol(-0.0)), 60, 60);
+        using var fullTurnSymbol = PaintAtOne(MakeScene(60, 60, Symbol(720)), 60, 60);
+        using var plainText = PaintAtOne(MakeScene(60, 60, Text(0)), 60, 60);
+        using var negativeZeroText = PaintAtOne(MakeScene(60, 60, Text(-0.0)), 60, 60);
+
+        // Assert
+        Assert.False(ScenePainter.IsRotated(0));
+        Assert.False(ScenePainter.IsRotated(-0.0));
+        Assert.True(Same(plainSymbol, negativeZeroSymbol));
+        Assert.True(Same(plainText, negativeZeroText));
+        Assert.True(CountPixels(fullTurnSymbol, Red) > 0);
+        Assert.InRange(Math.Abs(CountPixels(fullTurnSymbol, Red) - CountPixels(plainSymbol, Red)), 0, 4);
+    }
 }

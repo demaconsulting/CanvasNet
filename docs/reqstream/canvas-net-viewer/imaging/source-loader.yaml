@@ -1218,10 +1218,12 @@ sections:
           picture (the scale, size, theme, background, strictness, and limits of the options, the pictures of its nodes
           through the resolver of the file, the notes of the library as notes), of a PlantUML diagram through the
           diagram library at the size of its raster picture (the scale, size, background, strictness, and limits of the
-          options, the notes of the library as notes), and of an SVG drawing by reading it into the typed SVG model and
-          writing it back (one unsupported note for each dropped finding, an unsupported-feature error under the strict
-          option, and corrupt-input for malformed markup), and shall refuse every other kind of source with
-          unsupported-format that names the kind.
+          options, the notes of the library as notes), of a Vega-Lite chart through the chart library at the size of its
+          raster picture (the scale, size, parameters, background, strictness, and limits of the options, the pictures
+          of its image marks through the resolver of the file, the notes of the library as notes), and of an SVG drawing
+          by reading it into the typed SVG model and writing it back (one unsupported note for each dropped finding, an
+          unsupported-feature error under the strict option, and corrupt-input for malformed markup), and shall refuse
+          every other kind of source with unsupported-format that names the kind.
         justification: |
           The producers of SVG are the sources that have a typed SVG form; every other kind must say that it has none
           yet.
@@ -1231,5 +1233,7 @@ sections:
           - ImageRenderer_Execute_MermaidToSvg_WritesTheDiagramAtThePictureSize
           - ImageRenderer_Execute_MermaidToSvg_EmbedsThePicturesOfItsNodes
           - ImageRenderer_Execute_MermaidToSvg_PictureEnlargingTheLayout_ReportsTheDrawnNaturalSize
+          - ImageRenderer_Execute_VegaLiteToSvg_WritesTheChartAtThePictureSize
+          - ImageRenderer_Execute_VegaLiteToSvg_EmbedsThePicturesOfItsImageMarks
           - ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable
           - ImageRenderer_Execute_OtherSources_AreUnsupportedFormat
