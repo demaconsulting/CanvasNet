@@ -24,11 +24,11 @@ N/A - standard test environment; the tests write only to temporary directories t
 - All unit tests pass with zero failures.
 - Exactly the links to files only CanvasNet draws (and nested SVG files that link one) are replaced, at their placement
   size times the scale, and every other byte of the drawing is kept.
-- A diagram or an equation is spliced in as vector graphics (text stays text, no PNG picture), mapped onto its box by
-  its `viewBox` and the `preserveAspectRatio` of the element, clipped, with every id and reference prefixed so none
-  collides, the attributes of the element carried over, and the copy within a pixel-comparison tolerance of the copy
-  that embeds the PNG picture; every other kind stays a PNG picture, and a picture that cannot be placed falls back to
-  the PNG picture with a warning.
+- A diagram, a chart, or an equation is spliced in as vector graphics (text stays text, no PNG picture), mapped onto its
+  box by its `viewBox` and the `preserveAspectRatio` of the element, clipped, with every id and reference prefixed so
+  none collides, the attributes of the element carried over, and the copy within a pixel-comparison tolerance of the
+  copy that embeds the PNG picture; every other kind stays a PNG picture, and a picture that cannot be placed falls back
+  to the PNG picture with a warning.
 - Nothing is written when nothing is replaced; a link the drawing never shows is the warning
   `svg-flatten-image-not-drawn`.
 - The file-access policy of the request and the limits of render apply, a copy over the limit is `size-limit`, and
@@ -44,9 +44,10 @@ N/A - standard test environment; the tests write only to temporary directories t
 #### Test Scenarios
 
 **SvgFlattener_Execute_MermaidImage_SplicedAsVector**, **SvgFlattener_Execute_PlantUmlImage_SplicedAsVector**, and
-**SvgFlattener_Execute_MathMlImage_SplicedAsVector**: a 60 by 40 placement of a diagram (and 120 by 40 of an equation)
-is replaced by its SVG: the mode is `vector`, the size is that of the placement, the copy has `text` and `path` elements
-and no PNG data URI, the link is gone, and no note is given.
+**SvgFlattener_Execute_MathMlImage_SplicedAsVector**, and **SvgFlattener_Execute_VegaLiteImage_SplicedAsVector**: a 60
+by 40 placement of a diagram (120 by 40 of an equation, 160 by 100 of a Vega-Lite chart) is replaced by its SVG: the
+mode is `vector`, the size is that of the placement, the copy has `text` and `path` elements and no PNG data URI, the
+link is gone, and no note is given.
 
 **SvgFlattener_Execute_ModelImage_ReplacedWithPngDataUri**: a 60 by 40 placement of an OpenSCAD model becomes one PNG of
 60 by 40 pixels, in the mode `raster`.
@@ -325,14 +326,15 @@ copy holds neither the URL nor the file name.
 
 **SvgFlattener_Execute_VectorSplice_MatchesTheEmbeddedPngPicture** and
 **SvgFlattener_VectorParityHarness_DetectsAPictureShiftedByOnePixel** (`SvgFlattenerVectorParityTests`): for a MathML
-equation at its natural size and twice it, and for every Mermaid and PlantUML fixture of the Viewer test project that
-draws something (the Mermaid `journey` fixture is a placeholder that draws nothing and was replaced by `shipping`) at
-its natural size and fitted into a wide and a tall box (35 cases), a drawing flattened with the picture spliced as
-vector and the same drawing with the PNG picture a flatten embedded before are drawn with the SVG renderer with the
-bundled fonts only (`UseSystemFonts = false`) and compared over white. Each case must have ink: at least 0.5% of the
-placement is not white in the splice, in the picture drawn alone, and in the PNG picture, so a blank case fails. The
-splice equals the picture's SVG drawn alone within 2 levels on at most 0.1% of the pixels (measured: 0 pixels in all 35
-cases); no pixel of a diagram differs from the PNG picture by more than 64 levels (measured: 0) and at most 0.3% by
+equation at its natural size and twice it, for the Vega-Lite chart `baskets.vl.json` at its natural size and in a wide
+and a tall box (no pixel differs by more than 16 levels), and for every Mermaid and PlantUML fixture of the Viewer test
+project that draws something (the Mermaid `journey` fixture is a placeholder that draws nothing and was replaced by
+`shipping`) at its natural size and fitted into a wide and a tall box (38 cases), a drawing flattened with the picture
+spliced as vector and the same drawing with the PNG picture a flatten embedded before are drawn with the SVG renderer
+with the bundled fonts only (`UseSystemFonts = false`) and compared over white. Each case must have ink: at least 0.5%
+of the placement is not white in the splice, in the picture drawn alone, and in the PNG picture, so a blank case fails.
+The splice equals the picture's SVG drawn alone within 2 levels on at most 0.1% of the pixels (measured: 0 pixels in all
+35 cases); no pixel of a diagram differs from the PNG picture by more than 64 levels (measured: 0) and at most 0.3% by
 more than 16 (measured worst: 121 pixels, 0.16%, a PlantUML use case diagram at its natural size); an equation: at most
 1.5% by more than 64 (measured: 0.23% at its natural size and 0.87% at twice it), its glyphs being placed by the text
 layout of the SVG renderer; and the same drawing shifted by one pixel is far outside the tolerance. The limits are about

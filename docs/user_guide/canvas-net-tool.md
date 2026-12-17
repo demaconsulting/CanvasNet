@@ -2061,9 +2061,9 @@ same.
 - **replaced**: An `image` whose link names a file only CanvasNet draws: a Mermaid or PlantUML diagram, a MathML
   equation, an OpenSCAD model, a Vega-Lite chart, or a page of a PDF, PPTX, or VSDX document, with or without a fragment
   (`#page=2`, `#def.width=20`, `#param.t=5`, `#theme=dark`, `#display=inline`), and an SVG file that links such a file
-  directly or through further SVG files. A diagram or an equation (any kind that can be written as SVG) is spliced into
-  the copy as vector graphics in place of the whole `image` element, its text staying text; every other kind has its
-  `href` (or its `xlink:href` when it has no `href`) become a `data:image/png;base64` URI of the picture.
+  directly or through further SVG files. A diagram, a chart, or an equation (any kind that can be written as SVG) is
+  spliced into the copy as vector graphics in place of the whole `image` element, its text staying text; every other
+  kind has its `href` (or its `xlink:href` when it has no `href`) become a `data:image/png;base64` URI of the picture.
 - **vector**: A spliced picture is written with the size, fragment, theme, and options its PNG picture would have, in a
   group that carries over the attributes of the `image` element, clips to the placement box, maps the `viewBox` onto it
   with the element's `preserveAspectRatio`, and has every `id` and reference prefixed (`cnv1-`) so that nothing
@@ -2994,19 +2994,20 @@ quoted attribute value does not end a tag); when the drawing links no local file
 links, or network links) the picture is left alone, so a plain SVG stays a vector picture as written. A link to a file
 that does not exist counts too: the tool reports it (`svg-image-unresolved`) as a warning instead of the link being left
 silently broken. Otherwise the filter flattens the drawing as `canvasnet flatten --self-contained` does, and the picture
-points at the copy in `docs/generated/canvasnet/`, in which each link to a diagram or an equation is vector graphics
-spliced in (its text stays text) and each link to any other file only the tool draws is a PNG picture of its placement
-size (`scale=2` for sharper pictures in print; every other attribute stays on the picture), each photo the drawing links
-is embedded as a `data:` URI and each `.svg` file it links is spliced in (see *flatten*), and the few links that cannot
-be embedded are rewritten to find their files from there. The copy is cached like the PNG pictures, by a hash of the
-drawing, of its folder (which the rewritten links lead to), of every file it links, photos and nested drawings included,
-and of each linked file that is missing (so changing a photo, or creating a missing one, flattens the drawing again).
-The tool's warnings about a copy (a missing photo, for example) are kept in the cache beside it, so every later build
-that uses the copy shows them again. A linked photo that is found but broken, or whose bytes are not of the format its
-name says (a PNG file named `.jpg`, say), stops the build with `corrupt-input`, as `canvasnet render` of the drawing
-does. A WebP photo is embedded as it is (`image/webp`) after a check of its signature only: CanvasNet cannot draw it,
-but browsers and WeasyPrint can. A drawing that the tool finds nothing to flatten in is left alone, with a marker in the
-cache so that it is not flattened again; the marker keeps the warnings, which every later build shows again.
+points at the copy in `docs/generated/canvasnet/`, in which each link to a diagram, a chart, or an equation is vector
+graphics spliced in (its text stays text) and each link to any other file only the tool draws is a PNG picture of its
+placement size (`scale=2` for sharper pictures in print; every other attribute stays on the picture), each photo the
+drawing links is embedded as a `data:` URI and each `.svg` file it links is spliced in (see *flatten*), and the few
+links that cannot be embedded are rewritten to find their files from there. The copy is cached like the PNG pictures, by
+a hash of the drawing, of its folder (which the rewritten links lead to), of every file it links, photos and nested
+drawings included, and of each linked file that is missing (so changing a photo, or creating a missing one, flattens the
+drawing again). The tool's warnings about a copy (a missing photo, for example) are kept in the cache beside it, so
+every later build that uses the copy shows them again. A linked photo that is found but broken, or whose bytes are not
+of the format its name says (a PNG file named `.jpg`, say), stops the build with `corrupt-input`, as `canvasnet render`
+of the drawing does. A WebP photo is embedded as it is (`image/webp`) after a check of its signature only: CanvasNet
+cannot draw it, but browsers and WeasyPrint can. A drawing that the tool finds nothing to flatten in is left alone, with
+a marker in the cache so that it is not flattened again; the marker keeps the warnings, which every later build shows
+again.
 
 Every value is checked: an attribute that belongs to another input type, a malformed number, or a source that cannot be
 found stops the build with a message that names the picture. All other attributes

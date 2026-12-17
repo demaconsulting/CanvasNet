@@ -8,7 +8,7 @@ namespace DemaConsulting.CanvasNet.Tool.Commands;
 
 /// <summary>
 ///     The <c>flatten</c> command: writes a copy of an SVG drawing in which every picture that only CanvasNet can draw is
-///     spliced in as vector graphics (a diagram or an equation) or is a PNG picture (every other kind), so that any SVG
+///     spliced in as vector graphics (a diagram, a chart, or an equation) or is a PNG picture (every other kind), so that any SVG
 ///     reader shows it.
 /// </summary>
 /// <remarks>
@@ -58,7 +58,7 @@ internal sealed class FlattenCommand : ICommand
         + Environment.NewLine
         + "Writes a copy of an SVG drawing in which every <image> link to a file only CanvasNet draws (a Mermaid or PlantUML" + Environment.NewLine
         + "diagram, a MathML equation, an OpenSCAD model, a Vega-Lite chart, a PDF, PowerPoint, or Visio page, with or without a fragment, and a" + Environment.NewLine
-        + "nested SVG file that links one) is replaced by the picture: a diagram or an equation (and with --self-contained every linked SVG" + Environment.NewLine
+        + "nested SVG file that links one) is replaced by the picture: a diagram, a chart, or an equation (and with --self-contained every linked SVG" + Environment.NewLine
         + "file) is spliced in as vector graphics, text staying text, so the copy is one SVG; every other kind is a PNG picture of its" + Environment.NewLine
         + "placement size, as a data: URI. Nothing else in the file changes; relative links that are left are rewritten when the copy" + Environment.NewLine
         + "is in another folder. When the drawing links no such picture, nothing is written and the exit code is 0. With --self-contained" + Environment.NewLine

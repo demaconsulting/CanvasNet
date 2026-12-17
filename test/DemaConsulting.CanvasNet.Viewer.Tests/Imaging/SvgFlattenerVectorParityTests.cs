@@ -30,10 +30,11 @@ namespace DemaConsulting.CanvasNet.Viewer.Tests.Imaging;
 ///         natural size.
 ///     </para>
 ///     <para>
-///         <b>Measured evidence for the constants</b> (every case of <see cref="Cases"/>, 35 of them, each with ink: a case
+///         <b>Measured evidence for the constants</b> (every case of <see cref="Cases"/>, 38 of them, each with ink: a case
 ///         that draws nothing fails). The splice against the picture drawn alone: 0 pixels differ by more than
-///         <see cref="ChannelTolerance"/> in all 35 cases (the limit is <see cref="MaxDifferingFraction"/> of the pixels).
-///         A diagram against its PNG picture (33 cases): no pixel differs by more than <see cref="FittedChannelBound"/> levels,
+///         <see cref="ChannelTolerance"/> in all 38 cases (the limit is <see cref="MaxDifferingFraction"/> of the pixels).
+///         A diagram or a chart against its PNG picture (36 cases, the 3 of a Vega-Lite chart among them, which differ by
+///         no pixel at all above 16 levels): no pixel differs by more than <see cref="FittedChannelBound"/> levels,
 ///         and at most 121 pixels (0.16% of the 320 by 240 page, a PlantUML use case diagram at its natural size) by more
 ///         than <see cref="FittedChannelTolerance"/>, where <see cref="FittedMaxDifferingFraction"/> is 0.3%. The equation
 ///         against its PNG picture: 173 pixels (0.23% of the page) differ by more than <see cref="FittedChannelBound"/> levels
@@ -106,7 +107,10 @@ public class SvgFlattenerVectorParityTests
         var data = new TheoryData<string, Placement>
         {
             { "mathml/quadratic.mml", Placement.Natural },
-            { "mathml/quadratic.mml", Placement.Double }
+            { "mathml/quadratic.mml", Placement.Double },
+            { "baskets.vl.json", Placement.Natural },
+            { "baskets.vl.json", Placement.WideBox },
+            { "baskets.vl.json", Placement.TallBox }
         };
         foreach (var fixture in diagrams)
         {

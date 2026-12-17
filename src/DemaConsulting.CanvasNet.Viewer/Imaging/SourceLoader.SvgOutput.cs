@@ -335,7 +335,7 @@ public static partial class SourceLoader
             var measured = Read(
                 info.Path,
                 SourceKind.VegaLite,
-                () => MeasureChart(() => document.Measure(CreateVegaLiteOptions(options, null, limits, null, parameters)), info.Path));
+                () => MeasureChart(() => document.Measure(CreateVegaLiteOptions(options, null, limits, null, parameters), context.CancellationToken), info.Path));
             info = info with { Width = measured.Width, Height = measured.Height };
         }
 

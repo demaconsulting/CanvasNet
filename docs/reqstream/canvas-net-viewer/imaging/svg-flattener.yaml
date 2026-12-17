@@ -30,6 +30,7 @@ sections:
           - SvgFlattener_Execute_MermaidImage_SplicedAsVector
           - SvgFlattener_Execute_PlantUmlImage_SplicedAsVector
           - SvgFlattener_Execute_MathMlImage_SplicedAsVector
+          - SvgFlattener_Execute_VegaLiteImage_SplicedAsVector
           - SvgFlattener_Execute_ModelImage_ReplacedWithPngDataUri
           - SvgFlattener_Execute_PlainRasterAndPlainSvg_NothingWritten
           - SvgFlattener_Execute_DataUriAndFragmentLinks_LeftUntouched
@@ -185,24 +186,25 @@ sections:
       - id: CanvasNetViewer-Imaging-SvgFlattener-VectorComposition
         title: >-
           The SvgFlattener class shall splice a picture whose kind can be written as SVG (a MathML equation, a Mermaid
-          diagram, a PlantUML diagram, and every kind that gains an SVG producer), and a linked SVG file that links a
-          file only CanvasNet draws or, in a self-contained copy, any linked SVG file, into the copy in place of its
-          image element as vector graphics, with the sizing, fragment, theme, and options the PNG picture would have
-          been drawn with, so that the copy is one SVG whose text stays text: it shall wrap the picture in a group that
-          carries over the attributes of the element, clip it to the placement box, map its viewBox onto the box with
-          the preserveAspectRatio of the element (xMidYMid meet by default, with a leading defer yielding to the
-          preserveAspectRatio of the picture's own root) and compose the transform of the picture's root into the
-          placement, isolate it from the properties the drawing inherits and from the style sheets of the drawing
-          (writing its style inline, renaming its classes, and stating every presentation property a style sheet sets on
-          each element it applies to, resource and container elements included; only an !important rule still wins), and
-          prefix every id and every reference to one with a prefix that no effective id of the drawing (as an XML reader
-          reads it) starts with, so that no id of two pictures or of the drawing collide; shall splice only a picture
-          that refers to nothing outside the document (no foreignObject, no link that is not a fragment or a raster data
-          URI except that of an a element, and no url() that is not a fragment), embedding any other as a PNG picture;
-          shall sanitize a linked SVG file through the typed SVG model, reporting what it drops; shall keep the PNG
-          picture for every other kind, for an element whose box is not absolute numbers, and for a picture that cannot
-          be placed, with the warning svg-flatten-vector-fallback; shall count every spliced picture against the output
-          limit as the copy grows; and shall report for each replaced picture whether it is vector, raster, or mixed.
+          diagram, a PlantUML diagram, a Vega-Lite chart, and every kind that gains an SVG producer), and a linked SVG
+          file that links a file only CanvasNet draws or, in a self-contained copy, any linked SVG file, into the copy
+          in place of its image element as vector graphics, with the sizing, fragment, theme, and options the PNG
+          picture would have been drawn with, so that the copy is one SVG whose text stays text: it shall wrap the
+          picture in a group that carries over the attributes of the element, clip it to the placement box, map its
+          viewBox onto the box with the preserveAspectRatio of the element (xMidYMid meet by default, with a leading
+          defer yielding to the preserveAspectRatio of the picture's own root) and compose the transform of the
+          picture's root into the placement, isolate it from the properties the drawing inherits and from the style
+          sheets of the drawing (writing its style inline, renaming its classes, and stating every presentation property
+          a style sheet sets on each element it applies to, resource and container elements included; only an !important
+          rule still wins), and prefix every id and every reference to one with a prefix that no effective id of the
+          drawing (as an XML reader reads it) starts with, so that no id of two pictures or of the drawing collide;
+          shall splice only a picture that refers to nothing outside the document (no foreignObject, no link that is not
+          a fragment or a raster data URI except that of an a element, and no url() that is not a fragment), embedding
+          any other as a PNG picture; shall sanitize a linked SVG file through the typed SVG model, reporting what it
+          drops; shall keep the PNG picture for every other kind, for an element whose box is not absolute numbers, and
+          for a picture that cannot be placed, with the warning svg-flatten-vector-fallback; shall count every spliced
+          picture against the output limit as the copy grows; and shall report for each replaced picture whether it is
+          vector, raster, or mixed.
         justification: |
           A diagram or equation kept as vector graphics is crisp at any size, its text is selectable and searchable, and
           the copy is far smaller than a high resolution PNG; a composite made of such pictures should not become

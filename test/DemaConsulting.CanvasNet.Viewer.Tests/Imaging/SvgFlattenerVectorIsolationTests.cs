@@ -110,6 +110,7 @@ public sealed class SvgFlattenerVectorIsolationTests
     [InlineData("mermaid/flow.mmd")]
     [InlineData("plantuml/sequence.puml")]
     [InlineData("mathml/quadratic.mml")]
+    [InlineData("baskets.vl.json")]
     [InlineData("linked.svg")]
     public void SvgFlattener_Execute_HostStyle_DoesNotChangeASplicedPicture(string fixture)
     {

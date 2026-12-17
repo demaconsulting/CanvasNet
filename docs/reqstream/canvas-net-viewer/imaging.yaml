@@ -240,9 +240,9 @@ sections:
           equation, and a linked SVG file) as vector graphics spliced into the copy, with their text as text, so the
           copy is one SVG, and shall report for each picture whether it is vector or raster.
         justification: |
-          A diagram or an equation is crisp at any size and its text is selectable and searchable when it stays vector,
-          and the copy is far smaller than one that embeds a high resolution PNG; the pictures that only exist as pixels
-          stay PNG.
+          A diagram, chart, or equation is crisp at any size and its text is selectable and searchable when it stays
+          vector, and the copy is far smaller than one that embeds a high resolution PNG; the pictures that exist only
+          as pixels stay PNG.
         children:
           - CanvasNetViewer-Imaging-SvgFlattener-VectorComposition
         tests:

@@ -2,8 +2,8 @@
 # Software Unit Requirements for the FlattenCommand Class
 #
 # The FlattenCommand class is the flatten command: it writes a copy of an SVG drawing in which every image link that
-# only CanvasNet can draw is replaced by the picture (vector graphics for a diagram or an equation, a PNG picture for
-# every other kind), so that any SVG reader shows it, and reports what it replaced as one text
+# only CanvasNet can draw is replaced by the picture (vector graphics for a diagram, a chart, or an equation, a PNG
+# picture for every other kind), so that any SVG reader shows it, and reports what it replaced as one text
 # line or one JSON document. The command is a shell: it parses the options and prints the result, and the drawing, the
 # rewrite, and the writing are done by the SvgFlattener unit of the Viewer library.
 

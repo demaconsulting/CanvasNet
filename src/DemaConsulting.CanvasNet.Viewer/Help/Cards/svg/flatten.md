@@ -23,8 +23,9 @@ equation as vector graphics, anything else as a PNG drawn at its placement.
   or a page of a PDF, PPTX, or VSDX document, with or without a fragment
   (`#page=2`, `#def.width=20`, `#param.t=5`, `#theme=dark`, `#display=inline`),
   and an SVG file that links such a file directly or through further SVG files.
-  A diagram or an equation (any kind that can be written as SVG) is spliced into
-  the copy as vector graphics in place of the whole `image` element, its text
+  A diagram, a chart, or an equation (any kind that can be written as SVG) is
+  spliced into the copy as vector graphics in place of the whole `image`
+  element, its text
   staying text; every other kind has its `href` (or its `xlink:href` when it has
   no `href`) become a `data:image/png;base64` URI of the picture.
 - vector: A spliced picture is written with the size, fragment, theme, and

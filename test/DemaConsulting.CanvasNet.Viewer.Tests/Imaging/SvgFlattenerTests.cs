@@ -178,6 +178,32 @@ public class SvgFlattenerTests
     }
 
     /// <summary>
+    ///     Test that a linked Vega-Lite chart is spliced as vector graphics (its text stays text), like a diagram.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_VegaLiteImage_SplicedAsVector()
+    {
+        // Arrange: a 160 by 100 placement of the chart
+        using var directory = new TempDirectory();
+        File.Copy(FixtureFactory.FixturePath("baskets.vl.json"), directory.Combine("chart.vl.json"));
+        var input = WriteSvg(directory, "figure.svg", "<image href='chart.vl.json' x='10' y='10' width='160' height='100'/>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var result = Flatten(input, output);
+
+        // Assert
+        Assert.True(result.Flattened);
+        var replaced = Assert.Single(result.Replaced);
+        Assert.Equal(("chart.vl.json", "vega-lite", 1, SvgFlattener.VectorMode), (replaced.Href, replaced.Format, replaced.Elements, replaced.Mode));
+        var text = File.ReadAllText(output);
+        Assert.DoesNotContain("data:image/png", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("chart.vl.json", text, StringComparison.Ordinal);
+        Assert.Contains("<text", text, StringComparison.Ordinal);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
     ///     Test that a linked OpenSCAD model, which cannot be written as SVG, is replaced by a PNG picture of its placement
     ///     size.
     /// </summary>

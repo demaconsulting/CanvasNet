@@ -10,11 +10,11 @@ that only CanvasNet can draw (a Mermaid or PlantUML diagram, a MathML equation, 
 page of a PDF, PPTX, or VSDX document, with or without a fragment, and a nested SVG file that links one at any depth) is
 replaced by the picture, so that any SVG reader (a browser, WeasyPrint) shows the drawing as `canvasnet render` draws
 it. A picture of a kind that `SourceLoader.CanWriteSvg` says can be written as SVG (a MathML equation, a Mermaid
-diagram, a PlantUML diagram, and every kind that gains an SVG producer) is **spliced into the copy as vector graphics**
-in place of its `image` element, its text staying text, so a drawing of such pictures is one SVG made of vector
-graphics; every other kind is a PNG picture of its placement size, as a `data:image/png;base64,...` URI. Its single
-responsibility is to decide which links to replace, at what size, and how, and to change exactly their elements or
-attribute values; the drawing of the pictures is the resolver of the render operation (`SourceLoader.SvgImages` over
+diagram, a PlantUML diagram, a Vega-Lite chart, and every kind that gains an SVG producer) is **spliced into the copy as
+vector graphics** in place of its `image` element, its text staying text, so a drawing of such pictures is one SVG made
+of vector graphics; every other kind is a PNG picture of its placement size, as a `data:image/png;base64,...` URI. Its
+single responsibility is to decide which links to replace, at what size, and how, and to change exactly their elements
+or attribute values; the drawing of the pictures is the resolver of the render operation (`SourceLoader.SvgImages` over
 `CanvasNetViewer.CreateImageResolver`), the placement sizes are those the SVG library computes, the placement of a
 vector picture in its box is `SvgPictureSplicer`, and the publishing is `ImageWriter`. It is the library form of the
 `flatten` command of the `canvasnet` tool. On request (`FlattenRequest.SelfContained`) it also embeds every local file
