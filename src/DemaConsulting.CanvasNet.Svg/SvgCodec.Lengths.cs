@@ -464,9 +464,9 @@ public static partial class SvgCodec
     ///     A symbolic expression (<c>calc()</c>, <c>min()</c>, <c>max()</c>, <c>clamp()</c>) is evaluated by the same text
     ///     evaluator. A plain number is evaluated in single precision (a bare number and a percentage exactly as the text
     ///     resolver does). A unit-bearing number is converted in double precision from the decimal the literal was written
-    ///     with: the model keeps the number as a float, so the double is recovered from the float's shortest round-trip
-    ///     text, which is the original literal whenever it has at most seven significant digits (see
-    ///     <see cref="RecoverLiteralNumber"/>).
+    ///     with: the reader keeps that double in <see cref="SvgLength.Literal"/>. A length built in code without it
+    ///     falls back to the double recovered from the float's shortest round-trip text, which is the original literal
+    ///     whenever it has at most seven significant digits (see <see cref="RecoverLiteralNumber"/>).
     /// </remarks>
     internal static bool TryResolveSvgLength(
         SvgLength length,
@@ -493,7 +493,7 @@ public static partial class SvgCodec
                 result = length.Value / 100f * ResolvePercentageBasis(state, axis);
                 break;
             default:
-                result = ConvertToUserUnits(RecoverLiteralNumber(length.Value), ToLengthUnit(length.Unit), state);
+                result = ConvertToUserUnits(length.Literal ?? RecoverLiteralNumber(length.Value), ToLengthUnit(length.Unit), state);
                 break;
         }
 

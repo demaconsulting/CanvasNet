@@ -16,7 +16,11 @@ internal sealed record SvgDiagnostic(string Code, string Message, string? Elemen
 /// <summary>The findings of one load.</summary>
 /// <param name="Items">The findings in document order, at most <see cref="MaxItems"/>.</param>
 /// <param name="Truncated"><see langword="true"/> when further findings were discarded after the cap.</param>
-internal sealed record SvgDiagnostics(EquatableArray<SvgDiagnostic> Items, bool Truncated)
+/// <param name="HasInvalidValue">
+///     <see langword="true"/> when the load dropped at least one invalid value, whether or not its finding fit under
+///     the cap, so a consumer that must be conservative about dropped values does not depend on <paramref name="Items"/>.
+/// </param>
+internal sealed record SvgDiagnostics(EquatableArray<SvgDiagnostic> Items, bool Truncated, bool HasInvalidValue = false)
 {
     /// <summary>The most findings a load keeps, so a hostile document cannot grow the report without bound.</summary>
     public const int MaxItems = 1_000;

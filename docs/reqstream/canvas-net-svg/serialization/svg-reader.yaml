@@ -111,6 +111,9 @@ sections:
                   - SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage
                   - SvgValueParser_TryParsePoints_OverBudget_StopsBeforeStoringThePoint
                   - SvgReader_Read_PointsPastDocumentBudget_FailsTheLoadWithTheBudgetMessage
+                  - SvgReader_Read_HugePointsList_FailsWithTheBudgetMessageWithoutAllocatingForThePoints
+                  - SvgValueParser_TryParsePoints_AffordableList_AllocatesOnlyTheExactArray
+                  - SvgValueParser_TryParsePoints_SurroundingWhiteSpace_IsIgnoredAsIfTrimmed
                   - SvgReader_Read_ForeignNamespaceAttributeOverLimit_ThrowsInvalidData
 
               - id: CanvasNetSvg-Serialization-SvgReader-DeferredFaults

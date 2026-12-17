@@ -77,8 +77,25 @@ internal enum SvgUnit
 /// <param name="Value">The number; unused when <paramref name="Expression"/> is set.</param>
 /// <param name="Unit">The unit; unused when <paramref name="Expression"/> is set.</param>
 /// <param name="Expression">The symbolic form, or <see langword="null"/> for a plain number and unit.</param>
-internal readonly record struct SvgLength(float Value, SvgUnit Unit = SvgUnit.None, string? Expression = null)
+/// <param name="Literal">
+///     The number as written, in double precision, when the reader parsed it from a unit-bearing literal (the
+///     single-precision <paramref name="Value"/> can lose digits); <see langword="null"/> otherwise. It only feeds the
+///     unit conversion (so <c>10416.6666in</c> resolves exactly as the element renderer does) and does not take part in
+///     equality, so a document read back from its own output still equals the original.
+/// </param>
+internal readonly record struct SvgLength(float Value, SvgUnit Unit = SvgUnit.None, string? Expression = null, double? Literal = null)
 {
+    /// <summary>Compares two lengths by value, unit, and expression; the <see cref="Literal"/> precision is ignored.</summary>
+    /// <param name="other">The other length.</param>
+    /// <returns><see langword="true"/> when the lengths are the same specified value.</returns>
+    public bool Equals(SvgLength other) =>
+        EqualityComparer<float>.Default.Equals(Value, other.Value) && Unit == other.Unit &&
+        string.Equals(Expression, other.Expression, StringComparison.Ordinal);
+
+    /// <summary>Gets a hash code consistent with <see cref="Equals(SvgLength)"/>.</summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode() => HashCode.Combine(Value, Unit, Expression);
+
     /// <summary>Creates a length in user units.</summary>
     /// <param name="value">The number.</param>
     /// <returns>The length.</returns>

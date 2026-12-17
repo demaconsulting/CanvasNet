@@ -443,4 +443,58 @@ public class SvgModelRendererTests
         Assert.Equal(Clear, surface[25, 25]);
         Assert.Equal(Clear, surface[55, 55]);
     }
+
+    /// <summary>
+    ///     Proves that a unit-bearing length near the magnitude limit is accepted or rejected exactly as the element
+    ///     renderer does: the model keeps the literal's double precision, so a value a float would round over the limit
+    ///     is still accepted, and a value just over the limit is rejected with the same limit message.
+    /// </summary>
+    [Fact]
+    public void SvgModelRenderer_Render_UnitLengthAtTheMagnitudeLimit_MatchesElementRenderer()
+    {
+        // Arrange: 10416.6666in is 999,999.9936 px (accepted); as a float it rounds to 10416.667in, over the limit
+        string[] accepted = ["10416.6666in", "10416.66666666in", "10416in", "999999.99px", "1e6px", "264583.3333mm"];
+        string[] rejected = ["10416.6667in", "10417in", "1000000.01px", "264583.3334mm"];
+
+        // Act / Assert: every accepted value renders identically, every rejected value is rejected for the same reason
+        foreach (var length in accepted)
+        {
+            var result = SvgParityHarness.Compare(length, Std($"<rect width=\"{length}\" height=\"10\" fill=\"red\"/>"));
+            Assert.True(result.Status == ParityStatus.Identical, $"{length}: {result.Status}: {result.Detail}");
+        }
+
+        foreach (var length in rejected)
+        {
+            var result = SvgParityHarness.Compare(length, Std($"<rect width=\"{length}\" height=\"10\" fill=\"red\"/>"));
+            Assert.True(result.Status == ParityStatus.BothRejected, $"{length}: {result.Status}: {result.Detail}");
+            Assert.Contains("exceeds the maximum supported magnitude", result.Detail, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Proves that the harness compares deterministic limit rejections: the same limit message on both paths agrees,
+    ///     a different limit message or a limit against a free-form fault is a mismatch, and two free-form faults agree.
+    /// </summary>
+    [Fact]
+    public void SvgParityHarness_Judge_BothRejected_ComparesTheLimitMessages()
+    {
+        // Arrange
+        const string magnitude = "The 'width' value '2000000' is not a valid length: the value exceeds the maximum supported magnitude.";
+        const string cycle = "The gradient's href chain contains a cycle.";
+        const string freeFormLegacy = "Malformed transform attribute: unterminated function call.";
+        const string freeFormModel = "Malformed transform attribute on <rect>: 'translate(10'.";
+        var none = new List<SvgHint>();
+        var diagnostics = new SvgCodec.RenderDiagnostics();
+
+        // Act
+        ParityResult Judge(string legacy, string model) =>
+            SvgParityHarness.Judge("doc", null, legacy, null, model, none, none, diagnostics, diagnostics);
+
+        // Assert
+        Assert.Equal(ParityStatus.BothRejected, Judge(magnitude, magnitude).Status);
+        Assert.Equal(ParityStatus.BothRejected, Judge(freeFormLegacy, freeFormModel).Status);
+        Assert.Equal(ParityStatus.Mismatch, Judge(magnitude, cycle).Status);
+        Assert.Equal(ParityStatus.Mismatch, Judge(magnitude, freeFormModel).Status);
+        Assert.Equal(ParityStatus.Mismatch, Judge(freeFormLegacy, cycle).Status);
+    }
 }

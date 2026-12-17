@@ -44,6 +44,9 @@ internal sealed partial class SvgBinder
     /// <summary><see langword="true"/> once a finding was discarded for lack of room.</summary>
     private bool _truncated;
 
+    /// <summary><see langword="true"/> once a tolerated invalid value was dropped, independent of the findings cap.</summary>
+    private bool _invalidSeen;
+
     /// <summary>Initializes a binder over a raw document.</summary>
     /// <param name="raw">The raw document.</param>
     /// <param name="css">The cascade of its style sheets.</param>
@@ -61,7 +64,8 @@ internal sealed partial class SvgBinder
     {
         var binder = new SvgBinder(raw, SvgCssCascade.Build(raw.GetStyleSheets()));
         var root = binder.BindRoot();
-        var diagnostics = new SvgDiagnostics(new EquatableArray<SvgDiagnostic>(binder._diagnostics.ToArray()), binder._truncated);
+        var diagnostics = new SvgDiagnostics(
+            new EquatableArray<SvgDiagnostic>(binder._diagnostics.ToArray()), binder._truncated, binder._invalidSeen);
         return new SvgDocument(root, diagnostics);
     }
 
@@ -127,8 +131,11 @@ internal sealed partial class SvgBinder
     /// <param name="index">The element.</param>
     /// <param name="name">The attribute or property.</param>
     /// <param name="value">The invalid value.</param>
-    private void Invalid(int index, string name, string value) =>
+    private void Invalid(int index, string name, string value)
+    {
+        _invalidSeen = true;
         Diagnose("svg-invalid-value", $"Ignored invalid {name} value '{Quote(value)}'.", index);
+    }
 
     /// <summary>Reads a geometry length; a malformed value is a deferred fault.</summary>
     /// <param name="index">The element.</param>

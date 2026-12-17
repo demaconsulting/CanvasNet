@@ -36,10 +36,11 @@ and with the CSS cascade resolved so that nothing downstream parses a string or 
 
 Phase A: `SvgRawDocument.Read` builds a `SafeXml` reader (no DTD, no resolver, a character cap), reads it once, and
 charges the element, depth, attribute, and text budgets as it goes (the stream is read through a byte counter, a text
-over the character cap is refused before it is encoded, and a path stops parsing before it builds geometry the remaining
-budget cannot afford); an `XmlException` becomes `InvalidDataException` with the line and column. Phase B:
-`SvgBinder.Bind` builds the cascade from the style sheets, then binds the root and, recursively, its children by element
-name.
+over the character cap is refused before it is encoded, a path stops parsing before it builds geometry the remaining
+budget cannot afford, and a points list is validated and counted without storing any point, charged to the budget, and
+only then read into one array of exactly its size, scanning in place without a trimmed copy); an `XmlException` becomes
+`InvalidDataException` with the line and column. Phase B: `SvgBinder.Bind` builds the cascade from the style sheets,
+then binds the root and, recursively, its children by element name.
 
 ##### Element binding
 

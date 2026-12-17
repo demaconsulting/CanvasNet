@@ -473,11 +473,11 @@ internal sealed partial class SvgBinder
         var points = default(EquatableArray<Vector2>);
         if (Attr(index, "points") is { } text)
         {
-            // The parser stops before storing a point the remaining document budget cannot afford
-            if (SvgValueParser.TryParsePoints(text, SvgLimits.MaxGeometryWork - _geometryWork, out var parsed, out var budgetExceeded))
+            // Count first and charge the document budget before anything is allocated for the points
+            if (SvgValueParser.TryCountPoints(text, SvgLimits.MaxGeometryWork - _geometryWork, out var count, out var budgetExceeded))
             {
-                ChargeGeometry(parsed.Length);
-                points = new EquatableArray<Vector2>(parsed);
+                ChargeGeometry(count);
+                points = new EquatableArray<Vector2>(SvgValueParser.ReadPoints(text, count));
             }
             else if (budgetExceeded)
             {

@@ -122,6 +122,8 @@ internal static class SvgParityCorpus
         yield return Doc("shape-polyline-many-points", Std($"<polyline points=\"{string.Join(' ', Enumerable.Range(0, 6_000).Select(i => string.Create(CultureInfo.InvariantCulture, $"{i * 100f / 6_000f},{50 + (i % 7)}")))}\" fill=\"none\" stroke=\"black\" stroke-width=\"0.5\"/>"));
         yield return Doc("shape-circle-bad-radius-throws", Std("<circle r=\"oops\"/>"));
         yield return Doc("shape-coordinate-too-large-throws", Std("<rect width=\"2000000\" height=\"10\"/>"));
+        yield return Doc("shape-unit-length-at-limit", Std("<rect width=\"10416.6666in\" height=\"10\" fill=\"red\"/>"));
+        yield return Doc("shape-unit-length-over-limit-throws", Std("<rect width=\"10416.6667in\" height=\"10\" fill=\"red\"/>"));
         yield return Doc("shape-units", Std("<rect width=\"1in\" height=\"10mm\" fill=\"red\"/><rect y=\"50\" width=\"2cm\" height=\"12pt\" fill=\"green\"/><rect x=\"60\" y=\"50\" width=\"3pc\" height=\"20Q\" fill=\"blue\"/>"));
         yield return Doc("shape-units-decimals", Std("<rect width=\"1.1in\" height=\"0.35cm\" fill=\"red\"/><rect y=\"40\" width=\"2.54cm\" height=\"7.7mm\" fill=\"green\"/><rect x=\"60\" y=\"40\" width=\"33.3px\" height=\"13.37pt\" fill=\"blue\"/>"));
         yield return Doc("shape-units-viewport-and-root-em", Std("<rect width=\"10vw\" height=\"5vh\" fill=\"red\"/><rect y=\"30\" width=\"50vmin\" height=\"10vmax\" fill=\"green\"/><rect y=\"60\" width=\"2em\" height=\"3rem\" fill=\"blue\"/>"));

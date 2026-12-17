@@ -641,5 +641,8 @@ sections:
           retired. The model renderer is internal and used only by tests until then.
         children:
           - CanvasNetSvg-ModelRenderer-PixelParity
+          - CanvasNetSvg-ModelRenderer-RejectionParity
+          - CanvasNetSvg-ModelRenderer-CorpusCoverage
+          - CanvasNetSvg-ModelRenderer-LegacyBaseline
           - CanvasNetSvg-ModelRenderer-ResourceSafety
           - CanvasNetSvg-ModelRenderer-FeatureGate

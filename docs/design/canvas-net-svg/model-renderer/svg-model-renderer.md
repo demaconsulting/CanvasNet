@@ -86,6 +86,15 @@ facts about the shape to the shared analysis of `SvgCodec` (visible fill and str
 collects connector ends and head candidates by reference and reports one `SvgHint`. Markers are not ported, so no end
 counts as marked.
 
+##### Unit-bearing lengths
+
+A length with a unit is converted in double precision by the shared `SvgCodec` resolver, from the double the literal
+was written with. The model stores the number as a `float` for the producers' sake, which rounds a valid literal near
+the 1,000,000 user unit magnitude limit over it (`10416.6666in` is 999,999.9936 px, but its float is `10416.667in`),
+so the reader keeps the literal's double in `SvgLength.Literal`, which feeds only this conversion and the wording of an
+error message and takes no part in equality. A length built in code without it falls back to the double recovered from
+the float's shortest round-trip text, which is the literal itself whenever it has at most seven significant digits.
+
 #### Error Handling
 
 `InvalidDataException` for: a deferred fault reached by the walk; a length that is not finite or beyond the

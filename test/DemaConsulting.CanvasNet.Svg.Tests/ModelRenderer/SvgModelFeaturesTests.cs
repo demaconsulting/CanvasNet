@@ -1,3 +1,4 @@
+using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 using DemaConsulting.CanvasNet.Svg.Serialization;
 
@@ -115,5 +116,44 @@ public class SvgModelFeaturesTests
 
         // Act / Assert
         Assert.Equal([SvgModelFeatures.Text], Find(body));
+    }
+
+    /// <summary>
+    ///     Proves that a document with more findings than the diagnostics cap still reports its invalid values, because
+    ///     the detector does not depend on the capped findings list.
+    /// </summary>
+    [Fact]
+    public void SvgModelFeatures_FindPending_InvalidValueAfterDiagnosticsCap_StillReportsInvalidValues()
+    {
+        // Arrange: more unknown elements than the cap keeps, then one invalid value whose finding no longer fits
+        var document = SvgReader.Read(
+            $"<svg {Ns} viewBox=\"0 0 100 100\">"
+            + string.Concat(Enumerable.Repeat("<mystery/>", SvgDiagnostics.MaxItems + 10))
+            + "<rect width=\"10\" height=\"10\" fill=\"not-a-paint\"/></svg>");
+
+        // Act
+        var found = SvgModelFeatures.FindPending(document);
+
+        // Assert: the findings list is full of other findings, yet the invalid value is known
+        Assert.True(document.Diagnostics.Truncated);
+        Assert.DoesNotContain(document.Diagnostics.Items, item => item.Code == "svg-invalid-value");
+        Assert.True(document.Diagnostics.HasInvalidValue);
+        Assert.Contains(SvgModelFeatures.InvalidValues, found);
+    }
+
+    /// <summary>Proves that a document without an invalid value does not report one, however many other findings it has.</summary>
+    [Fact]
+    public void SvgModelFeatures_FindPending_ManyOtherFindingsWithoutInvalidValue_ReportsNothing()
+    {
+        // Arrange
+        var document = SvgReader.Read(
+            $"<svg {Ns} viewBox=\"0 0 100 100\">"
+            + string.Concat(Enumerable.Repeat("<mystery/>", SvgDiagnostics.MaxItems + 10))
+            + "<rect width=\"10\" height=\"10\" fill=\"red\"/></svg>");
+
+        // Act / Assert
+        Assert.True(document.Diagnostics.Truncated);
+        Assert.False(document.Diagnostics.HasInvalidValue);
+        Assert.Empty(SvgModelFeatures.FindPending(document));
     }
 }

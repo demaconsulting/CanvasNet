@@ -79,7 +79,8 @@ internal static class SvgModelFeatures
         var found = new SortedSet<string>(StringComparer.Ordinal);
         var scan = new Scan();
 
-        if (document.Diagnostics.Items.Any(item => item.Code == "svg-invalid-value"))
+        // The flag is independent of the capped findings list, so a truncated report never hides a dropped value
+        if (document.Diagnostics.HasInvalidValue || document.Diagnostics.Items.Any(item => item.Code == "svg-invalid-value"))
         {
             found.Add(InvalidValues);
         }

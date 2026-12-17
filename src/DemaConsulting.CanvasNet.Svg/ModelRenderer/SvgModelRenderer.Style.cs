@@ -200,7 +200,9 @@ internal static partial class SvgModelRenderer
     /// <param name="length">The length.</param>
     /// <returns>The expression, or the number with its unit.</returns>
     private static string Describe(SvgLength length) =>
-        length.Expression ?? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{length.Value}{SvgKeywords.Unit.ToText(length.Unit)}");
+        length.Expression ?? string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"{length.Literal ?? length.Value}{SvgKeywords.Unit.ToText(length.Unit)}");
 
     /// <summary>Maps the model's fill rule to the drawing one.</summary>
     /// <param name="rule">The model value.</param>

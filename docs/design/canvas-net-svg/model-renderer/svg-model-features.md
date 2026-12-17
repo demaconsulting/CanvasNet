@@ -28,8 +28,10 @@ matters only when the font can differ: `ex` or `ch` anywhere (the font must be m
 
 ##### FindPending(document)
 
-Returns the distinct feature codes in alphabetical order. It reports `invalid-values` when the load recorded an
-`svg-invalid-value` finding, walks every node (referenced or not) with an explicit stack so that a deep tree cannot
+Returns the distinct feature codes in alphabetical order. It reports `invalid-values` when the load dropped an invalid
+value (the independent `SvgDiagnostics.HasInvalidValue` flag, which stays true when the capped findings list was full
+and the finding itself was discarded; the list is checked as well for a hand-built report), walks every node
+(referenced or not) with an explicit stack so that a deep tree cannot
 overflow the call stack, inspects each node's type, position bindings, lengths, and specified style, and adds
 `font-relative-lengths` once the whole document is seen. A CSS-wide keyword is reported for `inherit` on any property
 the renderer reads, and for `initial` on those that are not references (`none` is the initial value of a reference).

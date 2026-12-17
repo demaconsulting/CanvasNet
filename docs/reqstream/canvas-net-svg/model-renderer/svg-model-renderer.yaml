@@ -47,6 +47,17 @@ sections:
                   - SvgModelRenderer_Render_NotYetPortedContent_IsSkippedWithoutFailing
                   - SvgModelRenderer_PathData_WorkCountsTheExecutedCommands
 
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnitLengthPrecision
+                title: >-
+                  The SvgModelRenderer unit shall resolve a unit-bearing length from the double the literal was written
+                  with, so that a length within one part in a million of the 1,000,000 user unit magnitude limit
+                  is accepted or rejected, with the same message, exactly as SvgCodec does.
+                justification: |
+                  The model stores the number as a float, which rounds a valid literal such as 10416.6666in over the
+                  limit; keeping the double next to the float is what makes the two renderers agree at the boundary.
+                tests:
+                  - SvgModelRenderer_Render_UnitLengthAtTheMagnitudeLimit_MatchesElementRenderer
+
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-Budgets
                 title: >-
                   The SvgModelRenderer unit shall fail with an InvalidDataException carrying the message of SvgCodec

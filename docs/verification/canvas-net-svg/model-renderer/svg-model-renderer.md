@@ -55,6 +55,15 @@ gradient, blue at the right, a mix between, and a fallback color for a missing r
 half-opacity red at half fill opacity; asserts that text, an image, and a nested svg draw nothing and do not fail;
 asserts the command count the reader records for path data.
 
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnitLengthPrecision: Unit Lengths Match At The Magnitude Limit
+
+**Test**: `SvgModelRenderer_Render_UnitLengthAtTheMagnitudeLimit_MatchesElementRenderer`
+
+Renders a rectangle whose width is `10416.6666in`, `10416.66666666in`, `10416in`, `999999.99px`, `1e6px`, and
+`264583.3333mm` (all within the 1,000,000 px limit; the first is 999,999.9936 px, which a float would round over it)
+through the parity harness and asserts exact parity for each; asserts that `10416.6667in`, `10417in`, `1000000.01px`,
+and `264583.3334mm` are rejected by both paths with the same magnitude message.
+
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Budgets: The Budgets Are The Element Renderer's
 
 **Tests**: `SvgModelRenderer_Render_UseChainTooDeep_ThrowsLikeTheElementRenderer`,

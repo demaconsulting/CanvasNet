@@ -636,6 +636,75 @@ public partial class SvgReaderTests
     }
 
     /// <summary>
+    ///     Proves that a huge points list fails the load with the deterministic budget message, and that the parser
+    ///     charges the budget before it allocates anything for the points.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_HugePointsList_FailsWithTheBudgetMessageWithoutAllocatingForThePoints()
+    {
+        // Arrange: each polygon is 245,000 points, so four use 980,000 of the 1,000,000 budget and the fifth cannot be afforded
+        var polygon = $"<polygon points=\"{Repeat("1 1 ", 245_000)}\"/>";
+        var hugeList = Repeat("1 1 ", 245_000);
+
+        // Act: the fifth polygon exhausts the budget
+        var accepted = SvgModelTestSupport.LoadBody(Repeat(polygon, 4));
+        var ex = Assert.Throws<InvalidDataException>(() => SvgModelTestSupport.LoadBody(Repeat(polygon, 5)));
+
+        // Act: counting a list the caller cannot afford stores nothing, whatever the list length
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var counted = SvgValueParser.TryCountPoints(hugeList, 10, out var count, out var exceeded);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert
+        Assert.Equal(4, accepted.Root.Children.Count);
+        Assert.Contains("exceed 1000000 commands and points", ex.Message, StringComparison.Ordinal);
+        Assert.False(counted);
+        Assert.True(exceeded);
+        Assert.Equal(0, count);
+        Assert.True(allocated < 4_096, $"Counting allocated {allocated} bytes.");
+    }
+
+    /// <summary>
+    ///     Proves that an affordable points list is stored in one array of exactly its size, with no growth copies.
+    /// </summary>
+    [Fact]
+    public void SvgValueParser_TryParsePoints_AffordableList_AllocatesOnlyTheExactArray()
+    {
+        // Arrange
+        var list = Repeat("1 1 ", 100_000);
+
+        // Act
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var parsed = SvgValueParser.TryParsePoints(list, 1_000_000, out var points, out var exceeded);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert: 100,000 points of 8 bytes, plus a little slack for the array header
+        Assert.True(parsed);
+        Assert.False(exceeded);
+        Assert.Equal(100_000, points.Length);
+        Assert.True(allocated < 100_000 * 8 + 4_096, $"Parsing allocated {allocated} bytes.");
+    }
+
+    /// <summary>Proves that the in-place scan reads a list with surrounding white space exactly as a trimmed list.</summary>
+    [Fact]
+    public void SvgValueParser_TryParsePoints_SurroundingWhiteSpace_IsIgnoredAsIfTrimmed()
+    {
+        // Arrange / Act
+        var padded = SvgValueParser.TryParsePoints(" \t1,2 3 4 \u00a0\n", 10, out var points, out _);
+        var commaFirst = SvgValueParser.TryParsePoints(" ,1 2", 10, out _, out _);
+        var midNoBreak = SvgValueParser.TryParsePoints("1 2\u00a03 4", 10, out _, out _);
+        var blank = SvgValueParser.TryParsePoints(" \u00a0 ", 10, out var none, out _);
+
+        // Assert: white space around the list is ignored, but a leading comma or an interior no-break space is malformed
+        Assert.True(padded);
+        Assert.Equal([new Vector2(1, 2), new Vector2(3, 4)], points);
+        Assert.False(commaFirst);
+        Assert.False(midNoBreak);
+        Assert.True(blank);
+        Assert.Empty(none);
+    }
+
+    /// <summary>
     ///     Proves that every place a child element can be dropped reports it: foreign-namespace children of gradients,
     ///     filters, merges, transfers, lights, and leaf elements, and known or unknown children where none is allowed.
     /// </summary>

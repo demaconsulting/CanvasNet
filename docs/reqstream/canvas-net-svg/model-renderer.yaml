@@ -12,23 +12,53 @@ sections:
           - id: CanvasNetSvg-ModelRenderer-PixelParity
             title: >-
               The ModelRenderer subsystem shall render every document that it reports as fully ported to exactly the
-              same pixels, arrowhead hints, and effects work counters as SvgCodec renders the same document, or
-              reject it with an InvalidDataException as SvgCodec does, over a corpus of the fixture files, the inline
-              round-trip documents, focused documents for each ported feature area, and a generated matrix, and shall
-              report the number of documents at exact parity, rejected by both paths, and not yet ported with their
-              features, comparing a minimum number of documents so that the comparison cannot pass empty.
+              same pixels, arrowhead hints, and effects work counters as SvgCodec renders the same document.
             justification: |
               The renderer port must not change what any document looks like; comparing the two paths pixel for pixel
-              on every document the port claims to handle is the proof, and the coverage report states how far the
-              port has come.
+              on every document the port claims to handle is the proof.
             children:
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ShapesAndPaint
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ViewportAndStructure
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ArrowheadHints
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnitLengthPrecision
             tests:
               - ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically
+
+          - id: CanvasNetSvg-ModelRenderer-RejectionParity
+            title: >-
+              The ModelRenderer subsystem shall reject a fully ported document with an InvalidDataException when
+              SvgCodec rejects it, with the same message when the rejection is a deterministic limit (magnitude,
+              nesting, cycle, or budget), and shall treat a limit rejection on one path against a different reason
+              on the other as a mismatch.
+            justification: |
+              Agreeing that both paths rejected a document is not enough; a wrong rejection reason is a different
+              behavior and a hardened limit that moves is a regression.
+            tests:
+              - ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically
+              - SvgParityHarness_Judge_BothRejected_ComparesTheLimitMessages
+
+          - id: CanvasNetSvg-ModelRenderer-CorpusCoverage
+            title: >-
+              The ModelRenderer subsystem shall compare a corpus of the fixture files, the inline round-trip
+              documents, focused documents for each ported feature area, and a generated matrix, shall report the
+              number of documents at exact parity, rejected by both paths, and not yet ported with their features, and
+              shall compare a minimum number of documents so that the comparison cannot pass empty.
+            justification: |
+              The coverage report states how far the port has come, and the minimum keeps the parity test honest.
+            tests:
               - ModelRenderer_ParityCorpus_ReportsCoverageAndComparesEnough
               - ModelRenderer_ParityCorpus_ContainsFixturesAndRoundTripDocuments
+
+          - id: CanvasNetSvg-ModelRenderer-LegacyBaseline
+            title: >-
+              The ModelRenderer subsystem shall keep the output of SvgCodec for a set of baseline documents (lengths,
+              strokes, shapes, gradients, structure, and hints) identical to the hashes recorded before the shared
+              helpers were refactored.
+            justification: |
+              The parity harness compares the two paths with each other, so a change to a shared helper that alters
+              both identically is invisible to it; recorded hashes of the element path's output are not.
+            tests:
+              - SvgCodec_LegacyBaseline_RendersTheRecordedOutput
 
           - id: CanvasNetSvg-ModelRenderer-ResourceSafety
             title: >-

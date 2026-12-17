@@ -40,8 +40,9 @@ internal sealed record ParityResult(string Name, ParityStatus Status, IReadOnlyL
 ///     A document is compared only when <c>SvgModelFeatures</c> finds nothing it does not draw yet. Pixels are compared
 ///     byte for byte; there is no tolerance. The arrowhead hints reported through the hint handler and the work counters
 ///     of the effects pipeline are compared as well. Two rejections count as agreement when both are an
-///     <see cref="InvalidDataException"/>; the messages differ by design, because the reader and the renderer name the
-///     fault in their own words.
+///     <see cref="InvalidDataException"/> and have the same deterministic limit message (a magnitude, depth, cycle, or
+///     budget error); the messages of a free-form fault differ by design, because the reader and the renderer name the
+///     fault in their own words, but a limit error on one path against a fault on the other is a mismatch.
 /// </remarks>
 internal static class SvgParityHarness
 {
@@ -113,6 +114,25 @@ internal static class SvgParityHarness
         }
     }
 
+    /// <summary>The fragments that mark a rejection message as a deterministic limit or cycle error, never a free-form fault.</summary>
+    private static readonly string[] LimitMarkers =
+    [
+        "Exceeded the maximum",
+        "exceeds the maximum supported magnitude",
+        "contains a cycle",
+        "commands and points",
+        "nested deeper than",
+        "is longer than",
+        "contains more than",
+        "is larger than"
+    ];
+
+    /// <summary>Gets the identity of a rejection for comparison: the message of a limit error, or none for a free-form fault.</summary>
+    /// <param name="message">The rejection message, or <see langword="null"/>.</param>
+    /// <returns>The message when it is a deterministic limit error; otherwise <see langword="null"/>.</returns>
+    internal static string? LimitKey(string? message) =>
+        message is not null && LimitMarkers.Any(marker => message.Contains(marker, StringComparison.Ordinal)) ? message : null;
+
     /// <summary>Compares the outcomes of the two paths.</summary>
     /// <param name="name">The document name.</param>
     /// <param name="legacy">The element path's surface, or <see langword="null"/> when it rejected the document.</param>
@@ -124,7 +144,7 @@ internal static class SvgParityHarness
     /// <param name="legacyDiagnostics">The work counters of the element path.</param>
     /// <param name="modelDiagnostics">The work counters of the model path.</param>
     /// <returns>The verdict.</returns>
-    private static ParityResult Judge(
+    internal static ParityResult Judge(
         string name,
         Surface? legacy,
         string? legacyError,
@@ -137,6 +157,18 @@ internal static class SvgParityHarness
     {
         if (legacy is null && model is null)
         {
+            // A deterministic limit rejection must be the same on both paths; a free-form fault message is exempt
+            var legacyLimit = LimitKey(legacyError);
+            var modelLimit = LimitKey(modelError);
+            if (!string.Equals(legacyLimit, modelLimit, StringComparison.Ordinal))
+            {
+                return new ParityResult(
+                    name,
+                    ParityStatus.Mismatch,
+                    [],
+                    $"both paths rejected the document for different reasons: element path: {legacyError}; model path: {modelError}");
+            }
+
             return new ParityResult(name, ParityStatus.BothRejected, [], $"element path: {legacyError}; model path: {modelError}");
         }
 

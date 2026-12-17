@@ -47,12 +47,15 @@ sections:
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-DifferencesOfMeaning
                 title: >-
                   The SvgModelFeatures unit shall report the CSS-wide keywords inherit and initial, and a value the
-                  reader dropped as invalid, under their own codes apart from the missing renderer areas.
+                  reader dropped as invalid (also when the findings list was full and the finding itself was
+                  discarded), under their own codes apart from the missing renderer areas.
                 justification: |
                   The model deliberately differs from the element renderer here, so such documents are not compared,
                   and the reason must stay visible.
                 tests:
                   - SvgModelFeatures_FindPending_KeywordsAndInvalidValues_AreReportedApart
+                  - SvgModelFeatures_FindPending_InvalidValueAfterDiagnosticsCap_StillReportsInvalidValues
+                  - SvgModelFeatures_FindPending_ManyOtherFindingsWithoutInvalidValue_ReportsNothing
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report
                 title: >-
