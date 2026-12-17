@@ -81,8 +81,9 @@ identical.
 
 **Test**: `ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically`
 
-The corpus includes malformed geometry, a use cycle, a gradient template cycle, oversized coordinates, and an overflowing
-composed transform, each of which both paths must reject or skip alike; the unit verification names the budget tests.
+The corpus includes malformed geometry, a use cycle, a gradient template cycle, oversized coordinates, and an
+overflowing composed transform, each of which both paths must reject or skip alike; the unit verification names the
+budget tests.
 
 #### CanvasNetSvg-ModelRenderer-FeatureGate: Unported Features Are Reported
 

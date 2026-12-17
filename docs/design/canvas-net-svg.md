@@ -42,14 +42,13 @@ typed model; it shares the helpers of `SvgCodec` that need no XML element (those
 comparing the pixels exactly. Text, markers, masks, clip paths, filters, patterns, images, and nested `svg` follow;
 until the last of them is ported the two paths are independent and `SvgCodec` stays the one production uses.
 
-`CanvasNetSvg` is modeled as its own top-level software system (rather than as a further unit of
-the `CanvasNet` system's `Codecs` subsystem, as it was in an earlier revision of this design)
-because it is distributed as its own independently-versioned NuGet package — per
-`software-items.md`'s rule that a software package contains exactly one software system, a system
-whose entire content ships in a distinct package must itself be modeled as a distinct system, not
-folded into the package it depends on. The `Model`, `Serialization`, and `ModelRenderer` subsystems are interposed because they
-are cohesive groups of units with their own boundaries and their own dependency direction (`Serialization` and
-`ModelRenderer` depend on `Model`, never the reverse; `ModelRenderer` also uses the internal helpers of `SvgCodec`),
+`CanvasNetSvg` is modeled as its own top-level software system (rather than as a further unit of the `CanvasNet`
+system's `Codecs` subsystem, as it was in an earlier revision of this design) because it is distributed as its own
+independently-versioned NuGet package — per `software-items.md`'s rule that a software package contains exactly one
+software system, a system whose entire content ships in a distinct package must itself be modeled as a distinct system,
+not folded into the package it depends on. The `Model`, `Serialization`, and `ModelRenderer` subsystems are interposed
+because they are cohesive groups of units with their own boundaries and their own dependency direction (`Serialization`
+and `ModelRenderer` depend on `Model`, never the reverse; `ModelRenderer` also uses the internal helpers of `SvgCodec`),
 and `SvgCodec` stays a direct unit of the system so that its documents do not move.
 
 ## External Interfaces

@@ -35,15 +35,15 @@ viewport fit, shape outlines, the stroke outliner, the budgets, the hint collect
 ### Design
 
 **Porting plan.** The port proceeds by feature area. This part ports the root viewport and `viewBox` fit,
-`preserveAspectRatio`, `g`, `a`, `switch`, `symbol`, `defs`, and `use`, transforms, `rect`, `circle`, `ellipse`,
-`line`, `polyline`, `polygon`, `path`, fill and stroke (solid colors, `fill-rule`, opacities, dashes, caps, joins,
-miter limits), linear and radial gradients, the render budgets, and the arrowhead hint. The areas that remain, each
-reported by `SvgModelFeatures` until it is ported, are: patterns; clip paths and masks with the effects pipeline
-(`ApplyEffectsAndComposite`, group bounds, the filter work budgets); filters (the 17 primitives keep their pixel
-code and change only their input extraction); markers; `image` with the image resolver and position bindings; text
-(the font cascade, layout, the unsupported-text reports, and the font-relative `ex`/`ch` units); and nested `svg`. When the
-last area is ported the element renderer and its CSS partials are deleted and `SvgCodec` becomes a facade over the
-reader and this renderer.
+`preserveAspectRatio`, `g`, `a`, `switch`, `symbol`, `defs`, and `use`, transforms, `rect`, `circle`, `ellipse`, `line`,
+`polyline`, `polygon`, `path`, fill and stroke (solid colors, `fill-rule`, opacities, dashes, caps, joins, miter
+limits), linear and radial gradients, the render budgets, and the arrowhead hint. The areas that remain, each reported
+by `SvgModelFeatures` until it is ported, are: patterns; clip paths and masks with the effects pipeline
+(`ApplyEffectsAndComposite`, group bounds, the filter work budgets); filters (the 17 primitives keep their pixel code
+and change only their input extraction); markers; `image` with the image resolver and position bindings; text (the font
+cascade, layout, the unsupported-text reports, and the font-relative `ex`/`ch` units); and nested `svg`. When the last
+area is ported the element renderer and its CSS partials are deleted and `SvgCodec` becomes a facade over the reader and
+this renderer.
 
 **Parity harness.** The tests render a corpus through `SvgCodec` (the XML tree) and through the reader, the model,
 and `SvgModelRenderer`, and compare the pixels byte for byte (no tolerance), the hints, and the effects work

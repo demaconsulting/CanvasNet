@@ -45,7 +45,8 @@ position; asserts that a malformed viewBox is rejected by both paths.
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-ShapesAndPaint: Shapes And Paint Draw As Expected
 
 **Tests**: `SvgModelRenderer_Render_ShapesDocument_PaintsExpectedColors`,
-`SvgModelRenderer_Render_Gradients_InterpolateAndFallBack`, `SvgModelRenderer_Render_NestedOpacity_MultipliesIntoTheAlpha`,
+`SvgModelRenderer_Render_Gradients_InterpolateAndFallBack`,
+`SvgModelRenderer_Render_NestedOpacity_MultipliesIntoTheAlpha`,
 `SvgModelRenderer_Render_NotYetPortedContent_IsSkippedWithoutFailing`,
 `SvgModelRenderer_PathData_WorkCountsTheExecutedCommands`
 
