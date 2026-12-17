@@ -11,8 +11,9 @@ namespace DemaConsulting.CanvasNet.Svg.Tests.ModelRenderer;
 ///     alters both render paths identically (which the dual-path parity harness cannot see) is caught.
 /// </summary>
 /// <remarks>
-///     Each hash covers the raster size, every pixel byte, and the code and count of every hint. The documents contain no
-///     text and use no system font, so the hashes do not depend on the machine. The documents of the second part of the
+///     Each hash covers the raster size, every pixel byte, the code and count of every hint, and every report of what is not
+///     drawn. The documents use no
+///     system font (the text of the last cases uses the bundled fonts), so the hashes do not depend on the machine. The documents of the second part of the
 ///     port (patterns, clip paths and masks, markers, data URI images, and nested svg) were recorded from <c>origin/main</c>
 ///     before the effects, marker, pattern, and image helpers were refactored to take plain values. When a hash differs
 ///     after a deliberate change of the renderer's output, record the new value from the failure message and say why in
@@ -69,7 +70,39 @@ public class SvgLegacyGoldenTests
         (
             "nested-svg-skipped-markers-hint",
             $"<svg {Ns} viewBox=\"0 0 100 100\"><defs><marker id=\"a\" markerWidth=\"4\" markerHeight=\"4\" refX=\"2\" refY=\"2\"><circle cx=\"2\" cy=\"2\" r=\"1\"/></marker></defs><svg x=\"0\" y=\"0\" width=\"50\" height=\"50\"><rect id=\"r\" width=\"50\" height=\"50\" fill=\"red\"/></svg><use href=\"#r\" x=\"50\" y=\"50\"/><line x1=\"10\" y1=\"50\" x2=\"40\" y2=\"50\" stroke=\"black\" stroke-width=\"2\" marker-start=\"url(#a)\"/><polygon points=\"40,44 52,50 40,56\" fill=\"black\"/></svg>",
-            "ADDC876E186A030401BA13C24C4546750EE4716902ABEA3CDBF1FC9053595BF4")
+            "ADDC876E186A030401BA13C24C4546750EE4716902ABEA3CDBF1FC9053595BF4"),
+        (
+            "filters-blur-offset-flood-merge-region",
+            $"<svg {Ns} viewBox=\"0 0 100 100\"><defs><filter id=\"a\" x=\"-0.2\" y=\"-0.2\" width=\"1.6\" height=\"1.6\"><feGaussianBlur stdDeviation=\"3 1.5\" in=\"SourceAlpha\" result=\"b\"/><feOffset in=\"b\" dx=\"6\" dy=\"5\" result=\"o\"/><feFlood flood-color=\"navy\" flood-opacity=\"0.5\" result=\"f\"/><feComposite in=\"f\" in2=\"o\" operator=\"in\" result=\"s\"/><feMerge><feMergeNode in=\"s\"/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter></defs><g filter=\"url(#a)\"><rect x=\"15\" y=\"15\" width=\"40\" height=\"30\" fill=\"tomato\" stroke=\"black\" stroke-width=\"4\"/><circle cx=\"65\" cy=\"65\" r=\"18\" fill=\"lime\" fill-opacity=\"0.7\"/></g></svg>",
+            "DFAE952567C37360D10595DE12FAFDC2710F42B7E3674078555A90F5B1BB9037"),
+        (
+            "filters-composite-blend-colormatrix-transfer",
+            $"<svg {Ns} viewBox=\"0 0 100 100\"><defs><filter id=\"a\"><feFlood flood-color=\"#3050ff\" result=\"b\"/><feBlend in=\"SourceGraphic\" in2=\"b\" mode=\"multiply\" result=\"m\"/><feColorMatrix in=\"m\" type=\"hueRotate\" values=\"60\" result=\"h\"/><feComponentTransfer in=\"h\"><feFuncR type=\"table\" tableValues=\"1 0.4 0\"/><feFuncG type=\"gamma\" amplitude=\"1\" exponent=\"1.5\" offset=\"0.05\"/><feFuncA type=\"linear\" slope=\"0.9\" intercept=\"0.05\"/></feComponentTransfer></filter><filter id=\"c\"><feFlood flood-color=\"yellow\" flood-opacity=\"0.6\" result=\"y\"/><feComposite in=\"SourceGraphic\" in2=\"y\" operator=\"arithmetic\" k1=\"0.3\" k2=\"0.7\" k3=\"0.4\" k4=\"0.02\"/></filter></defs><g filter=\"url(#a)\"><circle cx=\"30\" cy=\"30\" r=\"20\" fill=\"orange\"/></g><g filter=\"url(#c)\"><rect x=\"50\" y=\"50\" width=\"40\" height=\"40\" fill=\"crimson\"/></g></svg>",
+            "39765ADB78C8418E79DD1CADACD81504EFB9861DBB7CF1C39962945BD6C0A0BF"),
+        (
+            "filters-morphology-convolve-tile-subregion",
+            $"<svg {Ns} viewBox=\"0 0 100 100\"><defs><filter id=\"m\"><feMorphology operator=\"dilate\" radius=\"2 1\"/></filter><filter id=\"k\"><feConvolveMatrix order=\"3\" kernelMatrix=\"0 -1 0 -1 5 -1 0 -1 0\" edgeMode=\"wrap\"/></filter><filter id=\"t\" primitiveUnits=\"userSpaceOnUse\"><feOffset x=\"10\" y=\"10\" width=\"20\" height=\"20\" result=\"r\"/><feTile in=\"r\"/></filter></defs><g filter=\"url(#m)\"><rect x=\"10\" y=\"10\" width=\"25\" height=\"25\"/></g><g filter=\"url(#k)\"><circle cx=\"70\" cy=\"25\" r=\"15\" fill=\"teal\"/></g><g filter=\"url(#t)\"><rect x=\"10\" y=\"60\" width=\"10\" height=\"10\" fill=\"red\"/><rect x=\"20\" y=\"70\" width=\"10\" height=\"10\" fill=\"blue\"/></g></svg>",
+            "75E2FBB1B58C383B08BDDCDAC56A364B70559151D8FE9770C0A8AA9B407DAC02"),
+        (
+            "filters-turbulence-displacement-lighting-dropshadow",
+            $"<svg {Ns} viewBox=\"0 0 100 100\"><defs><filter id=\"d\"><feTurbulence type=\"fractalNoise\" baseFrequency=\"0.05 0.08\" numOctaves=\"2\" seed=\"4\" result=\"n\"/><feDisplacementMap in=\"SourceGraphic\" in2=\"n\" scale=\"12\" xChannelSelector=\"R\" yChannelSelector=\"G\"/></filter><filter id=\"l\"><feDiffuseLighting surfaceScale=\"4\" diffuseConstant=\"1.1\" lighting-color=\"#ffd0a0\"><feSpotLight x=\"60\" y=\"20\" z=\"50\" pointsAtX=\"75\" pointsAtY=\"75\" pointsAtZ=\"0\" specularExponent=\"2\" limitingConeAngle=\"50\"/></feDiffuseLighting></filter><filter id=\"s\"><feDropShadow dx=\"3\" dy=\"3\" stdDeviation=\"2\" flood-color=\"gray\"/></filter></defs><g filter=\"url(#d)\"><rect x=\"5\" y=\"5\" width=\"40\" height=\"40\" fill=\"purple\"/></g><g filter=\"url(#l)\"><circle cx=\"75\" cy=\"30\" r=\"18\" fill=\"white\"/></g><g filter=\"url(#s)\"><rect x=\"15\" y=\"60\" width=\"30\" height=\"25\" fill=\"gold\"/></g></svg>",
+            "D8E4F17607EE9D0BEBDA4F3B33C7664794ED32F6CC8A7C48444620207EA0F873"),
+        (
+            "filters-image-clip-mask-nested-primitive-units",
+            $"<svg {Ns} viewBox=\"0 0 100 100\"><defs><filter id=\"i\" primitiveUnits=\"objectBoundingBox\"><feImage href=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAHUlEQVR42mP4z8DwH4SRIJoAlA8EDGCMIgDkMAAAXh4g4JEMckAAAAAASUVORK5CYII=\" x=\"0.1\" y=\"0.1\" width=\"0.8\" height=\"0.8\"/><feGaussianBlur stdDeviation=\"0.02\"/></filter><filter id=\"b\"><feGaussianBlur stdDeviation=\"2\"/></filter><clipPath id=\"c\"><circle cx=\"70\" cy=\"70\" r=\"22\"/></clipPath></defs><rect x=\"5\" y=\"5\" width=\"40\" height=\"40\" filter=\"url(#i)\"/><g clip-path=\"url(#c)\" filter=\"url(#b)\"><rect x=\"45\" y=\"45\" width=\"50\" height=\"50\" fill=\"crimson\"/></g></svg>",
+            "E761B344651B1E2786B87EC4834A98145D3E3F6CB5E9F5BAE859BFEAFF130354"),
+        (
+            "text-layout-anchors-spans-spacing",
+            $"<svg {Ns} viewBox=\"0 0 100 100\"><text x=\"50\" y=\"18\" font-size=\"12\" text-anchor=\"middle\" letter-spacing=\"1.5\">Centered <tspan fill=\"red\" font-weight=\"bold\">bold</tspan></text><text x=\"5\" y=\"40\" font-size=\"11\" dx=\"0 3 6\" dy=\"0 -2 2\">ABCDEF</text><text x=\"5\" y=\"62\" font-size=\"11\" word-spacing=\"6\" font-style=\"italic\" xml:space=\"preserve\">a   b c<tspan baseline-shift=\"super\" font-size=\"7\">2</tspan></text><text x=\"95\" y=\"85\" font-size=\"10\" text-anchor=\"end\" font-family=\"serif\" stroke=\"navy\" stroke-width=\"0.4\">Right</text></svg>",
+            "564095600FF5BA5A81C0608922BA21738C63023B64866EAD819C8575B27FCBB0"),
+        (
+            "text-fonts-sizes-and-font-relative-lengths",
+            $"<svg {Ns} viewBox=\"0 0 100 100\" font-size=\"10\"><g font-family=\"monospace\" font-size=\"larger\"><text x=\"2\" y=\"15\">Mono</text><rect x=\"2em\" y=\"4ex\" width=\"3ch\" height=\"1em\" fill=\"teal\"/></g><text x=\"2\" y=\"60\" style=\"font: italic bold 14px serif\">Short</text><rect x=\"60\" y=\"60\" width=\"2rem\" height=\"1rem\" fill=\"orange\"/></svg>",
+            "9642FCF163234CD3BDD8BE10C7679E64E08A5194F03BF50FEB75821DD0D6F233"),
+        (
+            "text-reports-and-effects",
+            $"<svg {Ns} viewBox=\"0 0 100 100\"><defs><clipPath id=\"c\"><text x=\"5\" y=\"40\" font-size=\"34\">AB</text></clipPath><filter id=\"f\"><feOffset dx=\"2\" dy=\"2\"/></filter><path id=\"p\" d=\"M5 90 L90 90\"/></defs><rect width=\"100\" height=\"50\" fill=\"red\" clip-path=\"url(#c)\"/><text x=\"5\" y=\"75\" font-size=\"14\" filter=\"url(#f)\" opacity=\"0.6\" rotate=\"5\" text-decoration=\"underline\">Fx<tspan fill=\"blue\">ts</tspan></text><text font-size=\"8\"><textPath href=\"#p\">Path</textPath></text></svg>",
+            "B26B067DD6392EF690BD20835AA40126CD51A5DF003B08D09A697F6D222975DE")
     ];
 
     /// <summary>Gets the names of the golden cases, one test row each.</summary>
@@ -88,7 +121,8 @@ public class SvgLegacyGoldenTests
     /// <summary>
     ///     Proves that the element path still renders each baseline document to exactly the recorded output, which
     ///     pins the shared helpers (length, stroke, shape, gradient, structure, and hint code) to their behavior before
-    ///     the model renderer was added.
+    ///     the model renderer was added; the filter and text cases were recorded from the code before the filter and text
+    ///     helpers were refactored.
     /// </summary>
     /// <param name="name">The name of the baseline document.</param>
     [Theory]
@@ -98,11 +132,12 @@ public class SvgLegacyGoldenTests
         // Arrange
         var (_, svg, expected) = Cases.Single(c => c.Name == name);
         var hints = new List<SvgHint>();
+        var reports = new List<SvgUnsupportedFeature>();
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
 
         // Act
-        using var surface = SvgCodec.Load(stream, 128, 96, null, new SvgLoadOptions { UseSystemFonts = false, HintHandler = hints.Add });
-        var actual = Hash(surface, hints);
+        using var surface = SvgCodec.Load(stream, 128, 96, null, new SvgLoadOptions { UseSystemFonts = false, HintHandler = hints.Add, UnsupportedFeatureHandler = reports.Add });
+        var actual = Hash(surface, hints, reports);
 
         // Assert
         Assert.True(expected == actual, $"{name}: recorded {expected} but rendered {actual}.");
@@ -112,8 +147,9 @@ public class SvgLegacyGoldenTests
     /// <summary>Hashes a render: the size, every pixel byte, and the code and count of every hint.</summary>
     /// <param name="surface">The rendered surface.</param>
     /// <param name="hints">The hints reported.</param>
+    /// <param name="reports">The reports of what is not drawn; none for a document that has no such content.</param>
     /// <returns>The SHA-256 as upper-case hexadecimal.</returns>
-    private static string Hash(Surface surface, List<SvgHint> hints)
+    private static string Hash(Surface surface, List<SvgHint> hints, List<SvgUnsupportedFeature> reports)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{surface.Width}x{surface.Height}")));
@@ -125,6 +161,11 @@ public class SvgLegacyGoldenTests
         foreach (var hint in hints)
         {
             hash.AppendData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"|{hint.Code}:{hint.Count}")));
+        }
+
+        foreach (var report in reports)
+        {
+            hash.AppendData(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"|{report.Code}:{report.Count}:{report.Message}")));
         }
 
         return Convert.ToHexString(hash.GetHashAndReset());

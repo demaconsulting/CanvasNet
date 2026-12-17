@@ -363,7 +363,7 @@ internal static partial class SvgModelRenderer
             }
 
             var childState = ApplyStyle(clipBaseState, element);
-            if (BuildClipChildPath(element, childState, scope) is not { } childPath)
+            if (BuildClipChildPath(element, childState, context, scope) is not { } childPath)
             {
                 continue;
             }
@@ -382,12 +382,13 @@ internal static partial class SvgModelRenderer
     /// <summary>Builds the local-space outline of one direct child of a <c>clipPath</c>.</summary>
     /// <param name="child">The child.</param>
     /// <param name="childState">The child's computed state.</param>
+    /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the geometry budget.</param>
     /// <returns>The outline, or <see langword="null"/> when the child is not one that draws a clip.</returns>
     /// <exception cref="InvalidDataException">Thrown when a clip shape holds a deferred fault or exceeds a budget.</exception>
-    private static Path? BuildClipChildPath(SvgElement child, ModelState childState, Scope scope)
+    private static Path? BuildClipChildPath(SvgElement child, ModelState childState, Context context, Scope scope)
     {
-        if (child is not (SvgRect or SvgCircle or SvgEllipse or SvgPolyline or SvgPolygon or SvgPath))
+        if (child is not (SvgRect or SvgCircle or SvgEllipse or SvgPolyline or SvgPolygon or SvgPath or SvgText))
         {
             return null;
         }
@@ -395,6 +396,20 @@ internal static partial class SvgModelRenderer
         if (child.Extras?.Fault is { } fault)
         {
             throw new InvalidDataException(fault);
+        }
+
+        // A text clips with the union of its laid-out runs, as it paints; one with no content clips nothing at all
+        if (child is SvgText text)
+        {
+            var characterCount = CountTextCharacters(text);
+            if (characterCount == 0)
+            {
+                return null;
+            }
+
+            scope.WorkBudget.Charge(characterCount);
+            var runs = LayoutText(text, childState, context, report: true);
+            return runs.Count == 0 ? Path.Empty : CombineTextRuns(runs);
         }
 
         return BuildShapePath((SvgShape)child, childState, scope);

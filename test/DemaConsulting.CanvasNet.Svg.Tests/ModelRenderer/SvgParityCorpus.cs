@@ -49,6 +49,8 @@ internal static class SvgParityCorpus
         all.AddRange(RoundTripDocuments());
         all.AddRange(Focused());
         all.AddRange(SvgParityEffectsCorpus.Documents());
+        all.AddRange(SvgParityTextCorpus.Documents());
+        all.AddRange(SvgParityFilterCorpus.Documents());
         all.AddRange(Generated());
         return all;
     }
@@ -205,19 +207,19 @@ internal static class SvgParityCorpus
         yield return Doc("hint-gradient-head", Std("<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"red\"/><stop offset=\"1\" stop-color=\"blue\"/></linearGradient></defs><line x1=\"10\" y1=\"50\" x2=\"70\" y2=\"50\" stroke=\"black\" stroke-width=\"2\"/><polygon points=\"70,44 86,50 70,56\" fill=\"url(#g)\"/>"));
         yield return Doc("hint-notched-head", Std("<polyline points=\"10,70 60,70\" stroke=\"black\" stroke-width=\"3\" fill=\"none\"/><path d=\"M60 62 L 76 70 L 60 78 L 64 70 Z\" fill=\"black\"/>"));
 
-        // ---- Not yet ported: the detector must keep these out of the comparison ----
-        yield return Doc("pending-text", Std("<text x=\"10\" y=\"50\">Hello</text>"));
-        yield return Doc("pending-filter", Std("<defs><filter id=\"f\"><feGaussianBlur stdDeviation=\"2\"/></filter></defs><rect x=\"20\" y=\"20\" width=\"60\" height=\"60\" filter=\"url(#f)\"/>"));
-        yield return Doc("pending-filter-on-clip-child", Std("<defs><filter id=\"f\"><feGaussianBlur stdDeviation=\"2\"/></filter><clipPath id=\"c\"><circle cx=\"50\" cy=\"50\" r=\"30\" filter=\"url(#f)\"/></clipPath></defs><rect width=\"100\" height=\"100\" clip-path=\"url(#c)\"/>"));
-        yield return Doc("pending-foreign-object-text", Std("<switch><foreignObject width=\"10\" height=\"10\"><p>Words</p></foreignObject><rect width=\"5\" height=\"5\"/></switch>"));
-        yield return Doc("pending-font-relative-length", Std("<g font-size=\"20\"><rect width=\"2em\" height=\"2em\"/></g>"));
-        yield return Doc("pending-ex-unit", Std("<rect width=\"4ex\" height=\"4ch\"/>"));
-        yield return Doc("pending-css-wide-keyword", Std("<g fill=\"red\"><rect width=\"20\" height=\"20\" fill=\"inherit\"/></g>"));
-        yield return Doc("pending-invalid-value", Std("<rect width=\"20\" height=\"20\" fill=\"currentColor\"/>"));
-        yield return Doc("pending-position-binding", $"<svg {Ns} xmlns:cn=\"https://demaconsulting.com/canvasnet\" viewBox=\"0 0 100 100\"><circle r=\"3\" cn:center=\"#img node:c\"/></svg>");
-        yield return Doc("pending-marker-overflow-inherit", Std("<defs><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\" overflow=\"inherit\"><path d=\"M0 0 L4 2 L0 4z\"/></marker></defs><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"url(#m)\"/>"));
-        yield return Doc("pending-marker-reference-inherit", Std("<defs><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\"><path d=\"M0 0 L4 2 L0 4z\"/></marker></defs><g marker-end=\"url(#m)\"><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"inherit\"/></g>"));
-        yield return Doc("pending-pattern-template-chain-to-group", Std("<defs><g id=\"g\"><rect width=\"4\" height=\"4\"/></g><pattern id=\"p\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\" href=\"#g\"/></defs><rect width=\"100\" height=\"100\" fill=\"url(#p)\"/>"));
+        // ---- Areas ported in the last part, and the documents that differ by design ----
+        yield return Doc("ported-text", Std("<text x=\"10\" y=\"50\">Hello</text>"));
+        yield return Doc("ported-filter", Std("<defs><filter id=\"f\"><feGaussianBlur stdDeviation=\"2\"/></filter></defs><rect x=\"20\" y=\"20\" width=\"60\" height=\"60\" filter=\"url(#f)\"/>"));
+        yield return Doc("ported-filter-on-clip-child", Std("<defs><filter id=\"f\"><feGaussianBlur stdDeviation=\"2\"/></filter><clipPath id=\"c\"><circle cx=\"50\" cy=\"50\" r=\"30\" filter=\"url(#f)\"/></clipPath></defs><rect width=\"100\" height=\"100\" clip-path=\"url(#c)\"/>"));
+        yield return Doc("ported-foreign-object-text", Std("<switch><foreignObject width=\"10\" height=\"10\"><p>Words</p></foreignObject><rect width=\"5\" height=\"5\"/></switch>"));
+        yield return Doc("ported-font-relative-length", Std("<g font-size=\"20\"><rect width=\"2em\" height=\"2em\"/></g>"));
+        yield return Doc("ported-ex-unit", Std("<rect width=\"4ex\" height=\"4ch\"/>"));
+        yield return Doc("by-design-css-wide-keyword", Std("<g fill=\"red\"><rect width=\"20\" height=\"20\" fill=\"inherit\"/></g>"));
+        yield return Doc("by-design-invalid-value", Std("<rect width=\"20\" height=\"20\" fill=\"currentColor\"/>"));
+        yield return Doc("ported-position-binding", $"<svg {Ns} xmlns:cn=\"https://demaconsulting.com/canvasnet\" viewBox=\"0 0 100 100\"><circle r=\"3\" cn:center=\"#img node:c\"/></svg>");
+        yield return Doc("by-design-marker-overflow-inherit", Std("<defs><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\" overflow=\"inherit\"><path d=\"M0 0 L4 2 L0 4z\"/></marker></defs><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"url(#m)\"/>"));
+        yield return Doc("by-design-marker-reference-inherit", Std("<defs><marker id=\"m\" markerWidth=\"4\" markerHeight=\"4\"><path d=\"M0 0 L4 2 L0 4z\"/></marker></defs><g marker-end=\"url(#m)\"><line x1=\"10\" y1=\"10\" x2=\"80\" y2=\"10\" stroke=\"black\" marker-end=\"inherit\"/></g>"));
+        yield return Doc("by-design-pattern-template-chain-to-group", Std("<defs><g id=\"g\"><rect width=\"4\" height=\"4\"/></g><pattern id=\"p\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\" href=\"#g\"/></defs><rect width=\"100\" height=\"100\" fill=\"url(#p)\"/>"));
     }
 
     /// <summary>Creates a document at the default raster size.</summary>

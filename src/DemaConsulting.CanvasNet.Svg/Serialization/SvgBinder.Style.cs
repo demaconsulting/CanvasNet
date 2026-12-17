@@ -91,6 +91,13 @@ internal sealed partial class SvgBinder
         }
 
         var attributeCount = _declarations.Count;
+
+        // The element renderer reads line-height from style sheets and the style attribute only, not from an attribute
+        if (Attr(index, "line-height") is not null)
+        {
+            Diagnose("svg-line-height-attribute", "A line-height attribute is read as a presentation attribute.", index);
+        }
+
         if (!_css.IsEmpty)
         {
             _css.AppendMatches(_raw, index, _declarations);

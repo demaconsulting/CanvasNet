@@ -16,7 +16,18 @@ internal sealed record SvgConditions(string? RequiredExtensions, string? Require
 /// <param name="Center">The <c>cn:center</c> value, or <see langword="null"/>.</param>
 /// <param name="Xy">The <c>cn:xy</c> value, or <see langword="null"/>.</param>
 /// <param name="Source">Where the attributes were read from, or <see langword="null"/> for a node built in code; never part of equality.</param>
-internal sealed record SvgPositionBindings(string? X1Y1, string? X2Y2, string? Center, string? Xy, SvgBindingSource? Source = null);
+internal sealed record SvgPositionBindings(string? X1Y1, string? X2Y2, string? Center, string? Xy, SvgBindingSource? Source = null)
+{
+    /// <summary>Compares the four values; where they were read from is not part of what a document is.</summary>
+    /// <param name="other">The other bindings.</param>
+    /// <returns><see langword="true"/> when the four values are equal.</returns>
+    public bool Equals(SvgPositionBindings? other) =>
+        other is not null && X1Y1 == other.X1Y1 && X2Y2 == other.X2Y2 && Center == other.Center && Xy == other.Xy;
+
+    /// <summary>Gets a hash code consistent with <see cref="Equals(SvgPositionBindings)"/>.</summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode() => HashCode.Combine(X1Y1, X2Y2, Center, Xy);
+}
 
 /// <summary>
 ///     Where the position-binding attributes of an element were read from: what a report about them names, kept so a

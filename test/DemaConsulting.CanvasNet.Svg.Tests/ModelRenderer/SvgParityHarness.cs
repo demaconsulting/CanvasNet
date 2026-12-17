@@ -18,6 +18,12 @@ internal enum ParityStatus
     /// <summary>Not fully ported: the document uses a feature the model renderer does not draw yet, so it is not compared.</summary>
     NotPorted,
 
+    /// <summary>
+    ///     Not comparable by design: every finding is a difference of meaning the model keeps on purpose (see
+    ///     <c>SvgModelFeatures.ByDesign</c>), so the two paths are not expected to agree and the document is not compared.
+    /// </summary>
+    ByDesign,
+
     /// <summary>Fully ported, but the pixels, the hints, or the diagnostics differ.</summary>
     Mismatch,
 
@@ -77,11 +83,14 @@ internal static class SvgParityHarness
         IReadOnlyList<string> features = document is null ? Array.Empty<string>() : SvgModelFeatures.FindPending(document);
         if (features.Count > 0)
         {
-            return new ParityResult(name, ParityStatus.NotPorted, features, string.Empty);
+            var status = features.All(f => SvgModelFeatures.ByDesign.Contains(f)) ? ParityStatus.ByDesign : ParityStatus.NotPorted;
+            return new ParityResult(name, status, features, string.Empty);
         }
 
         // Render through the element path with hint capture and diagnostics
         var legacyHints = new List<SvgHint>();
+        var legacyUnsupported = new List<SvgUnsupportedFeature>();
+        var legacyBindings = new List<SvgPositionBinding>();
         var legacyDiagnostics = new SvgCodec.RenderDiagnostics();
         var legacyResolver = useResolver ? new ParityImageResolver() : null;
         var (legacy, legacyError) = Try(() =>
@@ -91,12 +100,14 @@ internal static class SvgParityHarness
                 stream,
                 width,
                 height,
-                new SvgLoadOptions { UseSystemFonts = false, HintHandler = legacyHints.Add, ImageResolver = legacyResolver },
+                new SvgLoadOptions { UseSystemFonts = false, HintHandler = legacyHints.Add, ImageResolver = legacyResolver, UnsupportedFeatureHandler = legacyUnsupported.Add, BindingHandler = legacyBindings.Add },
                 legacyDiagnostics);
         });
 
         // Render through the model path; a document the reader rejects counts as a model rejection
         var modelHints = new List<SvgHint>();
+        var modelUnsupported = new List<SvgUnsupportedFeature>();
+        var modelBindings = new List<SvgPositionBinding>();
         var modelDiagnostics = new SvgCodec.RenderDiagnostics();
         var modelResolver = useResolver ? new ParityImageResolver() : null;
         Surface? model = null;
@@ -107,7 +118,7 @@ internal static class SvgParityHarness
                 document,
                 width,
                 height,
-                new SvgLoadOptions { UseSystemFonts = false, HintHandler = modelHints.Add, ImageResolver = modelResolver },
+                new SvgLoadOptions { UseSystemFonts = false, HintHandler = modelHints.Add, ImageResolver = modelResolver, UnsupportedFeatureHandler = modelUnsupported.Add, BindingHandler = modelBindings.Add },
                 modelDiagnostics));
         }
 
@@ -115,6 +126,21 @@ internal static class SvgParityHarness
         using (model)
         {
             var verdict = Judge(name, legacy, legacyError, model, modelError, legacyHints, modelHints, legacyDiagnostics, modelDiagnostics);
+
+            // The features reported as not drawn and the position bindings are part of the observable result
+            if (verdict.Status == ParityStatus.Identical)
+            {
+                if (!legacyUnsupported.Select(Describe).SequenceEqual(modelUnsupported.Select(Describe)))
+                {
+                    return new ParityResult(name, ParityStatus.Mismatch, [], "the unsupported-feature reports differ: " +
+                        $"[{string.Join("; ", legacyUnsupported.Select(Describe))}] against [{string.Join("; ", modelUnsupported.Select(Describe))}]");
+                }
+
+                if (!legacyBindings.SequenceEqual(modelBindings))
+                {
+                    return new ParityResult(name, ParityStatus.Mismatch, [], "the position-binding reports differ");
+                }
+            }
 
             // What each path asked the host for is part of the observable result
             if (verdict.Status == ParityStatus.Identical && legacyResolver is not null && modelResolver is not null &&
@@ -127,6 +153,11 @@ internal static class SvgParityHarness
             return verdict;
         }
     }
+
+    /// <summary>Writes an unsupported-feature report as one comparable line.</summary>
+    /// <param name="feature">The report.</param>
+    /// <returns>The code, the count, and the message.</returns>
+    private static string Describe(SvgUnsupportedFeature feature) => $"{feature.Code}|{feature.Count}|{feature.Message}";
 
     /// <summary>The fragments that mark a rejection message as a deterministic limit or cycle error, never a free-form fault.</summary>
     private static readonly string[] LimitMarkers =
@@ -149,7 +180,9 @@ internal static class SvgParityHarness
     /// <param name="message">The rejection message, or <see langword="null"/>.</param>
     /// <returns>The message when it is a deterministic limit error; otherwise <see langword="null"/>.</returns>
     internal static string? LimitKey(string? message) =>
-        message is not null && LimitMarkers.Any(marker => message.Contains(marker, StringComparison.Ordinal)) ? message : null;
+        message is not null && LimitMarkers.Any(marker => message.Contains(marker, StringComparison.Ordinal))
+            ? System.Text.RegularExpressions.Regex.Replace(message, "\u0027[^\u0027]*\u0027", "\u0027?\u0027")
+            : null;
 
     /// <summary>Compares the outcomes of the two paths.</summary>
     /// <param name="name">The document name.</param>

@@ -121,8 +121,14 @@ internal static partial class SvgModelRenderer
         // records its own font size as the root's)
         if (ReferenceEquals(style, SvgStyle.Empty))
         {
-            var state = parent with { OwnOpacity = 1f };
-            return isRoot ? state with { Basis = state.Basis with { RootFontSize = state.Basis.FontSize, RootLineHeight = state.Basis.LineHeight } } : state;
+            // The font metrics behind ex and ch are created at the first element that needs them, as the element renderer does
+            var inherited = parent.Basis.FontMetrics is null
+                ? parent.Basis with { FontMetrics = new FontRelativeMetrics(() => parent.Fonts.Resolve(parent.Basis.FontFamily, parent.Basis.FontWeight, parent.Basis.FontStyle)) }
+                : parent.Basis;
+            var state = parent with { Basis = inherited, OwnOpacity = 1f };
+            return isRoot
+                ? state with { Basis = inherited with { RootFontSize = inherited.FontSize, RootLineHeight = inherited.LineHeight } }
+                : state;
         }
 
         // opacity is not inherited: inherit takes the parent's own opacity, and unset and initial the initial value 1
