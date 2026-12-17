@@ -124,3 +124,26 @@ sections:
               - ScenePositions_Collect_NestedGroupAndPlacement_MapsBoxAndCenter
               - ScenePositions_Collect_EdgeInPieces_MidpointOfCombinedLength
               - ScenePositions_Collect_KindsLinesAndFilter_OrdersAndNumbers
+
+          - id: CanvasNetMermaid-Scenegraph-SvgExport
+            title: >-
+              The Scenegraph subsystem shall write a scene as an SVG document of the typed model of the Svg package, as
+              paths, text, shadow filters, and embedded pictures with the placement as one group transform, drawing
+              exactly what the painter draws, so that the SVG, drawn by the SVG renderer, has the pixels of the raster
+              picture within a stated tolerance.
+            justification: |
+              SVG is the intermediate format of the project: a diagram that leaves the library as scalable, searchable
+              vector shapes and text can be placed in documents, themed, and checked, and its parity with the raster
+              picture is the proof that nothing of the layout is lost on the way.
+            children:
+              - CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Paths
+              - CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Text
+              - CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Fonts
+              - CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Shadows
+              - CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Pictures
+              - CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Document
+              - CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Reports
+              - CanvasNetMermaid-Scenegraph-SceneSvgBuilder-Parity
+            tests:
+              - CanvasNetMermaid_SvgExport_MatchesRasterAtNaturalScale
+              - CanvasNetMermaid_SvgExport_MatchesRasterInAFittedBox

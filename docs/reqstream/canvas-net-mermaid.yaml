@@ -1017,3 +1017,23 @@ sections:
           - CanvasNetMermaid-Scenegraph-Positions
         tests:
           - CanvasNetMermaid_Render_PositionHandler_ReportsFeaturePixels
+
+      - id: CanvasNetMermaid-SvgExport
+        title: >-
+          The library shall be able to write a laid-out diagram of every type it draws as an SVG document of the typed
+          model of the Svg package, at the size and with the layout of its raster render, as paths for every shape,
+          edge, and marker, as text for every line of text, as filters for drop shadows, and as embedded images for
+          node pictures, so that the SVG, drawn by the SVG renderer, has the pixels of the raster render within a
+          stated tolerance, and shall report and limit the export as it does a render.
+        tags: [system]
+        justification: |
+          SVG is the intermediate format of the project: a diagram that leaves the library as scalable, searchable
+          vector shapes and text can be placed in documents, themed, and checked, and its parity with the raster
+          picture is the proof that nothing of the layout is lost on the way.
+        children:
+          - CanvasNetMermaid-Scenegraph-SvgExport
+        tests:
+          - CanvasNetMermaid_SvgExport_MatchesRasterAtNaturalScale
+          - CanvasNetMermaid_SvgExport_MatchesRasterInAFittedBox
+          - CanvasNetMermaid_SvgExport_EveryDrawnType_IsExported
+          - CanvasNetMermaid_SvgExport_Gallery_ExportsEveryDrawnTypeStrict

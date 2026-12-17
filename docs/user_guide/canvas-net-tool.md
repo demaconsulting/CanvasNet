@@ -521,7 +521,7 @@ On success `render` prints one line per output, for example
 
 An output whose extension is `.svg` (in any case), or any output with `--format svg`, writes **SVG text instead of
 pixels**. `--format` wins over the extension, as for the other formats: `--format svg` with an `out.png` name writes SVG
-text into `out.png`, and `--format png` with an `.svg` name writes a PNG. Three kinds of input have an SVG
+text into `out.png`, and `--format png` with an `.svg` name writes a PNG. Four kinds of input have an SVG
 producer; every other input is refused with `unsupported-format` (the message names the kind of the input), and
 nothing is written:
 
@@ -539,6 +539,27 @@ nothing is written:
   lacks come from the bundled Noto Sans and Noto Sans Symbols 2, as for pixels. The warnings, the unsupported-feature
   notes, and `--strict` are those of the pixels, and the equation is drawn from the same layout, so the SVG and the PNG
   agree to within the rounding of the rasterizer when the fonts are the bundled ones.
+- **A Mermaid diagram** (`.mmd` or `.mermaid`, of any drawn type) is written as SVG at the size its picture would have
+  as pixels (`--scale`, `--width`, `--height`, `--size`, and `--theme` apply, and `info` reports the natural size).
+  Every shape, edge, and marker of the diagram is a `path` with its `fill`, `stroke`, `stroke-width`, and
+  `stroke-dasharray` (the diagram's own coordinates inside one group whose `transform` is the placement of the picture,
+  and a `g` with a `translate` for each group of the diagram), the drop shadow of a box is an `feDropShadow` filter,
+  every line of text is a `text` element on its baseline (the anchor of the diagram as `text-anchor`, or one `tspan` and
+  an explicit `x` for each run of a line that has several, so no consumer shaping moves a run), and the pictures of its
+  nodes are embedded as PNG images. The `font-family` names the bundled Liberation face the text was measured with first
+  and then its usual installed equivalents and a CSS generic family (`'Liberation Sans', Arial, Helvetica, sans-serif`,
+  `'Liberation Serif', 'Times New Roman', Times, serif`, or `'Liberation Mono', 'Courier New', Courier, monospace`),
+  with the size, the weight (700 for bold), the style, and the fill of the run; an underline is a thin `path` bar where
+  the raster painter draws it, and a rotated line is a `g` that turns. The coordinates are pixels of the picture
+  (`width`, `height`, and a matching `viewBox`), the accessibility title of the diagram (else its title) is the `title`
+  of the SVG, and the role of each item is its class (`mermaid-node`, `mermaid-edge`, and so on). Like an equation, and
+  as Mermaid's own SVG is, the picture is transparent unless `--background` gives a color. The warnings, the
+  unsupported-feature notes, the limits of the layout, and `--strict` are those of the pixels (a picture that is not
+  drawn is an error under `--strict`); the limit on painted pixels counts only the embedded pictures. `--positions` is a
+  `usage-error`, because positions are positions in the pixels of a picture. The text is real text, so its appearance in
+  another viewer depends on the fonts installed there (the position of every run of a line of several runs is kept); the
+  SVG drawn by CanvasNet matches the raster picture to within the rounding of the rasterizer, except for the blur of the
+  drop shadows, which CanvasNet's SVG renderer makes about twice as wide as the specification's.
 - **A PlantUML diagram** is written as SVG at the size its picture would have as pixels (`--scale`, `--width`,
   `--height`, and `--size` apply, and `info` reports the natural size). Every shape, line, arrowhead, and decoration of
   the diagram is a `path` with its `fill`, `stroke`, `stroke-width`, and `stroke-dasharray` (the diagram's own
@@ -574,6 +595,7 @@ the output with the other formats.
 canvasnet render quadratic.mml -o quadratic.svg
 canvasnet render quadratic.mml --scale 2 --background white -o quadratic-2x.svg --json
 canvasnet render checkout.puml -o checkout.svg
+canvasnet render flow.mmd -o flow.svg
 canvasnet render drawing.svg -o clean.svg --strict
 ```
 
@@ -939,6 +961,9 @@ canvasnet render flow.mmd --theme dark --scale 2 --background transparent -o flo
 The background is white (Mermaid's own SVG is transparent; `--background transparent` keeps that). The picture is
 static and the same on every machine: only the fonts bundled with the tool are used (Mermaid's default fonts map to
 Liberation Sans), nothing is read from the network, and `click` links and tooltips are ignored.
+
+**SVG.** An output named `.svg` writes the diagram as paths, text, and embedded pictures instead of pixels, transparent
+unless `--background` gives a color (see *Writing SVG*).
 
 **Pictures.** A node can show a picture that lies **next to the diagram**: `A@{ img: "part.scad", w: 120, h: 120 }`
 or `<img src="logo.png">` in a label. The tool wires the same folder resolver that draws the pictures of an SVG,

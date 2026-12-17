@@ -224,6 +224,7 @@ includes:
   - docs/reqstream/canvas-net-mermaid/scenegraph.yaml
   - docs/reqstream/canvas-net-mermaid/scenegraph/scene-model.yaml
   - docs/reqstream/canvas-net-mermaid/scenegraph/scene-painter.yaml
+  - docs/reqstream/canvas-net-mermaid/scenegraph/scene-svg-builder.yaml
   - docs/reqstream/canvas-net-mermaid/scenegraph/scene-positions.yaml
   - docs/reqstream/canvas-net-mermaid/flowchart.yaml
   - docs/reqstream/canvas-net-mermaid/flowchart/flowchart-parser.yaml

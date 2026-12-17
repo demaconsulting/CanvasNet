@@ -29,6 +29,21 @@ sections:
                   - SvgArcConverter_ToBeziers_RotatedEllipticalArc_ConnectsAndMatchesIndependentEllipse
                   - SvgArcConverter_ToBeziers_RadiiSmallerThanChord_ScalesUpAndReachesEndpoint
 
+              - id: CanvasNet-Geometry-SvgArcConverter-HalfEllipse
+                title: >-
+                  The SvgArcConverter class shall place the center of a half ellipse (an arc whose chord is a
+                  diameter, to the rounding of single-precision coordinates) on the chord and convert it to two
+                  segments, whatever the rounding of its radii, and shall give the same Bezier segments on every
+                  processor.
+                justification: |
+                  The center of a half ellipse is the square root of a difference of two equal products, so in single
+                  precision the rounding of the coordinates, which differs between a scaled path and a transformed
+                  one and between processors that fuse a multiply and an add, moves the arc by up to a few thousandths
+                  of its radius; the semicircles of a pie chart and the caps of a cylinder would then be drawn
+                  differently by one renderer from one machine to the next.
+                tests:
+                  - SvgArcConverter_ToBeziers_HalfEllipseWithRoundedRadii_HasItsCenterOnTheChord
+
               - id: CanvasNet-Geometry-SvgArcConverter-StartEqualsEnd
                 title: >-
                   The SvgArcConverter class shall emit no Bezier segments when the arc's start

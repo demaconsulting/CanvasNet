@@ -72,10 +72,12 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Svg.Tests" />
-    <!-- The typed model stays internal until the producers settle the public API: MathMl and PlantUml produce it,
-         Viewer reads and writes it for the .svg output, and their tests check the result -->
+    <!-- The typed model stays internal until the producers settle the public API: MathMl, Mermaid and PlantUml produce
+         it, Viewer reads and writes it for the .svg output, and their tests check the result -->
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.MathMl" />
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.MathMl.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Mermaid" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Mermaid.Tests" />
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.PlantUml" />
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.PlantUml.Tests" />
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Viewer" />

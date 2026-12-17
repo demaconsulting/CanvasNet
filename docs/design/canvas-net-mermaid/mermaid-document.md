@@ -5,7 +5,8 @@
 `MermaidDocument` is the one direct unit of `CanvasNetMermaid` and its whole public API, in the root namespace
 `DemaConsulting.CanvasNet.Mermaid` (folder `src/DemaConsulting.CanvasNet.Mermaid/`). Its source files are
 `MermaidDocument.cs` (entry points and metadata), `MermaidDocument.Render.cs` (`Measure`, `Render`, the per-call
-pipeline), `MermaidDocument.Pipeline.cs` (the internal seam `IMermaidDiagram`, `DiagramRenderContext`, and
+pipeline), `MermaidDocument.Svg.cs` (the internal SVG export `RenderSvg` and the record `MermaidSvgPicture`),
+`MermaidDocument.Pipeline.cs` (the internal seam `IMermaidDiagram`, `DiagramRenderContext`, and
 `DiagramRegistry`), `MermaidOpenOptions.cs`, `MermaidRenderOptions.cs`, `MermaidLimits.cs`, `MermaidLocation.cs`,
 `MermaidDiagnostic.cs`, `MermaidUnsupportedFeature.cs`, `MermaidSize.cs`, `MermaidDiagnosticCodes.cs`,
 `MermaidSyntaxException.cs`, `MermaidRenderException.cs`, `MermaidUnsupportedFeatureException.cs`,
@@ -117,6 +118,16 @@ lays out the diagram.
   the pixels are the same with or without the handler. `Measure` never calls the handler. The contract (the kinds,
   their ids, and their attachment rules) is documented in the XML remarks of `MermaidRenderOptions.PositionHandler`
   and in *ScenePositions Unit Design*.
+- **`RenderSvg(options, cancellationToken)` and `RenderSvg(width, height, options, cancellationToken)`** (internal; in
+  the partial file `MermaidDocument.Svg.cs`): the same `Run` pipeline, the same `ScaledSize` or `Fit` placement, and the
+  same argument checks as the two `Render` overloads, finished by `SceneSvgBuilder` instead of `ScenePainter`: they
+  return a `MermaidSvgPicture(Document, Width, Height)` whose size is the size of the surface `Render` would return,
+  with `ToSvgText()` writing the document through the `SvgWriter` of the Svg package. The title of the document is the
+  accessibility title of the diagram, else its title. The reports, the strict policy, the limits of the layout, and the
+  cancellation behave as for a render, because only the last step of the pipeline differs; the positions are not
+  reported (they are positions in the pixels of a surface), the background is the one of the options (none by default,
+  as Mermaid's own SVG is transparent), and the painted-pixel limit counts the pixels of the embedded pictures, because
+  no other pixel is painted.
 - **`Run`** (private): creates the call's `MermaidReportSink`, resolves the configuration with
   `MermaidConfigResolver.Resolve` (silently for a type that is not drawn), creates the `DiagramRenderContext` (source,
   detected diagram, options, configuration, sink, a fresh `FontResolver`, token), builds the scene, and delivers the
@@ -190,10 +201,12 @@ lays out the diagram.
   renderer uses the `Cose` subsystem for the layout.
 - **Packet**: through `DiagramRegistry` (`PacketParser`, whose `PacketDiagram` implements `IMermaidDiagram`).
 - **GitGraph**: through `DiagramRegistry` (`GitGraphParser`, whose `GitGraphDiagram` implements `IMermaidDiagram`).
-- **Scenegraph**: `Scene`, `ScenePlacement`, `ScenePainter` (and `ScenePainter.CreateFontResolver`), and
-  `ScenePositions` (the feature positions).
+- **Scenegraph**: `Scene`, `ScenePlacement`, `ScenePainter` (and `ScenePainter.CreateFontResolver`),
+  `SceneSvgBuilder` (the SVG export), and `ScenePositions` (the feature positions).
 - **CanvasNetLayout (sibling system)**: the abstract `LayoutWorkMeter` of its `Dagre` subsystem, which
   `MermaidLayoutWorkMeter` derives (through `InternalsVisibleTo`).
+- **CanvasNetSvg (sibling system)**: of the Svg package, the `SvgDocumentModel` unit (`SvgDocument`, the type of the
+  SVG export) and the `SvgWriter` unit (`MermaidSvgPicture.ToSvgText`), through `InternalsVisibleTo`.
 - **Core CanvasNet**: `Surface`, `Rgba32` (Canvas), `IImageResolver`, `IImageSource`, `IFragmentImageSource`,
   `ImageFragment`, `ImageSourceRequest`, `ImageSourceResult`, `ImageDiagnostic` (ImageSources), and `ImagePosition`
   (Positions, the type of the position handler).
@@ -205,7 +218,8 @@ lays out the diagram.
 Library callers and hosts: the Viewer library (`SourceLoader.Mermaid.cs` opens, measures, and renders documents,
 passing the `Offer` and `IncludesKind` of a `PositionCollector` as the position options when positions are asked for,
 and `CanvasNetViewer` registers `MermaidImageSource` as a built-in source), and through it the `canvasnet` tool and the
-documentation filter. Inside the system nothing calls the unit except `MermaidLayoutWorkMeter`, which the
+documentation filter. The viewer also reaches the internal `RenderSvg` (through `InternalsVisibleTo`) for the `.svg`
+output of the tool. Inside the system nothing calls the unit except `MermaidLayoutWorkMeter`, which the
 flowchart, class, state, and ER models, `SequenceLayout`, and the pie, gantt, mindmap, packet, and git graph renderers
 create for their render; otherwise the unit calls the subsystems. The unit tests reach the internal sink and meter
 through `InternalsVisibleTo`.

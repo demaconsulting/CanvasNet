@@ -124,6 +124,7 @@ sections:
               - CanvasNet-Geometry-SvgArcConverter-ToBeziers
               - CanvasNet-Geometry-SvgArcConverter-StartEqualsEnd
               - CanvasNet-Geometry-SvgArcConverter-ZeroRadius
+              - CanvasNet-Geometry-SvgArcConverter-HalfEllipse
               - CanvasNet-Geometry-SvgArcConverter-NeverThrows
             tests:
               - SvgArcConverter_ToBeziers_Semicircle_ProducesContinuousChainOnExpectedCircle

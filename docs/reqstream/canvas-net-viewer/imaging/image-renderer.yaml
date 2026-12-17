@@ -81,7 +81,9 @@ sections:
         title: >-
           The ImageRenderer class shall, for an output named with the extension .svg or with the format Svg, write the
           SVG of the source instead of its pixels for a MathML equation (at the size of its raster picture, transparent
-          unless a background is given, with the scale, size, and display of the options), for a PlantUML diagram (at
+          unless a background is given, with the scale, size, and display of the options), for a Mermaid diagram (at the
+          size of its raster picture, transparent unless a background is given, with the scale, size, and theme of the
+          options, its node pictures embedded, and feature positions refused), for a PlantUML diagram (at
           the size of its raster picture, over its own background unless a background is given, with the scale and size
           of the options), and for an SVG drawing (read and written back, with an unsupported note for each element
           dropped and an unsupported-feature failure under the strict option), fail with unsupported-format for every
@@ -99,6 +101,11 @@ sections:
           - ImageRenderer_Execute_PlantUmlToSvg_WritesTheDiagramAtThePictureSize
           - ImageRenderer_Execute_PlantUmlToSvg_FollowsScaleSizeAndBackground
           - ImageRenderer_Execute_PlantUmlToSvg_ReportsNotesStrictAndSyntaxErrors
+          - ImageRenderer_Execute_MermaidToSvg_WritesTheDiagramAtThePictureSize
+          - ImageRenderer_Execute_MermaidToSvg_FollowsScaleSizeBackgroundAndTheme
+          - ImageRenderer_Execute_MermaidToSvg_ReportsNotesStrictSyntaxErrorsAndPositions
+          - ImageRenderer_Execute_MermaidToSvg_EmbedsThePicturesOfItsNodes
+          - ImageRenderer_Execute_MermaidToSvg_PictureEnlargingTheLayout_ReportsTheDrawnNaturalSize
           - ImageRenderer_Execute_SvgToSvg_SanitizesReportsAndIsStable
           - ImageRenderer_Execute_SvgToSvg_UnsupportedElementsAreReportedAndStrictRefuses
           - ImageRenderer_Execute_SvgToSvg_StrictRefusesDropsAndMalformedIsCorrupt
