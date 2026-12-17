@@ -9,7 +9,7 @@ public static partial class SvgCodec
     /// <summary>
     ///     Enumerates the supported <c>feConvolveMatrix</c> edge modes.
     /// </summary>
-    private enum ConvolveEdgeMode
+    internal enum ConvolveEdgeMode
     {
         /// <summary>Clamps kernel taps to the source edge.</summary>
         Duplicate,
@@ -56,6 +56,16 @@ public static partial class SvgCodec
             return (3, 3);
         }
 
+        return ValidateConvolveMatrixOrder(orderX, orderY);
+    }
+
+    /// <summary>Checks a kernel order against the supported range.</summary>
+    /// <param name="orderX">The horizontal order.</param>
+    /// <param name="orderY">The vertical order.</param>
+    /// <returns>The order, unchanged.</returns>
+    /// <exception cref="InvalidDataException">Thrown when either component is non-positive or exceeds <see cref="MaxConvolveMatrixOrder"/>.</exception>
+    internal static (int X, int Y) ValidateConvolveMatrixOrder(int orderX, int orderY)
+    {
         if (orderX <= 0 || orderY <= 0 || orderX > MaxConvolveMatrixOrder || orderY > MaxConvolveMatrixOrder)
         {
             throw new InvalidDataException($"The feConvolveMatrix order must be between 1 and {MaxConvolveMatrixOrder} on each axis.");
@@ -80,25 +90,53 @@ public static partial class SvgCodec
         }
 
         var kernelMatrix = ParseNumberList(rawKernelMatrix);
+        return ApplyFeConvolveMatrixValues(
+            order,
+            kernelMatrix,
+            ParseFirstNumberToken((string?)element.Attribute("divisor")),
+            ParseFirstNumberToken((string?)element.Attribute("bias")) ?? 0f,
+            ReadOptionalConvolveInt(element, "targetX"),
+            ReadOptionalConvolveInt(element, "targetY"),
+            ReadConvolveEdgeMode(element),
+            string.Equals(((string?)element.Attribute("preserveAlpha"))?.Trim(), "true", StringComparison.OrdinalIgnoreCase),
+            input);
+    }
+
+    /// <summary>Convolves a buffer, the plain-value core of <c>feConvolveMatrix</c>.</summary>
+    /// <param name="order">The validated kernel order.</param>
+    /// <param name="kernelMatrix">The kernel coefficients; the wrong count leaves the input unchanged.</param>
+    /// <param name="specifiedDivisor">The <c>divisor</c>, or <see langword="null"/> for the sum of the kernel.</param>
+    /// <param name="bias">The additive bias.</param>
+    /// <param name="specifiedTargetX">The <c>targetX</c>, or <see langword="null"/> for the middle.</param>
+    /// <param name="specifiedTargetY">The <c>targetY</c>, or <see langword="null"/> for the middle.</param>
+    /// <param name="edgeMode">The edge-sampling behavior.</param>
+    /// <param name="preserveAlpha">Whether the alpha channel is kept unchanged.</param>
+    /// <param name="input">The input buffer.</param>
+    /// <returns>A new buffer.</returns>
+    internal static Surface ApplyFeConvolveMatrixValues(
+        (int X, int Y) order,
+        List<float> kernelMatrix,
+        float? specifiedDivisor,
+        float bias,
+        int? specifiedTargetX,
+        int? specifiedTargetY,
+        ConvolveEdgeMode edgeMode,
+        bool preserveAlpha,
+        Surface input)
+    {
         if (kernelMatrix.Count != order.X * order.Y)
         {
             return input.Crop(0, 0, input.Width, input.Height);
         }
 
-        var divisor = ParseFirstNumberToken((string?)element.Attribute("divisor")) ?? kernelMatrix.Sum();
+        var divisor = specifiedDivisor ?? kernelMatrix.Sum();
         if (!float.IsFinite(divisor) || Math.Abs(divisor) < float.Epsilon)
         {
             divisor = 1f;
         }
 
-        var bias = ParseFirstNumberToken((string?)element.Attribute("bias")) ?? 0f;
-        var targetX = ReadOptionalConvolveInt(element, "targetX") ?? (order.X / 2);
-        var targetY = ReadOptionalConvolveInt(element, "targetY") ?? (order.Y / 2);
-        targetX = Math.Clamp(targetX, 0, order.X - 1);
-        targetY = Math.Clamp(targetY, 0, order.Y - 1);
-
-        var edgeMode = ReadConvolveEdgeMode(element);
-        var preserveAlpha = string.Equals(((string?)element.Attribute("preserveAlpha"))?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+        var targetX = Math.Clamp(specifiedTargetX ?? (order.X / 2), 0, order.X - 1);
+        var targetY = Math.Clamp(specifiedTargetY ?? (order.Y / 2), 0, order.Y - 1);
 
         var kernel = new ConvolveKernel(order, kernelMatrix, divisor, bias, targetX, targetY, edgeMode);
         return preserveAlpha

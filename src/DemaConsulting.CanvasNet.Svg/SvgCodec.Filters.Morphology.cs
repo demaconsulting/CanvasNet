@@ -18,14 +18,29 @@ public static partial class SvgCodec
     /// </exception>
     private static Surface ApplyFeMorphology(XElement element, Surface input, float scaleX, float scaleY)
     {
-        var (radiusX, radiusY) = ResolveMorphologyRadii(element, scaleX, scaleY);
+        var rawRadius = (string?)element.Attribute("radius");
+        var numbers = string.IsNullOrWhiteSpace(rawRadius) ? [] : ParseNumberList(rawRadius);
+        var dilate = string.Equals(((string?)element.Attribute("operator"))?.Trim(), "dilate", StringComparison.OrdinalIgnoreCase);
+        return ApplyFeMorphologyValues(dilate, numbers, input, scaleX, scaleY);
+    }
+
+    /// <summary>Erodes or dilates a buffer, the plain-value core of <c>feMorphology</c>.</summary>
+    /// <param name="dilate"><see langword="true"/> for <c>dilate</c>, <see langword="false"/> for <c>erode</c>.</param>
+    /// <param name="numbers">The <c>radius</c> numbers: none, one for both axes, or two.</param>
+    /// <param name="input">The input buffer.</param>
+    /// <param name="scaleX">The pixel length of one horizontal primitive unit.</param>
+    /// <param name="scaleY">The pixel length of one vertical primitive unit.</param>
+    /// <returns>A new buffer.</returns>
+    /// <exception cref="InvalidDataException">Thrown when a radius exceeds the supported maximum.</exception>
+    internal static Surface ApplyFeMorphologyValues(bool dilate, IReadOnlyList<float> numbers, Surface input, float scaleX, float scaleY)
+    {
+        var (radiusX, radiusY) = ResolveMorphologyRadii(numbers, scaleX, scaleY);
         var working = input.Crop(0, 0, input.Width, input.Height);
         if (radiusX <= 0 && radiusY <= 0)
         {
             return working;
         }
 
-        var dilate = string.Equals(((string?)element.Attribute("operator"))?.Trim(), "dilate", StringComparison.OrdinalIgnoreCase);
         working.PremultiplyAlpha();
         if (radiusX > 0)
         {
@@ -44,22 +59,15 @@ public static partial class SvgCodec
     /// <summary>
     ///     Resolves <c>feMorphology</c>'s one- or two-component radius into integer pixel radii.
     /// </summary>
-    /// <param name="element">The <c>feMorphology</c> element.</param>
+    /// <param name="numbers">The <c>radius</c> numbers.</param>
     /// <param name="scaleX">The pixel length of one horizontal primitive unit.</param>
     /// <param name="scaleY">The pixel length of one vertical primitive unit.</param>
     /// <returns>The resolved horizontal and vertical radii.</returns>
     /// <exception cref="InvalidDataException">
     ///     Thrown when either resolved radius exceeds <see cref="MaxMorphologyRadiusPixels"/>.
     /// </exception>
-    private static (int X, int Y) ResolveMorphologyRadii(XElement element, float scaleX, float scaleY)
+    private static (int X, int Y) ResolveMorphologyRadii(IReadOnlyList<float> numbers, float scaleX, float scaleY)
     {
-        var rawRadius = (string?)element.Attribute("radius");
-        if (string.IsNullOrWhiteSpace(rawRadius))
-        {
-            return (0, 0);
-        }
-
-        var numbers = ParseNumberList(rawRadius);
         if (numbers.Count == 0)
         {
             return (0, 0);

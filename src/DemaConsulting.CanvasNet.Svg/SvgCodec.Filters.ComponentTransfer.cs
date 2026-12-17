@@ -8,7 +8,7 @@ public static partial class SvgCodec
     /// <summary>
     ///     Enumerates the supported <c>feComponentTransfer</c> function types.
     /// </summary>
-    private enum ComponentTransferType
+    internal enum ComponentTransferType
     {
         /// <summary>Leaves the channel unchanged.</summary>
         Identity,
@@ -36,7 +36,7 @@ public static partial class SvgCodec
     /// <param name="Amplitude">The gamma amplitude.</param>
     /// <param name="Exponent">The gamma exponent.</param>
     /// <param name="Offset">The gamma offset.</param>
-    private readonly record struct ComponentTransferFunction(
+    internal readonly record struct ComponentTransferFunction(
         ComponentTransferType Type,
         IReadOnlyList<float> TableValues,
         float Slope,
@@ -81,6 +81,23 @@ public static partial class SvgCodec
             }
         }
 
+        return ApplyFeComponentTransferValues(redFunction, greenFunction, blueFunction, alphaFunction, input);
+    }
+
+    /// <summary>Applies four channel transfer functions, the plain-value core of <c>feComponentTransfer</c>.</summary>
+    /// <param name="redFunction">The red channel function.</param>
+    /// <param name="greenFunction">The green channel function.</param>
+    /// <param name="blueFunction">The blue channel function.</param>
+    /// <param name="alphaFunction">The alpha channel function.</param>
+    /// <param name="input">The input buffer.</param>
+    /// <returns>A new buffer.</returns>
+    internal static Surface ApplyFeComponentTransferValues(
+        ComponentTransferFunction redFunction,
+        ComponentTransferFunction greenFunction,
+        ComponentTransferFunction blueFunction,
+        ComponentTransferFunction alphaFunction,
+        Surface input)
+    {
         var output = new Surface(input.Width, input.Height);
         for (var y = 0; y < input.Height; y++)
         {

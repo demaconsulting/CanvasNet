@@ -57,7 +57,7 @@ public static partial class SvgCodec
     /// <param name="Value">The UTF-16 code unit, with tab, CR and LF already mapped to a space.</param>
     /// <param name="Span">The index of the character's innermost element in <see cref="TextContent.Spans"/>.</param>
     /// <param name="Collapsible"><see langword="true"/> for a space that white-space processing may remove.</param>
-    private readonly record struct TextCharacter(char Value, int Span, bool Collapsible);
+    internal readonly record struct TextCharacter(char Value, int Span, bool Collapsible);
 
     /// <summary>
     ///     A <c>text</c> or <c>tspan</c> element and the range of characters its position lists address.
@@ -111,7 +111,7 @@ public static partial class SvgCodec
     /// <param name="Y">The absolute y positions.</param>
     /// <param name="Dx">The relative x shifts.</param>
     /// <param name="Dy">The relative y shifts.</param>
-    private sealed record CharacterPositions(float?[] X, float?[] Y, float?[] Dx, float?[] Dy)
+    internal sealed record CharacterPositions(float?[] X, float?[] Y, float?[] Dx, float?[] Dy)
     {
         /// <summary>Determines whether any list addresses a character, which then starts a new run.</summary>
         /// <param name="index">The character index.</param>
@@ -123,13 +123,13 @@ public static partial class SvgCodec
     ///     A run being placed in a chunk, before the chunk is anchored.
     /// </summary>
     /// <param name="Text">The run's characters.</param>
-    /// <param name="Span">The run's element.</param>
+    /// <param name="Span">The index of the run's element in the span list.</param>
     /// <param name="Font">The run's resolved font.</param>
     /// <param name="Pen">The pen position of the run's first character, before anchoring and baseline shift.</param>
     /// <param name="LetterSpacing">The run's resolved <c>letter-spacing</c> in user units; 0 for none.</param>
     /// <param name="WordSpacing">The run's resolved <c>word-spacing</c> in user units; 0 for none.</param>
     private readonly record struct PendingRun(
-        string Text, TextSpan Span, TrueTypeFont Font, Vector2 Pen, float LetterSpacing, float WordSpacing)
+        string Text, int Span, TrueTypeFont Font, Vector2 Pen, float LetterSpacing, float WordSpacing)
     {
         /// <summary>Gets a value indicating whether the run has letter or word spacing to lay out.</summary>
         public bool IsSpaced => LetterSpacing != 0f || WordSpacing != 0f;
@@ -346,9 +346,19 @@ public static partial class SvgCodec
     /// <param name="value">The text node's value.</param>
     /// <param name="spanIndex">The index of the node's element.</param>
     /// <param name="preserve"><see langword="true"/> under <c>xml:space="preserve"</c>.</param>
-    private static void AppendTextCharacters(TextContent content, string value, int spanIndex, bool preserve)
+    private static void AppendTextCharacters(TextContent content, string value, int spanIndex, bool preserve) =>
+        AppendTextCharacters(content.Characters, value, spanIndex, preserve);
+
+    /// <summary>
+    ///     Appends the characters of one character-data run to a text, applying white-space processing; the plain-value
+    ///     core shared by the element renderer and the model renderer.
+    /// </summary>
+    /// <param name="characters">The characters collected so far.</param>
+    /// <param name="value">The raw character data.</param>
+    /// <param name="spanIndex">The index of the innermost element the data belongs to.</param>
+    /// <param name="preserve"><see langword="true"/> under <c>xml:space="preserve"</c>.</param>
+    internal static void AppendTextCharacters(List<TextCharacter> characters, string value, int spanIndex, bool preserve)
     {
-        var characters = content.Characters;
         foreach (var raw in value)
         {
             var c = raw is '\t' or '\n' or '\r' ? ' ' : raw;
@@ -370,23 +380,30 @@ public static partial class SvgCodec
     /// <param name="content">The collected content.</param>
     private static void TrimTrailingSpaces(TextContent content)
     {
-        var characters = content.Characters;
+        var count = TrimTrailingCollapsibleSpaces(content.Characters);
+        foreach (var positioned in content.Positioned)
+        {
+            positioned.End = Math.Min(positioned.End, count);
+        }
+    }
+
+    /// <summary>Removes the collapsible spaces at the end of a text's characters.</summary>
+    /// <param name="characters">The characters; trimmed in place.</param>
+    /// <returns>The remaining number of characters.</returns>
+    internal static int TrimTrailingCollapsibleSpaces(List<TextCharacter> characters)
+    {
         var count = characters.Count;
         while (count > 0 && characters[count - 1].Collapsible)
         {
             count--;
         }
 
-        if (count == characters.Count)
+        if (count != characters.Count)
         {
-            return;
+            characters.RemoveRange(count, characters.Count - count);
         }
 
-        characters.RemoveRange(count, characters.Count - count);
-        foreach (var positioned in content.Positioned)
-        {
-            positioned.End = Math.Min(positioned.End, count);
-        }
+        return count;
     }
 
     /// <summary>
@@ -559,14 +576,59 @@ public static partial class SvgCodec
     /// <returns>The runs that have glyph outlines.</returns>
     private static List<TextRun> PlaceTextRuns(TextContent content, CharacterPositions positions, RenderContext context)
     {
-        var characters = content.Characters;
+        var spans = content.Spans.Select(span => new TextSpanLayout(
+            span.State.FontSize, span.State.TextAnchor, span.BaselineShift, span.State.LetterSpacing, span.State.WordSpacing)).ToList();
+        var placed = PlaceTextRunsCore(
+            content.Characters,
+            spans,
+            positions,
+            index => ResolveFont(context, content.Spans[index].State.FontFamily, content.Spans[index].State.FontWeight, content.Spans[index].State.FontStyle),
+            content.Collector is null ? null : (font, runText) => ReportMissingGlyphs(content, font, runText),
+            content.Collector is null
+                ? null
+                : _ => content.Collector.Add(SvgUnsupportedFeature.TextNotDrawnCode, "negative font-size", content.Text));
+        return [.. placed.Select(run => new TextRun(run.Path, content.Spans[run.Span].State, content.Spans[run.Span].Element))];
+    }
+
+    /// <summary>The layout facts of one text content element that placing its runs needs.</summary>
+    /// <param name="FontSize">The font size in user units.</param>
+    /// <param name="Anchor">The <c>text-anchor</c>.</param>
+    /// <param name="BaselineShift">The accumulated baseline shift in user units, positive up.</param>
+    /// <param name="LetterSpacing">The computed <c>letter-spacing</c>.</param>
+    /// <param name="WordSpacing">The computed <c>word-spacing</c>.</param>
+    internal readonly record struct TextSpanLayout(float FontSize, TextAnchor Anchor, float BaselineShift, TextSpacing LetterSpacing, TextSpacing WordSpacing);
+
+    /// <summary>One laid-out run: its glyph outlines and the content element it belongs to.</summary>
+    /// <param name="Path">The glyph outlines in the text's local space; never empty.</param>
+    /// <param name="Span">The index of the run's innermost element in the span list.</param>
+    internal readonly record struct PlacedTextRun(Path Path, int Span);
+
+    /// <summary>
+    ///     Places the runs of a text and anchors each text chunk, the plain-value core shared by the element renderer and
+    ///     the model renderer.
+    /// </summary>
+    /// <param name="characters">The addressable characters; at least one.</param>
+    /// <param name="spans">The layout facts of each content element, indexed by <see cref="TextCharacter.Span"/>.</param>
+    /// <param name="positions">The per-character positions.</param>
+    /// <param name="fontOf">Resolves the font of a content element.</param>
+    /// <param name="reportMissingGlyphs">Reports a run's characters no font has a glyph for, or <see langword="null"/> when nothing is reported.</param>
+    /// <param name="reportNegativeFontSize">Reports a run that is not drawn for its negative font size, or <see langword="null"/> when nothing is reported.</param>
+    /// <returns>The runs that have glyph outlines.</returns>
+    internal static List<PlacedTextRun> PlaceTextRunsCore(
+        IReadOnlyList<TextCharacter> characters,
+        IReadOnlyList<TextSpanLayout> spans,
+        CharacterPositions positions,
+        Func<int, TrueTypeFont> fontOf,
+        Action<TrueTypeFont, string>? reportMissingGlyphs,
+        Action<string>? reportNegativeFontSize)
+    {
         var buffer = new char[characters.Count];
         for (var i = 0; i < buffer.Length; i++)
         {
             buffer[i] = characters[i].Value;
         }
 
-        var runs = new List<TextRun>();
+        var runs = new List<PlacedTextRun>();
         var chunk = new List<PendingRun>();
         var pen = Vector2.Zero;
         var chunkStart = 0f;
@@ -576,7 +638,7 @@ public static partial class SvgCodec
             // An absolute position starts a new text chunk (the first character always does); the shift follows
             if (index == 0 || positions.X[index].HasValue || positions.Y[index].HasValue)
             {
-                AnchorTextChunk(chunk, chunkStart, pen.X, runs);
+                AnchorTextChunk(chunk, spans, chunkStart, pen.X, runs);
                 pen = new Vector2(positions.X[index] ?? pen.X, positions.Y[index] ?? pen.Y);
                 pen = new Vector2(pen.X + (positions.Dx[index] ?? 0f), pen.Y + (positions.Dy[index] ?? 0f));
                 chunkStart = pen.X;
@@ -597,37 +659,37 @@ public static partial class SvgCodec
                 end++;
             }
 
-            var span = content.Spans[spanIndex];
+            var span = spans[spanIndex];
             var runText = new string(buffer, index, end - index);
-            var font = ResolveFont(context, span.State.FontFamily, span.State.FontWeight, span.State.FontStyle);
-            var size = span.State.FontSize;
+            var font = fontOf(spanIndex);
+            var size = span.FontSize;
             if (size > 0f && float.IsFinite(size))
             {
                 // Spacing resolves with the run's own font size (a percentage is relative to it); without spacing the
                 // run advances by exactly the whole-run measure a plain text always used
-                var letterSpacing = span.State.LetterSpacing.Resolve(size);
-                var wordSpacing = span.State.WordSpacing.Resolve(size);
-                var run = new PendingRun(runText, span, font, pen, letterSpacing, wordSpacing);
+                var letterSpacing = span.LetterSpacing.Resolve(size);
+                var wordSpacing = span.WordSpacing.Resolve(size);
+                var run = new PendingRun(runText, spanIndex, font, pen, letterSpacing, wordSpacing);
                 chunk.Add(run);
                 var advance = run.IsSpaced
                     ? LayOutSpacedRun(runText, font, size, letterSpacing, wordSpacing, null, Vector2.Zero)
                     : Rendering.TextRenderer.MeasureText(runText, font, size).Width;
                 pen = new Vector2(pen.X + advance, pen.Y);
-                ReportMissingGlyphs(content, font, runText);
+                reportMissingGlyphs?.Invoke(font, runText);
             }
             else
             {
-                chunk.Add(new PendingRun(runText, span, font, pen, 0f, 0f));
-                if (size != 0f && content.Collector is { } collector && !string.IsNullOrWhiteSpace(runText))
+                chunk.Add(new PendingRun(runText, spanIndex, font, pen, 0f, 0f));
+                if (size != 0f && reportNegativeFontSize is not null && !string.IsNullOrWhiteSpace(runText))
                 {
-                    collector.Add(SvgUnsupportedFeature.TextNotDrawnCode, "negative font-size", content.Text);
+                    reportNegativeFontSize(runText);
                 }
             }
 
             index = end;
         }
 
-        AnchorTextChunk(chunk, chunkStart, pen.X, runs);
+        AnchorTextChunk(chunk, spans, chunkStart, pen.X, runs);
         return runs;
     }
 
@@ -737,6 +799,7 @@ public static partial class SvgCodec
     ///     Anchors the runs of one text chunk by the <c>text-anchor</c> of its first character and outlines them.
     /// </summary>
     /// <param name="chunk">The chunk's runs; cleared on return.</param>
+    /// <param name="spans">The layout facts of each content element.</param>
     /// <param name="chunkStart">The pen x of the chunk's first character.</param>
     /// <param name="chunkEnd">The pen x after the chunk's last character.</param>
     /// <param name="runs">The laid-out runs to append to.</param>
@@ -747,14 +810,14 @@ public static partial class SvgCodec
     ///     as Edge anchors it) and each run is outlined from its own pen position, a spaced run cluster by cluster
     ///     (<see cref="LayOutSpacedRun"/>).
     /// </remarks>
-    private static void AnchorTextChunk(List<PendingRun> chunk, float chunkStart, float chunkEnd, List<TextRun> runs)
+    private static void AnchorTextChunk(List<PendingRun> chunk, IReadOnlyList<TextSpanLayout> spans, float chunkStart, float chunkEnd, List<PlacedTextRun> runs)
     {
         if (chunk.Count == 0)
         {
             return;
         }
 
-        var anchor = chunk[0].Span.State.TextAnchor;
+        var anchor = spans[chunk[0].Span].Anchor;
         var width = chunkEnd - chunkStart;
         var plain = chunk.Count == 1 && !chunk[0].IsSpaced;
         var offset = plain
@@ -769,22 +832,23 @@ public static partial class SvgCodec
 
         foreach (var run in chunk)
         {
-            var origin = new Vector2(run.Pen.X + offset, run.Pen.Y - run.Span.BaselineShift);
+            var span = spans[run.Span];
+            var origin = new Vector2(run.Pen.X + offset, run.Pen.Y - span.BaselineShift);
             Path path;
             if (run.IsSpaced)
             {
                 var builder = new PathBuilder();
-                LayOutSpacedRun(run.Text, run.Font, run.Span.State.FontSize, run.LetterSpacing, run.WordSpacing, builder, origin);
+                LayOutSpacedRun(run.Text, run.Font, span.FontSize, run.LetterSpacing, run.WordSpacing, builder, origin);
                 path = builder.Build();
             }
             else
             {
-                path = BuildGlyphRunPath(run.Text, run.Font, run.Span.State.FontSize, align, origin);
+                path = BuildGlyphRunPath(run.Text, run.Font, span.FontSize, align, origin);
             }
 
             if (path.Subpaths.Count > 0)
             {
-                runs.Add(new TextRun(path, run.Span.State, run.Span.Element));
+                runs.Add(new PlacedTextRun(path, run.Span));
             }
         }
 

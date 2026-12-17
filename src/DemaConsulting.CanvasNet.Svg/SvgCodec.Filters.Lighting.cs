@@ -10,7 +10,7 @@ public static partial class SvgCodec
     ///     Identifies which of the three SVG light-source element kinds a <c>feDiffuseLighting</c>/
     ///     <c>feSpecularLighting</c> primitive's single light-source child resolved to.
     /// </summary>
-    private enum LightKind
+    internal enum LightKind
     {
         /// <summary>A <c>feDistantLight</c>: a constant, position-independent direction.</summary>
         Distant,
@@ -101,12 +101,33 @@ public static partial class SvgCodec
     ///     <c>feDistantLight</c>/<c>fePointLight</c>/<c>feSpotLight</c> child, this is a tolerant
     ///     "no light" fallback: every pixel is fully opaque black.
     /// </remarks>
-    private static Surface ApplyFeDiffuseLighting(XElement element, Surface input, FilterChain chain)
+    private static Surface ApplyFeDiffuseLighting(XElement element, Surface input, FilterChain chain) =>
+        ApplyFeDiffuseLightingValues(
+            ParseFirstNumberToken((string?)element.Attribute("surfaceScale")) ?? 1f,
+            ParseFirstNumberToken((string?)element.Attribute("diffuseConstant")) ?? 1f,
+            ResolveLightingColor(element),
+            ReadLightSpec(element),
+            input,
+            chain);
+
+    /// <summary>Lights a buffer as a diffuse surface, the plain-value core of <c>feDiffuseLighting</c>.</summary>
+    /// <param name="surfaceScale">The <c>surfaceScale</c> in user units.</param>
+    /// <param name="diffuseConstant">The <c>diffuseConstant</c>.</param>
+    /// <param name="lightingColor">The lighting color, each channel 0 to 1.</param>
+    /// <param name="lightSpec">The light source, or <see langword="null"/> for none.</param>
+    /// <param name="input">The input buffer, whose alpha is the bump map.</param>
+    /// <param name="chain">The evaluation state, which supplies the scales and the transform.</param>
+    /// <returns>A new buffer.</returns>
+    internal static Surface ApplyFeDiffuseLightingValues(
+        float surfaceScale,
+        float diffuseConstant,
+        Vector3 lightingColor,
+        LightSpec? lightSpec,
+        Surface input,
+        FilterChain chain)
     {
-        var surfaceScalePixel = (ParseFirstNumberToken((string?)element.Attribute("surfaceScale")) ?? 1f) * chain.Scale;
-        var diffuseConstant = ParseFirstNumberToken((string?)element.Attribute("diffuseConstant")) ?? 1f;
-        var lightingColor = ResolveLightingColor(element);
-        var light = ResolveLightSource(element, chain.PrimitiveToPixel, chain.RegionPixelX, chain.RegionPixelY, chain.LengthScale, lightingColor);
+        var surfaceScalePixel = surfaceScale * chain.Scale;
+        var light = ResolveLightSource(lightSpec, chain.PrimitiveToPixel, chain.RegionPixelX, chain.RegionPixelY, chain.LengthScale, lightingColor);
 
         var width = input.Width;
         var height = input.Height;
@@ -158,13 +179,36 @@ public static partial class SvgCodec
     ///     <c>feDistantLight</c>/<c>fePointLight</c>/<c>feSpotLight</c> child, this is a tolerant
     ///     "no light" fallback: every pixel is fully transparent black.
     /// </remarks>
-    private static Surface ApplyFeSpecularLighting(XElement element, Surface input, FilterChain chain)
+    private static Surface ApplyFeSpecularLighting(XElement element, Surface input, FilterChain chain) =>
+        ApplyFeSpecularLightingValues(
+            ParseFirstNumberToken((string?)element.Attribute("surfaceScale")) ?? 1f,
+            ParseFirstNumberToken((string?)element.Attribute("specularConstant")) ?? 1f,
+            ParseFirstNumberToken((string?)element.Attribute("specularExponent")) ?? 1f,
+            ResolveLightingColor(element),
+            ReadLightSpec(element),
+            input,
+            chain);
+
+    /// <summary>Lights a buffer as a specular surface, the plain-value core of <c>feSpecularLighting</c>.</summary>
+    /// <param name="surfaceScale">The <c>surfaceScale</c> in user units.</param>
+    /// <param name="specularConstant">The <c>specularConstant</c>.</param>
+    /// <param name="specularExponent">The <c>specularExponent</c>.</param>
+    /// <param name="lightingColor">The lighting color, each channel 0 to 1.</param>
+    /// <param name="lightSpec">The light source, or <see langword="null"/> for none.</param>
+    /// <param name="input">The input buffer, whose alpha is the bump map.</param>
+    /// <param name="chain">The evaluation state, which supplies the scales and the transform.</param>
+    /// <returns>A new buffer.</returns>
+    internal static Surface ApplyFeSpecularLightingValues(
+        float surfaceScale,
+        float specularConstant,
+        float specularExponent,
+        Vector3 lightingColor,
+        LightSpec? lightSpec,
+        Surface input,
+        FilterChain chain)
     {
-        var surfaceScalePixel = (ParseFirstNumberToken((string?)element.Attribute("surfaceScale")) ?? 1f) * chain.Scale;
-        var specularConstant = ParseFirstNumberToken((string?)element.Attribute("specularConstant")) ?? 1f;
-        var specularExponent = ParseFirstNumberToken((string?)element.Attribute("specularExponent")) ?? 1f;
-        var lightingColor = ResolveLightingColor(element);
-        var light = ResolveLightSource(element, chain.PrimitiveToPixel, chain.RegionPixelX, chain.RegionPixelY, chain.LengthScale, lightingColor);
+        var surfaceScalePixel = surfaceScale * chain.Scale;
+        var light = ResolveLightSource(lightSpec, chain.PrimitiveToPixel, chain.RegionPixelX, chain.RegionPixelY, chain.LengthScale, lightingColor);
 
         const float viewerZ = 1f;
         var eye = new Vector3(0f, 0f, viewerZ);
@@ -327,7 +371,7 @@ public static partial class SvgCodec
     ///     <c>feSpotLight</c> child into a <see cref="ResolvedLight"/> whose position-dependent
     ///     attributes are already mapped into pixel space.
     /// </summary>
-    /// <param name="element">The <c>feDiffuseLighting</c> or <c>feSpecularLighting</c> element.</param>
+    /// <param name="spec">The light source, or <see langword="null"/> for none.</param>
     /// <param name="transform">The transform from primitive units into pixel space (see <see cref="FilterChain.PrimitiveToPixel"/>).</param>
     /// <param name="regionPixelX">The enclosing filter region's absolute pixel-space X origin.</param>
     /// <param name="regionPixelY">The enclosing filter region's absolute pixel-space Y origin.</param>
@@ -338,19 +382,17 @@ public static partial class SvgCodec
     ///     present (a tolerant "no light" fallback - see <see cref="ApplyFeDiffuseLighting"/>/
     ///     <see cref="ApplyFeSpecularLighting"/>'s remarks).
     /// </returns>
-    private static ResolvedLight? ResolveLightSource(XElement element, Matrix3x2 transform, int regionPixelX, int regionPixelY, float scale, Vector3 color)
+    private static ResolvedLight? ResolveLightSource(LightSpec? spec, Matrix3x2 transform, int regionPixelX, int regionPixelY, float scale, Vector3 color)
     {
-        var lightElement = element.Elements().FirstOrDefault(e =>
-            e.Name.LocalName is "feDistantLight" or "fePointLight" or "feSpotLight");
-        if (lightElement == null)
+        if (spec is not { } light)
         {
             return null;
         }
 
-        if (lightElement.Name.LocalName == "feDistantLight")
+        if (light.Kind == LightKind.Distant)
         {
-            var azimuthRadians = (ParseFirstNumberToken((string?)lightElement.Attribute("azimuth")) ?? 0f) * MathF.PI / 180f;
-            var elevationRadians = (ParseFirstNumberToken((string?)lightElement.Attribute("elevation")) ?? 0f) * MathF.PI / 180f;
+            var azimuthRadians = light.Azimuth * MathF.PI / 180f;
+            var elevationRadians = light.Elevation * MathF.PI / 180f;
             var direction = new Vector3(
                 MathF.Cos(azimuthRadians) * MathF.Cos(elevationRadians),
                 MathF.Sin(azimuthRadians) * MathF.Cos(elevationRadians),
@@ -359,29 +401,26 @@ public static partial class SvgCodec
         }
 
         var localToPixel = transform * Matrix3x2.CreateTranslation(-regionPixelX, -regionPixelY);
-        var positionPixel = ResolveLightPositionPixel(lightElement, localToPixel, scale);
+        var positionPixel = ResolveLightPositionPixel(light, localToPixel, scale);
 
-        if (lightElement.Name.LocalName == "fePointLight")
+        if (light.Kind == LightKind.Point)
         {
             return new ResolvedLight { Kind = LightKind.Point, PositionPixel = positionPixel, Color = color };
         }
 
         // feSpotLight
-        var pointsAtLocal = new Vector2(
-            ParseFirstNumberToken((string?)lightElement.Attribute("pointsAtX")) ?? 0f,
-            ParseFirstNumberToken((string?)lightElement.Attribute("pointsAtY")) ?? 0f);
-        var pointsAtZ = (ParseFirstNumberToken((string?)lightElement.Attribute("pointsAtZ")) ?? 0f) * scale;
+        var pointsAtLocal = new Vector2(light.PointsAtX, light.PointsAtY);
+        var pointsAtZ = light.PointsAtZ * scale;
         var pointsAtPixel2D = Vector2.Transform(pointsAtLocal, localToPixel);
         var pointsAtPixel = new Vector3(pointsAtPixel2D.X, pointsAtPixel2D.Y, pointsAtZ);
 
         var spotVector = pointsAtPixel - positionPixel;
         var spotDirectionUnit = spotVector == Vector3.Zero ? new Vector3(0f, 0f, 1f) : Vector3.Normalize(spotVector);
 
-        var falloffExponent = ParseFirstNumberToken((string?)lightElement.Attribute("specularExponent")) ?? 1f;
-        var rawLimitingConeAngle = (string?)lightElement.Attribute("limitingConeAngle");
-        float? cosLimitingConeAngle = rawLimitingConeAngle == null
-            ? null
-            : MathF.Cos((ParseFirstNumberToken(rawLimitingConeAngle) ?? 0f) * MathF.PI / 180f);
+        var falloffExponent = light.SpecularExponent;
+        float? cosLimitingConeAngle = light.LimitingConeAngle is { } coneAngle
+            ? MathF.Cos(coneAngle * MathF.PI / 180f)
+            : null;
 
         return new ResolvedLight
         {
@@ -398,19 +437,76 @@ public static partial class SvgCodec
     ///     Resolves a <c>fePointLight</c>/<c>feSpotLight</c> element's own <c>x</c>/<c>y</c>/<c>z</c>
     ///     position into pixel space.
     /// </summary>
-    /// <param name="lightElement">The <c>fePointLight</c> or <c>feSpotLight</c> element.</param>
+    /// <param name="light">The point or spot light.</param>
     /// <param name="localToPixel">The local-space-to-pixel-space transform (see <see cref="ApplyFeImage"/>'s remarks for the identical mapping).</param>
     /// <param name="scale">The local-space-to-pixel-space scale factor, applied to <c>z</c> alone (not part of the 2D affine <paramref name="localToPixel"/> transform).</param>
     /// <returns>The light's position in pixel space.</returns>
-    private static Vector3 ResolveLightPositionPixel(XElement lightElement, Matrix3x2 localToPixel, float scale)
+    private static Vector3 ResolveLightPositionPixel(LightSpec light, Matrix3x2 localToPixel, float scale)
     {
-        var localXy = new Vector2(
-            ParseFirstNumberToken((string?)lightElement.Attribute("x")) ?? 0f,
-            ParseFirstNumberToken((string?)lightElement.Attribute("y")) ?? 0f);
-        var z = (ParseFirstNumberToken((string?)lightElement.Attribute("z")) ?? 0f) * scale;
+        var localXy = new Vector2(light.X, light.Y);
+        var z = light.Z * scale;
         var pixelXy = Vector2.Transform(localXy, localToPixel);
         return new Vector3(pixelXy.X, pixelXy.Y, z);
     }
+
+    /// <summary>Reads the first light-source child of a lighting primitive from its plain attributes.</summary>
+    /// <param name="element">The <c>feDiffuseLighting</c> or <c>feSpecularLighting</c> element.</param>
+    /// <returns>The light, or <see langword="null"/> when there is none.</returns>
+    private static LightSpec? ReadLightSpec(XElement element)
+    {
+        var lightElement = element.Elements().FirstOrDefault(e =>
+            e.Name.LocalName is "feDistantLight" or "fePointLight" or "feSpotLight");
+        if (lightElement == null)
+        {
+            return null;
+        }
+
+        float Number(string name, float fallback) => ParseFirstNumberToken((string?)lightElement.Attribute(name)) ?? fallback;
+
+        var rawLimitingConeAngle = (string?)lightElement.Attribute("limitingConeAngle");
+        return new LightSpec(
+            lightElement.Name.LocalName switch
+            {
+                "feDistantLight" => LightKind.Distant,
+                "fePointLight" => LightKind.Point,
+                _ => LightKind.Spot
+            },
+            Number("azimuth", 0f),
+            Number("elevation", 0f),
+            Number("x", 0f),
+            Number("y", 0f),
+            Number("z", 0f),
+            Number("pointsAtX", 0f),
+            Number("pointsAtY", 0f),
+            Number("pointsAtZ", 0f),
+            Number("specularExponent", 1f),
+            rawLimitingConeAngle == null ? null : ParseFirstNumberToken(rawLimitingConeAngle) ?? 0f);
+    }
+
+    /// <summary>The plain values of a light-source element.</summary>
+    /// <param name="Kind">Which light source it is.</param>
+    /// <param name="Azimuth">The distant light's azimuth in degrees.</param>
+    /// <param name="Elevation">The distant light's elevation in degrees.</param>
+    /// <param name="X">The position x of a point or spot light.</param>
+    /// <param name="Y">The position y of a point or spot light.</param>
+    /// <param name="Z">The position z of a point or spot light.</param>
+    /// <param name="PointsAtX">The x of the spot target.</param>
+    /// <param name="PointsAtY">The y of the spot target.</param>
+    /// <param name="PointsAtZ">The z of the spot target.</param>
+    /// <param name="SpecularExponent">The spot focus exponent.</param>
+    /// <param name="LimitingConeAngle">The spot cone limit in degrees, or <see langword="null"/>.</param>
+    internal readonly record struct LightSpec(
+        LightKind Kind,
+        float Azimuth,
+        float Elevation,
+        float X,
+        float Y,
+        float Z,
+        float PointsAtX,
+        float PointsAtY,
+        float PointsAtZ,
+        float SpecularExponent,
+        float? LimitingConeAngle);
 
     /// <summary>
     ///     Computes the per-pixel light vector <c>L</c> and (already lighting-color-multiplied)

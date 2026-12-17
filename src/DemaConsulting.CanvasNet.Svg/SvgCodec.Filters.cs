@@ -1707,9 +1707,12 @@ public static partial class SvgCodec
     ///     Resolves a primitive's declared <c>x</c>/<c>y</c>/<c>width</c>/<c>height</c> into its subregion in
     ///     filter-buffer-local pixel coordinates, clamped to the filter region.
     /// </summary>
-    /// <param name="primitive">The primitive whose own subregion is being resolved.</param>
     /// <param name="chain">The mutable evaluation state of the enclosing filter.</param>
     /// <param name="defaultSubregion">The primitive's default subregion (see <see cref="ResolveDefaultPrimitiveSubregion"/>).</param>
+    /// <param name="read">
+    ///     Reads the declared <c>x</c>, <c>y</c>, <c>width</c>, or <c>height</c> in primitive units, given the attribute
+    ///     name and the value to use when it is absent or unusable.
+    /// </param>
     /// <returns>The clamped, filter-buffer-local primitive rectangle.</returns>
     /// <remarks>
     ///     The values are in the filter's <c>primitiveUnits</c> (Filter Effects 1): user lengths under the default
@@ -1721,7 +1724,10 @@ public static partial class SvgCodec
     ///     not grow the rectangle); under a rotation this is the bounding box, as the filter region itself is.
     ///     A zero or negative width or height gives an empty subregion: the primitive's result is transparent.
     /// </remarks>
-    private static PixelRect ResolvePrimitiveSubregionPixelBounds(XElement primitive, FilterChain chain, PixelRect defaultSubregion)
+    internal static PixelRect ResolvePrimitiveSubregionPixelBounds(
+        FilterChain chain,
+        PixelRect defaultSubregion,
+        Func<string, float, float> read)
     {
         var primitiveToBuffer = chain.PrimitiveToPixel * Matrix3x2.CreateTranslation(-chain.RegionPixelX, -chain.RegionPixelY);
         if (!Matrix3x2.Invert(primitiveToBuffer, out var bufferToPrimitive))
@@ -1733,10 +1739,10 @@ public static partial class SvgCodec
         var fallback = defaultSubregion.IsEmpty
             ? new Rect(defaultOrigin.X, defaultOrigin.Y, 0f, 0f)
             : new Rect(defaultSubregion.X, defaultSubregion.Y, defaultSubregion.Width, defaultSubregion.Height).Transform(bufferToPrimitive);
-        var x = ReadPrimitiveSubregionValue(primitive, "x", fallback.X, chain, PercentageAxis.Horizontal);
-        var y = ReadPrimitiveSubregionValue(primitive, "y", fallback.Y, chain, PercentageAxis.Vertical);
-        var width = ReadPrimitiveSubregionValue(primitive, "width", fallback.Width, chain, PercentageAxis.Horizontal);
-        var height = ReadPrimitiveSubregionValue(primitive, "height", fallback.Height, chain, PercentageAxis.Vertical);
+        var x = read("x", fallback.X);
+        var y = read("y", fallback.Y);
+        var width = read("width", fallback.Width);
+        var height = read("height", fallback.Height);
         if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(width) || !float.IsFinite(height) ||
             width <= 0f || height <= 0f)
         {
@@ -1767,9 +1773,8 @@ public static partial class SvgCodec
     /// <param name="attributeName">The attribute name.</param>
     /// <param name="fallback">The value, in primitive units, when the attribute is absent or does not parse.</param>
     /// <param name="chain">The mutable evaluation state of the enclosing filter.</param>
-    /// <param name="axis">The viewport axis a <c>userSpaceOnUse</c> percentage resolves against.</param>
     /// <returns>The value in primitive units.</returns>
-    private static float ReadPrimitiveSubregionValue(XElement primitive, string attributeName, float fallback, FilterChain chain, PercentageAxis axis)
+    private static float ReadPrimitiveSubregionValue(XElement primitive, string attributeName, float fallback, FilterChain chain)
     {
         var raw = (string?)primitive.Attribute(attributeName);
         if (raw == null)
@@ -1782,6 +1787,7 @@ public static partial class SvgCodec
             return TryResolveLength(raw, chain.State, PercentageAxis.Fraction, out var fraction, out _, enforceMagnitude: false) ? fraction : fallback;
         }
 
+        var axis = attributeName is "x" or "width" ? PercentageAxis.Horizontal : PercentageAxis.Vertical;
         return TryResolveLength(raw, chain.State, axis, out var length, out _) ? length : fallback;
     }
 
@@ -1791,7 +1797,7 @@ public static partial class SvgCodec
     /// </summary>
     /// <param name="output">The primitive's own new output buffer.</param>
     /// <param name="subregion">The primitive's resolved, filter-buffer-local subregion.</param>
-    private static void ClearOutsideSubregion(Surface output, PixelRect subregion)
+    internal static void ClearOutsideSubregion(Surface output, PixelRect subregion)
     {
         var right = subregion.IsEmpty ? 0 : subregion.X + subregion.Width;
         for (var row = 0; row < output.Height; row++)
@@ -1815,7 +1821,7 @@ public static partial class SvgCodec
     /// <param name="source">The already-evaluated primitive output.</param>
     /// <param name="subregion">The primitive's resolved, filter-buffer-local subregion.</param>
     /// <returns>A new, clipped surface.</returns>
-    private static Surface ClipPrimitiveOutputToSubregion(Surface source, PixelRect subregion)
+    internal static Surface ClipPrimitiveOutputToSubregion(Surface source, PixelRect subregion)
     {
         var clipped = new Surface(source.Width, source.Height);
         if (subregion.IsEmpty)
@@ -1839,7 +1845,7 @@ public static partial class SvgCodec
     /// <param name="first">The first subregion.</param>
     /// <param name="second">The second subregion.</param>
     /// <returns>The bounding union, or the non-empty operand when only one has area.</returns>
-    private static PixelRect UnionPrimitiveSubregions(PixelRect first, PixelRect second)
+    internal static PixelRect UnionPrimitiveSubregions(PixelRect first, PixelRect second)
     {
         if (first.IsEmpty)
         {
@@ -1943,7 +1949,12 @@ public static partial class SvgCodec
         RenderScope scope,
         ref int totalElements)
     {
-        var chain = new FilterChain(filterElement, target, state, context, scope);
+        var chain = new ElementFilterChain(
+            string.Equals((string?)filterElement.Attribute("primitiveUnits"), "objectBoundingBox", StringComparison.Ordinal),
+            target,
+            state,
+            context,
+            scope);
         foreach (var primitive in filterElement.Elements())
         {
             EvaluatePrimitive(primitive, chain, ref totalElements);
@@ -1967,29 +1978,54 @@ public static partial class SvgCodec
     ///     region is cleared outside its subregion in place, and a pass-through output (its own input, already
     ///     inside that subregion) is left as it is.
     /// </remarks>
-    private static void EvaluatePrimitive(XElement primitive, FilterChain chain, ref int totalElements)
+    private static void EvaluatePrimitive(XElement primitive, ElementFilterChain chain, ref int totalElements)
     {
-        var sourceGraphic = chain.SourceGraphic;
         var defaultSubregion = ResolveDefaultPrimitiveSubregion(primitive, chain);
         var primitiveHasSubregion = PrimitiveDeclaresSubregion(primitive);
         var primitiveSubregion = primitiveHasSubregion
-            ? ResolvePrimitiveSubregionPixelBounds(primitive, chain, defaultSubregion)
+            ? ResolvePrimitiveSubregionPixelBounds(
+                chain,
+                defaultSubregion,
+                (name, fallback) => ReadPrimitiveSubregionValue(primitive, name, fallback, chain))
             : defaultSubregion;
 
         var input = chain.ResolveInput((string?)primitive.Attribute("in"), out var inputSubregion);
         var output = ApplyPrimitive(primitive, chain, input, inputSubregion, primitiveSubregion, ref totalElements);
+        FinishPrimitive(chain, input, output, primitiveHasSubregion, primitiveSubregion, (string?)primitive.Attribute("result"));
+    }
+
+    /// <summary>
+    ///     Finishes one primitive: charges the surfaces it allocated, clips its output to its subregion, records its
+    ///     named result, and makes it the chain's previous result. The plain-value core shared by the element renderer
+    ///     and the model renderer.
+    /// </summary>
+    /// <param name="chain">The mutable evaluation state of the enclosing filter.</param>
+    /// <param name="input">The primitive's resolved input.</param>
+    /// <param name="output">The primitive's raw output; the input itself for a pass-through.</param>
+    /// <param name="primitiveHasSubregion">Whether the primitive declares an explicit subregion.</param>
+    /// <param name="primitiveSubregion">The primitive's subregion in filter-buffer pixels.</param>
+    /// <param name="resultName">The primitive's <c>result</c> name, or <see langword="null"/>.</param>
+    internal static void FinishPrimitive(
+        FilterChain chain,
+        Surface input,
+        Surface output,
+        bool primitiveHasSubregion,
+        PixelRect primitiveSubregion,
+        string? resultName)
+    {
+        var sourceGraphic = chain.SourceGraphic;
 
         // Every primitive that produces a new buffer allocates one region-sized surface;
         // a pass-through (the unrecognized-primitive default) allocates nothing.
         var isNewBuffer = !ReferenceEquals(output, input);
         if (isNewBuffer)
         {
-            chain.Scope.FilterWorkBudget.RecordSurfaceAllocated(sourceGraphic.Width, sourceGraphic.Height);
+            chain.Budget.RecordSurfaceAllocated(sourceGraphic.Width, sourceGraphic.Height);
         }
 
         if (primitiveHasSubregion)
         {
-            chain.Scope.FilterWorkBudget.RecordSurfaceAllocated(sourceGraphic.Width, sourceGraphic.Height);
+            chain.Budget.RecordSurfaceAllocated(sourceGraphic.Width, sourceGraphic.Height);
             output = ClipPrimitiveOutputToSubregion(output, primitiveSubregion);
         }
         else if (isNewBuffer && primitiveSubregion != chain.FullRegion)
@@ -1997,7 +2033,6 @@ public static partial class SvgCodec
             ClearOutsideSubregion(output, primitiveSubregion);
         }
 
-        var resultName = (string?)primitive.Attribute("result");
         if (!string.IsNullOrEmpty(resultName))
         {
             chain.Results[resultName] = output;
@@ -2068,7 +2103,7 @@ public static partial class SvgCodec
     /// </remarks>
     private static Surface ApplyPrimitive(
         XElement primitive,
-        FilterChain chain,
+        ElementFilterChain chain,
         Surface input,
         PixelRect inputSubregion,
         PixelRect primitiveSubregion,
@@ -2142,18 +2177,21 @@ public static partial class SvgCodec
     ///     element's geometry and render environment, the named results produced so far, and the
     ///     lazily built <c>SourceAlpha</c> input.
     /// </summary>
-    private sealed class FilterChain
+    internal class FilterChain
     {
         private Surface? _sourceAlpha;
 
         /// <summary>
         ///     Initializes a new instance of the <see cref="FilterChain"/> class.
         /// </summary>
-        /// <param name="filterElement">The resolved <c>filter</c> element, whose <c>primitiveUnits</c> is read.</param>
-        /// <param name="target">The already-rendered <c>SourceGraphic</c> buffer and its geometry.</param>
+        /// <param name="primitiveUnitsObjectBoundingBox">Whether the filter's <c>primitiveUnits</c> is <c>objectBoundingBox</c>.</param>
+        /// <param name="content">The already-rendered <c>SourceGraphic</c> buffer, sized to the filter region.</param>
+        /// <param name="referenceBounds">The referencing element's local-space object bounding box.</param>
+        /// <param name="pixelX">The filter region's absolute pixel-space X origin.</param>
+        /// <param name="pixelY">The filter region's absolute pixel-space Y origin.</param>
+        /// <param name="transform">The referencing element's own accumulated transform into pixel space.</param>
         /// <param name="state">The referencing element's own cascaded render state.</param>
-        /// <param name="context">The fixed per-document render context.</param>
-        /// <param name="scope">The recursion depths and shared work budgets.</param>
+        /// <param name="budget">The shared cumulative filter work budget.</param>
         /// <remarks>
         ///     Under <c>primitiveUnits="objectBoundingBox"</c> the primitive lengths and subregions are fractions of
         ///     the referencing element's object bounding box (<see cref="EffectsTarget.ReferenceBounds"/>), so
@@ -2162,34 +2200,40 @@ public static partial class SvgCodec
         ///     <c>userSpaceOnUse</c> the primitive space is user space, and both axes keep the uniform
         ///     <see cref="Scale"/> as before.
         /// </remarks>
-        public FilterChain(XElement filterElement, EffectsTarget target, RenderState state, RenderContext context, RenderScope scope)
+        public FilterChain(
+            bool primitiveUnitsObjectBoundingBox,
+            Surface content,
+            Rect referenceBounds,
+            int pixelX,
+            int pixelY,
+            Matrix3x2 transform,
+            RenderState state,
+            FilterWorkBudget budget)
         {
-            SourceGraphic = target.Content;
-            Transform = target.Transform;
-            RegionPixelX = target.PixelX;
-            RegionPixelY = target.PixelY;
+            SourceGraphic = content;
+            Transform = transform;
+            RegionPixelX = pixelX;
+            RegionPixelY = pixelY;
             State = state;
-            Context = context;
-            Scope = scope;
-            Scale = EstimateUniformScale(target.Transform);
-            PrimitiveUnitsObjectBoundingBox = string.Equals(
-                (string?)filterElement.Attribute("primitiveUnits"), "objectBoundingBox", StringComparison.Ordinal);
+            Budget = budget;
+            Scale = EstimateUniformScale(transform);
+            PrimitiveUnitsObjectBoundingBox = primitiveUnitsObjectBoundingBox;
             if (PrimitiveUnitsObjectBoundingBox)
             {
-                PrimitiveToPixel = ComputeObjectBoundingBoxMap(target.ReferenceBounds) * target.Transform;
+                PrimitiveToPixel = ComputeObjectBoundingBoxMap(referenceBounds) * transform;
                 ScaleX = new Vector2(PrimitiveToPixel.M11, PrimitiveToPixel.M12).Length();
                 ScaleY = new Vector2(PrimitiveToPixel.M21, PrimitiveToPixel.M22).Length();
                 LengthScale = MathF.Sqrt(((ScaleX * ScaleX) + (ScaleY * ScaleY)) / 2f);
             }
             else
             {
-                PrimitiveToPixel = target.Transform;
+                PrimitiveToPixel = transform;
                 ScaleX = Scale;
                 ScaleY = Scale;
                 LengthScale = Scale;
             }
 
-            FullRegion = new PixelRect(0, 0, target.Content.Width, target.Content.Height);
+            FullRegion = new PixelRect(0, 0, content.Width, content.Height);
             PreviousSubregion = FullRegion;
         }
 
@@ -2226,11 +2270,8 @@ public static partial class SvgCodec
         /// <summary>Gets the referencing element's own cascaded render state.</summary>
         public RenderState State { get; }
 
-        /// <summary>Gets the fixed per-document render context.</summary>
-        public RenderContext Context { get; }
-
-        /// <summary>Gets the recursion depths and shared work budgets.</summary>
-        public RenderScope Scope { get; }
+        /// <summary>Gets the shared cumulative filter work budget.</summary>
+        public FilterWorkBudget Budget { get; }
 
         /// <summary>
         ///     Gets the uniform scale estimate of <see cref="Transform"/>: the pixel length of one user unit, used for
@@ -2306,15 +2347,37 @@ public static partial class SvgCodec
 
         private Surface BuildTrackedSourceAlpha()
         {
-            Scope.FilterWorkBudget.RecordSurfaceAllocated(SourceGraphic.Width, SourceGraphic.Height);
+            Budget.RecordSurfaceAllocated(SourceGraphic.Width, SourceGraphic.Height);
             return BuildSourceAlpha(SourceGraphic);
         }
     }
 
+    /// <summary>The filter chain of the element renderer: the plain chain plus the XML environment feImage needs.</summary>
+    private sealed class ElementFilterChain : FilterChain
+    {
+        /// <summary>Initializes a new instance of the <see cref="ElementFilterChain"/> class.</summary>
+        /// <param name="primitiveUnitsObjectBoundingBox">Whether the filter's <c>primitiveUnits</c> is <c>objectBoundingBox</c>.</param>
+        /// <param name="target">The already-rendered <c>SourceGraphic</c> buffer and its geometry.</param>
+        /// <param name="state">The referencing element's own cascaded render state.</param>
+        /// <param name="context">The fixed per-document render context.</param>
+        /// <param name="scope">The recursion depths and shared work budgets.</param>
+        public ElementFilterChain(bool primitiveUnitsObjectBoundingBox, EffectsTarget target, RenderState state, RenderContext context, RenderScope scope)
+            : base(primitiveUnitsObjectBoundingBox, target.Content, target.ReferenceBounds, target.PixelX, target.PixelY, target.Transform, state, scope.FilterWorkBudget)
+        {
+            Context = context;
+            Scope = scope;
+        }
+
+        /// <summary>Gets the fixed per-document render context.</summary>
+        public RenderContext Context { get; }
+
+        /// <summary>Gets the recursion depths and shared work budgets.</summary>
+        public RenderScope Scope { get; }
+    }
     /// <summary>Builds a same-size copy of <paramref name="source"/> with every pixel's color forced to black, alpha unchanged.</summary>
     /// <param name="source">The buffer to derive the alpha-only copy from.</param>
     /// <returns>The lazily-built <c>SourceAlpha</c> implicit filter input.</returns>
-    private static Surface BuildSourceAlpha(Surface source)
+    internal static Surface BuildSourceAlpha(Surface source)
     {
         var output = new Surface(source.Width, source.Height);
         for (var y = 0; y < source.Height; y++)
@@ -2346,11 +2409,31 @@ public static partial class SvgCodec
     /// </remarks>
     private static Surface ApplyFeFlood(XElement element, int width, int height)
     {
+        var (color, opacity) = ReadFloodValues(element);
+        return ApplyFeFloodValues(color, opacity, width, height);
+    }
+
+    /// <summary>Reads the flood color and opacity from the plain attributes of a primitive.</summary>
+    /// <param name="element">The <c>feFlood</c> or <c>feDropShadow</c> element.</param>
+    /// <returns>The color and the unclamped opacity.</returns>
+    private static (Rgba32 Color, float Opacity) ReadFloodValues(XElement element)
+    {
         var rawColor = (string?)element.Attribute("flood-color");
         var color = (rawColor != null ? ParseColor(rawColor.Trim()) : null) ?? new Rgba32(0, 0, 0, 255);
 
         var rawOpacity = (string?)element.Attribute("flood-opacity");
         var opacity = rawOpacity == null ? 1f : ParsePercentOrNumber(rawOpacity, 1f) ?? 1f;
+        return (color, opacity);
+    }
+
+    /// <summary>Fills a new buffer with one color, the plain-value core of <c>feFlood</c>.</summary>
+    /// <param name="color">The flood color.</param>
+    /// <param name="opacity">The flood opacity; it is clamped to 0 to 1.</param>
+    /// <param name="width">The buffer width.</param>
+    /// <param name="height">The buffer height.</param>
+    /// <returns>The new buffer.</returns>
+    internal static Surface ApplyFeFloodValues(Rgba32 color, float opacity, int width, int height)
+    {
         opacity = Math.Clamp(opacity, 0f, 1f);
 
         var surface = new Surface(width, height);
@@ -2385,6 +2468,18 @@ public static partial class SvgCodec
     private static Surface ApplyFeGaussianBlur(XElement element, Surface input, float scaleX, float scaleY)
     {
         var (rawX, rawY) = ParseNumberPair((string?)element.Attribute("stdDeviation"));
+        return ApplyFeGaussianBlurValues(rawX, rawY, input, scaleX, scaleY);
+    }
+
+    /// <summary>Blurs a buffer with the box-blur approximation, the plain-value core of <c>feGaussianBlur</c>.</summary>
+    /// <param name="rawX">The horizontal standard deviation in primitive units.</param>
+    /// <param name="rawY">The vertical standard deviation in primitive units.</param>
+    /// <param name="input">The input buffer.</param>
+    /// <param name="scaleX">The pixel length of one horizontal primitive unit.</param>
+    /// <param name="scaleY">The pixel length of one vertical primitive unit.</param>
+    /// <returns>The blurred copy.</returns>
+    internal static Surface ApplyFeGaussianBlurValues(float rawX, float rawY, Surface input, float scaleX, float scaleY)
+    {
         var radiusX = ComputeBoxBlurRadius(rawX * scaleX);
         var radiusY = ComputeBoxBlurRadius(rawY * scaleY);
 
@@ -2605,7 +2700,18 @@ public static partial class SvgCodec
     {
         var dx = ParsePercentOrNumber((string?)element.Attribute("dx") ?? string.Empty, 1f) ?? 0f;
         var dy = ParsePercentOrNumber((string?)element.Attribute("dy") ?? string.Empty, 1f) ?? 0f;
+        return ApplyFeOffsetValues(dx, dy, input, scaleX, scaleY);
+    }
 
+    /// <summary>Shifts a buffer by whole pixels, the plain-value core of <c>feOffset</c>.</summary>
+    /// <param name="dx">The horizontal offset in primitive units.</param>
+    /// <param name="dy">The vertical offset in primitive units.</param>
+    /// <param name="input">The input buffer.</param>
+    /// <param name="scaleX">The pixel length of one horizontal primitive unit.</param>
+    /// <param name="scaleY">The pixel length of one vertical primitive unit.</param>
+    /// <returns>The shifted buffer.</returns>
+    internal static Surface ApplyFeOffsetValues(float dx, float dy, Surface input, float scaleX, float scaleY)
+    {
         var pixelDx = (int)MathF.Round(dx * scaleX, MidpointRounding.AwayFromZero);
         var pixelDy = (int)MathF.Round(dy * scaleY, MidpointRounding.AwayFromZero);
 
@@ -2653,6 +2759,27 @@ public static partial class SvgCodec
     private static Surface ApplyFeComposite(XElement element, Surface input, Surface input2)
     {
         var op = ((string?)element.Attribute("operator"))?.Trim().ToLowerInvariant();
+        return ApplyFeCompositeValues(
+            op,
+            ParsePercentOrNumber((string?)element.Attribute("k1") ?? string.Empty, 1f) ?? 0f,
+            ParsePercentOrNumber((string?)element.Attribute("k2") ?? string.Empty, 1f) ?? 0f,
+            ParsePercentOrNumber((string?)element.Attribute("k3") ?? string.Empty, 1f) ?? 0f,
+            ParsePercentOrNumber((string?)element.Attribute("k4") ?? string.Empty, 1f) ?? 0f,
+            input,
+            input2);
+    }
+
+    /// <summary>Composites two buffers, the plain-value core of <c>feComposite</c>.</summary>
+    /// <param name="op">The lower-case operator, or <see langword="null"/>/empty for <c>over</c>.</param>
+    /// <param name="k1">The arithmetic <c>k1</c>.</param>
+    /// <param name="k2">The arithmetic <c>k2</c>.</param>
+    /// <param name="k3">The arithmetic <c>k3</c>.</param>
+    /// <param name="k4">The arithmetic <c>k4</c>.</param>
+    /// <param name="input">The <c>in</c> buffer.</param>
+    /// <param name="input2">The <c>in2</c> buffer.</param>
+    /// <returns>A new, independent output buffer.</returns>
+    internal static Surface ApplyFeCompositeValues(string? op, float k1, float k2, float k3, float k4, Surface input, Surface input2)
+    {
         switch (op)
         {
             case null:
@@ -2675,7 +2802,7 @@ public static partial class SvgCodec
                 return CompositeFeOperator(input, input2, FeCompositeOperator.Xor);
 
             case "arithmetic":
-                return ApplyFeCompositeArithmetic(element, input, input2);
+                return ApplyFeCompositeArithmetic(k1, k2, k3, k4, input, input2);
 
             default:
                 // A genuinely unrecognized operator value is a tolerant no-op passthrough of the
@@ -2689,7 +2816,10 @@ public static partial class SvgCodec
     ///     <c>result = k1&#215;i1&#215;i2 + k2&#215;i1 + k3&#215;i2 + k4</c>, applied identically to
     ///     each of R/G/B/A, clamped to <c>[0, 1]</c>.
     /// </summary>
-    /// <param name="element">The <c>feComposite</c> primitive element (supplies <c>k1</c>..<c>k4</c>).</param>
+    /// <param name="k1">The arithmetic <c>k1</c>.</param>
+    /// <param name="k2">The arithmetic <c>k2</c>.</param>
+    /// <param name="k3">The arithmetic <c>k3</c>.</param>
+    /// <param name="k4">The arithmetic <c>k4</c>.</param>
     /// <param name="input">The already-resolved <c>in</c> input buffer ("i1" above).</param>
     /// <param name="input2">The already-resolved <c>in2</c> input buffer ("i2" above).</param>
     /// <returns>A new, independent output buffer.</returns>
@@ -2704,13 +2834,8 @@ public static partial class SvgCodec
     ///     premultiplied color is divided back down by the clamped output alpha (or set to <c>0</c>
     ///     when that alpha is <c>0</c>) to derive the straight color this codec stores.
     /// </remarks>
-    private static Surface ApplyFeCompositeArithmetic(XElement element, Surface input, Surface input2)
+    private static Surface ApplyFeCompositeArithmetic(float k1, float k2, float k3, float k4, Surface input, Surface input2)
     {
-        var k1 = ParsePercentOrNumber((string?)element.Attribute("k1") ?? string.Empty, 1f) ?? 0f;
-        var k2 = ParsePercentOrNumber((string?)element.Attribute("k2") ?? string.Empty, 1f) ?? 0f;
-        var k3 = ParsePercentOrNumber((string?)element.Attribute("k3") ?? string.Empty, 1f) ?? 0f;
-        var k4 = ParsePercentOrNumber((string?)element.Attribute("k4") ?? string.Empty, 1f) ?? 0f;
-
         var width = input.Width;
         var height = input.Height;
         var output = new Surface(width, height);
@@ -2850,17 +2975,25 @@ public static partial class SvgCodec
     ///     running <c>previousResult</c> (not reset between merge nodes), a documented
     ///     simplification. Any non-<c>feMergeNode</c> child is tolerantly ignored.
     /// </remarks>
-    private static Surface ApplyFeMerge(XElement feMergeElement, int width, int height, Func<string?, Surface> resolveInput)
+    private static Surface ApplyFeMerge(XElement feMergeElement, int width, int height, Func<string?, Surface> resolveInput) =>
+        ApplyFeMergeValues(
+            feMergeElement.Elements().Where(node => node.Name.LocalName == "feMergeNode").Select(node => (string?)node.Attribute("in")),
+            width,
+            height,
+            resolveInput);
+
+    /// <summary>Layers the named inputs bottom to top, the plain-value core of <c>feMerge</c>.</summary>
+    /// <param name="inputNames">The <c>in</c> name of every merge node, in document order.</param>
+    /// <param name="width">The buffer width.</param>
+    /// <param name="height">The buffer height.</param>
+    /// <param name="resolveInput">Resolves an input name to its buffer.</param>
+    /// <returns>The merged buffer.</returns>
+    internal static Surface ApplyFeMergeValues(IEnumerable<string?> inputNames, int width, int height, Func<string?, Surface> resolveInput)
     {
         var accumulator = new Surface(width, height);
-        foreach (var node in feMergeElement.Elements())
+        foreach (var name in inputNames)
         {
-            if (node.Name.LocalName != "feMergeNode")
-            {
-                continue;
-            }
-
-            var nodeInput = resolveInput((string?)node.Attribute("in"));
+            var nodeInput = resolveInput(name);
             accumulator.CompositeOver(nodeInput);
         }
 
