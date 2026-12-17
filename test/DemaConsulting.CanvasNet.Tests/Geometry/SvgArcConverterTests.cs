@@ -204,6 +204,45 @@ public class SvgArcConverterTests
     }
 
     /// <summary>
+    ///     Proves that a half ellipse is a half ellipse whatever the rounding of its radii: radii a few millionths
+    ///     above half the chord (a lambda a hair below one, as the rounded single-precision coordinates of a caller can
+    ///     give) and a few millionths below it draw the arc of the exact radii, with the center on the chord, and not one
+    ///     whose center is moved by the square root of the rounding.
+    /// </summary>
+    /// <param name="factor">The factor of the radii against the exact half ellipse.</param>
+    [Theory]
+    [InlineData(1.0f - 5e-7f)]
+    [InlineData(1.0f - 2e-7f)]
+    [InlineData(1.0f + 2e-7f)]
+    [InlineData(1.0f + 5e-7f)]
+    public void SvgArcConverter_ToBeziers_HalfEllipseWithRoundedRadii_HasItsCenterOnTheChord(float factor)
+    {
+        // Arrange: the cap of a cylinder, a half ellipse of 100 by 20 whose chord is its horizontal diameter
+        var start = new Vector2(-100, 0);
+        var end = new Vector2(100, 0);
+        var exact = new List<(Vector2 Control1, Vector2 Control2, Vector2 End)>();
+        var rounded = new List<(Vector2 Control1, Vector2 Control2, Vector2 End)>();
+
+        // Act
+        SvgArcConverter.ToBeziers(start, new Vector2(100, 20), 0, largeArc: false, sweep: true, end, exact);
+        SvgArcConverter.ToBeziers(start, new Vector2(100 * factor, 20 * factor), 0, largeArc: false, sweep: true, end, rounded);
+
+        // Assert: the same number of segments and the same points to a thousandth of a pixel, and every control point
+        // is on the ellipse centered on the chord (the vertical offset of a moved center would be some hundredths)
+        Assert.Equal(exact.Count, rounded.Count);
+        for (var i = 0; i < exact.Count; i++)
+        {
+            Assert.True(Vector2.Distance(exact[i].Control1, rounded[i].Control1) < 1e-3f, $"control 1 of segment {i}");
+            Assert.True(Vector2.Distance(exact[i].Control2, rounded[i].Control2) < 1e-3f, $"control 2 of segment {i}");
+            Assert.True(Vector2.Distance(exact[i].End, rounded[i].End) < 1e-3f, $"end of segment {i}");
+        }
+
+        Assert.Equal(2, exact.Count);
+        Assert.Equal(0f, exact[0].End.X, 3);
+        Assert.Equal(20f, MathF.Abs(exact[0].End.Y), 3);
+    }
+
+    /// <summary>
     ///     Proves, for every one of the four largeArc/sweep flag combinations, that the resulting
     ///     Bezier chain connects continuously and every sampled point lies on the circle computed
     ///     independently by <see cref="ComputeCenter"/>.

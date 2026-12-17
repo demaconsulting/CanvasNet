@@ -58,6 +58,19 @@ reason.
    `kappa = 4/3 * tan(delta/4)` control-point-distance formula, expressed on the unit circle then
    mapped through the ellipse's radii, x-axis rotation, and center offset.
 
+**Architectural decision: the conversion is computed in double precision**, from the `float`
+inputs to the `float` outputs. For a half ellipse (the chord is a diameter, as for the
+semicircles of a pie chart or the caps of a cylinder) the numerator of the center is the
+difference of two equal products; in single precision its rounding (a few units of 1e-7, and a
+different value where a processor fuses a multiply and an add) becomes, after the square root, a
+center offset of up to a few thousandths of the radius, a visible shift of the arc that differs
+between processors. In double precision the same error is about 1e-8 of that. A `lambda` within
+a millionth below one (`HalfEllipseSlack`: the rounding of the single-precision coordinates of a
+caller) counts as one and scales the radii by `sqrt(lambda)`, so a half ellipse built from
+rounded coordinates has its center on the chord whatever the scale it was computed at; likewise
+a sweep within a millionth of a quarter turn above a whole number of quarter turns
+(`QuarterTurnSlack`) does not take another segment, so a half ellipse is always two segments.
+
 **Architectural decision: the final segment's `End` is forced to exactly the caller-supplied
 `end` parameter**, rather than the value obtained by evaluating trigonometric functions at the
 target angle. This avoids residual floating-point drift between the computed end angle's
@@ -86,7 +99,7 @@ than raising an exception, per this unit's contract.
 #### Dependencies
 
 `SvgArcConverter` depends only on `System.Numerics.Vector2` (in-box BCL type, no new NuGet
-package) and `System.MathF`/`System.Collections.Generic.IList<T>` from the .NET Base Class
+package) and `System.Math`/`System.MathF`/`System.Collections.Generic.IList<T>` from the .NET Base Class
 Library.
 
 #### Callers

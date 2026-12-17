@@ -75,12 +75,6 @@ public class MermaidSvgParityTests
     /// </summary>
     internal const int ProductionChannelBound = 128;
 
-    /// <summary>The largest channel difference of a semicircle diagram in a fitted box: a third of the range.</summary>
-    internal const int SemicircleChannelBound = 96;
-
-    /// <summary>The largest fraction of the pixels of a semicircle diagram in a fitted box that may differ by more than <see cref="ChannelTolerance"/>.</summary>
-    internal const double SemicircleMaxDifferingFraction = 0.01;
-
     /// <summary>The largest fraction of the pixels of the production picture that may differ from the SVG picture.</summary>
     internal const double ProductionMaxDifferingFraction = 0.05;
 
@@ -94,24 +88,6 @@ public class MermaidSvgParityTests
         "Fixtures/sequence/24-menus-forced-properties.mmd",
         "Fixtures/gitgraph/17-neutral-neo.mmd",
         "Gallery/mermaid-sequence-participants.mmd",
-    ];
-
-    /// <summary>
-    ///     The diagrams with a circle drawn as two semicircle arcs (the outer circle of a pie chart, the bullets of a git
-    ///     graph), which the parity theory of the fitted box compares with the looser arc bound
-    ///     <see cref="SemicircleChannelBound"/> and <see cref="SemicircleMaxDifferingFraction"/>. The two arcs of a circle
-    ///     have a chord that is the diameter, so the center of each is only as well defined as the float rounding of its end
-    ///     points and radius: at a fitted scale (not one the placement of the natural size has) the painter, which scales
-    ///     the double coordinates once, and the SVG renderer, which multiplies the float coordinates by the matrix, round
-    ///     the chord a few millionths of a pixel apart, which moves the center of the semicircle by about
-    ///     <c>sqrt(2 * r * e)</c>, some hundredths of a pixel, and so a long edge of the circle by a few percent of the
-    ///     coverage of its pixels.
-    /// </summary>
-    private static readonly HashSet<string> SemicircleFixtures =
-    [
-        "Fixtures/pie/03-acc-comments.mmd",
-        "Fixtures/pie/06-legend-left-donut-textposition.mmd",
-        "Fixtures/gitgraph/10-rotate-false.mmd",
     ];
 
     /// <summary>The corpus folders below the test assembly, each with the file pattern of its diagrams and how many it holds.</summary>
@@ -176,37 +152,6 @@ public class MermaidSvgParityTests
     }
 
     /// <summary>
-    ///     Gets the diagrams of the corpus that the tight comparison of a fitted box covers: all but the semicircle diagrams.
-    /// </summary>
-    /// <returns>The folder and the file name of each diagram.</returns>
-    public static TheoryData<string, string> FittedCorpus()
-    {
-        var data = new TheoryData<string, string>();
-        foreach (var (folder, name) in CorpusEntries().Where(entry => !SemicircleFixtures.Contains($"{entry.Folder}/{entry.Name}")))
-        {
-            data.Add(folder, name);
-        }
-
-        return data;
-    }
-
-    /// <summary>
-    ///     Gets the semicircle diagrams, for the theory with the looser bound.
-    /// </summary>
-    /// <returns>The folder and the file name of each diagram.</returns>
-    public static TheoryData<string, string> SemicircleCorpus()
-    {
-        var data = new TheoryData<string, string>();
-        foreach (var fixture in SemicircleFixtures.Order(StringComparer.Ordinal))
-        {
-            var split = fixture.LastIndexOf('/');
-            data.Add(fixture[..split], fixture[(split + 1)..]);
-        }
-
-        return data;
-    }
-
-    /// <summary>
     ///     Validates that a diagram drawn from its SVG is the diagram drawn onto a surface, at the natural scale on a
     ///     transparent picture.
     /// </summary>
@@ -261,7 +206,7 @@ public class MermaidSvgParityTests
     /// <param name="folder">The corpus folder.</param>
     /// <param name="name">The file name of the diagram.</param>
     [Theory]
-    [MemberData(nameof(FittedCorpus))]
+    [MemberData(nameof(Corpus))]
     public void CanvasNetMermaid_SvgExport_MatchesRasterInAFittedBox(string folder, string name)
     {
         // Arrange
@@ -275,38 +220,6 @@ public class MermaidSvgParityTests
         {
             // Assert
             AssertParity(raster, fromSvg, $"{folder}/{name} in 320x240");
-        }
-    }
-
-    /// <summary>
-    ///     Validates that the diagrams with a circle of two semicircle arcs agree with the raster picture in a fitted box
-    ///     within <see cref="SemicircleChannelBound"/> levels on at most <see cref="SemicircleMaxDifferingFraction"/> of the
-    ///     pixels (see <see cref="SemicircleFixtures"/> for why they are not compared with the tight tolerance there), and
-    ///     that they do agree with it tightly at the natural scale (see
-    ///     <see cref="CanvasNetMermaid_SvgExport_MatchesRasterAtNaturalScale"/>).
-    /// </summary>
-    /// <param name="folder">The corpus folder.</param>
-    /// <param name="name">The file name of the diagram.</param>
-    [Theory]
-    [MemberData(nameof(SemicircleCorpus))]
-    public void CanvasNetMermaid_SvgExport_SemicircleDiagramsInAFittedBox_AgreeWithinTheArcBound(string folder, string name)
-    {
-        // Arrange
-        var document = MermaidDocument.Open(Path.Join(AppContext.BaseDirectory, folder, name));
-        var options = new MermaidRenderOptions { ImageResolver = new SolidResolver() };
-
-        // Act
-        var (raster, fromSvg, _) = RenderBoth(document, options, (320, 240));
-        using (raster)
-        using (fromSvg)
-        {
-            var (max, differing, total) = Compare(raster, fromSvg, ChannelTolerance);
-
-            // Assert
-            Assert.True(max <= SemicircleChannelBound, $"{folder}/{name}: the largest channel difference is {max}");
-            Assert.True(
-                (double)differing / total <= SemicircleMaxDifferingFraction,
-                $"{folder}/{name}: {differing} of {total} pixels differ by more than {ChannelTolerance}");
         }
     }
 
@@ -486,7 +399,7 @@ public class MermaidSvgParityTests
         Assert.Equal(CorpusFolders.Select(c => (c.Folder, c.Count)), counts);
         Assert.Equal(CorpusFolders.Sum(c => c.Count), counts.Sum(c => c.Count));
         Assert.Equal(203, counts.Sum(c => c.Count));
-        Assert.All(ShadowFixtures.Concat(SemicircleFixtures), fixture => Assert.True(File.Exists(Path.Join(AppContext.BaseDirectory, fixture)), fixture));
+        Assert.All(ShadowFixtures, fixture => Assert.True(File.Exists(Path.Join(AppContext.BaseDirectory, fixture)), fixture));
     }
 
     /// <summary>

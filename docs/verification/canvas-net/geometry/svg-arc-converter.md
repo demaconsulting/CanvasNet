@@ -80,6 +80,18 @@ rather than the original, too-small radii. This is a regression test: the existi
 scenarios above all use radii already larger than their chord's half-distance, so none of them
 previously exercised this correction path.
 
+##### CanvasNet-Geometry-SvgArcConverter-HalfEllipse: A Half Ellipse Has Its Center On The Chord
+
+**Test**: `SvgArcConverter_ToBeziers_HalfEllipseWithRoundedRadii_HasItsCenterOnTheChord`
+
+Converts the cap of a cylinder (a half ellipse of 100 by 20 with the chord as its diameter) with the exact radii and
+with radii that are 2e-7 and 5e-7 of their value above and below them (the rounding of single-precision coordinates),
+and asserts that every control point and end point agrees with the arc of the exact radii to a thousandth of a unit and
+that the chain has two segments, the first ending at the top of the ellipse. Before the conversion was computed in
+double precision, radii above the chord moved the center by about 0.02 units and the test failed. Emulating a processor
+that fuses multiplies and adds in the single-precision conversion broke the pie chart diagrams of the Mermaid parity
+harness in the same way, which is the likely cause of the failure of a macOS arm64 runner.
+
 ##### CanvasNet-Geometry-SvgArcConverter-NeverThrows: Never Throws for SVG-Valid Input
 
 Covered by every test above: none of them expects or catches an exception, and each supplies

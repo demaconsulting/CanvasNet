@@ -67,14 +67,6 @@ Three kinds of difference are named, bounded, and not skipped:
   color that the path refers to (and that no filter is left unused), and
   `CanvasNetMermaid_ParityHarness_AnOmittedShadow_IsDetected` proves the check fails when one shadow is left out; and
   the comparison with the production picture below includes the shadows.
-- **Semicircle arcs in a fitted box.** Three diagrams (`Fixtures/pie/03-acc-comments.mmd`,
-  `Fixtures/pie/06-legend-left-donut-textposition.mmd`, and `Fixtures/gitgraph/10-rotate-false.mmd`) draw a circle as
-  two semicircle arcs, whose chord is the diameter: the center of each arc is only as well defined as the float rounding
-  of its end points and radius, and at a fitted scale the painter (which scales the double coordinates once) and the SVG
-  renderer (which multiplies float coordinates by the matrix) round a few millionths of a pixel apart, which moves an
-  arc by some hundredths of a pixel (about 10 levels on the long edge of the circle, at most 38 measured). They agree
-  tightly at the natural scale and at scale 2.5, and in a fitted box within `SemicircleChannelBound` (96 levels) on at
-  most `SemicircleMaxDifferingFraction` (1%) of the pixels (the largest measured is 0.85%).
 - **The production painter.** A second test compares the production picture with the SVG picture at the natural scale
   and bounds the difference that the flattening tolerances (and the shadows) cause: no channel differs by more than
   `ProductionChannelBound` (128: a hairline stroke has two edges that each move by up to a quarter of a pixel; the
@@ -208,7 +200,6 @@ paths and text.
 **Tests**: `MermaidSvgParityTests.CanvasNetMermaid_SvgExport_MatchesRasterAtNaturalScale`,
 `MermaidSvgParityTests.CanvasNetMermaid_SvgExport_MatchesRasterAtLargerScaleOverBackground`,
 `MermaidSvgParityTests.CanvasNetMermaid_SvgExport_MatchesRasterInAFittedBox`,
-`MermaidSvgParityTests.CanvasNetMermaid_SvgExport_SemicircleDiagramsInAFittedBox_AgreeWithinTheArcBound`,
 `MermaidSvgParityTests.CanvasNetMermaid_SvgExport_ProductionRasterDiffersOnlyByCurveFlattening`,
 `MermaidSvgParityTests.CanvasNetMermaid_SvgExport_IsTheBuildOfTheLayoutScene`,
 `MermaidSvgParityTests.CanvasNetMermaid_ParityHarness_DetectsAPictureShiftedByOnePixel`,
@@ -216,8 +207,12 @@ paths and text.
 
 Asserts, for every diagram of the corpus, that the picture drawn from its SVG has the size of the raster picture and
 differs from the raster picture at the same flattening (the shadows left out of both) within the tolerance above at
-scale 1, at scale 2.5 over a background, and fitted into a 320 by 240 box (the three semicircle diagrams within the arc
-bound); that it differs from the production picture only within the flattening bound; that the SVG of the document is
-the SVG of the scene at the natural size and fitted into a box; that the same picture moved by one pixel is far outside
-the tolerance; and that every corpus folder holds exactly the expected number of diagrams and the named shadow and
-semicircle diagrams exist.
+scale 1, at scale 2.5 over a background, and fitted into a 320 by 240 box; that it differs from the production picture
+only within the flattening bound; that the SVG of the document is the SVG of the scene at the natural size and fitted
+into a box; that the same picture moved by one pixel is far outside the tolerance; and that every corpus folder holds
+exactly the expected number of diagrams and the named shadow diagrams exist. The circles of two semicircle arcs (the
+outer circle of a pie chart, the bullets of a git graph) are compared at the same tolerance: the arc conversion of the
+core library computes the center of a half ellipse in double precision and treats a lambda within a millionth below one
+as exactly one, so the two renderers, which round the end points of such an arc differently, and every processor give
+the same center (the test `SvgArcConverter_ToBeziers_HalfEllipseWithRoundedRadii_HasItsCenterOnTheChord` of the core
+library proves that).

@@ -1282,12 +1282,10 @@ model is decided, so the tool is the way to reach them today.
 - **Parity.** A test draws every diagram of the test corpus (the reference fixtures of the ten drawn diagram types, 179
   in all, and the 24 diagrams of the gallery) the raster way, writes the SVG, draws it with `SvgCodec`, and compares the
   pixels at the natural scale, at scale 2.5 over a background, and fitted into a box. With the same curve flattening in
-  both renderers, no more than one pixel in a thousand differs by more than two levels of a color channel, with two
-  stated exceptions: the SVG renderer blurs a drop shadow about twice as wide as Mermaid and the painter do (it takes
+  both renderers, no more than one pixel in a thousand differs by more than two levels of a color channel, with one
+  stated exception: the SVG renderer blurs a drop shadow about twice as wide as Mermaid and the painter do (it takes
   the box size of the specification's approximation as a radius), so the four diagrams that have a shadow are compared
-  without it; and a circle that is two semicircle arcs (the outer circle of a pie chart, the bullets of a git graph)
-  moves by some hundredths of a pixel at a fitted scale between the two renderers, so three diagrams are compared in a
-  fitted box within a stated bound (they are tight at the other scales). The production painter flattens curves at 0.1
+  without it. The production painter flattens curves at 0.1
   pixel and the SVG renderer at 0.25 pixel, so the glyph edges and the rounded corners of the two pictures differ by up
   to about 75 levels on the edge pixels (at most about 4% of the pixels of a picture); a second test bounds that
   difference.

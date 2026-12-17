@@ -141,8 +141,7 @@ sections:
                   the test corpus (the reference fixtures of every diagram type and the gallery) with the same pixels as
                   the raster painter at the same curve flattening, within two levels of a color channel on at most one
                   pixel in a thousand, at the natural scale, at a larger scale over a background, and fitted into a box,
-                  with the stated exceptions of the shadows (compared without them) and of the circles of two
-                  semicircle arcs in a fitted box (compared within a stated bound), and with the production painter
+                  with the stated exception of the shadows (compared without them), and with the production painter
                   within the bound that the difference of the flattening tolerances sets.
                 justification: |
                   Parity of the pixels is the proof that the SVG is the diagram that the layout drew, not an
@@ -152,7 +151,6 @@ sections:
                   - CanvasNetMermaid_SvgExport_MatchesRasterAtNaturalScale
                   - CanvasNetMermaid_SvgExport_MatchesRasterAtLargerScaleOverBackground
                   - CanvasNetMermaid_SvgExport_MatchesRasterInAFittedBox
-                  - CanvasNetMermaid_SvgExport_SemicircleDiagramsInAFittedBox_AgreeWithinTheArcBound
                   - CanvasNetMermaid_SvgExport_ProductionRasterDiffersOnlyByCurveFlattening
                   - CanvasNetMermaid_SvgExport_IsTheBuildOfTheLayoutScene
                   - CanvasNetMermaid_ParityHarness_DetectsAPictureShiftedByOnePixel

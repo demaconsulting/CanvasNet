@@ -104,11 +104,6 @@ so a failure leaves nothing behind. The painted-pixel limit counts only the embe
   as wide: the shadow of the SVG falls off more slowly. A browser draws the filter as the specification says, as the
   painter does. The parity harness therefore compares the diagrams that have a shadow without it (and compares the full
   export with the production picture within a bound).
-- **Semicircle arcs.** A circle drawn as two semicircle arcs (the outer circle of a pie chart, the bullets of a git
-  graph) has a chord that is the diameter, so the center of each arc is only as well defined as the float rounding of
-  its end points and radius; at a fitted scale the painter and the SVG renderer round them a few millionths of a pixel
-  apart, which moves the arc by some hundredths of a pixel. Three fixtures differ for that reason in a fitted box (see
-  *Parity Tolerance* in the verification design).
 - **Pictures** are embedded at the device size of the picture of the export, not as the file they came from, so another
   size of the same SVG scales the raster.
 - **Fonts.** The text is real text in the named fonts, so its appearance in another viewer depends on the fonts
