@@ -108,6 +108,39 @@ public partial class PandocFilterSubsystemTests
     }
 
     /// <summary>
+    ///     Test that a framed figure with callouts, a drawing that links a Mermaid and a PlantUML diagram, points at a copy
+    ///     that keeps both diagrams as vector graphics, their text as text, with no PNG picture in it.
+    /// </summary>
+    [Fact]
+    public void PandocFilter_Run_FramedFigureWithDiagrams_CopyKeepsDiagramsAsVector()
+    {
+        // Arrange: a frame, a callout, and two diagrams placed in it
+        using var tree = new FilterTree();
+        File.Copy(FixtureFactory.FixturePath("mermaid/flow.mmd"), Path.Join(tree.Guide, "flow.mmd"));
+        File.Copy(FixtureFactory.FixturePath("plantuml/sequence.puml"), Path.Join(tree.Guide, "seq.puml"));
+        tree.Write(
+            "figure.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' width='420' height='200' viewBox='0 0 420 200'>"
+            + "<rect x='1' y='1' width='418' height='198' fill='none' stroke='#333333'/>"
+            + "<image href='flow.mmd' x='10' y='20' width='200' height='120'/><image href='seq.puml' x='220' y='20' width='190' height='150'/>"
+            + "<line x1='60' y1='150' x2='60' y2='130' stroke='red'/><text x='40' y='170' fill='red'>1 Start</text></svg>");
+        var document = PandocDoc.Document(PandocDoc.Para(PandocDoc.Image("figure.svg")));
+
+        // Act
+        var output = tree.Run(new ToolPictureDrawer(), document);
+
+        // Assert: the copy is one SVG of vector graphics: the callout and the diagrams' labels are text, and nothing is a PNG
+        var src = Assert.Single(PandocDoc.ImageSources(output));
+        var copy = File.ReadAllText(Path.Join(tree.Cache, Path.GetFileName(src)));
+        Assert.DoesNotContain("data:image/png", copy, StringComparison.Ordinal);
+        Assert.Contains(">1 Start</text>", copy, StringComparison.Ordinal);
+        Assert.Contains(">Check</text>", copy, StringComparison.Ordinal);
+        Assert.Contains(">Alice</text>", copy, StringComparison.Ordinal);
+        Assert.Contains("<path", copy, StringComparison.Ordinal);
+        Assert.Empty(PandocDoc.Warnings(output));
+    }
+
+    /// <summary>
     ///     Test that changing a photo a drawing links draws a new self-contained copy that embeds the new photo.
     /// </summary>
     [Fact]

@@ -61,14 +61,16 @@ public static partial class SourceLoader
         /// </summary>
         /// <param name="svgPath">The path of the SVG file being rendered; the folder of the file is the base of its links.</param>
         /// <param name="options">The loading options of the SVG file, whose file-access policy judges the links.</param>
-        public SvgImages(string svgPath, SourceOptions options)
+        /// <param name="vectorSink">The sink that takes the SVG of the links the flatten keeps as vector, or <see langword="null"/> for pixels only.</param>
+        public SvgImages(string svgPath, SourceOptions options, VectorSink? vectorSink = null)
         {
             var fullPath = Path.GetFullPath(svgPath);
             _svgName = Path.GetFileName(fullPath);
             var folder = Path.GetDirectoryName(fullPath) ?? Path.GetPathRoot(fullPath) ?? fullPath;
-            Resolver = CanvasNetViewer.CreateImageResolver(
-                folder,
-                new FolderImageResolverOptions { ThrowOnUnsupportedFeature = options.Strict, FileAccess = options.FileAccess });
+            var resolverOptions = new FolderImageResolverOptions { ThrowOnUnsupportedFeature = options.Strict, FileAccess = options.FileAccess };
+            Resolver = vectorSink is null
+                ? CanvasNetViewer.CreateImageResolver(folder, resolverOptions)
+                : CanvasNetViewer.CreateImageResolver(folder, resolverOptions, vectorSink);
         }
 
         /// <summary>

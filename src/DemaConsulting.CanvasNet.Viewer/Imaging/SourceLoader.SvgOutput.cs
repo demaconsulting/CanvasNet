@@ -99,21 +99,48 @@ public static partial class SourceLoader
         ArgumentNullException.ThrowIfNull(info);
         ArgumentNullException.ThrowIfNull(options);
 
+        // The kind is judged first, and the options may be those the fragment of the input chose
         if (!CanWriteSvg(info.Format))
         {
             throw SvgOutputUnsupported(info);
         }
 
-        options = ApplySelection(info, options);
+        return LoadSvgOutput(info, ApplySelection(info, options), SourceInput.FromFile(info.Path), LoadContext.Default);
+    }
+
+    /// <summary>
+    ///     Produces the SVG of a source whose bytes come from anywhere, with the hooks and limits of a caller: how a picture
+    ///     a document links is written as SVG (<see cref="SvgFlattener"/>).
+    /// </summary>
+    /// <param name="info">The facts about the source.</param>
+    /// <param name="options">The loading options; <see cref="ApplySelection"/> is applied by the caller of a file, not here.</param>
+    /// <param name="input">Where the bytes of the source come from.</param>
+    /// <param name="context">
+    ///     The hooks and limits of the caller: the resource limits of a diagram, the cancellation token, and, for a diagram
+    ///     whose nodes show pictures, the resolver of the embedding document (<see cref="LoadContext.UseScopedResolver"/>).
+    /// </param>
+    /// <returns>The SVG and what was reported.</returns>
+    /// <exception cref="ViewerException">See <see cref="LoadSvgOutput(SourceInfo, SourceOptions)"/>.</exception>
+    internal static SvgOutputPage LoadSvgOutput(SourceInfo info, SourceOptions options, SourceInput input, LoadContext context)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(context);
+
+        if (!CanWriteSvg(info.Format))
+        {
+            throw SvgOutputUnsupported(info);
+        }
+
         ValidateOptions(options);
         RequireProbePolicy(info, options.FileAccess);
-        var input = SourceInput.FromFile(info.Path);
         return info.Format switch
         {
-            SourceKind.MathMl => ExportMathMl(info, options, input),
-            SourceKind.PlantUml => ExportPlantUml(info, options, input),
-            SourceKind.Mermaid => ExportMermaid(info, options, input),
-            SourceKind.VegaLite => ExportVegaLite(info, options, input),
+            SourceKind.MathMl => ExportMathMl(info, options, input, context),
+            SourceKind.PlantUml => ExportPlantUml(info, options, input, context),
+            SourceKind.Mermaid => ExportMermaid(info, options, input, context),
+            SourceKind.VegaLite => ExportVegaLite(info, options, input, context),
             _ => RewriteSvg(info, options, input),
         };
     }
@@ -124,11 +151,12 @@ public static partial class SourceLoader
     /// <param name="info">The facts about the file.</param>
     /// <param name="options">The loading options.</param>
     /// <param name="input">Where the bytes of the file come from.</param>
+    /// <param name="context">The hooks and limits of the caller.</param>
     /// <returns>The SVG and what was reported.</returns>
-    private static SvgOutputPage ExportPlantUml(SourceInfo info, SourceOptions options, SourceInput input)
+    private static SvgOutputPage ExportPlantUml(SourceInfo info, SourceOptions options, SourceInput input, LoadContext context)
     {
         var notes = new List<ImageDiagnostic>();
-        var limits = LoadContext.Default.Limits.PlantUml;
+        var limits = context.Limits.PlantUml;
         var document = Read(info.Path, SourceKind.PlantUml, () => OpenPlantUml(input, options.FileAccess, limits));
 
         // Without a width or a height the diagram is drawn at its natural size times the scale; a box is fitted
@@ -144,8 +172,8 @@ public static partial class SourceLoader
                 info.Path,
                 SourceKind.PlantUml,
                 () => exact
-                    ? document.RenderSvg(renderOptions, CancellationToken.None)
-                    : document.RenderSvg(width, height, renderOptions, CancellationToken.None));
+                    ? document.RenderSvg(renderOptions, context.CancellationToken)
+                    : document.RenderSvg(width, height, renderOptions, context.CancellationToken));
         }
         catch (ArgumentException ex)
         {
@@ -169,12 +197,13 @@ public static partial class SourceLoader
     /// <param name="info">The facts about the file.</param>
     /// <param name="options">The loading options.</param>
     /// <param name="input">Where the bytes of the file come from.</param>
+    /// <param name="context">The hooks and limits of the caller.</param>
     /// <returns>The SVG and what was reported.</returns>
     /// <exception cref="ViewerException">
     ///     Thrown with code <c>usage-error</c> when feature positions are asked for (they are positions in the pixels of a
     ///     picture), and with the codes of the loader for a diagram that cannot be read or drawn.
     /// </exception>
-    private static SvgOutputPage ExportMermaid(SourceInfo info, SourceOptions options, SourceInput input)
+    private static SvgOutputPage ExportMermaid(SourceInfo info, SourceOptions options, SourceInput input, LoadContext context)
     {
         // Positions are positions in the pixels of a picture, which an SVG has not got; refuse them rather than drop them
         if (options.Positions is not null)
@@ -186,14 +215,14 @@ public static partial class SourceLoader
         }
 
         var notes = new List<ImageDiagnostic>();
-        var limits = LoadContext.Default.Limits.Mermaid;
+        var limits = context.Limits.Mermaid;
         var document = Read(info.Path, SourceKind.Mermaid, () => OpenMermaid(input, limits));
 
         // A theme can change the layout (its font or spacing), and the probe measured the diagram with the default one
         var theme = options.Mermaid?.Theme;
         if (theme is not null)
         {
-            var measured = Read(info.Path, SourceKind.Mermaid, () => MeasureDiagram(document, theme, limits, info.Path, CancellationToken.None));
+            var measured = Read(info.Path, SourceKind.Mermaid, () => MeasureDiagram(document, theme, limits, info.Path, context.CancellationToken));
             info = info with { Width = measured.Width, Height = measured.Height };
         }
 
@@ -202,19 +231,28 @@ public static partial class SourceLoader
         var (width, height) = ComputeTargetSize(info.Path, info.Width, info.Height, options);
 
         // The picture is transparent unless a background is chosen, as Mermaid's own SVG is: an SVG is not flattened over
-        // white. The pictures of the nodes come through the resolver based at the folder of the diagram
-        var images = new SvgImages(info.Path, options);
-        var renderOptions = CreateMermaidOptions(theme, options.Background, notes, images.Resolver, options.Strict, exact ? options.Scale ?? 1 : 1, limits);
+        // white. The pictures of the nodes come through the resolver of the embedding document when there is one (the
+        // caller owns its notes), else through a resolver based at the folder of the diagram
+        var scoped = context.UseScopedResolver;
+        var images = scoped ? null : new SvgImages(info.Path, options);
+        var renderOptions = CreateMermaidOptions(
+            theme,
+            options.Background,
+            notes,
+            scoped ? context.ScopedResolver : images!.Resolver,
+            options.Strict,
+            exact ? options.Scale ?? 1 : 1,
+            limits);
         MermaidSvgPicture picture;
         try
         {
             picture = RenderDiagramCore(
                 () => exact
-                    ? document.RenderSvg(renderOptions, CancellationToken.None)
-                    : document.RenderSvg(width, height, renderOptions, CancellationToken.None),
+                    ? document.RenderSvg(renderOptions, context.CancellationToken)
+                    : document.RenderSvg(width, height, renderOptions, context.CancellationToken),
                 info.Path);
         }
-        catch (ImageSourceException ex)
+        catch (ImageSourceException ex) when (images is not null)
         {
             throw images.Map(ex);
         }
@@ -231,7 +269,7 @@ public static partial class SourceLoader
         // A reference that was not drawn is an error in strict mode, as it is for the pictures of an SVG file
         if (options.Strict)
         {
-            images.ThrowForUnresolved();
+            images?.ThrowForUnresolved();
         }
 
         var fields = new List<(string Name, object Value)> { ("width", picture.Width), ("height", picture.Height) };
@@ -248,7 +286,13 @@ public static partial class SourceLoader
         fields.Add(("format", "svg"));
         var operations = new List<AppliedOperation> { Operation("render", [.. fields]) };
 
-        // As for pixels: an embed operation is listed once per link, at the size it was drawn, and a note of a picture once
+        // As for pixels: an embed operation is listed once per link, at the size it was drawn, and a note of a picture once;
+        // with the resolver of an embedding document that document reports them
+        if (images is null)
+        {
+            return new SvgOutputPage(picture.ToSvgText(), picture.Width, picture.Height, info, notes, operations);
+        }
+
         operations.AddRange(LastPerLink(images.Operations()));
         notes.AddRange(images.Notes().Distinct());
         var reported = DropDuplicateUnresolved(notes, images.Resolver.Diagnostics, MermaidImageUnresolved);
@@ -261,13 +305,14 @@ public static partial class SourceLoader
     /// <param name="info">The facts about the file.</param>
     /// <param name="options">The loading options.</param>
     /// <param name="input">Where the bytes of the file come from.</param>
+    /// <param name="context">The hooks and limits of the caller.</param>
     /// <returns>The SVG and what was reported.</returns>
     /// <exception cref="ViewerException">
     ///     Thrown with code <c>usage-error</c> when feature positions are asked for (they are positions in the pixels of a
     ///     picture), and with the codes of the loader for a chart that cannot be read or drawn (a parameter the chart does not declare is
     ///     <c>vega-lite-error</c> as for pixels).
     /// </exception>
-    private static SvgOutputPage ExportVegaLite(SourceInfo info, SourceOptions options, SourceInput input)
+    private static SvgOutputPage ExportVegaLite(SourceInfo info, SourceOptions options, SourceInput input, LoadContext context)
     {
         // Positions are positions in the pixels of a picture, which an SVG has not got; refuse them rather than drop them
         if (options.Positions is not null)
@@ -279,7 +324,7 @@ public static partial class SourceLoader
         }
 
         var notes = new List<ImageDiagnostic>();
-        var limits = LoadContext.Default.Limits.VegaLite;
+        var limits = context.Limits.VegaLite;
         var document = Read(info.Path, SourceKind.VegaLite, () => OpenVegaLite(input, options.FileAccess, limits));
         var parameters = SelectVegaLiteParameters(document, info, options, notes);
 
@@ -299,18 +344,19 @@ public static partial class SourceLoader
 
         // The chart keeps its own background (white unless it says otherwise) unless the options replace it, as for pixels. The pictures of
         // its image marks come through the resolver based at the folder of the chart
-        var images = new SvgImages(info.Path, options);
-        var renderOptions = CreateVegaLiteOptions(options, notes, limits, images.Resolver, parameters, null, exact ? options.Scale ?? 1 : 1);
+        var scoped = context.UseScopedResolver;
+        var images = scoped ? null : new SvgImages(info.Path, options);
+        var renderOptions = CreateVegaLiteOptions(options, notes, limits, scoped ? context.ScopedResolver : images!.Resolver, parameters, null, exact ? options.Scale ?? 1 : 1);
         VegaLiteSvgPicture picture;
         try
         {
             picture = RenderChartCore(
                 () => exact
-                    ? document.RenderSvg(renderOptions, CancellationToken.None)
-                    : document.RenderSvg(width, height, renderOptions, CancellationToken.None),
+                    ? document.RenderSvg(renderOptions, context.CancellationToken)
+                    : document.RenderSvg(width, height, renderOptions, context.CancellationToken),
                 info.Path);
         }
-        catch (ImageSourceException ex)
+        catch (ImageSourceException ex) when (images is not null)
         {
             throw images.Map(ex);
         }
@@ -318,7 +364,7 @@ public static partial class SourceLoader
         // A reference that was not drawn is an error in strict mode, as it is for the pictures of an SVG file
         if (options.Strict)
         {
-            images.ThrowForUnresolved();
+            images?.ThrowForUnresolved();
         }
 
         var fields = new List<(string Name, object Value)> { ("width", picture.Width), ("height", picture.Height), ("timeZone", "UTC") };
@@ -335,10 +381,16 @@ public static partial class SourceLoader
         fields.Add(("format", "svg"));
         var operations = new List<AppliedOperation> { Operation("render", [.. fields]) };
 
-        // As for pixels: the files that were drawn are embed operations, and the library's note of a link the resolver reported itself is left out
+        // As for pixels: the files that were drawn are embed operations, and the library's note of a link the resolver reported itself is left out;
+        // with the resolver of an embedding document that document reports them
+        var text = RenderChartCore(picture.ToSvgText, info.Path);
+        if (images is null)
+        {
+            return new SvgOutputPage(text, picture.Width, picture.Height, info, notes, operations);
+        }
+
         operations.AddRange(images.Operations());
         notes.AddRange(images.Notes());
-        var text = RenderChartCore(picture.ToSvgText, info.Path);
         return new SvgOutputPage(text, picture.Width, picture.Height, info, DropDuplicateUnresolved(notes, images.Resolver.Diagnostics, "vl-mark-image-unresolved"), operations);
     }
 
@@ -348,18 +400,19 @@ public static partial class SourceLoader
     /// <param name="info">The facts about the file.</param>
     /// <param name="options">The loading options.</param>
     /// <param name="input">Where the bytes of the file come from.</param>
+    /// <param name="context">The hooks and limits of the caller.</param>
     /// <returns>The SVG and what was reported.</returns>
-    private static SvgOutputPage ExportMathMl(SourceInfo info, SourceOptions options, SourceInput input)
+    private static SvgOutputPage ExportMathMl(SourceInfo info, SourceOptions options, SourceInput input, LoadContext context)
     {
         var notes = new List<ImageDiagnostic>();
-        var limits = LoadContext.Default.Limits.MathMl;
+        var limits = context.Limits.MathMl;
         var document = Read(info.Path, SourceKind.MathMl, () => OpenMathMl(input, limits));
         var display = options.MathMl?.Display;
 
         // The display mode changes the layout: the natural size is that of the mode the equation is drawn in
         if (display is { } chosen && info.Equation?.Display != DisplayName(chosen))
         {
-            var measured = MeasureMathMl(document, chosen, 1, limits, info.Path, CancellationToken.None);
+            var measured = MeasureMathMl(document, chosen, 1, limits, info.Path, context.CancellationToken);
             var facts = info.Equation is { } probed ? probed with { Display = DisplayName(chosen), Baseline = measured.Baseline } : null;
             info = info with { Width = measured.Width, Height = measured.Height, Equation = facts };
         }
@@ -376,8 +429,8 @@ public static partial class SourceLoader
             info.Path,
             SourceKind.MathMl,
             () => exact
-                ? document.RenderSvg(renderOptions, CancellationToken.None)
-                : document.RenderSvg(width, height, renderOptions, CancellationToken.None));
+                ? document.RenderSvg(renderOptions, context.CancellationToken)
+                : document.RenderSvg(width, height, renderOptions, context.CancellationToken));
         var text = picture.ToSvgText();
 
         var fields = new List<(string Name, object Value)> { ("width", picture.Width), ("height", picture.Height) };
@@ -430,7 +483,7 @@ public static partial class SourceLoader
     /// </summary>
     /// <param name="diagnostics">The findings of the load.</param>
     /// <returns>One <c>unsupported</c> note for each finding, and one more when further findings were discarded.</returns>
-    private static List<ImageDiagnostic> SvgModelNotes(SvgDiagnostics diagnostics)
+    internal static List<ImageDiagnostic> SvgModelNotes(SvgDiagnostics diagnostics)
     {
         var notes = new List<ImageDiagnostic>();
         foreach (var item in diagnostics.Items)

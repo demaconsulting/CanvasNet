@@ -52,8 +52,10 @@ public partial class CanvasNetToolTests
             Assert.Contains("outside.mmd", note.GetProperty("message").GetString(), StringComparison.Ordinal);
         }
 
-        // Assert: flatten drew the allowed diagram
-        Assert.Contains("data:image/png;base64,", File.ReadAllText(directory.Combine("flat.svg")), StringComparison.Ordinal);
+        // Assert: flatten drew the allowed diagram, as vector graphics
+        var flat = File.ReadAllText(directory.Combine("flat.svg"));
+        Assert.Contains("<text", flat, StringComparison.Ordinal);
+        Assert.DoesNotContain("inside.mmd", flat, StringComparison.Ordinal);
     }
 
     /// <summary>

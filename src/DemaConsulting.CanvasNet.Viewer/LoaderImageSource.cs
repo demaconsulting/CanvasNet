@@ -203,6 +203,11 @@ internal sealed class LoaderImageSource : IImageSource, IFragmentImageSource
     private readonly SourceLoader.SourceLimits _limits;
 
     /// <summary>
+    ///     The sink that takes the SVG of a link instead of its pixels when it is armed, or <see langword="null"/> when the
+    ///     source always draws pixels (every source but those of an <see cref="SvgFlattener"/> flatten).
+    /// </summary>
+    private readonly VectorSink? _vectorSink;
+    /// <summary>
     ///     Initializes a new instance of the <see cref="LoaderImageSource"/> class.
     /// </summary>
     /// <param name="claims">The package source whose name, extensions and schemes this source claims.</param>
@@ -216,7 +221,29 @@ internal sealed class LoaderImageSource : IImageSource, IFragmentImageSource
     ///     of its own.
     /// </remarks>
     public LoaderImageSource(IImageSource claims, SourceKind[] kinds, string[] pageParameters, bool acceptsView, SourceLoader.SourceLimits? limits = null)
+        : this(claims, kinds, pageParameters, acceptsView, limits, null)
     {
+    }
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="LoaderImageSource"/> class that can hand the SVG of a picture to a
+    ///     <see cref="VectorSink"/>.
+    /// </summary>
+    /// <param name="claims">The package source whose name, extensions and schemes this source claims.</param>
+    /// <param name="kinds">The kinds of file the source draws; one, or the raster kinds.</param>
+    /// <param name="pageParameters">The fragment parameters that choose the page; empty when the source has no pages.</param>
+    /// <param name="acceptsView">Whether the fragment parameters <c>view</c>, <c>azimuth</c>, <c>elevation</c>, and <c>projection</c> choose and turn a viewpoint.</param>
+    /// <param name="limits">The resource limits of a chart and a diagram, or <see langword="null"/> for the library defaults.</param>
+    /// <param name="vectorSink">The sink that takes the SVG of the links it claims, or <see langword="null"/> to always draw pixels.</param>
+    private LoaderImageSource(
+        IImageSource claims,
+        SourceKind[] kinds,
+        string[] pageParameters,
+        bool acceptsView,
+        SourceLoader.SourceLimits? limits,
+        VectorSink? vectorSink)
+    {
+        _vectorSink = vectorSink;
         _claims = claims;
         _kinds = kinds;
         _pageParameters = pageParameters;
@@ -264,7 +291,18 @@ internal sealed class LoaderImageSource : IImageSource, IFragmentImageSource
     /// <returns>The new source.</returns>
     internal LoaderImageSource WithLimits(SourceLoader.SourceLimits limits)
     {
-        return new LoaderImageSource(_claims, _kinds, _pageParameters, _acceptsView, limits);
+        return new LoaderImageSource(_claims, _kinds, _pageParameters, _acceptsView, limits, _vectorSink);
+    }
+
+    /// <summary>
+    ///     Creates a source that claims and draws what this one does, and writes the picture of a link as SVG into a sink
+    ///     when the sink is armed and the kind of the file can be written as SVG.
+    /// </summary>
+    /// <param name="sink">The sink; <see cref="SvgFlattener"/> arms it for each link it keeps as vector.</param>
+    /// <returns>The new source, with the same limits.</returns>
+    internal LoaderImageSource WithVectorSink(VectorSink sink)
+    {
+        return new LoaderImageSource(_claims, _kinds, _pageParameters, _acceptsView, _limits, sink);
     }
 
     /// <summary>
@@ -349,6 +387,22 @@ internal sealed class LoaderImageSource : IImageSource, IFragmentImageSource
             // An embedded picture asked for the positions of its bindings leaves "matched nothing" to the bindings
             WarnUnmatchedPositions = direct is not null
         };
+
+        // A flatten keeps a picture that can be written as SVG as vector: the SVG is written with the options the pixels
+        // would be drawn with, and handed over beside a one-pixel surface. A link whose positions are asked for is drawn
+        // as pixels, because the positions are positions in pixels
+        if (direct is null && request.Positions is null && _vectorSink is { } sink && SourceLoader.CanWriteSvg(kind) && kind != SourceKind.Svg
+            && sink.TryClaim())
+        {
+            var page = SourceLoader.LoadSvgOutput(info, options, input, context);
+            sink.Store(new VectorPicture(page.Svg, page.Width, page.Height, kind.ToFormatName()));
+            return new ImageSourceResult(new Surface(1, 1))
+            {
+                Format = kind.ToFormatName(),
+                Diagnostics = [.. page.Diagnostics.Select(ToDiagnostic)]
+            };
+        }
+
         using var pages = SourceLoader.OpenInputPages(input, info, options, context, opened);
         var loaded = pages.ReadPage(options.Page);
 

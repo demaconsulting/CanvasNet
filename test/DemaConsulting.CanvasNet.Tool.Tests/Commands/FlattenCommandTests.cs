@@ -112,7 +112,7 @@ public class FlattenCommandTests
             inlined.GetProperty("bytes").GetInt64()));
         Assert.Contains("data:image/png;base64," + Convert.ToBase64String(photo), File.ReadAllText(output), StringComparison.Ordinal);
         Assert.Equal(
-            $"wrote {textOutput} ({new FileInfo(textOutput).Length} bytes): 1 picture replaced (flow.mmd 60x40 mermaid), 1 file embedded (photo.png png){Environment.NewLine}",
+            $"wrote {textOutput} ({new FileInfo(textOutput).Length} bytes): 1 picture replaced (flow.mmd 60x40 mermaid vector), 1 file embedded (photo.png png){Environment.NewLine}",
             text);
     }
 
@@ -141,7 +141,7 @@ public class FlattenCommandTests
     }
 
     /// <summary>
-    ///     Test that a drawing that links a diagram is flattened and the text names what was replaced.
+    ///     Test that a drawing that links a diagram is flattened to vector graphics and the text names what was replaced and how.
     /// </summary>
     [Fact]
     public void FlattenCommand_Run_CompositeSvg_WritesCopyAndPrintsSummary()
@@ -156,21 +156,25 @@ public class FlattenCommandTests
 
         // Assert
         Assert.Equal(
-            $"wrote {output} ({new FileInfo(output).Length} bytes): 1 picture replaced (flow.mmd 60x40 mermaid){Environment.NewLine}",
+            $"wrote {output} ({new FileInfo(output).Length} bytes): 1 picture replaced (flow.mmd 60x40 mermaid vector){Environment.NewLine}",
             stdOut);
         Assert.Empty(stdErr);
-        Assert.Contains("data:image/png;base64,", File.ReadAllText(output), StringComparison.Ordinal);
+        var copy = File.ReadAllText(output);
+        Assert.DoesNotContain("data:image/png", copy, StringComparison.Ordinal);
+        Assert.Contains("<text", copy, StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Test that the JSON document has the documented keys in the documented order.
+    ///     Test that the JSON document has the documented keys in the documented order, and that each replaced picture
+    ///     says whether it was spliced as vector or embedded as raster.
     /// </summary>
     [Fact]
     public void FlattenCommand_Run_Json_HasDocumentedShapeAndKeyOrder()
     {
-        // Arrange
+        // Arrange: a diagram (vector) and a model (raster)
         using var directory = new TempDirectory();
-        var input = WriteDrawing(directory, "<image href='flow.mmd' width='60' height='40'/>");
+        File.Copy(FixtureFactory.FixturePath("cube.scad"), directory.Combine("part.scad"), true);
+        var input = WriteDrawing(directory, "<image href='flow.mmd' width='60' height='40'/><image href='part.scad' x='60' width='30' height='30'/>");
         var output = directory.Combine("flat.svg");
 
         // Act
@@ -186,9 +190,11 @@ public class FlattenCommandTests
         Assert.Equal("svg", root.GetProperty("input").GetProperty("format").GetString());
         Assert.Equal(100, root.GetProperty("input").GetProperty("natural").GetProperty("width").GetInt32());
         Assert.True(root.GetProperty("flattened").GetBoolean());
-        var replaced = Assert.Single(root.GetProperty("replaced").EnumerateArray());
-        Assert.Equal(["href", "format", "width", "height", "elements", "bytes"], replaced.EnumerateObject().Select(p => p.Name));
-        Assert.Equal("flow.mmd", replaced.GetProperty("href").GetString());
+        var pictures = root.GetProperty("replaced").EnumerateArray().ToList();
+        Assert.Equal(2, pictures.Count);
+        Assert.All(pictures, picture => Assert.Equal(["href", "format", "width", "height", "elements", "bytes", "mode"], picture.EnumerateObject().Select(p => p.Name)));
+        Assert.Equal(("flow.mmd", "vector"), (pictures[0].GetProperty("href").GetString(), pictures[0].GetProperty("mode").GetString()));
+        Assert.Equal(("part.scad", "raster"), (pictures[1].GetProperty("href").GetString(), pictures[1].GetProperty("mode").GetString()));
         var written = Assert.Single(root.GetProperty("outputs").EnumerateArray());
         Assert.Equal(output, written.GetProperty("path").GetString());
         Assert.Equal(new FileInfo(output).Length, written.GetProperty("bytes").GetInt64());
@@ -239,13 +245,13 @@ public class FlattenCommandTests
     {
         // Arrange
         var info = new SourceInfo("a.svg", SourceKind.Svg, 1, 10, 10, 4, true, true, 1, 1, null, [], [], []);
-        var replaced = new List<FlattenedImage> { new("flow.mmd", "mermaid", 60, 40, 1, 100) };
+        var replaced = new List<FlattenedImage> { new("flow.mmd", "mermaid", 60, 40, 1, 100) { Mode = SvgFlattener.VectorMode } };
         var one = new FlattenResult(info, "flat.svg", 500, replaced, [], [], []) { ResolvedBindings = 1 };
         var three = one with { ResolvedBindings = 3 };
 
         // Act / Assert
-        Assert.EndsWith("(flow.mmd 60x40 mermaid), 1 binding resolved", FlattenCommand.RenderText(one, "flat.svg"), StringComparison.Ordinal);
-        Assert.EndsWith("(flow.mmd 60x40 mermaid), 3 bindings resolved", FlattenCommand.RenderText(three, "flat.svg"), StringComparison.Ordinal);
+        Assert.EndsWith("(flow.mmd 60x40 mermaid vector), 1 binding resolved", FlattenCommand.RenderText(one, "flat.svg"), StringComparison.Ordinal);
+        Assert.EndsWith("(flow.mmd 60x40 mermaid vector), 3 bindings resolved", FlattenCommand.RenderText(three, "flat.svg"), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -328,7 +334,7 @@ public class FlattenCommandTests
         var (stdOut, _) = Run(false, input, "-o", output, "--scale", "2");
 
         // Assert
-        Assert.Contains("(flow.mmd 120x80 mermaid)", stdOut, StringComparison.Ordinal);
+        Assert.Contains("(flow.mmd 120x80 mermaid vector)", stdOut, StringComparison.Ordinal);
     }
 
     /// <summary>

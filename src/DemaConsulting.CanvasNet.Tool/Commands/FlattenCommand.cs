@@ -8,7 +8,8 @@ namespace DemaConsulting.CanvasNet.Tool.Commands;
 
 /// <summary>
 ///     The <c>flatten</c> command: writes a copy of an SVG drawing in which every picture that only CanvasNet can draw is
-///     a PNG picture, so that any SVG reader shows it.
+///     spliced in as vector graphics (a diagram or an equation) or is a PNG picture (every other kind), so that any SVG
+///     reader shows it.
 /// </summary>
 /// <remarks>
 ///     The command is a thin front end of <see cref="SvgFlattener"/>: it reads the options, probes the input, and formats
@@ -46,7 +47,7 @@ internal sealed class FlattenCommand : ICommand
     public IReadOnlyList<string> Aliases => [];
 
     /// <inheritdoc />
-    public string Summary => "Replace the pictures of an SVG drawing that only CanvasNet can draw with PNG pictures, so any SVG reader shows them";
+    public string Summary => "Replace the pictures of an SVG drawing that only CanvasNet can draw with vector graphics (or PNG pictures), so any SVG reader shows them";
 
     /// <inheritdoc />
     public IReadOnlyList<OptionSpec> Options => OptionTable;
@@ -57,11 +58,12 @@ internal sealed class FlattenCommand : ICommand
         + Environment.NewLine
         + "Writes a copy of an SVG drawing in which every <image> link to a file only CanvasNet draws (a Mermaid or PlantUML" + Environment.NewLine
         + "diagram, a MathML equation, an OpenSCAD model, a Vega-Lite chart, a PDF, PowerPoint, or Visio page, with or without a fragment, and a" + Environment.NewLine
-        + "nested SVG file that links one) is a PNG picture of its placement size, as a data: URI. Nothing else in the file changes;" + Environment.NewLine
-        + "relative links that are left are rewritten when the copy is in another folder. When the drawing links no such" + Environment.NewLine
-        + "picture, nothing is written and the exit code is 0. With --self-contained the copy also embeds the local PNG, JPEG," + Environment.NewLine
-        + "GIF, WebP, BMP, TIFF, JPEG 2000, and SVG files the drawing links, so it needs no other file; then nothing is written" + Environment.NewLine
-        + "only when the drawing links no local file. See 'canvasnet help svg' for the rules." + Environment.NewLine
+        + "nested SVG file that links one) is replaced by the picture: a diagram or an equation (and with --self-contained every linked SVG" + Environment.NewLine
+        + "file) is spliced in as vector graphics, text staying text, so the copy is one SVG; every other kind is a PNG picture of its" + Environment.NewLine
+        + "placement size, as a data: URI. Nothing else in the file changes; relative links that are left are rewritten when the copy" + Environment.NewLine
+        + "is in another folder. When the drawing links no such picture, nothing is written and the exit code is 0. With --self-contained" + Environment.NewLine
+        + "the copy also embeds the local PNG, JPEG, GIF, WebP, BMP, TIFF, and JPEG 2000 files the drawing links, so it needs no other" + Environment.NewLine
+        + "file; then nothing is written only when the drawing links no local file. See 'canvasnet help svg' for the rules." + Environment.NewLine
         + Environment.NewLine
         + "Examples:" + Environment.NewLine
         + "  canvasnet flatten dashboard.svg -o dashboard-flat.svg" + Environment.NewLine
@@ -142,12 +144,12 @@ internal sealed class FlattenCommand : ICommand
     /// <param name="output">The output path as given.</param>
     /// <param name="selfContained">Whether the copy is self-contained (<c>--self-contained</c>).</param>
     /// <returns>
-    ///     For example <c>wrote flat.svg (61234 bytes): 2 pictures replaced (flow.mmd 640x360 mermaid, part.scad 400x400 scad)</c>
+    ///     For example <c>wrote flat.svg (61234 bytes): 2 pictures replaced (flow.mmd 640x360 mermaid vector, part.scad 400x400 scad raster)</c>
     ///     (followed by <c>, 3 bindings resolved</c> when position bindings were baked),
     ///     or <c>nothing to flatten: a.svg links no picture that only CanvasNet draws; flat.svg was not written</c>. A
     ///     self-contained copy lists the parts that are not empty, for example
-    ///     <c>wrote flat.svg (9120 bytes): 2 files embedded (logo.png png, panel.svg svg)</c>, and has nothing to flatten
-    ///     only as <c>nothing to flatten: a.svg links no local file; flat.svg was not written</c>.
+    ///     <c>wrote flat.svg (9120 bytes): 1 picture replaced (panel.svg 80x80 svg vector), 1 file embedded (logo.png png)</c>,
+    ///     and has nothing to flatten only as <c>nothing to flatten: a.svg links no local file; flat.svg was not written</c>.
     /// </returns>
     internal static string RenderText(FlattenResult result, string output, bool selfContained = false)
     {
@@ -159,7 +161,7 @@ internal sealed class FlattenCommand : ICommand
         }
 
         var count = result.Replaced.Count == 1 ? "1 picture" : $"{result.Replaced.Count} pictures";
-        var list = string.Join(", ", result.Replaced.Select(r => $"{r.Href} {r.Width}x{r.Height} {r.Format}"));
+        var list = string.Join(", ", result.Replaced.Select(r => $"{r.Href} {r.Width}x{r.Height} {r.Format} {r.Mode}"));
         var replaced = $"{count} replaced ({list})";
         var bindings = result.ResolvedBindings switch
         {
@@ -169,7 +171,7 @@ internal sealed class FlattenCommand : ICommand
         };
         if (!selfContained)
         {
-            // The text of a default flatten is unchanged
+            // Without --self-contained only the replaced pictures are listed
             return string.Create(
                 CultureInfo.InvariantCulture,
                 $"wrote {output} ({result.Bytes} bytes): {replaced}{(bindings.Length > 0 ? ", " + bindings : string.Empty)}");
@@ -194,9 +196,11 @@ internal sealed class FlattenCommand : ICommand
     /// <param name="selfContained">Whether the copy is self-contained (<c>--self-contained</c>).</param>
     /// <remarks>
     ///     The keys are always written, in this order; <c>outputs</c>, <c>replaced</c>, and <c>rebased</c> are empty when
-    ///     nothing was flattened. The array <c>inlined</c> follows <c>rebased</c> only with <c>--self-contained</c>, and the
+    ///     nothing was flattened. Each <c>replaced</c> entry ends with <c>mode</c> (<c>vector</c>, <c>raster</c>, or
+    ///     <c>mixed</c>): whether the picture was spliced in as SVG or embedded as a PNG picture. The array <c>inlined</c>
+    ///     follows <c>rebased</c> only with <c>--self-contained</c>, and the
     ///     object <c>bindings</c> (<c>resolved</c>, <c>unresolved</c>) follows them only when the drawing has position
-    ///     bindings, so the result of a default flatten of a drawing without them is unchanged.
+    ///     bindings, so the result of a flatten of a drawing without them has no other key.
     /// </remarks>
     private static void WriteJsonFields(Utf8JsonWriter writer, FlattenResult result, double scale, string output, bool selfContained)
     {
@@ -227,6 +231,7 @@ internal sealed class FlattenCommand : ICommand
             writer.WriteNumber("height", image.Height);
             writer.WriteNumber("elements", image.Elements);
             writer.WriteNumber("bytes", image.Bytes);
+            writer.WriteString("mode", image.Mode);
             writer.WriteEndObject();
         }
 

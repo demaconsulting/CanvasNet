@@ -17,6 +17,11 @@ public static partial class SvgFlattener
     private const string XlinkNamespace = "http://www.w3.org/1999/xlink";
 
     /// <summary>
+    ///     The namespace of SVG.
+    /// </summary>
+    private const string SvgNamespace = "http://www.w3.org/2000/svg";
+
+    /// <summary>
     ///     The prefix of a replaced link.
     /// </summary>
     internal const string DataUriPrefix = "data:image/png;base64,";
@@ -30,7 +35,23 @@ public static partial class SvgFlattener
     /// <param name="Href">The value as the SVG library reads it: entities decoded, white space trimmed.</param>
     /// <param name="Line">The 1-based line of the attribute.</param>
     /// <param name="Column">The 1-based column of the attribute name.</param>
-    internal sealed record ImageLink(int Start, int Length, char Quote, string Href, int Line, int Column);
+    internal sealed record ImageLink(int Start, int Length, char Quote, string Href, int Line, int Column)
+    {
+        /// <summary>
+        ///     Gets where the whole <c>image</c> element is in the text, for a picture that is spliced in place of it;
+        ///     <see langword="null"/> for a link that was not found by <see cref="FindImageLinks"/> (a test double).
+        /// </summary>
+        public ImageElement? Element { get; init; }
+    }
+
+    /// <summary>
+    ///     Where an <c>image</c> element is in the text.
+    /// </summary>
+    /// <param name="Start">The index of the <c>&lt;</c> of its start tag.</param>
+    /// <param name="End">The index after the <c>&gt;</c> of its end (the end tag, or the <c>/&gt;</c> of an empty element).</param>
+    /// <param name="InSvgNamespace">Whether the element is in the SVG namespace, so the group that replaces it is too.</param>
+    /// <param name="Prefixed">Whether the element name has a prefix.</param>
+    internal sealed record ImageElement(int Start, int End, bool InSvgNamespace, bool Prefixed);
 
     /// <summary>
     ///     The rewritten text and what changed.
@@ -39,7 +60,8 @@ public static partial class SvgFlattener
     /// <param name="Replaced">The links replaced by pictures, in order of first appearance.</param>
     /// <param name="Rebased">The links rewritten for the folder of the copy, in order of first appearance.</param>
     /// <param name="Inlined">The links whose files were embedded, in order of first appearance.</param>
-    private sealed record Rewritten(string Text, List<FlattenedImage> Replaced, List<RebasedLink> Rebased, List<InlinedImage> Inlined);
+    /// <param name="Notes">The notes of the pictures that could not be spliced as vector.</param>
+    private sealed record Rewritten(string Text, List<FlattenedImage> Replaced, List<RebasedLink> Rebased, List<InlinedImage> Inlined, List<ImageDiagnostic> Notes);
 
     /// <summary>
     ///     Finds the link of every <c>image</c> element and where its value is in the text.
@@ -63,15 +85,38 @@ public static partial class SvgFlattener
     {
         var lineStarts = LineStarts(text);
         var links = new List<ImageLink>();
+        var open = new List<(int Depth, int Index)>();
         using var stream = new MemoryStream(bytes, false);
         using var reader = SafeXml.CreateReader(stream, MaxInputCharacters);
         var position = (IXmlLineInfo)reader;
         while (reader.Read())
         {
+            // The end of a non-empty image element that has a link: the text up to the next > is its end tag
+            if (reader.NodeType == XmlNodeType.EndElement && open.Count > 0 && reader.Depth == open[^1].Depth && reader.LocalName == "image")
+            {
+                var (_, slot) = open[^1];
+                open.RemoveAt(open.Count - 1);
+                var closeName = lineStarts[position.LineNumber - 1] + position.LinePosition - 1;
+                var close = closeName < text.Length ? text.IndexOf('>', closeName) : -1;
+                if (close >= 0 && links[slot].Element is { } unfinished)
+                {
+                    links[slot] = links[slot] with { Element = unfinished with { End = close + 1 } };
+                }
+
+                continue;
+            }
+
             if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "image")
             {
                 continue;
             }
+
+            // The element starts at the < before the name the reader reports, and its start tag ends at the first > outside quotes
+            var depth = reader.Depth;
+            var empty = reader.IsEmptyElement;
+            var inSvg = reader.NamespaceURI == SvgNamespace;
+            var prefixed = reader.Prefix.Length > 0;
+            var nameStart = lineStarts[position.LineNumber - 1] + position.LinePosition - 1;
 
             // The unprefixed href wins over xlink:href, as in the SVG library
             ImageLink? plain = null;
@@ -96,11 +141,60 @@ public static partial class SvgFlattener
             reader.MoveToElement();
             if ((plain ?? legacy) is { } link)
             {
-                links.Add(link);
+                var tagEnd = FindTagEnd(text, nameStart);
+                ImageElement? element = null;
+                if (nameStart >= 1 && text[nameStart - 1] == '<' && tagEnd >= 0)
+                {
+                    element = new ImageElement(nameStart - 1, empty ? tagEnd + 1 : -1, inSvg, prefixed);
+                }
+
+                links.Add(link with { Element = element });
+                if (!empty)
+                {
+                    open.Add((depth, links.Count - 1));
+                }
+            }
+        }
+
+        // An element whose end was not found cannot be replaced as a whole
+        for (var i = 0; i < links.Count; i++)
+        {
+            if (links[i].Element is { End: < 0 })
+            {
+                links[i] = links[i] with { Element = null };
             }
         }
 
         return links;
+    }
+
+    /// <summary>
+    ///     Finds the end of a start tag: the first <c>&gt;</c> after the name that is not inside a quoted value.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="from">The index of the name of the element.</param>
+    /// <returns>The index of the <c>&gt;</c>, or -1 when there is none.</returns>
+    private static int FindTagEnd(string text, int from)
+    {
+        var quote = '\0';
+        for (var i = from; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (quote != '\0')
+            {
+                quote = c == quote ? '\0' : quote;
+            }
+            else if (c is '"' or '\'')
+            {
+                quote = c;
+            }
+            else if (c == '>')
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>
@@ -209,15 +303,38 @@ public static partial class SvgFlattener
         var replaced = new List<FlattenedImage>();
         var rebased = new List<RebasedLink>();
         var inlined = new List<InlinedImage>();
-        var splices = new List<Splice>(extra);
+        var notes = new List<ImageDiagnostic>();
+        var splices = new List<Splice>();
+        var vectorRanges = new List<(int Start, int End)>();
+        var idCounter = 0;
         foreach (var link in links)
         {
-            // A picture that was drawn replaces the link, an embedded file comes next, and a relative link that is left
+            // A picture that was drawn replaces the link (as SVG in place of the whole element when it was kept as vector and
+            // the element can be read, else as a PNG picture), an embedded file comes next, and a relative link that is left
             // finds its file from the copy
             if (recorder.Captures.TryGetValue(link.Href, out var capture))
             {
-                splices.Add(new Splice(link.Start, link.Length, capture.DataUri));
-                Count(replaced, capture, link.Href);
+                string? failure = null;
+                var xml = capture.Vector is { } picture ? TrySplice(document, link, picture, extra, ref idCounter, out failure) : null;
+                if (xml is not null && link.Element is { } element)
+                {
+                    splices.Add(new Splice(element.Start, element.End - element.Start, xml));
+                    vectorRanges.Add((element.Start, element.End));
+                    Count(replaced, capture, link.Href, vector: true);
+                }
+                else if (capture.DataUri.Length > 0)
+                {
+                    splices.Add(new Splice(link.Start, link.Length, capture.DataUri));
+                    Count(replaced, capture, link.Href, vector: false);
+                    if (capture.Vector is not null)
+                    {
+                        notes.Add(FallbackNote(link.Href, failure ?? "the element cannot be replaced", "it was embedded as a PNG picture"));
+                    }
+                }
+                else
+                {
+                    notes.Add(FallbackNote(link.Href, failure ?? "the element cannot be replaced", "it was left as a link"));
+                }
             }
             else if (embedded is not null && embedded.TryGetValue(link.Href, out var file))
             {
@@ -234,8 +351,12 @@ public static partial class SvgFlattener
             }
         }
 
-        var text = ApplySplices(document.Text, document.Bytes.Length, splices, request.MaxOutputBytes);
-        return new Rewritten(text, replaced, rebased, inlined);
+        // The edits that fall inside a replaced element were applied to its group (the baked bindings of the element), or
+        // belong to an element that is gone with it
+        var kept = splices.Where(s => !vectorRanges.Exists(r => s.Start > r.Start && s.Start < r.End)).ToList();
+        kept.AddRange(extra.Where(e => !vectorRanges.Exists(r => e.Start >= r.Start && e.Start < r.End)));
+        var text = ApplySplices(document.Text, document.Bytes.Length, kept, request.MaxOutputBytes);
+        return new Rewritten(text, replaced, rebased, inlined, notes);
     }
 
     /// <summary>
@@ -297,16 +418,20 @@ public static partial class SvgFlattener
     /// <param name="replaced">The entries so far.</param>
     /// <param name="capture">The picture of the link.</param>
     /// <param name="href">The link.</param>
-    private static void Count(List<FlattenedImage> replaced, Capture capture, string href)
+    /// <param name="vector">Whether the element was replaced by the SVG of the picture; otherwise by its PNG picture.</param>
+    private static void Count(List<FlattenedImage> replaced, Capture capture, string href, bool vector)
     {
+        var mode = vector ? VectorMode : RasterMode;
         var index = replaced.FindIndex(r => r.Href == href);
         if (index < 0)
         {
-            replaced.Add(new FlattenedImage(href, capture.Format, capture.Width, capture.Height, 1, capture.PngBytes));
+            var bytes = vector && capture.Vector is { } picture ? StrictUtf8.GetByteCount(picture.Svg) : capture.PngBytes;
+            replaced.Add(new FlattenedImage(href, capture.Format, capture.Width, capture.Height, 1, bytes) { Mode = mode });
         }
         else
         {
-            replaced[index] = replaced[index] with { Elements = replaced[index].Elements + 1 };
+            var entry = replaced[index];
+            replaced[index] = entry with { Elements = entry.Elements + 1, Mode = entry.Mode == mode ? mode : MixedMode };
         }
     }
 
