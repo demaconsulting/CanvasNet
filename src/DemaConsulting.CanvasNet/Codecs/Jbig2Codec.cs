@@ -6,19 +6,22 @@ namespace DemaConsulting.CanvasNet.Codecs;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         This is a decode-only, dependency-free implementation of the lossless part of the standard: the
-///         segment structure (headers, page information, stripes, end of page), and immediate generic regions with
-///         either MMR (ITU-T T.6) or arithmetic coding with templates 0 to 3, adaptive template pixels and typical
-///         prediction, combined onto the page with any of the five combination operators. A page of unknown height
+///         This is a decode-only, dependency-free implementation of the standard's lossless and text modes: the
+///         segment structure (headers, page information, stripes, end of page), generic regions with either MMR
+///         (ITU-T T.6) or arithmetic coding with templates 0 to 3, adaptive template pixels and typical prediction, and
+///         the text mode of scanned-document encoders: symbol dictionaries (arithmetic or Huffman coded, with
+///         refinement and aggregation, imported and exported symbols and retained coding contexts), text regions
+///         (arithmetic or Huffman coded, with every reference corner, transposition, strips and refinement of instances),
+///         generic refinement regions, intermediate regions and the standard and user-defined Huffman tables, combined
+///         onto the page with any of the five combination operators. A page of unknown height
 ///         built from stripes is supported. The optional global segments of a PDF image (<c>/JBIG2Globals</c>) are
-///         decoded before the image's own segments.
+///         decoded before the image's own segments, so the symbol dictionaries they hold serve the image's text regions.
 ///     </para>
 ///     <para>
-///         Symbol dictionaries, text regions, pattern dictionaries, halftone regions, generic refinement regions,
-///         intermediate regions, custom Huffman tables, the extended generic template and color extensions are not
+///         Pattern dictionaries, halftone regions, the extended generic template and color extensions are not
 ///         supported yet. A stream that uses one is rejected with <see cref="UnsupportedImageFeatureException"/>,
 ///         whose message names the segment type, so a caller can report what is missing instead of drawing a page
-///         without its text. The stand-alone file organization (file header, random access) is not supported
+///         without its halftones. The stand-alone file organization (file header, random access) is not supported
 ///         either, because PDF never uses it.
 ///     </para>
 ///     <para>

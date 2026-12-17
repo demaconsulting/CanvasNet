@@ -480,7 +480,9 @@ internal sealed partial class Jbig2Decoder
             throw Malformed($"segment {number} refines a symbol to {width} x {height} pixels; the limits are {_limits.MaxWidth} x {_limits.MaxHeight}.");
         }
 
-        ChargeSymbol(width, height, number);
+        // The refined bitmap is temporary (it is drawn and dropped), so it counts as work, not against the retained symbols
+        CheckBitmapSize(width, height, $"refined symbol of segment {number}");
+        ChargeWork(Math.Max(1, width * height));
 
         // The reference position: half the size change (rounded down) plus the offset
         var referenceDx = (deltaWidth >> 1) + deltaX;

@@ -61,7 +61,8 @@ internal sealed partial class Jbig2Decoder
         int TypicalContext);
 
     /// <summary>
-    ///     Decodes an immediate generic region segment (T.88 sections 7.4.6 and 6.2) and combines it onto the page.
+    ///     Decodes a generic region segment (types 36, 38 and 39; T.88 sections 7.4.6 and 6.2): combines an immediate
+    ///     region onto the page, or keeps an intermediate region (type 36) for the refinement region that refers to it.
     /// </summary>
     /// <param name="data">The buffer.</param>
     /// <param name="start">The first byte of the segment data.</param>

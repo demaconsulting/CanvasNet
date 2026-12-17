@@ -1,8 +1,10 @@
 namespace DemaConsulting.CanvasNet.Codecs;
 
 /// <summary>
-///     The state of one JBIG2 decode: reads the segments of the embedded stream organization, keeps the page bitmap
-///     and dispatches each segment to its decoder (see <c>Jbig2Decoder.GenericRegion.cs</c> for the regions).
+///     The state of one JBIG2 decode: reads the segments of the embedded stream organization, keeps the page bitmap,
+///     the symbol dictionaries, code tables and intermediate regions decoded so far, and dispatches each segment to its
+///     decoder (see <c>Jbig2Decoder.GenericRegion.cs</c>, <c>Jbig2Decoder.SymbolDictionary.cs</c>,
+///     <c>Jbig2Decoder.TextRegion.cs</c> and <c>Jbig2Decoder.Refinement.cs</c> for the regions and dictionaries).
 /// </summary>
 /// <remarks>
 ///     One instance decodes one image and is then discarded; it holds the limits, the counters that bound the total
