@@ -69,8 +69,8 @@ internal static partial class SvgModelRenderer
         }
 
         // Only a base64 data URI is decoded here, and only a reference that is neither a data URI nor a fragment is ever
-        // offered to the host's resolver. As in the element renderer the trimmed reference is classified, but a data URI is
-        // decoded from the text as written, so one with white space in front of "data:" is not decoded
+        // offered to the host's resolver. The reference is the URL as the URL Standard parses it (see SvgHref), so a data
+        // URI with white space in front of "data:" is classified and decoded like one without
         ImageLoad? imageLoad;
         if (isPreloaded)
         {
@@ -86,7 +86,7 @@ internal static partial class SvgModelRenderer
             }
 
             imageLoad = source == ImageSource.Data
-                ? CreateDataImageLoad(image.Href!.Value.Source)
+                ? CreateDataImageLoad(image.Href!.Value.Raw)
                 : CreateResolverImageLoad(href!, width, height, transform, context);
         }
 

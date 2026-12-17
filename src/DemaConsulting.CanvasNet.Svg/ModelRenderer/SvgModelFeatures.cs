@@ -3,25 +3,18 @@ using DemaConsulting.CanvasNet.Svg.Model;
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 /// <summary>
-///     Finds the features of a typed document that <see cref="SvgModelRenderer"/> does not draw yet, so that a caller
-///     knows whether a render can match the element renderer pixel for pixel.
+///     Finds the places where a typed document is rendered by the model renderer as the specifications say and the retired
+///     element renderer (kept only to compare against) does something else, so that the parity harness knows which
+///     documents it can still compare pixel for pixel.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The port of the element renderer to the model proceeds by feature area. Until it is complete this detector is
-///         the gate: a document with no finding is fully ported and must render exactly as <see cref="SvgCodec"/> renders
-///         it; a document with findings is "not yet ported" and its model render is not compared. The detector is
-///         conservative: it walks every node, referenced or not, and reports a feature wherever it appears.
-///     </para>
-///     <para>
-///         Some findings do not mean a missing renderer but a difference of meaning that the model makes on purpose: the
-///         reader drops an invalid property value and lets the next source apply, where the element renderer keeps the
-///         first value and ignores the paint it names (<see cref="InvalidValues"/>), and the CSS-wide keyword
-///         <c>initial</c> is honored by the model but not by the element renderer, which takes <c>inherit</c> and
-///         <c>unset</c> as the model does, so a document with a keyword is still kept apart
-///         (<see cref="CssWideKeywords"/>). A <c>pattern</c> that inherits its content through an <c>href</c> chain the model
-///         cannot follow as the element renderer does is kept apart as well (<see cref="PatternTemplateChain"/>). Each such
-///         finding is kept apart so its reason stays visible.
+///         The model renderer is the only renderer of the library. The element renderer stays compiled for this harness
+///         alone, and every difference between the two is a place where the model follows SVG 2 and the CSS modules it
+///         builds on (and what Chromium and Firefox do) and the element renderer does not. A document with no finding is
+///         rendered exactly alike by both; a document with findings is not compared as a whole, only the rest of it, with the
+///         elements that own the findings removed (see <c>SvgParityHarness</c>). Each code below is one row of the
+///         compliance table in the verification document of the Svg package.
 ///     </para>
 ///     <para>The class is stateless and thread-safe.</para>
 /// </remarks>
@@ -29,40 +22,86 @@ internal static class SvgModelFeatures
 {
     /// <summary>
     ///     A <c>pattern</c> inherits its content through an <c>href</c> chain that the model cannot follow the way the
-    ///     element renderer does: the chain reaches an element that is not a pattern, or the pattern may have child
-    ///     elements the model dropped.
+    ///     element renderer does: the chain reaches an element that is not a pattern (the element renderer follows the
+    ///     <c>href</c> of any element, SVG 2 only a pattern), or the pattern may have child elements the model dropped.
     /// </summary>
     public const string PatternTemplateChain = "pattern-template-chain";
 
     /// <summary>
     ///     A property uses <c>inherit</c>, <c>unset</c>, or <c>initial</c>; the element renderer takes <c>inherit</c> and
-    ///     <c>unset</c> as the parent's value (the initial 1 for the opacity), but does not interpret <c>initial</c>; or a
-    ///     marker's <c>overflow</c> is <c>inherit</c>, which needs a parent the model does not keep; or a marker reference
-    ///     is <c>inherit</c>, which the element renderer reads as a reference that names nothing.
+    ///     <c>unset</c> as the parent's value (the initial 1 for the opacity), but does not interpret <c>initial</c> (CSS
+    ///     Cascade 4, 7.3); or a marker reference is <c>inherit</c>, which the element renderer reads as a reference that
+    ///     names nothing.
     /// </summary>
     public const string CssWideKeywords = "css-wide-keywords";
 
     /// <summary>
-    ///     The reader dropped an invalid value, which the element renderer would have kept or rejected; or it accepted a
-    ///     keyword spelled in capitals or with white space around it, which the element renderer matches exactly and drops.
+    ///     The reader dropped an invalid value (CSS Syntax 3: the declaration is ignored, so the next source applies), which
+    ///     the element renderer would have kept or rejected; or it accepted a keyword spelled in capitals or with white space
+    ///     around it (CSS Values 4: keywords are ASCII case-insensitive), which the element renderer matches exactly and
+    ///     drops.
     /// </summary>
     public const string InvalidValues = "invalid-values";
 
     /// <summary>
     ///     A value that the model reads differently from the element renderer on purpose: a filter whose child elements the
-    ///     reader dropped (the element renderer counts each as a primitive), a flood or lighting color that a style sheet or
-    ///     a <c>style</c> attribute sets (the element renderer reads the attribute alone), a <c>line-height</c> attribute (the
-    ///     element renderer reads that property from style sheets alone), and a fractional
-    ///     <c>font-weight</c> (the element renderer drops it).
+    ///     reader dropped (Filter Effects 1: only the filter primitive elements are primitives; the element renderer counts
+    ///     each child), a flood or lighting color that a style sheet or a <c>style</c> attribute sets (the element renderer
+    ///     reads the attribute alone), and a fractional <c>font-weight</c> (CSS Fonts 4: 1 to 1000; the element renderer
+    ///     drops it).
     /// </summary>
     public const string DifferingSemantics = "differing-semantics";
 
-    /// <summary>The features that are differences of meaning the model keeps on purpose, never a missing renderer.</summary>
-    public static readonly IReadOnlyList<string> ByDesign = [CssWideKeywords, InvalidValues, PatternTemplateChain, DifferingSemantics];
+    /// <summary>
+    ///     <c>currentColor</c> or the <c>color</c> property is used (CSS Color 4; SVG 1.1 paint): the element renderer reads
+    ///     the keyword as an unrecognized color that paints nothing and ignores <c>color</c>.
+    /// </summary>
+    public const string CurrentColor = "current-color";
 
-    /// <summary>Lists the features of a document that the model renderer does not draw yet.</summary>
+    /// <summary><c>display</c> is specified (CSS Display 3): the element renderer does not know the property.</summary>
+    public const string Display = "display";
+
+    /// <summary>
+    ///     A marker, pattern, mask, or clip path has ancestors with a style, or (pattern, mask) a style of its own: its content
+    ///     inherits from them (SVG 2, Markers and Paint Servers), where the element renderer starts the content from the
+    ///     initial values.
+    /// </summary>
+    public const string ContentInheritance = "content-inheritance";
+
+    /// <summary>
+    ///     A <c>clipPath</c> specifies <c>clip-rule</c>: the property is inherited (CSS Masking 1), so its children take it;
+    ///     the element renderer reads only a child's own value.
+    /// </summary>
+    public const string ClipRuleInheritance = "clip-rule-inheritance";
+
+    /// <summary>
+    ///     A marker <c>orient</c> is an angle with a unit (SVG 2, 11.6.2: <c>deg</c>, <c>grad</c>, <c>rad</c>, <c>turn</c>),
+    ///     which the element renderer reads as 0.
+    /// </summary>
+    public const string OrientUnits = "orient-units";
+
+    /// <summary>
+    ///     A <c>data:</c> <c>href</c> has white space or control characters around or inside it, which the URL Standard
+    ///     strips before it is parsed and the element renderer does not.
+    /// </summary>
+    public const string ImageHrefUrl = "image-href-url";
+
+    /// <summary>
+    ///     <c>image-rendering</c> is <c>smooth</c> or <c>high-quality</c> (CSS Images 3), which the element renderer does not
+    ///     know and so ignores.
+    /// </summary>
+    public const string ImageRenderingKeywords = "image-rendering-keywords";
+
+    /// <summary>The features that are differences the model keeps for compliance, never a missing renderer.</summary>
+    public static readonly IReadOnlyList<string> ByDesign =
+    [
+        CssWideKeywords, InvalidValues, PatternTemplateChain, DifferingSemantics, CurrentColor, Display, ContentInheritance,
+        ClipRuleInheritance, OrientUnits, ImageHrefUrl, ImageRenderingKeywords
+    ];
+
+    /// <summary>Lists the differences of a document between the model renderer and the element renderer.</summary>
     /// <param name="document">The document; must not be null.</param>
-    /// <returns>The distinct feature codes in alphabetical order; empty when the document is fully ported.</returns>
+    /// <returns>The distinct feature codes in alphabetical order; empty when both render the document alike.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
     public static IReadOnlyList<string> FindPending(SvgDocument document)
     {
@@ -73,10 +112,10 @@ internal static class SvgModelFeatures
     }
 
     /// <summary>
-    ///     Counts the places of a document that contribute a finding: each element whose specified style holds a CSS-wide
-    ///     keyword or a fractional font weight, each pattern that cannot follow its template chain, and each load finding
-    ///     that is a dropped invalid value, a dropped filter child, a filter color from a style sheet, or a line-height
-    ///     attribute (one for a flag or a truncated report that has no such item).
+    ///     Counts the places of a document that contribute a finding: each element whose specified style holds a difference,
+    ///     each pattern that cannot follow its template chain, and each load finding that is a dropped invalid value, a
+    ///     dropped filter child, or a filter color from a style sheet (one for a flag or a truncated report that has no such
+    ///     item).
     /// </summary>
     /// <remarks>
     ///     The count lets a caller localize a finding: removing the element that owns a finding lowers the count, while
@@ -108,7 +147,6 @@ internal static class SvgModelFeatures
         }
 
         var hasFilter = false;
-        var hasLineHeight = false;
 
         // Walk every node with an explicit stack, so a deep tree cannot overflow the call stack
         var stack = new Stack<SvgNode>();
@@ -117,7 +155,6 @@ internal static class SvgModelFeatures
         {
             var node = stack.Pop();
             hasFilter |= node is SvgFilter;
-            hasLineHeight |= node is SvgElement { Style.LineHeight.IsSpecified: true };
             occurrences += Inspect(node, document, found);
             foreach (var child in node.GetChildren())
             {
@@ -130,8 +167,8 @@ internal static class SvgModelFeatures
         var diagnostics = document.Diagnostics;
         var differing = diagnostics.Items.Count(item =>
             (item.Code == "svg-unexpected-element" && item.Message.Contains("inside a filter", StringComparison.Ordinal)) ||
-            item.Code is "svg-filter-color-style" or "svg-line-height-attribute");
-        if (differing > 0 || (diagnostics.Truncated && (hasFilter || hasLineHeight)))
+            item.Code is "svg-filter-color-style");
+        if (differing > 0 || (diagnostics.Truncated && hasFilter))
         {
             found.Add(DifferingSemantics);
             occurrences += Math.Max(1, differing);
@@ -154,22 +191,66 @@ internal static class SvgModelFeatures
             count++;
         }
 
+        if (node is SvgMarker { Orient.HasUnit: true })
+        {
+            found.Add(OrientUnits);
+            count++;
+        }
+
+        if (node is SvgImage { Href: { Kind: SvgHrefKind.Data } href } && href.Raw != href.Source)
+        {
+            found.Add(ImageHrefUrl);
+            count++;
+        }
+
+        if (node is SvgClipPath { Style.ClipRule.IsSpecified: true })
+        {
+            found.Add(ClipRuleInheritance);
+            count++;
+        }
+
+        if (node is SvgMarker or SvgClipPath or SvgPattern or SvgMask && InheritsFromStyledAncestors(node, document))
+        {
+            found.Add(ContentInheritance);
+            count++;
+        }
+
         if (node is SvgElement element && !ReferenceEquals(element.Style, SvgStyle.Empty))
         {
-            count += InspectStyle(element.Style, element is SvgMarker, found);
+            count += InspectStyle(element.Style, found);
         }
 
         return count;
     }
 
+    /// <summary>
+    ///     Tells whether the content of a marker, pattern, mask, or clip path inherits a style: any ancestor has one, or, for
+    ///     a pattern or a mask (whose own style the element renderer never applies to its content), the node itself.
+    /// </summary>
+    /// <param name="node">The marker, pattern, mask, or clip path.</param>
+    /// <param name="document">The document.</param>
+    /// <returns><see langword="true"/> when a style reaches the content.</returns>
+    private static bool InheritsFromStyledAncestors(SvgNode node, SvgDocument document)
+    {
+        for (var current = node is SvgPattern or SvgMask ? node : document.ParentOf(node); current is not null; current = document.ParentOf(current))
+        {
+            if (current is SvgElement element && !ReferenceEquals(element.Style, SvgStyle.Empty))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Inspects the specified style of an element.</summary>
     /// <param name="style">The style.</param>
-    /// <param name="isMarker">Whether the element is a marker, the only element whose overflow the renderer reads.</param>
     /// <param name="found">The findings so far.</param>
     /// <returns>The number of findings the style contributes.</returns>
-    private static int InspectStyle(SvgStyle style, bool isMarker, SortedSet<string> found)
+    private static int InspectStyle(SvgStyle style, SortedSet<string> found)
     {
         var count = 0;
+
         // The keywords of the properties the renderer reads; none is the initial value of a reference, not a keyword. The
         // image-rendering keywords are read by the element renderer as an unknown value that inherits, and a marker
         // reference that inherits is read there as a reference that names nothing. The font properties are not listed:
@@ -178,8 +259,9 @@ internal static class SvgModelFeatures
             Wide(style.FillRule) || Wide(style.StrokeWidth) || Wide(style.StrokeLineCap) || Wide(style.StrokeLineJoin) ||
             Wide(style.StrokeMiterLimit) || Wide(style.StrokeDashArray) || Wide(style.StrokeDashOffset) ||
             Wide(style.Opacity) || Wide(style.StopColor) || Wide(style.StopOpacity) || Wide(style.ImageRendering) ||
+            Wide(style.TextAnchor) || Wide(style.ClipRule) ||
             style.MarkerStart.Kind == SvgValueKind.Inherit || style.MarkerMid.Kind == SvgValueKind.Inherit ||
-            style.MarkerEnd.Kind == SvgValueKind.Inherit || (isMarker && style.Overflow.Kind == SvgValueKind.Inherit))
+            style.MarkerEnd.Kind == SvgValueKind.Inherit)
         {
             found.Add(CssWideKeywords);
             count++;
@@ -193,8 +275,35 @@ internal static class SvgModelFeatures
             count++;
         }
 
+        if (style.Color.IsSpecified || IsCurrent(style.Fill) || IsCurrent(style.Stroke) ||
+            style.StopColor.Kind == SvgValueKind.CurrentColor || style.FloodColor.Kind == SvgValueKind.CurrentColor ||
+            style.LightingColor.Kind == SvgValueKind.CurrentColor)
+        {
+            found.Add(CurrentColor);
+            count++;
+        }
+
+        if (style.Display.IsSpecified)
+        {
+            found.Add(Display);
+            count++;
+        }
+
+        if (style.ImageRendering is { Kind: SvgValueKind.Value, Value: SvgImageRendering.Smooth or SvgImageRendering.HighQuality })
+        {
+            found.Add(ImageRenderingKeywords);
+            count++;
+        }
+
         return count;
     }
+
+    /// <summary>Tells whether a specified paint is <c>currentColor</c>, or a paint server reference with that fallback.</summary>
+    /// <param name="paint">The specified paint.</param>
+    /// <returns><see langword="true"/> for <c>currentColor</c>.</returns>
+    private static bool IsCurrent(SvgValue<SvgPaint> paint) =>
+        paint.Kind == SvgValueKind.Value &&
+        (paint.Value is SvgPaintCurrentColor || paint.Value is SvgPaintReference { Fallback: SvgPaintCurrentColor });
 
     /// <summary>
     ///     Tells whether the content of a pattern is inherited through an <c>href</c> that the model cannot follow the way the

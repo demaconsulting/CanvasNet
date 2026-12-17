@@ -9,29 +9,29 @@ using static DemaConsulting.CanvasNet.Svg.SvgCodec;
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 /// <summary>
-///     Renders a typed <see cref="SvgDocument"/> onto a <see cref="Surface"/> with the same semantics, and the same
-///     pixels, as <see cref="SvgCodec"/> renders the XML tree of the same document (issue #184, step 3).
+///     Renders a typed <see cref="SvgDocument"/> onto a <see cref="Surface"/>: the one SVG renderer of the library (issue
+///     #184). Every load of <see cref="SvgCodec"/> reads the document into the typed model and draws it here.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         This is the second part of the port of the element renderer to the typed model. It reuses the
-///         <see cref="SvgCodec"/> helpers that never needed an XML element (length resolution, the viewport fit, the
-///         shape outlines, the stroke outliner, the budgets, the marker placement, the tile and image sampling) so the
-///         pixel code exists once, and walks model nodes where the element renderer walks XML elements. It covers the root
-///         viewport and <c>viewBox</c> fit, <c>g</c>, <c>a</c>, <c>switch</c>, <c>symbol</c>, <c>defs</c>, and <c>use</c>,
-///         transforms, every basic shape and path data, fill and stroke with solid colors, linear and radial gradients, and
-///         <c>pattern</c> paints, dashes, caps, joins, miter limits, opacities, and fill rules, the effects pipeline of
-///         <c>clip-path</c> and <c>mask</c> on shapes, groups, and <c>use</c> (with the bounds pre-pass that sizes the
-///         offscreen buffers), markers, and <c>image</c> (raster data URIs and the host's resolver). A nested <c>svg</c> is
-///         not drawn, which is what the element renderer does with it. Everything else (text, filters, position bindings,
-///         font-relative lengths) is reported by <see cref="SvgModelFeatures"/> as not yet ported and is not drawn here.
+///         The renderer follows SVG 2 (SVG 1.1 where SVG 2 is silent), CSS Cascade 4, CSS Values 4, CSS Color 4, CSS Masking 1
+///         and Filter Effects 1, and what Chromium and Firefox do, wherever the retired element renderer differs; the
+///         differences are listed in the verification document of the Svg package. It reuses the <see cref="SvgCodec"/>
+///         helpers that never needed an XML element (length resolution, the viewport fit, the shape outlines, the stroke
+///         outliner, the budgets, the marker placement, the tile and image sampling), and walks model nodes. It covers the
+///         root viewport and <c>viewBox</c> fit, <c>g</c>, <c>a</c>, <c>switch</c>, <c>symbol</c>, <c>defs</c>, and
+///         <c>use</c>, transforms, <c>display</c>, every basic shape and path data, fill and stroke with colors,
+///         <c>currentColor</c>, linear and radial gradients, and <c>pattern</c> paints, dashes, caps, joins, miter limits,
+///         opacities, and fill rules, the effects pipeline of <c>clip-path</c>, <c>mask</c>, and <c>filter</c> (with the
+///         bounds pre-pass that sizes the offscreen buffers), markers, <c>image</c> (raster data URIs and the host's
+///         resolver), text, position bindings, and the hints and reports of <see cref="SvgLoadOptions"/>. A nested
+///         <c>svg</c> is not drawn.
 ///     </para>
 ///     <para>
-///         The renderer applies the render budgets of the element renderer (element depth and total elements, the
-///         <c>use</c> and <c>marker</c> depths, the geometry work, the cumulative effects work, and the cumulative bounds
-///         pre-pass work) and throws the same <see cref="InvalidDataException"/> types. A deferred fault the reader stored on
-///         a node is thrown when the walk reaches the node. Production code still loads through <see cref="SvgCodec"/>; this
-///         renderer is only used by tests until the port is complete.
+///         The renderer applies the render budgets (element depth and total elements, the <c>use</c> and <c>marker</c>
+///         depths, the geometry work, the cumulative effects work, and the cumulative bounds pre-pass work) and throws
+///         <see cref="InvalidDataException"/>. A deferred fault the reader stored on a node is thrown when the walk reaches
+///         the node.
 ///     </para>
 ///     <para>The class is stateless and thread-safe; every render uses its own context.</para>
 /// </remarks>
@@ -81,7 +81,7 @@ internal static partial class SvgModelRenderer
     /// <param name="options">The load options, or <see langword="null"/>.</param>
     /// <param name="diagnostics">The optional work-counter sink.</param>
     /// <param name="fonts">The optional registry of font faces.</param>
-    private static void RenderOnto(
+    internal static void RenderOnto(
         SvgDocument document,
         Surface surface,
         SvgLoadOptions? options,
@@ -149,7 +149,7 @@ internal static partial class SvgModelRenderer
     /// <summary>Resolves the root's intrinsic origin and size: the <c>viewBox</c>, then <c>width</c> and <c>height</c>, then 300 by 150.</summary>
     /// <param name="root">The root element.</param>
     /// <returns>The origin and size in user units.</returns>
-    private static (Vector2 Origin, Vector2 Size) ResolveViewBoxOrSize(SvgRoot root)
+    internal static (Vector2 Origin, Vector2 Size) ResolveViewBoxOrSize(SvgRoot root)
     {
         if (root.ViewBox is { } viewBox)
         {
@@ -209,6 +209,27 @@ internal static partial class SvgModelRenderer
 
         return fontState with { LineHeight = lineHeight, RootLineHeight = lineHeight };
     }
+    /// <summary>
+    ///     Determines whether the root size depends on the root's font size or line height, which a style sheet rule may set:
+    ///     no <c>viewBox</c>, and a <c>width</c> or <c>height</c> that resolves differently against two root fonts.
+    /// </summary>
+    /// <param name="root">The root element (only its own attributes are read).</param>
+    /// <returns><see langword="true"/> when a style sheet could change the size; <see langword="false"/> when a <c>viewBox</c> is present or neither length is font-relative.</returns>
+    internal static bool RootSizeDependsOnFont(SvgRoot root)
+    {
+        if (root.ViewBox is not null || root.Extras?.Fault is not null)
+        {
+            return false;
+        }
+
+        // Two root fonts that differ in size and line height: an absolute, percentage or viewport length resolves the
+        // same against both (or not at all), a font-relative one does not
+        var small = CreateRootFontProbe(10f);
+        var large = CreateRootFontProbe(20f);
+        return ProbesDiffer(ResolveRootLength(root.Width, small), ResolveRootLength(root.Width, large)) ||
+            ProbesDiffer(ResolveRootLength(root.Height, small), ResolveRootLength(root.Height, large));
+    }
+
     /// <summary>Resolves a root <c>width</c> or <c>height</c> leniently: anything unusable counts as absent.</summary>
     /// <param name="length">The specified length, or <see langword="null"/>.</param>
     /// <param name="state">The root-size state.</param>
@@ -491,6 +512,14 @@ internal static partial class SvgModelRenderer
         }
 
         var element = (SvgElement)node;
+
+        // display: none removes the element and its whole subtree from the rendering tree (CSS Display 3; SVG 2, Rendering
+        // Model); it is not inherited, so only an element's own value counts, and a referenced element is hidden as well
+        if (element.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.None })
+        {
+            return;
+        }
+
         if (element.Extras?.Fault is { } fault)
         {
             throw new InvalidDataException(fault);

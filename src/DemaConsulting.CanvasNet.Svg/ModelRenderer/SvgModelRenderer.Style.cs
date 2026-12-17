@@ -36,6 +36,8 @@ namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 /// <param name="Basis">The state length resolution reads: the viewport and the font and root bases.</param>
 /// <param name="Fonts">The font environment of the render, which resolves the font of a family, weight, and style.</param>
 /// <param name="OwnOpacity">The element's own <c>opacity</c> (not accumulated), which a child's <c>opacity: inherit</c> takes.</param>
+/// <param name="ClipRule">The inherited <c>clip-rule</c>, which a child of a <c>clipPath</c> clips with (CSS Masking 1: inherited).</param>
+/// <param name="Color">The inherited <c>color</c>, which <c>currentColor</c> stands for.</param>
 internal sealed record ModelState(
     SvgPaint Fill,
     SvgPaint Stroke,
@@ -55,10 +57,15 @@ internal sealed record ModelState(
     bool PixelatedImages,
     RenderState Basis,
     FontEnvironment Fonts,
-    float OwnOpacity = 1f)
+    float OwnOpacity = 1f,
+    FillRule ClipRule = FillRule.NonZero,
+    Rgba32 Color = default)
 {
     /// <summary>The initial <c>fill</c>: opaque black.</summary>
     public static readonly SvgPaint InitialFill = new SvgPaintColor(new Rgba32(0, 0, 0, 255));
+
+    /// <summary>The initial <c>color</c>: opaque black (the canvas text color of a standalone document).</summary>
+    public static readonly Rgba32 InitialColor = new(0, 0, 0, 255);
 
     /// <summary>Creates the state every document starts with: the initial value of each property.</summary>
     /// <param name="basis">The length-resolution basis of the root.</param>
@@ -82,7 +89,8 @@ internal sealed record ModelState(
         null,
         false,
         basis,
-        fonts);
+        fonts,
+        Color: InitialColor);
 
     /// <summary>
     ///     Starts a fresh cascade (the initial values) for content that does not inherit its referencing element's
@@ -108,8 +116,7 @@ internal static partial class SvgModelRenderer
     /// <remarks>
     ///     An unspecified value and the CSS-wide <c>inherit</c> take the parent's value and <c>initial</c> takes the
     ///     property's initial one, as the element renderer does for <c>inherit</c> (and for <c>unset</c>, which the reader
-    ///     already turns into one of the two); the element renderer does not interpret <c>initial</c>, so
-    ///     <see cref="SvgModelFeatures"/> still reports a document that uses a keyword. The <c>opacity</c> is not
+    ///     already turns into one of the two). The <c>opacity</c> is not
     ///     inherited: <c>inherit</c> takes the parent's own opacity and <c>initial</c> and <c>unset</c> the initial 1, as there. A line join the element renderer does not
     ///     know (<c>miter-clip</c>, <c>arcs</c>) keeps the inherited value, as it does there.
     /// </remarks>
@@ -150,17 +157,49 @@ internal static partial class SvgModelRenderer
             StrokeOpacity = Pick(style.StrokeOpacity, parent.StrokeOpacity, 1f),
             Opacity = parent.Opacity * ownOpacity,
             OwnOpacity = ownOpacity,
-            FillRule = style.FillRule.Kind == SvgValueKind.Value ? ToFillRule(style.FillRule.Value) : parent.FillRule,
+            FillRule = style.FillRule.Kind switch
+            {
+                SvgValueKind.Value => ToFillRule(style.FillRule.Value),
+                SvgValueKind.Initial => FillRule.NonZero,
+                _ => parent.FillRule
+            },
+            ClipRule = style.ClipRule.Kind switch
+            {
+                SvgValueKind.Value => ToFillRule(style.ClipRule.Value),
+                SvgValueKind.Initial => FillRule.NonZero,
+                _ => parent.ClipRule
+            },
+            Color = style.Color.Kind switch
+            {
+                SvgValueKind.Value => style.Color.Value,
+                SvgValueKind.Initial => ModelState.InitialColor,
+                _ => parent.Color
+            },
             StrokeWidth = ResolveLengthProperty(style.StrokeWidth, "stroke-width", basis, parent.StrokeWidth, 1f),
-            StrokeLineCap = style.StrokeLineCap.Kind == SvgValueKind.Value ? ToLineCap(style.StrokeLineCap.Value) : parent.StrokeLineCap,
-            StrokeLineJoin = style.StrokeLineJoin.Kind == SvgValueKind.Value ? ToLineJoin(style.StrokeLineJoin.Value, parent.StrokeLineJoin) : parent.StrokeLineJoin,
+            StrokeLineCap = style.StrokeLineCap.Kind switch
+            {
+                SvgValueKind.Value => ToLineCap(style.StrokeLineCap.Value),
+                SvgValueKind.Initial => LineCap.Butt,
+                _ => parent.StrokeLineCap
+            },
+            StrokeLineJoin = style.StrokeLineJoin.Kind switch
+            {
+                SvgValueKind.Value => ToLineJoin(style.StrokeLineJoin.Value, parent.StrokeLineJoin),
+                SvgValueKind.Initial => LineJoin.Miter,
+                _ => parent.StrokeLineJoin
+            },
             StrokeMiterLimit = Pick(style.StrokeMiterLimit, parent.StrokeMiterLimit, 4f),
             StrokeDashArray = ResolveDashArray(style.StrokeDashArray, parent.StrokeDashArray, basis),
             StrokeDashOffset = ResolveLengthProperty(style.StrokeDashOffset, "stroke-dashoffset", basis, parent.StrokeDashOffset, 0f),
             MarkerStart = PickMarker(style.MarkerStart, parent.MarkerStart),
             MarkerMid = PickMarker(style.MarkerMid, parent.MarkerMid),
             MarkerEnd = PickMarker(style.MarkerEnd, parent.MarkerEnd),
-            PixelatedImages = style.ImageRendering.Kind == SvgValueKind.Value ? IsPixelated(style.ImageRendering.Value) : parent.PixelatedImages
+            PixelatedImages = style.ImageRendering.Kind switch
+            {
+                SvgValueKind.Value => IsPixelated(style.ImageRendering.Value),
+                SvgValueKind.Initial => false,
+                _ => parent.PixelatedImages
+            }
         };
     }
 
@@ -221,7 +260,12 @@ internal static partial class SvgModelRenderer
 
         return fontState with
         {
-            TextAnchor = style.TextAnchor.Kind == SvgValueKind.Value ? ToTextAnchor(style.TextAnchor.Value) : parent.TextAnchor,
+            TextAnchor = style.TextAnchor.Kind switch
+            {
+                SvgValueKind.Value => ToTextAnchor(style.TextAnchor.Value),
+                SvgValueKind.Initial => TextAnchor.Start,
+                _ => parent.TextAnchor
+            },
             LetterSpacing = ResolveTextSpacing(ValueText(style.LetterSpacing), null, fontState, parent.LetterSpacing),
             WordSpacing = ResolveTextSpacing(ValueText(style.WordSpacing), null, fontState, parent.WordSpacing)
         };

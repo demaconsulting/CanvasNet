@@ -41,7 +41,7 @@ public class SvgModelRendererTests
     private static Surface RenderLegacy(string svg, int width = 100, int height = 100)
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
-        return SvgCodec.Load(stream, width, height);
+        return SvgCodec.LoadWithElementWalkerForParityTests(stream, width, height, null, null);
     }
 
     /// <summary>Wraps a body in the standard 100 by 100 root.</summary>
@@ -409,7 +409,7 @@ public class SvgModelRendererTests
         // Act
         using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(direct)))
         {
-            using var legacy = SvgCodec.LoadWithFontFaces(stream, 100, 100, null, options(legacyHints));
+            using var legacy = SvgCodec.LoadWithElementWalkerForParityTests(stream, 100, 100, options(legacyHints), null);
         }
 
         using var model = SvgModelRenderer.Render(SvgReader.Read(direct), 100, 100, options(modelHints));
@@ -436,7 +436,7 @@ public class SvgModelRendererTests
         // Act
         using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg)))
         {
-            using var legacySurface = SvgCodec.LoadWithDiagnostics(stream, 100, 100, legacy);
+            using var legacySurface = SvgCodec.LoadWithElementWalkerForParityTests(stream, 100, 100, null, legacy);
         }
 
         using var modelSurface = SvgModelRenderer.Render(SvgReader.Read(svg), 100, 100, diagnostics: model);

@@ -1,5 +1,6 @@
 using System.Text;
 using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 namespace DemaConsulting.CanvasNet.Svg.Serialization;
 
@@ -63,6 +64,34 @@ internal static class SvgReader
 
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
         return Read(stream);
+    }
+
+    /// <summary>Reads the root element of an SVG document for its intrinsic size, without its body unless the size needs it.</summary>
+    /// <remarks>
+    ///     The cost is the root start-tag alone for a root with a <c>viewBox</c> or a size in absolute units. A root size in a
+    ///     font-relative unit depends on the font a style sheet may set, so then the whole document is read; a body that
+    ///     cannot be read leaves the size to the start-tag.
+    /// </remarks>
+    /// <param name="stream">The readable stream; it is left open.</param>
+    /// <returns>The typed root; its children are present only when the whole document was read.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="stream"/> is not readable.</exception>
+    /// <exception cref="InvalidDataException">
+    ///     Thrown when the stream is not well-formed XML up to the root start-tag, the root is not <c>svg</c>, or the
+    ///     start-tag breaks a limit.
+    /// </exception>
+    public static SvgRoot ReadRoot(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        if (!stream.CanRead)
+        {
+            throw new ArgumentException("The stream must be readable.", nameof(stream));
+        }
+
+        var raw = SvgRawDocument.ReadHeader(
+            new BoundedReadStream(stream, SvgLimits.MaxDocumentBytes),
+            static header => SvgModelRenderer.RootSizeDependsOnFont(SvgBinder.Bind(header).Root));
+        return SvgBinder.Bind(raw).Root;
     }
 }
 

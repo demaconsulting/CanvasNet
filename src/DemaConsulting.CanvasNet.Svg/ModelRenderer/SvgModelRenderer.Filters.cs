@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Svg.Model;
@@ -282,7 +282,7 @@ internal static partial class SvgModelRenderer
         switch (primitive)
         {
             case SvgFeFlood:
-                return ApplyFeFloodValues(FloodColor(primitive), FloodOpacity(primitive), width, height);
+                return ApplyFeFloodValues(FloodColor(primitive, chain.Context.Document), FloodOpacity(primitive), width, height);
 
             case SvgFeGaussianBlur blur:
                 return ApplyFeGaussianBlurValues(blur.StdDeviationX, blur.StdDeviationY ?? blur.StdDeviationX, input, scaleX, scaleY);
@@ -361,7 +361,7 @@ internal static partial class SvgModelRenderer
                     shadow.StdDeviationY ?? shadow.StdDeviationX,
                     shadow.Dx,
                     shadow.Dy,
-                    FloodColor(primitive),
+                    FloodColor(primitive, chain.Context.Document),
                     FloodOpacity(primitive),
                     input,
                     scaleX,
@@ -371,14 +371,14 @@ internal static partial class SvgModelRenderer
                 return ApplyFeImage(image, chain, primitiveSubregion);
 
             case SvgFeLighting { Kind: SvgLightingKind.Diffuse } diffuse:
-                return ApplyFeDiffuseLightingValues(diffuse.SurfaceScale, diffuse.Constant, LightingColor(diffuse), ToLightSpec(diffuse.Light), input, chain);
+                return ApplyFeDiffuseLightingValues(diffuse.SurfaceScale, diffuse.Constant, LightingColor(diffuse, chain.Context.Document), ToLightSpec(diffuse.Light), input, chain);
 
             case SvgFeLighting specular:
                 return ApplyFeSpecularLightingValues(
                     specular.SurfaceScale,
                     specular.Constant,
                     specular.SpecularExponent,
-                    LightingColor(specular),
+                    LightingColor(specular, chain.Context.Document),
                     ToLightSpec(specular.Light),
                     input,
                     chain);
@@ -442,9 +442,10 @@ internal static partial class SvgModelRenderer
 
     /// <summary>Reads the flood color of a primitive.</summary>
     /// <param name="primitive">The <c>feFlood</c> or <c>feDropShadow</c>.</param>
+    /// <param name="document">The document, which resolves <c>currentColor</c> and <c>inherit</c> from the primitive's place in it.</param>
     /// <returns>The color; opaque black unless one is specified.</returns>
-    private static Rgba32 FloodColor(SvgFilterPrimitive primitive) =>
-        primitive.Style.FloodColor.Kind == SvgValueKind.Value ? primitive.Style.FloodColor.Value : new Rgba32(0, 0, 0, 255);
+    private static Rgba32 FloodColor(SvgFilterPrimitive primitive, SvgDocument document) =>
+        ResolveColorProperty(document, primitive, style => style.FloodColor, new Rgba32(0, 0, 0, 255));
 
     /// <summary>Reads the flood opacity of a primitive.</summary>
     /// <param name="primitive">The <c>feFlood</c> or <c>feDropShadow</c>.</param>
@@ -454,10 +455,11 @@ internal static partial class SvgModelRenderer
 
     /// <summary>Reads the lighting color of a primitive.</summary>
     /// <param name="primitive">The lighting primitive.</param>
+    /// <param name="document">The document, which resolves <c>currentColor</c> and <c>inherit</c> from the primitive's place in it.</param>
     /// <returns>Each channel from 0 to 1; white unless a color is specified.</returns>
-    private static Vector3 LightingColor(SvgFilterPrimitive primitive)
+    private static Vector3 LightingColor(SvgFilterPrimitive primitive, SvgDocument document)
     {
-        var color = primitive.Style.LightingColor.Kind == SvgValueKind.Value ? primitive.Style.LightingColor.Value : new Rgba32(255, 255, 255, 255);
+        var color = ResolveColorProperty(document, primitive, style => style.LightingColor, new Rgba32(255, 255, 255, 255));
         return new Vector3(color.R / 255f, color.G / 255f, color.B / 255f);
     }
 

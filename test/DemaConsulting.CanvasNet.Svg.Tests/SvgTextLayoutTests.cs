@@ -270,17 +270,20 @@ public class SvgTextLayoutTests
     }
 
     /// <summary>
-    ///     Test that an <c>x</c> list with an entry that is not a length is invalid data, as a single <c>x</c> always
-    ///     was, and that a malformed <c>dx</c> entry ends that list.
+    ///     Test that a position list (<c>x</c>, <c>dx</c>) with an entry that is not a length is invalid and so ignored as a
+    ///     whole (CSS Syntax 3 and SVG 2 error handling: an invalid attribute value is as if the attribute were absent; a
+    ///     browser does not stop rendering the document).
     /// </summary>
     [Fact]
-    public void SvgCodec_Load_TextPositionListMalformed_XIsInvalidAndDxEnds()
+    public void SvgCodec_Load_TextPositionListMalformed_IsIgnoredAsAWhole()
     {
         // Act / Assert
-        Assert.Throws<InvalidDataException>(() => Render(Doc("<text x='10 oops' y='50'>AA</text>"), 200, 100).Dispose());
+        Assert.True(DrawSame(
+            Doc("<text x='10 oops' y='50'>AA</text>"),
+            Doc("<text y='50'>AA</text>")));
         Assert.True(DrawSame(
             Doc("<text x='10' dx='5 oops 5' y='50'>AAA</text>"),
-            Doc("<text x='15' y='50'>AAA</text>")));
+            Doc("<text x='10' y='50'>AAA</text>")));
     }
 
     /// <summary>

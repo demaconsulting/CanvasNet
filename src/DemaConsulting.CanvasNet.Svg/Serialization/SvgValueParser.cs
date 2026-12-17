@@ -532,6 +532,23 @@ internal static class SvgValueParser
     public static bool TryParseUrl(string text, out string id, out string rest)
     {
         id = string.Empty;
+        if (!TryParseUrlText(text, out var url, out rest) || url.Length < 2 || url[0] != '#')
+        {
+            return false;
+        }
+
+        id = url[1..];
+        return true;
+    }
+
+    /// <summary>Parses a <c>url()</c> function and returns the address it holds, whatever it names.</summary>
+    /// <param name="text">The text, optionally followed by more text.</param>
+    /// <param name="url">The address without the function and the optional quotes; never empty.</param>
+    /// <param name="rest">The text after the closing parenthesis, trimmed.</param>
+    /// <returns><see langword="true"/> for a <c>url()</c> with an address.</returns>
+    private static bool TryParseUrlText(string text, out string url, out string rest)
+    {
+        url = string.Empty;
         rest = string.Empty;
         var s = text.Trim();
         if (!s.StartsWith("url(", StringComparison.OrdinalIgnoreCase))
@@ -546,12 +563,12 @@ internal static class SvgValueParser
         }
 
         var inner = s[4..close].Trim().Trim('"', '\'').Trim();
-        if (inner.Length < 2 || inner[0] != '#')
+        if (inner.Length == 0)
         {
             return false;
         }
 
-        id = inner[1..];
+        url = inner;
         rest = s[(close + 1)..].Trim();
         return true;
     }
@@ -581,9 +598,12 @@ internal static class SvgValueParser
     }
 
     /// <summary>Parses a <c>fill</c> or <c>stroke</c> paint.</summary>
-    /// <param name="text">The text: <c>none</c>, a color, or <c>url(#id)</c> with an optional fallback.</param>
+    /// <param name="text">
+    ///     The text: <c>none</c>, <c>currentColor</c>, a color, or a <c>url()</c> with an optional fallback (<c>none</c>,
+    ///     <c>currentColor</c>, or a color).
+    /// </param>
     /// <param name="paint">The paint.</param>
-    /// <returns><see langword="true"/> for a valid paint; <c>currentColor</c> is not supported yet.</returns>
+    /// <returns><see langword="true"/> for a valid paint.</returns>
     public static bool TryParsePaint(string text, out SvgPaint paint)
     {
         paint = SvgPaintNone.Instance;
@@ -593,7 +613,13 @@ internal static class SvgValueParser
             return true;
         }
 
-        if (TryParseUrl(s, out var id, out var rest))
+        if (s.Equals("currentcolor", StringComparison.OrdinalIgnoreCase))
+        {
+            paint = SvgPaintCurrentColor.Instance;
+            return true;
+        }
+
+        if (TryParseUrlText(s, out var url, out var rest))
         {
             SvgPaint? fallback = null;
             if (rest.Length > 0)
@@ -606,7 +632,10 @@ internal static class SvgValueParser
                 fallback = parsed;
             }
 
-            paint = new SvgPaintReference(new SvgRef<SvgPaintServer>(id), fallback);
+            // An address in another document is never loaded, so the reference never resolves and the fallback is used
+            paint = url.Length > 1 && url[0] == '#'
+                ? new SvgPaintReference(new SvgRef<SvgPaintServer>(url[1..]), fallback)
+                : new SvgPaintReference(new SvgRef<SvgPaintServer>(string.Empty), fallback, url);
             return true;
         }
 
@@ -665,6 +694,14 @@ internal static class SvgValueParser
                 }
 
                 i = c is '"' or '\'' ? ReadQuoted(text, i, name) : ReadUnquoted(text, i, name);
+
+                // A backslash and a newline is no escape in a family name outside quotes (CSS Syntax 3, "consume an escaped
+                // code point"): the declaration is invalid
+                if (i < 0)
+                {
+                    families = [];
+                    return false;
+                }
             }
         }
 
@@ -683,6 +720,13 @@ internal static class SvgValueParser
         var i = start + 1;
         while (i < text.Length && text[i] != quote)
         {
+            if (text[i] == '\\' && i + 1 < text.Length && text[i + 1] is '\n' or '\r' or '\f')
+            {
+                // A backslash and a newline in a string is a line continuation: it contributes nothing (CSS Syntax 3)
+                i += text[i + 1] == '\r' && i + 2 < text.Length && text[i + 2] == '\n' ? 3 : 2;
+                continue;
+            }
+
             i = text[i] == '\\' ? ReadEscape(text, i, name) : AppendChar(text[i], name, i);
         }
 
@@ -693,12 +737,17 @@ internal static class SvgValueParser
     /// <param name="text">The text.</param>
     /// <param name="start">The index of the first character.</param>
     /// <param name="name">Receives the decoded characters.</param>
-    /// <returns>The index after the run.</returns>
+    /// <returns>The index after the run, or -1 when the run holds a backslash and a newline, which is not an escape.</returns>
     private static int ReadUnquoted(string text, int start, StringBuilder name)
     {
         var i = start;
         while (i < text.Length && text[i] != ',' && !IsSpace(text[i]) && text[i] is not ('"' or '\''))
         {
+            if (text[i] == '\\' && i + 1 < text.Length && text[i + 1] is '\n' or '\r' or '\f')
+            {
+                return -1;
+            }
+
             i = text[i] == '\\' ? ReadEscape(text, i, name) : AppendChar(text[i], name, i);
         }
 
@@ -847,7 +896,9 @@ internal static class SvgValueParser
         }
 
         var open = s.IndexOf('(', StringComparison.Ordinal);
-        if (open <= 0 || s[..open] is not ("calc" or "min" or "max" or "clamp"))
+        var name = open > 0 ? s[..open] : string.Empty;
+        if (open <= 0 || !(name.Equals("calc", StringComparison.OrdinalIgnoreCase) || name.Equals("min", StringComparison.OrdinalIgnoreCase) ||
+                           name.Equals("max", StringComparison.OrdinalIgnoreCase) || name.Equals("clamp", StringComparison.OrdinalIgnoreCase)))
         {
             return false;
         }

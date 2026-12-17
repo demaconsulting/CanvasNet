@@ -338,12 +338,77 @@ internal sealed class SvgRawDocument : ICssElementSource
         return document;
     }
 
+    /// <summary>
+    ///     Reads only the root start-tag of <paramref name="stream"/> into an arena, and the rest of the document only when
+    ///     <paramref name="needsBody"/> says the root alone is not enough.
+    /// </summary>
+    /// <remarks>
+    ///     This is the header read that sizes a document without paying for its body: the cost of a typical document is the
+    ///     root start-tag alone, however large the body is. When the body is requested but cannot be read (it is malformed,
+    ///     or it breaks a budget), the arena falls back to the root alone, so the size still comes from the start-tag.
+    /// </remarks>
+    /// <param name="stream">The readable stream; it is left open.</param>
+    /// <param name="needsBody">Decides, from the arena holding only the root, whether the whole document is read.</param>
+    /// <returns>The arena; node 0 is the <c>svg</c> root, with its descendants only when they were read.</returns>
+    /// <exception cref="InvalidDataException">
+    ///     Thrown when the stream is not well-formed XML up to the root start-tag, the root is not <c>svg</c>, or the root
+    ///     start-tag breaks the character or attribute limit.
+    /// </exception>
+    public static SvgRawDocument ReadHeader(Stream stream, Func<SvgRawDocument, bool> needsBody)
+    {
+        var document = new SvgRawDocument();
+        try
+        {
+            using var reader = SafeXml.CreateReader(stream, SvgLimits.MaxDocumentCharacters);
+            if (reader.MoveToContent() != XmlNodeType.Element)
+            {
+                throw new InvalidDataException("The document's root element is not an <svg> element.");
+            }
+
+            document.AddElement(reader, ((IXmlLineInfo)reader).LineNumber, -1);
+            if (!reader.IsEmptyElement && needsBody(document))
+            {
+                document.FillBody(reader);
+            }
+        }
+        catch (XmlException ex)
+        {
+            throw MalformedXml(ex);
+        }
+
+        return document;
+    }
+
+    /// <summary>
+    ///     Reads the rest of a document after its root start-tag, keeping the root alone when the rest cannot be read.
+    /// </summary>
+    /// <param name="reader">The reader positioned on the root start-tag.</param>
+    private void FillBody(XmlReader reader)
+    {
+        var rootAttributes = _nodes[0].AttrCount;
+        try
+        {
+            Fill(reader, 0);
+        }
+        catch (Exception ex) when (ex is XmlException or InvalidDataException)
+        {
+            // A malformed or over-budget body is the load's concern: the header still sizes the root from its start-tag
+            var root = _nodes[0];
+            root.FirstChild = -1;
+            root.LastChild = -1;
+            _nodes[0] = root;
+            _nodes.RemoveRange(1, _nodes.Count - 1);
+            _attributes.RemoveRange(root.AttrStart + rootAttributes, _attributes.Count - root.AttrStart - rootAttributes);
+            ElementCount = 1;
+        }
+    }
+
     /// <summary>Drives <paramref name="reader"/> to the end of the document.</summary>
     /// <param name="reader">The hardened reader.</param>
-    private void Fill(XmlReader reader)
+    /// <param name="current">The element the reader is inside: <c>-1</c> before the root, <c>0</c> after the root start-tag.</param>
+    private void Fill(XmlReader reader, int current = -1)
     {
         var lineInfo = (IXmlLineInfo)reader;
-        var current = -1;
         while (reader.Read())
         {
             switch (reader.NodeType)
@@ -543,6 +608,13 @@ internal sealed class SvgRawDocument : ICssElementSource
         if (ex.LineNumber > 0)
         {
             message += string.Create(CultureInfo.InvariantCulture, $" (line {ex.LineNumber}, column {ex.LinePosition})");
+        }
+
+        // Explain the double hyphen in a comment, which the reader's message only quotes; the hint is found in the
+        // reader's English message, so on a runtime with localized messages only the location is added
+        if (ex.Message.Contains("'--'", StringComparison.Ordinal))
+        {
+            message += ": '--' is not allowed inside an XML comment";
         }
 
         return new InvalidDataException(message + ".", ex);

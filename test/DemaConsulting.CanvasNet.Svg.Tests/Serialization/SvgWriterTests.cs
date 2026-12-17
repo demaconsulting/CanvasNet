@@ -305,7 +305,7 @@ public class SvgWriterTests
         Assert.Contains("fill=\"inherit\"", text, StringComparison.Ordinal);
         Assert.Contains("opacity=\"initial\"", text, StringComparison.Ordinal);
         Assert.Contains("filter=\"none\"", text, StringComparison.Ordinal);
-        Assert.Contains("line-height=\"normal\"", text, StringComparison.Ordinal);
+        Assert.Contains("style=\"line-height:normal\"", text, StringComparison.Ordinal);
         Assert.Contains("stroke-dasharray=\"none\"", text, StringComparison.Ordinal);
         Assert.Contains("font-family=\"'Open Sans', serif\"", text, StringComparison.Ordinal);
         Assert.Equal(style, ((SvgGroup)SvgReader.Read(text).Root.Children[0]).Style);

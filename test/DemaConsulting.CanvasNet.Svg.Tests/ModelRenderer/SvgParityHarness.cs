@@ -134,7 +134,7 @@ internal static class SvgParityHarness
         var (legacy, legacyError) = Try(() =>
         {
             using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
-            return SvgCodec.LoadWithDiagnostics(
+            return SvgCodec.LoadWithElementWalkerForParityTests(
                 stream,
                 width,
                 height,

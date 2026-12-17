@@ -106,7 +106,8 @@ public class SvgUnsupportedFeatureTests
     [Fact]
     public void SvgCodec_UnsupportedFeatureHandler_RotateTextLengthAndWritingMode_ReportsOneUnsupportedWithEveryFeature()
     {
-        // Arrange: the inherited features come from the group, the others from the text and its tspan
+        // Arrange: the inherited features come from the group, the others from the text and its tspan; an invalid
+        // baseline-shift is an invalid declaration (CSS Syntax 3), which is dropped and so reports nothing
         var svg = Doc(
             "<g letter-spacing='2' direction='rtl'><text x='10' y='50' rotate='0 15' textLength='90' word-spacing='3px' " +
             "writing-mode='vertical-rl' dominant-baseline='middle' text-decoration='underline'>A" +
@@ -121,12 +122,13 @@ public class SvgUnsupportedFeatureTests
         foreach (var feature in new[]
                  {
                      "rotate", "textLength", "vertical writing-mode", "direction rtl",
-                     "dominant-baseline", "text-decoration", "baseline-shift", "alignment-baseline"
+                     "dominant-baseline", "text-decoration", "alignment-baseline"
                  })
         {
             Assert.Contains(feature, report.Message, StringComparison.Ordinal);
         }
 
+        Assert.DoesNotContain("baseline-shift", report.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("spacing", report.Message, StringComparison.Ordinal);
     }
 

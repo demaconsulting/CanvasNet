@@ -334,7 +334,8 @@ internal static partial class SvgModelRenderer
     ///     As in the element renderer, only the <c>rect</c>, <c>circle</c>, <c>ellipse</c>, <c>polyline</c>, <c>polygon</c>,
     ///     <c>path</c>, and <c>text</c> children draw the clip, at most <see cref="MaxClipPathShapesPerClipPath"/> of them; a
     ///     <c>line</c>, a group, a <c>use</c>, and a clip of its own on a child have no effect. Each child establishes its
-    ///     cascade from the clip path itself, not from the referencing element, and clips with its own <c>clip-rule</c>.
+    ///     cascade from the clip path itself, not from the referencing element, and clips with its own <c>clip-rule</c>,
+    ///     which it inherits from the clip path.
     /// </remarks>
     private static void ApplyClipPath(SvgClipPath clipPath, EffectsTarget target, ModelState state, Context context, Scope scope)
     {
@@ -346,7 +347,7 @@ internal static partial class SvgModelRenderer
 
         context.FilterBudget.RecordSurfaceAllocated(content.Width, content.Height);
         var coverage = new Surface(content.Width, content.Height);
-        var clipBaseState = ApplyStyle(ModelState.InitialWithin(state), clipPath);
+        var clipBaseState = ApplyStyle(ContentState(state, clipPath, context, includeOwner: false), clipPath);
 
         var shapeCount = 0;
         foreach (var child in clipPath.Children)
@@ -356,8 +357,9 @@ internal static partial class SvgModelRenderer
                 break;
             }
 
-            // A node the reader keeps only as a tombstone has no style and draws nothing
-            if (child is not SvgElement element)
+            // A node the reader keeps only as a tombstone has no style and draws nothing; an element with display: none
+            // contributes no clip shape (CSS Masking 1: the clipping path is the union of the shapes that render)
+            if (child is not SvgElement element || element.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.None })
             {
                 continue;
             }
@@ -369,11 +371,9 @@ internal static partial class SvgModelRenderer
             }
 
             shapeCount++;
-            // clip-rule is inherited in CSS, but the element renderer reads only the child's own specified value (never the
-            // clip path's or an ancestor's), and the clip rule of an inherit keyword falls back to nonzero; the parity corpus
-            // pins this down, so the specified value is the one to use here
-            var clipRule = element.Style.ClipRule.Kind == SvgValueKind.Value ? ToFillRule(element.Style.ClipRule.Value) : FillRule.NonZero;
-            PathFiller.Fill(coverage, childPath.Transform(localToTemp), OpaqueWhite, clipRule);
+
+            // clip-rule is inherited (CSS Masking 1), so a child takes the rule of its clip path when it specifies none
+            PathFiller.Fill(coverage, childPath.Transform(localToTemp), OpaqueWhite, childState.ClipRule);
         }
 
         ApplyCoverageClip(content, coverage);
@@ -440,7 +440,7 @@ internal static partial class SvgModelRenderer
         context.FilterBudget.RecordSurfaceAllocated(content.Width, content.Height);
         var maskSource = new Surface(content.Width, content.Height);
         var maskContext = context.WithSurface(maskSource);
-        var maskState = ModelState.InitialWithin(state);
+        var maskState = ContentState(state, mask, context, includeOwner: true);
 
         // Mask content is never reported as a hand-drawn arrowhead
         var childScope = scope.Nested() with { InExcludedContainer = true };
@@ -609,6 +609,11 @@ internal static partial class SvgModelRenderer
         }
 
         var element = (SvgElement)node;
+        if (element.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.None })
+        {
+            return null;
+        }
+
         if (element.Extras?.Fault is { } fault)
         {
             throw new InvalidDataException(fault);

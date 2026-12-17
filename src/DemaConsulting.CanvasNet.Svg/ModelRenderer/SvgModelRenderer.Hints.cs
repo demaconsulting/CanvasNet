@@ -69,15 +69,16 @@ internal static partial class SvgModelRenderer
     ///     pattern is visible when its combined opacity is not zero, a color when its alpha is, and a gradient when a
     ///     stop's alpha is; none and a reference without a usable fallback draw nothing.
     /// </summary>
-    /// <param name="paint">The specified paint.</param>
+    /// <param name="specified">The specified paint; <c>currentColor</c> is the state's <c>color</c>.</param>
     /// <param name="alpha">The combined opacity multiplier of the paint.</param>
     /// <param name="path">The shape's local-space outline.</param>
     /// <param name="transform">The shape's composed transform to device pixels.</param>
     /// <param name="context">The render context.</param>
     /// <param name="state">The shape's computed state.</param>
     /// <returns><see langword="true"/> when the paint is visible.</returns>
-    private static bool HasVisiblePaint(SvgPaint paint, float alpha, Path path, Matrix3x2 transform, Context context, ModelState state)
+    private static bool HasVisiblePaint(SvgPaint specified, float alpha, Path path, Matrix3x2 transform, Context context, ModelState state)
     {
+        var paint = ConcretePaint(specified, state.Color);
         if (paint is SvgPaintReference { } reference && context.Document.Resolve(reference.Server) is SvgPattern pattern)
         {
             // A box-relative pattern on a box with no extent is ignored and the fallback color is what shows

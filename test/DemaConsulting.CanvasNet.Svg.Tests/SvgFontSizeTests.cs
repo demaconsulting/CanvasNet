@@ -1,3 +1,4 @@
+using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 
 namespace DemaConsulting.CanvasNet.Svg.Tests;
@@ -784,23 +785,23 @@ public class SvgFontSizeTests
     }
 
     /// <summary>
-    ///     Proves only font declarations are filtered at parse time: an invalid value of any other
-    ///     property still masks a lower source exactly as before, so a stylesheet's <c>fill</c> does
-    ///     not show through an unparsable inline <c>fill</c>.
+    ///     Proves an invalid declaration of any property is dropped when it is parsed (CSS Syntax 3), not only a font
+    ///     declaration: the stylesheet's <c>fill</c> shows through an unparsable inline <c>fill</c>, as it does in a browser.
     /// </summary>
     [Fact]
-    public void SvgCodec_Load_InvalidNonFontDeclaration_StillMasksLowerSources()
+    public void SvgCodec_Load_InvalidNonFontDeclaration_IsDroppedSoLowerSourcesShowThrough()
     {
         // Arrange
         const string Shape = "<rect width='50' height='50' style='fill: not-a-paint'/>";
         const string Rule = "<style>rect { fill: red }</style>";
 
         // Act
-        var withRule = SvgLengthTestSupport.Render($"<svg viewBox='0 0 200 200'>{Rule}{Shape}</svg>", 200, 200);
-        var withoutRule = SvgLengthTestSupport.Render($"<svg viewBox='0 0 200 200'>{Shape}</svg>", 200, 200);
+        using var withRule = SvgLengthTestSupport.Render($"<svg viewBox='0 0 200 200'>{Rule}{Shape}</svg>", 200, 200);
+        using var withoutRule = SvgLengthTestSupport.Render($"<svg viewBox='0 0 200 200'>{Shape}</svg>", 200, 200);
 
-        // Assert
-        Assert.True(SvgLengthTestSupport.AreIdentical(withoutRule, withRule));
+        // Assert: the rule's red applies; with no rule the initial black does
+        Assert.Equal(new Rgba32(255, 0, 0, 255), withRule[25, 25]);
+        Assert.Equal(new Rgba32(0, 0, 0, 255), withoutRule[25, 25]);
     }
 
     /// <summary>

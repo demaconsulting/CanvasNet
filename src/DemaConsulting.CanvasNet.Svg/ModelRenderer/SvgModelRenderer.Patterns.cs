@@ -119,9 +119,10 @@ internal static partial class SvgModelRenderer
         var tileBuffer = new Surface(tilePixelWidth, tilePixelHeight);
         context.FilterBudget.RecordSurfaceAllocated(tilePixelWidth, tilePixelHeight);
         var tileContext = context.WithSurface(tileBuffer);
-        var tileBaseState = ModelState.InitialWithin(state) with
+        var tileBaseState = ContentState(state, contentNode, context, includeOwner: true);
+        tileBaseState = tileBaseState with
         {
-            Basis = RenderState.InitialWithin(basis) with { ViewportWidth = contentViewportWidth, ViewportHeight = contentViewportHeight }
+            Basis = tileBaseState.Basis with { ViewportWidth = contentViewportWidth, ViewportHeight = contentViewportHeight }
         };
         var childScope = scope.Nested() with { InExcludedContainer = true };
         foreach (var child in contentNode.GetChildren())
@@ -150,8 +151,7 @@ internal static partial class SvgModelRenderer
     /// <remarks>
     ///     As in the element renderer, an <c>href</c> to an element that is not a pattern is followed too, and a child
     ///     element of any kind (a <c>title</c> or a <c>desc</c> as well) counts as content. The model keeps a title and a
-    ///     description on the element, so they count here; <see cref="SvgModelFeatures"/> reports a chain this walk cannot
-    ///     follow the way the element renderer does.
+    ///     description on the element, so they count here.
     /// </remarks>
     private static SvgNode? ResolvePatternContent(SvgPattern start, Context context)
     {

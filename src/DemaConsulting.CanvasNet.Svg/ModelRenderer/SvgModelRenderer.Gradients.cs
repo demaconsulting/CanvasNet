@@ -159,7 +159,7 @@ internal static partial class SvgModelRenderer
         var current = start;
         while (visited.Add(current))
         {
-            var stops = ParseStops(current);
+            var stops = ParseStops(current, context.Document);
             if (stops.Count > 0 || current.Template is not { } template || context.Document.Resolve(template) is not { } next)
             {
                 // The terminal empty case is cached too, so a chain without stops is not walked again
@@ -175,11 +175,12 @@ internal static partial class SvgModelRenderer
 
     /// <summary>Turns the stops of one gradient into drawable stops with normalized offsets.</summary>
     /// <param name="gradient">The gradient.</param>
+    /// <param name="document">The document, which resolves <c>currentColor</c> and <c>inherit</c> for a stop from its place in it.</param>
     /// <returns>
     ///     The stops in document order, each offset clamped to 0 to 1 and forced to be at least the previous one, as the
     ///     specification requires.
     /// </returns>
-    private static List<GradientStop> ParseStops(SvgGradient gradient)
+    private static List<GradientStop> ParseStops(SvgGradient gradient, SvgDocument document)
     {
         var stops = new List<GradientStop>(gradient.Stops.Count);
         var previousOffset = 0f;
@@ -188,8 +189,8 @@ internal static partial class SvgModelRenderer
             var offset = Math.Max(previousOffset, Math.Clamp(stop.Offset, 0f, 1f));
             previousOffset = offset;
 
-            // stop-color defaults to black and stop-opacity to opaque
-            var color = stop.Style.StopColor.Kind == SvgValueKind.Value ? stop.Style.StopColor.Value : new Rgba32(0, 0, 0, 255);
+            // stop-color defaults to black (and may be currentColor, the color of the stop) and stop-opacity to opaque
+            var color = ResolveColorProperty(document, stop, style => style.StopColor, new Rgba32(0, 0, 0, 255));
             var opacity = stop.Style.StopOpacity.Kind == SvgValueKind.Value ? stop.Style.StopOpacity.Value : 1f;
             stops.Add(new GradientStop(offset, ApplyAlpha(color, opacity)));
         }

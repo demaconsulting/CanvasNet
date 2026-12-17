@@ -491,21 +491,29 @@ public class SvgLengthUnitTests
         }
     }
 
-    /// <summary>Proves the strict class also covers the stroke properties, each reporting <see cref="InvalidDataException"/>.</summary>
+    /// <summary>
+    ///     Proves an invalid stroke length is ignored like any invalid CSS value (CSS Syntax 3: the declaration is dropped;
+    ///     SVG 2, Styling: an invalid presentation attribute is as if it were absent), so the stroke draws with the initial
+    ///     value, where a malformed geometry attribute is a fault of the document.
+    /// </summary>
     /// <param name="attributes">The malformed stroke attributes.</param>
     [Theory]
     [InlineData("stroke-width='3furlong'")]
     [InlineData("stroke-dashoffset='abc'")]
     [InlineData("stroke-dasharray='5px 3zz'")]
     [InlineData("stroke-dasharray='calc('")]
-    public void SvgCodec_Load_MalformedStrokeLength_ThrowsInvalidDataException(string attributes)
+    public void SvgCodec_Load_MalformedStrokeLength_IsIgnoredAsIfAbsent(string attributes)
     {
         // Arrange
-        var svg = $"<svg viewBox='0 0 100 40'><line x1='0' y1='20' x2='100' y2='20' stroke='black' {attributes}/></svg>";
+        var malformed = $"<svg viewBox='0 0 100 40'><line x1='0' y1='20' x2='100' y2='20' stroke='black' {attributes}/></svg>";
+        const string Absent = "<svg viewBox='0 0 100 40'><line x1='0' y1='20' x2='100' y2='20' stroke='black'/></svg>";
 
-        // Act / Assert
-        using var stream = SvgLengthTestSupport.ToStream(svg);
-        Assert.Throws<InvalidDataException>(() => SvgCodec.Load(stream, 100, 40));
+        // Act
+        using var withValue = SvgLengthTestSupport.Render(malformed, 100, 40);
+        using var without = SvgLengthTestSupport.Render(Absent, 100, 40);
+
+        // Assert
+        Assert.True(SvgLengthTestSupport.AreIdentical(without, withValue));
     }
 
     // ================================================================================================

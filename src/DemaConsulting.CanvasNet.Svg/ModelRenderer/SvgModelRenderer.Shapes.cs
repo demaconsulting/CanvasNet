@@ -163,11 +163,12 @@ internal static partial class SvgModelRenderer
     private static void RenderFill(Path localPath, Path pixelPath, ModelState state, Matrix3x2 transform, Context context, Scope scope)
     {
         var alpha = state.FillOpacity * state.Opacity;
-        if (ResolvePatternServer(state.Fill, context) is { } pattern)
+        var fill = ConcretePaint(state.Fill, state.Color);
+        if (ResolvePatternServer(fill, context) is { } pattern)
         {
             if (IsObjectBoundingBoxServerOnEmptyBox(pattern, localPath))
             {
-                FillWithPaint(context.Surface, pixelPath, ResolvePaintFallback(state.Fill, alpha), state.FillRule);
+                FillWithPaint(context.Surface, pixelPath, ResolvePaintFallback(fill, alpha), state.FillRule);
                 return;
             }
 
@@ -175,8 +176,22 @@ internal static partial class SvgModelRenderer
             return;
         }
 
-        FillWithPaint(context.Surface, pixelPath, ResolvePaint(state.Fill, alpha, localPath, transform, context, state), state.FillRule);
+        FillWithPaint(context.Surface, pixelPath, ResolvePaint(fill, alpha, localPath, transform, context, state), state.FillRule);
     }
+
+    /// <summary>
+    ///     Replaces <c>currentColor</c>, in a paint or in the fallback of a paint server reference, by the <c>color</c> of the
+    ///     element being painted (CSS Color 4: the keyword is inherited and resolved where it is used).
+    /// </summary>
+    /// <param name="paint">The specified paint.</param>
+    /// <param name="color">The element's computed <c>color</c>.</param>
+    /// <returns>The paint with a solid color where it named <c>currentColor</c>.</returns>
+    private static SvgPaint ConcretePaint(SvgPaint paint, Rgba32 color) => paint switch
+    {
+        SvgPaintCurrentColor => new SvgPaintColor(color),
+        SvgPaintReference { Fallback: SvgPaintCurrentColor } reference => reference with { Fallback = new SvgPaintColor(color) },
+        _ => paint
+    };
 
     /// <summary>Strokes a pixel-space outline per the stroke properties of the state.</summary>
     /// <param name="localPath">The local-space outline, the bounding box of a gradient or a pattern.</param>
@@ -197,14 +212,15 @@ internal static partial class SvgModelRenderer
 
         // A pattern stroke is resolved before the paint, which would find nothing to draw for it
         var alpha = state.StrokeOpacity * state.Opacity;
-        var pattern = ResolvePatternServer(state.Stroke, context);
+        var stroke = ConcretePaint(state.Stroke, state.Color);
+        var pattern = ResolvePatternServer(stroke, context);
         object? paint = null;
         if (pattern != null && IsObjectBoundingBoxServerOnEmptyBox(pattern, localPath))
         {
             // A box-relative pattern on a box with no extent (a horizontal or vertical line) is ignored; the stroke is
             // painted with the fallback color, if any
             pattern = null;
-            paint = ResolvePaintFallback(state.Stroke, alpha);
+            paint = ResolvePaintFallback(stroke, alpha);
             if (paint == null)
             {
                 return;
@@ -212,7 +228,7 @@ internal static partial class SvgModelRenderer
         }
         else if (pattern == null)
         {
-            paint = ResolvePaint(state.Stroke, alpha, localPath, transform, context, state);
+            paint = ResolvePaint(stroke, alpha, localPath, transform, context, state);
             if (paint == null)
             {
                 return;

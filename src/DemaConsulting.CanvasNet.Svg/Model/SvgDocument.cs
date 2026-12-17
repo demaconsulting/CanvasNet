@@ -44,6 +44,9 @@ internal sealed class SvgDocument : IEquatable<SvgDocument>
     /// <summary>The first node of each id.</summary>
     private readonly Dictionary<string, SvgNode> _index = new(StringComparer.Ordinal);
 
+    /// <summary>The parent of each node, built on first use.</summary>
+    private Dictionary<SvgNode, SvgNode>? _parents;
+
     /// <summary>Initializes a new instance and indexes <paramref name="root"/>'s ids.</summary>
     /// <param name="root">The root element; must not be null.</param>
     /// <param name="diagnostics">The load findings, or <see langword="null"/> for none.</param>
@@ -91,6 +94,47 @@ internal sealed class SvgDocument : IEquatable<SvgDocument>
     /// <returns>The node, or <see langword="null"/> when it is dangling or not a <typeparamref name="T"/>.</returns>
     public T? Resolve<T>(SvgRef<T> reference)
         where T : SvgNode => Find(reference.Id) as T;
+
+    /// <summary>Finds the DOM parent of a node of this document.</summary>
+    /// <remarks>
+    ///     The parent index is built on the first call and shared afterwards; it is how a property that inherits from the
+    ///     document tree (<c>overflow: inherit</c> on a marker, the <c>color</c> that a paint server's
+    ///     <c>currentColor</c> stop takes) is resolved when the content is reached through a reference rather than by
+    ///     walking down from the root. Nodes are matched by reference.
+    /// </remarks>
+    /// <param name="node">A node of this document.</param>
+    /// <returns>The parent, or <see langword="null"/> for the root or a node that is not in this document.</returns>
+    public SvgNode? ParentOf(SvgNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        var parents = _parents;
+        if (parents is null)
+        {
+            parents = BuildParentIndex();
+            parents = Interlocked.CompareExchange(ref _parents, parents, null) ?? parents;
+        }
+
+        return parents.GetValueOrDefault(node);
+    }
+
+    /// <summary>Builds the index from each node to its parent.</summary>
+    /// <returns>The index; the first parent of a node that appears twice wins.</returns>
+    private Dictionary<SvgNode, SvgNode> BuildParentIndex()
+    {
+        var parents = new Dictionary<SvgNode, SvgNode>(ReferenceEqualityComparer.Instance);
+        var stack = new Stack<SvgNode>();
+        stack.Push(Root);
+        while (stack.Count > 0)
+        {
+            var node = stack.Pop();
+            foreach (var child in node.GetChildren().Where(c => parents.TryAdd(c, node)))
+            {
+                stack.Push(child);
+            }
+        }
+
+        return parents;
+    }
 
     /// <inheritdoc/>
     public bool Equals(SvgDocument? other) => other is not null && Root.Equals(other.Root);

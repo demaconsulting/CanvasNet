@@ -1,3 +1,4 @@
+using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.Svg.Serialization;
 
@@ -152,15 +153,44 @@ public class SerializationTests
         Assert.IsType<SvgRect>(second.Root.Children[0]);
     }
 
-    /// <summary>Proves that currentColor, which is added after pixel parity, is dropped with a diagnostic rather than misread.</summary>
+    /// <summary>Proves that currentColor and the color property are read as values, and that a property the model does not read is ignored.</summary>
     [Fact]
-    public void Serialization_Read_CurrentColor_IsInvalidUntilSupported()
+    public void Serialization_Read_CurrentColorAndColor_AreValues()
     {
         // Arrange / Act
-        var document = SvgModelTestSupport.LoadBody("<rect fill=\"currentColor\" display=\"none\" paint-order=\"stroke\"/>");
+        var document = SvgModelTestSupport.LoadBody(
+            "<rect fill=\"CurrentColor\" stroke=\"url(#g) currentcolor\" color=\"red\" stop-color=\"currentColor\" display=\"none\" paint-order=\"stroke\"/>");
+        var style = ((SvgRect)document.Root.Children[0]).Style;
 
-        // Assert: the unsupported property is silently ignored; currentColor is an invalid paint
-        Assert.Equal(SvgValueKind.Unspecified, ((SvgRect)document.Root.Children[0]).Style.Fill.Kind);
-        Assert.Equal("svg-invalid-value", Assert.Single(document.Diagnostics.Items).Code);
+        // Assert: currentColor is a paint, a paint fallback, and a color keyword; color: currentColor means inherit
+        Assert.Same(SvgPaintCurrentColor.Instance, style.Fill.Value);
+        Assert.Same(SvgPaintCurrentColor.Instance, ((SvgPaintReference)style.Stroke.Value!).Fallback);
+        Assert.Equal(new Rgba32(255, 0, 0, 255), style.Color.Value);
+        Assert.Equal(SvgValueKind.CurrentColor, style.StopColor.Kind);
+        Assert.Equal(SvgDisplay.None, style.Display.Value);
+        Assert.Equal(SvgValueKind.Inherit, ((SvgRect)SvgModelTestSupport.LoadBody("<rect color=\"currentColor\"/>").Root.Children[0]).Style.Color.Kind);
+        Assert.Empty(document.Diagnostics.Items);
+    }
+
+    /// <summary>Proves that currentColor, the color property, and display survive a write and read.</summary>
+    [Fact]
+    public void Serialization_RoundTrip_CurrentColorColorAndDisplay_AreKept()
+    {
+        // Arrange
+        var style = new SvgStyle
+        {
+            Fill = SvgValue<SvgPaint>.Of(SvgPaintCurrentColor.Instance),
+            Stroke = SvgValue<SvgPaint>.Of(new SvgPaintReference(new SvgRef<SvgPaintServer>("g"), SvgPaintCurrentColor.Instance)),
+            Color = SvgValue<Rgba32>.Of(new Rgba32(1, 2, 3, 255)),
+            StopColor = SvgValue<Rgba32>.CurrentColor,
+            Display = SvgValue<SvgDisplay>.Of(SvgDisplay.None),
+        };
+
+        // Act
+        var document = new SvgDocument(new SvgRoot { Children = new EquatableArray<SvgNode>([new SvgGroup { Style = style }]) });
+        var reloaded = (SvgGroup)SvgReader.Read(SvgWriter.WriteToString(document)).Root.Children[0];
+
+        // Assert
+        Assert.Equal(style, reloaded.Style);
     }
 }
