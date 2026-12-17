@@ -1,6 +1,8 @@
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
+using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.CanvasNet.Svg.Serialization;
 using static DemaConsulting.CanvasNet.Svg.SvgCodec;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
@@ -32,6 +34,7 @@ namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 /// <param name="MarkerEnd">The <c>marker-end</c> reference, or <see langword="null"/> for <c>none</c>.</param>
 /// <param name="PixelatedImages">Whether the inherited <c>image-rendering</c> selects nearest-neighbor sampling.</param>
 /// <param name="Basis">The state length resolution reads: the viewport and the font and root bases.</param>
+/// <param name="Fonts">The font environment of the render, which resolves the font of a family, weight, and style.</param>
 /// <param name="OwnOpacity">The element's own <c>opacity</c> (not accumulated), which a child's <c>opacity: inherit</c> takes.</param>
 internal sealed record ModelState(
     SvgPaint Fill,
@@ -51,6 +54,7 @@ internal sealed record ModelState(
     SvgRef<SvgMarker>? MarkerEnd,
     bool PixelatedImages,
     RenderState Basis,
+    FontEnvironment Fonts,
     float OwnOpacity = 1f)
 {
     /// <summary>The initial <c>fill</c>: opaque black.</summary>
@@ -58,8 +62,9 @@ internal sealed record ModelState(
 
     /// <summary>Creates the state every document starts with: the initial value of each property.</summary>
     /// <param name="basis">The length-resolution basis of the root.</param>
+    /// <param name="fonts">The font environment of the render.</param>
     /// <returns>The initial state.</returns>
-    public static ModelState Initial(RenderState basis) => new(
+    public static ModelState Initial(RenderState basis, FontEnvironment fonts) => new(
         InitialFill,
         SvgPaintNone.Instance,
         1f,
@@ -76,7 +81,8 @@ internal sealed record ModelState(
         null,
         null,
         false,
-        basis);
+        basis,
+        fonts);
 
     /// <summary>
     ///     Starts a fresh cascade (the initial values) for content that does not inherit its referencing element's
@@ -85,7 +91,7 @@ internal sealed record ModelState(
     /// </summary>
     /// <param name="outer">The state of the referencing element.</param>
     /// <returns>The initial state carrying the viewport and root bases of <paramref name="outer"/>.</returns>
-    public static ModelState InitialWithin(ModelState outer) => Initial(RenderState.InitialWithin(outer.Basis));
+    public static ModelState InitialWithin(ModelState outer) => Initial(RenderState.InitialWithin(outer.Basis), outer.Fonts);
 }
 
 internal static partial class SvgModelRenderer
@@ -96,6 +102,7 @@ internal static partial class SvgModelRenderer
     /// </summary>
     /// <param name="parent">The inherited state.</param>
     /// <param name="element">The element whose style is applied.</param>
+    /// <param name="isRoot">Whether the element is the root, whose font size and line height are the <c>rem</c> and <c>rlh</c> basis.</param>
     /// <returns>The element's computed state.</returns>
     /// <exception cref="InvalidDataException">Thrown when a length property does not resolve to a finite, in-bound value.</exception>
     /// <remarks>
@@ -106,14 +113,22 @@ internal static partial class SvgModelRenderer
     ///     inherited: <c>inherit</c> takes the parent's own opacity and <c>initial</c> and <c>unset</c> the initial 1, as there. A line join the element renderer does not
     ///     know (<c>miter-clip</c>, <c>arcs</c>) keeps the inherited value, as it does there.
     /// </remarks>
-    private static ModelState ApplyStyle(ModelState parent, SvgElement element)
+    private static ModelState ApplyStyle(ModelState parent, SvgElement element, bool isRoot = false)
     {
         var style = element.Style;
 
-        // Nothing specified: the state is the parent's, exactly (the element's own opacity is the initial 1)
+        // Nothing specified: the state is the parent's, exactly (the element's own opacity is the initial 1; the root still
+        // records its own font size as the root's)
         if (ReferenceEquals(style, SvgStyle.Empty))
         {
-            return parent with { OwnOpacity = 1f };
+            // The font metrics behind ex and ch are created at the first element that needs them, as the element renderer does
+            var inherited = parent.Basis.FontMetrics is null
+                ? parent.Basis with { FontMetrics = new FontRelativeMetrics(() => parent.Fonts.Resolve(parent.Basis.FontFamily, parent.Basis.FontWeight, parent.Basis.FontStyle)) }
+                : parent.Basis;
+            var state = parent with { Basis = inherited, OwnOpacity = 1f };
+            return isRoot
+                ? state with { Basis = inherited with { RootFontSize = inherited.FontSize, RootLineHeight = inherited.LineHeight } }
+                : state;
         }
 
         // opacity is not inherited: inherit takes the parent's own opacity, and unset and initial the initial value 1
@@ -125,9 +140,10 @@ internal static partial class SvgModelRenderer
         };
 
         // Every length of this element resolves against the viewport and font in force at the element
-        var basis = parent.Basis;
+        var basis = ApplyFontStyle(parent.Basis, style, parent.Fonts, isRoot);
         return parent with
         {
+            Basis = basis,
             Fill = Pick(style.Fill, parent.Fill, ModelState.InitialFill),
             Stroke = Pick(style.Stroke, parent.Stroke, SvgPaintNone.Instance),
             FillOpacity = Pick(style.FillOpacity, parent.FillOpacity, 1f),
@@ -147,6 +163,90 @@ internal static partial class SvgModelRenderer
             PixelatedImages = style.ImageRendering.Kind == SvgValueKind.Value ? IsPixelated(style.ImageRendering.Value) : parent.PixelatedImages
         };
     }
+
+    /// <summary>
+    ///     Applies the font properties and the text properties that inherit with them (<c>text-anchor</c>,
+    ///     <c>letter-spacing</c>, <c>word-spacing</c>) of an element on top of the inherited basis, the typed counterpart of
+    ///     the font part of <c>ApplyPresentationAttributes</c>.
+    /// </summary>
+    /// <param name="parent">The inherited basis.</param>
+    /// <param name="style">The element's specified style.</param>
+    /// <param name="fonts">The font environment, which resolves the font behind <c>ex</c> and <c>ch</c>.</param>
+    /// <param name="isRoot">Whether the element is the root, whose font size and line height are the <c>rem</c> and <c>rlh</c> basis.</param>
+    /// <returns>The basis at the element.</returns>
+    /// <remarks>
+    ///     The element renderer reads these properties as text: this port hands the same helpers the text of the typed value
+    ///     (a length is written back from its literal), so a size keyword, a math expression, and a percentage resolve exactly
+    ///     as there. A relative <c>font-weight</c> keeps the inherited weight, a <c>font-style</c> of <c>oblique</c> is
+    ///     <c>italic</c>, and <c>text-anchor</c> takes <c>inherit</c> and <c>initial</c> as the inherited value, as there.
+    /// </remarks>
+    private static RenderState ApplyFontStyle(RenderState parent, SvgStyle style, FontEnvironment fonts, bool isRoot)
+    {
+        var fontSize = ResolveFontSize(null, ValueText(style.FontSize), null, parent);
+        var fontFamily = style.FontFamily.Kind switch
+        {
+            SvgValueKind.Value => SvgValueFormatter.FontFamily(style.FontFamily.Value),
+            SvgValueKind.Initial => null,
+            _ => parent.FontFamily
+        };
+        var fontWeight = style.FontWeight.Kind switch
+        {
+            SvgValueKind.Value => style.FontWeight.Value.Kind == SvgFontWeightKind.Number ? (int)style.FontWeight.Value.Value : parent.FontWeight,
+            SvgValueKind.Initial => 400,
+            _ => parent.FontWeight
+        };
+        var fontStyle = style.FontStyle.Kind switch
+        {
+            SvgValueKind.Value => style.FontStyle.Value == SvgFontSlant.Normal ? SvgFontStyle.Normal : SvgFontStyle.Italic,
+            SvgValueKind.Initial => SvgFontStyle.Normal,
+            _ => parent.FontStyle
+        };
+
+        var metrics = parent.FontMetrics != null &&
+                      parent.FontFamily == fontFamily && parent.FontWeight == fontWeight && parent.FontStyle == fontStyle
+            ? parent.FontMetrics
+            : new FontRelativeMetrics(() => fonts.Resolve(fontFamily, fontWeight, fontStyle));
+        var fontState = parent with
+        {
+            FontFamily = fontFamily,
+            FontSize = fontSize,
+            FontWeight = fontWeight,
+            FontStyle = fontStyle,
+            FontMetrics = metrics,
+            RootFontSize = isRoot ? fontSize : parent.RootFontSize
+        };
+
+        var lineHeight = ResolveComputedLineHeight(ValueText(style.LineHeight), null, fontState, parent);
+        fontState = fontState with { LineHeight = lineHeight, RootLineHeight = isRoot ? lineHeight : parent.RootLineHeight };
+
+        return fontState with
+        {
+            TextAnchor = style.TextAnchor.Kind == SvgValueKind.Value ? ToTextAnchor(style.TextAnchor.Value) : parent.TextAnchor,
+            LetterSpacing = ResolveTextSpacing(ValueText(style.LetterSpacing), null, fontState, parent.LetterSpacing),
+            WordSpacing = ResolveTextSpacing(ValueText(style.WordSpacing), null, fontState, parent.WordSpacing)
+        };
+    }
+
+    /// <summary>Writes a specified length-valued font property back as the text the element renderer would read.</summary>
+    /// <param name="value">The specified value.</param>
+    /// <returns>The length text, <c>inherit</c>, <c>initial</c>, or <see langword="null"/> when nothing was specified.</returns>
+    private static string? ValueText(SvgValue<SvgLength> value) => value.Kind switch
+    {
+        SvgValueKind.Value => Describe(value.Value),
+        SvgValueKind.Inherit => "inherit",
+        SvgValueKind.Initial => "initial",
+        _ => null
+    };
+
+    /// <summary>Maps the model's <c>text-anchor</c> to the drawing one.</summary>
+    /// <param name="anchor">The model value.</param>
+    /// <returns>The codec value.</returns>
+    private static TextAnchor ToTextAnchor(SvgTextAnchor anchor) => anchor switch
+    {
+        SvgTextAnchor.Middle => TextAnchor.Middle,
+        SvgTextAnchor.End => TextAnchor.End,
+        _ => TextAnchor.Start
+    };
 
     /// <summary>Picks the computed value of an inherited marker reference from its specified value.</summary>
     /// <param name="specified">The specified value.</param>

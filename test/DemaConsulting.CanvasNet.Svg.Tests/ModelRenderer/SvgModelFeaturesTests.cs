@@ -5,7 +5,7 @@ using DemaConsulting.CanvasNet.Svg.Serialization;
 namespace DemaConsulting.CanvasNet.Svg.Tests.ModelRenderer;
 
 /// <summary>
-///     Unit tests for the SvgModelFeatures unit: what the detector reports as pending in the port and what it lets through.
+///     Unit tests for the SvgModelFeatures unit: what the detector reports as pending in the port, the differences of meaning it reports apart, and what it lets through.
 /// </summary>
 public class SvgModelFeaturesTests
 {
@@ -36,31 +36,22 @@ public class SvgModelFeaturesTests
         Assert.Empty(found);
     }
 
-    /// <summary>Proves that each element family that is not drawn yet is reported under its own code.</summary>
+    /// <summary>Proves that text, filters, and the elements that hold text are ported: none is reported.</summary>
     [Fact]
-    public void SvgModelFeatures_FindPending_ElementFamilies_AreReported()
+    public void SvgModelFeatures_FindPending_TextFiltersAndSkippedContent_AreNotReported()
     {
-        // Arrange / Act / Assert: one document per family
-        Assert.Equal([SvgModelFeatures.Text], Find("<text>a</text>"));
-        Assert.Equal([SvgModelFeatures.Text], Find("<g><text><tspan>a</tspan></text></g>"));
-        Assert.Equal([SvgModelFeatures.SkippedText], Find("<foreignObject><p>words</p></foreignObject>"));
-        Assert.Equal([SvgModelFeatures.SkippedText], Find("<unknown>words</unknown>"));
-    }
-
-    /// <summary>Proves that a filter is reported only when its reference resolves to a filter, and that ported effects are not.</summary>
-    [Fact]
-    public void SvgModelFeatures_FindPending_ReferencesThatResolve_AreReportedForFilters()
-    {
-        // Arrange / Act / Assert: a resolving filter is reported, a reference to the wrong kind is not, and the ported
-        // effects, markers, and patterns are not reported
-        Assert.Equal([SvgModelFeatures.Filter], Find("<filter id=\"f\"/><rect style=\"filter: url(#f)\"/>"));
+        // Arrange / Act / Assert: every element family that was pending in the earlier parts of the port
+        Assert.Empty(Find("<text>a</text>"));
+        Assert.Empty(Find("<g><text><tspan>a</tspan></text></g>"));
+        Assert.Empty(Find("<foreignObject><p>words</p></foreignObject>"));
+        Assert.Empty(Find("<unknown>words</unknown>"));
+        Assert.Empty(Find("<filter id=\"f\"><feOffset dx=\"1\"/></filter><rect style=\"filter: url(#f)\"/>"));
         Assert.Empty(Find("<rect id=\"r\"/><rect filter=\"url(#r)\" clip-path=\"url(#r)\" fill=\"url(#r)\"/>"));
         Assert.Empty(Find("<clipPath id=\"c\"/><rect clip-path=\"url(#c)\"/>"));
         Assert.Empty(Find("<mask id=\"m\"/><rect mask=\"url(#m)\"/>"));
         Assert.Empty(Find("<marker id=\"k\"/><path marker-mid=\"url(#k)\"/>"));
         Assert.Empty(Find("<pattern id=\"p\"/><rect fill=\"url(#p)\"/>"));
     }
-
     /// <summary>Proves that a pattern template chain the model cannot follow like the element renderer is reported.</summary>
     [Fact]
     public void SvgModelFeatures_FindPending_PatternTemplateChain_IsReportedOnlyWhenItCannotBeFollowed()
@@ -78,22 +69,37 @@ public class SvgModelFeaturesTests
         Assert.Empty(Find("<pattern id=\"a\"><title>t</title><metadata/></pattern>"));
     }
 
-    /// <summary>Proves that font-relative lengths are reported only when the font can change their value.</summary>
+    /// <summary>
+    ///     Proves that a finding is tied to its own cause: an unrelated load finding does not flag a pattern without content,
+    ///     and the occurrences of findings are counted per owner.
+    /// </summary>
     [Fact]
-    public void SvgModelFeatures_FindPending_FontRelativeLengths_DependOnTheFont()
+    public void SvgModelFeatures_FindPending_UnrelatedFindings_DoNotFlagOtherNodes()
+    {
+        // Arrange / Act / Assert: an invalid value elsewhere is the only finding; the empty pattern chain is followed
+        Assert.Equal([SvgModelFeatures.InvalidValues], Find("<pattern id=\"a\" href=\"#b\"/><pattern id=\"b\"/><rect fill=\"currentColor\"/>"));
+
+        // A dropped element elsewhere does not flag it; one inside the pattern does, as the element renderer counts the dropped child
+        Assert.Empty(Find("<pattern id=\"a\" href=\"#b\"/><pattern id=\"b\"/><metadata/>"));
+        Assert.Contains(SvgModelFeatures.PatternTemplateChain, Find("<pattern id=\"a\" href=\"#b\"><metadata/></pattern><pattern id=\"b\"/>"));
+
+        // Each owner counts once, and a clean document counts none
+        Assert.Equal(0, SvgModelFeatures.CountOccurrences(SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"1\" height=\"1\"/></svg>")));
+        Assert.Equal(3, SvgModelFeatures.CountOccurrences(SvgReader.Read(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"inherit\"/><rect stroke=\"initial\"/><rect fill=\"currentColor\"/></svg>")));
+        Assert.Throws<ArgumentNullException>(() => SvgModelFeatures.CountOccurrences(null!));
+    }
+    /// <summary>Proves that font-relative lengths are ported: none is reported, with or without a font property.</summary>
+    [Fact]
+    public void SvgModelFeatures_FindPending_FontRelativeLengths_AreNotReported()
     {
         // Arrange / Act / Assert
         Assert.Empty(Find("<rect width=\"2em\" height=\"1rem\"/>"));
-        Assert.Empty(Find("<g font-size=\"20\"><rect width=\"10\" height=\"10\"/></g>"));
-        Assert.Equal([SvgModelFeatures.FontRelativeLengths], Find("<g font-size=\"20\"><rect width=\"2em\" height=\"1\"/></g>"));
-        Assert.Equal([SvgModelFeatures.FontRelativeLengths], Find("<rect width=\"2ex\" height=\"1\"/>"));
-        Assert.Equal([SvgModelFeatures.FontRelativeLengths], Find("<rect width=\"calc(1px + 2ch)\" height=\"1\"/>"));
-        Assert.Equal([SvgModelFeatures.FontRelativeLengths], Find("<line x1=\"1\" stroke=\"red\" stroke-width=\"1em\" font-family=\"serif\" x2=\"2\"/>"));
-        Assert.Empty(Find("<rect width=\"calc(1px + 2mm)\" height=\"min(3px, 5vw)\"/>"));
-        Assert.Equal([SvgModelFeatures.FontRelativeLengths], Find("<image href=\"x.png\" width=\"2ex\" height=\"1\"/>"));
-        Assert.Equal([SvgModelFeatures.FontRelativeLengths], Find("<marker id=\"k\" markerWidth=\"2ex\"/>"));
+        Assert.Empty(Find("<g font-size=\"20\"><rect width=\"2em\" height=\"1\"/></g>"));
+        Assert.Empty(Find("<rect width=\"2ex\" height=\"1\"/>"));
+        Assert.Empty(Find("<rect width=\"calc(1px + 2ch)\" height=\"1\"/>"));
+        Assert.Empty(Find("<marker id=\"k\" markerWidth=\"2ex\"/>"));
     }
-
     /// <summary>Proves that CSS-wide keywords and invalid values are reported as differences of meaning.</summary>
     [Fact]
     public void SvgModelFeatures_FindPending_KeywordsAndInvalidValues_AreReportedApart()
@@ -110,26 +116,39 @@ public class SvgModelFeaturesTests
         Assert.Empty(Find("<g overflow=\"inherit\"><rect overflow=\"inherit\" width=\"5\" height=\"5\"/></g>"));
     }
 
-    /// <summary>Proves that a position binding is reported.</summary>
+    /// <summary>Proves that a position binding is ported: it is not reported.</summary>
     [Fact]
-    public void SvgModelFeatures_FindPending_PositionBinding_IsReported()
+    public void SvgModelFeatures_FindPending_PositionBinding_IsNotReported()
     {
         // Arrange / Act
         var document = SvgReader.Read($"<svg {Ns} xmlns:cn=\"https://demaconsulting.com/canvasnet\"><circle r=\"1\" cn:center=\"#i node:a\"/></svg>");
 
         // Assert
-        Assert.Equal([SvgModelFeatures.PositionBindings], SvgModelFeatures.FindPending(document));
+        Assert.Empty(SvgModelFeatures.FindPending(document));
+    }
+
+    /// <summary>Proves that the differences of meaning the model keeps on purpose are reported, and only then.</summary>
+    [Fact]
+    public void SvgModelFeatures_FindPending_DifferingSemantics_AreReportedApart()
+    {
+        // Arrange / Act / Assert: a dropped filter child, a style-sheet flood color, and a fractional weight
+        Assert.Equal([SvgModelFeatures.DifferingSemantics], Find("<filter id=\"f\"><feOffset/><mystery/></filter>"));
+        Assert.Equal([SvgModelFeatures.DifferingSemantics], Find("<filter id=\"f\"><feFlood style=\"flood-color: red\"/></filter>"));
+        Assert.Empty(Find("<filter id=\"f\"><feFlood flood-color=\"red\"/></filter>"));
+        Assert.Equal([SvgModelFeatures.DifferingSemantics], Find("<text font-weight=\"350.5\">a</text>"));
+        Assert.Empty(Find("<text font-weight=\"350\">a</text>"));
+        Assert.All(SvgModelFeatures.ByDesign, feature => Assert.NotEmpty(feature));
     }
 
     /// <summary>Proves that findings are distinct and sorted, and that a null document is refused.</summary>
     [Fact]
     public void SvgModelFeatures_FindPending_Findings_AreDistinctAndSorted()
     {
-        // Arrange / Act: two texts and a filtered rectangle
-        var found = Find("<text>a</text><text>b</text><filter id=\"f\"/><rect filter=\"url(#f)\"/>");
+        // Arrange / Act: two invalid values and a keyword
+        var found = Find("<rect fill=\"currentColor\"/><rect stroke=\"currentColor\" opacity=\"inherit\"/>");
 
         // Assert
-        Assert.Equal([SvgModelFeatures.Filter, SvgModelFeatures.Text], found);
+        Assert.Equal([SvgModelFeatures.CssWideKeywords, SvgModelFeatures.InvalidValues], found);
         Assert.Throws<ArgumentNullException>(() => SvgModelFeatures.FindPending(null!));
     }
 
@@ -137,11 +156,11 @@ public class SvgModelFeaturesTests
     [Fact]
     public void SvgModelFeatures_FindPending_DeepTree_IsWalkedIteratively()
     {
-        // Arrange: 98 nested groups with a text at the bottom
-        var body = string.Concat(Enumerable.Repeat("<g>", 98)) + "<text>deep</text>" + string.Concat(Enumerable.Repeat("</g>", 98));
+        // Arrange: 98 nested groups with a keyword at the bottom
+        var body = string.Concat(Enumerable.Repeat("<g>", 98)) + "<rect opacity=\"inherit\"/>" + string.Concat(Enumerable.Repeat("</g>", 98));
 
         // Act / Assert
-        Assert.Equal([SvgModelFeatures.Text], Find(body));
+        Assert.Equal([SvgModelFeatures.CssWideKeywords], Find(body));
     }
 
     /// <summary>

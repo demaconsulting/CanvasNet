@@ -36,6 +36,12 @@ internal sealed partial class SvgBinder
     /// <summary>The <c>baseline-shift</c> keywords kept symbolically.</summary>
     private static readonly string[] BaselineShiftKeywords = ["baseline", "sub", "super"];
 
+    /// <summary>The filter primitives that take a flood or lighting color.</summary>
+    private static readonly HashSet<string> FilterColorElements = new(StringComparer.Ordinal)
+    {
+        "feFlood", "feDropShadow", "feDiffuseLighting", "feSpecularLighting",
+    };
+
     /// <summary>The declarations of the element being resolved, reused to avoid an allocation per element.</summary>
     private readonly List<(string Name, string Value)> _declarations = [];
 
@@ -66,6 +72,13 @@ internal sealed partial class SvgBinder
     {
         // Gather the declarations in ascending precedence; a later valid one overrides an earlier one
         _declarations.Clear();
+
+        // The font shorthand attribute ranks below every other source of the font longhands it expands to
+        if (Attr(index, "font") is { } fontShorthand && SvgCodec.ExpandFontShorthand(fontShorthand) is { } fontLonghands)
+        {
+            _declarations.AddRange(fontLonghands);
+        }
+
         foreach (var attribute in _raw.GetAttributes(index).Where(a => PresentationProperties.Contains(a.Name)))
         {
             _declarations.Add((attribute.Name, attribute.Value));
@@ -77,6 +90,14 @@ internal sealed partial class SvgBinder
             }
         }
 
+        var attributeCount = _declarations.Count;
+
+        // The element renderer reads line-height from style sheets and the style attribute only, not from an attribute
+        if (Attr(index, "line-height") is not null)
+        {
+            Diagnose("svg-line-height-attribute", "A line-height attribute is read as a presentation attribute.", index);
+        }
+
         if (!_css.IsEmpty)
         {
             _css.AppendMatches(_raw, index, _declarations);
@@ -86,6 +107,16 @@ internal sealed partial class SvgBinder
         {
             _declarations.AddRange(SvgCssCascade.ParseDeclarations(inline));
         }
+
+        // The element renderer reads the colors of a flood, a drop shadow, and a light from the attribute alone, so a
+        // style sheet or inline value for them is a difference of meaning that a consumer comparing the two must know
+        if (FilterColorElements.Contains(_raw[index].Name) &&
+            _declarations.Skip(attributeCount).Any(d => d.Name is "flood-color" or "flood-opacity" or "lighting-color"))
+        {
+            Diagnose("svg-filter-color-style", $"A style sheet or style attribute sets a filter color of <{_raw[index].Name}>.", index);
+        }
+
+        ExpandFontShorthandDeclarations(_declarations);
 
         if (_declarations.Count == 0)
         {
@@ -111,6 +142,34 @@ internal sealed partial class SvgBinder
         return _styles.Intern(style);
     }
 
+    /// <summary>
+    ///     Replaces each <c>font</c> shorthand declaration by the longhands it stands for, in place, so the cascade's
+    ///     last-declaration-wins rule applies to them as to any other declaration; an invalid shorthand is dropped.
+    /// </summary>
+    /// <param name="declarations">The declarations in ascending precedence.</param>
+    private static void ExpandFontShorthandDeclarations(List<(string Name, string Value)> declarations)
+    {
+        if (!declarations.Exists(d => d.Name == "font"))
+        {
+            return;
+        }
+
+        var expanded = new List<(string Name, string Value)>(declarations.Count + 5);
+        foreach (var declaration in declarations)
+        {
+            if (declaration.Name != "font")
+            {
+                expanded.Add(declaration);
+            }
+            else if (SvgCodec.ExpandFontShorthand(declaration.Value) is { } longhands)
+            {
+                expanded.AddRange(longhands.Select(l => (l.Property, l.Value)));
+            }
+        }
+
+        declarations.Clear();
+        declarations.AddRange(expanded);
+    }
     /// <summary>Applies one declaration to a style that has not been interned yet.</summary>
     /// <param name="s">The style being filled in.</param>
     /// <param name="name">The property name, lower case.</param>

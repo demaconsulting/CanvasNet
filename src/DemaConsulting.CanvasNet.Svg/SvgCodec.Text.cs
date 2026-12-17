@@ -97,7 +97,7 @@ public static partial class SvgCodec
     /// </summary>
     /// <param name="pixelBounds">The pixel-space bounds of a shape.</param>
     /// <returns><see langword="true"/> when the whole box is within the limit.</returns>
-    private static bool IsBoundsWithinCoordinateMagnitude(Rect pixelBounds) =>
+    internal static bool IsBoundsWithinCoordinateMagnitude(Rect pixelBounds) =>
         IsFiniteAndWithinCoordinateMagnitude(pixelBounds.TopLeft) && IsFiniteAndWithinCoordinateMagnitude(pixelBounds.BottomRight);
 
     /// <summary>

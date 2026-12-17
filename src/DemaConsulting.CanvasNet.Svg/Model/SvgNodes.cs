@@ -15,7 +15,45 @@ internal sealed record SvgConditions(string? RequiredExtensions, string? Require
 /// <param name="X2Y2">The <c>cn:x2y2</c> value, or <see langword="null"/>.</param>
 /// <param name="Center">The <c>cn:center</c> value, or <see langword="null"/>.</param>
 /// <param name="Xy">The <c>cn:xy</c> value, or <see langword="null"/>.</param>
-internal sealed record SvgPositionBindings(string? X1Y1, string? X2Y2, string? Center, string? Xy);
+/// <param name="Source">Where the attributes were read from, or <see langword="null"/> for a node built in code; never part of equality.</param>
+internal sealed record SvgPositionBindings(string? X1Y1, string? X2Y2, string? Center, string? Xy, SvgBindingSource? Source = null)
+{
+    /// <summary>Compares the four values; where they were read from is not part of what a document is.</summary>
+    /// <param name="other">The other bindings.</param>
+    /// <returns><see langword="true"/> when the four values are equal.</returns>
+    public bool Equals(SvgPositionBindings? other) =>
+        other is not null && X1Y1 == other.X1Y1 && X2Y2 == other.X2Y2 && Center == other.Center && Xy == other.Xy;
+
+    /// <summary>Gets a hash code consistent with <see cref="Equals(SvgPositionBindings)"/>.</summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode() => HashCode.Combine(X1Y1, X2Y2, Center, Xy);
+}
+
+/// <summary>
+///     Where the position-binding attributes of an element were read from: what a report about them names, kept so a
+///     consumer can reproduce the report of the element renderer exactly.
+/// </summary>
+/// <remarks>Every instance is equal to every other, so it never makes two documents differ.</remarks>
+/// <param name="Prefix">The namespace prefix the attributes were written with.</param>
+/// <param name="ElementIndex">The number of elements before the element in document order, every element counted.</param>
+/// <param name="Attributes">The name (without prefix) and value of every attribute of the namespace, in source order.</param>
+internal sealed class SvgBindingSource(string Prefix, int ElementIndex, IReadOnlyList<(string Name, string Value)> Attributes)
+{
+    /// <summary>Gets the namespace prefix the attributes were written with.</summary>
+    public string Prefix { get; } = Prefix;
+
+    /// <summary>Gets the number of elements before the element in document order.</summary>
+    public int ElementIndex { get; } = ElementIndex;
+
+    /// <summary>Gets the attributes of the namespace in source order.</summary>
+    public IReadOnlyList<(string Name, string Value)> Attributes { get; } = Attributes;
+
+    /// <inheritdoc/>
+    public override bool Equals(object? obj) => obj is SvgBindingSource;
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => 0;
+}
 
 /// <summary>
 ///     Rarely used node data, kept behind one reference so the common node stays small.
@@ -183,7 +221,12 @@ internal sealed record SvgUse : SvgElement
 /// </remarks>
 /// <param name="Name">The element's local name.</param>
 /// <param name="TextLength">The number of text characters inside it.</param>
-internal sealed record SvgOpaqueElement(string Name, int TextLength) : SvgNode;
+/// <param name="Sample">
+///     The start of its text, in document order: white space runs collapsed to one space, no leading white space, and at
+///     most 25 characters other than white space. It is empty when the element holds no text other than white space.
+/// </param>
+/// <param name="HoldsText"><see langword="true"/> when a <c>text</c> element is among its descendants.</param>
+internal sealed record SvgOpaqueElement(string Name, int TextLength, string Sample = "", bool HoldsText = false) : SvgNode;
 
 /// <summary>A basic shape or path.</summary>
 internal abstract record SvgShape : SvgElement;
@@ -318,9 +361,12 @@ internal sealed record SvgText : SvgElement
 /// <param name="Raw">The characters exactly as read.</param>
 internal sealed record SvgTextRun(string Raw) : SvgNode;
 
-/// <summary>A <c>tspan</c> element.</summary>
+/// <summary>A <c>tspan</c> element, or an <c>a</c> inside text, which is laid out as a <c>tspan</c>.</summary>
 internal sealed record SvgTspan : SvgElement
 {
+    /// <summary>Gets a value indicating whether the element is an <c>a</c> link rather than a <c>tspan</c>.</summary>
+    public bool Anchor { get; init; }
+
     /// <summary>Gets the position lists.</summary>
     public SvgTextPosition Position { get; init; } = SvgTextPosition.Empty;
 

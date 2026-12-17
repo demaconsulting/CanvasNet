@@ -59,7 +59,7 @@ public static partial class SvgCodec
     ///     features or reasons (sorted, capped at <see cref="MaxReportedFeatures"/>), so a hostile document cannot make
     ///     the collection large. Not thread-safe: it belongs to one render on one thread.
     /// </remarks>
-    private sealed class UnsupportedFeatureCollector(Action<SvgUnsupportedFeature> handler)
+    internal sealed class UnsupportedFeatureCollector(Action<SvgUnsupportedFeature> handler)
     {
         /// <summary>The codes in report order.</summary>
         private static readonly string[] CodeOrder = [SvgUnsupportedFeature.TextNotDrawnCode, SvgUnsupportedFeature.TextUnsupportedCode];
@@ -68,14 +68,14 @@ public static partial class SvgCodec
         private readonly Dictionary<string, Entry> _entries = [with(StringComparer.Ordinal)];
 
         /// <summary>The elements whose skipped content was already scanned for text.</summary>
-        private readonly HashSet<XElement> _scanned = [];
+        private readonly HashSet<object> _scanned = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>
         ///     Marks an element as scanned for skipped text.
         /// </summary>
         /// <param name="element">The skipped element.</param>
         /// <returns><see langword="true"/> the first time; <see langword="false"/> when it was already scanned.</returns>
-        public bool TryBeginScan(XElement element) => _scanned.Add(element);
+        public bool TryBeginScan(object element) => _scanned.Add(element);
 
         /// <summary>
         ///     Records one feature or reason for an element.
@@ -83,11 +83,21 @@ public static partial class SvgCodec
         /// <param name="code">The code, <see cref="SvgUnsupportedFeature.TextNotDrawnCode"/> or <see cref="SvgUnsupportedFeature.TextUnsupportedCode"/>.</param>
         /// <param name="feature">The feature or reason, for example <c>"rotate"</c> or <c>"textPath"</c>.</param>
         /// <param name="element">The element the report is about (counted once however often it is recorded).</param>
-        public void Add(string code, string feature, XElement element)
+        public void Add(string code, string feature, XElement element) => Add(code, feature, element, () => Describe(element));
+
+        /// <summary>
+        ///     Records one feature or reason for an element, the plain-value core shared by the element renderer and the
+        ///     model renderer.
+        /// </summary>
+        /// <param name="code">The code.</param>
+        /// <param name="feature">The feature or reason.</param>
+        /// <param name="element">The identity of the element the report is about, compared by reference.</param>
+        /// <param name="describe">Describes the element for the message; called only for the first element of a code.</param>
+        public void Add(string code, string feature, object element, Func<string> describe)
         {
             if (!_entries.TryGetValue(code, out var entry))
             {
-                entry = new Entry(Describe(element));
+                entry = new Entry(describe());
                 _entries[code] = entry;
             }
 
@@ -136,14 +146,27 @@ public static partial class SvgCodec
         private static string Describe(XElement element)
         {
             var id = (string?)element.Attribute("id");
-            var name = id == null ? $"<{element.Name.LocalName}>" : $"<{element.Name.LocalName} id=\"{id}\">";
+            return DescribeElement(element.Name.LocalName, id, element.DescendantNodes().OfType<XText>().Select(node => node.Value));
+        }
+
+        /// <summary>
+        ///     Names an element for a message from plain values, the core shared by the element renderer and the model
+        ///     renderer.
+        /// </summary>
+        /// <param name="localName">The element's local name.</param>
+        /// <param name="id">The element's <c>id</c>, or <see langword="null"/>.</param>
+        /// <param name="texts">The character data of the element and its descendants, in document order; read lazily.</param>
+        /// <returns>For example <c>&lt;text id="title"&gt; 'Quarterly results'</c>.</returns>
+        internal static string DescribeElement(string localName, string? id, IEnumerable<string> texts)
+        {
+            var name = id == null ? $"<{localName}>" : $"<{localName} id=\"{id}\">";
 
             // Only as much of the text as is quoted is read, so a huge element costs little
             var quoted = new StringBuilder();
             var pendingSpace = false;
-            foreach (var node in element.DescendantNodes().OfType<XText>())
+            foreach (var value in texts)
             {
-                foreach (var c in node.Value)
+                foreach (var c in value)
                 {
                     if (char.IsWhiteSpace(c))
                     {
@@ -179,7 +202,7 @@ public static partial class SvgCodec
             public string First { get; } = first;
 
             /// <summary>Gets the distinct elements.</summary>
-            public HashSet<XElement> Elements { get; } = [];
+            public HashSet<object> Elements { get; } = new(ReferenceEqualityComparer.Instance);
 
             /// <summary>Gets the distinct features or reasons, sorted.</summary>
             public SortedSet<string> Features { get; } = [with(StringComparer.Ordinal)];

@@ -20,38 +20,50 @@ public static partial class SvgCodec
     private static Surface ApplyFeColorMatrix(XElement element, Surface input)
     {
         var type = ((string?)element.Attribute("type"))?.Trim();
-        return string.IsNullOrEmpty(type) || string.Equals(type, "matrix", StringComparison.OrdinalIgnoreCase)
-            ? ApplyColorMatrix(element, input)
-            : type switch
-            {
-                _ when string.Equals(type, "saturate", StringComparison.OrdinalIgnoreCase) => ApplyColorMatrix(input, BuildSaturateColorMatrix(ParseFirstNumberToken((string?)element.Attribute("values")) ?? 1f)),
-                _ when string.Equals(type, "hueRotate", StringComparison.OrdinalIgnoreCase) => ApplyColorMatrix(input, BuildHueRotateColorMatrix(ParseFirstNumberToken((string?)element.Attribute("values")) ?? 0f)),
-                _ when string.Equals(type, "luminanceToAlpha", StringComparison.OrdinalIgnoreCase) => ApplyLuminanceToAlpha(input),
-                _ => input.Crop(0, 0, input.Width, input.Height)
-            };
+        var rawValues = (string?)element.Attribute("values");
+        IReadOnlyList<float> values = [];
+        if (string.IsNullOrEmpty(type) || string.Equals(type, "matrix", StringComparison.OrdinalIgnoreCase))
+        {
+            values = string.IsNullOrWhiteSpace(rawValues) ? [] : ParseNumberList(rawValues);
+        }
+        else if (string.Equals(type, "saturate", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(type, "hueRotate", StringComparison.OrdinalIgnoreCase))
+        {
+            values = ParseFirstNumberToken(rawValues) is { } first ? [first] : [];
+        }
+
+        return ApplyFeColorMatrixValues(type, values, input);
     }
 
     /// <summary>
-    ///     Applies the default <c>matrix</c> variant of <c>feColorMatrix</c>.
+    ///     Applies a color matrix, the plain-value core of <c>feColorMatrix</c>.
     /// </summary>
-    /// <param name="element">The <c>feColorMatrix</c> element.</param>
-    /// <param name="input">The already-resolved input buffer.</param>
-    /// <returns>A new, independent output buffer.</returns>
-    private static Surface ApplyColorMatrix(XElement element, Surface input)
+    /// <param name="type">The trimmed <c>type</c> text, or <see langword="null"/>.</param>
+    /// <param name="values">
+    ///     The <c>values</c>: the twenty coefficients of a <c>matrix</c> (none is the identity), or the single number
+    ///     of <c>saturate</c> and <c>hueRotate</c> (none is the default).
+    /// </param>
+    /// <param name="input">The input buffer.</param>
+    /// <returns>A new buffer.</returns>
+    internal static Surface ApplyFeColorMatrixValues(string? type, IReadOnlyList<float> values, Surface input)
     {
-        var rawValues = (string?)element.Attribute("values");
-        if (string.IsNullOrWhiteSpace(rawValues))
+        if (string.IsNullOrEmpty(type) || string.Equals(type, "matrix", StringComparison.OrdinalIgnoreCase))
         {
-            return ApplyColorMatrix(input, BuildIdentityColorMatrix());
+            if (values.Count == 0)
+            {
+                return ApplyColorMatrix(input, BuildIdentityColorMatrix());
+            }
+
+            return values.Count != 20 ? input.Crop(0, 0, input.Width, input.Height) : ApplyColorMatrix(input, [.. values]);
         }
 
-        var values = ParseNumberList(rawValues);
-        if (values.Count != 20)
+        return type switch
         {
-            return input.Crop(0, 0, input.Width, input.Height);
-        }
-
-        return ApplyColorMatrix(input, [.. values]);
+            _ when string.Equals(type, "saturate", StringComparison.OrdinalIgnoreCase) => ApplyColorMatrix(input, BuildSaturateColorMatrix(values.Count > 0 ? values[0] : 1f)),
+            _ when string.Equals(type, "hueRotate", StringComparison.OrdinalIgnoreCase) => ApplyColorMatrix(input, BuildHueRotateColorMatrix(values.Count > 0 ? values[0] : 0f)),
+            _ when string.Equals(type, "luminanceToAlpha", StringComparison.OrdinalIgnoreCase) => ApplyLuminanceToAlpha(input),
+            _ => input.Crop(0, 0, input.Width, input.Height)
+        };
     }
 
     /// <summary>

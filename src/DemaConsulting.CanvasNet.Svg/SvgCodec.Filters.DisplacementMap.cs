@@ -14,13 +14,36 @@ public static partial class SvgCodec
     /// <param name="scaleX">The pixel length of one horizontal primitive unit, applied to the x displacement.</param>
     /// <param name="scaleY">The pixel length of one vertical primitive unit, applied to the y displacement.</param>
     /// <returns>A new, independent output buffer.</returns>
-    private static Surface ApplyFeDisplacementMap(XElement element, Surface input, Surface displacementMap, float scaleX, float scaleY)
+    private static Surface ApplyFeDisplacementMap(XElement element, Surface input, Surface displacementMap, float scaleX, float scaleY) =>
+        ApplyFeDisplacementMapValues(
+            ParsePercentOrNumber((string?)element.Attribute("scale") ?? string.Empty, 1f) ?? 0f,
+            ReadDisplacementChannelSelector((string?)element.Attribute("xChannelSelector")),
+            ReadDisplacementChannelSelector((string?)element.Attribute("yChannelSelector")),
+            input,
+            displacementMap,
+            scaleX,
+            scaleY);
+
+    /// <summary>Displaces a buffer by a map, the plain-value core of <c>feDisplacementMap</c>.</summary>
+    /// <param name="rawScale">The <c>scale</c> in primitive units.</param>
+    /// <param name="xSelector">The upper-case channel letter that displaces x.</param>
+    /// <param name="ySelector">The upper-case channel letter that displaces y.</param>
+    /// <param name="input">The input buffer.</param>
+    /// <param name="displacementMap">The map buffer.</param>
+    /// <param name="scaleX">The pixel length of one horizontal primitive unit.</param>
+    /// <param name="scaleY">The pixel length of one vertical primitive unit.</param>
+    /// <returns>A new buffer.</returns>
+    internal static Surface ApplyFeDisplacementMapValues(
+        float rawScale,
+        char xSelector,
+        char ySelector,
+        Surface input,
+        Surface displacementMap,
+        float scaleX,
+        float scaleY)
     {
-        var rawScale = ParsePercentOrNumber((string?)element.Attribute("scale") ?? string.Empty, 1f) ?? 0f;
         var pixelScaleX = rawScale * scaleX;
         var pixelScaleY = rawScale * scaleY;
-        var xSelector = ReadDisplacementChannelSelector((string?)element.Attribute("xChannelSelector"));
-        var ySelector = ReadDisplacementChannelSelector((string?)element.Attribute("yChannelSelector"));
 
         var output = new Surface(input.Width, input.Height);
         for (var y = 0; y < input.Height; y++)

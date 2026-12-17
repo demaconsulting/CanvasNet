@@ -51,12 +51,38 @@ public static partial class SvgCodec
     private static Surface ApplyFeTurbulence(XElement element, int width, int height, float scale, int regionPixelX, int regionPixelY)
     {
         var seedAttribute = ParseFirstNumberToken((string?)element.Attribute("seed")) ?? 0f;
-        var seed = (long)MathF.Truncate(seedAttribute);
-        var tables = new TurbulenceTables(seed);
-
         var (baseFrequencyX, baseFrequencyY) = ResolveTurbulenceBaseFrequency(element);
         var numOctaves = ResolveTurbulenceNumOctaves(element);
         var fractalSum = string.Equals(((string?)element.Attribute("type"))?.Trim(), "fractalNoise", StringComparison.OrdinalIgnoreCase);
+        return ApplyFeTurbulenceValues(seedAttribute, baseFrequencyX, baseFrequencyY, numOctaves, fractalSum, width, height, scale, regionPixelX, regionPixelY);
+    }
+
+    /// <summary>Synthesizes Perlin noise, the plain-value core of <c>feTurbulence</c>.</summary>
+    /// <param name="seedAttribute">The <c>seed</c>; it is truncated to a whole number.</param>
+    /// <param name="baseFrequencyX">The horizontal base frequency, already made finite.</param>
+    /// <param name="baseFrequencyY">The vertical base frequency, already made finite.</param>
+    /// <param name="numOctaves">The octave count, already limited by <see cref="LimitTurbulenceOctaves"/>.</param>
+    /// <param name="fractalSum"><see langword="true"/> for <c>fractalNoise</c>.</param>
+    /// <param name="width">The buffer width.</param>
+    /// <param name="height">The buffer height.</param>
+    /// <param name="scale">The uniform scale from user units to pixels.</param>
+    /// <param name="regionPixelX">The filter region's absolute pixel X origin.</param>
+    /// <param name="regionPixelY">The filter region's absolute pixel Y origin.</param>
+    /// <returns>A new buffer.</returns>
+    internal static Surface ApplyFeTurbulenceValues(
+        float seedAttribute,
+        float baseFrequencyX,
+        float baseFrequencyY,
+        int numOctaves,
+        bool fractalSum,
+        int width,
+        int height,
+        float scale,
+        int regionPixelX,
+        int regionPixelY)
+    {
+        var seed = (long)MathF.Truncate(seedAttribute);
+        var tables = new TurbulenceTables(seed);
 
         var parameters = new TurbulenceParameters(baseFrequencyX, baseFrequencyY, numOctaves, fractalSum);
 
@@ -169,6 +195,15 @@ public static partial class SvgCodec
 
         var value = ParseFirstNumberToken(raw);
         var numOctaves = value.HasValue && float.IsFinite(value.Value) ? (int)MathF.Truncate(value.Value) : 1;
+        return LimitTurbulenceOctaves(numOctaves);
+    }
+
+    /// <summary>Limits an octave count to the supported range.</summary>
+    /// <param name="numOctaves">The requested count.</param>
+    /// <returns>The count, never negative.</returns>
+    /// <exception cref="InvalidDataException">Thrown when the count exceeds <see cref="MaxTurbulenceOctaves"/>.</exception>
+    internal static int LimitTurbulenceOctaves(int numOctaves)
+    {
         if (numOctaves > MaxTurbulenceOctaves)
         {
             throw new InvalidDataException($"The feTurbulence numOctaves value must not exceed {MaxTurbulenceOctaves}.");

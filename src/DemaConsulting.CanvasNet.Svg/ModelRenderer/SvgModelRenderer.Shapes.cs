@@ -126,7 +126,11 @@ internal static partial class SvgModelRenderer
     /// <param name="transform">The accumulated transform from local space to pixels.</param>
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the geometry budget, forwarded to the content of a pattern.</param>
-    private static void RenderShape(Path localPath, ModelState state, Matrix3x2 transform, Context context, Scope scope)
+    /// <param name="boxPath">
+    ///     The outline whose bounding box a gradient or pattern is laid out on, or <see langword="null"/> for
+    ///     <paramref name="localPath"/> itself; a run of a text uses the whole text.
+    /// </param>
+    private static void RenderShape(Path localPath, ModelState state, Matrix3x2 transform, Context context, Scope scope, Path? boxPath = null)
     {
         if (localPath.Subpaths.Count == 0)
         {
@@ -141,8 +145,8 @@ internal static partial class SvgModelRenderer
             return;
         }
 
-        RenderFill(localPath, pixelPath, state, transform, context, scope);
-        RenderStroke(localPath, pixelPath, state, transform, context, scope);
+        RenderFill(boxPath ?? localPath, pixelPath, state, transform, context, scope);
+        RenderStroke(boxPath ?? localPath, pixelPath, state, transform, context, scope);
     }
 
     /// <summary>Fills a pixel-space outline per the <c>fill</c> paint of the state.</summary>

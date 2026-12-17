@@ -16,7 +16,7 @@ public static partial class SvgCodec
     /// <returns>A new, independent output buffer.</returns>
     private static Surface ApplyFeImage(
         XElement element,
-        FilterChain chain,
+        ElementFilterChain chain,
         PixelRect primitiveSubregion,
         ref int totalElements)
     {
@@ -29,7 +29,7 @@ public static partial class SvgCodec
 
         if (TryParseDataUri(href, out var mimeType, out var base64Payload))
         {
-            RenderFeImageDataUri(element, mimeType, base64Payload, chain.Scope.FilterWorkBudget, primitiveSubregion, output);
+            RenderFeImageDataUri(GetPreserveAspectRatio(element), mimeType, base64Payload, chain.Scope.FilterWorkBudget, primitiveSubregion, output);
             return output;
         }
 
@@ -44,14 +44,14 @@ public static partial class SvgCodec
     ///     <paramref name="output"/> at <paramref name="primitiveSubregion"/>; tolerantly leaves
     ///     <paramref name="output"/> untouched on any budget, decode or transform failure.
     /// </summary>
-    /// <param name="element">The <c>feImage</c> element.</param>
+    /// <param name="aspectRatio">The <c>preserveAspectRatio</c> of the <c>feImage</c>.</param>
     /// <param name="mimeType">The parsed MIME type token.</param>
     /// <param name="base64Payload">The raw base64 payload.</param>
     /// <param name="filterWorkBudget">The shared cumulative filter work budget.</param>
     /// <param name="primitiveSubregion">The primitive's own resolved subregion.</param>
     /// <param name="output">The output buffer to paint into.</param>
-    private static void RenderFeImageDataUri(
-        XElement element,
+    internal static void RenderFeImageDataUri(
+        PreserveAspectRatio aspectRatio,
         string mimeType,
         string base64Payload,
         FilterWorkBudget filterWorkBudget,
@@ -80,7 +80,7 @@ public static partial class SvgCodec
             new Vector2(decodedSurface.Width, decodedSurface.Height),
             primitiveSubregion.Width,
             primitiveSubregion.Height,
-            GetPreserveAspectRatio(element));
+            aspectRatio);
         var imageToPixel = fitTransform * Matrix3x2.CreateTranslation(primitiveSubregion.X, primitiveSubregion.Y);
         if (!IsFiniteTransform(imageToPixel) || !Matrix3x2.Invert(imageToPixel, out var pixelToImage))
         {
@@ -102,7 +102,7 @@ public static partial class SvgCodec
     /// <param name="totalElements">The running total-rendered-elements count.</param>
     private static void RenderFeImageReference(
         string href,
-        FilterChain chain,
+        ElementFilterChain chain,
         Surface output,
         ref int totalElements)
     {

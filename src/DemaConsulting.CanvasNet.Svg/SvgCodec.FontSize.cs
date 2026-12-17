@@ -23,7 +23,7 @@ public static partial class SvgCodec
     //     font, font-size and font-family are presentation attributes that rank below CSS.
 
     /// <summary>The initial <c>font-size</c> (<c>medium</c>): the CSS/UA default of 16 user units.</summary>
-    private const float MediumFontSize = 16f;
+    internal const float MediumFontSize = 16f;
 
     /// <summary>
     ///     The ratio <c>larger</c> multiplies, and <c>smaller</c> divides, the parent's font size by.
@@ -36,10 +36,10 @@ public static partial class SvgCodec
     ///     against to find out whether they depend on the viewport (see <see cref="CreateRootSizeState"/>). They are far
     ///     apart so a viewport unit inside <c>min()</c>, <c>max()</c> or <c>clamp()</c> still changes the result.
     /// </summary>
-    private const float SmallProbeViewport = 1f;
+    internal const float SmallProbeViewport = 1f;
 
     /// <inheritdoc cref="SmallProbeViewport"/>
-    private const float LargeProbeViewport = 10_000f;
+    internal const float LargeProbeViewport = 10_000f;
 
     /// <summary>
     ///     The pixel size of each <c>&lt;absolute-size&gt;</c> keyword at the default <c>medium</c>
@@ -253,7 +253,7 @@ public static partial class SvgCodec
     ///     declaration. A CSS-wide keyword (<c>inherit</c>, <c>initial</c>, <c>unset</c>) expands to
     ///     that keyword for every longhand, <c>font-family</c> included.
     /// </remarks>
-    private static List<(string Property, string Value)>? ExpandFontShorthand(string value)
+    internal static List<(string Property, string Value)>? ExpandFontShorthand(string value)
     {
         var text = value.Trim();
         if (text.Length == 0 || text.Length > MaxLengthExpressionChars * 4)
@@ -767,7 +767,7 @@ public static partial class SvgCodec
     ///     itself or to this element's own font size; on a non-root element <c>rlh</c> is the root's
     ///     line height, unchanged.
     /// </remarks>
-    private static LineHeightSpec? ResolveComputedLineHeight(string? css, string? fontAttribute, RenderState fontState, RenderState parent)
+    internal static LineHeightSpec? ResolveComputedLineHeight(string? css, string? fontAttribute, RenderState fontState, RenderState parent)
     {
         var basis = fontState with
         {
@@ -793,7 +793,7 @@ public static partial class SvgCodec
     ///     so it still masks the lower sources. Shared by the element cascade and
     ///     <see cref="ReadRootFontSize"/> so <c>GetInfo</c> and <c>Load</c> agree.
     /// </returns>
-    private static float ResolveFontSize(string? css, string? attribute, string? fontAttribute, RenderState parent)
+    internal static float ResolveFontSize(string? css, string? attribute, string? fontAttribute, RenderState parent)
     {
         if (TryResolveFontSizeSource(css, parent, false, out var size) ||
             TryResolveFontSizeSource(attribute, parent, true, out size) ||
@@ -946,7 +946,7 @@ public static partial class SvgCodec
     /// <param name="state">The state.</param>
     /// <param name="size">The probe viewport's width and height.</param>
     /// <returns>The state with the probe viewport.</returns>
-    private static RenderState WithProbeViewport(RenderState state, float size) =>
+    internal static RenderState WithProbeViewport(RenderState state, float size) =>
         state with { ViewportWidth = size, ViewportHeight = size, RootViewportWidth = size, RootViewportHeight = size };
 
     /// <summary>
@@ -959,7 +959,7 @@ public static partial class SvgCodec
     ///     <see langword="true"/> when exactly one resolves, exactly one is NaN, or they differ by more than a
     ///     thousandth of a user unit (a value that does not depend on the probes is computed identically against both).
     /// </returns>
-    private static bool ProbesDiffer(float? first, float? second)
+    internal static bool ProbesDiffer(float? first, float? second)
     {
         if (first is not { } a || second is not { } b)
         {

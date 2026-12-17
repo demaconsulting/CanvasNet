@@ -37,9 +37,16 @@ public static partial class SvgCodec
     ///     pattern rather than calling <see cref="Surface.PremultiplyAlpha"/>.
     ///     </para>
     /// </remarks>
-    private static Surface ApplyFeBlend(XElement element, Surface input, Surface input2)
+    private static Surface ApplyFeBlend(XElement element, Surface input, Surface input2) =>
+        ApplyFeBlendValues(((string?)element.Attribute("mode"))?.Trim(), input, input2);
+
+    /// <summary>Blends two buffers, the plain-value core of <c>feBlend</c>.</summary>
+    /// <param name="mode">The trimmed <c>mode</c> text, or <see langword="null"/>.</param>
+    /// <param name="input">The <c>in</c> buffer.</param>
+    /// <param name="input2">The <c>in2</c> buffer (the backdrop).</param>
+    /// <returns>The blended buffer.</returns>
+    internal static Surface ApplyFeBlendValues(string? mode, Surface input, Surface input2)
     {
-        var mode = ((string?)element.Attribute("mode"))?.Trim();
         var width = input.Width;
         var height = input.Height;
         var output = new Surface(width, height);

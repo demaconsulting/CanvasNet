@@ -54,20 +54,16 @@ internal static partial class SvgModelRenderer
     private static void RenderImage(SvgImage image, ModelState state, Matrix3x2 transform, Context context, Scope scope)
     {
         // Decide whether the image is painted at all before the reference is even looked at
-        var basis = state.Basis;
-        var x = ResolveStrict(image.X, "x", basis, PercentageAxis.Horizontal);
-        var y = ResolveStrict(image.Y, "y", basis, PercentageAxis.Vertical);
-        var width = ResolveOptional(image.Width, "width", basis, PercentageAxis.Horizontal) ?? 0f;
-        var height = ResolveOptional(image.Height, "height", basis, PercentageAxis.Vertical) ?? 0f;
-        if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 0f || height <= 0f || !IsFiniteTransform(transform))
+        if (PlanImagePaint(image, state, transform, context, scope.MarkerDepth > 0) is not { } plan)
         {
             return;
         }
 
-        // The placement stands in for both the object bounding box and the painted bounds: an image has no stroke
-        var placement = new Rect(x, y, width, height);
-        var effects = ResolveEffects(image, context, scope.MarkerDepth > 0);
-        if (ResolveEffectsRegionPixelBounds(effects, placement, placement, transform, state) is not { } region)
+        var (x, y, width, height, effects, filterApplies, primitiveCount, placement, region) = plan;
+
+        // A position binding may have loaded the picture already; one that could not be loaded is not drawn
+        var isPreloaded = context.PreloadedImages.TryGetValue(image, out var preloaded);
+        if (isPreloaded && preloaded == null)
         {
             return;
         }
@@ -75,25 +71,40 @@ internal static partial class SvgModelRenderer
         // Only a base64 data URI is decoded here, and only a reference that is neither a data URI nor a fragment is ever
         // offered to the host's resolver. As in the element renderer the trimmed reference is classified, but a data URI is
         // decoded from the text as written, so one with white space in front of "data:" is not decoded
-        var href = image.Href?.Raw;
-        var source = ClassifyImageSource(href, context);
-        if (source == ImageSource.None)
+        ImageLoad? imageLoad;
+        if (isPreloaded)
         {
-            return;
+            imageLoad = new ImageLoad(0, () => preloaded);
+        }
+        else
+        {
+            var href = image.Href?.Raw;
+            var source = ClassifyImageSource(href, context);
+            if (source == ImageSource.None)
+            {
+                return;
+            }
+
+            imageLoad = source == ImageSource.Data
+                ? CreateDataImageLoad(image.Href!.Value.Source)
+                : CreateResolverImageLoad(href!, width, height, transform, context);
         }
 
-        var imageLoad = source == ImageSource.Data
-            ? CreateDataImageLoad(image.Href!.Value.Source)
-            : CreateResolverImageLoad(href!, width, height, transform, context);
         if (imageLoad == null)
         {
             return;
         }
-
         var (pixelX, pixelY, pixelWidth, pixelHeight) = region;
 
         // Charge the effects region and the load before the base64 decode or the host callback is attempted
-        var workUnits = ComputeEffectsPipelineWorkUnits(false, 0, false, effects.ClipPath is not null, effects.Mask is not null, pixelWidth, pixelHeight)
+        var workUnits = ComputeEffectsPipelineWorkUnits(
+                filterApplies,
+                primitiveCount,
+                effects.Filter != null && FilterUsesSourceAlpha(effects.Filter),
+                effects.ClipPath is not null,
+                effects.Mask is not null,
+                pixelWidth,
+                pixelHeight)
             + imageLoad.Value.WorkUnits;
         if (!context.FilterBudget.TryCharge(workUnits))
         {
@@ -101,15 +112,16 @@ internal static partial class SvgModelRenderer
         }
 
         // The loaded surface is owned here and released once its pixels were sampled, or the placement was unusable
-        using var decoded = imageLoad.Value.Loader();
-        if (decoded == null)
+        var loaded = imageLoad.Value.Loader();
+        using var decoded = isPreloaded ? null : loaded;
+        if (loaded == null)
         {
             return;
         }
 
         // Fit the intrinsic size into the placement rectangle, then place it at its own origin under the element transform
         var fitTransform = ComputePreserveAspectRatioFit(
-            Vector2.Zero, new Vector2(decoded.Width, decoded.Height), width, height, ToCodecAspectRatio(image.AspectRatio));
+            Vector2.Zero, new Vector2(loaded.Width, loaded.Height), width, height, ToCodecAspectRatio(image.AspectRatio));
         var imageToPixel = fitTransform * Matrix3x2.CreateTranslation(x, y) * transform;
         if (!IsFiniteTransform(imageToPixel) || !Matrix3x2.Invert(imageToPixel, out var pixelToImage))
         {
@@ -118,8 +130,64 @@ internal static partial class SvgModelRenderer
 
         context.FilterBudget.RecordSurfaceAllocated(pixelWidth, pixelHeight);
         var content = SampleImageIntoRegion(
-            decoded, new PixelRect(pixelX, pixelY, pixelWidth, pixelHeight), imageToPixel, pixelToImage, state.PixelatedImages);
-        ApplyEffectsAndComposite(effects, new EffectsTarget(content, placement, pixelX, pixelY, transform), state, context, scope);
+            loaded, new PixelRect(pixelX, pixelY, pixelWidth, pixelHeight), imageToPixel, pixelToImage, state.PixelatedImages);
+        ApplyEffectsAndComposite(effects, filterApplies, new EffectsTarget(content, placement, pixelX, pixelY, transform), state, context, scope);
+    }
+
+    /// <summary>The placement and the effects of an <c>image</c> that is painted.</summary>
+    /// <param name="X">The placement x in local units.</param>
+    /// <param name="Y">The placement y in local units.</param>
+    /// <param name="Width">The placement width; positive and finite.</param>
+    /// <param name="Height">The placement height; positive and finite.</param>
+    /// <param name="Effects">The resolved effects.</param>
+    /// <param name="FilterApplies">Whether the filter survives its own primitive-count and region-area guard.</param>
+    /// <param name="PrimitiveCount">The work units of the filter's primitives, 0 without a filter.</param>
+    /// <param name="Placement">The placement rectangle, the object bounding box of the effects.</param>
+    /// <param name="Region">The pixel-space region of the effects.</param>
+    private readonly record struct ImagePlan(
+        float X,
+        float Y,
+        float Width,
+        float Height,
+        EffectsSet Effects,
+        bool FilterApplies,
+        int PrimitiveCount,
+        Rect Placement,
+        (int X, int Y, int Width, int Height) Region);
+
+    /// <summary>Decides whether an <c>image</c> is painted at all, and where, before its reference is looked at.</summary>
+    /// <param name="image">The image.</param>
+    /// <param name="state">The image's computed state.</param>
+    /// <param name="transform">The accumulated transform into pixel space.</param>
+    /// <param name="context">The render context.</param>
+    /// <param name="suppressEffects">Whether the image is part of marker content, whose effects are never resolved.</param>
+    /// <returns>The plan, or <see langword="null"/> when nothing is drawn.</returns>
+    /// <exception cref="InvalidDataException">Thrown when a length of the image is not valid.</exception>
+    private static ImagePlan? PlanImagePaint(SvgImage image, ModelState state, Matrix3x2 transform, Context context, bool suppressEffects)
+    {
+        var basis = state.Basis;
+        var x = ResolveStrict(image.X, "x", basis, PercentageAxis.Horizontal);
+        var y = ResolveStrict(image.Y, "y", basis, PercentageAxis.Vertical);
+        var width = ResolveOptional(image.Width, "width", basis, PercentageAxis.Horizontal) ?? 0f;
+        var height = ResolveOptional(image.Height, "height", basis, PercentageAxis.Vertical) ?? 0f;
+        if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 0f || height <= 0f || !IsFiniteTransform(transform))
+        {
+            return null;
+        }
+
+        // The placement stands in for both the object bounding box and the painted bounds: an image has no stroke
+        var placement = new Rect(x, y, width, height);
+        var effects = ResolveEffects(image, context, suppressEffects);
+        if (ResolveEffectsRegionPixelBounds(effects, placement, placement, transform, state) is not { } region)
+        {
+            return null;
+        }
+
+        // A filter that has no primitive, or does not fit the work budget, never applies
+        var primitiveCount = effects.Filter == null ? 0 : CountFilterPrimitiveWorkUnits(effects.Filter);
+        var filterApplies = effects.Filter != null && primitiveCount != 0 &&
+            IsFilterPrimitiveWorkWithinBudget(primitiveCount, region.Width, region.Height);
+        return new ImagePlan(x, y, width, height, effects, filterApplies, primitiveCount, placement, region);
     }
 
     /// <summary>

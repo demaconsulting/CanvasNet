@@ -237,7 +237,7 @@ public static partial class SvgCodec
     ///     The resolved value, or <see langword="null"/> if not a recognizable number/percentage,
     ///     or if it resolves to a non-finite value (<c>NaN</c>/<c>Infinity</c>).
     /// </returns>
-    private static float? ParsePercentOrNumber(string token, float basis)
+    internal static float? ParsePercentOrNumber(string token, float basis)
     {
         var trimmed = token.Trim();
         if (trimmed.Length == 0)
