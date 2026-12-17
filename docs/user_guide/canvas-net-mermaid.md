@@ -1472,7 +1472,8 @@ canvasnet render docs/user_guide/examples/composition-dashboard.svg --strict --s
 ```
 
 In a Pandoc document, link the SVG as a picture. The Pandoc filter sees that it links diagrams, models, and charts that
-the writer cannot draw, and runs `canvasnet flatten`: the copy it links replaces only those links with PNG pictures
+the writer cannot draw, and runs `canvasnet flatten`: the copy it links replaces only those links with the pictures,
+diagrams (this one included) as vector graphics spliced in with their text as text and the rest as PNG pictures
 drawn at the size of their placement in the drawing at its natural size, times `scale` (the width the picture takes on
 the page does not change them), so the frame, the panels, and the titles stay vector. An SVG that links no such file is
 left to the writer as before.

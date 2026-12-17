@@ -69,7 +69,8 @@ build with `corrupt-input`, as `canvasnet render` of the drawing does: rename, c
 photo, which CanvasNet cannot decode, is checked by its signature only.
 
 An SVG drawing whose `<image>` elements link a file only CanvasNet draws (a diagram, a chart, a model, an equation, or
-a page of a document) is a composite drawing. In its copy each such link becomes a PNG picture of its placement size,
+a page of a document) is a composite drawing. In its copy each such link becomes the picture, a diagram or an equation
+as vector graphics spliced in (its text stays text) and anything else a PNG picture of its placement size,
 which any SVG reader shows. The card below links the
 Mermaid diagram `release-flow.mmd` and the equation `availability.mml` beside it; `scale=2` draws the linked pictures
 at twice their placement size, sharp in print.

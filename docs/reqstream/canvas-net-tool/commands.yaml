@@ -257,7 +257,8 @@ sections:
       - id: CanvasNetTool-Commands-Flatten
         title: >-
           The Commands subsystem shall provide the flatten command, which writes a copy of an SVG drawing in which every
-          image link that only CanvasNet can draw is a PNG picture, reports it as text or as one JSON document when the
+          image link that only CanvasNet can draw is replaced by the picture (vector graphics for a diagram or an equation,
+          a PNG picture for every other kind), reports it as text or as one JSON document when the
           JSON option is given, and is listed in the help.
         justification: |
           A drawing that embeds models, charts, diagrams, and document pages must reach readers that cannot draw them

@@ -233,7 +233,7 @@ the human-readable report on standard error: the JSON failure document is data, 
 | `compare` | Measure how much two images differ, write pictures of the differences, and check thresholds |
 | `montage` | Compose images and document pages into one contact sheet |
 | `inspect` | Report the dominant colors and luma statistics (`colors`), or the value of a pixel (`pixel`) |
-| `flatten` | Copy an SVG drawing, with the pictures only CanvasNet can draw as PNG pictures, for any SVG reader |
+| `flatten` | Copy an SVG drawing, with the pictures only CanvasNet can draw as vector graphics or PNG pictures, for any SVG reader |
 | `pandoc-filter` | Draw the pictures of a Pandoc document for the Lua shim of the Pandoc filter, or write the shim |
 
 `crop`, `resize`, `rotate`, `flip`, and `pad` are `render` with one transformation placed first, so each of them takes
@@ -1939,10 +1939,13 @@ canvasnet flatten <input.svg> -o <output.svg> [--scale <factor>] [--self-contain
 An SVG drawing that links a Mermaid or PlantUML diagram, a MathML equation, an OpenSCAD model, a Vega-Lite chart, or a
 page of a PDF, PowerPoint, or Visio file with `<image href>` (see *Embedding Images, Charts, and Models in an SVG*) is
 drawn completely only by CanvasNet: a browser or another SVG reader, such as WeasyPrint, shows nothing where those
-pictures belong. `flatten` writes a copy of the drawing in which each of those links is a PNG picture, embedded as a
-`data:` URI, so that any SVG reader shows the drawing as `canvasnet render` draws it. Everything else stays: the shapes
-and the text remain vectors, and raster pictures and SVG files that link only rasters keep their links (unless the copy
-is self-contained, see below).
+pictures belong. `flatten` writes a copy of the drawing in which each of those links is replaced by the picture, so that
+any SVG reader shows the drawing as `canvasnet render` draws it. A Mermaid diagram, a PlantUML diagram, or a MathML
+equation (and every other kind that gains an SVG output) is **spliced into the copy as vector graphics**: its shapes
+and text become `path` and `text` elements of the drawing, crisp at any size, with selectable text, and the copy is one
+SVG with no raster picture for it. Every other kind (an OpenSCAD model, a chart, a document page) is a PNG picture,
+embedded as a `data:` URI. Everything else stays: the shapes and the text remain vectors, and raster pictures and SVG
+files that link only rasters keep their links (unless the copy is self-contained, see below).
 
 ```bash
 canvasnet flatten dashboard.svg -o dashboard-flat.svg
@@ -1960,63 +1963,84 @@ canvasnet flatten board.svg -o board-standalone.svg --self-contained
 | `--no-clobber` | Fail instead of replacing an existing copy |
 
 The drawing is drawn once, as `render` draws it at its natural size, and every link the drawing shows is drawn at the
-size of its placement (through the `viewBox` and every transform) times `--scale`. The links are followed by the
+size of its placement (through the `viewBox` and every transform) times `--scale`; a vector picture is written at that
+size and mapped onto its box, a PNG picture is drawn at it. The links are followed by the
 resolver of `render`, so the link rule, the file-access mode (`--file-access`), the fragments (`#page=2`,
 `#def.width=20`, `#param.t=5`, `#theme=dark`), the
 limits, and the notes are the same. When the drawing links no such picture, or shows none, nothing is written and the
 exit code is 0, so a script can run `flatten` on every SVG file and use the copy only when there is one.
+
+**Vector pictures.** A spliced picture replaces the whole `image` element by a group (`g`) that carries over the
+attributes of the element (`opacity`, `transform`, `class`, `clip-path`, `mask`, `id`, and the like), clips to the
+placement box, and maps the picture's `viewBox` onto the box with the `preserveAspectRatio` of the element
+(`xMidYMid meet` by default). Every `id` of the picture, and every reference to one, is prefixed (`cnv1-`, `cnv2-`, and
+so on, chosen so no id of the drawing starts with it), so nothing collides, also when a picture is linked twice. The
+group sets the inherited paint, stroke, and text properties to their initial values, so a `fill="none"` around the
+`image` does not reach the picture; a style sheet of the drawing still applies to the spliced elements, as to any
+others. An `image` element whose `x`, `y`, `width`, and `height` are not absolute numbers (a percentage, say) and a
+picture that cannot be placed keep the PNG picture, with the warning `svg-flatten-vector-fallback`. The text of a
+vector picture is `text` in the font families the diagram names (a fallback chain), so a reader that lacks them uses
+the next. The copy counts against the 64 MiB limit as it grows. An SVG file that links a diagram, or any linked SVG
+file in a self-contained copy, is spliced the same way, after its own links are flattened (and, in a
+self-contained copy, embedded); it is read through the typed SVG model and written back, which drops what the model
+does not carry (a `script`, an event handler, a `foreignObject`), each reported as an `svg-unsupported-element` or
+`svg-unknown-element` note.
 
 **Self-contained copies.** A drawing whose photos are linked by relative paths (`<image href="photos/front.png">`) shows
 them only next to those files. When the drawing is itself embedded as a `data:` URI (Pandoc does this for a picture of
 an HTML or PDF document), a relative link has nothing to be relative to, and WeasyPrint reports `Not an absolute URI`.
 With `--self-contained`, the copy also embeds every local file the drawing links: a PNG, JPEG, GIF, or WebP file as a
 `data:` URI of its own bytes, unchanged; a BMP, TIFF, or JPEG 2000 file (which SVG readers seldom draw) as a PNG of its
-first picture at its own size; and an SVG file as a `data:image/svg+xml;base64` URI of a copy of it whose own local
-links are embedded the same way, at any depth. The pictures only CanvasNet draws are still PNG pictures. A PNG, JPEG,
+first picture at its own size; and an SVG file by splicing it into the copy as vector graphics, after its own local
+links are embedded the same way, at any depth, so the copy is one SVG. The pictures only CanvasNet draws as pixels are
+still PNG pictures. A PNG, JPEG,
 or GIF file is decoded first, as `render` decodes it, so a file that is cut off or broken after a valid signature fails
 as it does in `render`; the decoded picture counts toward the budget of 64,000,000 pixels but is not used. CanvasNet
 cannot draw a WebP file, but browsers and WeasyPrint can, so it is embedded as `image/webp` after a check of its
 signature only (`render` of the original drawing still reports it as `svg-image-unresolved`). The fragment and query
-of an embedded link are not kept: the whole file is embedded, so `sprite.svg#icon` shows the whole sprite sheet and
-`scan.tif#page=2` the first page. `data:` URIs, same-document `#` links, and network links never change. A file that is
+of an embedded link are not kept: the whole file is embedded, so `scan.tif#page=2` shows the first page. `data:` URIs, same-document `#` links, and network links never change. A file that is
 missing, denied by the file-access mode, or over a limit keeps its link with the note `render` gives it (with
 `--strict`, an error), and a linked file that is broken (a `.png` that is not a PNG, a PNG that is cut off, or a PNG
 named `.jpg`) is the error `corrupt-input` naming both files. With the option, the
-copy is written whenever the drawing links a local file, and nothing is written only when it links none. CanvasNet's own
-SVG library does not draw an embedded `data:image/svg+xml` picture, so `canvasnet render` of a self-contained copy shows
-the embedded rasters but not the embedded SVG files; browsers and WeasyPrint show both.
+copy is written whenever the drawing links a local file, and nothing is written only when it links none. An SVG file
+that cannot be spliced (a cycle, a limit, a size that needs a context) is embedded as a `data:image/svg+xml;base64` URI
+of a copy of it, which CanvasNet's own SVG library does not draw, or, when it links a picture only CanvasNet draws, is
+a PNG picture of its placement, with the warning `svg-flatten-vector-fallback`.
 
-The text result is `wrote dashboard-flat.svg (61234 bytes): 2 pictures replaced (flow.mmd 640x360 mermaid, part.scad
-400x400 scad)`, or `nothing to flatten: dashboard.svg links no picture that only CanvasNet draws; dashboard-flat.svg
-was not written`; the notes are written to standard error as for `render`. A self-contained copy lists the parts that
-are not empty, for example `wrote board-standalone.svg (40960 bytes): 2 files embedded (photos/front.png png,
-panel.svg svg)`, and says `nothing to flatten: board.svg links no local file; board-standalone.svg was not written`
-when the drawing links no local file. With `--json`:
+The text result is `wrote dashboard-flat.svg (61234 bytes): 2 pictures replaced (flow.mmd 640x360 mermaid vector,
+part.scad 400x400 scad raster)`, or `nothing to flatten: dashboard.svg links no picture that only CanvasNet draws;
+dashboard-flat.svg was not written`; the notes are written to standard error as for `render`. A self-contained copy
+lists the parts that are not empty, for example `wrote board-standalone.svg (40960 bytes): 1 picture replaced (panel.svg
+80x80 svg vector), 1 file embedded (photos/front.png png)`, and says `nothing to flatten: board.svg links no local file;
+board-standalone.svg was not written` when the drawing links no local file. With `--json`:
 
 ```json
 {"schemaVersion":2,"ok":true,"command":"flatten","tool":{"name":"canvasnet","version":"<version>"},
  "input":{"path":"dashboard.svg","format":"svg","natural":{"width":800,"height":600}},"scale":2,"flattened":true,
- "replaced":[{"href":"flow.mmd","format":"mermaid","width":1280,"height":720,"elements":1,"bytes":34567}],
+ "replaced":[{"href":"flow.mmd","format":"mermaid","width":1280,"height":720,"elements":1,"bytes":34567,"mode":"vector"}],
  "rebased":[{"href":"logo.png","newHref":"../logo.png"}],
  "outputs":[{"path":"print/dashboard.svg","format":"svg","bytes":61234}],"diagnostics":[],"echo":[]}
 ```
 
 `replaced` lists each link that became a picture, with the size of the picture, the number of `image` elements that use
-the link (`elements`), and the size of the PNG (`bytes`); `rebased` lists the relative links that were rewritten for the
+the link (`elements`), the size of the picture (`bytes`: the SVG text of a vector picture, the PNG of a raster one), and
+its `mode`: `vector` when every element was replaced by the SVG of the picture, `raster` when every one holds a PNG
+picture, and `mixed` for both; `rebased` lists the relative links that were rewritten for the
 folder of the copy. With nothing to flatten, `flattened` is `false` and `replaced`, `rebased`, and `outputs` are empty.
 With `--self-contained`, the array `inlined` follows `rebased` and lists each embedded file, with its format, the media
-type of its `data:` URI, the number of `image` elements that use the link, and the size of what was embedded:
+type of its `data:` URI, the number of `image` elements that use the link, and the size of what was embedded (an SVG
+file is spliced and is in `replaced`, not in `inlined`):
 
 ```text
-"inlined":[{"href":"photos/front.png","format":"png","mediaType":"image/png","elements":1,"bytes":20480},
-           {"href":"panel.svg","format":"svg","mediaType":"image/svg+xml","elements":1,"bytes":19980}]
+"inlined":[{"href":"photos/front.png","format":"png","mediaType":"image/png","elements":1,"bytes":20480}]
 ```
 
 The diagnostics have the shape of those of `render`, with `page` for a report about a page of a linked document.
 When the drawing has SVG position bindings, the object `"bindings":{"resolved":3,"unresolved":0}` follows `rebased`, and
-the text result ends with `, 3 bindings resolved`: each resolved binding is written with the numbers of the PNG picture
-that replaces its link (no linked file is drawn twice), its `cn:` attribute is removed, and so is the namespace
-declaration when nothing uses it any more; a binding that fails keeps its attribute and numbers and is a warning (with
+the text result ends with `, 3 bindings resolved`: each resolved binding is written with the numbers of the picture
+that replaces its link (its size and the positions recorded when its pixels were drawn; no linked file is drawn twice
+for them), its `cn:` attribute is removed, and so is the namespace declaration
+when nothing uses it any more; a binding that fails keeps its attribute and numbers and is a warning (with
 `--strict` the error `svg-binding-failed`, and nothing is written).
 
 #### Flatten Reference
@@ -2027,8 +2051,16 @@ same.
 - **replaced**: An `image` whose link names a file only CanvasNet draws: a Mermaid or PlantUML diagram, a MathML
   equation, an OpenSCAD model, a Vega-Lite chart, or a page of a PDF, PPTX, or VSDX document, with or without a fragment
   (`#page=2`, `#def.width=20`, `#param.t=5`, `#theme=dark`, `#display=inline`), and an SVG file that links such a file
-  directly or through further SVG files. Its `href` (or its `xlink:href` when it has no `href`) becomes a
-  `data:image/png;base64` URI of the picture.
+  directly or through further SVG files. A diagram or an equation (any kind that can be written as SVG) is spliced into
+  the copy as vector graphics in place of the whole `image` element, its text staying text; every other kind has its
+  `href` (or its `xlink:href` when it has no `href`) become a `data:image/png;base64` URI of the picture.
+- **vector**: A spliced picture is written with the size, fragment, theme, and options its PNG picture would have, and
+  put in a group that carries over the attributes of the `image` element (`opacity`, `transform`, `class`, `clip-path`,
+  `mask`, `id`), clips to the placement box, maps the `viewBox` onto the box with the element's `preserveAspectRatio`
+  (`xMidYMid meet` by default), resets the inherited paint and text properties, and has every `id` and reference
+  prefixed (`cnv1-`, `cnv2-`) so that nothing collides. An element whose `x`, `y`, `width`, and `height` are not
+  absolute numbers, and a picture that cannot be placed, keep the PNG picture with the warning
+  `svg-flatten-vector-fallback`. `FlattenedImage.Mode` is `vector`, `raster`, or `mixed`.
 - **kept**: Everything else, byte for byte: comments, formatting, line endings, a byte order mark, raster pictures and
   SVG files that link only rasters and SVG files (unless the copy is self-contained), `data:` URIs (never followed),
   same-document `#` links, and network links.
@@ -2042,14 +2074,15 @@ same.
   `file:` URI without a host) is embedded too, so the copy needs no other file: a PNG, JPEG, GIF, or WebP file as a
   `data:` URI of its own bytes, not resampled (a PNG, JPEG, or GIF file is first decoded as render decodes it, to check
   it; CanvasNet cannot draw WebP, but browsers and WeasyPrint can, so a WebP file is checked by its signature only); a
-  BMP, TIFF, or JPEG 2000 file as a `data:image/png` URI of its first picture at its own size; and an SVG file as a
-  `data:image/svg+xml;base64` URI of a copy whose own local links are embedded the same way. The fragment and query of
-  an embedded link are not kept (`sprite.svg#icon` embeds the whole file). A file that cannot be embedded (missing,
+  BMP, TIFF, or JPEG 2000 file as a `data:image/png` URI of its first picture at its own size; and an SVG file spliced
+  into the copy as vector graphics, after its own local links are embedded the same way. The fragment and query of
+  an embedded link are not kept (`scan.tif#page=2` embeds the whole file). A file that cannot be embedded (missing,
   denied, over a limit) keeps its link and is reported as for render; a linked file that is found but broken (a
   truncated PNG, say), or whose bytes are not of the format its name says, is an error naming both files.
   `FlattenResult.Inlined` lists what was embedded.
 - **bindings**: A position binding (cn:x2y2 and the others, see `canvasnet help svg bindings`) is baked with the numbers
-  of the PNG picture that replaces the link; its `cn:` attribute is removed, and the namespace declaration too when
+  of the picture that replaces the link (its size and the positions recorded when its pixels were drawn); its `cn:`
+  attribute is removed, and the namespace declaration too when
   nothing uses it. The result counts them (`FlattenResult.ResolvedBindings` and `UnresolvedBindings`); a binding that
   fails keeps its attribute and numbers.
 - **nothing to flatten**: When the drawing links no such picture, or shows none, nothing is written and the result
@@ -2071,8 +2104,8 @@ same.
   every picture, and `--self-contained` also embeds the local files the drawing links (see self-contained), for example
   when a document embeds the copy as a `data:` URI.
 - **JSON**: The JSON document counts bindings.resolved and bindings.unresolved, and `flattened` is false when nothing
-  was flattened; with `--self-contained`, `inlined` lists each embedded file (href, format, mediaType, elements,
-  bytes).
+  was flattened; each `replaced` entry ends with `mode` (vector, raster, or mixed); with `--self-contained`, `inlined`
+  lists each embedded file (href, format, mediaType, elements, bytes).
 - **exit code**: When there is nothing to flatten, nothing is written and the exit code is 0; the text says nothing to
   flatten.
 - **`--strict`**: Strict mode, as above.
@@ -2954,9 +2987,10 @@ attribute value does not end a tag); when the drawing links no local file (only 
 or network links) the picture is left alone, so a plain SVG stays a vector picture as written. A link to a file that
 does not exist counts too: the tool reports it (`svg-image-unresolved`) as a warning instead of the link being left
 silently broken. Otherwise the filter flattens the drawing as `canvasnet flatten --self-contained` does, and the
-picture points at the copy in `docs/generated/canvasnet/`, in which each link to a file only the tool draws is a PNG
+picture points at the copy in `docs/generated/canvasnet/`, in which each link to a diagram or an equation is vector
+graphics spliced in (its text stays text) and each link to any other file only the tool draws is a PNG
 picture of its placement size (`scale=2` for sharper pictures in print; every other attribute stays on the picture),
-each photo and `.svg` file the drawing links is embedded as a `data:` URI (see *flatten*), and the few links that cannot
+each photo the drawing links is embedded as a `data:` URI and each `.svg` file it links is spliced in (see *flatten*), and the few links that cannot
 be embedded are rewritten to find their files from there. The copy is cached like the PNG pictures, by a hash of the
 drawing, of its folder (which the rewritten links lead to), of every file it links, photos and nested drawings
 included, and of each linked file that is missing (so changing a photo, or creating a missing one, flattens the drawing

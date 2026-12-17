@@ -83,7 +83,7 @@ not drawn is reported first, so a denied file (`image-access-denied`) is still
 ## Flatten
 
 Flattening ([[svg/flatten]]) bakes each resolved binding into the
-copy with the numbers of the PNG picture that replaces the link, removes its
+copy with the numbers of the picture that replaces the link, removes its
 `cn:` attribute, and removes the namespace declaration when nothing uses it any
 more; the result counts `ResolvedBindings` and `UnresolvedBindings`. A binding
 that fails keeps its attribute and numbers. A nested SVG file is replaced as one

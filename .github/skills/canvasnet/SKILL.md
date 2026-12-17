@@ -85,7 +85,11 @@ callout, use these in order of preference:
 3. **Measuring** the rendered picture with `render --grid` and `inspect pixel`.
 
 An SVG that embeds a diagram, chart, model, or document page can only be drawn by CanvasNet.
-Publish its PNG, or write a copy that any SVG reader shows with `dotnet canvasnet flatten`.
+Publish its PNG, or write a copy that any SVG reader shows with `dotnet canvasnet flatten`: the
+copy splices embedded diagrams and equations in as vector graphics (live text, crisp at any
+size, one SVG) and embeds the other pictures as PNG; `--json` reports each picture as `vector`,
+`raster`, or `mixed`, and `--self-contained` also splices in the linked `.svg` files and embeds the
+photos, so the copy needs no other file.
 `help svg fragments` covers choosing a page, a model view, a variable, or a theme of an embedded
 picture.
 

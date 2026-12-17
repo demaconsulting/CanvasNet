@@ -10,7 +10,7 @@ examples:
     kind: command
     language: shell
     content: 'canvasnet flatten figure.svg -o figure.flat.svg'
-    description: Write a copy of a figure whose diagrams, charts, models, and pages are PNG pictures, for any SVG reader.
+    description: Write a copy of a figure whose diagrams and equations are vector graphics and whose charts, models, and pages are PNG pictures, for any SVG reader.
 ---
 
 ## Command line

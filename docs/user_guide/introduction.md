@@ -139,7 +139,8 @@ curved arrow labeled renders to points to the finished page, and a card lists fr
 ```
 
 `canvasnet flatten overview.svg -o overview-flat.svg` turns such a composite SVG into one whose links to those files are
-embedded PNG pictures, so a browser, WeasyPrint, or any other PDF pipeline shows it; with `--self-contained` the copy
+replaced by the pictures (diagrams and equations spliced in as vector graphics, the rest embedded PNG pictures), so a
+browser, WeasyPrint, or any other PDF pipeline shows it; with `--self-contained` the copy
 also embeds the local photos and SVG files it links, so it needs no other file at all.
 
 A callout can be bound to a feature of an embedded picture: `cn:x2y2="#flow node:send"` on a `<line>` (with

@@ -1020,13 +1020,16 @@ catch (ViewerException ex)
 
 **`flatten` - an SVG drawing for other SVG readers.** A browser or WeasyPrint shows nothing for an
 `<image href="flow.mmd">` (or a model, a chart, a page of a document, or a nested SVG file that links one).
-`SvgFlattener.Execute` writes a copy of the drawing in which each such link is a PNG picture of its placement size times
+`SvgFlattener.Execute` writes a copy of the drawing in which each such link is replaced by the picture: a diagram or an
+equation (any kind `SourceLoader.CanWriteSvg` accepts) spliced in as vector graphics in place of its `image` element,
+and every other kind a PNG picture of its placement size times
 `Scale`, as a `data:` URI, drawn with the resolver of `render` (relative to the folder of the drawing, under the policy
-of `FlattenRequest.FileAccess`, with the same limits); only those attribute values change. When the drawing links no
+of `FlattenRequest.FileAccess`, with the same limits); each `FlattenedImage` reports its `Mode` (`vector`, `raster`, or
+`mixed`), and with `SelfContained` an SVG file the drawing links is spliced in too. When the drawing links no
 such picture nothing is written and `Flattened` is false, so the original can be used as it is. A link to such a file
 that the drawing, or an SVG file it shows, never shows (hidden, or an unused definition) is the warning
 `SvgFlattener.ImageNotDrawnCode` (`svg-flatten-image-not-drawn`). The position bindings of the drawing are baked into
-the copy with the numbers of the PNG pictures that replace the links (no linked file is drawn twice), their `cn:`
+the copy with the numbers of the pictures that replace the links (no linked file is drawn twice for them), their `cn:`
 attributes are removed, and `ResolvedBindings` and `UnresolvedBindings` count them; a binding that is not resolved stays
 as it is and is a warning, or with `Strict` the error `svg-binding-failed`:
 

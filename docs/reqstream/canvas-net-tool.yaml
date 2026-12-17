@@ -1073,7 +1073,8 @@ sections:
           The tool shall write, with the flatten command, a copy of an SVG file in which every image link to an OpenSCAD
           model, a Vega-Lite chart, a Mermaid or PlantUML diagram, a MathML equation, or a page of a PDF, PPTX, or VSDX
           document (and to a nested SVG
-          file that links one) is a PNG picture of its placement size, keeping every other byte, following the links
+          file that links one) is replaced by the picture (a diagram or an equation as vector graphics spliced into the
+          copy, every other kind as a PNG picture of its placement size), keeping every other byte, following the links
           with the file-access mode of `--file-access` (any by default) and the limits of render, writing nothing and
           exiting with code 0 when there is nothing to flatten, and reporting its failures as expected errors.
         tags: [system]
@@ -1083,8 +1084,10 @@ sections:
         children:
           - CanvasNetTool-Commands-Flatten
           - CanvasNetViewer-Imaging-Flatten
+          - CanvasNetViewer-Imaging-FlattenVector
         tests:
           - CanvasNetTool_Flatten_CompositeSvg_WritesFlattenedCopy
+          - CanvasNetTool_Flatten_VectorComposite_KeepsDiagramsAsVectorAndPngAsRaster
           - CanvasNetTool_Flatten_PlainSvg_ExitsZeroWithoutOutput
           - CanvasNetTool_Flatten_Errors_AreReportedAsExpectedErrors
           - RenderCommand_Run_SvgLinkingAnEquation_DrawsAndFlattensIt
@@ -1093,7 +1096,8 @@ sections:
         title: >-
           The tool shall write, with the flatten command and the --self-contained option, a copy of an SVG file that
           needs no other file: besides the pictures only CanvasNet draws, every local PNG, JPEG, GIF, BMP, TIFF, JPEG
-          2000, and SVG file it links, at any depth, is embedded as a data URI, within the file-access mode and the
+          2000, and SVG file it links, at any depth, is embedded (as a data URI, an SVG file as vector graphics spliced
+          in), within the file-access mode and the
           limits of render; without the option the command shall behave as before.
         tags: [system]
         justification: |

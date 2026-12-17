@@ -678,7 +678,7 @@ public class ImagingSubsystemTests
 
     /// <summary>
     ///     Test that the flatten operation draws the linked diagram and model of a drawing through the loader, keeps the
-    ///     raster link, and writes a copy whose pictures are PNG data URIs.
+    ///     raster link, and writes a copy whose diagram is spliced in as vector graphics and whose model is a PNG data URI.
     /// </summary>
     [Fact]
     public void Imaging_Flatten_ComposedSvg_ReplacesOnlyCanvasNetImages()
@@ -699,19 +699,56 @@ public class ImagingSubsystemTests
         // Act
         var result = SvgFlattener.Execute(SourceLoader.Probe(input), new FlattenRequest(output));
 
-        // Assert: two pictures replaced, the raster link kept, and the copy is an SVG file the loader reads
+        // Assert: two pictures replaced (the diagram as vector, the model as pixels), the raster link kept, and the copy is
+        // an SVG file the loader reads
         Assert.Equal(["flow.mmd", "part.scad"], result.Replaced.Select(r => r.Href));
         Assert.Equal(["mermaid", "scad"], result.Replaced.Select(r => r.Format));
+        Assert.Equal([SvgFlattener.VectorMode, SvgFlattener.RasterMode], result.Replaced.Select(r => r.Mode));
         var text = File.ReadAllText(output);
         Assert.Contains("href='logo.png'", text, StringComparison.Ordinal);
-        Assert.Equal(2, text.Split("data:image/png;base64,").Length - 1);
+        Assert.Equal(1, text.Split("data:image/png;base64,").Length - 1);
+        Assert.Contains("<text", text, StringComparison.Ordinal);
         var info = SourceLoader.Probe(output);
         Assert.Equal((SourceKind.Svg, 200, 100), (info.Format, info.Width, info.Height));
     }
 
     /// <summary>
-    ///     Test that a self-contained flatten draws the linked diagram through the loader and embeds the linked raster and
-    ///     the nested SVG file with the raster it links, so that no link of the copy, at any level, names another file.
+    ///     Test that a flatten keeps the diagrams and equations of a drawing as vector graphics: the copy holds their text
+    ///     and paths and no PNG picture, and says each picture is vector.
+    /// </summary>
+    [Fact]
+    public void Imaging_Flatten_DiagramsAndEquation_SplicedAsVector()
+    {
+        // Arrange: a drawing that links a Mermaid diagram, a PlantUML diagram, and a MathML equation
+        using var directory = new TempDirectory();
+        File.Copy(FixtureFactory.FixturePath("mermaid/flow.mmd"), directory.Combine("flow.mmd"));
+        File.Copy(FixtureFactory.FixturePath("plantuml/sequence.puml"), directory.Combine("seq.puml"));
+        File.Copy(FixtureFactory.FixturePath("mathml/quadratic.mml"), directory.Combine("eq.mml"));
+        var input = FixtureFactory.WriteText(
+            directory.Path,
+            "dashboard.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' width='300' height='200'>"
+            + "<image href='flow.mmd' width='140' height='80'/><image href='seq.puml' x='150' width='140' height='100'/>"
+            + "<image href='eq.mml' y='100' width='140' height='50'/></svg>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var result = SvgFlattener.Execute(SourceLoader.Probe(input), new FlattenRequest(output));
+
+        // Assert
+        Assert.All(result.Replaced, r => Assert.Equal(SvgFlattener.VectorMode, r.Mode));
+        Assert.Equal(3, result.Replaced.Count);
+        var text = File.ReadAllText(output);
+        Assert.DoesNotContain("data:image/png", text, StringComparison.Ordinal);
+        Assert.Contains("<text", text, StringComparison.Ordinal);
+        Assert.Contains("<path", text, StringComparison.Ordinal);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Test that a self-contained flatten draws the linked diagram through the loader, embeds the linked raster, and
+    ///     splices the nested SVG file with the raster it links, so that no link of the copy, at any level, names another
+    ///     file.
     /// </summary>
     [Fact]
     public void Imaging_Flatten_SelfContained_CopyNeedsNoOtherFile()
@@ -733,15 +770,15 @@ public class ImagingSubsystemTests
         // Act
         var result = SvgFlattener.Execute(SourceLoader.Probe(input), new FlattenRequest(output) { SelfContained = true });
 
-        // Assert: the diagram is a picture, the files are embedded, and every link of the copy and its nested copy is data
-        Assert.Equal(["flow.mmd"], result.Replaced.Select(r => r.Href));
-        Assert.Equal([("logo.png", "image/png"), ("panel.svg", "image/svg+xml")], result.Inlined.Select(i => (i.Href, i.MediaType)));
+        // Assert: the diagram and the nested file are spliced, the PNG is embedded, and every link of the copy is data
+        Assert.Equal(["flow.mmd", "panel.svg"], result.Replaced.Select(r => r.Href));
+        Assert.Equal([("logo.png", "image/png")], result.Inlined.Select(i => (i.Href, i.MediaType)));
         var text = File.ReadAllText(output);
-        var nestedUri = text[text.IndexOf("data:image/svg+xml;base64,", StringComparison.Ordinal)..];
-        var nested = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(nestedUri["data:image/svg+xml;base64,".Length..nestedUri.IndexOf('\'')]));
         Assert.DoesNotContain("href='flow.mmd'", text, StringComparison.Ordinal);
         Assert.DoesNotContain("href='logo.png'", text, StringComparison.Ordinal);
-        Assert.Contains("href='data:image/jpeg;base64,", nested, StringComparison.Ordinal);
+        Assert.DoesNotContain("panel.svg", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("data:image/svg+xml", text, StringComparison.Ordinal);
+        Assert.Contains("data:image/jpeg;base64,", text, StringComparison.Ordinal);
         Assert.Empty(result.Diagnostics);
         Assert.Equal(SourceKind.Svg, SourceLoader.Probe(output).Format);
     }

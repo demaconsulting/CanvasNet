@@ -27,12 +27,18 @@ the seven options in order (`--output`, `--scale`, `--self-contained`, `--strict
 `--no-clobber`), with `-o` as the alias of `--output` and `--self-contained` a flag that takes no value.
 
 **FlattenCommand_Run_CompositeSvg_WritesCopyAndPrintsSummary** and **FlattenCommand_Run_Scale_DoublesReplacedSize**: the
-line names the output, its size, and `flow.mmd 60x40 mermaid` (`120x80` with `--scale 2`), and the copy holds a PNG data
-URI.
+line names the output, its size, and `flow.mmd 60x40 mermaid vector` (`120x80` with `--scale 2`), and the copy holds the
+diagram's text and no PNG data URI.
 
 **FlattenCommand_Run_Json_HasDocumentedShapeAndKeyOrder**: the keys are `schemaVersion`, `ok`, `command`, `tool`,
 `input`, `scale`, `flattened`, `replaced`, `rebased`, `outputs`, `diagnostics`, and `echo`, in that order, and a
-replaced entry has `href`, `format`, `width`, `height`, `elements`, and `bytes`.
+replaced entry has `href`, `format`, `width`, `height`, `elements`, `bytes`, and `mode`: `vector` for a diagram and
+`raster` for a model in the same drawing.
+
+**CanvasNetTool_Flatten_VectorComposite_KeepsDiagramsAsVectorAndPngAsRaster** (the tool run as a process): a drawing
+that links a MathML equation, a PlantUML diagram, a Mermaid diagram, an SVG file, and a PNG file is flattened with
+`--self-contained` into one SVG: the four vector pictures are `vector` in `replaced`, the PNG is in `inlined`, the copy
+has `text`, `path`, and `circle` elements and no `image/svg+xml` URI, and its only PNG data URI is the photo's own bytes.
 
 **FlattenCommand_Run_Json_LinkedDocumentNote_HasPage**: the note about the skipped picture on slide 1 of a linked
 presentation has `page` 1 right after `message`.
