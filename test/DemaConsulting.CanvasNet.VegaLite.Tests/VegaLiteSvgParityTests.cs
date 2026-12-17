@@ -316,7 +316,7 @@ public class VegaLiteSvgParityTests
 
     /// <summary>
     ///     Validates that a scene built by hand, which holds what no chart of the corpus draws (a gradient on every kind of item, nested and
-    ///     fractional clips, text of several lines and of every alignment with a stroke, an unsmoothed picture, an item of a group with an opacity,
+    ///     fractional clips, text of several lines and of every alignment with a stroke, a pixelated picture, an item of a group with an opacity,
     ///     a closed path), is drawn the same by the two outputs at a scale and fitted into a box.
     /// </summary>
     /// <param name="scale">The scale of the placement.</param>
@@ -367,7 +367,7 @@ public class VegaLiteSvgParityTests
             nameof(SceneGroup), nameof(SceneRect), nameof(SceneRule), nameof(ScenePath), nameof(SceneArc), nameof(SceneTrail), nameof(SceneSymbol), nameof(SceneText), nameof(SceneImage),
             "gradient", "clip", "rotated-text", "dash", "corner-radius", "corner-radii", "commands", "symbol-circle", "symbol-other", "symbol-rotated", "translucent", "truncated-text", "cap", "join",
         ];
-        string[] hand = ["points", "closed", "multi-line-text", "unsmoothed-picture", "group-opacity", "text-stroke"];
+        string[] hand = ["points", "closed", "multi-line-text", "pixelated-picture", "group-opacity", "text-stroke"];
         Assert.All(charts, kind => Assert.Contains(kind, fromCharts));
         Assert.All(hand, kind => Assert.Contains(kind, fromHand));
     }
@@ -416,7 +416,7 @@ public class VegaLiteSvgParityTests
                     AddIf(kinds, "text-stroke", !CssPaint.IsNone(text.Stroke));
                     break;
                 case SceneImage image:
-                    AddIf(kinds, "unsmoothed-picture", !image.Smooth);
+                    AddIf(kinds, "pixelated-picture", !image.Smooth);
                     break;
                 default:
                     break;

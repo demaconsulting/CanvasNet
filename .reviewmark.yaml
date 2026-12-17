@@ -4218,7 +4218,7 @@ reviews:
       - "docs/verification/canvas-net-vega-lite/scenegraph/scene-svg-builder.md"  # unit verification
       - "docs/sysml2/model/canvas-net-vega-lite/scenegraph/scene-svg-builder.sysml"  # unit SysML2 model
       - "src/DemaConsulting.CanvasNet.VegaLite/Scenegraph/SceneSvgBuilder.cs"  # unit source
-      - "src/DemaConsulting.CanvasNet.VegaLite/Scenegraph/SceneSvgBuilder.Paint.cs"  # unit source (fills, gradients, strokes)
+      - "src/DemaConsulting.CanvasNet.VegaLite/Scenegraph/SceneSvgBuilder.Paint.cs"  # unit source (paint)
       - "src/DemaConsulting.CanvasNet.VegaLite/Scenegraph/SceneSvgBuilder.Text.cs"  # unit source (text partial)
       - "src/DemaConsulting.CanvasNet.VegaLite/Scenegraph/SceneSvgBuilder.Images.cs"  # unit source (pictures partial)
       - "src/DemaConsulting.CanvasNet.VegaLite/VegaLiteDocument.Svg.cs"  # entry points (RenderSvg)
