@@ -1508,7 +1508,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityCorpus.cs"        # parity corpus documents
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityEffectsCorpus.cs"  # parity corpus
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityTextCorpus.cs"  # parity corpus (text, fonts)
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityFilterCorpus.cs"  # parity corpus (filters, bindings)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityFilterCorpus.cs"  # parity corpus (filters)
 
   # CanvasNetSvg-ModelRenderer-SvgModelFeatures Review (one per unit)
   - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures

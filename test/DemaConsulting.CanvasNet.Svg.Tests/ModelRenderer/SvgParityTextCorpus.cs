@@ -61,7 +61,7 @@ internal static class SvgParityTextCorpus
         yield return Doc(P, "spacing-anchored", Std("<text x='50' y='40' font-size='14' letter-spacing='4' text-anchor='middle'>Centered</text>"));
         yield return Doc(P, "spacing-inherit-initial-normal", Std("<g letter-spacing='5'><text x='5' y='20' font-size='12'>a</text><text x='5' y='40' font-size='12' letter-spacing='normal'>ab</text><text x='5' y='60' font-size='12' letter-spacing='initial'>ab</text><text x='5' y='80' font-size='12' letter-spacing='inherit'>ab</text></g>"));
         yield return Doc(P, "stroke-and-fill", Std("<text x='5' y='50' font-size='30' fill='yellow' stroke='black' stroke-width='1.5'>Out</text>"));
-        yield return Doc(P, "gradient-fill-spans-whole-text", Std("<defs><linearGradient id='g'><stop offset='0' stop-color='red'/><stop offset='1' stop-color='blue'/></linearGradient></defs><text x='5' y='50' font-size='24' fill='url(#g)'>Grad<tspan fill='url(#g)'>ient</tspan></text>"));
+        yield return Doc(P, "gradient-fill-spans-whole-text", Std("<defs><linearGradient id='g'><stop offset='0' stop-color='red'/><stop offset='1' stop-color='blue'/></linearGradient></defs><text x='5' y='50' font-size='24' fill='url(#g)'>Two<tspan fill='url(#g)'>Tone</tspan></text>"));
         yield return Doc(P, "transform-and-opacity", Std("<text transform='rotate(-20 50 50) scale(1.2)' x='10' y='60' font-size='20' opacity='0.5'>Tilt</text>"));
         yield return Doc(P, "opacity-of-several-runs-is-one-layer", Std("<text x='5' y='40' font-size='30' opacity='0.5' fill='red'>ab<tspan fill='blue' dx='-12'>cd</tspan></text>"));
         yield return Doc(P, "tspan-opacity", Std("<text x='5' y='40' font-size='30' fill='red'>ab<tspan opacity='0.3'>cd</tspan></text>"));

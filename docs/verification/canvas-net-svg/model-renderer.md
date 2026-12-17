@@ -139,7 +139,7 @@ automatic and reversed orientation and a clipping viewport; data URI images with
 position lists, spacing, a decoration, and the bundled fonts, font-relative lengths, and filters with blur, offset,
 merge, composite, color matrix, morphology, turbulence, and lighting) and asserts the SHA-256 of the raster size, all
 pixel bytes, and the hint codes and counts. The hashes were recorded from the code of `origin/main` before the helper
-refactoring of this port, in a separate checkout (the documents of the second and third parts from temporary worktrees
+refactoring of this port, in a separate checkout (the documents of the second and third parts from temporary checkouts
 of the commits before the refactoring of each part), so a refactor that changed both paths identically would fail here.
 A deliberate change of the renderer's output must record new hashes and say why.
 
