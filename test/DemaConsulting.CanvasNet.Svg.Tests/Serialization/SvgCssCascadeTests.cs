@@ -126,6 +126,32 @@ public class SvgCssCascadeTests
         Assert.Equal(SvgValueKind.Unspecified, fills[1].Kind);
     }
 
+    /// <summary>
+    ///     Proves that the rules after a rule without its closing brace still apply: the sheet resumes at the selector
+    ///     directly before the next opening brace, as the element renderer's own parser does.
+    /// </summary>
+    [Fact]
+    public void SvgCssCascade_Stylesheet_UnterminatedRule_ResumesAtNextSelector()
+    {
+        // Arrange / Act: ".broken" never closes, so it swallows the text up to the brace of "rect"
+        var fills = Fills("<style>.broken { fill: red\nrect { fill: blue; }\ncircle { fill: green; }</style><rect/><circle/>");
+
+        // Assert: both well-formed rules after the broken one apply
+        Assert.Equal([Blue, Green], fills.ToArray());
+    }
+
+    /// <summary>Proves that a block nested inside a rule body belongs to that rule and does not end it early.</summary>
+    [Fact]
+    public void SvgCssCascade_Stylesheet_NestedBlock_EndsAtTheBalancingBrace()
+    {
+        // Arrange / Act: the nested block makes the declaration list "fill: red; a" plus a block, which is dropped
+        var fills = Fills("<style>rect { fill: red; a { b: c } } circle { fill: green }</style><rect/><circle/>");
+
+        // Assert: the circle rule starts after the balancing brace, not after the first closing one
+        Assert.Equal(Red, fills[0]);
+        Assert.Equal(Green, fills[1]);
+    }
+
     /// <summary>Proves that the rule budget accepts its limit and rejects one more rule.</summary>
     [Fact]
     public void SvgCssCascade_Budgets_RuleCount_AcceptsLimitAndRejectsOneMore()

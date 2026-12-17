@@ -1,5 +1,6 @@
 using System.Globalization;
 using DemaConsulting.CanvasNet.Fonts;
+using DemaConsulting.CanvasNet.Svg.Model;
 
 namespace DemaConsulting.CanvasNet.Svg;
 
@@ -163,7 +164,7 @@ public static partial class SvgCodec
     /// </summary>
     /// <param name="Value">The multiplier, or the absolute length in user units.</param>
     /// <param name="IsMultiplier"><see langword="true"/> when <paramref name="Value"/> is a multiplier.</param>
-    private readonly record struct LineHeightSpec(float Value, bool IsMultiplier);
+    internal readonly record struct LineHeightSpec(float Value, bool IsMultiplier);
 
     /// <summary>
     ///     Lazily measures the font-dependent ratios behind the <c>ex</c> and <c>ch</c> units for
@@ -179,7 +180,7 @@ public static partial class SvgCodec
     ///     falls back to <c>0.5em</c> when the font lacks the glyph or the glyph is unusable.
     ///     Not thread-safe; one render cascade is single-threaded.
     /// </remarks>
-    private sealed class FontRelativeMetrics
+    internal sealed class FontRelativeMetrics
     {
         /// <summary>Supplies the resolved font on first use.</summary>
         private readonly Func<TrueTypeFont> _fontProvider;
@@ -407,6 +408,24 @@ public static partial class SvgCodec
             };
         }
 
+        return FinishResolvedLength(result, enforceMagnitude, out value, out error);
+    }
+
+    /// <summary>
+    ///     Applies the finiteness and magnitude checks every resolved length shares and narrows the result to single
+    ///     precision, so the text path (<see cref="TryResolveLengthCore"/>) and the typed path
+    ///     (<see cref="TryResolveSvgLength"/>)
+    ///     accept and reject exactly the same values.
+    /// </summary>
+    /// <param name="result">The length in user units, in double precision.</param>
+    /// <param name="enforceMagnitude"><see langword="true"/> to reject a result beyond <see cref="MaxCoordinateMagnitude"/>.</param>
+    /// <param name="value">The single-precision result when this method returns <see langword="true"/>.</param>
+    /// <param name="error">A short description of the problem when this method returns <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when <paramref name="result"/> is finite (and within the magnitude bound, if enforced).</returns>
+    private static bool FinishResolvedLength(double result, bool enforceMagnitude, out float value, out string? error)
+    {
+        value = 0f;
+        error = null;
         if (!double.IsFinite(result))
         {
             error = "the value is not a finite number";
@@ -428,6 +447,96 @@ public static partial class SvgCodec
 
         return true;
     }
+
+    /// <summary>
+    ///     Resolves a typed model <see cref="SvgLength"/> to user units with exactly the arithmetic of the text resolver,
+    ///     so the model renderer and the element renderer produce the same float for the same specified length.
+    /// </summary>
+    /// <param name="length">The specified length: a number with a unit, or a symbolic expression kept verbatim.</param>
+    /// <param name="state">The cascaded state supplying the font, viewport, and percentage bases.</param>
+    /// <param name="axis">Which basis a percentage resolves against.</param>
+    /// <param name="value">The resolved user-unit value when this method returns <see langword="true"/>.</param>
+    /// <param name="error">A short description of the problem when this method returns <see langword="false"/>.</param>
+    /// <param name="enforceMagnitude">See <see cref="TryResolveLength"/>.</param>
+    /// <param name="allowNumberResult">See <see cref="TryResolveLength"/>.</param>
+    /// <returns><see langword="true"/> when the length resolves to a finite value within the bounds.</returns>
+    /// <remarks>
+    ///     A symbolic expression (<c>calc()</c>, <c>min()</c>, <c>max()</c>, <c>clamp()</c>) is evaluated by the same text
+    ///     evaluator. A plain number is evaluated in single precision (a bare number and a percentage exactly as the text
+    ///     resolver does). A unit-bearing number is converted in double precision from the decimal the literal was written
+    ///     with: the reader keeps that double in <see cref="SvgLength.Literal"/>. A length built in code without it
+    ///     falls back to the double recovered from the float's shortest round-trip text, which is the original literal
+    ///     whenever it has at most seven significant digits (see <see cref="RecoverLiteralNumber"/>).
+    /// </remarks>
+    internal static bool TryResolveSvgLength(
+        SvgLength length,
+        RenderState state,
+        PercentageAxis axis,
+        out float value,
+        out string? error,
+        bool enforceMagnitude = true,
+        bool allowNumberResult = true)
+    {
+        // A symbolic form goes through the text evaluator unchanged
+        if (length.Expression is { } expression)
+        {
+            return TryResolveLengthCore(expression, state, axis, allowNumberResult, out value, out _, out error, enforceMagnitude);
+        }
+
+        double result;
+        switch (length.Unit)
+        {
+            case SvgUnit.None:
+                result = length.Value;
+                break;
+            case SvgUnit.Percent:
+                result = length.Value / 100f * ResolvePercentageBasis(state, axis);
+                break;
+            default:
+                result = ConvertToUserUnits(length.Literal ?? RecoverLiteralNumber(length.Value), ToLengthUnit(length.Unit), state);
+                break;
+        }
+
+        return FinishResolvedLength(result, enforceMagnitude, out value, out error);
+    }
+
+    /// <summary>
+    ///     Recovers the double the unit-bearing literal was written with from the float the model stores.
+    /// </summary>
+    /// <param name="number">The float the model parsed from the literal.</param>
+    /// <returns>
+    ///     The double parsed from the float's shortest round-trip text; the literal itself whenever it has at most
+    ///     seven significant digits, otherwise the float widened (one ulp of a float away at most).
+    /// </returns>
+    private static double RecoverLiteralNumber(float number) =>
+        double.Parse(number.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
+
+    /// <summary>Maps a model unit to the codec's own unit enumeration.</summary>
+    /// <param name="unit">The model unit.</param>
+    /// <returns>The matching <see cref="LengthUnit"/>.</returns>
+    private static LengthUnit ToLengthUnit(SvgUnit unit) => unit switch
+    {
+        SvgUnit.None => LengthUnit.None,
+        SvgUnit.Px => LengthUnit.Px,
+        SvgUnit.Pt => LengthUnit.Pt,
+        SvgUnit.Pc => LengthUnit.Pc,
+        SvgUnit.In => LengthUnit.In,
+        SvgUnit.Cm => LengthUnit.Cm,
+        SvgUnit.Mm => LengthUnit.Mm,
+        SvgUnit.Q => LengthUnit.Q,
+        SvgUnit.Em => LengthUnit.Em,
+        SvgUnit.Ex => LengthUnit.Ex,
+        SvgUnit.Ch => LengthUnit.Ch,
+        SvgUnit.Rem => LengthUnit.Rem,
+        SvgUnit.Lh => LengthUnit.Lh,
+        SvgUnit.Rlh => LengthUnit.Rlh,
+        SvgUnit.Vw => LengthUnit.Vw,
+        SvgUnit.Vh => LengthUnit.Vh,
+        SvgUnit.Vmin => LengthUnit.Vmin,
+        SvgUnit.Vmax => LengthUnit.Vmax,
+        SvgUnit.Percent => LengthUnit.Percent,
+        _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "Unrecognized length unit.")
+    };
 
     /// <summary>
     ///     Resolves a length with the strict malformed-value policy (class S in this class's

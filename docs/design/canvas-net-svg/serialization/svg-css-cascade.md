@@ -17,8 +17,10 @@ the renderer's own engine today, so that resolving the cascade at load equals re
 - **Dialect.** Type, universal, class, id, compounds, selector lists, descendant and child combinators. Attribute
   selectors, pseudo-classes, and sibling combinators drop that one selector; at-rules (`@media`, `@import`) are
   skipped whole; comments are stripped; `!important` is stripped and the declaration has normal precedence; a rule
-  body without its closing brace ends the sheet. Only a `style` element with no type, an empty type, or `text/css`
-  is a style sheet.
+  body ends at the brace that balances its opening brace; a rule body without its closing brace is dropped and the
+  sheet resumes at the one selector token that stands directly before the next opening brace (the sheet ends when
+  there is no next brace), as the renderer's own parser does. Only a `style` element with no type, an empty type, or
+  `text/css` is a style sheet.
 - **Budgets.** 2,000 rules in the document (exceeding it fails the load), 64 selectors per rule and 16 compound
   segments per selector (the excess is dropped), 256 declarations per rule or `style` attribute (the excess is
   dropped), and 2,000,000 selector-matching steps in the document (exceeding it fails the load).

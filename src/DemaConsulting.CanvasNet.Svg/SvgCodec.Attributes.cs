@@ -22,7 +22,7 @@ public static partial class SvgCodec
     ///     rules - the resolution basis a bare number literal never needs, since it already has an
     ///     unambiguous absolute meaning.
     /// </summary>
-    private enum PercentageAxis
+    internal enum PercentageAxis
     {
         /// <summary>Resolves against the current viewport width (for example <c>x</c>/<c>width</c>).</summary>
         Horizontal,
@@ -63,7 +63,7 @@ public static partial class SvgCodec
     /// <param name="viewportWidth">The current viewport width.</param>
     /// <param name="viewportHeight">The current viewport height.</param>
     /// <returns>The resolved diagonal basis.</returns>
-    private static float ComputeDiagonalBasis(float viewportWidth, float viewportHeight) =>
+    internal static float ComputeDiagonalBasis(float viewportWidth, float viewportHeight) =>
         MathF.Sqrt(viewportWidth * viewportWidth + viewportHeight * viewportHeight) / MathF.Sqrt(2f);
 
     /// <summary>
@@ -73,7 +73,7 @@ public static partial class SvgCodec
     /// <param name="state">The cascaded render state carrying the current viewport/font-size.</param>
     /// <param name="axis">Which basis to resolve.</param>
     /// <returns>The resolved basis a <c>100%</c> value would equal.</returns>
-    private static float ResolvePercentageBasis(RenderState state, PercentageAxis axis) => axis switch
+    internal static float ResolvePercentageBasis(RenderState state, PercentageAxis axis) => axis switch
     {
         PercentageAxis.Horizontal => state.ViewportWidth,
         PercentageAxis.Vertical => state.ViewportHeight,
@@ -209,7 +209,7 @@ public static partial class SvgCodec
     ///     diverge.
     ///     </para>
     /// </summary>
-    private const float MaxCoordinateMagnitude = 1_000_000f;
+    internal const float MaxCoordinateMagnitude = 1_000_000f;
 
     /// <summary>
     ///     Strictly parses a single opacity-style numeric attribute value (a number or a percentage

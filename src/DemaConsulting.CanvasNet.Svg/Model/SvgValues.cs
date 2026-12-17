@@ -77,8 +77,25 @@ internal enum SvgUnit
 /// <param name="Value">The number; unused when <paramref name="Expression"/> is set.</param>
 /// <param name="Unit">The unit; unused when <paramref name="Expression"/> is set.</param>
 /// <param name="Expression">The symbolic form, or <see langword="null"/> for a plain number and unit.</param>
-internal readonly record struct SvgLength(float Value, SvgUnit Unit = SvgUnit.None, string? Expression = null)
+/// <param name="Literal">
+///     The number as written, in double precision, when the reader parsed it from a unit-bearing literal (the
+///     single-precision <paramref name="Value"/> can lose digits); <see langword="null"/> otherwise. It only feeds the
+///     unit conversion (so <c>10416.6666in</c> resolves exactly as the element renderer does) and does not take part in
+///     equality, so a document read back from its own output still equals the original.
+/// </param>
+internal readonly record struct SvgLength(float Value, SvgUnit Unit = SvgUnit.None, string? Expression = null, double? Literal = null)
 {
+    /// <summary>Compares two lengths by value, unit, and expression; the <see cref="Literal"/> precision is ignored.</summary>
+    /// <param name="other">The other length.</param>
+    /// <returns><see langword="true"/> when the lengths are the same specified value.</returns>
+    public bool Equals(SvgLength other) =>
+        EqualityComparer<float>.Default.Equals(Value, other.Value) && Unit == other.Unit &&
+        string.Equals(Expression, other.Expression, StringComparison.Ordinal);
+
+    /// <summary>Gets a hash code consistent with <see cref="Equals(SvgLength)"/>.</summary>
+    /// <returns>The hash code.</returns>
+    public override int GetHashCode() => HashCode.Combine(Value, Unit, Expression);
+
     /// <summary>Creates a length in user units.</summary>
     /// <param name="value">The number.</param>
     /// <returns>The length.</returns>
@@ -219,11 +236,16 @@ internal sealed class SvgPathData : IEquatable<SvgPathData>
 {
     /// <summary>Initializes a new instance over <paramref name="path"/>.</summary>
     /// <param name="path">The geometry; must not be null.</param>
+    /// <param name="work">
+    ///     The number of path commands (argument groups) the <c>d</c> text executed, which is what the geometry budget
+    ///     charges for a visit; or a negative number to derive it from <paramref name="path"/>.
+    /// </param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="path"/> is null.</exception>
-    public SvgPathData(Path path)
+    public SvgPathData(Path path, int work = -1)
     {
         ArgumentNullException.ThrowIfNull(path);
         Path = path;
+        Work = work >= 0 ? work : CountCommands(path);
     }
 
     /// <summary>Gets the empty path data.</summary>
@@ -231,6 +253,27 @@ internal sealed class SvgPathData : IEquatable<SvgPathData>
 
     /// <summary>Gets the geometry.</summary>
     public Path Path { get; }
+
+    /// <summary>
+    ///     Gets the geometry work of the path: the commands its text executed, charged against the render-time geometry
+    ///     budget each time the path is drawn. It is not part of equality, because two spellings of one geometry are
+    ///     equal.
+    /// </summary>
+    public int Work { get; }
+
+    /// <summary>Counts the commands of a path as the nearest equivalent of the commands that produced it.</summary>
+    /// <param name="path">The geometry.</param>
+    /// <returns>One per subpath start, one per drawing command, and one per closed subpath.</returns>
+    private static int CountCommands(Path path)
+    {
+        var count = 0;
+        foreach (var subpath in path.Subpaths)
+        {
+            count += 1 + subpath.Commands.Count + (subpath.IsClosed ? 1 : 0);
+        }
+
+        return count;
+    }
 
     /// <inheritdoc/>
     public bool Equals(SvgPathData? other)

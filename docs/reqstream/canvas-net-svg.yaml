@@ -627,3 +627,22 @@ sections:
           - CanvasNetSvg-Serialization-UntrustedInput
           - CanvasNetSvg-Serialization-DroppedContent
           - CanvasNetSvg-Serialization-TextPathModeled
+
+      - id: CanvasNetSvg-Lib-SvgModelRendering
+        title: >-
+          The library shall render a typed SVG document model, for the feature areas ported so far, to exactly the
+          same pixels as it renders the XML tree of the same document, with the same render budgets, and shall report
+          the features of a document that it does not draw from the model yet, so that the renderer can be ported to
+          the model area by area without changing what any document looks like.
+        tags: [system]
+        justification: |
+          Producers will hand the library a typed model instead of XML text (issue #184); the renderer must draw it
+          identically to the renderer that production uses until the port is complete and the element renderer is
+          retired. The model renderer is internal and used only by tests until then.
+        children:
+          - CanvasNetSvg-ModelRenderer-PixelParity
+          - CanvasNetSvg-ModelRenderer-RejectionParity
+          - CanvasNetSvg-ModelRenderer-CorpusCoverage
+          - CanvasNetSvg-ModelRenderer-LegacyBaseline
+          - CanvasNetSvg-ModelRenderer-ResourceSafety
+          - CanvasNetSvg-ModelRenderer-FeatureGate

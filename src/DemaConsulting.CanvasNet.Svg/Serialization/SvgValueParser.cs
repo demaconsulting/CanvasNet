@@ -114,6 +114,18 @@ internal static class SvgValueParser
         return true;
     }
 
+    /// <summary>
+    ///     Reads one number of a coordinate list (a number list, a point, or path data) with the magnitude bound the
+    ///     element renderer applies at that point: a value beyond <see cref="SvgCodec.MaxCoordinateMagnitude"/> is not a
+    ///     number there, so the list is malformed.
+    /// </summary>
+    /// <param name="s">The text.</param>
+    /// <param name="i">The position, advanced past the number on success.</param>
+    /// <param name="value">The finite number within the bound.</param>
+    /// <returns><see langword="true"/> when a number within the bound was read.</returns>
+    private static bool TryReadCoordinate(string s, ref int i, out float value) =>
+        TryReadNumber(s, ref i, out value) && MathF.Abs(value) <= SvgCodec.MaxCoordinateMagnitude;
+
     /// <summary>Parses a whole string as one number.</summary>
     /// <param name="text">The text; white space around it is ignored.</param>
     /// <param name="value">The number.</param>
@@ -178,7 +190,15 @@ internal static class SvgValueParser
             return false;
         }
 
-        length = new SvgLength(value, unit);
+        // A unit-bearing number is converted in double precision by the element renderer, so keep the literal's double
+        double? literal = null;
+        if (unit is not (SvgUnit.None or SvgUnit.Percent) &&
+            double.TryParse(s.AsSpan(0, i), NumberStyles.Float, CultureInfo.InvariantCulture, out var exact))
+        {
+            literal = exact;
+        }
+
+        length = new SvgLength(value, unit, null, literal);
         return true;
     }
 
@@ -245,7 +265,7 @@ internal static class SvgValueParser
         var i = 0;
         while (i < s.Length)
         {
-            if (!TryReadNumber(s, ref i, out var value) || result.Count >= SvgLimits.MaxNumberListLength)
+            if (!TryReadCoordinate(s, ref i, out var value) || result.Count >= SvgLimits.MaxNumberListLength)
             {
                 numbers = [];
                 return false;
@@ -261,49 +281,118 @@ internal static class SvgValueParser
 
     /// <summary>Parses a <c>points</c> list; a trailing unpaired number is dropped.</summary>
     /// <remarks>
-    ///     Numbers are read straight into points, so nothing is allocated for a point the caller cannot afford: the
-    ///     scan stops, before storing it, at the point that would pass <paramref name="maxPoints"/>.
+    ///     A convenience over <see cref="TryCountPoints"/> and <see cref="ReadPoints"/> for a caller that has no
+    ///     separate budget to charge: the count is checked against <paramref name="maxPoints"/> before the array is
+    ///     allocated, and the array is exactly that size.
     /// </remarks>
     /// <param name="text">The text.</param>
     /// <param name="maxPoints">The most points the caller can afford.</param>
     /// <param name="points">The points.</param>
     /// <param name="budgetExceeded"><see langword="true"/> when the list holds more than <paramref name="maxPoints"/> points.</param>
-    /// <returns><see langword="true"/> when the text is a valid number list within the list limit and the budget.</returns>
+    /// <returns><see langword="true"/> when the text is a valid number list within the budget.</returns>
     public static bool TryParsePoints(string text, long maxPoints, out Vector2[] points, out bool budgetExceeded)
     {
-        var result = new List<Vector2>();
-        var s = text.Trim();
-        var i = 0;
-        var numbers = 0;
-        float? pending = null;
-        budgetExceeded = false;
         points = [];
-        while (i < s.Length)
+        if (!TryCountPoints(text, maxPoints, out var count, out budgetExceeded))
         {
-            if (!TryReadNumber(s, ref i, out var value) || ++numbers > SvgLimits.MaxNumberListLength)
+            return false;
+        }
+
+        points = ReadPoints(text, count);
+        return true;
+    }
+
+    /// <summary>
+    ///     Validates a <c>points</c> list and counts its points without storing any, so the caller can charge the
+    ///     document budget before anything is allocated for them.
+    /// </summary>
+    /// <remarks>
+    ///     A point list has no length limit of its own: like the element renderer, only the geometry budget bounds it.
+    ///     The scan stops at the first malformed number, or at the point that would pass <paramref name="maxPoints"/>,
+    ///     whichever comes first.
+    /// </remarks>
+    /// <param name="text">The text.</param>
+    /// <param name="maxPoints">The most points the caller can afford.</param>
+    /// <param name="count">The number of points (a trailing unpaired number is dropped).</param>
+    /// <param name="budgetExceeded"><see langword="true"/> when the list holds more than <paramref name="maxPoints"/> points.</param>
+    /// <returns><see langword="true"/> when the text is a valid number list within the budget.</returns>
+    public static bool TryCountPoints(string text, long maxPoints, out int count, out bool budgetExceeded)
+    {
+        // Scan in place rather than trimming, so no copy of a list that can be a million characters long is made
+        var i = 0;
+        SkipWhiteSpace(text, ref i);
+        var numbers = 0L;
+        budgetExceeded = false;
+        count = 0;
+        while (i < text.Length)
+        {
+            if (!TryReadCoordinate(text, ref i, out _))
             {
                 return false;
             }
 
-            SkipSeparators(s, ref i);
-            if (pending is not { } x)
-            {
-                pending = value;
-                continue;
-            }
+            SkipPointSeparators(text, ref i);
+            numbers++;
 
-            if (result.Count >= maxPoints)
+            // The second number of a pair completes a point, which must still fit the budget
+            if (numbers % 2 == 0 && numbers / 2 > maxPoints)
             {
                 budgetExceeded = true;
                 return false;
             }
-
-            result.Add(new Vector2(x, value));
-            pending = null;
         }
 
-        points = [.. result];
+        count = (int)(numbers / 2);
         return true;
+    }
+
+    /// <summary>Reads the points of a list that <see cref="TryCountPoints"/> accepted into an array of exactly that size.</summary>
+    /// <param name="text">The text, already validated by <see cref="TryCountPoints"/>.</param>
+    /// <param name="count">The point count <see cref="TryCountPoints"/> reported.</param>
+    /// <returns>The points.</returns>
+    public static Vector2[] ReadPoints(string text, int count)
+    {
+        var points = new Vector2[count];
+        var i = 0;
+        SkipWhiteSpace(text, ref i);
+        for (var p = 0; p < count; p++)
+        {
+            TryReadCoordinate(text, ref i, out var x);
+            SkipPointSeparators(text, ref i);
+            TryReadCoordinate(text, ref i, out var y);
+            SkipPointSeparators(text, ref i);
+            points[p] = new Vector2(x, y);
+        }
+
+        return points;
+    }
+
+    /// <summary>
+    ///     Skips the separators after a point's number and any white space that ends the text, so a list is read as if it
+    ///     had been trimmed without copying it.
+    /// </summary>
+    /// <param name="s">The text.</param>
+    /// <param name="i">The position, advanced past the separators and trailing white space.</param>
+    private static void SkipPointSeparators(string s, ref int i)
+    {
+        SkipSeparators(s, ref i);
+        var j = i;
+        SkipWhiteSpace(s, ref j);
+        if (j == s.Length)
+        {
+            i = j;
+        }
+    }
+
+    /// <summary>Advances past white space only (a comma is not skipped), as trimming a text would.</summary>
+    /// <param name="s">The text.</param>
+    /// <param name="i">The position, advanced past the white space.</param>
+    private static void SkipWhiteSpace(string s, ref int i)
+    {
+        while (i < s.Length && char.IsWhiteSpace(s[i]))
+        {
+            i++;
+        }
     }
 
     /// <summary>Parses a <c>viewBox</c>.</summary>
@@ -1046,7 +1135,7 @@ internal static class SvgValueParser
         private bool Num(out float value)
         {
             SkipSeparators(_s, ref _i);
-            return TryReadNumber(_s, ref _i, out value) || Fail("expected a number");
+            return TryReadCoordinate(_s, ref _i, out value) || Fail("expected a number");
         }
 
         /// <summary>Reads two numbers as a point.</summary>

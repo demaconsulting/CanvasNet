@@ -82,23 +82,31 @@ past the byte limit, and that the counting wrapper fails at its limit.
 `SvgReader_Read_TextRunLength_AcceptsLimitAndRejectsOneMore`, `SvgReader_Read_TextMergedFromCData_IsChargedAsOneRun`,
 `SvgReader_Read_GeometryWork_OverDocumentBudget_ThrowsInvalidData`,
 `SvgReader_Read_NumberListOverLimit_IsDeferredFault`,
+`SvgReader_Read_PointsBeyondNumberListLimit_LoadUpToTheGeometryBudget`,
 `SvgValueParser_TryParsePathData_OverBudget_StopsBeforeBuildingGeometry`,
 `SvgReader_Read_PathPastDocumentBudget_FailsTheLoadWithTheBudgetMessage`,
 `SvgValueParser_TryParsePoints_OverBudget_StopsBeforeStoringThePoint`,
 `SvgReader_Read_PointsPastDocumentBudget_FailsTheLoadWithTheBudgetMessage`,
+`SvgReader_Read_HugePointsList_FailsWithTheBudgetMessageWithoutAllocatingForThePoints`,
+`SvgValueParser_TryParsePoints_AffordableList_AllocatesOnlyTheExactArray`,
+`SvgValueParser_TryParsePoints_SurroundingWhiteSpace_IsIgnoredAsIfTrimmed`,
 `SvgReader_Read_ForeignNamespaceAttributeOverLimit_ThrowsInvalidData`
 
 For each limit loads the document exactly at the limit and asserts it loads, then one over and asserts the message names
 the limit; asserts two paths of 400,000 commands load and three do not; asserts a 10,001 number list is a fault; asserts
 path parsing stops before building geometry the remaining budget cannot afford and that a path past the document budget
-fails the load.
+fails the load; asserts that four polygons of 245,000 points load and a fifth fails the load with the budget message,
+that counting a 245,000-point list against a budget of 10 allocates under 4 KB (nothing is stored for points the budget
+cannot afford, and no trimmed copy of the text is made), that parsing an affordable list of 100,000 points allocates
+no more than its exact array (8 bytes a point, no list growth), and that surrounding white space (including a no-break
+space) is ignored while a leading comma or an interior no-break space is malformed, as when the text was trimmed.
 
 ##### CanvasNetSvg-Serialization-SvgReader-DeferredFaults: Bad Attributes Do Not Fail The Load
 
 **Tests**: `SvgReader_Read_MalformedGeometry_IsDeferredFaultNotException`,
 `SvgReader_Read_MalformedTransformAndPath_AreDeferredFaults`,
 `SvgReader_Read_RootViewBoxAndSize_FollowTheirErrorClasses`, `SvgReader_Read_TolerantAttributes_FallBackWithDiagnostic`,
-`SvgReader_Read_NonFiniteNumbers_AreRejectedAsMalformed`
+`SvgReader_Read_NonFiniteNumbers_AreRejectedAsMalformed`, `SvgReader_Read_CoordinateBeyondBound_IsDeferredFault`
 
 Asserts the fault text and the unchanged neighbors for a bad rectangle and for an unreferenced bad circle in `defs`;
 asserts the fault of each malformed transform and path; asserts the root view box is a fault and the root width a

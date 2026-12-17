@@ -16,6 +16,38 @@ public partial class SvgReaderTests
     /// <returns>The concatenation.</returns>
     private static string Repeat(string fragment, int count) => string.Concat(Enumerable.Repeat(fragment, count));
 
+    /// <summary>
+    ///     Proves that a number beyond 1,000,000 in magnitude in a number list, a points list, path data, or a transform
+    ///     is malformed, as it is for the element renderer, so the fault is deferred to the node, while the bound itself
+    ///     is accepted.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_CoordinateBeyondBound_IsDeferredFault()
+    {
+        // Arrange: the same number at the bound and one past it in each coordinate grammar
+        var cases = new (string Body, string Attribute)[]
+        {
+            ("<polygon points=\"0,0 {0},0\"/>", "points"),
+            ("<path d=\"M0 0 L{0} 0\"/>", "d"),
+            ("<rect width=\"1\" height=\"1\" transform=\"translate({0})\"/>", "transform"),
+        };
+
+        foreach (var (body, attribute) in cases)
+        {
+            // Act
+            var atBound = SvgModelTestSupport.LoadBody(string.Format(System.Globalization.CultureInfo.InvariantCulture, body, "1000000"));
+            var pastBound = SvgModelTestSupport.LoadBody(string.Format(System.Globalization.CultureInfo.InvariantCulture, body, "1000001"));
+
+            // Assert: the bound is accepted and one past it is a fault on the element
+            Assert.Null(atBound.Root.Children[0].Extras?.Fault);
+            Assert.Contains(attribute, pastBound.Root.Children[0].Extras!.Fault, StringComparison.Ordinal);
+        }
+
+        // Assert: a view box past the bound is a fault of the root, as for the element renderer
+        var root = SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1e20 1e20\"/>").Root;
+        Assert.Contains("viewBox", root.Extras!.Fault, StringComparison.Ordinal);
+    }
+
     /// <summary>Proves that a document with a DOCTYPE is rejected before any entity can be processed.</summary>
     [Fact]
     public void SvgReader_Read_DocumentWithDtd_ThrowsInvalidData()
@@ -192,14 +224,33 @@ public partial class SvgReaderTests
     [Fact]
     public void SvgReader_Read_NumberListOverLimit_IsDeferredFault()
     {
-        // Arrange
-        var points = Repeat("1 ", SvgLimits.MaxNumberListLength + 1);
+        // Arrange: a transform function with one more argument than a number list may hold
+        var arguments = Repeat("1 ", SvgLimits.MaxNumberListLength + 1);
 
         // Act
-        var document = SvgModelTestSupport.LoadBody($"<polygon points=\"{points}\"/>");
+        var document = SvgModelTestSupport.LoadBody($"<rect width=\"1\" height=\"1\" transform=\"translate({arguments})\"/>");
 
         // Assert
-        Assert.Contains("points", SvgModelTestSupport.First<SvgPolygon>(document.Root)!.Extras!.Fault, StringComparison.Ordinal);
+        Assert.Contains("transform", SvgModelTestSupport.First<SvgRect>(document.Root)!.Extras!.Fault, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a point list has no length limit of its own, as for the element renderer: only the geometry budget
+    ///     bounds it, so more points than a number list holds load.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_PointsBeyondNumberListLimit_LoadUpToTheGeometryBudget()
+    {
+        // Arrange: 6,000 points, which is 12,000 numbers
+        var points = string.Join(' ', Enumerable.Repeat("1,2", 6_000));
+
+        // Act
+        var document = SvgModelTestSupport.LoadBody($"<polyline points=\"{points}\"/>");
+
+        // Assert: the whole list is kept and there is no fault
+        var polyline = SvgModelTestSupport.First<SvgPolyline>(document.Root)!;
+        Assert.Equal(6_000, polyline.Points.Count);
+        Assert.Null(polyline.Extras?.Fault);
     }
 
     /// <summary>Proves that a malformed geometry attribute does not fail the load but is kept on its node.</summary>
@@ -552,7 +603,7 @@ public partial class SvgReaderTests
         // Act
         var over = SvgValueParser.TryParsePoints("1 2 3 4 5 6 7", 2, out var points, out var exceeded);
         var exact = SvgValueParser.TryParsePoints("1 2 3 4 5", 2, out var kept, out var notExceeded);
-        var tooLong = SvgValueParser.TryParsePoints(Repeat("1 ", SvgLimits.MaxNumberListLength + 1), 1_000_000, out _, out var listExceeded);
+        var longList = SvgValueParser.TryParsePoints(Repeat("1 ", SvgLimits.MaxNumberListLength + 1), 1_000_000, out var longPoints, out var listExceeded);
 
         // Assert: the third point is refused and nothing is returned; an odd trailing number is still dropped
         Assert.False(over);
@@ -561,8 +612,11 @@ public partial class SvgReaderTests
         Assert.True(exact);
         Assert.False(notExceeded);
         Assert.Equal(2, kept.Length);
-        Assert.False(tooLong);
+
+        // Assert: a points list has no list limit of its own, so 10,001 numbers are 5,000 points
+        Assert.True(longList);
         Assert.False(listExceeded);
+        Assert.Equal(SvgLimits.MaxNumberListLength / 2, longPoints.Length);
     }
 
     /// <summary>Proves that the document geometry budget fails the load for point lists as it does for paths.</summary>
@@ -579,6 +633,75 @@ public partial class SvgReaderTests
         // Assert
         Assert.Equal(200, accepted.Root.Children.Count);
         Assert.Contains("exceed 1000000 commands and points", ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Proves that a huge points list fails the load with the deterministic budget message, and that the parser
+    ///     charges the budget before it allocates anything for the points.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_HugePointsList_FailsWithTheBudgetMessageWithoutAllocatingForThePoints()
+    {
+        // Arrange: each polygon is 245,000 points, so four use 980,000 of the 1,000,000 budget and the fifth cannot be afforded
+        var polygon = $"<polygon points=\"{Repeat("1 1 ", 245_000)}\"/>";
+        var hugeList = Repeat("1 1 ", 245_000);
+
+        // Act: the fifth polygon exhausts the budget
+        var accepted = SvgModelTestSupport.LoadBody(Repeat(polygon, 4));
+        var ex = Assert.Throws<InvalidDataException>(() => SvgModelTestSupport.LoadBody(Repeat(polygon, 5)));
+
+        // Act: counting a list the caller cannot afford stores nothing, whatever the list length
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var counted = SvgValueParser.TryCountPoints(hugeList, 10, out var count, out var exceeded);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert
+        Assert.Equal(4, accepted.Root.Children.Count);
+        Assert.Contains("exceed 1000000 commands and points", ex.Message, StringComparison.Ordinal);
+        Assert.False(counted);
+        Assert.True(exceeded);
+        Assert.Equal(0, count);
+        Assert.True(allocated < 4_096, $"Counting allocated {allocated} bytes.");
+    }
+
+    /// <summary>
+    ///     Proves that an affordable points list is stored in one array of exactly its size, with no growth copies.
+    /// </summary>
+    [Fact]
+    public void SvgValueParser_TryParsePoints_AffordableList_AllocatesOnlyTheExactArray()
+    {
+        // Arrange
+        var list = Repeat("1 1 ", 100_000);
+
+        // Act
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var parsed = SvgValueParser.TryParsePoints(list, 1_000_000, out var points, out var exceeded);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Assert: 100,000 points of 8 bytes, plus a little slack for the array header
+        Assert.True(parsed);
+        Assert.False(exceeded);
+        Assert.Equal(100_000, points.Length);
+        Assert.True(allocated < 100_000 * 8 + 4_096, $"Parsing allocated {allocated} bytes.");
+    }
+
+    /// <summary>Proves that the in-place scan reads a list with surrounding white space exactly as a trimmed list.</summary>
+    [Fact]
+    public void SvgValueParser_TryParsePoints_SurroundingWhiteSpace_IsIgnoredAsIfTrimmed()
+    {
+        // Arrange / Act
+        var padded = SvgValueParser.TryParsePoints(" \t1,2 3 4 \u00a0\n", 10, out var points, out _);
+        var commaFirst = SvgValueParser.TryParsePoints(" ,1 2", 10, out _, out _);
+        var midNoBreak = SvgValueParser.TryParsePoints("1 2\u00a03 4", 10, out _, out _);
+        var blank = SvgValueParser.TryParsePoints(" \u00a0 ", 10, out var none, out _);
+
+        // Assert: white space around the list is ignored, but a leading comma or an interior no-break space is malformed
+        Assert.True(padded);
+        Assert.Equal([new Vector2(1, 2), new Vector2(3, 4)], points);
+        Assert.False(commaFirst);
+        Assert.False(midNoBreak);
+        Assert.True(blank);
+        Assert.Empty(none);
     }
 
     /// <summary>

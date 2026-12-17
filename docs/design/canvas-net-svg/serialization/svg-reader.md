@@ -16,12 +16,15 @@ and with the CSS cascade resolved so that nothing downstream parses a string or 
   text and CDATA are merged into one node. Attribute names are the local name, or `xlink:`, `xml:`, or `cn:` plus
   the local name; attributes in any other namespace are not kept. It implements `ICssElementSource`.
 - **Limits.** `SvgLimits` holds the budgets: 5,000,000 characters in the document, 100,000 elements, nesting depth
-  100, 1,000,000 characters in one attribute, 100,000 characters in one text run, 10,000 numbers in one list, 1,000,000
+  100, 1,000,000 characters in one attribute, 100,000 characters in one text run, 10,000 numbers in one list (a points
+  list has no list limit of its own, as for the renderer: only the geometry budget bounds it), 1,000,000
   path commands and points in the document, and the style budgets listed in the `SvgCssCascade` design. They are
   constants, not options, so a limit error is the same on every machine.
 - **Binder.** `SvgBinder` (partial classes for attributes, elements, style, and filters) holds the arena, the
   cascade, the style pool, the findings, and the geometry work count of one load.
-- **Parsers.** `SvgValueParser` has a total, non-throwing `Try` parser for each grammar: numbers (finite only),
+- **Parsers.** `SvgValueParser` has a total, non-throwing `Try` parser for each grammar: numbers (finite only; a
+  number beyond 1,000,000 in magnitude is malformed in a number list, a points list, path data, and a transform,
+  as it is for the renderer's own parser),
   lengths with units and symbolic expressions, number and length lists, points, `viewBox`, `preserveAspectRatio`,
   transform lists (composed into one matrix, first function outermost), colors (through core `CssColor`), `url(#id)`
   references, paints, font families and weights, marker `orient`, and path data (all commands, relative and shorthand
@@ -33,10 +36,11 @@ and with the CSS cascade resolved so that nothing downstream parses a string or 
 
 Phase A: `SvgRawDocument.Read` builds a `SafeXml` reader (no DTD, no resolver, a character cap), reads it once, and
 charges the element, depth, attribute, and text budgets as it goes (the stream is read through a byte counter, a text
-over the character cap is refused before it is encoded, and a path stops parsing before it builds geometry the remaining
-budget cannot afford); an `XmlException` becomes `InvalidDataException` with the line and column. Phase B:
-`SvgBinder.Bind` builds the cascade from the style sheets, then binds the root and, recursively, its children by element
-name.
+over the character cap is refused before it is encoded, a path stops parsing before it builds geometry the remaining
+budget cannot afford, and a points list is validated and counted without storing any point, charged to the budget, and
+only then read into one array of exactly its size, scanning in place without a trimmed copy); an `XmlException` becomes
+`InvalidDataException` with the line and column. Phase B: `SvgBinder.Bind` builds the cascade from the style sheets,
+then binds the root and, recursively, its children by element name.
 
 ##### Element binding
 

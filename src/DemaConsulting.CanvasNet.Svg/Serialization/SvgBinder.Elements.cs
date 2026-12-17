@@ -175,10 +175,7 @@ internal sealed partial class SvgBinder
         }
 
         // Conditional processing and position bindings are kept raw
-        var conditions = Attr(index, "requiredExtensions") is not null || Attr(index, "requiredFeatures") is not null ||
-                         Attr(index, "systemLanguage") is not null
-            ? new SvgConditions(Attr(index, "requiredExtensions"), Attr(index, "requiredFeatures"), Attr(index, "systemLanguage"))
-            : null;
+        var conditions = ReadConditions(index);
         var binding = Attr(index, "cn:x1y1") is not null || Attr(index, "cn:x2y2") is not null ||
                       Attr(index, "cn:center") is not null || Attr(index, "cn:xy") is not null
             ? new SvgPositionBindings(Attr(index, "cn:x1y1"), Attr(index, "cn:x2y2"), Attr(index, "cn:center"), Attr(index, "cn:xy"))
@@ -191,6 +188,25 @@ internal sealed partial class SvgBinder
 
         return new SvgExtras(title, desc, conditions, fault, default, binding);
     }
+
+    /// <summary>Reads the conditional-processing attributes of an element.</summary>
+    /// <param name="index">The element.</param>
+    /// <returns>The conditions, or <see langword="null"/> when the element has none.</returns>
+    private SvgConditions? ReadConditions(int index) =>
+        Attr(index, "requiredExtensions") is not null || Attr(index, "requiredFeatures") is not null ||
+        Attr(index, "systemLanguage") is not null
+            ? new SvgConditions(Attr(index, "requiredExtensions"), Attr(index, "requiredFeatures"), Attr(index, "systemLanguage"))
+            : null;
+
+    /// <summary>Creates the tombstone of an element the model does not represent, keeping what <c>switch</c> selection reads.</summary>
+    /// <param name="index">The element.</param>
+    /// <param name="name">The element's local name.</param>
+    /// <returns>The tombstone, carrying the element's conditional-processing attributes.</returns>
+    private SvgOpaqueElement Tombstone(int index, string name) =>
+        new(name, _raw.CountTextCharacters(index))
+        {
+            Extras = ReadConditions(index) is { } conditions ? new SvgExtras(Conditions: conditions) : null
+        };
 
     /// <summary>Binds the element children of an element in general content.</summary>
     /// <param name="index">The parent.</param>
@@ -310,7 +326,7 @@ internal sealed partial class SvgBinder
     private SvgNode BindForeignObject(int index)
     {
         Diagnose("svg-unsupported-element", "Dropped element <foreignObject>, which the model does not represent.", index);
-        return new SvgOpaqueElement("foreignObject", _raw.CountTextCharacters(index));
+        return Tombstone(index, "foreignObject");
     }
 
     /// <summary>Reports every element child of an element that takes none.</summary>
@@ -339,7 +355,7 @@ internal sealed partial class SvgBinder
         }
 
         Diagnose("svg-unknown-element", $"Dropped unknown element <{name}>.", index);
-        return new SvgOpaqueElement(name, _raw.CountTextCharacters(index));
+        return Tombstone(index, name);
     }
 
     /// <summary>Tells whether a name is an SVG element the model knows but met outside its parent.</summary>
@@ -473,11 +489,11 @@ internal sealed partial class SvgBinder
         var points = default(EquatableArray<Vector2>);
         if (Attr(index, "points") is { } text)
         {
-            // The parser stops before storing a point the remaining document budget cannot afford
-            if (SvgValueParser.TryParsePoints(text, SvgLimits.MaxGeometryWork - _geometryWork, out var parsed, out var budgetExceeded))
+            // Count first and charge the document budget before anything is allocated for the points
+            if (SvgValueParser.TryCountPoints(text, SvgLimits.MaxGeometryWork - _geometryWork, out var count, out var budgetExceeded))
             {
-                ChargeGeometry(parsed.Length);
-                points = new EquatableArray<Vector2>(parsed);
+                ChargeGeometry(count);
+                points = new EquatableArray<Vector2>(SvgValueParser.ReadPoints(text, count));
             }
             else if (budgetExceeded)
             {
@@ -507,7 +523,7 @@ internal sealed partial class SvgBinder
             if (SvgValueParser.TryParsePathData(text, SvgLimits.MaxGeometryWork - _geometryWork, out var path, out var work, out var budgetExceeded, out var error))
             {
                 ChargeGeometry(work);
-                data = new SvgPathData(path);
+                data = new SvgPathData(path, work);
             }
             else if (budgetExceeded)
             {

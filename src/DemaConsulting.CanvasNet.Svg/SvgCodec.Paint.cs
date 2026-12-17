@@ -204,7 +204,7 @@ public static partial class SvgCodec
     /// <param name="color">The base color.</param>
     /// <param name="multiplier">The multiplier to apply to <paramref name="color"/>'s existing alpha.</param>
     /// <returns>The color with its alpha channel scaled.</returns>
-    private static Rgba32 ApplyAlpha(Rgba32 color, float multiplier)
+    internal static Rgba32 ApplyAlpha(Rgba32 color, float multiplier)
     {
         var alpha = (byte)Math.Clamp(MathF.Round(color.A * multiplier, MidpointRounding.AwayFromZero), 0, 255);
         return new Rgba32(color.R, color.G, color.B, alpha);

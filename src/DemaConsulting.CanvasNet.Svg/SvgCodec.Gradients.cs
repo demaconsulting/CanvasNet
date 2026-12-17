@@ -113,7 +113,7 @@ public static partial class SvgCodec
     ///     <paramref name="bounds"/> is empty or has zero extent on either axis (a degenerate case
     ///     tolerated rather than producing a non-invertible/zero-scale mapping).
     /// </returns>
-    private static Matrix3x2 ComputeObjectBoundingBoxMap(Rect bounds)
+    internal static Matrix3x2 ComputeObjectBoundingBoxMap(Rect bounds)
     {
         if (bounds.IsEmpty || bounds.Width <= 0f || bounds.Height <= 0f)
         {
@@ -237,7 +237,7 @@ public static partial class SvgCodec
     /// <param name="stops">The source stops.</param>
     /// <param name="multiplier">The multiplier to apply to each stop's existing alpha.</param>
     /// <returns>A new list of stops with their colors' alpha scaled.</returns>
-    private static List<GradientStop> ApplyAlphaToStops(List<GradientStop> stops, float multiplier) =>
+    internal static List<GradientStop> ApplyAlphaToStops(List<GradientStop> stops, float multiplier) =>
         stops.Select(stop => new GradientStop(stop.Offset, ApplyAlpha(stop.Color, multiplier))).ToList();
 
     /// <summary>Parses a <c>spreadMethod</c> keyword.</summary>
@@ -306,7 +306,7 @@ public static partial class SvgCodec
     ///     <paramref name="fraction"/> times the viewport width, height or diagonal basis under
     ///     <c>userSpaceOnUse</c> (SVG 2, Paint Servers: initial values are percentages).
     /// </returns>
-    private static float GetPaintServerDefault(string name, float fraction, RenderState state, bool isUserSpaceOnUse) =>
+    internal static float GetPaintServerDefault(string name, float fraction, RenderState state, bool isUserSpaceOnUse) =>
         fraction * ResolvePercentageBasis(state, GetPaintServerAxis(name, isUserSpaceOnUse));
 
     /// <summary>
@@ -318,7 +318,7 @@ public static partial class SvgCodec
     ///     <c>objectBoundingBox</c>, where every attribute uses <see cref="PercentageAxis.Fraction"/>.
     /// </param>
     /// <returns>The axis a <c>%</c> in this attribute resolves against.</returns>
-    private static PercentageAxis GetPaintServerAxis(string name, bool isUserSpaceOnUse)
+    internal static PercentageAxis GetPaintServerAxis(string name, bool isUserSpaceOnUse)
     {
         if (!isUserSpaceOnUse)
         {

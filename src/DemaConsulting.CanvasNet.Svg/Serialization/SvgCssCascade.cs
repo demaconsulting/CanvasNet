@@ -282,17 +282,26 @@ internal sealed class SvgCssCascade
                 continue;
             }
 
-            // A rule is "selectors { declarations }"; one without a closing brace ends the sheet
+            // A rule is "selectors { declarations }", its body ending at the brace that balances the first one
             var open = text.IndexOf('{', i);
             if (open < 0)
             {
                 yield break;
             }
 
-            var close = text.IndexOf('}', open + 1);
+            var close = FindMatchingBrace(text, open);
             if (close < 0)
             {
-                yield break;
+                // An unterminated body is dropped, but the rules after it still apply: scanning resumes at the
+                // selector token that sits directly before the next opening brace, as the element renderer does
+                var nested = text.IndexOf('{', open + 1);
+                if (nested < 0)
+                {
+                    yield break;
+                }
+
+                i = FindSelectorRecoveryStart(text, nested);
+                continue;
             }
 
             var selectors = ParseSelectorList(text[i..open]);
@@ -303,6 +312,48 @@ internal sealed class SvgCssCascade
                 yield return new CssRule([.. selectors], [.. declarations], order++);
             }
         }
+    }
+
+    /// <summary>Finds the brace that closes the block opened at <paramref name="open"/>.</summary>
+    /// <param name="text">The sheet.</param>
+    /// <param name="open">The index of the opening brace.</param>
+    /// <returns>The index of the balancing <c>}</c>, or -1 when the block is never closed.</returns>
+    private static int FindMatchingBrace(string text, int open)
+    {
+        var depth = 0;
+        for (var i = open; i < text.Length; i++)
+        {
+            depth += BraceDelta(text[i]);
+            if (depth == 0)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    ///     Finds where the selector of the next rule starts after an unterminated rule: the single compound-selector
+    ///     token (type, class, id, or universal characters, no white space inside) that precedes the brace.
+    /// </summary>
+    /// <param name="text">The sheet.</param>
+    /// <param name="brace">The index of the next rule's opening brace.</param>
+    /// <returns>The start of the recovered selector; <paramref name="brace"/> itself when no token precedes it.</returns>
+    private static int FindSelectorRecoveryStart(string text, int brace)
+    {
+        var position = brace;
+        while (position > 0 && char.IsWhiteSpace(text[position - 1]))
+        {
+            position--;
+        }
+
+        while (position > 0 && (IsNameChar(text[position - 1]) || text[position - 1] is '.' or '#' or '*'))
+        {
+            position--;
+        }
+
+        return position;
     }
 
     /// <summary>Gets how a character changes the brace nesting depth.</summary>

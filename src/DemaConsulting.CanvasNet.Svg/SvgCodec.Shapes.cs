@@ -102,7 +102,7 @@ public static partial class SvgCodec
     ///     which throws an uncaught <see cref="ArgumentOutOfRangeException"/> rather than this
     ///     codec's documented <see cref="InvalidDataException"/> contract.
     /// </remarks>
-    private static bool IsFiniteTransform(Matrix3x2 transform) =>
+    internal static bool IsFiniteTransform(Matrix3x2 transform) =>
         float.IsFinite(transform.M11) && float.IsFinite(transform.M12) &&
         float.IsFinite(transform.M21) && float.IsFinite(transform.M22) &&
         float.IsFinite(transform.M31) && float.IsFinite(transform.M32);
@@ -259,17 +259,42 @@ public static partial class SvgCodec
         var y = GetFloatAttribute(element, "y", state, PercentageAxis.Vertical);
         var width = GetFloatAttribute(element, "width", state, PercentageAxis.Horizontal);
         var height = GetFloatAttribute(element, "height", state, PercentageAxis.Vertical);
+
+        // An empty rectangle returns before rx/ry are read, so a malformed radius on one is never a failure
+        if (width <= 0f || height <= 0f)
+        {
+            return new PathBuilder().Build();
+        }
+
+        return BuildRectPathFromValues(
+            x,
+            y,
+            width,
+            height,
+            GetRectRadiusAttribute(element, "rx", state, PercentageAxis.Horizontal),
+            GetRectRadiusAttribute(element, "ry", state, PercentageAxis.Vertical));
+    }
+
+    /// <summary>
+    ///     Builds a rectangle's outline, including optional rounded corners, from already resolved values - the geometry
+    ///     shared by the element renderer and the model renderer.
+    /// </summary>
+    /// <param name="x">The left edge, in user units.</param>
+    /// <param name="y">The top edge, in user units.</param>
+    /// <param name="width">The width; the path is empty when it is not positive.</param>
+    /// <param name="height">The height; the path is empty when it is not positive.</param>
+    /// <param name="rx">The <c>rx</c> corner radius, or <see cref="float.NaN"/> when unspecified (<c>auto</c>).</param>
+    /// <param name="ry">The <c>ry</c> corner radius, or <see cref="float.NaN"/> when unspecified (<c>auto</c>).</param>
+    /// <returns>The local-space path; see the element overload for the empty cases.</returns>
+    internal static Path BuildRectPathFromValues(float x, float y, float width, float height, float rx, float ry)
+    {
         var builder = new PathBuilder();
         if (width <= 0f || height <= 0f)
         {
             return builder.Build();
         }
 
-        var (rx, ry) = ResolveRectRadii(
-            GetRectRadiusAttribute(element, "rx", state, PercentageAxis.Horizontal),
-            GetRectRadiusAttribute(element, "ry", state, PercentageAxis.Vertical),
-            width,
-            height);
+        (rx, ry) = ResolveRectRadii(rx, ry, width, height);
 
         if (rx <= 0f || ry <= 0f)
         {
@@ -283,7 +308,7 @@ public static partial class SvgCodec
             }
             catch (OverflowException)
             {
-                // Tolerant skip: see this method's remarks
+                // Tolerant skip: see the element overload's remarks
                 return new PathBuilder().Build();
             }
         }
@@ -421,6 +446,19 @@ public static partial class SvgCodec
             ? new Vector2(GetFloatAttribute(element, "r", state, PercentageAxis.Diagonal), GetFloatAttribute(element, "r", state, PercentageAxis.Diagonal))
             : new Vector2(GetFloatAttribute(element, "rx", state, PercentageAxis.Horizontal), GetFloatAttribute(element, "ry", state, PercentageAxis.Vertical));
 
+        return BuildEllipsePathFromValues(cx, cy, radius);
+    }
+
+    /// <summary>
+    ///     Builds an ellipse's outline from four quarter-arcs, from already resolved values - the geometry shared by the
+    ///     element renderer and the model renderer.
+    /// </summary>
+    /// <param name="cx">The center x, in user units.</param>
+    /// <param name="cy">The center y, in user units.</param>
+    /// <param name="radius">The x and y radii; the path is empty when either is not positive.</param>
+    /// <returns>The local-space path; see the element overload for the empty cases.</returns>
+    internal static Path BuildEllipsePathFromValues(float cx, float cy, Vector2 radius)
+    {
         var builder = new PathBuilder();
         if (radius.X <= 0f || radius.Y <= 0f)
         {
@@ -459,6 +497,15 @@ public static partial class SvgCodec
         var start = new Vector2(GetFloatAttribute(element, "x1", state, PercentageAxis.Horizontal), GetFloatAttribute(element, "y1", state, PercentageAxis.Vertical));
         var end = new Vector2(GetFloatAttribute(element, "x2", state, PercentageAxis.Horizontal), GetFloatAttribute(element, "y2", state, PercentageAxis.Vertical));
 
+        return BuildLinePathFromValues(start, end);
+    }
+
+    /// <summary>Builds a two-point open path from already resolved end points, shared with the model renderer.</summary>
+    /// <param name="start">The first point, in user units.</param>
+    /// <param name="end">The second point, in user units.</param>
+    /// <returns>The local-space path.</returns>
+    internal static Path BuildLinePathFromValues(Vector2 start, Vector2 end)
+    {
         var builder = new PathBuilder();
         builder.MoveTo(start);
         builder.LineTo(end);
@@ -480,6 +527,15 @@ public static partial class SvgCodec
     private static Path BuildPolyPath(XElement element, bool closed, GeometryWorkBudget workBudget)
     {
         var points = ParsePointList((string?)element.Attribute("points"), workBudget);
+        return BuildPolyPathFromPoints(points, closed);
+    }
+
+    /// <summary>Builds a polyline or polygon path from already parsed points, shared with the model renderer.</summary>
+    /// <param name="points">The points in document order.</param>
+    /// <param name="closed"><see langword="true"/> for a polygon.</param>
+    /// <returns>The local-space path, empty if fewer than two points are present.</returns>
+    internal static Path BuildPolyPathFromPoints(IReadOnlyList<Vector2> points, bool closed)
+    {
         var builder = new PathBuilder();
         if (points.Count < 2)
         {
