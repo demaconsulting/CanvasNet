@@ -52,6 +52,21 @@ sections:
           - CanvasNet-OTS-SonarMark
           - CanvasNet-OTS-SonarScanner-Analysis
 
+      - id: Quality-SupplyChainTransparency
+        title: >-
+          Each package shall embed accurate, verifiable CycloneDX and SPDX SBOMs meeting the NTIA minimum
+          elements, including the third-party content that the package bundles or ports.
+        tags: [quality]
+        justification: |
+          Consumers of the packages depend on their software bills of materials to inventory the components
+          they ship, to match them against vulnerability data, and to inherit the licenses of the fonts, ported
+          code, and data that the packages carry. The SBOMs are generated during packing and verified and
+          checked in CI, not exercised by library callers. This grouping requirement links the SBOM OTS
+          requirement to the quality root so it participates in orphan detection without being falsely
+          reported as disconnected from library functionality.
+        children:
+          - CanvasNet-OTS-SbomMark
+
       - id: Quality-PeerReview
         title: The repository shall rely on ReviewMark to enforce peer-review tracking and reporting.
         tags: [quality]

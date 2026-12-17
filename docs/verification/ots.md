@@ -36,6 +36,7 @@ The verification evidence of the OTS tools is in `ots/tools/`:
 | ReqStream | Self-validation CLI suite plus pipeline evidence via --enforce traceability |
 | ReviewMark | Self-validation CLI suite plus pipeline evidence via review plan/report |
 | SarifMark | Self-validation CLI suite plus pipeline evidence via SARIF markdown report |
+| SbomMark | Self-validation CLI suite plus FileAssert assertions on the SBOMs embedded in the packages |
 | SonarMark | Self-validation CLI suite plus pipeline evidence via SonarCloud report |
 | SonarScanner | Pipeline evidence: FileAssert assertion on the submitted analysis task file |
 | SysML2Tools | Self-validation CLI suite plus pipeline evidence via lint and rendered SVGs |

@@ -181,6 +181,7 @@ The following OTS items are also covered (see *OTS Verification Evidence* (`ots.
   - **ReqStream** — requirements traceability tool
   - **ReviewMark** — file review enforcement tool
   - **SarifMark** — SARIF report conversion tool
+  - **SbomMark** — package SBOM generation and checking tool
   - **SonarMark** — SonarCloud quality report tool
   - **SonarScanner** — SonarCloud static analysis scanner
   - **SysML2Tools** — architecture model lint and diagram rendering tool

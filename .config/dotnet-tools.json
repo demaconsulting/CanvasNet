@@ -93,6 +93,13 @@
       ],
       "rollForward": false
     },
+    "demaconsulting.sbommark.tool": {
+      "version": "0.1.5",
+      "commands": [
+        "sbommark"
+      ],
+      "rollForward": false
+    },
     "demaconsulting.sysml2tools.tool": {
       "version": "0.3.0",
       "commands": [

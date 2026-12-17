@@ -46,6 +46,10 @@ enableGlobDot: true
 # Project-specific technical terms and tool names
 words:
   - canvasnet
+  - sbommark
+  - sboms
+  - cmaputil
+  - cyclonedx
   - tricube
   - bisquare
   - minsteps
@@ -1870,3 +1874,20 @@ overrides:
       - docs/verification/canvas-net-viewer/imaging/image-pipeline.md
     ignoreRegExpList:
       - '/`[^`\n]*`/g'
+  # The SbomMark decoration files: the names of the copyright holders of the bundled and ported third-party content,
+  # the identifier of the cmaputil license reference, and the font-tool terms of its descriptions
+  - filename:
+      - src/**/sbom-decoration*.yaml
+      - .textlint.yaml
+    words:
+      - Thibaut
+      - Alois
+      - Klink
+      - Sidharth
+      - Vinod
+      - Gruber
+      - Cropp
+      - cmaputil
+      - instancer
+      - wdth
+      - wght

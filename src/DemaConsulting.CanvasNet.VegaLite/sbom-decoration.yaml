@@ -1,0 +1,351 @@
+---
+schema: sbommark-decoration/1
+# The third-party projects whose numeric algorithms, default values, layout constants and color data this package ports
+# to C# (see third-party/README.md for the units and the items that are ported): Vega-Lite and Vega, the d3 modules
+# that Vega bundles, the statistics code that Vega adapted, and the color maps. No upstream package is a dependency and
+# nothing is downloaded at build or run time, so the restore graph cannot show them. The ported code has the kind
+# "library" and the color data the kind "data". A "derived-from" edge means "was adapted or compiled from", not "is
+# copied into". The notices ship as licenses/LICENSE-*.txt in the package. The D3 modules that this package shares with
+# the Mermaid package are in ../sbom-decoration-d3.yaml, which is applied first (the relationships below name those
+# components by purl).
+#
+# The Battelle Memorial Institute license of the cmaputil project (the cividis color map) has no SPDX identifier, so
+# the license reference LicenseRef-cmaputil-Battelle carries its full text, as shipped in licenses/LICENSE-cividis.txt.
+# The matplotlib color maps are dedicated to the public domain (CC0-1.0); no license text ships and none is required.
+components:
+  - id: vega-lite
+    name: "Vega-Lite"
+    version: "6.5.0"
+    kind: library
+    purl: "pkg:generic/vega-lite@6.5.0"
+    supplier: {organization: "University of Washington Interactive Data Lab", url: "https://idl.uw.edu"}
+    manufacturer: {organization: "University of Washington Interactive Data Lab", url: "https://idl.uw.edu"}
+    homepage: "https://vega.github.io/vega-lite/"
+    source: "https://github.com/vega/vega-lite/tree/v6.5.0"
+    copyright: "Copyright (c) 2015, University of Washington Interactive Data Lab"
+    description: >-
+      The Vega-Lite grammar: the default configuration values, the scale and axis inference rules, the default tick
+      counts and the composition spacing that the specification model ports. The specification model, the
+      normalization and the marks are original code written from the public documentation.
+    license: "BSD-3-Clause"
+    concluded-license: "BSD-3-Clause"
+    dependencies-complete: true
+  - id: vega
+    name: "Vega"
+    version: "6.4.0"
+    kind: library
+    purl: "pkg:generic/vega@6.4.0"
+    supplier: {organization: "University of Washington Interactive Data Lab", url: "https://idl.uw.edu"}
+    manufacturer: {organization: "University of Washington Interactive Data Lab", url: "https://idl.uw.edu"}
+    homepage: "https://vega.github.io/vega/"
+    source: "https://github.com/vega/vega"
+    copyright: "Copyright (c) 2015-2023, University of Washington Interactive Data Lab"
+    description: >-
+      The Vega runtime (vega 6.4.0 with vega-parser 7.1.3, vega-util, vega-scale, vega-view, vega-view-transforms,
+      vega-scenegraph and vega-statistics): the default Vega configuration, the axis, title and legend geometry, the
+      label overlap removal, the scale rules, the palette tables and the regression and loess statistics that the
+      view layout, guides, scenegraph and transforms port.
+    license: "BSD-3-Clause"
+    concluded-license: "BSD-3-Clause"
+    dependencies-complete: true
+  - id: d3-format
+    name: "d3-format"
+    version: "3.1.2"
+    kind: library
+    purl: "pkg:generic/d3-format@3.1.2"
+    supplier: {person: "Mike Bostock", url: "https://d3js.org"}
+    manufacturer: {person: "Mike Bostock", url: "https://d3js.org"}
+    homepage: "https://d3js.org/d3-format"
+    source: "https://github.com/d3/d3-format"
+    copyright: "Copyright 2010-2026 Mike Bostock"
+    description: "The number format specifier grammar and the formatters that the number formatting ports."
+    license: "ISC"
+    concluded-license: "ISC"
+    dependencies-complete: true
+  - id: d3-scale-chromatic
+    name: "d3-scale-chromatic"
+    version: "3.1.0"
+    kind: library
+    purl: "pkg:generic/d3-scale-chromatic@3.1.0"
+    supplier: {person: "Mike Bostock", url: "https://d3js.org"}
+    manufacturer: {person: "Mike Bostock", url: "https://d3js.org"}
+    homepage: "https://d3js.org/d3-scale-chromatic"
+    source: "https://github.com/d3/d3-scale-chromatic"
+    copyright: "Copyright 2010-2024 Mike Bostock"
+    description: >-
+      The categorical color schemes and the cyclical rainbow and sinebow ramps that the color scheme data ports. The
+      ColorBrewer colors that it lists are a component of their own (Apache-2.0).
+    license: "ISC"
+    concluded-license: "ISC"
+    dependencies-complete: true
+  - id: d3-color
+    name: "d3-color"
+    version: "3.1.0"
+    kind: library
+    purl: "pkg:generic/d3-color@3.1.0"
+    supplier: {person: "Mike Bostock", url: "https://d3js.org"}
+    manufacturer: {person: "Mike Bostock", url: "https://d3js.org"}
+    homepage: "https://d3js.org/d3-color"
+    source: "https://github.com/d3/d3-color"
+    copyright: "Copyright 2010-2022 Mike Bostock"
+    description: "The sRGB, HSL, CIELAB, HCL and cubehelix conversions that the color interpolator ports."
+    license: "ISC"
+    concluded-license: "ISC"
+    dependencies-complete: true
+  - id: d3-regression
+    name: "d3-regression"
+    version: "as adapted by vega-statistics 2.0.0"
+    kind: library
+    purl: "pkg:generic/d3-regression@vega-statistics-2.0.0"
+    supplier: {person: "Harry Stevens", url: "https://github.com/harrystevens/d3-regression"}
+    manufacturer: {person: "Harry Stevens", url: "https://github.com/harrystevens/d3-regression"}
+    homepage: "https://github.com/harrystevens/d3-regression"
+    source: "https://github.com/harrystevens/d3-regression"
+    copyright: "Copyright (c) 2019, Harry Stevens"
+    description: "The regression models that vega-statistics 2.0.0 cites as the source of its regression code, which the
+      regression fit ports (the version that vega-statistics cites is not stated)."
+    license: "BSD-3-Clause"
+    concluded-license: "BSD-3-Clause"
+    dependencies-complete: true
+  - id: regression-js
+    name: "regression-js"
+    version: "as cited by vega-statistics 2.0.0"
+    kind: library
+    purl: "pkg:generic/regression-js@vega-statistics-2.0.0"
+    supplier: {person: "Tom Alexander", url: "https://github.com/Tom-Alexander/regression-js"}
+    manufacturer: {person: "Tom Alexander", url: "https://github.com/Tom-Alexander/regression-js"}
+    homepage: "https://github.com/Tom-Alexander/regression-js"
+    source: "https://github.com/Tom-Alexander/regression-js"
+    copyright: "Copyright (c) Tom Alexander"
+    description: "The polynomial least-squares fit that d3-regression adapted and the regression fit ports (the version
+      that is cited is not stated)."
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+  - id: science-js
+    name: "science.js"
+    version: "as cited by vega-statistics 2.0.0"
+    kind: library
+    purl: "pkg:generic/science-js@vega-statistics-2.0.0"
+    supplier: {person: "Jason Davies", url: "https://github.com/jasondavies/science.js"}
+    manufacturer: {person: "Jason Davies", url: "https://github.com/jasondavies/science.js"}
+    homepage: "https://github.com/jasondavies/science.js"
+    source: "https://github.com/jasondavies/science.js"
+    copyright: "Copyright (c) 2011, Jason Davies"
+    description: "The locally weighted regression that vega-statistics adapted and the loess fit ports (the version that
+      is cited is not stated)."
+    license: "BSD-3-Clause"
+    concluded-license: "BSD-3-Clause"
+    dependencies-complete: true
+  - id: commons-math
+    name: "Apache Commons Math"
+    version: "3 (commons-math3)"
+    kind: library
+    purl: "pkg:generic/commons-math3@3"
+    supplier: {organization: "The Apache Software Foundation", url: "https://commons.apache.org/proper/commons-math/"}
+    manufacturer:
+      organization: "The Apache Software Foundation"
+      url: "https://commons.apache.org/proper/commons-math/"
+    homepage: "https://commons.apache.org/proper/commons-math/"
+    source: "https://github.com/apache/commons-math"
+    copyright: "Copyright The Apache Software Foundation"
+    description: >-
+      The coefficients of the inverse error function (erfInv, the approximation of Mike Giles) that vega-statistics
+      2.0.0 cites and the expression functions port (read through vega-statistics, not from Commons Math itself).
+    license: "Apache-2.0"
+    concluded-license: "Apache-2.0"
+    dependencies-complete: true
+  - id: colorbrewer
+    name: "ColorBrewer color schemes"
+    version: "as published in d3-scale-chromatic 3.1.0"
+    kind: data
+    purl: "pkg:generic/colorbrewer@d3-scale-chromatic-3.1.0"
+    supplier: {person: "Cynthia Brewer", url: "https://colorbrewer2.org"}
+    manufacturer: {person: "Cynthia Brewer", url: "https://colorbrewer2.org"}
+    homepage: "https://colorbrewer2.org"
+    source: "https://github.com/d3/d3-scale-chromatic"
+    copyright: "Copyright 2002 Cynthia Brewer, Mark Harrower, and The Pennsylvania State University"
+    description: >-
+      The ColorBrewer color schemes (Cynthia Brewer, Mark Harrower, The Pennsylvania State University) as published in
+      the palette tables of Vega and d3-scale-chromatic, in the color scheme data. The license is the Apache-Style
+      Software License for ColorBrewer, which is the Apache License 2.0.
+    license: "Apache-2.0"
+    concluded-license: "Apache-2.0"
+    dependencies-complete: true
+  - id: matplotlib-colormaps
+    name: "matplotlib color maps (viridis, magma, inferno, plasma)"
+    version: "2026-10-30"
+    kind: data
+    purl: "pkg:generic/matplotlib-colormaps@2026-10-30"
+    supplier:
+      organization: "BIDS colormap authors (Nathaniel J. Smith, Stefan van der Walt, Eric Firing)"
+      url: "https://github.com/BIDS/colormap"
+    manufacturer:
+      organization: "BIDS colormap authors (Nathaniel J. Smith, Stefan van der Walt, Eric Firing)"
+      url: "https://github.com/BIDS/colormap"
+    homepage: "https://github.com/BIDS/colormap"
+    source: "https://github.com/BIDS/colormap"
+    description: >-
+      The values of the viridis, magma, inferno and plasma color maps (the colormaps.py of the main branch, read on
+      2026-10-30), in the color scheme data. Dedicated to the public domain (CC0 1.0): the header asks for credit but
+      imposes no legal restriction, and no license text ships.
+    license: "CC0-1.0"
+    concluded-license: "CC0-1.0"
+    dependencies-complete: true
+  - id: cividis
+    name: "cividis color map"
+    version: "2026-10-30"
+    kind: data
+    purl: "pkg:generic/cividis-colormap@2026-10-30"
+    supplier:
+      organization: "Pacific Northwest National Laboratory (Battelle Memorial Institute)"
+      url: "https://github.com/pnnl/cmaputil"
+    manufacturer:
+      organization: "Pacific Northwest National Laboratory (Battelle Memorial Institute)"
+      url: "https://github.com/pnnl/cmaputil"
+    originator: {person: "Jamie R. Nunez", url: "https://github.com/pnnl/cmaputil"}
+    homepage: "https://github.com/pnnl/cmaputil"
+    source: "https://github.com/pnnl/cmaputil"
+    copyright: "Copyright (c) 2017, Battelle Memorial Institute"
+    description: >-
+      The cividis color map (Jamie R. Nunez, Christopher R. Anderton and Ryan S. Renslow), as Vega samples the
+      polynomial approximation of d3-scale-chromatic, in the color scheme data. The license is the permissive license
+      of the cmaputil project of the Pacific Northwest National Laboratory, which requires the notice, the conditions
+      and the disclaimer to be reproduced in binary distributions; it has no SPDX identifier.
+    license: "LicenseRef-cmaputil-Battelle"
+    concluded-license: "LicenseRef-cmaputil-Battelle"
+    license-text: |
+      cmaputil (https://github.com/pnnl/cmaputil)
+
+      Copyright (c) 2017, Battelle Memorial Institute
+
+      1.  Battelle Memorial Institute (hereinafter Battelle) hereby grants
+      permission to any person or entity lawfully obtaining a copy of this software
+      and associated documentation files (hereinafter “the Software”) to
+      redistribute and use the Software in source and binary forms, with or without
+      modification. Such person or entity may use, copy, modify, merge, publish,
+      distribute, sublicense, and/or sell copies of the Software, and may permit
+      others to do so, subject to the following conditions:
+
+      + Redistributions of source code must retain the above copyright notice, this
+      list of conditions and the following disclaimers.
+
+      + Redistributions in binary form must reproduce the above copyright notice,
+      this list of conditions and the following disclaimer in the documentation
+      and/or other materials provided with the distribution.
+
+      + Other than as used herein, neither the name Battelle Memorial Institute or
+      Battelle may be used in any form whatsoever without the express written
+      consent of Battelle.
+
+      2.  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+      "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+      THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+      ARE DISCLAIMED. IN NO EVENT SHALL BATTELLE OR CONTRIBUTORS BE LIABLE FOR ANY
+      DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+      (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+      LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+      ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+      (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+      SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+    dependencies-complete: true
+  - id: turbo
+    name: "Turbo color map"
+    version: "2019"
+    kind: data
+    purl: "pkg:generic/turbo-colormap@2019"
+    supplier: {organization: "Google LLC", url: "https://www.google.com"}
+    manufacturer: {organization: "Google LLC", url: "https://www.google.com"}
+    originator: {person: "Anton Mikhailov", url: "https://www.google.com"}
+    source: "https://github.com/d3/d3-scale-chromatic"
+    copyright: "Copyright 2019 Google LLC"
+    description: >-
+      The Turbo color map (Anton Mikhailov, Google LLC; the header of turbo_colormap.py), as Vega samples the
+      polynomial approximation of d3-scale-chromatic, in the color scheme data (64 samples). The notice ships with the
+      text of the Apache License 2.0.
+    license: "Apache-2.0"
+    concluded-license: "Apache-2.0"
+    dependencies-complete: true
+overrides:
+  # The package: its declared license is the MIT expression of its nuspec, which is what the gallery accepts. The
+  # reviewed concluded license is the AND of the MIT license of the code and the licenses of the ported libraries and
+  # color maps (see the register decision of 2026-12-17).
+  - match: {name: "DemaConsulting.CanvasNet.VegaLite"}
+    concluded-license: "MIT AND BSD-3-Clause AND ISC AND Apache-2.0 AND CC0-1.0 AND LicenseRef-cmaputil-Battelle"
+relationships:
+  - from: subject
+    type: derived-from
+    to: vega-lite
+    comment: "The default configuration and the inference rules are ported to C#"
+  - from: subject
+    type: derived-from
+    to: vega
+    comment: "The view layout, guides, scenegraph, scales and statistics are ported to C#"
+  - from: subject
+    type: derived-from
+    to: "purl:pkg:generic/d3-array@3.2.4"
+    comment: "The tick and quantile algorithms are ported to C#"
+  - from: subject
+    type: derived-from
+    to: d3-format
+    comment: "The number formatting is ported to C#"
+  - from: subject
+    type: derived-from
+    to: "purl:pkg:generic/d3-scale@4.0.2"
+    comment: "The scale arithmetic is ported to C#"
+  - from: subject
+    type: derived-from
+    to: d3-scale-chromatic
+    comment: "The categorical schemes and the cyclical ramps are ported to C#"
+  - from: subject
+    type: derived-from
+    to: "purl:pkg:generic/d3-interpolate@3.0.1"
+    comment: "The color interpolators are ported to C#"
+  - from: subject
+    type: derived-from
+    to: d3-color
+    comment: "The color space conversions are ported to C#"
+  - from: subject
+    type: derived-from
+    to: "purl:pkg:generic/d3-time@3.1.0"
+    comment: "The time intervals and ticks are ported to C#"
+  - from: subject
+    type: derived-from
+    to: "purl:pkg:generic/d3-time-format@4.1.0"
+    comment: "The time format is ported to C#"
+  - from: subject
+    type: derived-from
+    to: "purl:pkg:generic/d3-shape@3.2.0"
+    comment: "The curves and arcs are ported to C#"
+  - from: subject
+    type: derived-from
+    to: d3-regression
+    comment: "The regression models are ported to C#"
+  - from: d3-regression
+    type: derived-from
+    to: regression-js
+    comment: "The polynomial fit is adapted from regression-js"
+  - from: subject
+    type: derived-from
+    to: science-js
+    comment: "The locally weighted regression is ported to C#"
+  - from: subject
+    type: derived-from
+    to: commons-math
+    comment: "The inverse error function coefficients are ported to C#"
+  - from: subject
+    type: derived-from
+    to: colorbrewer
+    comment: "The ColorBrewer color values are compiled into the color scheme data"
+  - from: subject
+    type: derived-from
+    to: matplotlib-colormaps
+    comment: "The color map values are compiled into the color scheme data"
+  - from: subject
+    type: derived-from
+    to: cividis
+    comment: "The color map values are compiled into the color scheme data"
+  - from: subject
+    type: derived-from
+    to: turbo
+    comment: "The color map values are compiled into the color scheme data"

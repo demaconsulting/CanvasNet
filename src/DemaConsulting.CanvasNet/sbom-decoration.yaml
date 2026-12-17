@@ -1,0 +1,129 @@
+---
+schema: sbommark-decoration/1
+# The third-party fonts that the assembly embeds as resources (Fonts/BundledFonts/*.ttf; see
+# Fonts/BundledFonts/README.md for their provenance). The restore graph cannot show them: the files are compiled into
+# the assembly, so they have no package of their own. The licenses and attribution that the README, OFL.txt and
+# NotoFonts-OFL.txt give are the evidence; this file only records them in the SBOM, so that every consumer of the
+# package inherits them through the embedded SBOM. The package contains the fonts, which have the kind "data". The
+# two license texts also ship as licenses/LiberationFonts-OFL.txt and licenses/NotoFonts-OFL.txt in the package.
+#
+# The Liberation fonts state the Reserved Font Names Liberation, Arimo, Tinos and Cousine, so their license is the SPDX
+# identifier OFL-1.1-RFN; the Noto fonts state none, so theirs is OFL-1.1-no-RFN. Both texts are the SIL Open Font
+# License 1.1.
+components:
+  - id: liberation-fonts
+    name: "Liberation Fonts"
+    version: "2.1.5"
+    kind: data
+    purl: "pkg:generic/liberation-fonts@2.1.5"
+    supplier: {organization: "The Liberation Fonts project", url: "https://github.com/liberationfonts/liberation-fonts"}
+    manufacturer:
+      organization: "The Liberation Fonts project"
+      url: "https://github.com/liberationfonts/liberation-fonts"
+    homepage: "https://github.com/liberationfonts/liberation-fonts"
+    source: "https://github.com/liberationfonts/liberation-fonts/releases/tag/2.1.5"
+    copyright: "Digitized data copyright (c) 2010 Google Corporation; Copyright (c) 2012 Red Hat, Inc."
+    description: >-
+      The Liberation Sans, Liberation Serif and Liberation Mono TrueType font families (Regular, Bold, Italic and
+      BoldItalic of each: 12 files), unmodified from the liberation-fonts-ttf-2.1.5 release, embedded as resources
+      and used as the always-available last-resort fallback font. The license states the Reserved Font Names
+      Liberation, Arimo, Tinos and Cousine; the fonts are not modified, so the restriction on modified versions does
+      not apply.
+    license: "OFL-1.1-RFN"
+    concluded-license: "OFL-1.1-RFN"
+    dependencies-complete: true
+  - id: noto-sans
+    name: "Noto Sans"
+    version: "2.015"
+    kind: data
+    purl: "pkg:generic/noto-sans@2.015"
+    supplier: {organization: "The Noto Project Authors", url: "https://notofonts.github.io/"}
+    manufacturer: {organization: "The Noto Project Authors", url: "https://notofonts.github.io/"}
+    homepage: "https://notofonts.github.io/"
+    source: "https://github.com/notofonts/latin-greek-cyrillic"
+    copyright: "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)"
+    description: >-
+      NotoSans-Regular.ttf, a static Regular instance (weight 400, width 100%) that the fonttools varLib.instancer
+      made from the variable font NotoSans[wdth,wght].ttf of the upstream repository, embedded as a resource; the
+      first font of the glyph fallback chain and of the Symbol substitute. The license states no Reserved Font Name.
+    license: "OFL-1.1-no-RFN"
+    concluded-license: "OFL-1.1-no-RFN"
+    dependencies-complete: true
+  - id: noto-sans-math
+    name: "Noto Sans Math"
+    version: "3.000"
+    kind: data
+    purl: "pkg:generic/noto-sans-math@3.000"
+    supplier: {organization: "The Noto Project Authors", url: "https://notofonts.github.io/"}
+    manufacturer: {organization: "The Noto Project Authors", url: "https://notofonts.github.io/"}
+    homepage: "https://notofonts.github.io/"
+    source: "https://github.com/notofonts/math"
+    copyright: "Copyright 2022 Google LLC. All Rights Reserved."
+    description: >-
+      NotoSansMath-Regular.ttf, the released static Regular instance, unmodified, embedded as a resource; the second
+      font of the glyph fallback chain and the source of the OpenType MATH table that MathML layout uses. The license
+      states no Reserved Font Name.
+    license: "OFL-1.1-no-RFN"
+    concluded-license: "OFL-1.1-no-RFN"
+    dependencies-complete: true
+  - id: noto-sans-symbols-2
+    name: "Noto Sans Symbols 2"
+    version: "2.008"
+    kind: data
+    purl: "pkg:generic/noto-sans-symbols-2@2.008"
+    supplier: {organization: "The Noto Project Authors", url: "https://notofonts.github.io/"}
+    manufacturer: {organization: "The Noto Project Authors", url: "https://notofonts.github.io/"}
+    homepage: "https://notofonts.github.io/"
+    source: "https://github.com/notofonts/symbols"
+    copyright: "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/symbols)"
+    description: >-
+      NotoSansSymbols2-Regular.ttf, the released static Regular instance, unmodified, embedded as a resource; the
+      third font of the glyph fallback chain and the first substitute for ZapfDingbats. The license states no
+      Reserved Font Name.
+    license: "OFL-1.1-no-RFN"
+    concluded-license: "OFL-1.1-no-RFN"
+    dependencies-complete: true
+  - id: noto-sans-symbols
+    name: "Noto Sans Symbols"
+    version: "2.003"
+    kind: data
+    purl: "pkg:generic/noto-sans-symbols@2.003"
+    supplier: {organization: "The Noto Project Authors", url: "https://notofonts.github.io/"}
+    manufacturer: {organization: "The Noto Project Authors", url: "https://notofonts.github.io/"}
+    homepage: "https://notofonts.github.io/"
+    source: "https://github.com/notofonts/symbols"
+    copyright: "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/symbols)"
+    description: >-
+      NotoSansSymbols-Regular.ttf, the static Regular instance without hinting instructions, unmodified, embedded as
+      a resource; the second substitute for ZapfDingbats and the fourth of the Symbol substitute. The license states
+      no Reserved Font Name.
+    license: "OFL-1.1-no-RFN"
+    concluded-license: "OFL-1.1-no-RFN"
+    dependencies-complete: true
+overrides:
+  # The package: its declared license is the MIT expression of its nuspec, which is what the gallery accepts. The
+  # reviewed concluded license is the AND of the MIT license of the code and the two SIL Open Font License variants of
+  # the fonts that the assembly embeds (see the register decision of 2026-12-17).
+  - match: {name: "DemaConsulting.CanvasNet"}
+    concluded-license: "MIT AND OFL-1.1-RFN AND OFL-1.1-no-RFN"
+relationships:
+  - from: subject
+    type: contains
+    to: liberation-fonts
+    comment: "Embedded as the resources Fonts.BundledFonts.Liberation*.ttf"
+  - from: subject
+    type: contains
+    to: noto-sans
+    comment: "Embedded as the resource Fonts.BundledFonts.NotoSans-Regular.ttf"
+  - from: subject
+    type: contains
+    to: noto-sans-math
+    comment: "Embedded as the resource Fonts.BundledFonts.NotoSansMath-Regular.ttf"
+  - from: subject
+    type: contains
+    to: noto-sans-symbols-2
+    comment: "Embedded as the resource Fonts.BundledFonts.NotoSansSymbols2-Regular.ttf"
+  - from: subject
+    type: contains
+    to: noto-sans-symbols
+    comment: "Embedded as the resource Fonts.BundledFonts.NotoSansSymbols-Regular.ttf"

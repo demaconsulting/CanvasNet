@@ -36,11 +36,10 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
 
-    <!-- SBOM Configuration -->
-    <GenerateSBOM>true</GenerateSBOM>
-    <SBOMPackageName>$(PackageId)</SBOMPackageName>
-    <SBOMPackageVersion>$(Version)</SBOMPackageVersion>
-    <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
+    <!-- SBOM Configuration: SbomMark embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in the package on 'dotnet pack'; the
+         shared SbomMark properties are in ..\Directory.Build.props. SbomMarkDecorationFile names the file that
+         records the third-party code that this package ports (dagre-d3-es and lodash). -->
+    <SbomMarkDecorationFile>sbom-decoration.yaml</SbomMarkDecorationFile>
 
     <!-- API Documentation Configuration -->
     <ApiMarkPackDocs>true</ApiMarkPackDocs>
@@ -49,8 +48,14 @@
   <!-- Build Tool Dependencies -->
   <ItemGroup>
     <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.5.12" PrivateAssets="All" />
-    <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.1.5" PrivateAssets="all" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
+  </ItemGroup>
+
+  <!-- The layout uses only the .NET base class library, not even the core library, so the System.Numerics.Tensors
+       conclusion of ..\Directory.Build.props has nothing to apply to (SBM3047). -->
+  <ItemGroup>
+    <SbomMarkConclude Remove="System.Numerics.Tensors" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->

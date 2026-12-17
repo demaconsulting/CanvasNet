@@ -1,0 +1,49 @@
+---
+schema: sbommark-decoration/1
+# The third-party code that this package ports to C# (see third-party/README.md for the units and the items that are
+# ported): the graph layout of dagre-d3-es (with its dagre and graphlib ancestors) and the utilities of lodash. No
+# upstream package is a dependency and nothing is downloaded at build or run time, so the restore graph cannot show
+# them. A "derived-from" edge means "was adapted or compiled from", not "is copied into". The notices of both projects
+# ship as licenses/LICENSE-dagre.txt and licenses/LICENSE-lodash.txt in the package. Both are MIT, the license that
+# the package declares, so the concluded license of the package is unchanged.
+components:
+  - id: dagre-d3-es
+    name: "dagre-d3-es"
+    version: "7.0.14"
+    kind: library
+    purl: "pkg:generic/dagre-d3-es@7.0.14"
+    supplier: {organization: "The dagre-es contributors", url: "https://github.com/tbo47/dagre-es"}
+    manufacturer: {organization: "The dagre-es contributors", url: "https://github.com/tbo47/dagre-es"}
+    homepage: "https://github.com/tbo47/dagre-es"
+    source: "https://github.com/tbo47/dagre-es"
+    copyright: "Copyright (c) 2013 Chris Pettitt (dagre-d3); Copyright (c) 2012-2014 Chris Pettitt (dagre, graphlib);
+      Copyright (c) 2022-2024 Thibaut Lassalle, David Newell, Alois Klink, Sidharth Vinod and dagre-es contributors"
+    description: >-
+      The version of dagre-d3 (with dagre and graphlib) that Mermaid 11.17.2 pins; the layered graph layout and the
+      graph data structure that the shared layout ports.
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+  - id: lodash
+    name: "lodash"
+    version: "4.18.1"
+    kind: library
+    purl: "pkg:generic/lodash@4.18.1"
+    supplier: {organization: "OpenJS Foundation and other contributors", url: "https://lodash.com"}
+    manufacturer: {organization: "OpenJS Foundation and other contributors", url: "https://lodash.com"}
+    homepage: "https://lodash.com"
+    source: "https://github.com/lodash/lodash"
+    copyright: "Copyright OpenJS Foundation and other contributors"
+    description: >-
+      The utility functions that dagre-d3-es uses (the version that the packages pinned by Mermaid install); the
+      parts that the layout needs are ported. The license applies to all parts except the sample code, which is not
+      used.
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+relationships:
+  - {from: subject, type: derived-from, to: dagre-d3-es, comment: "The layered graph layout is ported to C#"}
+  - from: subject
+    type: derived-from
+    to: lodash
+    comment: "The utility functions that the layout needs are ported to C#"
