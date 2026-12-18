@@ -308,7 +308,8 @@ followed through the document parent only for a stop, a flood, and a lighting co
 The render budgets (element depth, total elements, `use` and `marker` depth, geometry work, the cumulative effects and
 bounds pre-pass work) and their messages are the ones of the earlier releases. Three load-time limits differ from the
 earlier releases where the reader and the earlier renderer counted differently: the style-sheet matching budget
-is 2,000,000 selector-matching steps, one for each selector tried against an element, in place of the weighted per-element charge
+is 2,000,000 selector-matching steps, one for each selector tried against an element, in place of the weighted
+per-element charge
 (`SvgCodec_Load_CssSelectorListHeavyRule_ExceedsMatchWorkBudget`); an attribute longer than 1,000,000 characters is
 rejected by its length with the message of the reader, in place of the number-list and geometry-work messages
 (`SvgCodec_Load_PointsListLargeExceedingBudget_*`, `SvgCodec_Load_StrokeDasharrayExceedingNumberListLengthCap_*`); and
