@@ -14,7 +14,11 @@ and with the CSS cascade resolved so that nothing downstream parses a string or 
 - **Arena.** `SvgRawDocument` is a flat list of `RawNode` values (an element with its parent, first child, last
   child, next sibling, attribute range, and line, or a text node) and a flat list of `RawAttribute` values. Adjacent
   text and CDATA are merged into one node. Attribute names are the local name, or `xlink:`, `xml:`, or `cn:` plus
-  the local name; attributes in any other namespace are not kept. It implements `ICssElementSource`.
+  the local name; attributes in any other namespace are kept under the name `{namespace}local`, which no lookup
+  matches, and namespace declarations are not kept. The binder records which attributes it read and which elements it
+  bound, so that the load lists the attributes it did not use on the elements it kept, grouped by namespace and by
+  element name (the document's `DroppedAttributes`: at most 100 groups, the rest counted together; not part of
+  equality, and no finding, so a render does not report them). It implements `ICssElementSource`.
 - **Limits.** `SvgLimits` holds the budgets: 5,000,000 characters in the document, 100,000 elements, nesting depth
   100, 1,000,000 characters in one attribute, 100,000 characters in one text run, 10,000 numbers in one list (a points
   list has no list limit of its own, as for the renderer: only the geometry budget bounds it), 1,000,000

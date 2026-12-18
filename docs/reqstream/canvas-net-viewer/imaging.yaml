@@ -226,6 +226,7 @@ sections:
           - CanvasNetViewer-Imaging-SvgFlattener-Detect
           - CanvasNetViewer-Imaging-SvgFlattener-PlacementSize
           - CanvasNetViewer-Imaging-SvgFlattener-Rewrite
+          - CanvasNetViewer-Imaging-SvgFlattener-DroppedContent
           - CanvasNetViewer-Imaging-SvgFlattener-Rebase
           - CanvasNetViewer-Imaging-SvgFlattener-NothingToReplace
           - CanvasNetViewer-Imaging-SvgFlattener-Limits

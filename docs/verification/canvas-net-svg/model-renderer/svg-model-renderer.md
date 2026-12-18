@@ -36,14 +36,16 @@ A unit test run passes when every scenario below passes on every target framewor
 `SvgModelRenderer_Render_Switch_DrawsTheFirstAcceptableChild`,
 `SvgModelRenderer_Render_SwitchSkipsDescriptiveAndConditionalUnknownChildren`,
 `SvgModelRenderer_Render_NestedTransforms_PositionTheShape`,
-`SvgModelRenderer_Render_MalformedRootViewBox_IsRejected`
+`SvgModelRenderer_Render_MalformedRootViewBox_IsRejected`, `SvgCodec_Load_RootTransform_IsAppliedToTheViewport`
 
 Renders a square viewBox into a 40 by 20 raster with `meet` and `slice` and asserts the bars and the fill; draws a
 symbol at 40 by 40 and asserts its edges; draws a symbol in place, which draws nothing (SVG 2); asserts that a `switch`
 skips a `foreignObject` and a child that needs an extension, and a leading `title`, `desc`, `metadata`, and an unknown
 element that requires an extension or `#Extensibility`; the golden corpus adds empty and all-failing switches,
-`systemLanguage` match and mismatch, and a nested switch; composes two translations and a scale and asserts the
-rectangle's position; asserts that a malformed viewBox is rejected.
+`systemLanguage` match and mismatch, and a nested switch; draws a 40 by 40 square in a 100 by 100 document at twice the
+size with a root `transform` of `translate(50 50)` and of `scale(.5)` and asserts the pixels where the transform puts it
+(the units of the document, not of the pixels); composes two translations and a scale and asserts the rectangle's
+position; asserts that a malformed viewBox is rejected.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-ShapesAndPaint: Shapes And Paint Draw As Expected
 

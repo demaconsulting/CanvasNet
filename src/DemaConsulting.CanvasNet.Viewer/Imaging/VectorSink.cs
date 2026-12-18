@@ -1,13 +1,16 @@
+using DemaConsulting.CanvasNet.Svg.Model;
+
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 
 /// <summary>
 ///     A picture a link produced as SVG instead of pixels: what <see cref="SvgFlattener"/> splices into a drawing.
 /// </summary>
-/// <param name="Svg">The SVG text of the picture (UTF-8 content, no XML declaration).</param>
+/// <param name="Document">The typed SVG model of the picture, spliced into the model of the drawing as it is (it is immutable).</param>
 /// <param name="Width">The width in pixels of the picture, the size its raster picture would have.</param>
 /// <param name="Height">The height in pixels of the picture, the size its raster picture would have.</param>
 /// <param name="Format">The format name of the linked file, for example <c>mermaid</c>.</param>
-internal sealed record VectorPicture(string Svg, int Width, int Height, string Format);
+/// <param name="Bytes">The size in bytes of the SVG text of the picture, which is what a copy that holds it is charged.</param>
+internal sealed record VectorPicture(SvgDocument Document, int Width, int Height, string Format, long Bytes);
 
 /// <summary>
 ///     The hand-off through which the image source of a resolver returns the SVG of a picture it draws for a link, beside

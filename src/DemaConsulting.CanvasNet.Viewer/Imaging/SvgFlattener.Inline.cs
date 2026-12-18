@@ -190,6 +190,11 @@ public static partial class SvgFlattener
         private readonly List<ImageDiagnostic> _notDrawn = [];
 
         /// <summary>
+        ///     The warnings for what the typed model dropped while it read the SVG files that are embedded.
+        /// </summary>
+        private readonly List<ImageDiagnostic> _modelNotes = [];
+
+        /// <summary>
         ///     The total length of the data URIs made so far, with those of the pictures the recorder kept.
         /// </summary>
         private long _dataBytes;
@@ -233,6 +238,13 @@ public static partial class SvgFlattener
         ///     applies the strict policy to them.
         /// </summary>
         public IReadOnlyList<ImageSourceDiagnostic> SourceNotes => _sourceNotes;
+
+        /// <summary>
+        ///     Gets the warnings for what the typed model dropped while it read the SVG files that were embedded (their
+        ///     <c>metadata</c>, scripts, and elements of other namespaces), in the order they were found; under
+        ///     <see cref="FlattenRequest.Strict"/> they are an error.
+        /// </summary>
+        public IReadOnlyList<ImageDiagnostic> ModelNotes => _modelNotes;
 
         /// <summary>
         ///     Embeds the files the drawing's own links name.
@@ -293,6 +305,8 @@ public static partial class SvgFlattener
             {
                 diagnostics.Add(note);
             }
+
+            diagnostics.AddRange(_modelNotes);
         }
 
         /// <summary>
@@ -627,32 +641,35 @@ public static partial class SvgFlattener
         /// </remarks>
         private EmbeddedLink EmbedSvg(FileReference file, string name, string href, string holder, IReadOnlyList<string> chain, int depth, IReadOnlyList<string> origin)
         {
-            // The file is read by the rules of the drawing itself, so the positions of its links are positions in its text
-            var document = Linked(holder, href, name, SourceKind.Svg, () => ReadDocument(file.Content.ToArray(), name));
-            var links = Linked(holder, href, name, SourceKind.Svg, () => FindImageLinks(document.Bytes, document.Text));
+            // The file is read into the typed model by the rules of the drawing itself
+            var drawing = Linked(holder, href, name, SourceKind.Svg, () => ReadDrawing(file.Content.ToArray(), name));
+            var links = FindImageLinks(drawing.Model);
             IReadOnlyList<string> inner = [.. origin, name];
 
             // Each local link is embedded once; its occurrences all get the same URI
-            var splices = new List<Splice>();
+            var uris = new Dictionary<string, string>(StringComparer.Ordinal);
             var done = new Dictionary<string, EmbeddedLink?>(StringComparer.Ordinal);
-            foreach (var link in links)
+            foreach (var linked in links.Select(link => link.Href))
             {
-                if (!IsLocalLink(link.Href) || IsCanvasNetOnly(SourceLoader.SvgImages.KindOfName(link.Href)))
+                if (!IsLocalLink(linked) || IsCanvasNetOnly(SourceLoader.SvgImages.KindOfName(linked)))
                 {
                     continue;
                 }
 
-                if (!done.TryGetValue(link.Href, out var embedded))
+                if (!done.TryGetValue(linked, out var embedded))
                 {
-                    embedded = Embed(link.Href, file, chain, depth + 1, inner, name);
-                    done[link.Href] = embedded;
+                    embedded = Embed(linked, file, chain, depth + 1, inner, name);
+                    done[linked] = embedded;
                 }
 
                 if (embedded is not null)
                 {
-                    splices.Add(new Splice(link.Start, link.Length, embedded.DataUri));
+                    uris[linked] = embedded.DataUri;
                 }
             }
+
+            // What the model dropped while it read the file is not in the copy
+            _modelNotes.AddRange(SourceLoader.SvgFlattenNotes(drawing.Model, name).Select(note => note with { Origin = inner }));
 
             // The links to files only CanvasNet draws that the resolver never drew in this file are reported
             var asked = _images.Resolver.Requested
@@ -661,10 +678,12 @@ public static partial class SvgFlattener
                 .ToHashSet(StringComparer.Ordinal);
             _notDrawn.AddRange(NotShown(links, asked, name, inner, $"'{name}'", "it was not drawn"));
 
-            var content = Encode(document, ApplySplices(document.Text, document.Bytes.Length, splices, _maxOutputBytes));
+            using var buffer = new MemoryStream();
+            WriteModel(ReplaceLinks(drawing.Model, uris, file.Content.Length, _maxOutputBytes), buffer);
+            CheckSize(buffer.Length, _maxOutputBytes);
+            var content = buffer.ToArray();
             return new EmbeddedLink(MakeDataUri(content, "image/svg+xml"), SourceKind.Svg.ToFormatName(), "image/svg+xml", content.LongLength);
         }
-
         /// <summary>
         ///     Makes a base64 data URI, counting its length against the output limit first.
         /// </summary>

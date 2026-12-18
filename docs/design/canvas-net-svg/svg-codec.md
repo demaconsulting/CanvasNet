@@ -149,7 +149,7 @@ tolerant-parsing policy distinct from the codec's malformed-input rejection poli
 *Error Handling* below) — a document using an out-of-scope construct is not itself invalid SVG,
 only partially outside this codec's supported feature set. Within a `style` element's own CSS
 engine (see *CSS `<style>` Element and Selector-Based Styling* below), sibling (`+`/`~`)
-combinators, pseudo-classes, `@media`/other at-rules, and `!important` are explicitly out of
+combinators, pseudo-classes, at-rules other than `@media`, and `!important` are explicitly out of
 scope - see that section for the per-construct rationale and failure-mode. Within the supported
 `marker` feature itself, `markerContentUnits` (a rarely-used SVG 2 attribute) is explicitly out of scope; marker
 content is clipped to its `markerWidth`/`markerHeight` viewport per `overflow` (see *Marker viewport clipping*
@@ -822,7 +822,9 @@ no meaningful target state to render, and a sibling combinator would require tra
 document-order sibling position/adjacency data this codec does not otherwise retain for its
 existing ancestor-only cascade. Rather than discarding a whole rule over one unsupported
 selector, only the individual offending selector is dropped from its comma-separated list -
-every other, supported selector in the same rule still applies. `@media` and other at-rules, and
+every other, supported selector in the same rule still applies. An `@media` rule is evaluated for the static rendering
+(see *Media Queries* in the SvgCssCascade design) and the other at-rules (`@font-face`, `@import`, `@supports`, ...) are
+skipped with a finding, and
 a trailing `!important` on a declaration, are likewise out of scope: `!important` is tolerantly
 stripped so its value still applies at ordinary (non-`!important`) precedence, rather than being
 rejected outright, since a document author's intent for that declaration to "win" is still best

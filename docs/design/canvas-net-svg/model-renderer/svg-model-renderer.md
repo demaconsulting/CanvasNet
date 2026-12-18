@@ -51,10 +51,12 @@ units, budgets, tolerance of bad references, and order of painting of the librar
 ##### Render(document, width, height, options, diagnostics)
 
 Creates the surface, then: throws the root's deferred fault (a malformed `viewBox`); resolves the intrinsic size
-(`viewBox`, else `width` and `height` resolved leniently with no viewport or font basis, else 300 by 150); fits it
-onto the surface with the shared `preserveAspectRatio` fit and rejects a non-finite fit; seeds the state with the
-root's own cascade (the root's transform is not applied); renders each child; and reports the arrowhead hint. The
-surface is disposed on any exception.
+(`viewBox`, else `width` and `height` resolved leniently with no viewport or font basis, else 300 by 150); fits it onto
+the surface with the shared `preserveAspectRatio` fit and rejects a non-finite fit; seeds the state with the root's own
+cascade; renders each child; and reports the arrowhead hint. When the root has a `transform` (SVG 2) the fit is composed
+in three steps: the viewBox into the viewport (which is the size of the viewBox, as for the intrinsic size), the
+transform, then the viewport onto the surface; without one the fit is the single `preserveAspectRatio` fit. The surface
+is disposed on any exception.
 
 ##### RenderNode(node, state, transform, context, scope)
 

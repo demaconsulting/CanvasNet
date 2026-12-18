@@ -89,7 +89,7 @@ public partial class CanvasNetToolTests
         Assert.EndsWith(".svg", src, StringComparison.Ordinal);
         Assert.NotEqual("board.svg", src);
         var copy = File.ReadAllText(src);
-        Assert.Contains("href='data:image/png;base64,", copy, StringComparison.Ordinal);
+        Assert.Contains("href=\"data:image/png;base64,", copy, StringComparison.Ordinal);
         Assert.DoesNotContain("photos/front.png", copy, StringComparison.Ordinal);
     }
 

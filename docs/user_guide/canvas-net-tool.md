@@ -1975,26 +1975,35 @@ attributes of the element (`opacity`, `transform`, `class`, `clip-path`, `mask`,
 placement box, and maps the picture's `viewBox` onto the box with the `preserveAspectRatio` of the element
 (`xMidYMid meet` by default). Every `id` of the picture, and every reference to one, is prefixed (`cnv1-`, `cnv2-`, and
 so on, chosen so no id of the drawing starts with it), so nothing collides, also when a picture is linked twice. The
-group sets the inherited paint, stroke, and text properties to their initial values, so a `fill="none"` around the
-`image` does not reach the picture. The picture's classes are renamed with the prefix, and its presentation properties
-are written as inline `style`, so a style sheet of the drawing (type, class, id, and universal selectors) does not
-change it either: for each property such a style sheet sets (paint, stroke, font, text, opacity, `visibility`,
-`display`, `clip-path`, `mask`, `filter`, the gradient stops, the filter floods, and the like), every spliced element
-states it (as `inherit`, or the initial value for a property that is not inherited), so the rule finds nothing to
-change; only an `!important` rule of the drawing's style sheet still wins, in a browser. An `image` element whose `x`,
-`y`, `width`, and `height` are not absolute numbers (a
-percentage, say) and a picture that cannot be placed keep the PNG picture, with the warning
-`svg-flatten-vector-fallback`. The text of a vector picture is `text` in the font families the diagram names (a fallback
-chain), so a reader that lacks them uses the next. The copy counts against the 64 MiB limit as it grows. An SVG file
-that links a diagram, or any linked SVG file in a self-contained copy, is spliced the same way, after its own links are
-flattened (and, in a self-contained copy, embedded); it is read through the typed SVG model and written back, which
-drops what the model does not carry (a `script`, an event handler, a `foreignObject`), each reported as an
-`svg-unsupported-element` or `svg-unknown-element` note. A picture or linked SVG file that refers to anything outside
-itself (a `foreignObject`, a link to a network or to a file that is not a fragment or a `data:` PNG, JPEG, GIF, or WebP
-URI, or a `url()` that is not a fragment) is not spliced: it is embedded as a PNG picture with the warning
-`svg-flatten-vector-fallback`, so the copy never loads what it was not shown (the link of an `a` element only navigates
-and is kept). The `transform` on the root of a linked SVG file is applied between its `viewBox` and the placement, and
-a `preserveAspectRatio` of `defer` on the `image` yields to the one the file's root declares.
+group sets the inherited paint, stroke, and text properties to their separate-document values, so a `fill="none"` around
+the `image` does not reach the picture. The picture's classes are renamed with the prefix, and its styles are written as
+explicit values on its elements, and the style sheets of the drawing are resolved onto the drawing's own elements and
+not written, so no rule of the drawing can restyle the picture (in a browser either, `!important` rules included). An
+`image` element whose `x`, `y`, `width`, and `height` are not absolute numbers (a percentage, say), a picture that
+cannot be placed, and a picture that would make the copy deeper than the SVG reader accepts (100 levels) keep the PNG
+picture, with the warning `svg-flatten-vector-fallback`. The text of a vector picture is `text` in the font families the
+diagram names (a fallback chain), so a reader that lacks them uses the next. The copy counts against the 64 MiB limit as
+it grows. An SVG file that links a diagram, or any linked SVG file in a self-contained copy, is spliced the same way,
+after its own links are flattened (and, in a self-contained copy, embedded); it is read through the typed SVG model and
+written back, which drops what the model does not carry (a `script`, an event handler, a `foreignObject`), each reported
+as an `svg-unsupported-element` or `svg-unknown-element` note. A picture or linked SVG file that refers to anything
+outside itself (a link to a network or to a file that is not a fragment or a `data:` PNG, JPEG, GIF, or WebP URI, or a
+`url()` that is not a fragment) is not spliced: it is embedded as a PNG picture with the warning
+`svg-flatten-vector-fallback`, so the copy never loads what it was not shown. A `preserveAspectRatio` of `defer` on the
+`image` yields to the one the file's root declares.
+
+**The copy is standard SVG.** The drawing is read into the same SVG model the renderer draws and written again, so the
+copy is compact, well-formed SVG that renders as the drawing does. Standard content (shapes, text, gradients, patterns,
+clip paths, masks, markers, filters, titles, descriptions) survives; what the model does not carry is dropped, each
+dropped element with a warning that names its line (an error with `--strict`): comments and formatting, `metadata`,
+`script`, `foreignObject`, and the elements of editors' own namespaces (`inkscape:`, `sodipodi:`). The attributes the
+model does not use on the elements it keeps (those of editors' namespaces, `data-*`, `role`, and the like) are reported
+too, as one warning for each namespace and each kind of element with the count, some names, and the first line; the
+`xmlns` declarations and the `version` of the root are not. A
+`style` element is resolved onto the elements it styles and not written, so the copy has none (its `@media` rules are
+evaluated for a light screen the size of the drawing; `@font-face`, `@import`, and the other at-rules are reported
+as warnings, as is a media query that cannot be evaluated), and the link of an `a` element is not kept. The same holds
+for a linked SVG file that is spliced: with `--strict` what it loses fails the flatten.
 
 **Self-contained copies.** A drawing whose photos are linked by relative paths (`<image href="photos/front.png">`) shows
 them only next to those files. When the drawing is itself embedded as a `data:` URI (Pandoc does this for a picture of
@@ -2064,20 +2073,22 @@ same.
   directly or through further SVG files. A diagram, a chart, or an equation (any kind that can be written as SVG) is
   spliced into the copy as vector graphics in place of the whole `image` element, its text staying text; every other
   kind has its `href` (or its `xlink:href` when it has no `href`) become a `data:image/png;base64` URI of the picture.
-- **vector**: A spliced picture is written with the size, fragment, theme, and options its PNG picture would have, in a
-  group that carries over the attributes of the `image` element, clips to the placement box, maps the `viewBox` onto it
-  with the element's `preserveAspectRatio`, and has every `id` and reference prefixed (`cnv1-`) so that nothing
-  collides. An element whose box is not absolute numbers, and a picture that cannot be placed, keep the PNG picture with
-  the warning `svg-flatten-vector-fallback`.
-- **kept**: Everything else, byte for byte: comments, formatting, line endings, a byte order mark, raster pictures and
-  SVG files that link only rasters and SVG files (unless the copy is self-contained), `data:` URIs (never followed),
-  same-document `#` links, and network links.
+- **vector**: A spliced picture is a group that carries over the attributes of the `image` element, clips to the
+  placement box, maps the `viewBox` onto it with the element's `preserveAspectRatio`, and has every `id` and reference
+  prefixed (`cnv1-`) so that nothing collides. An element whose box is not absolute numbers, and a picture that cannot
+  be placed, keep the PNG picture with the warning `svg-flatten-vector-fallback`.
+- **kept**: Everything else the SVG model carries, as standard SVG (style sheets resolved onto the elements), a byte
+  order mark, raster pictures and SVG files that link only rasters and SVG files (unless the copy is self-contained),
+  `data:` URIs (never followed), same-document `#` links, and network links.
+- **dropped**: Comments, formatting, `metadata`, `script`, `foreignObject`, and elements or attributes of other
+  namespaces (`inkscape:`) are not carried: a warning each (one per namespace or element kind for attributes), and an
+  `unsupported-feature` error with `FlattenRequest.Strict`.
 - **size**: Each picture is drawn at the size of its placement in the drawing at its natural size (through the `viewBox`
   and every transform, as a render draws it), times the scale factor (`FlattenRequest.Scale`, 1 by default); the SVG
-  reader still fits it with `preserveAspectRatio`. A link used twice is drawn once, at the larger placement.
+  reader still fits it with `preserveAspectRatio`.
 - **other folder**: When the copy is written to another folder, the relative links that are left are rewritten so they
   find their files from there; a drive letter or UNC path (`C:\x.png`, `\\server\share\x.png`) is left as written on
-  every system. Links of other elements (an external `use`, a CSS `url()`) are not rewritten.
+  every system.
 - **self-contained**: With `FlattenRequest.SelfContained`, every other local link (a relative or absolute path, or a
   `file:` URI without a host) is embedded too, so the copy needs no other file: a PNG, JPEG, GIF, or WebP file as a
   `data:` URI of its own bytes, not resampled (a PNG, JPEG, or GIF file is first decoded as render decodes it, to check
@@ -2093,8 +2104,7 @@ same.
   attribute is removed, and the namespace declaration too when nothing uses it. The result counts them
   (`FlattenResult.ResolvedBindings` and `UnresolvedBindings`); a binding that fails keeps its attribute and numbers.
 - **nothing to flatten**: When the drawing links no such picture, or shows none, nothing is written and the result
-  replaces no picture; it is not a failure. A self-contained copy has nothing to flatten only when the drawing links no
-  local file at all.
+  replaces no picture; it is not a failure.
 - **limits**: The links are drawn by the resolver of a render, with its link rule, file-access mode, and limits (at most
   64 pictures, nested ones included, 4 levels, and the pixel budget). The copy is at most 64 MiB (`size-limit`), and the
   drawing must be UTF-8 (`unsupported-feature` for another declared encoding unless the file is plain ASCII). A

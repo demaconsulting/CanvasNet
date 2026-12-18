@@ -24,7 +24,14 @@ internal sealed record SvgOutputPage(
     int Height,
     SourceInfo Info,
     IReadOnlyList<ImageDiagnostic> Diagnostics,
-    IReadOnlyList<AppliedOperation> Operations);
+    IReadOnlyList<AppliedOperation> Operations)
+{
+    /// <summary>
+    ///     Gets the typed SVG model the text was written from, which a flatten splices into the drawing that links the picture
+    ///     without writing and reading it again; <see langword="null"/> for a page whose text was not written from a model.
+    /// </summary>
+    public SvgDocument? Document { get; init; }
+}
 
 /// <summary>
 ///     The SVG output of <see cref="SourceLoader"/>: the sources that can be written as SVG instead of pixels.
@@ -189,7 +196,7 @@ public static partial class SourceLoader
         }
 
         fields.Add(("format", "svg"));
-        return new SvgOutputPage(picture.ToSvgText(), picture.Width, picture.Height, info, notes, [Operation("render", [.. fields])]);
+        return new SvgOutputPage(picture.ToSvgText(), picture.Width, picture.Height, info, notes, [Operation("render", [.. fields])]) { Document = picture.Document };
     }
 
     /// <summary>
@@ -291,13 +298,13 @@ public static partial class SourceLoader
         // with the resolver of an embedding document that document reports them
         if (images is null)
         {
-            return new SvgOutputPage(picture.ToSvgText(), picture.Width, picture.Height, info, notes, operations);
+            return new SvgOutputPage(picture.ToSvgText(), picture.Width, picture.Height, info, notes, operations) { Document = picture.Document };
         }
 
         operations.AddRange(LastPerLink(images.Operations()));
         notes.AddRange(images.Notes().Distinct());
         var reported = DropDuplicateUnresolved(notes, images.Resolver.Diagnostics, MermaidImageUnresolved);
-        return new SvgOutputPage(picture.ToSvgText(), picture.Width, picture.Height, info, reported, operations);
+        return new SvgOutputPage(picture.ToSvgText(), picture.Width, picture.Height, info, reported, operations) { Document = picture.Document };
     }
 
     /// <summary>
@@ -387,12 +394,12 @@ public static partial class SourceLoader
         var text = RenderChartCore(picture.ToSvgText, info.Path);
         if (images is null)
         {
-            return new SvgOutputPage(text, picture.Width, picture.Height, info, notes, operations);
+            return new SvgOutputPage(text, picture.Width, picture.Height, info, notes, operations) { Document = picture.Document };
         }
 
         operations.AddRange(images.Operations());
         notes.AddRange(images.Notes());
-        return new SvgOutputPage(text, picture.Width, picture.Height, info, DropDuplicateUnresolved(notes, images.Resolver.Diagnostics, "vl-mark-image-unresolved"), operations);
+        return new SvgOutputPage(text, picture.Width, picture.Height, info, DropDuplicateUnresolved(notes, images.Resolver.Diagnostics, "vl-mark-image-unresolved"), operations) { Document = picture.Document };
     }
 
     /// <summary>
@@ -446,7 +453,7 @@ public static partial class SourceLoader
         }
 
         fields.Add(("format", "svg"));
-        return new SvgOutputPage(text, picture.Width, picture.Height, info, notes, [Operation("render", [.. fields])]);
+        return new SvgOutputPage(text, picture.Width, picture.Height, info, notes, [Operation("render", [.. fields])]) { Document = picture.Document };
     }
 
     /// <summary>
@@ -476,26 +483,67 @@ public static partial class SourceLoader
         }
 
         var text = Read(info.Path, SourceKind.Svg, () => SvgWriter.WriteToString(document));
-        return new SvgOutputPage(text, info.Width, info.Height, info, notes, [Operation("sanitize", ("format", "svg"))]);
+        return new SvgOutputPage(text, info.Width, info.Height, info, notes, [Operation("sanitize", ("format", "svg"))]) { Document = document };
     }
 
+    /// <summary>
+    ///     Turns everything the typed SVG model dropped while it read a drawing that a flatten rewrites into warnings: the
+    ///     elements, and the attributes, so that nothing is lost without a note.
+    /// </summary>
+    /// <param name="document">The drawing as read.</param>
+    /// <param name="file">The name of the file that was read.</param>
+    /// <returns>
+    ///     The notes of <see cref="SvgModelNotes"/>, then one <c>svg-dropped-attributes</c> warning for each namespace whose
+    ///     attributes were dropped and for each kind of element that lost attributes of no namespace, with the count, some
+    ///     of the names, and the line of the first.
+    /// </returns>
+    internal static List<ImageDiagnostic> SvgFlattenNotes(SvgDocument document, string file)
+    {
+        var notes = SvgModelNotes(document.Diagnostics, file);
+        foreach (var group in document.DroppedAttributes)
+        {
+            var count = group.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var noun = group.Count == 1 ? "attribute" : "attributes";
+            var where = group.Element is null ? "on other elements" : $"on <{group.Element}>";
+            if (group.Namespace is not null)
+            {
+                where = $"in namespace {group.Namespace}";
+            }
+
+            notes.Add(new ImageDiagnostic("svg", "warning", SvgDroppedAttributes.NoteCode, OneLine($"dropped {count} {noun} {where} ({group.Names})"))
+            {
+                Location = group.Line > 0 ? new ImageDiagnosticLocation(file, group.Line, null, null) : null
+            });
+        }
+
+        return notes;
+    }
     /// <summary>
     ///     Turns what the typed SVG model dropped while it read a drawing into notes.
     /// </summary>
     /// <param name="diagnostics">The findings of the load.</param>
-    /// <returns>One <c>unsupported</c> note for each finding, and one more when further findings were discarded.</returns>
-    internal static List<ImageDiagnostic> SvgModelNotes(SvgDiagnostics diagnostics)
+    /// <param name="file">
+    ///     The name of the file that was read, for a note about a drawing that is rewritten (a flatten): the notes then have
+    ///     the severity <c>warning</c> and the line in their location, and the message without the line; <see langword="null"/>
+    ///     (the default) for the notes of an SVG output, which have the severity <c>unsupported</c> and the line in the message.
+    /// </param>
+    /// <returns>One note for each finding, and one more when further findings were discarded.</returns>
+    internal static List<ImageDiagnostic> SvgModelNotes(SvgDiagnostics diagnostics, string? file = null)
     {
+        var severity = file is null ? "unsupported" : "warning";
         var notes = new List<ImageDiagnostic>();
         foreach (var item in diagnostics.Items)
         {
-            var where = item.Line > 0 ? $"line {item.Line}: " : string.Empty;
-            notes.Add(new ImageDiagnostic("svg", "unsupported", item.Code, OneLine($"{where}{item.Message}")));
+            var where = file is null && item.Line > 0 ? $"line {item.Line}: " : string.Empty;
+            notes.Add(new ImageDiagnostic("svg", severity, item.Code, OneLine($"{where}{item.Message}"))
+            {
+                Location = file is not null && item.Line > 0 ? new ImageDiagnosticLocation(file, item.Line, null, null) : null
+            });
         }
 
         if (diagnostics.Truncated)
         {
-            notes.Add(new ImageDiagnostic("svg", "unsupported", "svg-more-findings", $"more than {SvgDiagnostics.MaxItems} findings; the rest are not listed"));
+            notes.Add(new ImageDiagnostic("svg", severity, "svg-more-findings", $"more than {SvgDiagnostics.MaxItems} findings; the rest are not listed"));
         }
 
         return notes;

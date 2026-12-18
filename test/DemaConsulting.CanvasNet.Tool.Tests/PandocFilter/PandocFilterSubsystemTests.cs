@@ -100,9 +100,9 @@ public partial class PandocFilterSubsystemTests
         var src = Assert.Single(PandocDoc.ImageSources(output));
         Assert.Matches("^../docs/generated/canvasnet/board-[0-9a-f]{40}\\.svg$", src);
         var copy = File.ReadAllText(Path.Join(tree.Cache, Path.GetFileName(src)));
-        Assert.Contains("<text x='4' y='12'>Board</text>", copy, StringComparison.Ordinal);
-        Assert.Contains("href='data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(Path.Join(tree.Guide, "photos", "front.png"))) + "'", copy, StringComparison.Ordinal);
-        Assert.Contains("href='data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(Path.Join(tree.Guide, "photos", "back.png"))) + "'", copy, StringComparison.Ordinal);
+        Assert.Contains("<text x=\"4\" y=\"12\">Board</text>", copy, StringComparison.Ordinal);
+        Assert.Contains("href=\"data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(Path.Join(tree.Guide, "photos", "front.png"))) + "\"", copy, StringComparison.Ordinal);
+        Assert.Contains("href=\"data:image/png;base64," + Convert.ToBase64String(File.ReadAllBytes(Path.Join(tree.Guide, "photos", "back.png"))) + "\"", copy, StringComparison.Ordinal);
         Assert.DoesNotMatch("href=['\"](?!data:)", copy);
         Assert.Empty(PandocDoc.Warnings(output));
     }

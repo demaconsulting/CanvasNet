@@ -5,15 +5,17 @@
 
 `SvgFlattener` is verified with unit tests in `SvgFlattenerTests.cs` (the operation), `SvgFlattenerLinkTests.cs` (the
 link scanner and the rebasing), `SvgFlattenerSelfContainedTests.cs` (the self-contained copies),
-`SvgFlattenerVectorTests.cs` (the vector composition), `SvgFlattenerVectorParityTests.cs` (the parity harness), and
-`SvgPictureSplicerTests.cs` (the placement and the ids of a spliced picture) in the Viewer test project. The tests write
-small SVG drawings to a temporary directory next to copies of the Mermaid diagram and the OpenSCAD model of the
-fixtures, the PDF of the fixture factory, and solid PNG files, call `SvgFlattener.Execute` on the probed drawing, and
-examine the copy as text (or as XML for the ids): the data URIs are decoded and their PNG headers read for the sizes,
-and, for the pictures that stay pixels, putting the original link back over the data URI must give the input byte for
-byte (the byte-for-byte tests use an OpenSCAD model, which cannot be written as SVG). Nothing is mocked; the drawing of
-the pictures is the resolver of render, verified with `SourceLoader` and the core resolver. The tests assert outcomes
-only (bytes, sizes, codes), never time.
+`SvgFlattenerVectorTests.cs` (the vector composition), `SvgFlattenerVectorIsolationTests.cs` (the host style),
+`SvgFlattenerModelTests.cs` (the standard content that round-trips through the model, the content it drops, and the
+guard that the viewer holds no XML tree), `SvgFlattenerVectorParityTests.cs` (the parity harness), and
+`SvgPictureSplicerTests.cs` (the placement and the ids of a spliced picture, as a model subtree) in the Viewer test
+project. The tests write small SVG drawings to a temporary directory next to copies of the Mermaid diagram and the
+OpenSCAD model of the fixtures, the PDF of the fixture factory, and solid PNG files, call `SvgFlattener.Execute` on the
+probed drawing, and examine the copy as text (the data URIs are decoded and their PNG headers read for the sizes) and
+read it back into the model with `SvgReader` for the structure, the ids, and the references: the copy is standard SVG,
+so it reads back without a finding, and, where a test compares it with the input, with the link as the only difference.
+Nothing is mocked; the drawing of the pictures is the resolver of render, verified with `SourceLoader` and the core
+resolver. The tests assert outcomes only (bytes, sizes, codes), never time.
 
 #### Test Environment
 
@@ -23,7 +25,9 @@ N/A - standard test environment; the tests write only to temporary directories t
 
 - All unit tests pass with zero failures.
 - Exactly the links to files only CanvasNet draws (and nested SVG files that link one) are replaced, at their placement
-  size times the scale, and every other byte of the drawing is kept.
+  size times the scale, and every other standard SVG content of the drawing is kept (the copy is written from the model,
+  so comments, whitespace, and content the model does not carry are not: each dropped element is a warning, and an error
+  with the strict option).
 - A diagram, a chart, or an equation is spliced in as vector graphics (text stays text, no PNG picture), mapped onto its
   box by its `viewBox` and the `preserveAspectRatio` of the element, clipped, with every id and reference prefixed so
   none collides, the attributes of the element carried over, and the copy within a pixel-comparison tolerance of the
@@ -52,11 +56,6 @@ link is gone, and no note is given.
 **SvgFlattener_Execute_ModelImage_ReplacedWithPngDataUri**: a 60 by 40 placement of an OpenSCAD model becomes one PNG of
 60 by 40 pixels, in the mode `raster`.
 
-**SvgFlattener_Execute_ReplacedLink_OnlyAttributeValueChanges** and
-**SvgFlattener_Execute_BomAndLineEndings_Preserved**: a comment that contains an `image` tag, an unknown element,
-character data, odd spacing around `=`, single quotes, a byte order mark, and CRLF and lone CR line breaks are kept; the
-copy is the input with only the value changed.
-
 **SvgFlattener_Execute_ViewBoxTransformAndScale_RenderAtPlacementSize**,
 **SvgFlattener_Execute_RotatedPlacement_UsesEdgeLengths**, and
 **SvgFlattener_Execute_LargeDrawing_PictureKeepsFullPlacementSize**: a placement scaled by a group and by the scale, a
@@ -72,8 +71,8 @@ URI, and a `#` link are kept, and with nothing to replace nothing is written.
 another SVG file, is replaced as a whole.
 
 **SvgFlattener_Execute_XlinkHrefWithFragment_FragmentApplied** and
-**SvgFlattener_Execute_HrefAndXlinkHref_OnlyEffectiveAttributeRewritten**: `xlink:href="doc.pdf#page=1"` is replaced and
-reported as written; when an element has both attributes only `href` is rewritten.
+**SvgFlattener_Execute_HrefAndXlinkHref_OnlyEffectiveLinkKept**: `xlink:href="doc.pdf#page=1"` is replaced and
+reported as written; when an element has both attributes only the effective one (`href`) is read and the copy holds one.
 
 **SvgFlattener_Execute_PercentEncodedExtension_ClassifiedAsResolverReadsIt**: `flow%2Emmd` is classified from the path
 the resolver reads (cut, then percent-decoded), so it is replaced as a Mermaid diagram of its placement size, and a
@@ -135,15 +134,16 @@ existing output is left as it was.
 
 **SvgFlattener_Execute_SameInputTwice_WritesIdenticalBytes**: two flattens of one drawing write the same bytes.
 
-**SvgFlattener_FindImageLinks_\*** (`SvgFlattenerLinkTests.cs`): the value is found exactly with tabs, line breaks, and
-spaces around `=`, characters outside the basic plane before it, lone CR line breaks, and a byte order mark; the span
-is the raw value with its entities while the link is decoded; markup in comments and character data is not found; and a
-prefixed `s:image` with `x:href` is found.
+**SvgFlattener_FindImageLinks_\*** (`SvgFlattenerLinkTests.cs`): the link and the line of the element are found with
+tabs, line breaks, and spaces around `=`, characters outside the basic plane before it, and lone CR line breaks; the
+link is the decoded, trimmed value, and `href` wins over `xlink:href`; markup in comments and character data and an
+image inside a `foreignObject` are not found; and images in a `defs`, a `symbol`, a pattern, a marker, a nested `svg`,
+and a group, all prefixed `s:`, are found in document order.
 
 **SvgFlattener_RebaseLink_\*** (`SvgFlattenerLinkTests.cs`): sibling and parent folders give relative paths with `/`,
-the query and the fragment are kept and escaped for the quote, a space is percent-encoded, and a data URI, a network
-URL, a `#` link, a rooted path, and an empty link are left alone; a path with a null character is left alone, and a path
-too long for the file system does not throw. **SvgFlattener_IsWindowsRootedPath_\*** and
+the query and the fragment are kept as written (the writer escapes them), a space is percent-encoded, and a data URI, a
+network URL, a `#` link, a rooted path, and an empty link are left alone; a path with a null character is left alone,
+and a path too long for the file system does not throw. **SvgFlattener_IsWindowsRootedPath_\*** and
 **SvgFlattener_RebaseLink_WindowsDriveOrUncLink_UntouchedOnEveryPlatform** (regressions, on every platform): a drive
 path (`C:\x.png`, `C:/x.png`, `c:x.png`, `Z:`), a UNC path, and a backslash-rooted path are Windows rooted paths, while
 relative paths, POSIX rooted paths, `//server/share/x.png`, `1:x.png`, a lone letter, and the empty path are not; and
@@ -254,30 +254,25 @@ WebP signature, with no file written.
 **SvgFlattener_Execute_SelfContainedOutputInOtherFolder_EmbedsInsteadOfRebasing**: with the copy in a sub folder, the
 embedded PNG is not rebased while the missing one is rebased to `../gone.png`.
 
-**SvgFlattener_FindImageLinks_Elements_AreLocatedFromTagToEnd**: an empty element, one with an end tag and a child, a
-prefixed one, and one with a `>` in a value are each found from the `<` of their start tag to the end of their end tag,
-with the prefix and namespace recorded, and an `image` without a link is not found.
-
-**SvgFlattener_ReadPlacement_Element_BoxAspectAndCarriedAttributes**,
-**SvgFlattener_ReadPlacement_BoxNotAbsoluteNumbers_HasNoPlacement**, and
-**SvgFlattener_ReadPlacement_PrefixedElement_GroupKeepsPrefixAndDeclaresNamespace**: the box of an element in `in`,
-`mm`, and plain numbers, its `preserveAspectRatio`, and the attributes carried over exactly as written (everything but
-the box, the aspect, `image-rendering`, `crossorigin`, and the links); a percentage, a font-relative size, a missing or
-zero size, and a malformed start tag have no placement; a prefixed element keeps its prefix and declares the default
-namespace.
-
-**SvgFlattener_Execute_ImageAttributes_AreCarriedToTheGroup**: `id`, `class`, `opacity`, `transform`, and `clip-path` of
-the `image` element are on the group that holds the diagram, which has no link, width, or height.
+**SvgFlattener_Execute_ImageAttributes_AreCarriedToTheGroup** and
+**SvgPictureSplicer_Splice_HostAttributes_AreCarriedOver**: `id`, `class`, `opacity`, `transform`, `clip-path`, a title,
+and the conditions of the `image` element are on the group that holds the diagram (the style without
+`image-rendering`), which has no link, width, or height.
 
 **SvgFlattener_Execute_TwoCopiesAndHostIds_AllIdsUniqueAndReferencesResolve**: an SVG file with a gradient, a clip path,
 and a marker, linked twice (self-contained) into a drawing that defines the same ids and one that looks like the id
-prefix of the splice, gives a copy that is well-formed XML in which every id is unique, the ids of the drawing are
-unchanged, the picture's ids are prefixed in each copy, and every reference finds an id.
+prefix of the splice, gives a copy that reads back into the model with every id unique, the ids of the drawing
+unchanged, the picture's ids prefixed in each copy, and every reference (paint, clip path, marker) finding an id.
 
 **SvgFlattener_Execute_UnplaceableElement_FallsBackToPngAndWarns** and
 **SvgFlattener_Execute_OnlyUnplaceableElements_IsRaster**: an element sized in percent keeps the PNG picture with the
 warning `svg-flatten-vector-fallback`, so a link used by it and by a placeable element has the mode `mixed` and one PNG
 data URI, and a link used only by it has the mode `raster`.
+
+**SvgFlattener_Execute_PictureThatWouldMakeTheCopyTooDeep_FallsBackToPng**: a Mermaid diagram linked at depth 98 of a
+drawing would make the copy deeper than the SVG reader accepts (100), so the recorder also draws its pixels
+(predicted by `NeedsPixels`) and the copy keeps the PNG picture with the warning `svg-flatten-vector-fallback` that says
+how deep it would be, and the copy reads back with no finding.
 
 **SvgFlattener_Execute_VectorOverOutputLimit_ThrowsSizeLimitAndWritesNothing** and
 **SvgFlattener_Execute_ManyElementsOfOnePicture_CheckedAsTheCopyGrows**: a diagram over the output limit is `size-limit`
@@ -297,8 +292,8 @@ it as a PNG of 200 by 200 pixels when the drawing is flattened at scale 2; a fil
 picture of the placement with the warning `svg-flatten-vector-fallback` naming the reason.
 
 **SvgFlattener_Execute_InheritedFillAroundTheImage_DoesNotReachThePicture**: with a `fill="none"` group around the
-`image`, the group of the picture sets the fill to `#000`, the stroke to `none`, and the font size to `initial` in its
-inline `style`, and carries no `fill` attribute.
+`image`, the content group of the picture, read back from the copy, has the fill set to black, the stroke to `none`,
+and the font size to `initial`.
 
 **SvgFlattener_Execute_HostStyle_DoesNotChangeASplicedPicture** (`SvgFlattenerVectorIsolationTests`): a drawing with a
 `<style>` sheet (`text`, `path`, `rect`, `g`, `tspan`, `*`, `.node`, `.mermaid-node`, and id rules for the fill, stroke,
@@ -310,10 +305,16 @@ and weight, `text-anchor`, `clip-path`, and `mask`) and a group around the `imag
 width, font family and size, weight, and text anchor, and the same drawing without them, each with a Mermaid diagram, a
 PlantUML diagram, a MathML equation, and a linked SVG file with a gradient, a marker, a pattern, a clip path, and a
 `use` of a shape in `defs` (flattened self-contained), are drawn with the SVG renderer with the bundled fonts only: the
-pictures are identical pixel by pixel (without the properties stated, 200 to 24,000 pixels differ; a shape that a `use`
-instantiates differed by 549 until it inherited with the `inherit` keyword).
-**SvgFlattener_Execute_VectorSplice_RenamesTheClassesOfThePicture**: no element of the picture keeps a class a rule of
-the drawing names.
+pictures are identical pixel by pixel, and the copy has no `style` element.
+**SvgFlattener_Execute_VectorSplice_RenamesTheClassesOfThePicture**: the class of the picture is `cnv1-node` and no
+element keeps the class a rule of the drawing names. **SvgFlattener_Execute_HostStyleSheet_IsResolvedAndNotWritten**:
+the rules of a drawing's style sheet are resolved onto its own elements (a `.host` rectangle holds its fill), the copy
+has no `style` element, and every class of the picture has the prefix. Measured against the same drawings flattened
+before the model (the text splice, 148 cases of placements, kinds, linked SVG files, composites, bindings, and bindings
+baked): the copies drawn at three times their size are identical in all but the five drawings with a host
+`g{opacity:.5}` rule, which differ by at most 23 levels because the old copy kept the style sheet and its `g` rule also
+matched the group that replaced the `image` (the opacity applied twice); the new copy is the one nearer to the drawing
+drawn directly (0 to 35 pixels over 16 levels against 2,547 to 12,846).
 
 **SvgFlattener_Execute_EncodedHostIds_ReserveTheirPrefix**: a drawing with the ids `cnv&#49;-x` and `cnv&#x32;-y` (which
 are `cnv1-x` and `cnv2-y`) and a Mermaid diagram gives a vector copy in which the picture's ids start with `cnv3-`, no
@@ -343,82 +344,127 @@ twice the worst measured value.
 **SvgPictureSplicer_Splice_PreserveAspectRatio_PlacesThePictureInTheBox** and the tests of its other placements: a
 100 by 50 picture in a 200 by 200 box at 10,20 has the translation, scale, and clip rectangle of `xMidYMid meet` (10,70,
 scale 2, clip 10,70,200,100), the other alignments with `meet` and `slice`, `none` (scale 2 by 4), `defer`, and an
-unknown value as the default; **SvgPictureSplicer_Splice_TallPictureInWideBox_IsCenteredAndClippedToItself**,
+unknown value as the default, read from the content transform (a matrix) and the clip rectangle of the model;
+**SvgPictureSplicer_Splice_TallPictureInWideBox_IsCenteredAndClippedToItself**,
 **SvgPictureSplicer_Splice_ViewBoxOrigin_IsTranslatedAway**,
 **SvgPictureSplicer_Splice_RootViewportWithOtherAspect_FitsTheViewBoxFirst** (a square `viewBox` in a 200 by 100
 viewport is twice its size, centered, and clipped to what it covers), and
 **SvgPictureSplicer_Splice_WidthAndHeightWithUnits_AreUserUnits** (`2in` is 192 units; a missing side follows the
-`viewBox`).
+`viewBox`; a picture shown at its own size has no transform).
 
 **SvgPictureSplicer_Splice_PictureThatCannotBePlaced_ThrowsSpliceException** and
-**SvgPictureSplicer_Validate_UsableAndUnusablePictures**: a root that is not `svg`, no size, a percentage, an unusable
-`viewBox`, malformed XML, and a box with no area are refused with the reason, and a usable root passes without the rest
-being read.
+**SvgPictureSplicer_Validate_UsableAndUnusablePictures**: no size, a percentage, a font-relative size, and a box with no
+area are refused with the reason, an external link of an `image` is refused by `Validate`, and a null argument is a
+defect.
 
 **SvgPictureSplicer_Splice_Content_IsClippedByAClipPath**: the `clipPath` has the id of the prefix and a group clips to
-it.
+it by a typed reference.
 
 **SvgPictureSplicer_Splice_IdsAndReferences_ArePrefixedConsistently**,
 **SvgPictureSplicer_Splice_TwoCopiesAndHostIds_ShareNoId**, and
-**SvgPictureSplicer_Rewrite_Attribute_PrefixesIdsAndReferences**: the ids of a gradient, marker, clip path, mask,
-filter, pattern, group, and the root are prefixed; every `url(#id)` (with quotes and spaces), `#id` link in `href` and
-`xlink:href`, and `aria-*` list is rewritten; a link to another file, a `data:` URI, and a URL with a file are left
-alone; two copies share no id.
+**SvgPictureSplicer_Splice_BindingsAndImageFragments_FollowThePrefix**: the ids of a gradient, a gradient that uses it
+as its template, a marker, a clip path, a mask, a filter, a pattern and its template, a group, and the root are
+prefixed; every typed reference (the `fill` and `stroke` paint servers, `clip-path`, `mask`, `filter`, the marker, the
+`href` of a `use`, a template, and an `feImage` or `image` that names a fragment, and the image id of a position
+binding) is rewritten to the prefixed id and finds one; two copies share no id and none is the plain id of the drawing.
 
-**SvgPictureSplicer_Splice_InheritedProperties_AreResetAndRootAttributesApply**,
-**SvgPictureSplicer_Splice_PresentationAttributes_BecomeInlineStyleAndClassesAreRenamed**,
-**SvgPictureSplicer_Splice_HostProperties_AreStatedOnTheElements**,
-**SvgPictureSplicer_FindHostProperties_FindsThePropertiesOfTheStyleSheets**,
-**SvgPictureSplicer_Splice_TextAndAttributes_AreEscapedAndCommentsDropped**, and
-**SvgPictureSplicer_Splice_PrefixedHost_DeclaresTheDefaultNamespace**: the group resets the inherited properties (as
-inline style) and the root attributes of the picture override and add to them; the presentation attributes of the
-elements become inline style merged with a `style` attribute (which wins), with a bare number in `font-size` as pixels,
-and each class gets the prefix; for the properties a style sheet sets (found with the `font` shorthand as its longhands,
-in a CDATA section and a media block) every element states `inherit` for an inherited property and the initial value
-for `opacity`; a `style` sheet and a
-`script` are dropped; text, CDATA, and attribute values are escaped and comments dropped; a prefixed host declares the
-SVG namespace, and `xmlns:xlink` is declared only when the picture uses it.
-
-**SvgPictureSplicer_Splice_HostPropertiesOfEveryElement_AreStated**: with rules for stops, markers, patterns, clip
-paths, `defs`, text, `feFlood`, `symbol`, and everything, the stops state `stop-color` and `stop-opacity`, the content
-of a marker, a pattern, and a clip path and the `defs` state `fill` as `inherit`, a marker and a symbol state
-`overflow: hidden`, text states `visibility:inherit`, `mix-blend-mode:normal`, `text-decoration:none`, and
-`display:inline`, `feFlood` keeps its `flood-color` attribute and writes it as style with `flood-opacity:1`, an
-attribute `visibility` and `dominant-baseline` are also written as style, the group resets `visibility`, `color`, and
-`paint-order`, and a shape in `defs` that a `use` instantiates states `fill:inherit`.
+**SvgPictureSplicer_Splice_Classes_AreRenamedWithThePrefix**: the classes of the root and of every element get the
+prefix. **SvgPictureSplicer_Splice_InheritedProperties_AreResetAndRootValuesApply**: the content group states each
+inherited property with its value in a separate document (black fill, no stroke, a stroke width of 1, `initial` font
+properties, markers `none`, and so on), the values of the root apply, `inherit` on the root is the initial value, and a
+non-inherited property of the root (`display`) is kept.
 
 **SvgPictureSplicer_Splice_PictureWithClipId_DoesNotCollideWithTheClipPath**: a picture with elements `clip` and `clip1`
 keeps them (prefixed), and the clip path the splice adds takes the first id the picture does not use (`p-clip2`), which
-the clip group references. **SvgPictureSplicer_Splice_XmlId_IsPrefixedAndReferencesFollow**: an `xml:id` is prefixed
-like an `id` and a `use` of it follows. **SvgPictureSplicer_Splice_PrefixUsedByARootAttribute_IsDeclared**: a prefix
-used only by an attribute of the root the group carries (`inkscape:label`) is declared on the group, so the result is
-well-formed. The `Rewrite` cases also cover `URL(#a)` and `Url('#a')` (any case of `url(`) and `xml:id`.
+the clip group references. **SvgPictureSplicer_Splice_LeavesThePictureAndTheHostUnchanged**: the model of the picture
+and the element are not changed by a splice (they are immutable) and splicing twice gives equal groups.
 
-**SvgFlattener_Execute_PrefixedImageWithOtherDefaultNamespace_KeepsThePictureInTheSvgNamespace**: for an `s:image` that
-declares `xmlns='urn:host'`, the group does not carry that declaration, so no element of the copy is in `urn:host` and
-the picture's text is in the SVG namespace. **SvgFlattener_Execute_VectorPictures_AreChargedAgainstThePixelBudget**: two
-different diagrams shown 6000 by 6000 (36,000,000 pixels each) do not fit the budget of 64,000,000 together: the first
-is vector, the second gets the warning `svg-image-too-large` and stays a link.
+**SvgFlattener_Execute_VisibilityPaintOrderNestedSvgAndGroupOpacity_RoundTrip** and
+**SvgPictureSplicer_Splice_VisibilityAndPaintOrder_ArePinnedLikeOtherInheritedProperties**: a drawing with a hidden
+rectangle, a text with a `paint-order`, a nested `svg`, and a group with an `opacity`, and a linked SVG file with a
+hidden rectangle, a path with `paint-order="markers stroke fill"`, a nested `svg` (with a `collapse` rectangle), and a
+group with an `opacity`, spliced self-contained into a hidden group with a paint order on an `image` that says
+`visibility="visible"`, are flattened with no note; the copy reads back with no finding and no dropped attribute, every
+value is where it was (the file's with its ids prefixed), and the group of the content states `visible` and `normal`
+again, so the picture is neither hidden nor stroked first by the drawing around it; the splicer pins both properties as
+it does the other inherited ones, keeps the root's own values, and takes `inherit` as the initial value.
+**SvgFlattener_Execute_PrefixedImageWithOtherDefaultNamespace_IsSplicedIntoTheSvgNamespace**: an `s:image` that declares
+`xmlns='urn:host'` is spliced like any `image`, the copy reads back with the diagram's text, and holds no `urn:host`.
+**SvgFlattener_Execute_VectorPictures_AreChargedAgainstThePixelBudget**: two different diagrams shown 6000 by 6000
+(36,000,000 pixels each) do not fit the budget of 64,000,000 together: the first is vector, the second gets the warning
+`svg-image-too-large` and stays a link.
 
-**SvgPictureSplicer_Splice_RootTransform_IsComposedIntoTheContentTransform** and
-**SvgPictureSplicer_Splice_InvalidRootTransform_ThrowsSpliceException**: a root with `translate(10 0)`, `rotate(90)`,
-`skewX(30) scale(0.5, 2)`, or `matrix(1 0 0 1 5 6)` has a content transform of the placement (`translate(10 70)
-scale(2)` for the 100 by 50 picture in the 200 by 200 box at 10,20), the root transform, and the viewBox into the
-viewport, with the box as the clip; a root transform with a non-number is refused.
+**SvgPictureSplicer_Splice_RootTransform_IsComposedIntoTheContentTransform**: a picture whose root has the transform
+`translate(10 0)`, `rotate(90)`, `skewX(30) scale(0.5, 2)`, or `matrix(1 0 0 1 5 6)` (as the reader binds it) has a
+content transform of the viewBox into the viewport, the root transform, and the placement (scale 2 and translate 10,70
+for the 100 by 50 picture in the 200 by 200 box at 10,20), with the box as the clip.
+
+**SvgFlattener_Execute_RootTransformOfALinkedSvgFile_IsAppliedInTheCopy**: a linked file of 20 by 20 units whose root
+has `translate(5 2) scale(1.5)` is spliced as vector with the content transform of scale 3 and translate 10,4, and the
+copy drawn at 40 by 40 is pixel for pixel the file drawn alone at 40 by 40.
 
 **SvgPictureSplicer_Splice_DeferredAspect_UsesTheRootAspectOfThePicture**: an `image` aspect of `defer xMaxYMax slice`
 with a root `xMinYMin meet` is placed as `xMinYMin meet` (10,20, scale 2, clip 10,20,200,100); without a root aspect as
 `xMaxYMax slice` (-190,20, scale 4); a bare `defer` with a root `xMaxYMax meet` as that; and without `defer` the value
-of the `image` wins over the root's.
+of the `image` wins over the root's; a root that states the default (`xMidYMid meet`) counts as stating one.
 
-**SvgPictureSplicer_Splice_ExternalReference_ThrowsSpliceException** and
-**SvgPictureSplicer_Splice_InternalReferences_AreKept**: an `image` of an `https` URL, of a file, and of a
-`data:image/svg+xml` URI, a `use` of `other.svg#shape`, an `feImage` of a URL, a `url()` with a file or a URL in a
-`style`, a `filter`, or a `fill` (also with spaces and quotes), and a `foreignObject` each make both `Splice` and
-`CheckSelfContained` throw a `SpliceException`; fragments (`url(#g)`, `href="#g"`), a raster `data:` URI, and the link
-of an `a` element are kept, and a `style` element with an `@import` and a font face is dropped.
+**SvgFlattener_Execute_DeferWithExplicitDefaultAspectOfTheFile_UsesTheFilesAspect**: a file that states `xMidYMid meet`
+is centered in its 40 by 20 box under an `image` of `defer xMinYMin meet` (translate 10,0), and a file that states none
+is placed by the `image` aspect (translate 0,20 for the second box).
 
-**SvgPictureSplicer_TryParseLength_ReadsAbsoluteLengthsOnly** and
-**SvgPictureSplicer_ParseAspect_ReadsAlignmentAndSlice**: the absolute units of CSS are read to user units, a
-percentage, a font-relative unit, and an overflow are not; the alignment and `slice` of a `preserveAspectRatio` are
-read, anything else is `xMidYMid meet`.
+**SvgPictureSplicer_CheckSelfContained_ExternalReference_ThrowsSpliceException** and
+**SvgPictureSplicer_CheckSelfContained_InternalReferences_AreKept**: an `image` of an `https` URL, of a file, and of a
+`data:image/svg+xml` URI, an `feImage` of a URL, and a `fill` or `stroke` with a `url()` of a URL or a file each make
+`CheckSelfContained` and `Validate` throw a `SpliceException` that says the reference is not part of the document;
+fragments (`url(#g)`, `href="#g"`), a raster `data:` URI, and an unrelated `a` element's link are kept.
+**SvgPictureSplicer_Splice_WhatTheModelDropped_IsNotInTheGroup**: a style sheet with an `@import`, a script, `metadata`,
+a `use` of `other.svg#shape`, and a `foreignObject` are dropped when the picture is read (with findings), so the picture
+is not refused for them and the group holds no tombstone.
+
+**SvgPictureSplicer_TryResolve_ReadsAbsoluteLengthsOnly** and
+**SvgPictureSplicer_TryReadBox_RequiresAbsolutePositiveSize**: the absolute units of CSS are read to user units; a
+percentage, a font-relative unit, a viewport unit, and an expression are not; a box needs absolute numbers and a
+positive size. **SvgPictureSplicer_Measure_CountsElementsAndDepth**: the elements (a title and a description counted)
+and the depth of a picture.
+
+**SvgFlattener_Execute_ReplacedLink_RestOfTheDrawingIsKeptAsStandardSvg**: a drawing with a comment that contains an
+`image` tag, an element of another namespace, a style sheet, a `title`, a rectangle, odd spacing around `=`, and an
+`image` of a model reads back, after the flatten, into the model of the input with only the link replaced; there is no
+comment, no `style` element, and no `foo`, the title stays, the rectangle holds the fill the sheet gave it, and the
+foreign element is the one warning `svg-foreign-namespace` with its line.
+**SvgFlattener_Execute_ByteOrderMark_KeptAndLineBreaksNormalized**: a byte order mark is kept, no carriage return is
+left, and the copy reads back to its rectangle and a PNG picture.
+
+**SvgFlattener_Execute_StandardContent_RoundTripsThroughTheModel**: a drawing with a title and description, linear and
+radial gradients (one by `href`), a pattern, a clip path, a mask, a marker, a filter, a symbol and a `use`, a path with
+a dash array and a marker, text with a `tspan`, a nested `svg`, and an `image` with
+`preserveAspectRatio="defer xMinYMin slice"` is flattened self-contained: the copy reads back to the model of the input
+with only the link of the image a data URI of the PNG file, with the `defer` keyword kept, and with no finding.
+
+**SvgFlattener_Execute_ContentTheModelDoesNotCarry_IsDroppedWithWarnings** and
+**SvgFlattener_Execute_ContentTheModelDoesNotCarry_StrictIsAnError**: an Inkscape drawing with a `sodipodi:namedview`,
+`metadata`, a script, a `foreignObject`, a style sheet, and `inkscape:` and `sodipodi:` attributes is flattened without
+all of them, with the title, the description, and the resolved fill kept, one warning for the named view
+(`svg-foreign-namespace`) and one each for the metadata, the script, and the `foreignObject`
+(`svg-unsupported-element`) with the lines they are on and the severity `warning`, and the copy reads back with no
+finding; with the strict option the same drawing is `unsupported-feature` and nothing is written. The `inkscape:` and
+`sodipodi:` attributes of the rectangle are two further warnings (`svg-dropped-attributes`, one for each namespace).
+
+**SvgFlattener_Execute_StrictLossInALinkedSvgFile_IsAnErrorNotAFallback**: a linked file that links a diagram (so that
+it would otherwise be kept as a PNG picture) and holds a `metadata` element, or an attribute the model does not use, is
+spliced as vector with a warning that has the file as its origin; with the strict option the same flatten is
+`unsupported-feature` naming the file and nothing is written.
+**SvgFlattener_Execute_AttributesTheModelDoesNotCarry_AreReportedPerNamespaceAndElement** and
+**SvgFlattener_Execute_AttributesTheModelDoesNotCarry_StrictIsAnError**: Inkscape attributes on the root, a group, a
+rectangle, and a path (one warning for the namespace with the count 5 and four names, on the line of the first), a
+private namespace (one warning), unknown attributes on a group, two rectangles (count 3), and a path (one warning for
+each kind of element, in document order, with the first line), and none for the `xmlns` declarations, the `version` and
+`baseProfile` of the root, and the attributes of a dropped `metadata` element; none of them is in the copy; with the
+strict option an unused attribute alone is `unsupported-feature` naming its namespace with nothing written, a drawing
+with only declarations and a version is flattened with no note, and the unused attribute of a nested SVG file is a
+warning whose origin is the file.
+
+**SvgFlattener_Execute_TwoRuns_WriteIdenticalBytes** and **SvgFlattener_Execute_SameInputTwice_WritesIdenticalBytes**:
+the same input gives the same bytes. **ViewerAssembly_ReferencesNoXmlTreeOrXmlReaderWriter**: the metadata of the viewer
+assembly refers to no type of `System.Xml` but `XmlException` (no `XElement`, `XDocument`, DOM node, reader, or writer),
+so no XML tree is edited anywhere in the viewer.

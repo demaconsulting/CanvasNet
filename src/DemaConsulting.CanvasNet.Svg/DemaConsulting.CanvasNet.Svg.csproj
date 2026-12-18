@@ -83,6 +83,7 @@
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.VegaLite" />
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.VegaLite.Tests" />
     <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Viewer" />
+    <InternalsVisibleTo Include="DemaConsulting.CanvasNet.Viewer.Tests" />
   </ItemGroup>
 
   <ItemGroup>

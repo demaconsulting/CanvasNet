@@ -805,7 +805,7 @@ include <lib.scad>
         '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><text x="10" y="20">Board</text>' +
         '<image href="logo.png" y="30" width="60" height="60"/></svg>')
     $composite = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="400" height="200" viewBox="0 0 400 200">' +
-        "`n  <!-- a frame drawn as vectors -->`n" +
+        "`n  <title>a frame drawn as vectors</title>`n" +
         '  <rect x="2" y="2" width="396" height="196" fill="none" stroke="#000000" stroke-width="4"/>' + "`n" +
         '  <text x="10" y="190" font-size="14">Composite</text>' + "`n" +
         '  <image href="flow.mmd" x="10" y="10" width="280" height="160"/>' + "`n" +
@@ -845,7 +845,7 @@ include <lib.scad>
     $copy = if ($copyPath -and (Test-Path -LiteralPath $copyPath)) { Get-Content -LiteralPath $copyPath -Raw } else { '' }
     # The diagram is spliced in as vector graphics (its ids carry the prefix cnv1-), so the only PNG picture left is the photo
     Write-Result ($copy -match 'href="data:image/png;base64,' -and $copy -notmatch 'href="flow\.mmd"' -and $copy -match 'id="cnv1-clip"' -and
-        $copy -match '<!-- a frame drawn as vectors -->' -and $copy -match '<text x="10" y="190"') `
+        $copy -match '<title>a frame drawn as vectors</title>' -and $copy -match '<text x="10" y="190"') `
         'the copy has the diagram as vector graphics and keeps everything else' $copy
     Write-Result ($copy -notmatch 'logo\.png' -and ([regex]::Matches($copy, 'href="data:image/png;base64,')).Count -eq 1) `
         'the raster of the copy is embedded as a data: URI, so the copy needs no other file' $copy

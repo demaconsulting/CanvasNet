@@ -65,11 +65,56 @@ internal sealed partial class SvgBinder
     /// <exception cref="InvalidDataException">Thrown when a load budget of <see cref="SvgLimits"/> is exceeded.</exception>
     public static SvgDocument Bind(SvgRawDocument raw)
     {
-        var binder = new SvgBinder(raw, SvgCssCascade.Build(raw.GetStyleSheets()));
+        var cascade = SvgCssCascade.Build(raw.GetStyleSheets(), MediaContextOf(raw));
+        var binder = new SvgBinder(raw, cascade);
+
+        // What the style sheets held that the cascade does not apply is reported before the findings of the content
+        foreach (var finding in cascade.Findings)
+        {
+            binder.DiagnoseAt(finding.Code, finding.Message, "style", finding.Line);
+        }
+
         var root = binder.BindRoot();
         var diagnostics = new SvgDiagnostics(
             new EquatableArray<SvgDiagnostic>(binder._diagnostics.ToArray()), binder._truncated, binder._invalidSeen);
-        return new SvgDocument(root, diagnostics);
+        return new SvgDocument(root, diagnostics, raw.DroppedAttributes());
+    }
+
+    /// <summary>Gets the rendering context the <c>@media</c> queries of the style sheets are evaluated against: the size of the document.</summary>
+    /// <param name="raw">The raw document.</param>
+    /// <returns>The size the <c>viewBox</c> gives, else the absolute <c>width</c> and <c>height</c> of the root, else 300 by 150.</returns>
+    private static SvgMediaContext MediaContextOf(SvgRawDocument raw)
+    {
+        if (raw.GetAttribute(0, "viewBox") is { } viewBoxText && SvgValueParser.TryParseViewBox(viewBoxText, out var viewBox))
+        {
+            return new SvgMediaContext(viewBox.Width, viewBox.Height);
+        }
+
+        if (raw.GetAttribute(0, "width") is { } widthText && SvgValueParser.TryParseLength(widthText, out var width)
+            && raw.GetAttribute(0, "height") is { } heightText && SvgValueParser.TryParseLength(heightText, out var height)
+            && width.Expression is null && height.Expression is null && width.Unit is SvgUnit.None or SvgUnit.Px && height.Unit is SvgUnit.None or SvgUnit.Px
+            && width.Value > 0 && height.Value > 0)
+        {
+            return new SvgMediaContext(width.Value, height.Value);
+        }
+
+        return SvgMediaContext.Default;
+    }
+
+    /// <summary>Records a finding that is not about the element being bound.</summary>
+    /// <param name="code">The stable <c>svg-*</c> code.</param>
+    /// <param name="message">The description.</param>
+    /// <param name="element">The local name of the element concerned.</param>
+    /// <param name="line">The source line.</param>
+    private void DiagnoseAt(string code, string message, string element, int line)
+    {
+        if (_diagnostics.Count >= SvgDiagnostics.MaxItems)
+        {
+            _truncated = true;
+            return;
+        }
+
+        _diagnostics.Add(new SvgDiagnostic(code, message, element, line));
     }
 
     /// <summary>Records a finding about an element.</summary>
@@ -116,7 +161,7 @@ internal sealed partial class SvgBinder
     /// <param name="index">The element.</param>
     /// <param name="name">The stored attribute name.</param>
     /// <returns>The value, or <see langword="null"/> when absent.</returns>
-    private string? Attr(int index, string name) => _raw.GetAttribute(index, name);
+    private string? Attr(int index, string name) => _raw.ReadAttribute(index, name);
 
     /// <summary>Records a strict failure on the element being bound, keeping the first.</summary>
     /// <param name="index">The element.</param>

@@ -63,7 +63,7 @@ internal sealed partial class SvgEmitter
         Length("width", root.Width);
         Length("height", root.Height);
         ViewBox(root.ViewBox);
-        AspectRatio(root.AspectRatio, SvgAspectRatio.Default);
+        Attribute("preserveAspectRatio", root.AspectRatioSpecified || root.AspectRatio != SvgAspectRatio.Default ? SvgValueFormatter.AspectRatio(root.AspectRatio) : null);
         Tail(root);
         EndContainer(root, root.Children);
         _xml.WriteEndDocument();
@@ -151,7 +151,7 @@ internal sealed partial class SvgEmitter
                     LengthUnlessDefault("y", image.Y);
                     Length("width", image.Width);
                     Length("height", image.Height);
-                    AspectRatio(image.AspectRatio, SvgAspectRatio.Default);
+                    Attribute("preserveAspectRatio", ImageAspectRatio(image));
                 });
                 break;
             case SvgRect rect:
@@ -260,6 +260,15 @@ internal sealed partial class SvgEmitter
                 // Opaque tombstones carry no content to write
                 break;
         }
+    }
+
+    /// <summary>Formats the <c>preserveAspectRatio</c> of an <c>image</c>, with its <c>defer</c> keyword.</summary>
+    /// <param name="image">The image.</param>
+    /// <returns>The value, or <see langword="null"/> when it is the default without <c>defer</c>.</returns>
+    private static string? ImageAspectRatio(SvgImage image)
+    {
+        var text = image.AspectRatio == SvgAspectRatio.Default && !image.DeferAspect ? null : SvgValueFormatter.AspectRatio(image.AspectRatio);
+        return image.DeferAspect ? "defer " + text : text;
     }
 
     /// <summary>Writes a container element with its children.</summary>

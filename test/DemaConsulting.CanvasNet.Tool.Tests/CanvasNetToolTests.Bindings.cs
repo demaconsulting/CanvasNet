@@ -49,7 +49,7 @@ public partial class CanvasNetToolTests
         Assert.Equal(1, flatten.RootElement.GetProperty("bindings").GetProperty("resolved").GetInt32());
         var copy = File.ReadAllText(directory.Combine("flat.svg"));
         Assert.DoesNotContain("canvasnet", copy, StringComparison.Ordinal);
-        Assert.Contains($"x2='{bind.GetProperty("x").GetDouble().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}'", copy, StringComparison.Ordinal);
+        Assert.Contains($"x2=\"{bind.GetProperty("x").GetDouble().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}\"", copy, StringComparison.Ordinal);
 
         // Assert: the strict render that matched nothing failed with its code and wrote nothing
         Assert.NotEqual(0, strictExitCode);

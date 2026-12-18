@@ -34,7 +34,10 @@ internal interface ICssElementSource
 ///     <para>
 ///         Supported selectors: type, <c>*</c>, class, id, and compounds of them, lists, and the descendant
 ///         and child combinators. A selector with an attribute test, a pseudo-class, or a sibling combinator is
-///         dropped on its own (the rest of its rule's list still applies); at-rules are skipped; a rule body
+///         dropped on its own (the rest of its rule's list still applies); an <c>@media</c> rule is evaluated for the static
+///         rendering (see <see cref="SvgCssMedia"/>) and its rules apply when its query matches; any other at-rule
+///         (<c>@font-face</c>, <c>@import</c>, <c>@supports</c>, <c>@keyframes</c>, and the like) is skipped and reported
+///         in <see cref="Findings"/>; a rule body
 ///         without its closing brace ends the sheet. <c>!important</c> is stripped and the declaration takes
 ///         normal precedence. These match the renderer's engine so the cascade resolved at load equals the one
 ///         resolved at render today.
@@ -56,32 +59,35 @@ internal sealed class SvgCssCascade
 
     /// <summary>Initializes a cascade over <paramref name="rules"/>.</summary>
     /// <param name="rules">The rules in source order.</param>
-    private SvgCssCascade(List<CssRule> rules) => _rules = rules;
+    /// <param name="findings">What the style sheets held that the cascade does not apply.</param>
+    private SvgCssCascade(List<CssRule> rules, IReadOnlyList<SvgCssFinding> findings)
+    {
+        _rules = rules;
+        Findings = findings;
+    }
 
     /// <summary>Gets a value indicating whether no rule exists, so matching can be skipped.</summary>
     public bool IsEmpty => _rules.Count == 0;
 
+    /// <summary>Gets what the style sheets held that the cascade does not apply: at-rules and media queries it cannot evaluate.</summary>
+    public IReadOnlyList<SvgCssFinding> Findings { get; }
+
     /// <summary>Builds the cascade of a document's style sheets.</summary>
-    /// <param name="sheets">The text of each style sheet in document order.</param>
+    /// <param name="sheets">The text of each style sheet in document order, with the line of its <c>style</c> element.</param>
+    /// <param name="media">The rendering context the <c>@media</c> rules are evaluated against.</param>
     /// <returns>The cascade; empty when no sheet holds a usable rule.</returns>
     /// <exception cref="InvalidDataException">Thrown when the style sheets hold more than <see cref="SvgLimits.MaxCssRules"/> rules.</exception>
-    public static SvgCssCascade Build(IEnumerable<string> sheets)
+    public static SvgCssCascade Build(IEnumerable<(string Text, int Line)> sheets, SvgMediaContext media)
     {
         var rules = new List<CssRule>();
-        foreach (var sheet in sheets)
+        var parse = new CssParse(media);
+        foreach (var (text, line) in sheets)
         {
-            foreach (var rule in ParseStylesheet(sheet, rules.Count))
-            {
-                rules.Add(rule);
-                if (rules.Count > SvgLimits.MaxCssRules)
-                {
-                    throw new InvalidDataException(
-                        string.Create(CultureInfo.InvariantCulture, $"The document's style sheets contain more than {SvgLimits.MaxCssRules} rules."));
-                }
-            }
+            parse.Line = line;
+            ParseRules(StripComments(text), rules, parse, 0);
         }
 
-        return new SvgCssCascade(rules);
+        return new SvgCssCascade(rules, parse.Findings());
     }
 
     /// <summary>Parses a <c>style</c> attribute or a rule body into declarations.</summary>
@@ -254,14 +260,14 @@ internal sealed class SvgCssCascade
         return compound.Classes.All(required => Array.IndexOf(classes, required) >= 0);
     }
 
-    /// <summary>Parses one style sheet into rules.</summary>
-    /// <param name="css">The sheet text.</param>
-    /// <param name="firstOrder">The source-order number of the first rule.</param>
-    /// <returns>The rules that have at least one supported selector and one declaration.</returns>
-    private static IEnumerable<CssRule> ParseStylesheet(string css, int firstOrder)
+    /// <summary>Parses the rules of a style sheet, or of the block of a <c>@media</c> rule, into <paramref name="rules"/>.</summary>
+    /// <param name="text">The text, without comments.</param>
+    /// <param name="rules">Receives the rules that have at least one supported selector and one declaration.</param>
+    /// <param name="parse">The context of the parse: the media, the line, and the findings.</param>
+    /// <param name="depth">How many <c>@media</c> blocks the text is nested in.</param>
+    /// <exception cref="InvalidDataException">Thrown when the rules exceed <see cref="SvgLimits.MaxCssRules"/>.</exception>
+    private static void ParseRules(string text, List<CssRule> rules, CssParse parse, int depth)
     {
-        var text = StripComments(css);
-        var order = firstOrder;
         var i = 0;
         while (i < text.Length)
         {
@@ -273,12 +279,12 @@ internal sealed class SvgCssCascade
 
             if (i >= text.Length)
             {
-                yield break;
+                return;
             }
 
             if (text[i] == '@')
             {
-                i = SkipAtRule(text, i);
+                i = ReadAtRule(text, i, rules, parse, depth);
                 continue;
             }
 
@@ -286,7 +292,7 @@ internal sealed class SvgCssCascade
             var open = text.IndexOf('{', i);
             if (open < 0)
             {
-                yield break;
+                return;
             }
 
             var close = FindMatchingBrace(text, open);
@@ -297,7 +303,7 @@ internal sealed class SvgCssCascade
                 var nested = text.IndexOf('{', open + 1);
                 if (nested < 0)
                 {
-                    yield break;
+                    return;
                 }
 
                 i = FindSelectorRecoveryStart(text, nested);
@@ -309,11 +315,111 @@ internal sealed class SvgCssCascade
             i = close + 1;
             if (selectors.Count > 0 && declarations.Count > 0)
             {
-                yield return new CssRule([.. selectors], [.. declarations], order++);
+                rules.Add(new CssRule([.. selectors], [.. declarations], rules.Count));
+                if (rules.Count > SvgLimits.MaxCssRules)
+                {
+                    throw new InvalidDataException(
+                        string.Create(CultureInfo.InvariantCulture, $"The document's style sheets contain more than {SvgLimits.MaxCssRules} rules."));
+                }
             }
         }
     }
 
+    /// <summary>
+    ///     Reads an at-rule: a <c>@media</c> block whose query matches is parsed as rules, a <c>@charset</c> and a
+    ///     <c>@namespace</c> are skipped, and anything else is skipped and reported.
+    /// </summary>
+    /// <param name="text">The sheet.</param>
+    /// <param name="start">The index of the <c>@</c>.</param>
+    /// <param name="rules">Receives the rules of a matching <c>@media</c> block.</param>
+    /// <param name="parse">The context of the parse.</param>
+    /// <param name="depth">How many <c>@media</c> blocks the text is nested in.</param>
+    /// <returns>The index after the at-rule.</returns>
+    private static int ReadAtRule(string text, int start, List<CssRule> rules, CssParse parse, int depth)
+    {
+        var nameEnd = ReadName(text, start + 1);
+        var name = text[(start + 1)..nameEnd].ToLowerInvariant();
+
+        // The prelude ends at the first semicolon or brace outside strings and parentheses
+        var end = FindAtRuleEnd(text, nameEnd);
+        if (end >= text.Length || text[end] == ';')
+        {
+            if (name is not ("charset" or "namespace"))
+            {
+                parse.Report(name);
+            }
+
+            return Math.Min(text.Length, end + 1);
+        }
+
+        var close = FindMatchingBrace(text, end);
+        var next = close < 0 ? text.Length : close + 1;
+        if (name != "media" || depth >= MaxMediaDepth)
+        {
+            parse.Report(name);
+            return next;
+        }
+
+        var prelude = text[nameEnd..end];
+        if (SvgCssMedia.Matches(prelude, parse.Media, out var problem) && close >= 0)
+        {
+            ParseRules(text[(end + 1)..close], rules, parse, depth + 1);
+        }
+
+        if (problem is not null)
+        {
+            parse.ReportQuery(problem);
+        }
+
+        return next;
+    }
+
+    /// <summary>Finds where the prelude of an at-rule ends.</summary>
+    /// <param name="text">The sheet.</param>
+    /// <param name="from">The index after the name of the at-rule.</param>
+    /// <returns>The index of the <c>;</c> or <c>{</c>, or the length of the text.</returns>
+    private static int FindAtRuleEnd(string text, int from)
+    {
+        var quote = '\0';
+        var parentheses = 0;
+        var i = from;
+        while (i < text.Length)
+        {
+            var c = text[i];
+            if (quote != '\0')
+            {
+                // Inside a string: a backslash escapes the next character
+                i += c == '\\' ? 2 : 1;
+                if (c == quote)
+                {
+                    quote = '\0';
+                }
+
+                continue;
+            }
+
+            if (parentheses == 0 && c is ';' or '{')
+            {
+                return i;
+            }
+
+            if (c is '"' or '\'')
+            {
+                quote = c;
+            }
+            else if (c == '(')
+            {
+                parentheses++;
+            }
+            else if (c == ')')
+            {
+                parentheses = Math.Max(0, parentheses - 1);
+            }
+
+            i++;
+        }
+        return text.Length;
+    }
     /// <summary>Finds the brace that closes the block opened at <paramref name="open"/>.</summary>
     /// <param name="text">The sheet.</param>
     /// <param name="open">The index of the opening brace.</param>
@@ -367,41 +473,6 @@ internal sealed class SvgCssCascade
         }
 
         return c == '}' ? -1 : 0;
-    }
-
-    /// <summary>Skips an at-rule: to its semicolon, or over its balanced block.</summary>
-    /// <param name="text">The sheet.</param>
-    /// <param name="start">The index of the <c>@</c>.</param>
-    /// <returns>The index after the at-rule.</returns>
-    private static int SkipAtRule(string text, int start)
-    {
-        for (var i = start; i < text.Length; i++)
-        {
-            if (text[i] == ';')
-            {
-                return i + 1;
-            }
-
-            if (text[i] != '{')
-            {
-                continue;
-            }
-
-            // Count nested braces so an @media block is skipped whole
-            var depth = 0;
-            for (var j = i; j < text.Length; j++)
-            {
-                depth += BraceDelta(text[j]);
-                if (depth == 0)
-                {
-                    return j + 1;
-                }
-            }
-
-            return text.Length;
-        }
-
-        return text.Length;
     }
 
     /// <summary>Parses a comma-separated selector list, dropping unsupported members.</summary>
@@ -671,4 +742,62 @@ internal sealed class SvgCssCascade
     /// <param name="Declarations">The declarations in source order.</param>
     /// <param name="Order">The source-order number across all sheets.</param>
     private sealed record CssRule(CssSelector[] Selectors, (string Name, string Value)[] Declarations, int Order);
+
+    /// <summary>The most <c>@media</c> blocks that may be nested in each other.</summary>
+    private const int MaxMediaDepth = 8;
+
+    /// <summary>The state of one parse of the style sheets: the media context, the line of the sheet, and what was found.</summary>
+    private sealed class CssParse
+    {
+        /// <summary>The findings by message, in the order they were first made.</summary>
+        private readonly Dictionary<string, (string Code, int Count, int Line)> _findings = [];
+
+        /// <summary>Initializes the context.</summary>
+        /// <param name="media">The rendering context of the media queries.</param>
+        public CssParse(SvgMediaContext media) => Media = media;
+
+        /// <summary>Gets the rendering context of the media queries.</summary>
+        public SvgMediaContext Media { get; }
+
+        /// <summary>Gets or sets the line of the <c>style</c> element being parsed.</summary>
+        public int Line { get; set; }
+
+        /// <summary>Records an at-rule that is skipped.</summary>
+        /// <param name="name">The name of the at-rule, without the <c>@</c>.</param>
+        public void Report(string name)
+        {
+            var message = name switch
+            {
+                "font-face" => "Dropped CSS at-rule @font-face: CanvasNet resolves fonts itself, so a font face of a style sheet is not loaded.",
+                "import" => "Dropped CSS at-rule @import: nothing outside the document is read.",
+                _ => $"Dropped CSS at-rule @{name}, which the SVG reader does not support.",
+            };
+            Add("svg-unsupported-at-rule", message);
+        }
+
+        /// <summary>Records a media query that is not evaluated and counts as not matching.</summary>
+        /// <param name="problem">The part of the query that is not understood.</param>
+        public void ReportQuery(string problem) =>
+            Add("svg-unsupported-media-query", $"The media query '{problem}' is not evaluated (an unknown feature or syntax), so its @media rule is dropped.");
+
+        /// <summary>Lists the findings.</summary>
+        /// <returns>One finding for each distinct message, with how often it was met and the line of the first.</returns>
+        public List<SvgCssFinding> Findings() =>
+            [.. _findings.Select(f => new SvgCssFinding(
+                f.Value.Code,
+                f.Value.Count == 1 ? f.Key : string.Create(CultureInfo.InvariantCulture, $"{f.Key} ({f.Value.Count} times)"),
+                f.Value.Line))];
+
+        /// <summary>Adds or counts a finding.</summary>
+        /// <param name="code">The finding code.</param>
+        /// <param name="message">The message.</param>
+        private void Add(string code, string message) =>
+            _findings[message] = _findings.TryGetValue(message, out var found) ? found with { Count = found.Count + 1 } : (code, 1, Line);
+    }
 }
+
+/// <summary>Something a style sheet holds that the cascade does not apply.</summary>
+/// <param name="Code">The finding code (<c>svg-unsupported-at-rule</c> or <c>svg-unsupported-media-query</c>).</param>
+/// <param name="Message">The description.</param>
+/// <param name="Line">The 1-based line of the <c>style</c> element, or 0 when unknown.</param>
+internal sealed record SvgCssFinding(string Code, string Message, int Line);

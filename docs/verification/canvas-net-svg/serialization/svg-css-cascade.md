@@ -37,11 +37,16 @@ type, and the later of two classes wins; that a sheet placed after the content, 
 `SvgCssCascade_Selectors_Unsupported_AreDroppedIndividually`,
 `SvgCssCascade_Stylesheet_AtRulesCommentsImportantAndType`, `SvgCssCascade_Stylesheet_UnterminatedRule_EndsSheet`,
 `SvgCssCascade_Stylesheet_UnterminatedRule_ResumesAtNextSelector`,
-`SvgCssCascade_Stylesheet_NestedBlock_EndsAtTheBalancingBrace`
+`SvgCssCascade_Stylesheet_NestedBlock_EndsAtTheBalancingBrace`,
+`SvgReader_Read_MediaRule_IsEvaluatedForTheStaticRendering`, `SvgReader_Read_MediaRule_UsesTheSizeOfTheDocument`,
+`SvgReader_Read_NestedMediaRules_ApplyInSourceOrder`, `SvgReader_Read_MediaQueryThatIsNotEvaluated_IsReported`,
+`SvgReader_Read_AtRulesThatAreNotApplied_AreReportedOncePerKind`
 
 Asserts descendant and child combinators match and do not match as CSS defines, compounds, lists, and the universal
 selector; asserts a pseudo-class, an attribute test, and a sibling combinator drop only their selector; asserts an
-`@import`, an `@media` block, comments, an important flag, a non-CSS `type`, and an unterminated rule are handled.
+`@import`, an `@media` block, comments, an important flag, a non-CSS `type`, and an unterminated rule are handled; and,
+in `SvgRootAndStyleRuleTests`, that an `@media` rule applies exactly when its query matches the static rendering, with
+the sizes, nesting, and findings of the reader verification.
 
 ##### CanvasNetSvg-Serialization-SvgCssCascade-Declarations: Declaration Text Degrades
 

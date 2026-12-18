@@ -28,27 +28,28 @@ equation as vector graphics, anything else as a PNG drawn at its placement.
   element, its text
   staying text; every other kind has its `href` (or its `xlink:href` when it has
   no `href`) become a `data:image/png;base64` URI of the picture.
-- vector: A spliced picture is written with the size, fragment, theme, and
-  options its PNG picture would have, in a group that carries over the
+- vector: A spliced picture is a group that carries over the
   attributes of the `image` element, clips to the placement box, maps the
   `viewBox` onto it with the element's `preserveAspectRatio`, and has every `id`
   and reference prefixed (`cnv1-`) so that nothing collides. An element whose
   box is not absolute numbers, and a picture that cannot be placed, keep the PNG
   picture with the warning `svg-flatten-vector-fallback`.
-- kept: Everything else, byte for byte: comments, formatting, line endings, a
-  byte order mark, raster pictures and SVG files that link only rasters and SVG
-  files (unless the copy is self-contained), `data:` URIs (never followed),
-  same-document `#` links, and network links.
+- kept: Everything else the SVG model carries, as standard SVG (style sheets
+  resolved onto the elements), a byte order mark, raster pictures and SVG files
+  that link only rasters and SVG files (unless the copy is self-contained),
+  `data:` URIs (never followed), same-document `#` links, and network links.
+- dropped: Comments, formatting, `metadata`, `script`, `foreignObject`, and
+  elements or attributes of other namespaces (`inkscape:`) are not carried: a
+  warning each (one per namespace or element kind for attributes), and an
+  `unsupported-feature` error with `FlattenRequest.Strict`.
 - size: Each picture is drawn at the size of its placement in the drawing at its
   natural size (through the `viewBox` and every transform, as a render draws
   it), times the scale factor (`FlattenRequest.Scale`, 1 by default); the SVG
-  reader still fits it with `preserveAspectRatio`. A link used twice is drawn
-  once, at the larger placement.
+  reader still fits it with `preserveAspectRatio`.
 - other folder: When the copy is written to another folder, the relative links
   that are left are rewritten so they find their files from there; a drive
   letter or UNC path (`C:\x.png`, `\\server\share\x.png`) is left as written on
-  every system. Links of other elements (an external `use`, a CSS `url()`) are
-  not rewritten.
+  every system.
 - self-contained: With `FlattenRequest.SelfContained`, every other local link
   (a relative or absolute path, or a `file:` URI without a host) is embedded
   too, so the copy needs no other file: a PNG, JPEG, GIF, or WebP file as a
@@ -73,8 +74,6 @@ equation as vector graphics, anything else as a PNG drawn at its placement.
   `UnresolvedBindings`); a binding that fails keeps its attribute and numbers.
 - nothing to flatten: When the drawing links no such picture, or shows none,
   nothing is written and the result replaces no picture; it is not a failure.
-  A self-contained copy has nothing to flatten only when the drawing links no
-  local file at all.
 - limits: The links are drawn by the resolver of a render, with its link rule,
   file-access mode, and limits (at most 64 pictures, nested ones included, 4
   levels, and the pixel budget). The copy is at most 64 MiB (`size-limit`), and

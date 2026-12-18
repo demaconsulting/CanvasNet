@@ -106,7 +106,19 @@ internal static partial class SvgModelRenderer
                 "The SVG document's resolved viewBox/width/height produces a non-finite fit transform.");
         }
 
-        // The root's own cascade seeds every descendant; its transform is not applied
+        // The transform of the outermost svg (SVG 2) maps its viewport: the viewBox into the viewport (which is the size of the
+        // viewBox here, as for the intrinsic size), then the transform, then the viewport onto the surface
+        if (root.Transform is { } rootTransform)
+        {
+            var viewportFit = ComputePreserveAspectRatioFit(origin, size, size.X, size.Y, ToCodecAspectRatio(root.AspectRatio));
+            fitTransform = viewportFit * rootTransform * Matrix3x2.CreateScale(surface.Width / size.X, surface.Height / size.Y);
+            if (!IsFiniteTransform(fitTransform))
+            {
+                throw new InvalidDataException("The SVG document's root transform produces a non-finite transform.");
+            }
+        }
+
+        // The root's own cascade seeds every descendant
         var basis = RenderState.Initial with
         {
             ViewportWidth = size.X,

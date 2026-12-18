@@ -65,7 +65,7 @@ examples:
 - The root viewBox and preserveAspectRatio (all aligns, meet and slice), and
   percent lengths.
 - CSS in a style element (type, class, id, universal, and compound selectors;
-  descendant and child combinators; specificity) and inline style.
+  descendant and child combinators; specificity; @media) and inline style.
 - The intrinsic size is the viewBox, else width and height, else 300x150.
 
 ## Unsupported

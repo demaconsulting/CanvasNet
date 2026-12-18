@@ -38,13 +38,21 @@ A unit test run passes when every scenario below passes on every target framewor
 `SvgReader_Read_Turbulence_LoadsParameters`, `SvgReader_Read_PointsWithOddNumberCount_DropsTrailingNumber`,
 `SvgReader_Read_RootWithoutNamespace_IsAccepted`, `SvgReader_Read_FontFamily_IsQuoteAndEscapeAware`,
 `SvgReader_Read_MarkerAspectRatio_KeepsOmittedApartFromExplicitDefault`,
-`SvgReader_Read_GeometryText_RecordsItsLengthApartFromEquality`
+`SvgReader_Read_GeometryText_RecordsItsLengthApartFromEquality`,
+`SvgReader_Read_ImageDeferAndLine_AreKeptAndWritten`,
+`SvgReader_Read_AttributesTheModelDoesNotUse_AreListedByNamespaceAndElement`,
+`SvgReader_Read_RootTransform_IsBoundAndRoundTrips`,
+`SvgReader_Read_RootPreserveAspectRatio_KeepsWhetherItWasSpecified`
 
 Loads the corpus documents and asserts node types in order, lengths with their units and expressions, composed
 transform results at a probe point, absolute path commands with arcs kept, merged text runs with white space untouched,
 template references, units, typed filter parameters, and raw bindings; asserts that a marker keeps an omitted
 preserveAspectRatio apart from the explicit default through a write and a read, and that a path, polyline, and polygon
-record the length of their source text without it taking part in equality.
+record the length of their source text without it taking part in equality; that the `transform` of the root is bound and
+written back, that a root `preserveAspectRatio` that states the default (`xMidYMid meet`) is told apart from none and an
+unreadable one, with the attribute written back for the stated default; that an image keeps its `defer` keyword and
+line; and that the attributes the model did not use are listed once for each namespace and element name, with the count,
+the first names, and the first line, and not for declarations, the root's version, or a dropped element.
 
 ##### CanvasNetSvg-Serialization-SvgReader-TextPath: textPath Is Modeled
 
@@ -58,13 +66,24 @@ load produced no findings.
 **Tests**: `SvgReader_Read_EqualStyles_ShareOneInstance`,
 `SvgReader_Read_PresentationProperties_EachAttributeHasATypedHome`, `SvgReader_Read_CssWideKeywords_LoadAsKinds`,
 `SvgReader_Read_InvalidStyleValue_LowerTierApplies`, `SvgReader_Read_RevertKeywords_RollBackToTheUserAgentValue`,
-`SvgReader_Read_FontShorthandRevert_RevertsEveryLonghand`
+`SvgReader_Read_FontShorthandRevert_RevertsEveryLonghand`, `SvgReader_Read_MediaRule_IsEvaluatedForTheStaticRendering`,
+`SvgReader_Read_MediaRule_UsesTheSizeOfTheDocument`, `SvgReader_Read_NestedMediaRules_ApplyInSourceOrder`,
+`SvgReader_Read_MediaQueryThatIsNotEvaluated_IsReported`,
+`SvgReader_Read_AtRulesThatAreNotApplied_AreReportedOncePerKind`
 
 Loads equal styles written three ways and asserts one instance; loads each of the 41 properties as an attribute and as
 an inline declaration and asserts the typed value and that both spellings give equal styles; asserts `unset` follows
 inheritance; asserts that `revert` and `revert-layer` (in any case) override the attribute below them and read as
 `inherit` or `initial` by inheritance, leave `overflow` unspecified, and that `font: revert` reverts the five font
-longhands; asserts that an invalid inline value is dropped with a finding and the attribute value remains.
+longhands; asserts that an invalid inline value is dropped with a finding and the attribute value remains; evaluates a
+table of `@media` queries against a document of 200 by 100 (the types, `not`, `only`, and the comma, the size, aspect
+ratio, orientation, resolution, color, and the preferences of a light static screen) and asserts that the rule of the
+block applies exactly when the query matches, with no finding; that the size is the `viewBox`, else an absolute width
+and height, else 300 by 150; that nested blocks apply in source order and a block that does not match is not read; that
+a query the evaluation does not understand (range syntax, an unknown feature, a stray word) leaves its rules out and is
+one finding each with the line of the `style` element; and that `@import` (also with a semicolon in its string),
+`@font-face` (two of them, one finding with the count), `@keyframes`, `@supports`, and `@page` are one finding each
+while `@charset` and `@namespace` are none and the rules around them apply.
 
 ##### CanvasNetSvg-Serialization-SvgReader-HardenedXml: Untrusted XML Is Refused Safely
 

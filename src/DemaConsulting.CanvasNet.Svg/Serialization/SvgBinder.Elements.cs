@@ -82,15 +82,19 @@ internal sealed partial class SvgBinder
             }
         }
 
+        var rootAspect = AspectRatioTolerant(0);
         var root = new SvgRoot
         {
             Width = LengthTolerant(0, "width"),
             Height = LengthTolerant(0, "height"),
             ViewBox = viewBox,
-            AspectRatio = AspectRatioTolerant(0) ?? SvgAspectRatio.Default,
+            AspectRatio = rootAspect ?? SvgAspectRatio.Default,
+            AspectRatioSpecified = rootAspect is not null,
             Children = BindChildren(0),
         };
-        return WithCommon(root, ReadCommon(0, ref fault, transform: false));
+
+        // The outermost svg takes a transform too (SVG 2, Coordinate Systems)
+        return WithCommon(root, ReadCommon(0, ref fault, transform: true));
     }
 
     /// <summary>Copies the shared data onto a freshly built element.</summary>
@@ -117,6 +121,9 @@ internal sealed partial class SvgBinder
     /// <returns>The shared data.</returns>
     private Common ReadCommon(int index, ref string? fault, bool transform)
     {
+        // Every element the model represents is read here, which is how the attributes it did not use are known to be lost
+        _raw.MarkBound(index);
+
         // The transform attribute composes into one matrix; a malformed one is a deferred fault
         Matrix3x2? matrix = null;
         if (transform && Attr(index, "transform") is { } text)
@@ -209,7 +216,7 @@ internal sealed partial class SvgBinder
     /// <returns>The bindings, or <see langword="null"/> when the element has no attribute of the namespace.</returns>
     private SvgPositionBindings? ReadBinding(int index)
     {
-        var attributes = _raw.GetAttributes(index).Where(a => a.Name.StartsWith("cn:", StringComparison.Ordinal)).ToList();
+        var attributes = _raw.TakeAttributes(index, a => a.Name.StartsWith("cn:", StringComparison.Ordinal));
         if (attributes.Count == 0)
         {
             return null;
@@ -577,12 +584,20 @@ internal sealed partial class SvgBinder
             Width = LengthStrictOrNull(index, "width", ref fault),
             Height = LengthStrictOrNull(index, "height", ref fault),
             AspectRatio = AspectRatioTolerant(index) ?? SvgAspectRatio.Default,
+            DeferAspect = Attr(index, "preserveAspectRatio") is { } aspect && IsDeferred(aspect),
 
             // The text is kept as written: the former element renderer classifies the trimmed reference but decodes the raw one
             Href = string.IsNullOrWhiteSpace(href) ? null : SvgHref.Parse(href),
+            SourceLine = new SvgSourceLine(_raw[index].Line),
         };
         return WithCommon(image, ReadCommon(index, ref fault, transform: true));
     }
+
+    /// <summary>Tells whether a <c>preserveAspectRatio</c> value begins with the <c>defer</c> keyword.</summary>
+    /// <param name="text">The attribute value.</param>
+    /// <returns><see langword="true"/> when its first token is <c>defer</c>.</returns>
+    private static bool IsDeferred(string text) =>
+        text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is [{ } first, ..] && first == "defer";
 
     /// <summary>Binds a <c>use</c>.</summary>
     /// <param name="index">The element.</param>

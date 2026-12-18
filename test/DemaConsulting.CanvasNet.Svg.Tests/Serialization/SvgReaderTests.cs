@@ -340,6 +340,59 @@ public partial class SvgReaderTests
         Assert.Null(((SvgImage)document.Find("b")!).Href);
     }
 
+    /// <summary>
+    ///     Proves that the attributes the model does not use are listed, grouped by namespace and by element, with the first
+    ///     line, and that the declarations, the version information of the root, the attributes of a dropped element, and what
+    ///     the model reads are not.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_AttributesTheModelDoesNotUse_AreListedByNamespaceAndElement()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read(
+            "<svg xmlns='http://www.w3.org/2000/svg' xmlns:i='urn:i' version='1.1' width='10' height='10' i:a='1'>\n"
+            + "<metadata i:m='1' q='2'/><rect width='1' height='1' i:b='2' i:a='3' z='4' fill='red'/><circle r='1' z='5' y='6'/>"
+            + "<g role='img' data-a='1' data-b='2' data-c='3' data-d='4' data-e='5' data-f='6' data-g='7'/></svg>");
+
+        // Assert
+        Assert.Equal(
+            [
+                new SvgDroppedAttributes("urn:i", null, 3, "a, b", 1),
+                new SvgDroppedAttributes(null, "rect", 1, "z", 2),
+                new SvgDroppedAttributes(null, "circle", 2, "z, y", 2),
+                new SvgDroppedAttributes(null, "g", 8, "role, data-a, data-b, data-c, data-d, ...", 2),
+            ],
+            document.DroppedAttributes);
+        Assert.Empty(SvgReader.Read("<svg xmlns='http://www.w3.org/2000/svg' xmlns:i='urn:i' version='1.1' baseProfile='full'><rect id='a' class='b' style='fill:red' width='1' height='1'/></svg>").DroppedAttributes);
+    }
+    /// <summary>
+    ///     Proves that an image keeps the <c>defer</c> keyword of its <c>preserveAspectRatio</c> and the line it was read
+    ///     from, that the writer gives the keyword back, and that the line is not part of what a document is.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_ImageDeferAndLine_AreKeptAndWritten()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read(
+            "<svg xmlns='http://www.w3.org/2000/svg'>\n<image id='a' href='x.png' preserveAspectRatio='defer xMinYMid slice'/>\n\n"
+            + "<image id='b' href='y.png' preserveAspectRatio='xMinYMid slice'/><image id='c' href='z.png' preserveAspectRatio='defer'/></svg>");
+        var a = (SvgImage)document.Find("a")!;
+        var b = (SvgImage)document.Find("b")!;
+        var c = (SvgImage)document.Find("c")!;
+        var text = SvgWriter.WriteToString(document);
+        var reread = SvgReader.Read(text);
+
+        // Assert: the keyword and the line are read, the writer gives the keyword back (also on its own), and the reread
+        // model is equal although its elements are all on one line
+        Assert.Equal((true, new SvgAspectRatio(SvgAlign.XMinYMid, true), 2), (a.DeferAspect, a.AspectRatio, a.SourceLine.Line));
+        Assert.Equal((false, new SvgAspectRatio(SvgAlign.XMinYMid, true), 4), (b.DeferAspect, b.AspectRatio, b.SourceLine.Line));
+        Assert.True(c.DeferAspect);
+        Assert.Contains("preserveAspectRatio=\"defer xMinYMid slice\"", text, StringComparison.Ordinal);
+        Assert.Contains("preserveAspectRatio=\"defer xMidYMid\"", text, StringComparison.Ordinal);
+        Assert.Equal(document, reread);
+        Assert.Equal(1, ((SvgImage)reread.Find("a")!).SourceLine.Line);
+    }
+
     /// <summary>Proves that a pattern records, for itself, that the reader dropped one of its child elements.</summary>
     [Fact]
     public void SvgReader_Read_Pattern_RecordsADroppedChildPerPattern()

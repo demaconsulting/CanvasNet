@@ -2059,9 +2059,14 @@ src/DemaConsulting.CanvasNet.Viewer/
     ├── ImageInspector.cs          — ImageInspector: the inspect operation (colors and pixels after the pipeline)
     ├── ImageComparer.cs           — ImageComparer: the compare operation (sizes, measures, thresholds, and pictures)
     ├── MontageBuilder.cs          — MontageBuilder: the montage operation (a contact sheet of many sources)
-    ├── SvgFlattener.cs            — SvgFlattener: the flatten operation (records and orchestration)
-    ├── SvgFlattener.Links.cs      — SvgFlattener: the link scanner, the rewrite, and the rebasing of links
-    └── SvgFlattener.Recorder.cs   — SvgFlattener: the recording resolver that draws the links to replace
+    ├── SvgFlattener.cs            — SvgFlattener: the flatten operation (records, orchestration, and the write of the model)
+    ├── SvgFlattener.Links.cs      — SvgFlattener: the link finder over the model and the rebasing of links
+    ├── SvgFlattener.Compose.cs    — SvgFlattener: the edit of the model (baked bindings, spliced pictures, size accounting)
+    ├── SvgFlattener.Recorder.cs   — SvgFlattener: the recording resolver that draws the links to replace
+    ├── SvgFlattener.Inline.cs     — SvgFlattener: the self-contained embedding of local files
+    ├── SvgFlattener.Vector.cs     — SvgFlattener: the vector kinds and the flatten of a nested SVG file
+    ├── SvgPictureSplicer.cs       — SvgPictureSplicer: a picture's model as a clipped, placed group (and its Ids, Style, Safety parts)
+    └── VectorSink.cs              — VectorSink: the producer models the resolver hands to the flattener
 └── Help/                          — Help subsystem
     ├── NamespaceDoc.cs            — Help: namespace-level XML documentation
     ├── CanvasNetHelp.cs           — CanvasNetHelp: the library source, its tokens, the configuration, and the catalog

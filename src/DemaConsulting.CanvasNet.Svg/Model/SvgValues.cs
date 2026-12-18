@@ -254,6 +254,22 @@ internal readonly record struct SvgDroppedChildren(bool Any)
 }
 
 /// <summary>
+///     The 1-based line an element was read from, kept for the elements a report about a link names (<c>image</c>).
+/// </summary>
+/// <remarks>Ignored by equality, like <see cref="SvgTag"/>, because where an element was written is not part of its value; zero for a model that was not read from text.</remarks>
+/// <param name="Line">The 1-based line, or 0 when unknown.</param>
+internal readonly record struct SvgSourceLine(int Line)
+{
+    /// <summary>Always equal: the line of an element is not part of its value.</summary>
+    /// <param name="other">The other line.</param>
+    /// <returns>Always <see langword="true"/>.</returns>
+    public bool Equals(SvgSourceLine other) => true;
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => 0;
+}
+
+/// <summary>
 ///     The number of characters of the text a geometry attribute (<c>points</c> or <c>d</c>) was read from, which is what a
 ///     bounds pre-pass charges to its cumulative geometry budget each time it re-measures the shape.
 /// </summary>
