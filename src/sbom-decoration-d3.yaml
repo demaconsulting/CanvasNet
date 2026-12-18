@@ -1,0 +1,111 @@
+---
+schema: sbommark-decoration/1
+# The D3 modules that both the Mermaid package and the Vega-Lite package port to C# (see their third-party/README.md
+# files for the units and the items that are ported). One shared file records each module once, so that a package that
+# bundles both (the tool) has one component per module: a component that two decoration files declare would collide
+# on its package URL. The Mermaid and Vega-Lite decorations relate their package to these components by purl, so
+# this file must be applied before them. No upstream package is a dependency and nothing is downloaded at build or run
+# time, so the restore graph cannot show the modules. D3 is ISC licensed; the notices ship as licenses/LICENSE-d3.txt
+# in both packages.
+components:
+  - id: d3-shape
+    name: "d3-shape"
+    version: "3.2.0"
+    kind: library
+    purl: "pkg:generic/d3-shape@3.2.0"
+    supplier: {person: "Mike Bostock", url: "https://d3js.org"}
+    manufacturer: {person: "Mike Bostock", url: "https://d3js.org"}
+    homepage: "https://d3js.org/d3-shape"
+    source: "https://github.com/d3/d3-shape"
+    copyright: "Copyright 2010-2022 Mike Bostock"
+    description: "The d3-shape module of D3 (line, curve and arc generators); parts of it are ported to C#."
+    license: "ISC"
+    concluded-license: "ISC"
+    dependencies-complete: true
+  - id: d3-path
+    name: "d3-path"
+    version: "3.1.0"
+    kind: library
+    purl: "pkg:generic/d3-path@3.1.0"
+    supplier: {person: "Mike Bostock", url: "https://d3js.org"}
+    manufacturer: {person: "Mike Bostock", url: "https://d3js.org"}
+    homepage: "https://d3js.org/d3-path"
+    source: "https://github.com/d3/d3-path"
+    copyright: "Copyright 2015-2022 Mike Bostock"
+    description: "The d3-path module of D3 (the path serializer that d3-shape uses); parts of it are ported to C#."
+    license: "ISC"
+    concluded-license: "ISC"
+    dependencies-complete: true
+  - id: d3-scale
+    name: "d3-scale"
+    version: "4.0.2"
+    kind: library
+    purl: "pkg:generic/d3-scale@4.0.2"
+    supplier: {person: "Mike Bostock", url: "https://d3js.org"}
+    manufacturer: {person: "Mike Bostock", url: "https://d3js.org"}
+    homepage: "https://d3js.org/d3-scale"
+    source: "https://github.com/d3/d3-scale"
+    copyright: "Copyright 2010-2021 Mike Bostock"
+    description: "The d3-scale module of D3 (scale arithmetic, nice and tick format rules); parts of it are ported to
+      C#."
+    license: "ISC"
+    concluded-license: "ISC"
+    dependencies-complete: true
+  - id: d3-time
+    name: "d3-time"
+    version: "3.1.0"
+    kind: library
+    purl: "pkg:generic/d3-time@3.1.0"
+    supplier: {person: "Mike Bostock", url: "https://d3js.org"}
+    manufacturer: {person: "Mike Bostock", url: "https://d3js.org"}
+    homepage: "https://d3js.org/d3-time"
+    source: "https://github.com/d3/d3-time"
+    copyright: "Copyright 2010-2022 Mike Bostock"
+    description: "The d3-time module of D3 (time intervals and the tick generator); parts of it are ported to C#."
+    license: "ISC"
+    concluded-license: "ISC"
+    dependencies-complete: true
+  - id: d3-time-format
+    name: "d3-time-format"
+    version: "4.1.0"
+    kind: library
+    purl: "pkg:generic/d3-time-format@4.1.0"
+    supplier: {person: "Mike Bostock", url: "https://d3js.org"}
+    manufacturer: {person: "Mike Bostock", url: "https://d3js.org"}
+    homepage: "https://d3js.org/d3-time-format"
+    source: "https://github.com/d3/d3-time-format"
+    copyright: "Copyright 2010-2021 Mike Bostock"
+    description: "The d3-time-format module of D3 (time formatter and parser); parts of it are ported to C#."
+    license: "ISC"
+    concluded-license: "ISC"
+    dependencies-complete: true
+  - id: d3-array
+    name: "d3-array"
+    version: "3.2.4"
+    kind: library
+    purl: "pkg:generic/d3-array@3.2.4"
+    supplier: {person: "Mike Bostock", url: "https://d3js.org"}
+    manufacturer: {person: "Mike Bostock", url: "https://d3js.org"}
+    homepage: "https://d3js.org/d3-array"
+    source: "https://github.com/d3/d3-array"
+    copyright: "Copyright 2010-2023 Mike Bostock"
+    description: "The d3-array module of D3 (tick, bisect and quantile algorithms); parts of it are ported to C#."
+    license: "ISC"
+    concluded-license: "ISC"
+    dependencies-complete: true
+  - id: d3-interpolate
+    name: "d3-interpolate"
+    version: "3.0.1"
+    kind: library
+    purl: "pkg:generic/d3-interpolate@3.0.1"
+    supplier: {person: "Mike Bostock", url: "https://d3js.org"}
+    manufacturer: {person: "Mike Bostock", url: "https://d3js.org"}
+    homepage: "https://d3js.org/d3-interpolate"
+    source: "https://github.com/d3/d3-interpolate"
+    copyright: "Copyright 2010-2021 Mike Bostock"
+    description: "The d3-interpolate module of D3 (value and color interpolators); parts of it are ported to C#."
+    license: "ISC"
+    concluded-license: "ISC"
+    dependencies-complete: true
+relationships:
+  - {from: d3-shape, type: derived-from, to: d3-path, comment: "d3-shape serializes paths with d3-path"}

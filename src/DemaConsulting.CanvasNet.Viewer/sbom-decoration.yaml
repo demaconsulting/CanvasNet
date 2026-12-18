@@ -1,0 +1,13 @@
+---
+schema: sbommark-decoration/1
+# The Polyfill package is a source-only package that DemaConsulting.HelpCards compiles into its assembly and lists in
+# its own SBOM, so it reaches the SBOM of this package through that SBOM. Its nuspec names only the package as its
+# author, so this override credits the person behind it.
+overrides:
+  - match: {name: Polyfill}
+    supplier: {person: Simon Cropp, url: "https://github.com/SimonCropp/Polyfill"}
+    manufacturer: {person: Simon Cropp, url: "https://github.com/SimonCropp/Polyfill"}
+    source: "https://github.com/SimonCropp/Polyfill"
+    description: >-
+      Source-only package compiled into the assemblies of the packages that depend on it; it supplies newer .NET APIs
+      on older target frameworks.

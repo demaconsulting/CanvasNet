@@ -1,0 +1,27 @@
+<Project>
+
+  <!-- SBOM settings shared by every package under src/. SbomMark (DemaConsulting.SbomMark.MSBuild, referenced by each
+       project with PrivateAssets="all") embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in each package on 'dotnet pack';
+       the package identity comes from the nuspec and the supplier defaults to the authors. -->
+  <PropertyGroup>
+    <!-- Pack evaluates the NTIA 2021 profile, the same gate that CI applies with 'sbommark check'; CI reports the
+         BSI TR-03183-2 status separately, for information only. -->
+    <SbomMarkConformance>ntia-2021</SbomMarkConformance>
+
+    <!-- Every package of this repository is published in the same release, so a package that bundles or references
+         another one (the tool bundles the libraries) keeps its package identity and the version of the release. -->
+    <SbomMarkPublishedProjects>DemaConsulting.CanvasNet;DemaConsulting.CanvasNet.Charts;DemaConsulting.CanvasNet.Layout;DemaConsulting.CanvasNet.MathMl;DemaConsulting.CanvasNet.Mermaid;DemaConsulting.CanvasNet.Pdf;DemaConsulting.CanvasNet.PlantUml;DemaConsulting.CanvasNet.Pptx;DemaConsulting.CanvasNet.Render3D;DemaConsulting.CanvasNet.Scad;DemaConsulting.CanvasNet.Svg;DemaConsulting.CanvasNet.VegaLite;DemaConsulting.CanvasNet.Viewer;DemaConsulting.CanvasNet.Vsdx</SbomMarkPublishedProjects>
+
+    <!-- A stale review (SBM3046 or SBM3049) stays a visible warning, so that a dependency bump is not a failed build -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);SBM3046;SBM3049</WarningsNotAsErrors>
+  </PropertyGroup>
+
+  <!-- Reviewed license conclusions of the third-party packages that the libraries ship or resolve (decided 2026-12-17
+       under the owner AND policy). System.Numerics.Tensors is a runtime dependency of the core library, so every package
+       that references the core resolves it too. -->
+  <ItemGroup Label="Reviewed license conclusions (decided 2026-12-17)">
+    <SbomMarkConclude Include="System.Numerics.Tensors" Version="[10.0.0, 11.0.0)" Declared="MIT"
+                      License="MIT AND BSD-3-Clause" Reason="nuspec MIT; aocl-libm-ose BSD-3-Clause code; decided 2026-12-17 under owner AND policy" />
+  </ItemGroup>
+
+</Project>

@@ -6,6 +6,21 @@ input-files:
   - docs/build_notes/title.txt
   - docs/build_notes/introduction.md
   - docs/build_notes/generated/build_notes.md
+  - docs/build_notes/generated/sbom-CanvasNet.md
+  - docs/build_notes/generated/sbom-CanvasNet.Charts.md
+  - docs/build_notes/generated/sbom-CanvasNet.Layout.md
+  - docs/build_notes/generated/sbom-CanvasNet.MathMl.md
+  - docs/build_notes/generated/sbom-CanvasNet.Mermaid.md
+  - docs/build_notes/generated/sbom-CanvasNet.Pdf.md
+  - docs/build_notes/generated/sbom-CanvasNet.PlantUml.md
+  - docs/build_notes/generated/sbom-CanvasNet.Pptx.md
+  - docs/build_notes/generated/sbom-CanvasNet.Render3D.md
+  - docs/build_notes/generated/sbom-CanvasNet.Scad.md
+  - docs/build_notes/generated/sbom-CanvasNet.Svg.md
+  - docs/build_notes/generated/sbom-CanvasNet.VegaLite.md
+  - docs/build_notes/generated/sbom-CanvasNet.Viewer.md
+  - docs/build_notes/generated/sbom-CanvasNet.Vsdx.md
+  - docs/build_notes/generated/sbom-CanvasNet.Tool.md
   - docs/build_notes/generated/versions.md
 template: template.html
 table-of-contents: true

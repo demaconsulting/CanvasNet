@@ -1,0 +1,30 @@
+---
+schema: sbommark-decoration/1
+# The PlantUML project, whose default look and layout geometry this package ports to C# (see third-party/README.md for
+# the units and the files that are ported). No upstream package is a dependency and nothing is downloaded at build or
+# run time, so the restore graph cannot show it. A "derived-from" edge means "was adapted or compiled from", not "is
+# copied into". The notice ships as licenses/LICENSE-plantuml.txt in the package. It is the MIT license, which the
+# package declares as well, so the concluded license of the package is unchanged.
+components:
+  - id: plantuml
+    name: "PlantUML"
+    version: "1.2026.10"
+    kind: library
+    purl: "pkg:generic/plantuml-mit@1.2026.10"
+    supplier: {person: "Arnaud Roques", url: "https://plantuml.com"}
+    manufacturer: {person: "Arnaud Roques", url: "https://plantuml.com"}
+    homepage: "https://plantuml.com"
+    source: "https://github.com/plantuml/plantuml"
+    copyright: "Copyright (C) 2009-2024, Arnaud Roques"
+    description: >-
+      The MIT-licensed distribution net.sourceforge.plantuml:plantuml-mit 1.2026.10 (read from its sources jar): the
+      framing and preprocessing of a text, the sequence, activity, class, object, state and description diagram
+      grammars and models, the Rose skin, and the Svek graph layout geometry that this package ports.
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+relationships:
+  - from: subject
+    type: derived-from
+    to: plantuml
+    comment: "The default look and the layout geometry are ported to C#"

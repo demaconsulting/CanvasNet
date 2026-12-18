@@ -36,11 +36,11 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
 
-    <!-- SBOM Configuration -->
-    <GenerateSBOM>true</GenerateSBOM>
-    <SBOMPackageName>$(PackageId)</SBOMPackageName>
-    <SBOMPackageVersion>$(Version)</SBOMPackageVersion>
-    <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
+    <!-- SBOM Configuration: SbomMark embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in the package on 'dotnet pack'; the
+         shared SbomMark properties are in ..\Directory.Build.props. SbomMarkDecorationFile names the file that
+         credits the author of the source-only Polyfill package, which reaches the SBOM through the SBOM of
+         DemaConsulting.HelpCards and whose nuspec names only the package as its author. -->
+    <SbomMarkDecorationFile>sbom-decoration.yaml</SbomMarkDecorationFile>
 
     <!-- API Documentation Configuration -->
     <ApiMarkPackDocs>true</ApiMarkPackDocs>
@@ -51,14 +51,24 @@
        a normal dependency of the package. Its build targets embed the help cards (see HelpCardsDirectory below); they
        apply only to a project with a direct reference. -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->
   <ItemGroup>
     <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.5.12" PrivateAssets="All" />
-    <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.1.6" PrivateAssets="all" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
+  </ItemGroup>
+
+  <!-- Reviewed license conclusions of the DEMA Consulting package that the viewer ships (the review of the license
+       register of 2026-12-13: the nuspec MIT expression and the upstream LICENSE, MIT text) and of the source-only
+       Polyfill package that it lists in its own SBOM -->
+  <ItemGroup Label="Reviewed license conclusions (license register 2026-12-13)">
+    <SbomMarkConclude Include="DemaConsulting.HelpCards" Version="[0.1.0, 0.2.0)" Declared="MIT"
+                      License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text) reviewed 2026-12-13" />
+    <SbomMarkConclude Include="Polyfill" Version="[11.0.0, 12.0.0)" Declared="MIT"
+                      License="MIT" Reason="nuspec MIT expression; upstream license.txt at 11.4.5 (MIT text); source-only reviewed 2026-12-13" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->

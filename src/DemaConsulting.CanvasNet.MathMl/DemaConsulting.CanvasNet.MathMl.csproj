@@ -36,11 +36,11 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
 
-    <!-- SBOM Configuration -->
-    <GenerateSBOM>true</GenerateSBOM>
-    <SBOMPackageName>$(PackageId)</SBOMPackageName>
-    <SBOMPackageVersion>$(Version)</SBOMPackageVersion>
-    <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
+    <!-- SBOM Configuration: SbomMark embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in the package on 'dotnet pack'; the
+         shared SbomMark properties are in ..\Directory.Build.props. SbomMarkDecorationFile names the file that
+         records the Unicode and W3C data that this package derives tables from, and concludes the license of the
+         package as a whole. -->
+    <SbomMarkDecorationFile>sbom-decoration.yaml</SbomMarkDecorationFile>
 
     <!-- API Documentation Configuration -->
     <ApiMarkPackDocs>true</ApiMarkPackDocs>
@@ -49,7 +49,7 @@
   <!-- Build Tool Dependencies -->
   <ItemGroup>
     <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.5.12" PrivateAssets="All" />
-    <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.1.6" PrivateAssets="all" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
   </ItemGroup>
 
@@ -90,8 +90,8 @@
        folder (the same approach as the PlantUml and Mermaid packages), with the provenance record (the license of each
        derived table and the statement that the project is not affiliated with the W3C or Unicode, Inc.) beside them. -->
   <ItemGroup>
-    <None Include="third-party\LICENSE-*.txt" Pack="true" PackagePath="licenses\" />
-    <None Include="third-party\README.md" Pack="true" PackagePath="licenses\third-party-README.md" />
+    <None Include="third-party/LICENSE-*.txt" Pack="true" PackagePath="licenses/" />
+    <None Include="third-party/README.md" Pack="true" PackagePath="licenses/third-party-README.md" />
   </ItemGroup>
 
   <!-- Returns the files packed into the licenses\ folder with their paths inside the package (PackedPath), so that the
@@ -102,7 +102,7 @@
       <_PackedLicenseFile>
         <PackedPath>%(PackagePath)</PackedPath>
       </_PackedLicenseFile>
-      <_PackedLicenseFile Condition="$([System.String]::Copy('%(PackagePath)').EndsWith('\'))">
+      <_PackedLicenseFile Condition="$([System.String]::Copy('%(PackagePath)').EndsWith('/')) Or $([System.String]::Copy('%(PackagePath)').EndsWith('\'))">
         <PackedPath>%(PackagePath)%(Filename)%(Extension)</PackedPath>
       </_PackedLicenseFile>
     </ItemGroup>

@@ -40,11 +40,13 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
 
-    <!-- SBOM Configuration -->
-    <GenerateSBOM>true</GenerateSBOM>
-    <SBOMPackageName>$(PackageId)</SBOMPackageName>
-    <SBOMPackageVersion>$(Version)</SBOMPackageVersion>
-    <SBOMPackageSupplier>Organization: $(Company)</SBOMPackageSupplier>
+    <!-- SBOM Configuration: SbomMark embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in the package on 'dotnet pack'; the
+         shared SbomMark properties are in ..\Directory.Build.props. The tool bundles every library, so
+         SbomMarkDecorationFile names the decoration of each library that records third-party content (the fonts,
+         the ported code and the derived data), in the order of the libraries, followed by the decoration of the
+         tool itself, which concludes the license of the package as a whole. A relative path is relative to the
+         project folder. -->
+    <SbomMarkDecorationFile>../DemaConsulting.CanvasNet/sbom-decoration.yaml;../DemaConsulting.CanvasNet.Layout/sbom-decoration.yaml;../sbom-decoration-d3.yaml;../DemaConsulting.CanvasNet.Mermaid/sbom-decoration.yaml;../DemaConsulting.CanvasNet.PlantUml/sbom-decoration.yaml;../DemaConsulting.CanvasNet.MathMl/sbom-decoration.yaml;../DemaConsulting.CanvasNet.VegaLite/sbom-decoration.yaml;sbom-decoration.yaml</SbomMarkDecorationFile>
   </PropertyGroup>
 
   <!-- Runtime Dependencies -->
@@ -54,17 +56,29 @@
     <!-- PackAsTool packs the publish output: this assembly is bundled under tools/<tfm>/any and the nuspec of a tool
          package carries no <dependencies>. Do not add PrivateAssets="all" here: it also drops the assembly from the
          publish output, which breaks the tool's self-validation at run time. -->
-    <PackageReference Include="DemaConsulting.TestResults" Version="1.10.0" />
+    <PackageReference Include="DemaConsulting.TestResults" Version="1.11.1" />
     <!-- DemaConsulting.HelpCards reads, composes, and renders the help cards, and runs the help command. The direct
          reference is required, not only the one that comes through the Viewer: its build targets, which embed the
          tool's help cards, apply only to a project that references the package itself. -->
-    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.0" />
+    <PackageReference Include="DemaConsulting.HelpCards" Version="0.1.1" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.1.6" PrivateAssets="all" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
+  </ItemGroup>
+
+  <!-- Reviewed license conclusions of the DEMA Consulting packages that the tool ships (the review of the license
+       register of 2026-12-13: the nuspec MIT expression and the upstream LICENSE, MIT text) and of the source-only
+       Polyfill package that they list in their own SBOMs -->
+  <ItemGroup Label="Reviewed license conclusions (license register 2026-12-13)">
+    <SbomMarkConclude Include="DemaConsulting.HelpCards" Version="[0.1.0, 0.2.0)" Declared="MIT"
+                      License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text) reviewed 2026-12-13" />
+    <SbomMarkConclude Include="DemaConsulting.TestResults" Version="[1.0.0, 2.0.0)" Declared="MIT"
+                      License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text) reviewed 2026-12-13" />
+    <SbomMarkConclude Include="Polyfill" Version="[11.0.0, 12.0.0)" Declared="MIT"
+                      License="MIT" Reason="nuspec MIT expression; upstream license.txt at 11.4.5 (MIT text); source-only reviewed 2026-12-13" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->
@@ -134,8 +148,8 @@
        distributions, so they ship as plain files in the package's licenses\ folder (the library package does the same). The notice file keeps a distinct name here so it cannot
        be mistaken for the README of the tool. -->
   <ItemGroup>
-    <None Include="..\DemaConsulting.CanvasNet.VegaLite\third-party\LICENSE-*.txt" Pack="true" PackagePath="licenses\" />
-    <None Include="..\DemaConsulting.CanvasNet.VegaLite\third-party\README.md" Pack="true" PackagePath="licenses\VegaLite-third-party-README.md" />
+    <None Include="../DemaConsulting.CanvasNet.VegaLite/third-party/LICENSE-*.txt" Pack="true" PackagePath="licenses/" />
+    <None Include="../DemaConsulting.CanvasNet.VegaLite/third-party/README.md" Pack="true" PackagePath="licenses/VegaLite-third-party-README.md" />
   </ItemGroup>
 
   <!-- Third-party license notices of the bundled Mermaid library: MIT (mermaid, @mermaid-js/parser, Langium, dayjs,
@@ -144,9 +158,9 @@
        folder. The d3 notice of Mermaid (the d3 modules it ports) differs from the one of Vega-Lite, which already has
        the name LICENSE-d3.txt there, so it keeps a Mermaid prefix, as the README does. -->
   <ItemGroup>
-    <None Include="..\DemaConsulting.CanvasNet.Mermaid\third-party\LICENSE-*.txt" Exclude="..\DemaConsulting.CanvasNet.Mermaid\third-party\LICENSE-d3.txt" Pack="true" PackagePath="licenses\" />
-    <None Include="..\DemaConsulting.CanvasNet.Mermaid\third-party\LICENSE-d3.txt" Pack="true" PackagePath="licenses\Mermaid-LICENSE-d3.txt" />
-    <None Include="..\DemaConsulting.CanvasNet.Mermaid\third-party\README.md" Pack="true" PackagePath="licenses\Mermaid-third-party-README.md" />
+    <None Include="../DemaConsulting.CanvasNet.Mermaid/third-party/LICENSE-*.txt" Exclude="../DemaConsulting.CanvasNet.Mermaid/third-party/LICENSE-d3.txt" Pack="true" PackagePath="licenses/" />
+    <None Include="../DemaConsulting.CanvasNet.Mermaid/third-party/LICENSE-d3.txt" Pack="true" PackagePath="licenses/Mermaid-LICENSE-d3.txt" />
+    <None Include="../DemaConsulting.CanvasNet.Mermaid/third-party/README.md" Pack="true" PackagePath="licenses/Mermaid-third-party-README.md" />
   </ItemGroup>
 
   <!-- Third-party provenance of the bundled shared graph layout (DemaConsulting.CanvasNet.Layout, which the Mermaid
@@ -155,15 +169,15 @@
        item with the same package path would be a duplicate, NU5118), so only its provenance README is added, under a
        Layout prefix. -->
   <ItemGroup>
-    <None Include="..\DemaConsulting.CanvasNet.Layout\third-party\README.md" Pack="true" PackagePath="licenses\Layout-third-party-README.md" />
+    <None Include="../DemaConsulting.CanvasNet.Layout/third-party/README.md" Pack="true" PackagePath="licenses/Layout-third-party-README.md" />
   </ItemGroup>
 
   <!-- Third-party license notice of the bundled PlantUML library: the MIT license of PlantUML (whose default look and
        layout geometry it ports) requires the notice to be reproduced in binary distributions, so it ships in the same
        licenses\ folder, with the provenance README under a PlantUml prefix. -->
   <ItemGroup>
-    <None Include="..\DemaConsulting.CanvasNet.PlantUml\third-party\LICENSE-plantuml.txt" Pack="true" PackagePath="licenses\" />
-    <None Include="..\DemaConsulting.CanvasNet.PlantUml\third-party\README.md" Pack="true" PackagePath="licenses\PlantUml-third-party-README.md" />
+    <None Include="../DemaConsulting.CanvasNet.PlantUml/third-party/LICENSE-plantuml.txt" Pack="true" PackagePath="licenses/" />
+    <None Include="../DemaConsulting.CanvasNet.PlantUml/third-party/README.md" Pack="true" PackagePath="licenses/PlantUml-third-party-README.md" />
   </ItemGroup>
 
   <!-- Third-party license notices of the bundled MathML library: the W3C Software and Document License (the operator
@@ -172,9 +186,9 @@
        distributions, so they ship in the same licenses\ folder (no other notice has these names), with the provenance
        README under a MathMl prefix. The bundled Noto Sans Math font ships with the core, under its own notice. -->
   <ItemGroup>
-    <None Include="..\DemaConsulting.CanvasNet.MathMl\third-party\LICENSE-w3c.txt" Pack="true" PackagePath="licenses\" />
-    <None Include="..\DemaConsulting.CanvasNet.MathMl\third-party\LICENSE-unicode.txt" Pack="true" PackagePath="licenses\" />
-    <None Include="..\DemaConsulting.CanvasNet.MathMl\third-party\README.md" Pack="true" PackagePath="licenses\MathMl-third-party-README.md" />
+    <None Include="../DemaConsulting.CanvasNet.MathMl/third-party/LICENSE-w3c.txt" Pack="true" PackagePath="licenses/" />
+    <None Include="../DemaConsulting.CanvasNet.MathMl/third-party/LICENSE-unicode.txt" Pack="true" PackagePath="licenses/" />
+    <None Include="../DemaConsulting.CanvasNet.MathMl/third-party/README.md" Pack="true" PackagePath="licenses/MathMl-third-party-README.md" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,83 @@
+---
+schema: sbommark-decoration/1
+# The third-party data that five generated tables of this package are derived from (see third-party/README.md for the
+# tables and the generator): the W3C entity definitions, the MathML Core specification and the Unicode Character
+# Database. The code of the package is original. The tables are local source code, generated once by a developer tool
+# and committed; no upstream package is a dependency and nothing is downloaded at build or run time, so the restore
+# graph cannot show the data. The data has the kind "data". A "derived-from" edge means "was adapted or compiled from",
+# not "is copied into". The notices ship as licenses/LICENSE-w3c.txt and licenses/LICENSE-unicode.txt in the package.
+#
+# The W3C license text is the "W3C Software and Document Notice and License (2023 version)". SPDX has no identifier
+# for that version; its operative text is word for word the text of W3C-20150513 (only the line that names the
+# copyright holder differs), so W3C-20150513 is the exact match and no LicenseRef is needed (register decision of
+# 2026-12-17).
+components:
+  - id: w3c-entities
+    name: "XML Entity Definitions for Characters (HTML MathML set)"
+    version: "2007"
+    kind: data
+    purl: "pkg:generic/w3c-xml-entity-definitions-htmlmathml-f@2007"
+    supplier: {organization: "World Wide Web Consortium (W3C)", url: "https://www.w3.org"}
+    manufacturer: {organization: "World Wide Web Consortium (W3C)", url: "https://www.w3.org"}
+    homepage: "https://www.w3.org/TR/xml-entity-names/"
+    source: "https://www.w3.org/2003/entities/2007/htmlmathml-f.ent"
+    copyright: "Copyright 1998 - 2011 W3C"
+    description: >-
+      The entity file htmlmathml-f.ent (retrieved 2026-11-24): the 2125 names of the named character references and
+      their values of one or two code points, generated into Syntax/CharacterReferences.Table.cs. The file offers the
+      W3C Software Notice and License or the license of the WHATWG HTML specification; the W3C option is used.
+    license: "W3C-20150513"
+    concluded-license: "W3C-20150513"
+    dependencies-complete: true
+  - id: mathml-core
+    name: "MathML Core"
+    version: "CR-20250624"
+    kind: data
+    purl: "pkg:generic/mathml-core@cr-20250624"
+    supplier: {organization: "World Wide Web Consortium (W3C)", url: "https://www.w3.org"}
+    manufacturer: {organization: "World Wide Web Consortium (W3C)", url: "https://www.w3.org"}
+    homepage: "https://www.w3.org/TR/mathml-core/"
+    source: "https://www.w3.org/TR/2025/CR-mathml-core-20250624/"
+    copyright: "Copyright 2025 World Wide Web Consortium"
+    description: >-
+      The W3C Candidate Recommendation of 24 June 2025 (retrieved 2026-11-24): the italic mapping table of Appendix
+      C.1, the compact operator dictionary of Appendix B.1 and the 41 Unicode-based glyph assemblies of Appendix B.4,
+      generated into Layout/MathVariants.Data.cs, Layout/OperatorDictionary.Data.cs and
+      Layout/StretchyGlyphs.Fallback.cs. No prose, example or test of the specification is copied.
+    license: "W3C-20150513"
+    concluded-license: "W3C-20150513"
+    dependencies-complete: true
+  - id: unicode-ucd
+    name: "Unicode Character Database"
+    version: "16.0.0"
+    kind: data
+    purl: "pkg:generic/unicode-character-database@16.0.0"
+    supplier: {organization: "Unicode, Inc.", url: "https://www.unicode.org"}
+    manufacturer: {organization: "Unicode, Inc.", url: "https://www.unicode.org"}
+    homepage: "https://www.unicode.org/ucd/"
+    source: "https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt"
+    copyright: "Copyright 1991-2026 Unicode, Inc."
+    description: >-
+      The data file UnicodeData.txt of version 16.0.0 (retrieved 2026-11-24): the font decompositions and names of
+      the Mathematical Alphanumeric Symbols, the Letterlike Symbols and the Arabic Mathematical Alphabetic Symbols,
+      classified into the mathvariant styles and generated into Layout/MathVariants.Data.cs.
+    license: "Unicode-3.0"
+    concluded-license: "Unicode-3.0"
+    dependencies-complete: true
+overrides:
+  # The package: its declared license is the MIT expression of its nuspec, which is what the gallery accepts. The
+  # reviewed concluded license is the AND of the MIT license of the code and the Unicode License v3 and W3C licenses
+  # of the data that the tables are derived from (see the register decision of 2026-12-17).
+  - match: {name: "DemaConsulting.CanvasNet.MathMl"}
+    concluded-license: "MIT AND Unicode-3.0 AND W3C-20150513"
+relationships:
+  - from: subject
+    type: derived-from
+    to: w3c-entities
+    comment: "The named character reference table is generated from the entity file"
+  - {from: subject, type: derived-from, to: mathml-core, comment: "The italic mapping, the operator dictionary and the
+      glyph assemblies are generated from the specification"}
+  - from: subject
+    type: derived-from
+    to: unicode-ucd
+    comment: "The mathvariant classification is generated from UnicodeData.txt"

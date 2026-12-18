@@ -1,0 +1,293 @@
+---
+schema: sbommark-decoration/1
+# The third-party JavaScript projects that this package ports to C# (see third-party/README.md for the units and the
+# items that are ported): Mermaid itself and the libraries that Mermaid bundles. No upstream package is a dependency
+# and nothing is downloaded at build or run time, so the restore graph cannot show them. A "derived-from" edge means
+# "was adapted or compiled from", not "is copied into". The notices ship as licenses/LICENSE-*.txt in the package. The
+# notice of marked also carries the original Markdown license of John Gruber, a 3-clause BSD text, so marked is
+# MIT AND BSD-3-Clause, and the d3 modules are ISC. The shared graph layout (dagre-d3-es and lodash) is a dependency of
+# this package that has its own SBOM, so it is not repeated here. The D3 modules that this package shares with the
+# Vega-Lite package are in ../sbom-decoration-d3.yaml, which is applied first (the relationships below name those
+# components by purl).
+components:
+  - id: mermaid
+    name: "mermaid"
+    version: "11.17.2"
+    kind: library
+    purl: "pkg:generic/mermaid@11.17.2"
+    supplier: {person: "Knut Sveidqvist", url: "https://mermaid.js.org"}
+    manufacturer: {person: "Knut Sveidqvist", url: "https://mermaid.js.org"}
+    homepage: "https://mermaid.js.org"
+    source: "https://github.com/mermaid-js/mermaid"
+    copyright: "Copyright (c) 2014 - 2022 Knut Sveidqvist"
+    description: >-
+      The Mermaid text language implementation (the version pinned in this repository, read from the original
+      sources in its source map): preprocessing, diagram detection, parsers, configuration defaults, themes, the
+      shapes, the edges and the layout that this package ports.
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+  - id: mermaid-parser
+    name: "@mermaid-js/parser"
+    version: "1.2.1"
+    kind: library
+    purl: "pkg:generic/mermaid-js-parser@1.2.1"
+    supplier: {person: "Yokozuna59", url: "https://github.com/mermaid-js/mermaid"}
+    manufacturer: {person: "Yokozuna59", url: "https://github.com/mermaid-js/mermaid"}
+    homepage: "https://github.com/mermaid-js/mermaid/tree/develop/packages/parser"
+    source: "https://github.com/mermaid-js/mermaid"
+    copyright: "Copyright (c) 2023 Yokozuna59"
+    description: "The pie chart grammar and the converters of the Langium-based parser that Mermaid ships (the version
+      in its source map)."
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+  - id: langium
+    name: "Langium"
+    version: "4.2.1"
+    kind: library
+    purl: "pkg:generic/langium@4.2.1"
+    supplier: {organization: "TypeFox GmbH", url: "https://langium.org"}
+    manufacturer: {organization: "TypeFox GmbH", url: "https://langium.org"}
+    homepage: "https://langium.org"
+    source: "https://github.com/eclipse-langium/langium"
+    copyright: "Copyright 2021 TypeFox GmbH"
+    description: "The language engineering framework that @mermaid-js/parser is built on: the token order and the string
+      and number conversion that the pie parser ports (the version in the parser's source map)."
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+  - id: marked
+    name: "marked"
+    version: "16.3.0"
+    kind: library
+    purl: "pkg:generic/marked@16.3.0"
+    supplier: {organization: "MarkedJS", url: "https://github.com/markedjs/marked"}
+    manufacturer: {organization: "MarkedJS", url: "https://github.com/markedjs/marked"}
+    homepage: "https://marked.js.org"
+    source: "https://github.com/markedjs/marked"
+    copyright: "Copyright (c) 2018+, MarkedJS; Copyright (c) 2011-2018, Christopher Jeffrey; Copyright (c) 2004, John
+      Gruber (Markdown)"
+    description: >-
+      The Markdown lexer that Mermaid bundles (the version in Mermaid's source map), whose block and inline tokens the
+      markdown labels port. The license file is the MIT license of marked followed by the original Markdown license of
+      John Gruber, a 3-clause BSD text, so both apply.
+    license: "MIT AND BSD-3-Clause"
+    concluded-license: "MIT AND BSD-3-Clause"
+    dependencies-complete: true
+  - id: d3-axis
+    name: "d3-axis"
+    version: "3.0.0"
+    kind: library
+    purl: "pkg:generic/d3-axis@3.0.0"
+    supplier: {person: "Mike Bostock", url: "https://d3js.org"}
+    manufacturer: {person: "Mike Bostock", url: "https://d3js.org"}
+    homepage: "https://d3js.org/d3-axis"
+    source: "https://github.com/d3/d3-axis"
+    copyright: "Copyright 2010-2021 Mike Bostock"
+    description: "The axis generator of D3 that the Gantt renderer ports (the version in Mermaid's source map)."
+    license: "ISC"
+    concluded-license: "ISC"
+    dependencies-complete: true
+  - id: dayjs
+    name: "Day.js"
+    version: "1.11.21"
+    kind: library
+    purl: "pkg:generic/dayjs@1.11.21"
+    supplier: {person: "iamkun", url: "https://day.js.org"}
+    manufacturer: {person: "iamkun", url: "https://day.js.org"}
+    homepage: "https://day.js.org"
+    source: "https://github.com/iamkun/dayjs"
+    copyright: "Copyright (c) 2018-present, iamkun"
+    description: "The date library that the Gantt chart model ports (the version in Mermaid's source map)."
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+  - id: khroma
+    name: "khroma"
+    version: "2.1.0"
+    kind: library
+    purl: "pkg:generic/khroma@2.1.0"
+    supplier: {person: "Fabio Spampinato", url: "https://github.com/fabiospampinato/khroma"}
+    manufacturer: {person: "Fabio Spampinato", url: "https://github.com/fabiospampinato/khroma"}
+    homepage: "https://github.com/fabiospampinato/khroma"
+    source: "https://github.com/fabiospampinato/khroma"
+    copyright: "Copyright (c) 2019-present Fabio Spampinato, Andrew Maney"
+    description: "The color model and color functions that the theme derivations of Mermaid use, ported as the color
+      math (the version in Mermaid's source map)."
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+  - id: js-yaml
+    name: "js-yaml"
+    version: "4.3.0"
+    kind: library
+    purl: "pkg:generic/js-yaml@4.3.0"
+    supplier: {person: "Vitaly Puzrin", url: "https://github.com/nodeca/js-yaml"}
+    manufacturer: {person: "Vitaly Puzrin", url: "https://github.com/nodeca/js-yaml"}
+    homepage: "https://github.com/nodeca/js-yaml"
+    source: "https://github.com/nodeca/js-yaml"
+    copyright: "Copyright (C) 2011-2015 by Vitaly Puzrin"
+    description: "The YAML loader that Mermaid reads the frontmatter with, ported as a YAML subset parser (the version
+      in Mermaid's source map)."
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+  - id: sanitize-url
+    name: "@braintree/sanitize-url"
+    version: "7.1.2"
+    kind: library
+    purl: "pkg:generic/braintree-sanitize-url@7.1.2"
+    supplier: {organization: "Braintree", url: "https://github.com/braintree/sanitize-url"}
+    manufacturer: {organization: "Braintree", url: "https://github.com/braintree/sanitize-url"}
+    homepage: "https://github.com/braintree/sanitize-url"
+    source: "https://github.com/braintree/sanitize-url"
+    copyright: "Copyright (c) 2017 Braintree"
+    description: "The URL sanitizer that Mermaid applies to links, ported by the URL sanitizer of this package (the
+      version installed with the pinned packages)."
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+  - id: cytoscape
+    name: "Cytoscape.js"
+    version: "3.34.0"
+    kind: library
+    purl: "pkg:generic/cytoscape@3.34.0"
+    supplier: {organization: "The Cytoscape Consortium", url: "https://js.cytoscape.org"}
+    manufacturer: {organization: "The Cytoscape Consortium", url: "https://js.cytoscape.org"}
+    homepage: "https://js.cytoscape.org"
+    source: "https://github.com/cytoscape/cytoscape.js"
+    copyright: "Copyright (c) 2016-2026, The Cytoscape Consortium"
+    description: "The graph library whose node and edge model the CoSE layout of the mindmap runs on (the version in
+      Mermaid's source map)."
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+  - id: cytoscape-cose-bilkent
+    name: "cytoscape-cose-bilkent"
+    version: "4.1.0"
+    kind: library
+    purl: "pkg:generic/cytoscape-cose-bilkent@4.1.0"
+    supplier: {organization: "The Cytoscape Consortium", url: "https://js.cytoscape.org"}
+    manufacturer: {organization: "The Cytoscape Consortium", url: "https://js.cytoscape.org"}
+    homepage: "https://github.com/cytoscape/cytoscape.js-cose-bilkent"
+    source: "https://github.com/cytoscape/cytoscape.js-cose-bilkent"
+    copyright: "Copyright (c) 2016-2018, The Cytoscape Consortium"
+    description: "The CoSE-Bilkent layout extension of Cytoscape.js that the mindmap layout ports as a flat-tree layout
+      (the version in Mermaid's source map)."
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+  - id: cose-base
+    name: "cose-base"
+    version: "1.0.3"
+    kind: library
+    purl: "pkg:generic/cose-base@1.0.3"
+    supplier: {organization: "iVis@Bilkent", url: "https://github.com/iVis-at-Bilkent/cose-base"}
+    manufacturer: {organization: "iVis@Bilkent", url: "https://github.com/iVis-at-Bilkent/cose-base"}
+    homepage: "https://github.com/iVis-at-Bilkent/cose-base"
+    source: "https://github.com/iVis-at-Bilkent/cose-base"
+    copyright: "Copyright (c) 2019 - present, iVis@Bilkent"
+    description: "The compound spring embedder layout that the mindmap layout ports (the version in Mermaid's source
+      map)."
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+  - id: layout-base
+    name: "layout-base"
+    version: "1.0.2"
+    kind: library
+    purl: "pkg:generic/layout-base@1.0.2"
+    supplier: {organization: "iVis@Bilkent", url: "https://github.com/iVis-at-Bilkent/layout-base"}
+    manufacturer: {organization: "iVis@Bilkent", url: "https://github.com/iVis-at-Bilkent/layout-base"}
+    homepage: "https://github.com/iVis-at-Bilkent/layout-base"
+    source: "https://github.com/iVis-at-Bilkent/layout-base"
+    copyright: "Copyright (c) 2019 iVis@Bilkent"
+    description: "The layout data structures that cose-base builds on (the version in Mermaid's source map)."
+    license: "MIT"
+    concluded-license: "MIT"
+    dependencies-complete: true
+overrides:
+  # The package: its declared license is the MIT expression of its nuspec, which is what the gallery accepts. The
+  # reviewed concluded license is the AND of the MIT license of the code and the ISC (d3) and BSD-3-Clause (the
+  # Markdown license in the notice of marked) licenses of the ported libraries (see the register decision of
+  # 2026-12-17).
+  - match: {name: "DemaConsulting.CanvasNet.Mermaid"}
+    concluded-license: "MIT AND ISC AND BSD-3-Clause"
+relationships:
+  - from: subject
+    type: derived-from
+    to: mermaid
+    comment: "The preprocessing, parsers, configuration, themes, shapes, edges and layout are ported to C#"
+  - from: subject
+    type: derived-from
+    to: mermaid-parser
+    comment: "The grammars of the Langium-parsed diagram types are ported to C#"
+  - from: mermaid-parser
+    type: derived-from
+    to: langium
+    comment: "The parser is built on Langium"
+  - from: subject
+    type: derived-from
+    to: marked
+    comment: "The markdown label lexer is ported to C#"
+  - from: subject
+    type: derived-from
+    to: "purl:pkg:generic/d3-shape@3.2.0"
+    comment: "The edge curves are ported to C#"
+  - from: subject
+    type: derived-from
+    to: "purl:pkg:generic/d3-scale@4.0.2"
+    comment: "The Gantt time scale is ported to C#"
+  - from: subject
+    type: derived-from
+    to: d3-axis
+    comment: "The Gantt time axis is ported to C#"
+  - from: subject
+    type: derived-from
+    to: "purl:pkg:generic/d3-time@3.1.0"
+    comment: "The time intervals and ticks are ported to C#"
+  - from: subject
+    type: derived-from
+    to: "purl:pkg:generic/d3-time-format@4.1.0"
+    comment: "The time formatter is ported to C#"
+  - from: subject
+    type: derived-from
+    to: "purl:pkg:generic/d3-array@3.2.4"
+    comment: "The tick algorithms are ported to C#"
+  - from: subject
+    type: derived-from
+    to: "purl:pkg:generic/d3-interpolate@3.0.1"
+    comment: "The interpolators are ported to C#"
+  - from: subject
+    type: derived-from
+    to: dayjs
+    comment: "The Gantt date handling is ported to C#"
+  - from: subject
+    type: derived-from
+    to: khroma
+    comment: "The color derivations of the themes are ported to C#"
+  - from: subject
+    type: derived-from
+    to: js-yaml
+    comment: "The frontmatter reading is ported to C#"
+  - from: subject
+    type: derived-from
+    to: sanitize-url
+    comment: "The URL sanitizer is ported to C#"
+  - from: subject
+    type: derived-from
+    to: cytoscape
+    comment: "The mindmap layout is ported to C#"
+  - from: subject
+    type: derived-from
+    to: cytoscape-cose-bilkent
+    comment: "The CoSE-Bilkent layout is ported to C#"
+  - from: cytoscape-cose-bilkent
+    type: derived-from
+    to: cose-base
+    comment: "The layout is built on cose-base"
+  - from: cose-base
+    type: derived-from
+    to: layout-base
+    comment: "cose-base is built on layout-base"
