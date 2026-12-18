@@ -1308,7 +1308,8 @@ reviews:
       - "docs/sysml2/model/canvas-net-svg/svg-codec.sysml"            # unit SysML2 model
       - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.cs"                # unit source (public API entry point)
       - "src/DemaConsulting.CanvasNet.Svg/*.cs"                       # unit source (public API files)
-      - "src/DemaConsulting.CanvasNet.Svg/ModelRenderer/SvgRenderSupport*.cs"  # unit source (render support helpers)      - "src/DemaConsulting.CanvasNet.Svg/NamespaceDoc.cs"            # Svg namespace documentation
+      - "src/DemaConsulting.CanvasNet.Svg/ModelRenderer/SvgRenderSupport*.cs"  # unit source (render support helpers)
+      - "src/DemaConsulting.CanvasNet.Svg/NamespaceDoc.cs"            # Svg namespace documentation
       - "src/DemaConsulting.CanvasNet.Svg/DemaConsulting.CanvasNet.Svg.csproj"  # project file
       - "test/DemaConsulting.CanvasNet.Svg.Tests/DemaConsulting.CanvasNet.Svg.Tests.csproj"  # test project
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgCodecTests.cs"    # unit tests
@@ -1474,7 +1475,8 @@ reviews:
       - "docs/verification/canvas-net-svg/model-renderer.md"          # subsystem verification
       - "docs/sysml2/model/canvas-net-svg/model-renderer.sysml"       # subsystem model
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgGoldenTests.cs"  # subsystem tests (golden run)
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/Golden/svg-corpus.golden.tsv"  # recorded goldens      - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceTests.cs"  # spec-conformance tests
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/Golden/svg-corpus.golden.tsv"  # recorded goldens
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceTests.cs"  # spec-conformance tests
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceSymbolAndTemplateTests.cs"  # symbol, templates
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceDisplayTests.cs"  # display, pattern chain
 

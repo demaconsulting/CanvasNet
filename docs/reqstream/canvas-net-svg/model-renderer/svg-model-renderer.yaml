@@ -19,7 +19,8 @@ sections:
                   child of a switch, draw a use of a symbol in the symbol's own fitted viewport, compose nested
                   transforms, and reject a malformed root viewBox with an InvalidDataException.
                 justification: |
-                  Viewport, structure, and transforms position everything else; they must be right before any shape can be.
+                  Viewport, structure, and transforms position everything else; they must be right before any
+                  shape can be.
                 tests:
                   - SvgModelRenderer_Render_ViewBoxAspectRatio_MeetLetterboxesAndSliceCrops
                   - SvgModelRenderer_Render_UseOfSymbol_FitsTheSymbolViewBox
@@ -101,7 +102,8 @@ sections:
                   use or inside marker, mask, pattern, or symbol content, treating an end that names an existing
                   marker as marked.
                 justification: |
-                  The hint is a diagnostic of the shapes this unit draws; it never changes the pixels or fails the render.
+                  The hint is a diagnostic of the shapes this unit draws; it never changes the pixels or fails the
+                  render.
                 tests:
                   - SvgModelRenderer_Render_HandDrawnArrowhead_ReportsTheHint
                   - SvgModelRenderer_Render_Hints_FollowMarkersAndExcludeEffectContent
@@ -115,7 +117,8 @@ sections:
                   bounding box pattern on a box with no extent, and painting nothing for a pattern without content, a
                   tile that is not a valid pixel box, or an exhausted effects budget.
                 justification: |
-                  Patterns are the last paint kind; the tile and sampling code is shared, and the tolerant cases must not become failures.
+                  Patterns are the last paint kind; the tile and sampling code is shared, and the tolerant cases must
+                  not become failures.
                 tests:
                   - SvgModelRenderer_Render_Pattern_RepeatsTheTileAndInheritsContentThroughHref
                   - SvgModelRenderer_Render_PatternOnFlatBox_PaintsTheFallbackColor
@@ -162,7 +165,8 @@ sections:
                   result), never read the file system or the network, and draw nothing for a placement that is not
                   positive, a reference that cannot be decoded, or a declined budget.
                 justification: |
-                  The external reference is the one place a document reaches the host; the unit must ask only as documented,
+                  The external reference is the one place a document reaches the host; the unit must ask only as
+                  documented,
                   and never read a file or the network itself.
                 tests:
                   - SvgModelRenderer_Render_Image_DrawsDataUrisAndNothingElse
@@ -216,7 +220,8 @@ sections:
                   several runs), clip with the runs of a text in a clip path, and reject an x or y entry that is not
                   a length with an InvalidDataException.
                 justification: |
-                  Text is the content a reader misses most; the glyph outlines and their positions are recorded to the pixel by the golden tests.
+                  Text is the content a reader misses most; the glyph outlines and their positions are recorded to the
+                  pixel by the golden tests.
                 tests:
                   - SvgModelRenderer_Render_Text_DrawsTheRecordedPixels
                   - SvgModelRenderer_Render_InvalidTextPositionEntry_IsRejected
@@ -230,7 +235,8 @@ sections:
                   text or of any ancestor, and text inside a nested svg, a foreignObject, an unknown element, a subtree
                   under a transform that is not finite, and a switch with no drawable child.
                 justification: |
-                  A text that silently disappears is the worst failure of a renderer; the reports name every text that is not drawn (textPath stays unsupported, issue 267).
+                  A text that silently disappears is the worst failure of a renderer; the reports name every text that
+                  is not drawn (textPath stays unsupported, issue 267).
                 tests:
                   - SvgModelRenderer_Render_TextPath_IsReportedAsNotDrawn
                   - SvgModelRenderer_Render_UnsupportedPropertyOnAnAncestor_IsReportedForTheText
