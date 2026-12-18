@@ -93,6 +93,13 @@ photos, so the copy needs no other file.
 `help svg fragments` covers choosing a page, a model view, a variable, or a theme of an embedded
 picture.
 
+A contact sheet of several files is `dotnet canvasnet montage a.png flow.mmd eq.mml -o sheet.png --labels`.
+Name the output `sheet.svg` (or pass `--format svg`) and the sheet is one SVG with the same layout, in
+which `.mmd`, `.puml`, `.mml`, `.vl.json`, and `.svg` inputs stay vector (live text, crisp at any size)
+and every other input is a PNG picture of its cell; `--json` gives each cell a `mode` of `vector` or
+`raster`, and a vector input that cannot be spliced falls back to a PNG with the warning
+`svg-montage-vector-fallback`.
+
 ## In Pandoc Documents
 
 The documentation pipeline's `docs/filters/canvasnet.lua` draws pictures with the tool, so a

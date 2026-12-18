@@ -16,7 +16,10 @@ examples:
 ## Command line
 
 - Variants or pages side by side: `canvasnet montage`, one cell per input; the
-  fragment works on a command-line input and in a montage.
+  fragment works on a command-line input and in a montage. With `-o sheet.svg`
+  the sheet is one SVG in which diagrams, charts, equations, and SVG files stay
+  vector (`mode` of each cell in `--json`) and every other input is a PNG
+  picture of its cell.
 - Natural size: `canvasnet info file --json` (`image.width`, `image.height`).
 - A feature: render the picture alone with `--size` equal to its box and
   `--json`: a model reports `anchors[].pixel`, a diagram or chart

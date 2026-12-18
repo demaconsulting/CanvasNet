@@ -31,8 +31,9 @@ and `svg` (the same SVG output as the extension, for the render operation only).
 otherwise the extension decides (a missing or unknown extension is a `usage-error` that says how to choose).
 
 **ResolvePixelFormat(outputPath, formatOption)** (internal): `ResolveFormat` for every writer of pixels (`Stage`, the
-contact sheet, the comparison): an output whose format is `Svg` is a `usage-error` that says only `render` writes SVG,
-so the mistake is reported before any input is loaded.
+pixel contact sheet, the comparison): an output whose format is `Svg` is a `usage-error` that says only `render` and
+`montage` write SVG, so the mistake is reported before any input is loaded. The montage resolves the format first and
+calls this only for a format that is not `Svg`.
 
 **StageSvg(svg, width, height, outputPath, inputPathForGuard, options)** (internal): checks the target as `Stage`
 does and writes the text as UTF-8 without a byte-order mark to the same kind of temporary file through the shared

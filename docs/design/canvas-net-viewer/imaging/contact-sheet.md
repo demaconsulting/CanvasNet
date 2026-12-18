@@ -67,6 +67,15 @@ empty for any width the empty text fits.
 **Detach()**: hands the sheet to the caller, who owns and disposes it; it can be taken once. **Dispose()** disposes the
 sheet if it was not handed out.
 
+**FitCell(image, layout, options)** (internal): the pixels of one cell - `Surface.FitInto` the cell, with any
+transparency flattened over the background - as a new opaque surface of the size of the cell. `Add` copies it onto the
+sheet; the SVG sheet of `MontageBuilder` embeds it as the PNG picture of a cell that is not vector, so both sheets have
+the same pixels there.
+
+**PlaceLabel(label, cellX, stripTop, cellWidth, background)** (internal): the cut text, the x of its center, its
+baseline, and its color, by the rules above; `DrawLabel` draws it with the bundled font, and the SVG sheet writes it as
+a `text` element with the same numbers, so the two labels are at the same place.
+
 #### Error Handling
 
 A sheet too large is a `ViewerException` with code `size-limit`, an expected error. Everything else is a defect of the

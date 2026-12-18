@@ -731,6 +731,25 @@ sections:
           - CanvasNetTool_Montage_DocumentAllPagesWithLabels_WritesCellPerPage
           - CanvasNetTool_Montage_Errors_AreReportedAsExpectedErrors
 
+      - id: CanvasNetTool-System-MontageSvg
+        title: >-
+          The tool shall write the contact sheet of `montage` as one SVG when the output ends in .svg or `--format svg`
+          is given: the same layout, background, labels, and fit as the sheet of pixels, with a MathML equation, a
+          Mermaid or PlantUML diagram, a Vega-Lite chart, and an SVG drawing kept as vector graphics (their text as
+          text) in their cells and every other input a PNG picture of its cell, and shall report the mode of each cell
+          (vector or raster) in the JSON result, and document the output in the help cards and the user guide.
+        tags: [system]
+        justification: |
+          A contact sheet of diagrams, charts, and equations that stays vector is crisp at any size and small; the user
+          only changes the name of the output, and the modes say which cells are pictures.
+        children:
+          - CanvasNetTool-Commands-MontageSvg
+          - CanvasNetViewer-Imaging-MontageSvg
+        tests:
+          - CanvasNetTool_MontageSvg_AsProcess_WritesVectorAndRasterCells
+          - CanvasNetTool_MontageSvg_FormatOption_SelectsTheFormat
+          - CanvasNetTool_MontageSvg_SheetOptions_AreMirrored
+
       - id: CanvasNetTool-System-MontageLabels
         title: >-
           The tool shall draw, when `montage` is given `--labels`, the file name of each input (and the

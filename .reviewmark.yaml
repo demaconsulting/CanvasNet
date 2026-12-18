@@ -2247,8 +2247,8 @@ reviews:
       - "docs/design/canvas-net-viewer/imaging/montage-builder.md"        # unit design
       - "docs/verification/canvas-net-viewer/imaging/montage-builder.md"  # unit verification
       - "docs/sysml2/model/canvas-net-viewer/imaging/montage-builder.sysml"  # unit SysML2 model
-      - "src/DemaConsulting.CanvasNet.Viewer/Imaging/MontageBuilder.cs"   # unit source
-      - "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/MontageBuilderTests.cs"  # unit tests
+      - "src/DemaConsulting.CanvasNet.Viewer/Imaging/MontageBuilder*.cs"   # unit source (pixels and SVG)
+      - "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/MontageBuilder*Tests.cs"  # unit tests (with SVG and parity)
       - "test/DemaConsulting.CanvasNet.Viewer.Tests/Imaging/InputSelectionTests.cs"  # unit tests (input fragments)
 
   # CanvasNetViewer-Imaging-SvgFlattener Review (one per unit)

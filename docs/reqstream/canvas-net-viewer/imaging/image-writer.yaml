@@ -145,16 +145,17 @@ sections:
       - id: CanvasNetViewer-Imaging-ImageWriter-SvgOutput
         title: >-
           The ImageWriter class shall map the extension .svg and the format name svg to the format Svg, stage SVG text
-          as UTF-8 without a byte-order mark in a temporary file that appears at its
-          target only when it is committed, and refuse an .svg output from every writer of pixels (a single image, a
-          contact sheet, and the pictures of a comparison) with a usage-error before it writes anything.
+          as UTF-8 without a byte-order mark in a temporary file that appears at its target only when it is committed,
+          and refuse an .svg output from every writer of pixels (a single image and the pictures of a comparison; the
+          contact sheet of the MontageBuilder class writes SVG itself, as a sheet of vector graphics) with a usage-error
+          before it writes anything.
         justification: |
-          Only the render operation has an SVG producer; a writer of pixels must not put a PNG or a TIFF into a file
-          named
+          Only the render and montage operations have an SVG producer; a writer of pixels must not put a PNG or a TIFF
+          into a file named
           .svg, and the SVG file must be published as safely as any other output.
         tests:
           - ImageWriter_ResolveFormat_SvgExtensionAndName_AreSvg
           - ImageWriter_Write_SvgOutput_IsRefusedAsPixels
           - ImageWriter_StageSvg_WritesUtf8TextOnCommit
-          - MontageBuilder_Execute_SvgOutput_IsUsageError
+          - MontageBuilder_Execute_SvgOutput_WritesAnSvgSheet
           - ImageComparer_Execute_SvgTarget_ThrowsUsageErrorBeforeWriting

@@ -44,7 +44,9 @@ size, then render, look, and fix.
 - Labels and leader lines on a model: anchors and an SVG overlay
   ([[scad/composition]]).
 - Variants or pages side by side: a contact sheet (`MontageBuilder` of the
-  Imaging namespace), one cell per input.
+  Imaging namespace), one cell per input; written as SVG it keeps diagrams,
+  charts, equations, and SVG files vector and embeds every other input as a PNG
+  picture of its cell (`MontageCell.Mode`).
 
 ## Size each placement
 

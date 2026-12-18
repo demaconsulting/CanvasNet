@@ -122,3 +122,28 @@ the same sheet, pixel for pixel.
 **MontageCommand_Run_FileAccessRoots_CoverTheFolderOfEveryInput**: three drawings in three folders, the first two
 linking a picture beside them and the third a picture in the folder above it, are composed with `--file-access roots`;
 the JSON result has exactly one `image-access-denied` note, for the third input.
+
+#### SVG Output Verification
+
+The SVG output is verified in the system tests of `CanvasNetToolTests.MontageSvg.cs` (the tool run as a real process and
+in process through the whole command line), in the JSON shape tests (`ToolJsonShapes.cs`, with the case `montage-svg`
+that `EveryObjectShape_IsExercised` requires), and in `MontageCommandTests.cs` (the option table and the key order of a
+cell) and `CommandsSubsystemTests.cs`.
+
+**CanvasNetTool_MontageSvg_AsProcess_WritesVectorAndRasterCells**: a diagram, an equation, and a picture with
+`-o sheet.svg --labels --json` give the same `sheet` object and the same cell positions and labels as the `.png` sheet,
+the modes `vector`, `vector`, `raster` (every cell of the `.png` sheet is `raster`), an `outputs` entry with the format
+`svg` and the size on disk, no diagnostics, and a file that is an SVG of the width of the sheet with one `image` element
+and `text` elements.
+
+**CanvasNetTool_MontageSvg_FormatOption_SelectsTheFormat**: `--format svg` writes SVG to `sheet.out` and the text line
+ends with `(0 vector, 1 raster)`; `--format png` wins over the extension `.svg`; `--format nope` fails and writes
+nothing.
+
+**CanvasNetTool_MontageSvg_SheetOptions_AreMirrored**: `--columns`, `--cell`, `--spacing`, `--padding`, `--background`,
+`--fit stretch`, `--labels`, and `--filter` give the same `sheet` object for both outputs, and the first element of the
+SVG is a `rect` filled with the background.
+
+**CommandsSubsystem_Montage_SvgOutput_WritesVectorSheetAndCountsTheModes**: through the default registry, a PNG and a
+drawing with `-o sheet.svg` print `... (88x48 svg, N bytes): 2 images in 2 columns (1 vector, 1 raster)` and write an
+SVG, while `compare` still refuses an `.svg` output.

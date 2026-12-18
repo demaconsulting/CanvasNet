@@ -213,6 +213,23 @@ sections:
           - Imaging_Montage_LoadedSourcesAreComposedAndWritten
           - Imaging_Montage_BuilderComposesSeveralKinds_AndWritesOneSheet
 
+      - id: CanvasNetViewer-Imaging-MontageSvg
+        title: >-
+          The Imaging subsystem shall write the contact sheet as one SVG, on request, with the layout of the sheet of
+          pixels, keeping the sources that can be written as SVG (a diagram, a chart, an equation, an SVG drawing) as
+          vector graphics spliced into their cells with their text as text, writing every other source as a PNG picture
+          of its cell, and reporting for each cell whether it is vector or raster.
+        justification: |
+          A composite of diagrams and charts is crisp at any size and far smaller as vector graphics, and a caller that
+          knows the sheet of pixels finds every cell where it expects it; what exists only as pixels stays a picture.
+        children:
+          - CanvasNetViewer-Imaging-MontageBuilder-SvgSheet
+          - CanvasNetViewer-Imaging-MontageBuilder-SvgLabels
+          - CanvasNetViewer-Imaging-MontageBuilder-SvgLimits
+          - CanvasNetViewer-Imaging-MontageBuilder-SvgParity
+        tests:
+          - Imaging_Montage_SvgSheetKeepsVectorInputs_AndWritesOneSvg
+
       - id: CanvasNetViewer-Imaging-Flatten
         title: >-
           The Imaging subsystem shall write a copy of an SVG drawing in which every image link that only CanvasNet can

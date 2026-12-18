@@ -217,6 +217,7 @@ sections:
           - CanvasNetViewer-Imaging-Inspect
           - CanvasNetViewer-Imaging-Compare
           - CanvasNetViewer-Imaging-Montage
+          - CanvasNetViewer-Imaging-MontageSvg
           - CanvasNetViewer-Imaging-Write
           - CanvasNetViewer-Imaging-RequestDefaults
           - CanvasNetViewer-Imaging-DiagnosticOrigin

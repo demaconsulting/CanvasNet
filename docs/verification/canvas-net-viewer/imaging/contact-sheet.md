@@ -8,7 +8,10 @@ the composition by looking at the pixels of small sheets made from flat-colored 
 fit, and background of every region is known exactly. Labels are checked by examining the pixels of the label strip -
 text is present in the strip and nowhere else, and its color follows the background - rather than by comparing with a
 reference rendering, which keeps the tests independent of glyph shapes; truncation is checked with the real bundled font
-by measuring the text. The unit needs no files and no mocking.
+by measuring the text. The unit needs no files and no mocking. `FitCell` and `PlaceLabel`, the two internal members that
+`Add` and the label drawing are built from, are exercised by every test of `Add` and of the labels; the SVG sheet of
+`MontageBuilder` reuses them, and its tests (`MontageBuilderSvgTests.cs`, `MontageBuilderSvgParityTests.cs`) show that
+the PNG cells and the labels of the two sheets are the same.
 
 #### Test Environment
 

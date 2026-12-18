@@ -77,3 +77,70 @@ sections:
           - InputFragment_Montage_ExplodeLevelsWithFixedCamera_DifferButShareScale
           - InputFragment_Montage_Labels_ShowTheFragment
           - InputFragment_Montage_DocumentPage_LabelHasNoRedundantPageNumber
+
+      - id: CanvasNetViewer-Imaging-MontageBuilder-SvgSheet
+        title: >-
+          When the output of the MontageBuilder class is an SVG (the extension, or the format of the write options),
+          the class shall write the sheet as one SVG with the layout of the sheet of pixels (the same size and the
+          same image area of every cell, in the same order, with the background, the fit, and the label strips),
+          shall splice an input that can be written as SVG (a MathML equation, a Mermaid or PlantUML diagram, a
+          Vega-Lite chart, an SVG drawing, with its links embedded) into its cell as vector graphics through the
+          splicer of the flatten, with its text as text, shall write every other input (a raster image, a page of a
+          document, an OpenSCAD model) and every input that cannot be spliced as a PNG picture with the pixels of its
+          cell of the sheet of pixels and, for one that cannot be spliced, a warning, and shall report for each cell
+          whether it is vector or raster (a sheet of pixels reports every cell as raster).
+        justification: |
+          A composite of diagrams, charts, and equations is crisp at any size and keeps its text selectable only when it
+          stays vector, while a picture or a page of a document exists only as pixels; the layout must be the one a
+          caller already knows from the sheet of pixels, and the mode of each cell says what is in it.
+        tests:
+          - MontageBuilder_Execute_SvgSheet_HasTheLayoutOfTheSheetOfPixels
+          - MontageBuilder_Execute_SvgSheet_VectorInputs_StayVector
+          - MontageBuilder_Execute_SvgSheet_RasterInputs_ArePngPicturesOfTheCell
+          - MontageBuilder_Execute_PixelSheet_ReportsEveryCellAsRaster
+          - MontageBuilder_Execute_FormatSvg_WritesSvgWhateverTheExtension
+          - MontageBuilder_Execute_SvgSheet_DocumentPage_IsLabeledAndRaster
+          - MontageBuilder_Execute_SvgSheet_LinkingDrawing_IsSelfContainedOrFallsBack
+          - MontageBuilder_Execute_SvgSheet_TwoCopiesOfOneDiagram_HaveUniqueIds
+
+      - id: CanvasNetViewer-Imaging-MontageBuilder-SvgLabels
+        title: >-
+          The MontageBuilder class shall write the label of a cell of an SVG sheet as a text element at the position,
+          size, color, and cut of the label of the sheet of pixels, in the font family chain the diagram producers write
+          (the bundled Liberation Sans first), with its characters escaped, and shall give the cell its full label as
+          its title.
+        justification: |
+          A label that is text can be selected and searched, and one that sits where the pixel label sits keeps the two
+          sheets the same; the escape keeps a file name with markup characters from breaking the SVG.
+        tests:
+          - MontageBuilder_Execute_SvgSheet_Labels_AreEscapedTextAtTheLabelPosition
+          - MontageBuilder_Execute_SvgSheet_Labels_AreCutToTheCellAndAbsentWithoutLabels
+
+      - id: CanvasNetViewer-Imaging-MontageBuilder-SvgLimits
+        title: >-
+          The MontageBuilder class shall charge the size of an SVG sheet as it grows against the largest size of the
+          request (64 MiB by default) and refuse a sheet over it, or a limit that is not positive, before anything is
+          written (size-limit), shall embed as a PNG picture, with a warning, a picture that would give the sheet more
+          elements or levels than the SVG reader accepts, and shall refuse an output that is an input and, with
+          no-clobber, an existing output.
+        justification: |
+          The sheet is written once from a model in memory, so its size must be bounded as it grows, and a sheet that is
+          written must always be one the SVG reader of the library accepts.
+        tests:
+          - MontageBuilder_Execute_SvgSheet_OverTheOutputLimit_FailsWithSizeLimitAndWritesNothing
+          - MontageBuilder_Execute_SvgSheet_PictureThatIsTooDeep_FallsBackToPng
+          - MontageBuilder_Execute_SvgSheet_OutputIsAnInputOrExists_IsRefused
+
+      - id: CanvasNetViewer-Imaging-MontageBuilder-SvgParity
+        title: >-
+          An SVG sheet drawn by the SVG renderer with the bundled fonts shall look like the sheet of pixels of the same
+          inputs within the tolerances of the producers' SVG exports: no pixel of a diagram, chart, or drawing cell more
+          than 64 levels off and at most 0.6% of them more than 16 levels off, an equation within 2.5% of its pixels at
+          64 levels, a PNG picture cell exactly the same, and every label the same.
+        justification: |
+          The vector sheet is meant to show what the sheet of pixels shows; a measured, bounded difference (and a test
+          that catches a cell moved by one pixel) is the proof that the splice and the layout add nothing.
+        tests:
+          - MontageBuilder_Execute_SvgSheet_DrawnBySvgRenderer_MatchesTheSheetOfPixels
+          - MontageBuilder_Execute_SvgSheet_PngCell_DrawnBySvgRenderer_IsThePixelsOfTheSheet
+          - MontageBuilder_SvgParityHarness_DetectsACellShiftedByOnePixel
