@@ -456,6 +456,7 @@ internal sealed partial class Jbig2Decoder
                 DecodeSymbolDictionarySegment(data, start, length, header);
                 break;
             case TypeCodeTable:
+                ChargeTable(data, start, length, header.Number);
                 _customTables[header.Number] = Jbig2HuffmanTable.Parse(data, start, length, _limits.MaxHuffmanTableLines);
                 break;
             case TypeIntermediateTextRegion:

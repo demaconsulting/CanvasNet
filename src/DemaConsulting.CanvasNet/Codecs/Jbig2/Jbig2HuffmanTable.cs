@@ -95,14 +95,19 @@ internal sealed class Jbig2HuffmanTable
                 throw Jbig2Decoder.Malformed($"a Huffman table has more prefix codes of {length} bits than fit; its code lengths are not a valid prefix code.");
             }
 
-            var next = _firstCode[length];
-            for (var i = 0; i < lines.Length; i++)
+            ordered += _count[length];
+        }
+
+        // One pass over the lines places each at the next free slot of its length (a counting sort), so building a table
+        // takes time in proportion to its lines plus its longest prefix, however many lengths it uses
+        var filled = new int[_maxLength + 2];
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var length = lines[i].PrefixLength;
+            if (length > 0)
             {
-                if (lines[i].PrefixLength == length)
-                {
-                    _codes[i] = (uint)next++;
-                    _byLength[ordered++] = i;
-                }
+                _codes[i] = (uint)(_firstCode[length] + (ulong)filled[length]);
+                _byLength[_firstIndex[length] + filled[length]++] = i;
             }
         }
     }

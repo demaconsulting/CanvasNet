@@ -278,10 +278,17 @@ damaged streams under the default limits (not part of the test run) produced no 
 `Jbig2Codec_Decode_PageWithoutRows_IsRejected`, `Jbig2DecoderLimits_InvalidValues_AreRejected`,
 `Jbig2Codec_Decode_SymbolLimits_RaiseTheirOwnErrors` (`[Theory]`: eight limits),
 `Jbig2Codec_Decode_TooManyRetainedContextSets_IsRejected`, `Jbig2Codec_Decode_InvalidSymbolLimits_AreRejectedUpFront`
-(`[Theory]`), `Jbig2Codec_Decode_LimitErrors_AreDeterministic`
+(`[Theory]`), `Jbig2Codec_Decode_ManyCodeTables_ReachTheCumulativeBudget`,
+`Jbig2Codec_Decode_ManyDictionaries_ReachTheCumulativeSymbolBudget`,
+`Jbig2Codec_Decode_RepeatedHuffmanTextRegions_AreChargedTheirTableWork`,
+`Jbig2Codec_Decode_LimitErrors_AreDeterministic`
 
 Asserts the limit error message of each limit and that the same stream passes with the default limits. The new limits
 (symbols of a dictionary and of a text region, symbol pixels, text instances, symbol height and width, the work total,
 code table lines, retained context sets) each fail with their own message before the memory or work they guard is spent;
-the same failure gives the same message twice. No test measures time: the work is bounded by the deterministic total of
-region and symbol pixels.
+the same failure gives the same message twice. The cumulative budgets are shown by streams of many small items: code
+tables reach the retained line budget (the table that would exceed it fails with that error even when its data is
+invalid, so it is charged before it is parsed), dictionaries reach the retained symbol budget, and repeated Huffman text
+regions are charged the work of their symbol ID tables, shown by the least work limit that decodes one region and six
+(found by bisection, no timing). No test measures time: the work is bounded by the deterministic total of
+region and symbol pixels and table entries.

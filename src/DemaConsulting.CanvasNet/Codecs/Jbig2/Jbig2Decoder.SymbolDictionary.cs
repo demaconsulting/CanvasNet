@@ -26,6 +26,12 @@ internal sealed partial class Jbig2Decoder
     /// <summary>The pixels of the symbols decoded so far (limited by <see cref="Jbig2DecoderLimits.MaxSymbolPixels"/>).</summary>
     private long _symbolPixels;
 
+    /// <summary>The lines of the user-defined tables charged so far (limited by <see cref="Jbig2DecoderLimits.MaxRetainedTableLines"/>).</summary>
+    private long _retainedTableLines;
+
+    /// <summary>The symbols charged so far to the dictionaries (limited by <see cref="Jbig2DecoderLimits.MaxRetainedSymbols"/>).</summary>
+    private long _retainedSymbols;
+
     /// <summary>
     ///     A decoded symbol dictionary: the symbols it exports, and the coding contexts it kept when it asked for that
     ///     (T.88 section 7.4.2.1.1), for a dictionary that continues from its statistics.
@@ -164,6 +170,11 @@ internal sealed partial class Jbig2Decoder
         {
             throw Malformed($"symbol dictionary segment {header.Number} exports {exportedCount} symbols of only {inputCount + newCount}.");
         }
+
+        // The list of the input and new symbols and the exported array are built for this segment: charge them, and the
+        // symbols the dictionary keeps, before they are allocated
+        ChargeRetainedSymbols(newCount + exportedCount, header.Number);
+        ChargeWork(inputCount + newCount + exportedCount);
 
         var parameters = ReadSymbolDictionaryTables(flags, huffman, refinement, template, refinementTemplate, adaptive, refinementAdaptive, referredTables, header.Number);
         var symbolCodeLength = CodeLength(inputCount + newCount);
@@ -448,7 +459,7 @@ internal sealed partial class Jbig2Decoder
     }
 
     /// <summary>Adds to the work counter shared with the regions, failing when the total is spent.</summary>
-    /// <param name="pixels">The pixels of work to charge.</param>
+    /// <param name="pixels">The units of work to charge: pixels, or the entries of a table or list that is built.</param>
     /// <exception cref="InvalidDataException">Thrown when the work limit is exceeded.</exception>
     private void ChargeWork(long pixels)
     {
@@ -456,6 +467,48 @@ internal sealed partial class Jbig2Decoder
         if (_regionPixels > _limits.MaxRegionPixels)
         {
             throw Malformed($"the regions and symbols to decode total more than the limit of {_limits.MaxRegionPixels} pixels.");
+        }
+    }
+
+    /// <summary>
+    ///     Charges a user-defined table before it is parsed: at the most lines its data can hold (each takes at least its
+    ///     prefix and range bits, and the lower range, upper range and out-of-band lines follow) against the budget of the
+    ///     tables the stream keeps, and the same as work.
+    /// </summary>
+    /// <param name="data">The buffer.</param>
+    /// <param name="start">The first byte of the segment data.</param>
+    /// <param name="length">The data length.</param>
+    /// <param name="number">The segment number, for the message.</param>
+    /// <exception cref="InvalidDataException">Thrown when the tables of the stream exceed the budget or the work is spent.</exception>
+    private void ChargeTable(byte[] data, int start, int length, uint number)
+    {
+        // A segment too short to be a table is rejected by the parser
+        if (length < 9)
+        {
+            return;
+        }
+
+        var bitsPerLine = (((data[start] >> 1) & 7) + 1) + (((data[start] >> 4) & 7) + 1);
+        var lines = Math.Min(((long)(length - 9) * 8 / bitsPerLine) + 3, _limits.MaxHuffmanTableLines);
+        _retainedTableLines += lines;
+        if (_retainedTableLines > _limits.MaxRetainedTableLines)
+        {
+            throw Malformed($"code table segment {number} brings the lines of the code tables over the limit of {_limits.MaxRetainedTableLines}.");
+        }
+
+        ChargeWork(lines);
+    }
+
+    /// <summary>Charges the symbols a dictionary keeps (those it defines and those it exports) before they are decoded.</summary>
+    /// <param name="count">The number of symbols.</param>
+    /// <param name="number">The segment number, for the message.</param>
+    /// <exception cref="InvalidDataException">Thrown when the symbols of the stream's dictionaries exceed the budget.</exception>
+    private void ChargeRetainedSymbols(long count, uint number)
+    {
+        _retainedSymbols += count;
+        if (_retainedSymbols > _limits.MaxRetainedSymbols)
+        {
+            throw Malformed($"symbol dictionary segment {number} brings the symbols of the dictionaries over the limit of {_limits.MaxRetainedSymbols}.");
         }
     }
 

@@ -266,7 +266,8 @@ sections:
                   The Jbig2Codec class shall enforce the Jbig2DecoderLimits (input bytes, page and
                   region width, height and pixels, total region pixels, segment count and segment
                   data length, symbols per dictionary and text region, total symbol pixels, symbol
-                  instances per text region, lines of a user-defined Huffman table), and the number
+                  instances per text region, lines of a user-defined Huffman table, and the lines
+                  of all the tables and the symbols of all the dictionaries together), and the number
                   of dictionaries that retain coding contexts, checking each against the header
                   fields before the memory or work it guards is spent, charging every symbol and
                   symbol instance to the work total, rejecting an excess with InvalidDataException
@@ -285,4 +286,7 @@ sections:
                   - Jbig2Codec_Decode_SymbolLimits_RaiseTheirOwnErrors
                   - Jbig2Codec_Decode_TooManyRetainedContextSets_IsRejected
                   - Jbig2Codec_Decode_InvalidSymbolLimits_AreRejectedUpFront
+                  - Jbig2Codec_Decode_ManyCodeTables_ReachTheCumulativeBudget
+                  - Jbig2Codec_Decode_ManyDictionaries_ReachTheCumulativeSymbolBudget
+                  - Jbig2Codec_Decode_RepeatedHuffmanTextRegions_AreChargedTheirTableWork
                   - Jbig2Codec_Decode_LimitErrors_AreDeterministic

@@ -575,6 +575,8 @@ public class Jbig2SymbolValidationTests
     [InlineData("MaxTextInstances", 0)]
     [InlineData("MaxHuffmanTableLines", -1)]
     [InlineData("MaxHuffmanTableLines", 1 << 25)]
+    [InlineData("MaxRetainedTableLines", 0)]
+    [InlineData("MaxRetainedSymbols", -1)]
     public void Jbig2Codec_Decode_InvalidSymbolLimits_AreRejectedUpFront(string name, int value)
     {
         // Arrange
@@ -583,6 +585,8 @@ public class Jbig2SymbolValidationTests
             "MaxSymbols" => Jbig2DecoderLimits.Default with { MaxSymbols = value },
             "MaxSymbolPixels" => Jbig2DecoderLimits.Default with { MaxSymbolPixels = value },
             "MaxTextInstances" => Jbig2DecoderLimits.Default with { MaxTextInstances = value },
+            "MaxRetainedTableLines" => Jbig2DecoderLimits.Default with { MaxRetainedTableLines = value },
+            "MaxRetainedSymbols" => Jbig2DecoderLimits.Default with { MaxRetainedSymbols = value },
             _ => Jbig2DecoderLimits.Default with { MaxHuffmanTableLines = value },
         };
 
@@ -591,6 +595,98 @@ public class Jbig2SymbolValidationTests
 
         // Assert
         Assert.Equal(name, ex.ParamName);
+    }
+
+    /// <summary>
+    ///     Tests that the user-defined tables of a stream are charged together, before each is parsed: every table of the
+    ///     stream is kept, so many small tables reach the budget, and the table that would exceed it fails with the limit
+    ///     error even when its own data is not valid.
+    /// </summary>
+    [Fact]
+    public void Jbig2Codec_Decode_ManyCodeTables_ReachTheCumulativeBudget()
+    {
+        // Arrange: the hand-derived table of 11 bytes (flags 0x02: 3 bits a line), charged 8 lines each: (11 - 9) * 8 / 3 + 3
+        byte[] table = [0x02, 0, 0, 0, 0, 0, 0, 0, 4, 0x77, 0xC0];
+        byte[] invalid = [0x82, 0, 0, 0, 0, 0, 0, 0, 4, 0x77, 0xC0];
+        var limits = Jbig2DecoderLimits.Default with { MaxRetainedTableLines = 20 };
+        byte[] Build(params byte[][] tables) =>
+        [
+            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(8, 8)),
+            .. tables.SelectMany((data, i) => Jbig2TestEncoder.Segment((uint)i + 1, 53, data)),
+        ];
+
+        // Act / Assert: two tables are within 20 lines, the third is over (and is rejected for that before its flags are read)
+        Assert.NotNull(Jbig2Codec.Decode(Build(table, table), null, limits));
+        AssertMalformed(Build(table, table, table), "brings the lines of the code tables over the limit of 20", limits);
+        AssertMalformed(Build(table, table, invalid), "brings the lines of the code tables over the limit of 20", limits);
+        Assert.Contains("reserved flag", Fails<InvalidDataException>(Build(invalid)).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Tests that the symbols the dictionaries of a stream keep are charged together, before they are decoded.</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_ManyDictionaries_ReachTheCumulativeSymbolBudget()
+    {
+        // Arrange: each dictionary defines 4 symbols and exports 4, charged 8; the budget is 12
+        var limits = Jbig2DecoderLimits.Default with { MaxRetainedSymbols = 12 };
+        byte[] Build(int dictionaries) =>
+        [
+            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(8, 8)),
+            .. Enumerable.Range(1, dictionaries).SelectMany(i => Jbig2TestEncoder.Segment((uint)i, 0, DictionaryData())),
+        ];
+
+        // Act / Assert
+        Assert.NotNull(Jbig2Codec.Decode(Build(1), null, limits));
+        AssertMalformed(Build(2), "brings the symbols of the dictionaries over the limit of 12", limits);
+    }
+
+    /// <summary>
+    ///     Tests that every Huffman text region is charged for building its symbol ID table and gathering its symbols: the
+    ///     smallest work limit that decodes six regions is higher than the one for one region by more than the table work of
+    ///     the five extra ones, and a stream of six regions fails with the work error one unit below its own minimum.
+    /// </summary>
+    [Fact]
+    public void Jbig2Codec_Decode_RepeatedHuffmanTextRegions_AreChargedTheirTableWork()
+    {
+        // Arrange: one dictionary of four symbols, then n Huffman text regions that each draw from it
+        var text = TextData(new TextOptions(Huffman: true, InitialT: 1));
+        byte[] Build(int regions) =>
+        [
+            .. Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(Size, Size)),
+            .. Jbig2TestEncoder.Segment(1, 0, DictionaryData()),
+            .. Enumerable.Range(0, regions).SelectMany(i => Jbig2TestEncoder.Segment((uint)i + 2, 6, text, referred: [1])),
+        ];
+
+        // Act: the least work limit that lets the stream decode, found by bisection (the decoder is deterministic)
+        var one = LeastWorkLimit(Build(1));
+        var six = LeastWorkLimit(Build(6));
+
+        // Assert: each extra region costs at least the table of its four symbols and the 35 run codes (39), over its pixels
+        Assert.True(six - one >= 5 * (39 + 4), $"one region needs {one}, six need {six}");
+        var tight = Jbig2DecoderLimits.Default with { MaxRegionPixels = six - 1 };
+        AssertMalformed(Build(6), "total more than the limit of " + (six - 1), tight);
+        Assert.NotNull(Jbig2Codec.Decode(Build(6), null, Jbig2DecoderLimits.Default with { MaxRegionPixels = six }));
+    }
+
+    /// <summary>Finds the smallest <see cref="Jbig2DecoderLimits.MaxRegionPixels"/> with which a stream decodes.</summary>
+    private static long LeastWorkLimit(byte[] stream)
+    {
+        long low = 1;
+        long high = 1L << 30;
+        while (low < high)
+        {
+            var middle = low + ((high - low) / 2);
+            try
+            {
+                Jbig2Codec.Decode(stream, null, Jbig2DecoderLimits.Default with { MaxRegionPixels = middle });
+                high = middle;
+            }
+            catch (InvalidDataException)
+            {
+                low = middle + 1;
+            }
+        }
+
+        return low;
     }
 
     /// <summary>Tests the same data decodes the same way twice and fails with the same message twice (the limits are deterministic).</summary>

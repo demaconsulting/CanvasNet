@@ -168,6 +168,8 @@ internal sealed partial class Jbig2Decoder
                     throw Malformed($"{what} segment {header.Number} refers to more than the limit of {_limits.MaxSymbols} symbols.");
                 }
 
+                // Gathering the symbols of the dictionaries copies one entry per symbol, for every text region
+                ChargeWork(dictionary.Symbols.Length);
                 symbols.AddRange(dictionary.Symbols);
             }
             else if (_customTables.TryGetValue(referred, out var table))
@@ -209,6 +211,9 @@ internal sealed partial class Jbig2Decoder
             {
                 SelectTextRegionTables(parameters, huffmanFlags, referredTables, header.Number);
                 bits = new Jbig2BitReader(data, position, end - position);
+
+                // Building the symbol ID table takes work in proportion to the symbols, however short the region's data
+                ChargeWork(symbols.Count + 35L);
                 parameters.SymbolCodes = ReadSymbolCodeTable(bits, symbols.Count);
             }
             else

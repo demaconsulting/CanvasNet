@@ -73,6 +73,19 @@ public sealed record Jbig2DecoderLimits
     /// </summary>
     public int MaxHuffmanTableLines { get; init; } = 1 << 16;
 
+    /// <summary>
+    ///     Gets the maximum number of lines of all the user-defined Huffman tables of a stream together: the tables are kept
+    ///     for the segments that use them, so this bounds their storage. Each table is charged before it is parsed, at the
+    ///     most lines its data can hold. The default is 2^20.
+    /// </summary>
+    public int MaxRetainedTableLines { get; init; } = 1 << 20;
+
+    /// <summary>
+    ///     Gets the maximum number of symbols kept by all the symbol dictionaries of a stream together (the new symbols each
+    ///     defines plus the symbols it exports, charged before they are decoded). The default is 2^22.
+    /// </summary>
+    public int MaxRetainedSymbols { get; init; } = 1 << 22;
+
     /// <summary>Checks that every limit is positive and within the range the decoder can honor.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when a limit is not positive or is too large.</exception>
     internal void Validate()
@@ -88,6 +101,8 @@ public sealed record Jbig2DecoderLimits
         Check(MaxSymbolPixels, long.MaxValue / 2, nameof(MaxSymbolPixels));
         Check(MaxTextInstances, int.MaxValue, nameof(MaxTextInstances));
         Check(MaxHuffmanTableLines, 1 << 24, nameof(MaxHuffmanTableLines));
+        Check(MaxRetainedTableLines, int.MaxValue, nameof(MaxRetainedTableLines));
+        Check(MaxRetainedSymbols, int.MaxValue, nameof(MaxRetainedSymbols));
     }
 
 
