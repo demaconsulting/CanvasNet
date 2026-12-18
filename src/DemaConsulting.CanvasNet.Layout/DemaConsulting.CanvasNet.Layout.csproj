@@ -92,7 +92,7 @@
        ported, require the notices to be reproduced in binary distributions, so they ship as plain files in the
        package's licenses\ folder (the same approach as the Mermaid package). -->
   <ItemGroup>
-    <None Include="third-party\LICENSE-*.txt" Pack="true" PackagePath="licenses\" />
+    <None Include="third-party/LICENSE-*.txt" Pack="true" PackagePath="licenses/" />
   </ItemGroup>
 
 </Project>

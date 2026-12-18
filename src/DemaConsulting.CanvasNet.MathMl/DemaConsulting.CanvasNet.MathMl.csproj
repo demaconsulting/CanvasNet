@@ -90,8 +90,8 @@
        folder (the same approach as the PlantUml and Mermaid packages), with the provenance record (the license of each
        derived table and the statement that the project is not affiliated with the W3C or Unicode, Inc.) beside them. -->
   <ItemGroup>
-    <None Include="third-party\LICENSE-*.txt" Pack="true" PackagePath="licenses\" />
-    <None Include="third-party\README.md" Pack="true" PackagePath="licenses\third-party-README.md" />
+    <None Include="third-party/LICENSE-*.txt" Pack="true" PackagePath="licenses/" />
+    <None Include="third-party/README.md" Pack="true" PackagePath="licenses/third-party-README.md" />
   </ItemGroup>
 
   <!-- Returns the files packed into the licenses\ folder with their paths inside the package (PackedPath), so that the
@@ -102,7 +102,7 @@
       <_PackedLicenseFile>
         <PackedPath>%(PackagePath)</PackedPath>
       </_PackedLicenseFile>
-      <_PackedLicenseFile Condition="$([System.String]::Copy('%(PackagePath)').EndsWith('\'))">
+      <_PackedLicenseFile Condition="$([System.String]::Copy('%(PackagePath)').EndsWith('/')) Or $([System.String]::Copy('%(PackagePath)').EndsWith('\'))">
         <PackedPath>%(PackagePath)%(Filename)%(Extension)</PackedPath>
       </_PackedLicenseFile>
     </ItemGroup>

@@ -140,7 +140,7 @@
          satisfying the SIL OFL's "license text must accompany the font" requirement for anyone
          inspecting the .nupkg directly, independent of the embedded-resource copy used at
          runtime. -->
-    <None Include="Fonts\BundledFonts\OFL.txt" Pack="true" PackagePath="licenses\LiberationFonts-OFL.txt" />
+    <None Include="Fonts/BundledFonts/OFL.txt" Pack="true" PackagePath="licenses/LiberationFonts-OFL.txt" />
     <!-- The 4 bundled Noto substitute fonts (Noto Sans, Noto Sans Math, Noto Sans Symbols 2, and
          Noto Sans Symbols, the last covering ZapfDingbats/Symbol code points missing from Noto
          Sans Symbols 2) used for Symbol/ZapfDingbats fallback (see
@@ -149,7 +149,7 @@
          since it is a differently-named file (NotoFonts-OFL.txt, not OFL.txt). -->
     <EmbeddedResource Include="Fonts\BundledFonts\NotoFonts-OFL.txt"
                        LogicalName="DemaConsulting.CanvasNet.Fonts.BundledFonts.NotoFonts-OFL.txt" />
-    <None Include="Fonts\BundledFonts\NotoFonts-OFL.txt" Pack="true" PackagePath="licenses\NotoFonts-OFL.txt" />
+    <None Include="Fonts/BundledFonts/NotoFonts-OFL.txt" Pack="true" PackagePath="licenses/NotoFonts-OFL.txt" />
   </ItemGroup>
 
 </Project>
