@@ -30,7 +30,7 @@ internal sealed partial class MontageCommand
     /// </remarks>
     internal static readonly IReadOnlyList<OptionSpec> OptionTable =
     [
-        new("--output", ["-o"], true, "The file the contact sheet is written to; its extension selects the format", "file"),
+        new("--output", ["-o"], true, "The file the contact sheet is written to; its extension selects the format (.svg writes an SVG sheet in which MathML, Mermaid, PlantUML, Vega-Lite, and SVG inputs stay vector)", "file"),
         new("--columns", [], true, $"Number of columns, 1-{ContactSheet.MaxColumns} (default: as square as possible)", "N"),
         new("--cell", [], true, $"Size of the image area of each cell (default {DefaultCellSize}x{DefaultCellSize}, each side at least {ContactSheet.MinCell})", "WxH"),
         new("--fit", [], true, "How an image is fitted into its cell: contain (default; keeps the aspect ratio) or stretch", "mode"),
@@ -42,7 +42,7 @@ internal sealed partial class MontageCommand
         new("--all-pages", [], false, "Add every page or slide of a document, in order, instead of one"),
         .. RenderCommand.SpecsFor("--dpi", "--no-auto-orient", "--strict", RenderCommand.FileAccessOption, RenderCommand.AllowRootOption),
         .. RenderCommand.SpecsFor(RenderCommand.ScadOptionNames),
-        .. RenderCommand.SpecsFor(ImagePipelineParser.FilterOption, "--quality", "--no-clobber")
+        .. RenderCommand.SpecsFor(ImagePipelineParser.FilterOption, "--format", "--quality", "--no-clobber")
     ];
 
     /// <summary>
@@ -141,6 +141,10 @@ internal sealed partial class MontageCommand
         };
         var quality = reader.GetInt("--quality", ImageWriter.MinQuality, ImageWriter.MaxQuality) ?? ImageWriter.DefaultQuality;
 
+        // Validate the format name now so that a typo is reported before anything is loaded
+        var formatOption = reader.Get("--format");
+        var format = formatOption == null ? (OutputFormat?)null : ImageWriter.ResolveFormat(output, formatOption);
+
         return new Settings(
             reader.Positionals,
             output,
@@ -154,7 +158,7 @@ internal sealed partial class MontageCommand
             sheet,
             new WriteOptions
             {
-                Format = null,
+                Format = format,
                 Quality = quality,
                 NoClobber = reader.Has("--no-clobber"),
                 FlattenBackground = background

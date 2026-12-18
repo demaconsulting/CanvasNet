@@ -58,9 +58,13 @@ internal sealed partial class MontageCommand : ICommand
         + "model so that every cell keeps one scale). A fragment is the only way to set a chart parameter or a Mermaid" + Environment.NewLine
         + "theme here (montage has no --param or --theme). A '#' is a fragment only when no file has that exact name." + Environment.NewLine
         + "--file-access and --allow-root apply to every input (roots allows the folder of every input by default)." + Environment.NewLine
+        + "An output named .svg (or --format svg) writes the same sheet as one SVG: a MathML equation, a Mermaid or PlantUML" + Environment.NewLine
+        + "diagram, a Vega-Lite chart, and an SVG drawing stay vector in their cell, and every other input is a PNG picture" + Environment.NewLine
+        + "of its cell; the --json result gives each cell a mode, vector or raster." + Environment.NewLine
         + Environment.NewLine
         + "Examples:" + Environment.NewLine
         + "  canvasnet montage a.png b.png c.png -o sheet.png" + Environment.NewLine
+        + "  canvasnet montage flow.mmd quadratic.mml chart.vl.json --labels -o overview.svg" + Environment.NewLine
         + "  canvasnet montage \"part.scad#def.explode=0\" \"part.scad#def.explode=1\" --labels -o explode.png" + Environment.NewLine
         + "  canvasnet montage deck.pptx --all-pages --labels -o deck-sheet.png" + Environment.NewLine
         + "  canvasnet montage *.png --columns 4 --cell 200x150 --background \"#333333\" --labels -o gallery.png" + Environment.NewLine
@@ -118,7 +122,7 @@ internal sealed partial class MontageCommand : ICommand
         }
         else
         {
-            context.WriteLine(RenderText(layout, written));
+            context.WriteLine(RenderText(layout, written, placed));
             context.WriteDiagnostics(
                 placed.SelectMany(cell => cell.Diagnostics.Select(d => (
                     (string?)cell.Info.Specifier,
@@ -132,14 +136,21 @@ internal sealed partial class MontageCommand : ICommand
     /// </summary>
     /// <param name="layout">The geometry of the sheet.</param>
     /// <param name="written">What was written.</param>
-    /// <returns>The text, for example <c>wrote sheet.png (1048x552 png, 52000 bytes): 6 images in 3 columns</c>.</returns>
-    private static string RenderText(SheetLayout layout, WriteResult written)
+    /// <param name="cells">The cells, in order.</param>
+    /// <returns>
+    ///     The text, for example <c>wrote sheet.png (1048x552 png, 52000 bytes): 6 images in 3 columns</c>; for an SVG sheet
+    ///     it ends with the modes of the cells, for example <c>wrote sheet.svg (1048x552 svg, 52000 bytes): 6 images in 3 columns (4 vector, 2 raster)</c>.
+    /// </returns>
+    private static string RenderText(SheetLayout layout, WriteResult written, IReadOnlyList<MontageCell> cells)
     {
         var images = layout.Count == 1 ? "1 image" : $"{layout.Count} images";
         var columns = layout.Columns == 1 ? "1 column" : $"{layout.Columns} columns";
+        var modes = written.Format == OutputFormat.Svg
+            ? $" ({cells.Count(cell => cell.Mode == SvgFlattener.VectorMode)} vector, {cells.Count(cell => cell.Mode == SvgFlattener.RasterMode)} raster)"
+            : string.Empty;
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"wrote {written.Path} ({written.Width}x{written.Height} {written.Format.ToFormatName()}, {written.Bytes} bytes): {images} in {columns}");
+            $"wrote {written.Path} ({written.Width}x{written.Height} {written.Format.ToFormatName()}, {written.Bytes} bytes): {images} in {columns}{modes}");
     }
 
     /// <summary>
@@ -152,7 +163,8 @@ internal sealed partial class MontageCommand : ICommand
     /// <param name="written">What was written.</param>
     /// <remarks>
     ///     <c>page</c> and <c>pageCount</c> of a cell are given for a document only, and <c>label</c> only with
-    ///     <c>--labels</c>; a note of a document names its page.
+    ///     <c>--labels</c>; a note of a document names its page. <c>mode</c> ends every cell: <c>vector</c> for a cell that is
+    ///     the SVG of its input in an SVG sheet, <c>raster</c> otherwise (every cell of a sheet of pixels).
     /// </remarks>
     private static void WriteJsonFields(
         Utf8JsonWriter writer, Settings settings, SheetLayout layout, IReadOnlyList<MontageCell> cells, WriteResult written)
@@ -205,6 +217,8 @@ internal sealed partial class MontageCommand : ICommand
             {
                 writer.WriteString("label", cell.Label);
             }
+
+            writer.WriteString("mode", cell.Mode);
 
             writer.WriteEndObject();
         }

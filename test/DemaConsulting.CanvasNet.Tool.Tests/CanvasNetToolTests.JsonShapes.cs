@@ -219,6 +219,7 @@ public partial class CanvasNetToolTests
         cases.Add(new("compare-thresholds-met", "compare", Compare, d => ["compare", Png(d), Png(d), "--threshold", "rmse=1", "--diff", d.Combine("diff.png")], ["thresholds.checks", "outputs"]));
         cases.Add(new("compare-threshold-infinite-value", "compare", Compare, d => ["compare", Png(d), Png(d), "--threshold", "psnr=30"], ["thresholds.checks"]));
         cases.Add(new("montage", "montage", Montage, d => ["montage", Png(d), Copy(d, "gradient-100x70.jp2"), "-o", d.Combine("sheet.png"), "--labels"]));
+        cases.Add(new("montage-svg", "montage", Montage, d => ["montage", Png(d), Copy(d, "mathml/quadratic.mml"), "-o", d.Combine("sheet.svg"), "--labels"]));
         cases.Add(new("inspect-colors", "inspect", AllOf(InspectCommon, InspectColors), d => ["inspect", "colors", Png(d)]));
         cases.Add(new("inspect-pixel", "inspect", AllOf(InspectCommon, InspectPixel), d => ["inspect", "pixel", Png(d), "3,4"]));
         cases.Add(new("flatten-nothing-to-do", "flatten", Flatten, d => ["flatten", Copy(d, "shapes.svg"), "-o", d.Combine("flat.svg")]));

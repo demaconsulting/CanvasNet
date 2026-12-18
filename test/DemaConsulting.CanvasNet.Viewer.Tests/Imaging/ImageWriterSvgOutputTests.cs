@@ -85,10 +85,12 @@ public class ImageWriterSvgOutputTests
     }
 
     /// <summary>
-    ///     Test that a contact sheet refuses an SVG output before any input is loaded.
+    ///     Test that a contact sheet refuses an SVG output only through the pixel path: <c>ResolvePixelFormat</c> (used by every
+    ///     command that writes pixels other than the montage) says that SVG is written by render and montage, and the montage
+    ///     itself writes an SVG sheet for it.
     /// </summary>
     [Fact]
-    public void MontageBuilder_Execute_SvgOutput_IsUsageError()
+    public void MontageBuilder_Execute_SvgOutput_WritesAnSvgSheet()
     {
         // Arrange
         using var directory = new TempDirectory();
@@ -97,10 +99,13 @@ public class ImageWriterSvgOutputTests
         Codecs.PngCodec.Save(surface, png);
 
         // Act
-        var error = Assert.Throws<ViewerException>(() => MontageBuilder.Execute([SourceLoader.Probe(png)], new MontageRequest(directory.Combine("sheet.svg"))));
+        var result = MontageBuilder.Execute([SourceLoader.Probe(png)], new MontageRequest(directory.Combine("sheet.svg")));
+        var refused = Assert.Throws<ViewerException>(() => ImageWriter.ResolvePixelFormat(directory.Combine("sheet.svg"), null));
 
-        // Assert
-        Assert.Equal(ErrorCodes.UsageError, error.Code);
-        Assert.False(File.Exists(directory.Combine("sheet.svg")));
+        // Assert: the sheet is an SVG and the pixel path still refuses the output with a message that names both commands
+        Assert.Equal(OutputFormat.Svg, result.Written.Format);
+        Assert.StartsWith("<svg ", File.ReadAllText(directory.Combine("sheet.svg")), StringComparison.Ordinal);
+        Assert.Equal(ErrorCodes.UsageError, refused.Code);
+        Assert.Contains("montage", refused.Message, StringComparison.Ordinal);
     }
 }

@@ -89,6 +89,19 @@ public sealed record MontageRequest(string Output)
     ///     <c>Write = WriteOptions.Default with { Quality = 85 }</c>.
     /// </summary>
     public WriteOptions Write { get; init; } = WriteOptions.Default;
+
+    /// <summary>
+    ///     Gets the largest size in bytes an SVG sheet may have; more than zero, <see cref="MaxSvgBytes"/> by default.
+    ///     It is charged as the sheet grows (the SVG of each vector cell, the data URI of each PNG cell), so a sheet that
+    ///     would be larger fails with the code <c>size-limit</c> before it is written, and nothing is written. It does not
+    ///     apply to a sheet of pixels, which has the size limit of its layout.
+    /// </summary>
+    public long MaxOutputBytes { get; init; } = MaxSvgBytes;
+
+    /// <summary>
+    ///     The default of <see cref="MaxOutputBytes"/>: 64 MiB, the default limit of <see cref="FlattenRequest"/>.
+    /// </summary>
+    public const long MaxSvgBytes = FlattenRequest.DefaultMaxOutputBytes;
 }
 
 /// <summary>
@@ -116,7 +129,16 @@ public sealed record MontageCell(
     int LoadedHeight,
     string Label,
     IReadOnlyList<ImageDiagnostic> Diagnostics,
-    IReadOnlyList<string> Echo);
+    IReadOnlyList<string> Echo)
+{
+    /// <summary>
+    ///     Gets how the cell is in the sheet: <see cref="SvgFlattener.VectorMode"/> when it is the SVG of its input spliced
+    ///     into an SVG sheet, <see cref="SvgFlattener.RasterMode"/> when it is pixels (every cell of a sheet of pixels, and
+    ///     a cell of an SVG sheet whose input cannot be written as SVG, or could not be spliced); the same names as
+    ///     <see cref="FlattenedImage.Mode"/>. <see cref="SvgFlattener.RasterMode"/> by default.
+    /// </summary>
+    public string Mode { get; init; } = SvgFlattener.RasterMode;
+}
 
 /// <summary>
 ///     What a montage produced.
@@ -150,11 +172,19 @@ public sealed record MontageResult(SheetLayout Layout, WriteResult Written, IRea
 ///         when it is complete, and it may not be the same file as any input.
 ///     </para>
 ///     <para>
+///         <b>SVG sheets.</b> When the output is an SVG (<c>.svg</c>, or <see cref="WriteOptions.Format"/> is
+///         <see cref="OutputFormat.Svg"/>) the sheet has the same layout, background, labels, and fit, and is written as one
+///         SVG instead of pixels (see <c>MontageBuilder.Svg.cs</c>): an input that can be written as SVG (a MathML
+///         equation, a Mermaid or PlantUML diagram, a Vega-Lite chart, an SVG drawing) stays vector, spliced into its cell
+///         by the splicer of <see cref="SvgFlattener"/>; every other input is a PNG picture of the cell, the pixels the
+///         sheet of pixels would have. <see cref="MontageCell.Mode"/> tells which.
+///     </para>
+///     <para>
 ///         The inputs are probed by the caller (<see cref="SourceLoader.Probe(string)"/>, or <see cref="SourceLoader.Probe(InputReference)"/> for an input with a fragment). Probe with the file-access policy the operation uses (<see cref="SourceLoader.Probe(string, DemaConsulting.CanvasNet.Files.FileAccessPolicy)"/>); facts probed under another policy are refused with <c>usage-error</c>, because the probe may already have read referenced files. The operation does file I/O, holds no
 ///         state, and is safe to call from several threads for different outputs.
 ///     </para>
 /// </remarks>
-public static class MontageBuilder
+public static partial class MontageBuilder
 {
     /// <summary>
     ///     One cell of the sheet before it is loaded.
@@ -208,6 +238,14 @@ public static class MontageBuilder
         var inputs = infos.Select(info => info.Path).ToList();
         var cells = PlanCells(request, infos);
         var layout = ContactSheet.CalculateLayout(cells.Count, request.Sheet);
+        var format = ImageWriter.ResolveFormat(request.Output, request.Write.Format?.ToFormatName());
+        if (format == OutputFormat.Svg)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(request.MaxOutputBytes);
+            ImageWriter.CheckTargets([request.Output], inputs, request.Write.NoClobber);
+            return ExecuteSvg(infos, request, cells, layout, inputs);
+        }
+
         ImageWriter.ResolvePixelFormat(request.Output, request.Write.Format?.ToFormatName());
         ImageWriter.CheckTargets([request.Output], inputs, request.Write.NoClobber);
 

@@ -425,6 +425,31 @@ public class CommandsSubsystemTests
     }
 
     /// <summary>
+    ///     Test that the default registry writes an SVG contact sheet for an <c>.svg</c> output, with the text line counting the
+    ///     modes of the cells, and still refuses an <c>.svg</c> output of the compare command.
+    /// </summary>
+    [Fact]
+    public void CommandsSubsystem_Montage_SvgOutput_WritesVectorSheetAndCountsTheModes()
+    {
+        // Arrange: a PNG image and an SVG drawing in a temporary directory
+        using var directory = new TempDirectory();
+        var (a, _) = CompareCommandTests.SavePair(directory);
+        var drawing = FixtureFactory.WriteSource(directory.Path, "svg");
+        var sheet = directory.Combine("sheet.svg");
+
+        // Act
+        var montage = ToolHost.Invoke("montage", a, drawing, "--cell", "32x32", "-o", sheet);
+        var compare = ToolHost.Invoke("compare", a, a, "--diff", directory.Combine("diff.svg"));
+
+        // Assert: the sheet is an SVG with one vector cell and one picture, and compare still writes pixels only
+        Assert.Equal(0, montage.ExitCode);
+        Assert.Equal($"wrote {sheet} (88x48 svg, {new FileInfo(sheet).Length} bytes): 2 images in 2 columns (1 vector, 1 raster){Environment.NewLine}", montage.StdOut);
+        Assert.StartsWith("<svg ", File.ReadAllText(sheet), StringComparison.Ordinal);
+        Assert.Equal(1, compare.ExitCode);
+        Assert.Contains("SVG", compare.StdErr, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that the default registry lists the compare and montage commands in the help, each with its own help.
     /// </summary>
     [Fact]

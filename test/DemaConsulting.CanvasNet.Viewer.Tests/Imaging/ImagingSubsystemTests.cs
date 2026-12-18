@@ -905,6 +905,33 @@ public class ImagingSubsystemTests
     }
 
     /// <summary>
+    ///     Test that the montage operation writes an SVG sheet in which the sources that can be written as SVG stay vector and the
+    ///     others are PNG pictures, with the layout of the sheet of pixels.
+    /// </summary>
+    [Fact]
+    public void Imaging_Montage_SvgSheetKeepsVectorInputs_AndWritesOneSvg()
+    {
+        // Arrange: an SVG drawing, a PDF (its first page), and a PNG
+        using var directory = new TempDirectory();
+        string[] keys = ["svg", "pdf", "png"];
+        var infos = keys
+            .Select(key => SourceLoader.Probe(FixtureFactory.WriteSource(directory.Path, key)))
+            .ToList();
+        var sheet = new SheetOptions { Columns = 2, CellWidth = 64, CellHeight = 64, Spacing = 4, Padding = 4, Labels = true };
+
+        // Act
+        var pixels = MontageBuilder.Execute(infos, new MontageRequest(directory.Combine("sheet.png")) { Sheet = sheet });
+        var result = MontageBuilder.Execute(infos, new MontageRequest(directory.Combine("sheet.svg")) { Sheet = sheet });
+
+        // Assert: the layout of the pixels, the drawing vector, the others pictures, and one SVG file of the layout size
+        Assert.Equal(pixels.Layout, result.Layout);
+        Assert.Equal(["vector", "raster", "raster"], result.Cells.Select(c => c.Mode));
+        var text = File.ReadAllText(directory.Combine("sheet.svg"));
+        Assert.StartsWith($"<svg xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{result.Layout.Width}\" height=\"{result.Layout.Height}\"", text, StringComparison.Ordinal);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(text, "data:image/png;base64,").Count);
+    }
+
+    /// <summary>
     ///     Writes a JPEG of a tilted sketch whose EXIF orientation says it must be turned a quarter turn, runs the photo
     ///     pipeline over it as the render command does, and writes the result as a PNG.
     /// </summary>

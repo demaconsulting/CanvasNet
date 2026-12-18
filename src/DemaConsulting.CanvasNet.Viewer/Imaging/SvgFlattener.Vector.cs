@@ -166,6 +166,34 @@ public static partial class SvgFlattener
     }
 
     /// <summary>
+    ///     Flattens an SVG file into one self-contained SVG picture for a composition other than a flatten (the SVG contact
+    ///     sheet of <see cref="MontageBuilder"/>): the file is the top of the chain, its links are embedded as for a
+    ///     self-contained copy, and the pictures it links that only CanvasNet draws are spliced as vector where they can be.
+    /// </summary>
+    /// <param name="path">The full path of the SVG file.</param>
+    /// <param name="width">The width in pixels of the placement of the file.</param>
+    /// <param name="height">The height in pixels of the placement of the file.</param>
+    /// <param name="request">The request whose scale, strictness, file-access policy, and output limit apply; the file is flattened with <see cref="FlattenRequest.SelfContained"/> set.</param>
+    /// <returns>The picture, or the reason the file cannot be spliced (see <see cref="FlattenNested"/>).</returns>
+    internal static NestedOutcome FlattenFile(string path, int width, int height, FlattenRequest request)
+    {
+        return FlattenNested(path, width, height, request, new NestedContext(0, [], new int[1]));
+    }
+
+    /// <summary>
+    ///     Makes the note of a picture that was meant to be vector but was not spliced, for a composition that has no link to
+    ///     name (the input of a contact sheet).
+    /// </summary>
+    /// <param name="name">The name of the input.</param>
+    /// <param name="reason">Why it was not spliced.</param>
+    /// <param name="code">The code of the note.</param>
+    /// <returns>The warning.</returns>
+    internal static ImageDiagnostic InputFallbackNote(string name, string reason, string code)
+    {
+        return new ImageDiagnostic("svg", "warning", code, $"'{name}' was not kept as vector: {reason}; it was embedded as a PNG picture");
+    }
+
+    /// <summary>
     ///     Counts the bytes of the SVG text of a model, which a copy that holds it is charged, without keeping the text.
     /// </summary>
     /// <param name="document">The model.</param>

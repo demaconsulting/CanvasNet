@@ -351,7 +351,8 @@ internal static partial class ToolJsonShapes
                     ("input", Str),
                     ("format", Str),
                     ("loadedWidth", Int),
-                    ("loadedHeight", Int)
+                    ("loadedHeight", Int),
+                    ("mode", OneOf("vector", "raster"))
                 ],
                 [("page", Int), ("label", Str)]))
         ),

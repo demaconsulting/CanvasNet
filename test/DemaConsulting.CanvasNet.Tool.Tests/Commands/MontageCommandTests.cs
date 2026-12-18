@@ -77,7 +77,8 @@ public class MontageCommandTests
                  {
                      "--output", "--columns", "--cell", "--fit", "--spacing", "--padding", "--background", "--labels", "--page",
                      "--all-pages", "--dpi", "--no-auto-orient", "--strict", "--file-access", "--allow-root", "--view", "--azimuth",
-                     "--elevation", "--projection", "--define", "--time", "--default-color", "--max-triangles", "--filter", "--quality", "--no-clobber"
+                     "--elevation", "--projection", "--define", "--time", "--default-color", "--max-triangles", "--filter", "--format",
+                     "--quality", "--no-clobber"
                  })
         {
             Assert.Contains(name, names);
@@ -271,8 +272,9 @@ public class MontageCommandTests
         var cells = root.GetProperty("cells");
         Assert.Equal(2, cells.GetArrayLength());
         Assert.Equal(
-            ["index", "column", "row", "x", "y", "input", "format", "loadedWidth", "loadedHeight", "label"],
+            ["index", "column", "row", "x", "y", "input", "format", "loadedWidth", "loadedHeight", "label", "mode"],
             cells[1].EnumerateObject().Select(p => p.Name));
+        Assert.Equal("raster", cells[1].GetProperty("mode").GetString());
         Assert.Equal((1, 1, 0, 80, 8), (cells[1].GetProperty("index").GetInt32(), cells[1].GetProperty("column").GetInt32(), cells[1].GetProperty("row").GetInt32(), cells[1].GetProperty("x").GetInt32(), cells[1].GetProperty("y").GetInt32()));
         Assert.Equal(b, cells[1].GetProperty("input").GetString());
         Assert.Equal((6, 8), (cells[1].GetProperty("loadedWidth").GetInt32(), cells[1].GetProperty("loadedHeight").GetInt32()));
