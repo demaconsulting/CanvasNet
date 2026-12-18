@@ -26,6 +26,9 @@ internal sealed partial class SvgEmitter
     /// <summary>The writer options.</summary>
     private readonly SvgWriterOptions _options;
 
+    /// <summary>The side information of the document, which holds the position bindings.</summary>
+    private readonly SvgNotes _notes;
+
     /// <summary>The current element nesting depth, for indentation.</summary>
     private int _depth;
 
@@ -35,10 +38,12 @@ internal sealed partial class SvgEmitter
     /// <summary>Initializes an emitter.</summary>
     /// <param name="xml">The writer to emit to.</param>
     /// <param name="options">The options.</param>
-    public SvgEmitter(XmlWriter xml, SvgWriterOptions options)
+    /// <param name="notes">The side information of the document.</param>
+    public SvgEmitter(XmlWriter xml, SvgWriterOptions options, SvgNotes notes)
     {
         _xml = xml;
         _options = options;
+        _notes = notes;
     }
 
     /// <summary>Writes a whole document.</summary>
@@ -63,7 +68,7 @@ internal sealed partial class SvgEmitter
         Length("width", root.Width);
         Length("height", root.Height);
         ViewBox(root.ViewBox);
-        Attribute("preserveAspectRatio", root.AspectRatioSpecified || root.AspectRatio != SvgAspectRatio.Default ? SvgValueFormatter.AspectRatio(root.AspectRatio) : null);
+        Attribute("preserveAspectRatio", root.AspectRatio is { } ratio ? SvgValueFormatter.AspectRatio(ratio) : null);
         Tail(root);
         EndContainer(root, root.Children);
         _xml.WriteEndDocument();
@@ -73,8 +78,8 @@ internal sealed partial class SvgEmitter
     /// <summary>Tells whether any node of a subtree carries position bindings.</summary>
     /// <param name="node">The subtree root.</param>
     /// <returns><see langword="true"/> when a binding exists below or at <paramref name="node"/>.</returns>
-    private static bool HasBinding(SvgNode node) =>
-        node.Extras?.Binding is not null || node.GetChildren().Any(HasBinding);
+    private bool HasBinding(SvgNode node) =>
+        _notes.BindingOf(node) is not null || node.GetChildren().Any(HasBinding);
 
     /// <summary>Writes one node and its subtree.</summary>
     /// <param name="node">The node.</param>
@@ -146,12 +151,12 @@ internal sealed partial class SvgEmitter
             case SvgImage image:
                 Leaf("image", image, () =>
                 {
-                    Href(image.Href?.Source);
+                    Href(image.Href?.Raw);
                     LengthUnlessDefault("x", image.X);
                     LengthUnlessDefault("y", image.Y);
                     Length("width", image.Width);
                     Length("height", image.Height);
-                    Attribute("preserveAspectRatio", ImageAspectRatio(image));
+                    AspectRatio(image.AspectRatio, SvgAspectRatio.Default);
                 });
                 break;
             case SvgRect rect:
@@ -200,7 +205,7 @@ internal sealed partial class SvgEmitter
             case SvgPath path:
                 Leaf("path", path, () =>
                 {
-                    var data = SvgValueFormatter.PathData(path.D.Path);
+                    var data = SvgValueFormatter.PathData(path.D);
                     Attribute("d", data.Length == 0 ? null : data);
                 });
                 break;
@@ -257,18 +262,9 @@ internal sealed partial class SvgEmitter
                 WritePrimitive(primitive);
                 break;
             default:
-                // Opaque tombstones carry no content to write
+                // A node of another kind carries no content to write
                 break;
         }
-    }
-
-    /// <summary>Formats the <c>preserveAspectRatio</c> of an <c>image</c>, with its <c>defer</c> keyword.</summary>
-    /// <param name="image">The image.</param>
-    /// <returns>The value, or <see langword="null"/> when it is the default without <c>defer</c>.</returns>
-    private static string? ImageAspectRatio(SvgImage image)
-    {
-        var text = image.AspectRatio == SvgAspectRatio.Default && !image.DeferAspect ? null : SvgValueFormatter.AspectRatio(image.AspectRatio);
-        return image.DeferAspect ? "defer " + text : text;
     }
 
     /// <summary>Writes a container element with its children.</summary>
@@ -287,7 +283,7 @@ internal sealed partial class SvgEmitter
     /// <summary>Writes the title, description, and children of an element whose start tag is open, then ends it.</summary>
     /// <param name="element">The element.</param>
     /// <param name="children">The children to write.</param>
-    private void EndContainer(SvgElement element, EquatableArray<SvgNode> children)
+    private void EndContainer(SvgElement element, IReadOnlyList<SvgNode> children)
     {
         var hasContent = TitleAndDescription(element);
         foreach (var child in children)
@@ -324,7 +320,7 @@ internal sealed partial class SvgEmitter
             Keyword("markerUnits", marker.MarkerUnits, SvgKeywords.MarkerUnits);
             Attribute("orient", marker.Orient is { } orient ? SvgValueFormatter.Orient(orient) : null);
             ViewBox(marker.ViewBox);
-            Attribute("preserveAspectRatio", marker.AspectRatio is { } ratio ? SvgValueFormatter.AspectRatio(ratio) : null);
+            AspectRatio(marker.AspectRatio, SvgAspectRatio.Default);
         });
 
     /// <summary>Writes a <c>text</c>, <c>tspan</c>, or <c>textPath</c>.</summary>
@@ -333,16 +329,16 @@ internal sealed partial class SvgEmitter
     /// <param name="position">The position lists.</param>
     /// <param name="content">The content.</param>
     /// <param name="extra">Writes element-specific attributes, or <see langword="null"/>.</param>
-    private void WriteText(string name, SvgElement element, SvgTextPosition position, EquatableArray<SvgNode> content, Action? extra)
+    private void WriteText(string name, SvgElement element, SvgTextPosition position, IReadOnlyList<SvgNode> content, Action? extra)
     {
         Start(name);
         Head(element);
         extra?.Invoke();
-        Attribute("x", position.X.IsEmpty ? null : SvgValueFormatter.Lengths(position.X));
-        Attribute("y", position.Y.IsEmpty ? null : SvgValueFormatter.Lengths(position.Y));
-        Attribute("dx", position.Dx.IsEmpty ? null : SvgValueFormatter.Lengths(position.Dx));
-        Attribute("dy", position.Dy.IsEmpty ? null : SvgValueFormatter.Lengths(position.Dy));
-        Attribute("rotate", position.Rotate.IsEmpty ? null : SvgValueFormatter.Numbers(position.Rotate));
+        Attribute("x", position.X.Count == 0 ? null : SvgValueFormatter.Lengths(position.X));
+        Attribute("y", position.Y.Count == 0 ? null : SvgValueFormatter.Lengths(position.Y));
+        Attribute("dx", position.Dx.Count == 0 ? null : SvgValueFormatter.Lengths(position.Dx));
+        Attribute("dy", position.Dy.Count == 0 ? null : SvgValueFormatter.Lengths(position.Dy));
+        Attribute("rotate", position.Rotate.Count == 0 ? null : SvgValueFormatter.Numbers(position.Rotate));
         Length("textLength", position.TextLength);
         Tail(element);
 
@@ -440,7 +436,7 @@ internal sealed partial class SvgEmitter
     private void Head(SvgNode node)
     {
         Attribute("id", node.Id);
-        Attribute("class", node.Class.IsEmpty ? null : string.Join(' ', node.Class));
+        Attribute("class", node.Class.Count == 0 ? null : string.Join(' ', node.Class));
     }
 
     /// <summary>Writes the transform, <c>xml:space</c>, style, conditions, and bindings of an element.</summary>
@@ -454,19 +450,19 @@ internal sealed partial class SvgEmitter
         }
 
         WriteStyle(element.Style);
-        if (element.Extras?.Conditions is { } conditions)
+        if (element.Conditions is { } conditions)
         {
             Attribute("requiredExtensions", conditions.RequiredExtensions);
             Attribute("requiredFeatures", conditions.RequiredFeatures);
             Attribute("systemLanguage", conditions.SystemLanguage);
         }
 
-        if (element.Extras?.Binding is { } binding)
+        if (_notes.BindingOf(element) is { } binding)
         {
-            Binding("x1y1", binding.X1Y1);
-            Binding("x2y2", binding.X2Y2);
-            Binding("center", binding.Center);
-            Binding("xy", binding.Xy);
+            foreach (var (name, value) in binding.Attributes)
+            {
+                Binding(name, value);
+            }
         }
     }
 
@@ -476,7 +472,7 @@ internal sealed partial class SvgEmitter
     private bool TitleAndDescription(SvgElement element)
     {
         var any = false;
-        if (element.Extras?.Title is { } title)
+        if (element.Title is { } title)
         {
             Start("title");
             _xml.WriteString(title);
@@ -484,7 +480,7 @@ internal sealed partial class SvgEmitter
             any = true;
         }
 
-        if (element.Extras?.Desc is { } desc)
+        if (element.Description is { } desc)
         {
             Start("desc");
             _xml.WriteString(desc);

@@ -202,9 +202,8 @@ internal static partial class SvgModelRenderer
     /// <exception cref="InvalidDataException">Thrown when the chain revisits a node.</exception>
     /// <remarks>
     ///     Only a <c>pattern</c> is a template (SVG 2, Paint Servers 14.1.1): an <c>href</c> to any other element ends the
-    ///     chain, where the former element renderer followed it to the children of any element. A child element of any kind (a
-    ///     <c>title</c> or a <c>desc</c> as well) counts as content, as in the former element renderer; the model keeps a title and a
-    ///     description on the element, so they count here.
+    ///     chain. A child element of any kind (a <c>title</c> or a <c>desc</c> as well) counts as content, as in the DOM; the
+    ///     model keeps a title and a description on the element, so they count here.
     /// </remarks>
     private static SvgNode? ResolvePatternContent(SvgPattern start, Context context)
     {
@@ -236,9 +235,9 @@ internal static partial class SvgModelRenderer
         throw new InvalidDataException("The pattern's href chain contains a cycle.");
     }
 
-    /// <summary>Tells whether a node has at least one child element, as the former element renderer counts them.</summary>
+    /// <summary>Tells whether a node has at least one child element.</summary>
     /// <param name="node">The node.</param>
     /// <returns><see langword="true"/> for any bound child, a title, or a description.</returns>
-    private static bool HasChildElement(SvgNode node) =>
-        node.GetChildren().Any() || node.Extras?.Title is not null || node.Extras?.Desc is not null;
+    private static bool HasChildElement(SvgElement node) =>
+        node.GetChildren().Any() || node.Title is not null || node.Description is not null;
 }

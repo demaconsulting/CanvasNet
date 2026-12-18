@@ -28,17 +28,16 @@ public class SvgStyleModelTests
         Assert.Equal(SvgValue<float>.Of(0.5f), value);
     }
 
-    /// <summary>Proves that styles with the same specified values are equal and a duplicate is independent.</summary>
+    /// <summary>Proves that styles with the same specified values are equal and a with-copy is independent.</summary>
     [Fact]
-    public void SvgStyle_Equals_SameValues_AreEqualAndDuplicateIsIndependent()
+    public void SvgStyle_Equals_SameValues_AreEqualAndWithCopyIsIndependent()
     {
         // Arrange
         var a = new SvgStyle { Fill = SvgValue<SvgPaint>.Of(new SvgPaintColor(new Rgba32(1, 2, 3, 255))), Opacity = SvgValue<float>.Of(0.5f) };
         var b = new SvgStyle { Fill = SvgValue<SvgPaint>.Of(new SvgPaintColor(new Rgba32(1, 2, 3, 255))), Opacity = SvgValue<float>.Of(0.5f) };
 
         // Act
-        var copy = a.Duplicate();
-        copy.Opacity = SvgValue<float>.Of(1f);
+        var copy = a with { Opacity = 1f };
 
         // Assert
         Assert.Equal(a, b);
@@ -52,13 +51,26 @@ public class SvgStyleModelTests
     public void SvgStyle_Equals_ListValuedProperties_CompareByContent()
     {
         // Arrange
-        var a = new SvgStyle { FontFamily = SvgValue<EquatableArray<string>>.Of(new EquatableArray<string>(["Open Sans", "serif"])) };
-        var b = new SvgStyle { FontFamily = SvgValue<EquatableArray<string>>.Of(new EquatableArray<string>(["Open Sans", "serif"])) };
-        var c = new SvgStyle { FontFamily = SvgValue<EquatableArray<string>>.Of(new EquatableArray<string>(["Open Sans"])) };
+        var a = new SvgStyle { FontFamily = SvgValue<IReadOnlyList<string>>.Of(["Open Sans", "serif"]) };
+        var b = new SvgStyle { FontFamily = SvgValue<IReadOnlyList<string>>.Of(new List<string> { "Open Sans", "serif" }) };
+        var c = new SvgStyle { FontFamily = SvgValue<IReadOnlyList<string>>.Of(["Open Sans"]) };
 
         // Act / Assert
         Assert.Equal(a, b);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
         Assert.NotEqual(a, c);
+    }
+
+    /// <summary>Proves that a font size and a baseline shift hold a keyword or a length, never both.</summary>
+    [Fact]
+    public void SvgFontSize_And_BaselineShift_KeywordAndLength_AreDistinct()
+    {
+        // Act / Assert
+        Assert.Equal(SvgFontSize.FromKeyword(SvgFontSizeKeyword.Large), SvgFontSize.FromKeyword(SvgFontSizeKeyword.Large));
+        Assert.NotEqual(SvgFontSize.FromKeyword(SvgFontSizeKeyword.Large), SvgFontSize.FromKeyword(SvgFontSizeKeyword.Small));
+        Assert.Null(((SvgFontSize)SvgLength.User(12)).Keyword);
+        Assert.Equal(SvgBaselineShiftKeyword.Super, SvgBaselineShift.FromKeyword(SvgBaselineShiftKeyword.Super).Keyword);
+        Assert.NotEqual((SvgBaselineShift)SvgLength.User(0), SvgBaselineShift.FromKeyword(SvgBaselineShiftKeyword.Baseline));
     }
 
     /// <summary>Proves that paints compare by content, including a paint server reference with a fallback.</summary>

@@ -22,7 +22,7 @@ public class SvgGoldenTests
     private const string UpdateVariable = "CANVASNET_UPDATE_GOLDENS";
 
     /// <summary>The number of documents of the corpus. A change of the corpus must change this number and the golden file.</summary>
-    private const int ExpectedDocuments = 789;
+    private const int ExpectedDocuments = 788;
 
     /// <summary>The fewest documents that must be rendered (not rejected), so the golden test cannot pass on a corpus that draws nothing.</summary>
     private const int MinimumRendered = 600;

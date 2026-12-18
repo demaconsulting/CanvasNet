@@ -32,6 +32,16 @@ internal static partial class SvgPictureSplicer
         private readonly HashSet<string> _ids;
 
         /// <summary>
+        ///     The side information of the picture's own document.
+        /// </summary>
+        private readonly SvgNotes _source;
+
+        /// <summary>
+        ///     Receives the side information of the rewritten nodes.
+        /// </summary>
+        private readonly SvgNotes _target;
+
+        /// <summary>
         ///     The rewritten styles by the style they came from (by reference).
         /// </summary>
         private readonly Dictionary<SvgStyle, SvgStyle> _styles = new(ReferenceEqualityComparer.Instance);
@@ -46,10 +56,14 @@ internal static partial class SvgPictureSplicer
         /// </summary>
         /// <param name="prefix">The prefix.</param>
         /// <param name="ids">Receives every id of the content, prefixed.</param>
-        public IdMapper(string prefix, HashSet<string> ids)
+        /// <param name="source">The side information of the picture's own document.</param>
+        /// <param name="target">Receives the side information of the rewritten nodes.</param>
+        public IdMapper(string prefix, HashSet<string> ids, SvgNotes source, SvgNotes target)
         {
             _prefix = prefix;
             _ids = ids;
+            _source = source;
+            _target = target;
         }
 
         /// <summary>
@@ -57,9 +71,9 @@ internal static partial class SvgPictureSplicer
         /// </summary>
         /// <param name="classes">The class names.</param>
         /// <returns>The names with the prefix.</returns>
-        public EquatableArray<string> Classes(EquatableArray<string> classes)
+        public IReadOnlyList<string> Classes(IReadOnlyList<string> classes)
         {
-            return classes.IsEmpty ? classes : new EquatableArray<string>([.. classes.Select(name => _prefix + name)]);
+            return classes.Count == 0 ? classes : [.. classes.Select(name => _prefix + name)];
         }
 
         /// <summary>
@@ -69,7 +83,7 @@ internal static partial class SvgPictureSplicer
         /// <returns>The node with its ids, classes, and references prefixed.</returns>
         public SvgNode Rewrite(SvgNode node)
         {
-            if (node is SvgTextRun or SvgOpaqueElement)
+            if (node is SvgTextRun)
             {
                 return node;
             }
@@ -81,13 +95,20 @@ internal static partial class SvgPictureSplicer
                 _ids.Add(id);
             }
 
-            var result = node with { Id = id, Class = Classes(node.Class), Extras = RewriteExtras(node.Extras) };
+            var result = node with { Id = id, Class = Classes(node.Class) };
             if (result is SvgElement element)
             {
                 result = element with { Style = RewriteStyle(element.Style) };
             }
 
-            return RewriteKind(result);
+            // What the load knew about the node goes with it, with the id of a position binding prefixed
+            var rewritten = RewriteKind(result);
+            if (_source.Of(node) is { } notes)
+            {
+                _target.Set(rewritten, notes with { Binding = notes.Binding?.Map(value => Binding(value) ?? value) });
+            }
+
+            return rewritten;
         }
 
         /// <summary>
@@ -112,7 +133,7 @@ internal static partial class SvgPictureSplicer
                 SvgGradient gradient => gradient with
                 {
                     Template = gradient.Template is { } template ? new SvgRef<SvgGradient>(_prefix + template.Id) : null,
-                    Stops = new EquatableArray<SvgStop>([.. gradient.Stops.Select(stop => (SvgStop)Rewrite(stop))])
+                    Stops = [.. gradient.Stops.Select(stop => (SvgStop)Rewrite(stop))]
                 },
                 SvgPattern pattern => pattern with
                 {
@@ -121,7 +142,7 @@ internal static partial class SvgPictureSplicer
                 },
                 SvgFilter filter => filter with
                 {
-                    Primitives = new EquatableArray<SvgFilterPrimitive>([.. filter.Primitives.Select(primitive => (SvgFilterPrimitive)Rewrite(primitive))])
+                    Primitives = [.. filter.Primitives.Select(primitive => (SvgFilterPrimitive)Rewrite(primitive))]
                 },
                 SvgContainer container => container with { Children = Many(container.Children) },
                 _ => node
@@ -133,9 +154,9 @@ internal static partial class SvgPictureSplicer
         /// </summary>
         /// <param name="nodes">The nodes.</param>
         /// <returns>The rewritten nodes; the list itself when it is empty.</returns>
-        private EquatableArray<SvgNode> Many(EquatableArray<SvgNode> nodes)
+        private IReadOnlyList<SvgNode> Many(IReadOnlyList<SvgNode> nodes)
         {
-            return nodes.IsEmpty ? nodes : new EquatableArray<SvgNode>([.. nodes.Where(node => node is not SvgOpaqueElement).Select(Rewrite)]);
+            return nodes.Count == 0 ? nodes : [.. nodes.Select(Rewrite)];
         }
 
         /// <summary>
@@ -146,24 +167,6 @@ internal static partial class SvgPictureSplicer
         private SvgHref? RewriteHref(SvgHref? href)
         {
             return href is { Kind: SvgHrefKind.Fragment } fragment ? SvgHref.Parse("#" + _prefix + fragment.Raw[1..]) : href;
-        }
-
-        /// <summary>
-        ///     Rewrites the position bindings of a node: the <c>#id</c> that names its image is prefixed.
-        /// </summary>
-        /// <param name="extras">The extras of the node, or <see langword="null"/>.</param>
-        /// <returns>The extras with the bindings rewritten (and no record of where they were read from).</returns>
-        private SvgExtras? RewriteExtras(SvgExtras? extras)
-        {
-            if (extras?.Binding is not { } binding)
-            {
-                return extras;
-            }
-
-            return extras with
-            {
-                Binding = new SvgPositionBindings(Binding(binding.X1Y1), Binding(binding.X2Y2), Binding(binding.Center), Binding(binding.Xy))
-            };
         }
 
         /// <summary>
@@ -193,15 +196,17 @@ internal static partial class SvgPictureSplicer
                 return done;
             }
 
-            var copy = style.Duplicate();
-            copy.Fill = Paint(style.Fill);
-            copy.Stroke = Paint(style.Stroke);
-            copy.ClipPath = Reference(style.ClipPath);
-            copy.Mask = Reference(style.Mask);
-            copy.Filter = Reference(style.Filter);
-            copy.MarkerStart = Reference(style.MarkerStart);
-            copy.MarkerMid = Reference(style.MarkerMid);
-            copy.MarkerEnd = Reference(style.MarkerEnd);
+            var copy = style with
+            {
+                Fill = Paint(style.Fill),
+                Stroke = Paint(style.Stroke),
+                ClipPath = Reference(style.ClipPath),
+                Mask = Reference(style.Mask),
+                Filter = Reference(style.Filter),
+                MarkerStart = Reference(style.MarkerStart),
+                MarkerMid = Reference(style.MarkerMid),
+                MarkerEnd = Reference(style.MarkerEnd),
+            };
             var rewritten = _pool.Intern(copy);
             _styles[style] = rewritten;
             return rewritten;

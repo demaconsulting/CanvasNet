@@ -10,77 +10,66 @@ namespace DemaConsulting.CanvasNet.Svg.Model;
 internal sealed record SvgConditions(string? RequiredExtensions, string? RequiredFeatures, string? SystemLanguage);
 
 /// <summary>The raw position-binding attributes (namespace <c>https://demaconsulting.com/canvasnet</c>).</summary>
-/// <remarks>The values are the unparsed <c>#imageId selector</c> text; resolving them is the renderer's job.</remarks>
-/// <param name="X1Y1">The <c>cn:x1y1</c> value, or <see langword="null"/>.</param>
-/// <param name="X2Y2">The <c>cn:x2y2</c> value, or <see langword="null"/>.</param>
-/// <param name="Center">The <c>cn:center</c> value, or <see langword="null"/>.</param>
-/// <param name="Xy">The <c>cn:xy</c> value, or <see langword="null"/>.</param>
-/// <param name="Source">Where the attributes were read from, or <see langword="null"/> for a node built in code; never part of equality.</param>
-internal sealed record SvgPositionBindings(string? X1Y1, string? X2Y2, string? Center, string? Xy, SvgBindingSource? Source = null)
+/// <remarks>
+///     CanvasNet's own extension, not part of SVG, so it is never on a node: the load keeps it in the document's
+///     <see cref="SvgNotes"/>. The values are the unparsed <c>#imageId selector</c> text; resolving them is the renderer's job.
+/// </remarks>
+/// <param name="Attributes">The local name (without prefix) and value of every attribute of the namespace, in source order.</param>
+internal sealed record SvgPositionBindings(IReadOnlyList<(string Name, string Value)> Attributes)
 {
-    /// <summary>Compares the four values; where they were read from is not part of what a document is.</summary>
-    /// <param name="other">The other bindings.</param>
-    /// <returns><see langword="true"/> when the four values are equal.</returns>
-    public bool Equals(SvgPositionBindings? other) =>
-        other is not null && X1Y1 == other.X1Y1 && X2Y2 == other.X2Y2 && Center == other.Center && Xy == other.Xy;
+    /// <summary>Gets the <c>cn:x1y1</c> value, or <see langword="null"/>.</summary>
+    public string? X1Y1 => Get("x1y1");
 
-    /// <summary>Gets a hash code consistent with <see cref="Equals(SvgPositionBindings)"/>.</summary>
-    /// <returns>The hash code.</returns>
-    public override int GetHashCode() => HashCode.Combine(X1Y1, X2Y2, Center, Xy);
+    /// <summary>Gets the <c>cn:x2y2</c> value, or <see langword="null"/>.</summary>
+    public string? X2Y2 => Get("x2y2");
+
+    /// <summary>Gets the <c>cn:center</c> value, or <see langword="null"/>.</summary>
+    public string? Center => Get("center");
+
+    /// <summary>Gets the <c>cn:xy</c> value, or <see langword="null"/>.</summary>
+    public string? Xy => Get("xy");
+
+    /// <summary>Gets a value indicating whether no attribute of the namespace is set.</summary>
+    public bool IsEmpty => Attributes.Count == 0;
+
+    /// <summary>Gets the value of an attribute.</summary>
+    /// <param name="name">The local name.</param>
+    /// <returns>The value, or <see langword="null"/> when the attribute is not set.</returns>
+    public string? Get(string name)
+    {
+        foreach (var attribute in Attributes)
+        {
+            if (attribute.Name == name)
+            {
+                return attribute.Value;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Removes an attribute.</summary>
+    /// <param name="name">The local name.</param>
+    /// <returns>The bindings without the attribute; <see langword="null"/> when none is left.</returns>
+    public SvgPositionBindings? Without(string name)
+    {
+        var rest = Attributes.Where(a => a.Name != name).ToArray();
+        return rest.Length == 0 ? null : new SvgPositionBindings(rest);
+    }
+
+    /// <summary>Rewrites the value of every attribute.</summary>
+    /// <param name="map">Maps a value to its replacement.</param>
+    /// <returns>The rewritten bindings.</returns>
+    public SvgPositionBindings Map(Func<string, string> map) =>
+        new([.. Attributes.Select(a => (a.Name, map(a.Value)))]);
 }
-
-/// <summary>
-///     Where the position-binding attributes of an element were read from: what a report about them names, kept so a
-///     consumer can reproduce the report of the former element renderer exactly.
-/// </summary>
-/// <remarks>Every instance is equal to every other, so it never makes two documents differ.</remarks>
-/// <param name="Prefix">The namespace prefix the attributes were written with.</param>
-/// <param name="ElementIndex">The number of elements before the element in document order, every element counted.</param>
-/// <param name="Attributes">The name (without prefix) and value of every attribute of the namespace, in source order.</param>
-internal sealed class SvgBindingSource(string Prefix, int ElementIndex, IReadOnlyList<(string Name, string Value)> Attributes)
-{
-    /// <summary>Gets the namespace prefix the attributes were written with.</summary>
-    public string Prefix { get; } = Prefix;
-
-    /// <summary>Gets the number of elements before the element in document order.</summary>
-    public int ElementIndex { get; } = ElementIndex;
-
-    /// <summary>Gets the attributes of the namespace in source order.</summary>
-    public IReadOnlyList<(string Name, string Value)> Attributes { get; } = Attributes;
-
-    /// <inheritdoc/>
-    public override bool Equals(object? obj) => obj is SvgBindingSource;
-
-    /// <inheritdoc/>
-    public override int GetHashCode() => 0;
-}
-
-/// <summary>
-///     Rarely used node data, kept behind one reference so the common node stays small.
-/// </summary>
-/// <param name="Title">The text of the first <c>title</c> child, or <see langword="null"/>.</param>
-/// <param name="Desc">The text of the first <c>desc</c> child, or <see langword="null"/>.</param>
-/// <param name="Conditions">The conditional-processing attributes, or <see langword="null"/>.</param>
-/// <param name="Fault">
-///     The deferred load error of this node, or <see langword="null"/>. The reader stores a malformed
-///     geometry attribute here instead of failing the load, because an unreferenced <c>defs</c> child never
-///     throws today; the renderer throws <see cref="InvalidDataException"/> with this text only when it reaches
-///     the node.
-/// </param>
-/// <param name="Tag">The producer annotation; ignored by equality and by the writer.</param>
-/// <param name="Binding">The position-binding attributes, or <see langword="null"/>.</param>
-internal sealed record SvgExtras(
-    string? Title = null,
-    string? Desc = null,
-    SvgConditions? Conditions = null,
-    string? Fault = null,
-    SvgTag Tag = default,
-    SvgPositionBindings? Binding = null);
 
 /// <summary>The base of every node of the typed SVG model; the hierarchy is closed to this assembly.</summary>
 /// <remarks>
 ///     Nodes are immutable value records, so two documents with the same content compare equal and rewriting
 ///     passes use <c>with</c>. References between nodes are by id (<see cref="SvgRef{T}"/>), never by pointer.
+///     A node holds only what SVG defines: what a load adds (findings, source lines, CanvasNet extensions) is kept
+///     beside the tree, in the <see cref="SvgDocument"/>.
 /// </remarks>
 internal abstract record SvgNode
 {
@@ -93,10 +82,7 @@ internal abstract record SvgNode
     public string? Id { get; init; }
 
     /// <summary>Gets the <c>class</c> names.</summary>
-    public EquatableArray<string> Class { get; init; }
-
-    /// <summary>Gets the rarely used data, or <see langword="null"/>.</summary>
-    public SvgExtras? Extras { get; init; }
+    public IReadOnlyList<string> Class { get; init => field = SvgList<string>.From(value); } = SvgList<string>.Empty;
 
     /// <summary>Enumerates the direct child nodes, for walks such as the document's id index.</summary>
     /// <returns>The children in document order; none for a leaf.</returns>
@@ -114,13 +100,22 @@ internal abstract record SvgElement : SvgNode
 
     /// <summary>Gets the <c>xml:space</c>, or <see langword="null"/> when not specified.</summary>
     public SvgXmlSpace? Space { get; init; }
+
+    /// <summary>Gets the text of the first <c>title</c> child, the accessible name, or <see langword="null"/>.</summary>
+    public string? Title { get; init; }
+
+    /// <summary>Gets the text of the first <c>desc</c> child, the accessible description, or <see langword="null"/>.</summary>
+    public string? Description { get; init; }
+
+    /// <summary>Gets the conditional-processing attributes, or <see langword="null"/>.</summary>
+    public SvgConditions? Conditions { get; init; }
 }
 
 /// <summary>An element with child nodes.</summary>
 internal abstract record SvgContainer : SvgElement
 {
     /// <summary>Gets the children in document order.</summary>
-    public EquatableArray<SvgNode> Children { get; init; }
+    public IReadOnlyList<SvgNode> Children { get; init => field = SvgList<SvgNode>.From(value); } = SvgList<SvgNode>.Empty;
 
     /// <inheritdoc/>
     internal override IEnumerable<SvgNode> GetChildren() => Children;
@@ -138,15 +133,12 @@ internal sealed record SvgRoot : SvgContainer
     /// <summary>Gets the <c>viewBox</c>, or <see langword="null"/>.</summary>
     public SvgViewBox? ViewBox { get; init; }
 
-    /// <summary>Gets the <c>preserveAspectRatio</c>.</summary>
-    public SvgAspectRatio AspectRatio { get; init; } = SvgAspectRatio.Default;
-
     /// <summary>
-    ///     Gets a value indicating whether the <c>preserveAspectRatio</c> was specified, so that one that states the default
-    ///     (<c>xMidYMid meet</c>) is told apart from none: an <c>image</c> that shows this document with a
-    ///     <c>preserveAspectRatio</c> of <c>defer</c> takes the aspect ratio of the document only when it states one.
+    ///     Gets the <c>preserveAspectRatio</c>, or <see langword="null"/> when it is not specified, which means
+    ///     <c>xMidYMid meet</c>; an <c>image</c> that shows this document with <c>defer</c> takes the aspect ratio of the
+    ///     document only when it states one (SVG 1.1, 5.4).
     /// </summary>
-    public bool AspectRatioSpecified { get; init; }
+    public SvgAspectRatio? AspectRatio { get; init; }
 }
 
 /// <summary>A <c>g</c> group.</summary>
@@ -224,23 +216,6 @@ internal sealed record SvgUse : SvgElement
     public SvgLength? Height { get; init; }
 }
 
-/// <summary>
-///     A node the model does not represent, kept only as a tombstone: a <c>foreignObject</c> or an unknown
-///     element. Its children are dropped; the writer omits it.
-/// </summary>
-/// <remarks>
-///     It exists so that unsupported-text reports can still count the text a dropped element held and so that
-///     <c>switch</c> selection can skip a <c>foreignObject</c> sibling.
-/// </remarks>
-/// <param name="Name">The element's local name.</param>
-/// <param name="TextLength">The number of text characters inside it.</param>
-/// <param name="Sample">
-///     The start of its text, in document order: white space runs collapsed to one space, no leading white space, and at
-///     most 25 characters other than white space. It is empty when the element holds no text other than white space.
-/// </param>
-/// <param name="HoldsText"><see langword="true"/> when a <c>text</c> element is among its descendants.</param>
-internal sealed record SvgOpaqueElement(string Name, int TextLength, string Sample = "", bool HoldsText = false) : SvgNode;
-
 /// <summary>A basic shape or path.</summary>
 internal abstract record SvgShape : SvgElement;
 
@@ -315,20 +290,14 @@ internal sealed record SvgLine : SvgShape
 internal sealed record SvgPolyline : SvgShape
 {
     /// <summary>Gets the points; a trailing unpaired number is dropped.</summary>
-    public EquatableArray<Vector2> Points { get; init; }
-
-    /// <summary>Gets the length of the <c>points</c> text the reader parsed; not part of equality.</summary>
-    public SvgSourceLength SourceLength { get; init; }
+    public IReadOnlyList<Vector2> Points { get; init => field = SvgList<Vector2>.From(value); } = SvgList<Vector2>.Empty;
 }
 
 /// <summary>A <c>polygon</c>.</summary>
 internal sealed record SvgPolygon : SvgShape
 {
     /// <summary>Gets the points; a trailing unpaired number is dropped.</summary>
-    public EquatableArray<Vector2> Points { get; init; }
-
-    /// <summary>Gets the length of the <c>points</c> text the reader parsed; not part of equality.</summary>
-    public SvgSourceLength SourceLength { get; init; }
+    public IReadOnlyList<Vector2> Points { get; init => field = SvgList<Vector2>.From(value); } = SvgList<Vector2>.Empty;
 }
 
 /// <summary>A <c>path</c>.</summary>
@@ -339,22 +308,28 @@ internal sealed record SvgPath : SvgShape
 }
 
 /// <summary>The position lists and length adjustment shared by <c>text</c>, <c>tspan</c>, and <c>textPath</c>.</summary>
-/// <param name="X">The <c>x</c> list.</param>
-/// <param name="Y">The <c>y</c> list.</param>
-/// <param name="Dx">The <c>dx</c> list.</param>
-/// <param name="Dy">The <c>dy</c> list.</param>
-/// <param name="Rotate">The <c>rotate</c> list in degrees.</param>
-/// <param name="TextLength">The <c>textLength</c>, or <see langword="null"/>.</param>
-internal sealed record SvgTextPosition(
-    EquatableArray<SvgLength> X,
-    EquatableArray<SvgLength> Y,
-    EquatableArray<SvgLength> Dx,
-    EquatableArray<SvgLength> Dy,
-    EquatableArray<float> Rotate,
-    SvgLength? TextLength)
+internal sealed record SvgTextPosition
 {
     /// <summary>Gets the position with every list empty.</summary>
-    public static SvgTextPosition Empty { get; } = new(default, default, default, default, default, null);
+    public static SvgTextPosition Empty { get; } = new();
+
+    /// <summary>Gets the <c>x</c> list.</summary>
+    public IReadOnlyList<SvgLength> X { get; init => field = SvgList<SvgLength>.From(value); } = SvgList<SvgLength>.Empty;
+
+    /// <summary>Gets the <c>y</c> list.</summary>
+    public IReadOnlyList<SvgLength> Y { get; init => field = SvgList<SvgLength>.From(value); } = SvgList<SvgLength>.Empty;
+
+    /// <summary>Gets the <c>dx</c> list.</summary>
+    public IReadOnlyList<SvgLength> Dx { get; init => field = SvgList<SvgLength>.From(value); } = SvgList<SvgLength>.Empty;
+
+    /// <summary>Gets the <c>dy</c> list.</summary>
+    public IReadOnlyList<SvgLength> Dy { get; init => field = SvgList<SvgLength>.From(value); } = SvgList<SvgLength>.Empty;
+
+    /// <summary>Gets the <c>rotate</c> list in degrees.</summary>
+    public IReadOnlyList<float> Rotate { get; init => field = SvgList<float>.From(value); } = SvgList<float>.Empty;
+
+    /// <summary>Gets the <c>textLength</c>, or <see langword="null"/>.</summary>
+    public SvgLength? TextLength { get; init; }
 }
 
 /// <summary>A <c>text</c> element.</summary>
@@ -364,7 +339,7 @@ internal sealed record SvgText : SvgElement
     public SvgTextPosition Position { get; init; } = SvgTextPosition.Empty;
 
     /// <summary>Gets the content: <see cref="SvgTextRun"/>, <see cref="SvgTspan"/>, and <see cref="SvgTextPath"/> nodes.</summary>
-    public EquatableArray<SvgNode> Content { get; init; }
+    public IReadOnlyList<SvgNode> Content { get; init => field = SvgList<SvgNode>.From(value); } = SvgList<SvgNode>.Empty;
 
     /// <inheritdoc/>
     internal override IEnumerable<SvgNode> GetChildren() => Content;
@@ -384,7 +359,7 @@ internal sealed record SvgTspan : SvgElement
     public SvgTextPosition Position { get; init; } = SvgTextPosition.Empty;
 
     /// <summary>Gets the content.</summary>
-    public EquatableArray<SvgNode> Content { get; init; }
+    public IReadOnlyList<SvgNode> Content { get; init => field = SvgList<SvgNode>.From(value); } = SvgList<SvgNode>.Empty;
 
     /// <inheritdoc/>
     internal override IEnumerable<SvgNode> GetChildren() => Content;
@@ -403,7 +378,7 @@ internal sealed record SvgTextPath : SvgElement
     public SvgTextPosition Position { get; init; } = SvgTextPosition.Empty;
 
     /// <summary>Gets the content.</summary>
-    public EquatableArray<SvgNode> Content { get; init; }
+    public IReadOnlyList<SvgNode> Content { get; init => field = SvgList<SvgNode>.From(value); } = SvgList<SvgNode>.Empty;
 
     /// <inheritdoc/>
     internal override IEnumerable<SvgNode> GetChildren() => Content;
@@ -424,21 +399,11 @@ internal sealed record SvgImage : SvgElement
     /// <summary>Gets the <c>height</c>, or <see langword="null"/>.</summary>
     public SvgLength? Height { get; init; }
 
-    /// <summary>Gets the <c>preserveAspectRatio</c>.</summary>
+    /// <summary>Gets the <c>preserveAspectRatio</c>; its <see cref="SvgAspectRatio.Defer"/> flag is the <c>defer</c> keyword.</summary>
     public SvgAspectRatio AspectRatio { get; init; } = SvgAspectRatio.Default;
-
-    /// <summary>
-    ///     Gets a value indicating whether the <c>preserveAspectRatio</c> began with the <c>defer</c> keyword: for a picture
-    ///     that is an SVG document with an aspect ratio of its own, that one applies instead of <see cref="AspectRatio"/>
-    ///     (SVG 1.1, 5.4). Only an <c>image</c> has it; the renderer does not use it, and the writer gives it back.
-    /// </summary>
-    public bool DeferAspect { get; init; }
 
     /// <summary>Gets the <c>href</c>, or <see langword="null"/>.</summary>
     public SvgHref? Href { get; init; }
-
-    /// <summary>Gets the line of the element in the text it was read from; never part of equality.</summary>
-    public SvgSourceLine SourceLine { get; init; }
 }
 
 /// <summary>A paint server: a gradient or a pattern.</summary>
@@ -480,7 +445,7 @@ internal abstract record SvgGradient : SvgPaintServer
     public SvgRef<SvgGradient>? Template { get; init; }
 
     /// <summary>Gets the stops.</summary>
-    public EquatableArray<SvgStop> Stops { get; init; }
+    public IReadOnlyList<SvgStop> Stops { get; init => field = SvgList<SvgStop>.From(value); } = SvgList<SvgStop>.Empty;
 
     /// <inheritdoc/>
     internal override IEnumerable<SvgNode> GetChildren() => Stops;
@@ -558,13 +523,7 @@ internal sealed record SvgPattern : SvgPaintServer
     public SvgRef<SvgPattern>? Template { get; init; }
 
     /// <summary>Gets the tile content.</summary>
-    public EquatableArray<SvgNode> Children { get; init; }
-
-    /// <summary>
-    ///     Gets whether the pattern has no tile content in the model and no title or description, yet had a child element the
-    ///     reader dropped; the former element renderer counts that element as content.
-    /// </summary>
-    public SvgDroppedChildren Dropped { get; init; }
+    public IReadOnlyList<SvgNode> Children { get; init => field = SvgList<SvgNode>.From(value); } = SvgList<SvgNode>.Empty;
 
     /// <inheritdoc/>
     internal override IEnumerable<SvgNode> GetChildren() => Children;
@@ -624,12 +583,8 @@ internal enum SvgOrientKind
 
 /// <summary>A marker's <c>orient</c>.</summary>
 /// <param name="Kind">The kind.</param>
-/// <param name="Degrees">The angle in degrees when <paramref name="Kind"/> is <see cref="SvgOrientKind.Angle"/>.</param>
-/// <param name="HasUnit">
-///     Whether the angle was written with a unit (<c>deg</c>, <c>grad</c>, <c>rad</c>, or <c>turn</c>); the angle is
-///     already converted to degrees, and the flag lets the writer give the unit back.
-/// </param>
-internal readonly record struct SvgOrient(SvgOrientKind Kind, float Degrees, bool HasUnit = false);
+/// <param name="Degrees">The angle in degrees when <paramref name="Kind"/> is <see cref="SvgOrientKind.Angle"/>; an angle written in another unit is converted.</param>
+internal readonly record struct SvgOrient(SvgOrientKind Kind, float Degrees);
 
 /// <summary>A <c>marker</c>.</summary>
 internal sealed record SvgMarker : SvgContainer
@@ -655,10 +610,6 @@ internal sealed record SvgMarker : SvgContainer
     /// <summary>Gets the <c>viewBox</c>, or <see langword="null"/>.</summary>
     public SvgViewBox? ViewBox { get; init; }
 
-    /// <summary>
-    ///     Gets the <c>preserveAspectRatio</c>, or <see langword="null"/> when it is not specified. An omitted value is not
-    ///     the same as an explicit <c>xMidYMid meet</c>: the former element renderer fits a marker without the attribute by a plain
-    ///     uniform scale that ignores the <c>viewBox</c> origin, and honors the origin and the alignment only when it is written.
-    /// </summary>
-    public SvgAspectRatio? AspectRatio { get; init; }
+    /// <summary>Gets the <c>preserveAspectRatio</c>.</summary>
+    public SvgAspectRatio AspectRatio { get; init; } = SvgAspectRatio.Default;
 }

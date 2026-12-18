@@ -30,8 +30,8 @@ internal sealed record SvgReadLimits(int DocumentCharacters, long ImageDataChara
 ///     <para>
 ///         The reader never builds an <c>XElement</c>, never resolves a DTD or an external resource, and never
 ///         performs I/O beyond reading the stream it is given. Unknown elements are dropped with an
-///         <see cref="SvgDiagnostic"/> (and a tombstone); a malformed geometry attribute is stored as a deferred
-///         fault on its node (see <see cref="SvgBinder"/>); a load budget of <see cref="SvgLimits"/> or a
+///         <see cref="SvgDiagnostic"/>; a malformed geometry attribute is kept as a deferred
+///         fault of its node (see <see cref="SvgBinder"/>); a load budget of <see cref="SvgLimits"/> or a
 ///         malformed document fails the load with an <see cref="InvalidDataException"/>.
 ///     </para>
 ///     <para>The class is stateless and thread-safe; each call reads its own stream.</para>
@@ -108,21 +108,21 @@ internal static class SvgReader
     ///     cannot be read leaves the size to the start-tag.
     /// </remarks>
     /// <param name="stream">The readable stream; it is left open.</param>
-    /// <returns>The typed root; its children are present only when the whole document was read.</returns>
+    /// <returns>The typed document; its root has children only when the whole document was read.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="stream"/> is not readable.</exception>
     /// <exception cref="InvalidDataException">
     ///     Thrown when the stream is not well-formed XML up to the root start-tag, the root is not <c>svg</c>, or the
     ///     start-tag breaks a limit.
     /// </exception>
-    public static SvgRoot ReadRoot(Stream stream) => ReadRoot(stream, null);
+    public static SvgDocument ReadHeader(Stream stream) => ReadHeader(stream, null);
 
     /// <summary>Reads the root element of an SVG document under the given budgets.</summary>
     /// <param name="stream">The readable stream; it is left open.</param>
     /// <param name="limits">The size budgets, or <see langword="null"/> for <see cref="SvgReadLimits.Default"/>.</param>
-    /// <returns>The typed root.</returns>
-    /// <exception cref="InvalidDataException">See <see cref="ReadRoot(Stream)"/>.</exception>
-    internal static SvgRoot ReadRoot(Stream stream, SvgReadLimits? limits)
+    /// <returns>The typed document.</returns>
+    /// <exception cref="InvalidDataException">See <see cref="ReadHeader(Stream)"/>.</exception>
+    internal static SvgDocument ReadHeader(Stream stream, SvgReadLimits? limits)
     {
         limits ??= SvgReadLimits.Default;
         ArgumentNullException.ThrowIfNull(stream);
@@ -133,9 +133,9 @@ internal static class SvgReader
 
         var raw = SvgRawDocument.ReadHeader(
             new BoundedReadStream(stream, limits.InputBytes),
-            static header => SvgModelRenderer.RootSizeDependsOnFont(SvgBinder.Bind(header).Root),
+            static header => SvgModelRenderer.RootSizeDependsOnFont(SvgBinder.Bind(header)),
             limits);
-        return SvgBinder.Bind(raw).Root;
+        return SvgBinder.Bind(raw);
     }
 }
 

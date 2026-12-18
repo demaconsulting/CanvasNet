@@ -463,10 +463,9 @@ internal static partial class SvgRenderSupport
     /// <remarks>
     ///     A symbolic expression (<c>calc()</c>, <c>min()</c>, <c>max()</c>, <c>clamp()</c>) is evaluated by the same text
     ///     evaluator. A plain number is evaluated in single precision (a bare number and a percentage exactly as the text
-    ///     resolver does). A unit-bearing number is converted in double precision from the decimal the literal was written
-    ///     with: the reader keeps that double in <see cref="SvgLength.Literal"/>. A length built in code without it
-    ///     falls back to the double recovered from the float's shortest round-trip text, which is the original literal
-    ///     whenever it has at most seven significant digits (see <see cref="RecoverLiteralNumber"/>).
+    ///     resolver does). A unit-bearing number is converted in double precision from the single-precision number the model
+    ///     holds, widened through its shortest round-trip text (see <see cref="RecoverLiteralNumber"/>), which is the decimal the
+    ///     literal was written with whenever it has at most seven significant digits.
     /// </remarks>
     internal static bool TryResolveSvgLength(
         SvgLength length,
@@ -493,7 +492,7 @@ internal static partial class SvgRenderSupport
                 result = length.Value / 100f * ResolvePercentageBasis(state, axis);
                 break;
             default:
-                result = ConvertToUserUnits(length.Literal ?? RecoverLiteralNumber(length.Value), ToLengthUnit(length.Unit), state);
+                result = ConvertToUserUnits(RecoverLiteralNumber(length.Value), ToLengthUnit(length.Unit), state);
                 break;
         }
 

@@ -133,11 +133,11 @@ public class SvgUnsupportedFeatureTests
     }
 
     /// <summary>
-    ///     Test that text inside a <c>foreignObject</c>, an unknown element, and an unknown element inside a <c>text</c> are
-    ///     reported as not drawn, one report for all, and that the text of a nested <c>svg</c>, which is drawn, is not.
+    ///     Test that text inside a <c>foreignObject</c>, an unknown element, and an unknown element inside a <c>text</c> is not
+    ///     reported as not drawn: those elements are dropped when the document is loaded, with a finding of the load.
     /// </summary>
     [Fact]
-    public void SvgCodec_UnsupportedFeatureHandler_TextInForeignObjectAndUnknownElement_ReportsTextNotDrawn()
+    public void SvgCodec_UnsupportedFeatureHandler_TextInDroppedElements_ReportsNothing()
     {
         // Arrange
         var svg = Doc(
@@ -146,16 +146,8 @@ public class SvgUnsupportedFeatureTests
             "<unknown><text>A</text></unknown>" +
             "<text x='10' y='50'>A<tref>B</tref></text>");
 
-        // Act
-        var report = Assert.Single(Reports(svg));
-
-        // Assert
-        Assert.Equal(SvgUnsupportedFeature.TextNotDrawnCode, report.Code);
-        Assert.Equal(3, report.Count);
-        Assert.Contains("HTML content of <foreignObject>", report.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("nested <svg>", report.Message, StringComparison.Ordinal);
-        Assert.Contains("<unknown>", report.Message, StringComparison.Ordinal);
-        Assert.Contains("<tref> inside text", report.Message, StringComparison.Ordinal);
+        // Act / Assert
+        Assert.Empty(Reports(svg));
     }
 
     /// <summary>

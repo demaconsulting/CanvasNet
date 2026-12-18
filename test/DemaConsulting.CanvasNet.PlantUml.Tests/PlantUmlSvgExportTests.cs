@@ -44,7 +44,7 @@ public class PlantUmlSvgExportTests
         Assert.Equal((raster.Width, raster.Height), (picture.Width, picture.Height));
         Assert.Equal((rasterTwice.Width, rasterTwice.Height), (twice.Width, twice.Height));
         Assert.Equal(new SvgViewBox(0, 0, twice.Width, twice.Height), twice.Document.Root.ViewBox);
-        Assert.Equal("Login flow", picture.Document.Root.Extras!.Title);
+        Assert.Equal("Login flow", picture.Document.Root.Title);
         Assert.Contains(Items(picture).OfType<SvgPath>(), path => path.Class.Contains("plantuml-lifeline"));
         Assert.Contains(Items(picture).OfType<SvgPath>(), path => path.Class.Contains("plantuml-message"));
         var texts = Items(picture).OfType<SvgText>().Select(t => string.Concat(t.Content.OfType<SvgTextRun>().Select(r => r.Raw))).ToList();

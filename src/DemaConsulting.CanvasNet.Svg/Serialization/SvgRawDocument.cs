@@ -23,9 +23,6 @@ internal struct RawNode
     /// <summary>The local name of an element.</summary>
     public string Name;
 
-    /// <summary>The number of elements before this one in document order, as a count of every element of the document.</summary>
-    public int Ordinal;
-
     /// <summary>The character data of a text node.</summary>
     public string? Text;
 
@@ -57,8 +54,7 @@ internal struct RawNode
 ///     local name.
 /// </param>
 /// <param name="Value">The value.</param>
-/// <param name="Prefix">The namespace prefix the attribute was written with, or <see langword="null"/>.</param>
-internal readonly record struct RawAttribute(string Name, string Value, string? Prefix = null);
+internal readonly record struct RawAttribute(string Name, string Value);
 
 /// <summary>
 ///     The first phase of loading: a flat arena of the document's elements and text, built in one forward pass
@@ -345,153 +341,6 @@ internal sealed class SvgRawDocument : ICssElementSource
         return builder.ToString();
     }
 
-    /// <summary>Counts the characters of text in the whole subtree below an element.</summary>
-    /// <param name="index">The element's arena index.</param>
-    /// <returns>The number of characters.</returns>
-    public int CountTextCharacters(int index)
-    {
-        var total = 0;
-        var stack = new Stack<int>();
-        stack.Push(index);
-        while (stack.Count > 0)
-        {
-            var current = stack.Pop();
-            for (var child = _nodes[current].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-            {
-                if (_nodes[child].IsText)
-                {
-                    total += _nodes[child].Text!.Length;
-                }
-                else
-                {
-                    stack.Push(child);
-                }
-            }
-        }
-
-        return total;
-    }
-
-    /// <summary>
-    ///     Reads the start of the text of an element and its descendants, in document order, as a report about the element
-    ///     quotes it.
-    /// </summary>
-    /// <param name="index">The element.</param>
-    /// <returns>
-    ///     The text with each run of white space collapsed to one space and no leading white space, cut after
-    ///     <see cref="MaxSampleCharacters"/> characters other than white space; empty when the element holds none.
-    /// </returns>
-    public string SampleText(int index)
-    {
-        var sample = new StringBuilder();
-        var count = 0;
-        var pendingSpace = false;
-        var stack = new Stack<int>();
-        PushChildren(index, stack);
-        while (stack.Count > 0)
-        {
-            var current = stack.Pop();
-            if (!_nodes[current].IsText)
-            {
-                PushChildren(current, stack);
-                continue;
-            }
-
-            foreach (var c in _nodes[current].Text!)
-            {
-                if (char.IsWhiteSpace(c))
-                {
-                    pendingSpace = sample.Length > 0;
-                    continue;
-                }
-
-                if (count >= MaxSampleCharacters)
-                {
-                    return sample.ToString();
-                }
-
-                if (pendingSpace)
-                {
-                    sample.Append(' ');
-                    pendingSpace = false;
-                }
-
-                sample.Append(c);
-                count++;
-            }
-        }
-
-        if (count == 0)
-        {
-            return string.Empty;
-        }
-
-        // A trailing space still separates the sample from text that follows it in the report
-        if (pendingSpace)
-        {
-            sample.Append(' ');
-        }
-
-        return sample.ToString();
-    }
-
-    /// <summary>The most characters other than white space <see cref="SampleText"/> reads.</summary>
-    public const int MaxSampleCharacters = 25;
-
-    /// <summary>Tells whether an element has a descendant element with a name.</summary>
-    /// <param name="index">The element.</param>
-    /// <param name="name">The local name.</param>
-    /// <returns><see langword="true"/> when a descendant has the name.</returns>
-    public bool HasDescendantNamed(int index, string name)
-    {
-        var stack = new Stack<int>();
-        PushChildren(index, stack);
-        while (stack.Count > 0)
-        {
-            var current = stack.Pop();
-            if (_nodes[current].IsText)
-            {
-                continue;
-            }
-
-            if (_nodes[current].Name == name)
-            {
-                return true;
-            }
-
-            PushChildren(current, stack);
-        }
-
-        return false;
-    }
-
-    /// <summary>Pushes the children of a node so that the first child is popped first.</summary>
-    /// <param name="index">The node.</param>
-    /// <param name="stack">The stack.</param>
-    private void PushChildren(int index, Stack<int> stack)
-    {
-        var start = stack.Count;
-        for (var child = _nodes[index].FirstChild; child >= 0; child = _nodes[child].NextSibling)
-        {
-            stack.Push(child);
-        }
-
-        // The children were pushed first to last; reverse that run so the first child ends on top
-        var pushed = stack.Count - start;
-        if (pushed > 1)
-        {
-            var run = new int[pushed];
-            for (var i = 0; i < pushed; i++)
-            {
-                run[i] = stack.Pop();
-            }
-
-            foreach (var item in run)
-            {
-                stack.Push(item);
-            }
-        }
-    }
     /// <summary>Reads <paramref name="stream"/> into an arena, charging the load budgets.</summary>
     /// <param name="stream">The readable stream; it is left open.</param>
     /// <param name="limits">The size budgets, or <see langword="null"/> for <see cref="SvgReadLimits.Default"/>.</param>
@@ -714,7 +563,7 @@ internal sealed class SvgRawDocument : ICssElementSource
                     continue;
                 }
 
-                _attributes.Add(new RawAttribute(name, value, reader.Prefix));
+                _attributes.Add(new RawAttribute(name, value));
             }
 
             reader.MoveToElement();
@@ -725,7 +574,6 @@ internal sealed class SvgRawDocument : ICssElementSource
         _nodes.Add(new RawNode
         {
             Name = reader.LocalName,
-            Ordinal = ElementCount - 1,
             Foreign = foreign,
             Parent = parent,
             FirstChild = -1,

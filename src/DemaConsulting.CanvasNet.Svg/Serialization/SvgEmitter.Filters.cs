@@ -105,7 +105,7 @@ internal sealed partial class SvgEmitter
                 break;
             case SvgFeColorMatrix matrix:
                 Keyword("type", matrix.Type == SvgColorMatrixType.Matrix ? null : matrix.Type, SvgKeywords.ColorMatrixType);
-                Attribute("values", matrix.Values.IsEmpty ? null : SvgValueFormatter.Numbers(matrix.Values));
+                Attribute("values", matrix.Values.Count == 0 ? null : SvgValueFormatter.Numbers(matrix.Values));
                 break;
             case SvgFeMorphology morphology:
                 Keyword("operator", morphology.Operator == SvgMorphologyOperator.Erode ? null : morphology.Operator, SvgKeywords.MorphologyOperator);
@@ -158,7 +158,7 @@ internal sealed partial class SvgEmitter
             ? c.OrderX.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + y.ToString(System.Globalization.CultureInfo.InvariantCulture)
             : c.OrderX.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Attribute("order", c.OrderX == 3 && c.OrderY is null ? null : order);
-        Attribute("kernelMatrix", c.KernelMatrix.IsEmpty ? null : SvgValueFormatter.Numbers(c.KernelMatrix));
+        Attribute("kernelMatrix", c.KernelMatrix.Count == 0 ? null : SvgValueFormatter.Numbers(c.KernelMatrix));
         Attribute("divisor", c.Divisor is { } d ? SvgValueFormatter.Number(d) : null);
         Number("bias", c.Bias, 0);
         Attribute("targetX", c.TargetX?.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -208,7 +208,7 @@ internal sealed partial class SvgEmitter
     {
         Start("feFunc" + SvgKeywords.Channel.ToText(f.Channel));
         Keyword("type", f.Type == SvgFuncType.Identity ? null : f.Type, SvgKeywords.FuncType);
-        Attribute("tableValues", f.TableValues.IsEmpty ? null : SvgValueFormatter.Numbers(f.TableValues));
+        Attribute("tableValues", f.TableValues.Count == 0 ? null : SvgValueFormatter.Numbers(f.TableValues));
         Number("slope", f.Slope, 1);
         Number("intercept", f.Intercept, 0);
         Number("amplitude", f.Amplitude, 1);

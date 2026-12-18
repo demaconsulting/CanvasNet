@@ -61,10 +61,10 @@ public class MathMlSvgBuilderTests
         Assert.Equal([char.ConvertFromUtf32(MathItalicSmallX), "+", "1", "2"], TextContents(picture));
         Assert.All(texts, text =>
         {
-            Assert.Equal(MathMlSvgBuilder.BundledFontFamily, text.Style.FontFamily.Value[0]);
+            Assert.Equal(MathMlSvgBuilder.BundledFontFamily, text.Style.FontFamily.Value![0]);
             Assert.Equal(new SvgFontWeight(SvgFontWeightKind.Number, 400), text.Style.FontWeight.Value);
             Assert.Equal(SvgFontSlant.Normal, text.Style.FontStyle.Value);
-            Assert.Equal(32, text.Style.FontSize.Value.Value);
+            Assert.Equal(32, text.Style.FontSize.Value.Length.Value);
             Assert.Equal(new SvgPaintColor(new Rgba32(10, 20, 30, 255)), text.Style.Fill.Value);
             Assert.Single(text.Position.X);
             Assert.Single(text.Position.Y);
@@ -115,7 +115,7 @@ public class MathMlSvgBuilderTests
         Assert.True(bar.Width.Value > bar.Height.Value);
         Assert.Equal(["1", "2"], TextContents(picture));
         Assert.Empty(nodes.OfType<SvgPath>());
-        Assert.Equal("one half", picture.Document.Root.Extras?.Title);
+        Assert.Equal("one half", picture.Document.Root.Title);
     }
 
     /// <summary>
@@ -134,7 +134,7 @@ public class MathMlSvgBuilderTests
         Assert.NotEmpty(nodes.OfType<SvgRect>());
         Assert.Single(nodes.OfType<SvgText>());
         Assert.True(nodes.FindLastIndex(node => node is SvgPath) < nodes.FindIndex(node => node is SvgRect));
-        Assert.All(nodes.OfType<SvgPath>(), path => Assert.False(path.D.Path.Subpaths.Count == 0));
+        Assert.All(nodes.OfType<SvgPath>(), path => Assert.False(path.D.ToPath().Subpaths.Count == 0));
     }
 
     /// <summary>
@@ -145,7 +145,7 @@ public class MathMlSvgBuilderTests
     {
         // Arrange and Act
         var picture = Export("<msubsup><mi>x</mi><mn>1</mn><mn>2</mn></msubsup>");
-        var sizes = Nodes(picture).OfType<SvgText>().Select(text => text.Style.FontSize.Value.Value).ToList();
+        var sizes = Nodes(picture).OfType<SvgText>().Select(text => text.Style.FontSize.Value.Length.Value).ToList();
 
         // Assert
         Assert.Equal(3, sizes.Count);
@@ -360,7 +360,7 @@ public class MathMlSvgBuilderTests
             Nodes(picture).OfType<SvgText>(),
             node => Assert.Equal(
                 ["Noto Sans Math", "STIX Two Math", "Cambria Math", "Latin Modern Math", "math", "serif"],
-                node.Style.FontFamily.Value.ToArray()));
+                node.Style.FontFamily.Value!.ToArray()));
         const string Chain = "font-family=\"'Noto Sans Math', 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math, serif\"";
         Assert.Equal(3, text.Split(Chain).Length - 1);
     }

@@ -30,7 +30,7 @@ internal static class SvgReadBudget
     {
         var written = node switch
         {
-            SvgImage { Href: { } image } => image.Source,
+            SvgImage { Href: { } image } => image.Raw,
             SvgFeImage { Href: { } filterImage } => filterImage.Raw,
             _ => null
         };

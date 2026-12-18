@@ -43,17 +43,29 @@ internal static class SvgValueFormatter
     /// <summary>Formats a list of lengths separated by spaces.</summary>
     /// <param name="lengths">The lengths.</param>
     /// <returns>The list text.</returns>
-    public static string Lengths(EquatableArray<SvgLength> lengths) => string.Join(' ', lengths.Select(Length));
+    public static string Lengths(IReadOnlyList<SvgLength> lengths) => string.Join(' ', lengths.Select(Length));
+
+    /// <summary>Formats a <c>font-size</c>.</summary>
+    /// <param name="size">The font size.</param>
+    /// <returns>The keyword, or the length.</returns>
+    public static string FontSize(SvgFontSize size) =>
+        size.Keyword is { } keyword ? SvgKeywords.FontSizeKeyword.ToText(keyword) : Length(size.Length);
+
+    /// <summary>Formats a <c>baseline-shift</c>.</summary>
+    /// <param name="shift">The baseline shift.</param>
+    /// <returns>The keyword, or the length.</returns>
+    public static string BaselineShift(SvgBaselineShift shift) =>
+        shift.Keyword is { } keyword ? SvgKeywords.BaselineShiftKeyword.ToText(keyword) : Length(shift.Length);
 
     /// <summary>Formats a list of numbers separated by spaces.</summary>
     /// <param name="numbers">The numbers.</param>
     /// <returns>The list text.</returns>
-    public static string Numbers(EquatableArray<float> numbers) => string.Join(' ', numbers.Select(Number));
+    public static string Numbers(IReadOnlyList<float> numbers) => string.Join(' ', numbers.Select(Number));
 
     /// <summary>Formats a <c>points</c> list.</summary>
     /// <param name="points">The points.</param>
     /// <returns>The list text as <c>x,y x,y</c>.</returns>
-    public static string Points(EquatableArray<Vector2> points) =>
+    public static string Points(IReadOnlyList<Vector2> points) =>
         string.Join(' ', points.Select(p => Number(p.X) + "," + Number(p.Y)));
 
     /// <summary>Formats a <c>viewBox</c>.</summary>
@@ -66,7 +78,7 @@ internal static class SvgValueFormatter
     /// <param name="ratio">The value.</param>
     /// <returns>The alignment, followed by <c>slice</c> when slicing.</returns>
     public static string AspectRatio(SvgAspectRatio ratio) =>
-        SvgKeywords.Align.ToText(ratio.Align) + (ratio.Slice ? " slice" : string.Empty);
+        (ratio.Defer ? "defer " : string.Empty) + SvgKeywords.Align.ToText(ratio.Align) + (ratio.Slice ? " slice" : string.Empty);
 
     /// <summary>Formats a composed transform in the shortest faithful form.</summary>
     /// <param name="m">The matrix.</param>
@@ -112,7 +124,7 @@ internal static class SvgValueFormatter
     /// </summary>
     /// <param name="families">The family names.</param>
     /// <returns>The comma-separated list.</returns>
-    public static string FontFamily(EquatableArray<string> families) =>
+    public static string FontFamily(IReadOnlyList<string> families) =>
         string.Join(", ", families.Select(QuoteFamily));
 
     /// <summary>The generic family keywords, which are written without quotes.</summary>
@@ -176,62 +188,34 @@ internal static class SvgValueFormatter
         {
             SvgOrientKind.Auto => "auto",
             SvgOrientKind.AutoStartReverse => "auto-start-reverse",
-            _ => orient.HasUnit ? Number(orient.Degrees) + "deg" : Number(orient.Degrees),
+            _ => Number(orient.Degrees),
         };
 
-    /// <summary>Formats path data from core geometry.</summary>
-    /// <param name="path">The geometry.</param>
-    /// <returns>Absolute <c>M</c>, <c>L</c>, <c>Q</c>, <c>C</c>, <c>A</c>, and <c>Z</c> commands.</returns>
-    public static string PathData(Path path)
+    /// <summary>Formats path data.</summary>
+    /// <param name="data">The path data.</param>
+    /// <returns>The commands as written, each letter followed by its numbers.</returns>
+    public static string PathData(SvgPathData data)
     {
         var builder = new StringBuilder();
-        foreach (var subpath in path.Subpaths)
+        foreach (var command in data)
         {
-            Append(builder, "M", subpath.Start);
-            foreach (var command in subpath.Commands)
+            if (builder.Length > 0)
             {
                 builder.Append(' ');
-                switch (command.Type)
-                {
-                    case PathCommandType.LineTo:
-                        Append(builder, "L", command.EndPoint);
-                        break;
-                    case PathCommandType.QuadraticBezierTo:
-                        Append(builder, "Q", command.Control1);
-                        builder.Append(' ');
-                        Append(builder, string.Empty, command.EndPoint);
-                        break;
-                    case PathCommandType.CubicBezierTo:
-                        Append(builder, "C", command.Control1);
-                        builder.Append(' ');
-                        Append(builder, string.Empty, command.Control2);
-                        builder.Append(' ');
-                        Append(builder, string.Empty, command.EndPoint);
-                        break;
-                    case PathCommandType.ArcTo:
-                        Append(builder, "A", command.Radius);
-                        builder.Append(' ').Append(Number(command.RotationDegrees)).Append(' ')
-                            .Append(command.LargeArc ? '1' : '0').Append(' ').Append(command.Sweep ? '1' : '0').Append(' ');
-                        Append(builder, string.Empty, command.EndPoint);
-                        break;
-                    default:
-                        builder.Append('Z');
-                        break;
-                }
             }
 
-            builder.Append(' ');
+            builder.Append(command.Letter);
+            var first = true;
+            foreach (var argument in command.GetArguments())
+            {
+                // Arc flags are the integers 0 and 1; every other argument is a number
+                builder.Append(first ? string.Empty : " ").Append(Number(argument));
+                first = false;
+            }
         }
 
-        return builder.ToString().Trim();
+        return builder.ToString();
     }
-
-    /// <summary>Appends a command letter and a point.</summary>
-    /// <param name="builder">The text so far.</param>
-    /// <param name="letter">The command letter, possibly empty.</param>
-    /// <param name="point">The point.</param>
-    private static void Append(StringBuilder builder, string letter, Vector2 point) =>
-        builder.Append(letter).Append(Number(point.X)).Append(' ').Append(Number(point.Y));
 
     /// <summary>Tells whether a number is zero, treating negative zero as zero.</summary>
     /// <param name="value">The number.</param>

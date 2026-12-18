@@ -91,13 +91,13 @@ internal sealed partial class SceneSvgBuilder
     ///     The font families of the sans-serif face (the default of Vega-Lite): the bundled Liberation Sans, then the fonts with its
     ///     metrics that ship with the common systems (Arial, Helvetica), then the CSS generic family.
     /// </summary>
-    internal static readonly EquatableArray<string> SansFamilies = new(["Liberation Sans", "Arial", "Helvetica", "sans-serif"]);
+    internal static readonly IReadOnlyList<string> SansFamilies = ["Liberation Sans", "Arial", "Helvetica", "sans-serif"];
 
     /// <summary>The font families of the serif face: the bundled Liberation Serif, Times New Roman, Times, and the CSS generic family.</summary>
-    internal static readonly EquatableArray<string> SerifFamilies = new(["Liberation Serif", "Times New Roman", "Times", "serif"]);
+    internal static readonly IReadOnlyList<string> SerifFamilies = ["Liberation Serif", "Times New Roman", "Times", "serif"];
 
     /// <summary>The font families of the monospace face: the bundled Liberation Mono, Courier New, Courier, and the CSS generic family.</summary>
-    internal static readonly EquatableArray<string> MonospaceFamilies = new(["Liberation Mono", "Courier New", "Courier", "monospace"]);
+    internal static readonly IReadOnlyList<string> MonospaceFamilies = ["Liberation Mono", "Courier New", "Courier", "monospace"];
 
     /// <summary>The pool that interns the styles of the document.</summary>
     private readonly SvgStylePool _pool = new();
@@ -163,11 +163,11 @@ internal sealed partial class SceneSvgBuilder
     /// </summary>
     /// <param name="face">The face the font request resolved to.</param>
     /// <returns>The families in order of preference, ending with a CSS generic family.</returns>
-    public static EquatableArray<string> Families(ResolvedFont face)
+    public static IReadOnlyList<string> Families(ResolvedFont face)
     {
         if (face.Source != FontSource.Bundled)
         {
-            return new EquatableArray<string>([face.Family, .. SansFamilies]);
+            return [face.Family, .. SansFamilies];
         }
 
         return face.Family switch
@@ -232,7 +232,7 @@ internal sealed partial class SceneSvgBuilder
         var nodes = new List<SvgNode>(3);
         if (_definitions.Count > 0)
         {
-            nodes.Add(new SvgDefs { Children = new EquatableArray<SvgNode>([.. _definitions]) });
+            nodes.Add(new SvgDefs { Children = _definitions });
         }
 
         // The painter clears the surface with the background; a background that is not a color, or has no alpha, leaves it transparent
@@ -252,7 +252,7 @@ internal sealed partial class SceneSvgBuilder
         nodes.Add(new SvgGroup
         {
             Transform = PlacementTransform(placement),
-            Children = new EquatableArray<SvgNode>([.. content]),
+            Children = content,
         });
 
         // The title is text too: a character that XML cannot carry is replaced and reported as in a line of text
@@ -270,8 +270,8 @@ internal sealed partial class SceneSvgBuilder
             Width = SvgLength.User(width),
             Height = SvgLength.User(height),
             ViewBox = new SvgViewBox(0, 0, width, height),
-            Children = new EquatableArray<SvgNode>([.. nodes]),
-            Extras = string.IsNullOrWhiteSpace(safeTitle) ? null : new SvgExtras(Title: safeTitle),
+            Children = nodes,
+            Title = string.IsNullOrWhiteSpace(safeTitle) ? null : safeTitle,
         };
         return new SvgDocument(svg);
     }
@@ -363,7 +363,7 @@ internal sealed partial class SceneSvgBuilder
                     children.Add(new SvgGroup
                     {
                         Style = _pool.Intern(new SvgStyle { ClipPath = SvgValue<SvgRef<SvgClipPath>>.Of(reference) }),
-                        Children = new EquatableArray<SvgNode>([.. inner]),
+                        Children = inner,
                     });
                 }
             }
@@ -381,7 +381,7 @@ internal sealed partial class SceneSvgBuilder
         nodes.Add(new SvgGroup
         {
             Transform = group is { X: 0, Y: 0 } ? null : Matrix3x2.CreateTranslation((float)group.X, (float)group.Y),
-            Children = new EquatableArray<SvgNode>([.. children]),
+            Children = children,
             Class = RoleClass(group.Role),
         });
     }
@@ -434,7 +434,7 @@ internal sealed partial class SceneSvgBuilder
             path = new SvgClipPath
             {
                 Id = "vl-clip-" + (_clips.Count + 1).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                Children = new EquatableArray<SvgNode>(
+                Children =
                 [
                     new SvgRect
                     {
@@ -443,7 +443,7 @@ internal sealed partial class SceneSvgBuilder
                         Width = SvgLength.User(key.Width),
                         Height = SvgLength.User(key.Height),
                     },
-                ]),
+                ],
             };
             _clips.Add(key, path);
             _definitions.Add(path);
@@ -485,7 +485,7 @@ internal sealed partial class SceneSvgBuilder
     /// <param name="height">The height.</param>
     /// <param name="radius">The corner radius.</param>
     /// <param name="role">The class of the rectangle.</param>
-    private void AddBox(List<SvgNode> nodes, SceneItem item, double x, double y, double width, double height, double radius, EquatableArray<string> role)
+    private void AddBox(List<SvgNode> nodes, SceneItem item, double x, double y, double width, double height, double radius, IReadOnlyList<string> role)
     {
         // A rectangle without area, as a single, draws nothing, and the corners are clamped to half the smaller side
         if (!Writable(x, y, width, height))
@@ -580,7 +580,7 @@ internal sealed partial class SceneSvgBuilder
             return;
         }
 
-        var points = new EquatableArray<Vector2>([.. item.Points.Select(p => new Vector2((float)p.X, (float)p.Y))]);
+        var points = item.Points.Select(p => new Vector2((float)p.X, (float)p.Y)).ToArray();
         nodes.Add(item.Closed
             ? new SvgPolygon { Points = points, Style = style, Class = RoleClass(item.Role) }
             : new SvgPolyline { Points = points, Style = style, Class = RoleClass(item.Role) });
@@ -711,7 +711,7 @@ internal sealed partial class SceneSvgBuilder
         nodes.Add(new SvgPath
         {
             Style = style,
-            D = new SvgPathData(path),
+            D = SvgPathData.FromPath(path),
             Transform = transform,
             Class = RoleClass(item.Role),
         });
@@ -752,8 +752,8 @@ internal sealed partial class SceneSvgBuilder
     /// </summary>
     /// <param name="role">The role of the item.</param>
     /// <returns>One class name.</returns>
-    private static EquatableArray<string> RoleClass(string role) =>
-        new(["vl-" + XmlSafeText(string.Concat(role.Select(c => char.IsWhiteSpace(c) ? '-' : c))).Text]);
+    private static IReadOnlyList<string> RoleClass(string role) =>
+        ["vl-" + XmlSafeText(string.Concat(role.Select(c => char.IsWhiteSpace(c) ? '-' : c))).Text];
 
     /// <summary>
     ///     Replaces the characters that XML cannot carry.

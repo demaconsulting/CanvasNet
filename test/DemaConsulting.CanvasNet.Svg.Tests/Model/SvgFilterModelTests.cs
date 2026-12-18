@@ -16,12 +16,12 @@ public class SvgFilterModelTests
             new SvgFeGaussianBlur { StdDeviationX = k, StdDeviationY = 2 },
             new SvgFeOffset { Dx = k },
             new SvgFeComposite { Operator = SvgCompositeOperator.Arithmetic, K1 = k },
-            new SvgFeMerge { Nodes = new EquatableArray<SvgFeMergeNode>([new SvgFeMergeNode(new SvgFilterInput(SvgFilterInputKind.Named, "a"))]) },
+            new SvgFeMerge { Nodes = [new SvgFeMergeNode(new SvgFilterInput(SvgFilterInputKind.Named, "a"))] },
             new SvgFeBlend { Mode = SvgBlendMode.Luminosity },
-            new SvgFeColorMatrix { Type = SvgColorMatrixType.Saturate, Values = new EquatableArray<float>([k]) },
-            new SvgFeComponentTransfer { FuncR = new SvgFeFunc(SvgChannel.R, SvgFuncType.Linear, default, k, 0, 1, 1, 0) },
+            new SvgFeColorMatrix { Type = SvgColorMatrixType.Saturate, Values = [k] },
+            new SvgFeComponentTransfer { FuncR = new SvgFeFunc { Channel = SvgChannel.R, Type = SvgFuncType.Linear, Slope = k } },
             new SvgFeMorphology { Operator = SvgMorphologyOperator.Dilate, RadiusX = k },
-            new SvgFeConvolveMatrix { OrderX = 3, KernelMatrix = new EquatableArray<float>([k, 0, 0]) },
+            new SvgFeConvolveMatrix { OrderX = 3, KernelMatrix = [k, 0, 0] },
             new SvgFeDisplacementMap { Scale = k, XChannel = SvgChannel.R },
             new SvgFeTile(),
             new SvgFeDropShadow { Dx = k },
@@ -52,12 +52,12 @@ public class SvgFilterModelTests
         // Arrange
         var merge = new SvgFeMerge
         {
-            Nodes = new EquatableArray<SvgFeMergeNode>([new SvgFeMergeNode(default), new SvgFeMergeNode(default)]),
+            Nodes = [new SvgFeMergeNode(default), new SvgFeMergeNode(default)],
         };
         var transfer = new SvgFeComponentTransfer
         {
-            FuncG = new SvgFeFunc(SvgChannel.G, SvgFuncType.Identity, default, 1, 0, 1, 1, 0),
-            FuncA = new SvgFeFunc(SvgChannel.A, SvgFuncType.Identity, default, 1, 0, 1, 1, 0),
+            FuncG = new SvgFeFunc { Channel = SvgChannel.G, Type = SvgFuncType.Identity },
+            FuncA = new SvgFeFunc { Channel = SvgChannel.A, Type = SvgFuncType.Identity },
         };
         var lighting = new SvgFeLighting { Light = new SvgDistantLight(45, 30) };
 
@@ -80,7 +80,7 @@ public class SvgFilterModelTests
         {
             Id = "f",
             Units = SvgUnits.UserSpaceOnUse,
-            Primitives = new EquatableArray<SvgFilterPrimitive>([blur, offset]),
+            Primitives = [blur, offset],
         };
 
         // Act
@@ -99,6 +99,21 @@ public class SvgFilterModelTests
         Assert.NotEqual<SvgLightSource>(new SvgPointLight(1, 2, 3), new SvgDistantLight(1, 2));
         Assert.Equal(new SvgFilterInput(SvgFilterInputKind.SourceAlpha, null), new SvgFilterInput(SvgFilterInputKind.SourceAlpha, null));
         Assert.NotEqual(default, new SvgFilterInput(SvgFilterInputKind.Named, "x"));
+    }
+
+    /// <summary>Proves that the transfer function defaults are the specification's.</summary>
+    [Fact]
+    public void SvgFeFunc_Defaults_MatchTheSpecification()
+    {
+        // Act
+        var func = new SvgFeFunc();
+
+        // Assert
+        Assert.Equal(1f, func.Slope);
+        Assert.Equal(0f, func.Intercept);
+        Assert.Equal(1f, func.Amplitude);
+        Assert.Equal(1f, func.Exponent);
+        Assert.Equal(0f, func.Offset);
     }
 
     /// <summary>Proves that the documented defaults of the primitives match the specification.</summary>

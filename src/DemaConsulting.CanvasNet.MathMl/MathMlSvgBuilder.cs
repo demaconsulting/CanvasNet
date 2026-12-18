@@ -51,8 +51,8 @@ internal static class MathMlSvgBuilder
     ///     then the math fonts that ship with the common systems (STIX Two Math, Cambria Math, Latin Modern Math), then
     ///     the CSS generic family <c>math</c> (which a browser maps to a math font), and last <c>serif</c>.
     /// </summary>
-    internal static readonly EquatableArray<string> Families = new(
-        [BundledFontFamily, "STIX Two Math", "Cambria Math", "Latin Modern Math", "math", "serif"]);
+    internal static readonly IReadOnlyList<string> Families =
+        [BundledFontFamily, "STIX Two Math", "Cambria Math", "Latin Modern Math", "math", "serif"];
 
     /// <summary>
     ///     Builds the SVG document of an equation.
@@ -127,8 +127,8 @@ internal static class MathMlSvgBuilder
             Width = SvgLength.User(width),
             Height = SvgLength.User(height),
             ViewBox = new SvgViewBox(0, 0, width, height),
-            Children = new EquatableArray<SvgNode>([.. nodes]),
-            Extras = string.IsNullOrWhiteSpace(title) ? null : new SvgExtras(Title: title),
+            Children = nodes,
+            Title = string.IsNullOrWhiteSpace(title) ? null : title,
         };
         return new SvgDocument(svg);
     }
@@ -151,22 +151,20 @@ internal static class MathMlSvgBuilder
             var style = new SvgStyle
             {
                 Fill = SvgValue<SvgPaint>.Of(new SvgPaintColor(glyph.Color)),
-                FontFamily = SvgValue<EquatableArray<string>>.Of(Families),
-                FontSize = SvgValue<SvgLength>.Of(SvgLength.User((float)(glyph.Size * placement.Scale))),
+                FontFamily = SvgValue<IReadOnlyList<string>>.Of(Families),
+                FontSize = SvgValue<SvgFontSize>.Of(SvgLength.User((float)(glyph.Size * placement.Scale))),
                 FontWeight = SvgValue<SvgFontWeight>.Of(new SvgFontWeight(SvgFontWeightKind.Number, NormalWeight)),
                 FontStyle = SvgValue<SvgFontSlant>.Of(SvgFontSlant.Normal),
             };
             return new SvgText
             {
                 Style = pool.Intern(style),
-                Position = new SvgTextPosition(
-                    new EquatableArray<SvgLength>([SvgLength.User(transform.M31)]),
-                    new EquatableArray<SvgLength>([SvgLength.User(transform.M32)]),
-                    default,
-                    default,
-                    default,
-                    null),
-                Content = new EquatableArray<SvgNode>([new SvgTextRun(char.ConvertFromUtf32(glyph.CodePoint!.Value))]),
+                Position = new SvgTextPosition
+                {
+                    X = [SvgLength.User(transform.M31)],
+                    Y = [SvgLength.User(transform.M32)],
+                },
+                Content = [new SvgTextRun(char.ConvertFromUtf32(glyph.CodePoint!.Value))],
             };
         }
 
@@ -179,7 +177,7 @@ internal static class MathMlSvgBuilder
         return new SvgPath
         {
             Style = pool.Intern(FillStyle(glyph.Color)),
-            D = new SvgPathData(outline.Transform(transform)),
+            D = SvgPathData.FromPath(outline.Transform(transform)),
         };
     }
 

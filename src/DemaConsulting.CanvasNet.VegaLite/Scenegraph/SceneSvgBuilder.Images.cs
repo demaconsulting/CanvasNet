@@ -119,12 +119,12 @@ internal sealed partial class SceneSvgBuilder
         var style = new SvgStyle();
         if (item.Opacity < 1)
         {
-            style.Opacity = SvgValue<float>.Of((float)Math.Clamp(item.Opacity, 0, 1));
+            style = style with { Opacity = (float)Math.Clamp(item.Opacity, 0, 1) };
         }
 
         if (!item.Smooth)
         {
-            style.ImageRendering = SvgValue<SvgImageRendering>.Of(SvgImageRendering.Pixelated);
+            style = style with { ImageRendering = SvgImageRendering.Pixelated };
         }
 
         nodes.Add(new SvgImage

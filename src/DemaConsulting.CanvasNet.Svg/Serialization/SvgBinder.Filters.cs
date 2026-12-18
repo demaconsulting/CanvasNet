@@ -51,7 +51,7 @@ internal sealed partial class SvgBinder
             Y = LengthTolerant(index, "y"),
             Width = LengthTolerant(index, "width"),
             Height = LengthTolerant(index, "height"),
-            Primitives = new EquatableArray<SvgFilterPrimitive>([.. primitives]),
+            Primitives = primitives,
         };
         return WithCommon(filter, ReadCommon(index, ref fault, transform: false));
     }
@@ -76,7 +76,7 @@ internal sealed partial class SvgBinder
             "feColorMatrix" => new SvgFeColorMatrix
             {
                 Type = Keyword(index, "type", SvgKeywords.ColorMatrixType) ?? SvgColorMatrixType.Matrix,
-                Values = new EquatableArray<float>(NumberListTolerant(index, "values")),
+                Values = NumberListTolerant(index, "values"),
             },
             "feComponentTransfer" => BindComponentTransfer(index),
             "feMorphology" => BindMorphology(index),
@@ -235,7 +235,7 @@ internal sealed partial class SvgBinder
             }
         }
 
-        return new SvgFeMerge { Nodes = new EquatableArray<SvgFeMergeNode>([.. nodes]) };
+        return new SvgFeMerge { Nodes = nodes };
     }
 
     /// <summary>Binds an <c>feComponentTransfer</c> and its transfer functions; the last of a channel wins.</summary>
@@ -260,15 +260,17 @@ internal sealed partial class SvgBinder
             }
 
             DiagnoseStrayChildren(child);
-            funcs[(int)channel] = new SvgFeFunc(
-                channel,
-                Keyword(child, "type", SvgKeywords.FuncType) ?? SvgFuncType.Identity,
-                new EquatableArray<float>(NumberListTolerant(child, "tableValues")),
-                Number(child, "slope", 1),
-                Number(child, "intercept", 0),
-                Number(child, "amplitude", 1),
-                Number(child, "exponent", 1),
-                Number(child, "offset", 0));
+            funcs[(int)channel] = new SvgFeFunc
+            {
+                Channel = channel,
+                Type = Keyword(child, "type", SvgKeywords.FuncType) ?? SvgFuncType.Identity,
+                TableValues = NumberListTolerant(child, "tableValues"),
+                Slope = Number(child, "slope", 1),
+                Intercept = Number(child, "intercept", 0),
+                Amplitude = Number(child, "amplitude", 1),
+                Exponent = Number(child, "exponent", 1),
+                Offset = Number(child, "offset", 0),
+            };
         }
 
         return new SvgFeComponentTransfer { FuncR = funcs[0], FuncG = funcs[1], FuncB = funcs[2], FuncA = funcs[3] };
@@ -310,7 +312,7 @@ internal sealed partial class SvgBinder
         {
             OrderX = orderX,
             OrderY = orderY,
-            KernelMatrix = new EquatableArray<float>(NumberListTolerant(index, "kernelMatrix")),
+            KernelMatrix = NumberListTolerant(index, "kernelMatrix"),
             Divisor = NumberTolerant(index, "divisor"),
             Bias = Number(index, "bias", 0),
             TargetX = Integer(index, "targetX"),

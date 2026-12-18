@@ -370,7 +370,7 @@ internal static partial class SvgRenderSupport
     /// <param name="unitsScale">The <c>markerUnits</c> scale; finite, positive, and within the coordinate bound.</param>
     /// <param name="angleDegrees">The resolved orientation angle.</param>
     /// <param name="viewBox">The marker's <c>viewBox</c>, or <see langword="null"/>.</param>
-    /// <param name="explicitAspectRatio">The marker's <c>preserveAspectRatio</c> when it was written, otherwise <see langword="null"/>.</param>
+    /// <param name="aspectRatio">The marker's <c>preserveAspectRatio</c>, <c>xMidYMid meet</c> when it was not written.</param>
     /// <param name="vertexPosition">The vertex in the shape's local space.</param>
     /// <param name="shapeTransform">The shape's accumulated transform.</param>
     /// <param name="contentTransform">The content transform, or the identity when this method returns <see langword="false"/>.</param>
@@ -383,7 +383,7 @@ internal static partial class SvgRenderSupport
         float unitsScale,
         float angleDegrees,
         (Vector2 Origin, Vector2 Size)? viewBox,
-        PreserveAspectRatio? explicitAspectRatio,
+        PreserveAspectRatio aspectRatio,
         Vector2 vertexPosition,
         Matrix3x2 shapeTransform,
         out Matrix3x2 contentTransform,
@@ -393,25 +393,12 @@ internal static partial class SvgRenderSupport
         var refX = reference.X;
         var refY = reference.Y;
 
-        Matrix3x2 fitTransform;
-        Vector2 refInFitSpace;
-        if (explicitAspectRatio is { } par && viewBox.HasValue)
-        {
-            // Explicit-preserveAspectRatio path - new capability, see this method's remarks
-            fitTransform = ComputePreserveAspectRatioFit(viewBox.Value.Origin, viewBox.Value.Size, markerWidth, markerHeight, par);
-            refInFitSpace = Vector2.Transform(new Vector2(refX, refY), fitTransform);
-        }
-        else
-        {
-            // Default path - deliberately NOT routed through ComputePreserveAspectRatioFit, to
-            // guarantee bit-for-bit unchanged output versus this method's pre-existing behavior (see
-            // this method's remarks)
-            var contentScale = viewBox.HasValue
-                ? MathF.Min(markerWidth / viewBox.Value.Size.X, markerHeight / viewBox.Value.Size.Y)
-                : 1f;
-            fitTransform = Matrix3x2.CreateScale(contentScale);
-            refInFitSpace = new Vector2(refX * contentScale, refY * contentScale);
-        }
+        // The marker's own viewBox is fitted into its markerWidth by markerHeight box as SVG says: origin, alignment, and
+        // meet or slice all apply; without a viewBox the content is in marker units
+        var fitTransform = viewBox.HasValue
+            ? ComputePreserveAspectRatioFit(viewBox.Value.Origin, viewBox.Value.Size, markerWidth, markerHeight, aspectRatio)
+            : Matrix3x2.Identity;
+        var refInFitSpace = Vector2.Transform(new Vector2(refX, refY), fitTransform);
 
         // Composition order (see RenderOneMarker's remarks): fit the marker's own viewBox content
         // into its markerWidth/markerHeight box, recenter on its refX/refY anchor (mapped through
@@ -427,14 +414,8 @@ internal static partial class SvgRenderSupport
             * Matrix3x2.CreateTranslation(vertexPosition)
             * shapeTransform;
 
-        // The viewport that overflow clips to is the markerWidth by markerHeight box into which the
-        // viewBox is fitted per SVG: its origin and the (default xMidYMid meet) alignment are
-        // honored. The default fit above drops both, which the refX/refY anchoring cancels for the
-        // content itself, but not for the viewport, so the viewport is placed through the full fit
-        var viewportFit = viewBox.HasValue
-            ? ComputePreserveAspectRatioFit(
-                viewBox.Value.Origin, viewBox.Value.Size, markerWidth, markerHeight, explicitAspectRatio ?? PreserveAspectRatio.Default)
-            : Matrix3x2.Identity;
+        // The viewport that overflow clips to is the markerWidth by markerHeight box into which the viewBox is fitted
+        var viewportFit = fitTransform;
         viewport = Matrix3x2.Invert(viewportFit, out var viewportToContent)
             ? new MarkerViewport(markerWidth, markerHeight, viewportFit, viewportToContent * contentTransform)
             : default;

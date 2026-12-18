@@ -423,15 +423,15 @@ public class SvgModelRendererTests
 
     /// <summary>Proves that the path data keeps the command count the geometry budget charges.</summary>
     [Fact]
-    public void SvgModelRenderer_PathData_WorkCountsTheExecutedCommands()
+    public void SvgModelRenderer_PathData_CountIsTheNumberOfCommands()
     {
         // Arrange / Act: a move, an implicit line, an explicit line, and a close are four commands
         var document = SvgReader.Read(Std("<path d=\"M0 0 10 10 L20 20 Z\"/>"));
         var path = SvgModelTestSupport.First<SvgPath>(document.Root)!;
 
         // Assert
-        Assert.Equal(4, path.D.Work);
-        Assert.Equal(0, SvgPathData.Empty.Work);
+        Assert.Equal(4, path.D.Count);
+        Assert.Empty(SvgPathData.Empty);
     }
 
     /// <summary>
@@ -467,16 +467,15 @@ public class SvgModelRendererTests
     }
 
     /// <summary>
-    ///     Proves that a unit-bearing length near the magnitude limit is accepted or rejected exactly: the model keeps the
-    ///     literal's double precision, so a value a float would round over the limit is still accepted, and a value just
-    ///     over the limit is rejected with the limit message.
+    ///     Proves that a unit-bearing length near the magnitude limit is accepted or rejected exactly for the value the model
+    ///     keeps, a float: a value at or under the limit is accepted, and a value over it is rejected with the limit message.
     /// </summary>
     [Fact]
     public void SvgModelRenderer_Render_UnitLengthAtTheMagnitudeLimit_AcceptsAndRejectsExactly()
     {
-        // Arrange: 10416.6666in is 999,999.9936 px (accepted); as a float it rounds to 10416.667in, over the limit
-        string[] accepted = ["10416.6666in", "10416.66666666in", "10416in", "999999.99px", "1e6px", "264583.3333mm"];
-        string[] rejected = ["10416.6667in", "10417in", "1000000.01px", "264583.3334mm"];
+        // Arrange: 10416in is 999,936 px (accepted); 10417in is 1,000,032 px (rejected)
+        string[] accepted = ["10416in", "999999.99px", "1e6px", "264583mm"];
+        string[] rejected = ["10417in", "1000001px", "264584mm"];
 
         // Act / Assert: every accepted value renders, every rejected value is rejected for the magnitude
         foreach (var length in accepted)

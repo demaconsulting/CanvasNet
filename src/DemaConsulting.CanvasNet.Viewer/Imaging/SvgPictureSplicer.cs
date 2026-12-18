@@ -82,13 +82,15 @@ internal static partial class SvgPictureSplicer
     /// <param name="host">The <c>image</c> element that is replaced.</param>
     /// <param name="box">The box of the <c>image</c> element, in user units (see <see cref="TryReadBox"/>).</param>
     /// <param name="idPrefix">The prefix of every id of the picture; it must start with a letter and be unique in the drawing.</param>
+    /// <param name="notes">Receives the side information of the picture's nodes that the group holds (with the ids of position bindings prefixed).</param>
     /// <returns>The group that replaces the <c>image</c> element.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
     /// <exception cref="SpliceException">Thrown when the picture cannot be placed: it has no size, or sizes it in units that need a context (a percentage).</exception>
-    public static SvgGroup Splice(SvgDocument picture, SvgImage host, SpliceBox box, string idPrefix)
+    public static SvgGroup Splice(SvgDocument picture, SvgImage host, SpliceBox box, string idPrefix, SvgNotes notes)
     {
         ArgumentNullException.ThrowIfNull(picture);
         ArgumentNullException.ThrowIfNull(host);
+        ArgumentNullException.ThrowIfNull(notes);
         ArgumentException.ThrowIfNullOrEmpty(idPrefix);
         if (!(box.Width > 0) || !(box.Height > 0) || !double.IsFinite(box.X) || !double.IsFinite(box.Y) || !double.IsFinite(box.Width)
             || !double.IsFinite(box.Height))
@@ -99,10 +101,10 @@ internal static partial class SvgPictureSplicer
         var root = picture.Root;
         var mapping = Map(root, box, host);
 
-        // The content of the root, with its ids and references prefixed (a tombstone of something the model dropped is not written)
+        // The content of the root, with its ids and references prefixed
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        var mapper = new IdMapper(idPrefix, ids);
-        var content = root.Children.Where(child => child is not SvgOpaqueElement).Select(mapper.Rewrite).ToArray();
+        var mapper = new IdMapper(idPrefix, ids, picture.Notes, notes);
+        var content = root.Children.Select(mapper.Rewrite).ToArray();
         if (root.Id is { Length: > 0 } rootId)
         {
             ids.Add(idPrefix + rootId);
@@ -120,7 +122,7 @@ internal static partial class SvgPictureSplicer
         var clip = new SvgClipPath
         {
             Id = clipId,
-            Children = new EquatableArray<SvgNode>(
+            Children =
             [
                 new SvgRect
                 {
@@ -129,7 +131,7 @@ internal static partial class SvgPictureSplicer
                     Width = Length(mapping.Clip.Width),
                     Height = Length(mapping.Clip.Height)
                 }
-            ])
+            ]
         };
         var inner = new SvgGroup
         {
@@ -138,13 +140,14 @@ internal static partial class SvgPictureSplicer
             Style = PinnedStyle(root.Style),
             Transform = mapping.Transform,
             Space = root.Space,
-            Extras = Describe(root.Extras),
-            Children = new EquatableArray<SvgNode>(content)
+            Title = root.Title,
+            Description = root.Description,
+            Children = content
         };
         var clipped = new SvgGroup
         {
             Style = new SvgStyle { ClipPath = SvgValue<SvgRef<SvgClipPath>>.Of(new SvgRef<SvgClipPath>(clipId)) },
-            Children = new EquatableArray<SvgNode>([inner])
+            Children = [inner]
         };
 
         // The group carries over what is not about the picture itself: the placement, and what applies to what is drawn
@@ -155,8 +158,10 @@ internal static partial class SvgPictureSplicer
             Style = host.Style with { ImageRendering = default },
             Transform = host.Transform,
             Space = host.Space,
-            Extras = Describe(host.Extras, keepConditions: true),
-            Children = new EquatableArray<SvgNode>([clip, clipped])
+            Title = host.Title,
+            Description = host.Description,
+            Conditions = host.Conditions,
+            Children = [clip, clipped]
         };
     }
 
@@ -240,7 +245,7 @@ internal static partial class SvgPictureSplicer
             return false;
         }
 
-        var number = length.Literal ?? length.Value;
+        var number = double.Parse(length.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture), System.Globalization.CultureInfo.InvariantCulture);
         if (!double.IsFinite(number))
         {
             return false;
@@ -312,8 +317,8 @@ internal static partial class SvgPictureSplicer
 
         // Step 1: the viewBox into the viewport of the picture; step 2: the viewport into the box of the image element. A
         // preserveAspectRatio of "defer" on the image element yields to the one of the picture's root when it has one
-        var first = Fit(vbW, vbH, viewportWidth, viewportHeight, root.AspectRatio);
-        var imageAspect = host.DeferAspect && root.AspectRatioSpecified ? root.AspectRatio : host.AspectRatio;
+        var first = Fit(vbW, vbH, viewportWidth, viewportHeight, root.AspectRatio ?? SvgAspectRatio.Default);
+        var imageAspect = host.AspectRatio.Defer && root.AspectRatio is { } rootAspect ? rootAspect : host.AspectRatio;
         var second = Fit(viewportWidth, viewportHeight, box.Width, box.Height, imageAspect);
 
         // The transform of the root (SVG 2) lies between the two: it transforms the viewport the viewBox was fitted into
@@ -412,23 +417,4 @@ internal static partial class SvgPictureSplicer
     /// <param name="value">The number.</param>
     /// <returns>The length, rounded to nine decimals as the text of a transform was.</returns>
     private static SvgLength Length(double value) => SvgLength.User((float)Math.Round(value, 9));
-
-    /// <summary>
-    ///     Keeps the title and description of an element, and (for the element that is replaced) its conditions.
-    /// </summary>
-    /// <param name="extras">The extras of the element, or <see langword="null"/>.</param>
-    /// <param name="keepConditions">Whether the conditional-processing attributes are kept.</param>
-    /// <returns>The extras without the position bindings, the deferred fault, and the tag, or <see langword="null"/> when nothing is left.</returns>
-    private static SvgExtras? Describe(SvgExtras? extras, bool keepConditions = false)
-    {
-        if (extras is null)
-        {
-            return null;
-        }
-
-        var conditions = keepConditions ? extras.Conditions : null;
-        return extras.Title is null && extras.Desc is null && conditions is null
-            ? null
-            : new SvgExtras(extras.Title, extras.Desc, conditions);
-    }
 }

@@ -66,7 +66,7 @@ internal sealed partial class SceneSvgBuilder
                 Style = style,
                 Space = SvgXmlSpace.Preserve,
                 Position = At(x, y),
-                Content = new EquatableArray<SvgNode>([new SvgTextRun(text)]),
+                Content = [new SvgTextRun(text)],
                 Class = RoleClass(item.Role),
             });
         }
@@ -90,7 +90,7 @@ internal sealed partial class SceneSvgBuilder
             nodes.Add(new SvgGroup
             {
                 Transform = ScenePainter.Rotation(item.Angle, new Vector2((float)item.X, (float)item.Y)),
-                Children = new EquatableArray<SvgNode>([.. lines]),
+                Children = lines,
             });
             return;
         }
@@ -110,18 +110,18 @@ internal sealed partial class SceneSvgBuilder
         var style = new SvgStyle
         {
             Fill = SvgValue<SvgPaint>.Of(new SvgPaintColor(color)),
-            FontFamily = SvgValue<EquatableArray<string>>.Of(Families(face)),
-            FontSize = SvgValue<SvgLength>.Of(SvgLength.User((float)item.FontSize)),
+            FontFamily = SvgValue<IReadOnlyList<string>>.Of(Families(face)),
+            FontSize = SvgValue<SvgFontSize>.Of(SvgLength.User((float)item.FontSize)),
             FontWeight = SvgValue<SvgFontWeight>.Of(new SvgFontWeight(SvgFontWeightKind.Number, TextMeasurer.IsBold(item.FontWeight) ? BoldWeight : NormalWeight)),
             FontStyle = SvgValue<SvgFontSlant>.Of(TextMeasurer.IsItalic(item.FontStyle) ? SvgFontSlant.Italic : SvgFontSlant.Normal),
         };
         switch (item.Align)
         {
             case "center":
-                style.TextAnchor = SvgValue<SvgTextAnchor>.Of(SvgTextAnchor.Middle);
+                style = style with { TextAnchor = SvgTextAnchor.Middle };
                 break;
             case "right":
-                style.TextAnchor = SvgValue<SvgTextAnchor>.Of(SvgTextAnchor.End);
+                style = style with { TextAnchor = SvgTextAnchor.End };
                 break;
             default:
                 break;
@@ -137,11 +137,9 @@ internal sealed partial class SceneSvgBuilder
     /// <param name="y">The y.</param>
     /// <returns>The position with one <c>x</c> and one <c>y</c>.</returns>
     private static SvgTextPosition At(double x, double y) =>
-        new(
-            new EquatableArray<SvgLength>([SvgLength.User((float)x)]),
-            new EquatableArray<SvgLength>([SvgLength.User((float)y)]),
-            default,
-            default,
-            default,
-            null);
+        new()
+        {
+            X = [SvgLength.User((float)x)],
+            Y = [SvgLength.User((float)y)],
+        };
 }

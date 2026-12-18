@@ -252,7 +252,7 @@ internal static partial class SvgModelRenderer
             unitsScale,
             angleDegrees,
             viewBox,
-            marker.AspectRatio is { } ratio ? ToCodecAspectRatio(ratio) : null,
+            ToCodecAspectRatio(marker.AspectRatio),
             placement.Position,
             shapeTransform,
             out contentTransform,

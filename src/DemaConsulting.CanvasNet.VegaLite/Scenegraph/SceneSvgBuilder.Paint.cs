@@ -52,11 +52,11 @@ internal sealed partial class SceneSvgBuilder
         if (fillable)
         {
             var fill = FillOf(item, geometry);
-            style.Fill = SvgValue<SvgPaint>.Of(fill ?? SvgPaintNone.Instance);
+            style = style with { Fill = SvgValue<SvgPaint>.Of(fill ?? SvgPaintNone.Instance) };
             drawn = fill is not null;
         }
 
-        if (ApplyStroke(style, item, geometry))
+        if (ApplyStroke(ref style, item, geometry))
         {
             drawn = true;
         }
@@ -110,7 +110,7 @@ internal sealed partial class SceneSvgBuilder
             var stopStyle = new SvgStyle { StopColor = SvgValue<Rgba32>.Of(new Rgba32(color.R, color.G, color.B, 255)) };
             if (color.A < 255)
             {
-                stopStyle.StopOpacity = SvgValue<float>.Of(color.A / 255f);
+                stopStyle = stopStyle with { StopOpacity = color.A / 255f };
             }
 
             stops.Add(new SvgStop { Offset = (float)Math.Clamp(stop.Offset, 0, 1), Style = _pool.Intern(stopStyle) });
@@ -135,7 +135,7 @@ internal sealed partial class SceneSvgBuilder
             return true;
         }
 
-        var key = new GradientKey(start, end, new EquatableArray<SvgStop>([.. stops]));
+        var key = new GradientKey(start, end, SvgList<SvgStop>.From(stops));
         if (!_gradients.TryGetValue(key, out var server))
         {
             server = new SvgLinearGradient
@@ -163,7 +163,7 @@ internal sealed partial class SceneSvgBuilder
     /// <param name="item">The item whose stroke applies.</param>
     /// <param name="geometry">Gives the outline of the item, which bounds the number of dashes.</param>
     /// <returns><see langword="true"/> when the item is stroked.</returns>
-    private bool ApplyStroke(SvgStyle style, SceneItem item, Func<Path> geometry)
+    private bool ApplyStroke(ref SvgStyle style, SceneItem item, Func<Path> geometry)
     {
         if (!ScenePainter.TryStrokeWidth(item.StrokeWidth, _scale, out var width)
             || !CssPaint.TryResolvePaint(item.Stroke, item.StrokeOpacity * item.Opacity, out var color))
@@ -171,15 +171,18 @@ internal sealed partial class SceneSvgBuilder
             return false;
         }
 
-        style.Stroke = SvgValue<SvgPaint>.Of(new SvgPaintColor(color));
-        style.StrokeWidth = SvgValue<SvgLength>.Of(SvgLength.User(width));
+        style = style with
+        {
+            Stroke = SvgValue<SvgPaint>.Of(new SvgPaintColor(color)),
+            StrokeWidth = SvgLength.User(width),
+        };
         switch (item.StrokeCap)
         {
             case "round":
-                style.StrokeLineCap = SvgValue<SvgLineCap>.Of(SvgLineCap.Round);
+                style = style with { StrokeLineCap = SvgLineCap.Round };
                 break;
             case "square":
-                style.StrokeLineCap = SvgValue<SvgLineCap>.Of(SvgLineCap.Square);
+                style = style with { StrokeLineCap = SvgLineCap.Square };
                 break;
             default:
                 break;
@@ -188,10 +191,10 @@ internal sealed partial class SceneSvgBuilder
         switch (item.StrokeJoin)
         {
             case "round":
-                style.StrokeLineJoin = SvgValue<SvgLineJoin>.Of(SvgLineJoin.Round);
+                style = style with { StrokeLineJoin = SvgLineJoin.Round };
                 break;
             case "bevel":
-                style.StrokeLineJoin = SvgValue<SvgLineJoin>.Of(SvgLineJoin.Bevel);
+                style = style with { StrokeLineJoin = SvgLineJoin.Bevel };
                 break;
             default:
                 break;
@@ -200,17 +203,17 @@ internal sealed partial class SceneSvgBuilder
         var miterLimit = ScenePainter.ResolveMiterLimit(item.StrokeMiterLimit);
         if (miterLimit.CompareTo(DefaultMiterLimit) != 0)
         {
-            style.StrokeMiterLimit = SvgValue<float>.Of(miterLimit);
+            style = style with { StrokeMiterLimit = miterLimit };
         }
 
         // The painter draws a pattern that is too fine or would make too many dashes solid, so the SVG does too
         if (item.StrokeDash is { Count: > 0 } dash && ScenePainter.DashArray(dash, geometry(), _scale) is { } pattern)
         {
-            style.StrokeDashArray = SvgValue<EquatableArray<SvgLength>>.Of(new EquatableArray<SvgLength>([.. pattern.Select(SvgLength.User)]));
+            style = style with { StrokeDashArray = SvgValue<IReadOnlyList<SvgLength>>.Of([.. pattern.Select(SvgLength.User)]) };
             var offset = (float)item.StrokeDashOffset;
             if (float.IsFinite(offset) && offset != 0)
             {
-                style.StrokeDashOffset = SvgValue<SvgLength>.Of(SvgLength.User(offset));
+                style = style with { StrokeDashOffset = SvgLength.User(offset) };
             }
         }
 
@@ -223,5 +226,5 @@ internal sealed partial class SceneSvgBuilder
     /// <param name="Start">The start of the gradient vector in the units of the item.</param>
     /// <param name="End">The end of the gradient vector.</param>
     /// <param name="Stops">The stops.</param>
-    private readonly record struct GradientKey(Vector2 Start, Vector2 End, EquatableArray<SvgStop> Stops);
+    private readonly record struct GradientKey(Vector2 Start, Vector2 End, IReadOnlyList<SvgStop> Stops);
 }

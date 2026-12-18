@@ -34,8 +34,8 @@ internal sealed record SvgWriterOptions
 ///         number formatting, canonical keyword and color spellings. The cascade is not written back: the
 ///         resolved style is emitted as presentation attributes, with no <c>style</c> attribute and no
 ///         <c>&lt;style&gt;</c> element. Round-trip fidelity is semantic, not textual: reading the output yields
-///         an equal model, but not the original text. Omitted: opaque tombstones, deferred faults (the malformed
-///         attribute is not reproduced), and the producer <c>Tag</c>.
+///         an equal model, but not the original text. Omitted: the content of elements the model does not represent, and
+///         deferred faults (the malformed attribute is not reproduced).
 ///     </para>
 ///     <para>
 ///         A document holding a non-finite number or a character XML cannot carry fails the write. The class is
@@ -65,7 +65,7 @@ internal static class SvgWriter
             CloseOutput = false,
         };
         using var xml = XmlWriter.Create(stream, settings);
-        new SvgEmitter(xml, options ?? SvgWriterOptions.Default).WriteDocument(document.Root);
+        new SvgEmitter(xml, options ?? SvgWriterOptions.Default, document.Notes).WriteDocument(document.Root);
     }
 
     /// <summary>Writes <paramref name="document"/> to a string.</summary>

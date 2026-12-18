@@ -587,7 +587,7 @@ internal static partial class SvgModelRenderer
             return null;
         }
 
-        if (child.Extras?.Fault is { } fault)
+        if (context.Document.Notes.FaultOf(child) is { } fault)
         {
             throw new InvalidDataException(fault);
         }
@@ -870,7 +870,7 @@ internal static partial class SvgModelRenderer
         }
 
         var unboxed = IsUnboxed(element);
-        if (!unboxed && element.Extras?.Fault is { } fault)
+        if (!unboxed && context.Document.Notes.FaultOf(element) is { } fault)
         {
             throw new InvalidDataException(fault);
         }
@@ -909,15 +909,15 @@ internal static partial class SvgModelRenderer
                 return WithVisibility(ShapeBoundsRespectingOwnFilter(element, BuildShapePath((SvgShape)element, state, scope), state, transform, context, scope.MarkerDepth), state);
 
             case SvgPolyline polyline:
-                context.BoundsBudget.ChargeGeometry(polyline.SourceLength.Characters);
+                context.BoundsBudget.ChargeGeometry(polyline.Points.Count);
                 return ShapeAndMarkerBounds(polyline, BuildShapePath(polyline, state, scope), state, transform, context, scope, ref totalElements);
 
             case SvgPolygon polygon:
-                context.BoundsBudget.ChargeGeometry(polygon.SourceLength.Characters);
+                context.BoundsBudget.ChargeGeometry(polygon.Points.Count);
                 return ShapeAndMarkerBounds(polygon, BuildShapePath(polygon, state, scope), state, transform, context, scope, ref totalElements);
 
             case SvgPath path:
-                context.BoundsBudget.ChargeGeometry(path.D.SourceLength);
+                context.BoundsBudget.ChargeGeometry(path.D.Count);
                 return ShapeAndMarkerBounds(path, BuildShapePath(path, state, scope), state, transform, context, scope, ref totalElements);
 
             case SvgLine line:

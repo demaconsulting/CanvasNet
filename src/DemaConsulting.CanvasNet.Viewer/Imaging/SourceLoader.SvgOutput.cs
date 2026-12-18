@@ -500,7 +500,7 @@ public static partial class SourceLoader
     internal static List<ImageDiagnostic> SvgFlattenNotes(SvgDocument document, string file)
     {
         var notes = SvgModelNotes(document.Diagnostics, file);
-        foreach (var group in document.DroppedAttributes)
+        foreach (var group in document.Diagnostics.DroppedAttributes)
         {
             var count = group.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var noun = group.Count == 1 ? "attribute" : "attributes";

@@ -39,13 +39,13 @@ public partial class SvgReaderTests
             var pastBound = SvgModelTestSupport.LoadBody(string.Format(System.Globalization.CultureInfo.InvariantCulture, body, "1000001"));
 
             // Assert: the bound is accepted and one past it is a fault on the element
-            Assert.Null(atBound.Root.Children[0].Extras?.Fault);
-            Assert.Contains(attribute, pastBound.Root.Children[0].Extras!.Fault, StringComparison.Ordinal);
+            Assert.Null(atBound.Notes.FaultOf(atBound.Root.Children[0]));
+            Assert.Contains(attribute, pastBound.Notes.FaultOf(pastBound.Root.Children[0]), StringComparison.Ordinal);
         }
 
         // Assert: a view box past the bound is a fault of the root, as for the element renderer
-        var root = SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1e20 1e20\"/>").Root;
-        Assert.Contains("viewBox", root.Extras!.Fault, StringComparison.Ordinal);
+        var rootDocument = SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1e20 1e20\"/>");
+        Assert.Contains("viewBox", rootDocument.Notes.FaultOf(rootDocument.Root), StringComparison.Ordinal);
     }
 
     /// <summary>Proves that a document with a DOCTYPE is rejected before any entity can be processed.</summary>
@@ -231,7 +231,7 @@ public partial class SvgReaderTests
         var document = SvgModelTestSupport.LoadBody($"<rect width=\"1\" height=\"1\" transform=\"translate({arguments})\"/>");
 
         // Assert
-        Assert.Contains("transform", SvgModelTestSupport.First<SvgRect>(document.Root)!.Extras!.Fault, StringComparison.Ordinal);
+        Assert.Contains("transform", document.Notes.FaultOf(SvgModelTestSupport.First<SvgRect>(document.Root)!), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -250,7 +250,7 @@ public partial class SvgReaderTests
         // Assert: the whole list is kept and there is no fault
         var polyline = SvgModelTestSupport.First<SvgPolyline>(document.Root)!;
         Assert.Equal(6_000, polyline.Points.Count);
-        Assert.Null(polyline.Extras?.Fault);
+        Assert.Null(document.Notes.FaultOf(polyline));
     }
 
     /// <summary>Proves that a malformed geometry attribute does not fail the load but is kept on its node.</summary>
@@ -264,12 +264,12 @@ public partial class SvgReaderTests
         var unused = (SvgCircle)document.Find("unused")!;
 
         // Assert: the fault names the element and attribute; the malformed value is not kept
-        Assert.Contains("width", bad.Extras!.Fault, StringComparison.Ordinal);
-        Assert.Contains("<rect>", bad.Extras.Fault, StringComparison.Ordinal);
+        Assert.Contains("width", document.Notes.FaultOf(bad), StringComparison.Ordinal);
+        Assert.Contains("<rect>", document.Notes.FaultOf(bad), StringComparison.Ordinal);
         Assert.Equal(default(SvgLength), bad.Width);
         Assert.Equal(new SvgLength(5), bad.Height);
-        Assert.Contains("r", unused.Extras!.Fault, StringComparison.Ordinal);
-        Assert.Null(((SvgRect)document.Root.Children[2]).Extras);
+        Assert.Contains("r", document.Notes.FaultOf(unused), StringComparison.Ordinal);
+        Assert.Null(document.Notes.FaultOf(document.Root.Children[2]));
         Assert.Contains(document.Diagnostics.Items, d => d.Code == "svg-deferred-error" && d.Element == "rect");
     }
 
@@ -280,7 +280,7 @@ public partial class SvgReaderTests
         // Arrange / Act
         var document = SvgModelTestSupport.LoadBody(
             "<g transform=\"rotate(1 2)\"/><g transform=\"wobble(1)\"/><path d=\"M 10\"/><path d=\"L 1 1\"/><path d=\"M0 0 Q 1\"/><path d=\"M0 0 A 1 1 0 2 0 1 1\"/>");
-        var faults = document.Root.Children.Select(c => c.Extras?.Fault).ToList();
+        var faults = document.Root.Children.Select(document.Notes.FaultOf).ToList();
 
         // Assert
         Assert.All(faults, fault => Assert.NotNull(fault));
@@ -298,7 +298,7 @@ public partial class SvgReaderTests
         var document = SvgReader.Read("<svg viewBox=\"0 0 -1 5\" width=\"wide\" height=\"7\"/>");
 
         // Assert: viewBox is strict (fault), width is tolerant (diagnostic and unspecified)
-        Assert.Contains("viewBox", document.Root.Extras!.Fault, StringComparison.Ordinal);
+        Assert.Contains("viewBox", document.Notes.FaultOf(document.Root), StringComparison.Ordinal);
         Assert.Null(document.Root.ViewBox);
         Assert.Null(document.Root.Width);
         Assert.Equal(new SvgLength(7), document.Root.Height);
@@ -344,25 +344,22 @@ public partial class SvgReaderTests
         Assert.Equal(2, document.Diagnostics.Items.Count(d => d.Code == "svg-invalid-value"));
     }
 
-    /// <summary>Proves that an unknown element is dropped with a diagnostic and a tombstone that counts its text.</summary>
+    /// <summary>Proves that an unknown element is dropped with a diagnostic, and its content with it.</summary>
     [Fact]
-    public void SvgReader_Read_UnknownElement_DroppedWithDiagnosticAndTombstone()
+    public void SvgReader_Read_UnknownElement_DroppedWithDiagnostic()
     {
         // Arrange / Act
         var document = SvgModelTestSupport.LoadBody("<widget><inner>hello</inner></widget><rect width=\"1\"/>");
 
         // Assert
-        var tombstone = Assert.IsType<SvgOpaqueElement>(document.Root.Children[0]);
-        Assert.Equal("widget", tombstone.Name);
-        Assert.Equal(5, tombstone.TextLength);
-        Assert.IsType<SvgRect>(document.Root.Children[1]);
+        Assert.IsType<SvgRect>(Assert.Single(document.Root.Children));
         var finding = Assert.Single(document.Diagnostics.Items);
         Assert.Equal("svg-unknown-element", finding.Code);
         Assert.Equal("widget", finding.Element);
         Assert.Equal(1, finding.Line);
     }
 
-    /// <summary>Proves that foreignObject is reported and leaves a tombstone while an element in a foreign namespace is dropped with its own finding.</summary>
+    /// <summary>Proves that foreignObject is reported as unsupported while an element in a foreign namespace is dropped with its own finding.</summary>
     [Fact]
     public void SvgReader_Read_ForeignObjectAndForeignNamespace_AreHandledDistinctly()
     {
@@ -371,11 +368,7 @@ public partial class SvgReaderTests
             "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:x=\"urn:x\"><foreignObject><p xmlns=\"http://www.w3.org/1999/xhtml\">hi there</p></foreignObject><x:rect width=\"1\"/><rect width=\"2\"/></svg>");
 
         // Assert
-        var tombstone = Assert.IsType<SvgOpaqueElement>(document.Root.Children[0]);
-        Assert.Equal("foreignObject", tombstone.Name);
-        Assert.Equal(8, tombstone.TextLength);
-        Assert.Equal(2, document.Root.Children.Count);
-        Assert.Equal(new SvgLength(2), ((SvgRect)document.Root.Children[1]).Width);
+        Assert.Equal(new SvgLength(2), Assert.IsType<SvgRect>(Assert.Single(document.Root.Children)).Width);
         Assert.Equal(
             ["svg-unsupported-element", "svg-foreign-namespace"],
             document.Diagnostics.Items.Select(d => d.Code).ToArray());
@@ -474,8 +467,8 @@ public partial class SvgReaderTests
         var document = SvgModelTestSupport.LoadBody("<rect width=\"1e999\"/><rect width=\"NaN\"/><rect width=\"1.5e2\"/>");
 
         // Assert
-        Assert.NotNull(document.Root.Children[0].Extras!.Fault);
-        Assert.NotNull(document.Root.Children[1].Extras!.Fault);
+        Assert.NotNull(document.Notes.FaultOf(document.Root.Children[0]));
+        Assert.NotNull(document.Notes.FaultOf(document.Root.Children[1]));
         Assert.Equal(new SvgLength(150), ((SvgRect)document.Root.Children[2]).Width);
     }
 
@@ -543,25 +536,23 @@ public partial class SvgReaderTests
         Assert.False(bounded.CanWrite);
     }
 
-    /// <summary>Proves that path parsing stops before executing a command the remaining budget cannot afford.</summary>
+    /// <summary>Proves that path parsing stops before reading a command the remaining budget cannot afford.</summary>
     [Fact]
-    public void SvgValueParser_TryParsePathData_OverBudget_StopsBeforeBuildingGeometry()
+    public void SvgValueParser_TryParsePathData_OverBudget_StopsBeforeKeepingMoreCommands()
     {
         // Arrange: 1,000 commands against a budget of 10
         var text = "M0 0 " + Repeat("h1", 1_000);
 
         // Act
-        var ok = SvgValueParser.TryParsePathData(text, 11, out var path, out var work, out var exceeded, out _);
+        var ok = SvgValueParser.TryParsePathData(text, 11, out var path, out var exceeded, out _);
 
-        // Assert: 11 commands (the move and ten lines) were executed, nothing was built
+        // Assert: 11 commands (the move and ten lines) were read, none past the budget was kept
         Assert.False(ok);
         Assert.True(exceeded);
-        Assert.Equal(11, work);
-        Assert.Empty(path.Subpaths);
-        Assert.True(SvgValueParser.TryParsePathData(text, 1_001, out var full, out var fullWork, out var notExceeded, out _));
+        Assert.Equal(11, path.Count);
+        Assert.True(SvgValueParser.TryParsePathData(text, 1_001, out var full, out var notExceeded, out _));
         Assert.False(notExceeded);
-        Assert.Equal(1_001, fullWork);
-        Assert.Equal(1_000, full.Subpaths[0].Commands.Count);
+        Assert.Equal(1_001, full.Count);
     }
 
     /// <summary>Proves that a path that would pass the document budget makes the whole load fail, not a fault.</summary>

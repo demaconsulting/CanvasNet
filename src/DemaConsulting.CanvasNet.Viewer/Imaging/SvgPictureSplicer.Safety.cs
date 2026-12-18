@@ -89,12 +89,12 @@ internal static partial class SvgPictureSplicer
         while (pending.Count > 0)
         {
             var (node, level) = pending.Pop();
-            if (node is SvgTextRun or SvgOpaqueElement)
+            if (node is SvgTextRun)
             {
                 continue;
             }
 
-            elements += 1 + (node.Extras?.Title is null ? 0 : 1) + (node.Extras?.Desc is null ? 0 : 1);
+            elements += 1 + ((node as SvgElement)?.Title is null ? 0 : 1) + ((node as SvgElement)?.Description is null ? 0 : 1);
             depth = Math.Max(depth, level);
             data += SvgReadBudget.ImageDataCharacters(node);
             foreach (var child in node.GetChildren())

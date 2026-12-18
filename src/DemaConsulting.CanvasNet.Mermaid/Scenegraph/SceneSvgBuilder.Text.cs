@@ -109,7 +109,7 @@ internal sealed partial class SceneSvgBuilder
             Style = runs.Count == 1 ? _pool.Intern(TextStyle(runs[0].Run, runs[0].Face, stroke, item.Anchor)) : SvgStyle.Empty,
             Space = SvgXmlSpace.Preserve,
             Position = At(item.X, item.Baseline),
-            Content = new EquatableArray<SvgNode>([.. content]),
+            Content = content,
             Class = RoleClass(item.Role),
         });
 
@@ -122,7 +122,7 @@ internal sealed partial class SceneSvgBuilder
                 parts.Add(new SvgPath
                 {
                     Style = _pool.Intern(FillStyle(run.Color)),
-                    D = new SvgPathData(ScenePainter.UnderlineBar(face, size, x, item.Baseline, width)),
+                    D = SvgPathData.FromPath(ScenePainter.UnderlineBar(face, size, x, item.Baseline, width)),
                     Class = RoleClass(item.Role),
                 });
             }
@@ -132,7 +132,7 @@ internal sealed partial class SceneSvgBuilder
 
         if (rotation is { } matrixOfLine)
         {
-            nodes.Add(new SvgGroup { Transform = matrixOfLine, Children = new EquatableArray<SvgNode>([.. parts]) });
+            nodes.Add(new SvgGroup { Transform = matrixOfLine, Children = parts });
             return;
         }
 
@@ -172,7 +172,7 @@ internal sealed partial class SceneSvgBuilder
                     {
                         Style = _pool.Intern(TextStyle(run, face, stroke, SceneTextAnchor.Start)),
                         Position = At(x, item.Baseline),
-                        Content = new EquatableArray<SvgNode>([new SvgTextRun(text)]),
+                        Content = [new SvgTextRun(text)],
                     });
             }
 
@@ -196,19 +196,19 @@ internal sealed partial class SceneSvgBuilder
         var style = new SvgStyle
         {
             Fill = SvgValue<SvgPaint>.Of(run.Color.A > 0 ? new SvgPaintColor(run.Color) : SvgPaintNone.Instance),
-            FontFamily = SvgValue<EquatableArray<string>>.Of(Families(face.Family)),
-            FontSize = SvgValue<SvgLength>.Of(SvgLength.User((float)run.Font.Size)),
+            FontFamily = SvgValue<IReadOnlyList<string>>.Of(Families(face.Family)),
+            FontSize = SvgValue<SvgFontSize>.Of(SvgLength.User((float)run.Font.Size)),
             FontWeight = SvgValue<SvgFontWeight>.Of(new SvgFontWeight(SvgFontWeightKind.Number, run.Font.Bold ? BoldWeight : NormalWeight)),
             FontStyle = SvgValue<SvgFontSlant>.Of(run.Font.Italic ? SvgFontSlant.Italic : SvgFontSlant.Normal),
         };
         if (anchor != SceneTextAnchor.Start)
         {
-            style.TextAnchor = SvgValue<SvgTextAnchor>.Of(anchor == SceneTextAnchor.Middle ? SvgTextAnchor.Middle : SvgTextAnchor.End);
+            style = style with { TextAnchor = anchor == SceneTextAnchor.Middle ? SvgTextAnchor.Middle : SvgTextAnchor.End };
         }
 
         if (stroke is not null)
         {
-            ApplyStroke(style, stroke);
+            style = ApplyStroke(style, stroke);
         }
 
         return style;
@@ -221,11 +221,9 @@ internal sealed partial class SceneSvgBuilder
     /// <param name="y">The y.</param>
     /// <returns>The position with one <c>x</c> and one <c>y</c>.</returns>
     private static SvgTextPosition At(double x, double y) =>
-        new(
-            new EquatableArray<SvgLength>([SvgLength.User((float)x)]),
-            new EquatableArray<SvgLength>([SvgLength.User((float)y)]),
-            default,
-            default,
-            default,
-            null);
+        new()
+        {
+            X = [SvgLength.User((float)x)],
+            Y = [SvgLength.User((float)y)],
+        };
 }

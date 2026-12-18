@@ -82,8 +82,8 @@ public class SvgFlattenerModelTests
         Assert.Empty(result.Diagnostics);
         Assert.Empty(copy.Diagnostics.Items);
         var image = Assert.IsType<SvgImage>(copy.Root.Children[^1]);
-        Assert.True(image.DeferAspect);
-        Assert.Equal(new SvgAspectRatio(SvgAlign.XMinYMin, true), image.AspectRatio);
+        Assert.True(image.AspectRatio.Defer);
+        Assert.Equal(new SvgAspectRatio(SvgAlign.XMinYMin, true, true), image.AspectRatio);
     }
 
     /// <summary>

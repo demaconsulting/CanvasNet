@@ -31,20 +31,134 @@ internal sealed record SvgDroppedAttributes(string? Namespace, string? Element, 
 }
 
 /// <summary>The findings of one load.</summary>
-/// <param name="Items">The findings in document order, at most <see cref="MaxItems"/>.</param>
-/// <param name="Truncated"><see langword="true"/> when further findings were discarded after the cap.</param>
-/// <param name="HasInvalidValue">
-///     <see langword="true"/> when the load dropped at least one invalid value, or accepted a keyword (spelled in capitals or
-///     with white space around it) that the former element renderer would drop, whether or not its finding fit under
-///     the cap, so a consumer that must be conservative about such values does not depend on <paramref name="Items"/>.
-/// </param>
-internal sealed record SvgDiagnostics(EquatableArray<SvgDiagnostic> Items, bool Truncated, bool HasInvalidValue = false)
+internal sealed record SvgDiagnostics
 {
     /// <summary>The most findings a load keeps, so a hostile document cannot grow the report without bound.</summary>
     public const int MaxItems = 1_000;
 
+    /// <summary>Initializes a new instance.</summary>
+    /// <param name="items">The findings in document order, at most <see cref="MaxItems"/>.</param>
+    /// <param name="truncated"><see langword="true"/> when further findings were discarded after the cap.</param>
+    /// <param name="droppedAttributes">The attributes of the load that the model does not carry, grouped.</param>
+    public SvgDiagnostics(IEnumerable<SvgDiagnostic>? items, bool truncated, IEnumerable<SvgDroppedAttributes>? droppedAttributes = null)
+    {
+        Items = SvgList<SvgDiagnostic>.From(items);
+        Truncated = truncated;
+        DroppedAttributes = SvgList<SvgDroppedAttributes>.From(droppedAttributes);
+    }
+
     /// <summary>Gets the report with no findings.</summary>
-    public static SvgDiagnostics None { get; } = new(default, false);
+    public static SvgDiagnostics None { get; } = new(null, false);
+
+    /// <summary>Gets the findings in document order, at most <see cref="MaxItems"/>.</summary>
+    public IReadOnlyList<SvgDiagnostic> Items { get; }
+
+    /// <summary>Gets a value indicating whether further findings were discarded after the cap.</summary>
+    public bool Truncated { get; }
+
+    /// <summary>Gets the attributes of the load that the model does not carry, grouped.</summary>
+    public IReadOnlyList<SvgDroppedAttributes> DroppedAttributes { get; }
+}
+
+/// <summary>What a load knows about a node that SVG does not define: a deferred error, the source line, and a CanvasNet extension.</summary>
+/// <param name="Fault">
+///     The deferred load error of the node, or <see langword="null"/>. A malformed geometry attribute does not fail the
+///     load: an unreferenced <c>defs</c> child never fails a render, so the renderer throws
+///     <see cref="InvalidDataException"/> with this text only when it reaches the node.
+/// </param>
+/// <param name="Line">The 1-based line of the element in the text it was read from, or 0 when unknown.</param>
+/// <param name="Binding">The position-binding attributes of the element, or <see langword="null"/>.</param>
+internal sealed record SvgNodeNotes(string? Fault = null, int Line = 0, SvgPositionBindings? Binding = null)
+{
+    /// <summary>Gets a value indicating whether the notes hold nothing.</summary>
+    public bool IsEmpty => Fault is null && Line == 0 && Binding is null;
+}
+
+/// <summary>
+///     The side information of a document: what a load or a producer knows about nodes that SVG does not define, kept by
+///     node identity so that the nodes themselves hold only SVG.
+/// </summary>
+/// <remarks>
+///     A rewrite that replaces a node (<c>with</c>) must <see cref="Set"/> the notes of the new node. The table is
+///     built before the document is shared and is read-only afterwards, so it is safe for concurrent reads.
+/// </remarks>
+internal sealed class SvgNotes
+{
+    /// <summary>The notes by node, compared by reference.</summary>
+    private readonly Dictionary<SvgNode, SvgNodeNotes> _notes = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Gets the table that holds nothing.</summary>
+    public static SvgNotes None { get; } = new();
+
+    /// <summary>Gets the number of nodes that have notes.</summary>
+    public int Count => _notes.Count;
+
+    /// <summary>Gets the nodes that have notes.</summary>
+    public IEnumerable<SvgNode> Nodes => _notes.Keys;
+
+    /// <summary>Gets the notes of a node.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns>The notes, or <see langword="null"/> when the node has none.</returns>
+    public SvgNodeNotes? Of(SvgNode node) => _notes.GetValueOrDefault(node);
+
+    /// <summary>Gets the deferred error of a node.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns>The error text, or <see langword="null"/> when the node has none.</returns>
+    public string? FaultOf(SvgNode node) => Of(node)?.Fault;
+
+    /// <summary>Gets the position bindings of a node.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns>The bindings, or <see langword="null"/> when the node has none.</returns>
+    public SvgPositionBindings? BindingOf(SvgNode node) => Of(node)?.Binding;
+
+    /// <summary>Gets the source line of a node.</summary>
+    /// <param name="node">The node.</param>
+    /// <returns>The 1-based line, or 0 when unknown.</returns>
+    public int LineOf(SvgNode node) => Of(node)?.Line ?? 0;
+
+    /// <summary>Creates an independent table with the same notes, for a rewrite that replaces nodes.</summary>
+    /// <returns>The copy.</returns>
+    public SvgNotes Clone()
+    {
+        var copy = new SvgNotes();
+        foreach (var (node, notes) in _notes)
+        {
+            copy._notes[node] = notes;
+        }
+
+        return copy;
+    }
+
+    /// <summary>Gives a replacement node the notes of the node it replaces.</summary>
+    /// <typeparam name="T">The node type.</typeparam>
+    /// <param name="original">The node that is replaced.</param>
+    /// <param name="replacement">The node that replaces it.</param>
+    /// <returns><paramref name="replacement"/>.</returns>
+    public T Carry<T>(SvgNode original, T replacement)
+        where T : SvgNode
+    {
+        if (!ReferenceEquals(original, replacement))
+        {
+            Set(replacement, Of(original));
+        }
+
+        return replacement;
+    }
+
+    /// <summary>Sets the notes of a node, replacing any; empty notes remove the entry.</summary>
+    /// <param name="node">The node.</param>
+    /// <param name="notes">The notes, or <see langword="null"/> for none.</param>
+    public void Set(SvgNode node, SvgNodeNotes? notes)
+    {
+        if (notes is null || notes.IsEmpty)
+        {
+            _notes.Remove(node);
+        }
+        else
+        {
+            _notes[node] = notes;
+        }
+    }
 }
 
 /// <summary>
@@ -53,8 +167,8 @@ internal sealed record SvgDiagnostics(EquatableArray<SvgDiagnostic> Items, bool 
 /// <remarks>
 ///     The document is immutable once built. Equality compares <see cref="Root"/> only (the diagnostics
 ///     describe how the document was read, not what it is), so a load, write, load round trip yields an equal
-///     document. The id index is built once at construction; the first node with an id wins, as the renderer
-///     resolves ids today. Thread-safe for concurrent reads.
+///     document. The id index is built once at construction; the first node with an id wins, as a browser
+///     resolves ids. Thread-safe for concurrent reads.
 /// </remarks>
 internal sealed class SvgDocument : IEquatable<SvgDocument>
 {
@@ -67,14 +181,23 @@ internal sealed class SvgDocument : IEquatable<SvgDocument>
     /// <summary>Initializes a new instance and indexes <paramref name="root"/>'s ids.</summary>
     /// <param name="root">The root element; must not be null.</param>
     /// <param name="diagnostics">The load findings, or <see langword="null"/> for none.</param>
-    /// <param name="droppedAttributes">The attributes of the load that the model does not carry, or <see langword="null"/> for none.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="root"/> is null.</exception>
-    public SvgDocument(SvgRoot root, SvgDiagnostics? diagnostics = null, IReadOnlyList<SvgDroppedAttributes>? droppedAttributes = null)
+    public SvgDocument(SvgRoot root, SvgDiagnostics? diagnostics = null)
+        : this(root, diagnostics, null)
+    {
+    }
+
+    /// <summary>Initializes a new instance with side information.</summary>
+    /// <param name="root">The root element; must not be null.</param>
+    /// <param name="diagnostics">The load findings, or <see langword="null"/> for none.</param>
+    /// <param name="notes">The side information of the nodes, or <see langword="null"/> for none.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="root"/> is null.</exception>
+    internal SvgDocument(SvgRoot root, SvgDiagnostics? diagnostics, SvgNotes? notes)
     {
         ArgumentNullException.ThrowIfNull(root);
         Root = root;
         Diagnostics = diagnostics ?? SvgDiagnostics.None;
-        DroppedAttributes = droppedAttributes ?? [];
+        Notes = notes ?? SvgNotes.None;
 
         // Walk with an explicit stack so a programmatically built deep tree cannot overflow the call stack
         var stack = new Stack<SvgNode>();
@@ -99,11 +222,11 @@ internal sealed class SvgDocument : IEquatable<SvgDocument>
     /// <summary>Gets the root <c>svg</c> element.</summary>
     public SvgRoot Root { get; }
 
-    /// <summary>Gets the findings of the load that produced this document.</summary>
+    /// <summary>Gets the findings of the load that produced this document, with the attributes it did not carry.</summary>
     public SvgDiagnostics Diagnostics { get; }
 
-    /// <summary>Gets the attributes of the load that the model does not carry, grouped; they are not part of what the document is.</summary>
-    public IReadOnlyList<SvgDroppedAttributes> DroppedAttributes { get; }
+    /// <summary>Gets the side information of the nodes: deferred errors, source lines, and CanvasNet extensions.</summary>
+    internal SvgNotes Notes { get; }
 
     /// <summary>Finds the first node with <paramref name="id"/>.</summary>
     /// <param name="id">The id, without <c>#</c>.</param>

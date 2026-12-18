@@ -6735,22 +6735,22 @@ public class SvgCodecTests
     ///     neither the per-visit cumulative budget nor any individual invocation's own fresh
     ///     <c>GeometryWorkBudget</c> could catch. Proves the new geometry-weighted cumulative
     ///     charge now bounds this: 20 nested filtered <c>&lt;g&gt;</c> levels wrapping one
-    ///     ~30,000-command <c>path</c> (comfortably under the 200,000-command per-invocation
+    ///     ~120,000-command <c>path</c> (under the 200,000-command per-invocation
     ///     ceiling on its own) throws <see cref="InvalidDataException"/> rather than performing
-    ///     20 full re-parses of that path.
+    ///     20 full re-measurements of that path.
     /// </summary>
     [Fact]
     public void SvgCodec_Load_DeeplyNestedFilteredGroupsWithEnormousInnerPath_ThrowsInvalidDataException()
     {
         // Arrange: 20 nested filtered <g> elements wrapping a single <path> whose "d" attribute
-        // has one initial "M" command plus 30,000 implicitly-repeated "L" commands - comfortably
-        // under the 200,000-command per-invocation GeometryWorkBudget ceiling, so this test cannot
+        // has one initial "M" command plus 120,000 implicitly-repeated "L" commands - under the
+        // 200,000-command per-invocation GeometryWorkBudget ceiling, so this test cannot
         // pass merely by incidentally tripping that pre-existing guard instead. Each of the 20
-        // nesting levels' own RenderFilteredGroup pre-pass re-parses this same path once, so the
-        // combined re-parse cost across all 20 levels (roughly depth * d.Length) comfortably
-        // exceeds the new cumulative bounds-pre-pass geometry-work ceiling
+        // nesting levels' own RenderFilteredGroup pre-pass re-measures this same path once, so the
+        // combined cost across all 20 levels (depth * command count) exceeds the cumulative
+        // bounds-pre-pass geometry-work ceiling
         const int nestingDepth = 20;
-        var d = "M0,0 " + string.Concat(Enumerable.Repeat("L1,1 ", 30_000));
+        var d = "M0,0 " + string.Concat(Enumerable.Repeat("L1,1 ", 120_000));
 
         var svg = new StringBuilder();
         svg.Append("<svg viewBox='0 0 10 10'><defs><filter id='f'><feOffset dx='0' dy='0'/></filter></defs>");

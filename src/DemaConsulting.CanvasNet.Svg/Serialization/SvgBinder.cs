@@ -13,8 +13,8 @@ namespace DemaConsulting.CanvasNet.Svg.Serialization;
 ///     <para>
 ///         <b>Error classes.</b> A <i>strict</i> attribute (geometry, <c>d</c>, <c>points</c>,
 ///         <c>transform</c>, the root <c>viewBox</c>) that is malformed does not fail the load; its message is
-///         stored in the node's <see cref="SvgExtras.Fault"/> and the renderer throws it only when it reaches
-///         the node, because today's renderer never throws for an unreferenced <c>defs</c> child. A
+///         kept in the document's <see cref="SvgNotes"/> and the renderer throws it only when it reaches
+///         the node, because an unreferenced <c>defs</c> child never fails a render. A
 ///         <i>tolerant</i> attribute (root size, paint servers, filters, markers, text lists) is dropped to its
 ///         default with an <c>svg-invalid-value</c> diagnostic. An <i>ignored</i> property (any CSS property of
 ///         the cascade) is dropped with the same diagnostic. A limit of <see cref="SvgLimits"/> fails the load.
@@ -44,11 +44,8 @@ internal sealed partial class SvgBinder
     /// <summary><see langword="true"/> once a finding was discarded for lack of room.</summary>
     private bool _truncated;
 
-    /// <summary>
-    ///     <see langword="true"/> once a tolerated invalid value was dropped, or a keyword the former element renderer would drop was
-    ///     accepted, independent of the findings cap.
-    /// </summary>
-    private bool _invalidSeen;
+    /// <summary>What the load knows about nodes that SVG does not define: deferred errors, lines, and bindings.</summary>
+    private readonly SvgNotes _notes = new();
 
     /// <summary>Initializes a binder over a raw document.</summary>
     /// <param name="raw">The raw document.</param>
@@ -75,9 +72,8 @@ internal sealed partial class SvgBinder
         }
 
         var root = binder.BindRoot();
-        var diagnostics = new SvgDiagnostics(
-            new EquatableArray<SvgDiagnostic>(binder._diagnostics.ToArray()), binder._truncated, binder._invalidSeen);
-        return new SvgDocument(root, diagnostics, raw.DroppedAttributes());
+        var diagnostics = new SvgDiagnostics(binder._diagnostics, binder._truncated, raw.DroppedAttributes());
+        return new SvgDocument(root, diagnostics, binder._notes);
     }
 
     /// <summary>Gets the rendering context the <c>@media</c> queries of the style sheets are evaluated against: the size of the document.</summary>
@@ -179,11 +175,8 @@ internal sealed partial class SvgBinder
     /// <param name="index">The element.</param>
     /// <param name="name">The attribute or property.</param>
     /// <param name="value">The invalid value.</param>
-    private void Invalid(int index, string name, string value)
-    {
-        _invalidSeen = true;
+    private void Invalid(int index, string name, string value) =>
         Diagnose("svg-invalid-value", $"Ignored invalid {name} value '{Quote(value)}'.", index);
-    }
 
     /// <summary>Reads a geometry length; a malformed value is a deferred fault.</summary>
     /// <param name="index">The element.</param>
@@ -282,21 +275,21 @@ internal sealed partial class SvgBinder
     /// <param name="index">The element.</param>
     /// <param name="name">The attribute.</param>
     /// <returns>The lengths as an array; empty when absent or malformed.</returns>
-    private EquatableArray<SvgLength> LengthListTolerant(int index, string name)
+    private IReadOnlyList<SvgLength> LengthListTolerant(int index, string name)
     {
         var text = Attr(index, name);
         if (text is null)
         {
-            return default;
+            return [];
         }
 
         if (SvgValueParser.TryParseLengthList(text, out var lengths))
         {
-            return new EquatableArray<SvgLength>(lengths);
+            return lengths;
         }
 
         Invalid(index, name, text);
-        return default;
+        return [];
     }
 
     /// <summary>Reads an enumeration attribute, ignoring an unknown keyword with a diagnostic.</summary>

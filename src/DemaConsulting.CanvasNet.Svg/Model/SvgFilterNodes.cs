@@ -297,7 +297,7 @@ internal sealed record SvgFeMergeNode(SvgFilterInput In) : SvgNode;
 internal sealed record SvgFeMerge : SvgFilterPrimitive
 {
     /// <summary>Gets the merged inputs, bottom to top.</summary>
-    public EquatableArray<SvgFeMergeNode> Nodes { get; init; }
+    public IReadOnlyList<SvgFeMergeNode> Nodes { get; init => field = SvgList<SvgFeMergeNode>.From(value); } = SvgList<SvgFeMergeNode>.Empty;
 
     /// <inheritdoc/>
     internal override IEnumerable<SvgNode> GetChildren() => Nodes;
@@ -320,27 +320,36 @@ internal sealed record SvgFeColorMatrix : SvgFilterPrimitive
     public SvgColorMatrixType Type { get; init; }
 
     /// <summary>Gets the <c>values</c>.</summary>
-    public EquatableArray<float> Values { get; init; }
+    public IReadOnlyList<float> Values { get; init => field = SvgList<float>.From(value); } = SvgList<float>.Empty;
 }
 
 /// <summary>One <c>feFuncR</c>, <c>feFuncG</c>, <c>feFuncB</c>, or <c>feFuncA</c> transfer function.</summary>
-/// <param name="Channel">The channel the function transfers.</param>
-/// <param name="Type">The function type.</param>
-/// <param name="TableValues">The <c>tableValues</c> list.</param>
-/// <param name="Slope">The <c>slope</c>.</param>
-/// <param name="Intercept">The <c>intercept</c>.</param>
-/// <param name="Amplitude">The <c>amplitude</c>.</param>
-/// <param name="Exponent">The <c>exponent</c>.</param>
-/// <param name="Offset">The <c>offset</c>.</param>
-internal sealed record SvgFeFunc(
-    SvgChannel Channel,
-    SvgFuncType Type,
-    EquatableArray<float> TableValues,
-    float Slope,
-    float Intercept,
-    float Amplitude,
-    float Exponent,
-    float Offset) : SvgNode;
+internal sealed record SvgFeFunc : SvgNode
+{
+    /// <summary>Gets the channel the function transfers.</summary>
+    public SvgChannel Channel { get; init; }
+
+    /// <summary>Gets the function <c>type</c>.</summary>
+    public SvgFuncType Type { get; init; }
+
+    /// <summary>Gets the <c>tableValues</c> list.</summary>
+    public IReadOnlyList<float> TableValues { get; init => field = SvgList<float>.From(value); } = SvgList<float>.Empty;
+
+    /// <summary>Gets the <c>slope</c>; the default is 1.</summary>
+    public float Slope { get; init; } = 1;
+
+    /// <summary>Gets the <c>intercept</c>; the default is 0.</summary>
+    public float Intercept { get; init; }
+
+    /// <summary>Gets the <c>amplitude</c>; the default is 1.</summary>
+    public float Amplitude { get; init; } = 1;
+
+    /// <summary>Gets the <c>exponent</c>; the default is 1.</summary>
+    public float Exponent { get; init; } = 1;
+
+    /// <summary>Gets the <c>offset</c>; the default is 0.</summary>
+    public float Offset { get; init; }
+}
 
 /// <summary>An <c>feComponentTransfer</c>.</summary>
 internal sealed record SvgFeComponentTransfer : SvgFilterPrimitive
@@ -385,7 +394,7 @@ internal sealed record SvgFeConvolveMatrix : SvgFilterPrimitive
     public int? OrderY { get; init; }
 
     /// <summary>Gets the <c>kernelMatrix</c>.</summary>
-    public EquatableArray<float> KernelMatrix { get; init; }
+    public IReadOnlyList<float> KernelMatrix { get; init => field = SvgList<float>.From(value); } = SvgList<float>.Empty;
 
     /// <summary>Gets the <c>divisor</c>, or <see langword="null"/> for the sum of the kernel.</summary>
     public float? Divisor { get; init; }
@@ -517,7 +526,7 @@ internal sealed record SvgFilter : SvgElement
     public SvgLength? Height { get; init; }
 
     /// <summary>Gets the primitives in document order.</summary>
-    public EquatableArray<SvgFilterPrimitive> Primitives { get; init; }
+    public IReadOnlyList<SvgFilterPrimitive> Primitives { get; init => field = SvgList<SvgFilterPrimitive>.From(value); } = SvgList<SvgFilterPrimitive>.Empty;
 
     /// <inheritdoc/>
     internal override IEnumerable<SvgNode> GetChildren() => Primitives;

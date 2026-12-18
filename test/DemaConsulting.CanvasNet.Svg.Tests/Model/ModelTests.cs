@@ -17,21 +17,21 @@ public class ModelTests
         var gradient = new SvgLinearGradient
         {
             Id = "grad",
-            Stops = new EquatableArray<SvgStop>([new SvgStop { Id = "s0", Offset = 0 }, new SvgStop { Id = "s1", Offset = 1 }]),
+            Stops = [new SvgStop { Id = "s0", Offset = 0 }, new SvgStop { Id = "s1", Offset = 1 }],
         };
         var filter = new SvgFilter
         {
             Id = "fx",
-            Primitives = new EquatableArray<SvgFilterPrimitive>([new SvgFeMerge { Id = "merge", Nodes = new EquatableArray<SvgFeMergeNode>([new SvgFeMergeNode(default)]) }]),
+            Primitives = [new SvgFeMerge { Id = "merge", Nodes = [new SvgFeMergeNode(default)] }],
         };
         var children = new SvgNode[]
         {
-            new SvgDefs { Children = new EquatableArray<SvgNode>([gradient, filter]) },
+            new SvgDefs { Children = [gradient, filter] },
             new SvgRect { Id = "r", Style = style, Width = new SvgLength(10), Transform = Matrix3x2.CreateTranslation(1, 2) },
-            new SvgText { Id = "t", Content = new EquatableArray<SvgNode>([new SvgTextRun("hi"), new SvgTspan { Id = "ts" }]) },
+            new SvgText { Id = "t", Content = [new SvgTextRun("hi"), new SvgTspan { Id = "ts" }] },
             new SvgUse { Href = new SvgRef<SvgNode>("r") },
         };
-        return new SvgDocument(new SvgRoot { Children = new EquatableArray<SvgNode>(children) });
+        return new SvgDocument(new SvgRoot { Children = children });
     }
 
     /// <summary>Proves that two documents built independently with the same content are equal.</summary>
@@ -55,10 +55,10 @@ public class ModelTests
         var a = BuildDocument();
         var defs = (SvgDefs)a.Root.Children[0];
         var gradient = (SvgLinearGradient)defs.Children[0];
-        var changedGradient = gradient with { Stops = new EquatableArray<SvgStop>([new SvgStop { Id = "s0", Offset = 0.5f }, gradient.Stops[1]]) };
+        var changedGradient = gradient with { Stops = [new SvgStop { Id = "s0", Offset = 0.5f }, gradient.Stops[1]] };
         var changedRoot = a.Root with
         {
-            Children = new EquatableArray<SvgNode>([defs with { Children = new EquatableArray<SvgNode>([changedGradient, defs.Children[1]]) }, a.Root.Children[1], a.Root.Children[2], a.Root.Children[3]]),
+            Children = [defs with { Children = [changedGradient, defs.Children[1]] }, a.Root.Children[1], a.Root.Children[2], a.Root.Children[3]],
         };
 
         // Act

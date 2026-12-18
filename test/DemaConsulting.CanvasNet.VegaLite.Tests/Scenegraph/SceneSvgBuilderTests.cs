@@ -90,7 +90,7 @@ public class SceneSvgBuilderTests
     /// <param name="document">The document.</param>
     /// <returns>The children of the root group of the scene (none when the root drew nothing).</returns>
     private static List<SvgNode> Items(SvgDocument document) =>
-        [.. document.Root.Children.OfType<SvgGroup>().Single().Children.OfType<SvgGroup>().SingleOrDefault()?.Children ?? default];
+        [.. document.Root.Children.OfType<SvgGroup>().Single().Children.OfType<SvgGroup>().SingleOrDefault()?.Children ?? []];
 
     /// <summary>
     ///     Enumerates every node below some nodes, depth first.
@@ -165,7 +165,7 @@ public class SceneSvgBuilderTests
         // Assert: a radius larger than half the smaller side is half of it, and the corners of their own are an outline
         Assert.Equal(SvgLength.User(5), Assert.IsType<SvgRect>(items[1]).Rx!.Value);
         var outline = Assert.IsType<SvgPath>(items[2]);
-        Assert.Equal(new SvgPathData(ScenePainter.RectanglePath(0, 0, 20, 10, radii)), outline.D);
+        Assert.Equal(SvgPathData.FromPath(ScenePainter.RectanglePath(0, 0, 20, 10, radii)), outline.D);
     }
 
     /// <summary>
@@ -234,9 +234,9 @@ public class SceneSvgBuilderTests
         Assert.Equal(3, polygon.Points.Count);
         Assert.Equal(new SvgPaintColor(new Rgba32(255, 0, 0, 255)), polygon.Style.Fill.Value);
         var path = Assert.IsType<SvgPath>(items[2]);
-        Assert.Equal(new SvgPathData(ScenePainter.SegmentsPath((ScenePath)scene.Root.Children[2], 1)), path.D);
-        Assert.Equal(2, path.D.Path.Subpaths.Count);
-        Assert.Equal(new Vector2(0, 0), path.D.Path.Subpaths[1].Start);
+        Assert.Equal(SvgPathData.FromPath(ScenePainter.SegmentsPath((ScenePath)scene.Root.Children[2], 1)), path.D);
+        Assert.Equal(2, path.D.ToPath().Subpaths.Count);
+        Assert.Equal(new Vector2(0, 0), path.D.ToPath().Subpaths[1].Start);
     }
 
     /// <summary>
@@ -269,15 +269,15 @@ public class SceneSvgBuilderTests
         // Assert: the four items that are drawn
         Assert.Equal(4, items.Count);
         var sector = Assert.IsType<SvgPath>(items[0]);
-        Assert.Equal(new SvgPathData(ArcGeometry.Build(10, 40, 0.5, 2, 0.02, 2)), sector.D);
+        Assert.Equal(SvgPathData.FromPath(ArcGeometry.Build(10, 40, 0.5, 2, 0.02, 2)), sector.D);
         Assert.Equal(Matrix3x2.CreateTranslation(50, 60), sector.Transform);
         var capsules = Assert.IsType<SvgPath>(items[1]);
-        Assert.Equal(new SvgPathData(ScenePainter.TrailPath((SceneTrail)scene.Root.Children[1], 1, CancellationToken.None)), capsules.D);
-        Assert.Equal(3, capsules.D.Path.Subpaths.Count);
+        Assert.Equal(SvgPathData.FromPath(ScenePainter.TrailPath((SceneTrail)scene.Root.Children[1], 1, CancellationToken.None)), capsules.D);
+        Assert.Equal(3, capsules.D.ToPath().Subpaths.Count);
         var dot = Assert.IsType<SvgCircle>(items[2]);
         Assert.Equal((SvgLength.User(30), SvgLength.User(40), SvgLength.User(4)), (dot.Cx, dot.Cy, dot.R));
         var rhombus = Assert.IsType<SvgPath>(items[3]);
-        Assert.Equal(new SvgPathData(ScenePainter.SymbolPath("diamond", 100)), rhombus.D);
+        Assert.Equal(SvgPathData.FromPath(ScenePainter.SymbolPath("diamond", 100)), rhombus.D);
         var expected = Matrix3x2.CreateRotation((float)(Math.PI / 2)) * Matrix3x2.CreateTranslation(70, 40);
         Assert.Equal(expected, rhombus.Transform);
     }
@@ -316,7 +316,7 @@ public class SceneSvgBuilderTests
         Assert.Equal((SvgLineJoin.Round, 1000f), (items[3].Style.StrokeLineJoin.Value, items[3].Style.StrokeMiterLimit.Value));
 
         // Assert: an odd pattern is repeated, with its offset in scene units, and a pattern that is not lengths is a solid stroke
-        Assert.Equal([4f, 2f, 1f, 4f, 2f, 1f], items[4].Style.StrokeDashArray.Value.Select(l => l.Value));
+        Assert.Equal([4f, 2f, 1f, 4f, 2f, 1f], items[4].Style.StrokeDashArray.Value!.Select(l => l.Value));
         Assert.Equal(SvgLength.User(1.5f), items[4].Style.StrokeDashOffset.Value);
         Assert.False(items[5].Style.StrokeDashArray.IsSpecified);
     }
@@ -337,7 +337,7 @@ public class SceneSvgBuilderTests
 
         // Assert
         Assert.False(fine.Style.StrokeDashArray.IsSpecified);
-        Assert.Equal([0.1f, 0.1f], coarse.Style.StrokeDashArray.Value.Select(l => l.Value));
+        Assert.Equal([0.1f, 0.1f], coarse.Style.StrokeDashArray.Value!.Select(l => l.Value));
     }
 
     /// <summary>
@@ -484,7 +484,7 @@ public class SceneSvgBuilderTests
         Assert.Equal(SvgXmlSpace.Preserve, first.Space);
         Assert.Equal(["vl-axis-label"], first.Class);
         Assert.Equal(new SvgPaintColor(new Rgba32(0x22, 0x22, 0x22, 128)), first.Style.Fill.Value);
-        Assert.Equal((SvgTextAnchor.Middle, SvgLength.User(10), SvgFontSlant.Italic), (first.Style.TextAnchor.Value, first.Style.FontSize.Value, first.Style.FontStyle.Value));
+        Assert.Equal((SvgTextAnchor.Middle, SvgLength.User(10), SvgFontSlant.Italic), (first.Style.TextAnchor.Value, first.Style.FontSize.Value.Length, first.Style.FontStyle.Value));
         Assert.Equal(new SvgFontWeight(SvgFontWeightKind.Number, 700), first.Style.FontWeight.Value);
         Assert.Equal(SceneSvgBuilder.SansFamilies, first.Style.FontFamily.Value);
         Assert.Same(first.Style, second.Style);
@@ -672,13 +672,13 @@ public class SceneSvgBuilderTests
         // Assert: size and view box, and no title
         Assert.Equal((SvgLength.User(200), SvgLength.User(100)), (bare.Root.Width, bare.Root.Height));
         Assert.Equal(new SvgViewBox(0, 0, 200, 100), bare.Root.ViewBox);
-        Assert.Null(bare.Root.Extras);
+        Assert.Null(bare.Root.Title);
 
         // Assert: the background rectangle comes first with the size of the picture; a transparent background or one that is not a color adds nothing
         var background = Assert.IsType<SvgRect>(titled.Root.Children[0]);
         Assert.Equal((SvgLength.User(0), SvgLength.User(0), SvgLength.User(200), SvgLength.User(100)), (background.X, background.Y, background.Width, background.Height));
         Assert.Equal(new SvgPaintColor(new Rgba32(0, 0, 255, 255)), background.Style.Fill.Value);
-        Assert.Equal("The title", titled.Root.Extras!.Title);
+        Assert.Equal("The title", titled.Root.Title);
         Assert.IsType<SvgGroup>(Assert.Single(Build(transparent).Root.Children));
         Assert.IsType<SvgGroup>(Assert.Single(Build(notAColor).Root.Children));
 
@@ -708,7 +708,7 @@ public class SceneSvgBuilderTests
         // Assert
         Assert.Equal(["a\ufffdb\ufffdc"], items[0].GetChildren().OfType<SvgTextRun>().Select(r => r.Raw));
         Assert.Equal(["\ud83d\ude00"], items[1].GetChildren().OfType<SvgTextRun>().Select(r => r.Raw));
-        Assert.Equal("x\ufffdy", document.Root.Extras!.Title);
+        Assert.Equal("x\ufffdy", document.Root.Title);
         var warnings = Warnings(sink);
         Assert.Equal(2, warnings.Count);
         Assert.All(warnings, w => Assert.StartsWith("vl-text-missing-glyph:", w, StringComparison.Ordinal));

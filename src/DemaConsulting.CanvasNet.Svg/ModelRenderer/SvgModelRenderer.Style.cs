@@ -238,7 +238,7 @@ internal static partial class SvgModelRenderer
         var fontSize = ResolveFontSize(null, ValueText(style.FontSize), null, parent);
         var fontFamily = style.FontFamily.Kind switch
         {
-            SvgValueKind.Value => SvgValueFormatter.FontFamily(style.FontFamily.Value),
+            SvgValueKind.Value => SvgValueFormatter.FontFamily(style.FontFamily.Value!),
             SvgValueKind.Initial => null,
             _ => parent.FontFamily
         };
@@ -285,12 +285,23 @@ internal static partial class SvgModelRenderer
         };
     }
 
-    /// <summary>Writes a specified length-valued font property back as the text the former element renderer would read.</summary>
+    /// <summary>Writes a specified length-valued font property back as text for the text resolver.</summary>
     /// <param name="value">The specified value.</param>
     /// <returns>The length text, <c>inherit</c>, <c>initial</c>, or <see langword="null"/> when nothing was specified.</returns>
     private static string? ValueText(SvgValue<SvgLength> value) => value.Kind switch
     {
         SvgValueKind.Value => Describe(value.Value),
+        SvgValueKind.Inherit => "inherit",
+        SvgValueKind.Initial => "initial",
+        _ => null
+    };
+
+    /// <summary>Writes a specified <c>font-size</c> back as text for the text resolver.</summary>
+    /// <param name="value">The specified value.</param>
+    /// <returns>The keyword or length text, <c>inherit</c>, <c>initial</c>, or <see langword="null"/> when nothing was specified.</returns>
+    private static string? ValueText(SvgValue<SvgFontSize> value) => value.Kind switch
+    {
+        SvgValueKind.Value => value.Value.Keyword is { } keyword ? SvgKeywords.FontSizeKeyword.ToText(keyword) : Describe(value.Value.Length),
         SvgValueKind.Inherit => "inherit",
         SvgValueKind.Initial => "initial",
         _ => null
@@ -357,7 +368,7 @@ internal static partial class SvgModelRenderer
     /// <param name="basis">The state the lengths resolve against.</param>
     /// <returns>The dash array in user units, or <see langword="null"/> for a solid stroke.</returns>
     /// <remarks>A list holding a negative entry or only zeros is tolerated as no dashing, as in the former element renderer.</remarks>
-    private static IReadOnlyList<float>? ResolveDashArray(SvgValue<EquatableArray<SvgLength>> specified, IReadOnlyList<float>? inherited, RenderState basis)
+    private static IReadOnlyList<float>? ResolveDashArray(SvgValue<IReadOnlyList<SvgLength>> specified, IReadOnlyList<float>? inherited, RenderState basis)
     {
         switch (specified.Kind)
         {
@@ -367,7 +378,7 @@ internal static partial class SvgModelRenderer
                 return null;
         }
 
-        var lengths = specified.Value;
+        var lengths = specified.Value!;
         if (lengths.Count == 0)
         {
             return null;
@@ -413,9 +424,8 @@ internal static partial class SvgModelRenderer
     /// <param name="length">The length.</param>
     /// <returns>The expression, or the number with its unit.</returns>
     private static string Describe(SvgLength length) =>
-        length.Expression ?? string.Create(
-            System.Globalization.CultureInfo.InvariantCulture,
-            $"{length.Literal ?? length.Value}{SvgKeywords.Unit.ToText(length.Unit)}");
+        length.Expression ??
+        length.Value.ToString("0.#########", System.Globalization.CultureInfo.InvariantCulture) + SvgKeywords.Unit.ToText(length.Unit);
 
     /// <summary>Maps the model's fill rule to the drawing one.</summary>
     /// <param name="rule">The model value.</param>

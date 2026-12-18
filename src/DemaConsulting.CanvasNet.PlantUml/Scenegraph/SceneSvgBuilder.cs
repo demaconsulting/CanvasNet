@@ -62,19 +62,19 @@ internal static class SceneSvgBuilder
     ///     bundled Liberation Sans, then the fonts with its metrics that ship with the common systems (Arial, Helvetica),
     ///     then the CSS generic family.
     /// </summary>
-    internal static readonly EquatableArray<string> SansFamilies = new(["Liberation Sans", "Arial", "Helvetica", "sans-serif"]);
+    internal static readonly IReadOnlyList<string> SansFamilies = ["Liberation Sans", "Arial", "Helvetica", "sans-serif"];
 
     /// <summary>
     ///     The font families of the serif face: the bundled Liberation Serif, Times New Roman, Times, and the CSS generic
     ///     family.
     /// </summary>
-    internal static readonly EquatableArray<string> SerifFamilies = new(["Liberation Serif", "Times New Roman", "Times", "serif"]);
+    internal static readonly IReadOnlyList<string> SerifFamilies = ["Liberation Serif", "Times New Roman", "Times", "serif"];
 
     /// <summary>
     ///     The font families of the monospace face: the bundled Liberation Mono, Courier New, Courier, and the CSS generic
     ///     family.
     /// </summary>
-    internal static readonly EquatableArray<string> MonospaceFamilies = new(["Liberation Mono", "Courier New", "Courier", "monospace"]);
+    internal static readonly IReadOnlyList<string> MonospaceFamilies = ["Liberation Mono", "Courier New", "Courier", "monospace"];
 
     /// <summary>
     ///     Gets the font families written for a PlantUML font family: those of the bundled face that
@@ -82,7 +82,7 @@ internal static class SceneSvgBuilder
     /// </summary>
     /// <param name="family">The family as PlantUML writes it.</param>
     /// <returns>The families in order of preference, ending with a CSS generic family.</returns>
-    public static EquatableArray<string> Families(string family) =>
+    public static IReadOnlyList<string> Families(string family) =>
         TextLayout.CssFamily(family) switch
         {
             "monospace" => MonospaceFamilies,
@@ -157,7 +157,7 @@ internal static class SceneSvgBuilder
         nodes.Add(new SvgGroup
         {
             Transform = PlacementTransform(placement),
-            Children = new EquatableArray<SvgNode>([.. content]),
+            Children = content,
         });
 
         // The title is text too: a character that XML cannot carry is replaced and reported as in a text line
@@ -175,8 +175,8 @@ internal static class SceneSvgBuilder
             Width = SvgLength.User(width),
             Height = SvgLength.User(height),
             ViewBox = new SvgViewBox(0, 0, width, height),
-            Children = new EquatableArray<SvgNode>([.. nodes]),
-            Extras = string.IsNullOrWhiteSpace(safeTitle) ? null : new SvgExtras(Title: safeTitle),
+            Children = nodes,
+            Title = string.IsNullOrWhiteSpace(safeTitle) ? null : safeTitle,
         };
         return new SvgDocument(svg);
     }
@@ -220,22 +220,24 @@ internal static class SceneSvgBuilder
         {
             // Butt caps, miter joins, and the nonzero fill rule are the defaults of SVG and of the painter; only the miter
             // limit differs (the painter's 10 against the 4 of SVG)
-            style.Stroke = SvgValue<SvgPaint>.Of(new SvgPaintColor(stroke.Color));
-            style.StrokeWidth = SvgValue<SvgLength>.Of(SvgLength.User((float)stroke.Width));
-            style.StrokeMiterLimit = SvgValue<float>.Of(MiterLimit);
+            style = style with
+            {
+                Stroke = SvgValue<SvgPaint>.Of(new SvgPaintColor(stroke.Color)),
+                StrokeWidth = SvgLength.User((float)stroke.Width),
+                StrokeMiterLimit = MiterLimit,
+            };
 
             // The painter draws a pattern that is too fine or would make too many dashes solid, so the SVG does too
             if (stroke.Dash is { Count: > 0 } dash && ScenePainter.DashFor(stroke, placement.Scale, item.Segments) is not null)
             {
-                style.StrokeDashArray = SvgValue<EquatableArray<SvgLength>>.Of(
-                    new EquatableArray<SvgLength>([.. dash.Select(d => SvgLength.User((float)d))]));
+                style = style with { StrokeDashArray = SvgValue<IReadOnlyList<SvgLength>>.Of([.. dash.Select(d => SvgLength.User((float)d))]) };
             }
         }
 
         nodes.Add(new SvgPath
         {
             Style = pool.Intern(style),
-            D = new SvgPathData(Scene.ToPath(item.Segments, 1, 0, 0)),
+            D = SvgPathData.FromPath(Scene.ToPath(item.Segments, 1, 0, 0)),
             Class = RoleClass(item.Role),
         });
     }
@@ -293,7 +295,7 @@ internal static class SceneSvgBuilder
                 {
                     Style = pool.Intern(TextStyle(run)),
                     Position = At(start, item.Baseline),
-                    Content = new EquatableArray<SvgNode>([new SvgTextRun(text)]),
+                    Content = [new SvgTextRun(text)],
                 });
         }
 
@@ -310,7 +312,7 @@ internal static class SceneSvgBuilder
             Style = runs.Count == 1 ? pool.Intern(TextStyle(runs[0].Run)) : SvgStyle.Empty,
             Space = SvgXmlSpace.Preserve,
             Position = runs.Count == 1 ? At(runs[0].X, item.Baseline) : At(item.X, item.Baseline),
-            Content = new EquatableArray<SvgNode>([.. content]),
+            Content = content,
             Class = RoleClass(item.Role),
         });
 
@@ -372,8 +374,8 @@ internal static class SceneSvgBuilder
         new()
         {
             Fill = SvgValue<SvgPaint>.Of(new SvgPaintColor(run.Color)),
-            FontFamily = SvgValue<EquatableArray<string>>.Of(Families(run.Font.Family)),
-            FontSize = SvgValue<SvgLength>.Of(SvgLength.User((float)run.Font.Size)),
+            FontFamily = SvgValue<IReadOnlyList<string>>.Of(Families(run.Font.Family)),
+            FontSize = SvgValue<SvgFontSize>.Of(SvgLength.User((float)run.Font.Size)),
             FontWeight = SvgValue<SvgFontWeight>.Of(new SvgFontWeight(SvgFontWeightKind.Number, run.Font.Bold ? BoldWeight : NormalWeight)),
             FontStyle = SvgValue<SvgFontSlant>.Of(run.Font.Italic ? SvgFontSlant.Italic : SvgFontSlant.Normal),
         };
@@ -392,21 +394,19 @@ internal static class SceneSvgBuilder
     /// <param name="y">The y.</param>
     /// <returns>The position with one <c>x</c> and one <c>y</c>.</returns>
     private static SvgTextPosition At(double x, double y) =>
-        new(
-            new EquatableArray<SvgLength>([SvgLength.User((float)x)]),
-            new EquatableArray<SvgLength>([SvgLength.User((float)y)]),
-            default,
-            default,
-            default,
-            null);
+        new()
+        {
+            X = [SvgLength.User((float)x)],
+            Y = [SvgLength.User((float)y)],
+        };
 
     /// <summary>
     ///     Gets the class names of a role: <c>plantuml-{role}</c>, with white space replaced.
     /// </summary>
     /// <param name="role">The role of the item.</param>
     /// <returns>One class name.</returns>
-    private static EquatableArray<string> RoleClass(string role) =>
-        new(["plantuml-" + string.Concat(role.Select(c => char.IsWhiteSpace(c) ? '-' : c))]);
+    private static IReadOnlyList<string> RoleClass(string role) =>
+        ["plantuml-" + string.Concat(role.Select(c => char.IsWhiteSpace(c) ? '-' : c))];
 
     /// <summary>
     ///     Replaces the characters that XML cannot carry.

@@ -104,8 +104,8 @@ public class MermaidSvgExportTests
         Assert.Equal((raster.Width, raster.Height), (picture.Width, picture.Height));
         Assert.Equal((rasterTwice.Width, rasterTwice.Height), (twice.Width, twice.Height));
         Assert.Equal(new SvgViewBox(0, 0, twice.Width, twice.Height), twice.Document.Root.ViewBox);
-        Assert.Equal("Order flow", picture.Document.Root.Extras!.Title);
-        Assert.Equal("The steps", described.Document.Root.Extras!.Title);
+        Assert.Equal("Order flow", picture.Document.Root.Title);
+        Assert.Equal("The steps", described.Document.Root.Title);
         var everything = Descendants(Items(picture)).ToList();
         Assert.Contains(everything.OfType<SvgPath>(), path => path.Class.Contains("mermaid-node") || path.Class.Contains("mermaid-edge"));
         var texts = everything.OfType<SvgText>().Select(t => string.Concat(t.Content.OfType<SvgTextRun>().Select(r => r.Raw))).ToList();

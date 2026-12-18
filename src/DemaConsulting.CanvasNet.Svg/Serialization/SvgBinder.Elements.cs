@@ -8,7 +8,7 @@ internal sealed partial class SvgBinder
 {
     /// <summary>
     ///     Known SVG elements the model does not represent and drops without a finding because nothing is lost:
-    ///     <c>title</c> and <c>desc</c> (the first of each is kept in <see cref="SvgExtras"/>) and <c>style</c> (its rules
+    ///     <c>title</c> and <c>desc</c> (the first of each is kept on the element) and <c>style</c> (its rules
     ///     are resolved into presentation attributes by the cascade).
     /// </summary>
     private static readonly HashSet<string> QuietElements = new(StringComparer.Ordinal)
@@ -52,17 +52,23 @@ internal sealed partial class SvgBinder
     /// <summary>The data every <see cref="SvgElement"/> shares, read once per element.</summary>
     /// <param name="Id">The <c>id</c>.</param>
     /// <param name="Class">The class names.</param>
-    /// <param name="Extras">The rarely used data, or <see langword="null"/>.</param>
+    /// <param name="Title">The first <c>title</c> child's text, or <see langword="null"/>.</param>
+    /// <param name="Description">The first <c>desc</c> child's text, or <see langword="null"/>.</param>
+    /// <param name="Conditions">The conditional-processing attributes, or <see langword="null"/>.</param>
     /// <param name="Style">The interned cascaded style.</param>
     /// <param name="Transform">The <c>transform</c>, or <see langword="null"/>.</param>
     /// <param name="Space">The <c>xml:space</c>, or <see langword="null"/>.</param>
+    /// <param name="Notes">What the load knows about the element that SVG does not define, or <see langword="null"/>.</param>
     private readonly record struct Common(
         string? Id,
-        EquatableArray<string> Class,
-        SvgExtras? Extras,
+        IReadOnlyList<string> Class,
+        string? Title,
+        string? Description,
+        SvgConditions? Conditions,
         SvgStyle Style,
         Matrix3x2? Transform,
-        SvgXmlSpace? Space);
+        SvgXmlSpace? Space,
+        SvgNodeNotes? Notes);
 
     /// <summary>Binds the root <c>svg</c> element and, recursively, the whole document.</summary>
     /// <returns>The root.</returns>
@@ -82,14 +88,12 @@ internal sealed partial class SvgBinder
             }
         }
 
-        var rootAspect = AspectRatioTolerant(0);
         var root = new SvgRoot
         {
             Width = LengthTolerant(0, "width"),
             Height = LengthTolerant(0, "height"),
             ViewBox = viewBox,
-            AspectRatio = rootAspect ?? SvgAspectRatio.Default,
-            AspectRatioSpecified = rootAspect is not null,
+            AspectRatio = AspectRatioTolerant(0),
             Children = BindChildren(0),
         };
 
@@ -97,29 +101,36 @@ internal sealed partial class SvgBinder
         return WithCommon(root, ReadCommon(0, ref fault, transform: true));
     }
 
-    /// <summary>Copies the shared data onto a freshly built element.</summary>
+    /// <summary>Copies the shared data onto a freshly built element and records what SVG does not define about it.</summary>
     /// <typeparam name="T">The element type.</typeparam>
     /// <param name="element">The element without the shared data.</param>
     /// <param name="common">The shared data.</param>
     /// <returns>A copy of <paramref name="element"/> carrying <paramref name="common"/>.</returns>
-    private static T WithCommon<T>(T element, Common common)
-        where T : SvgElement =>
-        (T)(((SvgElement)element) with
+    private T WithCommon<T>(T element, Common common)
+        where T : SvgElement
+    {
+        var result = (T)(((SvgElement)element) with
         {
             Id = common.Id,
             Class = common.Class,
-            Extras = common.Extras,
+            Title = common.Title,
+            Description = common.Description,
+            Conditions = common.Conditions,
             Style = common.Style,
             Transform = common.Transform,
             Space = common.Space,
         });
+        _notes.Set(result, common.Notes);
+        return result;
+    }
 
     /// <summary>Reads the data every element shares and completes its fault.</summary>
     /// <param name="index">The element.</param>
     /// <param name="fault">The element's first fault so far; a malformed <c>transform</c> is added.</param>
     /// <param name="transform"><see langword="true"/> when the element takes a <c>transform</c> attribute.</param>
+    /// <param name="keepLine"><see langword="true"/> to note the source line of the element.</param>
     /// <returns>The shared data.</returns>
-    private Common ReadCommon(int index, ref string? fault, bool transform)
+    private Common ReadCommon(int index, ref string? fault, bool transform, bool keepLine = false)
     {
         // Every element the model represents is read here, which is how the attributes it did not use are known to be lost
         _raw.MarkBound(index);
@@ -145,22 +156,27 @@ internal sealed partial class SvgBinder
             : null;
         var id = Attr(index, "id");
 
+        // The first title and desc children carry the accessible name and description
+        var (title, desc) = ReadTitleAndDescription(index);
+        var notes = new SvgNodeNotes(fault, keepLine ? _raw[index].Line : 0, ReadBinding(index));
+
         return new Common(
             string.IsNullOrEmpty(id) ? null : id,
-            new EquatableArray<string>(classes),
-            ReadExtras(index, fault),
+            classes,
+            title,
+            desc,
+            ReadConditions(index),
             ComputeStyle(index),
             matrix,
-            space);
+            space,
+            notes.IsEmpty ? null : notes);
     }
 
-    /// <summary>Reads the rarely used data of an element.</summary>
+    /// <summary>Reads the <c>title</c> and <c>desc</c> children of an element.</summary>
     /// <param name="index">The element.</param>
-    /// <param name="fault">The element's fault.</param>
-    /// <returns>The extras, or <see langword="null"/> when there are none.</returns>
-    private SvgExtras? ReadExtras(int index, string? fault)
+    /// <returns>The text of the first of each, or <see langword="null"/> for one that is absent.</returns>
+    private (string? Title, string? Description) ReadTitleAndDescription(int index)
     {
-        // The first title and desc children carry the accessible name and description
         string? title = null;
         string? desc = null;
         for (var child = _raw[index].FirstChild; child >= 0; child = _raw[child].NextSibling)
@@ -181,16 +197,7 @@ internal sealed partial class SvgBinder
             }
         }
 
-        // Conditional processing and position bindings are kept raw
-        var conditions = ReadConditions(index);
-        var binding = ReadBinding(index);
-
-        if (title is null && desc is null && conditions is null && binding is null && fault is null)
-        {
-            return null;
-        }
-
-        return new SvgExtras(title, desc, conditions, fault, default, binding);
+        return (title, desc);
     }
 
     /// <summary>Reads the conditional-processing attributes of an element.</summary>
@@ -201,36 +208,22 @@ internal sealed partial class SvgBinder
         Attr(index, "systemLanguage") is not null
             ? new SvgConditions(Attr(index, "requiredExtensions"), Attr(index, "requiredFeatures"), Attr(index, "systemLanguage"))
             : null;
-    /// <summary>Creates the tombstone of an element the model does not represent, keeping what <c>switch</c> selection reads and what a report about its text needs.</summary>
-    /// <param name="index">The element.</param>
-    /// <param name="name">The element's local name.</param>
-    /// <returns>The tombstone, carrying the element's conditional-processing attributes, the start of its text, and whether it holds a <c>text</c>.</returns>
-    private SvgOpaqueElement Tombstone(int index, string name) =>
-        new(name, _raw.CountTextCharacters(index), _raw.SampleText(index), _raw.HasDescendantNamed(index, "text"))
-        {
-            Extras = ReadConditions(index) is { } conditions ? new SvgExtras(Conditions: conditions) : null
-        };
 
-    /// <summary>Reads the position-binding attributes of an element, with where they were written.</summary>
+    /// <summary>Reads the position-binding attributes of an element.</summary>
     /// <param name="index">The element.</param>
     /// <returns>The bindings, or <see langword="null"/> when the element has no attribute of the namespace.</returns>
     private SvgPositionBindings? ReadBinding(int index)
     {
         var attributes = _raw.TakeAttributes(index, a => a.Name.StartsWith("cn:", StringComparison.Ordinal));
-        if (attributes.Count == 0)
-        {
-            return null;
-        }
+        return attributes.Count == 0
+            ? null
+            : new SvgPositionBindings([.. attributes.Select(a => (a.Name[3..], a.Value))]);
+    }
 
-        var source = new SvgBindingSource(
-            attributes[0].Prefix is { Length: > 0 } prefix ? prefix : "cn",
-            _raw[index].Ordinal,
-            [.. attributes.Select(a => (a.Name[3..], a.Value))]);
-        return new SvgPositionBindings(Attr(index, "cn:x1y1"), Attr(index, "cn:x2y2"), Attr(index, "cn:center"), Attr(index, "cn:xy"), source);
-    }    /// <summary>Binds the element children of an element in general content.</summary>
-         /// <param name="index">The parent.</param>
-         /// <returns>The bound children in document order.</returns>
-    private EquatableArray<SvgNode> BindChildren(int index)
+    /// <summary>Binds the element children of an element in general content.</summary>
+    /// <param name="index">The parent.</param>
+    /// <returns>The bound children in document order.</returns>
+    private List<SvgNode> BindChildren(int index)
     {
         var children = new List<SvgNode>();
         for (var child = _raw[index].FirstChild; child >= 0; child = _raw[child].NextSibling)
@@ -241,7 +234,7 @@ internal sealed partial class SvgBinder
             }
         }
 
-        return new EquatableArray<SvgNode>([.. children]);
+        return children;
     }
 
     /// <summary>Binds one element of general content by name.</summary>
@@ -337,15 +330,15 @@ internal sealed partial class SvgBinder
     }
 
     /// <summary>
-    ///     Handles a <c>foreignObject</c>: the model cannot carry embedded foreign content, so it leaves a tombstone that
-    ///     counts its text and reports the element with <c>svg-unsupported-element</c>.
+    ///     Handles a <c>foreignObject</c>: the model cannot carry embedded foreign content, so the element is dropped and
+    ///     reported with <c>svg-unsupported-element</c>.
     /// </summary>
     /// <param name="index">The element.</param>
-    /// <returns>The tombstone.</returns>
-    private SvgNode BindForeignObject(int index)
+    /// <returns>Always <see langword="null"/>.</returns>
+    private SvgNode? BindForeignObject(int index)
     {
         Diagnose("svg-unsupported-element", "Dropped element <foreignObject>, which the model does not represent.", index);
-        return Tombstone(index, "foreignObject");
+        return null;
     }
 
     /// <summary>Reports every element child of an element that takes none.</summary>
@@ -361,9 +354,9 @@ internal sealed partial class SvgBinder
         }
     }
 
-    /// <summary>Handles an element the model does not know: a tombstone and a finding.</summary>
+    /// <summary>Handles an element the model does not know: it is dropped with a finding.</summary>
     /// <param name="index">The element.</param>
-    /// <returns>The tombstone, or <see langword="null"/> for a known element in the wrong place.</returns>
+    /// <returns>Always <see langword="null"/>.</returns>
     private SvgNode? BindUnknown(int index)
     {
         var name = _raw[index].Name;
@@ -374,7 +367,7 @@ internal sealed partial class SvgBinder
         }
 
         Diagnose("svg-unknown-element", $"Dropped unknown element <{name}>.", index);
-        return Tombstone(index, name);
+        return null;
     }
 
     /// <summary>Tells whether a name is an SVG element the model knows but met outside its parent.</summary>
@@ -390,7 +383,7 @@ internal sealed partial class SvgBinder
     /// <param name="create">Creates the element around the bound children.</param>
     /// <param name="transform"><see langword="true"/> when the element takes a <c>transform</c>.</param>
     /// <returns>The element.</returns>
-    private SvgNode BindPlain(int index, Func<EquatableArray<SvgNode>, SvgContainer> create, bool transform)
+    private SvgNode BindPlain(int index, Func<List<SvgNode>, SvgContainer> create, bool transform)
     {
         string? fault = null;
         var element = create(BindChildren(index));
@@ -507,14 +500,14 @@ internal sealed partial class SvgBinder
     private SvgNode BindPoints(int index, bool closed)
     {
         string? fault = null;
-        var points = default(EquatableArray<Vector2>);
+        IReadOnlyList<Vector2> points = [];
         if (Attr(index, "points") is { } text)
         {
             // Count first and charge the document budget before anything is allocated for the points
             if (SvgValueParser.TryCountPoints(text, SvgLimits.MaxGeometryWork - _geometryWork, out var count, out var budgetExceeded))
             {
                 ChargeGeometry(count);
-                points = new EquatableArray<Vector2>(SvgValueParser.ReadPoints(text, count));
+                points = SvgValueParser.ReadPoints(text, count);
             }
             else if (budgetExceeded)
             {
@@ -527,10 +520,9 @@ internal sealed partial class SvgBinder
         }
 
         var common = ReadCommon(index, ref fault, transform: true);
-        var sourceLength = new SvgSourceLength(Attr(index, "points")?.Length ?? 0);
         return closed
-            ? WithCommon(new SvgPolygon { Points = points, SourceLength = sourceLength }, common)
-            : WithCommon(new SvgPolyline { Points = points, SourceLength = sourceLength }, common);
+            ? WithCommon(new SvgPolygon { Points = points }, common)
+            : WithCommon(new SvgPolyline { Points = points }, common);
     }
 
     /// <summary>Binds a <c>path</c>.</summary>
@@ -540,30 +532,21 @@ internal sealed partial class SvgBinder
     {
         string? fault = null;
         var data = SvgPathData.Empty;
-        if (Attr(index, "d") is { } text)
+        if (Attr(index, "d") is { } text && !string.IsNullOrWhiteSpace(text))
         {
-            // Text that draws nothing (blank or malformed) still counts its characters: the former element renderer charges the raw
-            // length of the attribute to the bounds pre-pass whatever it holds
-            data = new SvgPathData(SvgPathData.Empty.Path, 0, text.Length);
-            if (string.IsNullOrWhiteSpace(text))
+            // The commands read before an error are kept, as the specification has them drawn; the error is the fault
+            var ok = SvgValueParser.TryParsePathData(text, SvgLimits.MaxGeometryWork - _geometryWork, out data, out var budgetExceeded, out var error);
+            ChargeGeometry(data.Count);
+            if (!ok)
             {
-                return WithCommon(new SvgPath { D = data }, ReadCommon(index, ref fault, transform: true));
-            }
+                if (budgetExceeded)
+                {
+                    // The parser stopped before building the over-budget geometry; fail the whole load
+                    ThrowGeometryBudget();
+                }
 
-            if (SvgValueParser.TryParsePathData(text, SvgLimits.MaxGeometryWork - _geometryWork, out var path, out var work, out var budgetExceeded, out var error))
-            {
-                ChargeGeometry(work);
-                data = new SvgPathData(path, work, text.Length);
-            }
-            else if (budgetExceeded)
-            {
-                // The parser stopped before building the over-budget geometry; fail the whole load
-                ThrowGeometryBudget();
-            }
-            else
-            {
                 fault ??= $"Malformed d attribute on <path>: {error}";
-                Diagnose("svg-deferred-error", error, index);
+                Diagnose("svg-deferred-error", error!, index);
             }
         }
 
@@ -584,20 +567,12 @@ internal sealed partial class SvgBinder
             Width = LengthStrictOrNull(index, "width", ref fault),
             Height = LengthStrictOrNull(index, "height", ref fault),
             AspectRatio = AspectRatioTolerant(index) ?? SvgAspectRatio.Default,
-            DeferAspect = Attr(index, "preserveAspectRatio") is { } aspect && IsDeferred(aspect),
-
-            // The text is kept as written: the former element renderer classifies the trimmed reference but decodes the raw one
             Href = string.IsNullOrWhiteSpace(href) ? null : SvgHref.Parse(href),
-            SourceLine = new SvgSourceLine(_raw[index].Line),
         };
-        return WithCommon(image, ReadCommon(index, ref fault, transform: true));
-    }
 
-    /// <summary>Tells whether a <c>preserveAspectRatio</c> value begins with the <c>defer</c> keyword.</summary>
-    /// <param name="text">The attribute value.</param>
-    /// <returns><see langword="true"/> when its first token is <c>defer</c>.</returns>
-    private static bool IsDeferred(string text) =>
-        text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is [{ } first, ..] && first == "defer";
+        // The line is kept for the reports about the link the image names
+        return WithCommon(image, ReadCommon(index, ref fault, transform: true, keepLine: true));
+    }
 
     /// <summary>Binds a <c>use</c>.</summary>
     /// <param name="index">The element.</param>
@@ -622,20 +597,22 @@ internal sealed partial class SvgBinder
     private SvgTextPosition ReadTextPosition(int index)
     {
         var rotate = NumberListTolerant(index, "rotate");
-        var position = new SvgTextPosition(
-            LengthListTolerant(index, "x"),
-            LengthListTolerant(index, "y"),
-            LengthListTolerant(index, "dx"),
-            LengthListTolerant(index, "dy"),
-            new EquatableArray<float>(rotate),
-            LengthTolerant(index, "textLength"));
+        var position = new SvgTextPosition
+        {
+            X = LengthListTolerant(index, "x"),
+            Y = LengthListTolerant(index, "y"),
+            Dx = LengthListTolerant(index, "dx"),
+            Dy = LengthListTolerant(index, "dy"),
+            Rotate = rotate,
+            TextLength = LengthTolerant(index, "textLength"),
+        };
         return position.Equals(SvgTextPosition.Empty) ? SvgTextPosition.Empty : position;
     }
 
     /// <summary>Binds the character data and inline elements of a text container.</summary>
     /// <param name="index">The <c>text</c>, <c>tspan</c>, or <c>textPath</c> element.</param>
     /// <returns>The content in document order.</returns>
-    private EquatableArray<SvgNode> BindTextContent(int index)
+    private List<SvgNode> BindTextContent(int index)
     {
         var content = new List<SvgNode>();
         for (var child = _raw[index].FirstChild; child >= 0; child = _raw[child].NextSibling)
@@ -660,22 +637,14 @@ internal sealed partial class SvgBinder
             else if (IsIgnoredElement(node.Name))
             {
                 DiagnoseIgnored(child);
-
-                // A title, a description, and metadata are never reported as text that is not drawn; any other dropped
-                // element leaves a tombstone, so the report can still name its text
-                if (node.Name is not ("title" or "desc" or "metadata"))
-                {
-                    content.Add(Tombstone(child, node.Name));
-                }
             }
             else
             {
                 Diagnose("svg-unexpected-element", $"Dropped element <{node.Name}> inside text.", child);
-                content.Add(Tombstone(child, node.Name));
             }
         }
 
-        return new EquatableArray<SvgNode>([.. content]);
+        return content;
     }
 
     /// <summary>Binds a <c>text</c> element.</summary>
@@ -744,7 +713,7 @@ internal sealed partial class SvgBinder
         var transform = TransformTolerant(index, "gradientTransform");
         var spread = Keyword(index, "spreadMethod", SvgKeywords.Spread);
         var template = FragmentHref<SvgGradient>(index);
-        var allStops = new EquatableArray<SvgStop>([.. stops]);
+        var allStops = stops;
 
         if (_raw[index].Name == "linearGradient")
         {
@@ -825,26 +794,8 @@ internal sealed partial class SvgBinder
             AspectRatio = AspectRatioTolerant(index),
             Template = FragmentHref<SvgPattern>(index),
             Children = children,
-            Dropped = new SvgDroppedChildren(CountElementChildren(index) > children.Count),
         };
         return WithCommon(pattern, ReadCommon(index, ref fault, transform: false));
-    }
-
-    /// <summary>Counts the element children of an element other than a <c>title</c> or a <c>desc</c>, which the model keeps apart.</summary>
-    /// <param name="index">The element.</param>
-    /// <returns>The number of child elements, whether the model represents them or not.</returns>
-    private int CountElementChildren(int index)
-    {
-        var count = 0;
-        for (var child = _raw[index].FirstChild; child >= 0; child = _raw[child].NextSibling)
-        {
-            if (!_raw[child].IsText && (_raw[child].Foreign || _raw[child].Name is not ("title" or "desc")))
-            {
-                count++;
-            }
-        }
-
-        return count;
     }
 
     /// <summary>Binds a <c>clipPath</c>.</summary>
@@ -904,7 +855,7 @@ internal sealed partial class SvgBinder
             MarkerUnits = Keyword(index, "markerUnits", SvgKeywords.MarkerUnits),
             Orient = orient,
             ViewBox = ViewBoxTolerant(index),
-            AspectRatio = AspectRatioTolerant(index),
+            AspectRatio = AspectRatioTolerant(index) ?? SvgAspectRatio.Default,
             Children = BindChildren(index),
         };
         return WithCommon(marker, ReadCommon(index, ref fault, transform: false));

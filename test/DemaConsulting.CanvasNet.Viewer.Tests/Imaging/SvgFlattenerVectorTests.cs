@@ -481,7 +481,7 @@ public class SvgFlattenerVectorTests
         Assert.Empty(result.Diagnostics);
         var copy = ReadCopy(output);
         Assert.Empty(copy.Diagnostics.Items);
-        Assert.Empty(copy.DroppedAttributes);
+        Assert.Empty(copy.Diagnostics.DroppedAttributes);
 
         // Assert: the drawing's own content is as it was
         Assert.Equal(SvgVisibility.Hidden, ((SvgRect)copy.Find("dh")!).Style.Visibility.Value);
