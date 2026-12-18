@@ -85,6 +85,7 @@ public static partial class SvgFlattener
     /// <param name="request">The request of the drawing that links it.</param>
     /// <param name="context">The chain of files it is linked through.</param>
     /// <returns>The picture, or the reason the file is not spliced (the drawing then keeps today's embedding of it).</returns>
+    /// <exception cref="ViewerException">Thrown with code <c>unsupported-feature</c> or <c>file-access-denied</c> under <see cref="FlattenRequest.Strict"/> when the file loses content or a link of it is refused.</exception>
     /// <remarks>
     ///     The file is flattened at the scale of its placement, so the pictures it links that cannot be vector are as sharp
     ///     as they would be in the placement. A file that is found but broken, a cycle, a chain deeper than the resolver
@@ -136,7 +137,7 @@ public static partial class SvgFlattener
             var notes = run.ModelNotes;
             if (request.Strict && notes.Count > 0)
             {
-                return Failed($"writing it as SVG would drop {notes.Count} thing{(notes.Count == 1 ? string.Empty : "s")}: {notes[0].Message}", false);
+                throw DroppedContent(full, notes);
             }
 
             // The notes the resolver gave while it drew the file (the links that were not found, or are over a limit, at any
@@ -146,6 +147,11 @@ public static partial class SvgFlattener
             var fallbacks = run.Result.Diagnostics.Where(note => note.Code == VectorFallbackCode);
             var picture = new VectorPicture(run.Document, width, height, SourceKind.Svg.ToFormatName(), CountBytes(run.Document));
             return new NestedOutcome(picture, [.. notes, .. fallbacks], run.Result.Echo, null);
+        }
+        catch (ViewerException ex) when (request.Strict && ex.Code is ErrorCodes.UnsupportedFeature or ErrorCodes.FileAccessDenied)
+        {
+            // Under --strict a file that loses content, or whose own link is refused, fails the flatten instead of becoming a fallback
+            throw;
         }
         catch (ViewerException ex)
         {

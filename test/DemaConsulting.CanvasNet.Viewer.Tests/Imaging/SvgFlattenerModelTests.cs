@@ -33,6 +33,19 @@ public class SvgFlattenerModelTests
         + "<image href='logo.png' x='60' y='60' width='30' height='30' preserveAspectRatio='defer xMinYMin slice'/></svg>";
 
     /// <summary>
+    ///     Enumerates a node and everything below it, each node before its children.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <returns>The nodes.</returns>
+    private static IEnumerable<SvgNode> All(SvgNode node)
+    {
+        yield return node;
+        foreach (var child in node.GetChildren().SelectMany(All))
+        {
+            yield return child;
+        }
+    }
+    /// <summary>
     ///     Writes a small PNG file that is one solid color.
     /// </summary>
     /// <param name="path">The path of the file.</param>
@@ -228,6 +241,112 @@ public class SvgFlattenerModelTests
         Assert.False(File.Exists(output));
     }
 
+    /// <summary>
+    ///     Test that under the strict policy the loss inside a linked SVG file is an error and not a fallback: a file that links
+    ///     a diagram (so that it would otherwise be kept as a PNG picture) and holds content the model drops, or an attribute
+    ///     it does not use, fails the flatten with <c>unsupported-feature</c> naming the file and writes nothing; without the
+    ///     strict policy the same files are spliced with warnings.
+    /// </summary>
+    /// <param name="loss">The content of the linked file that the model does not carry.</param>
+    [Theory]
+    [InlineData("<metadata/>")]
+    [InlineData("<rect width='4' height='4' data-note='x'/>")]
+    public void SvgFlattener_Execute_StrictLossInALinkedSvgFile_IsAnErrorNotAFallback(string loss)
+    {
+        // Arrange: a panel that places a diagram, so it is a composite that is spliced or, failing that, kept as pixels
+        using var directory = new TempDirectory();
+        File.Copy(FixtureFactory.FixturePath("mermaid/flow.mmd"), directory.Combine("flow.mmd"));
+        FixtureFactory.WriteText(
+            directory.Path,
+            "panel.svg",
+            $"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>{loss}<image href='flow.mmd' x='5' y='5' width='90' height='60'/></svg>");
+        var input = FixtureFactory.WriteText(
+            directory.Path,
+            "a.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' width='100' height='100'><image href='panel.svg' width='100' height='100'/></svg>");
+        var lax = directory.Combine("lax.svg");
+        var strict = directory.Combine("strict.svg");
+
+        // Act
+        var result = SvgFlattener.Execute(SourceLoader.Probe(input), new FlattenRequest(lax));
+        var error = Assert.Throws<ViewerException>(() => SvgFlattener.Execute(SourceLoader.Probe(input), new FlattenRequest(strict) { Strict = true }));
+
+        // Assert: spliced with a warning that names the file, and under strict an error that does too
+        Assert.Equal(SvgFlattener.VectorMode, Assert.Single(result.Replaced).Mode);
+        Assert.Contains(result.Diagnostics, d => d.Origin.SequenceEqual(["panel.svg"]) && d.Severity == "warning");
+        Assert.Equal(ErrorCodes.UnsupportedFeature, error.Code);
+        Assert.Contains("panel.svg", error.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(strict));
+    }
+
+    /// <summary>
+    ///     Test that the <c>transform</c> of the root of a linked SVG file survives: it is bound by the reader, the renderer
+    ///     applies it to the file drawn alone, and the splice composes it, so the copy draws the file exactly as the file
+    ///     is drawn alone at the size of its placement.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_RootTransformOfALinkedSvgFile_IsAppliedInTheCopy()
+    {
+        // Arrange: a file of 20 by 20 units whose root translates by 5 and scales by 1.5 a square at the origin
+        using var directory = new TempDirectory();
+        const string Badge = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' transform='translate(5 2) scale(1.5)'><rect width='10' height='10' fill='#ff0000'/></svg>";
+        FixtureFactory.WriteText(directory.Path, "badge.svg", Badge);
+        var input = FixtureFactory.WriteText(
+            directory.Path,
+            "a.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' width='40' height='40'><image href='badge.svg' width='40' height='40'/></svg>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var result = SvgFlattener.Execute(SourceLoader.Probe(input), new FlattenRequest(output) { SelfContained = true });
+
+        // Assert: the picture is vector, the group of its content carries the root transform composed with the placement, and
+        // the copy drawn at 40 by 40 equals the file drawn alone at 40 by 40
+        Assert.Equal(SvgFlattener.VectorMode, Assert.Single(result.Replaced).Mode);
+        var copy = SvgReader.Read(File.ReadAllText(output));
+        Assert.Empty(copy.Diagnostics.Items);
+        var content = All(copy.Root).OfType<SvgGroup>().First(g => g.Transform is not null && g.Children.OfType<SvgRect>().Any());
+        Assert.Equal((2f * 1.5f, 5f * 2f, 2f * 2f), (content.Transform!.Value.M11, content.Transform.Value.M31, content.Transform.Value.M32));
+        var options = new DemaConsulting.CanvasNet.Svg.SvgLoadOptions { UseSystemFonts = false };
+        using var drawn = DemaConsulting.CanvasNet.Svg.SvgCodec.Load(directory.Combine("badge.svg"), 40, 40);
+        using var stream = File.OpenRead(output);
+        using var flattened = DemaConsulting.CanvasNet.Svg.SvgCodec.Load(stream, 40, 40, null, options);
+        var differing = Enumerable.Range(0, 40).SelectMany(x => Enumerable.Range(0, 40).Select(y => (x, y))).Count(p => drawn[p.x, p.y] != flattened[p.x, p.y]);
+        Assert.Equal(0, differing);
+        Assert.Equal(255, flattened[20, 15].A);
+        Assert.Equal(0, flattened[2, 2].A);
+    }
+
+    /// <summary>
+    ///     Test that a <c>preserveAspectRatio</c> of <c>defer</c> on an <c>image</c> yields to the aspect ratio of a linked
+    ///     SVG file also when the file states the default one (<c>xMidYMid meet</c>), and not when it states none (then the
+    ///     one of the <c>image</c> is used).
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_DeferWithExplicitDefaultAspectOfTheFile_UsesTheFilesAspect()
+    {
+        // Arrange: a 10 by 10 file in a 40 by 20 box, with an image aspect of "defer xMinYMin meet": the file's own default
+        // aspect centers the picture (x 10..30), no aspect of the file leaves the one of the image (x 0..10)
+        using var directory = new TempDirectory();
+        FixtureFactory.WriteText(directory.Path, "stated.svg", "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' preserveAspectRatio='xMidYMid meet'><rect width='10' height='10' fill='#00f'/></svg>");
+        FixtureFactory.WriteText(directory.Path, "absent.svg", "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect width='10' height='10' fill='#00f'/></svg>");
+        var input = FixtureFactory.WriteText(
+            directory.Path,
+            "a.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 40 40' width='40' height='40'>"
+            + "<image href='stated.svg' width='40' height='20' preserveAspectRatio='defer xMinYMin meet'/>"
+            + "<image href='absent.svg' y='20' width='40' height='20' preserveAspectRatio='defer xMinYMin meet'/></svg>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        SvgFlattener.Execute(SourceLoader.Probe(input), new FlattenRequest(output) { SelfContained = true });
+
+        // Assert: the content of the first picture is centered in its box, the second at the left
+        var copy = SvgReader.Read(File.ReadAllText(output));
+        var contents = All(copy.Root).OfType<SvgGroup>().Where(g => g.Children.OfType<SvgRect>().Any()).ToList();
+        Assert.Equal(2, contents.Count);
+        Assert.Equal((10f, 0f), (contents[0].Transform!.Value.M31, contents[1].Transform!.Value.M31));
+    }
     /// <summary>
     ///     Test that a drawing whose copy would be deeper than the SVG reader accepts keeps its picture as a PNG picture
     ///     with a warning, so the copy can be read again.
