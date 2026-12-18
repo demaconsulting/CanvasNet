@@ -688,23 +688,14 @@ internal static partial class SvgModelRenderer
         return bounds;
     }
 
-    /// <summary>
-    ///     Determines whether the runs of a text need one offscreen layer so the opacity of the text applies to them
-    ///     together rather than to each run.
-    /// </summary>
-    /// <param name="runs">The runs of a text, or <see langword="null"/> for a shape or a text of one plain run.</param>
-    /// <param name="state">The cascaded state of the text.</param>
-    /// <returns><see langword="true"/> for more than one run and an opacity strictly between 0 and 1.</returns>
-    private static bool NeedsTextRunsLayer(IReadOnlyList<ModelTextRun>? runs, ModelState state) =>
-        runs is { Count: > 1 } && state.Opacity is > 0f and < 1f;
-
-    /// <summary>Paints a shape's outline, or the styled runs of a text.</summary>
+    /// <summary>Paints a shape's outline and markers, or the styled runs of a text.</summary>
     /// <param name="localPath">The shape's outline, or the union of the runs.</param>
     /// <param name="runs">The runs of a text, or <see langword="null"/> to paint <paramref name="localPath"/> with <paramref name="state"/>.</param>
     /// <param name="state">The state to paint with; for runs, its opacity multiplies each run's own.</param>
     /// <param name="transform">The accumulated transform into pixel space.</param>
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the budgets.</param>
+    /// <param name="hasMarkers">Whether the markers of the shape are painted with it, in the order of <c>paint-order</c>.</param>
     /// <remarks>Every run uses the whole text as the object bounding box of its paint servers.</remarks>
     private static void RenderShapeOrRuns(
         Path localPath,
@@ -712,11 +703,20 @@ internal static partial class SvgModelRenderer
         ModelState state,
         Matrix3x2 transform,
         Context context,
-        Scope scope)
+        Scope scope,
+        bool hasMarkers = false)
     {
         if (runs == null)
         {
-            RenderShape(localPath, state, transform, context, scope);
+            if (hasMarkers)
+            {
+                RenderShapeAndMarkers(localPath, state, transform, context, scope);
+            }
+            else
+            {
+                RenderShape(localPath, state, transform, context, scope);
+            }
+
             return;
         }
 

@@ -129,7 +129,7 @@ internal static class SvgGoldenTextCorpus
         yield return Doc(P, "report-style-element-inside-text", Std("<text x='5' y='40' font-size='14'>a<style>.x{fill:red}</style>b</text>"));
         yield return Doc(P, "report-foreign-object", Std("<switch><foreignObject width='10' height='10'><p xmlns='http://www.w3.org/1999/xhtml'>Words  of   html</p></foreignObject><rect width='5' height='5'/></switch>"));
         yield return Doc(P, "report-foreign-object-blank-is-quiet", Std("<foreignObject width='10' height='10'>  </foreignObject>"));
-        yield return Doc(P, "report-nested-svg", Std("<svg x='10' y='10' width='50' height='50'><text x='5' y='20'>Nested</text></svg>"));
+        yield return Doc(P, "nested-svg-text-is-drawn", Std("<svg x='10' y='10' width='50' height='50'><text x='5' y='20'>Nested</text></svg>"));
         yield return Doc(P, "report-unknown-element-with-text", Std("<widget><text x='5' y='20'>Inside</text></widget>"));
         yield return Doc(P, "report-non-finite-transform", Std("<g transform='scale(1e30) scale(1e30) scale(1e30) scale(1e30) scale(1e30) scale(1e30) scale(1e30) scale(1e30) scale(1e30)'><text x='5' y='20'>Far</text></g>"));
         yield return Doc(P, "report-switch-without-drawable-child", Std("<g><switch><foreignObject width='10' height='10'>Words</foreignObject></switch></g>"));

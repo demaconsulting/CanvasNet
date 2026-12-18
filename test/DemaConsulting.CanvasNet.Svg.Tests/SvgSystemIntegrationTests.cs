@@ -641,7 +641,7 @@ public class SvgSystemIntegrationTests
     [Fact]
     public void CanvasNetSvg_SystemIntegration_SvgTolerateUnsupportedConstructs_StillRendersRestOfDocument()
     {
-        // Arrange: a nested inner <svg> element is out of scope; the sibling plain rect after it
+        // Arrange: a nested inner <svg> element is drawn in its viewport; the plain rect after it
         // should still render
         const string svg = """
             <svg viewBox='0 0 100 100'>

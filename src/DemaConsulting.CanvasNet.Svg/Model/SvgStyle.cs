@@ -189,6 +189,45 @@ internal enum SvgDisplay
     None,
 }
 
+/// <summary>A <c>visibility</c> value (CSS 2.1, 11.2).</summary>
+internal enum SvgVisibility
+{
+    /// <summary><c>visible</c>: the element is painted.</summary>
+    Visible,
+
+    /// <summary><c>hidden</c>: the element is not painted but still takes its place in the layout and the bounding boxes.</summary>
+    Hidden,
+
+    /// <summary><c>collapse</c>: as <c>hidden</c> for every SVG element (CSS 2.1 limits the difference to table parts).</summary>
+    Collapse,
+}
+
+/// <summary>
+///     A <c>paint-order</c> value (SVG 2, Painting): the order in which the fill, the stroke, and the markers of a shape or a
+///     text are painted. The keywords that are left out follow in the default order (fill, stroke, markers), so the
+///     property has six values, named by their resulting order.
+/// </summary>
+internal enum SvgPaintOrder
+{
+    /// <summary><c>normal</c> (and <c>fill stroke markers</c>): the fill, then the stroke, then the markers.</summary>
+    Normal,
+
+    /// <summary><c>fill markers stroke</c>.</summary>
+    FillMarkersStroke,
+
+    /// <summary><c>stroke fill markers</c> (and <c>stroke</c>).</summary>
+    StrokeFillMarkers,
+
+    /// <summary><c>stroke markers fill</c>.</summary>
+    StrokeMarkersFill,
+
+    /// <summary><c>markers fill stroke</c> (and <c>markers</c>).</summary>
+    MarkersFillStroke,
+
+    /// <summary><c>markers stroke fill</c>.</summary>
+    MarkersStrokeFill,
+}
+
 /// <summary>An <c>image-rendering</c> value.</summary>
 internal enum SvgImageRendering
 {
@@ -244,8 +283,7 @@ internal readonly record struct SvgFontWeight(SvgFontWeightKind Kind, float Valu
 ///         and percentage resolution are computed by the renderer, not stored here.
 ///     </para>
 ///     <para>
-///         Properties not listed here (<c>visibility</c>, <c>paint-order</c>, <c>color-interpolation-filters</c>) are
-///         not read yet; the cascade ignores them.
+///         Properties not listed here (<c>color-interpolation-filters</c>) are not read yet; the cascade ignores them.
 ///     </para>
 ///     <para>
 ///         Instances are mutable only while the reader fills one in, through the <c>internal</c> setters; the
@@ -286,6 +324,12 @@ internal sealed record SvgStyle
 
     /// <summary>Gets the <c>image-rendering</c> hint.</summary>
     public SvgValue<SvgImageRendering> ImageRendering { get; internal set; }
+
+    /// <summary>Gets the <c>visibility</c>; it inherits.</summary>
+    public SvgValue<SvgVisibility> Visibility { get; internal set; }
+
+    /// <summary>Gets the <c>paint-order</c>; it inherits, and <c>normal</c> is <see cref="SvgPaintOrder.Normal"/>.</summary>
+    public SvgValue<SvgPaintOrder> PaintOrder { get; internal set; }
 
     // ---- Stroke ----
 

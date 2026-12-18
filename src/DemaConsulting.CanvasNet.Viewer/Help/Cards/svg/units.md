@@ -84,6 +84,7 @@ see-also:
   same).
 - letter-spacing and word-spacing take any length, em, and a percent of the
   font size.
-- Units are not converted for: textLength (which is not supported and is
-  reported as svg-text-unsupported), and nested svg elements (which are not
-  drawn, so their width, height, x, and y are never read).
+- Units are not converted for textLength, which is not supported and is reported
+  as svg-text-unsupported. A nested svg element reads x, y, width, and height as
+  lengths (a percent is one of the parent viewport; width and height that are
+  absent, auto, or negative are 100%).

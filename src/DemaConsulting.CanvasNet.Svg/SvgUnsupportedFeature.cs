@@ -17,7 +17,7 @@ public sealed record SvgUnsupportedFeature
 {
     /// <summary>
     ///     The code of text, or a part of a text, that is not drawn at all: <c>textPath</c> content, an unknown element
-    ///     inside <c>text</c>, text inside <c>foreignObject</c>, a nested <c>svg</c> or an unknown element, a negative
+    ///     inside <c>text</c>, text inside <c>foreignObject</c>, or an unknown element, a negative
     ///     <c>font-size</c>, a non-finite transform, or coordinates beyond the supported range.
     /// </summary>
     public const string TextNotDrawnCode = "svg-text-not-drawn";

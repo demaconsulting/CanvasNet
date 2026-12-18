@@ -38,6 +38,11 @@ namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 /// <param name="OwnOpacity">The element's own <c>opacity</c> (not accumulated), which a child's <c>opacity: inherit</c> takes.</param>
 /// <param name="ClipRule">The inherited <c>clip-rule</c>, which a child of a <c>clipPath</c> clips with (CSS Masking 1: inherited).</param>
 /// <param name="Color">The inherited <c>color</c>, which <c>currentColor</c> stands for.</param>
+/// <param name="Visible">
+///     Whether the inherited <c>visibility</c> is <c>visible</c>: a hidden element paints nothing but keeps its place in the
+///     layout, and a descendant that says <c>visible</c> is painted (CSS 2.1, 11.2); <c>collapse</c> is hidden for SVG.
+/// </param>
+/// <param name="PaintOrder">The inherited <c>paint-order</c>, the order of the fill, the stroke, and the markers.</param>
 internal sealed record ModelState(
     SvgPaint Fill,
     SvgPaint Stroke,
@@ -59,7 +64,9 @@ internal sealed record ModelState(
     FontEnvironment Fonts,
     float OwnOpacity = 1f,
     FillRule ClipRule = FillRule.NonZero,
-    Rgba32 Color = default)
+    Rgba32 Color = default,
+    bool Visible = true,
+    SvgPaintOrder PaintOrder = SvgPaintOrder.Normal)
 {
     /// <summary>The initial <c>fill</c>: opaque black.</summary>
     public static readonly SvgPaint InitialFill = new SvgPaintColor(new Rgba32(0, 0, 0, 255));
@@ -199,7 +206,14 @@ internal static partial class SvgModelRenderer
                 SvgValueKind.Value => IsPixelated(style.ImageRendering.Value),
                 SvgValueKind.Initial => false,
                 _ => parent.PixelatedImages
-            }
+            },
+            Visible = style.Visibility.Kind switch
+            {
+                SvgValueKind.Value => style.Visibility.Value == SvgVisibility.Visible,
+                SvgValueKind.Initial => true,
+                _ => parent.Visible
+            },
+            PaintOrder = Pick(style.PaintOrder, parent.PaintOrder, SvgPaintOrder.Normal)
         };
     }
 

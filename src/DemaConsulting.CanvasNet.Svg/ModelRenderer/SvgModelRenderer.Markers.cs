@@ -21,7 +21,7 @@ internal static partial class SvgModelRenderer
     /// <param name="transform">The shape's accumulated transform; every marker instance is transformed through it.</param>
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the budgets at the shape.</param>
-    /// <remarks>Markers are drawn directly onto the surface, unaffected by the effects of the shape that places them.</remarks>
+    /// <remarks>Markers are drawn onto the surface of the context, as part of the painting of the shape: the effects of the shape wrap them.</remarks>
     private static void RenderMarkers(Path localPath, ModelState state, Matrix3x2 transform, Context context, Scope scope)
     {
         if (state.MarkerStart is null && state.MarkerMid is null && state.MarkerEnd is null)
@@ -142,9 +142,11 @@ internal static partial class SvgModelRenderer
     {
         var markerState = ApplyStyle(ContentState(viewportState, marker, context, includeOwner: false), marker);
 
-        // A marker establishes no viewport of its own: percentages inside it still resolve against the shape's
+        // A marker establishes no viewport of its own: percentages inside it still resolve against the shape's. Its content
+        // is part of the painting of the shape, so any opacity of the shape that is not applied by a layer yet applies to it
         return markerState with
         {
+            Opacity = viewportState.Opacity * markerState.Opacity,
             Basis = markerState.Basis with
             {
                 ViewportWidth = viewportState.Basis.ViewportWidth,

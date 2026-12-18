@@ -249,7 +249,7 @@ internal static class SvgGoldenEffectsCorpus
         yield return Doc("image-resolver-in-use-fan-out", Std("<defs><image id='i' href='exact.png' width='5' height='5'/></defs>" + string.Concat(Enumerable.Range(0, 30).Select(i => $"<use href='#i' x='{(i % 6) * 15}' y='{(i / 6) * 15}'/>"))), resolver: true);
         yield return Doc("image-resolver-budget-declines-tolerantly", Std("<defs><image id='i' href='exact.png' width='5' height='5'/></defs>" + string.Concat(Enumerable.Range(0, 600).Select(i => $"<use href='#i' x='{i % 20 * 5}' y='{i / 20 * 3}'/>"))), resolver: true);
         yield return Doc("image-resolver-in-pattern-and-marker", Std("<defs><pattern id='p' width='20' height='20' patternUnits='userSpaceOnUse'><image href='exact.png' width='20' height='20'/></pattern><marker id='k' markerWidth='8' markerHeight='8' refX='4' refY='4' markerUnits='userSpaceOnUse'><image href='tall.png' width='8' height='8'/></marker></defs><rect width='60' height='60' fill='url(#p)'/><line x1='10' y1='80' x2='80' y2='80' stroke='black' marker-end='url(#k)'/>"), resolver: true);
-        yield return Doc("image-in-clipped-group-adds-no-bounds", Std($"<defs><clipPath id='c'><circle cx='50' cy='50' r='30'/></clipPath></defs><g clip-path='url(#c)'><image href='{Png4}' width='100' height='100'/></g><g clip-path='url(#c)' transform='translate(0 5)'><rect width='10' height='10'/><image href='{Png4}' x='20' y='20' width='60' height='60'/></g>"));
+        yield return Doc("image-in-clipped-group-adds-its-placement-bounds", Std($"<defs><clipPath id='c'><circle cx='50' cy='50' r='30'/></clipPath></defs><g clip-path='url(#c)'><image href='{Png4}' width='100' height='100'/></g><g clip-path='url(#c)' transform='translate(0 5)'><rect width='10' height='10'/><image href='{Png4}' x='20' y='20' width='60' height='60'/></g>"));
         yield return Doc("image-in-use-and-symbol", Std($"<defs><image id='i' href='{Png4}' width='30' height='30'/><symbol id='s' viewBox='0 0 10 10'><image href='{Png4}' width='10' height='10'/></symbol></defs><use href='#i' x='5' y='5'/><use href='#s' x='50' y='50' width='40' height='40'/>"));
         yield return Doc("image-malformed-geometry-throws", Std($"<image href='{Png4}' x='oops' width='10' height='10'/>"));
         yield return Doc("image-raster-large", Std($"<image href='{Png84}' x='10' y='10' width='80' height='60'/>"), 400, 300);
@@ -261,12 +261,12 @@ internal static class SvgGoldenEffectsCorpus
     /// <returns>The documents.</returns>
     private static IEnumerable<GoldenDocument> NestedSvgs()
     {
-        yield return Doc("nested-svg-is-skipped", Std("<rect width='20' height='20' fill='navy'/><svg x='30' y='30' width='50' height='50' viewBox='0 0 10 10'><rect width='100' height='100' fill='red'/></svg><circle cx='80' cy='20' r='10' fill='green'/>"));
+        yield return Doc("nested-svg-draws-its-viewport", Std("<rect width='20' height='20' fill='navy'/><svg x='30' y='30' width='50' height='50' viewBox='0 0 10 10'><rect width='100' height='100' fill='red'/></svg><circle cx='80' cy='20' r='10' fill='green'/>"));
         yield return Doc("nested-svg-referenced-by-use-draws-the-target", Std("<svg id='n' x='40' y='40' width='20' height='20'><rect id='r' width='100' height='100' fill='red'/></svg><use href='#r' x='10' y='10'/><use href='#n'/>"));
-        yield return Doc("nested-svg-with-own-style-and-transform-is-never-read", Std("<svg stroke-width='1000000000' transform='translate(5 5)' width='50' height='50' fill='red'><rect width='100' height='100'/></svg><rect x='60' width='30' height='30'/>"));
+        yield return Doc("nested-svg-own-style-is-read", Std("<svg stroke-width='1000000000' transform='translate(5 5)' width='50' height='50' fill='red'><rect width='100' height='100'/></svg><rect x='60' width='30' height='30'/>"));
         yield return Doc("nested-svg-in-group-with-clip", Std("<defs><clipPath id='c'><rect width='50' height='50'/></clipPath></defs><g clip-path='url(#c)'><svg width='100' height='100'><rect width='100' height='100' fill='red'/></svg><rect width='30' height='30' fill='navy'/></g>"));
         yield return Doc("nested-svg-with-markers-and-pattern-content", Std("<svg width='100' height='100'><defs><pattern id='p' width='10' height='10' patternUnits='userSpaceOnUse'><rect width='5' height='5'/></pattern></defs><rect width='100' height='100' fill='url(#p)'/></svg><use href='#p'/><rect x='50' y='50' width='40' height='40' fill='url(#p)'/>"));
-        yield return Doc("nested-svg-counts-toward-element-budget-only-once", Std("<svg><svg><svg><rect width='10' height='10'/></svg></svg></svg><rect x='20' width='10' height='10'/>"));
+        yield return Doc("nested-svg-three-deep", Std("<svg><svg><svg><rect width='10' height='10'/></svg></svg></svg><rect x='20' width='10' height='10'/>"));
     }
 
     /// <summary>Gets the documents that exercise group and <c>use</c> effects.</summary>

@@ -58,7 +58,8 @@ sections:
                   inline style once per element into an interned style, keeping CSS-wide keywords as kinds (revert
                   and revert-layer rolling back past the author origin, presentation attributes included),
                   dropping an invalid value so that a lower tier applies, and mapping every modeled property to its
-                  typed home.
+                  typed home, among them visibility, the list of paint-order (completed in the default order), and the
+                  transform of a nested svg.
                 justification: |
                   Resolving at load makes a document self-contained and keeps selector matching out of rendering;
                   the invalid-value rule is the renderer's today.
@@ -69,6 +70,9 @@ sections:
                   - SvgReader_Read_RevertKeywords_RollBackToTheUserAgentValue
                   - SvgReader_Read_FontShorthandRevert_RevertsEveryLonghand
                   - SvgReader_Read_InvalidStyleValue_LowerTierApplies
+                  - SvgReader_Read_PaintOrder_CompletesTheListInTheDefaultOrder
+                  - SvgReader_Read_Visibility_ReadsTheKeywordsAndTheCssWideKeywords
+                  - SvgReader_Read_NestedSvgTransform_IsReadAndRoundTrips
 
               - id: CanvasNetSvg-Serialization-SvgReader-HardenedXml
                 title: >-

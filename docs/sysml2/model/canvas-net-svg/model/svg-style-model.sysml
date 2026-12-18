@@ -2,7 +2,7 @@ package CanvasNetSvg_SvgStyleModel {
     private import SoftwareItemMetadata::*;
 
     part def SvgStyleModel {
-        doc /* The cascade-resolved specified presentation properties of one element (41 properties: paint, stroke, font, text, effects, and colors) as SvgValue (unspecified, inherit, initial, or an explicit value), the paints (none, color, paint server reference with fallback), the property enumerations, and the SvgStylePool that makes equal styles share one instance. A style is filled in by the reader through internal setters and never changed once interned. Not modeled yet by decision: display, visibility, currentColor, paint-order, color-interpolation-filters, and the font shorthand. */
+        doc /* The cascade-resolved specified presentation properties of one element (43 properties: paint, stroke, font, text, effects, and colors, among them visibility and paint-order) as SvgValue (unspecified, inherit, initial, or an explicit value), the paints (none, color, paint server reference with fallback), the property enumerations, and the SvgStylePool that makes equal styles share one instance. A style is filled in by the reader through internal setters and never changed once interned. Not modeled yet by decision: color-interpolation-filters and the font shorthand. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.CanvasNet.Svg/Model/SvgStyle.cs");

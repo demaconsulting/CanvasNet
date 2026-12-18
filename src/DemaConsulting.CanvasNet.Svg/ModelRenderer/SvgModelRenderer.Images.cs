@@ -58,6 +58,12 @@ internal static partial class SvgModelRenderer
             return;
         }
 
+        // A hidden image keeps its place but paints nothing, and its picture is never loaded
+        if (!state.Visible)
+        {
+            return;
+        }
+
         var (x, y, width, height, effects, filterApplies, primitiveCount, placement, region) = plan;
 
         // A position binding may have loaded the picture already; one that could not be loaded is not drawn
