@@ -332,6 +332,8 @@ not integers (so no catalog can be recovered, with or without repair), throw `In
 `PdfDocument_Open_DocumentWithoutPagesFromPath_CarriesNoPagesCode`,
 `PdfDocument_Open_DocumentWithoutPagesFromPdfKitDocument_CarriesNoPagesCode`,
 `PdfDocument_Open_DeclaredPagesNoneRecoverable_CarriesNoPagesCode`,
+`PdfDocument_Open_PageTreeUnrecoverable_CarriesNoPagesCode`,
+`PdfDocument_Open_FileCutBeforePageTree_FailsClosedWithNoPage`,
 `PdfDocument_Open_SomeDeclaredPagesLost_OpensWithTheRecoveredPages`,
 `PdfDocument_Open_NotAPdf_CarriesNoNoPagesCode`,
 `PdfDocument_PageTree_CycleRejection_ThrowsInvalidDataException`
@@ -343,6 +345,10 @@ stream, path and PdfKit-document overloads, and each exception carries the stabl
 be recovered (a kid that does not exist, a kid that is not a dictionary, a kid that points back to its own node; PdfKit
 records its `pages.none-recoverable` error and `DeclaredPageCount`, which the test reads from PdfKit to prove the case
 is the new one) are the same fail-closed case with the same code, through the stream and PdfKit-document overloads;
+so is every other outcome without a page (a catalog without a page tree, a page-tree root that is not a dictionary, a
+missing catalog, a file cut off anywhere after its catalog and before its page tree: PdfKit records the same error with
+no declared count), and the exception's message is exactly the sentence of this unit, once, ending with a period; a cut
+before the first object is the unreadable-file failure and carries no code;
 a tree that loses only one of two declared pages opens with the one page that can be read, renders it, and a request for
 the lost page is `ArgumentOutOfRangeException`.
 

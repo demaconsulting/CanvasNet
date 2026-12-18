@@ -3916,7 +3916,7 @@ public class PdfDocumentTests
     {
         // Arrange
         using var kit = DemaConsulting.PdfKit.PdfDocument.Open(ZeroPagePdf());
-
+        Assert.DoesNotContain(kit.Issues, issue => issue.Code == DemaConsulting.PdfKit.PdfErrorCodes.PagesNoneRecoverable);
         // Act
         var exception = Assert.Throws<InvalidDataException>(() => PdfDocument.Open(kit));
 
@@ -3969,6 +3969,82 @@ public class PdfDocumentTests
         Assert.Equal("pdf-no-pages", fromStream.Data["Code"]);
         Assert.Equal("pdf-no-pages", fromKit.Data["Code"]);
         Assert.Equal("The document has no usable pages.", fromStream.Message);
+    }
+
+    /// <summary>
+    ///     Proves that every other outcome that leaves a document without a page - a file cut before its page tree, a
+    ///     catalog without a page tree, a page-tree root that is not a dictionary, a missing catalog - is the same
+    ///     fail-closed case: PdfKit records the one <c>pages.none-recoverable</c> error for each (with no declared
+    ///     count, since the root cannot be read), and the exception is the <c>pdf-no-pages</c> one with this unit's own
+    ///     message, exactly once and ending with a period, never text taken from PdfKit's issues.
+    /// </summary>
+    [Theory]
+    [InlineData("%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")]
+    [InlineData("%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\ntrailer\n<< /Root 1 0 R /Size 3 >>\n%%EOF\n")]
+    [InlineData("%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R /Size 2 >>\n%%EOF\n")]
+    [InlineData("%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n42\nendobj\ntrailer\n<< /Root 1 0 R /Size 3 >>\n%%EOF\n")]
+    [InlineData("%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\ntrailer\n<< /Size 3 >>\n%%EOF\n")]
+    public void PdfDocument_Open_PageTreeUnrecoverable_CarriesNoPagesCode(string text)
+    {
+        // Arrange
+        var bytes = System.Text.Encoding.ASCII.GetBytes(text);
+        using (var kit = DemaConsulting.PdfKit.PdfDocument.Open(bytes))
+        {
+            Assert.Empty(kit.Pages);
+            Assert.Contains(kit.Issues, issue => issue.Code == DemaConsulting.PdfKit.PdfErrorCodes.PagesNoneRecoverable);
+            Assert.Null(kit.DeclaredPageCount);
+        }
+
+        // Act
+        var fromStream = Assert.Throws<InvalidDataException>(() => PdfDocument.Open(new MemoryStream(bytes)));
+        using var kitDocument = DemaConsulting.PdfKit.PdfDocument.Open(bytes);
+        var fromKit = Assert.Throws<InvalidDataException>(() => PdfDocument.Open(kitDocument));
+
+        // Assert
+        Assert.Equal("pdf-no-pages", fromStream.Data["Code"]);
+        Assert.Equal("pdf-no-pages", fromKit.Data["Code"]);
+        Assert.Equal("The document has no usable pages.", fromStream.Message);
+        Assert.Equal("The document has no usable pages.", fromKit.Message);
+    }
+
+    /// <summary>
+    ///     Proves that a valid one-page document cut off before its page tree - at every length from the start of the
+    ///     file up to the start of the page tree object - never opens: a cut that leaves the catalog but no page tree
+    ///     (PdfKit records <c>pages.none-recoverable</c> with the page-access failure) is the <c>pdf-no-pages</c> case,
+    ///     and a cut before any object is the unreadable-file one, which carries no code; a cut is never rendered as an
+    ///     empty document.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Open_FileCutBeforePageTree_FailsClosedWithNoPage()
+    {
+        // Arrange
+        var text =
+            "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n" +
+            "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+            "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 50] >>\nendobj\ntrailer\n<< /Root 1 0 R /Size 4 >>\n%%EOF\n";
+        var firstPageTreeByte = text.IndexOf("2 0 obj", StringComparison.Ordinal);
+        var catalogEnd = text.IndexOf(">>", StringComparison.Ordinal) + 2;
+
+        for (var length = 8; length < firstPageTreeByte + 8; length++)
+        {
+            var bytes = System.Text.Encoding.ASCII.GetBytes(text[..length]);
+
+            // Act
+            var exception = Record.Exception(() => PdfDocument.Open(new MemoryStream(bytes)).Dispose());
+
+            // Assert: the document never opens; a cut that leaves the catalog but no page tree is the no-pages case,
+            // a cut before any object is the unreadable-file one
+            var failure = Assert.IsType<InvalidDataException>(exception);
+            if (length >= catalogEnd)
+            {
+                Assert.Equal("pdf-no-pages", failure.Data["Code"]);
+                Assert.Equal("The document has no usable pages.", failure.Message);
+            }
+            else
+            {
+                Assert.False(failure.Data.Contains("Code"));
+            }
+        }
     }
 
     /// <summary>
