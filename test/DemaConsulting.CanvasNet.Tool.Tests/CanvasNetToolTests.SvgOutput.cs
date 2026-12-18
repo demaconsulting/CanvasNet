@@ -170,8 +170,7 @@ public partial class CanvasNetToolTests
         var (otherExit, otherOut, otherErr) = ToolHost.Invoke("render", png, "-o", output, "--json");
         var (operationExit, operationOut, _) = ToolHost.Invoke("render", equation, "--rotate", "90", "-o", output, "--json");
         var (cropExit, cropOut, _) = ToolHost.Invoke("crop", equation, "0,0,10,10", "-o", output, "--json");
-        var (montageExit, montageOut, _) = ToolHost.Invoke("montage", png, "-o", output, "--json");
-        var (montageFormatExit, montageFormatOut, _) = ToolHost.Invoke("montage", png, "-o", directory.Combine("sheet.png"), "--format", "svg", "--json");
+        var (compareExit, compareOut, _) = ToolHost.Invoke("compare", png, png, "--diff", output, "--json");
 
         // Assert: the stable codes in the failure documents, the error line, and nothing written
         Assert.Equal(1, otherExit);
@@ -179,10 +178,8 @@ public partial class CanvasNetToolTests
         Assert.Contains("Error: unsupported-format:", otherErr, StringComparison.Ordinal);
         Assert.Equal((1, "usage-error"), (operationExit, ErrorCodeOf(operationOut)));
         Assert.Equal((1, "usage-error"), (cropExit, ErrorCodeOf(cropOut)));
-        Assert.Equal((1, "usage-error"), (montageExit, ErrorCodeOf(montageOut)));
-        Assert.Equal((1, "usage-error"), (montageFormatExit, ErrorCodeOf(montageFormatOut)));
+        Assert.Equal((1, "usage-error"), (compareExit, ErrorCodeOf(compareOut)));
         Assert.False(File.Exists(output));
-        Assert.False(File.Exists(directory.Combine("sheet.png")));
     }
 
     /// <summary>

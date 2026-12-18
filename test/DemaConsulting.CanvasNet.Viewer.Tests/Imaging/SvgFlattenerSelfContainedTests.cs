@@ -4,6 +4,7 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Files;
 using DemaConsulting.CanvasNet.ImageSources;
+using DemaConsulting.CanvasNet.Svg;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
 
 namespace DemaConsulting.CanvasNet.Viewer.Tests.Imaging;
@@ -456,6 +457,42 @@ public class SvgFlattenerSelfContainedTests
         Assert.False(File.Exists(output));
     }
 
+    /// <summary>
+    ///     Test that a self-contained copy that embeds a photo of about 7.7 million characters, more than the SVG reader's
+    ///     document budget, is written and read back, because embedded image data has a budget of its own.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_SelfContainedBigPhotoOverTheDocumentBudget_IsWrittenAndReadBack()
+    {
+        // Arrange: a picture of noise whose data URI is about 7.7 million characters
+        using var directory = new TempDirectory();
+        using (var noise = new Surface(1600, 1200))
+        {
+            var random = new Random(7);
+            for (var y = 0; y < noise.Height; y++)
+            {
+                for (var x = 0; x < noise.Width; x++)
+                {
+                    noise[x, y] = new Rgba32((byte)random.Next(256), (byte)random.Next(256), (byte)random.Next(256), 255);
+                }
+            }
+
+            PngCodec.Save(noise, directory.Combine("noise.png"));
+        }
+
+        var input = WriteSvg(directory.Path, "board.svg", "<image href='noise.png' width='90' height='90'/>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var result = Flatten(input, output);
+        using var stream = File.OpenRead(output);
+        using var drawn = SvgCodec.Load(stream, 100, 100);
+
+        // Assert: the copy is over the budget of the rest of a document, is written, and is read and drawn by the library
+        Assert.True(new FileInfo(output).Length > 5_000_000);
+        Assert.Equal("noise.png", Assert.Single(result.Inlined).Href);
+        Assert.Equal(255, drawn[50, 50].A);
+    }
     /// <summary>
     ///     Test that a raster whose bytes are not of its kind is the error corrupt-input naming both files, as render
     ///     reports a broken linked file.

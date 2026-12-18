@@ -231,6 +231,20 @@ sections:
           - CommandsSubsystem_Comparison_DefaultRegistry_RunsCompareAndMontage
           - CommandsSubsystem_Comparison_DefaultRegistry_ListedInHelp
 
+      - id: CanvasNetTool-Commands-MontageSvg
+        title: >-
+          The Commands subsystem shall let the montage command write an SVG contact sheet (an output named .svg, or the
+          format option svg), in which a MathML equation, a Mermaid or PlantUML diagram, a Vega-Lite chart, and an SVG
+          drawing stay vector and every other input is a PNG picture of its cell, with every option of the command
+          represented, and report the mode of each cell.
+        justification: |
+          A contact sheet of diagrams and charts should keep them as vector graphics; the command only passes the
+          format on and reports the modes, so every option of the sheet works the same for both outputs.
+        children:
+          - CanvasNetTool-Commands-MontageCommand-SvgOutput
+        tests:
+          - CommandsSubsystem_Montage_SvgOutput_WritesVectorSheetAndCountsTheModes
+
       - id: CanvasNetTool-Commands-Inspect
         title: >-
           The Commands subsystem shall provide the inspect command with the subcommands colors and pixel, which load

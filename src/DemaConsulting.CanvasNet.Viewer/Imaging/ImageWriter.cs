@@ -161,7 +161,7 @@ public static class ImageWriter
 
     /// <summary>
     ///     Decides the pixel format of an output: as <see cref="ResolveFormat"/>, but an SVG output is refused, because only
-    ///     <c>render</c> writes SVG (and only for a source that has an SVG producer), so every command that writes pixels
+    ///     <c>render</c> and <c>montage</c> write SVG, so every other command that writes pixels
     ///     reports the mistake before it loads anything.
     /// </summary>
     /// <param name="outputPath">The output path.</param>
@@ -174,7 +174,7 @@ public static class ImageWriter
         return format == OutputFormat.Svg
             ? throw new ViewerException(
                 ErrorCodes.UsageError,
-                $"The output '{outputPath}' is an SVG file, which only the render command writes (for a MathML equation, a Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, or an SVG drawing).",
+                $"The output '{outputPath}' is an SVG file, which only the render and montage commands write (render for a MathML equation, a Mermaid diagram, a PlantUML diagram, a Vega-Lite chart, or an SVG drawing; montage for a contact sheet).",
                 "Use .png, .jpg, .bmp, or .tif.")
             : format;
     }

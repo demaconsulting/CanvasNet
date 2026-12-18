@@ -5,6 +5,24 @@ using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 namespace DemaConsulting.CanvasNet.Svg.Serialization;
 
 /// <summary>
+///     The two size budgets of a document read, which a caller (a test) may lower: the characters that are not embedded
+///     image data, and the characters of embedded image data. The defaults are the constants of <see cref="SvgLimits"/>.
+/// </summary>
+/// <param name="DocumentCharacters">The most characters of the document that are not embedded image data.</param>
+/// <param name="ImageDataCharacters">The most characters of embedded image data (the values of the <c>data:</c> URI attributes).</param>
+internal sealed record SvgReadLimits(int DocumentCharacters, long ImageDataCharacters)
+{
+    /// <summary>Gets the limits of <see cref="SvgLimits"/>.</summary>
+    public static SvgReadLimits Default { get; } = new(SvgLimits.MaxDocumentCharacters, SvgLimits.MaxImageDataCharacters);
+
+    /// <summary>Gets the most bytes a stream may deliver: four per character of the document and one per character of image data.</summary>
+    public long InputBytes => (4L * DocumentCharacters) + ImageDataCharacters;
+
+    /// <summary>Gets the most characters the XML reader may consume, whatever they are: the sum of both budgets.</summary>
+    public int HardCharacters => (int)Math.Min(int.MaxValue, DocumentCharacters + ImageDataCharacters);
+}
+
+/// <summary>
 ///     Loads an SVG document into the typed model: a hardened, budgeted XML read into a flat arena, then a
 ///     binder that applies the CSS cascade and produces typed nodes.
 /// </summary>
@@ -29,8 +47,16 @@ internal static class SvgReader
     ///     Thrown when the stream is not well-formed XML (the message names the line and column), declares a
     ///     DTD, has a root other than <c>svg</c>, or exceeds a load budget (see <see cref="SvgLimits"/>).
     /// </exception>
-    public static SvgDocument Read(Stream stream)
+    public static SvgDocument Read(Stream stream) => Read(stream, null);
+
+    /// <summary>Reads an SVG document from a stream under the given budgets.</summary>
+    /// <param name="stream">The readable stream; it is left open.</param>
+    /// <param name="limits">The size budgets, or <see langword="null"/> for <see cref="SvgReadLimits.Default"/>.</param>
+    /// <returns>The typed document with its load findings.</returns>
+    /// <exception cref="InvalidDataException">See <see cref="Read(Stream)"/>.</exception>
+    internal static SvgDocument Read(Stream stream, SvgReadLimits? limits)
     {
+        limits ??= SvgReadLimits.Default;
         // Phase A: stream into the arena while charging the budgets; phase B: bind typed nodes. The stream is
         // read through a counter so no more than the byte limit is ever consumed, however it encodes characters.
         ArgumentNullException.ThrowIfNull(stream);
@@ -39,7 +65,7 @@ internal static class SvgReader
             throw new ArgumentException("The stream must be readable.", nameof(stream));
         }
 
-        var raw = SvgRawDocument.Read(new BoundedReadStream(stream, SvgLimits.MaxDocumentBytes));
+        var raw = SvgRawDocument.Read(new BoundedReadStream(stream, limits.InputBytes), limits);
         return SvgBinder.Bind(raw);
     }
 
@@ -51,19 +77,28 @@ internal static class SvgReader
     ///     See <see cref="Read(Stream)"/>; also thrown, before any copy of the text is made, when it is longer than
     ///     <see cref="SvgLimits.MaxDocumentCharacters"/> characters.
     /// </exception>
-    public static SvgDocument Read(string xml)
+    public static SvgDocument Read(string xml) => Read(xml, null);
+
+    /// <summary>Reads an SVG document from text under the given budgets.</summary>
+    /// <param name="xml">The document text.</param>
+    /// <param name="limits">The size budgets, or <see langword="null"/> for <see cref="SvgReadLimits.Default"/>.</param>
+    /// <returns>The typed document with its load findings.</returns>
+    /// <exception cref="InvalidDataException">See <see cref="Read(string)"/>.</exception>
+    internal static SvgDocument Read(string xml, SvgReadLimits? limits)
     {
         ArgumentNullException.ThrowIfNull(xml);
+        limits ??= SvgReadLimits.Default;
 
-        // Reject an oversized text before encoding it, so the limit also bounds the bytes allocated for it
-        if (xml.Length > SvgLimits.MaxDocumentCharacters)
+        // Reject an oversized text before encoding it, so the limit also bounds the bytes allocated for it; whether the
+        // characters beyond the document budget are embedded image data is decided as the text is read
+        if (xml.Length > limits.DocumentCharacters + limits.ImageDataCharacters)
         {
             throw new InvalidDataException(
-                string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The document is longer than {SvgLimits.MaxDocumentCharacters} characters."));
+                string.Create(System.Globalization.CultureInfo.InvariantCulture, $"The document is longer than {limits.DocumentCharacters} characters, not counting {limits.ImageDataCharacters} characters of embedded image data."));
         }
 
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xml));
-        return Read(stream);
+        return Read(stream, limits);
     }
 
     /// <summary>Reads the root element of an SVG document for its intrinsic size, without its body unless the size needs it.</summary>
@@ -80,8 +115,16 @@ internal static class SvgReader
     ///     Thrown when the stream is not well-formed XML up to the root start-tag, the root is not <c>svg</c>, or the
     ///     start-tag breaks a limit.
     /// </exception>
-    public static SvgRoot ReadRoot(Stream stream)
+    public static SvgRoot ReadRoot(Stream stream) => ReadRoot(stream, null);
+
+    /// <summary>Reads the root element of an SVG document under the given budgets.</summary>
+    /// <param name="stream">The readable stream; it is left open.</param>
+    /// <param name="limits">The size budgets, or <see langword="null"/> for <see cref="SvgReadLimits.Default"/>.</param>
+    /// <returns>The typed root.</returns>
+    /// <exception cref="InvalidDataException">See <see cref="ReadRoot(Stream)"/>.</exception>
+    internal static SvgRoot ReadRoot(Stream stream, SvgReadLimits? limits)
     {
+        limits ??= SvgReadLimits.Default;
         ArgumentNullException.ThrowIfNull(stream);
         if (!stream.CanRead)
         {
@@ -89,8 +132,9 @@ internal static class SvgReader
         }
 
         var raw = SvgRawDocument.ReadHeader(
-            new BoundedReadStream(stream, SvgLimits.MaxDocumentBytes),
-            static header => SvgModelRenderer.RootSizeDependsOnFont(SvgBinder.Bind(header).Root));
+            new BoundedReadStream(stream, limits.InputBytes),
+            static header => SvgModelRenderer.RootSizeDependsOnFont(SvgBinder.Bind(header).Root),
+            limits);
         return SvgBinder.Bind(raw).Root;
     }
 }
@@ -114,6 +158,15 @@ internal sealed class BoundedReadStream : Stream
     /// <summary>The bytes handed out so far.</summary>
     private long _consumed;
 
+    /// <summary>The bytes handed out so far that are not UTF-8 continuation bytes: the characters of a UTF-8 or ASCII document.</summary>
+    private long _leadBytes;
+
+    /// <summary>Whether the document starts with a UTF-16 byte order mark, so that two bytes are one character.</summary>
+    private bool _utf16;
+
+    /// <summary>The first byte handed out, kept until the second tells whether the document starts with a UTF-16 byte order mark.</summary>
+    private int _firstByte = -1;
+
     /// <summary>Initializes a wrapper.</summary>
     /// <param name="inner">The readable stream.</param>
     /// <param name="limit">The most bytes that may be read.</param>
@@ -122,6 +175,14 @@ internal sealed class BoundedReadStream : Stream
         _inner = inner;
         _limit = limit;
     }
+
+    /// <summary>
+    ///     Gets the number of characters handed out so far, counted from the bytes: one for each byte that does not continue a UTF-8
+    ///     character, or one for each two bytes of a document with a UTF-16 byte order mark. It is exact for ASCII and UTF-8, and
+    ///     never more than the characters the XML reader counts for the same bytes, so a budget on it never rejects a document the
+    ///     writer of the library may write.
+    /// </summary>
+    public long Characters => _utf16 ? _consumed / 2 : _leadBytes;
 
     /// <inheritdoc/>
     public override bool CanRead => true;
@@ -153,6 +214,7 @@ internal sealed class BoundedReadStream : Stream
         // Never ask the source for more than the limit still allows plus one byte, which proves the overrun
         var room = _limit - _consumed + 1;
         var read = _inner.Read(buffer[..(int)Math.Min(buffer.Length, room)]);
+        Count(buffer[..read]);
         _consumed += read;
         if (_consumed > _limit)
         {
@@ -161,6 +223,30 @@ internal sealed class BoundedReadStream : Stream
         }
 
         return read;
+    }
+
+    /// <summary>Counts the lead bytes of the bytes just read, and recognizes a UTF-16 byte order mark at the start.</summary>
+    /// <param name="bytes">The bytes.</param>
+    private void Count(ReadOnlySpan<byte> bytes)
+    {
+        var seen = 0;
+        foreach (var value in bytes)
+        {
+            var position = _consumed + seen++;
+            if (position == 0)
+            {
+                _firstByte = value;
+            }
+            else if (position == 1)
+            {
+                _utf16 = (_firstByte == 0xFF && value == 0xFE) || (_firstByte == 0xFE && value == 0xFF);
+            }
+
+            if ((value & 0xC0) != 0x80)
+            {
+                _leadBytes++;
+            }
+        }
     }
 
     /// <inheritdoc/>

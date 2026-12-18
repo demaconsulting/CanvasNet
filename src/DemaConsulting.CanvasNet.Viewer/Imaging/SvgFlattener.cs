@@ -77,7 +77,10 @@ public sealed record FlattenRequest(string Output)
 
     /// <summary>
     ///     Gets the largest size in bytes the flattened copy may have; more than zero, <see cref="DefaultMaxOutputBytes"/>
-    ///     by default. A copy that would be larger is refused with the code <c>size-limit</c> and nothing is written.
+    ///     by default. A copy that would be larger is refused with the code <c>size-limit</c> and nothing is written. A copy
+    ///     must also be readable by the library, so it is refused too when it has more characters that are not embedded image
+    ///     data than the SVG reader accepts (5,000,000) or more characters of embedded image data than its image budget
+    ///     (64 MiB of characters, the default of this limit), so a written copy can always be read back.
     /// </summary>
     public long MaxOutputBytes { get; init; } = DefaultMaxOutputBytes;
 
@@ -282,9 +285,10 @@ public static partial class SvgFlattener
     internal const int MaxInputCharacters = 5_000_000;
 
     /// <summary>
-    ///     The largest file that is read: four bytes for each of <see cref="MaxInputCharacters"/>, the most UTF-8 needs.
+    ///     The largest file that is read: four bytes for each of <see cref="MaxInputCharacters"/>, the most UTF-8 needs, and one for
+    ///     each character of embedded image data the reader accepts besides (<see cref="SvgLimits.MaxImageDataCharacters"/>).
     /// </summary>
-    private const long MaxInputBytes = 4L * MaxInputCharacters;
+    private const long MaxInputBytes = (4L * MaxInputCharacters) + SvgLimits.MaxImageDataCharacters;
 
     /// <summary>
     ///     The most pixels of the canvas the drawing is drawn on to find the placements (2048 by 2048); a larger drawing
@@ -819,6 +823,7 @@ public static partial class SvgFlattener
 
         WriteModel(document, buffer);
         CheckSize(buffer.Length, maxBytes);
+        CheckReadable(document, buffer);
         return buffer.ToArray();
     }
 
@@ -837,6 +842,25 @@ public static partial class SvgFlattener
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             throw new ViewerException(ErrorCodes.CorruptInput, $"The copy cannot be written as SVG: {ex.Message}", null, ex);
+        }
+    }
+
+    /// <summary>
+    ///     Refuses a copy that the SVG reader would not read back: more characters that are not embedded image data than its
+    ///     document budget, or more embedded image data than its image budget (<see cref="SvgReadBudget"/>).
+    /// </summary>
+    /// <param name="document">The model that was written.</param>
+    /// <param name="written">The UTF-8 text that was written.</param>
+    /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> when the copy is not readable.</exception>
+    internal static void CheckReadable(SvgDocument document, MemoryStream written)
+    {
+        var characters = Encoding.UTF8.GetCharCount(written.GetBuffer(), 0, (int)written.Length);
+        if (SvgReadBudget.Violation(characters, SvgReadBudget.ImageDataCharacters(document)) is { } violation)
+        {
+            throw new ViewerException(
+                ErrorCodes.SizeLimit,
+                $"The flattened copy would have {violation}.",
+                "Link fewer or smaller pictures, or use a smaller scale.");
         }
     }
 

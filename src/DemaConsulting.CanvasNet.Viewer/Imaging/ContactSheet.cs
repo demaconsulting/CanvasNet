@@ -295,22 +295,9 @@ public sealed class ContactSheet : IDisposable
         var (x, y) = _layout.CellOrigin(_added);
         _added++;
 
-        var fitted = image.FitInto(
-            _layout.CellWidth, _layout.CellHeight, _options.Fit, _options.Background, _options.Filter);
-        try
+        using (var fitted = FitCell(image, _layout, _options))
         {
-            if (fitted.HasTransparency())
-            {
-                var flattened = fitted.FlattenOver(_options.Background);
-                fitted.Dispose();
-                fitted = flattened;
-            }
-
             sheet.CopyFrom(fitted, x, y);
-        }
-        finally
-        {
-            fitted.Dispose();
         }
 
         if (_options.Labels && label != null)
@@ -319,6 +306,63 @@ public sealed class ContactSheet : IDisposable
         }
 
         return (x, y);
+    }
+
+    /// <summary>
+    ///     Fits an image into the image area of a cell and flattens any transparency over the background: the pixels of the
+    ///     cell, as <see cref="Add"/> copies them onto the sheet.
+    /// </summary>
+    /// <param name="image">The image; it is not modified or disposed.</param>
+    /// <param name="layout">The geometry of the sheet, which gives the size of the cell.</param>
+    /// <param name="options">The options of the sheet: fit, background, and filter.</param>
+    /// <returns>The opaque cell image, exactly the size of the cell; the caller disposes it.</returns>
+    internal static Surface FitCell(Surface image, SheetLayout layout, SheetOptions options)
+    {
+        var fitted = image.FitInto(layout.CellWidth, layout.CellHeight, options.Fit, options.Background, options.Filter);
+        if (!fitted.HasTransparency())
+        {
+            return fitted;
+        }
+
+        try
+        {
+            return fitted.FlattenOver(options.Background);
+        }
+        finally
+        {
+            fitted.Dispose();
+        }
+    }
+
+    /// <summary>
+    ///     Where and how the label of a cell is drawn: what <see cref="MontageBuilder"/> writes below a cell with
+    ///     <see cref="SheetOptions.Labels"/>, for the pixel sheet and the SVG sheet alike.
+    /// </summary>
+    /// <param name="Text">The label cut to the width of the cell.</param>
+    /// <param name="X">The x position of the middle of the text.</param>
+    /// <param name="Baseline">The y position of the baseline of the text.</param>
+    /// <param name="Color">The color of the text: black on a light background, white on a dark one.</param>
+    internal readonly record struct LabelPlacement(string Text, float X, float Baseline, Rgba32 Color);
+
+    /// <summary>
+    ///     Decides where and how the label of a cell is drawn, in the bundled Liberation Sans at
+    ///     <see cref="LabelFontSize"/> pixels, centered in the strip below the cell image.
+    /// </summary>
+    /// <param name="label">The label.</param>
+    /// <param name="cellX">The x position of the cell's left edge.</param>
+    /// <param name="stripTop">The y position of the top of the label strip.</param>
+    /// <param name="cellWidth">The width of the cell, which the label is cut to.</param>
+    /// <param name="background">The color of the sheet.</param>
+    /// <returns>The placement.</returns>
+    internal static LabelPlacement PlaceLabel(string label, int cellX, int stripTop, int cellWidth, Rgba32 background)
+    {
+        var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
+        var text = FitLabel(label, cellWidth, font, LabelFontSize);
+        var metrics = TextRenderer.MeasureText(text, font, LabelFontSize);
+        var luma = ((77 * background.R) + (150 * background.G) + (29 * background.B) + 128) >> 8;
+        var color = luma < 128 ? new Rgba32(255, 255, 255, 255) : new Rgba32(0, 0, 0, 255);
+        var baseline = stripTop + ((LabelHeight - (metrics.Ascent + metrics.Descent)) / 2) + metrics.Ascent;
+        return new LabelPlacement(text, cellX + (cellWidth / 2f), baseline, color);
     }
 
     /// <summary>
@@ -390,12 +434,7 @@ public sealed class ContactSheet : IDisposable
     private void DrawLabel(Surface sheet, int x, int stripTop, string label)
     {
         var font = SystemFontCatalog.LoadBundledFallback(serif: false, fixedPitch: false, bold: false, italic: false);
-        var text = FitLabel(label, _layout.CellWidth, font, LabelFontSize);
-        var metrics = TextRenderer.MeasureText(text, font, LabelFontSize);
-        var background = _options.Background;
-        var luma = ((77 * background.R) + (150 * background.G) + (29 * background.B) + 128) >> 8;
-        var color = luma < 128 ? new Rgba32(255, 255, 255, 255) : new Rgba32(0, 0, 0, 255);
-        var baseline = stripTop + ((LabelHeight - (metrics.Ascent + metrics.Descent)) / 2) + metrics.Ascent;
-        new RenderCanvas(sheet).DrawText(text, x + (_layout.CellWidth / 2f), baseline, TextAlign.Center, font, LabelFontSize, color);
+        var placement = PlaceLabel(label, x, stripTop, _layout.CellWidth, _options.Background);
+        new RenderCanvas(sheet).DrawText(placement.Text, placement.X, placement.Baseline, TextAlign.Center, font, LabelFontSize, placement.Color);
     }
 }

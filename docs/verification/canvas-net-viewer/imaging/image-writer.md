@@ -96,12 +96,14 @@ replacing, removing, and clearing through `IDictionary` throw `NotSupportedExcep
 `.PNG` to PNG.
 
 **ImageWriter_ResolveFormat_SvgExtensionAndName_AreSvg**, **ImageWriter_Write_SvgOutput_IsRefusedAsPixels**,
-**ImageWriter_StageSvg_WritesUtf8TextOnCommit**, and **MontageBuilder_Execute_SvgOutput_IsUsageError**
+**ImageWriter_StageSvg_WritesUtf8TextOnCommit**, and **MontageBuilder_Execute_SvgOutput_WritesAnSvgSheet**
 (`ImageWriterSvgOutputTests.cs`; the requirement `CanvasNetViewer-Imaging-ImageWriter-SvgOutput`): `.svg` in any case
 resolves to the format `Svg`, which has exactly one extension and the format name `svg` (`png` with the name `svg`
 resolves to `Svg` too); `ResolvePixelFormat` and `Write` refuse an `.svg` output or the name `svg` with a `usage-error`
-that says SVG, and write nothing; text with a supplementary character staged by `StageSvg` is absent until it is
+that says SVG (and names `render` and `montage` as the commands that write it), and write nothing; text with a
+supplementary character staged by `StageSvg` is absent until it is
 committed, an abandoned stage leaves no file, and the committed file is the UTF-8 text without a byte-order mark with
-the size and format of the result; a contact sheet refuses an `.svg` output before it loads anything; and
+the size and format of the result; a contact sheet with an `.svg` output is written as an SVG sheet (it does not go
+through the pixel path); and
 **ImageComparer_Execute_SvgTarget_ThrowsUsageErrorBeforeWriting** (`ImageComparerTests.cs`): a comparison whose diff
 target is named `.svg`, or is written with the SVG format, is a `usage-error` that names SVG, with nothing written.

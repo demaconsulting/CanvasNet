@@ -15,7 +15,7 @@ sections:
           The montage command shall declare its options (output, columns, cell, fit, spacing, padding,
           background, labels, page, all-pages, dpi, no-auto-orient, strict, file-access, allow-root, the model options
           view, azimuth,
-          elevation, projection, define, time, default-color, and max-triangles, filter, quality, and
+          elevation, projection, define, time, default-color, and max-triangles, filter, format, quality, and
           no-clobber) in one table that also drives the help, reusing the declarations of the render command
           for the options both share, and shall be registered under the name montage.
         justification: |
@@ -95,7 +95,7 @@ sections:
           The montage command shall report the result as one text line naming the sheet, its size, format, and
           bytes, the number of images, and the number of columns, or, with the JSON option, as one document
           with the tool, the sheet geometry, every cell (its index, column, row, position, input, format, page
-          and page count of a document, loaded size, and label when labels are drawn), the output, the
+          and page count of a document, loaded size, label when labels are drawn, and mode), the output, the
           diagnostics, and the echoed text.
         justification: |
           A person needs a one-line confirmation, and an agent needs the geometry to find a cell on the sheet.
@@ -105,7 +105,8 @@ sections:
 
       - id: CanvasNetTool-Commands-MontageCommand-Overwrite
         title: >-
-          The montage command shall write the sheet in the format of the extension of the output at the
+          The montage command shall write the sheet in the format of the format option, else of the extension of the
+          output, at the
           quality given, refuse an output that is any of the inputs, overwrite an existing output by default
           and refuse it when no-clobber is given, report an output problem before any input is decoded, and
           move the sheet into place only when it is complete.
@@ -139,6 +140,24 @@ sections:
           bundled font, so the sheet does not depend on the machine's fonts.
         tests:
           - MontageCommand_Run_SameInputsTwice_WriteIdenticalBytes
+
+      - id: CanvasNetTool-Commands-MontageCommand-SvgOutput
+        title: >-
+          The montage command shall write an SVG contact sheet when the output ends in .svg or the format option is
+          svg (the format option wins over the extension, and an unknown format is a usage error before anything is
+          loaded), with the columns, cell size, spacing, padding, background, labels, and fit of the options, the
+          filter, page, dpi, auto-orient, and model options applying to the PNG cells and skipped for the vector ones,
+          shall end the text line with the number of vector and raster cells, and shall give every cell of the JSON
+          result a mode (vector or raster; raster for every cell of a sheet of pixels).
+        justification: |
+          Every option of the sheet works for both outputs, so a user changes only the output name to keep diagrams and
+          charts as vector graphics; the modes say what each cell holds.
+        tests:
+          - CanvasNetTool_MontageSvg_AsProcess_WritesVectorAndRasterCells
+          - CanvasNetTool_MontageSvg_FormatOption_SelectsTheFormat
+          - CanvasNetTool_MontageSvg_SheetOptions_AreMirrored
+          - CanvasNetTool_JsonShape_SuccessDocument_HasThePinnedShape
+          - CanvasNetTool_JsonShape_EveryObjectShape_IsExercised
 
       - id: CanvasNetTool-Commands-MontageCommand-InputFragments
         title: >-

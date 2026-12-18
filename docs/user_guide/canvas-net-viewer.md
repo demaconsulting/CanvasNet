@@ -773,8 +773,9 @@ positions are refused with `usage-error`), and for an SVG drawing (read and writ
 the model does not represent (`foreignObject`, scripts, metadata, animation, an unknown or foreign element) that is
 dropped is an `unsupported` note, and an error under `SourceOptions.Strict`). Every other kind fails with
 `unsupported-format` before anything is loaded, `Operations` are refused with `usage-error` (they work on pixels),
-`WriteResult.Format` is `OutputFormat.Svg`, and the pixel writers (`ImageWriter.Write`, `MontageBuilder`,
-`ImageComparer`) refuse an `.svg` output or the format `Svg` with `usage-error`. `OutputFormat.Svg` is also the
+`WriteResult.Format` is `OutputFormat.Svg`, and the pixel writers (`ImageWriter.Write` and `ImageComparer`) refuse an
+`.svg` output or the format `Svg` with `usage-error`. `MontageBuilder` writes an SVG contact sheet instead (see
+*Contact sheets as SVG*). `OutputFormat.Svg` is also the
 `--format svg` name of the tool.
 
 The command verbs are these operations: `crop` is `CropOperation(GeometrySpec)`, `resize` is `ResizeOperation(width,
@@ -1017,6 +1018,23 @@ catch (ViewerException ex)
     Console.Error.WriteLine($"{ex.Code}: {ex.Message}");
 }
 ```
+
+**Contact sheets as SVG.** Name the output `sheet.svg` (or set
+`Write = WriteOptions.Default with { Format = OutputFormat.Svg }`) and `MontageBuilder.Execute` writes the same sheet -
+the layout, background, labels, and fit above - as one SVG. An input that `SourceLoader.CanWriteSvg` accepts (a MathML
+equation, a Mermaid or PlantUML diagram, a Vega-Lite chart, an SVG drawing, which is flattened self-contained first) is
+spliced into its cell as vector graphics with its text as text, by the splicer of `SvgFlattener`; every other input (a
+raster image, a page of a document, an OpenSCAD model) is a PNG picture of its cell with the pixels the sheet of pixels
+has there. A vector input that cannot be spliced (it refers to a file outside itself, or would exceed the elements or
+depth an SVG reader accepts) is a PNG picture too, with the warning `MontageBuilder.VectorFallbackCode`
+(`svg-montage-vector-fallback`). `MontageCell.Mode` is `SvgFlattener.VectorMode` or `SvgFlattener.RasterMode` (every
+cell of a sheet of pixels is raster), the ids of each cell are prefixed (`cell1-`, ...) so two copies of one diagram
+never clash, a label is a `text` element at the place of the pixel label, and `MontageRequest.MaxOutputBytes` (64 MiB by
+default) bounds the size of the sheet, which must also be a file the SVG reader accepts (at most 5,000,000 characters
+that are not embedded image data, and 64 MiB of characters of embedded image data in all, which the PNG cells and the
+pictures inside vector cells are charged to): a larger one fails with `size-limit` and nothing is written.
+`SvgFlattener` keeps the same budgets for a copy, so every copy and sheet the library writes can be read back, a big
+embedded photo included.
 
 **`flatten` - an SVG drawing for other SVG readers.** A browser or WeasyPrint shows nothing for an
 `<image href="flow.mmd">` (or a model, a chart, a page of a document, or a nested SVG file that links one).

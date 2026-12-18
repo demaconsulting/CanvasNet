@@ -11,11 +11,45 @@ namespace DemaConsulting.CanvasNet.Svg.Serialization;
 /// </remarks>
 internal static class SvgLimits
 {
-    /// <summary>The most characters the XML reader will consume.</summary>
+    /// <summary>
+    ///     The most characters of a document that are not embedded image data: the XML reader charges every other
+    ///     character of the document (markup, names, text, and attribute values) to this budget. The characters of an
+    ///     attribute value that is a <c>data:</c> URI (see <see cref="IsDataUri"/>) are charged to
+    ///     <see cref="MaxImageDataCharacters"/> instead.
+    /// </summary>
     public const int MaxDocumentCharacters = 5_000_000;
 
-    /// <summary>The most bytes read from a stream: four per character, the widest a UTF-8 character is.</summary>
+    /// <summary>The most bytes of a document that are not embedded image data: four per character, the widest a UTF-8 character is.</summary>
     public const long MaxDocumentBytes = 4L * MaxDocumentCharacters;
+
+    /// <summary>
+    ///     The most characters of embedded image data a document may hold: the total length of the attribute values that are
+    ///     <c>data:</c> URIs (the <c>href</c> of an <c>image</c> or <c>feImage</c>), 64 MiB of characters, the largest file a
+    ///     <c>flatten</c> or <c>montage</c> writes by default. Charged separately from <see cref="MaxDocumentCharacters"/>, so
+    ///     a document with a large photo is read while the rest of it keeps its budget.
+    /// </summary>
+    public const long MaxImageDataCharacters = 64L * 1024 * 1024;
+
+    /// <summary>The most bytes a stream may deliver: the bytes of the document and the characters of its image data (ASCII, one byte each).</summary>
+    public const long MaxDocumentInputBytes = MaxDocumentBytes + MaxImageDataCharacters;
+
+    /// <summary>
+    ///     Determines whether an attribute value is an embedded data URI, whose characters are charged to
+    ///     <see cref="MaxImageDataCharacters"/>: it starts, after any leading control characters and spaces, with <c>data:</c>
+    ///     in any case (the classification of <c>SvgHref</c>).
+    /// </summary>
+    /// <param name="value">The attribute value.</param>
+    /// <returns><see langword="true"/> for a data URI.</returns>
+    public static bool IsDataUri(string value)
+    {
+        var start = 0;
+        while (start < value.Length && value[start] <= ' ')
+        {
+            start++;
+        }
+
+        return value.AsSpan(start).StartsWith("data:", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>The most elements in a document, including unknown and foreign ones.</summary>
     public const int MaxElements = 100_000;

@@ -603,10 +603,10 @@ nothing is written:
   `corrupt-input`.
 
 The image operations (`--crop`, `--resize`, `--rotate`, the photo tools, and the verbs `crop`, `resize`, `rotate`,
-`flip`, and `pad`) work on pixels and are a `usage-error` with an SVG output, as are `montage` and `compare` with an
-`.svg` output. The result line and the JSON `outputs` entry name the format `svg`
-(`wrote eq.svg (162x26 svg, 3018 bytes) from eq.mml`), the size is that of the picture, and `canvasnet formats` lists
-the output with the other formats.
+`flip`, and `pad`) work on pixels and are a `usage-error` with an SVG output, as is `compare` with an `.svg` output
+(`montage` does write an SVG contact sheet, see *montage*). The result line and the JSON `outputs` entry name the format
+`svg` (`wrote eq.svg (162x26 svg, 3018 bytes) from eq.mml`), the size is that of the picture, and `canvasnet formats`
+lists the output with the other formats.
 
 ```bash
 canvasnet render quadratic.mml -o quadratic.svg
@@ -1869,11 +1869,14 @@ view. The tool does not expand wildcards, so name the files (or let the shell ex
 ```bash
 canvasnet montage a.png b.svg c.jpg -o sheet.png --labels
 canvasnet montage deck.pptx --all-pages --columns 4 --cell 320x180 --labels -o deck-overview.png
+canvasnet montage flow.mmd quadratic.mml chart.vl.json logo.png --labels -o overview.svg
 ```
 
 The options of `montage`:
 
-- **`-o`, `--output <file>`**: The output (required); its extension selects the format (`--quality` applies to a JPEG).
+- **`-o`, `--output <file>`**: The output (required); its extension selects the format (`--quality` applies to a JPEG;
+  `.svg` writes an SVG sheet, see *SVG output*).
+- **`--format <name>`**: The output format, `png`, `jpeg`, `bmp`, `tiff`, or `svg` (it overrides the extension).
 - **`--columns <N>`**: The number of columns, 1 to 64 (default: the square root of the number of cells, rounded up).
 - **`--cell <WxH>`**: The image area of each cell (default `256x256`; each side at least 16).
 - **`--fit <contain|stretch>`**: How an image is fitted into its cell (default `contain`: scaled to fill the limiting
@@ -1915,19 +1918,51 @@ one (`assembly.scad#def.explode=0.5`), then `p<N>` for a page of a document that
 installed font, so a sheet is the same on every machine). The text is black on a light background and white on a dark
 one, and a name wider than the cell is cut with `...`.
 
-The text result is `wrote sheet.png (1048x552 png, 52000 bytes): 6 images in 3 columns`. With `--json`:
+The text result is `wrote sheet.png (1048x552 png, 52000 bytes): 6 images in 3 columns` (for an SVG sheet it ends with
+the modes of the cells, `... 6 images in 3 columns (4 vector, 2 raster)`). With `--json`:
 
 ```json
 {"schemaVersion":2,"ok":true,"command":"montage","tool":{"name":"canvasnet","version":"<version>"},
  "sheet":{"width":1048,"height":552,"columns":3,"rows":2,"cellWidth":256,"cellHeight":256,"labelHeight":22,"spacing":8,"padding":8,"fit":"contain","labels":true,"background":"#FFFFFF"},
- "cells":[{"index":0,"column":0,"row":0,"x":8,"y":8,"input":"a.png","format":"png","loadedWidth":900,"loadedHeight":600,"label":"a.png"},
-          {"index":1,"column":1,"row":0,"x":272,"y":8,"input":"deck.pptx","format":"pptx","page":2,"pageCount":6,"loadedWidth":960,"loadedHeight":540,"label":"deck.pptx p2"}],
+ "cells":[{"index":0,"column":0,"row":0,"x":8,"y":8,"input":"a.png","format":"png","loadedWidth":900,"loadedHeight":600,"label":"a.png","mode":"raster"},
+          {"index":1,"column":1,"row":0,"x":272,"y":8,"input":"deck.pptx","format":"pptx","page":2,"pageCount":6,"loadedWidth":960,"loadedHeight":540,"label":"deck.pptx p2","mode":"raster"}],
  "outputs":[{"path":"sheet.png","format":"png","width":1048,"height":552,"bytes":52000}],
  "diagnostics":[{"input":"deck.pptx","page":2,"source":"pptx","severity":"unsupported","code":"...","message":"..."}],"echo":[]}
 ```
 
-`x` and `y` are the top-left corner of the image area of the cell (the label strip is below it); `page` and
-`pageCount` are present only for a document, and `label` only with `--labels`.
+`x` and `y` are the top-left corner of the image area of the cell (the label strip is below it); `page` and `pageCount`
+are present only for a document, `label` only with `--labels`, and `mode` ends every cell: `raster` for every cell of a
+sheet of pixels, and `vector` or `raster` for the cell of an SVG sheet (see *SVG output*).
+
+**SVG output.** An output named `.svg` (or `--format svg`) writes the sheet as one SVG with exactly the layout above
+(the same size, the same image area of every cell, the same background, labels, and fit):
+
+```bash
+canvasnet montage flow.mmd quadratic.mml chart.vl.json logo.png --labels -o overview.svg
+```
+
+- A MathML equation, a Mermaid or PlantUML diagram, a Vega-Lite chart, and an SVG drawing **stay vector**: they are
+  spliced into their cell as graphics, with their text as `text`, as `flatten` splices a link (the ids of each cell are
+  prefixed `cell1-`, `cell2-`, ..., so two copies of one diagram never clash, and the picture is clipped to its cell).
+  An SVG drawing is first flattened self-contained, so the pictures it links (rasters, other SVG files, diagrams) are
+  part of its cell and the sheet needs no other file; the cell has `mode` `vector`.
+- Every other input (a raster image, a page of a PDF, PowerPoint, or Visio file, an OpenSCAD model) is a **PNG picture**
+  of its cell, with exactly the pixels the sheet of pixels has there, at the size of the cell (`mode` `raster`). A
+  vector input that cannot be spliced (it refers to a file the policy denies or that is not there, it has no usable
+  size, or it would give the sheet more than the 100,000 elements or 100 levels an SVG reader accepts) is a PNG picture
+  too, with the warning `svg-montage-vector-fallback`.
+- A label is a `text` element at the position, size (14 pixels), and color of the label of the sheet of pixels, cut to
+  the cell with `...`, in the family chain `Liberation Sans, Arial, Helvetica, sans-serif` (the bundled font first, as
+  the diagrams are written); every cell also has its full name as a `title`.
+- Every option of `montage` is represented: the options that concern pixels (`--filter`, `--dpi`, `--page`,
+  `--no-auto-orient`, and the model options) apply to the PNG cells and are skipped for a vector cell; `--quality`
+  applies to a JPEG only. A vector picture is drawn at the size of its cell, so `--fit` changes only the PNG cells.
+- The sheet is at most 64 MiB (the limit of `flatten`), counted as it grows, and it must be a file the SVG reader of the
+  library accepts: at most 5,000,000 characters that are not embedded image data (the markup, the text, the vector
+  cells), at most 64 MiB of characters of embedded image data (the PNG cells and the pictures inside vector cells, which
+  have a budget of their own, so a sheet with big photos is written and read back), and at most 100,000 elements. A
+  sheet over one fails with `size-limit` and writes nothing. The SVG is standard SVG, drawn by the SVG renderer of the
+  library within a small tolerance of the sheet of pixels.
 
 ### flatten
 
@@ -2084,11 +2119,10 @@ same.
   namespaces (`inkscape:`) are not carried: a warning each (one per namespace or element kind for attributes), and an
   `unsupported-feature` error with `FlattenRequest.Strict`.
 - **size**: Each picture is drawn at the size of its placement in the drawing at its natural size (through the `viewBox`
-  and every transform, as a render draws it), times the scale factor (`FlattenRequest.Scale`, 1 by default); the SVG
+  and every transform), times the scale factor (`FlattenRequest.Scale`, 1 by default); the SVG
   reader still fits it with `preserveAspectRatio`.
 - **other folder**: When the copy is written to another folder, the relative links that are left are rewritten so they
-  find their files from there; a drive letter or UNC path (`C:\x.png`, `\\server\share\x.png`) is left as written on
-  every system.
+  find their files from there; a drive letter or UNC path is left as written.
 - **self-contained**: With `FlattenRequest.SelfContained`, every other local link (a relative or absolute path, or a
   `file:` URI without a host) is embedded too, so the copy needs no other file: a PNG, JPEG, GIF, or WebP file as a
   `data:` URI of its own bytes, not resampled (a PNG, JPEG, or GIF file is first decoded as render decodes it, to check
@@ -2104,13 +2138,13 @@ same.
   attribute is removed, and the namespace declaration too when nothing uses it. The result counts them
   (`FlattenResult.ResolvedBindings` and `UnresolvedBindings`); a binding that fails keeps its attribute and numbers.
 - **nothing to flatten**: When the drawing links no such picture, or shows none, nothing is written and the result
-  replaces no picture; it is not a failure.
+  replaces no picture.
 - **limits**: The links are drawn by the resolver of a render, with its link rule, file-access mode, and limits (at most
-  64 pictures, nested ones included, 4 levels, and the pixel budget). The copy is at most 64 MiB (`size-limit`), and the
+  64 pictures, nested ones included, 4 levels, and the pixel budget). The copy is at most 64 MiB (`size-limit`), and
+  within the SVG reader's budgets (5,000,000 characters, and 64 MiB of embedded pictures; `size-limit`), and the
   drawing must be UTF-8 (`unsupported-feature` for another declared encoding unless the file is plain ASCII). A
   self-contained copy reads the files it embeds under the same mode: at most 64 different files of at most 16 MiB, 4
-  levels deep, no cycles, and 64,000,000 pixels for the pictures it decodes (to check them or to turn them into
-  PNG).
+  levels deep, no cycles, and 64,000,000 pixels for the pictures it decodes (to check them or to turn them into PNG).
 - **strict mode**: With `FlattenRequest.Strict`, a link that is not drawn (`svg-image-unresolved`,
   `svg-image-too-large`, `image-fragment-invalid`, or `image-page-out-of-range`) or not embedded is an
   `unsupported-feature` error, as for render, and so is text that a linked SVG file does not draw or draws without a

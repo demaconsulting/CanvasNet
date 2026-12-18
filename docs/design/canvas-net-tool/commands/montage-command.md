@@ -17,7 +17,7 @@ table and the reading of the settings). The command has no alias.
 `--columns <N>`, `--cell <WxH>`, `--fit <mode>`, `--spacing <N>`, `--padding <N>`, `--background <color>` (opaque; its
 own declaration), `--labels`, the declaration of `--page` taken from `RenderCommand.OptionTable`, `--all-pages` (its own
 declaration: the one of `render` talks about output names), the declarations of `--dpi`, `--no-auto-orient`,
-`--strict`, `--file-access`, `--allow-root`, the options of an OpenSCAD model, `--filter`, `--quality`, and
+`--strict`, `--file-access`, `--allow-root`, the options of an OpenSCAD model, `--filter`, `--format`, `--quality`, and
 `--no-clobber` taken from
 `RenderCommand.OptionTable` with `RenderCommand.SpecsFor`.
 
@@ -38,8 +38,9 @@ Defaults: cell 256x256, spacing 8, padding 8, a white background, `contain`, and
 **ReadSettings(reader)**: requires at least one positional argument and `-o` (the hint shows an example); rejects
 `--page` together with `--all-pages`; reads `--background` with `ParseColor` and rejects a color that is not opaque;
 reads `--cell` with `ParseSize` and requires each side to be at least 16 (`ContactSheet.MinCell`); reads `--columns` (1
-to 64), `--spacing` and `--padding` (0 to the maximum image size), `--fit` (with `CompareCommand.ParseFit`),
-`--filter`, `--quality`, `--page` (`ParsePage`), `--dpi` (`ParseDpi`), the shared options of a model
+to 64), `--spacing` and `--padding` (0 to the maximum image size), `--fit` (with `CompareCommand.ParseFit`), `--filter`,
+`--format` (validated at once with `ImageWriter.ResolveFormat`, so a typo is reported before anything is loaded),
+`--quality`, `--page` (`ParsePage`), `--dpi` (`ParseDpi`), the shared options of a model
 (`RenderCommand.ReadScadOptions`), and the file-access policy of every input (`RenderCommand.ReadFileAccess`; under
 `roots` without `--allow-root`, the default folders cover the folder of every input).
 
@@ -65,16 +66,25 @@ of the input (`Path.GetFileName`), followed by a space, `p`, and the page number
 page of a document, for example `deck.pptx p2`; `ContactSheet` cuts it to the width of the cell.
 
 **Text result**: `wrote {path} ({w}x{h} {format}, {bytes} bytes): {n} image(s) in {c} column(s)`, for example
-`wrote sheet.png (1048x552 png, 52000 bytes): 6 images in 3 columns`.
+`wrote sheet.png (1048x552 png, 52000 bytes): 6 images in 3 columns`; for an SVG sheet it ends with the modes of the
+cells, `wrote sheet.svg (1048x552 svg, 52000 bytes): 6 images in 3 columns (4 vector, 2 raster)`.
 
-**JSON result**: `ResultWriter.Success(Name, ...)` with these fields after the envelope, in this order: `tool`
-(`name`, `version`); `sheet` (`width`, `height`, `columns`, `rows`, `cellWidth`, `cellHeight`, `labelHeight`,
-`spacing`, `padding`, `fit`, `labels`, `background`); `cells` (for each cell `index`, `column`, `row`, `x`, `y` - the
-top-left corner of its image area -, `input`, `format`, for a document `page` and `pageCount`, `loadedWidth`,
-`loadedHeight`, and `label` only with `--labels`); `outputs` (one object: `path`, `format`, `width`, `height`,
-`bytes`); `diagnostics` (the notes of the loader, each with its `input`, for a document its `page`, `source`,
-`severity`, `code`, and `message`); and `echo`. Without `--json` the same notes and the echo are written to standard
-error by `context.WriteDiagnostics`, each note ending with its input and, for a document, its page.
+**SVG output.** An output named `.svg`, or `--format svg`, writes the sheet as one SVG (see *MontageBuilder Unit
+Design*): the inputs that can be written as SVG (MathML, Mermaid, PlantUML, Vega-Lite, SVG files) stay vector in their
+cells and every other input is a PNG picture of its cell, with the layout, background, labels, fit, and filter of the
+pixel sheet. Every option of the command is represented: the ones that concern pixels (`--filter`, `--dpi`, `--page`,
+`--no-auto-orient`, the model options) apply to the PNG cells and are skipped for a vector cell, and `--quality` is for
+JPEG only. The command adds nothing: it passes the format in the write options and reports the `Mode` of each cell.
+
+**JSON result**: `ResultWriter.Success(Name, ...)` with these fields after the envelope, in this order: `tool` (`name`,
+`version`); `sheet` (`width`, `height`, `columns`, `rows`, `cellWidth`, `cellHeight`, `labelHeight`, `spacing`,
+`padding`, `fit`, `labels`, `background`); `cells` (for each cell `index`, `column`, `row`, `x`, `y` - the top-left
+corner of its image area -, `input`, `format`, for a document `page` and `pageCount`, `loadedWidth`, `loadedHeight`,
+`label` only with `--labels`, and `mode`, `vector` or `raster`: the way the cell is in an SVG sheet, `raster` for every
+cell of a sheet of pixels); `outputs` (one object: `path`, `format`, `width`, `height`, `bytes`); `diagnostics` (the
+notes of the loader, each with its `input`, for a document its `page`, `source`, `severity`, `code`, and `message`); and
+`echo`. Without `--json` the same notes and the echo are written to standard error by `context.WriteDiagnostics`, each
+note ending with its input and, for a document, its page.
 
 **Input fragments.** Each input is probed with `SourceLoader.Probe(InputReference.Parse(path))`, so `montage
 "part.scad#def.explode=0" "part.scad#def.explode=1" --labels -o m.png` draws two cells of one file, each with the
@@ -107,6 +117,8 @@ exception that is not a `ToolException` is a defect and propagates. Null argumen
   the file-access options (`ReadFileAccess`), and of `--fit`.
 - **MontageBuilder**, **SourceLoader**, **ContactSheet**, and **ImageWriter** (Imaging, of the Viewer library) -
   everything that touches files and pixels.
+- **SvgFlattener** (Imaging) - the names of the modes of a cell (`VectorMode`, `RasterMode`) that the text result
+  counts.
 
 #### Callers
 

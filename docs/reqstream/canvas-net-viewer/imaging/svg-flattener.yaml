@@ -348,13 +348,14 @@ sections:
           the file-access policy of the request with at most 64 different files, 4 levels of nesting, cycles stopped,
           and a budget of 64,000,000 pixels for the pictures it decodes (a PNG, JPEG, or GIF file it checks, a BMP,
           TIFF, or JPEG 2000 file it converts to PNG); it shall leave a link whose file is missing, denied, or over a
-          limit as written and report it as render does (svg-image-unresolved,
-          image-access-denied, svg-image-too-large, the last before anything is decoded) without repeating a note render
-          already gave, fail under the strict option with unsupported-feature (file-access-denied for a denied link),
-          fail with corrupt-input naming both files for a linked file that is found but broken, does not start with
-          the signature of its format, or (a PNG, JPEG, or GIF file) cannot be decoded with the codec render uses, a
-          WebP file being checked by its signature only, and refuse a copy over the output limit with size-limit
-          without writing anything.
+          limit as written and report it as render does (svg-image-unresolved, image-access-denied, svg-image-too-large,
+          the last before anything is decoded) without repeating a note render already gave, fail under the strict
+          option with unsupported-feature (file-access-denied for a denied link), fail with corrupt-input naming both
+          files for a linked file that is found but broken, does not start with the signature of its format, or (a PNG,
+          JPEG, or GIF file) cannot be decoded with the codec render uses, a WebP file being checked by its signature
+          only, and refuse a copy over the output limit, or one the SVG reader would not read back (more than 5,000,000
+          characters that are not embedded image data, or more than 64 MiB of characters of embedded image data), with
+          size-limit without writing anything, so that a big embedded photo is written and read back.
         justification: |
           The linked files may be untrusted: the same policy and limits as render keep a hostile drawing from reading
           files the host denies or using unbounded memory, a strict build must not ship a copy with a missing picture,
@@ -369,6 +370,7 @@ sections:
           - SvgFlattener_Execute_SelfContainedDeepNesting_StopsAtFourLevels
           - SvgFlattener_Execute_SelfContainedMissingRasterInNestedSvg_ReportedOnce
           - SvgFlattener_Execute_SelfContainedOverOutputLimit_ThrowsSizeLimitAndWritesNothing
+          - SvgFlattener_Execute_SelfContainedBigPhotoOverTheDocumentBudget_IsWrittenAndReadBack
           - SvgFlattener_Execute_SelfContainedRasterWithWrongSignature_ThrowsCorruptInput
           - SvgFlattener_Execute_SelfContainedTruncatedRaster_ThrowsCorruptInput
           - SvgFlattener_Execute_SelfContainedTruncatedPngInNestedSvg_ThrowsCorruptInput

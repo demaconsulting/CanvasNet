@@ -43,13 +43,12 @@ equation as vector graphics, anything else as a PNG drawn at its placement.
   warning each (one per namespace or element kind for attributes), and an
   `unsupported-feature` error with `FlattenRequest.Strict`.
 - size: Each picture is drawn at the size of its placement in the drawing at its
-  natural size (through the `viewBox` and every transform, as a render draws
-  it), times the scale factor (`FlattenRequest.Scale`, 1 by default); the SVG
+  natural size (through the `viewBox` and every transform), times the scale
+  factor (`FlattenRequest.Scale`, 1 by default); the SVG
   reader still fits it with `preserveAspectRatio`.
 - other folder: When the copy is written to another folder, the relative links
   that are left are rewritten so they find their files from there; a drive
-  letter or UNC path (`C:\x.png`, `\\server\share\x.png`) is left as written on
-  every system.
+  letter or UNC path is left as written.
 - self-contained: With `FlattenRequest.SelfContained`, every other local link
   (a relative or absolute path, or a `file:` URI without a host) is embedded
   too, so the copy needs no other file: a PNG, JPEG, GIF, or WebP file as a
@@ -73,11 +72,13 @@ equation as vector graphics, anything else as a PNG drawn at its placement.
   uses it. The result counts them (`FlattenResult.ResolvedBindings` and
   `UnresolvedBindings`); a binding that fails keeps its attribute and numbers.
 - nothing to flatten: When the drawing links no such picture, or shows none,
-  nothing is written and the result replaces no picture; it is not a failure.
+  nothing is written and the result replaces no picture.
 - limits: The links are drawn by the resolver of a render, with its link rule,
   file-access mode, and limits (at most 64 pictures, nested ones included, 4
   levels, and the pixel budget). The copy is at most 64 MiB (`size-limit`), and
-  the drawing must be UTF-8 (`unsupported-feature` for another declared encoding
+  within the SVG reader's budgets (5,000,000 characters, and 64 MiB of embedded
+  pictures; `size-limit`), and the drawing must be UTF-8 (`unsupported-feature`
+  for another declared encoding
   unless the file is plain ASCII). A self-contained copy reads the files it
   embeds under the same mode: at most 64 different files of at most 16 MiB, 4
   levels deep, no cycles, and 64,000,000 pixels for the pictures it

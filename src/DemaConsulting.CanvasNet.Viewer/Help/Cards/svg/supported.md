@@ -87,10 +87,10 @@ examples:
   or chart takes its values from its href parameters def. and param., and an
   embedded Mermaid diagram its theme from theme=).
 - At most 64 files are embedded in one render, SVG files nest 4 levels deep, an
-  SVG file that embeds itself stops at once, and the pictures of one render may
-  use at most 64 million pixels in all.
-- A malformed document, or one over a limit (5,000,000 characters, nesting depth
-  100, 100,000 rendered elements), is rejected as corrupt-input.
+  SVG file that embeds itself stops at once, and the pictures of a render total
+  at most 64 million pixels.
+- A malformed document, or one over a limit (5,000,000 characters plus 64 Mi of
+  embedded pictures, depth 100, 100,000 elements), is corrupt-input.
 
 ## Known differences
 
