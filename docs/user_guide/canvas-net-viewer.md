@@ -1031,7 +1031,12 @@ that the drawing, or an SVG file it shows, never shows (hidden, or an unused def
 `SvgFlattener.ImageNotDrawnCode` (`svg-flatten-image-not-drawn`). The position bindings of the drawing are baked into
 the copy with the numbers of the pictures that replace the links (no linked file is drawn twice for them), their `cn:`
 attributes are removed, and `ResolvedBindings` and `UnresolvedBindings` count them; a binding that is not resolved stays
-as it is and is a warning, or with `Strict` the error `svg-binding-failed`:
+as it is and is a warning, or with `Strict` the error `svg-binding-failed`. The copy is written from the same typed SVG
+model the renderer draws, as standard SVG: the shapes, text, gradients, patterns, clip paths, masks, markers, filters,
+titles, and descriptions of the drawing come back (a style sheet resolved onto the elements it styles), while what the
+model does not carry - comments and formatting, `metadata`, `script`, `foreignObject`, and the elements and attributes
+of other namespaces such as `inkscape:` - is left out, each dropped element a warning in `Diagnostics` with its line
+(`unsupported-feature` with `Strict`):
 
 <!-- compile -->
 

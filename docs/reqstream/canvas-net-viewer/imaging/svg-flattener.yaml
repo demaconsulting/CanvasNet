@@ -6,7 +6,9 @@
 # draw (a Mermaid or PlantUML diagram, a MathML equation, an OpenSCAD model, a Vega-Lite chart, a page of a PDF, PPTX,
 # or VSDX document, and a nested SVG file that links one) at its placement size, and writes a copy of the drawing in
 # which those pictures replace the links: spliced in as vector graphics where the kind can be written as SVG, else PNG
-# data URIs. It is the library form of the flatten command of the canvasnet tool.
+# data URIs. The drawing is read into the typed SVG model, edited as a model (the typed models of the pictures are
+# spliced as they are), and written once by the SVG writer; what the model does not represent is dropped with a warning.
+# It is the library form of the flatten command of the canvasnet tool.
 
 sections:
   - title: SvgFlattener Unit Requirements
@@ -37,8 +39,14 @@ sections:
           - SvgFlattener_Execute_NestedSvgLinkingDiagram_ReplacedAsWhole
           - SvgFlattener_Execute_DeeplyNestedComposite_ReplacedAtTopLevel
           - SvgFlattener_Execute_XlinkHrefWithFragment_FragmentApplied
-          - SvgFlattener_Execute_HrefAndXlinkHref_OnlyEffectiveAttributeRewritten
+          - SvgFlattener_Execute_HrefAndXlinkHref_OnlyEffectiveLinkKept
           - SvgFlattener_Execute_PercentEncodedExtension_ClassifiedAsResolverReadsIt
+          - SvgFlattener_FindImageLinks_TabsNewlinesAndSpacesAroundEquals_FindsLinkAndLine
+          - SvgFlattener_FindImageLinks_SurrogatePairsBeforeAttribute_FindsLink
+          - SvgFlattener_FindImageLinks_CrOnlyLineBreaks_CountsLines
+          - SvgFlattener_FindImageLinks_EntitiesAndWhiteSpace_LinkIsDecodedAndTrimmed
+          - SvgFlattener_FindImageLinks_ImageInCommentCdataOrForeignObject_Ignored
+          - SvgFlattener_FindImageLinks_ImagesInEveryContainer_FoundInDocumentOrder
 
       - id: CanvasNetViewer-Imaging-SvgFlattener-PlacementSize
         title: >-
@@ -58,23 +66,39 @@ sections:
 
       - id: CanvasNetViewer-Imaging-SvgFlattener-Rewrite
         title: >-
-          The SvgFlattener class shall write a copy of the drawing in which only the values of the replaced link
-          attributes differ from the input, keeping comments, character data, unknown elements, spacing, quotes, line
-          endings, and a byte order mark byte for byte, and the same input shall give the same bytes.
+          The SvgFlattener class shall read the drawing into the typed SVG model, edit that model (never a copy of the
+          text, an XML tree, or the viewer's own XML reader), and write the copy once with the SVG writer, so that the
+          copy is a standard SVG in which only the replaced links, the embedded and rebased links, and the baked
+          bindings differ from what the model of the drawing says: what the model carries (shapes, text, gradients,
+          patterns, clip paths, masks, markers, filters, use, title and desc, and every presentation property, with the
+          style sheet resolved onto the elements) shall round trip, a byte order mark shall be kept, and the same input
+          shall give the same bytes.
         justification: |
-          A copy that differs only where it must is easy to review and diff, keeps everything the author wrote, and
-          cannot change the meaning of anything else in the drawing.
+          One in-memory SVG representation reads, composes, renders, and writes a drawing, so what the renderer shows is
+          what the copy says, and a splice is a tree edit of typed nodes (ids and references typed in the model) instead
+          of text surgery. The copy is compliant, well-formed SVG whatever the formatting of the input was.
         tests:
-          - SvgFlattener_Execute_ReplacedLink_OnlyAttributeValueChanges
-          - SvgFlattener_Execute_BomAndLineEndings_Preserved
-          - SvgFlattener_FindImageLinks_TabsNewlinesAndSpacesAroundEquals_LocatesValue
-          - SvgFlattener_FindImageLinks_SurrogatePairsBeforeAttribute_LocatesValue
-          - SvgFlattener_FindImageLinks_CrOnlyLineBreaks_LocatesValue
-          - SvgFlattener_FindImageLinks_BomInput_LocatesValue
-          - SvgFlattener_FindImageLinks_EntitiesInValue_SpanIsRawValueHrefIsDecoded
-          - SvgFlattener_FindImageLinks_ImageInCommentOrCdata_Ignored
-          - SvgFlattener_FindImageLinks_PrefixedSvgImage_Found
+          - SvgFlattener_Execute_ReplacedLink_RestOfTheDrawingIsKeptAsStandardSvg
+          - SvgFlattener_Execute_ByteOrderMark_KeptAndLineBreaksNormalized
+          - SvgFlattener_Execute_StandardContent_RoundTripsThroughTheModel
+          - SvgFlattener_Execute_TwoRuns_WriteIdenticalBytes
           - SvgFlattener_Execute_SameInputTwice_WritesIdenticalBytes
+          - ViewerAssembly_ReferencesNoXmlTreeOrXmlReaderWriter
+
+      - id: CanvasNetViewer-Imaging-SvgFlattener-DroppedContent
+        title: >-
+          The SvgFlattener class shall report every element the typed model drops while it reads the drawing, a linked
+          SVG file, or an SVG file a self-contained copy embeds (a metadata element, a script, a foreignObject, an
+          element of another namespace such as the private elements of an editor) as a warning with its code and line
+          and, for a file, the files that contain it as the origin, shall not write it to the copy, and under the strict
+          option shall fail with unsupported-feature before anything is written.
+        justification: |
+          The copy is written from the model, which keeps no content it cannot represent, so the user must be told what
+          the copy lacks; a strict build must not ship a copy that silently lost something.
+        tests:
+          - SvgFlattener_Execute_ContentTheModelDoesNotCarry_IsDroppedWithWarnings
+          - SvgFlattener_Execute_ContentTheModelDoesNotCarry_StrictIsAnError
+          - SvgFlattener_Execute_PlainSvgFile_SplicedOnlyWhenSelfContained
 
       - id: CanvasNetViewer-Imaging-SvgFlattener-Rebase
         title: >-
@@ -92,7 +116,7 @@ sections:
           - SvgFlattener_Execute_OutputInOtherFolder_RebasesRemainingRelativeLinks
           - SvgFlattener_Execute_OutputInOtherFolder_InvalidLinkPathLeftAsWritten
           - SvgFlattener_RebaseLink_SiblingAndParent_RelativePaths
-          - SvgFlattener_RebaseLink_FragmentAndSpecialCharacters_KeptAndEscaped
+          - SvgFlattener_RebaseLink_FragmentAndSpecialCharacters_KeptAndEncoded
           - SvgFlattener_RebaseLink_NotRelativePath_Untouched
           - SvgFlattener_RebaseLink_InvalidPath_Untouched
           - SvgFlattener_RebaseLink_VeryLongPath_DoesNotThrow
@@ -189,22 +213,26 @@ sections:
           diagram, a PlantUML diagram, a Vega-Lite chart, and every kind that gains an SVG producer), and a linked SVG
           file that links a file only CanvasNet draws or, in a self-contained copy, any linked SVG file, into the copy
           in place of its image element as vector graphics, with the sizing, fragment, theme, and options the PNG
-          picture would have been drawn with, so that the copy is one SVG whose text stays text: it shall wrap the
-          picture in a group that carries over the attributes of the element, clip it to the placement box, map its
-          viewBox onto the box with the preserveAspectRatio of the element (xMidYMid meet by default, with a leading
-          defer yielding to the preserveAspectRatio of the picture's own root) and compose the transform of the
-          picture's root into the placement, isolate it from the properties the drawing inherits and from the style
-          sheets of the drawing (writing its style inline, renaming its classes, and stating every presentation property
-          a style sheet sets on each element it applies to, resource and container elements included; only an !important
-          rule still wins), and prefix every id and every reference to one with a prefix that no effective id of the
-          drawing (as an XML reader reads it) starts with, so that no id of two pictures or of the drawing collide;
-          shall splice only a picture that refers to nothing outside the document (no foreignObject, no link that is not
-          a fragment or a raster data URI except that of an a element, and no url() that is not a fragment), embedding
-          any other as a PNG picture; shall sanitize a linked SVG file through the typed SVG model, reporting what it
-          drops; shall keep the PNG picture for every other kind, for an element whose box is not absolute numbers, and
-          for a picture that cannot be placed, with the warning svg-flatten-vector-fallback; shall count every spliced
-          picture against the output limit as the copy grows; and shall report for each replaced picture whether it is
-          vector, raster, or mixed.
+          picture would have been drawn with, so that the copy is one SVG whose text stays text: it shall splice the
+          typed model of the picture (the model the producer built, or the model of the linked file) into the typed
+          model of the drawing, writing and reading no text for it, wrapping the picture in a group that carries over
+          what the element says about the picture (its id, classes, transform, opacity, clip path, mask, filter,
+          title, and conditions), clip it to the placement box, map its viewBox onto the box with the
+          preserveAspectRatio of the element (xMidYMid meet by default, with a leading defer yielding to the
+          preserveAspectRatio of the picture's own root) and compose the transform of the picture's root into the
+          placement, isolate it from the properties the drawing inherits (the group states every inherited property as
+          the picture would have it as a separate document) and from the style sheets of the drawing (the model has
+          resolved the style sheets onto the elements and the copy has none, and the classes of the picture are
+          renamed), and prefix every id and every reference to one (the paint, clip path, mask, filter, and marker
+          properties, the links of a use, a text path, a gradient, a pattern, an image, and an feImage, and the
+          position bindings) with a prefix that no id of the drawing starts with, so that no id of two pictures or of
+          the drawing collide; shall splice only a picture that refers to nothing outside the document (no image or
+          feImage link that is not a fragment or a raster data URI, and no paint whose url() names another document),
+          embedding any other as a PNG picture; shall keep the PNG picture for every other kind, for an element whose
+          box is not absolute numbers, for a picture that cannot be placed, and for a splice that would make the copy
+          deeper or larger than the SVG reader accepts, with the warning svg-flatten-vector-fallback; shall count
+          every spliced picture against the output limit as the copy grows; and shall report for each replaced picture
+          whether it is vector, raster, or mixed.
         justification: |
           A diagram or equation kept as vector graphics is crisp at any size, its text is selectable and searchable, and
           the copy is far smaller than a high resolution PNG; a composite made of such pictures should not become
@@ -214,26 +242,25 @@ sections:
         tests:
           - SvgPictureSplicer_Splice_RootTransform_IsComposedIntoTheContentTransform
           - SvgPictureSplicer_Splice_PictureWithClipId_DoesNotCollideWithTheClipPath
-          - SvgPictureSplicer_Splice_XmlId_IsPrefixedAndReferencesFollow
-          - SvgPictureSplicer_Splice_PrefixUsedByARootAttribute_IsDeclared
-          - SvgFlattener_Execute_PrefixedImageWithOtherDefaultNamespace_KeepsThePictureInTheSvgNamespace
+          - SvgFlattener_Execute_PrefixedImageWithOtherDefaultNamespace_IsSplicedIntoTheSvgNamespace
           - SvgFlattener_Execute_VectorPictures_AreChargedAgainstThePixelBudget
-          - SvgPictureSplicer_Splice_InvalidRootTransform_ThrowsSpliceException
           - SvgPictureSplicer_Splice_DeferredAspect_UsesTheRootAspectOfThePicture
-          - SvgPictureSplicer_Splice_ExternalReference_ThrowsSpliceException
-          - SvgPictureSplicer_Splice_InternalReferences_AreKept
-          - SvgPictureSplicer_Splice_HostPropertiesOfEveryElement_AreStated
+          - SvgPictureSplicer_CheckSelfContained_ExternalReference_ThrowsSpliceException
+          - SvgPictureSplicer_CheckSelfContained_InternalReferences_AreKept
+          - SvgPictureSplicer_Splice_WhatTheModelDropped_IsNotInTheGroup
+          - SvgPictureSplicer_Splice_LeavesThePictureAndTheHostUnchanged
+          - SvgPictureSplicer_Measure_CountsElementsAndDepth
           - SvgFlattener_Execute_EncodedHostIds_ReserveTheirPrefix
           - SvgFlattener_Execute_LinkedSvgWithExternalReference_IsEmbeddedAsPngWithoutTheReference
+          - SvgFlattener_Execute_PictureThatWouldMakeTheCopyTooDeep_FallsBackToPng
           - SvgFlattener_Execute_MermaidImage_SplicedAsVector
           - SvgFlattener_Execute_PlantUmlImage_SplicedAsVector
           - SvgFlattener_Execute_MathMlImage_SplicedAsVector
           - SvgFlattener_Execute_ModelImage_ReplacedWithPngDataUri
-          - SvgFlattener_FindImageLinks_Elements_AreLocatedFromTagToEnd
-          - SvgFlattener_ReadPlacement_Element_BoxAspectAndCarriedAttributes
-          - SvgFlattener_ReadPlacement_BoxNotAbsoluteNumbers_HasNoPlacement
-          - SvgFlattener_ReadPlacement_PrefixedElement_GroupKeepsPrefixAndDeclaresNamespace
+          - SvgPictureSplicer_TryReadBox_RequiresAbsolutePositiveSize
+          - SvgPictureSplicer_TryResolve_ReadsAbsoluteLengthsOnly
           - SvgFlattener_Execute_ImageAttributes_AreCarriedToTheGroup
+          - SvgPictureSplicer_Splice_HostAttributes_AreCarriedOver
           - SvgFlattener_Execute_TwoCopiesAndHostIds_AllIdsUniqueAndReferencesResolve
           - SvgFlattener_Execute_UnplaceableElement_FallsBackToPngAndWarns
           - SvgFlattener_Execute_OnlyUnplaceableElements_IsRaster
@@ -256,17 +283,12 @@ sections:
           - SvgPictureSplicer_Splice_Content_IsClippedByAClipPath
           - SvgPictureSplicer_Splice_IdsAndReferences_ArePrefixedConsistently
           - SvgPictureSplicer_Splice_TwoCopiesAndHostIds_ShareNoId
-          - SvgPictureSplicer_Rewrite_Attribute_PrefixesIdsAndReferences
-          - SvgPictureSplicer_Splice_InheritedProperties_AreResetAndRootAttributesApply
-          - SvgPictureSplicer_Splice_PresentationAttributes_BecomeInlineStyleAndClassesAreRenamed
-          - SvgPictureSplicer_Splice_HostProperties_AreStatedOnTheElements
-          - SvgPictureSplicer_FindHostProperties_FindsThePropertiesOfTheStyleSheets
+          - SvgPictureSplicer_Splice_Classes_AreRenamedWithThePrefix
+          - SvgPictureSplicer_Splice_BindingsAndImageFragments_FollowThePrefix
+          - SvgPictureSplicer_Splice_InheritedProperties_AreResetAndRootValuesApply
           - SvgFlattener_Execute_HostStyle_DoesNotChangeASplicedPicture
           - SvgFlattener_Execute_VectorSplice_RenamesTheClassesOfThePicture
-          - SvgPictureSplicer_Splice_TextAndAttributes_AreEscapedAndCommentsDropped
-          - SvgPictureSplicer_Splice_PrefixedHost_DeclaresTheDefaultNamespace
-          - SvgPictureSplicer_TryParseLength_ReadsAbsoluteLengthsOnly
-          - SvgPictureSplicer_ParseAspect_ReadsAlignmentAndSlice
+          - SvgFlattener_Execute_HostStyleSheet_IsResolvedAndNotWritten
 
       - id: CanvasNetViewer-Imaging-SvgFlattener-SelfContained
         title: >-
