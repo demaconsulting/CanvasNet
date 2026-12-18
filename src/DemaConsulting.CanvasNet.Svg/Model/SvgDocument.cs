@@ -18,7 +18,7 @@ internal sealed record SvgDiagnostic(string Code, string Message, string? Elemen
 /// <param name="Truncated"><see langword="true"/> when further findings were discarded after the cap.</param>
 /// <param name="HasInvalidValue">
 ///     <see langword="true"/> when the load dropped at least one invalid value, or accepted a keyword (spelled in capitals or
-///     with white space around it) that the element renderer would drop, whether or not its finding fit under
+///     with white space around it) that the former element renderer would drop, whether or not its finding fit under
 ///     the cap, so a consumer that must be conservative about such values does not depend on <paramref name="Items"/>.
 /// </param>
 internal sealed record SvgDiagnostics(EquatableArray<SvgDiagnostic> Items, bool Truncated, bool HasInvalidValue = false)

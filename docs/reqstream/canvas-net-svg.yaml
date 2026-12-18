@@ -639,14 +639,11 @@ sections:
         justification: |
           Producers hand the library a typed model instead of XML text (issue #184), and the rendering of a document
           must not depend on which entry point loaded it. A renderer that is not compliant is made compliant, not kept
-          beside a second one. The element-tree renderer it replaced stays compiled only so that tests can compare
-          the two, and no production code can reach it.
+          beside a second one; the element-tree renderer it replaced is gone.
         children:
-          - CanvasNetSvg-ModelRenderer-PixelParity
-          - CanvasNetSvg-ModelRenderer-RejectionParity
+          - CanvasNetSvg-ModelRenderer-GoldenRegression
+          - CanvasNetSvg-ModelRenderer-RejectionGoldens
           - CanvasNetSvg-ModelRenderer-CorpusCoverage
-          - CanvasNetSvg-ModelRenderer-LegacyBaseline
           - CanvasNetSvg-ModelRenderer-ResourceSafety
-          - CanvasNetSvg-ModelRenderer-FeatureGate
           - CanvasNetSvg-ModelRenderer-SpecCompliance
           - CanvasNetSvg-ModelRenderer-SingleRenderPath

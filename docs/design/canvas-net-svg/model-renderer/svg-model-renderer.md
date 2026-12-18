@@ -9,7 +9,7 @@
 
 Draw the model without an XML tree, so that a document a producer built (or the reader loaded) is rasterized directly,
 following SVG 2, CSS Cascade 4, CSS Values 4, CSS Color 4, CSS Masking 1, Filter Effects 1, and the URL Standard (the
-places where the retired element renderer differed are the compliance table of the verification document), with the
+places where the earlier XML-tree renderer differed are the compliance table of the verification document), with the
 units, budgets, tolerance of bad references, and order of painting of the library.
 
 #### Data Model
@@ -35,12 +35,12 @@ units, budgets, tolerance of bad references, and order of painting of the librar
   caches (each gradient's resolved stops, each pattern's content node, each marker's painted content bounds), the
   cumulative effects work budget with its `RenderDiagnostics` counters, the cumulative bounds pre-pass budget, and the
   host's image resolver. The effects pipeline renders into an offscreen surface through `WithSurface`, which keeps
-  everything else shared, as the element renderer's `with` copies of its context do.
+  everything else shared.
 - **Budgets.** Those of `SvgCodec`, shared as constants and classes: 100 levels of element nesting, 100,000 rendered
   elements, 32 levels of `use`, 32 levels of `marker`, 200,000 units of geometry work, 50,000,000 units of
   cumulative effects work (a declined charge is tolerated), and 1,000,000 visits and 2,000,000 characters of geometry
   text for the cumulative bounds pre-pass. A `path` is charged its command count (`SvgPathData.Work`, recorded by the
-  reader) and a `polyline` or `polygon` its point count, on every visit, as the element renderer charges what parsing
+  reader) and a `polyline` or `polygon` its point count; every visit is charged what parsing
   costs it; the pre-pass charges the length of the `points` or `d` text the reader recorded.
 
 #### Key Methods
@@ -77,9 +77,9 @@ text that is not drawn.
 The font properties are applied first (see *Fonts and font-relative lengths*), then the element's specified style: an
 unspecified value and `inherit` take the parent's value, `initial` the property's initial value; opacity multiplies, and
 since it is not inherited `inherit` takes the parent's own opacity (`ModelState.OwnOpacity`) and `initial` and `unset`
-the initial 1, as the element renderer does; `stroke-width`, `stroke-dashoffset`, and each dash entry resolve against
+the initial 1; `stroke-width`, `stroke-dashoffset`, and each dash entry resolve against
 the viewport basis (the diagonal percentage basis) and throw `InvalidDataException` when not finite or out of bounds; a
-dash array with a negative entry or only zeros is no dashing; a line join the element renderer does not know
+dash array with a negative entry or only zeros is no dashing; a line join the drawing subsystem does not know
 (`miter-clip`, `arcs`) keeps the inherited join.
 
 ##### RenderUse(use, state, transform, context, scope)
@@ -188,7 +188,7 @@ neighbor for `pixelated`, `crisp-edges`, and `optimizeSpeed`), and applies the e
 
 ##### Fonts and font-relative lengths
 
-The font properties are handed to the shared helpers as the text the element renderer reads (a length is written back
+The font properties are handed to the shared helpers as text, the form the shared helpers read (a length is written back
 from its literal): `ResolveFontSize` (keywords, `larger`, `smaller`, percentages, expressions),
 `ResolveComputedLineHeight`, and `ResolveTextSpacing`. The family list is formatted back to the text the shared font
 resolution splits; a relative `font-weight` keeps the inherited weight and `oblique` is `italic`, as there;
@@ -239,13 +239,13 @@ painted in place), each binding is checked (the supported attribute and element,
 directly and not referenced, a single text position, an external image, a resolver that reports positions), each image
 is loaded once through the resolver for the union of its selectors and kept for the painter, and each selector is
 matched by the shared `MatchBindingPoint`. A resolved binding records a copy of the element with the rounded coordinates
-(read back from their three-decimal text, as the element renderer reads the attribute it wrote), which the walk and the
+(read back from their three-decimal text), which the walk and the
 pre-pass use in its place; every binding is reported through the handler with the shared report builder. The reader
 keeps the prefix, the element index, and every attribute of the namespace of each element, outside equality.
 
 ##### Nested svg
 
-A nested `svg` is skipped before its fault or style is read, as the element renderer skips it, so an element inside it
+A nested `svg` is skipped before its fault or style is read, so an element inside it
 is drawn only through a `use`.
 
 ##### Unit-bearing lengths
@@ -275,7 +275,7 @@ design), and the core `Canvas`, `Geometry`, `Drawing`, `Fonts`, `Positions`, and
 
 #### Callers
 
-Tests only (the parity harness and the unit tests); `SvgCodec` becomes its caller when the element renderer is retired.
+`SvgCodec` (every load, through `RenderOnto`) and the tests.
 
 #### Thread Safety
 

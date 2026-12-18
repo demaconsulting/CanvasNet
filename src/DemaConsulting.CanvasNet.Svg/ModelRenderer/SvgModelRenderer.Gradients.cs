@@ -2,7 +2,7 @@ using System.Numerics;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Svg.Model;
-using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;

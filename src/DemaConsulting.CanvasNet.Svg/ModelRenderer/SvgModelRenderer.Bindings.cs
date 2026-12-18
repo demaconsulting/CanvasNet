@@ -3,16 +3,15 @@ using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Positions;
 using DemaConsulting.CanvasNet.Svg.Model;
-using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
-// The position bindings of the model renderer: the typed counterpart of ResolvePositionBindings of SvgCodec (issue #184,
-// step 3). A binding writes the position of a labeled point of a linked picture into the coordinates of a line, a circle,
-// an ellipse, or a text before the document is painted. The element renderer rewrites the attributes of the XML tree; the
-// model is immutable, so a resolved binding records a rewritten copy of the node that the walk takes in its place. The
-// parsing of a binding value, the matching, the mapping into the element's space, the rounding, and the report are the
-// helpers of the element renderer taking plain values.
+// The position bindings of the model renderer. A binding writes the position of a labeled point of a linked picture into
+// the coordinates of a line, a circle, an ellipse, or a text before the document is painted. The model is immutable, so a
+// resolved binding records a rewritten copy of the node that the walk takes in its place. The parsing of a binding value,
+// the matching, the mapping into the element's space, the rounding, and the report are helpers of SvgRenderSupport taking
+// plain values.
 internal static partial class SvgModelRenderer
 {
     /// <summary>The layout of one element that is painted in place: its state and its transform into pixel space.</summary>
@@ -459,7 +458,7 @@ internal static partial class SvgModelRenderer
         }
 
         // Both coordinates are written together, rounded, before the element is painted; a coordinate is written as the
-        // text of three decimals and read back, as the attribute of the element renderer is
+        // text of three decimals and read back, as the attribute of the former element renderer is
         var x = Coordinate(point.X);
         var y = Coordinate(point.Y);
         var current = context.Overrides.TryGetValue(work.Element, out var rewritten) ? rewritten : work.Element;
@@ -475,7 +474,7 @@ internal static partial class SvgModelRenderer
         work.Point = point;
     }
 
-    /// <summary>Reads a coordinate back from its formatted text, as the element renderer reads the attribute it wrote.</summary>
+    /// <summary>Reads a coordinate back from its formatted text, as the former element renderer reads the attribute it wrote.</summary>
     /// <param name="value">The rounded coordinate.</param>
     /// <returns>The length in user units.</returns>
     private static SvgLength Coordinate(double value)

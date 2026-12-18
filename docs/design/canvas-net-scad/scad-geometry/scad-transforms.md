@@ -22,9 +22,9 @@ of work on the results of the children. The unit is the only place that knows th
 conventions (Euler order, column versus row vectors), and the degradation rules of the transform and color
 modules.
 
-The color table was copied from the named-color table of the repository's own SVG codec (`SvgCodec.Paint.cs`)
-and is a public W3C table (see *CanvasNetScad System Design*, Clean-Room Provenance); no OpenSCAD source or
-manual text was consulted for any behavior of this unit.
+The color table was copied from the named-color table of the repository's own SVG codec (the table now lives in the core
+`CssColor` unit) and is a public W3C table (see *CanvasNetScad System Design*, Clean-Room Provenance); no OpenSCAD
+source or manual text was consulted for any behavior of this unit.
 
 The unit's behavior is specified by the `CanvasNetScad-ScadGeometry-ScadTransforms-*` requirements (`Translate`,
 `Rotate`, `Scale`, `Mirror`, `Multmatrix`, `MultmatrixProjective`, `Identity`, `Composition`,

@@ -1,5 +1,6 @@
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 namespace DemaConsulting.CanvasNet.Svg.Serialization;
 
@@ -83,7 +84,7 @@ internal sealed partial class SvgBinder
         {
             _declarations.Add((attribute.Name, attribute.Value));
 
-            // The element renderer reads an attribute exactly as written, so white space around a keyword spoils it
+            // The former element renderer reads an attribute exactly as written, so white space around a keyword spoils it
             if (KeywordProperties.Contains(attribute.Name) && attribute.Value.Length != attribute.Value.Trim().Length)
             {
                 _invalidSeen = true;
@@ -102,7 +103,7 @@ internal sealed partial class SvgBinder
             _declarations.AddRange(SvgCssCascade.ParseDeclarations(inline));
         }
 
-        // The element renderer reads the colors of a flood, a drop shadow, and a light from the attribute alone, so a
+        // The former element renderer reads the colors of a flood, a drop shadow, and a light from the attribute alone, so a
         // style sheet or inline value for them is a difference of meaning that a consumer comparing the two must know
         if (FilterColorElements.Contains(_raw[index].Name) &&
             _declarations.Skip(attributeCount).Any(d => d.Name is "flood-color" or "flood-opacity" or "lighting-color"))
@@ -129,7 +130,7 @@ internal sealed partial class SvgBinder
             }
             else if (KeywordProperties.Contains(name) && value.Any(char.IsUpper) && value is not ("optimizeSpeed" or "optimizeQuality"))
             {
-                // The keyword matches without regard to case here, but the element renderer matches it exactly (the two
+                // The keyword matches without regard to case here, but the former element renderer matches it exactly (the two
                 // image-rendering keywords written with a capital are spelled so)
                 _invalidSeen = true;
             }
@@ -380,7 +381,7 @@ internal sealed partial class SvgBinder
         var text = value.Trim();
         return IsRevert(text)
             ? [("font-style", text), ("font-weight", text), ("font-size", text), ("line-height", text), ("font-family", text)]
-            : SvgCodec.ExpandFontShorthand(value);
+            : SvgRenderSupport.ExpandFontShorthand(value);
     }
 
     /// <summary>Parses a value with a parser, or a CSS-wide keyword.</summary>
@@ -630,7 +631,7 @@ internal sealed partial class SvgBinder
     private static bool TryParseCssFontSize(string text, out SvgLength value) =>
         TryParseFontSize(text, out value) &&
         (value.Expression is null || Array.IndexOf(FontSizeKeywords, value.Expression) >= 0 ||
-         SvgCodec.ParseFontSizeValue(value.Expression, SvgCodec.RenderState.Initial, numberResultAllowed: false) is not null);
+         SvgRenderSupport.ParseFontSizeValue(value.Expression, SvgRenderSupport.RenderState.Initial, numberResultAllowed: false) is not null);
 
     /// <summary>Parses <c>font-style</c>: <c>normal</c>, <c>italic</c>, or <c>oblique</c> with an optional angle.</summary>
     /// <remarks>The angle (CSS Fonts 4, within -90deg to 90deg, in deg, grad, rad, or turn) is validated and dropped: oblique is drawn as italic.</remarks>
@@ -646,7 +647,7 @@ internal sealed partial class SvgBinder
             case 1:
                 return SvgKeywords.FontSlant.TryParse(parts[0], out value);
             case 2 when parts[0].Equals("oblique", StringComparison.OrdinalIgnoreCase) &&
-                        SvgCodec.TryParseObliqueAngle(parts[1], out _):
+                        SvgRenderSupport.TryParseObliqueAngle(parts[1], out _):
                 value = SvgFontSlant.Oblique;
                 return true;
             default:

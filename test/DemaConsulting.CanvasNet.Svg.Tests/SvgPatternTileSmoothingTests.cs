@@ -1,11 +1,12 @@
 using System.Numerics;
 using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 namespace DemaConsulting.CanvasNet.Svg.Tests;
 
 /// <summary>
 ///     Tests the sampling of a rendered pattern tile buffer into the painted region
-///     (<c>SvgCodec.SampleTileIntoRegion</c>): a magnified tile is smoothly interpolated, a
+///     (<c>SvgRenderSupport.SampleTileIntoRegion</c>): a magnified tile is smoothly interpolated, a
 ///     minified tile is area-averaged, and a tile drawn at about one device pixel per tile pixel
 ///     is copied exactly. Timing is never asserted.
 /// </summary>
@@ -20,8 +21,8 @@ public class SvgPatternTileSmoothingTests
     {
         using var coverage = new Surface(regionWidth, 1);
         coverage.Clear(new Rgba32(255, 255, 255, 255));
-        return SvgCodec.SampleTileIntoRegion(
-            tile, coverage, 0, 0, new SvgCodec.TileRect(0f, 0f, tileWidth, 1f), Matrix3x2.CreateScale(1f / scale));
+        return SvgRenderSupport.SampleTileIntoRegion(
+            tile, coverage, 0, 0, new SvgRenderSupport.TileRect(0f, 0f, tileWidth, 1f), Matrix3x2.CreateScale(1f / scale));
     }
 
     /// <summary>A tile drawn well above one device pixel per tile pixel (a scaled pattern) is smoothly interpolated, not blocky.</summary>

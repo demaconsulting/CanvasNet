@@ -45,7 +45,7 @@ internal sealed partial class SvgBinder
     private bool _truncated;
 
     /// <summary>
-    ///     <see langword="true"/> once a tolerated invalid value was dropped, or a keyword the element renderer would drop was
+    ///     <see langword="true"/> once a tolerated invalid value was dropped, or a keyword the former element renderer would drop was
     ///     accepted, independent of the findings cap.
     /// </summary>
     private bool _invalidSeen;

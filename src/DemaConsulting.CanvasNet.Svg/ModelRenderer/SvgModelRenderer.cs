@@ -4,7 +4,7 @@ using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Svg.Model;
-using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
@@ -15,10 +15,10 @@ namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 /// <remarks>
 ///     <para>
 ///         The renderer follows SVG 2 (SVG 1.1 where SVG 2 is silent), CSS Cascade 4, CSS Values 4, CSS Color 4, CSS Masking 1
-///         and Filter Effects 1, and what Chromium and Firefox do, wherever the retired element renderer differs; the
-///         differences are listed in the verification document of the Svg package. It reuses the <see cref="SvgCodec"/>
-///         helpers that never needed an XML element (length resolution, the viewport fit, the shape outlines, the stroke
-///         outliner, the budgets, the marker placement, the tile and image sampling), and walks model nodes. It covers the
+///         and Filter Effects 1, and what Chromium and Firefox do; the cases where it departs from the SVG 1.1-era behavior
+///         that earlier releases had are listed in the verification document of the Svg package. It builds on the
+///         <c>SvgRenderSupport</c> helpers that take plain values (length resolution, the viewport fit, the shape outlines,
+///         the stroke outliner, the budgets, the marker placement, the tile and image sampling), and walks model nodes. It covers the
 ///         root viewport and <c>viewBox</c> fit, <c>g</c>, <c>a</c>, <c>switch</c>, <c>symbol</c>, <c>defs</c>, and
 ///         <c>use</c>, transforms, <c>display</c>, every basic shape and path data, fill and stroke with colors,
 ///         <c>currentColor</c>, linear and radial gradients, and <c>pattern</c> paints, dashes, caps, joins, miter limits,
@@ -90,7 +90,7 @@ internal static partial class SvgModelRenderer
     {
         var root = document.Root;
 
-        // A malformed root viewBox is a strict fault: the element renderer throws it before anything else
+        // A malformed root viewBox is a strict fault: the render throws it before anything else
         if (root.Extras?.Fault is { } fault)
         {
             throw new InvalidDataException(fault);
@@ -99,14 +99,14 @@ internal static partial class SvgModelRenderer
         var (origin, size) = ResolveViewBoxOrSize(root);
         var fitTransform = ComputePreserveAspectRatioFit(origin, size, surface.Width, surface.Height, ToCodecAspectRatio(root.AspectRatio));
 
-        // A tiny positive viewBox can overflow the fit scale; the element renderer rejects it, so does this one
+        // A tiny positive viewBox can overflow the fit scale; it is rejected as a malformed viewport
         if (!IsFiniteTransform(fitTransform))
         {
             throw new InvalidDataException(
                 "The SVG document's resolved viewBox/width/height produces a non-finite fit transform.");
         }
 
-        // The root's own cascade seeds every descendant; its transform is not applied, as in the element renderer
+        // The root's own cascade seeds every descendant; its transform is not applied
         var basis = RenderState.Initial with
         {
             ViewportWidth = size.X,
@@ -532,7 +532,7 @@ internal static partial class SvgModelRenderer
         node is SvgDefs or SvgPaintServer or SvgClipPath or SvgMask or SvgMarker or SvgFilter;
 
     /// <summary>
-    ///     Tells whether a node is never drawn in place and never walked by the element renderer: a definition, or an
+    ///     Tells whether a node is never drawn in place and never walked by the former element renderer: a definition, or an
     ///     element it skips (<c>svg</c> nested in the document, and the tombstones of elements the model does not keep).
     /// </summary>
     /// <param name="node">The node.</param>
@@ -571,7 +571,7 @@ internal static partial class SvgModelRenderer
             node = rewritten;
         }
 
-        // Definitions and the elements the element renderer skips are never drawn in place, and a deferred fault in
+        // Definitions and the elements the former element renderer skips are never drawn in place, and a deferred fault in
         // them is never thrown
         if (IsSkipped(node))
         {

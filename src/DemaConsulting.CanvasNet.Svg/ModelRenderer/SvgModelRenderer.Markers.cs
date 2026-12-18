@@ -3,14 +3,13 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Svg.Model;
-using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
-// The markers of the model renderer: the typed counterpart of RenderMarkers and RenderOneMarker of SvgCodec (issue #184,
-// step 3). The vertices, the orientation angles, the placement transform, and the viewport clip are shared helpers of
-// SvgCodec, so the two renderers place, scale, and clip a marker identically; only the walk over the marker content differs.
+// The markers of the model renderer. The vertices, the orientation angles, the placement transform, and the viewport clip
+// are helpers of SvgRenderSupport; this file walks the marker content.
 internal static partial class SvgModelRenderer
 {
     /// <summary>
@@ -192,7 +191,7 @@ internal static partial class SvgModelRenderer
 
     /// <summary>
     ///     Computes the content transform and the viewport of one marker instance from the typed marker, sharing the placement
-    ///     math with the element renderer.
+    ///     math with the former element renderer.
     /// </summary>
     /// <param name="marker">The marker.</param>
     /// <param name="placement">The vertex placement.</param>

@@ -8,8 +8,8 @@ using DemaConsulting.CanvasNet.Svg.Tests.Serialization;
 namespace DemaConsulting.CanvasNet.Svg.Tests.ModelRenderer;
 
 /// <summary>
-///     Unit tests for the SvgModelRenderer unit: the pixels of each ported feature area, the render budgets and the
-///     faults, the arrowhead hints, and the agreement of each with the element renderer.
+///     Unit tests for the SvgModelRenderer unit: the pixels of each feature area, the render budgets and the faults, and
+///     the arrowhead hints.
 /// </summary>
 public class SvgModelRendererTests
 {
@@ -33,32 +33,17 @@ public class SvgModelRendererTests
     private static Surface RenderModel(string svg, int width = 100, int height = 100) =>
         SvgModelRenderer.Render(SvgReader.Read(svg), width, height);
 
-    /// <summary>Renders a document through the element renderer.</summary>
-    /// <param name="svg">The document text.</param>
-    /// <param name="width">The raster width.</param>
-    /// <param name="height">The raster height.</param>
-    /// <returns>The surface.</returns>
-    private static Surface RenderLegacy(string svg, int width = 100, int height = 100)
-    {
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
-        return SvgCodec.LoadWithElementWalkerForParityTests(stream, width, height, null, null);
-    }
 
     /// <summary>Wraps a body in the standard 100 by 100 root.</summary>
     /// <param name="body">The markup inside the root.</param>
     /// <returns>The document text.</returns>
     private static string Std(string body) => $"<svg {Ns} viewBox=\"0 0 100 100\">{body}</svg>";
 
-    /// <summary>Proves that two paths reject a document with an <see cref="InvalidDataException"/> of the same message.</summary>
+    /// <summary>Proves that the renderer rejects a document with an <see cref="InvalidDataException"/>.</summary>
     /// <param name="svg">The document text.</param>
-    /// <returns>The shared message.</returns>
-    private static string AssertBothThrowTheSame(string svg)
-    {
-        var legacy = Assert.Throws<InvalidDataException>(() => RenderLegacy(svg));
-        var model = Assert.Throws<InvalidDataException>(() => RenderModel(svg));
-        Assert.Equal(legacy.Message, model.Message);
-        return model.Message;
-    }
+    /// <returns>The message of the rejection.</returns>
+    private static string AssertRejected(string svg) =>
+        Assert.Throws<InvalidDataException>(() => RenderModel(svg)).Message;
 
     /// <summary>Proves that shapes, fills, and strokes paint the expected colors and leave the rest transparent.</summary>
     [Fact]
@@ -149,45 +134,44 @@ public class SvgModelRendererTests
         // Act
         using var surface = RenderModel(svg);
 
-        // Assert: 255 * 0.25, rounded as the element renderer rounds it
+        // Assert: 255 * 0.25, rounded
         Assert.Equal(new Rgba32(255, 0, 0, 64), surface[50, 50]);
     }
 
     /// <summary>
     ///     Proves that the CSS-wide keywords <c>inherit</c> and <c>unset</c> (and the opacity under a translucent parent)
-    ///     render the same through the model renderer and the element renderer: paint and stroke take the parent's value,
-    ///     and the opacity, which is not inherited, takes the initial 1 for <c>unset</c> and the parent's own for
-    ///     <c>inherit</c>.
+    ///     resolve as CSS Cascade 4 says: paint and stroke take the parent's value, and the opacity, which is not
+    ///     inherited, takes the initial 1 for <c>unset</c> and the parent's own for <c>inherit</c>.
     /// </summary>
     /// <param name="body">The markup inside the root.</param>
+    /// <param name="x">The x of the pixel to check.</param>
+    /// <param name="y">The y of the pixel to check.</param>
+    /// <param name="r">The expected red.</param>
+    /// <param name="g">The expected green.</param>
+    /// <param name="b">The expected blue.</param>
+    /// <param name="a">The expected alpha.</param>
     [Theory]
-    [InlineData("<g fill=\"blue\" stroke=\"red\" stroke-width=\"8\"><rect x=\"20\" y=\"20\" width=\"60\" height=\"60\" fill=\"inherit\" stroke=\"unset\" stroke-width=\"inherit\"/></g>")]
-    [InlineData("<g opacity=\"0.5\"><rect width=\"100\" height=\"100\" opacity=\"unset\"/></g>")]
-    [InlineData("<g opacity=\"0.5\"><rect width=\"100\" height=\"100\" opacity=\"inherit\"/></g>")]
-    [InlineData("<g opacity=\"0.5\"><g><rect width=\"100\" height=\"100\" style=\"opacity:inherit\"/></g></g>")]
-    [InlineData("<g opacity=\"0.5\"><g opacity=\"0.8\"><rect width=\"100\" height=\"100\" opacity=\"inherit\"/></g></g>")]
-    public void SvgModelRenderer_Render_InheritAndUnset_MatchTheElementRenderer(string body)
+    [InlineData("<g fill=\"blue\" stroke=\"red\" stroke-width=\"8\"><rect x=\"20\" y=\"20\" width=\"60\" height=\"60\" fill=\"inherit\" stroke=\"unset\" stroke-width=\"inherit\"/></g>", 50, 50, 0, 0, 255, 255)]
+    [InlineData("<g fill=\"blue\" stroke=\"red\" stroke-width=\"8\"><rect x=\"20\" y=\"20\" width=\"60\" height=\"60\" fill=\"inherit\" stroke=\"unset\" stroke-width=\"inherit\"/></g>", 18, 50, 255, 0, 0, 255)]
+    [InlineData("<g opacity=\"0.5\"><rect width=\"100\" height=\"100\" opacity=\"unset\"/></g>", 50, 50, 0, 0, 0, 128)]
+    [InlineData("<g opacity=\"0.5\"><rect width=\"100\" height=\"100\" opacity=\"inherit\"/></g>", 50, 50, 0, 0, 0, 64)]
+    [InlineData("<g opacity=\"0.5\"><g><rect width=\"100\" height=\"100\" style=\"opacity:inherit\"/></g></g>", 50, 50, 0, 0, 0, 128)]
+    [InlineData("<g opacity=\"0.5\"><g opacity=\"0.8\"><rect width=\"100\" height=\"100\" opacity=\"inherit\"/></g></g>", 50, 50, 0, 0, 0, 82)]
+    public void SvgModelRenderer_Render_InheritAndUnset_ResolveAsTheCascadeSays(string body, int x, int y, byte r, byte g, byte b, byte a)
     {
         // Arrange
         var svg = Std(body);
 
         // Act
         using var model = RenderModel(svg);
-        using var legacy = RenderLegacy(svg);
 
-        // Assert: the same pixels
-        for (var y = 0; y < 100; y++)
-        {
-            for (var x = 0; x < 100; x++)
-            {
-                Assert.Equal(legacy[x, y], model[x, y]);
-            }
-        }
+        // Assert: the recorded pixel
+        Assert.Equal(new Rgba32(r, g, b, a), model[x, y]);
     }
 
-    /// <summary>Proves that the use depth budget fails a long reference chain with the element renderer's message.</summary>
+    /// <summary>Proves that the use depth budget fails a long reference chain with the use-depth message.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_UseChainTooDeep_ThrowsLikeTheElementRenderer()
+    public void SvgModelRenderer_Render_UseChainTooDeep_Throws()
     {
         // Arrange: a chain of 34 uses, each referencing the one before
         var body = new StringBuilder("<rect id=\"u0\" width=\"1\" height=\"1\"/>");
@@ -196,14 +180,14 @@ public class SvgModelRendererTests
             body.Append(System.Globalization.CultureInfo.InvariantCulture, $"<use id=\"u{i}\" href=\"#u{i - 1}\"/>");
         }
 
-        // Act / Assert: both paths fail with the use-depth message
-        var message = AssertBothThrowTheSame(Std(body.ToString()));
+        // Act / Assert: the render fails with the use-depth message
+        var message = AssertRejected(Std(body.ToString()));
         Assert.Contains("<use>", message, StringComparison.Ordinal);
     }
 
-    /// <summary>Proves that exponential use fan-out is stopped by the total element budget in both paths.</summary>
+    /// <summary>Proves that exponential use fan-out is stopped by the total element budget.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_UseFanOut_ExceedsTotalElementBudgetLikeTheElementRenderer()
+    public void SvgModelRenderer_Render_UseFanOut_ExceedsTotalElementBudget()
     {
         // Arrange: each level draws the previous one twice, so 17 levels render more than 100,000 elements
         var body = new StringBuilder("<g id=\"g0\"><rect width=\"1\" height=\"1\"/></g>");
@@ -213,13 +197,13 @@ public class SvgModelRendererTests
         }
 
         // Act / Assert
-        var message = AssertBothThrowTheSame(Std(body.ToString()));
+        var message = AssertRejected(Std(body.ToString()));
         Assert.Contains("too many total rendered elements", message, StringComparison.Ordinal);
     }
 
-    /// <summary>Proves that nesting reached through use references is stopped by the element depth budget in both paths.</summary>
+    /// <summary>Proves that nesting reached through use references is stopped by the element depth budget.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_NestingThroughUse_ExceedsElementDepthLikeTheElementRenderer()
+    public void SvgModelRenderer_Render_NestingThroughUse_ExceedsElementDepth()
     {
         // Arrange: a 90-deep group chain, referenced through eight levels of group-and-use wrappers
         var deep = string.Concat(Enumerable.Repeat("<g>", 90)) + "<rect width=\"1\" height=\"1\"/>" + string.Concat(Enumerable.Repeat("</g>", 90));
@@ -232,13 +216,13 @@ public class SvgModelRendererTests
         var svg = Std($"<defs><g id=\"a\">{deep}</g>{wrappers}</defs><use href=\"#b8\"/>");
 
         // Act / Assert
-        var message = AssertBothThrowTheSame(svg);
+        var message = AssertRejected(svg);
         Assert.Contains("nesting exceeds", message, StringComparison.Ordinal);
     }
 
     /// <summary>Proves that path data drawn repeatedly is charged against the geometry budget on every visit.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_PathUsedRepeatedly_ExceedsGeometryBudgetLikeTheElementRenderer()
+    public void SvgModelRenderer_Render_PathUsedRepeatedly_ExceedsGeometryBudget()
     {
         // Arrange: 150,000 commands, within the reader's budget once but over the render budget when drawn twice
         var commands = new StringBuilder("M0 0");
@@ -250,24 +234,24 @@ public class SvgModelRendererTests
         var svg = Std($"<defs><path id=\"p\" d=\"{commands}\"/></defs><use href=\"#p\"/><use href=\"#p\"/>");
 
         // Act / Assert
-        var message = AssertBothThrowTheSame(svg);
+        var message = AssertRejected(svg);
         Assert.Contains("geometry-parsing work", message, StringComparison.Ordinal);
     }
 
     /// <summary>Proves that a point list drawn repeatedly is charged against the geometry budget on every visit.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_PolylineUsedRepeatedly_ExceedsGeometryBudgetLikeTheElementRenderer()
+    public void SvgModelRenderer_Render_PolylineUsedRepeatedly_ExceedsGeometryBudget()
     {
         // Arrange: 110,000 points drawn twice (the reader's budget of 1,000,000 admits them once)
         var points = string.Join(' ', Enumerable.Repeat("1,1", 110_000));
         var svg = Std($"<defs><polyline id=\"p\" points=\"{points}\"/></defs><use href=\"#p\"/><use href=\"#p\"/>");
 
         // Act / Assert
-        var message = AssertBothThrowTheSame(svg);
+        var message = AssertRejected(svg);
         Assert.Contains("geometry-parsing work", message, StringComparison.Ordinal);
     }
 
-    /// <summary>Proves that the geometry of a document just inside the budget renders in both paths.</summary>
+    /// <summary>Proves that the geometry of a document just inside the budget renders.</summary>
     [Fact]
     public void SvgModelRenderer_Render_PathJustInsideGeometryBudget_Renders()
     {
@@ -280,10 +264,9 @@ public class SvgModelRendererTests
 
         var svg = Std($"<defs><path id=\"p\" d=\"{commands}\"/></defs><use href=\"#p\"/><use href=\"#p\"/>");
 
-        // Act / Assert: neither path throws
-        using var legacy = RenderLegacy(svg);
+        // Act / Assert: the render does not throw
         using var model = RenderModel(svg);
-        Assert.Equal(legacy.Width, model.Width);
+        Assert.Equal(100, model.Width);
     }
 
     /// <summary>Proves that a deferred fault is thrown when the walk reaches the node and not before.</summary>
@@ -303,31 +286,26 @@ public class SvgModelRendererTests
         Assert.Contains("x", thrown.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>Proves that a malformed root viewBox is rejected by both paths.</summary>
+    /// <summary>Proves that a malformed root viewBox is rejected.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_MalformedRootViewBox_IsRejectedLikeTheElementRenderer()
+    public void SvgModelRenderer_Render_MalformedRootViewBox_IsRejected()
     {
-        // Arrange / Act / Assert: both fail, each in its own words
+        // Arrange / Act / Assert
         var svg = $"<svg {Ns} viewBox=\"0 0 100\"><rect width=\"1\" height=\"1\"/></svg>";
-        Assert.Throws<InvalidDataException>(() => RenderLegacy(svg));
         Assert.Throws<InvalidDataException>(() => RenderModel(svg));
     }
 
     /// <summary>
-    ///     Documents the one deliberate difference of fault timing: a deferred fault is thrown when its node is reached,
-    ///     even for an attribute the element renderer would not have read (the radius of an empty rectangle).
+    ///     Documents the timing of a fault: a deferred fault is thrown when its node is reached, even for an attribute
+    ///     that would draw nothing anyway (the radius of an empty rectangle).
     /// </summary>
     [Fact]
-    public void SvgModelRenderer_Render_MalformedRadiusOnEmptyRect_ThrowsWhereTheElementRendererDoesNot()
+    public void SvgModelRenderer_Render_MalformedRadiusOnEmptyRect_ThrowsTheStoredFault()
     {
-        // Arrange: the radius is malformed but the rectangle has no width, so the element renderer never reads it
+        // Arrange: the radius is malformed but the rectangle has no width
         var svg = Std("<rect width=\"0\" height=\"10\" rx=\"bogus\"/>");
 
-        // Act
-        using var legacy = RenderLegacy(svg);
-
-        // Assert: the element renderer draws nothing and the model renderer reports the stored fault
-        Assert.Equal(Clear, legacy[5, 5]);
+        // Act / Assert: the renderer reports the stored fault
         Assert.Throws<InvalidDataException>(() => RenderModel(svg));
     }
 
@@ -335,8 +313,7 @@ public class SvgModelRendererTests
     [Fact]
     public void SvgModelRenderer_Render_UnresolvedImageAndNestedSvg_AreSkippedWithoutFailing()
     {
-        // Arrange: an image with an external reference and no resolver, and a nested svg, which the element renderer
-        // skips, beside a rect
+        // Arrange: an image with an external reference and no resolver, and a nested svg, which is not drawn, beside a rect
         var svg = Std(
             "<image width=\"10\" height=\"10\" href=\"x.png\"/>"
             + "<svg width=\"20\" height=\"20\"><rect width=\"20\" height=\"20\"/></svg><rect width=\"10\" height=\"10\" fill=\"red\"/>");
@@ -368,10 +345,10 @@ public class SvgModelRendererTests
 
     /// <summary>
     ///     Proves that a <c>switch</c> skips <c>title</c>, <c>desc</c>, and <c>metadata</c> and an unknown element that
-    ///     requires an extension, as the element renderer does, and that the choice is the same in both paths.
+    ///     requires an extension.
     /// </summary>
     [Fact]
-    public void SvgModelRenderer_Render_SwitchSkipsDescriptiveAndConditionalUnknownChildren_LikeTheElementRenderer()
+    public void SvgModelRenderer_Render_SwitchSkipsDescriptiveAndConditionalUnknownChildren()
     {
         // Arrange: each document has a leading child that must be passed over, then the red rectangle
         string[] documents =
@@ -385,67 +362,51 @@ public class SvgModelRendererTests
         foreach (var body in documents)
         {
             // Act
-            using var legacy = RenderLegacy(Std(body));
             using var model = RenderModel(Std(body));
 
-            // Assert: both draw the rectangle
-            Assert.Equal(Red, legacy[50, 50]);
+            // Assert: the rectangle is drawn
             Assert.Equal(Red, model[50, 50]);
         }
     }
 
-    /// <summary>Proves that a hand-drawn arrowhead is reported through the hint handler as the element renderer reports it.</summary>
+    /// <summary>Proves that a hand-drawn arrowhead is reported through the hint handler.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_HandDrawnArrowhead_ReportsTheSameHint()
+    public void SvgModelRenderer_Render_HandDrawnArrowhead_ReportsTheHint()
     {
         // Arrange: a stroked connector with a triangle at its end, drawn directly, and the same pair drawn through a use
         var shape = "<line x1=\"10\" y1=\"50\" x2=\"70\" y2=\"50\" stroke=\"black\" stroke-width=\"2\"/><polygon id=\"head\" points=\"70,44 86,50 70,56\" fill=\"black\"/>";
         var direct = Std(shape);
         var viaUse = Std($"<defs><g id=\"a\">{shape}</g></defs><use href=\"#a\"/>");
-        var legacyHints = new List<SvgHint>();
         var modelHints = new List<SvgHint>();
         var options = new Func<List<SvgHint>, SvgLoadOptions>(sink => new SvgLoadOptions { UseSystemFonts = false, HintHandler = sink.Add });
 
         // Act
-        using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(direct)))
-        {
-            using var legacy = SvgCodec.LoadWithElementWalkerForParityTests(stream, 100, 100, options(legacyHints), null);
-        }
-
         using var model = SvgModelRenderer.Render(SvgReader.Read(direct), 100, 100, options(modelHints));
         var throughUse = new List<SvgHint>();
         using var unused = SvgModelRenderer.Render(SvgReader.Read(viaUse), 100, 100, options(throughUse));
 
-        // Assert: one hint, identical in both paths, naming the head; none for shapes reached through a use
+        // Assert: one hint, naming the head; none for shapes reached through a use
         var hint = Assert.Single(modelHints);
         Assert.Equal(SvgHint.ArrowheadShapeCode, hint.Code);
         Assert.Contains("id=\"head\"", hint.Message, StringComparison.Ordinal);
-        Assert.Equal(legacyHints, modelHints);
         Assert.Empty(throughUse);
     }
 
-    /// <summary>Proves that a ported document charges no effect work, so the diagnostics match the element renderer's.</summary>
+    /// <summary>Proves that a plain document charges no effect work.</summary>
     [Fact]
     public void SvgModelRenderer_Render_PortedDocument_ChargesNoEffectWork()
     {
         // Arrange
         var svg = Std("<rect width=\"50\" height=\"50\" fill=\"red\" stroke=\"blue\" stroke-width=\"4\"/>");
-        var legacy = new SvgCodec.RenderDiagnostics();
-        var model = new SvgCodec.RenderDiagnostics();
+        var model = new SvgRenderSupport.RenderDiagnostics();
 
         // Act
-        using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg)))
-        {
-            using var legacySurface = SvgCodec.LoadWithElementWalkerForParityTests(stream, 100, 100, null, legacy);
-        }
-
         using var modelSurface = SvgModelRenderer.Render(SvgReader.Read(svg), 100, 100, diagnostics: model);
 
-        // Assert: no offscreen surface, no filter work, and no rejected charge in either path
-        Assert.Equal(0, legacy.EffectSurfacesAllocated);
-        Assert.Equal(legacy.EffectSurfacesAllocated, model.EffectSurfacesAllocated);
-        Assert.Equal(legacy.WorkCharged, model.WorkCharged);
-        Assert.Equal(legacy.BudgetRejections, model.BudgetRejections);
+        // Assert: no offscreen surface, no filter work, and no rejected charge
+        Assert.Equal(0, model.EffectSurfacesAllocated);
+        Assert.Equal(0, model.WorkCharged);
+        Assert.Equal(0, model.BudgetRejections);
     }
 
     /// <summary>Proves that unusable arguments are rejected with argument exceptions.</summary>
@@ -474,8 +435,7 @@ public class SvgModelRendererTests
     }
 
     /// <summary>
-    ///     Proves that a symbol met in place draws nothing (SVG 2, Structure 5.5: it is drawn only through a <c>use</c>),
-    ///     where the element renderer drew it as a group.
+    ///     Proves that a symbol met in place draws nothing (SVG 2, Structure 5.5: it is drawn only through a <c>use</c>).
     /// </summary>
     [Fact]
     public void SvgModelRenderer_Render_SymbolInPlace_IsNotDrawn()
@@ -484,11 +444,9 @@ public class SvgModelRendererTests
         var svg = Std("<symbol><rect width=\"30\" height=\"30\" fill=\"red\"/></symbol>");
 
         // Act
-        using var legacy = RenderLegacy(svg);
         using var model = RenderModel(svg);
 
-        // Assert: the element renderer drew it, the model renderer follows the specification
-        Assert.Equal(Red, legacy[10, 10]);
+        // Assert
         Assert.Equal(Clear, model[10, 10]);
     }
 
@@ -509,56 +467,28 @@ public class SvgModelRendererTests
     }
 
     /// <summary>
-    ///     Proves that a unit-bearing length near the magnitude limit is accepted or rejected exactly as the element
-    ///     renderer does: the model keeps the literal's double precision, so a value a float would round over the limit
-    ///     is still accepted, and a value just over the limit is rejected with the same limit message.
+    ///     Proves that a unit-bearing length near the magnitude limit is accepted or rejected exactly: the model keeps the
+    ///     literal's double precision, so a value a float would round over the limit is still accepted, and a value just
+    ///     over the limit is rejected with the limit message.
     /// </summary>
     [Fact]
-    public void SvgModelRenderer_Render_UnitLengthAtTheMagnitudeLimit_MatchesElementRenderer()
+    public void SvgModelRenderer_Render_UnitLengthAtTheMagnitudeLimit_AcceptsAndRejectsExactly()
     {
         // Arrange: 10416.6666in is 999,999.9936 px (accepted); as a float it rounds to 10416.667in, over the limit
         string[] accepted = ["10416.6666in", "10416.66666666in", "10416in", "999999.99px", "1e6px", "264583.3333mm"];
         string[] rejected = ["10416.6667in", "10417in", "1000000.01px", "264583.3334mm"];
 
-        // Act / Assert: every accepted value renders identically, every rejected value is rejected for the same reason
+        // Act / Assert: every accepted value renders, every rejected value is rejected for the magnitude
         foreach (var length in accepted)
         {
-            var result = SvgParityHarness.Compare(length, Std($"<rect width=\"{length}\" height=\"10\" fill=\"red\"/>"));
-            Assert.True(result.Status == ParityStatus.Identical, $"{length}: {result.Status}: {result.Detail}");
+            using var surface = RenderModel(Std($"<rect width=\"{length}\" height=\"10\" fill=\"red\"/>"));
+            Assert.Equal(Red, surface[5, 5]);
         }
 
         foreach (var length in rejected)
         {
-            var result = SvgParityHarness.Compare(length, Std($"<rect width=\"{length}\" height=\"10\" fill=\"red\"/>"));
-            Assert.True(result.Status == ParityStatus.BothRejected, $"{length}: {result.Status}: {result.Detail}");
-            Assert.Contains("exceeds the maximum supported magnitude", result.Detail, StringComparison.Ordinal);
+            var message = AssertRejected(Std($"<rect width=\"{length}\" height=\"10\" fill=\"red\"/>"));
+            Assert.Contains("exceeds the maximum supported magnitude", message, StringComparison.Ordinal);
         }
-    }
-
-    /// <summary>
-    ///     Proves that the harness compares deterministic limit rejections: the same limit message on both paths agrees,
-    ///     a different limit message or a limit against a free-form fault is a mismatch, and two free-form faults agree.
-    /// </summary>
-    [Fact]
-    public void SvgParityHarness_Judge_BothRejected_ComparesTheLimitMessages()
-    {
-        // Arrange
-        const string magnitude = "The 'width' value '2000000' is not a valid length: the value exceeds the maximum supported magnitude.";
-        const string cycle = "The gradient's href chain contains a cycle.";
-        const string freeFormLegacy = "Malformed transform attribute: unterminated function call.";
-        const string freeFormModel = "Malformed transform attribute on <rect>: 'translate(10'.";
-        var none = new List<SvgHint>();
-        var diagnostics = new SvgCodec.RenderDiagnostics();
-
-        // Act
-        ParityResult Judge(string legacy, string model) =>
-            SvgParityHarness.Judge("doc", null, legacy, null, model, none, none, diagnostics, diagnostics);
-
-        // Assert
-        Assert.Equal(ParityStatus.BothRejected, Judge(magnitude, magnitude).Status);
-        Assert.Equal(ParityStatus.BothRejected, Judge(freeFormLegacy, freeFormModel).Status);
-        Assert.Equal(ParityStatus.Mismatch, Judge(magnitude, cycle).Status);
-        Assert.Equal(ParityStatus.Mismatch, Judge(magnitude, freeFormModel).Status);
-        Assert.Equal(ParityStatus.Mismatch, Judge(freeFormLegacy, cycle).Status);
     }
 }

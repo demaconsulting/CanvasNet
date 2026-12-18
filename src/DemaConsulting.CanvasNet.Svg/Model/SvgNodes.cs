@@ -31,7 +31,7 @@ internal sealed record SvgPositionBindings(string? X1Y1, string? X2Y2, string? C
 
 /// <summary>
 ///     Where the position-binding attributes of an element were read from: what a report about them names, kept so a
-///     consumer can reproduce the report of the element renderer exactly.
+///     consumer can reproduce the report of the former element renderer exactly.
 /// </summary>
 /// <remarks>Every instance is equal to every other, so it never makes two documents differ.</remarks>
 /// <param name="Prefix">The namespace prefix the attributes were written with.</param>
@@ -545,7 +545,7 @@ internal sealed record SvgPattern : SvgPaintServer
 
     /// <summary>
     ///     Gets whether the pattern has no tile content in the model and no title or description, yet had a child element the
-    ///     reader dropped; the element renderer counts that element as content.
+    ///     reader dropped; the former element renderer counts that element as content.
     /// </summary>
     public SvgDroppedChildren Dropped { get; init; }
 
@@ -640,7 +640,7 @@ internal sealed record SvgMarker : SvgContainer
 
     /// <summary>
     ///     Gets the <c>preserveAspectRatio</c>, or <see langword="null"/> when it is not specified. An omitted value is not
-    ///     the same as an explicit <c>xMidYMid meet</c>: the element renderer fits a marker without the attribute by a plain
+    ///     the same as an explicit <c>xMidYMid meet</c>: the former element renderer fits a marker without the attribute by a plain
     ///     uniform scale that ignores the <c>viewBox</c> origin, and honors the origin and the alignment only when it is written.
     /// </summary>
     public SvgAspectRatio? AspectRatio { get; init; }

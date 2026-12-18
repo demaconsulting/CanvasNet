@@ -3,7 +3,7 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Svg.Model;
-using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
@@ -85,7 +85,7 @@ internal static partial class SvgModelRenderer
                 return BuildPolyPathFromPoints(polygon.Points, closed: true);
 
             case SvgPath pathElement:
-                // The reader parsed the data once; every visit is charged what parsing it costs the element renderer
+                // The reader parsed the data once; every visit is charged what parsing it costs the former element renderer
                 scope.WorkBudget.Charge(pathElement.D.Work);
                 return pathElement.D.Path;
 
@@ -105,7 +105,7 @@ internal static partial class SvgModelRenderer
         var width = ResolveStrict(rect.Width, "width", basis, PercentageAxis.Horizontal);
         var height = ResolveStrict(rect.Height, "height", basis, PercentageAxis.Vertical);
 
-        // An empty rectangle returns before its radii are read, as in the element renderer
+        // An empty rectangle returns before its radii are read, as in the former element renderer
         if (width <= 0f || height <= 0f)
         {
             return new PathBuilder().Build();

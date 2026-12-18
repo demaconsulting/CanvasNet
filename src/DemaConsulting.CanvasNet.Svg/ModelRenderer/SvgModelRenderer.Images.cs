@@ -2,15 +2,14 @@ using System.Numerics;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Svg.Model;
-using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
-// The image element of the model renderer: the typed counterpart of RenderImageWithEffects of SvgCodec (issue #184, step 3).
-// The codec decodes exactly one href form itself, a base64 data URI of a raster format, and offers every other reference
+// The image element of the model renderer. The codec decodes exactly one href form itself, a base64 data URI of a raster format, and offers every other reference
 // (not a fragment) to the host's opt-in image resolver; it never reads the file system or the network. A data URI of an SVG
-// document is not decoded. The decoding, the resolver call with its budget, and the resampling are the shared helpers of
-// SvgCodec, so the two renderers charge, decode, and sample identically.
+// document is not decoded. The decoding, the resolver call with its budget, and the resampling are helpers of
+// SvgRenderSupport.
 internal static partial class SvgModelRenderer
 {
     /// <summary>The kind of load an <c>image</c> reference asks for.</summary>

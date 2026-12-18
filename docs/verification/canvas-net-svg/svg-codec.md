@@ -25,10 +25,10 @@ hand-computed positions, on `ImageInfo` field values, and on thrown exception ty
 
 Every public load of `SvgCodec` reads the document into the typed model and renders it with the model renderer (the one
 render path), so these tests verify the reader and the model renderer through the public API. Where a test or this
-document names a private method of the retired element-tree walker (`ParseCoordinate`, `TryReadNumber`, and the like),
-it names the origin of the scenario; the behavior asserted is that of the single path, and the places where it follows
-the specifications and not the walker are listed in the compliance table of the *ModelRenderer Subsystem Verification
-Design*.
+document names a helper that no longer exists (`ParseCoordinate`, `TryReadNumber`, `RenderElement`,
+`ResolveStyledValue`, and the like, the names the rules had in the earlier XML-tree renderer), it names the origin of
+the scenario; the behavior asserted is that of the single path, and the places where it follows the specifications and
+not the earlier renderer are listed in the compliance table of the *ModelRenderer Subsystem Verification Design*.
 
 Unit tests reside in `SvgCodecTests.cs`, `SvgFixtureTests.cs`, and `SvgDefaultFontTests.cs` (the
 default font resolution tests) within the `DemaConsulting.CanvasNet.Svg.Tests` project.
@@ -2530,34 +2530,19 @@ deliberately do not use the `CanvasNetSvg-SvgCodec-{Id}:` heading pattern above.
 `SvgCodec_Load_CssStylesheetRuleSetsClipRule_AppliesToChildWithNoClipRuleAttribute`,
 `SvgCodec_Load_CssStylesheetRuleSetsStopColorAndOpacity_AppliesToStopWithNoAttributes`
 
-`ApplyPresentationAttributes` was, before this fix, the *only* place this codec routed a
-presentation property through the three-tier `ResolveStyledValue` precedence chain (see *Three-Tier
-Precedence* in the design doc); six properties resolved elsewhere in the codebase - `filter`,
-`clip-path`, and `mask` (each resolved once, directly from a plain `XElement.Attribute(...)` read,
-at the point a shape/`text`/`g`/`symbol`/`use` element's own filter/clip/mask reference is
-resolved), a `clipPath` child's own `clip-rule` (read the same direct way inside the `clipPath`
-rasterization walk), and a gradient `stop`'s own `stop-color`/`stop-opacity` (read the same direct
-way while building a gradient's color stops) - bypassed the cascade entirely, so a stylesheet rule
-targeting any of these six had no observable effect. Each of the five tests above loads a document
+Before this fix, six properties - `filter`, `clip-path`, and `mask` (each resolved at the point a
+shape/`text`/`g`/`symbol`/`use` element's own filter/clip/mask reference is resolved), a `clipPath` child's own
+`clip-rule`, and a gradient `stop`'s own `stop-color`/`stop-opacity` - bypassed the three-tier cascade entirely, so a
+stylesheet rule targeting any of these six had no observable effect. Each of the five tests above loads a document
 whose `<style>` rule targets a class carrying no corresponding plain XML attribute for the
 property under test, and asserts the stylesheet-only value is nonetheless applied to the rendered
 output (a `filter="url(#blurFilter)"`-equivalent Gaussian blur softens hard edges, a
 `clip-path`-equivalent hard-clips content to a shape, a `mask`-equivalent attenuates alpha by a
 luminance mask, a `clip-rule="evenodd"`-equivalent produces a figure-eight's true center hole, and
 a `stop-color`/`stop-opacity` pair renders the gradient's resolved color exactly) - each would
-render as if the stylesheet rule were entirely absent without this fix. All six call sites now
-resolve their property through a new, shared `ResolveElementProperty(element, property, context)`
-helper (`SvgCodec.Css.Cascade.cs`) that applies the exact same `BuildElementContext`/
-`ResolveStyledValue` three-tier precedence `ApplyPresentationAttributes` already used, falling
-back to the plain XML attribute only when neither a stylesheet rule nor an inline `style`
-declaration supplies the property - so a document with no `style` element and no inline `style`
-attributes anywhere continues to behave exactly as before. Because `filter`/`clip-path`/`mask`/
-`clip-rule`/`stop-color`/`stop-opacity` are element-level (not `RenderState`-inherited) properties,
-each call site's own element may not otherwise have been visited by `ApplyPresentationAttributes`
-in the same recursive walk step; `RenderContext.StyleContextCache` caches each element's resolved
-`CssElementStyleContext` so a given element's `CssMatchWorkBudget` charge is still incurred at
-most once, no matter how many of these properties (or `ApplyPresentationAttributes` itself) are
-later resolved for that same element.
+render as if the stylesheet rule were entirely absent without this fix. The reader now resolves all six properties
+through the same precedence as every other property when it binds the element (`SvgCssCascade`), and the match work of
+an element is charged once, however many of these properties are read.
 
 #### Bounded GetInfo Header-Only Parsing
 
@@ -2607,7 +2592,7 @@ token flows through - not a single uniform "rejected everywhere" rule:
 All eleven tests above, together, confirm both failure modes reject the exact malformed input
 each is responsible for, while confirming legitimate finite values sharing similar syntax (a
 negative number, scientific notation, a percentage) still parse and render correctly in both
-code paths. (The two modes are named after the private parsers of the retired element-tree walker; the reader
+code paths. (The two modes are named after the private parsers of the earlier XML-tree renderer; the reader
 implements the same two modes for geometry attributes and, for a CSS property such as `stroke-width`, treats
 a non-finite value as an invalid declaration that is dropped, `SvgCodec_Load_StrokeWidthInfinity_IsIgnoredAsIfAbsent`.)
 
@@ -2881,33 +2866,13 @@ before, both at the corner's miter tip and along each straight segment.
 
 #### Gradient Stop Caching
 
-**Tests**:
+**Test**: `SvgCodec_Load_GradientReferencedByManyShapes_CachesStopsAndRendersIdenticallyToUncached`
 
-- `SvgCodec_Load_GradientReferencedByManyShapes_CachesStopsAndRendersIdenticallyToUncached`
-- `SvgCodec_ResolveGradientStops_SameGradientElementResolvedTwice_ReturnsCachedListInstance`
-
-Regression test for the repeated-work-without-caching amplification finding: `BuildGradient` (via
-`ResolveGradientStops`) previously re-parsed a gradient element's `stop` children from scratch on
-every single shape (or `use`-fan-out-multiplied shape reference) that referenced the same
-`linearGradient`/`radialGradient`, even though a gradient's own stops are immutable for the
-lifetime of one `Load` call (confirmed by direct inspection: nothing in this codec mutates the
-parsed `XDocument` mid-render, and no scripting/animation support exists to redefine a gradient's
-stops mid-document). `ResolveGradientStops`'s pre-alpha result is now cached per gradient element
-(keyed by the gradient `XElement`'s own reference identity) in a new `RenderContext.GradientStopCache`
-field, populated once and reused across every subsequent reference to the same gradient, mirroring
-the existing `IdIndex` field's identical "populated once, read many times" lifetime.
-`SvgCodec_Load_GradientReferencedByManyShapes_CachesStopsAndRendersIdenticallyToUncached` proves a
-gradient referenced by many shapes still renders every shape identically to the pre-fix (uncached)
-behavior, confirming the cache introduces no observable rendering change.
-
-That pixel-rendering test alone cannot distinguish cached-and-correct output from
-always-re-parsed-and-still-correct output, since both produce identical pixels - it would still
-pass even if the caching fix were fully reverted.
-`SvgCodec_ResolveGradientStops_SameGradientElementResolvedTwice_ReturnsCachedListInstance`
-closes that gap by invoking `ResolveGradientStops` directly (via reflection, the same idiom
-already used by e.g. `CmapTable_Format4_GlyphIndexAddressArithmeticOverflow_ReturnsZero`) and
-asserting the second call for the same gradient element returns the identical cached
-`List<GradientStop>` instance rather than a freshly re-parsed one.
+Regression test for the repeated-work amplification finding: a gradient referenced by many shapes (or by a `use`
+fan-out that multiplies the references) must not cost a re-parse of its `stop` children for every reference. The reader
+binds the stops of a gradient once into the immutable typed model, which every reference shares, so the work does not
+grow with the number of references. The test loads a gradient referenced by 50 shapes and proves every row of the
+raster shows the same left-to-right brightness ramp from the shared gradient.
 
 #### CanvasNetSvg-SvgCodec-ArrowheadShapeHint: Hand-Drawn Arrowhead Hint
 

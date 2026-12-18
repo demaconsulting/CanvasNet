@@ -38,7 +38,7 @@ output can be proved lossless by comparing models. It replaces nothing in this s
   against the geometry budget on every visit, and `SourceLength`, the length of that text (neither is part of
   equality). A `polyline` and a `polygon` record the length of their `points` text the same way (`SvgSourceLength`),
   which the bounds pre-pass of a group with effects charges to its cumulative geometry budget. A marker's
-  `preserveAspectRatio` is `null` when it was not written, because the element renderer fits an omitted one by a plain
+  `preserveAspectRatio` is `null` when it was not written, because an omitted one is fitted by a plain
   scale and a written one (even `xMidYMid meet`) with the full fit.
 - **Document.** `SvgDocument` holds the `Root`, the `SvgDiagnostics` of its load (`SvgDiagnostic` code, message,
   element, line; at most 1,000, with a truncation flag and an independent `HasInvalidValue` flag that stays true when
