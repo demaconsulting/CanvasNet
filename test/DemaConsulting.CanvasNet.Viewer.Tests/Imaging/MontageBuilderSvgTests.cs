@@ -374,6 +374,75 @@ public class MontageBuilderSvgTests
     }
 
     /// <summary>
+    ///     Test that a sheet whose raster cells would give it more elements than the SVG reader accepts fails with
+    ///     <c>size-limit</c> before anything is written, and that a sheet that exactly fills the limit is written and read back.
+    /// </summary>
+    [Fact]
+    public void MontageBuilder_Execute_SvgSheet_RasterCellsOverTheElementLimit_FailSizeLimitAndWriteNothing()
+    {
+        // Arrange: the same tiny picture in 6 cells; the limit is lowered to 12 elements (the root, the background, and two for
+        // each of 5 cells), 17 with labels
+        using var directory = new TempDirectory();
+        var info = CreatePng(directory, "a.png");
+        var output = directory.Combine("sheet.svg");
+        MontageRequest Request(bool labels) => CreateRequest(output, labels, 0, 16) with { MaxElements = labels ? 17 : 12 };
+
+        // Act
+        var fits = MontageBuilder.Execute(Enumerable.Repeat(info, 5).ToList(), Request(false));
+        var count = Parse(output).Descendants().Count();
+        File.Delete(output);
+        var fitsLabeled = MontageBuilder.Execute(Enumerable.Repeat(info, 5).ToList(), Request(true));
+        var countLabeled = Parse(output).Descendants().Count();
+        File.Delete(output);
+        var tooMany = Assert.Throws<ViewerException>(() => MontageBuilder.Execute(Enumerable.Repeat(info, 6).ToList(), Request(false)));
+        var tooManyLabeled = Assert.Throws<ViewerException>(() => MontageBuilder.Execute(Enumerable.Repeat(info, 6).ToList(), Request(true)));
+
+        // Assert: the limit is met exactly, and one cell more is refused with the stable code before anything is written
+        Assert.Equal((5, 12, 5, 17), (fits.Cells.Count, count, fitsLabeled.Cells.Count, countLabeled));
+        Assert.Equal(ErrorCodes.SizeLimit, tooMany.Code);
+        Assert.Equal(ErrorCodes.SizeLimit, tooManyLabeled.Code);
+        Assert.Contains("12 elements", tooMany.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(output));
+        Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
+    }
+
+    /// <summary>
+    ///     Test that a sheet larger than the SVG reader accepts (5,000,000 characters) fails with <c>size-limit</c> before
+    ///     anything is written, although the limit of the request is 64 MiB.
+    /// </summary>
+    [Fact]
+    public void MontageBuilder_Execute_SvgSheet_OverTheReaderDocumentLimit_FailsSizeLimitAndWritesNothing()
+    {
+        // Arrange: a picture of noise whose data URI is about 7.7 million characters
+        using var directory = new TempDirectory();
+        var path = directory.Combine("noise.png");
+        using (var noise = new Surface(1600, 1200))
+        {
+            var random = new Random(7);
+            for (var y = 0; y < noise.Height; y++)
+            {
+                for (var x = 0; x < noise.Width; x++)
+                {
+                    noise[x, y] = new Rgba32((byte)random.Next(256), (byte)random.Next(256), (byte)random.Next(256), 255);
+                }
+            }
+
+            PngCodec.Save(noise, path);
+        }
+
+        var output = directory.Combine("sheet.svg");
+
+        // Act
+        var ex = Assert.Throws<ViewerException>(() => MontageBuilder.Execute([SourceLoader.Probe(path)], CreateRequest(output, false, 0, 1600)));
+
+        // Assert
+        Assert.Equal(MontageRequest.MaxSvgBytes, new MontageRequest(output).MaxOutputBytes);
+        Assert.Equal(ErrorCodes.SizeLimit, ex.Code);
+        Assert.Contains("5000000 characters", ex.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
     ///     Test that a picture that would nest the sheet deeper than the SVG reader accepts is a PNG picture of its cell with
     ///     the note <c>svg-montage-vector-fallback</c>, and that the sheet is still a sheet the reader accepts.
     /// </summary>

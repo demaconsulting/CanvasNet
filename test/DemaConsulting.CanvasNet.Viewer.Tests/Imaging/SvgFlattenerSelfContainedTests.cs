@@ -457,6 +457,42 @@ public class SvgFlattenerSelfContainedTests
     }
 
     /// <summary>
+    ///     Test that a copy that would be larger than the SVG reader accepts (5,000,000 characters) is refused with
+    ///     <c>size-limit</c> before it is written, although it is far below the default output limit, so a copy that is
+    ///     written can be read back.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_SelfContainedOverReaderDocumentLimit_ThrowsSizeLimitAndWritesNothing()
+    {
+        // Arrange: a picture of noise whose data URI is about 7.7 million characters (the default limit is 64 MiB)
+        using var directory = new TempDirectory();
+        using (var noise = new Surface(1600, 1200))
+        {
+            var random = new Random(7);
+            for (var y = 0; y < noise.Height; y++)
+            {
+                for (var x = 0; x < noise.Width; x++)
+                {
+                    noise[x, y] = new Rgba32((byte)random.Next(256), (byte)random.Next(256), (byte)random.Next(256), 255);
+                }
+            }
+
+            PngCodec.Save(noise, directory.Combine("noise.png"));
+        }
+
+        var input = WriteSvg(directory.Path, "board.svg", "<image href='noise.png' width='9' height='9'/>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var ex = Assert.Throws<ViewerException>(() => Flatten(input, output));
+
+        // Assert
+        Assert.True(new FileInfo(directory.Combine("noise.png")).Length < FlattenRequest.DefaultMaxOutputBytes);
+        Assert.Equal(ErrorCodes.SizeLimit, ex.Code);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
     ///     Test that a raster whose bytes are not of its kind is the error corrupt-input naming both files, as render
     ///     reports a broken linked file.
     /// </summary>

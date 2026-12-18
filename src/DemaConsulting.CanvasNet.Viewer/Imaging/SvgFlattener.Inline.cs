@@ -217,7 +217,7 @@ public static partial class SvgFlattener
             _images = images;
             _root = FolderOf(info.Path);
             _drawingName = Path.GetFileName(info.Path);
-            _maxOutputBytes = request.MaxOutputBytes;
+            _maxOutputBytes = request.EffectiveMaxOutputBytes;
             _dataBytes = dataBytes;
             _remainingPixels = _limits.MaxDecodedPixels;
 

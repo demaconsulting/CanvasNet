@@ -119,8 +119,11 @@ sections:
       - id: CanvasNetViewer-Imaging-MontageBuilder-SvgLimits
         title: >-
           The MontageBuilder class shall charge the size of an SVG sheet as it grows against the largest size of the
-          request (64 MiB by default) and refuse a sheet over it, or a limit that is not positive, before anything is
-          written (size-limit), shall embed as a PNG picture, with a warning, a picture that would give the sheet more
+          request (64 MiB by default) or the 5,000,000 characters the SVG reader accepts, whichever is smaller, and
+          refuse a sheet over it, or a limit that is not positive, before anything is
+          written (size-limit), shall count the elements of every cell, vector or raster, and refuse (size-limit) a
+          sheet that would have more than the SVG reader accepts, shall embed as a PNG picture, with a warning, a vector
+          picture that would give the sheet more
           elements or levels than the SVG reader accepts, and shall refuse an output that is an input and, with
           no-clobber, an existing output.
         justification: |
@@ -128,6 +131,8 @@ sections:
           written must always be one the SVG reader of the library accepts.
         tests:
           - MontageBuilder_Execute_SvgSheet_OverTheOutputLimit_FailsWithSizeLimitAndWritesNothing
+          - MontageBuilder_Execute_SvgSheet_RasterCellsOverTheElementLimit_FailSizeLimitAndWriteNothing
+          - MontageBuilder_Execute_SvgSheet_OverTheReaderDocumentLimit_FailsSizeLimitAndWritesNothing
           - MontageBuilder_Execute_SvgSheet_PictureThatIsTooDeep_FallsBackToPng
           - MontageBuilder_Execute_SvgSheet_OutputIsAnInputOrExists_IsRefused
           - MontageBuilder_Execute_SvgSheet_Strict_FailsOnLossInADrawingOrALinkedDrawing

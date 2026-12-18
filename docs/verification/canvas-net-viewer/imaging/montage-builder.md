@@ -111,9 +111,14 @@ is `vector` with neither link left in the file; a drawing that links a missing f
 **MontageBuilder_Execute_SvgSheet_OverTheOutputLimit_FailsWithSizeLimitAndWritesNothing**: limits of 500 bytes for a
 diagram, 50 for a picture, and 330 for a picture with a label are `size-limit` (the first names its limit), a limit of 0
 is an `ArgumentOutOfRangeException`, and no output or temporary file remains.
-**MontageBuilder_Execute_SvgSheet_PictureThatIsTooDeep_FallsBackToPng**: a drawing of 97 nested groups is `raster` with
-the warning (naming the file and the depth) and a PNG picture, while the next drawing stays `vector` with no note.
-**MontageBuilder_Execute_SvgSheet_OutputIsAnInputOrExists_IsRefused**: an SVG sheet whose path is an input is
+**MontageBuilder_Execute_SvgSheet_RasterCellsOverTheElementLimit_FailSizeLimitAndWriteNothing**: with the element limit
+lowered to 12 (17 with labels) five raster cells fill it exactly (12 or 17 elements read back) and a sixth is
+`size-limit` naming the limit, with nothing written.
+**MontageBuilder_Execute_SvgSheet_OverTheReaderDocumentLimit_FailsSizeLimitAndWritesNothing**: a cell of noise whose
+data URI is about 7.7 million characters is `size-limit` naming 5000000 characters, although the limit of the request is
+64 MiB. **MontageBuilder_Execute_SvgSheet_PictureThatIsTooDeep_FallsBackToPng**: a drawing of 97 nested groups is
+`raster` with the warning (naming the file and the depth) and a PNG picture, while the next drawing stays `vector` with
+no note. **MontageBuilder_Execute_SvgSheet_OutputIsAnInputOrExists_IsRefused**: an SVG sheet whose path is an input is
 `same-input-output`, an existing output with no-clobber is `output-exists` and is kept.
 **MontageBuilder_Execute_SvgSheet_Strict_FailsOnLossInADrawingOrALinkedDrawing**: a drawing with an unknown element is a
 `vector` cell with the note `svg-unknown-element` without `Strict`, and `unsupported-feature` with it, as is a drawing

@@ -354,9 +354,9 @@ public static partial class MontageBuilder
             }
 
             // The sheet keeps to the elements an SVG reader accepts: this cell, and a label and a title that follow
-            if (_elements + size.Elements + SpliceOverheadElements + 2 > SvgLimits.MaxElements)
+            if (_elements + size.Elements + SpliceOverheadElements + 2 > _request.MaxElements)
             {
-                failure = $"it would give the sheet more than {SvgLimits.MaxElements} elements";
+                failure = $"it would give the sheet more than {_request.MaxElements} elements";
                 return false;
             }
 
@@ -393,6 +393,16 @@ public static partial class MontageBuilder
         /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> as soon as the sheet would exceed the limit.</exception>
         public void AddPicture(Surface image, int x, int y, string label)
         {
+            // The sheet stays a document the SVG reader accepts: the image, its title, and the label that follows must fit
+            var needed = 2 + (_request.Sheet.Labels ? 1 : 0);
+            if (_elements + needed > _request.MaxElements)
+            {
+                throw new ViewerException(
+                    ErrorCodes.SizeLimit,
+                    $"The SVG contact sheet would have more than {_request.MaxElements} elements, which an SVG reader does not accept.",
+                    "Use fewer cells, or write a .png.");
+            }
+
             using var cell = ContactSheet.FitCell(image, _layout, _request.Sheet);
             using var png = new MemoryStream();
             PngCodec.Save(cell, png);
@@ -498,11 +508,16 @@ public static partial class MontageBuilder
         /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> when <paramref name="bytes"/> exceeds the limit.</exception>
         private void CheckSize(long bytes)
         {
-            if (bytes > _request.MaxOutputBytes)
+            // The sheet must also be a document the SVG reader accepts (at most MaxDocumentCharacters characters; the text is
+            // mostly ASCII, so the bytes are the characters)
+            var limit = Math.Min(_request.MaxOutputBytes, SvgLimits.MaxDocumentCharacters);
+            if (bytes > limit)
             {
                 throw new ViewerException(
                     ErrorCodes.SizeLimit,
-                    $"The SVG contact sheet would be larger than {_request.MaxOutputBytes} bytes.",
+                    bytes > _request.MaxOutputBytes || _request.MaxOutputBytes <= SvgLimits.MaxDocumentCharacters
+                        ? $"The SVG contact sheet would be larger than {_request.MaxOutputBytes} bytes."
+                        : $"The SVG contact sheet would be larger than {SvgLimits.MaxDocumentCharacters} characters, which an SVG reader does not accept.",
                     "Use fewer or smaller cells, a smaller --cell, or write a .png.");
             }
         }

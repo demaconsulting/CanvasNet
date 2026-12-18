@@ -1,6 +1,7 @@
 using System.Globalization;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Files;
+using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 
@@ -93,10 +94,18 @@ public sealed record MontageRequest(string Output)
     /// <summary>
     ///     Gets the largest size in bytes an SVG sheet may have; more than zero, <see cref="MaxSvgBytes"/> by default.
     ///     It is charged as the sheet grows (the SVG of each vector cell, the data URI of each PNG cell), so a sheet that
-    ///     would be larger fails with the code <c>size-limit</c> before it is written, and nothing is written. It does not
+    ///     would be larger fails with the code <c>size-limit</c> before it is written, and nothing is written. The effective
+    ///     limit is the smaller of this value and the 5,000,000 characters the SVG reader accepts (<c>SvgLimits.MaxDocumentCharacters</c>),
+    ///     so a written sheet can always be read back; the number of elements is bounded by the reader's limit too. It does not
     ///     apply to a sheet of pixels, which has the size limit of its layout.
     /// </summary>
     public long MaxOutputBytes { get; init; } = MaxSvgBytes;
+
+    /// <summary>
+    ///     Gets the most elements an SVG sheet may have: <see cref="SvgLimits.MaxElements"/>, the limit of the SVG reader.
+    ///     Internal so that a test can lower it.
+    /// </summary>
+    internal int MaxElements { get; init; } = SvgLimits.MaxElements;
 
     /// <summary>
     ///     The default of <see cref="MaxOutputBytes"/>: 64 MiB, the default limit of <see cref="FlattenRequest"/>.

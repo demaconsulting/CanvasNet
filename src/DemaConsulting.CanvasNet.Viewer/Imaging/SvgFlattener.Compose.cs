@@ -300,7 +300,7 @@ public static partial class SvgFlattener
             _inputFolder = FolderOf(inputPath);
             _outputFolder = FolderOf(request.Output);
             _rebase = Path.GetRelativePath(_outputFolder, _inputFolder) != ".";
-            _maxBytes = request.MaxOutputBytes;
+            _maxBytes = request.EffectiveMaxOutputBytes;
             _bytes = baseBytes;
             foreach (var binding in bindings.Where(b => b.IsResolved))
             {

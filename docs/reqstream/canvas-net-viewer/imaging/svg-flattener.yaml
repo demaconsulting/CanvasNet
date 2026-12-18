@@ -353,8 +353,8 @@ sections:
           already gave, fail under the strict option with unsupported-feature (file-access-denied for a denied link),
           fail with corrupt-input naming both files for a linked file that is found but broken, does not start with
           the signature of its format, or (a PNG, JPEG, or GIF file) cannot be decoded with the codec render uses, a
-          WebP file being checked by its signature only, and refuse a copy over the output limit with size-limit
-          without writing anything.
+          WebP file being checked by its signature only, and refuse a copy over the output limit, or over the 5,000,000
+          characters the SVG reader accepts, with size-limit without writing anything.
         justification: |
           The linked files may be untrusted: the same policy and limits as render keep a hostile drawing from reading
           files the host denies or using unbounded memory, a strict build must not ship a copy with a missing picture,
@@ -369,6 +369,7 @@ sections:
           - SvgFlattener_Execute_SelfContainedDeepNesting_StopsAtFourLevels
           - SvgFlattener_Execute_SelfContainedMissingRasterInNestedSvg_ReportedOnce
           - SvgFlattener_Execute_SelfContainedOverOutputLimit_ThrowsSizeLimitAndWritesNothing
+          - SvgFlattener_Execute_SelfContainedOverReaderDocumentLimit_ThrowsSizeLimitAndWritesNothing
           - SvgFlattener_Execute_SelfContainedRasterWithWrongSignature_ThrowsCorruptInput
           - SvgFlattener_Execute_SelfContainedTruncatedRaster_ThrowsCorruptInput
           - SvgFlattener_Execute_SelfContainedTruncatedPngInNestedSvg_ThrowsCorruptInput

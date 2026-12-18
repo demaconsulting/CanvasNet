@@ -208,8 +208,11 @@ fallback warning).
 
 **SvgFlattener_Execute_SelfContainedOverOutputLimit_ThrowsSizeLimitAndWritesNothing** and
 **SvgFlattener_Execute_SelfContainedRasterWithWrongSignature_ThrowsCorruptInput**: a 64 by 64 PNG under a 2000-byte
-limit is `size-limit` with no file; a `.png` that holds text is `corrupt-input` starting `'board.svg' embeds
-'logo.png': ` with no file.
+limit is `size-limit` with no file; a `.png` that holds text is `corrupt-input` starting
+`'board.svg' embeds 'logo.png': ` with no file.
+**SvgFlattener_Execute_SelfContainedOverReaderDocumentLimit_ThrowsSizeLimitAndWritesNothing**: a noise PNG whose data
+URI is about 7.7 million characters, far below the default 64 MiB limit, is `size-limit` (the reader accepts 5,000,000
+characters) with no file.
 
 **SvgFlattener_Execute_SelfContainedTruncatedRaster_ThrowsCorruptInput** (a theory over PNG, JPEG, and GIF): a valid
 file cut to its first half, which keeps its signature and header, is decoded before it is embedded and is

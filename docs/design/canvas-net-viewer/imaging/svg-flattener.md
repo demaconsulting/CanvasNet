@@ -261,9 +261,10 @@ initial value (in a separate document there is nothing to inherit from). The cla
 (`cnv1-node`), so a style sheet another tool adds to the copy later does not match them either. A drawing that embeds
 the copy in a page with its own sheet that names SVG elements (`g`, `path`) is the one limit, which no file can prevent.
 
-**Limits.** The SVG text counts against `MaxOutputBytes` when it is kept and again for each splice as the copy grows
-(**Compose**), so a picture linked many times is bounded deterministically; the image count, depth, and cycle limits
-are the resolver's.
+**Limits.** The SVG text counts against the effective output limit (`MaxOutputBytes`, or the 5,000,000 characters the
+SVG reader accepts when that is smaller, so a written copy can be read back) when it is kept and again for each splice
+as the copy grows (**Compose**), so a picture linked many times is bounded deterministically; the image count, depth,
+and cycle limits are the resolver's.
 
 **Linked SVG files.** An SVG file that links a file only CanvasNet draws (any depth), or any linked SVG file with
 `SelfContained`, is flattened by `Run` at the scale of its placement with `SelfContained` always on (once spliced it has

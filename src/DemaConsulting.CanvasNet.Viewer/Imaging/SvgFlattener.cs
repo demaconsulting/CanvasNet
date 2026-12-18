@@ -77,9 +77,16 @@ public sealed record FlattenRequest(string Output)
 
     /// <summary>
     ///     Gets the largest size in bytes the flattened copy may have; more than zero, <see cref="DefaultMaxOutputBytes"/>
-    ///     by default. A copy that would be larger is refused with the code <c>size-limit</c> and nothing is written.
+    ///     by default. A copy that would be larger is refused with the code <c>size-limit</c> and nothing is written. The
+    ///     effective limit is the smaller of this value and the 5,000,000 characters the SVG reader accepts, so a copy that is
+    ///     written can always be read back by the library.
     /// </summary>
     public long MaxOutputBytes { get; init; } = DefaultMaxOutputBytes;
+
+    /// <summary>
+    ///     Gets the limit that is applied: <see cref="MaxOutputBytes"/>, or the document limit of the SVG reader when that is smaller.
+    /// </summary>
+    internal long EffectiveMaxOutputBytes => Math.Min(MaxOutputBytes, SvgLimits.MaxDocumentCharacters);
 
     /// <summary>
     ///     Gets a value indicating whether the copy also embeds the local files the drawing links, so that it needs no
@@ -370,7 +377,7 @@ public static partial class SvgFlattener
             return run.Result;
         }
 
-        var content = Encode(run.Document, run.HasBom, request.MaxOutputBytes);
+        var content = Encode(run.Document, run.HasBom, request.EffectiveMaxOutputBytes);
         Publish(content, request.Output, request.NoClobber);
         return run.Result with { Output = request.Output, Bytes = content.LongLength };
     }
@@ -650,7 +657,7 @@ public static partial class SvgFlattener
         Func<string, int, int, NestedOutcome> nested)
     {
         var (width, height, enlarge) = DetectionCanvas(info.Width, info.Height, request.Scale);
-        var recorder = new Recorder(images.Resolver, sink, needsPixels, enlarge, request.MaxOutputBytes, FolderOf(info.Path), request.SelfContained, nested);
+        var recorder = new Recorder(images.Resolver, sink, needsPixels, enlarge, request.EffectiveMaxOutputBytes, FolderOf(info.Path), request.SelfContained, nested);
         try
         {
             SourceLoader.Read(info.Path, SourceKind.Svg, () =>
