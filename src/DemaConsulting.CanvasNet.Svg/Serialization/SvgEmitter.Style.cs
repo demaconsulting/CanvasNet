@@ -17,7 +17,7 @@ internal sealed partial class SvgEmitter
 
         // Paint
         Property("color", s.Color, SvgValueFormatter.Color);
-        Property("display", s.Display, d => d == SvgDisplay.None ? "none" : "inline");
+        Property("display", s.Display, d => d switch { SvgDisplay.None => "none", SvgDisplay.Contents => "contents", _ => "inline" });
         Property("fill", s.Fill, SvgValueFormatter.Paint);
         Property("fill-opacity", s.FillOpacity, SvgValueFormatter.Number);
         Property("fill-rule", s.FillRule, SvgKeywords.FillRule.ToText);

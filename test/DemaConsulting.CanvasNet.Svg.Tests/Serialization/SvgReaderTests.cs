@@ -572,6 +572,24 @@ public partial class SvgReaderTests
         Assert.Equal(SvgValueKind.Inherit, style.FontStyle.Kind);
     }
 
+    /// <summary>Proves a <c>display</c> value is read by the grammar of CSS Display 3 and kept apart as none, contents, or inline through a write and a read.</summary>
+    [Fact]
+    public void SvgReader_Read_Display_KeepsNoneContentsAndInlineApart()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><g id=\"a\" display=\"none\"/><g id=\"b\" display=\"CONTENTS\"/>"
+            + "<g id=\"c\" display=\"block flow\"/><g id=\"d\" display=\"block block\"/></svg>");
+        var roundTrip = SvgReader.Read(SvgWriter.WriteToString(document));
+
+        // Assert: an invalid value leaves the style unspecified
+        Assert.Equal(SvgDisplay.None, ((SvgElement)roundTrip.Find("a")!).Style.Display.Value);
+        Assert.Equal(SvgDisplay.Contents, ((SvgElement)roundTrip.Find("b")!).Style.Display.Value);
+        Assert.Equal(SvgDisplay.Inline, ((SvgElement)roundTrip.Find("c")!).Style.Display.Value);
+        Assert.False(((SvgElement)roundTrip.Find("d")!).Style.Display.IsSpecified);
+        Assert.Equal(document, roundTrip);
+    }
+
     /// <summary>Proves a symbol keeps its x and y (SVG 2) apart from the use's, through a write and a read.</summary>
     [Fact]
     public void SvgReader_Read_SymbolPosition_RoundTrips()

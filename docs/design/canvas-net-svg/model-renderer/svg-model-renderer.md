@@ -58,17 +58,19 @@ surface is disposed on any exception.
 Checks the depth and total-element budgets, then draws by node type. A definition (`defs`, a paint server, `clipPath`,
 `mask`, `marker`, `filter`) and anything that is not an element draws nothing and never throws its deferred fault; any
 other node throws its deferred fault first, unless its own `display` is `none` (a `symbol` ignores `display`), in which
-case it and its subtree draw nothing (also as the element a `use` instantiates, whose ancestors' `display` never
-reaches it, in the bounds pre-pass, and as a clip path child). The node's style is applied
-to the state and its transform composed with the parent's; a composed transform that is not finite skips the subtree.
-`g`, `a`, and `symbol` draw their children one level deeper; `switch` draws its first child that is not a
-`foreignObject`, `title`, `desc`, or `metadata` (kept by the reader as opaque tombstones), not a definition, requires no
-extension, and does not require `#Extensibility` (a tombstone keeps its conditional-processing attributes for this test,
-so an unknown element that requires an extension is skipped as it is by `SvgCodec`); `use` re-renders its target; a
-shape is built and painted. A `text` is laid out and painted as described under *Text*; the stops of a gradient draw
-nothing; an `image`, a shape, and the containers are drawn as described below. A skipped node that holds text (a nested
-`svg`, a `foreignObject`, an unknown element), a subtree under a transform that is not finite, and a `switch` with no
-drawable child are reported as text that is not drawn.
+case it and its subtree draw nothing (so does `display: contents` on anything but `g`, `a`, `switch`, and `use`, which
+are replaced by their contents without their transform, position, or effects: `IsUnboxed`/`Unbox`; and the root with
+either value draws nothing at all; also as the element a `use` instantiates, whose ancestors' `display` never reaches
+it, in the bounds pre-pass, and as a clip path child). The node's style is applied to the state and its transform
+composed with the parent's; a composed transform that is not finite skips the subtree. `g`, `a`, and `symbol` draw their
+children one level deeper; `switch` draws its first child that is not a `foreignObject`, `title`, `desc`, or `metadata`
+(kept by the reader as opaque tombstones), not a definition, requires no extension, and does not require
+`#Extensibility` (a tombstone keeps its conditional-processing attributes for this test, so an unknown element that
+requires an extension is skipped as it is by `SvgCodec`); `use` re-renders its target; a shape is built and painted. A
+`text` is laid out and painted as described under *Text*; the stops of a gradient draw nothing; an `image`, a shape, and
+the containers are drawn as described below. A skipped node that holds text (a nested `svg`, a `foreignObject`, an
+unknown element), a subtree under a transform that is not finite, and a `switch` with no drawable child are reported as
+text that is not drawn.
 
 ##### ApplyStyle(parent, element, isRoot)
 

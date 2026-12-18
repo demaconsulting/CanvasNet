@@ -421,27 +421,109 @@ internal sealed partial class SvgBinder
         return SvgValueParser.TryParseColor(text, out var color) ? SvgValue<Rgba32>.Of(color) : null;
     }
 
-    /// <summary>The CSS <c>display</c> keywords other than <c>none</c>, which all leave an SVG element rendered.</summary>
-    private static readonly HashSet<string> RenderedDisplayKeywords = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>The <c>&lt;display-outside&gt;</c> keywords of CSS Display 3.</summary>
+    private static readonly HashSet<string> DisplayOutside = new(StringComparer.OrdinalIgnoreCase) { "block", "inline", "run-in" };
+
+    /// <summary>The <c>&lt;display-inside&gt;</c> keywords of CSS Display 3.</summary>
+    private static readonly HashSet<string> DisplayInside = new(StringComparer.OrdinalIgnoreCase)
     {
-        "inline", "block", "inline-block", "flow", "flow-root", "flex", "inline-flex", "grid", "inline-grid", "table",
-        "inline-table", "list-item", "contents", "run-in", "ruby", "table-row", "table-cell", "table-caption",
+        "flow", "flow-root", "table", "flex", "grid", "ruby",
     };
 
-    /// <summary>Parses a <c>display</c> value down to whether the element is rendered.</summary>
+    /// <summary>The single keywords of CSS Display 3 other than <c>none</c> and <c>contents</c>: <c>&lt;display-internal&gt;</c> and <c>&lt;display-legacy&gt;</c>, and the ones that stand alone.</summary>
+    private static readonly HashSet<string> DisplayStandalone = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "table-row-group", "table-header-group", "table-footer-group", "table-row", "table-cell", "table-column-group",
+        "table-column", "table-caption", "ruby-base", "ruby-text", "ruby-base-container", "ruby-text-container",
+        "inline-block", "inline-table", "inline-flex", "inline-grid", "list-item",
+    };
+
+    /// <summary>
+    ///     Parses a <c>display</c> value by the grammar of CSS Display 3 (the one and the two-value syntax, and the
+    ///     <c>list-item</c> forms) down to what an SVG element does with it.
+    /// </summary>
     /// <param name="text">The value.</param>
-    /// <param name="value"><see cref="SvgDisplay.None"/> for <c>none</c>, otherwise <see cref="SvgDisplay.Inline"/>.</param>
-    /// <returns><see langword="true"/> for a CSS <c>display</c> keyword.</returns>
+    /// <param name="value">
+    ///     <see cref="SvgDisplay.None"/> for <c>none</c>, <see cref="SvgDisplay.Contents"/> for <c>contents</c>, otherwise
+    ///     <see cref="SvgDisplay.Inline"/>: any other valid value leaves an SVG element rendered.
+    /// </param>
+    /// <returns><see langword="true"/> for a valid <c>display</c> value.</returns>
+    /// <remarks>
+    ///     <c>[ &lt;display-outside&gt; || &lt;display-inside&gt; ] | &lt;display-listitem&gt; | &lt;display-internal&gt; |
+    ///     &lt;display-box&gt; | &lt;display-legacy&gt;</c>, where <c>&lt;display-listitem&gt;</c> is
+    ///     <c>&lt;display-outside&gt;? &amp;&amp; [ flow | flow-root ]? &amp;&amp; list-item</c>. Keywords match without regard to
+    ///     case; a value the grammar does not allow (<c>block block</c>, <c>table flex</c>, <c>none block</c>, an unknown
+    ///     keyword) is invalid and dropped, so a lower declaration applies.
+    /// </remarks>
     private static bool TryParseDisplay(string text, out SvgDisplay value)
     {
         value = SvgDisplay.Inline;
-        if (text.Equals("none", StringComparison.OrdinalIgnoreCase))
+        var tokens = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        switch (tokens.Length)
         {
-            value = SvgDisplay.None;
-            return true;
+            case 1:
+                if (tokens[0].Equals("none", StringComparison.OrdinalIgnoreCase))
+                {
+                    value = SvgDisplay.None;
+                    return true;
+                }
+
+                if (tokens[0].Equals("contents", StringComparison.OrdinalIgnoreCase))
+                {
+                    value = SvgDisplay.Contents;
+                    return true;
+                }
+
+                return DisplayOutside.Contains(tokens[0]) || DisplayInside.Contains(tokens[0]) || DisplayStandalone.Contains(tokens[0]);
+
+            case 2 or 3:
+                return tokens.Any(token => token.Equals("list-item", StringComparison.OrdinalIgnoreCase))
+                    ? IsListItemDisplay(tokens)
+                    : tokens.Length == 2 && IsOutsideAndInside(tokens[0], tokens[1]);
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Tells whether two keywords are one <c>&lt;display-outside&gt;</c> and one <c>&lt;display-inside&gt;</c>, in either order.</summary>
+    /// <param name="first">The first keyword.</param>
+    /// <param name="second">The second keyword.</param>
+    /// <returns><see langword="true"/> for a valid pair.</returns>
+    private static bool IsOutsideAndInside(string first, string second) =>
+        (DisplayOutside.Contains(first) && DisplayInside.Contains(second)) ||
+        (DisplayOutside.Contains(second) && DisplayInside.Contains(first));
+
+    /// <summary>
+    ///     Tells whether the keywords are a <c>&lt;display-listitem&gt;</c>: <c>list-item</c> once, with at most one
+    ///     <c>&lt;display-outside&gt;</c> and at most one of <c>flow</c> and <c>flow-root</c>.
+    /// </summary>
+    /// <param name="tokens">The two or three keywords, one of which is <c>list-item</c>.</param>
+    /// <returns><see langword="true"/> for a valid list item value.</returns>
+    private static bool IsListItemDisplay(string[] tokens)
+    {
+        int items = 0, outsides = 0, flows = 0;
+        foreach (var token in tokens)
+        {
+            if (token.Equals("list-item", StringComparison.OrdinalIgnoreCase))
+            {
+                items++;
+            }
+            else if (DisplayOutside.Contains(token))
+            {
+                outsides++;
+            }
+            else if (token.Equals("flow", StringComparison.OrdinalIgnoreCase) || token.Equals("flow-root", StringComparison.OrdinalIgnoreCase))
+            {
+                flows++;
+            }
+            else
+            {
+                return false;
+            }
         }
 
-        return RenderedDisplayKeywords.Contains(text);
+        return items == 1 && outsides <= 1 && flows <= 1;
     }
 
     /// <summary>Parses a keyword property, or a CSS-wide keyword.</summary>

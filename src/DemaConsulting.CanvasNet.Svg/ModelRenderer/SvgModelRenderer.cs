@@ -116,6 +116,15 @@ internal static partial class SvgModelRenderer
         };
         var fontEnvironment = new FontEnvironment(fonts, options?.UseSystemFonts ?? true);
         var rootState = ApplyStyle(ModelState.Initial(basis, fontEnvironment), root, isRoot: true);
+
+        // display: none on the root removes the whole document from the rendering (SVG 2, Rendering Model 3.2.3), and so does
+        // display: contents, which computes to none for the root element (CSS Display 3, Appendix B): nothing is drawn, no
+        // position binding is resolved, and nothing below it is visited
+        if (root.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.None or SvgDisplay.Contents })
+        {
+            return;
+        }
+
         var context = new Context(document, surface, options, diagnostics);
         var scope = new Scope(0, 0, new GeometryWorkBudget());
         try
@@ -480,6 +489,42 @@ internal static partial class SvgModelRenderer
             HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(key.Owner), key.ViewportWidth, key.ViewportHeight);
     }
 
+    /// <summary>
+    ///     Tells whether an element computes to <c>display: none</c>: it says so, or it says <c>contents</c> and is not a
+    ///     container that can be stripped from the formatting tree (CSS Display 3, Appendix B: for an SVG shape, text, image,
+    ///     or any other element that is not a renderable container, <c>contents</c> computes to <c>none</c>). The property does
+    ///     not apply to a <c>symbol</c>, whose instance always computes to <c>inline</c> (SVG 2, Structure 5.9).
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <returns><see langword="true"/> when the element and its subtree are not rendered.</returns>
+    private static bool ComputesToNone(SvgElement element) =>
+        element is not SvgSymbol &&
+        element.Style.Display is { Kind: SvgValueKind.Value, Value: var display } &&
+        (display == SvgDisplay.None || (display == SvgDisplay.Contents && !IsContainerThatCanBeUnboxed(element)));
+
+    /// <summary>Tells whether an element is one that <c>display: contents</c> strips from the formatting tree.</summary>
+    /// <param name="element">The element.</param>
+    /// <returns><see langword="true"/> for <c>g</c>, <c>a</c>, <c>switch</c>, and <c>use</c>.</returns>
+    private static bool IsContainerThatCanBeUnboxed(SvgElement element) => element is SvgGroup or SvgAnchor or SvgSwitch or SvgUse;
+
+    /// <summary>Tells whether an element is a container that says <c>display: contents</c>, so that its own box is not made.</summary>
+    /// <param name="element">The element.</param>
+    /// <returns><see langword="true"/> when the element is replaced by its contents.</returns>
+    private static bool IsUnboxed(SvgElement element) =>
+        IsContainerThatCanBeUnboxed(element) && element.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.Contents };
+
+    /// <summary>
+    ///     Makes the copy of a container that stands for its contents: no transform, no effects (they live in the style), and
+    ///     for a <c>use</c> no position or size, which control the layout of the box that is not made.
+    /// </summary>
+    /// <param name="element">The container that says <c>display: contents</c>.</param>
+    /// <returns>The bare element, which only has its children or its reference.</returns>
+    private static SvgElement Unbox(SvgElement element) => element switch
+    {
+        SvgUse use => use with { Style = SvgStyle.Empty, Transform = null, X = default, Y = default, Width = null, Height = null },
+        _ => element with { Style = SvgStyle.Empty, Transform = null },
+    };
+
     /// <summary>Tells whether a node only defines content for reference and is never drawn in place.</summary>
     /// <param name="node">The node.</param>
     /// <returns><see langword="true"/> for <c>defs</c>, paint servers, <c>clipPath</c>, <c>mask</c>, <c>marker</c>, and <c>filter</c>.</returns>
@@ -542,17 +587,27 @@ internal static partial class SvgModelRenderer
         // display of none on an ancestor of the referenced element never reaches here, since the walk starts at the target
         // (a sprite sheet inside a hidden svg or defs still renders). The display property does not apply to a symbol, whose
         // instance always computes to inline (SVG 2, Structure 5.9)
-        if (element is not SvgSymbol && element.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.None })
+        if (ComputesToNone(element))
         {
             return;
         }
 
-        if (element.Extras?.Fault is { } fault)
+        // display: contents on a container strips its own box: its children (or the instance of a use) are drawn in its place,
+        // with what they inherit from it but without its transform, position, opacity, clip, mask, or filter (CSS Display 3,
+        // Appendix B)
+        var unboxed = IsUnboxed(element);
+        if (!unboxed && element.Extras?.Fault is { } fault)
         {
             throw new InvalidDataException(fault);
         }
 
         var state = ApplyStyle(parentState, element);
+        if (unboxed)
+        {
+            state = state with { Opacity = parentState.Opacity };
+            element = Unbox(element);
+        }
+
         var transform = (element.Transform ?? Matrix3x2.Identity) * parentTransform;
 
         // A composed transform can overflow although every factor is finite; the subtree is then skipped

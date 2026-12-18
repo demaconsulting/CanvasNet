@@ -122,18 +122,19 @@ sections:
               The ModelRenderer subsystem shall render a document as SVG 2, CSS Cascade 4, CSS Values 4, CSS Color 4,
               CSS Masking 1, Filter Effects 1 and the URL Standard say, where the retired element renderer did not:
               currentColor and the inherited color property (also through a use, and from the own ancestors of a
-              gradient stop, a filter primitive, and marker content), display none (with its normal effect on a use
-              instance and on the content of an effect element, and none from an ancestor of the referenced element or
-              on a symbol), the stops and children a paint server takes through href inheriting from the referencing
-              paint server, the coordinates, units, transform, spread method, tile, and viewBox of a gradient or pattern
-              inherited from its template when it does not specify them, a symbol drawn only through a use in a clipped
-              viewport at its own x and y, the content of a pattern having its origin at the tile origin, revert and
-              revert-layer rolling back past the author origin, the clip-rule inherited by the children of a clip path,
-              a marker orient in every angle unit, a marker overflow that inherits from its parent, an image href parsed
-              as a URL, a paint that names another document using its fallback, keywords and function names matched
-              without regard to case, the CSS-wide keyword initial giving the initial value, an invalid declaration
-              dropped so that a lower source applies, and the content of a marker, pattern, mask, or clip path
-              inheriting from its own ancestors.
+              gradient stop, a filter primitive, and marker content), display none (also on the root) and display
+              contents, read by the grammar of CSS Display 3 (with its normal effect on a use instance and on the
+              content of an effect element, and none from an ancestor of the referenced element or on a symbol), the
+              stops and children a paint server takes through href inheriting from the referencing paint server, the
+              coordinates, units, transform, spread method, tile, and viewBox of a gradient or pattern inherited from
+              its template when it does not specify them, a symbol drawn only through a use in a clipped viewport at its
+              own x and y, the content of a pattern having its origin at the tile origin, revert and revert-layer
+              rolling back past the author origin, the clip-rule inherited by the children of a clip path, a marker
+              orient in every angle unit, a marker overflow that inherits from its parent, an image href parsed as a
+              URL, a paint that names another document using its fallback, keywords and function names matched without
+              regard to case, the CSS-wide keyword initial giving the initial value, an invalid declaration dropped so
+              that a lower source applies, and the content of a marker, pattern, mask, or clip path inheriting from its
+              own ancestors.
             justification: |
               The goal is a compliant SVG renderer, not a private dialect; each case is checked against pixels that
               follow from the specification, never against the output of the element renderer.
@@ -153,6 +154,16 @@ sections:
               - Conformance_Display_NoneOnAnEffectElementOrAncestor_DoesNotAlterTheEffect_ButHidesItsContent
               - Conformance_Display_NoneOnAClipPathChild_ContributesNothing
               - Conformance_Display_InvalidValueIsIgnored
+              - Conformance_Display_NoneOrContentsOnTheRoot_RendersNothing
+              - Conformance_Display_OtherValuesOnTheRoot_RenderTheDocument
+              - Conformance_Display_AnyValidValueOtherThanNoneIsValid
+              - Conformance_Display_AnInvalidValueIsDroppedAndTheLowerOneStays
+              - Conformance_Display_NoneThenAValidValueInOneBlock_ShowsTheElement
+              - Conformance_DisplayContents_OnAGroup_DrawsTheChildrenWithoutTheBox
+              - Conformance_DisplayContents_OnAnAnchorAndASwitch_DrawsTheContents
+              - Conformance_DisplayContents_OnAUse_DrawsTheInstanceWithoutItsBox
+              - Conformance_DisplayContents_OnAShapeOrAClipPathChild_ComputesToNone
+              - Conformance_PatternContent_ATemplateThatIsNotAPatternIsNoTemplate
               - Conformance_GradientStopsThroughHref_InheritFromTheReferencingGradient
               - Conformance_PatternChildrenThroughHref_InheritFromTheReferencingPattern
               - Conformance_Symbol_IsNeverDrawnInPlace

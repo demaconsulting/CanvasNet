@@ -85,6 +85,6 @@ document.
 `transform`, the root `viewBox`) is thrown when the walk reaches the node, even for an attribute the walker would not
 have read (the radius of an empty `rect`); an invalid CSS property value is not an error but a dropped declaration. A
 nested `svg` is not drawn (its viewport, modeled as `SvgNestedSvg`, becomes meaningful with the vector composition of a
-later step). `display: contents`, `visibility`, and `paint-order` are not read. The messages of an
+later step). `visibility` and `paint-order` are not read. The messages of an
 `InvalidDataException` differ where the reader names the fault, while the exception type and the budget messages are the
 same.

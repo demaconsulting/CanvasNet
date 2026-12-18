@@ -106,7 +106,12 @@ CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox
   that says it or sits under an element that does), and on the children of a clip path, mask, marker, or pattern, but
   `display: none` on a `symbol`, `clipPath`, `mask`, `marker`, `pattern`, gradient, or on any ancestor of an element
   that a `use` references changes nothing: a sprite sheet inside `<svg style="display:none">`, a hidden `defs`, or a
-  hidden `g` is drawn through its `use` elements, as in a browser.
+  hidden `g` is drawn through its `use` elements, as in a browser. `display: none` on the root `svg` renders nothing.
+  The value follows the grammar of CSS Display 3 (`block flow`, `table-row-group`, `inline list-item`, ...): any valid
+  value other than `none` and `contents` renders the element, so `display: none; display: table-row-group` shows it, and
+  an invalid value is dropped. `display: contents` on a `g`, `a`, `switch`, or `use` draws its contents in its place
+  without its own transform, position, opacity, clip path, mask, or filter; on the root, a shape, text, or an image it
+  means `none`.
 - **`revert`**: `revert` and `revert-layer` roll a property back past the whole author origin, so a presentation
   attribute on the same element is discarded too; the SVG user-agent style sheet sets none of the properties read here
   except `overflow` (`hidden` for a marker, pattern, symbol, image, and nested `svg`), so the result is the inherited
@@ -140,7 +145,7 @@ CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox
 - **Content that is referenced**: a marker, pattern, mask, or clip path inherits its presentation from its own ancestors
   in the document (for example the `fill` of the root `svg`), never from the shape that references it.
 
-Not read: `visibility`, `paint-order`, `display: contents` (rendered like `inline`), and nested `svg` viewports.
+Not read: `visibility`, `paint-order`, and nested `svg` viewports.
 A pattern's content has its origin at the tile's `(x, y)`: without a `viewBox`, `x` and `y` move the tile and its
 content together, and `patternContentUnits="objectBoundingBox"` scales the content by the size of the box and does not
 offset it by the position of the box.

@@ -115,8 +115,23 @@ the test is the conformance test that checks the new behavior against pixels der
   element, and on the children of a clip path, mask, marker, or pattern; `none` on an ancestor of the element a `use`
   references does not reach the instance (a sprite sheet in a hidden `svg`, `defs`, or `g` draws), and `none` on the
   `symbol`, `clipPath`, `mask`, `marker`, or `pattern` element or on its ancestors changes nothing, as the property does
-  not apply to them; every other CSS value, and an invalid one, renders.
+  not apply to them; `none` on the root element renders nothing, before any position binding is resolved. The value is
+  read by the whole grammar of CSS Display 3 (one keyword, the two-value syntax in either order, the list item forms,
+  the internal and legacy keywords, in any case): every valid value other than `none` and `contents` renders, so
+  `display: none; display: table-row-group` shows the element, and a value the grammar does not allow (`block block`,
+  `table flex`, `none block`, an unknown keyword) is dropped like any invalid declaration, so the declaration below it
+  stays.
 - **Code**: `display`. **Tests**: `Conformance_Display_*`.
+
+#### `display: contents`
+
+- **Spec**: CSS Display 3, Appendix B (SVG elements).
+- **Old**: not read, so the element was drawn as a plain box.
+- **New**: on `g`, `a`, `switch`, and `use` the box is not made: the children (or the instance of the `use`) are drawn
+  in its place with what they inherit from it, but without its transform, `x`, `y`, `width`, `height`, opacity, clip
+  path, mask, or filter; on the root element, a shape, text, an image, and every other element it computes to `none`,
+  also for a child of a clip path.
+- **Code**: `display`. **Tests**: `Conformance_DisplayContents_*`, `Conformance_Display_NoneOrContentsOnTheRoot_*`.
 
 #### Paint server templates (`href`)
 
@@ -282,8 +297,10 @@ the test is the conformance test that checks the new behavior against pixels der
 #### Pattern `href`
 
 - **Spec**: SVG 2, Paint Servers.
-- **Old**: followed the `href` of any element. **New**: followed only to a `pattern`.
-- **Code**: `pattern-template-chain`. **Tests**: `SvgModelFeatures_FindPending_PatternTemplateChain_*`.
+- **Old**: followed the `href` of any element, for the content as well as for the attributes. **New**: followed only to
+  a `pattern`: a pattern that names a `g` has no template and, with no content of its own, paints nothing.
+- **Code**: `pattern-template-chain`. **Tests**: `SvgModelFeatures_FindPending_PatternTemplateChain_*`,
+  `Conformance_PatternContent_ATemplateThatIsNotAPatternIsNoTemplate`.
 
 #### `font-style: oblique <angle>`
 
@@ -311,12 +328,12 @@ the test is the conformance test that checks the new behavior against pixels der
 - **Old**: joined in a string, invalid outside one (element renderer only). **New**: the same in the reader.
 - **Code**: none (both agree). **Test**: `SvgCodec_Load_FontFamilyBackslashNewline_JoinsLinesInStringAndDropsInIdent`.
 
-Known remaining limits (not differences between the two renderers): `display: contents`, `visibility`, `paint-order`,
-and `color-interpolation-filters` are not read, and nested `svg` viewports are not drawn (the element renderer did none
-of these either; the corpus document `unsupported-visibility-paint-order-nested-svg` renders identically through both
-paths); the bounds a filter on a `use` of a `symbol` is laid out on are those of the content before the viewport clip;
-`stop-color: inherit` and the like are followed through the document parent only for a stop, a flood, and a lighting
-color.
+Known remaining limits (not differences between the two renderers): `visibility`, `paint-order`, and
+`color-interpolation-filters` are not read, `display` on a `tspan` and on a position binding target is not read, and
+nested `svg` viewports are not drawn (the element renderer did none of these either; the corpus document
+`unsupported-visibility-paint-order-nested-svg` renders identically through both paths); the bounds a filter on a `use`
+of a `symbol` is laid out on are those of the content before the viewport clip; `stop-color: inherit` and the like are
+followed through the document parent only for a stop, a flood, and a lighting color.
 
 ### Budgets and Diagnostics
 

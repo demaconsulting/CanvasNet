@@ -359,7 +359,7 @@ internal static partial class SvgModelRenderer
 
             // A node the reader keeps only as a tombstone has no style and draws nothing; an element with display: none
             // contributes no clip shape (CSS Masking 1: the clipping path is the union of the shapes that render)
-            if (child is not SvgElement element || element.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.None })
+            if (child is not SvgElement element || ComputesToNone(element))
             {
                 continue;
             }
@@ -609,17 +609,24 @@ internal static partial class SvgModelRenderer
         }
 
         var element = (SvgElement)node;
-        if (element is not SvgSymbol && element.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.None })
+        if (ComputesToNone(element))
         {
             return null;
         }
 
-        if (element.Extras?.Fault is { } fault)
+        var unboxed = IsUnboxed(element);
+        if (!unboxed && element.Extras?.Fault is { } fault)
         {
             throw new InvalidDataException(fault);
         }
 
         var state = ApplyStyle(parentState, element);
+        if (unboxed)
+        {
+            state = state with { Opacity = parentState.Opacity };
+            element = Unbox(element);
+        }
+
         var transform = (element.Transform ?? Matrix3x2.Identity) * relativeTransform;
         if (!IsFiniteTransform(transform))
         {

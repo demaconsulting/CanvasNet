@@ -199,11 +199,12 @@ internal static partial class SvgModelRenderer
     /// </summary>
     /// <param name="start">The pattern that was referenced.</param>
     /// <param name="context">The render context holding the cache and the document.</param>
-    /// <returns>The node with content (not merged across the chain), or <see langword="null"/> when the chain ends without one.</returns>
+    /// <returns>The pattern with content (not merged across the chain), or <see langword="null"/> when the chain ends without one.</returns>
     /// <exception cref="InvalidDataException">Thrown when the chain revisits a node.</exception>
     /// <remarks>
-    ///     As in the element renderer, an <c>href</c> to an element that is not a pattern is followed too, and a child
-    ///     element of any kind (a <c>title</c> or a <c>desc</c> as well) counts as content. The model keeps a title and a
+    ///     Only a <c>pattern</c> is a template (SVG 2, Paint Servers 14.1.1): an <c>href</c> to any other element ends the
+    ///     chain, where the element renderer followed it to the children of any element. A child element of any kind (a
+    ///     <c>title</c> or a <c>desc</c> as well) counts as content, as in the element renderer; the model keeps a title and a
     ///     description on the element, so they count here.
     /// </remarks>
     private static SvgNode? ResolvePatternContent(SvgPattern start, Context context)
@@ -213,8 +214,8 @@ internal static partial class SvgModelRenderer
             return cached;
         }
 
-        var visited = new HashSet<SvgNode>(ReferenceEqualityComparer.Instance);
-        SvgNode current = start;
+        var visited = new HashSet<SvgPattern>(ReferenceEqualityComparer.Instance);
+        var current = start;
         while (visited.Add(current))
         {
             if (HasChildElement(current))
@@ -223,7 +224,7 @@ internal static partial class SvgModelRenderer
                 return current;
             }
 
-            if (current is not SvgPattern { Template: { } template } || context.Document.Find(template.Id) is not { } next)
+            if (current.Template is not { } template || context.Document.Resolve(template) is not { } next)
             {
                 // The terminal case is cached too, so a chain without content is not walked again
                 context.PatternContent[start] = null;

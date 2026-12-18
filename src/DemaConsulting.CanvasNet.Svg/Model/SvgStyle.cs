@@ -176,8 +176,14 @@ internal enum SvgOverflow
 /// <summary>A <c>display</c> value, reduced to what decides whether an element is rendered.</summary>
 internal enum SvgDisplay
 {
-    /// <summary>Any value other than <c>none</c>: the element is rendered.</summary>
+    /// <summary>Any value other than <c>none</c> and <c>contents</c>: the element is rendered.</summary>
     Inline,
+
+    /// <summary>
+    ///     <c>contents</c>: the element makes no box of its own; a container is replaced by its contents, and any other
+    ///     element is not rendered (CSS Display 3, Appendix B).
+    /// </summary>
+    Contents,
 
     /// <summary><c>none</c>: the element and its descendants are not rendered.</summary>
     None,
