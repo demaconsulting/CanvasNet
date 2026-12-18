@@ -136,6 +136,27 @@ sections:
                   - SvgValueParser_TryParsePoints_SurroundingWhiteSpace_IsIgnoredAsIfTrimmed
                   - SvgReader_Read_ForeignNamespaceAttributeOverLimit_ThrowsInvalidData
 
+              - id: CanvasNetSvg-Serialization-SvgReader-ImageDataBudget
+                title: >-
+                  The SvgReader unit shall charge the characters of every attribute value that is a data URI (the
+                  embedded pictures of image and feImage elements) to an image-data budget of 67,108,864 characters in
+                  place of the document budget and the attribute limit, shall hold every other character of the document
+                  to 5,000,000 (counted as the reader consumes the content and checked exactly when the document is
+                  read), shall bound the bytes a stream may deliver by both budgets together, and shall fail a load over
+                  either with an InvalidDataException that names the budget, deterministically, so that a document with
+                  a large embedded photo loads while hostile content, many small pictures, and a huge attribute that is
+                  not a picture are still refused.
+                justification: |
+                  The library writes self-contained copies and contact sheets that embed photos; it must read back
+                  what it writes, while the rest of a document keeps the small budget that bounds a hostile document.
+                tests:
+                  - SvgReader_Read_EmbeddedPictureOverTheDocumentBudget_IsReadAndDrawn
+                  - SvgReader_Read_ContentOverTheDocumentBudget_IsRefusedWhateverTheImageData
+                  - SvgReader_Read_ImageDataBudget_AcceptsLimitAndRejectsOneMore
+                  - SvgReader_Read_ManySmallDataUris_SumAgainstTheImageBudget
+                  - SvgReader_Read_HugeNonImageAttributeAndOversizedStream_FailDeterministically
+                  - SvgReader_Read_NonAsciiText_IsCountedInCharacters
+
               - id: CanvasNetSvg-Serialization-SvgReader-DeferredFaults
                 title: >-
                   The SvgReader unit shall keep a malformed geometry attribute, path data, point list, transform, or

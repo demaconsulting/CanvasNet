@@ -494,16 +494,17 @@ public partial class SvgReaderTests
     [Fact]
     public void SvgReader_Read_OversizedString_IsRefusedBeforeEncoding()
     {
-        // Arrange: the text exists already; only what Read itself allocates is measured
-        var xml = new string(' ', SvgLimits.MaxDocumentCharacters + 1);
+        // Arrange: the text exists already; only what Read itself allocates is measured. It is longer than the two budgets together
+        var limits = new SvgReadLimits(1_000_000, 1_000_000);
+        var xml = new string(' ', 2_000_001);
         var before = GC.GetAllocatedBytesForCurrentThread();
 
         // Act
-        var ex = Assert.Throws<InvalidDataException>(() => SvgReader.Read(xml));
+        var ex = Assert.Throws<InvalidDataException>(() => SvgReader.Read(xml, limits));
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        // Assert: far less than the 5 MB (and the 15 MB UTF-8 copy) an encoding step would take
-        Assert.Contains("longer than 5000000 characters", ex.Message, StringComparison.Ordinal);
+        // Assert: far less than the 2 MB (and the 6 MB UTF-8 copy) an encoding step would take
+        Assert.Contains("longer than 1000000 characters", ex.Message, StringComparison.Ordinal);
         Assert.True(allocated < 1_000_000, $"Read allocated {allocated} bytes");
     }
 
@@ -518,7 +519,7 @@ public partial class SvgReaderTests
         Assert.Throws<InvalidDataException>(() => SvgReader.Read(source));
 
         // Assert: the source was never read past the limit plus the one byte that proves the overrun
-        Assert.True(source.BytesProduced <= SvgLimits.MaxDocumentBytes + 1, $"{source.BytesProduced} bytes were read");
+        Assert.True(source.BytesProduced <= SvgLimits.MaxDocumentInputBytes + 1, $"{source.BytesProduced} bytes were read");
     }
 
     /// <summary>Proves that the counting wrapper fails once the limit is passed and never asks for more than one extra byte.</summary>

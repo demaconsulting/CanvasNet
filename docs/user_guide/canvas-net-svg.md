@@ -77,7 +77,9 @@ skipped this way is reported, see *Unsupported Features* below); malformed/unpar
 (and says that `--` is not allowed inside an XML comment when that is the cause).
 
 Rendering is bounded by fixed resource budgets so that hostile input cannot consume unbounded
-memory or CPU: a cap on document size (5,000,000 characters), element nesting depth (100) and
+memory or CPU: a cap on document size (5,000,000 characters, not counting embedded image data), a separate cap on
+embedded image data (the `data:` URIs of picture links, 67,108,864 characters in all, so a document with a large photo
+loads), element nesting depth (100) and
 total rendered elements (100,000); cumulative geometry and CSS-matching work budgets; and, for
 filters, a cap of 1,000 primitives per filter, a per-filter work budget (primitive count times
 region area) and a cumulative per-`Load`-call filter work budget. A filter whose region is too

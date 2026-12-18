@@ -96,9 +96,10 @@ while `@charset` and `@namespace` are none and the rules around them apply.
 
 Asserts `InvalidDataException` for an internal entity DOCTYPE, an external DTD (nothing is fetched), a mismatched end
 tag (message names line 2), empty input, an `html` root, and a root in another namespace; asserts the argument
-exceptions; asserts font-family reading honors quotes, escapes, and unquoted multi-word names; asserts a text of more
-than 5,000,000 characters is refused before it is encoded (allocation measure), that an endless stream is never read
-past the byte limit, and that the counting wrapper fails at its limit.
+exceptions; asserts font-family reading honors quotes, escapes, and unquoted multi-word names; asserts a text longer
+than the two budgets together (documents and image data) is refused before it is encoded (allocation measure, with
+lowered budgets), that an endless stream is never read past the byte limit, and that the counting wrapper fails at its
+limit.
 
 ##### CanvasNetSvg-Serialization-SvgReader-LoadBudgets: Limits Are Exact And Deterministic
 
@@ -126,6 +127,26 @@ that counting a 245,000-point list against a budget of 10 allocates under 4 KB (
 cannot afford, and no trimmed copy of the text is made), that parsing an affordable list of 100,000 points allocates
 no more than its exact array (8 bytes a point, no list growth), and that surrounding white space (including a no-break
 space) is ignored while a leading comma or an interior no-break space is malformed, as when the text was trimmed.
+
+##### CanvasNetSvg-Serialization-SvgReader-ImageDataBudget: Embedded Pictures Have A Budget Of Their Own
+
+**Tests** (`SvgReaderTests.ImageData.cs`): `SvgReader_Read_EmbeddedPictureOverTheDocumentBudget_IsReadAndDrawn`,
+`SvgReader_Read_ContentOverTheDocumentBudget_IsRefusedWhateverTheImageData`,
+`SvgReader_Read_ImageDataBudget_AcceptsLimitAndRejectsOneMore`,
+`SvgReader_Read_ManySmallDataUris_SumAgainstTheImageBudget`,
+`SvgReader_Read_HugeNonImageAttributeAndOversizedStream_FailDeterministically`,
+`SvgReader_Read_NonAsciiText_IsCountedInCharacters`
+
+A PNG of noise whose data URI is about 8 million characters (more than the document budget) in an `image` loads, is a
+`Data` link of that length, and is drawn by the codec. A comment of 6,000,000 characters fails with the document budget
+message alone and beside a picture of 1,000,000 characters (the picture does not pay for it). With the budgets lowered
+(`SvgReadLimits`) a picture of exactly the image budget loads and one character more fails naming the budget, a value
+with leading white space and an upper case scheme counts as a data URI, 99 pictures of 100 characters load under a
+budget of 9,999 and 100 fail with the same message every time, an attribute of 2,000,000 characters that is not a data
+URI fails the attribute limit (it is not image data), a stream over four bytes for each document character plus one for
+each image character fails at that byte count, a text over both budgets together is refused before it is encoded, and
+600 two-byte characters under a document budget of 1,000 characters load (characters are counted, not bytes, also with a
+byte order mark).
 
 ##### CanvasNetSvg-Serialization-SvgReader-DeferredFaults: Bad Attributes Do Not Fail The Load
 

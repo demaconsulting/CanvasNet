@@ -94,9 +94,11 @@ public sealed record MontageRequest(string Output)
     /// <summary>
     ///     Gets the largest size in bytes an SVG sheet may have; more than zero, <see cref="MaxSvgBytes"/> by default.
     ///     It is charged as the sheet grows (the SVG of each vector cell, the data URI of each PNG cell), so a sheet that
-    ///     would be larger fails with the code <c>size-limit</c> before it is written, and nothing is written. The effective
-    ///     limit is the smaller of this value and the 5,000,000 characters the SVG reader accepts (<c>SvgLimits.MaxDocumentCharacters</c>),
-    ///     so a written sheet can always be read back; the number of elements is bounded by the reader's limit too. It does not
+    ///     would be larger fails with the code <c>size-limit</c> before it is written, and nothing is written. A sheet must also
+    ///     be readable by the library, so it is refused too (the same code) when it has more characters that are not embedded
+    ///     image data than the SVG reader accepts (5,000,000; the data URIs of the PNG cells and of embedded pictures are
+    ///     charged separately), more characters of embedded image data than its image budget (64 MiB of characters), or more
+    ///     elements than it reads, so a written sheet can always be read back. It does not
     ///     apply to a sheet of pixels, which has the size limit of its layout.
     /// </summary>
     public long MaxOutputBytes { get; init; } = MaxSvgBytes;

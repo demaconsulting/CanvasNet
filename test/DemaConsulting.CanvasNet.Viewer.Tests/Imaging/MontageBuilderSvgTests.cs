@@ -3,6 +3,7 @@ using System.Text;
 using System.Xml.Linq;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
+using DemaConsulting.CanvasNet.Svg;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
 
 namespace DemaConsulting.CanvasNet.Viewer.Tests.Imaging;
@@ -407,11 +408,11 @@ public class MontageBuilderSvgTests
     }
 
     /// <summary>
-    ///     Test that a sheet larger than the SVG reader accepts (5,000,000 characters) fails with <c>size-limit</c> before
-    ///     anything is written, although the limit of the request is 64 MiB.
+    ///     Test that a sheet with a picture of about 7.7 million characters, more than the SVG reader's document budget, is
+    ///     written and read back, because embedded image data has a budget of its own (64 MiB of characters).
     /// </summary>
     [Fact]
-    public void MontageBuilder_Execute_SvgSheet_OverTheReaderDocumentLimit_FailsSizeLimitAndWritesNothing()
+    public void MontageBuilder_Execute_SvgSheet_PictureOverTheDocumentBudget_IsWrittenAndReadBack()
     {
         // Arrange: a picture of noise whose data URI is about 7.7 million characters
         using var directory = new TempDirectory();
@@ -433,15 +434,42 @@ public class MontageBuilderSvgTests
         var output = directory.Combine("sheet.svg");
 
         // Act
-        var ex = Assert.Throws<ViewerException>(() => MontageBuilder.Execute([SourceLoader.Probe(path)], CreateRequest(output, false, 0, 1600)));
+        var result = MontageBuilder.Execute([SourceLoader.Probe(path)], CreateRequest(output, false, 0, 1600));
+        using var stream = File.OpenRead(output);
+        using var drawn = SvgCodec.Load(stream, 40, 30);
+
+        // Assert: the file is over the budget of the rest of a document, is written, and is read and drawn by the library
+        Assert.True(new FileInfo(output).Length > 5_000_000);
+        Assert.Equal(SvgFlattener.RasterMode, result.Cells[0].Mode);
+        Assert.Equal(255, drawn[20, 15].A);
+    }
+
+    /// <summary>
+    ///     Test that a sheet with more characters that are not embedded image data than the SVG reader accepts (5,000,000)
+    ///     fails with <c>size-limit</c> before anything is written, although the limit of the request is 64 MiB.
+    /// </summary>
+    [Fact]
+    public void MontageBuilder_Execute_SvgSheet_ContentOverTheDocumentBudget_FailsSizeLimitAndWritesNothing()
+    {
+        // Arrange: two drawings of about 3 million characters of ids each (each is readable alone)
+        using var directory = new TempDirectory();
+        var body = string.Concat(Enumerable.Range(0, 3).Select(i => $"<rect id='{i}{new string('a', 990_000)}' width='1' height='1'/>"));
+        SourceInfo[] infos =
+        [
+            SourceLoader.Probe(FixtureFactory.WriteText(directory.Path, "a.svg", $"<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'>{body}</svg>")),
+            SourceLoader.Probe(FixtureFactory.WriteText(directory.Path, "b.svg", $"<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'>{body}</svg>"))
+        ];
+        var output = directory.Combine("sheet.svg");
+
+        // Act
+        var ex = Assert.Throws<ViewerException>(() => MontageBuilder.Execute(infos, CreateRequest(output)));
 
         // Assert
         Assert.Equal(MontageRequest.MaxSvgBytes, new MontageRequest(output).MaxOutputBytes);
         Assert.Equal(ErrorCodes.SizeLimit, ex.Code);
-        Assert.Contains("5000000 characters", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("5000000 characters that are not embedded image data", ex.Message, StringComparison.Ordinal);
         Assert.False(File.Exists(output));
     }
-
     /// <summary>
     ///     Test that a picture that would nest the sheet deeper than the SVG reader accepts is a PNG picture of its cell with
     ///     the note <c>svg-montage-vector-fallback</c>, and that the sheet is still a sheet the reader accepts.

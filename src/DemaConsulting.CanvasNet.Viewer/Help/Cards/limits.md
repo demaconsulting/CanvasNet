@@ -105,8 +105,9 @@ produces.
 
 ## SVG and documents
 
-- **SVG**: At most 5,000,000 characters, nesting depth 100, and 100,000 rendered
-  elements; beyond that the file is corrupt-input.
+- **SVG**: At most 5,000,000 characters plus 64 Mi characters of embedded
+  pictures (data: URIs), nesting depth 100, and 100,000 rendered elements;
+  beyond that the file is corrupt-input.
 - **PPTX**: Opening a presentation buffers the whole package in memory, up to
   256 MiB.
 - **SVG flatten**: Flattening (`SvgFlattener`) draws at most 64 pictures (nested

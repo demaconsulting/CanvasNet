@@ -19,11 +19,12 @@ internal static partial class SvgPictureSplicer
         TimeSpan.FromSeconds(1));
 
     /// <summary>
-    ///     How many nodes a picture has and how deep its tree is.
+    ///     How many nodes a picture has, how deep its tree is, and how many characters of embedded image data it holds.
     /// </summary>
     /// <param name="Elements">The number of elements the picture writes as (the root, a <c>title</c>, and a <c>desc</c> included).</param>
     /// <param name="Depth">The depth of the tree, the root being 1.</param>
-    internal readonly record struct SpliceSize(int Elements, int Depth);
+    /// <param name="DataCharacters">The characters of the <c>href</c> values of its <c>image</c> and <c>feImage</c> elements that are <c>data:</c> URIs, as written, which the SVG reader charges to its image-data budget (see <see cref="SvgReadBudget"/>).</param>
+    internal readonly record struct SpliceSize(int Elements, int Depth, long DataCharacters = 0);
 
     /// <summary>
     ///     Checks that a picture refers to nothing outside its own document, so that a reader of the drawing that holds it
@@ -82,6 +83,7 @@ internal static partial class SvgPictureSplicer
         ArgumentNullException.ThrowIfNull(picture);
         var elements = 0;
         var depth = 0;
+        long data = 0;
         var pending = new Stack<(SvgNode Node, int Depth)>();
         pending.Push((picture.Root, 1));
         while (pending.Count > 0)
@@ -94,13 +96,14 @@ internal static partial class SvgPictureSplicer
 
             elements += 1 + (node.Extras?.Title is null ? 0 : 1) + (node.Extras?.Desc is null ? 0 : 1);
             depth = Math.Max(depth, level);
+            data += SvgReadBudget.ImageDataCharacters(node);
             foreach (var child in node.GetChildren())
             {
                 pending.Push((child, level + 1));
             }
         }
 
-        return new SpliceSize(elements, depth);
+        return new SpliceSize(elements, depth, data);
     }
 
     /// <summary>

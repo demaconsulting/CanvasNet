@@ -808,7 +808,7 @@ public static class SvgCodec
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
     /// <exception cref="InvalidDataException">
     ///     Thrown when the stream is not well-formed XML up to and including the root start-tag,
-    ///     its character count exceeds <c>MaxDocumentCharacters</c>, its root element is not
+    ///     its characters that are not embedded image data exceed <c>MaxDocumentCharacters</c> (5,000,000), its embedded image data exceeds 64 MiB of characters, its root element is not
     ///     named <c>svg</c>, or its <c>viewBox</c> attribute is present but malformed (not exactly
     ///     four numbers, or non-positive width/height). A malformed or unparseable <c>width</c>/
     ///     <c>height</c> attribute is <b>not</b> included in this list: per this class's GetInfo
@@ -854,7 +854,7 @@ public static class SvgCodec
     /// </exception>
     /// <exception cref="InvalidDataException">
     ///     Thrown when the file's content is not well-formed XML up to and including the root
-    ///     start-tag, its character count exceeds <c>MaxDocumentCharacters</c>, its root
+    ///     start-tag, its characters that are not embedded image data exceed <c>MaxDocumentCharacters</c> (5,000,000), its embedded image data exceeds 64 MiB of characters, its root
     ///     element is not named <c>svg</c>, or its <c>viewBox</c> attribute is present but
     ///     malformed (not exactly four numbers, or non-positive width/height). A malformed or
     ///     unparseable <c>width</c>/<c>height</c> attribute is <b>not</b> included in this list:

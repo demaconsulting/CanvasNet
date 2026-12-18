@@ -1957,9 +1957,12 @@ canvasnet montage flow.mmd quadratic.mml chart.vl.json logo.png --labels -o over
 - Every option of `montage` is represented: the options that concern pixels (`--filter`, `--dpi`, `--page`,
   `--no-auto-orient`, and the model options) apply to the PNG cells and are skipped for a vector cell; `--quality`
   applies to a JPEG only. A vector picture is drawn at the size of its cell, so `--fit` changes only the PNG cells.
-- The sheet is at most 64 MiB (the limit of `flatten`), counted as it grows; a larger sheet fails with `size-limit` and
-  writes nothing. The SVG is standard SVG, drawn by the SVG renderer of the library within a small tolerance of the
-  sheet of pixels.
+- The sheet is at most 64 MiB (the limit of `flatten`), counted as it grows, and it must be a file the SVG reader of the
+  library accepts: at most 5,000,000 characters that are not embedded image data (the markup, the text, the vector
+  cells), at most 64 MiB of characters of embedded image data (the PNG cells and the pictures inside vector cells, which
+  have a budget of their own, so a sheet with big photos is written and read back), and at most 100,000 elements. A
+  sheet over one fails with `size-limit` and writes nothing. The SVG is standard SVG, drawn by the SVG renderer of the
+  library within a small tolerance of the sheet of pixels.
 
 ### flatten
 
@@ -2116,11 +2119,10 @@ same.
   namespaces (`inkscape:`) are not carried: a warning each (one per namespace or element kind for attributes), and an
   `unsupported-feature` error with `FlattenRequest.Strict`.
 - **size**: Each picture is drawn at the size of its placement in the drawing at its natural size (through the `viewBox`
-  and every transform, as a render draws it), times the scale factor (`FlattenRequest.Scale`, 1 by default); the SVG
+  and every transform), times the scale factor (`FlattenRequest.Scale`, 1 by default); the SVG
   reader still fits it with `preserveAspectRatio`.
 - **other folder**: When the copy is written to another folder, the relative links that are left are rewritten so they
-  find their files from there; a drive letter or UNC path (`C:\x.png`, `\\server\share\x.png`) is left as written on
-  every system.
+  find their files from there; a drive letter or UNC path is left as written.
 - **self-contained**: With `FlattenRequest.SelfContained`, every other local link (a relative or absolute path, or a
   `file:` URI without a host) is embedded too, so the copy needs no other file: a PNG, JPEG, GIF, or WebP file as a
   `data:` URI of its own bytes, not resampled (a PNG, JPEG, or GIF file is first decoded as render decodes it, to check
@@ -2136,13 +2138,13 @@ same.
   attribute is removed, and the namespace declaration too when nothing uses it. The result counts them
   (`FlattenResult.ResolvedBindings` and `UnresolvedBindings`); a binding that fails keeps its attribute and numbers.
 - **nothing to flatten**: When the drawing links no such picture, or shows none, nothing is written and the result
-  replaces no picture; it is not a failure.
+  replaces no picture.
 - **limits**: The links are drawn by the resolver of a render, with its link rule, file-access mode, and limits (at most
-  64 pictures, nested ones included, 4 levels, and the pixel budget). The copy is at most 64 MiB (`size-limit`), and the
+  64 pictures, nested ones included, 4 levels, and the pixel budget). The copy is at most 64 MiB (`size-limit`), and
+  within the SVG reader's budgets (5,000,000 characters, and 64 MiB of embedded pictures; `size-limit`), and the
   drawing must be UTF-8 (`unsupported-feature` for another declared encoding unless the file is plain ASCII). A
   self-contained copy reads the files it embeds under the same mode: at most 64 different files of at most 16 MiB, 4
-  levels deep, no cycles, and 64,000,000 pixels for the pictures it decodes (to check them or to turn them into
-  PNG).
+  levels deep, no cycles, and 64,000,000 pixels for the pictures it decodes (to check them or to turn them into PNG).
 - **strict mode**: With `FlattenRequest.Strict`, a link that is not drawn (`svg-image-unresolved`,
   `svg-image-too-large`, `image-fragment-invalid`, or `image-page-out-of-range`) or not embedded is an
   `unsupported-feature` error, as for render, and so is text that a linked SVG file does not draw or draws without a

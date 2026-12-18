@@ -70,16 +70,19 @@ once, and only when one of its cells needs pixels.
   family chain `Liberation Sans, Arial, Helvetica, sans-serif` (the one the diagram producers write), `xml:space`
   `preserve`, and the characters XML cannot carry replaced by U+FFFD; the SVG writer escapes the rest. Every cell also
   has its full label as a `title`.
-- *Limits.* The size of the sheet is charged as it grows (the bytes of the SVG of each spliced picture, the length of
-  the data URI of each PNG) against the smaller of `MaxOutputBytes` and the 5,000,000 characters the SVG reader accepts
-  (`SvgLimits.MaxDocumentCharacters`), and the written text is checked again; over the limit is `size-limit` and nothing
-  is written. The elements and the depth are counted from the `SvgPictureSplicer.Measure` of each picture, and every
-  cell, vector or raster, is checked against the element budget (`SvgLimits.MaxElements`, lowered by the internal
-  `MontageRequest.MaxElements` in tests) before it is added: a vector picture that does not fit falls back to a PNG
-  picture, and a PNG picture that does not fit is `size-limit`, so a written sheet can always be read back. The options
-  that only concern pixels are honored for the PNG cells (`--filter`, `--dpi`, `--page`, `--no-auto-orient`, the model
-  options) and ignored for the vector ones, which have no pixels; `--quality` is for JPEG only. Every option of the
-  sheet is represented.
+- *Limits.* The size of the sheet is charged as it grows, in the two parts the SVG reader charges separately (the bytes
+  of the SVG of each spliced picture, less the characters of the data URIs it holds, which `SvgPictureSplicer.Measure`
+  counts; and the length of the data URI of each PNG and of each embedded picture), against `MaxOutputBytes` in all, the
+  5,000,000 characters of the reader's document budget for the part that is not image data, and the 64 MiB of characters
+  of its image-data budget (`SvgReadBudget`); the written text is checked again with the model's exact count (its
+  characters, and the characters of its data URI links, as the reader counts them), so every sheet that is written is
+  readable. Over a limit is `size-limit` and nothing is written. The elements and the depth are counted from the
+  `SvgPictureSplicer.Measure` of each picture, and every cell, vector or raster, is checked against the element budget
+  (`SvgLimits.MaxElements`, lowered by the internal `MontageRequest.MaxElements` in tests) before it is added: a vector
+  picture that does not fit falls back to a PNG picture, and a PNG picture that does not fit is `size-limit`, so a
+  written sheet can always be read back. The options that only concern pixels are honored for the PNG cells (`--filter`,
+  `--dpi`, `--page`, `--no-auto-orient`, the model options) and ignored for the vector ones, which have no pixels;
+  `--quality` is for JPEG only. Every option of the sheet is represented.
 
 **Input fragment.** `PlanCells` makes a page that the `SourceInfo.Selection` of an input names the one cell of that
 input, whatever `Page` and `AllPages` of the request say (the page is checked there); the other parts of the selection

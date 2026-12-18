@@ -307,6 +307,9 @@ public static partial class MontageBuilder
         /// <summary>The size in bytes the sheet is charged so far.</summary>
         private long _bytes;
 
+        /// <summary>The characters of embedded image data the sheet is charged so far (the part of <see cref="_bytes"/> the SVG reader charges to its image budget).</summary>
+        private long _dataCharacters;
+
         /// <summary>The number of elements the sheet has so far.</summary>
         private int _elements;
 
@@ -369,12 +372,14 @@ public static partial class MontageBuilder
             try
             {
                 // The size is counted before the picture is copied
-                Charge(picture.Bytes);
+                var data = Math.Min(size.DataCharacters, picture.Bytes);
+                Charge(picture.Bytes - data, data);
                 _nodes.Add(SvgPictureSplicer.Splice(picture.Document, host, box, string.Create(CultureInfo.InvariantCulture, $"cell{index + 1}-")));
             }
             catch (SpliceException ex)
             {
                 _bytes -= picture.Bytes;
+                _dataCharacters -= Math.Min(size.DataCharacters, picture.Bytes);
                 failure = ex.Message;
                 return false;
             }
@@ -408,7 +413,7 @@ public static partial class MontageBuilder
             PngCodec.Save(cell, png);
 
             // The size is checked before the text of the link is made
-            Charge(SvgFlattener.DataUriPrefix.Length + (4 * ((png.Length + 2) / 3)));
+            Charge(0, SvgFlattener.DataUriPrefix.Length + (4 * ((png.Length + 2) / 3)));
             var uri = SvgFlattener.DataUriPrefix + Convert.ToBase64String(png.GetBuffer(), 0, (int)png.Length);
             _nodes.Add(new SvgImage
             {
@@ -476,52 +481,61 @@ public static partial class MontageBuilder
                 ViewBox = new SvgViewBox(0, 0, _layout.Width, _layout.Height),
                 Children = new EquatableArray<SvgNode>([.. _nodes])
             };
+            var document = new SvgDocument(root);
             string text;
             try
             {
-                text = SvgWriter.WriteToString(new SvgDocument(root));
+                text = SvgWriter.WriteToString(document);
             }
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
             {
                 throw new ViewerException(ErrorCodes.CorruptInput, $"The contact sheet cannot be written as SVG: {ex.Message}", null, ex);
             }
 
-            CheckSize(Encoding.UTF8.GetByteCount(text));
+            // Exactly what the reader will count: the characters of the text, and those of them that are embedded image data
+            CheckBudgets(Encoding.UTF8.GetByteCount(text), text.Length, SvgReadBudget.ImageDataCharacters(document));
             return text;
         }
 
         /// <summary>
-        ///     Counts a growth of the sheet against the limit.
+        ///     Counts a growth of the sheet against the limits.
         /// </summary>
-        /// <param name="delta">The bytes the sheet gains.</param>
-        /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> when the sheet would exceed the limit.</exception>
-        private void Charge(long delta)
+        /// <param name="text">The bytes of the growth that are not embedded image data.</param>
+        /// <param name="data">The characters of the growth that are embedded image data.</param>
+        /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> when the sheet would exceed a limit.</exception>
+        private void Charge(long text, long data)
         {
-            _bytes += delta;
-            CheckSize(_bytes);
+            _bytes += text + data;
+            _dataCharacters += data;
+            CheckBudgets(_bytes, _bytes, _dataCharacters);
         }
 
         /// <summary>
-        ///     Refuses a sheet that is larger than the limit.
+        ///     Refuses a sheet that is larger than the limit of the request, or than the SVG reader accepts: more characters that
+        ///     are not embedded image data than its document budget, or more embedded image data than its image budget.
         /// </summary>
-        /// <param name="bytes">The size of the sheet, or a lower bound of it.</param>
-        /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> when <paramref name="bytes"/> exceeds the limit.</exception>
-        private void CheckSize(long bytes)
+        /// <param name="bytes">The size of the sheet in bytes, or a lower bound of it.</param>
+        /// <param name="characters">The characters of the sheet, or a lower bound of them.</param>
+        /// <param name="dataCharacters">The characters of embedded image data in it.</param>
+        /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> when a limit is exceeded.</exception>
+        private void CheckBudgets(long bytes, long characters, long dataCharacters)
         {
-            // The sheet must also be a document the SVG reader accepts (at most MaxDocumentCharacters characters; the text is
-            // mostly ASCII, so the bytes are the characters)
-            var limit = Math.Min(_request.MaxOutputBytes, SvgLimits.MaxDocumentCharacters);
-            if (bytes > limit)
+            if (bytes > _request.MaxOutputBytes)
             {
                 throw new ViewerException(
                     ErrorCodes.SizeLimit,
-                    bytes > _request.MaxOutputBytes || _request.MaxOutputBytes <= SvgLimits.MaxDocumentCharacters
-                        ? $"The SVG contact sheet would be larger than {_request.MaxOutputBytes} bytes."
-                        : $"The SVG contact sheet would be larger than {SvgLimits.MaxDocumentCharacters} characters, which an SVG reader does not accept.",
+                    $"The SVG contact sheet would be larger than {_request.MaxOutputBytes} bytes.",
+                    "Use fewer or smaller cells, a smaller --cell, or write a .png.");
+            }
+
+            if (SvgReadBudget.Violation(characters, dataCharacters) is { } violation)
+            {
+                throw new ViewerException(
+                    ErrorCodes.SizeLimit,
+                    $"The SVG contact sheet would have {violation}.",
                     "Use fewer or smaller cells, a smaller --cell, or write a .png.");
             }
         }
-
         /// <summary>
         ///     Replaces the characters XML cannot carry, so that the sheet can always be written.
         /// </summary>

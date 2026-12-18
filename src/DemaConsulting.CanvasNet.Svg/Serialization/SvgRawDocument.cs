@@ -105,8 +105,29 @@ internal sealed class SvgRawDocument : ICssElementSource
     /// <summary>The attributes of all elements, each element's attributes contiguous.</summary>
     private readonly List<RawAttribute> _attributes = [];
 
+    /// <summary>The size budgets of this read.</summary>
+    private readonly SvgReadLimits _limits;
+
+    /// <summary>The counter of the characters the reader consumed.</summary>
+    private readonly BoundedReadStream _counter;
+
+    /// <summary>The characters of embedded image data (the values of the data URI attributes) kept so far.</summary>
+    private long _imageDataCharacters;
+
+    /// <summary>The characters of attribute values and text kept so far that are not embedded image data: a lower bound of the characters of the document.</summary>
+    private long _contentCharacters;
+
     /// <summary>Which attributes the binder read, parallel to <see cref="_attributes"/>; null until the first is read.</summary>
     private bool[]? _consumed;
+
+    /// <summary>Initializes an empty arena.</summary>
+    /// <param name="limits">The size budgets.</param>
+    /// <param name="counter">The counter of the characters the reader consumes.</param>
+    private SvgRawDocument(SvgReadLimits limits, BoundedReadStream counter)
+    {
+        _limits = limits;
+        _counter = counter;
+    }
 
     /// <summary>Gets the number of nodes, text included.</summary>
     public int Count => _nodes.Count;
@@ -473,20 +494,23 @@ internal sealed class SvgRawDocument : ICssElementSource
     }
     /// <summary>Reads <paramref name="stream"/> into an arena, charging the load budgets.</summary>
     /// <param name="stream">The readable stream; it is left open.</param>
+    /// <param name="limits">The size budgets, or <see langword="null"/> for <see cref="SvgReadLimits.Default"/>.</param>
     /// <returns>The arena; node 0 is the <c>svg</c> root.</returns>
     /// <exception cref="InvalidDataException">
     ///     Thrown when the stream is not well-formed XML (the message names the line and column), declares a DTD,
-    ///     exceeds <see cref="SvgLimits.MaxDocumentCharacters"/> characters, has a root other than <c>svg</c>,
+    ///     exceeds the document budget (<see cref="SvgLimits.MaxDocumentCharacters"/> characters, not counting embedded image data) or the image budget, has a root other than <c>svg</c>,
     ///     or breaks an element, depth, attribute, or text limit of <see cref="SvgLimits"/>.
     /// </exception>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="stream"/> is not readable.</exception>
-    public static SvgRawDocument Read(Stream stream)
+    public static SvgRawDocument Read(Stream stream, SvgReadLimits? limits = null)
     {
-        var document = new SvgRawDocument();
+        limits ??= SvgReadLimits.Default;
+        var counter = stream as BoundedReadStream ?? new BoundedReadStream(stream, limits.InputBytes);
+        var document = new SvgRawDocument(limits, counter);
         try
         {
-            using var reader = SafeXml.CreateReader(stream, SvgLimits.MaxDocumentCharacters);
+            using var reader = SafeXml.CreateReader(counter, limits.HardCharacters);
             document.Fill(reader);
         }
         catch (XmlException ex)
@@ -508,17 +532,20 @@ internal sealed class SvgRawDocument : ICssElementSource
     /// </remarks>
     /// <param name="stream">The readable stream; it is left open.</param>
     /// <param name="needsBody">Decides, from the arena holding only the root, whether the whole document is read.</param>
+    /// <param name="limits">The size budgets, or <see langword="null"/> for <see cref="SvgReadLimits.Default"/>.</param>
     /// <returns>The arena; node 0 is the <c>svg</c> root, with its descendants only when they were read.</returns>
     /// <exception cref="InvalidDataException">
     ///     Thrown when the stream is not well-formed XML up to the root start-tag, the root is not <c>svg</c>, or the root
     ///     start-tag breaks the character or attribute limit.
     /// </exception>
-    public static SvgRawDocument ReadHeader(Stream stream, Func<SvgRawDocument, bool> needsBody)
+    public static SvgRawDocument ReadHeader(Stream stream, Func<SvgRawDocument, bool> needsBody, SvgReadLimits? limits = null)
     {
-        var document = new SvgRawDocument();
+        limits ??= SvgReadLimits.Default;
+        var counter = stream as BoundedReadStream ?? new BoundedReadStream(stream, limits.InputBytes);
+        var document = new SvgRawDocument(limits, counter);
         try
         {
-            using var reader = SafeXml.CreateReader(stream, SvgLimits.MaxDocumentCharacters);
+            using var reader = SafeXml.CreateReader(counter, limits.HardCharacters);
             if (reader.MoveToContent() != XmlNodeType.Element)
             {
                 throw new InvalidDataException("The document's root element is not an <svg> element.");
@@ -600,7 +627,28 @@ internal sealed class SvgRawDocument : ICssElementSource
                     break;
             }
         }
+
+        // The whole document was read: its characters that are not embedded image data are within the document budget
+        CheckDocumentSize();
     }
+
+    /// <summary>
+    ///     Fails the load when the characters of the document read so far, less the embedded image data, are over the document
+    ///     budget. Exact once the document is read to its end.
+    /// </summary>
+    /// <exception cref="InvalidDataException">Thrown when the document is over the budget.</exception>
+    private void CheckDocumentSize()
+    {
+        if (_counter.Characters - _imageDataCharacters > _limits.DocumentCharacters)
+        {
+            throw DocumentTooLong();
+        }
+    }
+
+    /// <summary>Makes the error of a document over the document budget.</summary>
+    /// <returns>The exception.</returns>
+    private InvalidDataException DocumentTooLong() =>
+        new(string.Create(CultureInfo.InvariantCulture, $"The document is longer than {_limits.DocumentCharacters} characters, not counting embedded image data."));
 
     /// <summary>Adds an element node and its attributes, charging the element and depth budgets.</summary>
     /// <param name="reader">The reader positioned on the element.</param>
@@ -638,11 +686,27 @@ internal sealed class SvgRawDocument : ICssElementSource
             {
                 var name = MapAttributeName(reader);
 
-                // The size limit applies to every attribute, whichever namespace it is in
-                if (reader.Value.Length > SvgLimits.MaxAttributeLength)
+                // The size limit applies to every attribute, whichever namespace it is in; the value of a data URI is embedded
+                // image data and is charged to the image budget instead, before it is kept
+                var value = reader.Value;
+                if (SvgLimits.IsDataUri(value))
                 {
-                    throw new InvalidDataException(
-                        string.Create(CultureInfo.InvariantCulture, $"The attribute '{(name is { Length: > 0 } && name[0] != '{' ? name : reader.LocalName)}' is longer than {SvgLimits.MaxAttributeLength} characters."));
+                    _imageDataCharacters += value.Length;
+                    if (_imageDataCharacters > _limits.ImageDataCharacters)
+                    {
+                        throw new InvalidDataException(
+                            string.Create(CultureInfo.InvariantCulture, $"The document embeds more than {_limits.ImageDataCharacters} characters of image data."));
+                    }
+                }
+                else
+                {
+                    if (value.Length > SvgLimits.MaxAttributeLength)
+                    {
+                        throw new InvalidDataException(
+                            string.Create(CultureInfo.InvariantCulture, $"The attribute '{(name is { Length: > 0 } && name[0] != '{' ? name : reader.LocalName)}' is longer than {SvgLimits.MaxAttributeLength} characters."));
+                    }
+
+                    ChargeContent(value.Length);
                 }
 
                 if (name is null)
@@ -650,7 +714,7 @@ internal sealed class SvgRawDocument : ICssElementSource
                     continue;
                 }
 
-                _attributes.Add(new RawAttribute(name, reader.Value, reader.Prefix));
+                _attributes.Add(new RawAttribute(name, value, reader.Prefix));
             }
 
             reader.MoveToElement();
@@ -681,6 +745,8 @@ internal sealed class SvgRawDocument : ICssElementSource
     /// <param name="line">The source line.</param>
     private void AddText(int parent, string value, int line)
     {
+        ChargeContent(value.Length);
+
         // Merge with the previous sibling when that is text too (a text node followed by CDATA)
         var last = _nodes[parent].LastChild;
         if (last >= 0 && _nodes[last].IsText)
@@ -705,6 +771,22 @@ internal sealed class SvgRawDocument : ICssElementSource
             Line = line,
         });
         Link(parent, index);
+    }
+
+    /// <summary>
+    ///     Charges the characters of an attribute value or a text run that is not embedded image data to the document budget, as
+    ///     soon as they are kept, so that a document far over it is refused before its content fills the arena (the exact check,
+    ///     which counts the markup too, follows when the document is read).
+    /// </summary>
+    /// <param name="characters">The characters.</param>
+    /// <exception cref="InvalidDataException">Thrown when the content alone is over the document budget.</exception>
+    private void ChargeContent(int characters)
+    {
+        _contentCharacters += characters;
+        if (_contentCharacters > _limits.DocumentCharacters)
+        {
+            throw DocumentTooLong();
+        }
     }
 
     /// <summary>Fails the load when a text run is longer than the limit.</summary>

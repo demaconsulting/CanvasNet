@@ -55,6 +55,7 @@ sections:
             children:
               - CanvasNetSvg-Serialization-SvgReader-HardenedXml
               - CanvasNetSvg-Serialization-SvgReader-LoadBudgets
+              - CanvasNetSvg-Serialization-SvgReader-ImageDataBudget
               - CanvasNetSvg-Serialization-SvgReader-DeferredFaults
               - CanvasNetSvg-Serialization-SvgCssCascade-Budgets
 

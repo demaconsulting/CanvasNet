@@ -19,11 +19,22 @@ and with the CSS cascade resolved so that nothing downstream parses a string or 
   bound, so that the load lists the attributes it did not use on the elements it kept, grouped by namespace and by
   element name (the document's `DroppedAttributes`: at most 100 groups, the rest counted together; not part of
   equality, and no finding, so a render does not report them). It implements `ICssElementSource`.
-- **Limits.** `SvgLimits` holds the budgets: 5,000,000 characters in the document, 100,000 elements, nesting depth
-  100, 1,000,000 characters in one attribute, 100,000 characters in one text run, 10,000 numbers in one list (a points
-  list has no list limit of its own, as for the renderer: only the geometry budget bounds it), 1,000,000
-  path commands and points in the document, and the style budgets listed in the `SvgCssCascade` design. They are
-  constants, not options, so a limit error is the same on every machine.
+- **Limits.** `SvgLimits` holds the budgets: 5,000,000 characters in the document that are not embedded image data, and
+  a separate budget of 67,108,864 (64 MiB) characters of embedded image data; 100,000 elements, nesting depth 100,
+  1,000,000 characters in one attribute that is not a data URI, 100,000 characters in one text run, 10,000 numbers in
+  one list (a points list has no list limit of its own, as for the renderer: only the geometry budget bounds it),
+  1,000,000 path commands and points in the document, and the style budgets listed in the `SvgCssCascade` design. They
+  are constants, not options, so a limit error is the same on every machine. **Embedded image data.** The value of every
+  attribute that is a `data:` URI (`SvgLimits.IsDataUri`: after leading controls and spaces, `data:` in any case; in
+  practice the `href` of an `image` or `feImage`) is charged to the image-data budget instead of the document budget and
+  of the attribute limit; every other character of the document (markup, names, text, other values) is charged to the
+  document budget. `SvgReadLimits` (internal; `SvgLimits` defaults) carries the two budgets so a test can lower them.
+  The reader counts characters through `BoundedReadStream`, which also bounds the bytes a stream may deliver to four per
+  document character plus one per image-data character (`SvgLimits.MaxDocumentInputBytes`), and the XML reader is capped
+  at the sum of both budgets (so no more than about 72 million characters are ever read). The document budget is checked
+  as the content is kept (a lower bound: the attribute values and text that are not image data) and exactly when the
+  document has been read (all its characters, less the image data); the image budget is checked before a data value is
+  kept. Both fail the load with an `InvalidDataException` that names the budget.
 - **Binder.** `SvgBinder` (partial classes for attributes, elements, style, and filters) holds the arena, the
   cascade, the style pool, the findings, and the geometry work count of one load.
 - **Parsers.** `SvgValueParser` has a total, non-throwing `Try` parser for each grammar: numbers (finite only; a

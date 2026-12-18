@@ -97,14 +97,14 @@ file.
 of the caller, a scale out of range with `usage-error` (the validator of `SourceLoader`), an input that is not SVG with
 `unsupported-format`, and an unusable output (`ImageWriter.CheckTarget`) before anything is read. It then:
 
-1. reads the file (at most 20,000,000 bytes, four for each of the 5,000,000 characters the SVG reader reads) and checks
-   its encoding as strict UTF-8, remembering a byte order mark; invalid UTF-8 or a null character is `corrupt-input`,
-   and a declared encoding other than UTF-8 or US-ASCII is `unsupported-feature` unless every byte is ASCII; it then
-   reads the bytes into the typed model (`SvgReader`; a drawing that is not well-formed, declares a DTD, or breaks a
-   limit of the reader is `corrupt-input` with the line and column), and reports what the model dropped as warnings with
-   their lines (`SourceLoader.SvgFlattenNotes`: the findings of the reader and the attributes it did not use,
-   `SvgDocument.DroppedAttributes`); under `Strict` that is the error `unsupported-feature`
-   (**DroppedContent**);
+1. reads the file (at most 84,000,000 bytes: four for each of the 5,000,000 characters of the document and one for each
+   of the 67,108,864 characters of embedded image data the SVG reader accepts) and checks its encoding as strict UTF-8,
+   remembering a byte order mark; invalid UTF-8 or a null character is `corrupt-input`, and a declared encoding other
+   than UTF-8 or US-ASCII is `unsupported-feature` unless every byte is ASCII; it then reads the bytes into the typed
+   model (`SvgReader`; a drawing that is not well-formed, declares a DTD, or breaks a limit of the reader is
+   `corrupt-input` with the line and column), and reports what the model dropped as warnings with their lines
+   (`SourceLoader.SvgFlattenNotes`: the findings of the reader and the attributes it did not use,
+   `SvgDocument.DroppedAttributes`); under `Strict` that is the error `unsupported-feature` (**DroppedContent**);
 2. draws the model once with the SVG renderer (`SvgModelRenderer.RenderOnto`) on a canvas of its natural size times the
    scale (shrunk evenly to at most 2048 by 2048 pixels, the placement sizes enlarged by the same factor), with the
    **Recorder** as the image resolver;
@@ -118,7 +118,9 @@ of the caller, a scale out of range with `usage-error` (the validator of `Source
    of the file that holds the link), after the checks of steps 3 and 4 and of the bindings;
 6. edits the model (**Compose**, see below) and, when at least one link was replaced or a binding baked, or with
    `SelfContained` when the drawing has at least one local link (**IsLocalLink**), writes the model with `SvgWriter`
-   (with the byte order mark of the input), checks it against `MaxOutputBytes` (`size-limit`), writes it to a temporary
+   (with the byte order mark of the input), checks it against `MaxOutputBytes` (`size-limit`) and against the budgets of
+   the SVG reader (`CheckReadable`: no more than 5,000,000 characters that are not embedded image data and 67,108,864
+   characters of embedded image data, counted as the reader counts them, `size-limit`), writes it to a temporary
    file next to the output, and publishes it with `ImageWriter.PublishAll`. Otherwise nothing is written.
 
 **NotDrawnNested(path, requested)**: the links an embedded SVG file shows are asked of the resolver's scopes, not of the
@@ -261,10 +263,12 @@ initial value (in a separate document there is nothing to inherit from). The cla
 (`cnv1-node`), so a style sheet another tool adds to the copy later does not match them either. A drawing that embeds
 the copy in a page with its own sheet that names SVG elements (`g`, `path`) is the one limit, which no file can prevent.
 
-**Limits.** The SVG text counts against the effective output limit (`MaxOutputBytes`, or the 5,000,000 characters the
-SVG reader accepts when that is smaller, so a written copy can be read back) when it is kept and again for each splice
-as the copy grows (**Compose**), so a picture linked many times is bounded deterministically; the image count, depth,
-and cycle limits are the resolver's.
+**Limits.** The SVG text counts against `MaxOutputBytes` when it is kept and again for each splice as the copy grows
+(**Compose**), so a picture linked many times is bounded deterministically; the copy is also checked, as it is written,
+against the budgets of the SVG reader (`CheckReadable`, with `SvgReadBudget`: 5,000,000 characters that are not embedded
+image data, and 67,108,864 characters of embedded image data), as is each SVG file a self-contained copy embeds, so that
+every copy that is written can be read back by the library, a big embedded photo included; the image count, depth, and
+cycle limits are the resolver's.
 
 **Linked SVG files.** An SVG file that links a file only CanvasNet draws (any depth), or any linked SVG file with
 `SelfContained`, is flattened by `Run` at the scale of its placement with `SelfContained` always on (once spliced it has

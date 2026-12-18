@@ -1030,7 +1030,11 @@ depth an SVG reader accepts) is a PNG picture too, with the warning `MontageBuil
 (`svg-montage-vector-fallback`). `MontageCell.Mode` is `SvgFlattener.VectorMode` or `SvgFlattener.RasterMode` (every
 cell of a sheet of pixels is raster), the ids of each cell are prefixed (`cell1-`, ...) so two copies of one diagram
 never clash, a label is a `text` element at the place of the pixel label, and `MontageRequest.MaxOutputBytes` (64 MiB by
-default) bounds the size of the sheet: a larger one fails with `size-limit` and nothing is written.
+default) bounds the size of the sheet, which must also be a file the SVG reader accepts (at most 5,000,000 characters
+that are not embedded image data, and 64 MiB of characters of embedded image data in all, which the PNG cells and the
+pictures inside vector cells are charged to): a larger one fails with `size-limit` and nothing is written.
+`SvgFlattener` keeps the same budgets for a copy, so every copy and sheet the library writes can be read back, a big
+embedded photo included.
 
 **`flatten` - an SVG drawing for other SVG readers.** A browser or WeasyPrint shows nothing for an
 `<image href="flow.mmd">` (or a model, a chart, a page of a document, or a nested SVG file that links one).

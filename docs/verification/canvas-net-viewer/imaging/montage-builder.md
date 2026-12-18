@@ -114,9 +114,15 @@ is an `ArgumentOutOfRangeException`, and no output or temporary file remains.
 **MontageBuilder_Execute_SvgSheet_RasterCellsOverTheElementLimit_FailSizeLimitAndWriteNothing**: with the element limit
 lowered to 12 (17 with labels) five raster cells fill it exactly (12 or 17 elements read back) and a sixth is
 `size-limit` naming the limit, with nothing written.
-**MontageBuilder_Execute_SvgSheet_OverTheReaderDocumentLimit_FailsSizeLimitAndWritesNothing**: a cell of noise whose
-data URI is about 7.7 million characters is `size-limit` naming 5000000 characters, although the limit of the request is
-64 MiB. **MontageBuilder_Execute_SvgSheet_PictureThatIsTooDeep_FallsBackToPng**: a drawing of 97 nested groups is
+**MontageBuilder_Execute_SvgSheet_PictureOverTheDocumentBudget_IsWrittenAndReadBack**: a cell of noise whose data URI is
+about 7.7 million characters is written (the file is over 5,000,000 bytes) and read and drawn by the codec.
+**MontageBuilder_Execute_SvgSheet_ContentOverTheDocumentBudget_FailsSizeLimitAndWritesNothing**: two drawings of about 3
+million characters of ids each fail the second cell with `size-limit` naming 5000000 characters that are not embedded
+image data, although the limit of the request is 64 MiB, and nothing is written. **SvgReadBudget** is verified by
+`SvgReadBudgetTests.cs`: the characters of embedded image data are those of the data URIs of `image` (as written, white
+space included) and `feImage` (trimmed) elements at any depth and of no other link (and equal to
+`SvgPictureSplicer.Measure(...).DataCharacters`), and `Violation` accepts each budget at its limit and names the one
+that is over. **MontageBuilder_Execute_SvgSheet_PictureThatIsTooDeep_FallsBackToPng**: a drawing of 97 nested groups is
 `raster` with the warning (naming the file and the depth) and a PNG picture, while the next drawing stays `vector` with
 no note. **MontageBuilder_Execute_SvgSheet_OutputIsAnInputOrExists_IsRefused**: an SVG sheet whose path is an input is
 `same-input-output`, an existing output with no-clobber is `output-exists` and is kept.

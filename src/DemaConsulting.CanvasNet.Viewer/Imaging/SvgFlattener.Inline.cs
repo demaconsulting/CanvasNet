@@ -217,7 +217,7 @@ public static partial class SvgFlattener
             _images = images;
             _root = FolderOf(info.Path);
             _drawingName = Path.GetFileName(info.Path);
-            _maxOutputBytes = request.EffectiveMaxOutputBytes;
+            _maxOutputBytes = request.MaxOutputBytes;
             _dataBytes = dataBytes;
             _remainingPixels = _limits.MaxDecodedPixels;
 
@@ -679,8 +679,10 @@ public static partial class SvgFlattener
             _notDrawn.AddRange(NotShown(links, asked, name, inner, $"'{name}'", "it was not drawn"));
 
             using var buffer = new MemoryStream();
-            WriteModel(ReplaceLinks(drawing.Model, uris, file.Content.Length, _maxOutputBytes), buffer);
+            var copy = ReplaceLinks(drawing.Model, uris, file.Content.Length, _maxOutputBytes);
+            WriteModel(copy, buffer);
             CheckSize(buffer.Length, _maxOutputBytes);
+            CheckReadable(copy, buffer);
             var content = buffer.ToArray();
             return new EmbeddedLink(MakeDataUri(content, "image/svg+xml"), SourceKind.Svg.ToFormatName(), "image/svg+xml", content.LongLength);
         }

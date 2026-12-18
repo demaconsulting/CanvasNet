@@ -521,17 +521,18 @@ resolved-font cache, and the resolved fit transform; the plain-value part of tha
 ### XML Parsing Hardening (XXE)
 
 `SvgReader` (the full-document read behind `Load`) and `SvgReader.ReadRoot` (the bounded read behind `GetInfo`) obtain
-their XML reader from the core `Packaging` subsystem's `SafeXml` (`SafeXml.CreateReader(stream, MaxDocumentCharacters)`;
-see *SafeXml Unit Design*, `canvas-net/packaging/safe-xml.md`), which sets `DtdProcessing = DtdProcessing.Prohibit`,
+their XML reader from the core `Packaging` subsystem's `SafeXml`
+(`SafeXml.CreateReader(stream, MaxDocumentCharacters + MaxImageDataCharacters)`; see *SafeXml Unit Design*,
+`canvas-net/packaging/safe-xml.md`; the characters that are not embedded image data are held to `MaxDocumentCharacters`
+by the reader's own count, see the `SvgReader` design), which sets `DtdProcessing = DtdProcessing.Prohibit`,
 `XmlResolver = null` and the `MaxCharactersInDocument` budget (see *GetInfo Fallback Policy* and *Error Handling*
-below), in one place, rather than in several settings constructions. A reader that processed a `DOCTYPE`
-declaration, or resolved an external entity referenced from one, could otherwise be used to read
-arbitrary local files or trigger unexpected network requests merely by parsing a maliciously
-crafted SVG document; sharing one hardened factory ensures this hardening cannot be silently lost
-by an incomplete edit to only one of several settings-construction sites. A `DOCTYPE`-bearing document -
-including one declaring
-an external or parameter entity - is rejected with `InvalidDataException` via both `Load` and
-`GetInfo`, exactly as any other malformed-XML input is (see *Error Handling* below).
+below), in one place, rather than in several settings constructions. A reader that processed a `DOCTYPE` declaration, or
+resolved an external entity referenced from one, could otherwise be used to read arbitrary local files or trigger
+unexpected network requests merely by parsing a maliciously crafted SVG document; sharing one hardened factory ensures
+this hardening cannot be silently lost by an incomplete edit to only one of several settings-construction sites. A
+`DOCTYPE`-bearing document - including one declaring an external or parameter entity - is rejected with
+`InvalidDataException` via both `Load` and `GetInfo`, exactly as any other malformed-XML input is (see *Error Handling*
+below).
 
 ### Key Methods
 
