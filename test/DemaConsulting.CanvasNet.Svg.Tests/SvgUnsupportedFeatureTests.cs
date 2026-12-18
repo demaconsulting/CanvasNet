@@ -133,11 +133,11 @@ public class SvgUnsupportedFeatureTests
     }
 
     /// <summary>
-    ///     Test that text inside a <c>foreignObject</c>, a nested <c>svg</c>, an unknown element, and an unknown
-    ///     element inside a <c>text</c> are reported as not drawn, one report for all.
+    ///     Test that text inside a <c>foreignObject</c>, an unknown element, and an unknown element inside a <c>text</c> are
+    ///     reported as not drawn, one report for all, and that the text of a nested <c>svg</c>, which is drawn, is not.
     /// </summary>
     [Fact]
-    public void SvgCodec_UnsupportedFeatureHandler_TextInForeignObjectNestedSvgAndUnknownElement_ReportsTextNotDrawn()
+    public void SvgCodec_UnsupportedFeatureHandler_TextInForeignObjectAndUnknownElement_ReportsTextNotDrawn()
     {
         // Arrange
         var svg = Doc(
@@ -151,9 +151,9 @@ public class SvgUnsupportedFeatureTests
 
         // Assert
         Assert.Equal(SvgUnsupportedFeature.TextNotDrawnCode, report.Code);
-        Assert.Equal(4, report.Count);
+        Assert.Equal(3, report.Count);
         Assert.Contains("HTML content of <foreignObject>", report.Message, StringComparison.Ordinal);
-        Assert.Contains("nested <svg>", report.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("nested <svg>", report.Message, StringComparison.Ordinal);
         Assert.Contains("<unknown>", report.Message, StringComparison.Ordinal);
         Assert.Contains("<tref> inside text", report.Message, StringComparison.Ordinal);
     }

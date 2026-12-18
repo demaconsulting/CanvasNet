@@ -262,9 +262,9 @@ public class SvgModelRendererEffectsTests
         Assert.Equal(new Rgba32(220, 40, 40, 255), model[20, 2]);
     }
 
-    /// <summary>Proves that a nested svg is not drawn while an element inside it can still be used.</summary>
+    /// <summary>Proves that a nested svg is drawn in its viewport and that an element inside it can also be used.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_NestedSvg_IsSkippedButItsContentCanBeUsed()
+    public void SvgModelRenderer_Render_NestedSvg_IsDrawnAndItsContentCanBeUsed()
     {
         // Arrange: a nested svg with a red rect, a use of that rect elsewhere, and a plain blue rect
         var svg = Std(
@@ -274,10 +274,52 @@ public class SvgModelRendererEffectsTests
         // Act
         using var model = RenderModel(svg);
 
-        // Assert: the nested content is only drawn through the use
-        Assert.Equal(Clear, model[25, 25]);
+        // Assert: the nested content is drawn in place and through the use
+        Assert.Equal(Red, model[25, 25]);
         Assert.Equal(Red, model[75, 75]);
         Assert.Equal(Blue, model[60, 10]);
+        Assert.Equal(Clear, model[75, 25]);
+    }
+
+    /// <summary>Proves that nested svg elements nested deeply are all drawn, each in the viewport of its parent, and each is counted by the element budget.</summary>
+    [Fact]
+    public void SvgModelRenderer_Render_NestedSvgNestedFiftyDeep_IsDrawn()
+    {
+        // Arrange: fifty svg elements around a rect, each of the size of its parent
+        var svg = Std(
+            string.Concat(Enumerable.Repeat("<svg x='1' y='1' width='99' height='99'>", 50))
+            + "<rect width='10' height='10' fill='red'/>"
+            + string.Concat(Enumerable.Repeat("</svg>", 50)));
+
+        // Act
+        using var model = RenderModel(svg);
+
+        // Assert: each svg moves its content by 1, so the rect is at 50 to 60 and inside every viewport
+        Assert.Equal(Red, model[55, 55]);
+        Assert.Equal(Clear, model[45, 45]);
+    }
+
+    /// <summary>
+    ///     Proves that the elements a <c>use</c> fans out through nested svg elements are counted by the element budget:
+    ///     twenty levels of two uses each are a million elements, which is rejected, not drawn.
+    /// </summary>
+    [Fact]
+    public void SvgModelRenderer_Render_NestedSvgFanOutThroughUse_ExceedsTheElementBudget()
+    {
+        // Arrange: each level is an svg with two uses of the level below it
+        var levels = new System.Text.StringBuilder("<svg id='s0' width='1' height='1'><rect width='1' height='1'/></svg>");
+        for (var level = 1; level <= 20; level++)
+        {
+            levels.Append($"<svg id='s{level}' width='1' height='1'><use href='#s{level - 1}'/><use href='#s{level - 1}'/></svg>");
+        }
+
+        var svg = Std($"<defs>{levels}</defs><use href='#s20'/>");
+
+        // Act
+        var message = AssertRejected(svg);
+
+        // Assert
+        Assert.Contains("too many total rendered elements", message, StringComparison.Ordinal);
     }
 
     /// <summary>Proves that a group effect is measured by a bounds pre-pass whose geometry work is charged cumulatively.</summary>

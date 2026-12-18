@@ -109,7 +109,7 @@ public class SvgModelRendererTextTests
         }
     }
 
-    /// <summary>Proves that the text a foreignObject, a nested svg, and an unknown element hold is reported, as it is not drawn.</summary>
+    /// <summary>Proves that the text a foreignObject and an unknown element hold is reported, as it is not drawn, and that the text of a nested svg is drawn and not reported.</summary>
     [Fact]
     public void SvgModelRenderer_Render_SkippedContentHoldingText_IsReported()
     {
@@ -123,7 +123,7 @@ public class SvgModelRendererTextTests
         using (model)
         {
             Assert.Single(modelReports);
-            Assert.Equal(("svg-text-not-drawn", 3, "text is not drawn: HTML content of <foreignObject>, text inside a nested <svg>, text inside unsupported element <widget> (3 elements; first: <foreignObject> 'Words here')"), (modelReports[0].Code, modelReports[0].Count, modelReports[0].Message));
+            Assert.Equal(("svg-text-not-drawn", 2, "text is not drawn: HTML content of <foreignObject>, text inside unsupported element <widget> (2 elements; first: <foreignObject> 'Words here')"), (modelReports[0].Code, modelReports[0].Count, modelReports[0].Message));
             Assert.Contains("foreignObject", modelReports[0].Message, StringComparison.Ordinal);
         }
     }

@@ -471,6 +471,8 @@ public partial class SvgReaderTests
             ("stroke-opacity", "0.3", s => s.StrokeOpacity.Value.CompareTo(0.3f) == 0),
             ("clip-rule", "evenodd", s => s.ClipRule.Value == SvgFillRule.EvenOdd),
             ("image-rendering", "pixelated", s => s.ImageRendering.Value == SvgImageRendering.Pixelated),
+            ("visibility", "collapse", s => s.Visibility.Value == SvgVisibility.Collapse),
+            ("paint-order", "stroke markers", s => s.PaintOrder.Value == SvgPaintOrder.StrokeMarkersFill),
             ("stroke-width", "4", s => s.StrokeWidth.Value == new SvgLength(4)),
             ("stroke-linecap", "square", s => s.StrokeLineCap.Value == SvgLineCap.Square),
             ("stroke-linejoin", "miter-clip", s => s.StrokeLineJoin.Value == SvgLineJoin.MiterClip),
@@ -555,6 +557,100 @@ public partial class SvgReaderTests
         Assert.Equal(SvgValueKind.Inherit, style.StrokeLineJoin.Kind);
         Assert.Equal(SvgValueKind.Unspecified, style.Overflow.Kind);
         Assert.Equal(SvgValueKind.Initial, style.Display.Kind);
+    }
+
+    /// <summary>
+    ///     Proves <c>paint-order</c> reads <c>normal</c> or a list of <c>fill</c>, <c>stroke</c>, and <c>markers</c>, each
+    ///     once, as one of the six orders the omitted keywords complete in the default order (SVG 2, Painting 13.8), and that
+    ///     any other text is invalid and leaves the property unspecified.
+    /// </summary>
+    /// <param name="text">The value text.</param>
+    /// <param name="expected">The name of the order it stands for, or <see langword="null"/> when it is invalid.</param>
+    [Theory]
+    [InlineData("normal", "Normal")]
+    [InlineData("NORMAL", "Normal")]
+    [InlineData("fill", "Normal")]
+    [InlineData("fill stroke", "Normal")]
+    [InlineData("fill stroke markers", "Normal")]
+    [InlineData("fill markers", "FillMarkersStroke")]
+    [InlineData("fill markers stroke", "FillMarkersStroke")]
+    [InlineData("stroke", "StrokeFillMarkers")]
+    [InlineData("stroke fill", "StrokeFillMarkers")]
+    [InlineData("  Stroke   Fill  Markers ", "StrokeFillMarkers")]
+    [InlineData("stroke markers", "StrokeMarkersFill")]
+    [InlineData("stroke markers fill", "StrokeMarkersFill")]
+    [InlineData("markers", "MarkersFillStroke")]
+    [InlineData("markers fill", "MarkersFillStroke")]
+    [InlineData("markers fill stroke", "MarkersFillStroke")]
+    [InlineData("markers stroke", "MarkersStrokeFill")]
+    [InlineData("markers stroke fill", "MarkersStrokeFill")]
+    [InlineData("stroke stroke", null)]
+    [InlineData("fill bogus", null)]
+    [InlineData("normal stroke", null)]
+    [InlineData("fill stroke markers fill", null)]
+    [InlineData("fill,stroke", null)]
+    [InlineData("none", null)]
+    [InlineData("", null)]
+    public void SvgReader_Read_PaintOrder_CompletesTheListInTheDefaultOrder(string text, string? expected)
+    {
+        // Arrange / Act: as an attribute, and written and read again
+        var style = ((SvgElement)SvgModelTestSupport.LoadBody($"<g paint-order=\"{text}\"/>").Root.Children[0]).Style;
+        var roundTrip = SvgReader.Read(SvgWriter.WriteToString(SvgModelTestSupport.LoadBody($"<g paint-order=\"{text}\"/>")));
+        var roundTripStyle = ((SvgElement)roundTrip.Root.Children[0]).Style;
+
+        // Assert
+        if (expected is not null)
+        {
+            Assert.Equal(expected, style.PaintOrder.Value.ToString());
+            Assert.Equal(style.PaintOrder, roundTripStyle.PaintOrder);
+        }
+        else
+        {
+            Assert.False(style.PaintOrder.IsSpecified);
+            Assert.False(roundTripStyle.PaintOrder.IsSpecified);
+        }
+    }
+
+    /// <summary>
+    ///     Proves <c>visibility</c> reads its three keywords without regard to case, takes the CSS-wide keywords (an inherited
+    ///     property, so <c>unset</c> and <c>revert</c> inherit), drops an invalid value, and survives a write and a read.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_Visibility_ReadsTheKeywordsAndTheCssWideKeywords()
+    {
+        // Arrange / Act
+        var document = SvgModelTestSupport.LoadBody(
+            "<g id=\"a\" visibility=\"HIDDEN\"/><g id=\"b\" style=\"visibility: collapse\"/><g id=\"c\" visibility=\"unset\"/>"
+            + "<g id=\"d\" visibility=\"initial\"/><g id=\"e\" visibility=\"revert\"/><g id=\"f\" visibility=\"bogus\"/>");
+        var roundTrip = SvgReader.Read(SvgWriter.WriteToString(document));
+
+        // Assert
+        foreach (var read in new[] { document, roundTrip })
+        {
+            Assert.Equal(SvgVisibility.Hidden, ((SvgElement)read.Find("a")!).Style.Visibility.Value);
+            Assert.Equal(SvgVisibility.Collapse, ((SvgElement)read.Find("b")!).Style.Visibility.Value);
+            Assert.Equal(SvgValueKind.Inherit, ((SvgElement)read.Find("c")!).Style.Visibility.Kind);
+            Assert.Equal(SvgValueKind.Initial, ((SvgElement)read.Find("d")!).Style.Visibility.Kind);
+            Assert.Equal(SvgValueKind.Inherit, ((SvgElement)read.Find("e")!).Style.Visibility.Kind);
+            Assert.False(((SvgElement)read.Find("f")!).Style.Visibility.IsSpecified);
+        }
+    }
+
+    /// <summary>
+    ///     Proves a nested <c>svg</c> keeps its <c>transform</c> (SVG 2, Structure 5.1.4), which the writer writes back.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_NestedSvgTransform_IsReadAndRoundTrips()
+    {
+        // Arrange / Act
+        var document = SvgModelTestSupport.LoadBody("<svg x=\"1\" y=\"2\" width=\"3\" height=\"4\" transform=\"translate(5 6)\"/>");
+        var roundTrip = SvgReader.Read(SvgWriter.WriteToString(document));
+
+        // Assert
+        var nested = SvgModelTestSupport.First<SvgNestedSvg>(roundTrip.Root)!;
+        Assert.Equal(System.Numerics.Matrix3x2.CreateTranslation(5f, 6f), nested.Transform);
+        Assert.Equal(new SvgLength(1), nested.X);
+        Assert.Equal(new SvgLength(4), nested.Height);
     }
 
     /// <summary>Proves <c>font: revert</c> reverts every longhand of the shorthand, the family included.</summary>

@@ -16,7 +16,7 @@ internal sealed partial class SvgBinder
         "letter-spacing", "word-spacing", "text-anchor", "baseline-shift", "dominant-baseline",
         "alignment-baseline", "text-decoration", "writing-mode", "direction", "white-space", "opacity",
         "clip-path", "mask", "filter", "marker-start", "marker-mid", "marker-end", "overflow", "stop-color",
-        "stop-opacity", "flood-color", "flood-opacity", "lighting-color", "color", "display",
+        "stop-opacity", "flood-color", "flood-opacity", "lighting-color", "color", "display", "visibility", "paint-order",
     };
 
     /// <summary>
@@ -314,11 +314,71 @@ internal sealed partial class SvgBinder
             case "display":
                 if (Parse<SvgDisplay>(v, false, TryParseDisplay) is { } display) { s.Display = display; break; }
                 return ApplyResult.Invalid;
+            case "visibility":
+                if (ParseKeyword(v, true, SvgKeywords.Visibility) is { } vis) { s.Visibility = vis; break; }
+                return ApplyResult.Invalid;
+            case "paint-order":
+                if (Parse<SvgPaintOrder>(v, true, TryParsePaintOrder) is { } po) { s.PaintOrder = po; break; }
+                return ApplyResult.Invalid;
             default:
                 return ApplyResult.Unknown;
         }
 
         return ApplyResult.Applied;
+    }
+
+    /// <summary>
+    ///     Parses a <c>paint-order</c> value: <c>normal</c>, or one to three of <c>fill</c>, <c>stroke</c>, and <c>markers</c>,
+    ///     each at most once (SVG 2, Painting); the keywords that are left out follow in that default order.
+    /// </summary>
+    /// <param name="text">The trimmed value.</param>
+    /// <param name="value">The order when the text is valid.</param>
+    /// <returns><see langword="true"/> when the text is valid.</returns>
+    private static bool TryParsePaintOrder(string text, out SvgPaintOrder value)
+    {
+        value = SvgPaintOrder.Normal;
+        var tokens = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length == 1 && tokens[0].Equals("normal", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (tokens.Length is 0 or > 3)
+        {
+            return false;
+        }
+
+        // Fill is 0, stroke 1, markers 2; the listed ones come first and the rest follow in that order
+        var order = new List<int>(3);
+        foreach (var token in tokens)
+        {
+            var part = token.ToLowerInvariant() switch { "fill" => 0, "stroke" => 1, "markers" => 2, _ => -1 };
+            if (part < 0 || order.Contains(part))
+            {
+                return false;
+            }
+
+            order.Add(part);
+        }
+
+        for (var part = 0; part < 3; part++)
+        {
+            if (!order.Contains(part))
+            {
+                order.Add(part);
+            }
+        }
+
+        value = (order[0], order[1]) switch
+        {
+            (0, 1) => SvgPaintOrder.Normal,
+            (0, _) => SvgPaintOrder.FillMarkersStroke,
+            (1, 0) => SvgPaintOrder.StrokeFillMarkers,
+            (1, _) => SvgPaintOrder.StrokeMarkersFill,
+            (_, 0) => SvgPaintOrder.MarkersFillStroke,
+            _ => SvgPaintOrder.MarkersStrokeFill,
+        };
+        return true;
     }
 
     /// <summary>Recognizes the CSS-wide keywords.</summary>

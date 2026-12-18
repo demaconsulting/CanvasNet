@@ -176,7 +176,7 @@ internal sealed record SvgSymbol : SvgContainer
     public SvgLength? Height { get; init; }
 }
 
-/// <summary>A nested <c>svg</c> viewport; modeled now so it round-trips, rendered in a later step.</summary>
+/// <summary>A nested <c>svg</c>: it establishes a new viewport, at its <c>x</c>, <c>y</c>, <c>width</c>, and <c>height</c> (SVG 2, Structure).</summary>
 internal sealed record SvgNestedSvg : SvgContainer
 {
     /// <summary>Gets the <c>x</c>.</summary>

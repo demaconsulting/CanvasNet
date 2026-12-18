@@ -261,12 +261,12 @@ internal static class SvgGoldenEffectsCorpus
     /// <returns>The documents.</returns>
     private static IEnumerable<GoldenDocument> NestedSvgs()
     {
-        yield return Doc("nested-svg-is-skipped", Std("<rect width='20' height='20' fill='navy'/><svg x='30' y='30' width='50' height='50' viewBox='0 0 10 10'><rect width='100' height='100' fill='red'/></svg><circle cx='80' cy='20' r='10' fill='green'/>"));
+        yield return Doc("nested-svg-draws-its-viewport", Std("<rect width='20' height='20' fill='navy'/><svg x='30' y='30' width='50' height='50' viewBox='0 0 10 10'><rect width='100' height='100' fill='red'/></svg><circle cx='80' cy='20' r='10' fill='green'/>"));
         yield return Doc("nested-svg-referenced-by-use-draws-the-target", Std("<svg id='n' x='40' y='40' width='20' height='20'><rect id='r' width='100' height='100' fill='red'/></svg><use href='#r' x='10' y='10'/><use href='#n'/>"));
-        yield return Doc("nested-svg-with-own-style-and-transform-is-never-read", Std("<svg stroke-width='1000000000' transform='translate(5 5)' width='50' height='50' fill='red'><rect width='100' height='100'/></svg><rect x='60' width='30' height='30'/>"));
+        yield return Doc("nested-svg-own-style-is-read", Std("<svg stroke-width='1000000000' transform='translate(5 5)' width='50' height='50' fill='red'><rect width='100' height='100'/></svg><rect x='60' width='30' height='30'/>"));
         yield return Doc("nested-svg-in-group-with-clip", Std("<defs><clipPath id='c'><rect width='50' height='50'/></clipPath></defs><g clip-path='url(#c)'><svg width='100' height='100'><rect width='100' height='100' fill='red'/></svg><rect width='30' height='30' fill='navy'/></g>"));
         yield return Doc("nested-svg-with-markers-and-pattern-content", Std("<svg width='100' height='100'><defs><pattern id='p' width='10' height='10' patternUnits='userSpaceOnUse'><rect width='5' height='5'/></pattern></defs><rect width='100' height='100' fill='url(#p)'/></svg><use href='#p'/><rect x='50' y='50' width='40' height='40' fill='url(#p)'/>"));
-        yield return Doc("nested-svg-counts-toward-element-budget-only-once", Std("<svg><svg><svg><rect width='10' height='10'/></svg></svg></svg><rect x='20' width='10' height='10'/>"));
+        yield return Doc("nested-svg-three-deep", Std("<svg><svg><svg><rect width='10' height='10'/></svg></svg></svg><rect x='20' width='10' height='10'/>"));
     }
 
     /// <summary>Gets the documents that exercise group and <c>use</c> effects.</summary>

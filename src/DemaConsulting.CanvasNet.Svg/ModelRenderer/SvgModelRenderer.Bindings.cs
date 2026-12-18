@@ -184,8 +184,10 @@ internal static partial class SvgModelRenderer
         while (pending.Count > 0)
         {
             var (node, parentState, parentTransform, depth) = pending.Pop();
-            if (depth >= MaxElementDepth || IsSkipped(node))
+            if (depth >= MaxElementDepth || IsSkipped(node) || node is SvgNestedSvg)
             {
+                // A position binding inside a nested svg is reported as not painted directly: the content of a viewport is
+                // placed by its own fit, which the binding layout does not follow
                 continue;
             }
 

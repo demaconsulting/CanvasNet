@@ -425,7 +425,7 @@ internal sealed partial class SvgBinder
             AspectRatio = AspectRatioTolerant(index) ?? SvgAspectRatio.Default,
             Children = BindChildren(index),
         };
-        return WithCommon(nested, ReadCommon(index, ref fault, transform: false));
+        return WithCommon(nested, ReadCommon(index, ref fault, transform: true));
     }
 
     /// <summary>Binds a <c>rect</c>.</summary>

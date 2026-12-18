@@ -309,14 +309,14 @@ public class SvgModelRendererTests
         Assert.Throws<InvalidDataException>(() => RenderModel(svg));
     }
 
-    /// <summary>Proves that content the renderer does not draw yet is skipped without failing the render.</summary>
+    /// <summary>Proves that an image with an external reference and no resolver is skipped without failing the render.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_UnresolvedImageAndNestedSvg_AreSkippedWithoutFailing()
+    public void SvgModelRenderer_Render_UnresolvedImage_IsSkippedWithoutFailing()
     {
-        // Arrange: an image with an external reference and no resolver, and a nested svg, which is not drawn, beside a rect
+        // Arrange: an image with an external reference and no resolver beside a rect
         var svg = Std(
             "<image width=\"10\" height=\"10\" href=\"x.png\"/>"
-            + "<svg width=\"20\" height=\"20\"><rect width=\"20\" height=\"20\"/></svg><rect width=\"10\" height=\"10\" fill=\"red\"/>");
+            + "<rect width=\"10\" height=\"10\" fill=\"red\"/>");
 
         // Act
         using var surface = RenderModel(svg);

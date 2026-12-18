@@ -24,8 +24,8 @@ namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 ///         <c>currentColor</c>, linear and radial gradients, and <c>pattern</c> paints, dashes, caps, joins, miter limits,
 ///         opacities, and fill rules, the effects pipeline of <c>clip-path</c>, <c>mask</c>, and <c>filter</c> (with the
 ///         bounds pre-pass that sizes the offscreen buffers), markers, <c>image</c> (raster data URIs and the host's
-///         resolver), text, position bindings, and the hints and reports of <see cref="SvgLoadOptions"/>. A nested
-///         <c>svg</c> is not drawn.
+///         resolver), text, position bindings, and the hints and reports of <see cref="SvgLoadOptions"/>, <c>visibility</c>
+///         and <c>paint-order</c>, and the nested <c>svg</c>, which establishes a viewport of its own.
 ///     </para>
 ///     <para>
 ///         The renderer applies the render budgets (element depth and total elements, the <c>use</c> and <c>marker</c>
@@ -268,7 +268,11 @@ internal static partial class SvgModelRenderer
     ///     <c>symbol</c> is never drawn unless a <c>use</c> references it (SVG 2, Structure 5.5), so a symbol met with no
     ///     instance draws nothing.
     /// </param>
-    private readonly record struct Scope(int UseDepth, int ElementDepth, GeometryWorkBudget WorkBudget, int MarkerDepth = 0, bool InExcludedContainer = false, SymbolInstance? Symbol = null)
+    /// <param name="UseViewport">
+    ///     The <c>width</c> and <c>height</c> of the <c>use</c> that is instantiating a nested <c>svg</c>, set for exactly the
+    ///     walk of that one node: a value other than <c>auto</c> overrides the one of the <c>svg</c> (SVG 2, Structure 5.5).
+    /// </param>
+    private readonly record struct Scope(int UseDepth, int ElementDepth, GeometryWorkBudget WorkBudget, int MarkerDepth = 0, bool InExcludedContainer = false, SymbolInstance? Symbol = null, UseViewportSize? UseViewport = null)
     {
         /// <summary>Gets this scope one element level deeper.</summary>
         /// <returns>The nested scope.</returns>
@@ -532,12 +536,12 @@ internal static partial class SvgModelRenderer
         node is SvgDefs or SvgPaintServer or SvgClipPath or SvgMask or SvgMarker or SvgFilter;
 
     /// <summary>
-    ///     Tells whether a node is never drawn in place and never walked by the former element renderer: a definition, or an
-    ///     element it skips (<c>svg</c> nested in the document, and the tombstones of elements the model does not keep).
+    ///     Tells whether a node is never drawn in place: a definition, or an element the model does not keep (the tombstones of
+    ///     a <c>foreignObject</c> and of an unknown element).
     /// </summary>
     /// <param name="node">The node.</param>
     /// <returns><see langword="true"/> when the node paints nothing in place.</returns>
-    private static bool IsSkipped(SvgNode node) => IsNonRendering(node) || node is SvgNestedSvg || node is not SvgElement;
+    private static bool IsSkipped(SvgNode node) => IsNonRendering(node) || node is not SvgElement;
 
     /// <summary>Renders one node and, for a container, its children, on top of the inherited state and transform.</summary>
     /// <param name="node">The node.</param>
@@ -652,6 +656,10 @@ internal static partial class SvgModelRenderer
                 RenderUse(use, state, transform, context, scope);
                 break;
 
+            case SvgNestedSvg nested:
+                RenderNestedSvg(nested, state, transform, context, scope);
+                break;
+
             case SvgShape shape:
                 RenderShapeNode(shape, state, transform, context, scope);
                 break;
@@ -670,8 +678,8 @@ internal static partial class SvgModelRenderer
     }
 
     /// <summary>
-    ///     Reports the text of a node that is skipped when it holds any: a nested <c>svg</c>, a <c>foreignObject</c>, and an
-    ///     element the model does not know are never drawn.
+    ///     Reports the text of a node that is skipped when it holds any: a <c>foreignObject</c> and an element the model does
+    ///     not know are never drawn.
     /// </summary>
     /// <param name="node">The skipped node.</param>
     /// <param name="context">The render context.</param>
@@ -679,9 +687,6 @@ internal static partial class SvgModelRenderer
     {
         switch (node)
         {
-            case SvgNestedSvg:
-                ReportSkippedText(node, context, "text inside a nested <svg>");
-                break;
             case SvgOpaqueElement { Name: "foreignObject" }:
                 ReportSkippedText(node, context, "HTML content of <foreignObject>");
                 break;
@@ -790,7 +795,7 @@ internal static partial class SvgModelRenderer
         }
 
         var useTransform = Matrix3x2.CreateTranslation(offset + viewportOrigin) * transform;
-        var targetScope = scope.NestedUse() with { Symbol = symbolInstance };
+        var targetScope = scope.NestedUse() with { Symbol = symbolInstance, UseViewport = UseViewportOf(use, target) };
 
         // A use that carries its own effects renders its target as one combined unit
         var effects = ResolveEffects(use, context, scope.MarkerDepth > 0);
@@ -842,16 +847,17 @@ internal static partial class SvgModelRenderer
     }
 
     /// <summary>
-    ///     Tells whether the painted content of a symbol lies inside the viewport of an instance, so that clipping would
-    ///     change nothing. The bounds are measured once per symbol and viewport size, with the state of the first instance.
+    ///     Tells whether the painted content of a symbol or a nested <c>svg</c> lies inside the viewport of an instance, so that
+    ///     clipping would change nothing. The bounds are measured once per owner and viewport size, with the state of the
+    ///     first instance.
     /// </summary>
-    /// <param name="symbol">The symbol.</param>
-    /// <param name="state">The symbol's computed state.</param>
+    /// <param name="symbol">The symbol or the nested <c>svg</c>.</param>
+    /// <param name="state">The computed state of the content.</param>
     /// <param name="viewport">The instance's viewport.</param>
     /// <param name="context">The render context, which caches the bounds.</param>
     /// <param name="childScope">The scope the content is visited with.</param>
     /// <returns><see langword="true"/> when nothing paints outside the viewport.</returns>
-    private static bool SymbolContentFitsViewport(SvgSymbol symbol, ModelState state, MarkerViewport viewport, Context context, Scope childScope)
+    private static bool SymbolContentFitsViewport(SvgContainer symbol, ModelState state, MarkerViewport viewport, Context context, Scope childScope)
     {
         var key = ((SvgNode)symbol, viewport.Width, viewport.Height);
         if (!context.MarkerContentBounds.TryGetValue(key, out var bounds))
@@ -892,14 +898,11 @@ internal static partial class SvgModelRenderer
             return true;
         }
 
-        // The use's own size wins over the symbol's, and either falls back to the current viewport
+        // The use's own size wins over the symbol's, and either falls back to the current viewport; a negative size is
+        // invalid and ignored (SVG 2, Structure 5.5 and Geometry 7)
         var basis = state.Basis;
-        var width = ResolveOptional(use.Width, "width", basis, PercentageAxis.Horizontal)
-            ?? ResolveOptional(symbol.Width, "width", basis, PercentageAxis.Horizontal)
-            ?? basis.ViewportWidth;
-        var height = ResolveOptional(use.Height, "height", basis, PercentageAxis.Vertical)
-            ?? ResolveOptional(symbol.Height, "height", basis, PercentageAxis.Vertical)
-            ?? basis.ViewportHeight;
+        var width = ResolveViewportSize(use.Width, symbol.Width, "width", basis, PercentageAxis.Horizontal, basis.ViewportWidth);
+        var height = ResolveViewportSize(use.Height, symbol.Height, "height", basis, PercentageAxis.Vertical, basis.ViewportHeight);
         if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 0f || height <= 0f)
         {
             return false;

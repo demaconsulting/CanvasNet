@@ -128,7 +128,7 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     <para>
 ///     <b>Out of scope (silently ignored, per element).</b>
 ///     SMIL animation (<c>animate</c>/<c>animateTransform</c>/<c>animateMotion</c>/
-///     <c>animateColor</c>/<c>set</c>), <c>foreignObject</c>, and nested <c>svg</c> are all
+///     <c>animateColor</c>/<c>set</c>) and <c>foreignObject</c> are both
 ///     well-formed-but-unsupported
 ///     constructs: encountering one never aborts the document, it is simply skipped, and every
 ///     other element continues to render normally. Text that is skipped this way, and text features

@@ -37,7 +37,7 @@ internal static class SvgModelCorpus
                 <use xlink:href="#proto" x="5" y="6"/>
                 <use href="#s" width="20" height="20"/>
                 <a href="http://example.com"><rect width="5" height="5"/></a>
-                <svg x="10" y="10" width="30" height="30" viewBox="0 0 10 10"><rect width="5" height="5"/></svg>
+                <svg x="10" y="10" width="30" height="30" viewBox="0 0 10 10"><rect width="4" height="4"/></svg>
               </g>
               <g transform="matrix(1 2 3 4 5 6)" requiredFeatures="f" requiredExtensions="e" systemLanguage="en"><rect width="1" height="1"/></g>
               <g transform="scale(2 3)"/>

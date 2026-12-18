@@ -25,6 +25,8 @@ internal sealed partial class SvgEmitter
         Property("stroke-opacity", s.StrokeOpacity, SvgValueFormatter.Number);
         Property("clip-rule", s.ClipRule, SvgKeywords.FillRule.ToText);
         Property("image-rendering", s.ImageRendering, SvgKeywords.ImageRendering.ToText);
+        Property("visibility", s.Visibility, SvgKeywords.Visibility.ToText);
+        Property("paint-order", s.PaintOrder, SvgKeywords.PaintOrder.ToText);
 
         // Stroke
         Property("stroke-width", s.StrokeWidth, SvgValueFormatter.Length);

@@ -76,6 +76,13 @@ internal static partial class SvgModelRenderer
         Scope scope,
         IReadOnlyList<ModelTextRun>? runs = null)
     {
+        // Nothing is painted for a hidden element, so its effects would only work on an empty buffer; a text paints its
+        // runs one by one, and each run carries its own visibility
+        if (runs is null ? !state.Visible : !runs.Any(run => run.State.Visible))
+        {
+            return;
+        }
+
         var effects = ResolveEffects(element, context, scope.MarkerDepth > 0);
         if (effects.IsEmpty && !NeedsTextRunsLayer(runs, state))
         {
@@ -333,7 +340,8 @@ internal static partial class SvgModelRenderer
     /// <remarks>
     ///     As in the former element renderer, only the <c>rect</c>, <c>circle</c>, <c>ellipse</c>, <c>polyline</c>, <c>polygon</c>,
     ///     <c>path</c>, and <c>text</c> children draw the clip, at most <see cref="MaxClipPathShapesPerClipPath"/> of them; a
-    ///     <c>line</c>, a group, a <c>use</c>, and a clip of its own on a child have no effect. Each child establishes its
+    ///     <c>line</c>, a group, a <c>use</c>, and a clip of its own on a child have no effect. A child with <c>visibility</c>
+    ///     hidden (or a run of a text that is) adds nothing to the clip. Each child establishes its
     ///     cascade from the clip path itself, not from the referencing element, and clips with its own <c>clip-rule</c>,
     ///     which it inherits from the clip path.
     /// </remarks>
@@ -409,10 +417,19 @@ internal static partial class SvgModelRenderer
 
             scope.WorkBudget.Charge(characterCount);
             var runs = LayoutText(text, childState, context, report: true);
-            return runs.Count == 0 ? Path.Empty : CombineTextRuns(runs);
+            if (runs.Count == 0)
+            {
+                return Path.Empty;
+            }
+
+            // A run with visibility hidden adds nothing to the clipping path (CSS Masking 1: the shapes that render)
+            var visibleRuns = runs.FindAll(run => run.State.Visible);
+            return visibleRuns.Count == 0 ? null : CombineTextRuns(visibleRuns);
         }
 
-        return BuildShapePath((SvgShape)child, childState, scope);
+        // The outline is built, and so validated and charged, for a hidden shape too, which adds nothing to the clip
+        var shapePath = BuildShapePath((SvgShape)child, childState, scope);
+        return childState.Visible ? shapePath : null;
     }
 
     /// <summary>
@@ -459,6 +476,9 @@ internal static partial class SvgModelRenderer
     /// <param name="childrenTransform">The accumulated transform into pixel space of the group's children.</param>
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the budgets at the group.</param>
+    /// <param name="frame">
+    ///     How the content of a nested <c>svg</c> is placed and drawn, or <see langword="null"/> for the children of a group.
+    /// </param>
     /// <remarks>
     ///     The region is sized by a bounds pre-pass over the children, which has its own scratch element counter and
     ///     geometry budget so that it does not charge the ceilings the real pass charges again, and the one shared bounds
@@ -471,28 +491,58 @@ internal static partial class SvgModelRenderer
         ModelState state,
         Matrix3x2 childrenTransform,
         Context context,
-        Scope scope)
+        Scope scope,
+        GroupFrame? frame = null)
     {
         var childScope = scope.Nested();
+
+        // The children are drawn by the group's own walk, or by the viewport of a nested svg, which clips them first; the
+        // offset moves the drawing into the buffer of the effects
+        void Draw(ModelState drawState, Matrix3x2 offset, Context drawContext)
+        {
+            if (frame is null)
+            {
+                RenderChildrenDirect(children, drawState, childrenTransform * offset, drawContext, childScope);
+            }
+            else
+            {
+                frame.Draw(drawState, offset, drawContext, childScope);
+            }
+        }
+
         var localBounds = ComputeChildrenLocalBounds(children, state, context, childScope);
 
         // Every tolerant guard below paints each child directly, as if the group had none of its effects
         if (localBounds.Painted.IsEmpty)
         {
-            RenderChildrenDirect(children, state, childrenTransform, context, childScope);
+            Draw(state, Matrix3x2.Identity, context);
             return;
+        }
+
+        // The effects of a nested svg are laid out in the user space of its content, which its position and its viewBox fit
+        // make, as a symbol instance's are (Chromium does the same). The overflow clip of the viewport is part of what the
+        // element paints, so it limits the painted box
+        var geometryBounds = localBounds.Geometry;
+        var paintedBounds = localBounds.Painted;
+        if (frame?.ViewportClip is { } viewportClip)
+        {
+            paintedBounds = paintedBounds.Intersect(viewportClip);
+            if (paintedBounds.IsEmpty)
+            {
+                return;
+            }
         }
 
         // An objectBoundingBox effect cannot map a box with no width or no height: the group is not drawn
-        if (IsObjectBoundingBoxEffectOnEmptyBox(effects, localBounds.Geometry))
+        if (IsObjectBoundingBoxEffectOnEmptyBox(effects, geometryBounds))
         {
             return;
         }
 
-        var region = ResolveEffectsRegionPixelBounds(effects, localBounds.Geometry, localBounds.Painted, childrenTransform, state);
+        var region = ResolveEffectsRegionPixelBounds(effects, geometryBounds, paintedBounds, childrenTransform, state);
         if (region == null)
         {
-            RenderChildrenDirect(children, state, childrenTransform, context, childScope);
+            Draw(state, Matrix3x2.Identity, context);
             return;
         }
 
@@ -505,7 +555,7 @@ internal static partial class SvgModelRenderer
             IsFilterPrimitiveWorkWithinBudget(primitiveCount, pixelWidth, pixelHeight);
         if (!filterApplies && effects.ClipPath == null && effects.Mask == null)
         {
-            RenderChildrenDirect(children, state, childrenTransform, context, childScope);
+            Draw(state, Matrix3x2.Identity, context);
             return;
         }
 
@@ -519,18 +569,26 @@ internal static partial class SvgModelRenderer
             pixelHeight);
         if (!context.FilterBudget.TryCharge(workUnits))
         {
-            RenderChildrenDirect(children, state, childrenTransform, context, childScope);
+            Draw(state, Matrix3x2.Identity, context);
             return;
         }
 
         context.FilterBudget.RecordSurfaceAllocated(pixelWidth, pixelHeight);
         var content = new Surface(pixelWidth, pixelHeight);
-        var localToTemp = childrenTransform * Matrix3x2.CreateTranslation(-pixelX, -pixelY);
 
         // Every child is painted fully opaque; the opacity of the group applies once, to the result
-        RenderChildrenDirect(children, state with { Opacity = 1f }, localToTemp, context.WithSurface(content), childScope);
-        ApplyEffectsAndComposite(effects, filterApplies, new EffectsTarget(content, localBounds.Geometry, pixelX, pixelY, childrenTransform), state, context, childScope);
+        Draw(state with { Opacity = 1f }, Matrix3x2.CreateTranslation(-pixelX, -pixelY), context.WithSurface(content));
+        ApplyEffectsAndComposite(effects, filterApplies, new EffectsTarget(content, geometryBounds, pixelX, pixelY, childrenTransform), state, context, childScope);
     }
+
+    /// <summary>
+    ///     How the content of a nested <c>svg</c> is drawn inside the effects of the element: inside the clip of its viewport.
+    /// </summary>
+    /// <param name="ViewportClip">The viewport in the user space of the content when <c>overflow</c> clips to it, otherwise <see langword="null"/>.</param>
+    /// <param name="Draw">Draws the content, given the state, the offset into the buffer being drawn on, the context, and the scope.</param>
+    private sealed record GroupFrame(
+        Rect? ViewportClip,
+        Action<ModelState, Matrix3x2, Context, Scope> Draw);
 
     /// <summary>
     ///     Computes the union of the bounds of every child, in the local space of the group (the relative transform starts
@@ -671,6 +729,9 @@ internal static partial class SvgModelRenderer
 
             case SvgUse use:
                 return ComputeUseBounds(use, state, transform, context, scope, ref totalElements);
+
+            case SvgNestedSvg nested:
+                return ComputeNestedSvgBounds(nested, state, transform, context, scope, ref totalElements);
 
             case SvgText text:
                 return ComputeTextBounds(text, state, transform, context, scope);
@@ -944,7 +1005,7 @@ internal static partial class SvgModelRenderer
         var ownFilter = ResolveOwnFilter(use, context, scope.MarkerDepth);
         var targetRelativeTransform = ownFilter == null ? useTransform : Matrix3x2.Identity;
         var targetBounds = ComputeSubtreeLocalBounds(
-            target, targetState, targetRelativeTransform, context, scope.NestedUse() with { Symbol = symbolInstance }, ref totalElements);
+            target, targetState, targetRelativeTransform, context, scope.NestedUse() with { Symbol = symbolInstance, UseViewport = UseViewportOf(use, target) }, ref totalElements);
         if (targetBounds == null)
         {
             return null;

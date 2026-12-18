@@ -35,6 +35,16 @@ internal static class SvgKeywords
     public static readonly Table<SvgImageRendering> ImageRendering =
         new("auto", "optimizeSpeed", "optimizeQuality", "crisp-edges", "pixelated", "smooth", "high-quality");
 
+    /// <summary>The <c>visibility</c> keywords.</summary>
+    public static readonly Table<SvgVisibility> Visibility = new("visible", "hidden", "collapse");
+
+    /// <summary>
+    ///     The canonical <c>paint-order</c> spellings, the writer's text: the reader parses the keyword list itself, as the
+    ///     value is a list and any prefix of an order stands for one of the six.
+    /// </summary>
+    public static readonly Table<SvgPaintOrder> PaintOrder = new(
+        "normal", "fill markers stroke", "stroke fill markers", "stroke markers fill", "markers fill stroke", "markers stroke fill");
+
     /// <summary>The <c>spreadMethod</c> keywords.</summary>
     public static readonly Table<SvgSpread> Spread = new("pad", "reflect", "repeat");
 
