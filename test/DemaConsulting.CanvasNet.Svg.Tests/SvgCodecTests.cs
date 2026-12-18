@@ -6,8 +6,8 @@ using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Svg;
-using DemaConsulting.CanvasNet.Tests.TestSupport;
 using DemaConsulting.CanvasNet.Svg.ModelRenderer;
+using DemaConsulting.CanvasNet.Tests.TestSupport;
 
 namespace DemaConsulting.CanvasNet.Svg.Tests;
 

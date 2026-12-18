@@ -5,7 +5,8 @@
 `SvgCodec` is distributed as the separate `DemaConsulting.CanvasNet.Svg` NuGet package (namespace
 `DemaConsulting.CanvasNet.Svg`), which references the core `DemaConsulting.CanvasNet` package.
 
-The `SvgCodec` class is the sole software unit of the `CanvasNetSvg` system - unlike the five
+The `SvgCodec` class is the public face of the `CanvasNetSvg` system, over the typed model, its reader and writer,
+and the one model renderer (see *CanvasNetSvg System Design*, `../canvas-net-svg.md`) - unlike the five
 units of the `CanvasNet` system's `Codecs` subsystem, whose dependencies are limited to
 `Canvas.Surface`, `SvgCodec`'s dependencies extend to `CanvasNet`'s `Geometry`, `Drawing`, and
 `Fonts` subsystems as well (the `Fonts` dependency includes `Fonts.FontResolver`, used to
@@ -22,10 +23,22 @@ back into equivalent vector markup.
 
 `SvgCodec` lets callers rasterize an SVG document (from a stream or a file path) into a `Surface`
 of a caller-requested pixel size, and lets callers inspect a document's intrinsic size and
-channel layout via `GetInfo` without rasterizing it. It is implemented against `System.Xml.Linq`
-(`XDocument`/`XElement`) for XML parsing — an approved, already-referenced base class library
-dependency — with no new third-party SVG or XML package. `SvgCodec` is a `static` class, for the
-same reason as the other codecs: rasterizing an SVG document has no instance state to carry.
+channel layout via `GetInfo` without rasterizing it. The document is read by `SvgReader` (a hardened, budgeted
+`XmlReader` from the core `SafeXml`, with no `XElement` tree) into the typed model, and `SvgModelRenderer` renders the
+model: the one render path of the library, with no third-party SVG or XML package. `SvgCodec` is a `static` class, for
+the same reason as the other codecs: rasterizing an SVG document has no instance state to carry, and it is a thin
+facade whose public signatures did not change.
+
+**Implementation note.** The unit also owns the internal `SvgRenderSupport` helpers
+(`ModelRenderer/SvgRenderSupport.*.cs`): the code that takes plain values and is shared by the model renderer (the
+length and font-size resolvers, the shape outlines, the stroke outliner, the marker, pattern, image, text, and filter
+code, and the budgets). The rest of this document states the rules the library implements. Several paragraphs were
+written when rendering walked an `XElement` tree and name the helper in which a rule lived (`RenderElement`,
+`ResolveStyledValue`, `BuildIdIndex`, `ParseGeometryCoordinate`, `RenderContext`, `LoadRootElement`, and the like); the
+names identify the rule, and the rule now lives in the reader (`SvgReader`, `SvgBinder`, `SvgCssCascade`,
+`SvgValueParser`) or the model renderer (`SvgModelRenderer`): the element walk is `SvgModelRenderer.RenderNode`, the
+cascade is resolved at load by the reader, the id index is `SvgDocument.Find`, and the render context is the renderer's
+`Context`.
 
 #### In-scope subset
 
@@ -275,7 +288,7 @@ The only unit-aware site was the root `width`/`height` (`ParseLength`), which st
 without converting it, so a `1in` root reported 1 pixel.
 
 **One resolver.** All length parsing now funnels through `TryResolveLength` (file
-`SvgCodec.Lengths.cs`), which never throws and returns the user-unit value or a failure with a
+`SvgRenderSupport.Lengths.cs`), which never throws and returns the user-unit value or a failure with a
 short reason. `ParseGeometryCoordinate` (strict), `ParseLength` (root size), the gradient/pattern/
 mask-region readers, the dash-array reader, `font-size` and the text `dx`/`dy` all call it, so the
 grammar, the unit conversions and the safety bounds exist once.
@@ -482,7 +495,7 @@ size wherever the codec resolves it (`NormalLineHeightMultiplier`).
 
 ### Data Model
 
-`SvgCodec` now has three small public data types of its own, alongside the shared
+`SvgCodec` has three small public data types of its own, alongside the shared
 `Codecs.ImageInfo` record struct (see *Codecs Subsystem Design*,
 `docs/design/canvas-net/codecs.md`): `SvgFontFace`
 (a `readonly record struct` pairing a `Fonts.TrueTypeFont` with the `Weight`/`Style` face it
@@ -490,37 +503,32 @@ represents, modeled directly on `ImageInfo`'s "plain immutable data carrier" sty
 `SvgFontStyle` (a public two-value enum, `Normal`/`Italic`, deliberately narrowed from CSS's
 three-way `normal`/`italic`/`oblique` keyword set — the reported use case, "bold titles and
 italic keywords", never needs to distinguish a true italic face from a mechanically-slanted
-`oblique` one, so `SvgCodec`'s `font-style` parser maps both keywords onto `Italic`), and
+`oblique` one, so the `font-style` parser maps both keywords onto `Italic`), and
 `SvgLoadOptions` (a sealed record of optional, additive load settings: `UseSystemFonts`, default
 `true`, which can be set to `false` for reproducible text output - see *Text* below - and
 `ImageResolver`, default `null`, the opt-in `IImageResolver` of the core `ImageSources` subsystem that loads external
 `image` references - see *Image Resolver* below), and `SvgImageSource` (the `IImageSource` for `.svg` files - see
-*Image Source* below). Internally,
-it defines a private `RenderState` record capturing the cascading presentation state (fill,
-stroke, fill-opacity, stroke-opacity, opacity, fill-rule, stroke-width, stroke-linecap,
-stroke-linejoin, stroke-miterlimit, stroke-dasharray, stroke-dashoffset, font-family, font-size,
-font-weight, font-style, text-anchor, letter-spacing, word-spacing, and the three
-marker-start/marker-mid/marker-end specifications) that is threaded down through the element tree
-alongside an accumulated
-`System.Numerics.Matrix3x2` transform, plus a private `RenderContext` capturing fixed per-document
-state (the id→`XElement` index, the caller's font-family-to-`SvgFontFace`-list dictionary, the
-`UseSystemFonts` setting, the optional `ImageResolver`, the per-render resolved-font cache, and the
-resolved fit transform).
+*Image Source* below). The document itself is the typed `SvgDocument` of the Model subsystem. Internally the model
+renderer cascades the presentation state (fill, stroke, fill-opacity, stroke-opacity, opacity, fill-rule,
+stroke-width, stroke-linecap, stroke-linejoin, stroke-miterlimit, stroke-dasharray, stroke-dashoffset, font-family,
+font-size, font-weight, font-style, text-anchor, letter-spacing, word-spacing, and the three
+marker-start/marker-mid/marker-end specifications) down the node tree alongside an accumulated
+`System.Numerics.Matrix3x2` transform, with a per-document context holding the id index of the document, the caller's
+font-family-to-`SvgFontFace`-list dictionary, the `UseSystemFonts` setting, the optional `ImageResolver`, the per-render
+resolved-font cache, and the resolved fit transform; the plain-value part of that state is the `RenderState` record of
+`SvgRenderSupport`.
 
 ### XML Parsing Hardening (XXE)
 
-Both `LoadRootElement` (backing `Load`'s full-document parse) and `LoadRootElementForInfo`
-(backing `GetInfo`'s bounded parse) obtain their XML reader from the core `Packaging`
-subsystem's `SafeXml` (`SafeXml.Load(stream, MaxDocumentCharacters)` and
-`SafeXml.CreateReader(stream, MaxDocumentCharacters)` respectively; see *SafeXml Unit Design*,
-`canvas-net/packaging/safe-xml.md`), which sets `DtdProcessing = DtdProcessing.Prohibit`,
-`XmlResolver = null` and the `MaxCharactersInDocument` budget each already enforced (see *GetInfo
-Fallback Policy* and *Error Handling* below), in one place, rather than in two settings
-constructions here. A reader that processed a `DOCTYPE`
+`SvgReader` (the full-document read behind `Load`) and `SvgReader.ReadRoot` (the bounded read behind `GetInfo`) obtain
+their XML reader from the core `Packaging` subsystem's `SafeXml` (`SafeXml.CreateReader(stream, MaxDocumentCharacters)`;
+see *SafeXml Unit Design*, `canvas-net/packaging/safe-xml.md`), which sets `DtdProcessing = DtdProcessing.Prohibit`,
+`XmlResolver = null` and the `MaxCharactersInDocument` budget (see *GetInfo Fallback Policy* and *Error Handling*
+below), in one place, rather than in several settings constructions. A reader that processed a `DOCTYPE`
 declaration, or resolved an external entity referenced from one, could otherwise be used to read
 arbitrary local files or trigger unexpected network requests merely by parsing a maliciously
 crafted SVG document; sharing one hardened factory ensures this hardening cannot be silently lost
-by an incomplete edit to only one of two settings-construction sites. A `DOCTYPE`-bearing document -
+by an incomplete edit to only one of several settings-construction sites. A `DOCTYPE`-bearing document -
 including one declaring
 an external or parameter entity - is rejected with `InvalidDataException` via both `Load` and
 `GetInfo`, exactly as any other malformed-XML input is (see *Error Handling* below).
@@ -534,11 +542,11 @@ value types share the same parameter arity, so an overload sharing the `Load` na
 explicit untyped `null` literal passed as the 4th positional argument ambiguous between the two
 overloads — a source-breaking compile error for existing callers using that pattern. Reads an
 SVG document from an open stream and rasterizes it into a new `width`x`height`
-`Surface`. Parses the document with `XDocument.Load`, builds an id→`XElement` index over the
-whole tree up front (so `use`/`href`/gradient-template references resolve correctly regardless of
-document order), resolves the root `viewBox`/`width`/`height` into an intrinsic size, computes
+`Surface`. Reads the document with `SvgReader` into the typed model (the document indexes every id up front, so
+`use`/`href`/gradient-template references resolve correctly regardless of document order), then `SvgModelRenderer`
+resolves the root `viewBox`/`width`/`height` into an intrinsic size, computes
 the `preserveAspectRatio`-driven fit transform into the requested raster (see *ViewBox Fitting
-Policy* below), then recursively walks the tree, baking every transform (the root fit transform composed
+Policy* below), then recursively walks the node tree, baking every transform (the root fit transform composed
 with every nested `g`/element `transform`) directly into the `Vector2` points fed into
 `Geometry.PathBuilder` before calling `Drawing.PathFiller.Fill`/`Drawing.PathStroker.Stroke` —
 neither of which has a transform parameter; they treat `Geometry.Path` coordinates as final
@@ -631,20 +639,18 @@ legacy single-font-per-family overload directly above.
 
 #### GetInfo(Stream stream)
 
-Reads the root `svg` start-tag's own attributes, using a forward-only `System.Xml.XmlReader`
-(`LoadRootElementForInfo`) that advances no further than the root element's attributes and never
-walks into the document body - unless the root has no `viewBox` and its `width` or `height`
-resolves differently against two different root fonts (`RootSizeDependsOnFont`: an `em`, `ex`,
-`ch`, `rem`, `lh` or `rlh` size, decision D4). Only then does the same reader read the whole root
-element (`XNode.ReadFrom`), so `BuildStylesheet` can give `CreateRootSizeState` the stylesheet's
-`font-size` and `line-height`; a body that is not well-formed (or over the character cap) gives the
-start-tag-only element instead, so such a document is still sized from its start tag (with the initial
+Reads the root `svg` start-tag's own attributes, using the forward-only `SvgReader.ReadRoot` that advances no
+further than the root element's attributes and never walks into the document body - unless the root has no `viewBox`
+and its `width` or `height` is in a font-relative unit (an `em`, `ex`, `ch`, `rem`, `lh` or `rlh` size, decision D4).
+Only then does the same reader read the whole root element and its stylesheet, so the root size is resolved with the
+stylesheet's `font-size` and `line-height`; a body that is not well-formed (or over the character cap) gives the
+start-tag-only root instead, so such a document is still sized from its start tag (with the initial
 font) rather than failing. This reader is still bounded by the same fixed `MaxCharactersInDocument` character cap
 `Load`'s own parse enforces: even though the reader never advances into the document body, it
 still advances character-by-character through the root start-tag's own attribute values, so an
 oversized single attribute value alone could otherwise force an unbounded amount of data to be
 materialized. Resolves the intrinsic size per the three-tier fallback policy described in *GetInfo
-Fallback Policy* below. This is intentionally narrower than `Load`'s full `XDocument.Load` parse
+Fallback Policy* below. This is intentionally narrower than `Load`'s full parse
 of the whole document: a document that is malformed only beyond the root `svg` element's own
 attributes is accepted by `GetInfo` even though `Load` would reject it.
 Always reports `Channels = 4` and `HasAlpha = true`, because every SVG document this codec
@@ -793,19 +799,18 @@ the filtered result is composited onto the canvas.
 
 `SvgCodec` implements a small, purpose-built CSS engine for a `style` element's text content -
 not a general-purpose CSS parser, only the subset needed to resolve the presentation properties
-this codec already understands (see *In-scope subset* above). The engine is split across three
-source files by concern, mirroring this codec's existing partial-class-per-concern convention:
-`SvgCodec.Css.Parser.cs` (tokenizing/parsing a stylesheet's raw text into rules and declarations),
-`SvgCodec.Css.Selectors.cs` (selector types, parsing, ancestor-walk matching, and specificity),
-and `SvgCodec.Css.Cascade.cs` (the stylesheet/element-context types and the single cascade
-chokepoint described below).
+this codec already understands (see *In-scope subset* above). The engine is the `SvgCssCascade`
+unit of the Serialization subsystem (`serialization/svg-css-cascade.md`), which the reader applies once, at load: the
+stylesheet is parsed from the raw text of the `style` elements, and the selector matching and the three-tier precedence
+described below resolve each element's specified style into the typed model, so no cascade is evaluated at render
+time. The earlier XML-tree implementation was split into a parser, a selector, and a cascade file by the same concerns.
 
 **Selector support.** Type (`rect`), class (`.foo`, including a space-separated multi-class
 `class` attribute), id (`#foo`), universal (`*`), and compound (`rect.foo`) selectors are all
 supported, as are comma-separated selector lists and the descendant (whitespace) and child
 (`>`) combinators, matched via a backward walk from the selector's rightmost compound against the
-target element through `XElement.Parent`/`Ancestors()` for each preceding compound/combinator
-pair - `Child` requires an exact `.Parent` match, `Descendant` searches every ancestor that
+target element through the parent links of the raw document for each preceding compound/combinator
+pair - `Child` requires an exact parent match, `Descendant` searches every ancestor that
 matches the compound selector and, on failure of the remaining (further-left) chain from one
 candidate, backtracks to try the next farther matching ancestor rather than committing to only
 the nearest match; this recursive backtracking is required for a chain like `g > .a .target` to
@@ -860,15 +865,10 @@ properties that do *not* flow through `RenderState` inheritance - `filter`, `cli
 and *Gradients* above/below for why each is resolved independently of ordinary paint
 inheritance) - still resolve through this same three-tier precedence: each call site (filter/
 clip-path/mask reference resolution, a `clipPath` child's own `clip-rule`, a gradient `stop`'s
-own `stop-color`/`stop-opacity`) reads its property via a shared `ResolveElementProperty(element,
-property, context)` helper rather than the raw `XElement.Attribute(...)` these six properties
-used before this three-tier resolution existed for them, so a stylesheet rule targeting, for
-example, `filter` now has an observable effect exactly as a rule targeting `fill` already did.
-`ResolveElementProperty` builds on the same `BuildElementContext`/`ResolveStyledValue` machinery
-`ApplyPresentationAttributes` uses, but caches the resulting `CssElementStyleContext` per element
-(`RenderContext.StyleContextCache`) so an element referencing multiple such properties, or one
-already visited by `ApplyPresentationAttributes` itself, is charged against `CssMatchWorkBudget`
-only once, not once per property read.
+own `stop-color`/`stop-opacity`) is read when the reader binds the
+element, through the same precedence as every other property, so a stylesheet rule targeting, for
+example, `filter` has an observable effect exactly as a rule targeting `fill` does. The match work of an element is
+charged once when the reader matches the stylesheet against it, not once per property read.
 
 **Malformed input and resource safety.** A syntactically malformed individual declaration is
 skipped (the parser resynchronizes at the next `;`) without discarding the rest of that rule's
@@ -876,7 +876,7 @@ declarations. An unterminated rule body (missing its closing `}`) is dropped ent
 never be recovered as well-formed - but the parser resynchronizes onto the next rule attempt
 (the next `{` found anywhere after the failed one, backing off only far enough to recover a
 single trailing compound-selector-like token with no intervening whitespace - see
-`FindSelectorRecoveryStart`'s remarks in `SvgCodec.Css.Parser.cs`) rather than discarding every
+the recovery rule of the `SvgCssCascade` parser) rather than discarding every
 later rule in the stylesheet, matching this codec's established tolerant-parsing policy for other
 out-of-scope or malformed constructs. A whole-document `BuildStylesheet` pre-pass (mirroring the
 existing `BuildIdIndex` pre-pass) bounds the number of retained stylesheet rules, selectors per
@@ -920,13 +920,11 @@ raises `InvalidDataException` if the chain loops back on itself, rather than loo
 indefinitely. Only color stops are inherited this way — a gradient's own `gradientUnits`/
 `gradientTransform`/`spreadMethod`/coordinate attributes are always read directly from the
 gradient element itself, never inherited through the chain. This is a deliberate, bounded
-simplification of the full SVG href-inheritance model. A gradient element's resolved (pre-alpha)
-color stops are cached per gradient element for the lifetime of one `Load` call (keyed by the
-gradient `XElement`'s own reference identity), so a gradient referenced by many shapes - directly,
-or via many sibling `use` elements - has its `stop` children parsed, and its `href` chain walked,
-only once rather than once per reference. This is safe because a gradient's stops never change
-within a single `Load` call: the parsed document is built once and never mutated afterward, and
-this codec implements no scripting/animation support that could redefine them mid-render.
+simplification of the full SVG href-inheritance model. A gradient's stops are bound once by the
+reader into the typed model, so a gradient referenced by many shapes - directly,
+or via many sibling `use` elements - has its `stop` children parsed only once rather than once per reference. This is
+safe because the model is immutable and this codec implements no scripting/animation support that could redefine the
+stops mid-render.
 
 **Paint fallback and empty bounding boxes.** A paint value may write a fallback color after the reference
 (`url(#g) red`). `ExtractUrlId` ends the referenced id at the first `)` after `url(`, as for an unquoted CSS
@@ -1441,7 +1439,7 @@ straightforward inline version of this logic triggered at each call site.
 **Pattern paint-server.** A `fill`/`stroke` of `url(#id)` referencing a `pattern` element (resolved
 through the same id index and dangling-reference/wrong-element-type tolerance as a gradient
 `fill`/`stroke` reference above) is painted as a repeating tiled fill, entirely within
-`SvgCodec.Patterns.cs`, dispatched from `RenderFill`/`RenderStroke` *before* their existing
+`SvgRenderSupport.Patterns.cs`, dispatched from `RenderFill`/`RenderStroke` *before* their existing
 `ResolvePaint` call - a purely additive branch that leaves every pre-existing solid-color/
 gradient/`none`/dangling-reference code path byte-identical. A `pattern` paint is deliberately
 *not* modeled as a `Drawing.Gradient` subtype: `Gradient`'s own constructor is `private protected`,
@@ -1513,7 +1511,7 @@ entirely" fallback available for a required fill/stroke color).
 
 **Image.** An `image` element's `href`/`xlink:href` (resolved via the same `GetHrefAttribute`
 helper the `use`/`pattern`/gradient `href` chains already use) is rendered entirely within
-`SvgCodec.Image.cs`, dispatched from `RenderElement`'s own switch alongside every other directly
+`SvgRenderSupport.Image.cs`, dispatched from `RenderElement`'s own switch alongside every other directly
 renderable element, and integrated through `RenderShapeEffectsPipeline`'s own generalized entry
 point so `clip-path`/`mask`/`filter`/opacity apply automatically with no special-casing - unlike
 every other effects-capable element, `RenderImageWithEffects` has no "no effects present" fast
@@ -1834,7 +1832,7 @@ origin. The runs come from one shared layout, `LayoutText` (see *Text Layout* be
 the filter bounds pre-pass and a `clipPath` text child place every run identically. Each run path is
 transformed into pixel space and filled like any other shape.
 
-**Text Layout.** `LayoutText` (`SvgCodec.TextLayout.cs`) extends the single-run layout to the SVG 2
+**Text Layout.** `LayoutText` (`SvgRenderSupport.TextLayout.cs`) extends the single-run layout to the SVG 2
 text layout, simplified to horizontal text, and was cross-checked against Microsoft Edge:
 
 1. *Characters.* The child nodes of the `text` are walked in document order, recursing into `tspan`
@@ -1903,7 +1901,7 @@ previously drew point-mirrored glyphs and now draws nothing, because the shared 
 rejects a non-positive size, and is reported as `svg-text-not-drawn`.
 
 **Default font resolution.** A `text` element is never dropped for want of a registered font. A
-private `ResolveFont` helper (`SvgCodec.Fonts.cs`), shared by text rendering, a `clipPath`'s `text`
+private `ResolveFont` helper (`SvgRenderSupport.Fonts.cs`), shared by text rendering, a `clipPath`'s `text`
 child, and the filter bounds pre-pass, always returns a font, in this order:
 
 1. **Caller-registered fonts** - the matching described above, with unchanged precedence and
@@ -1952,20 +1950,20 @@ overloads are unchanged and behave as `new SvgLoadOptions()`.
 `SvgCodec` draws a firm line between two categories of problem, and handles each one
 differently:
 
-- **Malformed or unparseable input** — the stream is not well-formed XML (`Load` throws `System.Xml.XmlException` from
-  its full `XDocument.Load` parse of the whole document, bounded to a fixed maximum total character count via
-  `XmlReaderSettings.MaxCharactersInDocument` so an unbounded-size stream cannot be fully materialized into an in-memory
-  DOM before any other guard gets a chance to run — see the accepted-limitation note below; `GetInfo` throws the same
-  exception type from its bounded, root-start-tag-only `System.Xml.XmlReader` read), or a value the codec must be able
-  to parse to render anything at all is invalid (a `viewBox`/`transform` attribute with the wrong number of components
-  or a non-numeric or non-finite (`NaN`/`Infinity`) component, `path` `d` data with an unrecognized command letter or
-  missing required arguments, or a combined total of path-data commands/points-list coordinates/text characters
-  exceeding the fixed geometry-parsing work budget described above). Every one of these is caught (or detected) and
-  re-thrown/thrown as `System.IO.InvalidDataException` with a descriptive message naming what was invalid, exactly the
-  same contract every other codec in this system uses for malformed source data. For a stream that is not well-formed
-  XML, `Load` and `GetInfo` build the message the same way: it names `(line L, column C)` from the `XmlException` when
-  the reader reports a line, and adds `: '--' is not allowed inside an XML comment` when the reader's message names
-  `'--'`. The .NET reader messages are English, so on a runtime with localized messages only the location is added. The
+- **Malformed or unparseable input** — the stream is not well-formed XML (`Load` fails with the
+  `System.Xml.XmlException` of the reader's full parse of the whole document, bounded to a fixed maximum total character
+  count via `XmlReaderSettings.MaxCharactersInDocument` so an unbounded-size stream cannot be fully read before any
+  other guard gets a chance to run — see the accepted-limitation note below; `GetInfo` fails the same way from its
+  bounded, root-start-tag-only `SvgReader.ReadRoot` read), or a value the codec must be able to parse to render anything
+  at all is invalid (a `viewBox`/`transform` attribute with the wrong number of components or a non-numeric or
+  non-finite (`NaN`/`Infinity`) component, `path` `d` data with an unrecognized command letter or missing required
+  arguments, or a combined total of path-data commands/points-list coordinates/text characters exceeding the fixed
+  geometry-parsing work budget described above). Every one of these is caught (or detected) and re-thrown/thrown as
+  `System.IO.InvalidDataException` with a descriptive message naming what was invalid, exactly the same contract every
+  other codec in this system uses for malformed source data. For a stream that is not well-formed XML, `Load` and
+  `GetInfo` build the message the same way: it names `(line L, column C)` from the `XmlException` when the reader
+  reports a line, and adds `: '--' is not allowed inside an XML comment` when the reader's message names `'--'`. The
+  .NET reader messages are English, so on a runtime with localized messages only the location is added. The
   `XmlException` is kept as the inner exception. This throwing behavior is deliberately narrow: a non-finite gradient
   stop `offset`/coordinate, an `rgb()`/`rgba()` channel or alpha, or the root `<svg>` element's `width`/`height`
   fallback tier is instead tolerated — treated as absent/unrecognized and resolved via each attribute's own documented
@@ -2016,16 +2014,12 @@ differently:
   skipped, not errors; text that is not drawn is reported (see *Unsupported-Feature Reports*).
 
 **Accepted limitation: document-size bound is a raw character count, not a streaming parse.**
-The `MaxCharactersInDocument` bound `Load` applies to its `XDocument.Load` call stops an
-unbounded-size stream from being fully materialized into an in-memory DOM before any other guard
+The `MaxCharactersInDocument` bound the reader applies stops an
+unbounded-size stream from being fully read before any other guard
 (`MaxTotalRenderedElements`, the total-document-element budget, or the geometry-parsing work
-budget) ever gets a chance to run — those guards only execute during the rendering walk that
-follows a successful parse. It does **not**, however, make parsing itself incremental: a
-well-formed document sized just under this character cap can still fully materialize into memory
-before any of those other guards reject a single pathological element's content. Closing this
-remaining gap completely would require replacing `XDocument`/`XElement` with a fully streaming
-parser — an architectural change out of scope for this bound, which specifically targets the
-previously-completely-unbounded "raw document size" dimension.
+budget) ever gets a chance to run. The reader also bounds the element count, the attribute length, and the nesting
+depth while it reads (`SvgLimits`), and builds a flat arena of raw elements rather than an `XElement` tree, so a
+well-formed document sized just under the character cap costs a bounded amount before the render budgets run.
 
 **Caller-supplied output dimensions are not file data.** `Load`'s `width`/`height` parameters are
 ordinary API parameters supplied directly by the caller — the raster size they want the document
@@ -2058,19 +2052,18 @@ paint), `Fonts` subsystem's `TrueTypeFont` (font selection and metrics), and `Re
 dependency: `SvgCodec` is the sole unit of the `CanvasNetSvg`
 system, referencing the separate `CanvasNet` system's public API — see the Dependencies section
 of *CanvasNetSvg System Design* (`../canvas-net-svg.md`). Beyond these
-units, `SvgCodec` uses only the .NET base class library's `System.Xml.Linq` (`XDocument`/
-`XElement`) and `System.Numerics` (`Matrix3x2`/`Vector2`) namespaces, available on every one of
+units, `SvgCodec` uses only the .NET base class library's `System.Xml` (`XmlReader`, through `SafeXml`) and
+`System.Numerics` (`Matrix3x2`/`Vector2`) namespaces, available on every one of
 CanvasNetSvg's target frameworks with no new runtime NuGet dependency.
 
 ### Callers
 
 `SvgCodec` is a public API entry point invoked directly by consumers of the
 `DemaConsulting.CanvasNet.Svg` package. Within the system the `ModelRenderer` subsystem's `SvgModelRenderer` also
-calls it: the `SvgCodec` helpers that never needed an XML element (the length resolver for a typed `SvgLength`, the
+calls it: the `SvgRenderSupport` helpers (the length resolver for a typed `SvgLength`, the
 viewport fit, the rect, ellipse, line, and polygon outline builders from plain values, the stroke outline builder, the
 magnitude checks, the budgets, the gradient helpers, and the arrowhead hint analysis with its collector) are `internal`
-members that both renderers call, so the pixel code exists once. Making them callable from values changed how they
-are reached, not what they compute: the element renderer's own output is unchanged and its tests run untouched. It
+members of the unit that the renderer calls, so the pixel code exists once. It
 calls into the `CanvasNet` system's `Canvas.Surface`,
 `Geometry`, `Drawing`, and `Fonts` (see *Dependencies* above) but nothing in `CanvasNet` calls
 into it.
@@ -2110,8 +2103,9 @@ its prefix; the URI is never fetched, and an undeclared prefix is not well-forme
 pairs are `x1y1` and `x2y2` on a `line` (`x1`/`y1`, `x2`/`y2`), `center` on a `circle` or an `ellipse` (`cx`/`cy`), and
 `xy` on a `text` (its single `x`/`y`; `dx`, `dy`, `text-anchor`, and rotation still apply). The value is
 `#imageId selector`, trimmed and split at the first white space after the id; the id names an `image` of the same
-document through the id index, and the selector is parsed by `PositionSelector.TryParse` (the grammar of
-`--positions`). The file is `SvgCodec.Bindings.cs`; the report type is `SvgPositionBinding` (`SvgPositionBinding.cs`).
+document through the id index, and the selector is parsed by `PositionSelector.TryParse` (the grammar of `--positions`).
+The file is `SvgRenderSupport.Bindings.cs` (with the model renderer's `SvgModelRenderer.Bindings.cs`); the report type
+is `SvgPositionBinding` (`SvgPositionBinding.cs`).
 
 **Pre-pass.** `RenderDocument` runs `ResolvePositionBindings` after the root cascade, the fit transform, and the shared
 budgets exist and before the first child is painted, only when `HasPositionBindings` finds an attribute in the namespace
@@ -2161,8 +2155,9 @@ Requirements: `CanvasNetSvg-SvgCodec-PositionBindingSyntax`, `CanvasNetSvg-SvgCo
 ### Authoring Hints
 
 `SvgLoadOptions.HintHandler` receives `SvgHint` records: drawable constructs that are likely authoring mistakes.
-`SvgCodec.Hints.cs` implements the one hint, `svg-arrowhead-shape` (`SvgHint.ArrowheadShapeCode`): a filled triangle
-drawn by hand on the end of a connector instead of a `marker`, which does not follow the connector when it changes.
+`SvgRenderSupport.Hints.cs` implements the one hint, `svg-arrowhead-shape` (`SvgHint.ArrowheadShapeCode`): a filled
+triangle drawn by hand on the end of a connector instead of a `marker`, which does not follow the connector when it
+changes.
 
 **Collection.** `RenderRoot` creates an `ArrowheadHintCollector` on the `RenderContext` only when a handler is set, so
 a render without a handler does no analysis. `RenderShapeWithMarkers` (every `line`, `polyline`, `polygon`, and
@@ -2192,7 +2187,8 @@ Requirement: `CanvasNetSvg-SvgCodec-ArrowheadShapeHint`, verified by `SvgArrowTe
 ### Unsupported-Feature Reports
 
 `SvgLoadOptions.UnsupportedFeatureHandler` receives `SvgUnsupportedFeature` records (`Code`, `Message`, `Count`) for
-features the codec cannot draw. `SvgCodec.Unsupported.cs` holds the collector; detection never changes what is painted.
+features the codec cannot draw. `SvgRenderSupport.Unsupported.cs` holds the collector; detection never changes what is
+painted.
 
 **Collection.** `RenderRoot` creates an `UnsupportedFeatureCollector` on the `RenderContext` only when a handler is set,
 so a render without one does no checks. Only the painting walk records: `LayoutText` records only when called with

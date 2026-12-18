@@ -21,7 +21,7 @@ reimplementing it in this package (see *CanvasNetPptx System Design*'s Dependenc
 the same font-resolution/glyph-painting pattern `DemaConsulting.CanvasNet.Pdf` already established
 (see the *Text Layout and Rendering (Phase 1d)* section below). As of Phase 1e (this release),
 the unit additionally reuses the raster codec dispatch pattern established by
-`DemaConsulting.CanvasNet.Svg`'s `SvgCodec.ResolveRasterDecoder` to decode a `<p:pic>` shape's
+`DemaConsulting.CanvasNet.Svg`'s `SvgRenderSupport.ResolveRasterDecoder` to decode a `<p:pic>` shape's
 embedded image (see the *Images, Tables, and Shape Tree (Phase 1e)* section below); no new core
 `CanvasNet` type is introduced by Phase 1e beyond what Phase 1c/1d already established.
 
@@ -808,7 +808,7 @@ shape-tree walker recognizing every shape kind this phase supports, including ne
 precedent). This phase introduces no new core `CanvasNet` dependency beyond what Phase 1c/1d
 already established (`Geometry.Path`, `Drawing.PathFiller`, `Canvas.Surface`/`Rgba32`) - raster
 image decoding reuses the core codec infrastructure the `DemaConsulting.CanvasNet.Svg` package's
-`SvgCodec.ResolveRasterDecoder` already established for embedding a raster image inside another
+`SvgRenderSupport.ResolveRasterDecoder` already established for embedding a raster image inside another
 document format.
 
 **Scope decision**: only a dedicated `<p:pic>` picture shape is in scope this phase for image
@@ -844,15 +844,13 @@ resolves a `<p:pic>` shape's `<p:blipFill>/<a:blip>` into a decoded core `Surfac
   present (or when the `<asvg:svgBlip>` extension element itself declares no `r:embed` of its
   own) does `<a:blip>` throw `InvalidDataException` (genuinely malformed - ECMA-376 requires at
   least one of these).
-- **Content-type dispatch**: the resolved media part's content type (via the existing
-  `ResolvePart` content-type lookup) dispatches to a private `ResolveRasterDecoder` helper
-  that maps it through the core `ImageFormats.FromMediaType` recognizer and decodes with
-  `ImageDecoder.Load(Stream, ImageFormat)` (the same shared dispatch
-  `DemaConsulting.CanvasNet.Svg.SvgCodec.ResolveRasterDecoder` uses; PNG/JPEG/BMP/TIFF/GIF, via the
-  core raster codecs; JPEG 2000 is recognized by the facade but deliberately not embedded) rather
-  than inventing a second, divergent raster-decode entry
-  point. An unrecognized content type throws `PptxUnsupportedFeatureException` (feature token
-  `"pptx-image-format"`).
+- **Content-type dispatch**: the resolved media part's content type (via the existing `ResolvePart` content-type lookup)
+  dispatches to a private `ResolveRasterDecoder` helper that maps it through the core `ImageFormats.FromMediaType`
+  recognizer and decodes with `ImageDecoder.Load(Stream, ImageFormat)` (the same shared dispatch
+  `DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport.ResolveRasterDecoder` uses; PNG/JPEG/BMP/TIFF/GIF, via
+  the core raster codecs; JPEG 2000 is recognized by the facade but deliberately not embedded) rather than inventing a
+  second, divergent raster-decode entry point. An unrecognized content type throws `PptxUnsupportedFeatureException`
+  (feature token `"pptx-image-format"`).
 - **Crop rectangle**: `ResolveSrcRect(XElement blipFillElement)` resolves `<p:blipFill>`'s
   optional `<a:srcRect>` into a `PptxSrcRect(float Left, float Top, float Right, float Bottom)`
   record (`PptxPicture.cs`) - each edge a `[0,1]`-normalized fraction of the image's own
@@ -2688,7 +2686,7 @@ any kind - every picture's footprint was always its full `(0,0)-(1,1)` unit squa
   primitive is the existing anti-aliased path-fill rasterizer, `Drawing.PathFiller.Fill(Surface,
   Path, Rgba32, FillRule, float)` (already used by every shape/table fill in this codebase),
   repurposed as a mask-builder rather than a dedicated clip API, mirroring
-  `DemaConsulting.CanvasNet.Svg`'s own `SvgCodec.ClippingAndMasking.cs`'s `ApplyClipPath` (an
+  `DemaConsulting.CanvasNet.Svg`'s own `SvgModelRenderer.Effects.cs`'s `ApplyClipPath` (an
   opaque-white path fill onto a fresh, fully-transparent `Surface`), with one deliberate
   difference: instead of post-multiplying an already-fully-painted offscreen buffer's own alpha by
   that coverage mask (`ApplyClipPath`'s own `ApplyCoverageClip` approach - unsuitable here, since

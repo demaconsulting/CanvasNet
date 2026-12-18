@@ -1,23 +1,25 @@
 ---
 # Software Subsystem Requirements for ModelRenderer
 #
-# The ModelRenderer subsystem draws the typed SVG document model with the pixels of SvgCodec: the SvgModelRenderer and
-# SvgModelFeatures units. Each requirement here links down to the unit requirements that implement it.
+# The ModelRenderer subsystem draws the typed SVG document model: the SvgModelRenderer unit. Each requirement here
+# links down to the unit requirements that implement it.
 
 sections:
   - title: CanvasNetSvg Requirements
     sections:
       - title: ModelRenderer Requirements
         requirements:
-          - id: CanvasNetSvg-ModelRenderer-PixelParity
+          - id: CanvasNetSvg-ModelRenderer-GoldenRegression
             title: >-
-              The ModelRenderer subsystem shall render every document that the compliance table does not separate to
-              exactly the same pixels, arrowhead hints, effects work counters, reports of what is not drawn,
-              position-binding reports, and image resolver requests as the retired element renderer renders the same
-              document, so that the switch to the one renderer changes only what the table lists.
+              The ModelRenderer subsystem shall render every document of the golden corpus (the baseline documents, the
+              fixture files, the inline round-trip documents, focused documents for each feature area, the compliance
+              cases, and a generated matrix) through the public SvgCodec API to exactly the recorded pixels, effects
+              work counters, arrowhead hints, reports of what is not drawn, position-binding reports, and image resolver
+              requests, so that a change that alters the output of the one renderer is caught.
             justification: |
-              The switch must not change what any document looks like except where the element renderer was not
-              compliant; comparing the two paths pixel for pixel on every document outside the table is the proof.
+              The renderer is held to the output it has: a recorded SHA-256 of the pixels and the work counters of every
+              document of the corpus fails the test when a shared helper or the renderer itself changes what any of them
+              looks like, so a change of output is always a reviewed decision.
             children:
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ShapesAndPaint
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ViewportAndStructure
@@ -34,93 +36,56 @@ sections:
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-PositionBindings
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnitLengthPrecision
             tests:
-              - ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically
+              - SvgGolden_Corpus_EveryDocumentRendersItsRecordedGolden
 
-          - id: CanvasNetSvg-ModelRenderer-RejectionParity
+          - id: CanvasNetSvg-ModelRenderer-RejectionGoldens
             title: >-
-              The ModelRenderer subsystem shall reject a fully ported document with an InvalidDataException when
-              SvgCodec rejects it, with the same message when the rejection is a deterministic limit (magnitude,
-              nesting, cycle, or budget), and shall treat a limit rejection on one path against a different reason
-              on the other as a mismatch.
+              The ModelRenderer subsystem shall reject a corpus document that is malformed or over a limit with an
+              InvalidDataException, and the golden of that document shall record the message, so that a deterministic
+              limit (magnitude, nesting, cycle, or budget) that moves, or a rejection that becomes a success or the
+              reverse, is a failure.
             justification: |
-              Agreeing that both paths rejected a document is not enough; a wrong rejection reason is a different
-              behavior and a hardened limit that moves is a regression.
+              A rejection is part of the behavior; a wrong rejection reason is a different behavior and a hardened limit
+              that moves is a regression.
             tests:
-              - ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically
-              - SvgParityHarness_Judge_BothRejected_ComparesTheLimitMessages
-              - ModelRenderer_ParityHarness_ComparesEveryDeterministicLimitMessage
+              - SvgGolden_Corpus_EveryDocumentRendersItsRecordedGolden
+              - SvgGolden_Render_ADifferentPictureOrOutcome_IsADifferentRecord
 
           - id: CanvasNetSvg-ModelRenderer-CorpusCoverage
             title: >-
-              The ModelRenderer subsystem shall compare a corpus of the fixture files, the inline round-trip
-              documents, focused documents for each ported feature area, and a generated matrix, shall report the
-              number of documents at exact parity, rejected by both paths, not yet ported with their features, and not
-              comparable by design, shall compare a minimum number of documents so that the comparison cannot pass
-              empty, and shall leave no document not yet ported so that a ported area cannot slip back.
+              The ModelRenderer subsystem shall record a golden for each document of a corpus of the fixture files, the
+              inline round-trip documents, the baseline documents, focused documents for each feature area, and a
+              generated matrix, shall check the exact number of documents and that every document has a golden and no
+              golden is stale, shall require a minimum number of drawn and of rejected documents so that the test cannot
+              pass on an empty corpus, and shall require every family of the corpus to be present and drawn.
             justification: |
-              The coverage report states how far the port has come, and the minimum keeps the parity test honest.
+              The golden test is only as strong as its corpus; the counts keep a document from being dropped or a family
+              from silently shrinking.
             tests:
-              - ModelRenderer_ParityCorpus_ReportsCoverageAndComparesEnough
-              - ModelRenderer_ParityHarness_LocalDifferencesOfMeaning_DoNotHideTheRestOfTheDocument
-              - ModelRenderer_ParityCorpus_ContainsFixturesAndRoundTripDocuments
-              - ModelRenderer_ParityCorpus_NoAreaIsPending
-
-          - id: CanvasNetSvg-ModelRenderer-LegacyBaseline
-            title: >-
-              The ModelRenderer subsystem shall keep the output of the public SvgCodec API for a set of baseline
-              documents (lengths, strokes, shapes, gradients, structure, hints, patterns, clip paths and masks, markers,
-              images, text, and filters) identical to the hashes and the render work counters (work charged, budget
-              rejections, effects surfaces and pixels) recorded from the element renderer before the switch.
-            justification: |
-              The parity harness compares the two paths with each other, so a change to a shared helper that alters
-              both identically is invisible to it; recorded hashes of the output are not.
-            tests:
-              - SvgCodec_LegacyBaseline_RendersTheRecordedOutput
+              - SvgGolden_Corpus_HasTheExpectedDocumentsAndEachHasAGolden
+              - SvgGolden_Corpus_EveryFamilyIsPresentAndDrawn
+              - SvgGolden_Corpus_ContainsFixturesAndRoundTripDocuments
+              - SvgGolden_Render_ADifferentPictureOrOutcome_IsADifferentRecord
 
           - id: CanvasNetSvg-ModelRenderer-ResourceSafety
             title: >-
-              The ModelRenderer subsystem shall apply the render budgets of SvgCodec to a typed document (element
-              depth, total rendered elements, use and marker depth, geometry work charged on every visit of a path or
-              point list, the cumulative effects work, and the cumulative bounds pre-pass work), fail with the same
-              InvalidDataException messages, decline an effects buffer tolerantly when the effects budget is
-              exhausted, and throw a deferred fault of the reader only where the walk reaches the node.
+              The ModelRenderer subsystem shall apply the render budgets to a typed document (element depth, total
+              rendered elements, use and marker depth, geometry work charged on every visit of a path or point list, the
+              cumulative effects work, and the cumulative bounds pre-pass work), fail with an InvalidDataException that
+              names the limit, decline an effects buffer tolerantly when the effects budget is exhausted, and throw a
+              deferred fault of the reader only where the walk reaches the node.
             justification: |
-              A hostile document must cost a bounded amount through either renderer, and a document the element
-              renderer rejects must be rejected through the model.
+              A hostile document must cost a bounded amount through the renderer.
             children:
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-Budgets
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-EffectsBudgets
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-DeferredFaults
             tests:
-              - ModelRenderer_ParityCorpus_PortedDocumentsRenderIdentically
-
-          - id: CanvasNetSvg-ModelRenderer-FeatureGate
-            title: >-
-              The ModelRenderer subsystem shall list, under one code each, the places where a document is rendered as
-              the specifications say and the element renderer does something else (the compliance table), so that the
-              parity harness compares every other document exactly, and shall compare the rest of a document with such a
-              difference with the elements that own it removed, so that a local difference never excludes the whole
-              document.
-            justification: |
-              The list is what makes each difference explicit, countable and tied to a conformance test instead of
-              silently drawing differently.
-            children:
-              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-ElementFamilies
-              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences
-              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-PatternTemplateChain
-              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-FontRelativeLengths
-              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-DifferencesOfMeaning
-              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-ComplianceDifferences
-              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-Occurrences
-              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report
-            tests:
-              - ModelRenderer_ParityCorpus_ReportsCoverageAndComparesEnough
-              - ModelRenderer_ParityHarness_LocalDifferencesOfMeaning_DoNotHideTheRestOfTheDocument
-
+              - SvgGolden_Corpus_EveryDocumentRendersItsRecordedGolden
           - id: CanvasNetSvg-ModelRenderer-SpecCompliance
             title: >-
               The ModelRenderer subsystem shall render a document as SVG 2, CSS Cascade 4, CSS Values 4, CSS Color 4,
-              CSS Masking 1, Filter Effects 1 and the URL Standard say, where the retired element renderer did not:
+              CSS Masking 1, Filter Effects 1 and the URL Standard say:
               currentColor and the inherited color property (also through a use, and from the own ancestors of a
               gradient stop, a filter primitive, and marker content), display none (also on the root) and display
               contents, read by the grammar of CSS Display 3 (with its normal effect on a use instance and on the
@@ -137,7 +102,7 @@ sections:
               own ancestors.
             justification: |
               The goal is a compliant SVG renderer, not a private dialect; each case is checked against pixels that
-              follow from the specification, never against the output of the element renderer.
+              follow from the specification, never from the output of a renderer.
             tests:
               - Conformance_ClipRule_IsInheritedFromTheClipPath
               - Conformance_MarkerOrient_AcceptsAngleUnits
@@ -201,14 +166,12 @@ sections:
 
           - id: CanvasNetSvg-ModelRenderer-SingleRenderPath
             title: >-
-              The ModelRenderer subsystem shall be the only renderer that production code can reach: every public
-              SvgCodec load, the size query, the image source, and the code that rasterizes an SVG for the other
-              packages read the document into the typed model and render the model, and no method of the Svg assembly
-              other than the test-only entry point calls the element-tree walker.
+              The ModelRenderer subsystem shall be the only renderer of the library: every public SvgCodec load, the
+              size query, the image source, and the code that rasterizes an SVG for the other packages read the document
+              into the typed model and render the model.
             justification: |
-              Two render paths would have to be kept compliant twice; the one path makes a compliance fix apply to
-              every entry point, and the guard makes a second path impossible to reintroduce by accident.
+              Two render paths would have to be kept compliant twice; the one path makes a compliance fix apply to every
+              entry point, and there is no other renderer in the assembly to reintroduce.
             tests:
-              - SvgCodec_ElementWalker_IsNotReachableFromProductionCode
-              - SvgCodec_ElementWalkerGuard_FindsTheCallsOfAMethodThatIsKnownToCall
+              - SvgGolden_Corpus_EveryDocumentRendersItsRecordedGolden
               - Conformance_Display_NoneRemovesTheSubtree

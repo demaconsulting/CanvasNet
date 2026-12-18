@@ -1307,22 +1307,8 @@ reviews:
       - "docs/verification/canvas-net-svg/svg-codec.md"               # unit verification
       - "docs/sysml2/model/canvas-net-svg/svg-codec.sysml"            # unit SysML2 model
       - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.cs"                # unit source (public API entry point)
-      - "src/DemaConsulting.CanvasNet.Svg/*.cs"                       # unit source (partial-class implementation files)
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Filters.ColorMatrix.cs"  # phase 5 filter partial
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Filters.ComponentTransfer.cs"  # phase 5 filter partial
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Filters.Morphology.cs"  # phase 5 filter partial
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Filters.Convolution.cs"  # phase 5 filter partial
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Filters.DisplacementMap.cs"  # phase 5 filter partial
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Filters.Tile.cs"  # phase 5 filter partial
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Filters.DropShadow.cs"  # phase 5 filter partial
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Filters.FeImage.cs"  # phase 5 filter partial
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Filters.Lighting.cs"  # phase 6 filter partial
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Filters.Turbulence.cs"  # phase 6 filter partial
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Css.Parser.cs"  # phase 7 CSS styling partial
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Css.Selectors.cs"  # phase 7 CSS styling partial
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Css.Cascade.cs"  # phase 7 CSS styling partial
-      - "src/DemaConsulting.CanvasNet.Svg/SvgCodec.Filters.Blend.cs"  # phase 8 filter partial
-      - "src/DemaConsulting.CanvasNet.Svg/NamespaceDoc.cs"            # Svg namespace documentation
+      - "src/DemaConsulting.CanvasNet.Svg/*.cs"                       # unit source (public API files)
+      - "src/DemaConsulting.CanvasNet.Svg/ModelRenderer/SvgRenderSupport*.cs"  # unit source (render support helpers)      - "src/DemaConsulting.CanvasNet.Svg/NamespaceDoc.cs"            # Svg namespace documentation
       - "src/DemaConsulting.CanvasNet.Svg/DemaConsulting.CanvasNet.Svg.csproj"  # project file
       - "test/DemaConsulting.CanvasNet.Svg.Tests/DemaConsulting.CanvasNet.Svg.Tests.csproj"  # test project
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgCodecTests.cs"    # unit tests
@@ -1487,12 +1473,10 @@ reviews:
       - "docs/design/canvas-net-svg/model-renderer.md"                # subsystem design
       - "docs/verification/canvas-net-svg/model-renderer.md"          # subsystem verification
       - "docs/sysml2/model/canvas-net-svg/model-renderer.sysml"       # subsystem model
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/ModelRendererTests.cs"  # subsystem tests (parity run)
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgLegacyGoldenTests.cs"  # golden baselines
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceTests.cs"  # spec-conformance tests
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgGoldenTests.cs"  # subsystem tests (golden run)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/Golden/svg-corpus.golden.tsv"  # recorded goldens      - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceTests.cs"  # spec-conformance tests
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceSymbolAndTemplateTests.cs"  # symbol, templates
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceDisplayTests.cs"  # display, pattern chain
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSingleRendererGuardTests.cs"  # single render path guard
 
   # CanvasNetSvg-ModelRenderer-SvgModelRenderer Review (one per unit)
   - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer
@@ -1514,29 +1498,13 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgModelRendererTextTests.cs"  # unit tests (text, fonts)
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgModelRendererFilterTests.cs"  # unit tests (filters)
       - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/ModelRendererTestSupport.cs"  # shared test helpers
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/ParityImageResolver.cs"  # harness image resolver
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityHarness.cs"       # dual-path parity harness
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityCorpus.cs"        # parity corpus documents
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityEffectsCorpus.cs"  # parity corpus
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityTextCorpus.cs"  # parity corpus (text, fonts)
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgParityFilterCorpus.cs"  # parity corpus (filters)
-
-  # CanvasNetSvg-ModelRenderer-SvgModelFeatures Review (one per unit)
-  - id: CanvasNetSvg-ModelRenderer-SvgModelFeatures
-    title: Review that CanvasNetSvg ModelRenderer SvgModelFeatures Implementation is Correct
-    context:
-      - "docs/design/canvas-net-svg.md"
-      - "docs/reqstream/canvas-net-svg.yaml"
-      - "docs/design/canvas-net-svg/model-renderer.md"
-      - "docs/reqstream/canvas-net-svg/model-renderer.yaml"
-    paths:
-      - "docs/reqstream/canvas-net-svg/model-renderer/svg-model-features.yaml"        # unit requirements
-      - "docs/design/canvas-net-svg/model-renderer/svg-model-features.md"            # unit design
-      - "docs/verification/canvas-net-svg/model-renderer/svg-model-features.md"      # unit verification
-      - "docs/sysml2/model/canvas-net-svg/model-renderer/svg-model-features.sysml"   # unit model
-      - "src/DemaConsulting.CanvasNet.Svg/ModelRenderer/SvgModelFeatures.cs"          # unit source
-      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgModelFeaturesTests.cs"  # unit tests
-
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/GoldenImageResolver.cs"  # golden image resolver
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/GoldenSupport.cs"          # golden render and hashes
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgGoldenBaselineCorpus.cs"  # golden corpus (baseline)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgGoldenCorpus.cs"        # golden corpus documents
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgGoldenEffectsCorpus.cs"  # golden corpus (effects)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgGoldenTextCorpus.cs"  # golden corpus (text, fonts)
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/ModelRenderer/SvgGoldenFilterCorpus.cs"  # golden corpus (filters)
   # CanvasNetPdf-Architecture Review (one per system)
   - id: CanvasNetPdf-Architecture
     title: Review that CanvasNetPdf Architecture Satisfies Requirements

@@ -121,17 +121,15 @@ software items, specifically:
   `.vsdx` file, with content-type and relationship resolution and bounded part reads, and its
   `OpcFormatException`) and the `SafeXml` unit (XML loading with no DTD processing, no external
   resolution, and a character bound)
-- **CanvasNetSvg (System)** — A separate, independently-distributed software system providing
-  SVG (Scalable Vector Graphics) rasterization, containing the unit `SvgCodec`, which
-  decodes/rasterizes a subset of SVG vector documents into a `CanvasNet.Canvas.Surface`, and three subsystems that hold
-  the typed SVG model (issue #184): `Model` (the typed, immutable, value-comparable object model of an SVG document),
-  `Serialization` (the `SvgReader`, `SvgCssCascade`, and `SvgWriter` units that load the model from SVG text
-  and write it back as SVG), and `ModelRenderer` (the `SvgModelRenderer` unit that renders the model with the pixels of
-  `SvgCodec`, ported area by area, and the `SvgModelFeatures` unit that reports what it does not draw yet). All three
-  are internal; production still renders through `SvgCodec`.
-  `CanvasNetSvg` depends on this `CanvasNet` system's `Canvas`, `Geometry`, `Drawing`, `Fonts`
-  (including `SystemFontCatalog`, which resolves the font of SVG text when the caller registers
-  none), `Codecs`, and `Packaging` subsystems — see *CanvasNetSvg System Design* (`canvas-net-svg.md`)
+- **CanvasNetSvg (System)** — A separate, independently-distributed software system providing SVG (Scalable Vector
+  Graphics) rasterization, containing the unit `SvgCodec`, which decodes/rasterizes a subset of SVG vector documents
+  into a `CanvasNet.Canvas.Surface`, and three subsystems that hold the typed SVG model (issue #184): `Model` (the
+  typed, immutable, value-comparable object model of an SVG document), `Serialization` (the `SvgReader`,
+  `SvgCssCascade`, and `SvgWriter` units that load the model from SVG text and write it back as SVG), and
+  `ModelRenderer` (the `SvgModelRenderer` unit that renders the model: the one renderer of the library). All three are
+  internal; `SvgCodec` is the public facade over them. `CanvasNetSvg` depends on this `CanvasNet` system's `Canvas`,
+  `Geometry`, `Drawing`, `Fonts` (including `SystemFontCatalog`, which resolves the font of SVG text when the caller
+  registers none), `Codecs`, and `Packaging` subsystems — see *CanvasNetSvg System Design* (`canvas-net-svg.md`)
 - **CanvasNetPdf (System)** — A separate, independently-distributed software system providing PDF page-rendering and
   single-image extraction support, containing two units, `PdfDocument` and `PdfImageDecoder`. `PdfDocument` opens a PDF
   document through the PdfKit Shared Package (cross-references, trailer, page tree, decryption of the PDF `/Standard`
@@ -1060,15 +1058,12 @@ subsystems have a folder each:
 
 ```text
 src/DemaConsulting.CanvasNet.Svg/
-├── SvgCodec.cs                — Decode/rasterize-only public API entry point; partial-class
-│                                implementation continues in the remaining sibling files below
-├── SvgCodec.*.cs               — `SvgCodec` partial-class implementation files (attributes,
-│                                 clipping/masking, CSS cascade/parser/selectors, elements,
-│                                 filters, gradients, image, markers, paint, parsing, path
-│                                 data/render, patterns, preserve-aspect-ratio, shapes, text,
-│                                 default font resolution)
+├── SvgCodec.cs                — Decode/rasterize-only public API entry point: a thin facade over the reader and
+│                                the model renderer
 ├── SvgFontFace.cs              — Registered font-face (family/weight/style) data carrier
 ├── SvgFontStyle.cs             — Font-style enumeration used by `SvgFontFace`
+├── SvgHint.cs, SvgPositionBinding.cs, SvgUnsupportedFeature.cs
+│                                 — Reports delivered through the load options (hints, bindings, not-drawn features)
 ├── SvgImageSource.cs           — `IImageSource` for `.svg` files, so an SVG file can be embedded in another document
 ├── SvgLoadOptions.cs           — Optional load settings (installed-font lookup on/off, `IImageResolver` for external images)
 ├── NamespaceDoc.cs             — Namespace-level XML documentation
@@ -1085,7 +1080,9 @@ src/DemaConsulting.CanvasNet.Svg/
 │                                 — `SvgWriter` unit: options, emitter, value formatter
 └── ModelRenderer/              — `ModelRenderer` subsystem (namespace `...Svg.ModelRenderer`, internal)
     ├── SvgModelRenderer*.cs    — `SvgModelRenderer` unit: viewport, structure, shapes, paint, patterns, effects, markers, images, budgets, hints
-    └── SvgModelFeatures.cs     — `SvgModelFeatures` unit: the features of a document not yet drawn from the model
+    ├── FontEnvironment.cs      — The fonts of one render
+    └── SvgRenderSupport*.cs    — `SvgCodec` unit: the internal helpers that take plain values (lengths, font size, shapes, stroke,
+                                  markers, patterns, images, text layout, filters, budgets)
 ```
 
 This ten-subsystem folder structure reflects the small number of subsystems in the system
