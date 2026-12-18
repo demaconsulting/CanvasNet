@@ -208,7 +208,8 @@ sections:
           - id: CanvasNetPdf-PdfImageDecoder-Jbig2Decode
             title: >-
               The PdfImageDecoder class shall decode JBIG2Decode images (generic regions with every
-              coding, with /JBIG2Globals, /Decode and /ImageMask) to PNG, take the size of a page of
+              coding, symbol dictionaries, text regions and refinement regions, with /JBIG2Globals,
+              /Decode and /ImageMask) to PNG, take the size of a page of
               unknown height from its stripes, deliver a page wider than the renderer's ceiling when
               the pixel limit allows it, and hold the image to the pixel limit of the options.
             justification: |
@@ -221,19 +222,21 @@ sections:
               - PdfImageDecoder_Decode_Jbig2StripedPage_UsesTheStripeHeight
               - PdfImageDecoder_Decode_Jbig2WiderThanTheSurfaceLimit_Decodes
               - PdfImageDecoder_Decode_Jbig2OverMaxPixels_ReportsImageTooLarge
+              - PdfImageDecoder_Decode_Jbig2TextFixtures_DecodeTheOracleBitmaps
 
           - id: CanvasNetPdf-PdfImageDecoder-Jbig2Unsupported
             title: >-
               The PdfImageDecoder class shall report a JBIG2Decode image that uses an unsupported
-              segment type as Unsupported with the code unsupported-jbig2 and a reason that names
+              segment type (a pattern dictionary or a halftone region) as Unsupported with the code
+              unsupported-jbig2 and a reason that names
               the segment type, a multi-component color space as Unsupported with the code
               unsupported-color-space, and damaged JBIG2 data as Invalid.
             justification: |
               An image the decoder cannot decode must be reported with a clear reason, so a host can
-              tell a symbol-coded text page from a damaged one.
+              tell a halftone page from a damaged one.
             tests:
               - PdfImageDecoder_Decode_Jbig2_ReportsUnsupportedFilter
-              - PdfImageDecoder_Decode_Jbig2SymbolDictionary_ReportsUnsupportedJbig2
+              - PdfImageDecoder_Decode_Jbig2PatternDictionary_ReportsUnsupportedJbig2
               - PdfImageDecoder_Decode_Jbig2UnusableImages_ReportTheirReasons
               - PdfImageDecoder_Decode_Jbig2CutShortArithmeticData_IsInvalid
 

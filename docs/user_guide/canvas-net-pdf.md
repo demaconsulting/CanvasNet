@@ -84,9 +84,11 @@ the image's `/Height`, when it is absent), `/EndOfLine`, `/EncodedByteAlign`, `/
 `/DamagedRowsBeforeError` (with `/EndOfLine true`, a damaged Group 3 row within the limit is replaced by the row above,
 found by resynchronizing at the next `EOL`, and noted; any other damage skips the image, noted as malformed).
 `JBIG2Decode` images (also with `/JBIG2Globals`, as stencil masks and as inline images) are decoded when they use
-generic regions, MMR or arithmetic coded, the form of lossless encoders; a page that uses symbol dictionaries and text
-regions, halftone or refinement regions is not drawn, and the note names the segment type it needs (for example
-`JBIG2 segment type 0 (symbol dictionary) is not supported.`). The declared `/Width` and `/Height` bound the decode.
+generic regions, symbol dictionaries and text regions (arithmetic or Huffman coded, with refinement) or refinement
+regions, which covers the lossless encoders and the text-mode (symbol-coded) encoders of scanned documents, including
+the symbol dictionaries that a document shares through `/JBIG2Globals`; a page that uses pattern dictionaries and
+halftone regions is not drawn, and the note names the segment type it needs (for example
+`JBIG2 segment type 16 (pattern dictionary) is not supported.`). The declared `/Width` and `/Height` bound the decode.
 Device, `/CalGray`, `/CalRGB`, `/Lab`, `/ICCBased`, `/Indexed`, `/Separation`, `/DeviceN` and `/Pattern` color spaces
 are supported; `/CalGray`, `/CalRGB` and `/Lab` color spaces are converted to sRGB through a CIE XYZ pipeline.
 `/ICCBased` spaces are resolved by their `/N` component count (or a matching `/Alternate`); the ICC profile data itself
@@ -122,10 +124,10 @@ evaluated means no transfer. A malformed mask dictionary (unknown `/S`, missing 
 as no mask. **Transparency limitations**: a knockout (`/K`) mask or group renders as non-knockout, and a non-isolated
 one (`/I false`) as isolated, and masks are evaluated in device RGB; the other ExtGState entries (`/AIS`, overprint,
 transfer functions, `/Font`) are ignored. **Documented scope boundaries**: function-based shadings (`/ShadingType 1`)
-and `JBIG2Decode` images that need segments beyond generic regions are not drawn (each is skipped and noted as an
-unsupported feature) rather than being mis-rendered; `/UserUnit`, annotations and AcroForms are not rendered or applied.
-**Inline images**: an inline image (`BI ... ID ... EI`) is painted exactly like an image XObject, with every color
-space, bit depth, filter and `/Decode` an XObject supports; a color space named by the image resolves against the
+and `JBIG2Decode` images that need pattern dictionaries or halftone regions are not drawn (each is skipped and noted as
+an unsupported feature) rather than being mis-rendered; `/UserUnit`, annotations and AcroForms are not rendered or
+applied. **Inline images**: an inline image (`BI ... ID ... EI`) is painted exactly like an image XObject, with every
+color space, bit depth, filter and `/Decode` an XObject supports; a color space named by the image resolves against the
 resources of the content that draws it (the page, a Form, a pattern cell or a Type 3 glyph procedure), an `/SMask` is
 not allowed inline and is ignored, `JPXDecode` is not allowed inline, and an inline image that cannot be read (too
 little data, an unknown color space name) is skipped and noted. **Stencil masks**: an image mask (`/ImageMask true`, as
@@ -343,7 +345,7 @@ reused for another cause.
 | `unsupported-color-space`, `unsupported-bit-depth` | a color space or bit depth that cannot be handled |
 | `unsupported-jpeg` | a non-baseline JPEG encoding (12-bit, arithmetic-coded, lossless, hierarchical) |
 | `unsupported-jpx` | an unsupported JPEG 2000 feature |
-| `unsupported-jbig2` | a JBIG2 segment type beyond generic regions (named in the reason), or a file header |
+| `unsupported-jbig2` | a JBIG2 pattern dictionary or halftone region (named in the reason), or a file header |
 | `unsupported-feature` | any other unsupported feature |
 | `invalid-image-data`, `invalid-pdf-data` | malformed or short image data, or an object PdfKit could not read |
 | `invalid-compressed-data` | the image's `FlateDecode` data is corrupt (not a valid zlib stream) |
@@ -410,7 +412,7 @@ bytes), not on the PNG file bytes. The class is stateless: concurrent calls on d
 calls on the same document follow PdfKit's rule of one thread per document. The decoder never disposes or modifies the
 document.
 
-**Not supported:** `JBIG2Decode` images that use symbol dictionaries, text regions, halftone or refinement regions
+**Not supported:** `JBIG2Decode` images that use pattern dictionaries or halftone regions
 (reported as `unsupported-jbig2`), a CCITT or JBIG2 image in a multi-component color space,
 12-bit, arithmetic-coded, lossless and hierarchical JPEG data (reported as `unsupported-jpeg`), and a full ICC
 transform (the profile's `/Alternate` or `/N` is used).

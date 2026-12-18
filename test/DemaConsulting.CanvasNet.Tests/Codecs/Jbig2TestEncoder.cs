@@ -243,6 +243,23 @@ internal static class Jbig2TestEncoder
         var encoder = new Jpeg2000TestEncoder.MqEncoder(1 << 16);
         encoder.ResetContexts(false);
         encoder.Start();
+        EncodeArithmeticInto(encoder, pixels, width, height, template, typical, adaptive);
+        return [.. encoder.Flush(), 0xFF, 0xAC];
+    }
+
+    /// <summary>
+    ///     Codes a bitmap with the MQ coder into a running encoder, in the generic region contexts that start at context 0
+    ///     (the symbols of a dictionary share one encoder and its contexts).
+    /// </summary>
+    /// <param name="encoder">The started encoder.</param>
+    /// <param name="pixels">The pixels, row-major, 1 for black.</param>
+    /// <param name="width">The width.</param>
+    /// <param name="height">The height.</param>
+    /// <param name="template">The template, 0 to 3.</param>
+    /// <param name="typical">Whether to use typical prediction.</param>
+    /// <param name="adaptive">The adaptive pixel offsets, A1 first.</param>
+    internal static void EncodeArithmeticInto(Jpeg2000TestEncoder.MqEncoder encoder, byte[] pixels, int width, int height, int template, bool typical, (int X, int Y)[] adaptive)
+    {
         var slots = Templates[template];
         var ltp = 0;
         for (var y = 0; y < height; y++)
@@ -277,8 +294,6 @@ internal static class Jbig2TestEncoder
                 encoder.Encode(pixels[(y * width) + x], context);
             }
         }
-
-        return [.. encoder.Flush(), 0xFF, 0xAC];
     }
 
     /// <summary>Gets a pixel, white outside the bitmap.</summary>

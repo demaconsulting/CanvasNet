@@ -1217,7 +1217,9 @@ sections:
       - id: CanvasNet-Lib-Jbig2Decode
         title: >-
           The library shall decode a JBIG2 embedded stream, with its optional global segments, to
-          a bilevel Jbig2Image, covering the lossless generic regions (MMR and arithmetic).
+          a bilevel Jbig2Image, covering lossless generic regions (MMR and arithmetic) and the
+          text mode of scanned-document encoders (symbol dictionaries, text regions and generic
+          refinement regions).
         tags: [system]
         justification: |
           Callers need to read the bilevel images that scanned PDF documents commonly hold, for
@@ -1228,6 +1230,7 @@ sections:
           - Jbig2Codec_Decode_ArithmeticTemplates_RoundTripsExactly
           - Jbig2Codec_Decode_Mmr_RoundTripsExactly
           - Jbig2Codec_Decode_Globals_AreDecodedBeforeTheImageSegments
+          - Jbig2Codec_Decode_EncodedVector_ReproducesTheRenderedPage
 
       - id: CanvasNet-Lib-Jbig2Validation
         title: >-

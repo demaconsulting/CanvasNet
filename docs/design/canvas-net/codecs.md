@@ -49,10 +49,11 @@ codec's `Load(Stream)`.
   codestreams); `Decode` additionally exposes the decoded color space and opacity channel, and
   is used by the PDF renderer for `/JPXDecode` images; see *Jpeg2000Codec Unit Design*
   (`codecs/jpeg2000-codec.md`)
-- **Jbig2Codec** — hand-rolled, decode-only JBIG2 decoder for the embedded stream organization of PDF
-  (`/JBIG2Decode`): the segment structure, the page and its stripes, and immediate generic regions (MMR and
-  arithmetic); it returns a bilevel `Jbig2Image`, reports every other segment type by name, and is used by the PDF
-  renderer for `/JBIG2Decode` images; see *Jbig2Codec Unit Design* (`codecs/jbig2-codec.md`)
+- **Jbig2Codec** — hand-rolled, decode-only JBIG2 decoder for the embedded stream organization of PDF (`/JBIG2Decode`):
+  the segment structure, the page and its stripes, immediate generic regions (MMR and arithmetic), symbol dictionaries,
+  text regions and generic refinement regions (arithmetic and Huffman coded); it returns a bilevel `Jbig2Image`, reports
+  pattern dictionaries and halftone regions by segment type, and is used by the PDF renderer for `/JBIG2Decode` images;
+  see *Jbig2Codec Unit Design* (`codecs/jbig2-codec.md`)
 - **ImageDecoder** — public `ImageFormat` enum, `ImageFormats.Detect`/`FromMediaType` recognizers
   (signature and media type), and `ImageDecoder.Load` dispatcher that decodes a stream or byte span
   of any of the six formats into a `Surface`; see *ImageDecoder Unit Design*

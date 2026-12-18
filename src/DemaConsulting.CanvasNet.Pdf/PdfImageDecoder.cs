@@ -19,11 +19,11 @@ namespace DemaConsulting.CanvasNet.Pdf;
 ///         <c>ASCII85Decode</c> and <c>ASCIIHexDecode</c> (removed by PdfKit), <c>DCTDecode</c>, <c>JPXDecode</c> (always
 ///         delivered as PNG) and <c>CCITTFaxDecode</c> (Group 3, one- and two-dimensional, and Group 4, with
 ///         <c>/EndOfLine</c>, <c>/EncodedByteAlign</c>, <c>/EndOfBlock</c>, an absent <c>/Rows</c> and
-///         <c>/DamagedRowsBeforeError</c>) and <c>JBIG2Decode</c> (generic regions, with <c>/JBIG2Globals</c>); samples of 1, 2, 4, 8 and 16 bits; and the color spaces
+///         <c>/DamagedRowsBeforeError</c>) and <c>JBIG2Decode</c> (generic, symbol dictionary, text and refinement segments, with <c>/JBIG2Globals</c>); samples of 1, 2, 4, 8 and 16 bits; and the color spaces
 ///         DeviceGray, DeviceRGB, DeviceCMYK, CalGray, CalRGB, Lab, ICCBased (through its <c>/Alternate</c> or its
 ///         <c>/N</c>; the profile itself is not applied), Indexed over any of them (the palette as a string or a stream),
-///         and Separation and DeviceN through function types 0, 2, 3 and 4. A JBIG2 image that uses symbol, text,
-///         halftone or refinement segments, a CCITT or JBIG2 image in a
+///         and Separation and DeviceN through function types 0, 2, 3 and 4. A JBIG2 image that uses pattern dictionary or
+///         halftone segments, a CCITT or JBIG2 image in a
 ///         multi-component color space, and JPEG data that is not baseline or progressive 8-bit Huffman
 ///         (12-bit, arithmetic-coded, lossless, hierarchical) are <see cref="PdfImageDecodeStatus.Unsupported"/>. CMYK and
 ///         YCCK JPEG data and JPEG data with RGB components decode like any other JPEG (never passed through). The color

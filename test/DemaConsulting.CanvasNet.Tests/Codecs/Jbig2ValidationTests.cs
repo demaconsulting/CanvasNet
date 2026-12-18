@@ -57,21 +57,12 @@ public class Jbig2ValidationTests
     // Unsupported features are reported by name
     // ------------------------------------------------------------------------------------------
 
-    /// <summary>Tests that each segment type of the later steps is reported with its type number and name.</summary>
+    /// <summary>Tests that each segment type of the later steps (pattern dictionaries and halftone regions) is reported with its type number and name.</summary>
     [Theory]
-    [InlineData(0, "symbol dictionary")]
-    [InlineData(4, "intermediate text region")]
-    [InlineData(6, "immediate text region")]
-    [InlineData(7, "immediate lossless text region")]
     [InlineData(16, "pattern dictionary")]
     [InlineData(20, "intermediate halftone region")]
     [InlineData(22, "immediate halftone region")]
     [InlineData(23, "immediate lossless halftone region")]
-    [InlineData(36, "intermediate generic region")]
-    [InlineData(40, "intermediate generic refinement region")]
-    [InlineData(42, "immediate generic refinement region")]
-    [InlineData(43, "immediate lossless generic refinement region")]
-    [InlineData(53, "custom Huffman tables")]
     [InlineData(5, "unknown segment type")]
     [InlineData(63, "unknown segment type")]
     public void Jbig2Codec_Decode_UnsupportedSegmentType_ReportsTheTypeByName(int type, string name)
@@ -91,14 +82,14 @@ public class Jbig2ValidationTests
     [Fact]
     public void Jbig2Codec_Decode_UnsupportedSegmentInGlobals_IsReported()
     {
-        // Arrange: a symbol dictionary in the globals, as a text-heavy PDF has
-        var globals = Jbig2TestEncoder.Segment(0, 0, [0, 0], page: 0);
+        // Arrange: a pattern dictionary in the globals, as a halftone PDF has
+        var globals = Jbig2TestEncoder.Segment(0, 16, [0, 0], page: 0);
 
         // Act
         var ex = Fails<UnsupportedImageFeatureException>(ValidPage(), globals);
 
         // Assert
-        Assert.Equal("jbig2-segment-type-0", ex.Feature);
+        Assert.Equal("jbig2-segment-type-16", ex.Feature);
     }
 
     /// <summary>Tests the extended template and the color extension flags.</summary>
@@ -180,7 +171,7 @@ public class Jbig2ValidationTests
     [InlineData("region too short", "has only 10 data bytes")]
     [InlineData("zero region width", "a region needs both sides")]
     [InlineData("zero region height", "a region needs both sides")]
-    [InlineData("bad combination operator", "combination operator 5 is not defined")]
+    [InlineData("bad combination operator", "reserved combination operator 5")]
     [InlineData("template pixel below", "which is not yet decoded")]
     [InlineData("template pixel right", "which is not yet decoded")]
     [InlineData("template pixels truncated", "truncated in its template pixels")]
@@ -228,18 +219,97 @@ public class Jbig2ValidationTests
         Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    ///     Tests that reserved flag bits and reserved combination operators are rejected as malformed data, with the page
+    ///     allowing a region to override the operator or not, and before the region is charged (a region-pixel limit that
+    ///     the region would exceed does not change the error).
+    /// </summary>
+    [Theory]
+    [InlineData("region flag 4", "reserved region flag bit")]
+    [InlineData("region flag 7", "reserved region flag bit")]
+    [InlineData("operator 5", "reserved combination operator 5")]
+    [InlineData("operator 6", "reserved combination operator 6")]
+    [InlineData("operator 7 without override", "reserved combination operator 7")]
+    [InlineData("generic flag 5", "sets a reserved flag bit")]
+    [InlineData("generic flag 6", "sets a reserved flag bit")]
+    [InlineData("generic flag 7", "sets a reserved flag bit")]
+    [InlineData("page flag 7", "page information sets a reserved flag bit")]
+    public void Jbig2Codec_Decode_ReservedFlagsAndOperators_AreRejectedBeforeCharging(string scenario, string expectedMessage)
+    {
+        // Arrange: a region of 288 pixels with a total-pixel limit of 100, so that charging it would fail first
+        var adaptive = new sbyte[] { 3, -1, -3, -1, 2, -2, -2, -2 };
+        var page = PageSegment();
+        var region = RegionData(adaptive: adaptive);
+        switch (scenario)
+        {
+            case "region flag 4":
+                region = RegionData(regionFlags: 0x10, adaptive: adaptive);
+                break;
+            case "region flag 7":
+                region = RegionData(regionFlags: 0x80, adaptive: adaptive);
+                break;
+            case "operator 5":
+                region = RegionData(regionFlags: 5, adaptive: adaptive);
+                break;
+            case "operator 6":
+                region = RegionData(regionFlags: 6, adaptive: adaptive);
+                break;
+            case "operator 7 without override":
+                page = Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(24, 12, overrideAllowed: false));
+                region = RegionData(regionFlags: 7, adaptive: adaptive);
+                break;
+            case "generic flag 5":
+                region = RegionData(flags: 0x20, adaptive: adaptive);
+                break;
+            case "generic flag 6":
+                region = RegionData(flags: 0x40, adaptive: adaptive);
+                break;
+            case "generic flag 7":
+                region = RegionData(flags: 0x80, adaptive: adaptive);
+                break;
+            default:
+                page = Jbig2TestEncoder.Segment(0, 48, Jbig2TestEncoder.PageInformation(24, 12).Select((b, i) => i == 16 ? (byte)(b | 0x80) : b).ToArray());
+                break;
+        }
+
+        byte[] stream = [.. page, .. Jbig2TestEncoder.Segment(1, 38, region)];
+        var limits = new Jbig2DecoderLimits { MaxRegionPixels = 100 };
+
+        // Act
+        var ex = Fails<InvalidDataException>(stream, limits: limits);
+
+        // Assert
+        Assert.StartsWith("Invalid JBIG2 data: ", ex.Message, StringComparison.Ordinal);
+        Assert.Contains(expectedMessage, ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("limit", ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Tests that the same region with its flags valid is charged against the limit (so the test above proves the order).</summary>
+    [Fact]
+    public void Jbig2Codec_Decode_RegionWithValidFlagsOverTheLimit_IsChargedAndRejected()
+    {
+        // Arrange
+        byte[] stream = [.. PageSegment(), .. Jbig2TestEncoder.Segment(1, 38, RegionData(adaptive: [3, -1, -3, -1, 2, -2, -2, -2]))];
+
+        // Act
+        var ex = Fails<InvalidDataException>(stream, limits: new Jbig2DecoderLimits { MaxRegionPixels = 100 });
+
+        // Assert
+        Assert.Contains("limit of 100 pixels", ex.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>Tests that an unknown segment type is reported even when its data length is huge or the data is missing.</summary>
     [Fact]
     public void Jbig2Codec_Decode_UnsupportedSegmentWithMissingData_IsStillReportedByName()
     {
-        // Arrange: a symbol dictionary header that claims more data than the stream has
-        var stream = Jbig2TestEncoder.Segment(0, 0, [1, 2, 3])[..^2];
+        // Arrange: a pattern dictionary header that claims more data than the stream has
+        var stream = Jbig2TestEncoder.Segment(0, 16, [1, 2, 3])[..^2];
 
         // Act
         var ex = Fails<UnsupportedImageFeatureException>(stream);
 
         // Assert
-        Assert.Equal("jbig2-segment-type-0", ex.Feature);
+        Assert.Equal("jbig2-segment-type-16", ex.Feature);
     }
 
     // ------------------------------------------------------------------------------------------

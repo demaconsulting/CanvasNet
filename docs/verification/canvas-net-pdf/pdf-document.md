@@ -1762,31 +1762,37 @@ asserts the message names the maximum supported size), before the decoder alloca
 **Tests**: `PdfDocument_Jbig2_GenericRegionEncodings_RenderEncodedPixels`,
 `PdfDocument_Jbig2_DecodeAndImageMask_ApplyPolarity`, `PdfDocument_Jbig2_IndexedColorSpace_UsesPixelsAsIndices`,
 `PdfDocument_Jbig2_PageSize_IsBoundedByTheDeclaredSize`, `PdfDocument_Jbig2_InlineImage_RendersEncodedPixels`,
-`PdfDocument_Jbig2_IndependentlyDecodedFixtures_RenderTheOracleBitmaps` (`[Theory]`)
-Builds PDFs whose page is the size of the image (so a rendered pixel is a decoded pixel) from streams of the test-only
-JBIG2 encoder (a text-like picture shared with the CCITT tests) and asserts every pixel: every template and MMR render
-black as black; `/Decode [1 0]` inverts and `/ImageMask true` paints black over a transparent page; an `/Indexed`
-palette of red and blue gets index 0 for black; a page smaller than the declared size is accepted while a larger one is
-skipped; an inline image (`/F [/AHx /JBIG2Decode]`) renders like an XObject. Seven of the committed known-answer
-streams of the codec (decoded to their expected bitmaps by pdf.js and poppler, see the fixture README) are also rendered
-through the PDF pipeline, globals included, and compared with the oracle bitmaps. The test encoder and the decoder
+`PdfDocument_Jbig2_IndependentlyDecodedFixtures_RenderTheOracleBitmaps` (`[Theory]`),
+`PdfDocument_Jbig2_TextFixtures_RenderTheOracleBitmaps` (`[Theory]`) Builds PDFs whose page is the size of the image (so
+a rendered pixel is a decoded pixel) from streams of the test-only JBIG2 encoder (a text-like picture shared with the
+CCITT tests) and asserts every pixel: every template and MMR render black as black; `/Decode [1 0]` inverts and
+`/ImageMask true` paints black over a transparent page; an `/Indexed` palette of red and blue gets index 0 for black; a
+page smaller than the declared size is accepted while a larger one is skipped; an inline image
+(`/F [/AHx /JBIG2Decode]`) renders like an XObject. Seven of the committed generic-region known-answer streams of the
+codec (decoded to their expected bitmaps by pdf.js and poppler, see the fixture README) are also rendered through the
+PDF pipeline, globals included, and compared with the oracle bitmaps; so are eight of the symbol dictionary, text region
+and refinement fixtures (arithmetic, Huffman with user-defined tables, refinement, an aggregate dictionary, an
+intermediate text region refined, and a dictionary that comes from `/JBIG2Globals`). The test encoder and the decoder
 (`Jbig2Codec`) are verified in *Jbig2Codec Unit Verification Design*.
 
 #### CanvasNetPdf-PdfDocument-Jbig2Globals: /JBIG2Globals Is Decoded First
 
-**Tests**: `PdfDocument_Jbig2_Globals_AreDecodedBeforeTheImageSegments`, `PdfDocument_Jbig2_BadGlobals_SkipTheImage`
+**Tests**: `PdfDocument_Jbig2_Globals_AreDecodedBeforeTheImageSegments`, `PdfDocument_Jbig2_BadGlobals_SkipTheImage`,
+`PdfDocument_Jbig2_TextFixtures_RenderTheOracleBitmaps`
 
 The page information and a first region are in a Flate-compressed globals stream and a second region is XORed over it by
 the image's own segments; the page must show the XOR. A globals entry that is a number, and a globals stream that is not
-JBIG2 data, skip the image with a `pdf-image-malformed` note.
+JBIG2 data, skip the image with a `pdf-image-malformed` note. The fixtures `text-global-dictionary` and
+`dict-inputs-export` keep their symbol dictionaries in the globals stream, so the text regions of the image draw from
+them.
 
 #### CanvasNetPdf-PdfDocument-Jbig2Unsupported: Unsupported and Unusable JBIG2 Images Are Skipped
 
-**Tests**: `PdfDocument_Jbig2_SymbolDictionary_NotesTheUnsupportedSegmentType`,
+**Tests**: `PdfDocument_Jbig2_PatternDictionary_NotesTheUnsupportedSegmentType`,
 `PdfDocument_Jbig2_UnusableImages_AreSkippedWithANote`
 
-A page and a symbol dictionary with a text region leave the page blank with one `Unsupported` note whose code is
-`jbig2-segment-type-0` and whose message contains `JBIG2 segment type 0 (symbol dictionary) is not supported.`. A
+A page and a pattern dictionary with a halftone region leave the page blank with one `Unsupported` note whose code is
+`jbig2-segment-type-16` and whose message contains `JBIG2 segment type 16 (pattern dictionary) is not supported.`. A
 truncated stream, arithmetic data cut short and a `JBIG2Decode` combined with `CCITTFaxDecode` leave it blank with
 `pdf-image-malformed`, and a `/DeviceRGB` image with `pdf-jbig2-colorspace`.
 

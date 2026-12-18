@@ -49,6 +49,12 @@ internal static class Jbig2KnownAnswerVectors
         // Global segments
         var (data, globals) = WithGlobals();
         yield return ("globals", data, globals);
+
+        // Symbol dictionaries, text regions and refinement regions (see Jbig2TextVectors)
+        foreach (var vector in Jbig2TextVectors.Fixtures())
+        {
+            yield return (vector.Name, vector.Stream, vector.Globals);
+        }
     }
 
     /// <summary>A one-page stream with one region of a kind of test bitmap.</summary>

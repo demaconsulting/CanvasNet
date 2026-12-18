@@ -61,7 +61,8 @@ internal sealed partial class Jbig2Decoder
         int TypicalContext);
 
     /// <summary>
-    ///     Decodes an immediate generic region segment (T.88 sections 7.4.6 and 6.2) and combines it onto the page.
+    ///     Decodes a generic region segment (types 36, 38 and 39; T.88 sections 7.4.6 and 6.2): combines an immediate
+    ///     region onto the page, or keeps an intermediate region (type 36) for the refinement region that refers to it.
     /// </summary>
     /// <param name="data">The buffer.</param>
     /// <param name="start">The first byte of the segment data.</param>
@@ -71,40 +72,33 @@ internal sealed partial class Jbig2Decoder
     /// <exception cref="UnsupportedImageFeatureException">Thrown for the extended template and color extensions.</exception>
     private void DecodeGenericRegionSegment(byte[] data, int start, int length, SegmentHeader header)
     {
-        var page = _page ?? throw Malformed($"generic region segment {header.Number} comes before the page information.");
+        const string what = "generic region";
+        _ = _page ?? throw Malformed($"{what} segment {header.Number} comes before the page information.");
 
         // The region segment information field: size, position and the combination operator
-        if (length < RegionInformationLength + 1)
-        {
-            throw Malformed($"generic region segment {header.Number} has only {length} data bytes.");
-        }
-
-        var width = ReadUInt32(data, start);
-        var height = ReadUInt32(data, start + 4);
-        long x = ReadUInt32(data, start + 8);
-        long y = ReadUInt32(data, start + 12);
-        var regionFlags = data[start + 16];
-        if ((regionFlags & 0x08) != 0)
-        {
-            throw new UnsupportedImageFeatureException("jbig2-color-extension", "JBIG2 regions with the color extension are not supported.");
-        }
-
-        // The region's own operator applies only when the page information allows it to override the page's default
-        var combinationOperator = _operatorOverride ? regionFlags & 0x07 : _pageOperator;
-
-        // The size is checked first: it is cheap, and nothing is allocated or charged before it passes
-        ChargeRegion(width, height, header.Number);
+        var info = ReadRegionInformation(data, start, length, header, what, RegionInformationLength + 1);
+        var width = info.Width;
+        var height = info.Height;
+        var x = info.X;
+        var y = info.Y;
+        var combinationOperator = info.CombinationOperator;
 
         // The generic region flags: MMR, the template, typical prediction and the extended template
         var flags = data[start + RegionInformationLength];
         var mmr = (flags & 0x01) != 0;
         var template = (flags >> 1) & 0x03;
         var typicalPrediction = (flags & 0x08) != 0;
+        if ((flags & 0xE0) != 0)
+        {
+            throw Malformed($"{what} segment {header.Number} sets a reserved flag bit.");
+        }
+
         if ((flags & 0x10) != 0)
         {
             throw new UnsupportedImageFeatureException("jbig2-extended-template", "The JBIG2 extended generic region template is not supported.");
         }
 
+        ChargeRegion(width, height, header.Number, what);
         // The adaptive template pixels (none for MMR): four pairs for template 0, one pair for the others
         var position = start + RegionInformationLength + 1;
         var adaptiveCount = 0;
@@ -138,12 +132,94 @@ internal sealed partial class Jbig2Decoder
             ? DecodeMmrGenericRegion(data, position, end - position, (int)width, (int)rows)
             : DecodeArithmeticGenericRegion(data, position, end - position, (int)width, (int)rows, GenericTemplates[template], typicalPrediction, adaptive);
 
+        // An intermediate region is kept for the refinement that refers to it; an immediate one goes onto the page
+        if (header.Type == TypeIntermediateGenericRegion)
+        {
+            _intermediateRegions[header.Number] = region;
+            return;
+        }
+
+        ComposeRegion(region, x, y, combinationOperator, header.Number, what);
+    }
+
+    /// <summary>The region segment information field (T.88 section 7.4.1) of an immediate or intermediate region.</summary>
+    /// <param name="Width">The region width, 1 to the limit.</param>
+    /// <param name="Height">The region height, 1 to the limit.</param>
+    /// <param name="X">The column of the region's left edge on the page.</param>
+    /// <param name="Y">The row of the region's top edge on the page.</param>
+    /// <param name="CombinationOperator">The operator that combines the region onto the page.</param>
+    private readonly record struct RegionInformation(uint Width, uint Height, long X, long Y, int CombinationOperator);
+
+    /// <summary>
+    ///     Reads the region segment information field and validates its flags; the caller charges the region's pixels
+    ///     (<see cref="ChargeRegion"/>) after validating the flags of its own, before anything is allocated.
+    /// </summary>
+    /// <param name="data">The buffer.</param>
+    /// <param name="start">The first byte of the segment data.</param>
+    /// <param name="length">The data length.</param>
+    /// <param name="header">The segment header.</param>
+    /// <param name="what">What the segment is, for the messages.</param>
+    /// <param name="minimumLength">The fewest data bytes the segment type needs.</param>
+    /// <returns>The region information.</returns>
+    /// <exception cref="InvalidDataException">Thrown when the data is too short, or the region is empty or over a limit.</exception>
+    /// <exception cref="UnsupportedImageFeatureException">Thrown for the color extension.</exception>
+    private RegionInformation ReadRegionInformation(byte[] data, int start, int length, SegmentHeader header, string what, int minimumLength)
+    {
+        if (length < minimumLength)
+        {
+            throw Malformed($"{what} segment {header.Number} has only {length} data bytes.");
+        }
+
+        var width = ReadUInt32(data, start);
+        var height = ReadUInt32(data, start + 4);
+        long x = ReadUInt32(data, start + 8);
+        long y = ReadUInt32(data, start + 12);
+        var regionFlags = data[start + 16];
+
+        // Bits 4 to 7 are reserved (T.88 section 7.4.1.5) and the operators 5 to 7 do not exist: both are rejected before
+        // anything is charged or allocated, whether or not the page lets the region use its own operator
+        if ((regionFlags & 0xF0) != 0)
+        {
+            throw Malformed($"{what} segment {header.Number} sets a reserved region flag bit.");
+        }
+
+        if ((regionFlags & 0x07) > Jbig2Bitmap.OperatorReplace)
+        {
+            throw Malformed($"{what} segment {header.Number} uses the reserved combination operator {regionFlags & 0x07}.");
+        }
+
+        if ((regionFlags & 0x08) != 0)
+        {
+            throw new UnsupportedImageFeatureException("jbig2-color-extension", "JBIG2 regions with the color extension are not supported.");
+        }
+
+        // The region's own operator applies only when the page information allows it to override the page's default
+        var combinationOperator = _operatorOverride ? regionFlags & 0x07 : _pageOperator;
+
+        // The caller charges the region (ChargeRegion) once it has validated the flags that follow: nothing is allocated
+        // or charged for a segment with a reserved value anywhere in its header fields
+        return new RegionInformation(width, height, x, y, combinationOperator);
+    }
+
+    /// <summary>Combines a decoded region onto the page, growing a page of unknown height to hold it.</summary>
+    /// <param name="region">The region bitmap.</param>
+    /// <param name="x">The column of the region's left edge.</param>
+    /// <param name="y">The row of the region's top edge.</param>
+    /// <param name="combinationOperator">The combination operator.</param>
+    /// <param name="number">The segment number, for the message.</param>
+    /// <param name="what">What the segment is, for the message.</param>
+    /// <exception cref="InvalidDataException">Thrown when the page would grow over the limits.</exception>
+    private void ComposeRegion(Jbig2Bitmap region, long x, long y, int combinationOperator, uint number, string what)
+    {
+        var page = _page!;
+        long rows = region.Height;
+
         // A page of unknown height grows to hold the region
         if (!_pageHeightKnown && y + rows > page.Height)
         {
             if (y + rows > _limits.MaxHeight)
             {
-                throw Malformed($"generic region segment {header.Number} reaches row {y + rows}, over the page height limit of {_limits.MaxHeight}.");
+                throw Malformed($"{what} segment {number} reaches row {y + rows}, over the page height limit of {_limits.MaxHeight}.");
             }
 
             CheckBitmapSize(page.Width, y + rows, "page");
@@ -157,17 +233,18 @@ internal sealed partial class Jbig2Decoder
     /// <param name="width">The declared width.</param>
     /// <param name="height">The declared height.</param>
     /// <param name="number">The segment number, for the message.</param>
+    /// <param name="what">What the segment is, for the messages.</param>
     /// <exception cref="InvalidDataException">Thrown when the region is empty, too large, or the total work is spent.</exception>
-    private void ChargeRegion(uint width, uint height, uint number)
+    private void ChargeRegion(uint width, uint height, uint number, string what)
     {
         if (width == 0 || height == 0)
         {
-            throw Malformed($"generic region segment {number} is {width} x {height} pixels; a region needs both sides.");
+            throw Malformed($"{what} segment {number} is {width} x {height} pixels; a region needs both sides.");
         }
 
         if (width > _limits.MaxWidth || height > _limits.MaxHeight)
         {
-            throw Malformed($"generic region segment {number} is {width} x {height} pixels; the limits are {_limits.MaxWidth} x {_limits.MaxHeight}.");
+            throw Malformed($"{what} segment {number} is {width} x {height} pixels; the limits are {_limits.MaxWidth} x {_limits.MaxHeight}.");
         }
 
         CheckBitmapSize(width, height, $"region of segment {number}");

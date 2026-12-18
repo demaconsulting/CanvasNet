@@ -110,6 +110,22 @@ internal sealed class MqArithmeticDecoder
         _mps[context] = 0;
     }
 
+    /// <summary>Copies the states of a range of contexts, so a codec can carry them to a later decoding (JBIG2 retained contexts).</summary>
+    /// <param name="start">The first context of the range.</param>
+    /// <param name="count">The number of contexts in the range.</param>
+    /// <returns>The probability state indexes and the more probable symbols of the range, in two arrays of <paramref name="count"/> entries.</returns>
+    public (byte[] State, byte[] Mps) SaveContexts(int start, int count) =>
+        (_state.AsSpan(start, count).ToArray(), _mps.AsSpan(start, count).ToArray());
+
+    /// <summary>Sets a range of contexts to states saved by <see cref="SaveContexts"/>.</summary>
+    /// <param name="start">The first context of the range.</param>
+    /// <param name="saved">The saved probability state indexes and more probable symbols.</param>
+    public void RestoreContexts(int start, (byte[] State, byte[] Mps) saved)
+    {
+        saved.State.CopyTo(_state, start);
+        saved.Mps.CopyTo(_mps, start);
+    }
+
     /// <summary>Initializes the arithmetic decoder on a codeword segment (INITDEC).</summary>
     /// <param name="data">The buffer holding the segment.</param>
     /// <param name="start">The first byte of the segment.</param>
