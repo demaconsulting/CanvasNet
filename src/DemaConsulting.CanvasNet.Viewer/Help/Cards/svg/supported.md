@@ -25,20 +25,17 @@ examples:
 
 - Shapes: rect, circle, ellipse, line, polyline, polygon, path.
 - Grouping with g and a, cascading presentation attributes; transform; use and
-  symbol; nested svg (its own viewport at x, y, width, and height, with viewBox,
-  preserveAspectRatio, and an overflow clip, hidden unless overflow is visible);
-  marker (clipped to its box unless overflow is visible); switch draws
-  its first child without foreignObject.
-- visibility (hidden and collapse paint nothing but keep their place in the
-  layout and the bounding boxes; a descendant that says visible is painted) and
-  paint-order (the order of fill, stroke, and markers, also for text).
+  symbol; nested svg (a viewport with viewBox and an overflow clip); marker
+  (clipped to its box unless overflow is visible); switch draws its first child
+  without foreignObject.
+- visibility (hidden keeps its place in the layout) and paint-order (also text).
 - Linear and radial gradients (with href inheritance), pattern, clipPath, and
   mask. A paint may name a fallback color (url(#g) red). objectBoundingBox units
   use the fill box, without stroke, as in browsers; on a shape with no width or
   no height (a horizontal line) a gradient or pattern in them draws the fallback
   color, or nothing, and a filter, mask, or clip path draws nothing. A reference
-  to a missing id, to an element that is not a gradient or pattern, or to
-  another file draws the fallback color too, or nothing.
+  to a missing id, to an element that is not a paint server, or to another file
+  draws the fallback color too, or nothing.
 - Filters: the fe* primitives blend, color matrix, component transfer,
   composite, convolve matrix, lighting, displacement map, drop shadow, flood,
   Gaussian blur, image, merge, morphology, offset, tile, and turbulence;
@@ -57,22 +54,19 @@ examples:
   work, and a nested SVG file finds its own images beside itself.
 - An embedded model is drawn with the view the library chooses for it (isometric
   for a 3D model, top-down for a flat 2D model, or the model's own $vpr, $vpt,
-  $vpd, and $vpf variables) over a transparent background, so the diagram shows
-  through; an embedded chart keeps its own background (white unless it names
-  another).
+  $vpd, and $vpf variables) over a transparent background; an embedded chart
+  keeps its own background (white unless it names another).
 - text, best effort, with weight and style: an installed family is used; the
-  generic families and unknown families use the bundled Liberation Sans, Serif,
-  and Mono.
+  generic and unknown families use the bundled Liberation Sans, Serif, and Mono.
 - tspan and a in text, as in browsers: a style per run, x, y, dx, and dy lists,
   a new chunk at an absolute x or y, text-anchor per chunk, baseline-shift,
-  letter-spacing and word-spacing, and white space collapsed
-  (xml:space="preserve" keeps it).
+  letter-spacing and word-spacing, and collapsed white space (xml:space=
+  "preserve" keeps it).
 - The root viewBox and preserveAspectRatio (all aligns, meet and slice), and
   percent lengths.
 - CSS in a style element (type, class, id, universal, and compound selectors;
   descendant and child combinators; specificity) and inline style.
-- The intrinsic size is the viewBox, else width and height (converted from their
-  units to user units), else 300x150.
+- The intrinsic size is the viewBox, else width and height, else 300x150.
 
 ## Unsupported
 
@@ -90,8 +84,8 @@ examples:
   or the view= of its href), a document page is the one its href names (page 1
   by default), and the page, the resolution, the model variables, and the chart
   parameters of the render options apply to the SVG file only (an embedded model
-  or chart takes its values from the def. and param. parameters of its href, and
-  an embedded Mermaid diagram its theme from theme=).
+  or chart takes its values from its href parameters def. and param., and an
+  embedded Mermaid diagram its theme from theme=).
 - At most 64 files are embedded in one render, SVG files nest 4 levels deep, an
   SVG file that embeds itself stops at once, and the pictures of one render may
   use at most 64 million pixels in all.
@@ -108,7 +102,7 @@ examples:
 - Text is best effort without shaping. An installed family is used, so text can
   differ between machines; generic and unknown families use the bundled
   Liberation fonts. A character those lack (such as U+221D) is taken from the
-  bundled Noto fonts; a character nothing covers draws the font's missing-glyph
-  box and is reported as svg-text-unsupported.
+  bundled Noto fonts; a character nothing covers draws the missing-glyph box
+  and is reported as svg-text-unsupported.
 - The drawing is rendered sharply at the target size, not rasterized first and
   scaled afterwards.
