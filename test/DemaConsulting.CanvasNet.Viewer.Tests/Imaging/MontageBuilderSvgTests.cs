@@ -442,6 +442,38 @@ public class MontageBuilderSvgTests
     }
 
     /// <summary>
+    ///     Test that <see cref="MontageRequest.Strict"/> makes a drawing that loses content when it is written as SVG, or whose
+    ///     linked SVG file does, fail the sheet with <c>unsupported-feature</c> and write nothing, where without it the cell
+    ///     stays vector and reports the loss.
+    /// </summary>
+    [Fact]
+    public void MontageBuilder_Execute_SvgSheet_Strict_FailsOnLossInADrawingOrALinkedDrawing()
+    {
+        // Arrange: a drawing with an unknown element, and a drawing that links a drawing with one
+        using var directory = new TempDirectory();
+        var lossy = FixtureFactory.WriteText(
+            directory.Path, "lossy.svg", "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='30'><bogus/><rect width='10' height='10'/></svg>");
+        var outer = FixtureFactory.WriteText(
+            directory.Path,
+            "outer.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='30'><image href='lossy.svg' width='40' height='30'/></svg>");
+        var output = directory.Combine("sheet.svg");
+
+        // Act
+        var lenient = MontageBuilder.Execute([SourceLoader.Probe(lossy)], CreateRequest(output));
+        var direct = Assert.Throws<ViewerException>(() => MontageBuilder.Execute([SourceLoader.Probe(lossy)], CreateRequest(output) with { Strict = true }));
+        File.Delete(output);
+        var linked = Assert.Throws<ViewerException>(() => MontageBuilder.Execute([SourceLoader.Probe(outer)], CreateRequest(output) with { Strict = true }));
+
+        // Assert: the loss is a note without --strict, an error with it, and nothing is written by the failures
+        Assert.Equal(SvgFlattener.VectorMode, lenient.Cells[0].Mode);
+        Assert.Contains(lenient.Cells[0].Diagnostics, d => d.Code == "svg-unknown-element");
+        Assert.Equal(ErrorCodes.UnsupportedFeature, direct.Code);
+        Assert.Equal(ErrorCodes.UnsupportedFeature, linked.Code);
+        Assert.False(File.Exists(output));
+    }
+
+    /// <summary>
     ///     Test that every page of a document is a cell of an SVG sheet, labeled with its page, as a PNG picture.
     /// </summary>
     [Fact]

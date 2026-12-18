@@ -115,6 +115,11 @@ is an `ArgumentOutOfRangeException`, and no output or temporary file remains.
 the warning (naming the file and the depth) and a PNG picture, while the next drawing stays `vector` with no note.
 **MontageBuilder_Execute_SvgSheet_OutputIsAnInputOrExists_IsRefused**: an SVG sheet whose path is an input is
 `same-input-output`, an existing output with no-clobber is `output-exists` and is kept.
+**MontageBuilder_Execute_SvgSheet_Strict_FailsOnLossInADrawingOrALinkedDrawing**: a drawing with an unknown element is a
+`vector` cell with the note `svg-unknown-element` without `Strict`, and `unsupported-feature` with it, as is a drawing
+that links it; nothing is written. **MontageBuilder_Execute_SvgSheet_RootTransform_IsDrawnAsOnPixels**: a drawing whose
+root has `transform="translate(24 12)"` is a `vector` cell whose square is shifted as in the sheet of pixels, and the
+two agree.
 
 **MontageBuilder_Execute_SvgSheet_DrawnBySvgRenderer_MatchesTheSheetOfPixels**: the parity theory, with 15 inputs (every
 diagram fixture of the flatten parity harness, the equation, the chart, the drawing, and a PNG) in cells of 200x150,

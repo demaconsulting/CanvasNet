@@ -130,6 +130,7 @@ sections:
           - MontageBuilder_Execute_SvgSheet_OverTheOutputLimit_FailsWithSizeLimitAndWritesNothing
           - MontageBuilder_Execute_SvgSheet_PictureThatIsTooDeep_FallsBackToPng
           - MontageBuilder_Execute_SvgSheet_OutputIsAnInputOrExists_IsRefused
+          - MontageBuilder_Execute_SvgSheet_Strict_FailsOnLossInADrawingOrALinkedDrawing
 
       - id: CanvasNetViewer-Imaging-MontageBuilder-SvgParity
         title: >-
@@ -143,4 +144,5 @@ sections:
         tests:
           - MontageBuilder_Execute_SvgSheet_DrawnBySvgRenderer_MatchesTheSheetOfPixels
           - MontageBuilder_Execute_SvgSheet_PngCell_DrawnBySvgRenderer_IsThePixelsOfTheSheet
+          - MontageBuilder_Execute_SvgSheet_RootTransform_IsDrawnAsOnPixels
           - MontageBuilder_SvgParityHarness_DetectsACellShiftedByOnePixel

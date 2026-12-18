@@ -299,6 +299,34 @@ public class MontageBuilderSvgParityTests
     }
 
     /// <summary>
+    ///     Test that an SVG drawing whose root has a transform (SVG 2) is placed in its cell as the sheet of pixels draws it:
+    ///     the picture is shifted by the transform in both sheets, and the two agree.
+    /// </summary>
+    [Fact]
+    public void MontageBuilder_Execute_SvgSheet_RootTransform_IsDrawnAsOnPixels()
+    {
+        // Arrange: a 60x60 drawing with a red square at its origin and a root transform that moves it by 24 pixels
+        using var directory = new TempDirectory();
+        var info = SourceLoader.Probe(FixtureFactory.WriteText(
+            directory.Path,
+            "moved.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60' transform='translate(24 12)'>"
+            + "<rect width='20' height='20' fill='#cc0000'/></svg>"));
+        var sheet = new SheetOptions { Columns = 1, CellWidth = 60, CellHeight = 60, Spacing = 6, Padding = 7, Background = Background };
+        var raster = MontageBuilder.Execute([info], new MontageRequest(directory.Combine("sheet.png")) { Sheet = sheet });
+        var vector = MontageBuilder.Execute([info], new MontageRequest(directory.Combine("sheet.svg")) { Sheet = sheet });
+        using var rasterPicture = PngCodec.Load(directory.Combine("sheet.png"));
+        using var drawnPicture = Draw(File.ReadAllText(directory.Combine("sheet.svg")), raster.Layout.Width, raster.Layout.Height);
+        var (x, y) = raster.Layout.CellOrigin(0);
+
+        // Act / Assert: the cell is vector, the square is where the transform puts it in the sheet of pixels, and the two agree
+        Assert.Equal(SvgFlattener.VectorMode, vector.Cells[0].Mode);
+        Assert.Equal(new Rgba32(0xCC, 0, 0, 255), rasterPicture[x + 24 + 10, y + 12 + 10]);
+        Assert.Equal(Background.R, rasterPicture[x + 10, y + 10].R);
+        Assert.Equal(0, CountDifferences(rasterPicture, drawnPicture, x, y, 60, 60, DifferingChannel));
+    }
+
+    /// <summary>
     ///     Test that the harness catches a picture placed one pixel off, which proves that the tolerances cannot hide a
     ///     misplaced cell.
     /// </summary>
