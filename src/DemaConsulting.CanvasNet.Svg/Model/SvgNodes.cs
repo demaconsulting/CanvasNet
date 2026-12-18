@@ -420,8 +420,18 @@ internal sealed record SvgImage : SvgElement
     /// <summary>Gets the <c>preserveAspectRatio</c>.</summary>
     public SvgAspectRatio AspectRatio { get; init; } = SvgAspectRatio.Default;
 
+    /// <summary>
+    ///     Gets a value indicating whether the <c>preserveAspectRatio</c> began with the <c>defer</c> keyword: for a picture
+    ///     that is an SVG document with an aspect ratio of its own, that one applies instead of <see cref="AspectRatio"/>
+    ///     (SVG 1.1, 5.4). Only an <c>image</c> has it; the renderer does not use it, and the writer gives it back.
+    /// </summary>
+    public bool DeferAspect { get; init; }
+
     /// <summary>Gets the <c>href</c>, or <see langword="null"/>.</summary>
     public SvgHref? Href { get; init; }
+
+    /// <summary>Gets the line of the element in the text it was read from; never part of equality.</summary>
+    public SvgSourceLine SourceLine { get; init; }
 }
 
 /// <summary>A paint server: a gradient or a pattern.</summary>

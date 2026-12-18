@@ -577,12 +577,20 @@ internal sealed partial class SvgBinder
             Width = LengthStrictOrNull(index, "width", ref fault),
             Height = LengthStrictOrNull(index, "height", ref fault),
             AspectRatio = AspectRatioTolerant(index) ?? SvgAspectRatio.Default,
+            DeferAspect = Attr(index, "preserveAspectRatio") is { } aspect && IsDeferred(aspect),
 
             // The text is kept as written: the former element renderer classifies the trimmed reference but decodes the raw one
             Href = string.IsNullOrWhiteSpace(href) ? null : SvgHref.Parse(href),
+            SourceLine = new SvgSourceLine(_raw[index].Line),
         };
         return WithCommon(image, ReadCommon(index, ref fault, transform: true));
     }
+
+    /// <summary>Tells whether a <c>preserveAspectRatio</c> value begins with the <c>defer</c> keyword.</summary>
+    /// <param name="text">The attribute value.</param>
+    /// <returns><see langword="true"/> when its first token is <c>defer</c>.</returns>
+    private static bool IsDeferred(string text) =>
+        text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is [{ } first, ..] && first == "defer";
 
     /// <summary>Binds a <c>use</c>.</summary>
     /// <param name="index">The element.</param>

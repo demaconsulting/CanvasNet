@@ -340,6 +340,34 @@ public partial class SvgReaderTests
         Assert.Null(((SvgImage)document.Find("b")!).Href);
     }
 
+    /// <summary>
+    ///     Proves that an image keeps the <c>defer</c> keyword of its <c>preserveAspectRatio</c> and the line it was read
+    ///     from, that the writer gives the keyword back, and that the line is not part of what a document is.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_ImageDeferAndLine_AreKeptAndWritten()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read(
+            "<svg xmlns='http://www.w3.org/2000/svg'>\n<image id='a' href='x.png' preserveAspectRatio='defer xMinYMid slice'/>\n\n"
+            + "<image id='b' href='y.png' preserveAspectRatio='xMinYMid slice'/><image id='c' href='z.png' preserveAspectRatio='defer'/></svg>");
+        var a = (SvgImage)document.Find("a")!;
+        var b = (SvgImage)document.Find("b")!;
+        var c = (SvgImage)document.Find("c")!;
+        var text = SvgWriter.WriteToString(document);
+        var reread = SvgReader.Read(text);
+
+        // Assert: the keyword and the line are read, the writer gives the keyword back (also on its own), and the reread
+        // model is equal although its elements are all on one line
+        Assert.Equal((true, new SvgAspectRatio(SvgAlign.XMinYMid, true), 2), (a.DeferAspect, a.AspectRatio, a.SourceLine.Line));
+        Assert.Equal((false, new SvgAspectRatio(SvgAlign.XMinYMid, true), 4), (b.DeferAspect, b.AspectRatio, b.SourceLine.Line));
+        Assert.True(c.DeferAspect);
+        Assert.Contains("preserveAspectRatio=\"defer xMinYMid slice\"", text, StringComparison.Ordinal);
+        Assert.Contains("preserveAspectRatio=\"defer xMidYMid\"", text, StringComparison.Ordinal);
+        Assert.Equal(document, reread);
+        Assert.Equal(1, ((SvgImage)reread.Find("a")!).SourceLine.Line);
+    }
+
     /// <summary>Proves that a pattern records, for itself, that the reader dropped one of its child elements.</summary>
     [Fact]
     public void SvgReader_Read_Pattern_RecordsADroppedChildPerPattern()
