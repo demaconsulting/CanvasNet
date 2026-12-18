@@ -4,6 +4,7 @@ using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Svg.Serialization;
@@ -116,7 +117,7 @@ internal static class SvgValueParser
 
     /// <summary>
     ///     Reads one number of a coordinate list (a number list, a point, or path data) with the magnitude bound the
-    ///     element renderer applies at that point: a value beyond <see cref="SvgCodec.MaxCoordinateMagnitude"/> is not a
+    ///     element renderer applies at that point: a value beyond <see cref="SvgRenderSupport.MaxCoordinateMagnitude"/> is not a
     ///     number there, so the list is malformed.
     /// </summary>
     /// <param name="s">The text.</param>
@@ -124,7 +125,7 @@ internal static class SvgValueParser
     /// <param name="value">The finite number within the bound.</param>
     /// <returns><see langword="true"/> when a number within the bound was read.</returns>
     private static bool TryReadCoordinate(string s, ref int i, out float value) =>
-        TryReadNumber(s, ref i, out value) && MathF.Abs(value) <= SvgCodec.MaxCoordinateMagnitude;
+        TryReadNumber(s, ref i, out value) && MathF.Abs(value) <= SvgRenderSupport.MaxCoordinateMagnitude;
 
     /// <summary>Parses a whole string as one number.</summary>
     /// <param name="text">The text; white space around it is ignored.</param>
@@ -190,7 +191,7 @@ internal static class SvgValueParser
             return false;
         }
 
-        // A unit-bearing number is converted in double precision by the element renderer, so keep the literal's double
+        // A unit-bearing number is converted in double precision by the former element renderer, so keep the literal's double
         double? literal = null;
         if (unit is not (SvgUnit.None or SvgUnit.Percent) &&
             double.TryParse(s.AsSpan(0, i), NumberStyles.Float, CultureInfo.InvariantCulture, out var exact))
@@ -307,7 +308,7 @@ internal static class SvgValueParser
     ///     document budget before anything is allocated for them.
     /// </summary>
     /// <remarks>
-    ///     A point list has no length limit of its own: like the element renderer, only the geometry budget bounds it.
+    ///     A point list has no length limit of its own: like the former element renderer, only the geometry budget bounds it.
     ///     The scan stops at the first malformed number, or at the point that would pass <paramref name="maxPoints"/>,
     ///     whichever comes first.
     /// </remarks>

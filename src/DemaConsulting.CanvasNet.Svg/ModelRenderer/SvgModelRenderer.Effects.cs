@@ -3,13 +3,13 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Svg.Model;
-using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
-// The effects pipeline of the model renderer: the typed counterpart of RenderShapeWithEffects, RenderGroupWithEffects,
-// ApplyClipPath, and ApplyMask of SvgCodec (issue #184, step 3). An element with a clip-path, a mask, or a filter is painted
+// The effects pipeline of the model renderer (shape and group effects, clip paths, and masks). An element with a clip-path,
+// a mask, or a filter is painted
 // once into an offscreen buffer of its effects region, the buffer's alpha is attenuated by the clip and then by the mask,
 // the filter evaluates its primitives against the result, and the outcome is composited onto the surface with the opacity
 // of the element applied once, last. A text of several runs and an opacity between 0 and 1 takes the same path, so its runs
@@ -331,7 +331,7 @@ internal static partial class SvgModelRenderer
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the geometry budget.</param>
     /// <remarks>
-    ///     As in the element renderer, only the <c>rect</c>, <c>circle</c>, <c>ellipse</c>, <c>polyline</c>, <c>polygon</c>,
+    ///     As in the former element renderer, only the <c>rect</c>, <c>circle</c>, <c>ellipse</c>, <c>polyline</c>, <c>polygon</c>,
     ///     <c>path</c>, and <c>text</c> children draw the clip, at most <see cref="MaxClipPathShapesPerClipPath"/> of them; a
     ///     <c>line</c>, a group, a <c>use</c>, and a clip of its own on a child have no effect. Each child establishes its
     ///     cascade from the clip path itself, not from the referencing element, and clips with its own <c>clip-rule</c>,
@@ -575,7 +575,7 @@ internal static partial class SvgModelRenderer
     /// <remarks>
     ///     The painted box is the union of every shape's stroke-expanded bounds, with the content of the markers it places;
     ///     the box of objects is the union of the fill geometry only. An <c>image</c> and a <c>text</c> add nothing to
-    ///     either, as in the element renderer (text is not ported yet).
+    ///     either, as in the former element renderer (text is not ported yet).
     /// </remarks>
     private static SubtreeBounds? ComputeSubtreeLocalBounds(
         SvgNode node,
@@ -806,7 +806,7 @@ internal static partial class SvgModelRenderer
     /// <returns>The transformed bounds, or <see langword="null"/> when nothing paints.</returns>
     /// <remarks>
     ///     A filter with no primitive never changes the output, and a region that is far beyond the coordinate bound is
-    ///     certain to be rejected at paint time, so both keep the raw bounds, as the element renderer does.
+    ///     certain to be rejected at paint time, so both keep the raw bounds, as the former element renderer does.
     /// </remarks>
     private static SubtreeBounds? ApplyOwnFilterToLocalBounds(SvgFilter filter, SubtreeBounds localBounds, Matrix3x2 transform, ModelState state)
     {

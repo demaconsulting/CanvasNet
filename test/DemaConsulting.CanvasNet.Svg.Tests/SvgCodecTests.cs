@@ -7,6 +7,7 @@ using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Svg;
 using DemaConsulting.CanvasNet.Tests.TestSupport;
+using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 namespace DemaConsulting.CanvasNet.Svg.Tests;
 
@@ -2091,66 +2092,6 @@ public class SvgCodecTests
                 surface[10, row].R < surface[90, row].R,
                 $"Row {row} did not show the expected left-to-right brightness ramp.");
         }
-    }
-
-    /// <summary>
-    ///     Closes the coverage gap left by
-    ///     <see cref="SvgCodec_Load_GradientReferencedByManyShapes_CachesStopsAndRendersIdenticallyToUncached"/>:
-    ///     that test only asserts rendered-pixel output, which is identical whether
-    ///     <c>ResolveGradientStops</c> actually caches its result or always re-parses the gradient's
-    ///     <c>stop</c> children from scratch - a fully reverted caching fix would still pass it. This
-    ///     test instead invokes the private <c>SvgCodec.ResolveGradientStops</c> helper directly (via
-    ///     reflection, matching the existing <c>BindingFlags.NonPublic</c> idiom used by e.g.
-    ///     <c>CmapTableTests</c>) twice with the same gradient element and the same private
-    ///     <c>RenderContext</c> instance, and asserts the second call returns the exact same
-    ///     <see cref="List{T}"/> instance as the first - proving the second call was served from
-    ///     <c>RenderContext.GradientStopCache</c> rather than re-parsed - and that the cache holds
-    ///     exactly one entry afterward.
-    /// </summary>
-    [Fact]
-    public void SvgCodec_ResolveGradientStops_SameGradientElementResolvedTwice_ReturnsCachedListInstance()
-    {
-        // Arrange: reflect the private RenderContext nested type and construct one instance
-        var contextType = typeof(SvgCodec).GetNestedType("RenderContext", BindingFlags.NonPublic);
-        Assert.NotNull(contextType);
-
-        var constructor = contextType
-            .GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-            .Single(c => c.GetParameters().Length == 4);
-        var stylesheetType = typeof(SvgCodec).GetNestedType("CssStylesheet", BindingFlags.NonPublic);
-        Assert.NotNull(stylesheetType);
-        var emptyStylesheet = stylesheetType.GetField("Empty", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
-        Assert.NotNull(emptyStylesheet);
-        var context = constructor.Invoke(
-        [
-            new Surface(1, 1),
-            new Dictionary<string, XElement>(),
-            null,
-            emptyStylesheet
-        ]);
-
-        // Arrange: reflect the private static ResolveGradientStops(XElement, RenderContext) method
-        var method = typeof(SvgCodec).GetMethod("ResolveGradientStops", BindingFlags.NonPublic | BindingFlags.Static);
-        Assert.NotNull(method);
-
-        // Arrange: one standalone gradient element, resolved against the same context twice
-        var gradientElement = XElement.Parse(
-            "<linearGradient><stop offset='0' stop-color='black'/><stop offset='1' stop-color='white'/></linearGradient>");
-
-        // Act
-        var first = (List<GradientStop>?)method.Invoke(null, [gradientElement, context]);
-        var second = (List<GradientStop>?)method.Invoke(null, [gradientElement, context]);
-
-        // Assert: the second resolution returned the identical cached instance, not a fresh re-parse
-        Assert.Same(first, second);
-
-        // Assert: the cache holds exactly one entry - the second call was served from it, not from
-        // some unrelated memoization path
-        var cacheProperty = contextType.GetProperty("GradientStopCache", BindingFlags.Public | BindingFlags.Instance);
-        Assert.NotNull(cacheProperty);
-        var cache = (Dictionary<XElement, List<GradientStop>>?)cacheProperty.GetValue(context);
-        Assert.NotNull(cache);
-        Assert.Single(cache);
     }
 
     // ================================================================================================
@@ -5181,7 +5122,7 @@ public class SvgCodecTests
 
         // Act: must not attempt to allocate a huge SourceGraphic surface for a filter that has no
         // primitives to evaluate
-        var diagnostics = new SvgCodec.RenderDiagnostics();
+        var diagnostics = new SvgRenderSupport.RenderDiagnostics();
         using var stream = ToStream(svg);
         var surface = SvgCodec.LoadWithDiagnostics(stream, 100, 100, diagnostics);
 
@@ -5222,7 +5163,7 @@ public class SvgCodecTests
 
         // Act: a rejected chain does no per-primitive work at all (one cheap element count plus
         // one multiply/compare), so no effects surface may be allocated and nothing charged
-        var diagnostics = new SvgCodec.RenderDiagnostics();
+        var diagnostics = new SvgRenderSupport.RenderDiagnostics();
         using var stream = ToStream(svg);
         var surface = SvgCodec.LoadWithDiagnostics(stream, 100, 100, diagnostics);
 
@@ -5290,7 +5231,7 @@ public class SvgCodecTests
         // Act: render the whole document - must not throw despite the cumulative filter work
         // total across all 13 shapes (65,000,000) far exceeding the new cumulative ceiling
         // (50,000,000)
-        var diagnostics = new SvgCodec.RenderDiagnostics();
+        var diagnostics = new SvgRenderSupport.RenderDiagnostics();
         using var stream = ToStream(svg);
         var surface = SvgCodec.LoadWithDiagnostics(stream, 2000, 120, diagnostics);
 
@@ -5352,7 +5293,7 @@ public class SvgCodecTests
             """;
 
         // Act: must not perform 5,000 region-sized composite passes
-        var diagnostics = new SvgCodec.RenderDiagnostics();
+        var diagnostics = new SvgRenderSupport.RenderDiagnostics();
         using var stream = ToStream(svg);
         var surface = SvgCodec.LoadWithDiagnostics(stream, 100, 100, diagnostics);
 
@@ -6250,7 +6191,7 @@ public class SvgCodecTests
             """;
 
         // Act: render the whole document - must not throw
-        var diagnostics = new SvgCodec.RenderDiagnostics();
+        var diagnostics = new SvgRenderSupport.RenderDiagnostics();
         using var stream = ToStream(svg);
         var surface = SvgCodec.LoadWithDiagnostics(stream, 2000, 120, diagnostics);
 
@@ -6294,13 +6235,13 @@ public class SvgCodecTests
             "<rect x='40' y='40' width='20' height='20' fill='blue' filter='url(#f)'/></svg>";
 
         // Act
-        var oneDiagnostics = new SvgCodec.RenderDiagnostics();
+        var oneDiagnostics = new SvgRenderSupport.RenderDiagnostics();
         using (var stream = ToStream(one))
         {
             SvgCodec.LoadWithDiagnostics(stream, 100, 100, oneDiagnostics);
         }
 
-        var twoDiagnostics = new SvgCodec.RenderDiagnostics();
+        var twoDiagnostics = new SvgRenderSupport.RenderDiagnostics();
         using (var stream = ToStream(two))
         {
             SvgCodec.LoadWithDiagnostics(stream, 100, 100, twoDiagnostics);
@@ -6330,13 +6271,13 @@ public class SvgCodecTests
             "<rect x='40' y='40' width='20' height='20' fill='blue' filter='url(#f)'/></svg>";
 
         // Act
-        var alphaDiagnostics = new SvgCodec.RenderDiagnostics();
+        var alphaDiagnostics = new SvgRenderSupport.RenderDiagnostics();
         using (var stream = ToStream(Svg(alphaPrimitive)))
         {
             SvgCodec.LoadWithDiagnostics(stream, 100, 100, alphaDiagnostics);
         }
 
-        var plainDiagnostics = new SvgCodec.RenderDiagnostics();
+        var plainDiagnostics = new SvgRenderSupport.RenderDiagnostics();
         using (var stream = ToStream(Svg(plainPrimitive)))
         {
             SvgCodec.LoadWithDiagnostics(stream, 100, 100, plainDiagnostics);
@@ -6382,13 +6323,13 @@ public class SvgCodecTests
             """;
 
         // Act
-        var plainDiagnostics = new SvgCodec.RenderDiagnostics();
+        var plainDiagnostics = new SvgRenderSupport.RenderDiagnostics();
         using (var stream = ToStream(plain))
         {
             SvgCodec.LoadWithDiagnostics(stream, 100, 100, plainDiagnostics);
         }
 
-        var subregionDiagnostics = new SvgCodec.RenderDiagnostics();
+        var subregionDiagnostics = new SvgRenderSupport.RenderDiagnostics();
         using (var stream = ToStream(subregions))
         {
             SvgCodec.LoadWithDiagnostics(stream, 100, 100, subregionDiagnostics);
@@ -6423,7 +6364,7 @@ public class SvgCodecTests
             """;
 
         // Act
-        var diagnostics = new SvgCodec.RenderDiagnostics();
+        var diagnostics = new SvgRenderSupport.RenderDiagnostics();
         using var stream = ToStream(svg);
         SvgCodec.LoadWithDiagnostics(stream, 100, 100, diagnostics);
 
@@ -12448,15 +12389,14 @@ public class SvgCodecTests
     ///     conformance test vector: the 10,000th value generated from seed <c>1</c> must equal
     ///     exactly <c>1043618065</c>. This is the strongest available spec-fidelity proof for
     ///     <c>feTurbulence</c>'s reference algorithm transcription, verified here via reflection
-    ///     against the private <c>SvgCodec.TurbulenceTables.Random</c> helper directly (matching the
-    ///     existing <c>BindingFlags.NonPublic</c> idiom used by
-    ///     <see cref="SvgCodec_ResolveGradientStops_SameGradientElementResolvedTwice_ReturnsCachedListInstance"/>).
+    ///     against the private <c>SvgRenderSupport.TurbulenceTables.Random</c> helper directly (matching the
+    ///     existing <c>BindingFlags.NonPublic</c> idiom).
     /// </summary>
     [Fact]
     public void SvgCodec_TurbulenceTablesRandom_10000thValueFromSeedOne_MatchesSpecPublishedTestVector()
     {
         // Arrange: reflect the private nested TurbulenceTables type and its private static Random method
-        var tablesType = typeof(SvgCodec).GetNestedType("TurbulenceTables", BindingFlags.NonPublic);
+        var tablesType = typeof(SvgRenderSupport).GetNestedType("TurbulenceTables", BindingFlags.NonPublic);
         Assert.NotNull(tablesType);
         var randomMethod = tablesType.GetMethod("Random", BindingFlags.NonPublic | BindingFlags.Static);
         Assert.NotNull(randomMethod);

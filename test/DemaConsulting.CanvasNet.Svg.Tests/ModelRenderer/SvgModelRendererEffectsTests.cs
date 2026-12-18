@@ -1,5 +1,5 @@
-using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
+using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.Svg.Tests.ModelRenderer;
@@ -40,29 +40,27 @@ public class SvgModelRendererEffectsTests
     /// <param name="width">The raster width.</param>
     /// <param name="height">The raster height.</param>
     /// <returns>The surface.</returns>
-    private static Surface RenderModel(string svg, SvgLoadOptions? options = null, SvgCodec.RenderDiagnostics? diagnostics = null, int width = 100, int height = 100) =>
+    private static Surface RenderModel(string svg, SvgLoadOptions? options = null, SvgRenderSupport.RenderDiagnostics? diagnostics = null, int width = 100, int height = 100) =>
         ModelRendererTestSupport.Render(svg, options, diagnostics, width, height);
 
-    /// <summary>Renders a document through the element renderer.</summary>
+    /// <summary>Proves that the renderer rejects a document with an <see cref="InvalidDataException"/>, and returns the message.</summary>
     /// <param name="svg">The document text.</param>
-    /// <param name="options">The load options, or <see langword="null"/>.</param>
-    /// <param name="diagnostics">The work counters, or <see langword="null"/>.</param>
-    /// <param name="width">The raster width.</param>
-    /// <param name="height">The raster height.</param>
-    /// <returns>The surface.</returns>
-    private static Surface RenderLegacy(string svg, SvgLoadOptions? options = null, SvgCodec.RenderDiagnostics? diagnostics = null, int width = 100, int height = 100)
-    {
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
-        return SvgCodec.LoadWithElementWalkerForParityTests(stream, width, height, options ?? new SvgLoadOptions(), diagnostics ?? new SvgCodec.RenderDiagnostics());
-    }
+    /// <returns>The message of the rejection.</returns>
+    private static string AssertRejected(string svg) =>
+        Assert.Throws<InvalidDataException>(() => RenderModel(svg)).Message;
 
-    /// <summary>Proves that two paths reject a document with an <see cref="InvalidDataException"/>, and returns the model's message.</summary>
-    /// <param name="svg">The document text.</param>
-    /// <returns>The message of the model path.</returns>
-    private static string AssertBothReject(string svg)
+    /// <summary>Proves the four work counters of a render.</summary>
+    /// <param name="diagnostics">The counters of the render.</param>
+    /// <param name="work">The expected work charged.</param>
+    /// <param name="rejections">The expected budget rejections.</param>
+    /// <param name="surfaces">The expected effect surfaces allocated.</param>
+    /// <param name="pixels">The expected effect pixels allocated.</param>
+    private static void AssertCounters(SvgRenderSupport.RenderDiagnostics diagnostics, long work, int rejections, int surfaces, long pixels)
     {
-        Assert.Throws<InvalidDataException>(() => RenderLegacy(svg));
-        return Assert.Throws<InvalidDataException>(() => RenderModel(svg)).Message;
+        Assert.Equal(work, diagnostics.WorkCharged);
+        Assert.Equal(rejections, diagnostics.BudgetRejections);
+        Assert.Equal(surfaces, diagnostics.EffectSurfacesAllocated);
+        Assert.Equal(pixels, diagnostics.EffectPixelsAllocated);
     }
 
     /// <summary>Proves that a clip path clips to the union of its shapes, in user space and in bounding box units.</summary>
@@ -215,15 +213,10 @@ public class SvgModelRendererEffectsTests
         var sliced = omitted.Replace("overflow='visible'>", "overflow='visible' preserveAspectRatio='xMinYMin slice'>", StringComparison.Ordinal);
 
         // Act
-        using var legacyOmitted = RenderLegacy(omitted);
         using var modelOmitted = RenderModel(omitted);
-        using var legacySliced = RenderLegacy(sliced);
         using var modelSliced = RenderModel(sliced);
 
-        // Assert: each path agrees with the element renderer, the scale is that of meet without the attribute and of
-        // slice with it, so the sliced marker is twice as large
-        Assert.True(ModelRendererTestSupport.SamePixels(legacyOmitted, modelOmitted));
-        Assert.True(ModelRendererTestSupport.SamePixels(legacySliced, modelSliced));
+        // Assert: the scale is that of meet without the attribute and of slice with it, so the sliced marker is twice as large
         Assert.Equal(Red, modelOmitted[95, 55]);
         Assert.Equal(Clear, modelOmitted[95, 65]);
         Assert.Equal(Red, modelSliced[95, 65]);
@@ -259,20 +252,17 @@ public class SvgModelRendererEffectsTests
         var svg = Std(
             "<g transform='scale(2)'><image href='exact.png' width='20' height='10'/></g>"
             + $"<image href='exact.png' width='0' height='10'/><image href='{Png4}' width='10' height='10'/>");
-        var legacyResolver = new ParityImageResolver();
-        var modelResolver = new ParityImageResolver();
+        var modelResolver = new GoldenImageResolver();
 
         // Act
-        using var legacy = RenderLegacy(svg, new SvgLoadOptions { ImageResolver = legacyResolver });
         using var model = RenderModel(svg, new SvgLoadOptions { ImageResolver = modelResolver });
 
-        // Assert: one request at 40 by 20 pixels, the same as the element renderer makes, and the same pixels
+        // Assert: one request at 40 by 20 pixels, and the picture it returned drawn one to one (its first band is red)
         Assert.Equal(["exact.png@40x20"], modelResolver.Requests);
-        Assert.Equal(legacyResolver.Requests, modelResolver.Requests);
-        Assert.True(ModelRendererTestSupport.SamePixels(legacy, model));
+        Assert.Equal(new Rgba32(220, 40, 40, 255), model[20, 2]);
     }
 
-    /// <summary>Proves that a nested svg is not drawn, as in the element renderer, while an element inside it can still be used.</summary>
+    /// <summary>Proves that a nested svg is not drawn while an element inside it can still be used.</summary>
     [Fact]
     public void SvgModelRenderer_Render_NestedSvg_IsSkippedButItsContentCanBeUsed()
     {
@@ -282,17 +272,15 @@ public class SvgModelRendererEffectsTests
             + "<use href='#r' x='50' y='50'/><rect x='50' width='20' height='20' fill='blue'/>");
 
         // Act
-        using var legacy = RenderLegacy(svg);
         using var model = RenderModel(svg);
 
-        // Assert: the nested content is only drawn through the use, and the paths agree pixel for pixel
+        // Assert: the nested content is only drawn through the use
         Assert.Equal(Clear, model[25, 25]);
         Assert.Equal(Red, model[75, 75]);
         Assert.Equal(Blue, model[60, 10]);
-        Assert.True(ModelRendererTestSupport.SamePixels(legacy, model));
     }
 
-    /// <summary>Proves that a group effect is measured by a bounds pre-pass whose geometry work is charged cumulatively, with the element renderer's message.</summary>
+    /// <summary>Proves that a group effect is measured by a bounds pre-pass whose geometry work is charged cumulatively.</summary>
     [Fact]
     public void SvgModelRenderer_Render_NestedClippedGroupsAroundLongPath_ExceedsPrePassGeometryBudget()
     {
@@ -305,18 +293,18 @@ public class SvgModelRendererEffectsTests
             + string.Concat(Enumerable.Repeat("</g>", 90)));
 
         // Act
-        var message = AssertBothReject(svg);
+        var message = AssertRejected(svg);
 
         // Assert
         Assert.Contains("bounds pre-pass geometry-parsing work", message, StringComparison.Ordinal);
     }
 
-    /// <summary>Proves that blank path data is charged to the bounds pre-pass by its length, as in the element renderer.</summary>
+    /// <summary>Proves that blank path data is charged to the bounds pre-pass by its length.</summary>
     [Fact]
     public void SvgModelRenderer_Render_NestedClippedGroupsAroundBlankPathData_ChargeItsLengthToThePrePass()
     {
         // Arrange: 90 nested clipped groups around a path whose d holds 25,000 blanks, which draws nothing but is charged
-        // by its length at each level of the bounds pre-pass in the element renderer
+        // by its length at each level of the bounds pre-pass
         var svg = Std(
             "<defs><clipPath id='c'><rect width='100' height='100'/></clipPath></defs>"
             + string.Concat(Enumerable.Repeat("<g clip-path='url(#c)'>", 90))
@@ -324,13 +312,13 @@ public class SvgModelRendererEffectsTests
             + string.Concat(Enumerable.Repeat("</g>", 90)));
 
         // Act
-        var message = AssertBothReject(svg);
+        var message = AssertRejected(svg);
 
-        // Assert: the same limit message, not a silent success
+        // Assert: a limit message, not a silent success
         Assert.Contains("bounds pre-pass geometry-parsing work", message, StringComparison.Ordinal);
     }
 
-    /// <summary>Proves that a pattern charges every surface it allocates to the shared budget before allocating, in both paths alike.</summary>
+    /// <summary>Proves that a pattern charges every surface it allocates to the shared budget before allocating.</summary>
     [Fact]
     public void SvgModelRenderer_Render_ManyMagnifiedPatternStrokes_ChargeEveryAllocatedSurfaceBeforeAllocating()
     {
@@ -339,27 +327,21 @@ public class SvgModelRendererEffectsTests
             "<defs><pattern id='p' width='50' height='50' patternUnits='userSpaceOnUse'><rect width='25' height='25'/></pattern>"
             + "<line id='r' x2='100' y2='100' stroke='url(#p)' stroke-width='4'/></defs>"
             + string.Concat(Enumerable.Repeat("<use href='#r' transform='scale(20)'/>", 14)));
-        var legacyDiagnostics = new SvgCodec.RenderDiagnostics();
-        var modelDiagnostics = new SvgCodec.RenderDiagnostics();
+        var modelDiagnostics = new SvgRenderSupport.RenderDiagnostics();
 
         // Act
-        using var legacy = RenderLegacy(svg, null, legacyDiagnostics);
         using var model = RenderModel(svg, null, modelDiagnostics);
 
         // Assert: later applications are declined without allocating; every pixel allocated was charged first, and the
-        // charges never exceed the 50,000,000 unit budget
+        // charges never exceed the 50,000,000 unit budget; the counters are the recorded ones
         Assert.True(modelDiagnostics.BudgetRejections > 0);
-        Assert.Equal(legacyDiagnostics.BudgetRejections, modelDiagnostics.BudgetRejections);
-        Assert.Equal(legacyDiagnostics.WorkCharged, modelDiagnostics.WorkCharged);
-        Assert.Equal(legacyDiagnostics.EffectPixelsAllocated, modelDiagnostics.EffectPixelsAllocated);
-        Assert.Equal(legacyDiagnostics.EffectSurfacesAllocated, modelDiagnostics.EffectSurfacesAllocated);
+        AssertCounters(modelDiagnostics, 47_353_640, 9, 15, 47_353_640);
         Assert.Equal(modelDiagnostics.WorkCharged, modelDiagnostics.EffectPixelsAllocated);
         Assert.Equal(0, modelDiagnostics.EffectSurfacesAllocated % 3);
         Assert.InRange(modelDiagnostics.WorkCharged, 1, 50_000_000);
-        Assert.True(ModelRendererTestSupport.SamePixels(legacy, model));
     }
 
-    /// <summary>Proves that a chain of masks deeper than the element depth limit is rejected as in the element renderer.</summary>
+    /// <summary>Proves that a chain of masks deeper than the element depth limit is rejected.</summary>
     [Fact]
     public void SvgModelRenderer_Render_MaskChainAndMarkerCycle_ExceedTheirDepthLimits()
     {
@@ -369,34 +351,28 @@ public class SvgModelRendererEffectsTests
         var chain = Std($"<defs>{masks}</defs><rect width='100' height='100' mask='url(#m0)'/>");
         var cycle = Std("<defs><marker id='m' markerWidth='6' markerHeight='6'><path d='M0 0 L5 5' stroke='black' marker-end='url(#m)'/></marker></defs><path d='M10 10 L50 50' stroke='black' marker-end='url(#m)'/>");
 
-        // Act / Assert: both paths reject each document with the same message
-        Assert.Equal("SVG element nesting exceeds the supported depth.", AssertBothReject(chain));
-        Assert.Equal("Exceeded the maximum <marker> reference nesting depth.", AssertBothReject(cycle));
+        // Act / Assert: each document is rejected with the limit message
+        Assert.Equal("SVG element nesting exceeds the supported depth.", AssertRejected(chain));
+        Assert.Equal("Exceeded the maximum <marker> reference nesting depth.", AssertRejected(cycle));
     }
 
-    /// <summary>Proves that the shared effects budget declines tolerantly and the work counters equal those of the element renderer.</summary>
+    /// <summary>Proves that the shared effects budget declines tolerantly and the work counters are the recorded ones.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_ManyClippedMagnifiedUses_DeclineTheEffectsBudgetLikeTheElementRenderer()
+    public void SvgModelRenderer_Render_ManyClippedMagnifiedUses_DeclineTheEffectsBudget()
     {
         // Arrange: eight clipped uses of a line magnified by 20, each needing an offscreen region of about 6.5 million pixels,
         // which exceed the cumulative 50,000,000 units after the third
         var svg = Std(
             "<defs><clipPath id='c'><rect width='100' height='100'/></clipPath><line id='r' x2='100' y2='100' stroke='red'/></defs>"
             + string.Concat(Enumerable.Repeat("<use href='#r' clip-path='url(#c)' transform='scale(20)'/>", 8)));
-        var legacyDiagnostics = new SvgCodec.RenderDiagnostics();
-        var modelDiagnostics = new SvgCodec.RenderDiagnostics();
+        var modelDiagnostics = new SvgRenderSupport.RenderDiagnostics();
 
         // Act
-        using var legacy = RenderLegacy(svg, null, legacyDiagnostics);
         using var model = RenderModel(svg, null, modelDiagnostics);
 
-        // Assert: some charges were declined, and the counters and the pixels are those of the element renderer
+        // Assert: some charges were declined, and the counters are the recorded ones
         Assert.True(modelDiagnostics.BudgetRejections > 0);
-        Assert.Equal(legacyDiagnostics.BudgetRejections, modelDiagnostics.BudgetRejections);
-        Assert.Equal(legacyDiagnostics.WorkCharged, modelDiagnostics.WorkCharged);
-        Assert.Equal(legacyDiagnostics.EffectSurfacesAllocated, modelDiagnostics.EffectSurfacesAllocated);
-        Assert.Equal(legacyDiagnostics.EffectPixelsAllocated, modelDiagnostics.EffectPixelsAllocated);
-        Assert.True(ModelRendererTestSupport.SamePixels(legacy, model));
+        AssertCounters(modelDiagnostics, 48_964_800, 2, 12, 48_964_800);
     }
 
     /// <summary>Proves that a deferred fault is thrown for a clip shape that draws and for the content of a mask, but not for a clip child that is ignored.</summary>
@@ -417,8 +393,8 @@ public class SvgModelRendererEffectsTests
         Assert.Equal(Red, surface[25, 25]);
         Assert.Equal(Clear, surface[75, 75]);
         Assert.Equal(Red, unusedSurface[5, 5]);
-        AssertBothReject(drawnChild);
-        AssertBothReject(maskContent);
+        AssertRejected(drawnChild);
+        AssertRejected(maskContent);
     }
 
     /// <summary>Proves that the marker, pattern, and mask content is never reported as a hand-drawn arrowhead and that a marked end is not a connector end.</summary>

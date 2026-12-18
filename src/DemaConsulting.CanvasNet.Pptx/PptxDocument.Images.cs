@@ -541,7 +541,7 @@ public sealed partial class PptxDocument
     ///     Maps a media part's resolved OPC content type to a raster decoder - pure dispatch
     ///     through the core <see cref="ImageFormats.FromMediaType(string?)"/> /
     ///     <see cref="ImageDecoder.Load(Stream, ImageFormat)"/> facade, matching
-    ///     <c>DemaConsulting.CanvasNet.Svg</c>'s <c>SvgCodec.Image.cs</c> <c>ResolveRasterDecoder</c>
+    ///     <c>DemaConsulting.CanvasNet.Svg</c>'s <c>SvgRenderSupport.Image.cs</c> <c>ResolveRasterDecoder</c>
     ///     (same five codecs, same recognized content-type strings).
     /// </summary>
     /// <param name="contentType">The media part's resolved OPC content type.</param>

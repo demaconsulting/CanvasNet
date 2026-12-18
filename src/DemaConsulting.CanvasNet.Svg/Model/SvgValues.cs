@@ -80,7 +80,7 @@ internal enum SvgUnit
 /// <param name="Literal">
 ///     The number as written, in double precision, when the reader parsed it from a unit-bearing literal (the
 ///     single-precision <paramref name="Value"/> can lose digits); <see langword="null"/> otherwise. It only feeds the
-///     unit conversion (so <c>10416.6666in</c> resolves exactly as the element renderer does) and does not take part in
+///     unit conversion (so <c>10416.6666in</c> resolves exactly as the former element renderer does) and does not take part in
 ///     equality, so a document read back from its own output still equals the original.
 /// </param>
 internal readonly record struct SvgLength(float Value, SvgUnit Unit = SvgUnit.None, string? Expression = null, double? Literal = null)
@@ -236,7 +236,7 @@ internal readonly record struct SvgHref(string Raw, SvgHrefKind Kind, string Sou
 }
 
 /// <summary>
-///     Whether the reader dropped a child element of a node that the element renderer still counts as one (a <c>style</c>,
+///     Whether the reader dropped a child element of a node that the former element renderer still counts as one (a <c>style</c>,
 ///     a <c>metadata</c>, a script, or an element of another namespace), which decides where it looks for a pattern's tile
 ///     content.
 /// </summary>

@@ -3,14 +3,13 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.Svg.Serialization;
-using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
-// The filters of the model renderer: the typed counterpart of EvaluateFilterChain and the filter parts of the effects
-// pipeline of SvgCodec (issue #184, step 3). The evaluation state of a chain, the subregion arithmetic, the budgets, and
-// every primitive are the helpers of the element renderer taking plain values; this file reads the typed primitives
-// where that renderer reads XML attributes, in the same order, so the surfaces it allocates and charges are the same.
+// The filters of the model renderer: the evaluation of a filter chain and the filter parts of the effects pipeline. The
+// evaluation state of a chain, the subregion arithmetic, the budgets, and every primitive are helpers of SvgRenderSupport
+// taking plain values; this file reads the typed primitives and hands them over in document order.
 internal static partial class SvgModelRenderer
 {
     /// <summary>The filter chain of the model renderer: the plain chain plus the environment <c>feImage</c> needs.</summary>
@@ -507,7 +506,7 @@ internal static partial class SvgModelRenderer
                 function.Exponent,
                 function.Offset);
 
-    /// <summary>Writes a composite operator as the element renderer reads it.</summary>
+    /// <summary>Writes a composite operator as the former element renderer reads it.</summary>
     /// <param name="op">The operator.</param>
     /// <returns>The lower-case keyword.</returns>
     private static string CompositeOperatorText(SvgCompositeOperator op) => op switch
@@ -520,7 +519,7 @@ internal static partial class SvgModelRenderer
         _ => "over"
     };
 
-    /// <summary>Writes a color matrix type as the element renderer reads it.</summary>
+    /// <summary>Writes a color matrix type as the former element renderer reads it.</summary>
     /// <param name="type">The type.</param>
     /// <returns>The keyword.</returns>
     private static string ColorMatrixTypeText(SvgColorMatrixType type) => type switch

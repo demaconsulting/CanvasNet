@@ -3,13 +3,12 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Svg.Model;
-using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
-// The pattern paint of the model renderer: the typed counterpart of RenderPatternFill of SvgCodec (issue #184, step 3). A
-// pattern paints no gradient: its content is rendered into one tile buffer, and the tile is then sampled across the
+// The pattern paint of the model renderer. A pattern paints no gradient: its content is rendered into one tile buffer, and the tile is then sampled across the
 // outline that is filled or stroked.
 internal static partial class SvgModelRenderer
 {
@@ -203,8 +202,8 @@ internal static partial class SvgModelRenderer
     /// <exception cref="InvalidDataException">Thrown when the chain revisits a node.</exception>
     /// <remarks>
     ///     Only a <c>pattern</c> is a template (SVG 2, Paint Servers 14.1.1): an <c>href</c> to any other element ends the
-    ///     chain, where the element renderer followed it to the children of any element. A child element of any kind (a
-    ///     <c>title</c> or a <c>desc</c> as well) counts as content, as in the element renderer; the model keeps a title and a
+    ///     chain, where the former element renderer followed it to the children of any element. A child element of any kind (a
+    ///     <c>title</c> or a <c>desc</c> as well) counts as content, as in the former element renderer; the model keeps a title and a
     ///     description on the element, so they count here.
     /// </remarks>
     private static SvgNode? ResolvePatternContent(SvgPattern start, Context context)
@@ -237,7 +236,7 @@ internal static partial class SvgModelRenderer
         throw new InvalidDataException("The pattern's href chain contains a cycle.");
     }
 
-    /// <summary>Tells whether a node has at least one child element, as the element renderer counts them.</summary>
+    /// <summary>Tells whether a node has at least one child element, as the former element renderer counts them.</summary>
     /// <param name="node">The node.</param>
     /// <returns><see langword="true"/> for any bound child, a title, or a description.</returns>
     private static bool HasChildElement(SvgNode node) =>

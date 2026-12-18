@@ -535,7 +535,7 @@ internal sealed partial class SvgBinder
         var data = SvgPathData.Empty;
         if (Attr(index, "d") is { } text)
         {
-            // Text that draws nothing (blank or malformed) still counts its characters: the element renderer charges the raw
+            // Text that draws nothing (blank or malformed) still counts its characters: the former element renderer charges the raw
             // length of the attribute to the bounds pre-pass whatever it holds
             data = new SvgPathData(SvgPathData.Empty.Path, 0, text.Length);
             if (string.IsNullOrWhiteSpace(text))
@@ -578,7 +578,7 @@ internal sealed partial class SvgBinder
             Height = LengthStrictOrNull(index, "height", ref fault),
             AspectRatio = AspectRatioTolerant(index) ?? SvgAspectRatio.Default,
 
-            // The text is kept as written: the element renderer classifies the trimmed reference but decodes the raw one
+            // The text is kept as written: the former element renderer classifies the trimmed reference but decodes the raw one
             Href = string.IsNullOrWhiteSpace(href) ? null : SvgHref.Parse(href),
         };
         return WithCommon(image, ReadCommon(index, ref fault, transform: true));
@@ -673,7 +673,7 @@ internal sealed partial class SvgBinder
         return WithCommon(text, ReadCommon(index, ref fault, transform: true));
     }
 
-    /// <summary>Binds a <c>tspan</c>, or an <c>a</c> inside text, which the element renderer lays out as a <c>tspan</c>.</summary>
+    /// <summary>Binds a <c>tspan</c>, or an <c>a</c> inside text, which the former element renderer lays out as a <c>tspan</c>.</summary>
     /// <param name="index">The element.</param>
     /// <param name="anchor"><see langword="true"/> for an <c>a</c>.</param>
     /// <returns>The span.</returns>

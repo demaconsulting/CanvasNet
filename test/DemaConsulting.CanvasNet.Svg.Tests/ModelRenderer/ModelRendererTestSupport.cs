@@ -14,7 +14,7 @@ internal static class ModelRendererTestSupport
     /// <param name="width">The raster width.</param>
     /// <param name="height">The raster height.</param>
     /// <returns>The surface.</returns>
-    public static Surface Render(string svg, SvgLoadOptions? options, SvgCodec.RenderDiagnostics? diagnostics, int width, int height) =>
+    public static Surface Render(string svg, SvgLoadOptions? options, SvgRenderSupport.RenderDiagnostics? diagnostics, int width, int height) =>
         SvgModelRenderer.Render(SvgReader.Read(svg), width, height, options, diagnostics);
 
     /// <summary>Tells whether two surfaces have the same size and exactly the same pixels.</summary>

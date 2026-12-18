@@ -4,15 +4,14 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Svg.Model;
-using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
-// The text of the model renderer: the typed counterpart of RenderText, LayoutText, and the unsupported-text reports of
-// SvgCodec (issue #184, step 3). The placement of the runs, the anchoring, the spacing, the white-space processing, the
-// font choice, and the report collector are the very helpers of the element renderer, taking plain values; this file only
-// reads the typed nodes where that renderer reads XML elements. A textPath stays unsupported with the same report (#267).
+// The text of the model renderer: the layout of a text into runs and the unsupported-text reports. The placement of the
+// runs, the anchoring, the spacing, the white-space processing, the font choice, and the report collector are helpers of
+// SvgRenderSupport taking plain values; this file reads the typed nodes. A textPath stays unsupported with a report (#267).
 internal static partial class SvgModelRenderer
 {
     /// <summary>One laid-out run of a text: the glyph outlines of consecutive characters that share an element.</summary>
@@ -122,7 +121,7 @@ internal static partial class SvgModelRenderer
 
     /// <summary>Counts the characters of the character data of a text and everything inside it.</summary>
     /// <param name="node">The <c>text</c>.</param>
-    /// <returns>The number of UTF-16 code units, the same count the element renderer charges.</returns>
+    /// <returns>The number of UTF-16 code units, the same count the former element renderer charges.</returns>
     private static int CountTextCharacters(SvgNode node)
     {
         var total = 0;
@@ -631,7 +630,7 @@ internal static partial class SvgModelRenderer
         }
     }
 
-    /// <summary>Writes a specified keyword property back as the text the element renderer would read.</summary>
+    /// <summary>Writes a specified keyword property back as the text the former element renderer would read.</summary>
     /// <param name="value">The specified value.</param>
     /// <returns>The keyword, <c>inherit</c>, <c>initial</c>, or <see langword="null"/> when nothing was specified.</returns>
     private static string? KeywordText(SvgValue<string> value) => value.Kind switch

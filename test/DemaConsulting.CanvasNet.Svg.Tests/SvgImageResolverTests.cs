@@ -3,6 +3,7 @@ using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.ImageSources;
+using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 namespace DemaConsulting.CanvasNet.Svg.Tests;
 
@@ -590,7 +591,7 @@ public class SvgImageResolverTests
         // Arrange: a thousand references with a one-pixel placement each
         var body = string.Concat(Enumerable.Repeat("<image href='p' x='0' y='0' width='1' height='1'/>", 1000));
         var calls = 0;
-        var diagnostics = new SvgCodec.RenderDiagnostics();
+        var diagnostics = new SvgRenderSupport.RenderDiagnostics();
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(Document(body)));
         var options = new SvgLoadOptions
         {

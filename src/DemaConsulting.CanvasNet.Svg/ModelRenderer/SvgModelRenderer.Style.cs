@@ -3,7 +3,7 @@ using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.Svg.Serialization;
-using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
@@ -12,10 +12,10 @@ namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 ///     accumulated opacity, with every length already resolved to user units where it is declared.
 /// </summary>
 /// <remarks>
-///     The element renderer keeps the same information in <see cref="RenderState"/> with the paints as unparsed text. The
+///     The former element renderer keeps the same information in <see cref="RenderState"/> with the paints as unparsed text. The
 ///     typed paints live here instead; <see cref="Basis"/> carries what length resolution needs (the viewport, the root
 ///     viewport, and the font bases) and is the only part of <see cref="RenderState"/> this renderer reads. Opacity is
-///     not inherited by SVG; as in the element renderer it is multiplied down the tree and folded into each paint.
+///     not inherited by SVG; as in the former element renderer it is multiplied down the tree and folded into each paint.
 /// </remarks>
 /// <param name="Fill">The <c>fill</c> paint.</param>
 /// <param name="Stroke">The <c>stroke</c> paint.</param>
@@ -115,9 +115,9 @@ internal static partial class SvgModelRenderer
     /// <exception cref="InvalidDataException">Thrown when a length property does not resolve to a finite, in-bound value.</exception>
     /// <remarks>
     ///     An unspecified value and the CSS-wide <c>inherit</c> take the parent's value and <c>initial</c> takes the
-    ///     property's initial one, as the element renderer does for <c>inherit</c> (and for <c>unset</c>, which the reader
+    ///     property's initial one, as the former element renderer does for <c>inherit</c> (and for <c>unset</c>, which the reader
     ///     already turns into one of the two). The <c>opacity</c> is not
-    ///     inherited: <c>inherit</c> takes the parent's own opacity and <c>initial</c> and <c>unset</c> the initial 1, as there. A line join the element renderer does not
+    ///     inherited: <c>inherit</c> takes the parent's own opacity and <c>initial</c> and <c>unset</c> the initial 1, as there. A line join the former element renderer does not
     ///     know (<c>miter-clip</c>, <c>arcs</c>) keeps the inherited value, as it does there.
     /// </remarks>
     private static ModelState ApplyStyle(ModelState parent, SvgElement element, bool isRoot = false)
@@ -128,7 +128,7 @@ internal static partial class SvgModelRenderer
         // records its own font size as the root's)
         if (ReferenceEquals(style, SvgStyle.Empty))
         {
-            // The font metrics behind ex and ch are created at the first element that needs them, as the element renderer does
+            // The font metrics behind ex and ch are created at the first element that needs them, as the former element renderer does
             var inherited = parent.Basis.FontMetrics is null
                 ? parent.Basis with { FontMetrics = new FontRelativeMetrics(() => parent.Fonts.Resolve(parent.Basis.FontFamily, parent.Basis.FontWeight, parent.Basis.FontStyle)) }
                 : parent.Basis;
@@ -214,7 +214,7 @@ internal static partial class SvgModelRenderer
     /// <param name="isRoot">Whether the element is the root, whose font size and line height are the <c>rem</c> and <c>rlh</c> basis.</param>
     /// <returns>The basis at the element.</returns>
     /// <remarks>
-    ///     The element renderer reads these properties as text: this port hands the same helpers the text of the typed value
+    ///     The former element renderer reads these properties as text: this port hands the same helpers the text of the typed value
     ///     (a length is written back from its literal), so a size keyword, a math expression, and a percentage resolve exactly
     ///     as there. A relative <c>font-weight</c> keeps the inherited weight, a <c>font-style</c> of <c>oblique</c> is
     ///     <c>italic</c>, and <c>text-anchor</c> takes <c>inherit</c> and <c>initial</c> as the inherited value, as there.
@@ -271,7 +271,7 @@ internal static partial class SvgModelRenderer
         };
     }
 
-    /// <summary>Writes a specified length-valued font property back as the text the element renderer would read.</summary>
+    /// <summary>Writes a specified length-valued font property back as the text the former element renderer would read.</summary>
     /// <param name="value">The specified value.</param>
     /// <returns>The length text, <c>inherit</c>, <c>initial</c>, or <see langword="null"/> when nothing was specified.</returns>
     private static string? ValueText(SvgValue<SvgLength> value) => value.Kind switch
@@ -342,7 +342,7 @@ internal static partial class SvgModelRenderer
     /// <param name="inherited">The parent's computed dash array.</param>
     /// <param name="basis">The state the lengths resolve against.</param>
     /// <returns>The dash array in user units, or <see langword="null"/> for a solid stroke.</returns>
-    /// <remarks>A list holding a negative entry or only zeros is tolerated as no dashing, as in the element renderer.</remarks>
+    /// <remarks>A list holding a negative entry or only zeros is tolerated as no dashing, as in the former element renderer.</remarks>
     private static IReadOnlyList<float>? ResolveDashArray(SvgValue<EquatableArray<SvgLength>> specified, IReadOnlyList<float>? inherited, RenderState basis)
     {
         switch (specified.Kind)
@@ -418,7 +418,7 @@ internal static partial class SvgModelRenderer
         _ => LineCap.Butt
     };
 
-    /// <summary>Maps the model's line join to the drawing one, keeping the inherited join for one the element renderer does not know.</summary>
+    /// <summary>Maps the model's line join to the drawing one, keeping the inherited join for one the former element renderer does not know.</summary>
     /// <param name="join">The model value.</param>
     /// <param name="inherited">The parent's join.</param>
     /// <returns>The drawing value.</returns>

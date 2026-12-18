@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Numerics;
 using System.Xml;
-using System.Xml.Linq;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Drawing;
@@ -9,6 +8,7 @@ using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 using DemaConsulting.CanvasNet.Svg.Serialization;
+using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Svg;
@@ -61,7 +61,7 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     <c>auto-start-reverse</c>, or a fixed angle in degrees) and an optional <c>viewBox</c>
 ///     fitted with the same "meet, centered" policy described below; marker content renders with
 ///     its own fresh presentation-attribute cascade, never the referencing shape's fill/stroke -
-///     see this class's <c>RenderMarkers</c>/<c>RenderOneMarker</c> remarks for the documented
+///     see the model renderer's marker placement (<c>SvgModelRenderer.Markers.cs</c>) for the documented
 ///     vertex-placement, orientation-averaging, and multi-subpath simplifications); a
 ///     <c>rect</c>/<c>circle</c>/<c>ellipse</c>/<c>line</c>/<c>polyline</c>/<c>polygon</c>/
 ///     <c>path</c>/<c>text</c> element's own <c>filter="url(#id)"</c> presentation attribute
@@ -82,8 +82,8 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     stroke or markers, the same box a mask, an <c>objectBoundingBox</c> clip path and a gradient use;
 ///     an <c>objectBoundingBox</c> effect on a box with no width or no height draws nothing)
 ///     (each independently overridable via <c>x</c>/<c>y</c>/
-///     <c>width</c>/<c>height</c>) - see this class's <c>RenderFilteredShape</c>/
-///     <c>EvaluateFilterChain</c> remarks for the documented simplifications; and
+///     <c>width</c>/<c>height</c>) - see the model renderer's filter chain (<c>SvgModelRenderer.Filters.cs</c>)
+///     for the documented simplifications; and
 ///     <c>text</c> (with <c>font-family</c> resolved first against a caller-supplied font
 ///     dictionary and otherwise against installed fonts, the generic families
 ///     (<c>sans-serif</c>, <c>serif</c>, <c>monospace</c>, ...) mapped to the bundled Liberation
@@ -97,19 +97,19 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     (presentation attributes, <c>style</c>, stylesheet rules), <c>x</c>/<c>y</c>/<c>dx</c>/<c>dy</c>
 ///     lists place characters, an absolute position starts a text chunk anchored by its first
 ///     character's <c>text-anchor</c>, <c>baseline-shift</c> moves a run, and white space collapses
-///     as in browsers - see <c>SvgCodec.TextLayout.cs</c>); <c>a</c> drawn like a group and
+///     as in browsers - see <c>SvgRenderSupport.TextLayout.cs</c>); <c>a</c> drawn like a group and
 ///     <c>switch</c> drawing its first child that does not need <c>foreignObject</c>; a shape/text
 ///     element's own <c>clip-path="url(#id)"</c> and <c>mask="url(#id)"</c> presentation
 ///     attributes (resolved with the same dangling-reference tolerance as <c>filter</c>, and
 ///     combinable with <c>filter</c> and with each other on the same element, applied in the
 ///     SVG-defined <c>clip-path</c> &#8594; <c>mask</c> &#8594; <c>filter</c> order - see
-///     <c>SvgCodec.ClippingAndMasking.cs</c>'s remarks for the <c>clipPathUnits</c>/
+///     <c>SvgRenderSupport.ClippingAndMasking.cs</c>'s remarks for the <c>clipPathUnits</c>/
 ///     <c>maskUnits</c>/<c>maskContentUnits</c> unit-space handling and documented per-feature
 ///     simplifications); a <c>fill</c>/<c>stroke</c> <c>url(#id)</c> reference to a <c>pattern</c>
 ///     paint server (with <c>x</c>/<c>y</c>/<c>width</c>/<c>height</c>, <c>patternUnits</c>/
 ///     <c>patternContentUnits</c>, <c>patternTransform</c>, an <c>href</c>/<c>xlink:href</c>
 ///     content-inheritance chain, and an optional <c>viewBox</c>/<c>preserveAspectRatio</c> - see
-///     <c>SvgCodec.Patterns.cs</c>'s remarks for the documented per-feature simplifications); and
+///     <c>SvgRenderSupport.Patterns.cs</c>'s remarks for the documented per-feature simplifications); and
 ///     an <c>image</c> element (with <c>x</c>/<c>y</c>/<c>width</c>/<c>height</c> placement,
 ///     <c>preserveAspectRatio</c> fitting, and a base64-encoded <c>data:</c> URI <c>href</c>/
 ///     <c>xlink:href</c> decoded via this codec's own sibling raster codecs - <see cref="PngCodec"/>,
@@ -123,7 +123,7 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     file or the network. A <c>data:</c> URI is never passed to the resolver, so a nested SVG
 ///     data URI (<c>data:image/svg+xml</c>), a <c>data:</c> URI with an unsupported MIME type and a
 ///     <c>data:</c> URI without <c>;base64</c> stay unsupported and render nothing, even when a
-///     resolver is set; see <c>SvgCodec.Image.cs</c>'s remarks for the full rationale).
+///     resolver is set; see <c>SvgRenderSupport.Image.cs</c>'s remarks for the full rationale).
 ///     </para>
 ///     <para>
 ///     <b>Out of scope (silently ignored, per element).</b>
@@ -146,7 +146,7 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     primitive type other than the seventeen implemented filter primitives listed above (for
 ///     example a future/non-standard <c>fe*</c> element) is a tolerant no-op passthrough of its
 ///     own input rather than actually implemented. <c>feImage</c>'s element-reference form can
-///     recurse back into the ordinary element walk, so filter evaluation reuses the existing
+///     recurse back into the ordinary node walk, so filter evaluation reuses the existing
 ///     <c>MaxUseDepth</c> guard that already bounds <c>use</c>/marker reference depth, declining
 ///     the nested render once that limit is reached.
 ///     </para>
@@ -353,7 +353,7 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     payload (each rejected by the matching sibling raster codec's own <c>Load</c>, already
 ///     enforcing <see cref="Surface.MaxDimension"/> internally), is likewise tolerant: the whole
 ///     <c>image</c> element is skipped (rendered as if absent) rather than the exception
-///     propagating past it - see <c>SvgCodec.Image.cs</c>'s remarks for the full catalog of
+///     propagating past it - see <c>SvgRenderSupport.Image.cs</c>'s remarks for the full catalog of
 ///     tolerant <c>image</c>-specific no-op conditions, including its own href-scope security
 ///     decisions.
 ///     </para>
@@ -365,7 +365,7 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     being pre-validated or wrapped as <see cref="InvalidDataException"/>.
 ///     </para>
 /// </remarks>
-public static partial class SvgCodec
+public static class SvgCodec
 {
     // ================================================================================================
     // Public API
@@ -611,89 +611,6 @@ public static partial class SvgCodec
     }
 
     /// <summary>
-    ///     Test-only entry: renders a document through the retired element-tree walker, which exists solely so the
-    ///     parity harness can compare it with the model renderer; no production code may call it (a test guards that).
-    /// </summary>
-    /// <param name="stream">The stream to read the SVG document from.</param>
-    /// <param name="width">The width, in pixels, of the returned surface.</param>
-    /// <param name="height">The height, in pixels, of the returned surface.</param>
-    /// <param name="options">The optional load options.</param>
-    /// <param name="diagnostics">The optional work-counter sink.</param>
-    /// <returns>A new <see cref="Surface"/> containing the rasterized document.</returns>
-    internal static Surface LoadWithElementWalkerForParityTests(
-        Stream stream, int width, int height, SvgLoadOptions? options, RenderDiagnostics? diagnostics)
-    {
-        ArgumentNullException.ThrowIfNull(stream);
-        var surface = new Surface(width, height);
-        try
-        {
-            var root = LoadRootElement(stream);
-            RenderRoot(root, surface, fonts: null, options, diagnostics);
-        }
-        catch
-        {
-            surface.Dispose();
-            throw;
-        }
-
-        return surface;
-    }
-
-    /// <summary>
-    ///     Renders the parsed root element onto <paramref name="surface"/>, translating a
-    ///     <see cref="FormatException"/> into an <see cref="InvalidDataException"/>.
-    /// </summary>
-    /// <param name="root">The parsed root element.</param>
-    /// <param name="surface">The surface to render onto.</param>
-    /// <param name="fonts">The optional font-face registry.</param>
-    /// <param name="options">The optional load options.</param>
-    /// <param name="diagnostics">The optional work-counter sink.</param>
-    private static void RenderRoot(
-        XElement root,
-        Surface surface,
-        IReadOnlyDictionary<string, IReadOnlyList<SvgFontFace>>? fonts,
-        SvgLoadOptions? options,
-        RenderDiagnostics? diagnostics)
-    {
-        try
-        {
-            // The stylesheet is built first so a stylesheet font-size or line-height sizes the root as it draws it
-            var stylesheet = BuildStylesheet(root);
-            var (origin, size) = ResolveViewBoxOrSize(root, stylesheet);
-            var fitTransform = ComputeFitTransform(root, origin, size, surface.Width, surface.Height);
-
-            // A tiny-but-positive, finite resolved viewBox/width/height (for example a subnormal
-            // float) passes ResolveViewBoxOrSize's own "must be positive" check but can still
-            // overflow ComputeFitTransform's own division to a non-finite scale. Left without a
-            // check here, the resulting non-finite fitTransform would silently fail IsFiniteTransform's
-            // per-element check for every single element in the document, rendering a blank,
-            // fully-transparent surface with no exception at all - a worse "quiet" failure than
-            // the sibling non-positive-viewBox case already throws for. Treat a degenerate fit
-            // scale as the same class of malformed-sizing-data error instead.
-            if (!IsFiniteTransform(fitTransform))
-            {
-                throw new InvalidDataException(
-                    "The SVG document's resolved viewBox/width/height produces a non-finite fit transform.");
-            }
-
-            var idIndex = BuildIdIndex(root);
-            var context = new RenderContext(surface, idIndex, fonts, stylesheet)
-            {
-                UseSystemFonts = options?.UseSystemFonts ?? true,
-                ImageResolver = options?.ImageResolver,
-                BindingHandler = options?.BindingHandler,
-                ArrowheadHints = options?.HintHandler is { } hintHandler ? new ArrowheadHintCollector(hintHandler) : null,
-                Unsupported = options?.UnsupportedFeatureHandler is { } unsupportedHandler ? new UnsupportedFeatureCollector(unsupportedHandler) : null
-            };
-            RenderDocument(root, fitTransform, size, context, diagnostics);
-        }
-        catch (FormatException ex)
-        {
-            throw new InvalidDataException("The SVG document contains invalid numeric data.", ex);
-        }
-    }
-
-    /// <summary>
     ///     Rasterizes an SVG document read from an open, readable stream onto a new
     ///     <see cref="Surface"/> of the requested size, using at most one <see cref="TrueTypeFont"/>
     ///     per font-family.
@@ -891,7 +808,7 @@ public static partial class SvgCodec
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is null.</exception>
     /// <exception cref="InvalidDataException">
     ///     Thrown when the stream is not well-formed XML up to and including the root start-tag,
-    ///     its character count exceeds <see cref="MaxDocumentCharacters"/>, its root element is not
+    ///     its character count exceeds <c>MaxDocumentCharacters</c>, its root element is not
     ///     named <c>svg</c>, or its <c>viewBox</c> attribute is present but malformed (not exactly
     ///     four numbers, or non-positive width/height). A malformed or unparseable <c>width</c>/
     ///     <c>height</c> attribute is <b>not</b> included in this list: per this class's GetInfo
@@ -937,7 +854,7 @@ public static partial class SvgCodec
     /// </exception>
     /// <exception cref="InvalidDataException">
     ///     Thrown when the file's content is not well-formed XML up to and including the root
-    ///     start-tag, its character count exceeds <see cref="MaxDocumentCharacters"/>, its root
+    ///     start-tag, its character count exceeds <c>MaxDocumentCharacters</c>, its root
     ///     element is not named <c>svg</c>, or its <c>viewBox</c> attribute is present but
     ///     malformed (not exactly four numbers, or non-positive width/height). A malformed or
     ///     unparseable <c>width</c>/<c>height</c> attribute is <b>not</b> included in this list:

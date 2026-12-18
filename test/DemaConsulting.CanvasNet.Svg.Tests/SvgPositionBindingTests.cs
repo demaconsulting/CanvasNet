@@ -3,6 +3,7 @@ using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Positions;
+using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 namespace DemaConsulting.CanvasNet.Svg.Tests;
 
@@ -560,7 +561,7 @@ public class SvgPositionBindingTests
     /// <returns>The work charged to the shared budget.</returns>
     private static long Charged(string svg)
     {
-        var diagnostics = new SvgCodec.RenderDiagnostics();
+        var diagnostics = new SvgRenderSupport.RenderDiagnostics();
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
         using var surface = SvgCodec.LoadWithDiagnostics(stream, 100, 100, new SvgLoadOptions { ImageResolver = new PositionResolver() }, diagnostics);
         return diagnostics.WorkCharged;

@@ -1,4 +1,3 @@
-using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Svg.Model;
 using DemaConsulting.CanvasNet.Svg.Serialization;
@@ -19,23 +18,20 @@ public class SvgModelRendererTextTests
     /// <returns>The document text.</returns>
     private static string Std(string body) => $"<svg {Ns} viewBox='0 0 100 100'>{body}</svg>";
 
-    /// <summary>The options of a comparison: the bundled fonts only, so the result is the same on every machine.</summary>
+    /// <summary>The options of a render: the bundled fonts only, so the result is the same on every machine.</summary>
     /// <param name="reports">Receives the reports of what is not drawn.</param>
     /// <returns>The options.</returns>
     private static SvgLoadOptions Options(List<SvgUnsupportedFeature> reports) =>
         new() { UseSystemFonts = false, UnsupportedFeatureHandler = reports.Add };
 
-    /// <summary>Renders a document through both paths and returns the surfaces and the reports of each.</summary>
+    /// <summary>Renders a document and returns the surface and the reports of what is not drawn.</summary>
     /// <param name="svg">The document text.</param>
-    /// <returns>The element path's surface and reports, then the model path's.</returns>
-    private static (Surface Legacy, List<SvgUnsupportedFeature> LegacyReports, Surface Model, List<SvgUnsupportedFeature> ModelReports) RenderBoth(string svg)
+    /// <returns>The surface and the reports.</returns>
+    private static (Surface Model, List<SvgUnsupportedFeature> ModelReports) Render(string svg)
     {
-        var legacyReports = new List<SvgUnsupportedFeature>();
         var modelReports = new List<SvgUnsupportedFeature>();
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
-        var legacy = SvgCodec.LoadWithElementWalkerForParityTests(stream, 160, 160, Options(legacyReports), null);
         var model = ModelRendererTestSupport.Render(svg, Options(modelReports), null, 160, 160);
-        return (legacy, legacyReports, model, modelReports);
+        return (model, modelReports);
     }
 
     /// <summary>Tells whether a surface has any pixel that is not transparent.</summary>
@@ -54,43 +50,41 @@ public class SvgModelRendererTextTests
         return false;
     }
 
-    /// <summary>Proves that a text with spans, anchors, positions, and spacing draws the very pixels of the element renderer.</summary>
+    /// <summary>Proves that a text with spans, anchors, positions, and spacing draws the recorded pixels.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_Text_DrawsTheSamePixelsAsTheElementRenderer()
+    public void SvgModelRenderer_Render_Text_DrawsTheRecordedPixels()
     {
         // Arrange
         var svg = Std("<text x='50' y='30' font-size='14' text-anchor='middle' letter-spacing='1'>Mid <tspan fill='red' dx='2' dy='3'>span</tspan></text><text x='5' y='70' font-size='12' word-spacing='5'>a b</text>");
 
         // Act
-        var (legacy, _, model, _) = RenderBoth(svg);
+        var (model, _) = Render(svg);
 
         // Assert
-        using (legacy)
         using (model)
         {
             Assert.True(HasInk(model));
-            Assert.True(ModelRendererTestSupport.SamePixels(legacy, model));
+            Assert.Equal("29E5CA18DEF424A50A1B84EA7E668698353D3A45E1AE950DD15EF6CD2F8E43D9", GoldenSupport.PixelHash(model));
         }
     }
 
-    /// <summary>Proves that a textPath stays unsupported and is reported with the same message as the element renderer.</summary>
+    /// <summary>Proves that a textPath stays unsupported and is reported as not drawn.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_TextPath_IsReportedAsNotDrawnLikeTheElementRenderer()
+    public void SvgModelRenderer_Render_TextPath_IsReportedAsNotDrawn()
     {
         // Arrange
         var svg = Std("<defs><path id='p' d='M10 50 L90 50'/></defs><text font-size='10'>x<textPath href='#p'>On a path</textPath></text>");
 
         // Act
-        var (legacy, legacyReports, model, modelReports) = RenderBoth(svg);
+        var (model, modelReports) = Render(svg);
 
         // Assert
-        using (legacy)
         using (model)
         {
             var report = Assert.Single(modelReports);
             Assert.Equal(SvgUnsupportedFeature.TextNotDrawnCode, report.Code);
             Assert.Contains("textPath", report.Message, StringComparison.Ordinal);
-            Assert.Equal(legacyReports.Select(r => (r.Code, r.Count, r.Message)), modelReports.Select(r => (r.Code, r.Count, r.Message)));
+            Assert.Equal(("svg-text-not-drawn", 1, "text is not drawn: textPath (1 element; first: <text> 'xOn a path')"), (report.Code, report.Count, report.Message));
         }
     }
 
@@ -102,17 +96,16 @@ public class SvgModelRendererTextTests
         var svg = Std("<g writing-mode='tb'><text x='5' y='40' rotate='5' font-size='12'>Report</text></g>");
 
         // Act
-        var (legacy, legacyReports, model, modelReports) = RenderBoth(svg);
+        var (model, modelReports) = Render(svg);
 
         // Assert
-        using (legacy)
         using (model)
         {
             var report = Assert.Single(modelReports);
             Assert.Equal(SvgUnsupportedFeature.TextUnsupportedCode, report.Code);
             Assert.Contains("vertical writing-mode", report.Message, StringComparison.Ordinal);
             Assert.Contains("rotate", report.Message, StringComparison.Ordinal);
-            Assert.Equal(legacyReports.Select(r => r.Message), modelReports.Select(r => r.Message));
+            Assert.Equal("text is drawn without: rotate, vertical writing-mode (1 element; first: <text> 'Report')", report.Message);
         }
     }
 
@@ -124,14 +117,13 @@ public class SvgModelRendererTextTests
         var svg = Std("<foreignObject width='5' height='5'>Words  here</foreignObject><svg width='9' height='9'><text>In</text></svg><widget><text>Deep</text></widget>");
 
         // Act
-        var (legacy, legacyReports, model, modelReports) = RenderBoth(svg);
+        var (model, modelReports) = Render(svg);
 
         // Assert
-        using (legacy)
         using (model)
         {
             Assert.Single(modelReports);
-            Assert.Equal(legacyReports.Select(r => (r.Code, r.Count, r.Message)), modelReports.Select(r => (r.Code, r.Count, r.Message)));
+            Assert.Equal(("svg-text-not-drawn", 3, "text is not drawn: HTML content of <foreignObject>, text inside a nested <svg>, text inside unsupported element <widget> (3 elements; first: <foreignObject> 'Words here')"), (modelReports[0].Code, modelReports[0].Count, modelReports[0].Message));
             Assert.Contains("foreignObject", modelReports[0].Message, StringComparison.Ordinal);
         }
     }
@@ -153,16 +145,14 @@ public class SvgModelRendererTextTests
         Assert.Equal(new Rgba32(0, 0, 0, 0), model[71, 71]);
     }
 
-    /// <summary>Proves that an entry of an x list that is not a length is a fault the model path throws, as the element renderer does.</summary>
+    /// <summary>Proves that an entry of an x list beyond the supported magnitude is a fault the renderer throws.</summary>
     [Fact]
-    public void SvgModelRenderer_Render_InvalidTextPositionEntry_IsRejectedLikeTheElementRenderer()
+    public void SvgModelRenderer_Render_InvalidTextPositionEntry_IsRejected()
     {
-        // Arrange: the reader keeps a list it cannot read as an invalid value; a limit error is the same on both paths
+        // Arrange: the reader keeps a list it cannot read as an invalid value
         var svg = Std("<text x='1e9' y='5'>Far</text>");
 
         // Act / Assert
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
-        Assert.Throws<InvalidDataException>(() => SvgCodec.LoadWithElementWalkerForParityTests(stream, 50, 50, null, null));
         Assert.Throws<InvalidDataException>(() => ModelRendererTestSupport.Render(svg, null, null, 50, 50));
     }
 

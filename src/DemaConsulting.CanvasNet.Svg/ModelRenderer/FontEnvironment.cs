@@ -1,15 +1,14 @@
 using DemaConsulting.CanvasNet.Fonts;
-using static DemaConsulting.CanvasNet.Svg.SvgCodec;
+using static DemaConsulting.CanvasNet.Svg.ModelRenderer.SvgRenderSupport;
 
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 /// <summary>
 ///     The fonts of one render: the faces a caller registered and the default resolution (installed fonts, the generic
-///     families, and the bundled Liberation fonts) that the element renderer applies when no registered face fits.
+///     families, and the bundled Liberation fonts) that applies when no registered face fits.
 /// </summary>
 /// <remarks>
-///     It holds the same facts as the font part of the element renderer's render context and resolves with the same
-///     shared helper, so both renderers pick the same font for the same family, weight, and style. The default resolver
+///     It resolves through the shared <c>SvgRenderSupport</c> helper. The default resolver
 ///     is created on first use and caches per render. The class is not thread-safe; one render uses one environment.
 /// </remarks>
 /// <param name="registered">The caller-registered font faces by family, or <see langword="null"/>.</param>

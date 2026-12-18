@@ -3,6 +3,7 @@ using System.Text;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Geometry;
 using DemaConsulting.CanvasNet.Svg;
+using DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 namespace DemaConsulting.CanvasNet.Svg.Tests;
 
@@ -37,7 +38,7 @@ public class SvgArrowTests
     /// <summary>Asserts that a vertex is at a position.</summary>
     /// <param name="expected">The expected position.</param>
     /// <param name="vertex">The vertex.</param>
-    private static void AssertAt(Vector2 expected, SvgCodec.MarkerVertex vertex)
+    private static void AssertAt(Vector2 expected, SvgRenderSupport.MarkerVertex vertex)
     {
         Assert.Equal(expected.X, vertex.Position.X, 3);
         Assert.Equal(expected.Y, vertex.Position.Y, 3);
@@ -46,9 +47,9 @@ public class SvgArrowTests
     /// <summary>Asserts the <c>orient="auto"</c> angle of a vertex.</summary>
     /// <param name="expectedDegrees">The expected angle in degrees.</param>
     /// <param name="vertex">The vertex.</param>
-    private static void AssertAngle(float expectedDegrees, SvgCodec.MarkerVertex vertex)
+    private static void AssertAngle(float expectedDegrees, SvgRenderSupport.MarkerVertex vertex)
     {
-        var actual = SvgCodec.ComputeVertexAngleDegrees(vertex);
+        var actual = SvgRenderSupport.ComputeVertexAngleDegrees(vertex);
         Assert.True(MathF.Abs(expectedDegrees - actual) <= AngleTolerance, $"Expected {expectedDegrees} degrees, got {actual}.");
     }
 
@@ -73,7 +74,7 @@ public class SvgArrowTests
         var path = new PathBuilder().MoveTo(new Vector2(0, 0)).LineTo(new Vector2(10, 0)).LineTo(new Vector2(10, 10)).Build();
 
         // Act
-        var vertices = SvgCodec.BuildMarkerVertices(path);
+        var vertices = SvgRenderSupport.BuildMarkerVertices(path);
 
         // Assert: three vertices, the end along the last segment (straight down)
         Assert.Equal(3, vertices.Count);
@@ -95,7 +96,7 @@ public class SvgArrowTests
             .MoveTo(new Vector2(30, 420)).LineTo(new Vector2(190, 420)).LineTo(new Vector2(110, 520)).Close().Build();
 
         // Act
-        var vertices = SvgCodec.BuildMarkerVertices(path);
+        var vertices = SvgRenderSupport.BuildMarkerVertices(path);
 
         // Assert: start, two mids, and the closing vertex at the first point
         Assert.Equal(4, vertices.Count);
@@ -111,7 +112,7 @@ public class SvgArrowTests
         AssertAngle(-64.33f, vertices[3]);
 
         // Assert: auto-start-reverse turns the start half a turn, to 115.67 degrees
-        var reversed = SvgCodec.ParseMarkerOrient("auto-start-reverse", SvgCodec.ComputeVertexAngleDegrees(vertices[0]), isStartVertex: true);
+        var reversed = SvgRenderSupport.ComputeVertexAngleDegrees(vertices[0]) + 180f;
         Assert.True(MathF.Abs(115.67f - reversed) <= AngleTolerance, $"Expected 115.67 degrees, got {reversed}.");
     }
 
@@ -128,7 +129,7 @@ public class SvgArrowTests
             .MoveTo(new Vector2(0, 0)).LineTo(new Vector2(10, 0)).LineTo(new Vector2(0, 10)).LineTo(new Vector2(0, 0)).Close().Build();
 
         // Act
-        var vertices = SvgCodec.BuildMarkerVertices(path);
+        var vertices = SvgRenderSupport.BuildMarkerVertices(path);
 
         // Assert: the closing vertex and the start point along the first segment (1,0): 0 degrees
         Assert.Equal(5, vertices.Count);
@@ -155,7 +156,7 @@ public class SvgArrowTests
             .Build();
 
         // Act
-        var vertices = SvgCodec.BuildMarkerVertices(path);
+        var vertices = SvgRenderSupport.BuildMarkerVertices(path);
 
         // Assert: four vertices per subpath; the first subpath's closing vertex is a mid vertex at its own start
         Assert.Equal(8, vertices.Count);
@@ -181,7 +182,7 @@ public class SvgArrowTests
             .Build();
 
         // Act
-        var vertices = SvgCodec.BuildMarkerVertices(path);
+        var vertices = SvgRenderSupport.BuildMarkerVertices(path);
 
         // Assert: five vertices - no second vertex at (10,10) for the new subpath's start
         Assert.Equal(5, vertices.Count);
