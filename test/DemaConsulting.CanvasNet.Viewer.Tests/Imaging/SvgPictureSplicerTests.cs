@@ -532,6 +532,24 @@ public class SvgPictureSplicerTests
     }
 
     /// <summary>
+    ///     Test that <c>visibility</c> and <c>paint-order</c>, which inherit, have the value of a separate document in the
+    ///     group of the content (visible, normal), the values of the root of the picture come after them, and <c>inherit</c>
+    ///     is the initial value too.
+    /// </summary>
+    [Fact]
+    public void SvgPictureSplicer_Splice_VisibilityAndPaintOrder_ArePinnedLikeOtherInheritedProperties()
+    {
+        // Act
+        var unset = InnerOf(Splice(Picture("viewBox='0 0 10 10'"), new SpliceBox(0, 0, 10, 10))).Style;
+        var set = InnerOf(Splice(Picture("viewBox='0 0 10 10' visibility='hidden' paint-order='stroke'"), new SpliceBox(0, 0, 10, 10))).Style;
+        var inherited = InnerOf(Splice(Picture("viewBox='0 0 10 10' visibility='inherit' paint-order='inherit'"), new SpliceBox(0, 0, 10, 10))).Style;
+
+        // Assert
+        Assert.Equal((SvgVisibility.Visible, SvgPaintOrder.Normal), (unset.Visibility.Value, unset.PaintOrder.Value));
+        Assert.Equal((SvgVisibility.Hidden, SvgPaintOrder.StrokeFillMarkers), (set.Visibility.Value, set.PaintOrder.Value));
+        Assert.Equal((SvgVisibility.Visible, SvgPaintOrder.Normal), (inherited.Visibility.Value, inherited.PaintOrder.Value));
+    }
+    /// <summary>
     ///     Test that the group that replaces the <c>image</c> carries over what is not about the picture itself, and not
     ///     what places it.
     /// </summary>

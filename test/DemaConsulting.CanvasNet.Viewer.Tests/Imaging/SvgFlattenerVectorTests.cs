@@ -444,6 +444,64 @@ public class SvgFlattenerVectorTests
     }
 
     /// <summary>
+    ///     Test that <c>visibility</c>, <c>paint-order</c>, a nested <c>svg</c>, and a group opacity survive a flatten in the
+    ///     drawing and in a spliced SVG file (read, spliced, written), and that the spliced picture does not inherit the
+    ///     <c>paint-order</c> of the drawing around the <c>image</c>, nor is it hidden by a <c>visibility</c> that the
+    ///     <c>image</c> element overrides.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_VisibilityPaintOrderNestedSvgAndGroupOpacity_RoundTrip()
+    {
+        // Arrange: a linked file with a hidden rectangle, a path with a paint order, a nested svg, and a group with opacity;
+        // a drawing that has the same kinds of content and puts the file in a hidden group with a paint order, on a visible image
+        using var directory = new TempDirectory();
+        FixtureFactory.WriteText(
+            directory.Path,
+            "badge.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'>"
+            + "<rect id='h' width='5' height='5' visibility='hidden'/>"
+            + "<path id='p' d='M2 2 L18 2 L10 18 Z' fill='teal' stroke='black' stroke-width='3' paint-order='markers stroke fill'/>"
+            + "<svg id='n' x='2' y='12' width='6' height='6' viewBox='0 0 3 3'><rect width='3' height='3' fill='red' visibility='collapse'/><circle cx='1' cy='1' r='1' fill='blue'/></svg>"
+            + "<g id='o' opacity='.5'><rect x='12' y='12' width='6' height='6' fill='green'/></g></svg>");
+        var input = WriteSvg(
+            directory,
+            "board.svg",
+            "<rect id='dh' width='20' height='20' visibility='hidden'/>"
+            + "<text id='dt' x='5' y='90' font-size='10' fill='none' stroke='red' paint-order='stroke fill'>Hi</text>"
+            + "<svg id='dn' x='100' y='5' width='30' height='30' viewBox='0 0 3 3'><rect width='3' height='3' fill='teal'/></svg>"
+            + "<g id='dg' opacity='.4'><rect x='150' y='5' width='20' height='20' fill='blue'/></g>"
+            + "<g visibility='hidden' paint-order='stroke'><image href='badge.svg' visibility='visible' x='30' y='10' width='60' height='60'/></g>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        var result = Flatten(input, output, selfContained: true);
+
+        // Assert: the picture is spliced as vector, and nothing was dropped
+        Assert.Equal(SvgFlattener.VectorMode, Assert.Single(result.Replaced).Mode);
+        Assert.Empty(result.Diagnostics);
+        var copy = ReadCopy(output);
+        Assert.Empty(copy.Diagnostics.Items);
+        Assert.Empty(copy.DroppedAttributes);
+
+        // Assert: the drawing's own content is as it was
+        Assert.Equal(SvgVisibility.Hidden, ((SvgRect)copy.Find("dh")!).Style.Visibility.Value);
+        Assert.Equal(SvgPaintOrder.StrokeFillMarkers, ((SvgText)copy.Find("dt")!).Style.PaintOrder.Value);
+        Assert.IsType<SvgRect>(((SvgNestedSvg)copy.Find("dn")!).Children.Single());
+        Assert.Equal(.4f, ((SvgGroup)copy.Find("dg")!).Style.Opacity.Value);
+        var host = All(copy.Root).OfType<SvgGroup>().First(g => g.Style.Visibility.Value == SvgVisibility.Hidden && g.Style.PaintOrder.Value == SvgPaintOrder.StrokeFillMarkers);
+
+        // Assert: the spliced picture keeps its own values, ids prefixed, and does not take the host's visibility and paint order
+        var content = All(host).OfType<SvgGroup>().First(g => g.Style.FontSize.Kind == SvgValueKind.Initial);
+        Assert.Equal((SvgVisibility.Visible, SvgPaintOrder.Normal), (content.Style.Visibility.Value, content.Style.PaintOrder.Value));
+        var picture = All(content).ToList();
+        Assert.Equal(SvgVisibility.Hidden, picture.OfType<SvgRect>().First(r => r.Id is not null && r.Id.EndsWith("-h", StringComparison.Ordinal)).Style.Visibility.Value);
+        Assert.Equal(SvgPaintOrder.MarkersStrokeFill, picture.OfType<SvgPath>().Single().Style.PaintOrder.Value);
+        var nested = picture.OfType<SvgNestedSvg>().Single();
+        Assert.Equal(SvgVisibility.Collapse, ((SvgRect)nested.Children[0]).Style.Visibility.Value);
+        Assert.IsType<SvgCircle>(nested.Children[1]);
+        Assert.Equal(.5f, picture.OfType<SvgGroup>().Single(g => g.Id is not null && g.Id.EndsWith("-o", StringComparison.Ordinal)).Style.Opacity.Value);
+    }
+    /// <summary>
     ///     Test that the prefix of a spliced picture is chosen against the effective ids of the drawing: an id written with
     ///     character references (<c>cnv&amp;#49;-x</c> is <c>cnv1-x</c>) reserves its prefix, so no id of the picture starts
     ///     with the prefix of one the drawing owns, and every id of the copy is unique.

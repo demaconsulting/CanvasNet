@@ -379,6 +379,15 @@ keeps them (prefixed), and the clip path the splice adds takes the first id the 
 the clip group references. **SvgPictureSplicer_Splice_LeavesThePictureAndTheHostUnchanged**: the model of the picture
 and the element are not changed by a splice (they are immutable) and splicing twice gives equal groups.
 
+**SvgFlattener_Execute_VisibilityPaintOrderNestedSvgAndGroupOpacity_RoundTrip** and
+**SvgPictureSplicer_Splice_VisibilityAndPaintOrder_ArePinnedLikeOtherInheritedProperties**: a drawing with a hidden
+rectangle, a text with a `paint-order`, a nested `svg`, and a group with an `opacity`, and a linked SVG file with a hidden
+rectangle, a path with `paint-order="markers stroke fill"`, a nested `svg` (with a `collapse` rectangle), and a group with
+an `opacity`, spliced self-contained into a hidden group with a paint order on an `image` that says `visibility="visible"`,
+are flattened with no note; the copy reads back with no finding and no dropped attribute, every value is where it was
+(the file's with its ids prefixed), and the group of the content states `visible` and `normal` again, so the picture is
+neither hidden nor stroked first by the drawing around it; the splicer pins both properties as it does the other inherited
+ones, keeps the root's own values, and takes `inherit` as the initial value.
 **SvgFlattener_Execute_PrefixedImageWithOtherDefaultNamespace_IsSplicedIntoTheSvgNamespace**: an `s:image` that declares
 `xmlns='urn:host'` is spliced like any `image`, the copy reads back with the diagram's text, and holds no `urn:host`.
 **SvgFlattener_Execute_VectorPictures_AreChargedAgainstThePixelBudget**: two different diagrams shown 6000 by 6000

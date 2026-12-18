@@ -35,7 +35,8 @@ does not represent, so the copy is the **standard SVG** of what the drawing says
 
 - Kept (round trip): shapes, paths, text, `use`, `symbol`, nested `svg`, gradients, patterns, clip paths, masks,
   markers, filters, `title` and `desc`, the `id` and classes, transforms, `xml:space`, conditional-processing
-  attributes, and every presentation property the model carries, with the style sheet and the `style` attribute resolved
+  attributes, and every presentation property the model carries (isibility and paint-order among them), a group's
+  opacity, with the style sheet and the `style` attribute resolved
   onto the elements (written as presentation attributes, with no `style` element).
 - Dropped, with a warning for each element (`svg-unsupported-element` for a `metadata`, a script, a `foreignObject`, or
   an animation; `svg-unknown-element` and `svg-foreign-namespace` for an element of another namespace such as the

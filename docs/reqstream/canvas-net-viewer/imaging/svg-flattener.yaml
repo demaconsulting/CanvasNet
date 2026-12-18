@@ -276,6 +276,7 @@ sections:
           - SvgFlattener_Execute_CompositeSvgFileWithModel_KeepsTheModelAsSharpPng
           - SvgFlattener_Execute_CompositeSvgFileThatCannotBePlaced_FallsBackToPngWithWarning
           - SvgFlattener_Execute_InheritedFillAroundTheImage_DoesNotReachThePicture
+          - SvgFlattener_Execute_VisibilityPaintOrderNestedSvgAndGroupOpacity_RoundTrip
           - SvgFlattener_Execute_VectorSplice_MatchesTheEmbeddedPngPicture
           - SvgFlattener_VectorParityHarness_DetectsAPictureShiftedByOnePixel
           - SvgPictureSplicer_Splice_PreserveAspectRatio_PlacesThePictureInTheBox
@@ -291,6 +292,7 @@ sections:
           - SvgPictureSplicer_Splice_Classes_AreRenamedWithThePrefix
           - SvgPictureSplicer_Splice_BindingsAndImageFragments_FollowThePrefix
           - SvgPictureSplicer_Splice_InheritedProperties_AreResetAndRootValuesApply
+          - SvgPictureSplicer_Splice_VisibilityAndPaintOrder_ArePinnedLikeOtherInheritedProperties
           - SvgFlattener_Execute_HostStyle_DoesNotChangeASplicedPicture
           - SvgFlattener_Execute_VectorSplice_RenamesTheClassesOfThePicture
           - SvgFlattener_Execute_HostStyleSheet_IsResolvedAndNotWritten

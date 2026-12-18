@@ -35,6 +35,8 @@ internal static partial class SvgPictureSplicer
             StrokeOpacity = Pin(root.StrokeOpacity, SvgValue<float>.Of(1)),
             ClipRule = Pin(root.ClipRule, SvgValue<SvgFillRule>.Of(SvgFillRule.NonZero)),
             ImageRendering = Pin(root.ImageRendering, SvgValue<SvgImageRendering>.Of(SvgImageRendering.Auto)),
+            Visibility = Pin(root.Visibility, SvgValue<SvgVisibility>.Of(SvgVisibility.Visible)),
+            PaintOrder = Pin(root.PaintOrder, SvgValue<SvgPaintOrder>.Of(SvgPaintOrder.Normal)),
 
             // Stroke
             StrokeWidth = Pin(root.StrokeWidth, SvgValue<SvgLength>.Of(SvgLength.User(1))),
