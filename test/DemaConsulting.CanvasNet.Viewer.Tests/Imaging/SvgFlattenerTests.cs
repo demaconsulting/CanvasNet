@@ -4,13 +4,15 @@ using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Files;
 using DemaConsulting.CanvasNet.ImageSources;
+using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.CanvasNet.Svg.Serialization;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
 
 namespace DemaConsulting.CanvasNet.Viewer.Tests.Imaging;
 
 /// <summary>
-///     Unit tests for the SvgFlattener unit: writing a copy of an SVG drawing whose pictures that only CanvasNet draws
-///     are PNG pictures, with every other byte kept.
+///     Unit tests for the SvgFlattener unit: writing a copy of an SVG drawing, through the typed SVG model, whose pictures
+///     that only CanvasNet draws are vector graphics or PNG pictures, with the rest of the drawing kept as standard SVG.
 /// </summary>
 public class SvgFlattenerTests
 {
@@ -248,45 +250,56 @@ public class SvgFlattenerTests
         // Assert
         var replaced = Assert.Single(result.Replaced);
         Assert.Equal(("flow%2Emmd", "mermaid", 60, 40), (replaced.Href, replaced.Format, replaced.Width, replaced.Height));
-        Assert.DoesNotContain("href='flow%2Emmd'", File.ReadAllText(output), StringComparison.Ordinal);
+        Assert.DoesNotContain("flow%2Emmd", File.ReadAllText(output), StringComparison.Ordinal);
         var note = Assert.Single(result.Diagnostics);
         Assert.Equal(SvgFlattener.ImageNotDrawnCode, note.Code);
         Assert.Contains("flow%2emmd#theme=dark", note.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Test that only the value of the link changes: comments, character data, unknown elements, the spacing around
-    ///     the equals sign, and the quotes stay as they were.
+    ///     Test that the rest of the drawing is kept as standard SVG when a link is replaced: the copy reads back to the model
+    ///     of the input with only the link changed, while what the model does not carry (a comment, the formatting, a style
+    ///     sheet, an element of another namespace) is not in the copy and the element is reported.
     /// </summary>
     [Fact]
-    public void SvgFlattener_Execute_ReplacedLink_OnlyAttributeValueChanges()
+    public void SvgFlattener_Execute_ReplacedLink_RestOfTheDrawingIsKeptAsStandardSvg()
     {
-        // Arrange: markup that a rewrite of the document tree would change
+        // Arrange: markup that a rewrite through the typed model changes in its text but not in what it says
         using var directory = new TempDirectory();
         CopyModel(directory);
         const string before = "<svg xmlns=\"http://www.w3.org/2000/svg\"   viewBox=\"0 0 100 100\" width=\"100\" height=\"100\">\n"
                               + "  <!-- <image href=\"part.scad\"/> stays a comment -->\n"
                               + "  <foo:bar xmlns:foo=\"urn:x\"  a = \"1\" />\n"
                               + "  <style><![CDATA[ rect { fill: red } ]]></style>\n"
+                              + "  <rect width=\"9\" height=\"9\"/><title>Board</title>\n"
                               + "  <image   width=\"50\" height=\"50\"  href\t=\n '";
         const string after = "' />\n</svg>\n";
         var input = FixtureFactory.WriteText(directory.Path, "a.svg", before + "part.scad" + after);
         var output = directory.Combine("b.svg");
 
         // Act
-        Flatten(input, output);
+        var result = Flatten(input, output);
 
-        // Assert: the copy is the input with only the value of the link changed
+        // Assert: the copy is the model of the input with the link replaced, and the style sheet is resolved onto the rectangle
         var text = File.ReadAllText(output);
         var uri = DataUri.Match(text).Value;
-        Assert.Equal(before + uri + after, text);
+        var expected = SvgReader.Read(before + uri + after);
+        Assert.Equal(expected.Root, SvgReader.Read(text).Root);
+        Assert.DoesNotContain("<!--", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("<style", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("foo", text, StringComparison.Ordinal);
+        Assert.Contains("<title>Board</title>", text, StringComparison.Ordinal);
+        Assert.Contains("fill=\"#ff0000\"", text, StringComparison.Ordinal);
+        var note = Assert.Single(result.Diagnostics);
+        Assert.Equal(("svg-foreign-namespace", "warning", "svg"), (note.Code, note.Severity, note.Source));
+        Assert.Equal(("a.svg", 3), (note.Location?.File, note.Location?.Line));
     }
 
     /// <summary>
-    ///     Test that a byte order mark and every kind of line break are kept byte for byte.
+    ///     Test that a byte order mark is kept and the line breaks of the copy are the writer's, one line feed.
     /// </summary>
     [Fact]
-    public void SvgFlattener_Execute_BomAndLineEndings_Preserved()
+    public void SvgFlattener_Execute_ByteOrderMark_KeptAndLineBreaksNormalized()
     {
         // Arrange: a byte order mark, CRLF, and lone CR line breaks
         using var directory = new TempDirectory();
@@ -301,11 +314,14 @@ public class SvgFlattenerTests
         // Act
         Flatten(input, output);
 
-        // Assert: putting the link back gives the input, byte for byte
+        // Assert: the mark stays, nothing else is CR, and the copy reads back to a rectangle and a PNG picture
         var copy = File.ReadAllBytes(output);
         Assert.Equal(bytes[..3], copy[..3]);
-        var restored = DataUri.Replace(Encoding.UTF8.GetString(copy, 3, copy.Length - 3), "part.scad");
-        Assert.Equal(bytes, [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(restored)]);
+        var body = Encoding.UTF8.GetString(copy, 3, copy.Length - 3);
+        Assert.DoesNotContain('\r', body);
+        var children = SvgReader.Read(body).Root.Children;
+        Assert.IsType<SvgRect>(children[0]);
+        Assert.StartsWith("data:image/png", Assert.IsType<SvgImage>(children[1]).Href!.Value.Raw, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -427,9 +443,9 @@ public class SvgFlattenerTests
         var result = Flatten(input, output);
 
         // Assert: both links are still in the copy, and only the diagram was replaced
-        var text = File.ReadAllText(output);
-        Assert.Contains($"href='{data}'", text, StringComparison.Ordinal);
-        Assert.Contains("href='#mark'", text, StringComparison.Ordinal);
+        var links = SvgReader.Read(File.ReadAllText(output)).Root.Children.OfType<SvgImage>().Select(image => image.Href!.Value.Raw).ToList();
+        Assert.Contains(data, links);
+        Assert.Contains("#mark", links);
         Assert.Equal("flow.mmd", Assert.Single(result.Replaced).Href);
     }
 
@@ -491,14 +507,14 @@ public class SvgFlattenerTests
         // Assert
         var replaced = Assert.Single(result.Replaced);
         Assert.Equal(("doc.pdf#page=1", "pdf"), (replaced.Href, replaced.Format));
-        Assert.Contains("xlink:href='data:image/png;base64,", File.ReadAllText(output), StringComparison.Ordinal);
+        Assert.Contains("xlink:href=\"data:image/png;base64,", File.ReadAllText(output), StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Test that only the attribute the SVG library reads is rewritten when an element has both forms.
+    ///     Test that only the link the SVG library reads is kept, and replaced, when an element has both forms.
     /// </summary>
     [Fact]
-    public void SvgFlattener_Execute_HrefAndXlinkHref_OnlyEffectiveAttributeRewritten()
+    public void SvgFlattener_Execute_HrefAndXlinkHref_OnlyEffectiveLinkKept()
     {
         // Arrange: href wins over xlink:href
         using var directory = new TempDirectory();
@@ -511,8 +527,9 @@ public class SvgFlattenerTests
 
         // Assert
         var text = File.ReadAllText(output);
-        Assert.Contains("xlink:href='other.scad'", text, StringComparison.Ordinal);
-        Assert.Contains(" href='data:image/png;base64,", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("other.scad", text, StringComparison.Ordinal);
+        Assert.Contains("href=\"data:image/png;base64,", text, StringComparison.Ordinal);
+        Assert.Single(SvgReader.Read(text).Root.Children.OfType<SvgImage>());
     }
 
     /// <summary>
@@ -624,7 +641,7 @@ public class SvgFlattenerTests
         Assert.Equal(("flow.mmd", SvgFlattener.VectorMode), (replaced.Href, replaced.Mode));
         var note = Assert.Single(result.Diagnostics, d => d.Code == FolderImageResolver.TooLargeCode);
         Assert.Contains("flow2.mmd", note.Message, StringComparison.Ordinal);
-        Assert.Contains("href='flow2.mmd'", File.ReadAllText(output), StringComparison.Ordinal);
+        Assert.Contains("href=\"flow2.mmd\"", File.ReadAllText(output), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -848,7 +865,7 @@ public class SvgFlattenerTests
         // Assert
         Assert.Equal(64, result.Replaced.Count);
         Assert.Contains(result.Diagnostics, d => d.Code == FolderImageResolver.UnresolvedCode && d.Message.Contains("more than 64", StringComparison.Ordinal));
-        Assert.Contains("href='d64.mmd'", File.ReadAllText(output), StringComparison.Ordinal);
+        Assert.Contains("href=\"d64.mmd\"", File.ReadAllText(output), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -892,7 +909,7 @@ public class SvgFlattenerTests
         // Assert
         var rebased = Assert.Single(result.Rebased);
         Assert.Equal(("my logo.png", "../my%20logo.png"), (rebased.Href, rebased.NewHref));
-        Assert.Contains("href='../my%20logo.png'", File.ReadAllText(output), StringComparison.Ordinal);
+        Assert.Contains("href=\"../my%20logo.png\"", File.ReadAllText(output), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -914,7 +931,7 @@ public class SvgFlattenerTests
         // Assert: the diagram is replaced, and the link is kept as written and not reported as rebased
         Assert.True(result.Flattened);
         Assert.Empty(result.Rebased);
-        Assert.Contains("href='x%00.png'", File.ReadAllText(output), StringComparison.Ordinal);
+        Assert.Contains("href=\"x%00.png\"", File.ReadAllText(output), StringComparison.Ordinal);
     }
 
     /// <summary>

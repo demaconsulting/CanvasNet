@@ -1,40 +1,30 @@
-using System.Text;
+using DemaConsulting.CanvasNet.Svg.Serialization;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
 
 namespace DemaConsulting.CanvasNet.Viewer.Tests.Imaging;
 
 /// <summary>
-///     Unit tests for the link scanner and the rebasing of the SvgFlattener unit: where the value of each link is in the
-///     raw text, and how a relative link is rewritten for another folder.
+///     Unit tests for the link finder and the rebasing of the SvgFlattener unit: which <c>image</c> elements of the typed
+///     model link a file, and how a relative link is rewritten for another folder.
 /// </summary>
 public class SvgFlattenerLinkTests
 {
     /// <summary>
-    ///     Finds the links of a text written as UTF-8 without a byte order mark.
+    ///     Finds the links of a drawing read into the typed model.
     /// </summary>
     /// <param name="text">The text of the drawing.</param>
     /// <returns>The links.</returns>
     private static List<SvgFlattener.ImageLink> Find(string text)
     {
-        return SvgFlattener.FindImageLinks(Encoding.UTF8.GetBytes(text), text);
+        return SvgFlattener.FindImageLinks(SvgReader.Read(text));
     }
 
     /// <summary>
-    ///     Gets the raw value of a link from the text.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <param name="link">The link.</param>
-    /// <returns>The characters of the value as written.</returns>
-    private static string Raw(string text, SvgFlattener.ImageLink link)
-    {
-        return text.Substring(link.Start, link.Length);
-    }
-
-    /// <summary>
-    ///     Test that tabs, line breaks, and spaces around the equals sign do not move the value.
+    ///     Test that tabs, line breaks, and spaces around the equals sign do not matter, and that the line of the element is
+    ///     the one its start tag begins on.
     /// </summary>
     [Fact]
-    public void SvgFlattener_FindImageLinks_TabsNewlinesAndSpacesAroundEquals_LocatesValue()
+    public void SvgFlattener_FindImageLinks_TabsNewlinesAndSpacesAroundEquals_FindsLinkAndLine()
     {
         // Arrange
         const string text = "<svg xmlns='http://www.w3.org/2000/svg'>\n\t<image\twidth='1'\n  href \t=\n \"a.mmd\"/></svg>";
@@ -43,14 +33,14 @@ public class SvgFlattenerLinkTests
         var link = Assert.Single(Find(text));
 
         // Assert
-        Assert.Equal(("a.mmd", '"', "a.mmd", 3), (Raw(text, link), link.Quote, link.Href, link.Line));
+        Assert.Equal(("a.mmd", 2), (link.Href, link.Line));
     }
 
     /// <summary>
-    ///     Test that characters outside the basic plane before the attribute do not move the value.
+    ///     Test that characters outside the basic plane before the attribute do not matter.
     /// </summary>
     [Fact]
-    public void SvgFlattener_FindImageLinks_SurrogatePairsBeforeAttribute_LocatesValue()
+    public void SvgFlattener_FindImageLinks_SurrogatePairsBeforeAttribute_FindsLink()
     {
         // Arrange: a character that is two UTF-16 units and four UTF-8 bytes
         const string text = "<svg xmlns='http://www.w3.org/2000/svg'><image title='\U0001F600\U0001F600' href='b.scad'/></svg>";
@@ -59,14 +49,14 @@ public class SvgFlattenerLinkTests
         var link = Assert.Single(Find(text));
 
         // Assert
-        Assert.Equal("b.scad", Raw(text, link));
+        Assert.Equal("b.scad", link.Href);
     }
 
     /// <summary>
     ///     Test that lone carriage returns count as line breaks.
     /// </summary>
     [Fact]
-    public void SvgFlattener_FindImageLinks_CrOnlyLineBreaks_LocatesValue()
+    public void SvgFlattener_FindImageLinks_CrOnlyLineBreaks_CountsLines()
     {
         // Arrange
         const string text = "<svg xmlns='http://www.w3.org/2000/svg'>\r\r<image\rhref='c.pdf'/>\r\n<image href='d.pdf'/></svg>";
@@ -75,71 +65,61 @@ public class SvgFlattenerLinkTests
         var links = Find(text);
 
         // Assert
-        Assert.Equal(["c.pdf", "d.pdf"], links.Select(link => Raw(text, link)));
-        Assert.Equal([4, 5], links.Select(link => link.Line));
+        Assert.Equal(["c.pdf", "d.pdf"], links.Select(link => link.Href));
+        Assert.Equal([3, 5], links.Select(link => link.Line));
     }
 
     /// <summary>
-    ///     Test that a byte order mark in the bytes does not move the value in the text.
+    ///     Test that the link is the decoded, trimmed value as the renderer asks the resolver for it, and that <c>href</c>
+    ///     wins over <c>xlink:href</c>.
     /// </summary>
     [Fact]
-    public void SvgFlattener_FindImageLinks_BomInput_LocatesValue()
+    public void SvgFlattener_FindImageLinks_EntitiesAndWhiteSpace_LinkIsDecodedAndTrimmed()
     {
         // Arrange
-        const string text = "<svg xmlns='http://www.w3.org/2000/svg'><image href='e.vsdx'/></svg>";
-        byte[] bytes = [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(text)];
+        const string text = "<svg xmlns='http://www.w3.org/2000/svg' xmlns:x='http://www.w3.org/1999/xlink'>"
+                            + "<image href=' c.vl.json#param.a=1&amp;param.b=2 ' x:href='other.mmd'/><image x:href='d.mmd'/></svg>";
 
         // Act
-        var link = Assert.Single(SvgFlattener.FindImageLinks(bytes, text));
+        var links = Find(text);
 
         // Assert
-        Assert.Equal("e.vsdx", Raw(text, link));
+        Assert.Equal(["c.vl.json#param.a=1&param.b=2", "d.mmd"], links.Select(link => link.Href));
     }
 
     /// <summary>
-    ///     Test that the span is the raw value with its entities, and the link is the decoded, trimmed value.
+    ///     Test that markup in comments and character data is not found, and that an image the model does not keep (inside
+    ///     a <c>foreignObject</c>) has no link.
     /// </summary>
     [Fact]
-    public void SvgFlattener_FindImageLinks_EntitiesInValue_SpanIsRawValueHrefIsDecoded()
+    public void SvgFlattener_FindImageLinks_ImageInCommentCdataOrForeignObject_Ignored()
     {
         // Arrange
-        const string text = "<svg xmlns='http://www.w3.org/2000/svg'><image href=' c.vl.json#param.a=1&amp;param.b=2 '/></svg>";
-
-        // Act
-        var link = Assert.Single(Find(text));
-
-        // Assert
-        Assert.Equal(" c.vl.json#param.a=1&amp;param.b=2 ", Raw(text, link));
-        Assert.Equal("c.vl.json#param.a=1&param.b=2", link.Href);
-    }
-
-    /// <summary>
-    ///     Test that markup in comments and character data is not found.
-    /// </summary>
-    [Fact]
-    public void SvgFlattener_FindImageLinks_ImageInCommentOrCdata_Ignored()
-    {
-        // Arrange
-        const string text = "<svg xmlns='http://www.w3.org/2000/svg'><!-- <image href='a.mmd'/> --><style><![CDATA[<image href='b.mmd'/>]]></style></svg>";
+        const string text = "<svg xmlns='http://www.w3.org/2000/svg'><!-- <image href='a.mmd'/> --><style><![CDATA[<image href='b.mmd'/>]]></style>"
+                            + "<foreignObject><image href='c.mmd'/></foreignObject><image width='1'/></svg>";
 
         // Act / Assert
         Assert.Empty(Find(text));
     }
 
     /// <summary>
-    ///     Test that a prefixed image element is found, as the SVG library matches it by its local name.
+    ///     Test that images are found in every container, in document order: a definition, a symbol, a pattern, a marker,
+    ///     a nested <c>svg</c>, and a link of a prefixed element.
     /// </summary>
     [Fact]
-    public void SvgFlattener_FindImageLinks_PrefixedSvgImage_Found()
+    public void SvgFlattener_FindImageLinks_ImagesInEveryContainer_FoundInDocumentOrder()
     {
         // Arrange
-        const string text = "<s:svg xmlns:s='http://www.w3.org/2000/svg' xmlns:x='http://www.w3.org/1999/xlink'><s:image x:href='f.pptx'/></s:svg>";
+        const string text = "<s:svg xmlns:s='http://www.w3.org/2000/svg' xmlns:x='http://www.w3.org/1999/xlink'>"
+                            + "<s:defs><s:image x:href='1.pptx'/></s:defs><s:symbol><s:image x:href='2.pptx'/></s:symbol>"
+                            + "<s:pattern width='1' height='1'><s:image x:href='3.pptx'/></s:pattern><s:marker><s:image x:href='4.pptx'/></s:marker>"
+                            + "<s:svg><s:image x:href='5.pptx'/></s:svg><s:g><s:image x:href='6.pptx'/></s:g></s:svg>";
 
         // Act
-        var link = Assert.Single(Find(text));
+        var links = Find(text);
 
         // Assert
-        Assert.Equal("f.pptx", link.Href);
+        Assert.Equal(["1.pptx", "2.pptx", "3.pptx", "4.pptx", "5.pptx", "6.pptx"], links.Select(link => link.Href));
     }
 
     /// <summary>
@@ -154,24 +134,25 @@ public class SvgFlattenerLinkTests
         var output = Path.Join(root, "out", "deep");
 
         // Act / Assert
-        Assert.Equal("../../docs/logo.png", SvgFlattener.RebaseLink("logo.png", '\'', input, output));
-        Assert.Equal("../../shared/a.png", SvgFlattener.RebaseLink("../shared/a.png", '\'', input, output));
-        Assert.Equal("docs/img/a.png", SvgFlattener.RebaseLink("img/a.png", '\'', input, root));
+        Assert.Equal("../../docs/logo.png", SvgFlattener.RebaseLink("logo.png", input, output));
+        Assert.Equal("../../shared/a.png", SvgFlattener.RebaseLink("../shared/a.png", input, output));
+        Assert.Equal("docs/img/a.png", SvgFlattener.RebaseLink("img/a.png", input, root));
     }
 
     /// <summary>
-    ///     Test that the query and the fragment are kept and escaped for the attribute, and the path is percent-encoded.
+    ///     Test that the query and the fragment are kept as written (the writer escapes them), and the path is
+    ///     percent-encoded.
     /// </summary>
     [Fact]
-    public void SvgFlattener_RebaseLink_FragmentAndSpecialCharacters_KeptAndEscaped()
+    public void SvgFlattener_RebaseLink_FragmentAndSpecialCharacters_KeptAndEncoded()
     {
         // Arrange
         var root = Path.GetFullPath(Path.Join(Path.GetTempPath(), "flatten-rebase"));
         var output = Path.Join(root, "out");
 
         // Act / Assert
-        Assert.Equal("../my%20chart.vl.json#param.a=1&amp;param.b=&apos;x&apos;", SvgFlattener.RebaseLink("my chart.vl.json#param.a=1&param.b='x'", '\'', root, output));
-        Assert.Equal("../a%20b.pdf?v=1#page=2", SvgFlattener.RebaseLink("a%20b.pdf?v=1#page=2", '"', root, output));
+        Assert.Equal("../my%20chart.vl.json#param.a=1&param.b='x'", SvgFlattener.RebaseLink("my chart.vl.json#param.a=1&param.b='x'", root, output));
+        Assert.Equal("../a%20b.pdf?v=1#page=2", SvgFlattener.RebaseLink("a%20b.pdf?v=1#page=2", root, output));
     }
 
     /// <summary>
@@ -185,11 +166,11 @@ public class SvgFlattenerLinkTests
         var output = Path.Join(root, "out");
 
         // Act / Assert
-        Assert.Null(SvgFlattener.RebaseLink("data:image/png;base64,AAAA", '\'', root, output));
-        Assert.Null(SvgFlattener.RebaseLink("https://example.com/a.png", '\'', root, output));
-        Assert.Null(SvgFlattener.RebaseLink("#mark", '\'', root, output));
-        Assert.Null(SvgFlattener.RebaseLink("/abs/a.png", '\'', root, output));
-        Assert.Null(SvgFlattener.RebaseLink(string.Empty, '\'', root, output));
+        Assert.Null(SvgFlattener.RebaseLink("data:image/png;base64,AAAA", root, output));
+        Assert.Null(SvgFlattener.RebaseLink("https://example.com/a.png", root, output));
+        Assert.Null(SvgFlattener.RebaseLink("#mark", root, output));
+        Assert.Null(SvgFlattener.RebaseLink("/abs/a.png", root, output));
+        Assert.Null(SvgFlattener.RebaseLink(string.Empty, root, output));
     }
 
     /// <summary>
@@ -203,8 +184,8 @@ public class SvgFlattenerLinkTests
         var output = Path.Join(root, "out");
 
         // Act / Assert: an encoded null character in the file name, and in a folder name with a fragment
-        Assert.Null(SvgFlattener.RebaseLink("x%00.png", '\'', root, output));
-        Assert.Null(SvgFlattener.RebaseLink("a%00b/c.pdf#page=2", '\'', root, output));
+        Assert.Null(SvgFlattener.RebaseLink("x%00.png", root, output));
+        Assert.Null(SvgFlattener.RebaseLink("a%00b/c.pdf#page=2", root, output));
     }
 
     /// <summary>
@@ -219,7 +200,7 @@ public class SvgFlattenerLinkTests
         var link = new string('a', 40000) + ".png";
 
         // Act
-        var exception = Record.Exception(() => SvgFlattener.RebaseLink(link, '\'', root, output));
+        var exception = Record.Exception(() => SvgFlattener.RebaseLink(link, root, output));
 
         // Assert
         Assert.Null(exception);
@@ -275,7 +256,7 @@ public class SvgFlattenerLinkTests
         var output = Path.Join(root, "out");
 
         // Act
-        var moved = SvgFlattener.RebaseLink(href, '"', root, output);
+        var moved = SvgFlattener.RebaseLink(href, root, output);
 
         // Assert
         Assert.Null(moved);

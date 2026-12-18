@@ -1,14 +1,16 @@
 using System.Globalization;
 using DemaConsulting.CanvasNet.Positions;
 using DemaConsulting.CanvasNet.Svg;
+using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.CanvasNet.Svg.Serialization;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
 
 namespace DemaConsulting.CanvasNet.Viewer.Tests.Imaging;
 
 /// <summary>
 ///     Unit tests for the position bindings of the SvgFlattener unit: the numbers of a resolved binding are baked from the
-///     captured picture (its size and the positions recorded when it was drawn) and its <c>cn:</c> attribute is removed,
-///     with every other byte kept; a binding that is not resolved keeps its attribute and numbers and is a warning.
+///     captured picture (its size and the positions recorded when it was drawn) and its <c>cn:</c> attribute is removed
+///     from the model of the copy; a binding that is not resolved keeps its attribute and numbers and is a warning.
 /// </summary>
 public class SvgFlattenerBindingTests
 {
@@ -84,13 +86,16 @@ public class SvgFlattenerBindingTests
         var result = Flatten(directory, path);
         var copy = File.ReadAllText(directory.Combine("flat.svg"));
 
-        // Assert: the copy is the drawing with the image replaced by its picture, the two numbers, the binding, and the
-        // declaration changed
+        // Assert: the copy is the drawing with the image replaced by its picture, and the line with the two numbers and
+        // without the binding and the declaration
         var picture = Assert.Single(result.Replaced);
         var (x, y) = Expected(directory, picture, "B");
-        var line = $"  <line x1='0' y1='0' x2='{x}' y2='{y}'/>\n</svg>\n";
-        Assert.StartsWith("<svg xmlns='http://www.w3.org/2000/svg' width='400' height='200' viewBox='0 0 400 200'>\n  <g id='pic'", copy, StringComparison.Ordinal);
-        Assert.EndsWith("</g>\n" + line, copy, StringComparison.Ordinal);
+        var children = SvgReader.Read(copy).Root.Children;
+        Assert.Equal("pic", Assert.IsType<SvgGroup>(children[0]).Id);
+        var line = Assert.IsType<SvgLine>(children[1]);
+        Assert.Equal((x, y), (line.X2.Value.ToString("0.###", CultureInfo.InvariantCulture), line.Y2.Value.ToString("0.###", CultureInfo.InvariantCulture)));
+        Assert.Equal((0f, 0f), (line.X1.Value, line.Y1.Value));
+        Assert.Null(line.Extras);
         Assert.DoesNotContain("flow.mmd", copy, StringComparison.Ordinal);
         Assert.DoesNotContain(prefix + ":", copy, StringComparison.Ordinal);
         Assert.Equal(SvgFlattener.VectorMode, picture.Mode);
@@ -116,7 +121,8 @@ public class SvgFlattenerBindingTests
 
         // Assert
         var (x, y) = Expected(directory, Assert.Single(result.Replaced), "A");
-        Assert.Contains($"<circle r='2' cx='{x}' cy='{y}'/>", copy, StringComparison.Ordinal);
+        var circle = Assert.IsType<SvgCircle>(SvgReader.Read(copy).Root.Children[^1]);
+        Assert.Equal((x, y, 2f), (circle.Cx.Value.ToString("0.###", CultureInfo.InvariantCulture), circle.Cy.Value.ToString("0.###", CultureInfo.InvariantCulture), circle.R.Value));
         Assert.Equal(1, result.ResolvedBindings);
     }
 
@@ -135,9 +141,9 @@ public class SvgFlattenerBindingTests
         var result = Flatten(directory, path);
         var copy = File.ReadAllText(directory.Combine("flat.svg"));
 
-        // Assert
-        Assert.Contains("xmlns:cn='https://demaconsulting.com/canvasnet'", copy, StringComparison.Ordinal);
-        Assert.Contains("x2='1' y2='1' cn:x2y2='#pic node:Zed'", copy, StringComparison.Ordinal);
+        // Assert: the unresolved binding is kept with its numbers, and the namespace stays declared for it
+        Assert.Contains("xmlns:cn=\"https://demaconsulting.com/canvasnet\"", copy, StringComparison.Ordinal);
+        Assert.Contains("x2=\"1\" y2=\"1\" cn:x2y2=\"#pic node:Zed\"", copy, StringComparison.Ordinal);
         Assert.DoesNotContain("cn:center", copy, StringComparison.Ordinal);
         Assert.Equal((1, 1), (result.ResolvedBindings, result.UnresolvedBindings));
         Assert.Equal(SvgPositionBinding.UnmatchedCode, Assert.Single(result.Diagnostics).Code);
@@ -204,7 +210,7 @@ public class SvgFlattenerBindingTests
         var copy = File.ReadAllText(directory.Combine("flat.svg"));
 
         // Assert
-        Assert.Contains("cn:x2y2='#pic node:A'", copy, StringComparison.Ordinal);
+        Assert.Contains("cn:x2y2=\"#pic node:A\"", copy, StringComparison.Ordinal);
         Assert.Equal((0, 1), (result.ResolvedBindings, result.UnresolvedBindings));
         Assert.Equal(SvgPositionBinding.UnsupportedCode, Assert.Single(result.Diagnostics).Code);
     }

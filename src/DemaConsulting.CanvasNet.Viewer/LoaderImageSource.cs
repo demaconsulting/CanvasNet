@@ -399,7 +399,12 @@ internal sealed class LoaderImageSource : IImageSource, IFragmentImageSource
             // The picture is charged as the pixels it stands for, as the loaders charge the surface of a raster picture, so
             // many or huge vector links reach the pixel budget of the resolver like any other picture
             context.ChargeSurface(page.Width, page.Height);
-            sink.Store(new VectorPicture(page.Svg, page.Width, page.Height, kind.ToFormatName()));
+            sink.Store(new VectorPicture(
+                page.Document ?? throw new InvalidOperationException("The SVG of a picture was not written from a typed model."),
+                page.Width,
+                page.Height,
+                kind.ToFormatName(),
+                System.Text.Encoding.UTF8.GetByteCount(page.Svg)));
             return new ImageSourceResult(new Surface(1, 1))
             {
                 Format = kind.ToFormatName(),

@@ -34,8 +34,8 @@ public partial class CanvasNetToolTests
         Assert.True(document.RootElement.GetProperty("flattened").GetBoolean());
         Assert.Equal("scad", Assert.Single(document.RootElement.GetProperty("replaced").EnumerateArray()).GetProperty("format").GetString());
         var text = File.ReadAllText(output);
-        Assert.Contains("href='data:image/png;base64,", text, StringComparison.Ordinal);
-        Assert.Contains("href='logo.png'", text, StringComparison.Ordinal);
+        Assert.Contains("href=\"data:image/png;base64,", text, StringComparison.Ordinal);
+        Assert.Contains("href=\"logo.png\"", text, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -96,7 +96,7 @@ public partial class CanvasNetToolTests
         var text = File.ReadAllText(output);
         Assert.DoesNotContain("photo.png", text, StringComparison.Ordinal);
         Assert.DoesNotContain("panel.svg", text, StringComparison.Ordinal);
-        Assert.Contains("<text x='2' y='10'>Board</text>", text, StringComparison.Ordinal);
+        Assert.Contains("<text x=\"2\" y=\"10\">Board</text>", text, StringComparison.Ordinal);
     }
 
     /// <summary>

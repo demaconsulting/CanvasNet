@@ -1,13 +1,13 @@
-using System.Text;
 using System.Text.RegularExpressions;
-using System.Xml.Linq;
+using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.CanvasNet.Svg.Serialization;
 using DemaConsulting.CanvasNet.Viewer.Imaging;
 
 namespace DemaConsulting.CanvasNet.Viewer.Tests.Imaging;
 
 /// <summary>
-///     Unit tests for the vector composition of the SvgFlattener unit: where an <c>image</c> element is in the text, how its
-///     placement is read, and how the pictures that can be written as SVG (and the SVG files) are spliced into the copy.
+///     Unit tests for the vector composition of the SvgFlattener unit: how the pictures that can be written as SVG (and the
+///     SVG files) are spliced into the typed model of the copy, which the SVG writer then writes.
 /// </summary>
 public class SvgFlattenerVectorTests
 {
@@ -63,123 +63,82 @@ public class SvgFlattenerVectorTests
     }
 
     /// <summary>
-    ///     Gets every id of a drawing and every id it refers to, parsing the copy as XML.
+    ///     Reads a copy back into the typed model, as any reader of the copy does.
     /// </summary>
-    /// <param name="text">The text of the copy.</param>
-    /// <returns>The ids and the references.</returns>
-    private static (List<string> Ids, List<string> References) IdsAndReferences(string text)
+    /// <param name="path">The path of the copy.</param>
+    /// <returns>The model.</returns>
+    private static SvgDocument ReadCopy(string path)
     {
-        var document = XDocument.Parse(text);
-        var ids = document.Descendants().Select(e => e.Attribute("id")?.Value).OfType<string>().ToList();
-        var references = document.Descendants().SelectMany(e => e.Attributes()).SelectMany(
-                a => a.Name.LocalName == "href" && a.Value.StartsWith('#')
-                    ? [a.Value[1..]]
-                    : Regex.Matches(a.Value, "url\\(\\s*['\"]?#([^)'\"\\s]+)", RegexOptions.None, TimeSpan.FromSeconds(5)).Select(m => m.Groups[1].Value))
-            .ToList();
+        return SvgReader.Read(File.ReadAllText(path));
+    }
+
+    /// <summary>
+    ///     Enumerates a node and everything below it, each node before its children.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <returns>The nodes.</returns>
+    private static IEnumerable<SvgNode> All(SvgNode node)
+    {
+        yield return node;
+        foreach (var child in node.GetChildren().SelectMany(All))
+        {
+            yield return child;
+        }
+    }
+
+    /// <summary>
+    ///     Gets every id of a drawing and every id it refers to.
+    /// </summary>
+    /// <param name="document">The model of the copy.</param>
+    /// <returns>The ids and the references.</returns>
+    private static (List<string> Ids, List<string> References) IdsAndReferences(SvgDocument document)
+    {
+        var nodes = All(document.Root).ToList();
+        var ids = nodes.Select(n => n.Id).OfType<string>().ToList();
+        var references = new List<string>();
+        foreach (var node in nodes)
+        {
+            if (node is SvgElement element)
+            {
+                references.AddRange(new[] { element.Style.Fill, element.Style.Stroke }
+                    .Select(paint => paint is { Kind: SvgValueKind.Value, Value: SvgPaintReference reference } ? reference.Server.Id : null).OfType<string>());
+                if (element.Style.ClipPath.Kind == SvgValueKind.Value)
+                {
+                    references.Add(element.Style.ClipPath.Value.Id);
+                }
+
+                if (element.Style.Mask.Kind == SvgValueKind.Value)
+                {
+                    references.Add(element.Style.Mask.Value.Id);
+                }
+                if (element.Style.MarkerEnd.Kind == SvgValueKind.Value)
+                {
+                    references.Add(element.Style.MarkerEnd.Value.Id);
+                }
+            }
+
+            if (node is SvgUse { Href: { } use })
+            {
+                references.Add(use.Id);
+            }
+        }
+
         return (ids, references);
     }
 
     /// <summary>
-    ///     Test that the elements of the links are found in the text: an empty element, one with an end tag and a child, a
-    ///     prefixed one, and one with a <c>&gt;</c> in a value, each from its <c>&lt;</c> to the end of its end tag.
+    ///     Counts the <c>image</c> elements of a copy that hold a PNG picture.
     /// </summary>
-    [Fact]
-    public void SvgFlattener_FindImageLinks_Elements_AreLocatedFromTagToEnd()
+    /// <param name="document">The model of the copy.</param>
+    /// <returns>The number of images whose link is a PNG <c>data:</c> URI.</returns>
+    private static int PngImages(SvgDocument document)
     {
-        // Arrange
-        const string text = "<svg xmlns='http://www.w3.org/2000/svg' xmlns:s='http://www.w3.org/2000/svg'>\n"
-                            + "<image href='a.mmd' width='1' height='1'/>"
-                            + "<image href='b.mmd' data-x='a>b' width='1' height='1'><title>T</title></image>"
-                            + "<s:image href='c.mmd' width='1' height='1'/>"
-                            + "<image width='1'/>"
-                            + "</svg>";
-
-        // Act
-        var links = SvgFlattener.FindImageLinks(Encoding.UTF8.GetBytes(text), text);
-
-        // Assert
-        Assert.Equal(3, links.Count);
-        Assert.Equal(
-            ["<image href='a.mmd' width='1' height='1'/>", "<image href='b.mmd' data-x='a>b' width='1' height='1'><title>T</title></image>", "<s:image href='c.mmd' width='1' height='1'/>"],
-            links.Select(l => text[l.Element!.Start..l.Element.End]));
-        Assert.Equal([false, false, true], links.Select(l => l.Element!.Prefixed));
-        Assert.All(links, l => Assert.True(l.Element!.InSvgNamespace));
-    }
-
-    /// <summary>
-    ///     Test that the placement of an element is read from its start tag: the box in absolute units, the aspect
-    ///     ratio, and the group that replaces it with the attributes that are carried over, as written.
-    /// </summary>
-    [Fact]
-    public void SvgFlattener_ReadPlacement_Element_BoxAspectAndCarriedAttributes()
-    {
-        // Arrange: an element with the attributes that place the picture and the ones that are carried over
-        const string tag = "<image id='a' class='c d' opacity=\"0.5\" transform='rotate(5)'\n   clip-path='url(#x)' mask='url(#m)' style='opacity:.3' xlink:href='f.mmd' href='f.mmd' "
-                           + "x='1in' y='-2' width='10mm' height='5' preserveAspectRatio='xMinYMin slice' image-rendering='pixelated' crossorigin='anonymous' xmlns:foo='urn:x' foo:bar='1'/>";
-        var element = new SvgFlattener.ImageElement(0, tag.Length, true, false);
-
-        // Act
-        var placement = SvgFlattener.ReadPlacement(tag, element);
-
-        // Assert
-        Assert.NotNull(placement);
-        Assert.Equal(96, placement.Box.X, 6);
-        Assert.Equal(-2, placement.Box.Y, 6);
-        Assert.Equal(96 * 10 / 25.4, placement.Box.Width, 6);
-        Assert.Equal(5, placement.Box.Height, 6);
-        Assert.Equal("xMinYMin slice", placement.Aspect);
-        Assert.Equal("g", placement.Host.GroupName);
-        Assert.False(placement.Host.DeclareDefaultNamespace);
-        Assert.Equal(
-            " id='a' class='c d' opacity=\"0.5\" transform='rotate(5)' clip-path='url(#x)' mask='url(#m)' style='opacity:.3' xmlns:foo='urn:x' foo:bar='1'",
-            placement.Host.Attributes);
-    }
-
-    /// <summary>
-    ///     Test that an element that does not give its box as absolute numbers has no placement, so its picture is kept as
-    ///     pixels, and that the prefix and namespace of the element decide the group.
-    /// </summary>
-    [Theory]
-    [InlineData("<image href='a' width='50%' height='5'/>")]
-    [InlineData("<image href='a' width='5' height='2em'/>")]
-    [InlineData("<image href='a' height='5'/>")]
-    [InlineData("<image href='a' width='5' height='0'/>")]
-    [InlineData("<image href='a' x='auto' width='5' height='5'/>")]
-    [InlineData("<image href='a' width='5' height='5'")]
-    [InlineData("<image href='a' width=5 height='5'/>")]
-    [InlineData("<image href='a' width='5 height='5'/>")]
-    [InlineData("<image href width='5' height='5'/>")]
-    public void SvgFlattener_ReadPlacement_BoxNotAbsoluteNumbers_HasNoPlacement(string tag)
-    {
-        // Arrange / Act
-        var placement = SvgFlattener.ReadPlacement(tag, new SvgFlattener.ImageElement(0, tag.Length, true, false));
-
-        // Assert
-        Assert.Null(placement);
-    }
-
-    /// <summary>
-    ///     Test the group of a prefixed element: the prefix is kept and the SVG namespace is declared as the default one.
-    /// </summary>
-    [Fact]
-    public void SvgFlattener_ReadPlacement_PrefixedElement_GroupKeepsPrefixAndDeclaresNamespace()
-    {
-        // Arrange
-        const string tag = "<svg:image href='a' width='5' height='5'/>";
-
-        // Act
-        var placement = SvgFlattener.ReadPlacement(tag, new SvgFlattener.ImageElement(0, tag.Length, true, true));
-
-        // Assert
-        Assert.NotNull(placement);
-        Assert.Equal("svg:g", placement.Host.GroupName);
-        Assert.True(placement.Host.DeclareDefaultNamespace);
-        Assert.Equal((0, 0), (placement.Box.X, placement.Box.Y));
+        return All(document.Root).OfType<SvgImage>().Count(image => image.Href is { Kind: SvgHrefKind.Data } href && href.Raw.StartsWith("data:image/png", StringComparison.Ordinal));
     }
 
     /// <summary>
     ///     Test that the attributes of the <c>image</c> element (opacity, transform, class, clip path, mask, id) are carried
-    ///     to the group that replaces it, and the copy is well-formed XML.
+    ///     to the group that replaces it, and the copy is the SVG writer's, readable again.
     /// </summary>
     [Fact]
     public void SvgFlattener_Execute_ImageAttributes_AreCarriedToTheGroup()
@@ -198,17 +157,12 @@ public class SvgFlattenerVectorTests
         var result = Flatten(input, output);
 
         // Assert: the group has the attributes and the picture is inside it
-        var document = XDocument.Load(output);
-        XNamespace svg = "http://www.w3.org/2000/svg";
-        var group = document.Descendants(svg + "g").Single(g => g.Attribute("id")?.Value == "pic");
-        Assert.Equal(("figure", "0.5", "translate(4 6)", "url(#cut)"), (
-            group.Attribute("class")!.Value,
-            group.Attribute("opacity")!.Value,
-            group.Attribute("transform")!.Value,
-            group.Attribute("clip-path")!.Value));
-        Assert.Null(group.Attribute("href"));
-        Assert.Null(group.Attribute("width"));
-        Assert.NotEmpty(group.Descendants(svg + "text"));
+        var group = All(ReadCopy(output).Root).OfType<SvgGroup>().Single(g => g.Id == "pic");
+        Assert.Equal(["figure"], group.Class);
+        Assert.Equal((0.5f, "cut"), (group.Style.Opacity.Value, group.Style.ClipPath.Value.Id));
+        Assert.Equal(System.Numerics.Matrix3x2.CreateTranslation(4, 6), group.Transform);
+        Assert.Contains(All(group), node => node is SvgText);
+        Assert.DoesNotContain(All(group), node => node is SvgImage);
         Assert.Equal(SvgFlattener.VectorMode, Assert.Single(result.Replaced).Mode);
     }
 
@@ -244,7 +198,7 @@ public class SvgFlattenerVectorTests
         // Assert: the picture is spliced twice, with its own ids, and nothing collides
         var picture = Assert.Single(result.Replaced);
         Assert.Equal((2, SvgFlattener.VectorMode), (picture.Elements, picture.Mode));
-        var (ids, references) = IdsAndReferences(File.ReadAllText(output));
+        var (ids, references) = IdsAndReferences(ReadCopy(output));
         Assert.Equal(ids.Count, ids.Distinct().Count());
         Assert.Equal(1, ids.Count(id => id == "grad"));
         Assert.Equal(1, ids.Count(id => id == "cut"));
@@ -273,9 +227,9 @@ public class SvgFlattenerVectorTests
         // Assert: one element is a PNG picture and the other the splice
         var picture = Assert.Single(result.Replaced);
         Assert.Equal((2, SvgFlattener.MixedMode), (picture.Elements, picture.Mode));
-        var copy = File.ReadAllText(output);
-        Assert.Single(PngUri.Matches(copy));
-        Assert.Contains("<text", copy, StringComparison.Ordinal);
+        var copy = ReadCopy(output);
+        Assert.Equal(1, PngImages(copy));
+        Assert.Contains(All(copy.Root), node => node is SvgText);
         var note = Assert.Single(result.Diagnostics);
         Assert.Equal(SvgFlattener.VectorFallbackCode, note.Code);
         Assert.Contains("absolute numbers", note.Message, StringComparison.Ordinal);
@@ -403,7 +357,7 @@ public class SvgFlattenerVectorTests
         Assert.DoesNotContain("data:", copy, StringComparison.Ordinal);
         Assert.DoesNotContain("flow.mmd", copy, StringComparison.Ordinal);
         Assert.Contains("<text", copy, StringComparison.Ordinal);
-        var (ids, references) = IdsAndReferences(copy);
+        var (ids, references) = IdsAndReferences(SvgReader.Read(copy));
         Assert.Equal(ids.Count, ids.Distinct().Count());
         Assert.All(references, reference => Assert.Contains(reference, ids));
     }
@@ -478,15 +432,15 @@ public class SvgFlattenerVectorTests
         // Act
         Flatten(input, output);
 
-        // Assert: the group of the picture sets the initial fill, stroke and font size again, as inline style
-        var document = XDocument.Load(output);
-        XNamespace svg = "http://www.w3.org/2000/svg";
-        var content = document.Descendants(svg + "g").First(g => g.Attribute("transform") is not null && g.Attribute("style") is not null);
-        var declarations = content.Attribute("style")!.Value.Split(';');
-        Assert.Contains("fill:#000", declarations);
-        Assert.Contains("stroke:none", declarations);
-        Assert.Contains("font-size:initial", declarations);
-        Assert.Null(content.Attribute("fill"));
+        // Assert: the group of the picture states the initial fill, stroke and font size again
+        var host = All(ReadCopy(output).Root).OfType<SvgGroup>().First();
+        Assert.Equal(SvgValueKind.Value, host.Style.Fill.Kind);
+        Assert.IsType<SvgPaintNone>(host.Style.Fill.Value);
+        var content = All(host).OfType<SvgGroup>().First(g => g.Style.FontSize.Kind == SvgValueKind.Initial);
+        Assert.Equal(SvgValueKind.Value, content.Style.Fill.Kind);
+        Assert.IsType<SvgPaintColor>(content.Style.Fill.Value);
+        Assert.IsType<SvgPaintNone>(content.Style.Stroke.Value);
+        Assert.Equal(SvgValueKind.Initial, content.Style.FontSize.Kind);
     }
 
     /// <summary>
@@ -512,7 +466,7 @@ public class SvgFlattenerVectorTests
 
         // Assert: the picture is vector, with a prefix neither id owns
         Assert.Equal(SvgFlattener.VectorMode, Assert.Single(result.Replaced).Mode);
-        var (ids, references) = IdsAndReferences(File.ReadAllText(output));
+        var (ids, references) = IdsAndReferences(ReadCopy(output));
         Assert.Equal(ids.Count, ids.Distinct().Count());
         Assert.Contains("cnv1-x", ids);
         Assert.Contains("cnv2-y", ids);
@@ -528,7 +482,7 @@ public class SvgFlattenerVectorTests
     [Fact]
     public void SvgFlattener_Execute_LinkedSvgWithExternalReference_IsEmbeddedAsPngWithoutTheReference()
     {
-        // Arrange: a file that links a network picture, a file beside it, and a style that imports a sheet
+        // Arrange: a file that links a network picture, and an element of another file
         using var directory = new TempDirectory();
         FixtureFactory.WriteText(
             directory.Path,
@@ -554,12 +508,11 @@ public class SvgFlattenerVectorTests
     }
 
     /// <summary>
-    ///     Test that the default namespace declaration of a prefixed <c>image</c> element is not carried to the group that
-    ///     replaces it: the unprefixed elements of the spliced picture stay in the SVG namespace, not in the one the
-    ///     element declared (<c>urn:host</c>).
+    ///     Test that an <c>image</c> element with a prefix is replaced like an unprefixed one: the SVG writer writes the
+    ///     copy in the SVG namespace, whatever the prefixes and default namespaces of the drawing were.
     /// </summary>
     [Fact]
-    public void SvgFlattener_Execute_PrefixedImageWithOtherDefaultNamespace_KeepsThePictureInTheSvgNamespace()
+    public void SvgFlattener_Execute_PrefixedImageWithOtherDefaultNamespace_IsSplicedIntoTheSvgNamespace()
     {
         // Arrange
         using var directory = new TempDirectory();
@@ -574,11 +527,41 @@ public class SvgFlattenerVectorTests
         // Act
         var result = Flatten(input, output);
 
-        // Assert: spliced as vector, and no element of the copy is in the host namespace
+        // Assert: spliced as vector, and the copy reads back with the text in it
         Assert.Equal(SvgFlattener.VectorMode, Assert.Single(result.Replaced).Mode);
-        var document = XDocument.Load(output);
-        XNamespace svg = "http://www.w3.org/2000/svg";
-        Assert.DoesNotContain(document.Descendants(), e => e.Name.NamespaceName == "urn:host");
-        Assert.NotEmpty(document.Descendants(svg + "text"));
+        Assert.DoesNotContain("urn:host", File.ReadAllText(output), StringComparison.Ordinal);
+        Assert.Contains(All(ReadCopy(output).Root), node => node is SvgText);
+    }
+
+    /// <summary>
+    ///     Test that the host style sheet cannot restyle a spliced picture because the copy has none: the rules are
+    ///     resolved onto the elements of the drawing, the copy holds no <c>style</c> element, and the classes of the picture
+    ///     are renamed.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_HostStyleSheet_IsResolvedAndNotWritten()
+    {
+        // Arrange: a rule for the elements and classes a diagram is made of, and one for the host's own rectangle
+        using var directory = new TempDirectory();
+        CopyDiagram(directory);
+        var input = WriteSvg(
+            directory,
+            "a.svg",
+            "<style>text{fill:red} path{stroke:blue} .host{fill:lime} g{opacity:.5}</style>"
+            + "<rect class='host' width='20' height='20'/><image href='flow.mmd' x='10' y='10' width='80' height='60'/>");
+        var output = directory.Combine("flat.svg");
+
+        // Act
+        Flatten(input, output);
+
+        // Assert: no style element, the host rectangle holds the resolved fill, and no class of the picture is a bare one
+        var text = File.ReadAllText(output);
+        Assert.DoesNotContain("<style", text, StringComparison.Ordinal);
+        var copy = SvgReader.Read(text);
+        var rect = All(copy.Root).OfType<SvgRect>().First(r => r.Class.Contains("host"));
+        Assert.Equal(SvgValueKind.Value, rect.Style.Fill.Kind);
+        var classes = All(copy.Root).SelectMany(node => node.Class).ToList();
+        Assert.Contains("host", classes);
+        Assert.All(classes.Where(c => c != "host"), c => Assert.StartsWith("cnv1-", c, StringComparison.Ordinal));
     }
 }

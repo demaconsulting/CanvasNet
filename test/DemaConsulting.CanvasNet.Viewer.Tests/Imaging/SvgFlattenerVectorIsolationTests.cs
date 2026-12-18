@@ -8,8 +8,9 @@ namespace DemaConsulting.CanvasNet.Viewer.Tests.Imaging;
 
 /// <summary>
 ///     Tests that the style of the drawing around a picture does not change a picture spliced into it: the style sheets of
-///     the drawing (type, class, id and universal selectors) and the properties inherited from the groups around the
-///     <c>image</c> element.
+///     the drawing (type, class, id and universal selectors; the copy has no style sheet, only the values the model resolved
+///     onto the elements) and the properties inherited from the groups around the <c>image</c> element (the group of the
+///     picture states them again).
 /// </summary>
 public sealed class SvgFlattenerVectorIsolationTests
 {
@@ -142,7 +143,7 @@ public sealed class SvgFlattenerVectorIsolationTests
         {
             Assert.DoesNotContain("data:image/png", plainSvg, StringComparison.Ordinal);
             Assert.DoesNotContain("data:image/png", hostileSvg, StringComparison.Ordinal);
-            Assert.Contains("<style", hostileSvg, StringComparison.Ordinal);
+            Assert.DoesNotContain("<style", hostileSvg, StringComparison.Ordinal);
             Assert.Equal(0, Differences(plain, hostile));
         }
     }
@@ -161,9 +162,8 @@ public sealed class SvgFlattenerVectorIsolationTests
         var (svg, drawn) = Flatten(directory.Path, "linked.svg", HostileStyle, string.Empty, string.Empty, "host.svg");
         drawn.Dispose();
 
-        // Assert: no element carries the class a rule of the drawing names
+        // Assert: no element carries the class a rule of the drawing names, and the class of the picture has the prefix
         Assert.DoesNotContain("class=\"node\"", svg, StringComparison.Ordinal);
-        Assert.Contains("node\"", svg, StringComparison.Ordinal);
-        Assert.Contains("class=\"", svg, StringComparison.Ordinal);
+        Assert.Contains("class=\"cnv1-node\"", svg, StringComparison.Ordinal);
     }
 }

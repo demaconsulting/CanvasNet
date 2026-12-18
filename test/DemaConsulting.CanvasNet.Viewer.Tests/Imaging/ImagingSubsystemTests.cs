@@ -705,7 +705,7 @@ public class ImagingSubsystemTests
         Assert.Equal(["mermaid", "scad"], result.Replaced.Select(r => r.Format));
         Assert.Equal([SvgFlattener.VectorMode, SvgFlattener.RasterMode], result.Replaced.Select(r => r.Mode));
         var text = File.ReadAllText(output);
-        Assert.Contains("href='logo.png'", text, StringComparison.Ordinal);
+        Assert.Contains("href=\"logo.png\"", text, StringComparison.Ordinal);
         Assert.Equal(1, text.Split("data:image/png;base64,").Length - 1);
         Assert.Contains("<text", text, StringComparison.Ordinal);
         var info = SourceLoader.Probe(output);

@@ -128,10 +128,9 @@ public static partial class SvgFlattener
         private readonly VectorSink _sink;
 
         /// <summary>
-        ///     The links that at least one element places in a way a splice cannot read, whose pictures are drawn as pixels
-        ///     too.
+        ///     Tells whether the picture of a link kept as vector is drawn as pixels too: a splice of it cannot be done.
         /// </summary>
-        private readonly Func<IReadOnlySet<string>> _rasterLinks;
+        private readonly Func<string, SvgPictureSplicer.SpliceSize, bool> _needsPixels;
 
         /// <summary>
         ///     The notes of the pictures that were meant to be vector but fell back to pixels.
@@ -168,7 +167,7 @@ public static partial class SvgFlattener
         /// </summary>
         /// <param name="resolver">The resolver of <c>canvasnet render</c> that draws the pictures.</param>
         /// <param name="sink">The sink the resolver's sources hand the SVG of a picture to when it is armed.</param>
-        /// <param name="rasterLinks">Finds the links whose pictures are also drawn as pixels, because an element places them where a splice cannot; called once the drawing has been drawn.</param>
+        /// <param name="needsPixels">Tells whether the picture of a link is also drawn as pixels, because an element places it where a splice cannot or the copy could not hold the splice; called once the drawing has been drawn.</param>
         /// <param name="enlarge">The factor that turns a placement on the canvas into the size to draw.</param>
         /// <param name="maxOutputBytes">The output limit.</param>
         /// <param name="folder">The full path of the folder of the drawing, which the names of the linked files are relative to.</param>
@@ -177,7 +176,7 @@ public static partial class SvgFlattener
         public Recorder(
             FolderImageResolver resolver,
             VectorSink sink,
-            Func<IReadOnlySet<string>> rasterLinks,
+            Func<string, SvgPictureSplicer.SpliceSize, bool> needsPixels,
             double enlarge,
             long maxOutputBytes,
             string folder,
@@ -186,7 +185,7 @@ public static partial class SvgFlattener
         {
             _resolver = resolver;
             _sink = sink;
-            _rasterLinks = rasterLinks;
+            _needsPixels = needsPixels;
             _enlarge = enlarge;
             _maxOutputBytes = maxOutputBytes;
             _folder = folder;
@@ -355,8 +354,7 @@ public static partial class SvgFlattener
             var usable = true;
             try
             {
-                SvgPictureSplicer.Validate(picture.Svg);
-                SvgPictureSplicer.CheckSelfContained(picture.Svg);
+                SvgPictureSplicer.Validate(picture.Document);
             }
             catch (SpliceException ex)
             {
@@ -369,7 +367,7 @@ public static partial class SvgFlattener
                 KeepVector(href, kind, picture);
             }
 
-            if (!usable || _selectors.GetValueOrDefault(href) is { Count: > 0 } || _rasterLinks().Contains(href))
+            if (!usable || _selectors.GetValueOrDefault(href) is { Count: > 0 } || _needsPixels(href, SvgPictureSplicer.Measure(picture.Document)))
             {
                 DrawPixels(href, kind, width, height);
             }
@@ -406,6 +404,12 @@ public static partial class SvgFlattener
             {
                 if ((composite || _selfContained) && KeepNested(href, composite, width, height))
                 {
+                    // A file that is spliced as vector is also kept as pixels when the copy could not hold the splice
+                    if (_captures[href].Vector is { } spliced && _needsPixels(href, SvgPictureSplicer.Measure(spliced.Document)))
+                    {
+                        Keep(href, kind, surface, texts, resolution);
+                    }
+
                     return;
                 }
 
@@ -455,7 +459,7 @@ public static partial class SvgFlattener
             // A file that refers to something outside itself is not spliced: what it names would be loaded from the copy
             try
             {
-                SvgPictureSplicer.CheckSelfContained(outcome.Picture.Svg);
+                SvgPictureSplicer.CheckSelfContained(outcome.Picture.Document);
             }
             catch (SpliceException ex)
             {
@@ -477,7 +481,7 @@ public static partial class SvgFlattener
         /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> when the kept pictures exceed the output limit.</exception>
         private void KeepVector(string href, SourceKind kind, VectorPicture picture)
         {
-            var length = StrictUtf8.GetByteCount(picture.Svg);
+            var length = picture.Bytes;
             CheckSize(_dataBytes + length, _maxOutputBytes);
             _dataBytes += length;
             var capture = _captures.TryGetValue(href, out var prior)

@@ -1,10 +1,12 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Xml;
 using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Files;
 using DemaConsulting.CanvasNet.ImageSources;
 using DemaConsulting.CanvasNet.Svg;
+using DemaConsulting.CanvasNet.Svg.Model;
+using DemaConsulting.CanvasNet.Svg.ModelRenderer;
+using DemaConsulting.CanvasNet.Svg.Serialization;
 
 namespace DemaConsulting.CanvasNet.Viewer.Imaging;
 
@@ -202,8 +204,18 @@ public sealed record FlattenResult(
 ///         document, a PowerPoint presentation, or a Visio drawing, with or without a fragment (<c>#page=2</c>,
 ///         <c>#def.width=20</c>), and a nested SVG file that links such a file at any depth. Raster pictures, SVG files
 ///         that link only rasters and SVG files, <c>data:</c> URIs, same-document <c>#</c> links, and network links are
-///         left alone (unless the copy is self-contained, see below). Only the value of the link attribute changes, to <c>data:image/png;base64,...</c>; every other
-///         byte of the file (comments, formatting, line endings, a byte order mark) is kept. When the copy is written to
+///         left alone (unless the copy is self-contained, see below). The drawing is read into the typed SVG model, edited as a
+///         model (the link of an <c>image</c> element becomes <c>data:image/png;base64,...</c>, or the element becomes the
+///         vector graphics of its picture), and written back by the SVG writer: the one in-memory SVG representation of the
+///         library reads, composes, renders, and writes the drawing, and no XML tree is edited. What the model represents
+///         is kept (shapes, text, styles with the cascade resolved into presentation attributes, gradients, patterns,
+///         clip paths, masks, filters, markers, <c>use</c>, <c>title</c>, <c>desc</c>, position bindings that were not
+///         baked), as standard SVG; what it does not represent is dropped, and each dropped element is a warning of the
+///         copy (<c>svg-unsupported-element</c>, <c>svg-unknown-element</c>, or <c>svg-foreign-namespace</c> for an
+///         editor's private elements such as <c>sodipodi:namedview</c>, a <c>metadata</c>, a script, or a
+///         <c>foreignObject</c>) and an error with <see cref="FlattenRequest.Strict"/>. Comments, the formatting, the
+///         style sheet (its resolved values are on the elements), the attributes of other namespaces, and the properties
+///         the model does not carry are not kept either. When the copy is written to
 ///         another folder, the relative links that remain are rewritten to find their files from there
 ///         (<see cref="FlattenResult.Rebased"/>); links of other elements (an external <c>use</c>, a CSS <c>url()</c>) are
 ///         not.
@@ -300,12 +312,11 @@ public static partial class SvgFlattener
         TimeSpan.FromSeconds(1));
 
     /// <summary>
-    ///     The text of a drawing and the bytes it was read from.
+    ///     A drawing that was read: its typed model, and whether its file started with a byte order mark.
     /// </summary>
-    /// <param name="Bytes">The bytes of the file.</param>
-    /// <param name="Text">The text, without the byte order mark.</param>
-    /// <param name="HasBom">Whether the file starts with a UTF-8 byte order mark.</param>
-    private sealed record SvgText(byte[] Bytes, string Text, bool HasBom);
+    /// <param name="HasBom">Whether the file starts with a UTF-8 byte order mark, which the copy gets too.</param>
+    /// <param name="Model">The typed SVG model of the drawing, with the findings of the read.</param>
+    private sealed record Drawing(bool HasBom, SvgDocument Model);
 
     /// <summary>
     ///     Writes a copy of an SVG drawing whose pictures that only CanvasNet can draw are PNG pictures.
@@ -354,23 +365,25 @@ public static partial class SvgFlattener
         SourceLoader.RequireProbePolicy(info, request.FileAccess);
         ImageWriter.CheckTarget(request.Output, info.Path, request.NoClobber);
         var run = Run(info, request, null);
-        if (run.Text is not { } text)
+        if (!run.Written)
         {
             return run.Result;
         }
 
-        var content = Encode(text, text.Text);
-        CheckSize(content.LongLength, request.MaxOutputBytes);
+        var content = Encode(run.Document, run.HasBom, request.MaxOutputBytes);
         Publish(content, request.Output, request.NoClobber);
         return run.Result with { Output = request.Output, Bytes = content.LongLength };
     }
 
     /// <summary>
-    ///     What a run of the flatten produced: the result, and the text of the copy that was not written yet.
+    ///     What a run of the flatten produced: the result, and the model of the copy that was not written yet.
     /// </summary>
     /// <param name="Result">The result, without the output path and size when the copy is not written yet.</param>
-    /// <param name="Text">The drawing and the text of the copy, or <see langword="null"/> when there is nothing to write.</param>
-    private sealed record RunOutput(FlattenResult Result, SvgText? Text);
+    /// <param name="Document">The model of the copy (the sanitized drawing itself when nothing was replaced).</param>
+    /// <param name="HasBom">Whether the drawing started with a byte order mark.</param>
+    /// <param name="Written">Whether there is something to write: a picture was replaced, a binding baked, or a local file embedded.</param>
+    /// <param name="ModelNotes">The warnings for what the model dropped while it read the drawing.</param>
+    private sealed record RunOutput(FlattenResult Result, SvgDocument Document, bool HasBom, bool Written, IReadOnlyList<ImageDiagnostic> ModelNotes);
 
     /// <summary>
     ///     Flattens one drawing: the work of <see cref="Execute"/> and of the flatten of a linked SVG file that is spliced.
@@ -378,26 +391,32 @@ public static partial class SvgFlattener
     /// <param name="info">The facts about the drawing, probed under the policy of the request.</param>
     /// <param name="request">The request; the output path is only used to rebase the relative links that are left.</param>
     /// <param name="nested">The chain of files this drawing is linked through, or <see langword="null"/> for the drawing the caller named.</param>
-    /// <returns>The result and the text of the copy; the text is <see langword="null"/> when nothing was replaced.</returns>
+    /// <returns>The result and the model of the copy; <see cref="RunOutput.Written"/> is <see langword="false"/> when nothing was replaced.</returns>
     /// <exception cref="ViewerException">See <see cref="Execute"/>.</exception>
     private static RunOutput Run(SourceInfo info, FlattenRequest request, NestedContext? nested)
     {
-        // Read the drawing, draw it once to learn which links are shown and draw each picture to replace, and apply the
-        // --strict policy of render to what the resolver reported (a self-contained copy embeds a WebP file itself, so
-        // the resolver's note that it cannot draw one does not apply)
+        // Read the drawing into the typed model, draw it once to learn which links are shown and draw each picture to
+        // replace, and apply the --strict policy of render to what the resolver reported (a self-contained copy embeds a
+        // WebP file itself, so the resolver's note that it cannot draw one does not apply)
         var context = nested ?? new NestedContext(0, [Path.GetFullPath(info.Path)], new int[1]);
-        var document = ReadDocument(info.Path);
+        var drawing = ReadDrawing(info.Path);
+        var fileName = Path.GetFileName(info.Path);
+        var modelNotes = SourceLoader.SvgModelNotes(drawing.Model.Diagnostics, fileName);
+        if (nested is null && request.Strict && modelNotes.Count > 0)
+        {
+            throw DroppedContent(info.Path, modelNotes);
+        }
+
         var sink = new VectorSink();
         var images = new SourceLoader.SvgImages(info.Path, new SourceOptions { Strict = request.Strict, FileAccess = request.FileAccess }, sink);
-        List<ImageLink>? found = null;
-        List<ImageLink> FindLinks() => found ??= SourceLoader.Read(info.Path, SourceKind.Svg, () => FindImageLinks(document.Bytes, document.Text));
+        var links = FindImageLinks(drawing.Model);
         var recorder = Detect(
             info,
             request,
-            document,
+            drawing.Model,
             images,
             sink,
-            () => UnplaceableLinks(document, FindLinks()),
+            NeedsPixels(drawing.Model),
             (path, width, height) => FlattenNested(path, width, height, request, context));
         var resolverNotes = ResolverNotes(images, request.SelfContained);
         if (request.Strict)
@@ -407,21 +426,20 @@ public static partial class SvgFlattener
 
         // Resolve the position bindings from the captured pictures (their sizes and the positions recorded when they were
         // drawn); a binding that was not resolved is an error under --strict, after the links that were not drawn
-        var sites = SourceLoader.Read(info.Path, SourceKind.Svg, () => FindBindingSites(document.Bytes, document.Text));
-        var bindings = sites.AttributeCount > 0 ? BindCaptures(info, request, document, recorder) : [];
+        var bindings = HasBindings(drawing.Model) ? BindCaptures(info, request, drawing.Model, recorder) : [];
         var bindingNotes = SourceLoader.BindingNotes(bindings);
         if (request.Strict)
         {
             SourceLoader.ThrowForFailedBindings(bindingNotes, Path.GetFileName(info.Path));
         }
 
-        // Find the link attributes in the text, and report the links only CanvasNet draws that were never drawn
-        var links = FindLinks();
+        // Report the links only CanvasNet draws that were never drawn
         var diagnostics = resolverNotes.ConvertAll(SourceLoader.SvgImages.ToImageDiagnostic);
         diagnostics.AddRange(recorder.Notes);
         diagnostics.AddRange(NotDrawn(info.Path, links, recorder.Requested));
         diagnostics.AddRange(NotDrawnNested(info.Path, images.Resolver.Requested));
         diagnostics.AddRange(bindingNotes);
+        diagnostics.AddRange(modelNotes);
         var echo = images.Resolver.Echo.ToList();
         echo.AddRange(recorder.Echo);
         var resolved = bindings.Count(b => b.IsResolved);
@@ -440,26 +458,46 @@ public static partial class SvgFlattener
             if (request.Strict)
             {
                 SourceLoader.SvgImages.ThrowForUnresolved(inliner.SourceNotes, Path.GetFileName(info.Path), nameHolder: true);
+                if (inliner.ModelNotes.Count > 0)
+                {
+                    throw DroppedContent(info.Path, inliner.ModelNotes);
+                }
             }
         }
 
-        // Rewrite the link values and bake the bindings; nothing is written when nothing changed (a self-contained copy
-        // is written whenever the drawing links a local file)
-        var rewrite = Rewrite(document, links, recorder, embedded, info.Path, request, BindingSplices(sites, bindings));
-        diagnostics.AddRange(rewrite.Notes);
-        if (rewrite.Replaced.Count == 0 && resolved == 0 && !linksLocalFile)
+        // Edit the model: replace the pictures, embed the files, rebase the links, and bake the bindings; nothing is written
+        // when nothing changed (a self-contained copy is written whenever the drawing links a local file)
+        var composed = Compose(drawing.Model, info.Path, request, recorder, embedded, bindings, new FileInfo(info.Path).Length);
+        diagnostics.AddRange(composed.Notes);
+        if (composed.Replaced.Count == 0 && resolved == 0 && !linksLocalFile)
         {
-            return new RunOutput(new FlattenResult(info, null, 0, [], [], diagnostics, echo) { UnresolvedBindings = unresolved }, null);
+            var nothing = new FlattenResult(info, null, 0, [], [], diagnostics, echo) { UnresolvedBindings = unresolved };
+            return new RunOutput(nothing, composed.Document, drawing.HasBom, false, modelNotes);
         }
 
-        // The size of the copy is checked as it is encoded and written; a nested copy is checked with the drawing it joins
-        var result = new FlattenResult(info, null, 0, rewrite.Replaced, rewrite.Rebased, diagnostics, echo)
+        // The size of the copy is checked as it is composed and again as it is written; a nested copy is checked with the drawing it joins
+        var result = new FlattenResult(info, null, 0, composed.Replaced, composed.Rebased, diagnostics, echo)
         {
             ResolvedBindings = resolved,
             UnresolvedBindings = unresolved,
-            Inlined = rewrite.Inlined
+            Inlined = composed.Inlined
         };
-        return new RunOutput(result, document with { Text = rewrite.Text });
+        return new RunOutput(result, composed.Document, drawing.HasBom, true, modelNotes);
+    }
+
+    /// <summary>
+    ///     Makes the error of a drawing whose copy would lose what the typed model does not carry, under
+    ///     <see cref="FlattenRequest.Strict"/>.
+    /// </summary>
+    /// <param name="path">The path of the drawing.</param>
+    /// <param name="notes">What was dropped.</param>
+    /// <returns>The exception, with code <c>unsupported-feature</c>.</returns>
+    private static ViewerException DroppedContent(string path, IReadOnlyList<ImageDiagnostic> notes)
+    {
+        return new ViewerException(
+            ErrorCodes.UnsupportedFeature,
+            $"Flattening '{path}' would drop {notes.Count} thing{(notes.Count == 1 ? string.Empty : "s")} the SVG model does not carry: {notes[0].Message}",
+            SourceLoader.StrictModeHint);
     }
 
     /// <summary>
@@ -468,44 +506,45 @@ public static partial class SvgFlattener
     /// </summary>
     /// <param name="info">The facts about the drawing.</param>
     /// <param name="request">The request.</param>
-    /// <param name="document">The drawing.</param>
+    /// <param name="model">The drawing.</param>
     /// <param name="recorder">The recorder, with the captured pictures and their positions.</param>
     /// <returns>The outcome of every binding of the drawing, in document order.</returns>
     /// <exception cref="ViewerException">Thrown with the codes of <c>canvasnet render</c> when the drawing is broken.</exception>
     /// <remarks>
-    ///     The SVG library draws the drawing on the detection canvas with <see cref="CaptureResolver"/>, which serves each
-    ///     captured picture as a blank surface of its size with its recorded positions; the library then maps every
+    ///     The SVG renderer draws the drawing on the detection canvas with <see cref="CaptureResolver"/>, which serves each
+    ///     captured picture as a blank surface of its size with its recorded positions; the renderer then maps every
     ///     binding through the placement of its own <c>image</c> element, as an SVG reader places the PNG picture.
     /// </remarks>
-    private static List<SvgPositionBinding> BindCaptures(SourceInfo info, FlattenRequest request, SvgText document, Recorder recorder)
+    private static List<SvgPositionBinding> BindCaptures(SourceInfo info, FlattenRequest request, SvgDocument model, Recorder recorder)
     {
         var (width, height, _) = DetectionCanvas(info.Width, info.Height, request.Scale);
         var bindings = new List<SvgPositionBinding>();
         SourceLoader.Read(info.Path, SourceKind.Svg, () =>
         {
-            using var stream = new MemoryStream(document.Bytes, false);
-            using var surface = SvgCodec.LoadWithFontFaces(
-                stream, width, height, null, new SvgLoadOptions { ImageResolver = new CaptureResolver(recorder), BindingHandler = bindings.Add });
+            using var surface = new Surface(width, height);
+            SvgModelRenderer.RenderOnto(
+                model,
+                surface,
+                new SvgLoadOptions { ImageResolver = new CaptureResolver(recorder), BindingHandler = bindings.Add },
+                null,
+                null);
             return surface.Width;
         });
         return bindings;
     }
 
     /// <summary>
-    ///     Reads a drawing as UTF-8 text.
+    ///     Reads a drawing into the typed model, after the checks of its encoding.
     /// </summary>
     /// <param name="path">The path of the drawing.</param>
-    /// <returns>The bytes and the text.</returns>
+    /// <returns>The drawing.</returns>
     /// <exception cref="ViewerException">
     ///     Thrown with code <c>input-not-found</c> or <c>input-unreadable</c> when the file cannot be read,
-    ///     <c>corrupt-input</c> when it is too large, is not UTF-8, or contains a null character, and
-    ///     <c>unsupported-feature</c> when it declares another encoding and is not plain ASCII.
+    ///     <c>corrupt-input</c> when it is too large, is not UTF-8, contains a null character, or is not well-formed SVG
+    ///     (a DTD, a budget of the reader), and <c>unsupported-feature</c> when it declares another encoding and is not
+    ///     plain ASCII.
     /// </exception>
-    /// <remarks>
-    ///     The text must be exactly what the XML reader sees, so that the positions it reports are positions in the text:
-    ///     that holds for UTF-8 and for plain ASCII under any ASCII-compatible declaration, and the rest is refused.
-    /// </remarks>
-    private static SvgText ReadDocument(string path)
+    private static Drawing ReadDrawing(string path)
     {
         var bytes = SourceLoader.Read(path, SourceKind.Svg, () =>
         {
@@ -517,22 +556,24 @@ public static partial class SvgFlattener
             return File.ReadAllBytes(path);
         });
 
-        return ReadDocument(bytes, path);
+        return ReadDrawing(bytes, path);
     }
 
     /// <summary>
-    ///     Reads the bytes of a drawing as UTF-8 text, by the rules of <see cref="ReadDocument(string)"/>.
+    ///     Reads the bytes of a drawing into the typed model, by the rules of <see cref="ReadDrawing(string)"/>.
     /// </summary>
     /// <param name="bytes">The bytes of the drawing (a file already read, for example an SVG file a self-contained copy embeds).</param>
     /// <param name="path">The path or name of the drawing, for messages.</param>
-    /// <returns>The bytes and the text.</returns>
-    /// <exception cref="ViewerException">
-    ///     Thrown with code <c>corrupt-input</c> when the bytes are not UTF-8 or contain a null character, and
-    ///     <c>unsupported-feature</c> when they declare another encoding and are not plain ASCII.
-    /// </exception>
-    private static SvgText ReadDocument(byte[] bytes, string path)
+    /// <returns>The drawing.</returns>
+    /// <exception cref="ViewerException">See <see cref="ReadDrawing(string)"/>.</exception>
+    /// <remarks>
+    ///     A drawing is read as UTF-8, which the XML reader reads as it is; a file in any other encoding is refused unless it
+    ///     is plain ASCII (which every ASCII-compatible declaration reads the same), so the copy is the drawing the author
+    ///     meant and not the bytes of another encoding read as UTF-8.
+    /// </remarks>
+    private static Drawing ReadDrawing(byte[] bytes, string path)
     {
-        // A byte order mark is kept for the copy but is not part of the text the reader reports positions in
+        // A byte order mark is kept for the copy
         var hasBom = bytes.AsSpan().StartsWith(Utf8Bom);
         var offset = hasBom ? Utf8Bom.Length : 0;
         string text;
@@ -567,7 +608,12 @@ public static partial class SvgFlattener
                 "Save the drawing as UTF-8.");
         }
 
-        return new SvgText(bytes, text, hasBom);
+        var model = SourceLoader.Read(path, SourceKind.Svg, () =>
+        {
+            using var stream = new MemoryStream(bytes, offset, bytes.Length - offset, false);
+            return SvgReader.Read(stream);
+        });
+        return new Drawing(hasBom, model);
     }
 
     /// <summary>
@@ -587,30 +633,30 @@ public static partial class SvgFlattener
     /// </summary>
     /// <param name="info">The facts about the drawing.</param>
     /// <param name="request">The request.</param>
-    /// <param name="document">The drawing.</param>
+    /// <param name="model">The drawing.</param>
     /// <param name="images">The embedded pictures of the drawing: the resolver of <c>canvasnet render</c> and its error mapping.</param>
-    /// <param name="sink">The sink the sources of the resolver hand the SVG of a picture to.</param>
-    /// <param name="rasterLinks">Finds the links whose pictures are also drawn as pixels.</param>
+    /// <param name="sink">The sink the sources of the resolver hand the picture to.</param>
+    /// <param name="needsPixels">Tells whether the picture of a link that is kept as vector is also drawn as pixels, for the size of the picture.</param>
     /// <param name="nested">Flattens a linked SVG file for splicing.</param>
     /// <returns>The recorder, with what the drawing asked for and the pictures it kept.</returns>
     /// <exception cref="ViewerException">Thrown with the codes of <c>canvasnet render</c> for a broken drawing or linked file, and <c>size-limit</c> for pictures over the output limit.</exception>
     private static Recorder Detect(
         SourceInfo info,
         FlattenRequest request,
-        SvgText document,
+        SvgDocument model,
         SourceLoader.SvgImages images,
         VectorSink sink,
-        Func<IReadOnlySet<string>> rasterLinks,
+        Func<string, SvgPictureSplicer.SpliceSize, bool> needsPixels,
         Func<string, int, int, NestedOutcome> nested)
     {
         var (width, height, enlarge) = DetectionCanvas(info.Width, info.Height, request.Scale);
-        var recorder = new Recorder(images.Resolver, sink, rasterLinks, enlarge, request.MaxOutputBytes, FolderOf(info.Path), request.SelfContained, nested);
+        var recorder = new Recorder(images.Resolver, sink, needsPixels, enlarge, request.MaxOutputBytes, FolderOf(info.Path), request.SelfContained, nested);
         try
         {
             SourceLoader.Read(info.Path, SourceKind.Svg, () =>
             {
-                using var stream = new MemoryStream(document.Bytes, false);
-                using var surface = SvgCodec.LoadWithFontFaces(stream, width, height, null, new SvgLoadOptions { ImageResolver = recorder });
+                using var surface = new Surface(width, height);
+                SvgModelRenderer.RenderOnto(model, surface, new SvgLoadOptions { ImageResolver = recorder }, null, null);
                 recorder.DrawRecorded();
                 return surface.Width;
             });
@@ -693,10 +739,9 @@ public static partial class SvgFlattener
             List<ImageLink> links;
             try
             {
-                var document = ReadDocument(Path.Combine(folder, name));
-                links = FindImageLinks(document.Bytes, document.Text);
+                links = FindImageLinks(ReadDrawing(Path.Combine(folder, name)).Model);
             }
-            catch (Exception ex) when (ex is ViewerException or XmlException)
+            catch (ViewerException)
             {
                 continue;
             }
@@ -740,7 +785,7 @@ public static partial class SvgFlattener
                 ImageNotDrawnCode,
                 $"image '{link.Href}' is not shown by {shownBy} (hidden, unused, outside the canvas, or over a limit), so {outcome}")
             {
-                Location = new ImageDiagnosticLocation(file, link.Line, link.Column, null),
+                Location = new ImageDiagnosticLocation(file, link.Line > 0 ? link.Line : null, null, null),
                 Origin = origin
             });
     }
@@ -757,15 +802,42 @@ public static partial class SvgFlattener
     }
 
     /// <summary>
-    ///     Encodes the rewritten text as the copy, with the byte order mark of the input when it had one.
+    ///     Writes the model of the copy as SVG, with the byte order mark of the input when it had one.
     /// </summary>
-    /// <param name="document">The drawing that was read.</param>
-    /// <param name="text">The rewritten text.</param>
+    /// <param name="document">The model of the copy.</param>
+    /// <param name="hasBom">Whether the input started with a byte order mark.</param>
+    /// <param name="maxBytes">The output limit.</param>
     /// <returns>The bytes of the copy.</returns>
-    private static byte[] Encode(SvgText document, string text)
+    /// <exception cref="ViewerException">Thrown with code <c>size-limit</c> when the copy is larger than <paramref name="maxBytes"/>, and <c>corrupt-input</c> when the model cannot be written.</exception>
+    private static byte[] Encode(SvgDocument document, bool hasBom, long maxBytes)
     {
-        var body = StrictUtf8.GetBytes(text);
-        return document.HasBom ? [.. Utf8Bom, .. body] : body;
+        using var buffer = new MemoryStream();
+        if (hasBom)
+        {
+            buffer.Write(Utf8Bom);
+        }
+
+        WriteModel(document, buffer);
+        CheckSize(buffer.Length, maxBytes);
+        return buffer.ToArray();
+    }
+
+    /// <summary>
+    ///     Writes a model as SVG with the SVG writer.
+    /// </summary>
+    /// <param name="document">The model.</param>
+    /// <param name="stream">The stream the SVG is written to.</param>
+    /// <exception cref="ViewerException">Thrown with code <c>corrupt-input</c> when the model holds a number or a character the SVG cannot carry.</exception>
+    private static void WriteModel(SvgDocument document, Stream stream)
+    {
+        try
+        {
+            SvgWriter.Write(document, stream);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            throw new ViewerException(ErrorCodes.CorruptInput, $"The copy cannot be written as SVG: {ex.Message}", null, ex);
+        }
     }
 
     /// <summary>
