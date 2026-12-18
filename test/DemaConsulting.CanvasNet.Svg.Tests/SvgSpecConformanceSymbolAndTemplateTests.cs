@@ -308,4 +308,140 @@ public partial class SvgSpecConformanceTests
         Assert.Equal(Clear, surface[15, 5]);
         Assert.Equal(Blue, surface[25, 5]);
     }
+
+    /// <summary>
+    ///     Proves that without a <c>viewBox</c> the content of a pattern has its origin at the tile's <c>(x, y)</c>, so the
+    ///     two attributes move the tile and its content together (SVG 2, Paint Servers 14.3.2), including the example of
+    ///     the specification: a square at (5, 5) in a tile at (10, 10) is 5 units right and down from the tile's origin.
+    /// </summary>
+    [Fact]
+    public void Conformance_PatternContentOrigin_IsTheTileOriginWithoutAViewBox()
+    {
+        // Arrange: the tile is 20 by 20 at (10, 5) with a 10 by 10 square at its origin; the example of the specification
+        const string Moved =
+            "<defs><pattern id='p' x='10' y='5' width='20' height='20' patternUnits='userSpaceOnUse'>" +
+            "<rect width='10' height='10' fill='blue'/></pattern></defs><rect width='100' height='100' fill='url(#p)'/>";
+        const string Example =
+            "<defs><pattern id='p' x='10' y='10' width='20' height='20' patternUnits='userSpaceOnUse'>" +
+            "<rect x='5' y='5' width='10' height='10' fill='blue'/></pattern></defs><rect width='100' height='100' fill='url(#p)'/>";
+
+        // Act
+        using var moved = Render(Moved);
+        using var example = Render(Example);
+
+        // Assert: squares at x 10 to 20 and 30 to 40, y 5 to 15 and 25 to 35
+        Assert.Equal(Blue, moved[15, 10]);
+        Assert.Equal(Blue, moved[35, 30]);
+        Assert.Equal(Clear, moved[5, 10]);
+        Assert.Equal(Clear, moved[25, 10]);
+        Assert.Equal(Clear, moved[15, 20]);
+
+        // Assert: the square of the example is 5 right and 5 down from (10, 10), and so at 15 to 25
+        Assert.Equal(Blue, example[20, 20]);
+        Assert.Equal(Clear, example[12, 12]);
+        Assert.Equal(Clear, example[28, 28]);
+    }
+
+    /// <summary>
+    ///     Proves that with a <c>viewBox</c> the box is fitted into the tile wherever the tile is (SVG 2, Paint Servers
+    ///     14.3.2), so <c>x</c> and <c>y</c> move the tile and the fitted content with it.
+    /// </summary>
+    [Fact]
+    public void Conformance_PatternContentOrigin_WithAViewBoxTheBoxIsFittedIntoTheMovedTile()
+    {
+        // Arrange: a 10 by 10 box is fitted into a 20 by 20 tile at (10, 10), so a square of 5 is 10 pixels at (10, 10)
+        const string Body =
+            "<defs><pattern id='p' x='10' y='10' width='20' height='20' patternUnits='userSpaceOnUse' viewBox='0 0 10 10'>" +
+            "<rect width='5' height='5' fill='blue'/></pattern></defs><rect width='100' height='100' fill='url(#p)'/>";
+
+        // Act
+        using var surface = Render(Body);
+
+        // Assert
+        Assert.Equal(Blue, surface[15, 15]);
+        Assert.Equal(Clear, surface[5, 5]);
+        Assert.Equal(Clear, surface[22, 15]);
+        Assert.Equal(Blue, surface[35, 35]);
+    }
+
+    /// <summary>
+    ///     Proves that in <c>objectBoundingBox</c> tile units the tile's origin is its <c>x</c> and <c>y</c> as fractions of
+    ///     the box from the box's corner, and the content is relative to it, not to the origin of the user space.
+    /// </summary>
+    [Fact]
+    public void Conformance_PatternContentOrigin_ObjectBoundingBoxTileUnits()
+    {
+        // Arrange: the box is (40, 30) to (80, 70); the tile is 20 by 20 at (40 + 10, 30) and has a 10 by 10 square at its origin
+        const string Body =
+            "<defs><pattern id='p' x='0.25' y='0' width='0.5' height='0.5'>" +
+            "<rect width='10' height='10' fill='blue'/></pattern></defs><rect x='40' y='30' width='40' height='40' fill='url(#p)'/>";
+
+        // Act
+        using var surface = Render(Body);
+
+        // Assert: squares at x 50 to 60 and 70 to 80, y 30 to 40 and 50 to 60
+        Assert.Equal(Blue, surface[55, 35]);
+        Assert.Equal(Blue, surface[75, 35]);
+        Assert.Equal(Blue, surface[55, 55]);
+        Assert.Equal(Clear, surface[45, 35]);
+        Assert.Equal(Clear, surface[65, 35]);
+        Assert.Equal(Clear, surface[55, 45]);
+    }
+
+    /// <summary>
+    ///     Proves that <c>patternContentUnits="objectBoundingBox"</c> scales the content by the size of the box and puts its
+    ///     origin at the tile's origin, not at the box's corner.
+    /// </summary>
+    [Fact]
+    public void Conformance_PatternContentOrigin_ObjectBoundingBoxContentUnits()
+    {
+        // Arrange: the box is (40, 30) to (80, 70); the tile is 40 by 40 at (50, 40) in user space and the square is a quarter
+        // of the box, 10 by 10, at the tile's origin
+        const string Body =
+            "<defs><pattern id='p' x='50' y='40' width='40' height='40' patternUnits='userSpaceOnUse' patternContentUnits='objectBoundingBox'>" +
+            "<rect width='0.25' height='0.25' fill='blue'/></pattern></defs><rect x='40' y='30' width='40' height='40' fill='url(#p)'/>";
+
+        // Act
+        using var surface = Render(Body);
+
+        // Assert: the square is at 50 to 60 and 40 to 50, and the tile before it (from 10) has it at 10 to 20 and 0 to 10
+        Assert.Equal(Blue, surface[55, 45]);
+        Assert.Equal(Clear, surface[45, 45]);
+        Assert.Equal(Clear, surface[65, 45]);
+        Assert.Equal(Clear, surface[55, 35]);
+    }
+
+    /// <summary>
+    ///     Proves <c>patternTransform</c> applies to the pattern coordinate system, tile origin and content included: a
+    ///     translation moves the tile with its <c>x</c>, and a scale scales the tile origin as well as the content.
+    /// </summary>
+    [Fact]
+    public void Conformance_PatternContentOrigin_PatternTransformMovesTheTileOriginToo()
+    {
+        // Arrange: the tile is 30 wide at x 10 and the pattern is moved 10 to the right; the other tile is 20 by 20 at (5, 5)
+        // in a pattern space that is twice the size, with a 5 by 5 square
+        const string Moved =
+            "<defs><pattern id='p' x='10' width='30' height='100' patternUnits='userSpaceOnUse' patternTransform='translate(10 0)'>" +
+            "<rect width='10' height='10' fill='blue'/></pattern></defs><rect width='100' height='100' fill='url(#p)'/>";
+        const string Scaled =
+            "<defs><pattern id='p' x='5' y='5' width='20' height='20' patternUnits='userSpaceOnUse' patternTransform='scale(2)'>" +
+            "<rect width='5' height='5' fill='blue'/></pattern></defs><rect width='100' height='100' fill='url(#p)'/>";
+
+        // Act
+        using var moved = Render(Moved);
+        using var scaled = Render(Scaled);
+
+        // Assert: squares at x 20 to 30, 50 to 60, and 80 to 90, none at 10 to 20
+        Assert.Equal(Blue, moved[25, 5]);
+        Assert.Equal(Blue, moved[55, 5]);
+        Assert.Equal(Blue, moved[85, 5]);
+        Assert.Equal(Clear, moved[15, 5]);
+        Assert.Equal(Clear, moved[35, 5]);
+
+        // Assert: the tile is at (10, 10) with a square of 10, repeating every 40
+        Assert.Equal(Blue, scaled[15, 15]);
+        Assert.Equal(Blue, scaled[55, 55]);
+        Assert.Equal(Clear, scaled[5, 5]);
+        Assert.Equal(Clear, scaled[25, 15]);
+    }
 }

@@ -127,12 +127,13 @@ sections:
               on a symbol), the stops and children a paint server takes through href inheriting from the referencing
               paint server, the coordinates, units, transform, spread method, tile, and viewBox of a gradient or pattern
               inherited from its template when it does not specify them, a symbol drawn only through a use in a clipped
-              viewport at its own x and y, revert and revert-layer rolling back past the author origin, the clip-rule
-              inherited by the children of a clip path, a marker orient in every angle unit, a marker overflow that
-              inherits from its parent, an image href parsed as a URL, a paint that names another document using its
-              fallback, keywords and function names matched without regard to case, the CSS-wide keyword initial giving
-              the initial value, an invalid declaration dropped so that a lower source applies, and the content of a
-              marker, pattern, mask, or clip path inheriting from its own ancestors.
+              viewport at its own x and y, the content of a pattern having its origin at the tile origin, revert and
+              revert-layer rolling back past the author origin, the clip-rule inherited by the children of a clip path,
+              a marker orient in every angle unit, a marker overflow that inherits from its parent, an image href parsed
+              as a URL, a paint that names another document using its fallback, keywords and function names matched
+              without regard to case, the CSS-wide keyword initial giving the initial value, an invalid declaration
+              dropped so that a lower source applies, and the content of a marker, pattern, mask, or clip path
+              inheriting from its own ancestors.
             justification: |
               The goal is a compliant SVG renderer, not a private dialect; each case is checked against pixels that
               follow from the specification, never against the output of the element renderer.
@@ -167,6 +168,11 @@ sections:
               - Conformance_PatternAttributes_AreInheritedThroughHref
               - Conformance_PatternAttributes_InheritedUnitsApplyToTheOwnTile
               - Conformance_PatternAttributes_ACycleIsCutShort
+              - Conformance_PatternContentOrigin_IsTheTileOriginWithoutAViewBox
+              - Conformance_PatternContentOrigin_WithAViewBoxTheBoxIsFittedIntoTheMovedTile
+              - Conformance_PatternContentOrigin_ObjectBoundingBoxTileUnits
+              - Conformance_PatternContentOrigin_ObjectBoundingBoxContentUnits
+              - Conformance_PatternContentOrigin_PatternTransformMovesTheTileOriginToo
               - Conformance_Revert_RollsBackToTheUserAgentValue
               - Conformance_Revert_OverflowOfAMarker_IsTheUserAgentHidden
               - SvgCodec_Load_FontShorthandRevert_RollsBackToTheInheritedSize

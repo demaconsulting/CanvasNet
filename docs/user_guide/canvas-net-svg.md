@@ -141,7 +141,9 @@ CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox
   in the document (for example the `fill` of the root `svg`), never from the shape that references it.
 
 Not read: `visibility`, `paint-order`, `display: contents` (rendered like `inline`), and nested `svg` viewports.
-The content of a pattern without a `viewBox` is not moved by the `x` and `y` of the pattern, only the tile is.
+A pattern's content has its origin at the tile's `(x, y)`: without a `viewBox`, `x` and `y` move the tile and its
+content together, and `patternContentUnits="objectBoundingBox"` scales the content by the size of the box and does not
+offset it by the position of the box.
 
 #### Lengths, Units, and font-size
 

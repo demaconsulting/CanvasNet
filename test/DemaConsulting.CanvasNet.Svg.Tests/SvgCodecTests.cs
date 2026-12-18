@@ -11097,20 +11097,19 @@ public class SvgCodecTests
     ///     combination: a <c>pattern</c> with explicit <c>width="1" height="1"</c> (per SVG,
     ///     <c>width</c>/<c>height</c> themselves default to <c>0</c>, so they must be specified
     ///     for any tile to render at all) but otherwise default units tiles exactly once across
-    ///     the referencing shape's own bounding box, so its content's own literal (absolute,
-    ///     <c>userSpaceOnUse</c>) coordinates paint only the tile's own centered sub-region,
-    ///     leaving the bounding box's own edges unpainted.
+    ///     the referencing shape's own bounding box, and its content's own literal
+    ///     <c>userSpaceOnUse</c> coordinates are relative to the tile's own origin (SVG 2, Paint
+    ///     Servers 14.3.2), so they paint the sub-region that far from the bounding box's corner.
     /// </summary>
     [Fact]
     public void SvgCodec_Load_PatternDefaultUnits_TilesOnceAcrossShapeBoundingBox()
     {
         // Arrange: a 60x60 bounding box (20,20)-(80,80); the pattern's own width/height (1,1)
         // are objectBoundingBox-interpreted (the default patternUnits), so exactly one tile
-        // spans the whole bounding box; its content is a literal absolute (44,44)-(56,56)
-        // square - patternContentUnits' own default "userSpaceOnUse" means these coordinates are
-        // plain document units, entirely unrelated to the tile's own [0,1) fractional grid space,
-        // so they must be authored near the bounding box's own real coordinate range to land
-        // inside the rendered tile at all
+        // spans the whole bounding box; its content is a literal (44,44)-(56,56) square -
+        // patternContentUnits' own default "userSpaceOnUse" means these coordinates are plain
+        // document units, but they are relative to the tile's own origin, the bounding box's
+        // corner (20,20), so the square lands at (64,64)-(76,76)
         const string svg = """
             <svg viewBox='0 0 100 100'>
               <defs>
@@ -11127,8 +11126,9 @@ public class SvgCodecTests
         using var stream = ToStream(svg);
         var surface = SvgCodec.Load(stream, 100, 100);
 
-        // Assert: the bounding box's own center (44-56 on each axis) is painted green
-        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[50, 50]);
+        // Assert: the square at (64-76 on each axis) is green and the center of the box is not
+        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[70, 70]);
+        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[50, 50]);
 
         // Assert: a point near the bounding box's own edge - still inside the box, but outside
         // the single tile's centered content - shows the background through, unpainted
@@ -11193,9 +11193,8 @@ public class SvgCodecTests
         // Arrange: patternUnits stays userSpaceOnUse with a single tile spanning the whole
         // 100x100 viewport (so grid space is just plain absolute local space, with no repetition
         // to reason about); patternContentUnits is objectBoundingBox, so the content child's own
-        // 0.4-0.6 fractional coordinates map through the 60x60 (20,20)-(80,80) bounding box,
-        // landing at absolute (44,44)-(50,50) - nowhere near the pattern's own coordinate-space
-        // origin the same literal numbers would occupy under userSpaceOnUse content
+        // 0.4-0.5 fractional coordinates are scaled by the 60x60 bounding box size and, as the
+        // content has its origin at the tile's origin (0,0), land at absolute (24,24)-(30,30)
         const string svg = """
             <svg viewBox='0 0 100 100'>
               <defs>
@@ -11212,9 +11211,10 @@ public class SvgCodecTests
         using var stream = ToStream(svg);
         var surface = SvgCodec.Load(stream, 100, 100);
 
-        // Assert: (47, 47) - inside the bounding-box-mapped content region (44-50 on each axis) -
-        // is green
-        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[47, 47]);
+        // Assert: (27, 27) - inside the scaled content region (24-30 on each axis) - is green, and
+        // (47, 47) - where the bounding box's position would have put it - is not
+        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[27, 27]);
+        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[47, 47]);
 
         // Assert: (5, 5) - where the same literal 0.4-0.6 numbers would land if interpreted as
         // literal absolute units instead - is background, proving content truly used the bounding

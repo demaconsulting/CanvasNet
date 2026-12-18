@@ -275,7 +275,7 @@ public class SvgSystemIntegrationTests
     {
         // Arrange: a 60x60 bounding box (20,20)-(80,80); the pattern's own width/height (1,1) are
         // objectBoundingBox-interpreted (the default patternUnits), so exactly one tile spans the
-        // whole bounding box
+        // whole bounding box; the content (44,44)-(56,56) is relative to the tile origin, the box corner, so it is at (64,64)
         const string svg = """
             <svg viewBox='0 0 100 100'>
               <defs>
@@ -293,7 +293,7 @@ public class SvgSystemIntegrationTests
         var surface = SvgCodec.Load(stream, 100, 100);
 
         // Assert: the pattern's own tile content is visible inside the filled shape's bounding box
-        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[50, 50]);
+        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[70, 70]);
     }
 
     /// <summary>

@@ -141,6 +141,22 @@ the test is the conformance test that checks the new behavior against pixels der
   `visible` or `auto`; a viewport with no size draws nothing; a position binding reaches no element inside a `symbol`.
 - **Code**: `symbol-instance`. **Tests**: `Conformance_Symbol_*`, `SvgModelRenderer_Render_SymbolInPlace_IsNotDrawn`.
 
+#### Pattern content origin
+
+- **Spec**: SVG 2, Paint Servers 14.3.2 ("If there is no `viewBox` attribute, then the new coordinate system has its
+  origin at (x, y)"; with a `viewBox` it is fitted into the tile).
+- **Old**: the content was in the coordinates of the user space, so the `x` and `y` of the pattern, and for the default
+  `objectBoundingBox` tile units the position of the shape, moved the tile but not its content (a pattern at `x="10"`
+  with a square at the origin drew nothing).
+- **New**: without a `viewBox` the content origin is the tile origin whatever the units; `patternContentUnits` only
+  scales the content by the size of the box; a `viewBox` is fitted into the tile as before, so it moves with it;
+  `patternTransform` applies to tile and content together. The element renderer shares the computation
+  (`TryComputePatternContentTransform`), so the parity harness sees no difference, and the tests that held the old
+  placement (`SvgCodec_Load_PatternDefaultUnits_TilesOnceAcrossShapeBoundingBox`,
+  `SvgCodec_Load_PatternContentUnitsObjectBoundingBox_MapsContentThroughShapeBoundingBox`, and the system integration
+  test of a tiled pattern) were corrected.
+- **Code**: none (both agree). **Tests**: `Conformance_PatternContentOrigin_*`.
+
 #### Paint server attributes (`href`)
 
 - **Spec**: SVG 2, Paint Servers 14.1.1, 14.2 (gradients), 14.3 (patterns).
@@ -296,11 +312,9 @@ the test is the conformance test that checks the new behavior against pixels der
 - **Code**: none (both agree). **Test**: `SvgCodec_Load_FontFamilyBackslashNewline_JoinsLinesInStringAndDropsInIdent`.
 
 Known remaining limits (not differences between the two renderers): `display: contents`, `visibility`, `paint-order`,
-and `color-interpolation-filters` are not read, and nested `svg` viewports are not drawn (the element renderer did
-none of these either; the corpus document `unsupported-visibility-paint-order-nested-svg` renders identically through
-both paths); the content of a pattern is placed by the tile only through the `viewBox` fit, so the `x` and `y` of a
-pattern without a `viewBox` move the tile and not the origin of its content as SVG 2 says (Paint Servers 14.3); the
-bounds a filter on a `use` of a `symbol` is laid out on are those of the content before the viewport clip;
+and `color-interpolation-filters` are not read, and nested `svg` viewports are not drawn (the element renderer did none
+of these either; the corpus document `unsupported-visibility-paint-order-nested-svg` renders identically through both
+paths); the bounds a filter on a `use` of a `symbol` is laid out on are those of the content before the viewport clip;
 `stop-color: inherit` and the like are followed through the document parent only for a stop, a flood, and a lighting
 color.
 

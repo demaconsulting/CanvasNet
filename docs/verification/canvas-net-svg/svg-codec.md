@@ -2053,45 +2053,39 @@ an oversized offscreen buffer allocation.
 `SvgCodec_Load_ObjectBoundingBoxPatternOnHorizontalLine_PaintsNothingOrTheFallback`,
 `SvgCodec_Load_UserSpacePatternOnHorizontalLine_StillPaints`
 
-Asserts a `fill="url(#id)"` referencing a `pattern` with the default `patternUnits`
-(`objectBoundingBox`) and an explicit `width="1" height="1"` (per SVG, `width`/`height`
-themselves default to `0`, so a tile only ever renders once they are specified;
-`SvgCodec_Load_PatternWithoutWidthHeight_PaintsNothing` pins that an omitted `width`/`height`
-paints nothing in either units mode, SVG 2 "A value of zero disables rendering") tiles exactly
-once across the referencing shape's own bounding box, with the tile's own content - a literal
-absolute (`patternContentUnits`'s own default `userSpaceOnUse`) rect - painting only that single
-tile's own centered sub-region; asserts `patternUnits="userSpaceOnUse"` instead reads the tile's
-own `x`/`y`/`width`/`height` as literal, small user-space units, repeating the same tile many
-times across the whole plane, verified at a point inside one repeated tile's own content and a
-point (the bounding box's own center) that lands outside any tile's content; asserts
-`patternContentUnits="objectBoundingBox"` maps a content child's own literal coordinates through
-the referencing shape's own bounding box independently of whatever `patternUnits`/tile size is in
-effect, verified against a point where the same literal numbers would land if instead interpreted
-as absolute user-space units; asserts the fourth unit combination -
-`patternUnits="objectBoundingBox"` combined with `patternContentUnits="objectBoundingBox"` -
-composes correctly: because `patternContentUnits="objectBoundingBox"` always maps a content
-coordinate through the *whole* referencing shape's own bounding box (never re-normalized to a
-smaller repeated tile's own sub-division), the same rendered tile content genuinely repeats at
-each tile's own absolute position, verified at two repeated tiles' own content positions and a
-point between them that remains unpainted; asserts a `patternTransform="rotate(180)"` rotates the
-tiled content's own visible placement, verified against the un-rotated baseline position; asserts
-a `viewBox`/`preserveAspectRatio` pair on the `pattern` element itself fits its content into the
-tile buffer via the same `preserveAspectRatio` fitting logic already used for
-`<svg>`/`<symbol>`/`<marker>`, taking precedence over `patternContentUnits` when both are present;
-asserts a pattern referenced from a `stroke` attribute paints the stroke's own generated outline
-with tiled content, independent of the shape's own fill; asserts a shape with independent
-`fill="url(#a)"` and `stroke="url(#b)"` references renders each pattern into its own respective
-region without either interfering with the other; asserts `fill="url(#nonexistent)"` referencing
-a dangling id without a fallback color renders the shape unfilled (fully transparent, the same as a
-dangling gradient reference, see *PaintReferenceFallback*); asserts a `fill` reference without a fallback that resolves
-to a well-formed element which is
-not literally a `pattern` (a plain `rect`) is tolerated as a no-op, rendering unfilled, mirroring
-this codec's existing `clipPath`/`mask`/`filter`/marker wrong-element-type tolerance; asserts a
-`pattern` with a zero `width` or `height` renders the referencing shape unfilled without throwing,
-per SVG's own "a pattern with no positive tile area applies no paint" semantics; and asserts a
-`pattern`'s own content containing a nested `<g>` wrapping a `linearGradient`-filled shape renders
-correctly via the ordinary recursive `RenderElement` walk (not a bespoke, feature-limited content
-renderer), proving tile content may freely use this codec's other rendering features.
+Asserts a `fill="url(#id)"` referencing a `pattern` with the default `patternUnits` (`objectBoundingBox`) and an
+explicit `width="1" height="1"` (per SVG, `width`/`height` themselves default to `0`, so a tile only ever renders once
+they are specified; `SvgCodec_Load_PatternWithoutWidthHeight_PaintsNothing` pins that an omitted `width`/`height` paints
+nothing in either units mode, SVG 2 "A value of zero disables rendering") tiles exactly once across the referencing
+shape's own bounding box, with the tile's own content - a literal (`patternContentUnits`'s own default `userSpaceOnUse`)
+rect, relative to the tile's origin, the corner of the box - painting only that single tile's own sub-region that far
+from the corner; asserts `patternUnits="userSpaceOnUse"` instead reads the tile's own `x`/`y`/`width`/`height` as
+literal, small user-space units, repeating the same tile many times across the whole plane, verified at a point inside
+one repeated tile's own content and a point (the bounding box's own center) that lands outside any tile's content;
+asserts `patternContentUnits="objectBoundingBox"` maps a content child's own literal coordinates through the size of the
+referencing shape's own bounding box independently of whatever `patternUnits`/tile size is in effect, from the tile's
+origin, verified against a point where the same literal numbers would land if instead interpreted as absolute user-space
+units or placed at the corner of the box; asserts the fourth unit combination - `patternUnits="objectBoundingBox"`
+combined with `patternContentUnits="objectBoundingBox"` - composes correctly: because
+`patternContentUnits="objectBoundingBox"` always maps a content coordinate through the *whole* referencing shape's own
+bounding box (never re-normalized to a smaller repeated tile's own sub-division), the same rendered tile content
+genuinely repeats at each tile's own absolute position, verified at two repeated tiles' own content positions and a
+point between them that remains unpainted; asserts a `patternTransform="rotate(180)"` rotates the tiled content's own
+visible placement, verified against the un-rotated baseline position; asserts a `viewBox`/`preserveAspectRatio` pair on
+the `pattern` element itself fits its content into the tile buffer via the same `preserveAspectRatio` fitting logic
+already used for `<svg>`/`<symbol>`/`<marker>`, taking precedence over `patternContentUnits` when both are present;
+asserts a pattern referenced from a `stroke` attribute paints the stroke's own generated outline with tiled content,
+independent of the shape's own fill; asserts a shape with independent `fill="url(#a)"` and `stroke="url(#b)"` references
+renders each pattern into its own respective region without either interfering with the other; asserts
+`fill="url(#nonexistent)"` referencing a dangling id without a fallback color renders the shape unfilled (fully
+transparent, the same as a dangling gradient reference, see *PaintReferenceFallback*); asserts a `fill` reference
+without a fallback that resolves to a well-formed element which is not literally a `pattern` (a plain `rect`) is
+tolerated as a no-op, rendering unfilled, mirroring this codec's existing `clipPath`/`mask`/`filter`/marker
+wrong-element-type tolerance; asserts a `pattern` with a zero `width` or `height` renders the referencing shape unfilled
+without throwing, per SVG's own "a pattern with no positive tile area applies no paint" semantics; and asserts a
+`pattern`'s own content containing a nested `<g>` wrapping a `linearGradient`-filled shape renders correctly via the
+ordinary recursive `RenderElement` walk (not a bespoke, feature-limited content renderer), proving tile content may
+freely use this codec's other rendering features.
 
 `SvgCodec_Load_ObjectBoundingBoxPatternOnHorizontalLine_PaintsNothingOrTheFallback` asserts that a pattern in the
 default `objectBoundingBox` units stroked along a horizontal line (a bounding box with no height) is ignored, as in
