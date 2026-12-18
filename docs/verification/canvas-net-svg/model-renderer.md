@@ -8,7 +8,8 @@ This document describes the subsystem-level verification strategy for the `Model
 The subsystem is verified in two ways: spec-conformance tests and golden regression tests over a corpus of documents.
 
 **Spec-conformance tests** (`SvgSpecConformanceTests.cs`, `SvgSpecConformanceSymbolAndTemplateTests.cs`,
-`SvgSpecConformanceDisplayTests.cs`, `SvgSpecConformanceVisibilityTests.cs`, `SvgSpecConformanceNestedSvgTests.cs`).
+`SvgSpecConformanceDisplayTests.cs`, `SvgSpecConformanceVisibilityTests.cs`, `SvgSpecConformanceNestedSvgTests.cs`,
+`SvgSpecConformanceOpacityTests.cs`).
 Each test of the compliance table below renders a small document through the
 public `SvgCodec` API and asserts pixels that follow from the specification (SVG 2, CSS Cascade 4, CSS Values 4, CSS
 Color 4, CSS Masking 1, Filter Effects 1, the URL Standard) and from what Chromium and Firefox do, never from the output
@@ -72,7 +73,11 @@ beyond the magnitude limit); and the work counters of `effects:nested-svg-in-gro
 `effects:nested-svg-with-markers-and-pattern-content`, `effects:nested-svg-referenced-by-use-draws-the-target`, and
 `roundtrip:structure` record the viewport clips they now allocate or the content they now draw (`roundtrip:structure` is
 also the one document whose nested `svg` rectangle was shrunk from 5 by 5 to 4 by 4 units so that no pixel of it lies on
-a rounding boundary that two target frameworks round differently).
+a rounding boundary that two target frameworks round differently). The group opacity, marker, and symbol step changed
+six more goldens, none renamed: `roundtrip:structure`, `roundtrip:css`, `focused:structure-nested-groups`,
+`focused:paint-opacities`, and `effects:pattern-content-gradient-and-groups` now composite a group or a shape with a
+fill and a stroke once (their counters record the layers), and `filter:on-line-and-path-with-markers` now filters the
+markers with the path.
 
 ### Compliance Table
 
@@ -335,7 +340,8 @@ conformance test that checks the behavior against pixels derived from the specif
   `stroke fill markers`, `markers` is `markers fill stroke`). The fill, the stroke, and the markers of a `line`,
   `polyline`, `polygon`, and `path` are painted in that order, and the fill and the stroke of a shape without markers
   and of every run of a text in the order of the list. When the markers go between the fill and the stroke of a shape
-  that has a `clip-path`, `mask`, or `filter`, the two go through the effect one after the other.
+  that has a `clip-path`, `mask`, or `filter`, the markers are painted inside the same group, so the effect applies to
+  them.
 - **Tests**: `Conformance_PaintOrder_*`, `SvgReader_Read_PaintOrder_CompletesTheListInTheDefaultOrder`.
 
 #### Nested `svg`
@@ -363,12 +369,47 @@ conformance test that checks the behavior against pixels derived from the specif
 
 Known remaining limits: `color-interpolation-filters` is not read, `display` on a `tspan` and on a position binding
 target is not read, and a position binding for an element inside a nested `svg` is reported unsupported; the bounds a
-filter on a `use` of a `symbol` is laid out on are those of the content before the viewport clip; the percentages inside
-the instance of a `symbol` resolve against the size of its viewport, not against its `viewBox`; the markers of a shape
-are painted outside its own `clip-path`, `mask`, and `filter` (and, with `paint-order` placing them between the fill and
-the stroke, the fill and the stroke go through those effects one after the other); an `opacity` below 1 on a group
-without effects is folded into the paints of its children; `stop-color: inherit` and the like are followed through the
-document parent only for a stop, a flood, and a lighting color.
+filter on a `use` of a `symbol` is laid out on are those of the content before the viewport clip; the opacity of a
+`tspan` (which SVG 2 does not apply to a text content child element) is still folded into its runs;
+`stop-color: inherit` and the like are followed through the document parent only for a stop, a flood, and a lighting
+color.
+
+#### Group opacity
+
+- **Spec**: CSS Color 4 (`opacity`); SVG 2, Rendering Model (a container, and an element that paints its fill, stroke,
+  and markers, is rendered as a group and composited once with its opacity); Chromium and Firefox.
+- **Earlier**: the opacity of an element was multiplied into every paint below it, so the children of a `g` showed
+  through each other where they overlapped, and so did the fill and the stroke of one shape.
+- **New**: an element whose opacity is strictly between 0 and 1 is rendered into a layer (a `g`, `a`, `switch`, nested
+  `svg`, `symbol` instance, and `use` instance with two or more children that render, a shape with at least two of a
+  fill, a stroke, and markers, a text of several runs or with a fill and a stroke) and composited once; the layer goes
+  through the effects pipeline, so it is charged to the effects budget before it is allocated, is limited to the
+  surface, and is declined deterministically (the group is then painted with the opacity folded into its paints and the
+  counters record it). A container with one child that renders passes the opacity to it, which is identical; nested
+  groups are composited one inside the other, so their opacities multiply and nothing behind a front child shows.
+- **Tests**: `Conformance_GroupOpacity_*`, `Conformance_ShapeOpacity_*`,
+  `SvgModelRenderer_Render_OpacityGroup_ChargesItsLayerBeforeAllocating`,
+  `SvgModelRenderer_Render_ManyOpacityGroupsOnALargeRaster_DeclineTheEffectsBudgetAndStillPaint`.
+
+#### Markers are part of the painting of the shape
+
+- **Spec**: SVG 2, Painting 11.6 and the Rendering Model (the markers of a shape are painted as part of it, before its
+  filter, clip path, mask, and opacity are applied).
+- **Earlier**: the markers were painted after the shape, onto the surface, outside its effects and its opacity.
+- **New**: the fill, the stroke, and the markers of a `line`, `polyline`, `polygon`, and `path` are painted in the order
+  of `paint-order` into one group, so the `opacity`, `clip-path`, `mask`, and `filter` of the shape apply to the markers
+  too, the buffer covers the content of the markers, and a `paint-order` that puts the markers between the fill and
+  the stroke is one group like any other (the earlier two-piece painting is gone).
+- **Tests**: `Conformance_Markers_*`.
+
+#### Percentages in a `symbol`
+
+- **Spec**: SVG 2, Coordinate Systems 8.3 (percentages resolve against the `viewBox` of the nearest viewport when it has
+  one, else against its size); Chromium.
+- **Earlier**: against the size of the viewport the `use` gives the symbol.
+- **New**: against the size of the `viewBox` of the symbol when it has one (the viewport is then only what the content
+  is fitted into and clipped to).
+- **Tests**: `Conformance_Symbol_Percentages*`.
 
 ### Budgets and Diagnostics
 
@@ -497,6 +538,38 @@ down; two nested viewports clip to both; a `use` draws the element with its own 
 with a negative width of the `use` ignored, while one with `display: none` draws nothing; a half-transparent element
 paints half alpha, a clip path in user space moves with the position of the element, and one in `objectBoundingBox`
 units is laid out on its content; and a stroke of 1 in a `viewBox` of 10 in a viewport of 40 is 4 pixels wide.
+
+#### CanvasNetSvg-ModelRenderer-GroupOpacity: A Group Is Composited Once
+
+**Tests**: the `Conformance_GroupOpacity_*` and `Conformance_ShapeOpacity_*` tests of
+`SvgSpecConformanceOpacityTests.cs`
+
+Two overlapping rectangles, red and blue, in a `g`, an `a`, a `switch`, a `use`, a `use` of a `g` that has the opacity,
+a nested `svg`, a `use` of a `symbol`, nested groups, and a group inside a `display: contents` group, each at an opacity
+of 0.5, give red at half alpha, and blue at half alpha where they overlap (no red behind it); nested groups give a
+quarter of the alpha and a half-transparent child inside a half-transparent group is composited before its parent; a
+group with one child that renders (also with a `defs` beside it) is the very same pixels as the child with the opacity;
+an opacity of 1 changes nothing and of 0 paints nothing. A square with a red fill and a wide blue stroke at 0.5 shows
+only the blue where the two overlap, and the whole is the opaque shape at half alpha pixel for pixel (checked as well
+for text with a stroke and for a path with markers); a fill alone, a stroke alone, and a `line` at 0.5 are the paint at
+half alpha. The colors were also checked against headless Chromium.
+
+#### CanvasNetSvg-ModelRenderer-MarkersWithTheShape: Markers Are Painted With The Shape
+
+**Tests**: the `Conformance_Markers_*` tests of `SvgSpecConformanceOpacityTests.cs`
+
+A disc marker on a wide stroke at 0.5 shows only the disc where it covers the stroke, and the whole is the opaque path
+at half alpha; a `clip-path` and a `mask` that keep the right of the path remove the disc and the stroke on the left
+while a copy of the path without the effect keeps them; a `filter` that offsets by 30 moves the disc with the line;
+`paint-order` puts the markers last, between, or first inside a clip with the same result as without it.
+
+#### CanvasNetSvg-ModelRenderer-SymbolPercentages: Percentages In A Symbol
+
+**Tests**: `Conformance_Symbol_PercentagesResolveAgainstTheViewBox`,
+`Conformance_Symbol_PercentagesWithoutAViewBoxResolveAgainstTheViewport`
+
+A symbol with a `viewBox` of 200 in a viewport of 100 draws a rectangle of 50% as 50 pixels and a circle of radius 10%
+of the diagonal as 10 pixels; without a `viewBox`, 50% of a viewport of 50 is 25.
 
 #### CanvasNetSvg-ModelRenderer-SingleRenderPath: One Render Path
 

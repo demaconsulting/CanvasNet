@@ -30,14 +30,14 @@ internal static partial class SvgModelRenderer
             return;
         }
 
-        // Only these shapes have vertices to place markers on or to take for an arrowhead
-        if (shape is not (SvgLine or SvgPolyline or SvgPolygon or SvgPath))
+        // Only these shapes have vertices to place markers on or to take for an arrowhead; their markers are painted with
+        // them, inside the same effects
+        var isMarkerShape = shape is SvgLine or SvgPolyline or SvgPolygon or SvgPath;
+        RenderShapeWithEffects(shape, path, state, transform, context, scope, placesMarkers: isMarkerShape);
+        if (!isMarkerShape)
         {
-            RenderShapeWithEffects(shape, path, state, transform, context, scope);
             return;
         }
-
-        RenderShapeAndMarkers(shape, path, state, transform, context, scope);
 
         // Hand-drawn arrowheads are reported for shapes painted directly by the document, never through a use or as
         // marker content
@@ -48,52 +48,54 @@ internal static partial class SvgModelRenderer
     }
 
     /// <summary>
-    ///     Paints the fill, the stroke, and the markers of a shape in the order of its <c>paint-order</c> (SVG 2, Painting).
+    ///     Paints the fill, the stroke, and the markers of a shape in the order of its <c>paint-order</c> (SVG 2, Painting),
+    ///     all onto the surface of the context: the effects of the element wrap this whole painting.
     /// </summary>
-    /// <param name="shape">The shape.</param>
     /// <param name="path">The shape's local-space outline.</param>
     /// <param name="state">The shape's computed state, whose <c>paint-order</c> decides the order.</param>
     /// <param name="transform">The shape's composed transform.</param>
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the budgets.</param>
-    /// <remarks>
-    ///     A shape that places no marker paints its fill and its stroke in one piece, in the order of the property. With
-    ///     markers, the markers go before, between, or after the two as the property says; when they go between, the fill and
-    ///     the stroke are painted as two pieces of the shape, each through the effects of the element.
-    /// </remarks>
-    private static void RenderShapeAndMarkers(SvgShape shape, Path path, ModelState state, Matrix3x2 transform, Context context, Scope scope)
+    private static void RenderShapeAndMarkers(Path path, ModelState state, Matrix3x2 transform, Context context, Scope scope)
     {
-        if (state.MarkerStart is null && state.MarkerMid is null && state.MarkerEnd is null)
+        var parts = state.PaintOrder switch
         {
-            RenderShapeWithEffects(shape, path, state, transform, context, scope);
-            return;
-        }
-
-        switch (state.PaintOrder)
+            SvgPaintOrder.FillMarkersStroke => new[] { PaintPart.Fill, PaintPart.Markers, PaintPart.Stroke },
+            SvgPaintOrder.StrokeFillMarkers => new[] { PaintPart.Stroke, PaintPart.Fill, PaintPart.Markers },
+            SvgPaintOrder.StrokeMarkersFill => new[] { PaintPart.Stroke, PaintPart.Markers, PaintPart.Fill },
+            SvgPaintOrder.MarkersFillStroke => new[] { PaintPart.Markers, PaintPart.Fill, PaintPart.Stroke },
+            SvgPaintOrder.MarkersStrokeFill => new[] { PaintPart.Markers, PaintPart.Stroke, PaintPart.Fill },
+            _ => new[] { PaintPart.Fill, PaintPart.Stroke, PaintPart.Markers },
+        };
+        foreach (var part in parts)
         {
-            case SvgPaintOrder.MarkersFillStroke or SvgPaintOrder.MarkersStrokeFill:
+            if (part == PaintPart.Markers)
+            {
                 RenderMarkers(path, state, transform, context, scope);
-                RenderShapeWithEffects(shape, path, state, transform, context, scope);
-                break;
-
-            case SvgPaintOrder.FillMarkersStroke:
-                RenderShapeWithEffects(shape, path, state with { Stroke = SvgPaintNone.Instance }, transform, context, scope);
-                RenderMarkers(path, state, transform, context, scope);
-                RenderShapeWithEffects(shape, path, state with { Fill = SvgPaintNone.Instance }, transform, context, scope);
-                break;
-
-            case SvgPaintOrder.StrokeMarkersFill:
-                RenderShapeWithEffects(shape, path, state with { Fill = SvgPaintNone.Instance }, transform, context, scope);
-                RenderMarkers(path, state, transform, context, scope);
-                RenderShapeWithEffects(shape, path, state with { Stroke = SvgPaintNone.Instance }, transform, context, scope);
-                break;
-
-            default:
-                RenderShapeWithEffects(shape, path, state, transform, context, scope);
-                RenderMarkers(path, state, transform, context, scope);
-                break;
+            }
+            else
+            {
+                RenderShape(path, state, transform, context, scope, parts: part);
+            }
         }
     }
+
+    /// <summary>The parts of the painting of a shape, which <c>paint-order</c> puts in order.</summary>
+    private enum PaintPart
+    {
+        /// <summary>Both the fill and the stroke, in the order of <c>paint-order</c>.</summary>
+        Both,
+
+        /// <summary>The fill.</summary>
+        Fill,
+
+        /// <summary>The stroke.</summary>
+        Stroke,
+
+        /// <summary>The markers.</summary>
+        Markers,
+    }
+
 
     /// <summary>Builds the local-space outline of a shape from its typed geometry.</summary>
     /// <param name="shape">The shape node.</param>
@@ -187,7 +189,8 @@ internal static partial class SvgModelRenderer
     ///     The outline whose bounding box a gradient or pattern is laid out on, or <see langword="null"/> for
     ///     <paramref name="localPath"/> itself; a run of a text uses the whole text.
     /// </param>
-    private static void RenderShape(Path localPath, ModelState state, Matrix3x2 transform, Context context, Scope scope, Path? boxPath = null)
+    /// <param name="parts">Which part of the painting to paint: both (in the order of <c>paint-order</c>), the fill, or the stroke.</param>
+    private static void RenderShape(Path localPath, ModelState state, Matrix3x2 transform, Context context, Scope scope, Path? boxPath = null, PaintPart parts = PaintPart.Both)
     {
         // A hidden element paints nothing; a descendant (a tspan of a text) that says visible is painted by its own run
         if (!state.Visible || localPath.Subpaths.Count == 0)
@@ -200,6 +203,18 @@ internal static partial class SvgModelRenderer
         // Valid factors can multiply into geometry the rasterizer was never meant to see; skip only this shape
         if (!IsWithinCoordinateMagnitudeBudget(pixelPath))
         {
+            return;
+        }
+
+        if (parts == PaintPart.Fill)
+        {
+            RenderFill(boxPath ?? localPath, pixelPath, state, transform, context, scope);
+            return;
+        }
+
+        if (parts == PaintPart.Stroke)
+        {
+            RenderStroke(boxPath ?? localPath, pixelPath, state, transform, context, scope);
             return;
         }
 

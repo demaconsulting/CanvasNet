@@ -67,6 +67,10 @@ internal static partial class SvgModelRenderer
     ///     The styled runs of a text whose runs differ from <paramref name="state"/>, painted one by one in place of
     ///     <paramref name="localPath"/>; <see langword="null"/> to paint <paramref name="localPath"/> with the state.
     /// </param>
+    /// <param name="placesMarkers">
+    ///     Whether the element is a <c>line</c>, <c>polyline</c>, <c>polygon</c>, or <c>path</c>, whose markers are part of
+    ///     its painting: they are painted, in the order of <c>paint-order</c>, inside the same effects as its fill and stroke.
+    /// </param>
     private static void RenderShapeWithEffects(
         SvgElement element,
         Path localPath,
@@ -74,7 +78,8 @@ internal static partial class SvgModelRenderer
         Matrix3x2 transform,
         Context context,
         Scope scope,
-        IReadOnlyList<ModelTextRun>? runs = null)
+        IReadOnlyList<ModelTextRun>? runs = null,
+        bool placesMarkers = false)
     {
         // Nothing is painted for a hidden element, so its effects would only work on an empty buffer; a text paints its
         // runs one by one, and each run carries its own visibility
@@ -83,14 +88,94 @@ internal static partial class SvgModelRenderer
             return;
         }
 
+        // The markers of a shape are part of what it paints, so its opacity, clip, mask, and filter apply to them too
+        var hasMarkers = placesMarkers && HasMarkerReferences(state);
         var effects = ResolveEffects(element, context, scope.MarkerDepth > 0);
-        if (effects.IsEmpty && !NeedsTextRunsLayer(runs, state))
+        var needsLayer = NeedsOpacityLayer(element, runs, state, hasMarkers);
+        if (effects.IsEmpty && !needsLayer)
         {
-            RenderShapeOrRuns(localPath, runs, state, transform, context, scope);
+            RenderShapeOrRuns(localPath, runs, state, transform, context, scope, hasMarkers);
             return;
         }
 
-        RenderShapeEffectsPipeline(effects, localPath, state, transform, context, scope, runs);
+        RenderShapeEffectsPipeline(effects, localPath, state, transform, context, scope, runs, hasMarkers, needsLayer);
+    }
+
+    /// <summary>
+    ///     Tells whether an element that paints more than once needs its own layer for an <c>opacity</c> below 1: the fill, the
+    ///     stroke, and the markers of a shape (and the runs of a text) are one group, composited once with the opacity, so
+    ///     that they do not show through each other (CSS Color 4; SVG 2, Rendering Model). An element that paints once is
+    ///     identical with its opacity folded into the paint and needs none.
+    /// </summary>
+    /// <param name="element">The shape or text; a <c>line</c> has no area to fill.</param>
+    /// <param name="runs">The runs of a text, or <see langword="null"/>.</param>
+    /// <param name="state">The element's computed state, whose opacity is the product of every opacity not applied yet.</param>
+    /// <param name="hasMarkers">Whether the element places markers.</param>
+    /// <returns><see langword="true"/> for an opacity strictly between 0 and 1 over more than one paint.</returns>
+    private static bool NeedsOpacityLayer(SvgElement element, IReadOnlyList<ModelTextRun>? runs, ModelState state, bool hasMarkers)
+    {
+        if (!(state.Opacity > 0f && state.Opacity < 1f))
+        {
+            return false;
+        }
+
+        if (runs is { Count: > 1 })
+        {
+            return true;
+        }
+
+        var paints = runs is { Count: 1 } ? runs[0].State : state;
+        var operations = (paints.Fill is not SvgPaintNone && element is not SvgLine ? 1 : 0)
+            + (paints.Stroke is not SvgPaintNone && paints.StrokeWidth > 0f ? 1 : 0)
+            + (hasMarkers ? 1 : 0);
+        return operations >= 2;
+    }
+
+    /// <summary>Tells whether any of the three marker properties of a state names a marker.</summary>
+    /// <param name="state">The shape's computed state.</param>
+    /// <returns><see langword="true"/> when a reference is set.</returns>
+    private static bool HasMarkerReferences(ModelState state) =>
+        state.MarkerStart is not null || state.MarkerMid is not null || state.MarkerEnd is not null;
+
+    /// <summary>
+    ///     Tells whether a container needs its own layer for an <c>opacity</c> below 1: with two or more children that
+    ///     render, the children are composited as one group with the opacity applied once (CSS Color 4; SVG 2, Rendering
+    ///     Model), so that overlapping children do not show through each other. A container with one child that renders
+    ///     passes the opacity to it, which is identical, and the child makes a layer when it needs one.
+    /// </summary>
+    /// <param name="state">The container's computed state, whose opacity is the product of every opacity not applied yet.</param>
+    /// <param name="children">The children that are drawn.</param>
+    /// <returns><see langword="true"/> for an opacity strictly between 0 and 1 over two or more rendering children.</returns>
+    private static bool NeedsGroupOpacityLayer(ModelState state, IReadOnlyList<SvgNode> children)
+    {
+        if (!(state.Opacity > 0f && state.Opacity < 1f))
+        {
+            return false;
+        }
+
+        var rendering = 0;
+        foreach (var child in children)
+        {
+            if (child is SvgElement element and not SvgSymbol && !IsNonRendering(child) && !ComputesToNone(element) && ++rendering >= 2)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Limits an effects region to a surface: what lies outside it is never seen, so no layer needs to cover it.</summary>
+    /// <param name="region">The region in pixels.</param>
+    /// <param name="surface">The surface the layer is composited onto.</param>
+    /// <returns>The part of the region on the surface, or <see langword="null"/> when none of it is.</returns>
+    private static (int X, int Y, int Width, int Height)? ClampRegionToSurface((int X, int Y, int Width, int Height) region, Surface surface)
+    {
+        var left = Math.Max(region.X, 0);
+        var top = Math.Max(region.Y, 0);
+        var right = Math.Min(region.X + region.Width, surface.Width);
+        var bottom = Math.Min(region.Y + region.Height, surface.Height);
+        return right <= left || bottom <= top ? null : (left, top, right - left, bottom - top);
     }
 
     /// <summary>
@@ -104,12 +189,15 @@ internal static partial class SvgModelRenderer
     /// <param name="context">The render context.</param>
     /// <param name="scope">The recursion depths and the budgets.</param>
     /// <param name="runs">The runs of a text, or <see langword="null"/>.</param>
+    /// <param name="hasMarkers">Whether the markers of the shape are painted with it, inside the buffer.</param>
+    /// <param name="needsLayer">Whether the opacity of the element needs a layer of its own.</param>
     /// <remarks>
     ///     The buffer is sized by the region of the filter when there is one, then by the region of the mask, otherwise by
-    ///     the painted, stroke-expanded bounds. An <c>objectBoundingBox</c> effect on an element whose box has no width or
-    ///     no height paints nothing. If no region can be established, or the shared effects budget declines the buffers, the
-    ///     shape is painted directly; a filter that does not survive its own guard never applies, but a clip or a mask that
-    ///     is also present still does.
+    ///     the painted, stroke-expanded bounds, with the content of the markers. An <c>objectBoundingBox</c> effect on an
+    ///     element whose box has no width or no height paints nothing. If no region can be established, or the shared effects
+    ///     budget declines the buffers (charged before any is allocated), the shape is painted directly, with its opacity
+    ///     folded into its paints; a filter that does not survive its own guard never applies, but a clip or a mask that is
+    ///     also present still does. A layer for the opacity alone is limited to the surface.
     /// </remarks>
     private static void RenderShapeEffectsPipeline(
         EffectsSet effects,
@@ -118,7 +206,9 @@ internal static partial class SvgModelRenderer
         Matrix3x2 transform,
         Context context,
         Scope scope,
-        IReadOnlyList<ModelTextRun>? runs = null)
+        IReadOnlyList<ModelTextRun>? runs = null,
+        bool hasMarkers = false,
+        bool needsLayer = false)
     {
         // Two boxes: the object bounding box that objectBoundingBox units map onto, and the painted, stroke-expanded box
         // that sizes a clip-only buffer
@@ -126,15 +216,34 @@ internal static partial class SvgModelRenderer
         var paintedBounds = runs == null
             ? ExpandBoundsForStrokeValues(geometryBounds, state.Stroke is not SvgPaintNone, state.StrokeWidth)
             : ComputeTextRunsBounds(runs);
+        if (hasMarkers)
+        {
+            var markerCount = 0;
+            var markerScope = scope with { WorkBudget = new GeometryWorkBudget() };
+            if (ComputeMarkerContentLocalBounds(localPath, state, Matrix3x2.Identity, context, markerScope, ref markerCount) is { } markerBounds)
+            {
+                paintedBounds = paintedBounds.Union(markerBounds);
+            }
+        }
+
         if (IsObjectBoundingBoxEffectOnEmptyBox(effects, geometryBounds))
         {
             return;
         }
 
         var region = ResolveEffectsRegionPixelBounds(effects, geometryBounds, paintedBounds, transform, state);
+        if (region != null && effects.IsEmpty)
+        {
+            region = ClampRegionToSurface(region.Value, context.Surface);
+            if (region == null)
+            {
+                return;
+            }
+        }
+
         if (region == null)
         {
-            RenderShapeOrRuns(localPath, runs, state, transform, context, scope);
+            RenderShapeOrRuns(localPath, runs, state, transform, context, scope, hasMarkers);
             return;
         }
 
@@ -144,9 +253,9 @@ internal static partial class SvgModelRenderer
         var primitiveCount = effects.Filter == null ? 0 : CountFilterPrimitiveWorkUnits(effects.Filter);
         var filterApplies = effects.Filter != null && primitiveCount != 0 &&
             IsFilterPrimitiveWorkWithinBudget(primitiveCount, pixelWidth, pixelHeight);
-        if (!filterApplies && effects.ClipPath == null && effects.Mask == null && !NeedsTextRunsLayer(runs, state))
+        if (!filterApplies && effects.ClipPath == null && effects.Mask == null && !needsLayer)
         {
-            RenderShapeOrRuns(localPath, runs, state, transform, context, scope);
+            RenderShapeOrRuns(localPath, runs, state, transform, context, scope, hasMarkers);
             return;
         }
 
@@ -161,7 +270,7 @@ internal static partial class SvgModelRenderer
             pixelHeight);
         if (!context.FilterBudget.TryCharge(workUnits))
         {
-            RenderShapeOrRuns(localPath, runs, state, transform, context, scope);
+            RenderShapeOrRuns(localPath, runs, state, transform, context, scope, hasMarkers);
             return;
         }
 
@@ -170,7 +279,7 @@ internal static partial class SvgModelRenderer
         var localToTemp = transform * Matrix3x2.CreateTranslation(-pixelX, -pixelY);
 
         // The content is painted fully opaque; the opacity of the shape applies once, to the result
-        RenderShapeOrRuns(localPath, runs, state with { Opacity = 1f }, localToTemp, context.WithSurface(content), scope);
+        RenderShapeOrRuns(localPath, runs, state with { Opacity = 1f }, localToTemp, context.WithSurface(content), scope, hasMarkers);
         ApplyEffectsAndComposite(effects, filterApplies, new EffectsTarget(content, geometryBounds, pixelX, pixelY, transform), state, context, scope);
     }
     /// <summary>
@@ -540,6 +649,16 @@ internal static partial class SvgModelRenderer
         }
 
         var region = ResolveEffectsRegionPixelBounds(effects, geometryBounds, paintedBounds, childrenTransform, state);
+        if (region != null && effects.IsEmpty)
+        {
+            // A layer for the opacity alone only needs to cover the surface
+            region = ClampRegionToSurface(region.Value, context.Surface);
+            if (region == null)
+            {
+                return;
+            }
+        }
+
         if (region == null)
         {
             Draw(state, Matrix3x2.Identity, context);
@@ -549,11 +668,11 @@ internal static partial class SvgModelRenderer
         var (pixelX, pixelY, pixelWidth, pixelHeight) = region.Value;
 
         // The same guards as a shape: a filter that cannot apply leaves a clip or a mask in force, and nothing at all
-        // leaves the children painted directly
+        // leaves the children painted directly (with their opacity folded into their paints)
         var primitiveCount = effects.Filter == null ? 0 : CountFilterPrimitiveWorkUnits(effects.Filter);
         var filterApplies = effects.Filter != null && primitiveCount != 0 &&
             IsFilterPrimitiveWorkWithinBudget(primitiveCount, pixelWidth, pixelHeight);
-        if (!filterApplies && effects.ClipPath == null && effects.Mask == null)
+        if (!filterApplies && effects.ClipPath == null && effects.Mask == null && !NeedsGroupOpacityLayer(state, children))
         {
             Draw(state, Matrix3x2.Identity, context);
             return;

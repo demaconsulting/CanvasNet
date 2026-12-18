@@ -114,6 +114,17 @@ svg elements are all drawn, each in the viewport of its parent; and that twenty 
 uses each, a million elements, are rejected by the element budget with its message. The viewport itself is verified
 against the specification by the `Conformance_NestedSvg_*` tests of the subsystem.
 
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-OpacityGroups: Opacity Layers Are Charged And Bounded
+
+**Tests**: `SvgModelRenderer_Render_OpacityGroup_ChargesItsLayerBeforeAllocating`,
+`SvgModelRenderer_Render_ManyOpacityGroupsOnALargeRaster_DeclineTheEffectsBudgetAndStillPaint`
+
+Renders a half-transparent group of two overlapping rectangles and asserts that exactly one layer of the painted box
+(100 by 40, 4,000 units) is charged and allocated, and that the overlap is the front rectangle at half alpha; renders
+ninety such groups on an 800 by 800 raster (640,000 units a layer) and asserts that 78 layers are charged and allocated
+(49,920,000 of the 50,000,000 units, the pixels allocated equal to the work charged), that the other 12 are declined
+and recorded as rejections, and that the declined groups still paint.
+
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-VisibilityAndPaintOrder: Hidden Elements And The Order Of Painting
 
 **Tests**: `Conformance_Visibility_HiddenAndCollapse_PaintNothing`,

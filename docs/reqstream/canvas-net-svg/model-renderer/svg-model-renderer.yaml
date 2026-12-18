@@ -34,8 +34,9 @@ sections:
                 title: >-
                   The SvgModelRenderer unit shall draw rect (with rounded corners), circle, ellipse, line, polyline,
                   polygon, and path, fill and stroke them with solid colors, linear and radial gradients (with a
-                  fallback color for a reference that names no usable paint server), fill rules, opacities that multiply
-                  down the tree, dash arrays and offsets, caps, joins, and miter limits, resolving every length with the
+                  fallback color for a reference that names no usable paint server), fill rules, opacities (a
+                  container and an element that paints more than once composited as one group), dash arrays and
+                  offsets, caps, joins, and miter limits, resolving every length with the
                   units, percentages, and expressions of the shared length resolver, and leave an image it cannot
                   resolve undrawn without failing.
                 justification: |
@@ -188,6 +189,19 @@ sections:
                   - SvgModelRenderer_Render_NestedSvg_IsDrawnAndItsContentCanBeUsed
                   - SvgModelRenderer_Render_NestedSvgNestedFiftyDeep_IsDrawn
                   - SvgModelRenderer_Render_NestedSvgFanOutThroughUse_ExceedsTheElementBudget
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-OpacityGroups
+                title: >-
+                  The SvgModelRenderer unit shall render an element with an opacity strictly between 0 and 1 that paints
+                  more than once into a layer and composite it once, charge the layer to the cumulative effects budget
+                  before allocating it and limit it to the surface, decline it deterministically when the budget is
+                  spent, and paint the markers of a shape inside the group of its fill and stroke.
+                justification: |
+                  The layers of opacity are as unbounded as the effects the pipeline already bounds; one charge
+                  formula keeps them under the same budget and the counters make the work observable.
+                tests:
+                  - SvgModelRenderer_Render_OpacityGroup_ChargesItsLayerBeforeAllocating
+                  - SvgModelRenderer_Render_ManyOpacityGroupsOnALargeRaster_DeclineTheEffectsBudgetAndStillPaint
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-VisibilityAndPaintOrder
                 title: >-

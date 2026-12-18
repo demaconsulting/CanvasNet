@@ -716,7 +716,7 @@ internal static partial class SvgModelRenderer
     {
         // The effects of an element that is part of marker content are never resolved
         var effects = ResolveEffects(element, context, scope.MarkerDepth > 0);
-        if (effects.IsEmpty)
+        if (effects.IsEmpty && !NeedsGroupOpacityLayer(state, children))
         {
             RenderChildrenDirect(children, state, transform, context, scope.Nested());
             return;
@@ -932,7 +932,12 @@ internal static partial class SvgModelRenderer
         }
 
         instance = new SymbolInstance(width, height, viewportFit);
-        targetState = state with { Basis = basis with { ViewportWidth = width, ViewportHeight = height } };
+
+        // The user coordinate system of the content is the one the viewBox makes, so percentages and viewport units inside
+        // resolve against the size of the viewBox when there is one (SVG 2, Coordinate Systems 8.3), else the viewport
+        var basisWidth = symbol.ViewBox is { } box ? box.Width : width;
+        var basisHeight = symbol.ViewBox is { } box2 ? box2.Height : height;
+        targetState = state with { Basis = basis with { ViewportWidth = basisWidth, ViewportHeight = basisHeight } };
         return true;
     }
 }

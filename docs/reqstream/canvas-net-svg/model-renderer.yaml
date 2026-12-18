@@ -212,6 +212,57 @@ sections:
               - Conformance_PaintOrder_AppliesToText
               - Conformance_PaintOrder_HiddenShapePaintsNothingInAnyOrder
 
+          - id: CanvasNetSvg-ModelRenderer-GroupOpacity
+            title: >-
+              The ModelRenderer subsystem shall render the opacity of a container (g, a, switch, nested svg, a symbol or
+              use instance) with two or more children that render, and of a shape that paints a fill and a stroke or
+              markers, and of a text, as one group composited once with the opacity, so that overlapping children and
+              the fill and the stroke of one shape do not show through each other, nested groups composite one inside
+              the other, a container with one rendering child passes the opacity to it identically, an opacity of 1 and
+              of 0 are exact, and the layer is limited to the surface, charged to the effects budget before it is
+              allocated, and declined deterministically with the opacity folded into the paints.
+            justification: |
+              Folding the opacity into every paint is only right for an element that paints once; CSS Color 4 and SVG 2
+              composite a group once, and the layer must be bounded like every other effect.
+            children:
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-OpacityGroups
+            tests:
+              - Conformance_GroupOpacity_CompositesTheChildrenAsOneGroup
+              - Conformance_GroupOpacity_NestedGroupsMultiplyAndStillHideWhatIsBehind
+              - Conformance_GroupOpacity_AChildGroupIsCompositedBeforeItsParent
+              - Conformance_GroupOpacity_ASingleChildIsTheChildWithTheOpacity
+              - Conformance_GroupOpacity_OneAndZeroAreExact
+              - Conformance_ShapeOpacity_FillAndStrokeAreCompositedAsOneGroup
+              - Conformance_ShapeOpacity_TextFillAndStrokeAreCompositedAsOneGroup
+              - Conformance_ShapeOpacity_APaintAloneIsTheSameAtTheOpacity
+
+          - id: CanvasNetSvg-ModelRenderer-MarkersWithTheShape
+            title: >-
+              The ModelRenderer subsystem shall paint the markers of a line, polyline, polygon, and path as part of the
+              shape, in the order of paint-order with its fill and stroke, inside one group, so that the opacity,
+              clip-path, mask, and filter of the shape apply to them.
+            justification: |
+              SVG 2 paints the markers with the element and applies its effects to the result; markers outside the
+              effects drop the clip, the mask, the filter, and the opacity from part of the element.
+            children:
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-OpacityGroups
+            tests:
+              - Conformance_Markers_AreInsideTheOpacityOfTheShape
+              - Conformance_Markers_AreClippedAndMaskedWithTheShape
+              - Conformance_Markers_AreFilteredWithTheShape
+              - Conformance_Markers_KeepTheirPaintOrderInsideTheEffects
+
+          - id: CanvasNetSvg-ModelRenderer-SymbolPercentages
+            title: >-
+              The ModelRenderer subsystem shall resolve the percentages and viewport units inside the content of a
+              symbol instance against the size of the symbol's viewBox when it has one, else against the viewport the
+              use gives it.
+            justification: |
+              The viewBox makes the user coordinate system of the content (SVG 2, Coordinate Systems 8.3).
+            tests:
+              - Conformance_Symbol_PercentagesResolveAgainstTheViewBox
+              - Conformance_Symbol_PercentagesWithoutAViewBoxResolveAgainstTheViewport
+
           - id: CanvasNetSvg-ModelRenderer-NestedSvg
             title: >-
               The ModelRenderer subsystem shall render a nested svg as SVG 2 says: a viewport at its x, y, width, and

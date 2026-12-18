@@ -127,7 +127,15 @@ CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox
 - **`symbol`**: a `symbol` is drawn only through a `use`, never where it is written. The `use` gives it a viewport at
   the `x` and `y` of the `use` plus those of the symbol, with the `width` and `height` of the `use`, else of the symbol,
   else 100%; the `viewBox` is fitted with the symbol's `preserveAspectRatio`, and the content is clipped to the viewport
-  unless `overflow` is `visible` or `auto`. A viewport with no width or height draws nothing.
+  unless `overflow` is `visible` or `auto`. A viewport with no width or height draws nothing. Percentages and
+  viewport units inside the content resolve against the size of the `viewBox` when there is one, else against the
+  viewport.
+- **`opacity`**: the opacity of a container (`g`, `a`, `switch`, a nested `svg`, the instance of a `symbol` or a `use`)
+  with two or more children that render is applied to the children as one group, composited once, so overlapping
+  children do not show through each other; a shape with a fill and a stroke (or markers), and a text with a stroke, is a
+  group too. The group is charged to the effects budget like a filter before it is allocated; when the budget is spent
+  the group is drawn directly with the opacity multiplied into each paint. The markers of a shape are part of its
+  painting: its `opacity`, `clip-path`, `mask`, and `filter` apply to them too.
 - **Nested `svg`**: an `svg` inside the document establishes a viewport of its own (SVG 2, Structure 5.1), where it is
   written or through a `use`. It is placed at its `x` and `y` (default 0) with its `width` and `height`, which when
   absent, `auto`, or negative are 100% of the viewport of its parent (a percentage is one of it too), and a size of zero
@@ -151,9 +159,7 @@ CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox
   are to be painted; the ones left out follow in that order, so `paint-order: stroke` is `stroke fill markers`. It is
   inherited and applies to shapes and to text (each run of a text paints its own fill and stroke in the order), so a
   stroke can be painted under its fill, and a marker under or between the two. A value with a keyword twice, an
-  unknown keyword, or `normal` with another keyword is invalid and dropped. When the markers go between the fill and
-  the stroke of a shape that has a `clip-path`, `mask`, or `filter`, the fill and the stroke go through the effect one
-  after the other.
+  unknown keyword, or `normal` with another keyword is invalid and dropped.
 - **Invalid values are dropped**: a property value that does not parse (`fill="oops"`, `stroke-width="3furlong"`, an
   invalid `rgba()`) is ignored as if it were not written, so the next source (a style sheet beneath an inline style) or
   the inherited or initial value applies, as in a browser. A malformed geometry attribute of a shape (`width`, `d`,

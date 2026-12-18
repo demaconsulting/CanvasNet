@@ -281,6 +281,42 @@ public class SvgModelRendererEffectsTests
         Assert.Equal(Clear, model[75, 25]);
     }
 
+    /// <summary>Proves that a group with an opacity charges its layer to the effects budget, before it is allocated, as an effect does.</summary>
+    [Fact]
+    public void SvgModelRenderer_Render_OpacityGroup_ChargesItsLayerBeforeAllocating()
+    {
+        // Arrange: two overlapping rectangles in a half-transparent group, whose painted box is 100 by 40
+        var svg = Std("<g opacity='0.5'><rect width='60' height='40' fill='red'/><rect x='40' width='60' height='40' fill='blue'/></g>");
+        var diagnostics = new SvgRenderSupport.RenderDiagnostics();
+
+        // Act
+        using var model = RenderModel(svg, diagnostics: diagnostics);
+
+        // Assert: one layer of the box, charged and allocated once
+        AssertCounters(diagnostics, 4000, 0, 1, 4000);
+        Assert.Equal(new Rgba32(0, 0, 255, 128), model[50, 20]);
+    }
+
+    /// <summary>
+    ///     Proves that the layers of opacity groups are bounded by the effects budget: once it is spent a group is painted
+    ///     directly with its opacity folded into its paints, and the counters record where that happened.
+    /// </summary>
+    [Fact]
+    public void SvgModelRenderer_Render_ManyOpacityGroupsOnALargeRaster_DeclineTheEffectsBudgetAndStillPaint()
+    {
+        // Arrange: 90 groups that each cover an 800 by 800 raster (640,000 units a layer, 78 of which fit in 50,000,000)
+        var groups = string.Concat(Enumerable.Repeat(
+            "<g opacity='0.5'><rect width='100' height='100' fill='red'/><rect width='100' height='100' fill='blue'/></g>", 90));
+        var diagnostics = new SvgRenderSupport.RenderDiagnostics();
+
+        // Act
+        using var model = RenderModel(Std(groups), diagnostics: diagnostics, width: 800, height: 800);
+
+        // Assert: 78 layers were charged and allocated, 12 were declined, and the declined groups still painted
+        AssertCounters(diagnostics, 49_920_000, 12, 78, 49_920_000);
+        Assert.NotEqual(Clear, model[400, 400]);
+    }
+
     /// <summary>Proves that nested svg elements nested deeply are all drawn, each in the viewport of its parent, and each is counted by the element budget.</summary>
     [Fact]
     public void SvgModelRenderer_Render_NestedSvgNestedFiftyDeep_IsDrawn()

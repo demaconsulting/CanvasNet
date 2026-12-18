@@ -142,7 +142,7 @@ internal static partial class SvgModelRenderer
         var contentState = NestedContentState(state, viewport);
         var childScope = scope with { UseViewport = null };
         var effects = ResolveEffects(svg, context, scope.MarkerDepth > 0);
-        if (effects.IsEmpty)
+        if (effects.IsEmpty && !NeedsGroupOpacityLayer(contentState, svg.Children))
         {
             DrawNestedContent(svg, contentState, Matrix3x2.Identity, viewport, viewportToPixel, context, childScope.Nested());
             return;
