@@ -113,12 +113,97 @@ public class SvgFlattenerModelTests
         Assert.Contains("<desc>D</desc>", text, StringComparison.Ordinal);
         Assert.Contains("fill=\"#008000\"", text, StringComparison.Ordinal);
         Assert.Equal(
-            [("svg-foreign-namespace", 3), ("svg-unsupported-element", 4), ("svg-unsupported-element", 6), ("svg-unsupported-element", 7)],
+            [("svg-foreign-namespace", 3), ("svg-unsupported-element", 4), ("svg-unsupported-element", 6), ("svg-unsupported-element", 7), ("svg-dropped-attributes", 8), ("svg-dropped-attributes", 8)],
             result.Diagnostics.Select(d => (d.Code, d.Location?.Line ?? 0)).OrderBy(d => d.Item2));
         Assert.All(result.Diagnostics, d => Assert.Equal(("warning", "svg"), (d.Severity, d.Source)));
         Assert.Empty(SvgReader.Read(text).Diagnostics.Items);
     }
 
+    /// <summary>
+    ///     Test that attributes the model does not carry are not lost silently: one warning for each namespace (all its
+    ///     elements together) and for each kind of element that lost attributes of no namespace, each with the count, some
+    ///     names, and the first line; none for the namespace declarations, for the version information of the root, or for the
+    ///     attributes of an element that is dropped as a whole; and none of them is written to the copy.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_AttributesTheModelDoesNotCarry_AreReportedPerNamespaceAndElement()
+    {
+        // Arrange: Inkscape attributes on four elements, a private namespace, unknown attributes on a group, two rectangles and a
+        // path, the root's version information, an element that is dropped with its attributes, and the declarations
+        using var directory = new TempDirectory();
+        WritePng(directory.Combine("logo.png"));
+        var input = FixtureFactory.WriteText(
+            directory.Path,
+            "a.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:inkscape='http://www.inkscape.org/namespaces/inkscape'\n"
+            + "     xmlns:x='urn:x' version='1.1' baseProfile='full' viewBox='0 0 100 100' width='100' height='100' inkscape:version='1.3' x:a='1'>\n"
+            + "  <metadata inkscape:foo='1' other='2'/>\n"
+            + "  <g inkscape:groupmode='layer' inkscape:label='L' data-id='7'>\n"
+            + "    <rect width='9' height='9' inkscape:label='R' unknown='1'/><rect width='9' height='9' data-id='8' unknown='2'/>\n"
+            + "    <path d='M0 0L9 9' inkscape:connector-curvature='0' data-id='9'/>\n"
+            + "  </g>\n"
+            + "  <image xlink:href='logo.png' width='20' height='20'/></svg>");
+        var output = directory.Combine("b.svg");
+
+        // Act
+        var result = SvgFlattener.Execute(SourceLoader.Probe(input), new FlattenRequest(output) { SelfContained = true });
+
+        // Assert: one warning for each group in document order with the first line, after the one for the metadata element
+        Assert.Equal(
+            [
+                ("svg-unsupported-element", 3, "Dropped element <metadata>, which the model does not represent."),
+                ("svg-dropped-attributes", 1, "dropped 5 attributes in namespace http://www.inkscape.org/namespaces/inkscape (version, groupmode, label, connector-curvature)"),
+                ("svg-dropped-attributes", 1, "dropped 1 attribute in namespace urn:x (a)"),
+                ("svg-dropped-attributes", 4, "dropped 1 attribute on <g> (data-id)"),
+                ("svg-dropped-attributes", 5, "dropped 3 attributes on <rect> (unknown, data-id)"),
+                ("svg-dropped-attributes", 6, "dropped 1 attribute on <path> (data-id)"),
+            ],
+            result.Diagnostics.Select(d => (d.Code, d.Location?.Line ?? 0, d.Message)));
+        Assert.All(result.Diagnostics, d => Assert.Equal("warning", d.Severity));
+        var text = File.ReadAllText(output);
+        Assert.DoesNotContain("data-id", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("inkscape", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("baseProfile", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that attributes the model does not carry are an error with the strict policy, also when nothing else is dropped
+    ///     and when the drawing is a linked SVG file, and that a drawing with only declarations and the version information of
+    ///     its root has no note.
+    /// </summary>
+    [Fact]
+    public void SvgFlattener_Execute_AttributesTheModelDoesNotCarry_StrictIsAnError()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        WritePng(directory.Combine("logo.png"));
+        var clean = FixtureFactory.WriteText(
+            directory.Path,
+            "clean.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:i='urn:i' version='1.1' viewBox='0 0 100 100'><image xlink:href='logo.png' width='20' height='20'/></svg>");
+        var lost = FixtureFactory.WriteText(
+            directory.Path,
+            "lost.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:i='urn:i' viewBox='0 0 100 100'><rect width='5' height='5' i:note='x'/><image xlink:href='logo.png' width='20' height='20'/></svg>");
+        var nested = FixtureFactory.WriteText(
+            directory.Path,
+            "outer.svg",
+            "<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 100 100'><image xlink:href='lost.svg' width='50' height='50'/></svg>");
+
+        // Act
+        var quiet = SvgFlattener.Execute(SourceLoader.Probe(clean), new FlattenRequest(directory.Combine("c.svg")) { Strict = true, SelfContained = true });
+        var error = Assert.Throws<ViewerException>(() => SvgFlattener.Execute(SourceLoader.Probe(lost), new FlattenRequest(directory.Combine("l.svg")) { Strict = true, SelfContained = true }));
+        var inner = SvgFlattener.Execute(SourceLoader.Probe(nested), new FlattenRequest(directory.Combine("o.svg")) { SelfContained = true });
+
+        // Assert: no note for the declarations and the version; an error naming the namespace; a warning about the nested file with its origin
+        Assert.Empty(quiet.Diagnostics);
+        Assert.Equal(ErrorCodes.UnsupportedFeature, error.Code);
+        Assert.Contains("urn:i", error.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(directory.Combine("l.svg")));
+        var note = Assert.Single(inner.Diagnostics, d => d.Code == "svg-dropped-attributes");
+        Assert.Contains("urn:i", note.Message, StringComparison.Ordinal);
+        Assert.Equal("warning", note.Severity);
+    }
     /// <summary>
     ///     Test that under the strict policy the content the model drops is an error and nothing is written.
     /// </summary>

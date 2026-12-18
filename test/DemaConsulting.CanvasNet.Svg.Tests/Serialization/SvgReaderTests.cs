@@ -341,6 +341,31 @@ public partial class SvgReaderTests
     }
 
     /// <summary>
+    ///     Proves that the attributes the model does not use are listed, grouped by namespace and by element, with the first
+    ///     line, and that the declarations, the version information of the root, the attributes of a dropped element, and what
+    ///     the model reads are not.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_AttributesTheModelDoesNotUse_AreListedByNamespaceAndElement()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read(
+            "<svg xmlns='http://www.w3.org/2000/svg' xmlns:i='urn:i' version='1.1' width='10' height='10' i:a='1'>\n"
+            + "<metadata i:m='1' q='2'/><rect width='1' height='1' i:b='2' i:a='3' z='4' fill='red'/><circle r='1' z='5' y='6'/>"
+            + "<g role='img' data-a='1' data-b='2' data-c='3' data-d='4' data-e='5' data-f='6' data-g='7'/></svg>");
+
+        // Assert
+        Assert.Equal(
+            [
+                new SvgDroppedAttributes("urn:i", null, 3, "a, b", 1),
+                new SvgDroppedAttributes(null, "rect", 1, "z", 2),
+                new SvgDroppedAttributes(null, "circle", 2, "z, y", 2),
+                new SvgDroppedAttributes(null, "g", 8, "role, data-a, data-b, data-c, data-d, ...", 2),
+            ],
+            document.DroppedAttributes);
+        Assert.Empty(SvgReader.Read("<svg xmlns='http://www.w3.org/2000/svg' xmlns:i='urn:i' version='1.1' baseProfile='full'><rect id='a' class='b' style='fill:red' width='1' height='1'/></svg>").DroppedAttributes);
+    }
+    /// <summary>
     ///     Proves that an image keeps the <c>defer</c> keyword of its <c>preserveAspectRatio</c> and the line it was read
     ///     from, that the writer gives the keyword back, and that the line is not part of what a document is.
     /// </summary>

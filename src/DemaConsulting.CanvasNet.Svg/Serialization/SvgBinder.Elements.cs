@@ -117,6 +117,9 @@ internal sealed partial class SvgBinder
     /// <returns>The shared data.</returns>
     private Common ReadCommon(int index, ref string? fault, bool transform)
     {
+        // Every element the model represents is read here, which is how the attributes it did not use are known to be lost
+        _raw.MarkBound(index);
+
         // The transform attribute composes into one matrix; a malformed one is a deferred fault
         Matrix3x2? matrix = null;
         if (transform && Attr(index, "transform") is { } text)
@@ -209,7 +212,7 @@ internal sealed partial class SvgBinder
     /// <returns>The bindings, or <see langword="null"/> when the element has no attribute of the namespace.</returns>
     private SvgPositionBindings? ReadBinding(int index)
     {
-        var attributes = _raw.GetAttributes(index).Where(a => a.Name.StartsWith("cn:", StringComparison.Ordinal)).ToList();
+        var attributes = _raw.TakeAttributes(index, a => a.Name.StartsWith("cn:", StringComparison.Ordinal));
         if (attributes.Count == 0)
         {
             return null;

@@ -431,7 +431,18 @@ with only the link of the image a data URI of the PNG file, with the `defer` key
 all of them, with the title, the description, and the resolved fill kept, one warning for the named view
 (`svg-foreign-namespace`) and one each for the metadata, the script, and the `foreignObject`
 (`svg-unsupported-element`) with the lines they are on and the severity `warning`, and the copy reads back with no
-finding; with the strict option the same drawing is `unsupported-feature` and nothing is written.
+finding; with the strict option the same drawing is `unsupported-feature` and nothing is written. The `inkscape:` and
+`sodipodi:` attributes of the rectangle are two further warnings (`svg-dropped-attributes`, one for each namespace).
+
+**SvgFlattener_Execute_AttributesTheModelDoesNotCarry_AreReportedPerNamespaceAndElement** and
+**SvgFlattener_Execute_AttributesTheModelDoesNotCarry_StrictIsAnError**: Inkscape attributes on the root, a group, a
+rectangle, and a path (one warning for the namespace with the count 5 and four names, on the line of the first), a
+private namespace (one warning), unknown attributes on a group, two rectangles (count 3), and a path (one warning for
+each kind of element, in document order, with the first line), and none for the `xmlns` declarations, the `version` and
+`baseProfile` of the root, and the attributes of a dropped `metadata` element; none of them is in the copy; with the
+strict option an unused attribute alone is `unsupported-feature` naming its namespace with nothing written, a drawing
+with only declarations and a version is flattened with no note, and the unused attribute of a nested SVG file is a
+warning whose origin is the file.
 
 **SvgFlattener_Execute_TwoRuns_WriteIdenticalBytes** and **SvgFlattener_Execute_SameInputTwice_WritesIdenticalBytes**:
 the same input gives the same bytes. **ViewerAssembly_ReferencesNoXmlTreeOrXmlReaderWriter**: the metadata of the viewer

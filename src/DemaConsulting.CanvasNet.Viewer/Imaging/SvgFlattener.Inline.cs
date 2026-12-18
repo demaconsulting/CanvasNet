@@ -669,7 +669,7 @@ public static partial class SvgFlattener
             }
 
             // What the model dropped while it read the file is not in the copy
-            _modelNotes.AddRange(SourceLoader.SvgModelNotes(drawing.Model.Diagnostics, name).Select(note => note with { Origin = inner }));
+            _modelNotes.AddRange(SourceLoader.SvgFlattenNotes(drawing.Model, name).Select(note => note with { Origin = inner }));
 
             // The links to files only CanvasNet draws that the resolver never drew in this file are reported
             var asked = _images.Resolver.Requested

@@ -401,7 +401,7 @@ public static partial class SvgFlattener
         var context = nested ?? new NestedContext(0, [Path.GetFullPath(info.Path)], new int[1]);
         var drawing = ReadDrawing(info.Path);
         var fileName = Path.GetFileName(info.Path);
-        var modelNotes = SourceLoader.SvgModelNotes(drawing.Model.Diagnostics, fileName);
+        var modelNotes = SourceLoader.SvgFlattenNotes(drawing.Model, fileName);
         if (nested is null && request.Strict && modelNotes.Count > 0)
         {
             throw DroppedContent(info.Path, modelNotes);

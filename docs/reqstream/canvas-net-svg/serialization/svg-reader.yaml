@@ -19,7 +19,8 @@ sections:
                   normalized to absolute commands, references, hrefs, titles, conditions, and position bindings, and
                   keeping what the model renderer needs: whether a marker's
                   preserveAspectRatio was written, the length of the text of a points list or path data, and, for an
-                  image, the defer keyword of its preserveAspectRatio and the line it was read from.
+                  image, the defer keyword of its preserveAspectRatio and the line it was read from, and listing the attributes it did not
+                  use on the elements it kept, grouped by namespace and element name with a count, some names, and the first line.
                 justification: |
                   The model is only useful if every construct the renderer supports arrives in it typed, so that no
                   consumer parses strings.
@@ -35,6 +36,7 @@ sections:
                   - SvgReader_Read_Text_KeepsRunsSpansAndWhiteSpace
                   - SvgReader_Read_ImageAndBindings_KeepHrefClassAndRawBindings
                   - SvgReader_Read_ImageDeferAndLine_AreKeptAndWritten
+                  - SvgReader_Read_AttributesTheModelDoesNotUse_AreListedByNamespaceAndElement
                   - SvgReader_Read_PaintServersAndResources_LoadWithUnitsAndTemplates
                   - SvgReader_Read_ReferenceProperties_LoadAsTypedReferences
                   - SvgReader_Read_Filters_LoadEveryPrimitiveAsTypedRecord

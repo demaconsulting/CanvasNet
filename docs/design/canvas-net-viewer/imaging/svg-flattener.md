@@ -40,10 +40,13 @@ does not represent, so the copy is the **standard SVG** of what the drawing says
 - Dropped, with a warning for each element (`svg-unsupported-element` for a `metadata`, a script, a `foreignObject`, or
   an animation; `svg-unknown-element` and `svg-foreign-namespace` for an element of another namespace such as the
   `sodipodi:namedview` of Inkscape), with its line, and an error under `FlattenRequest.Strict` (`unsupported-feature`,
-  before anything is written): the element. Dropped without a note, because the reader does not report them: comments,
-  the formatting and the order of attributes, a byte order mark kept apart, attributes of other namespaces (the
-  `inkscape:` and `sodipodi:` attributes of an editor), properties the model does not carry, and the `href` of an `a`
-  element.
+  before anything is written): the element. Also dropped, with one aggregated warning (`svg-dropped-attributes`) for each
+  namespace and for each kind of element, with the count, some names, and the line of the first, and the same error
+  under `Strict`: the attributes the model does not use on the elements it keeps (the `inkscape:` and `sodipodi:`
+  attributes of an editor, `data-*`, `role`, properties the model does not carry, and the `href` of an `a` element); the
+  declarations `xmlns`, the version information of the root (`version`, `baseProfile`), and the attributes of a dropped
+  element are not counted. Dropped without a note: comments, the formatting and the order of attributes, and a byte
+  order mark kept apart.
 - Rewritten: the writer gives every link as `xlink:href`, and the document has the SVG and XLink namespaces only
   (plus the CanvasNet one while a binding remains).
 
@@ -98,7 +101,8 @@ of the caller, a scale out of range with `usage-error` (the validator of `Source
    and a declared encoding other than UTF-8 or US-ASCII is `unsupported-feature` unless every byte is ASCII; it then
    reads the bytes into the typed model (`SvgReader`; a drawing that is not well-formed, declares a DTD, or breaks a
    limit of the reader is `corrupt-input` with the line and column), and reports what the model dropped as warnings with
-   their lines (`SourceLoader.SvgModelNotes`); under `Strict` that is the error `unsupported-feature`
+   their lines (`SourceLoader.SvgFlattenNotes`: the findings of the reader and the attributes it did not use,
+   `SvgDocument.DroppedAttributes`); under `Strict` that is the error `unsupported-feature`
    (**DroppedContent**);
 2. draws the model once with the SVG renderer (`SvgModelRenderer.RenderOnto`) on a canvas of its natural size times the
    scale (shrunk evenly to at most 2048 by 2048 pixels, the placement sizes enlarged by the same factor), with the

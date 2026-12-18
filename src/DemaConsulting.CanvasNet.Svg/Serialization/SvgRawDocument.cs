@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Xml;
 using DemaConsulting.CanvasNet.Packaging;
+using DemaConsulting.CanvasNet.Svg.Model;
 
 namespace DemaConsulting.CanvasNet.Svg.Serialization;
 
@@ -15,6 +16,9 @@ internal struct RawNode
 
     /// <summary>Gets or sets a value indicating whether the element is outside the SVG namespace.</summary>
     public bool Foreign;
+
+    /// <summary>Gets or sets a value indicating whether the binder gave the element a node of the model.</summary>
+    public bool Bound;
 
     /// <summary>The local name of an element.</summary>
     public string Name;
@@ -80,11 +84,29 @@ internal sealed class SvgRawDocument : ICssElementSource
     /// <summary>The position-binding namespace, for <c>cn:*</c>.</summary>
     private const string CanvasNetNamespace = "https://demaconsulting.com/canvasnet";
 
+    /// <summary>The namespace of the declarations <c>xmlns</c> and <c>xmlns:*</c>, which are never attributes of the model.</summary>
+    private const string XmlnsNamespace = "http://www.w3.org/2000/xmlns/";
+
+    /// <summary>The most groups of dropped attributes reported separately; the rest are counted together.</summary>
+    private const int MaxDroppedGroups = 100;
+
+    /// <summary>The most attribute names listed for one group of dropped attributes.</summary>
+    private const int MaxListedNames = 5;
+
+    /// <summary>The attributes of the document root that carry no drawing, so that dropping them is not a loss.</summary>
+    private static readonly HashSet<string> QuietRootAttributes = new(StringComparer.Ordinal)
+    {
+        "version", "baseProfile", "contentScriptType", "contentStyleType", "zoomAndPan",
+    };
+
     /// <summary>The nodes in document order.</summary>
     private readonly List<RawNode> _nodes = [];
 
     /// <summary>The attributes of all elements, each element's attributes contiguous.</summary>
     private readonly List<RawAttribute> _attributes = [];
+
+    /// <summary>Which attributes the binder read, parallel to <see cref="_attributes"/>; null until the first is read.</summary>
+    private bool[]? _consumed;
 
     /// <summary>Gets the number of nodes, text included.</summary>
     public int Count => _nodes.Count;
@@ -146,6 +168,143 @@ internal sealed class SvgRawDocument : ICssElementSource
         {
             yield return _attributes[node.AttrStart + i];
         }
+    }
+
+    /// <summary>Gets an attribute value for the model, remembering that the model uses the attribute.</summary>
+    /// <param name="element">The element's arena index.</param>
+    /// <param name="name">The attribute name as stored (see <see cref="RawAttribute"/>).</param>
+    /// <returns>The value, or <see langword="null"/> when the element has no such attribute.</returns>
+    public string? ReadAttribute(int element, string name)
+    {
+        var node = _nodes[element];
+        for (var i = 0; i < node.AttrCount; i++)
+        {
+            var at = node.AttrStart + i;
+            if (string.Equals(_attributes[at].Name, name, StringComparison.Ordinal))
+            {
+                Consume(at);
+                return _attributes[at].Value;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Takes the attributes of an element that the model uses, remembering that it does.</summary>
+    /// <param name="index">The element's arena index.</param>
+    /// <param name="used">Tells whether the model uses an attribute.</param>
+    /// <returns>The used attributes in document order.</returns>
+    public List<RawAttribute> TakeAttributes(int index, Func<RawAttribute, bool> used)
+    {
+        var node = _nodes[index];
+        var taken = new List<RawAttribute>();
+        for (var i = 0; i < node.AttrCount; i++)
+        {
+            var at = node.AttrStart + i;
+            if (used(_attributes[at]))
+            {
+                Consume(at);
+                taken.Add(_attributes[at]);
+            }
+        }
+
+        return taken;
+    }
+
+    /// <summary>Records that the model represents an element, so that the attributes it did not use are a loss.</summary>
+    /// <param name="index">The element's arena index.</param>
+    public void MarkBound(int index) => CollectionsMarshal.AsSpan(_nodes)[index].Bound = true;
+
+    /// <summary>Lists the attributes that the model did not use on the elements it represents, grouped.</summary>
+    /// <remarks>
+    ///     An attribute of another namespace is grouped by namespace (all elements together), any other by the local name of
+    ///     its element. The declarations <c>xmlns</c> and <c>xmlns:*</c> and the version information of the root are not a loss.
+    ///     At most 100 groups are listed on their own.
+    /// </remarks>
+    /// <returns>The groups in the order of their first attribute.</returns>
+    public List<SvgDroppedAttributes> DroppedAttributes()
+    {
+        var order = new List<(string? Namespace, string? Element)>();
+        var groups = new Dictionary<(string? Namespace, string? Element), (int Count, List<string> Names, bool More, int Line)>();
+        for (var i = 0; i < _nodes.Count; i++)
+        {
+            var node = _nodes[i];
+            if (node.IsText || !node.Bound)
+            {
+                continue;
+            }
+
+            for (var j = 0; j < node.AttrCount; j++)
+            {
+                var at = node.AttrStart + j;
+                var attribute = _attributes[at];
+                if ((_consumed is not null && at < _consumed.Length && _consumed[at]) || (node.Parent < 0 && QuietRootAttributes.Contains(attribute.Name)))
+                {
+                    continue;
+                }
+
+                var (ns, local) = SplitForeign(attribute.Name);
+                var key = ns is null ? (default(string), node.Name) : (ns, default(string));
+                if (!groups.ContainsKey(key) && groups.Count >= MaxDroppedGroups)
+                {
+                    key = (null, null);
+                }
+
+                if (!groups.TryGetValue(key, out var group))
+                {
+                    group = (0, [], false, node.Line);
+                    order.Add(key);
+                }
+
+                var more = group.More;
+                if (!group.Names.Contains(local, StringComparer.Ordinal))
+                {
+                    if (group.Names.Count < MaxListedNames)
+                    {
+                        group.Names.Add(local);
+                    }
+                    else
+                    {
+                        more = true;
+                    }
+                }
+
+                groups[key] = (group.Count + 1, group.Names, more, group.Line);
+            }
+        }
+
+        return [.. order.Select(key =>
+        {
+            var group = groups[key];
+            return new SvgDroppedAttributes(key.Namespace, key.Element, group.Count, string.Join(", ", group.Names) + (group.More ? ", ..." : string.Empty), group.Line);
+        })];
+    }
+
+    /// <summary>Splits the stored name of an attribute into its namespace and local name.</summary>
+    /// <param name="name">The stored name.</param>
+    /// <returns>The namespace, <see langword="null"/> unless the attribute is in a namespace the model does not use, and the local name.</returns>
+    private static (string? Namespace, string Local) SplitForeign(string name)
+    {
+        if (name.Length > 0 && name[0] == '{')
+        {
+            var close = name.IndexOf('}', StringComparison.Ordinal);
+            return (name[1..close], name[(close + 1)..]);
+        }
+
+        return (null, name);
+    }
+
+    /// <summary>Remembers that the model used an attribute.</summary>
+    /// <param name="at">The index in the attribute table.</param>
+    private void Consume(int at)
+    {
+        // The table of a document that is read in two steps (the start tag, then the body) grows with the attributes
+        if (_consumed is null || _consumed.Length < _attributes.Count)
+        {
+            Array.Resize(ref _consumed, _attributes.Count);
+        }
+
+        _consumed[at] = true;
     }
 
     /// <summary>Concatenates the character data of every text node below an element.</summary>
@@ -470,7 +629,8 @@ internal sealed class SvgRawDocument : ICssElementSource
                 string.Create(CultureInfo.InvariantCulture, $"The document contains more than {SvgLimits.MaxElements} elements."));
         }
 
-        // Copy the attributes the model understands: no-namespace, xlink, xml, and the position bindings
+        // Copy the attributes: the ones the model understands (no-namespace, xlink, xml, and the position bindings) and, under a name
+        // that no lookup matches, those of other namespaces, so that what the model does not use can be reported
         var attrStart = _attributes.Count;
         if (reader.HasAttributes)
         {
@@ -482,7 +642,7 @@ internal sealed class SvgRawDocument : ICssElementSource
                 if (reader.Value.Length > SvgLimits.MaxAttributeLength)
                 {
                     throw new InvalidDataException(
-                        string.Create(CultureInfo.InvariantCulture, $"The attribute '{name ?? reader.LocalName}' is longer than {SvgLimits.MaxAttributeLength} characters."));
+                        string.Create(CultureInfo.InvariantCulture, $"The attribute '{(name is { Length: > 0 } && name[0] != '{' ? name : reader.LocalName)}' is longer than {SvgLimits.MaxAttributeLength} characters."));
                 }
 
                 if (name is null)
@@ -585,7 +745,7 @@ internal sealed class SvgRawDocument : ICssElementSource
 
     /// <summary>Maps the reader's current attribute to the arena's attribute name.</summary>
     /// <param name="reader">The reader positioned on an attribute.</param>
-    /// <returns>The stored name, or <see langword="null"/> for an attribute the model ignores.</returns>
+    /// <returns>The stored name (<c>{namespace}local</c> for a namespace the model does not use), or <see langword="null"/> for a namespace declaration.</returns>
     private static string? MapAttributeName(XmlReader reader) =>
         reader.NamespaceURI switch
         {
@@ -593,7 +753,8 @@ internal sealed class SvgRawDocument : ICssElementSource
             XlinkNamespace => "xlink:" + reader.LocalName,
             XmlNamespace => "xml:" + reader.LocalName,
             CanvasNetNamespace => "cn:" + reader.LocalName,
-            _ => null,
+            XmlnsNamespace => null,
+            _ => "{" + reader.NamespaceURI + "}" + reader.LocalName,
         };
 
     /// <summary>Builds the load error for a malformed document.</summary>

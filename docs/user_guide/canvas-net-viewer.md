@@ -1034,9 +1034,11 @@ attributes are removed, and `ResolvedBindings` and `UnresolvedBindings` count th
 as it is and is a warning, or with `Strict` the error `svg-binding-failed`. The copy is written from the same typed SVG
 model the renderer draws, as standard SVG: the shapes, text, gradients, patterns, clip paths, masks, markers, filters,
 titles, and descriptions of the drawing come back (a style sheet resolved onto the elements it styles), while what the
-model does not carry - comments and formatting, `metadata`, `script`, `foreignObject`, and the elements and attributes
-of other namespaces such as `inkscape:` - is left out, each dropped element a warning in `Diagnostics` with its line
-(`unsupported-feature` with `Strict`):
+model does not carry - comments and formatting, `metadata`, `script`, `foreignObject`, and the elements of other
+namespaces such as `inkscape:` - is left out, each dropped element a warning in `Diagnostics` with its line, and the
+attributes it does not use one warning for each namespace and each kind of element (`svg-dropped-attributes`, with the
+count, some names, and the first line; none for `xmlns` declarations and the `version` of the root); all are
+`unsupported-feature` with `Strict`:
 
 <!-- compile -->
 

@@ -80,7 +80,7 @@ internal sealed partial class SvgBinder
             _declarations.AddRange(fontLonghands);
         }
 
-        foreach (var attribute in _raw.GetAttributes(index).Where(a => PresentationProperties.Contains(a.Name)))
+        foreach (var attribute in _raw.TakeAttributes(index, a => PresentationProperties.Contains(a.Name)))
         {
             _declarations.Add((attribute.Name, attribute.Value));
 

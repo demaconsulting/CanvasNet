@@ -69,7 +69,7 @@ internal sealed partial class SvgBinder
         var root = binder.BindRoot();
         var diagnostics = new SvgDiagnostics(
             new EquatableArray<SvgDiagnostic>(binder._diagnostics.ToArray()), binder._truncated, binder._invalidSeen);
-        return new SvgDocument(root, diagnostics);
+        return new SvgDocument(root, diagnostics, raw.DroppedAttributes());
     }
 
     /// <summary>Records a finding about an element.</summary>
@@ -116,7 +116,7 @@ internal sealed partial class SvgBinder
     /// <param name="index">The element.</param>
     /// <param name="name">The stored attribute name.</param>
     /// <returns>The value, or <see langword="null"/> when absent.</returns>
-    private string? Attr(int index, string name) => _raw.GetAttribute(index, name);
+    private string? Attr(int index, string name) => _raw.ReadAttribute(index, name);
 
     /// <summary>Records a strict failure on the element being bound, keeping the first.</summary>
     /// <param name="index">The element.</param>

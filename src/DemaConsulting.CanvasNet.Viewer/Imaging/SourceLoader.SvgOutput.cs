@@ -487,6 +487,38 @@ public static partial class SourceLoader
     }
 
     /// <summary>
+    ///     Turns everything the typed SVG model dropped while it read a drawing that a flatten rewrites into warnings: the
+    ///     elements, and the attributes, so that nothing is lost without a note.
+    /// </summary>
+    /// <param name="document">The drawing as read.</param>
+    /// <param name="file">The name of the file that was read.</param>
+    /// <returns>
+    ///     The notes of <see cref="SvgModelNotes"/>, then one <c>svg-dropped-attributes</c> warning for each namespace whose
+    ///     attributes were dropped and for each kind of element that lost attributes of no namespace, with the count, some
+    ///     of the names, and the line of the first.
+    /// </returns>
+    internal static List<ImageDiagnostic> SvgFlattenNotes(SvgDocument document, string file)
+    {
+        var notes = SvgModelNotes(document.Diagnostics, file);
+        foreach (var group in document.DroppedAttributes)
+        {
+            var count = group.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var noun = group.Count == 1 ? "attribute" : "attributes";
+            var where = group.Element is null ? "on other elements" : $"on <{group.Element}>";
+            if (group.Namespace is not null)
+            {
+                where = $"in namespace {group.Namespace}";
+            }
+
+            notes.Add(new ImageDiagnostic("svg", "warning", "svg-dropped-attributes", OneLine($"dropped {count} {noun} {where} ({group.Names})"))
+            {
+                Location = group.Line > 0 ? new ImageDiagnosticLocation(file, group.Line, null, null) : null
+            });
+        }
+
+        return notes;
+    }
+    /// <summary>
     ///     Turns what the typed SVG model dropped while it read a drawing into notes.
     /// </summary>
     /// <param name="diagnostics">The findings of the load.</param>

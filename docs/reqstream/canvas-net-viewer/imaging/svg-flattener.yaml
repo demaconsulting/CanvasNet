@@ -87,17 +87,22 @@ sections:
 
       - id: CanvasNetViewer-Imaging-SvgFlattener-DroppedContent
         title: >-
-          The SvgFlattener class shall report every element the typed model drops while it reads the drawing, a linked
-          SVG file, or an SVG file a self-contained copy embeds (a metadata element, a script, a foreignObject, an
-          element of another namespace such as the private elements of an editor) as a warning with its code and line
-          and, for a file, the files that contain it as the origin, shall not write it to the copy, and under the strict
-          option shall fail with unsupported-feature before anything is written.
+          The SvgFlattener class shall report everything the typed model drops while it reads the drawing, a linked
+          SVG file, or an SVG file a self-contained copy embeds: each element (a metadata element, a script, a
+          foreignObject, an element of another namespace such as the private elements of an editor) as a warning with
+          its code and line, and the attributes it does not use on the elements it keeps as one warning for each
+          namespace and each kind of element with the count, some names, and the first line (none for namespace
+          declarations and the version information of the root), and, for a file, the files that contain it as the
+          origin, shall not write it to the copy, and under the strict option shall fail with unsupported-feature
+          before anything is written.
         justification: |
           The copy is written from the model, which keeps no content it cannot represent, so the user must be told what
           the copy lacks; a strict build must not ship a copy that silently lost something.
         tests:
           - SvgFlattener_Execute_ContentTheModelDoesNotCarry_IsDroppedWithWarnings
           - SvgFlattener_Execute_ContentTheModelDoesNotCarry_StrictIsAnError
+          - SvgFlattener_Execute_AttributesTheModelDoesNotCarry_AreReportedPerNamespaceAndElement
+          - SvgFlattener_Execute_AttributesTheModelDoesNotCarry_StrictIsAnError
           - SvgFlattener_Execute_PlainSvgFile_SplicedOnlyWhenSelfContained
 
       - id: CanvasNetViewer-Imaging-SvgFlattener-Rebase

@@ -43,7 +43,9 @@ output can be proved lossless by comparing models. It replaces nothing in this s
   `preserveAspectRatio` in `DeferAspect` (the aspect ratio value has no place for it, and only an image has it: for a
   picture that is an SVG document with an aspect ratio of its own, that one applies, which a flatten that splices the
   picture honors; the renderer does not use it) and the line it was read from in `SourceLine` (`SvgSourceLine`, always
-  equal like `SvgSourceLength`, which a report about a link names).
+  equal like `SvgSourceLength`, which a report about a link names). `SvgDocument.DroppedAttributes` lists the attributes
+  of the load that the model does not use (`SvgDroppedAttributes`: namespace or element name, count, some names, first
+  line); like the diagnostics it is not part of equality.
 - **Document.** `SvgDocument` holds the `Root`, the `SvgDiagnostics` of its load (`SvgDiagnostic` code, message,
   element, line; at most 1,000, with a truncation flag and an independent `HasInvalidValue` flag that stays true when
   the finding of a dropped value no longer fit), an id index built once at construction (the first node of

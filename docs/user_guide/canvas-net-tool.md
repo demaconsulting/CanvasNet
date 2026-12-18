@@ -1996,7 +1996,10 @@ outside itself (a link to a network or to a file that is not a fragment or a `da
 copy is compact, well-formed SVG that renders as the drawing does. Standard content (shapes, text, gradients, patterns,
 clip paths, masks, markers, filters, titles, descriptions) survives; what the model does not carry is dropped, each
 dropped element with a warning that names its line (an error with `--strict`): comments and formatting, `metadata`,
-`script`, `foreignObject`, and the elements and attributes of editors' own namespaces (`inkscape:`, `sodipodi:`). A
+`script`, `foreignObject`, and the elements of editors' own namespaces (`inkscape:`, `sodipodi:`). The attributes the
+model does not use on the elements it keeps (those of editors' namespaces, `data-*`, `role`, and the like) are reported
+too, as one warning for each namespace and each kind of element with the count, some names, and the first line; the
+`xmlns` declarations and the `version` of the root are not. A
 `style` element is resolved onto the elements it styles and not written, so the copy has none, and the link of an `a`
 element is not kept.
 
@@ -2075,8 +2078,9 @@ same.
 - **kept**: Everything else the SVG model carries, as standard SVG (style sheets resolved onto the elements), a byte
   order mark, raster pictures and SVG files that link only rasters and SVG files (unless the copy is self-contained),
   `data:` URIs (never followed), same-document `#` links, and network links.
-- **dropped**: Comments, formatting, `metadata`, `script`, `foreignObject`, and other namespaces (`inkscape:`)
-  are not carried: a warning with the line each, and an `unsupported-feature` error with `FlattenRequest.Strict`.
+- **dropped**: Comments, formatting, `metadata`, `script`, `foreignObject`, and elements or attributes of other namespaces
+  (`inkscape:`) are not carried: a warning each (one per namespace or element kind for attributes), and an
+  `unsupported-feature` error with `FlattenRequest.Strict`.
 - **size**: Each picture is drawn at the size of its placement in the drawing at its natural size (through the `viewBox`
   and every transform, as a render draws it), times the scale factor (`FlattenRequest.Scale`, 1 by default); the SVG
   reader still fits it with `preserveAspectRatio`.

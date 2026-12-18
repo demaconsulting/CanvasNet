@@ -13,6 +13,19 @@ namespace DemaConsulting.CanvasNet.Svg.Model;
 /// <param name="Line">The 1-based source line, or 0 when unknown.</param>
 internal sealed record SvgDiagnostic(string Code, string Message, string? Element, int Line);
 
+/// <summary>Attributes of the document that the model does not carry, counted together.</summary>
+/// <remarks>
+///     An attribute of another namespace is counted with the others of its namespace, any other attribute the model did not use with
+///     the others on elements of the same name. The declarations <c>xmlns</c> and <c>xmlns:*</c> are not counted. Elements the
+///     model dropped are reported by their own finding and their attributes are not counted again.
+/// </remarks>
+/// <param name="Namespace">The namespace of the attributes, or <see langword="null"/> for attributes without one.</param>
+/// <param name="Element">The local name of the element they are on when they have no namespace; <see langword="null"/> for a namespace, and for the overflow group.</param>
+/// <param name="Count">The number of attributes.</param>
+/// <param name="Names">Some of the attribute names, separated by commas and ending with <c>...</c> when there are more.</param>
+/// <param name="Line">The 1-based source line of the first.</param>
+internal sealed record SvgDroppedAttributes(string? Namespace, string? Element, int Count, string Names, int Line);
+
 /// <summary>The findings of one load.</summary>
 /// <param name="Items">The findings in document order, at most <see cref="MaxItems"/>.</param>
 /// <param name="Truncated"><see langword="true"/> when further findings were discarded after the cap.</param>
@@ -50,12 +63,14 @@ internal sealed class SvgDocument : IEquatable<SvgDocument>
     /// <summary>Initializes a new instance and indexes <paramref name="root"/>'s ids.</summary>
     /// <param name="root">The root element; must not be null.</param>
     /// <param name="diagnostics">The load findings, or <see langword="null"/> for none.</param>
+    /// <param name="droppedAttributes">The attributes of the load that the model does not carry, or <see langword="null"/> for none.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="root"/> is null.</exception>
-    public SvgDocument(SvgRoot root, SvgDiagnostics? diagnostics = null)
+    public SvgDocument(SvgRoot root, SvgDiagnostics? diagnostics = null, IReadOnlyList<SvgDroppedAttributes>? droppedAttributes = null)
     {
         ArgumentNullException.ThrowIfNull(root);
         Root = root;
         Diagnostics = diagnostics ?? SvgDiagnostics.None;
+        DroppedAttributes = droppedAttributes ?? [];
 
         // Walk with an explicit stack so a programmatically built deep tree cannot overflow the call stack
         var stack = new Stack<SvgNode>();
@@ -82,6 +97,9 @@ internal sealed class SvgDocument : IEquatable<SvgDocument>
 
     /// <summary>Gets the findings of the load that produced this document.</summary>
     public SvgDiagnostics Diagnostics { get; }
+
+    /// <summary>Gets the attributes of the load that the model does not carry, grouped; they are not part of what the document is.</summary>
+    public IReadOnlyList<SvgDroppedAttributes> DroppedAttributes { get; }
 
     /// <summary>Finds the first node with <paramref name="id"/>.</summary>
     /// <param name="id">The id, without <c>#</c>.</param>
