@@ -546,6 +546,8 @@ sections:
               - PdfDocument_Open_DocumentWithoutPagesFromPath_CarriesNoPagesCode
               - PdfDocument_Open_DocumentWithoutPagesFromPdfKitDocument_CarriesNoPagesCode
               - PdfDocument_Open_DeclaredPagesNoneRecoverable_CarriesNoPagesCode
+              - PdfDocument_Open_PageTreeUnrecoverable_CarriesNoPagesCode
+              - PdfDocument_Open_FileCutBeforePageTree_FailsClosedWithNoPage
               - PdfDocument_Open_SomeDeclaredPagesLost_OpensWithTheRecoveredPages
               - PdfDocument_Open_NotAPdf_CarriesNoNoPagesCode
               - PdfDocument_PageTree_CycleRejection_ThrowsInvalidDataException

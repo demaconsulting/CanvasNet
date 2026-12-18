@@ -75,12 +75,15 @@ presents PdfKit's objects as CanvasNet's own `PdfObject` model for the readers t
 functions, shadings, patterns, image dictionaries, glyph outlines, font fallback). PdfKit exceptions are mapped to
 CanvasNet's documented exception contract (`InvalidDataException`, `UnsupportedImageFeatureException`), and issues
 PdfKit reports for tolerated defects are collected but never thrown, apart from the limit-exhaustion issues, which fail
-closed. The two public members that take PdfKit types are described above. PdfKit also reports a page tree that yields
-no page although it declared or listed pages (`pages.none-recoverable`, an `Error` issue of the document, with
-`DeclaredPageCount`); the page list of that document is empty, so it is the same "no usable pages" case as an empty tree
-and needs no separate handling. PdfKit's PNG export (`TryExportFile`, which validates the Flate data) is not used: the
-package builds its own PNG files from decoded pixels. The exact exception and issue mapping is in the *Error Handling*
-table of the PdfDocument unit design (`../canvas-net-pdf/pdf-document.md`).
+closed. The two public members that take PdfKit types are described above. PdfKit also reports every outcome that leaves
+a document without a page (a tree whose pages cannot be recovered, a file cut off before its page tree, an unreadable
+catalog or page-tree root) with one code (`pages.none-recoverable`, an `Error` issue of the document); the page list of
+that document is empty, so it is the same "no usable pages" case as an empty tree and needs no separate handling, and
+the message of the failure is this package's own, never PdfKit's issue text. The package uses none of PdfKit's text
+extraction, layout, hidden-text detection, PDF/A checking or font-measurement (kerning) features: it renders page
+content through the content interpreter only. PdfKit's PNG export (`TryExportFile`, which validates the Flate data) is
+not used: the package builds its own PNG files from decoded pixels. The exact exception and issue mapping is in the
+*Error Handling* table of the PdfDocument unit design (`../canvas-net-pdf/pdf-document.md`).
 
 ### Assumptions
 

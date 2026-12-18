@@ -168,9 +168,9 @@ characters PdfKit cannot encode) simply fails to authenticate.
 - `ArgumentNullException`: Thrown when `stream` is null.
 - `InvalidDataException`: Thrown when the stream does not contain a PDF PdfKit can open (it is not a PDF, or its
   structure cannot be read even after repair), or when the document has no usable pages (a page tree that lists no page,
-  or that declares or lists pages of which none can be read; a tree that loses only some of its pages opens with the
-  pages that can be read). The no-pages case is told
-  apart from the others by the stable code `pdf-no-pages` in the exception's `Data` under the key `"Code"`
+  or that declares or lists pages of which none can be read, a file cut off before its page tree, or a page tree that
+  cannot be read at all; a tree that loses only some of its pages opens with the pages that can be read). The no-pages
+  case is told apart from the others by the stable code `pdf-no-pages` in the exception's `Data` under the key `"Code"`
   (`exception.Data["Code"] as string == "pdf-no-pages"`), so a host can say "the document has no pages" instead of "the
   document is unreadable" without parsing the message; the other failures carry no code.
 - `UnsupportedImageFeatureException`: Thrown when the document is encrypted and cannot be opened: the document requires
