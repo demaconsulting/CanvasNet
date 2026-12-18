@@ -574,8 +574,9 @@ internal static partial class SvgModelRenderer
     /// <exception cref="InvalidDataException">Thrown when a ceiling is exceeded or a visited node holds a deferred fault.</exception>
     /// <remarks>
     ///     The painted box is the union of every shape's stroke-expanded bounds, with the content of the markers it places;
-    ///     the box of objects is the union of the fill geometry only. An <c>image</c> and a <c>text</c> add nothing to
-    ///     either, as in the former element renderer (text is not ported yet).
+    ///     the box of objects is the union of the fill geometry only. A <c>text</c> adds its laid-out glyph runs (measured by
+    ///     <c>ComputeTextBounds</c>, each run expanded by its own stroke); an <c>image</c> adds nothing to either, since the
+    ///     pre-pass does not size it.
     /// </remarks>
     private static SubtreeBounds? ComputeSubtreeLocalBounds(
         SvgNode node,
@@ -675,7 +676,7 @@ internal static partial class SvgModelRenderer
                 return ComputeTextBounds(text, state, transform, context, scope);
 
             default:
-                // An image and anything else paint nothing as far as the pre-pass is concerned
+                // An image and anything else add nothing to the pre-pass bounds
                 return null;
         }
     }

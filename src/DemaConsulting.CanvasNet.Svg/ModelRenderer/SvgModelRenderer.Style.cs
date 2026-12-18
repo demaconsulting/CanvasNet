@@ -214,10 +214,10 @@ internal static partial class SvgModelRenderer
     /// <param name="isRoot">Whether the element is the root, whose font size and line height are the <c>rem</c> and <c>rlh</c> basis.</param>
     /// <returns>The basis at the element.</returns>
     /// <remarks>
-    ///     The former element renderer reads these properties as text: this port hands the same helpers the text of the typed value
-    ///     (a length is written back from its literal), so a size keyword, a math expression, and a percentage resolve exactly
-    ///     as there. A relative <c>font-weight</c> keeps the inherited weight, a <c>font-style</c> of <c>oblique</c> is
-    ///     <c>italic</c>, and <c>text-anchor</c> takes <c>inherit</c> and <c>initial</c> as the inherited value, as there.
+    ///     The shared helpers read these properties as text, so the renderer hands them the text of the typed value
+    ///     (a length is written back from its literal), so a size keyword, a math expression, and a percentage resolve as CSS
+    ///     says. A relative <c>font-weight</c> keeps the inherited weight, a <c>font-style</c> of <c>oblique</c> is
+    ///     <c>italic</c>, and <c>text-anchor</c> takes <c>inherit</c> and <c>initial</c> as the inherited value.
     /// </remarks>
     private static RenderState ApplyFontStyle(RenderState parent, SvgStyle style, FontEnvironment fonts, bool isRoot)
     {

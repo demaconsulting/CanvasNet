@@ -400,7 +400,7 @@ internal static partial class SvgRenderSupport
             isNumber = unit == LengthUnit.None;
             result = unit switch
             {
-                // Single-precision, exactly as the legacy number/percentage parser: see remarks
+                // Single-precision, the precision the number and percentage forms always had: see remarks
                 LengthUnit.None => float.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture),
                 LengthUnit.Percent => float.Parse(text[..^1], NumberStyles.Float, CultureInfo.InvariantCulture)
                     / 100f * ResolvePercentageBasis(state, axis),

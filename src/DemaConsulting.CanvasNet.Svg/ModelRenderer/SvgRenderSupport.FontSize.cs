@@ -436,7 +436,7 @@ internal static partial class SvgRenderSupport
     /// <returns>
     ///     <see langword="true"/> for a finite angle within <c>[-90deg, 90deg]</c> (the CSS range for
     ///     an oblique angle; a tiny epsilon keeps <c>100grad</c> and <c>0.25turn</c> exactly valid);
-    ///     <see langword="false"/> for a unitless number (an angle has no legacy zero here), an
+    ///     <see langword="false"/> for a unitless number (an angle has no unitless zero here), an
     ///     unknown unit, or an out-of-range or non-finite value.
     /// </returns>
     internal static bool TryParseObliqueAngle(string token, out double degrees)
