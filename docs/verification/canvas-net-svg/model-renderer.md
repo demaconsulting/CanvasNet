@@ -9,7 +9,7 @@ The subsystem is verified in two ways: spec-conformance tests and golden regress
 
 **Spec-conformance tests** (`SvgSpecConformanceTests.cs`, `SvgSpecConformanceSymbolAndTemplateTests.cs`,
 `SvgSpecConformanceDisplayTests.cs`, `SvgSpecConformanceVisibilityTests.cs`, `SvgSpecConformanceNestedSvgTests.cs`,
-`SvgSpecConformanceOpacityTests.cs`).
+`SvgSpecConformanceOpacityTests.cs`, `SvgSpecConformanceEffectsTests.cs`).
 Each test of the compliance table below renders a small document through the
 public `SvgCodec` API and asserts pixels that follow from the specification (SVG 2, CSS Cascade 4, CSS Values 4, CSS
 Color 4, CSS Masking 1, Filter Effects 1, the URL Standard) and from what Chromium and Firefox do, never from the output
@@ -391,6 +391,25 @@ color.
   `SvgModelRenderer_Render_OpacityGroup_ChargesItsLayerBeforeAllocating`,
   `SvgModelRenderer_Render_ManyOpacityGroupsOnALargeRaster_DeclineTheEffectsBudgetAndStillPaint`.
 
+#### Order of the effects, effects of the root, and extent of the layer
+
+- **Spec**: CSS Filter Effects 1 and CSS Masking 1 (the element with its overflow clip, then the filter, the clip path,
+  the mask, and the opacity); SVG 2, Rendering Model (the root `svg` is an element like any other); Chromium (checked
+  with offsets, whose result is exact).
+- **Earlier**: the clip path and the mask were applied before the filter, so a filter that moves its content moved
+  what had been cut; the root `svg` painted its children directly, so its `opacity`, `clip-path`, `mask`, and `filter`
+  were ignored; the layer of a group was sized from a pre-pass that left out an `image`, counted children that do not
+  render (`defs`, `display: none`, the content of a `clipPath`, `mask`, `marker`, `pattern`, and `symbol`), and
+  left out the reach of a miter join and a square cap.
+- **New**: the filter, the clip path, the mask, and the opacity apply in that order to the result of the one before;
+  the root renders as a group through the same pipeline; the pre-pass measures only content that can paint, with its
+  images, text, markers, the clipped viewports of nested `svg`, and the extent of its strokes. The overflow clip of a
+  nested `svg` is part of its content, so it comes before the filter of the element (Chromium leaves such content
+  unclipped).
+- **Tests**: `Conformance_EffectOrder_*`, `Conformance_RootEffects_*`, `Conformance_GroupOpacity_TheLayerCoversAnImage`,
+  `Conformance_GroupOpacity_ChildrenThatCannotPaintMakeNoLayer`,
+  `Conformance_GroupOpacity_TheLayerCoversAMiterTipAndASquareCap`.
+
 #### Markers are part of the painting of the shape
 
 - **Spec**: SVG 2, Painting 11.6 and the Rendering Model (the markers of a shape are painted as part of it, before its
@@ -553,6 +572,19 @@ an opacity of 1 changes nothing and of 0 paints nothing. A square with a red fil
 only the blue where the two overlap, and the whole is the opaque shape at half alpha pixel for pixel (checked as well
 for text with a stroke and for a path with markers); a fill alone, a stroke alone, and a `line` at 0.5 are the paint at
 half alpha. The colors were also checked against headless Chromium.
+
+#### CanvasNetSvg-ModelRenderer-EffectOrder: Filter, Clip Path, Mask, Opacity, And The Root
+
+**Tests**: the `Conformance_EffectOrder_*`, `Conformance_RootEffects_*`, and the `Conformance_GroupOpacity_` tests of
+the layer (an image, children that cannot paint, a miter tip and a square cap) of `SvgSpecConformanceEffectsTests.cs`
+
+A square moved by an offset filter of 30 and cut by a clip path or a mask at 80 is painted from 60 to 80 (a clip first
+would have left the whole square at 100), and with a clip, a mask, and an opacity of 0.5 it is half alpha inside both
+and clear outside; the content of a nested `svg` is cut to its viewport before the filter moves it. The opacity of the
+root (as an attribute, in `style`, and from a style sheet) composites its children as one group and 1 and 0 are exact;
+a clip path, a mask, and a filter of the root apply. A group with an `image` far from its other child shows the image
+at half alpha; a group whose other children cannot paint is the very pixels of the one child at the opacity; the layer
+of a group covers a miter tip and the corner of a square cap. The order was also checked against headless Chromium.
 
 #### CanvasNetSvg-ModelRenderer-MarkersWithTheShape: Markers Are Painted With The Shape
 

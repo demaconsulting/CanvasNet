@@ -145,24 +145,97 @@ internal static partial class SvgModelRenderer
     /// </summary>
     /// <param name="state">The container's computed state, whose opacity is the product of every opacity not applied yet.</param>
     /// <param name="children">The children that are drawn.</param>
-    /// <returns><see langword="true"/> for an opacity strictly between 0 and 1 over two or more rendering children.</returns>
-    private static bool NeedsGroupOpacityLayer(ModelState state, IReadOnlyList<SvgNode> children)
+    /// <param name="context">The render context, which resolves a <c>use</c>.</param>
+    /// <returns><see langword="true"/> for an opacity strictly between 0 and 1 over two or more children that can paint.</returns>
+    private static bool NeedsGroupOpacityLayer(ModelState state, IReadOnlyList<SvgNode> children, Context context)
     {
         if (!(state.Opacity > 0f && state.Opacity < 1f))
         {
             return false;
         }
 
-        var rendering = 0;
-        foreach (var child in children)
+        return children.Where(child => MayPaint(child, state.Visible, context, 0)).Take(2).Count() >= 2;
+    }
+
+    /// <summary>
+    ///     Tells whether a node can paint anything where it stands, judged from the document alone: a definition, a
+    ///     <c>symbol</c> met in place, an element with <c>display: none</c>, a <c>use</c> with no target, a hidden shape, text,
+    ///     or image, and a container with nothing that can paint do not count, so they never make a layer.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <param name="inheritedVisible">Whether the <c>visibility</c> inherited from the parent is visible.</param>
+    /// <param name="context">The render context, which resolves a <c>use</c>.</param>
+    /// <param name="depth">The nesting depth below the container being asked.</param>
+    /// <returns><see langword="true"/> when the node may paint.</returns>
+    private static bool MayPaint(SvgNode node, bool inheritedVisible, Context context, int depth)
+    {
+        if (node is not SvgElement element || node is SvgSymbol || IsNonRendering(node) || ComputesToNone(element))
         {
-            if (child is SvgElement element and not SvgSymbol && !IsNonRendering(child) && !ComputesToNone(element) && ++rendering >= 2)
-            {
-                return true;
-            }
+            return false;
         }
 
-        return false;
+        // The walk is bounded by the nesting of the document; past the ceiling the answer that keeps the layer is the safe one
+        if (depth >= MaxElementDepth)
+        {
+            return true;
+        }
+
+        var visible = element.Style.Visibility.Kind switch
+        {
+            SvgValueKind.Value => element.Style.Visibility.Value == SvgVisibility.Visible,
+            SvgValueKind.Initial => true,
+            _ => inheritedVisible
+        };
+        switch (element)
+        {
+            case SvgUse use:
+                return use.Href is { } href && context.Document.Find(href.Id) is not null;
+
+            case SvgSwitch switchElement:
+                return SelectSwitchChild(switchElement) is { } chosen && MayPaint(chosen, visible, context, depth + 1);
+
+            case SvgContainer container:
+                return container.Children.Any(child => MayPaint(child, visible, context, depth + 1));
+
+            case SvgShape or SvgText or SvgImage:
+                return visible;
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    ///     Expands the bounds of a shape by what its stroke reaches beyond the outline: half of the width, and more for the tip
+    ///     of a miter join (up to the miter limit) and the corner of a square cap (the square root of 2), so that a layer that
+    ///     covers the bounds never cuts a stroke.
+    /// </summary>
+    /// <param name="bounds">The local-space bounds of the outline.</param>
+    /// <param name="outline">The outline, whose segments decide whether there are joins.</param>
+    /// <param name="state">The shape's computed state.</param>
+    /// <returns>The bounds with the stroke, or <paramref name="bounds"/> when nothing is stroked.</returns>
+    private static Rect ExpandBoundsForStroke(Rect bounds, Path outline, ModelState state)
+    {
+        if (bounds.IsEmpty || state.Stroke is SvgPaintNone || !float.IsFinite(state.StrokeWidth) || state.StrokeWidth <= 0f)
+        {
+            return bounds;
+        }
+
+        // A miter tip only exists where two segments meet
+        var reach = 1f;
+        if (state.StrokeLineJoin == LineJoin.Miter && float.IsFinite(state.StrokeMiterLimit) &&
+            outline.Subpaths.Any(subpath => subpath.IsClosed || subpath.Commands.Count >= 2))
+        {
+            reach = MathF.Max(reach, state.StrokeMiterLimit);
+        }
+
+        if (state.StrokeLineCap == LineCap.Square)
+        {
+            reach = MathF.Max(reach, MathF.Sqrt(2f));
+        }
+
+        var half = state.StrokeWidth * reach / 2f;
+        return new Rect(bounds.X - half, bounds.Y - half, bounds.Width + (2f * half), bounds.Height + (2f * half));
     }
 
     /// <summary>Limits an effects region to a surface: what lies outside it is never seen, so no layer needs to cover it.</summary>
@@ -214,7 +287,7 @@ internal static partial class SvgModelRenderer
         // that sizes a clip-only buffer
         var geometryBounds = localPath.GetBounds();
         var paintedBounds = runs == null
-            ? ExpandBoundsForStrokeValues(geometryBounds, state.Stroke is not SvgPaintNone, state.StrokeWidth)
+            ? ExpandBoundsForStroke(geometryBounds, localPath, state)
             : ComputeTextRunsBounds(runs);
         if (hasMarkers)
         {
@@ -411,8 +484,9 @@ internal static partial class SvgModelRenderer
         TryResolveSvgLength(length, basis, axis, out var resolved, out _, enforceMagnitude) ? resolved : null;
 
     /// <summary>
-    ///     Applies the clip and then the mask to an already painted buffer and composites the result onto the surface with the
-    ///     opacity of the element applied once.
+    ///     Evaluates the filter on an already painted buffer, then applies the clip and then the mask to its result, and
+    ///     composites that onto the surface with the opacity of the element applied once: the order of CSS Filter Effects 1
+    ///     and CSS Masking 1 (the content, with its overflow clip, then the filter, the clip path, the mask, and the opacity).
     /// </summary>
     /// <param name="effects">The resolved effects.</param>
     /// <param name="filterApplies">Whether the filter survived its own primitive-count and region-area guard.</param>
@@ -422,18 +496,21 @@ internal static partial class SvgModelRenderer
     /// <param name="scope">The recursion depths and the budgets, forwarded to the content of a mask.</param>
     private static void ApplyEffectsAndComposite(EffectsSet effects, bool filterApplies, EffectsTarget target, ModelState state, Context context, Scope scope)
     {
-        // Clip-path is applied before mask, and both before filter
+        // The filter comes first: what it produces (a blur, an offset, a flood) is what the clip path and the mask then cut
+        var finalSurface = filterApplies ? EvaluateFilterChain(effects.Filter!, target, state, context, scope) : target.Content;
+        var filtered = ReferenceEquals(finalSurface, target.Content) ? target : target with { Content = finalSurface };
+
+        // Clip-path is applied before mask
         if (effects.ClipPath is { } clipPath)
         {
-            ApplyClipPath(clipPath, target, state, context, scope);
+            ApplyClipPath(clipPath, filtered, state, context, scope);
         }
 
         if (effects.Mask is { } mask)
         {
-            ApplyMask(mask, target, state, context, scope);
+            ApplyMask(mask, filtered, state, context, scope);
         }
 
-        var finalSurface = filterApplies ? EvaluateFilterChain(effects.Filter!, target, state, context, scope) : target.Content;
         CompositeFilterResultOntoCanvas(finalSurface, target.PixelX, target.PixelY, context.Surface, state.Opacity);
     }
 
@@ -672,7 +749,7 @@ internal static partial class SvgModelRenderer
         var primitiveCount = effects.Filter == null ? 0 : CountFilterPrimitiveWorkUnits(effects.Filter);
         var filterApplies = effects.Filter != null && primitiveCount != 0 &&
             IsFilterPrimitiveWorkWithinBudget(primitiveCount, pixelWidth, pixelHeight);
-        if (!filterApplies && effects.ClipPath == null && effects.Mask == null && !NeedsGroupOpacityLayer(state, children))
+        if (!filterApplies && effects.ClipPath == null && effects.Mask == null && !NeedsGroupOpacityLayer(state, children, context))
         {
             Draw(state, Matrix3x2.Identity, context);
             return;
@@ -829,7 +906,7 @@ internal static partial class SvgModelRenderer
                     : null;
 
             case SvgRect or SvgCircle or SvgEllipse:
-                return ShapeBoundsRespectingOwnFilter(element, BuildShapePath((SvgShape)element, state, scope), state, transform, context, scope.MarkerDepth);
+                return WithVisibility(ShapeBoundsRespectingOwnFilter(element, BuildShapePath((SvgShape)element, state, scope), state, transform, context, scope.MarkerDepth), state);
 
             case SvgPolyline polyline:
                 context.BoundsBudget.ChargeGeometry(polyline.SourceLength.Characters);
@@ -853,12 +930,52 @@ internal static partial class SvgModelRenderer
                 return ComputeNestedSvgBounds(nested, state, transform, context, scope, ref totalElements);
 
             case SvgText text:
-                return ComputeTextBounds(text, state, transform, context, scope);
+                return WithVisibility(ComputeTextBounds(text, state, transform, context, scope), state);
+
+            case SvgImage image:
+                return WithVisibility(ComputeImageBounds(image, state, transform, context, scope.MarkerDepth), state);
 
             default:
-                // An image and anything else add nothing to the pre-pass bounds
+                // Anything else (the stops of a gradient, a tombstone) paints nothing
                 return null;
         }
+    }
+
+    /// <summary>
+    ///     Takes a hidden element out of the painted box of the pre-pass while it stays in the box of objects: a hidden
+    ///     element paints nothing, so no layer needs to cover it, but it still has its place in a bounding box.
+    /// </summary>
+    /// <param name="bounds">The measured bounds, or <see langword="null"/>.</param>
+    /// <param name="state">The element's computed state.</param>
+    /// <returns>The bounds, with an empty painted box for a hidden element.</returns>
+    private static SubtreeBounds? WithVisibility(SubtreeBounds? bounds, ModelState state) =>
+        bounds is { } measured && !state.Visible ? measured with { Painted = Rect.Empty } : bounds;
+
+    /// <summary>
+    ///     Computes the bounds of an <c>image</c> for the pre-pass: its placement rectangle, as the paint places it, which is
+    ///     both its painted box and its box of objects (a picture has no stroke).
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="state">The image's computed state.</param>
+    /// <param name="transform">The image's composed transform.</param>
+    /// <param name="context">The render context.</param>
+    /// <param name="markerDepth">The marker nesting depth.</param>
+    /// <returns>The bounds, or <see langword="null"/> when the placement is not positive and finite, as the paint draws nothing then.</returns>
+    /// <exception cref="InvalidDataException">Thrown when a length of the image is not valid, as the paint throws it.</exception>
+    private static SubtreeBounds? ComputeImageBounds(SvgImage image, ModelState state, Matrix3x2 transform, Context context, int markerDepth)
+    {
+        var basis = state.Basis;
+        var x = ResolveStrict(image.X, "x", basis, PercentageAxis.Horizontal);
+        var y = ResolveStrict(image.Y, "y", basis, PercentageAxis.Vertical);
+        var width = ResolveOptional(image.Width, "width", basis, PercentageAxis.Horizontal) ?? 0f;
+        var height = ResolveOptional(image.Height, "height", basis, PercentageAxis.Vertical) ?? 0f;
+        if (!float.IsFinite(width) || !float.IsFinite(height) || width <= 0f || height <= 0f)
+        {
+            return null;
+        }
+
+        var placement = new Rect(x, y, width, height);
+        return BoundsRespectingOwnFilter(image, new SubtreeBounds(placement, placement), state, transform, context, markerDepth);
     }
 
     /// <summary>
@@ -943,7 +1060,7 @@ internal static partial class SvgModelRenderer
         var geometry = localPath.GetBounds();
         return BoundsRespectingOwnFilter(
             element,
-            new SubtreeBounds(ExpandBoundsForStrokeValues(geometry, state.Stroke is not SvgPaintNone, state.StrokeWidth), geometry),
+            new SubtreeBounds(ExpandBoundsForStroke(geometry, localPath, state), geometry),
             state,
             transform,
             context,
@@ -1073,6 +1190,12 @@ internal static partial class SvgModelRenderer
         ref int totalElements)
     {
         var shapeBounds = ShapeBoundsRespectingOwnFilter(element, path, state, transform, context, scope.MarkerDepth);
+        if (!state.Visible)
+        {
+            // A hidden shape draws no markers either
+            return WithVisibility(shapeBounds, state);
+        }
+
         var markerBounds = ComputeMarkerContentLocalBounds(path, state, transform, context, scope, ref totalElements);
         if (markerBounds == null)
         {

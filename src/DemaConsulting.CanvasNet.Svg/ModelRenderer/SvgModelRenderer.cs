@@ -126,7 +126,7 @@ internal static partial class SvgModelRenderer
         }
 
         var context = new Context(document, surface, options, diagnostics);
-        var scope = new Scope(0, 0, new GeometryWorkBudget());
+        var scope = new Scope(0, -1, new GeometryWorkBudget());
         try
         {
             // The bindings are resolved first, so the elements they position are painted at their bound coordinates
@@ -135,10 +135,10 @@ internal static partial class SvgModelRenderer
                 ResolvePositionBindings(rootState, fitTransform, context);
             }
 
-            foreach (var child in root.Children)
-            {
-                RenderNode(child, rootState, fitTransform, context, scope);
-            }
+            // The root is a container like any other: its opacity, clip-path, mask, and filter apply to its content as one
+            // group, in the user space the viewBox makes (the scope starts one level above zero so that its children are at
+            // the depth they always were)
+            RenderGroupElement(root, root.Children, rootState, fitTransform, context, scope);
 
             context.Hints?.Report();
             context.Unsupported?.Report();
@@ -716,7 +716,7 @@ internal static partial class SvgModelRenderer
     {
         // The effects of an element that is part of marker content are never resolved
         var effects = ResolveEffects(element, context, scope.MarkerDepth > 0);
-        if (effects.IsEmpty && !NeedsGroupOpacityLayer(state, children))
+        if (effects.IsEmpty && !NeedsGroupOpacityLayer(state, children, context))
         {
             RenderChildrenDirect(children, state, transform, context, scope.Nested());
             return;

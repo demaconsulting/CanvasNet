@@ -135,7 +135,8 @@ CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox
   children do not show through each other; a shape with a fill and a stroke (or markers), and a text with a stroke, is a
   group too. The group is charged to the effects budget like a filter before it is allocated; when the budget is spent
   the group is drawn directly with the opacity multiplied into each paint. The markers of a shape are part of its
-  painting: its `opacity`, `clip-path`, `mask`, and `filter` apply to them too.
+  painting: its `opacity`, `clip-path`, `mask`, and `filter` apply to them too. The effects of an element apply in the
+  order of CSS: the filter, then the clip path, then the mask, then the opacity; the root `svg` has them as well.
 - **Nested `svg`**: an `svg` inside the document establishes a viewport of its own (SVG 2, Structure 5.1), where it is
   written or through a `use`. It is placed at its `x` and `y` (default 0) with its `width` and `height`, which when
   absent, `auto`, or negative are 100% of the viewport of its parent (a percentage is one of it too), and a size of zero

@@ -1482,6 +1482,7 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceVisibilityTests.cs"  # visibility, paint-order
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceNestedSvgTests.cs"  # nested svg viewport
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceOpacityTests.cs"  # group opacity, markers, symbol %
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceEffectsTests.cs"  # effects order, root, layers
 
   # CanvasNetSvg-ModelRenderer-SvgModelRenderer Review (one per unit)
   - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer

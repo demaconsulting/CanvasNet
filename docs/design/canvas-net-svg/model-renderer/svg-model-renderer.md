@@ -138,21 +138,30 @@ missing, dangling, or wrongly typed reference does not apply, and marker content
 effect is painted fully opaque into a buffer of its region (the mask region when there is a mask, else the
 stroke-expanded painted bounds; the filter region when there is a filter), after the shared work formula was charged to
 the cumulative budget (a declined charge paints the shape directly; a filter that has no primitive or does not fit the
-per-filter work guard never applies, but a clip or mask still does); the clip then the mask attenuate the buffer's
-alpha; the filter evaluates its primitives against the result; and the outcome is composited with the element opacity
-applied once. A bounding box effect on a box with no extent draws nothing. `ApplyClipPath` rasterizes the rect, circle,
-ellipse, polyline, polygon, path, and text children of the clip path (at most 256) as opaque white with their own
-`clip-rule`, in a fresh cascade seeded from the clip path itself; a `line`, a group, a `use`, and a clip of its own on a
-child have no effect. `ApplyMask` renders the children of the mask through the ordinary walk into a fresh buffer (a
-fresh cascade; the element depth is the only guard against a mask that uses itself) and scales the alpha by luminance
-times alpha. A group, `switch`, `symbol`, or `use` with an effect renders its children as one unit through
+per-filter work guard never applies, but a clip or mask still does); the filter evaluates its primitives against the
+content first, then the clip and the mask attenuate the alpha of that result; and the outcome is composited with the
+element opacity applied once. A bounding box effect on a box with no extent draws nothing. `ApplyClipPath` rasterizes
+the rect, circle, ellipse, polyline, polygon, path, and text children of the clip path (at most 256) as opaque white
+with their own `clip-rule`, in a fresh cascade seeded from the clip path itself; a `line`, a group, a `use`, and a clip
+of its own on a child have no effect. `ApplyMask` renders the children of the mask through the ordinary walk into a
+fresh buffer (a fresh cascade; the element depth is the only guard against a mask that uses itself) and scales the alpha
+by luminance times alpha. A group, `switch`, `symbol`, or `use` with an effect renders its children as one unit through
 `RenderGroupWithEffects`, whose region comes from the bounds pre-pass `ComputeSubtreeLocalBounds`: a mirror of the walk
 with a scratch element counter and geometry budget (so it does not charge the real pass twice) and the shared cumulative
 pre-pass budget, which unions the stroke-expanded bounds of the shapes and of the markers they place, and the fill
-geometry of the shapes for the box that `objectBoundingBox` units map onto; an `image` adds nothing to it, a `text` adds
-the bounds of its laid-out runs, and an element that carries a filter of its own is measured by the region of that
-filter (a group or `use` with a filter has its children measured in its own frame). A deferred fault of a visited node
-is thrown by the pre-pass as well.
+geometry of the shapes for the box that `objectBoundingBox` units map onto; only content that can paint is measured (a
+`defs`, a `symbol` where it is written, the content of a `clipPath`, `mask`, `marker`, and `pattern`, a node with
+`display: none`, a dangling `use`, and a hidden leaf are not), an `image` adds its placement rectangle, a `text` adds
+the bounds of its laid-out runs, a stroke adds the reach of its miter joins (up to the miter limit) and square caps
+(`ExpandBoundsForStroke`), and an element that carries a filter of its own is measured by the region of that filter (a
+group or `use` with a filter has its children measured in its own frame). A deferred fault of a visited node is thrown
+by the pre-pass as well.
+
+The effects of an element apply in the order of CSS Filter Effects 1 and CSS Masking 1: the content (with the overflow
+clip of a nested `svg` or `symbol`, which is part of it) is rendered into the buffer, then the filter chain runs, then
+`ApplyClipPath` and `ApplyMask` attenuate its result, and the composite applies the opacity once
+(`ApplyEffectsAndComposite`). The root `svg` goes through the same path: `RenderOnto` renders it with
+`RenderGroupElement` in the content space of the fit transform, so its opacity, clip path, mask, and filter apply.
 
 Opacity is a group effect, as CSS Color 4 and SVG 2 say: an element whose opacity (with the opacity of ancestors that
 could not be applied by a layer) is strictly between 0 and 1 and that paints more than once is rendered into a layer and

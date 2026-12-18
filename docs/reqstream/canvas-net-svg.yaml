@@ -650,6 +650,7 @@ sections:
           - CanvasNetSvg-ModelRenderer-PaintOrder
           - CanvasNetSvg-ModelRenderer-NestedSvg
           - CanvasNetSvg-ModelRenderer-GroupOpacity
+          - CanvasNetSvg-ModelRenderer-EffectOrder
           - CanvasNetSvg-ModelRenderer-MarkersWithTheShape
           - CanvasNetSvg-ModelRenderer-SymbolPercentages
           - CanvasNetSvg-ModelRenderer-SingleRenderPath

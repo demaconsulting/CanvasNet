@@ -236,6 +236,29 @@ sections:
               - Conformance_ShapeOpacity_TextFillAndStrokeAreCompositedAsOneGroup
               - Conformance_ShapeOpacity_APaintAloneIsTheSameAtTheOpacity
 
+          - id: CanvasNetSvg-ModelRenderer-EffectOrder
+            title: >-
+              The ModelRenderer subsystem shall apply the filter, the clip path, the mask, and the opacity of an element
+              in that order, each to the result of the one before, apply them to the root svg as to any element, and
+              size the layer of a group from the content that can paint (with its images, text, markers, nested
+              viewports, and the miter and square cap reach of its strokes) and not from what does not render.
+            justification: |
+              CSS Filter Effects 1 and CSS Masking 1 give the order; a filter that moves its content must not move what
+              a clip had cut, the root is an element like any other, and a layer that is too small cuts the content.
+            children:
+              - CanvasNetSvg-ModelRenderer-SvgModelRenderer-OpacityGroups
+            tests:
+              - Conformance_EffectOrder_TheFilterComesBeforeTheClipPath
+              - Conformance_EffectOrder_TheFilterComesBeforeTheMask
+              - Conformance_EffectOrder_FilterClipMaskAndOpacityApplyInThatOrder
+              - Conformance_EffectOrder_TheOverflowClipOfANestedSvgComesBeforeItsFilter
+              - Conformance_RootEffects_OpacityOfTheRootCompositesTheChildrenAsOneGroup
+              - Conformance_RootEffects_OpacityFromStyleAndStyleSheetIsAGroupToo
+              - Conformance_RootEffects_ClipPathMaskAndFilterOfTheRootApply
+              - Conformance_GroupOpacity_TheLayerCoversAnImage
+              - Conformance_GroupOpacity_ChildrenThatCannotPaintMakeNoLayer
+              - Conformance_GroupOpacity_TheLayerCoversAMiterTipAndASquareCap
+
           - id: CanvasNetSvg-ModelRenderer-MarkersWithTheShape
             title: >-
               The ModelRenderer subsystem shall paint the markers of a line, polyline, polygon, and path as part of the
