@@ -32,8 +32,8 @@ see-also:
   names the first. Draw it with a marker (see [[svg/arrows]]).
   Strict mode does not fail on it.
 - `svg-text-not-drawn`: Unsupported: text that is not drawn: text on a textPath,
-  an unknown element inside a text, the HTML of a foreignObject, a text inside a
-  nested svg or an unknown element, a negative font-size, or text beyond the
+  an unknown element inside a text, the HTML of a foreignObject, a text inside an
+  unknown element, a negative font-size, or text beyond the
   supported coordinates. One per drawing; the message lists the reasons, counts
   the elements, and names the first. In strict mode it is an unsupported-feature
   error.

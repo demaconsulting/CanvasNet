@@ -1479,6 +1479,8 @@ reviews:
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceTests.cs"  # spec-conformance tests
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceSymbolAndTemplateTests.cs"  # symbol, templates
       - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceDisplayTests.cs"  # display, pattern chain
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceVisibilityTests.cs"  # visibility, paint-order
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/SvgSpecConformanceNestedSvgTests.cs"  # nested svg viewport
 
   # CanvasNetSvg-ModelRenderer-SvgModelRenderer Review (one per unit)
   - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer

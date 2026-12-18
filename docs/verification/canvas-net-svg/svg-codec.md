@@ -696,7 +696,7 @@ group requiring the `Extensibility` feature draws the next child only, not the o
 
 **Tests** (`SvgUnsupportedFeatureTests.cs`): `SvgCodec_UnsupportedFeatureHandler_TextPath_ReportsTextNotDrawn`,
 `SvgCodec_UnsupportedFeatureHandler_RotateTextLengthAndWritingMode_ReportsOneUnsupportedWithEveryFeature`,
-`SvgCodec_UnsupportedFeatureHandler_TextInForeignObjectNestedSvgAndUnknownElement_ReportsTextNotDrawn`,
+`SvgCodec_UnsupportedFeatureHandler_TextInForeignObjectAndUnknownElement_ReportsTextNotDrawn`,
 `SvgCodec_UnsupportedFeatureHandler_NegativeFontSizeAndHugeTransform_ReportsTextNotDrawn`,
 `SvgCodec_UnsupportedFeatureHandler_MissingGlyph_ReportsUnsupportedWithTheCodePoint`,
 `SvgCodec_UnsupportedFeatureHandler_SeveralElements_ReportsOnceWithTheCount`,
@@ -709,15 +709,14 @@ Asserts that a `textPath` is one `svg-text-not-drawn` report naming `textPath` a
 `textLength`, a vertical `writing-mode`, `dominant-baseline`, `text-decoration`, an unknown `baseline-shift` and
 `alignment-baseline`, plus `direction: rtl` inherited from a group, are one `svg-text-unsupported` report naming each,
 and that the `word-spacing` and inherited `letter-spacing` of the same text are not named (they are drawn); that a
-`foreignObject`, a nested `svg`, an unknown element holding a text,
-and a `tref` inside a text are one not-drawn report with a count of 4; that a negative `font-size`, a non-finite
-composed transform, and coordinates beyond the supported range are reported, and a zero `font-size` is not; that a
-private-use character no font covers is reported with its code point; that several texts give one report per code, the
-not-drawn one first, with the count (a text drawn twice through `use` counts once) and the first text named; that
-plain and styled text, letter and word spacing, an `x` list, a `switch` fallback, `title`, `defs` content and
-white-space-only text report
-nothing; that a render with a handler draws the same pixels as one without; and that the handler is `null` by default.
-A filter in `primitiveUnits="objectBoundingBox"` applied by two rects, which is drawn as specified, reports
+`foreignObject`, an unknown element holding a text, and a `tref` inside a text are one not-drawn report with a count of
+3, and the text of a nested `svg`, which is drawn, is not reported; that a negative `font-size`, a non-finite composed
+transform, and coordinates beyond the supported range are reported, and a zero `font-size` is not; that a private-use
+character no font covers is reported with its code point; that several texts give one report per code, the not-drawn one
+first, with the count (a text drawn twice through `use` counts once) and the first text named; that plain and styled
+text, letter and word spacing, an `x` list, a `switch` fallback, `title`, `defs` content and white-space-only text
+report nothing; that a render with a handler draws the same pixels as one without; and that the handler is `null` by
+default. A filter in `primitiveUnits="objectBoundingBox"` applied by two rects, which is drawn as specified, reports
 nothing, with the same pixels as a render without a handler; a filter with a primitive subregion and a
 `filterUnits="userSpaceOnUse"` filter without either report nothing too.
 
@@ -1331,19 +1330,16 @@ continue to pass unmodified.
 **Tests**: `SvgCodec_Load_UnsupportedConstructs_StillRendersRestOfDocument`,
 `SvgCodec_Load_ToleratesUnsupportedConstructFixture_StillRendersRemainingContent`
 
-Builds a document containing `style`, `mask`, `clipPath`, `pattern`, and a
-nested `svg` alongside an ordinary `rect`, and asserts the ordinary `rect` still renders — proving
-none of the out-of-scope elements abort the whole document. `mask`/`clipPath` are defined but
-never referenced by any element's own `mask`/`clip-path` attribute in this particular fixture, so
-this test only exercises their (unchanged) "non-rendering element, tolerated as a defs-only
-declaration" status - see `CanvasNetSvg-SvgCodec-ClipPathRendering`/
-`CanvasNetSvg-SvgCodec-MaskRendering` below for their own dedicated coverage once actually
-referenced; like `filter`, they are no longer an out-of-scope construct when referenced. A real
-fixture file
-(`SvgFixtures/tolerant-unsupported.svg`, whose `filter` def is now genuinely supported but simply
-never referenced by any element) exercises the same property end-to-end. See
-`CanvasNetSvg-SvgCodec-FilterRendering`/`CanvasNetSvg-SvgCodec-FilterResourceSafety` below
-for `filter`'s own dedicated coverage - it is no longer an out-of-scope construct.
+Builds a document containing `style`, `mask`, `clipPath`, `pattern`, and a nested `svg` (drawn in its viewport)
+alongside an ordinary `rect`, and asserts the ordinary `rect` still renders — proving none of these elements aborts the
+whole document. `mask`/`clipPath` are defined but never referenced by any element's own `mask`/`clip-path` attribute in
+this particular fixture, so this test only exercises their (unchanged) "non-rendering element, tolerated as a defs-only
+declaration" status - see `CanvasNetSvg-SvgCodec-ClipPathRendering`/ `CanvasNetSvg-SvgCodec-MaskRendering` below for
+their own dedicated coverage once actually referenced; like `filter`, they are no longer an out-of-scope construct when
+referenced. A real fixture file (`SvgFixtures/tolerant-unsupported.svg`, whose `filter` def is now genuinely supported
+but simply never referenced by any element) exercises the same property end-to-end. See
+`CanvasNetSvg-SvgCodec-FilterRendering`/`CanvasNetSvg-SvgCodec-FilterResourceSafety` below for `filter`'s own dedicated
+coverage - it is no longer an out-of-scope construct.
 
 #### CanvasNetSvg-SvgCodec-FilterRendering: Filter Primitive Chain Evaluation and Region Computation
 

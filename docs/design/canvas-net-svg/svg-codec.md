@@ -139,8 +139,8 @@ nor cacheable) - see *ViewBox Fitting Policy* below
 
 #### Out-of-scope subset (tolerated, skipped)
 
-A nested `svg`, `animate`/other SMIL
-animation elements, and `foreignObject` are all well-formed SVG
+`animate`/other SMIL
+animation elements and `foreignObject` are both well-formed SVG
 constructs this codec does not implement. Encountering one of these does not fail the whole
 document: `SvgCodec` skips just that element (and, for a container element, everything
 nested inside it) and continues walking the rest of the tree; text inside it is reported (see
@@ -466,8 +466,8 @@ generated SVG), resolved against its own element's font and the viewport; see *T
 
 **Accepted simplifications.** `ex`/`ch`/`lh`/`em` in a gradient, pattern or mask-region coordinate
 resolve against the referencing element's font rather than the paint server's own cascade; units are
-converted (rather than rejected) under `objectBoundingBox`; nested `svg` elements remain
-unsupported, so there is no nested viewport basis for `vw`; and `ex` uses the `x` glyph's outline
+converted (rather than rejected) under `objectBoundingBox`; the `vw`, `vh`, `vmin`, and `vmax` of a nested `svg`
+are those of the root, as the units are relative to the viewport of the document; and `ex` uses the `x` glyph's outline
 height rather than the font's declared x-height (a core-library follow-up). Keyword
 ASCII-case-insensitivity is implemented for `font-weight` and `font-style` (and the CSS-wide
 keywords on the font properties); other presentation keywords (`fill-rule`, `stroke-linecap`,

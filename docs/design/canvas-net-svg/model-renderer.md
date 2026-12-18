@@ -76,6 +76,8 @@ the corpus.
 **Deliberate decisions.** A deferred fault the reader stored (a malformed geometry attribute of a shape, `d`, `points`,
 `transform`, the root `viewBox`) is thrown when the walk reaches the node, even for an attribute that would draw nothing
 anyway (the radius of an empty `rect`); an invalid CSS property value is not an error but a dropped declaration. A
-nested `svg` is not drawn (its viewport, modeled as `SvgNestedSvg`, becomes meaningful with the vector composition of a
-later step). `visibility` and `paint-order` are not read. The exception type of a rejection is always
-`InvalidDataException`; the budget messages are stable and the message of a free-form fault is the reader's.
+nested `svg` is drawn in the viewport it establishes (its `SvgNestedSvg` node carries the position, size, `viewBox`, and
+`preserveAspectRatio`; its effects are laid out in the user space of its content, as in Chromium), `visibility` hides a
+shape, a text run, and an image without taking them out of the layout or the bounding boxes, and `paint-order` orders
+the fill, the stroke, and the markers. The exception type of a rejection is always `InvalidDataException`; the budget
+messages are stable and the message of a free-form fault is the reader's.

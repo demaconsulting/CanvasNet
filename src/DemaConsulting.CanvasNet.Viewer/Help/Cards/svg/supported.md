@@ -25,8 +25,13 @@ examples:
 
 - Shapes: rect, circle, ellipse, line, polyline, polygon, path.
 - Grouping with g and a, cascading presentation attributes; transform; use and
-  symbol; marker (clipped to its box unless overflow is visible); switch draws
+  symbol; nested svg (its own viewport at x, y, width, and height, with viewBox,
+  preserveAspectRatio, and an overflow clip, hidden unless overflow is visible);
+  marker (clipped to its box unless overflow is visible); switch draws
   its first child without foreignObject.
+- visibility (hidden and collapse paint nothing but keep their place in the
+  layout and the bounding boxes; a descendant that says visible is painted) and
+  paint-order (the order of fill, stroke, and markers, also for text).
 - Linear and radial gradients (with href inheritance), pattern, clipPath, and
   mask. A paint may name a fallback color (url(#g) red). objectBoundingBox units
   use the fill box, without stroke, as in browsers; on a shape with no width or
@@ -72,7 +77,7 @@ examples:
 ## Unsupported
 
 - Not drawn: animation (SMIL) and unknown filter primitives, silently;
-  foreignObject, nested svg, and textPath, as svg-text-not-drawn if they hold
+  foreignObject and textPath, as svg-text-not-drawn if they hold
   text. The text features rotate, textLength, vertical or rtl writing, and
   decoration are ignored (svg-text-unsupported).
 - A filter over its work budget is skipped: the element is drawn unfiltered.

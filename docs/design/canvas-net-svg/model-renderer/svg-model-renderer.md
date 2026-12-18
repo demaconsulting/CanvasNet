@@ -19,16 +19,17 @@ units, budgets, tolerance of bad references, and order of painting of the librar
   the accumulated `opacity` product, the fill rule, the inherited clip rule, the inherited `color`, the stroke width,
   cap, join, miter limit, dash array, and dash offset (lengths already in user units, resolved where they are declared),
   the inherited `marker-start`, `marker-mid`, and `marker-end` references, whether `image-rendering` selects
-  nearest-neighbor sampling, the `RenderState` basis that length resolution reads (viewport, root viewport, the font and
-  its metrics, the line height, the text anchor, and the letter and word spacing), and the `FontEnvironment` that
-  resolves the font of a family, weight, and style. Opacity is multiplied down the tree and folded into each paint.
-  `ModelState.InitialWithin` starts the fresh cascade of clip, mask, marker, and pattern content, keeping the viewport
-  and the root bases, and `ContentState` then applies the styles of the content's own ancestors (and of a pattern's or a
-  mask's own element), found with `SvgDocument.ParentOf`; the same index resolves a marker's `overflow: inherit`, and
-  the `color` of a gradient stop and a filter primitive.
+  nearest-neighbor sampling, whether `visibility` is visible and the `paint-order`, the `RenderState` basis that length
+  resolution reads (viewport, root viewport, the font and its metrics, the line height, the text anchor, and the letter
+  and word spacing), and the `FontEnvironment` that resolves the font of a family, weight, and style. Opacity is
+  multiplied down the tree and folded into each paint. `ModelState.InitialWithin` starts the fresh cascade of clip,
+  mask, marker, and pattern content, keeping the viewport and the root bases, and `ContentState` then applies the styles
+  of the content's own ancestors (and of a pattern's or a mask's own element), found with `SvgDocument.ParentOf`; the
+  same index resolves a marker's `overflow: inherit`, and the `color` of a gradient stop and a filter primitive.
 - **Scope.** The `use` depth, the element depth, the `marker` depth, the shared `GeometryWorkBudget` (replaced by a
-  scratch budget in the bounds pre-pass), and whether the walk is inside content that never reports a hint (a `symbol`
-  met in place, a mask, or a pattern).
+  scratch budget in the bounds pre-pass), whether the walk is inside content that never reports a hint (a `symbol`
+  met in place, a mask, or a pattern), the viewport of the `symbol` a `use` instantiates, and the size a `use` gives the
+  nested `svg` it instantiates.
 - **Context.** The document (for id resolution) and the surface of the walk, over state that every context of one render
   shares: the total-element counter, the hint collector, the collector of what is not drawn, the parent of each node
   (built on first use, for the ancestors of a text), the pictures and the rewritten elements of position bindings, the
@@ -68,7 +69,7 @@ children one level deeper; `switch` draws its first child that is not a `foreign
 `#Extensibility` (a tombstone keeps its conditional-processing attributes for this test, so an unknown element that
 requires an extension is skipped as it is by `SvgCodec`); `use` re-renders its target; a shape is built and painted. A
 `text` is laid out and painted as described under *Text*; the stops of a gradient draw nothing; an `image`, a shape, and
-the containers are drawn as described below. A skipped node that holds text (a nested `svg`, a `foreignObject`, an
+the containers are drawn as described below. A skipped node that holds text (a `foreignObject`, an
 unknown element), a subtree under a transform that is not finite, and a `switch` with no drawable child are reported as
 text that is not drawn.
 
@@ -245,8 +246,48 @@ keeps the prefix, the element index, and every attribute of the namespace of eac
 
 ##### Nested svg
 
-A nested `svg` is skipped before its fault or style is read, so an element inside it
-is drawn only through a `use`.
+`RenderNestedSvg` draws a nested `svg` in the viewport it establishes. `TryResolveNestedViewport` resolves the `x` and
+`y` (default 0) and the `width` and `height`: the `width` and `height` of the `use` that instantiates the element
+(carried by `Scope.UseViewport` for exactly that one walk, as the symbol instance is) win over the element's own, and a
+size that is absent, `auto`, or negative is 100% of the parent viewport (`ResolveViewportSize`, shared with the symbol
+instance); a zero size, a `viewBox` fit that is not finite, or a transform that is not finite draws nothing. The
+`viewBox` is fitted with `ComputePreserveAspectRatioFit` into the viewport, and the state of the content
+(`NestedContentState`) carries the size of the `viewBox`, or else of the viewport, as the viewport that percentages
+resolve against; the `vw` and `vh` bases stay the root's. The content transform is `fit * translate(x, y) * transform`,
+where `transform` (read by the binder for the element, SVG 2) already includes the element's own `transform`.
+
+`DrawNestedContent` draws the children clipped to the viewport the way a symbol instance is: directly when
+`MarkerClipsToViewport` says `overflow` does not clip (`visible` and `auto`; `hidden` is the user-agent value of an
+inner `svg`, `scroll` clips, `inherit` takes the computed value of the parent) or when the painted bounds of the
+content, measured once per element and viewport size, lie inside the viewport; otherwise into a layer that covers the
+viewport, which is cut to the antialiased viewport rectangle and composited (`PlanMarkerClip`, `AllocateMarkerLayer`,
+`FinishClippedMarker`, charged to the effects budget; a viewport that cannot be represented draws the content unclipped,
+one off the surface draws nothing). The `opacity` of the element folds into the paints of its content as the one of a
+group does; a `clip-path`, `mask`, or `filter` of the element goes through `RenderGroupWithEffects` with a `GroupFrame`,
+which draws the content through `DrawNestedContent` inside the effects buffer (the viewport clip is part of what the
+element paints, so a filter blurs the clipped content) and limits the painted box of the region to the viewport; the
+effects are laid out in the user space of the content (Chromium). The bounds pre-pass measures the element through
+`ComputeNestedSvgBounds`: the bounds of its children in the frame of the caller, limited to the viewport when it clips.
+A nested `svg` is not entered by the position-binding layout, so a binding on an element inside it is reported
+unsupported. The element counts as one node of the element budgets and its children as one level deeper, so nested
+viewports and a `use` fan-out through them are bounded by the same ceilings as groups.
+
+##### Visibility and paint order
+
+`ModelState.Visible` is the inherited `visibility` (`hidden` and `collapse` are false) and `ModelState.PaintOrder` the
+inherited `paint-order`, both taken by `ApplyStyle` like any inherited property (`inherit`, `unset`, and an unspecified
+value inherit, `initial` gives visible and `normal`). `RenderShape` paints nothing for a state that is not visible and
+paints the stroke before the fill when `paint-order` lists it first, so a text run (each run has the state of its
+`tspan`) is hidden and ordered on its own. A shape is still built before the check, so its geometry is validated and
+charged; `RenderShapeNode` then returns without painting fills, strokes, markers, or a hint for a hidden shape, and
+`RenderShapeWithEffects` returns before it allocates an effects buffer for a hidden shape or a text whose runs are all
+hidden, and `RenderImage` after its placement is validated. The bounds pre-pass does not look at `visibility`, so a
+hidden element stays in the bounding boxes of its group. `ApplyClipPath` adds nothing for a hidden child (a shape's
+outline is built and discarded, a text contributes its visible runs), and the marker content, the pattern, and the mask
+inherit the `visibility` of their own ancestors through `ContentState`. `RenderShapeAndMarkers` orders the markers: for
+a shape with markers the fill and the stroke are one `RenderShapeWithEffects` call, put after or before `RenderMarkers`,
+or, when the markers go between the two, two calls (one with the stroke paint `none`, one with the fill `none`) around
+it.
 
 ##### Unit-bearing lengths
 

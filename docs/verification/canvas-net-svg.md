@@ -246,10 +246,10 @@ DTD/external-entity processing is disabled at the system's own public entry poin
 
 **Test**: `CanvasNetSvg_SystemIntegration_SvgTolerateUnsupportedConstructs_StillRendersRestOfDocument`
 
-Exercises end-to-end system behavior for tolerant handling of out-of-scope constructs: rasterizes
-a document containing an out-of-scope nested `svg` element alongside an ordinary rect, through
-the public API. Asserts the ordinary rect still renders, confirming one unsupported construct
-does not abort rendering of the rest of the document.
+Exercises end-to-end system behavior for tolerant handling of unsupported constructs: rasterizes
+a document containing a nested `svg` element, which is drawn in its viewport, alongside an ordinary rect, through
+the public API. Asserts the ordinary rect still renders, confirming the nested viewport does not disturb the
+rest of the document.
 
 ### Integration: Svg Get Info Validation Null Stream Throws Argument Null Exception
 

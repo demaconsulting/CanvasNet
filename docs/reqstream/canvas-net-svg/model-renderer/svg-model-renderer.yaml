@@ -37,7 +37,7 @@ sections:
                   fallback color for a reference that names no usable paint server), fill rules, opacities that multiply
                   down the tree, dash arrays and offsets, caps, joins, and miter limits, resolving every length with the
                   units, percentages, and expressions of the shared length resolver, and leave an image it cannot
-                  resolve and a nested svg undrawn without failing.
+                  resolve undrawn without failing.
                 justification: |
                   Shapes and paint are most of what any document draws; the shared builders and the shared stroker
                   keep the pixels the same for every entry point.
@@ -46,7 +46,7 @@ sections:
                   - SvgModelRenderer_Render_Gradients_InterpolateAndFallBack
                   - SvgModelRenderer_Render_NestedOpacity_MultipliesIntoTheAlpha
                   - SvgModelRenderer_Render_InheritAndUnset_ResolveAsTheCascadeSays
-                  - SvgModelRenderer_Render_UnresolvedImageAndNestedSvg_AreSkippedWithoutFailing
+                  - SvgModelRenderer_Render_UnresolvedImage_IsSkippedWithoutFailing
                   - SvgModelRenderer_PathData_WorkCountsTheExecutedCommands
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-UnitLengthPrecision
@@ -174,12 +174,34 @@ sections:
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-NestedSvg
                 title: >-
-                  The SvgModelRenderer unit shall not draw a nested svg element,
-                  without reading its style or transform, while content inside it remains reachable through use.
+                  The SvgModelRenderer unit shall draw a nested svg element in the viewport it establishes (its x, y,
+                  width, and height, with a missing, auto, or negative size 100% of the parent viewport, and a zero
+                  size drawing nothing), map its viewBox through preserveAspectRatio, clip its content to the viewport
+                  unless overflow says otherwise, resolve the percentages inside it against the new viewport, apply its
+                  transform and its own effects, draw it through a use with the size of the use, draw nested viewports
+                  to the depth of the element budget, and count the elements a use fans out through nested svg elements
+                  against the element budget.
                 justification: |
-                  Nested viewports are a later step (step 5 of issue #184); until then they are skipped.
+                  A nested svg is how a drawing embeds another and how sprites are placed; leaving it out drops content,
+                  and drawing it without its viewport misplaces and mis-sizes it.
                 tests:
-                  - SvgModelRenderer_Render_NestedSvg_IsSkippedButItsContentCanBeUsed
+                  - SvgModelRenderer_Render_NestedSvg_IsDrawnAndItsContentCanBeUsed
+                  - SvgModelRenderer_Render_NestedSvgNestedFiftyDeep_IsDrawn
+                  - SvgModelRenderer_Render_NestedSvgFanOutThroughUse_ExceedsTheElementBudget
+
+              - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-VisibilityAndPaintOrder
+                title: >-
+                  The SvgModelRenderer unit shall inherit visibility and paint-order through the computed state, paint
+                  nothing for a hidden shape, text run, or image while still building its geometry (so a deferred fault
+                  and the budgets apply to it), leave a hidden element in the bounding boxes, leave the contribution of
+                  a hidden clip path child out of the clip, and paint the fill, the stroke, and the markers of a shape
+                  in the order of paint-order.
+                justification: |
+                  Both properties change what a document draws without changing its geometry; one place for the
+                  computed state keeps every entry point (shapes, text, images, use, markers, clip paths) in step.
+                tests:
+                  - Conformance_Visibility_HiddenAndCollapse_PaintNothing
+                  - Conformance_PaintOrder_MarkersAreOrderedWithTheFillAndTheStroke
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-EffectsBudgets
                 title: >-

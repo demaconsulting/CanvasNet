@@ -8,7 +8,8 @@ This document describes the subsystem-level verification strategy for the `Model
 The subsystem is verified in two ways: spec-conformance tests and golden regression tests over a corpus of documents.
 
 **Spec-conformance tests** (`SvgSpecConformanceTests.cs`, `SvgSpecConformanceSymbolAndTemplateTests.cs`,
-`SvgSpecConformanceDisplayTests.cs`). Each test of the compliance table below renders a small document through the
+`SvgSpecConformanceDisplayTests.cs`, `SvgSpecConformanceVisibilityTests.cs`, `SvgSpecConformanceNestedSvgTests.cs`).
+Each test of the compliance table below renders a small document through the
 public `SvgCodec` API and asserts pixels that follow from the specification (SVG 2, CSS Cascade 4, CSS Values 4, CSS
 Color 4, CSS Masking 1, Filter Effects 1, the URL Standard) and from what Chromium and Firefox do, never from the output
 of a renderer.
@@ -60,8 +61,18 @@ filters, bindings, and fonts) has a drawn document.
 
 ### Current Corpus
 
-At the removal of the element renderer the corpus holds 789 documents: all twelve fixture files and seven round-trip
-documents, twenty baseline documents, and the focused and generated documents. The golden file records each one.
+At the removal of the element renderer the corpus held 789 documents: all twelve fixture files and seven round-trip
+documents, twenty baseline documents, and the focused and generated documents. The golden file records each one. The
+nested `svg`, `visibility`, and `paint-order` step kept the count: the documents that recorded a nested `svg` as skipped
+(`baseline:nested-svg-markers-hint`, `effects:nested-svg-draws-its-viewport`, `effects:nested-svg-three-deep`,
+`text:nested-svg-text-is-drawn`, and `focused:visibility-paint-order-nested-svg`, renamed from the names that said
+"skipped", "report", "counts toward the element budget only once", and "unsupported") record the drawn output;
+`effects:nested-svg-own-style-is-read` records the rejection that the style of the element now causes (`stroke-width`
+beyond the magnitude limit); and the work counters of `effects:nested-svg-in-group-with-clip`,
+`effects:nested-svg-with-markers-and-pattern-content`, `effects:nested-svg-referenced-by-use-draws-the-target`, and
+`roundtrip:structure` record the viewport clips they now allocate or the content they now draw (`roundtrip:structure` is
+also the one document whose nested `svg` rectangle was shrunk from 5 by 5 to 4 by 4 units so that no pixel of it lies on
+a rounding boundary that two target frameworks round differently).
 
 ### Compliance Table
 
@@ -297,11 +308,67 @@ conformance test that checks the behavior against pixels derived from the specif
 - **Earlier**: handled by one path only. **New**: joined in a string, invalid outside one.
 - **Tests**: `SvgCodec_Load_FontFamilyBackslashNewline_JoinsLinesInStringAndDropsInIdent`.
 
-Known remaining limits: `visibility`, `paint-order`, and `color-interpolation-filters` are not read, `display` on a
-`tspan` and on a position binding target is not read, and nested `svg` viewports are not drawn (the corpus document
-`unsupported-visibility-paint-order-nested-svg` records the output); the bounds a filter on a `use`
-of a `symbol` is laid out on are those of the content before the viewport clip; `stop-color: inherit` and the like are
-followed through the document parent only for a stop, a flood, and a lighting color.
+#### `visibility`
+
+- **Spec**: CSS 2.1, 11.2 (Visibility); SVG 2, Painting; CSS Masking 1 (the clipping path is the union of the shapes
+  that render); Chromium for the markers of a hidden shape.
+- **Earlier**: the property was not read; a hidden element was drawn.
+- **New**: `visible`, `hidden`, and `collapse` (hidden for every SVG element) are read from the attribute, `style`, and
+  a style sheet, in any case, with the CSS-wide keywords (an inherited property, so `unset` and `revert` inherit and
+  `initial` is `visible`), and an invalid value is dropped. A hidden shape, run of a text, and image paint nothing, but
+  the geometry is still built (a deferred fault and the budgets apply) and the element keeps its place: a hidden `tspan`
+  still advances the text, and it still counts in the bounding box an `objectBoundingBox` clip path, mask, gradient, or
+  filter is laid out on. A descendant that says `visible` is painted inside a hidden group; the instance of a `use`
+  inherits it from the `use`; the content of a marker, pattern, mask, and clip path inherits it from its own ancestors;
+  a hidden child of a `clipPath`, or a hidden run of a text in it, adds nothing to the clip; and the markers of a hidden
+  shape are not drawn (the specifications are silent; Chromium paints the markers with the shape, so a hidden shape has
+  none).
+- **Tests**: `Conformance_Visibility_*`, `SvgReader_Read_Visibility_ReadsTheKeywordsAndTheCssWideKeywords`.
+
+#### `paint-order`
+
+- **Spec**: SVG 2, Painting 13.8 (`normal | [ fill || stroke || markers ]`, "if any of the three keywords are omitted,
+  they are painted last, in the order they would be painted with `paint-order: normal`").
+- **Earlier**: the property was not read; the fill, the stroke, and then the markers were always painted in that order.
+- **New**: the list is read in any case with the CSS-wide keywords (inherited), is invalid when a keyword repeats, is
+  unknown, or follows `normal`, and is kept as one of the six orders the omitted keywords complete (`stroke` is
+  `stroke fill markers`, `markers` is `markers fill stroke`). The fill, the stroke, and the markers of a `line`,
+  `polyline`, `polygon`, and `path` are painted in that order, and the fill and the stroke of a shape without markers
+  and of every run of a text in the order of the list. When the markers go between the fill and the stroke of a shape
+  that has a `clip-path`, `mask`, or `filter`, the two go through the effect one after the other.
+- **Tests**: `Conformance_PaintOrder_*`, `SvgReader_Read_PaintOrder_CompletesTheListInTheDefaultOrder`.
+
+#### Nested `svg`
+
+- **Spec**: SVG 2, Structure 5.1 (the `svg` element, `transform` on it, `auto` as 100%), Structure 5.5 (the size a `use`
+  gives it), Coordinate Systems 8 (the viewport, `viewBox`, `preserveAspectRatio`), Geometry 7 (a negative `width` or
+  `height` is invalid and so `auto`), and the user-agent style sheet (`overflow: hidden` for an inner `svg`); Chromium
+  for the user space of the effects of the element.
+- **Earlier**: the element and everything inside it were skipped (its text reported as `svg-text-not-drawn`), its style
+  and its transform were never read.
+- **New**: the element establishes a viewport at its `x`, `y` (default 0), `width`, and `height` (absent, `auto`, or
+  negative: 100% of the parent viewport; a percentage is one of it; zero draws nothing), maps its `viewBox` onto it with
+  `preserveAspectRatio` (`meet`, `slice`, `none`, every alignment), and clips its content to the viewport unless
+  `overflow` is `visible` or `auto` (`inherit` takes the computed value of the parent, the root computes to `visible`).
+  Percentages inside it resolve against the size of the `viewBox` when there is one, else against the viewport. Its
+  `transform` applies before its position, its properties are inherited, and its own `opacity`, `clip-path`, `mask`, and
+  `filter` apply to the clipped content, laid out in the user space of the content (as Chromium does; the specifications
+  do not say). A `use` that references it gives it the `width` and `height` of the `use` unless they are `auto` or
+  negative (zero draws nothing); a nested `svg` nests and is clipped to every viewport above it; a `symbol` takes the
+  same rule for a negative size. Nested viewports count against the element depth and the total element budgets, and a
+  fan-out of `use` through them is rejected as any other. Chromium draws nothing for a negative size; the text of SVG 2
+  is followed.
+- **Tests**: `Conformance_NestedSvg_*`, `SvgReader_Read_NestedSvgTransform_IsReadAndRoundTrips`,
+  `SvgModelRenderer_Render_NestedSvg*`.
+
+Known remaining limits: `color-interpolation-filters` is not read, `display` on a `tspan` and on a position binding
+target is not read, and a position binding for an element inside a nested `svg` is reported unsupported; the bounds a
+filter on a `use` of a `symbol` is laid out on are those of the content before the viewport clip; the percentages inside
+the instance of a `symbol` resolve against the size of its viewport, not against its `viewBox`; the markers of a shape
+are painted outside its own `clip-path`, `mask`, and `filter` (and, with `paint-order` placing them between the fill and
+the stroke, the fill and the stroke go through those effects one after the other); an `opacity` below 1 on a group
+without effects is folded into the paints of its children; `stop-color: inherit` and the like are followed through the
+document parent only for a stop, a flood, and a lighting color.
 
 ### Budgets and Diagnostics
 
@@ -382,6 +449,54 @@ its viewport under a plain parent and is clipped under a parent that sets `overf
 another document paints its fallback and otherwise nothing; `EVENODD`, `CALC(1PX + 1PX)`, and `rx="AUTO"` are read;
 `initial` gives `nonzero` where the group says `evenodd`; and marker and pattern content take the root's lime fill and
 the pattern's own blue and not the red of the referencing shape.
+
+#### CanvasNetSvg-ModelRenderer-Visibility: Hidden Elements Paint Nothing And Keep Their Place
+
+**Tests**: the `Conformance_Visibility_*` tests of `SvgSpecConformanceVisibilityTests.cs`
+
+Each test renders a small document through the public API: a hidden rectangle (as `hidden`, `collapse`, `HIDDEN`, in
+`style`, and in a style sheet) paints neither its fill nor its stroke while its sibling does; a group that says `hidden`
+hides a child that says `inherit`, `unset`, `revert`, or an invalid value, and a child that says `initial` or `visible`
+is painted; a descendant that says `visible` is painted at any depth inside a hidden group while its hidden siblings are
+not; four hidden wide letters in a `tspan` leave the last letter in the very same pixels as when they are visible, as
+does a hidden `text` with a visible `tspan`; a hidden text and a hidden image paint nothing; a hidden `use` paints only
+the descendant of its target that says `visible`; a hidden rectangle still makes the box of its group, so a clip path in
+`objectBoundingBox` units that keeps the left half of it clips away a red rectangle at the right; a hidden child of a
+clip path and a hidden run of a text in one add nothing to the clip, and a visible child of a hidden clip path does; the
+markers of a hidden shape (also one hidden by its group) are not painted while those of a visible one are; and the
+content of a hidden marker is hidden except for a circle that says `visible`.
+
+#### CanvasNetSvg-ModelRenderer-PaintOrder: The Order Of Fill, Stroke, And Markers
+
+**Tests**: the `Conformance_PaintOrder_*` tests of `SvgSpecConformanceVisibilityTests.cs`
+
+The wide stroke of a rectangle shows over the fill where it covers it by default and under the fill for each of the
+eight values that list the stroke first (or complete to it), and the ten others leave it on top, in any case and with
+any white space; the value is inherited, taken from `style` and a style sheet, set by `inherit` and `unset`, reset by
+`initial` and `normal`, and left as it was by a keyword twice, an unknown keyword, `normal` with another keyword, and a
+comma; a polygon with a red fill, a black stroke, and a blue disc marker covering one pixel shows the paint that is last
+for each of the fifteen spellings of the six orders; a large `I` with a stroke has the whole of its fill when the stroke
+goes first (exactly the red pixels of the same text without a stroke) and less of it by default; and a hidden polygon
+paints nothing in any order.
+
+#### CanvasNetSvg-ModelRenderer-NestedSvg: A Nested svg Is A Viewport
+
+**Tests**: the `Conformance_NestedSvg_*` tests of `SvgSpecConformanceNestedSvgTests.cs`
+
+An element at `(20, 30)` of 40 by 30 paints exactly that rectangle of a larger red rectangle; an absent, `auto`,
+negative, or invalid size is all the 90 pixels left of the parent viewport, and `50%` and `20%` are half and a fifth of
+it; a zero width or height, and a `use` of width zero, paint nothing; `overflow` of `hidden`, `scroll`, or an invalid
+value clips while `visible`, `auto`, `initial`, and `inherit` below the root do not, and `inherit` below a group that
+says `visible` does not either; a `viewBox` of 10 by 10 in a viewport of 80 by 40 is a 40 by 40 square centered, at the
+left, at the right, stretched, and sliced and clipped by `xMidYMid meet`, `xMinYMid meet`, `xMaxYMax meet`, `none`, and
+`xMidYMid slice`, and a `viewBox` origin of `(10, 10)` shifts the content; `50%` of a `viewBox` of 100 in a viewport of
+50 is 25 pixels, and `50%` of a viewport of 50 without a `viewBox` is 25 too; the fill of the element is inherited and a
+hidden group around it hides it unless a descendant says `visible`; `translate(30 30)` moves a viewport of 20 by 20 to
+30, and `translate(40 0) scale(2)` moves and scales a viewport at `(10, 10)` of 10 by 10 to 60 to 80 across and 20 to 40
+down; two nested viewports clip to both; a `use` draws the element with its own size, with the size of the `use`, and
+with a negative width of the `use` ignored, while one with `display: none` draws nothing; a half-transparent element
+paints half alpha, a clip path in user space moves with the position of the element, and one in `objectBoundingBox`
+units is laid out on its content; and a stroke of 1 in a `viewBox` of 10 in a viewport of 40 is 4 pixels wide.
 
 #### CanvasNetSvg-ModelRenderer-SingleRenderPath: One Render Path
 

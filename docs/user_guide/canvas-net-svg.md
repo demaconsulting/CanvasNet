@@ -69,7 +69,7 @@ descendant/child combinators) against elements, with standard CSS specificity/ca
 resolution and a 3-tier precedence (presentation attribute, then any matching stylesheet rule,
 then an inline `style="..."` attribute, which always wins). Well-formed but
 out-of-scope constructs (`animate`/SMIL,
-`foreignObject`, nested `svg`, and any element inside a `filter` that is not a filter primitive)
+`foreignObject`, and any element inside a `filter` that is not a filter primitive)
 are skipped/dropped so the rest of the document still
 renders (text that is skipped this way is reported, see *Unsupported Features* below); malformed/unparseable input
 throws `InvalidDataException`; for a document that is not well-formed XML the
@@ -128,6 +128,32 @@ CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox
   the `x` and `y` of the `use` plus those of the symbol, with the `width` and `height` of the `use`, else of the symbol,
   else 100%; the `viewBox` is fitted with the symbol's `preserveAspectRatio`, and the content is clipped to the viewport
   unless `overflow` is `visible` or `auto`. A viewport with no width or height draws nothing.
+- **Nested `svg`**: an `svg` inside the document establishes a viewport of its own (SVG 2, Structure 5.1), where it is
+  written or through a `use`. It is placed at its `x` and `y` (default 0) with its `width` and `height`, which when
+  absent, `auto`, or negative are 100% of the viewport of its parent (a percentage is one of it too), and a size of zero
+  draws nothing; a `use` that references it gives it its own `width` and `height` unless they are `auto` or negative.
+  The `viewBox` is fitted with the element's `preserveAspectRatio` (all aligns, `meet` and `slice`), the content is
+  clipped to the viewport unless `overflow` is `visible` or `auto` (`hidden` is the user-agent value of an inner `svg`,
+  and `scroll` clips), and percentages inside the element resolve against the size of the `viewBox` when there is one,
+  else against the size of the viewport; the units `vw` and `vh` stay those of the root. The element's `transform`
+  applies (SVG 2) before its position, its presentation properties are inherited by its content, and its own `opacity`,
+  `clip-path`, `mask`, and `filter` apply to the clipped content, in the user space of the content, as in Chromium.
+  Nested elements nest, each clipped to its own viewport. A position binding for an element inside a nested `svg` is
+  reported as `svg-binding-unsupported`.
+- **`visibility`**: `visible`, `hidden`, and `collapse` (hidden for SVG); it is inherited, so a hidden group hides what
+  it holds unless a descendant says `visible`, which is then painted. A hidden element paints nothing (its fill,
+  stroke, markers, picture, or glyphs) but keeps its place: a hidden `tspan` still advances the text, and a hidden
+  element still counts in a bounding box, so an `objectBoundingBox` clip path, mask, gradient, or filter on its group is
+  as large as with it. The instance of a `use` inherits the `visibility` of the `use`; the content of a marker, pattern,
+  mask, or clip path inherits it from its own ancestors; a child of a `clipPath` that is hidden adds nothing to the
+  clip (a run of a text with the same); and the markers of a hidden shape are not drawn (as in Chromium).
+- **`paint-order`**: `normal`, or the keywords `fill`, `stroke`, and `markers`, each at most once, in the order they
+  are to be painted; the ones left out follow in that order, so `paint-order: stroke` is `stroke fill markers`. It is
+  inherited and applies to shapes and to text (each run of a text paints its own fill and stroke in the order), so a
+  stroke can be painted under its fill, and a marker under or between the two. A value with a keyword twice, an
+  unknown keyword, or `normal` with another keyword is invalid and dropped. When the markers go between the fill and
+  the stroke of a shape that has a `clip-path`, `mask`, or `filter`, the fill and the stroke go through the effect one
+  after the other.
 - **Invalid values are dropped**: a property value that does not parse (`fill="oops"`, `stroke-width="3furlong"`, an
   invalid `rgba()`) is ignored as if it were not written, so the next source (a style sheet beneath an inline style) or
   the inherited or initial value applies, as in a browser. A malformed geometry attribute of a shape (`width`, `d`,
@@ -145,7 +171,6 @@ CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox
 - **Content that is referenced**: a marker, pattern, mask, or clip path inherits its presentation from its own ancestors
   in the document (for example the `fill` of the root `svg`), never from the shape that references it.
 
-Not read: `visibility`, `paint-order`, and nested `svg` viewports.
 A pattern's content has its origin at the tile's `(x, y)`: without a `viewBox`, `x` and `y` move the tile and its
 content together, and `patternContentUnits="objectBoundingBox"` scales the content by the size of the box and does not
 offset it by the position of the box.
@@ -312,7 +337,7 @@ Text is laid out as browsers lay it out (checked against Microsoft Edge):
 
 An `a` element outside text is drawn like a group. A `switch` draws its first child that is not a `foreignObject`
 and does not require the `Extensibility` feature or an extension, so a draw.io label (HTML in a `foreignObject`, then a
-`text` fallback) draws its text. Nested `svg` elements are skipped.
+`text` fallback) draws its text. A nested `svg` is drawn in the viewport it establishes (see above).
 
 Example:
 
@@ -604,10 +629,10 @@ start of its text). A report never changes the pixels and never fails the load, 
 set. Content drawn through `use`, `marker`, `pattern`, `mask`, and `clipPath` reports too; content that is never drawn
 (inside `defs`, or a `switch` child that is not chosen) does not.
 
-- `svg-text-not-drawn` (`SvgUnsupportedFeature.TextNotDrawnCode`): text that is not drawn at all - text on a
-  `textPath`, an unknown element inside a `text`, the HTML of a `foreignObject`, a `text` inside a nested `svg`, an
-  unknown element, or a `switch` without a drawable child, text with a negative `font-size`, text under a transform
-  that overflows, and text whose coordinates are beyond the supported range.
+- `svg-text-not-drawn` (`SvgUnsupportedFeature.TextNotDrawnCode`): text that is not drawn at all - text on a `textPath`,
+  an unknown element inside a `text`, the HTML of a `foreignObject`, a `text` inside an unknown element, or a `switch`
+  without a drawable child, text with a negative `font-size`, text under a transform that overflows, and text whose
+  coordinates are beyond the supported range.
 - `svg-text-unsupported` (`SvgUnsupportedFeature.TextUnsupportedCode`): text drawn without a feature it uses - `rotate`,
   `textLength`, a vertical `writing-mode`, `direction: rtl`, `dominant-baseline`,
   `alignment-baseline`, `text-decoration`, an unsupported `baseline-shift`, and a character that no font has a glyph

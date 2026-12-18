@@ -51,7 +51,7 @@ rectangle's position; asserts that a malformed viewBox is rejected.
 `SvgModelRenderer_Render_Gradients_InterpolateAndFallBack`,
 `SvgModelRenderer_Render_NestedOpacity_MultipliesIntoTheAlpha`,
 `SvgModelRenderer_Render_InheritAndUnset_ResolveAsTheCascadeSays`,
-`SvgModelRenderer_Render_UnresolvedImageAndNestedSvg_AreSkippedWithoutFailing`,
+`SvgModelRenderer_Render_UnresolvedImage_IsSkippedWithoutFailing`,
 `SvgModelRenderer_PathData_WorkCountsTheExecutedCommands`
 
 Asserts the colors of a rect, a stroked circle, and a polygon and untouched transparency; asserts red at the left of a
@@ -59,7 +59,7 @@ gradient, blue at the right, a mix between, and a fallback color for a missing r
 half-opacity red at half fill opacity; asserts that `inherit` and `unset` on the fill, stroke, and stroke width, and
 `unset` and `inherit` on the opacity under a translucent parent (initial 1, and the parent's own), give the pixels of
 CSS Cascade 4 (`unset` on the inherited `stroke` is `inherit`); asserts that an image with an external reference and no
-resolver draws nothing without failing, and that a nested svg is not drawn; asserts the command count the reader records
+resolver draws nothing without failing; asserts the command count the reader records
 for path data.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Patterns: Patterns Tile And Inherit Content
@@ -103,11 +103,28 @@ draw nothing; asserts that the resolver of the golden tests receives exactly one
 under `scale(2)`), for a painted image, none for an unpainted one or a data URI, and that the returned picture is drawn
 one to one.
 
-##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-NestedSvg: A Nested svg Is Skipped
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-NestedSvg: A Nested svg Is Drawn In Its Viewport
 
-**Test**: `SvgModelRenderer_Render_NestedSvg_IsSkippedButItsContentCanBeUsed`
+**Tests**: `SvgModelRenderer_Render_NestedSvg_IsDrawnAndItsContentCanBeUsed`,
+`SvgModelRenderer_Render_NestedSvgNestedFiftyDeep_IsDrawn`,
+`SvgModelRenderer_Render_NestedSvgFanOutThroughUse_ExceedsTheElementBudget`
 
-Asserts that a nested svg draws nothing while a use of a rectangle inside it draws the rectangle.
+Asserts that a nested svg draws its content in place and through a use of a rectangle inside it; that fifty nested
+svg elements are all drawn, each in the viewport of its parent; and that twenty levels of nested svg elements with two
+uses each, a million elements, are rejected by the element budget with its message. The viewport itself is verified
+against the specification by the `Conformance_NestedSvg_*` tests of the subsystem.
+
+##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-VisibilityAndPaintOrder: Hidden Elements And The Order Of Painting
+
+**Tests**: `Conformance_Visibility_HiddenAndCollapse_PaintNothing`,
+`Conformance_PaintOrder_MarkersAreOrderedWithTheFillAndTheStroke`
+
+Asserts through the public API that a hidden rectangle paints neither its fill nor its stroke, and that the three paint
+operations of a polygon with a disc marker are painted in the order of each of the fifteen values of `paint-order`
+(the pixel where all three cover shows the one painted last). The geometry of a hidden shape is still built, so a
+deferred fault and the budgets apply to it as to a visible one; the golden corpus document
+`visibility-paint-order-nested-svg` records the output of a hidden rectangle, a stroked path with `paint-order: stroke`,
+and a nested svg. The subsystem verification lists the other cases.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-EffectsBudgets: The Effects Budgets Bound The Work
 
@@ -194,9 +211,9 @@ its tombstone.
 `SvgModelRenderer_Render_UnsupportedPropertyOnAnAncestor_IsReportedForTheText`,
 `SvgModelRenderer_Render_SkippedContentHoldingText_IsReported`
 
-Asserts the unsupported-feature codes, counts, and messages for a `textPath`, for an
-unsupported property on the text or on an ancestor, and for text inside a foreignObject, an unknown element, a nested
-svg, and a switch with no drawable child.
+Asserts the unsupported-feature codes, counts, and messages for a `textPath`, for an unsupported property on the text or
+on an ancestor, and for text inside a foreignObject, an unknown element, and a switch with no drawable child (the text
+of a nested svg is drawn and not reported).
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelRenderer-Filters: Filters Are Evaluated Primitive By Primitive
 
