@@ -156,7 +156,7 @@ internal sealed partial class SvgBinder
     private SvgLength? LengthStrictOrNull(int index, string name, ref string? fault)
     {
         var text = Attr(index, name);
-        if (text is null || text.Trim() == "auto")
+        if (text is null || text.Trim().Equals("auto", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }

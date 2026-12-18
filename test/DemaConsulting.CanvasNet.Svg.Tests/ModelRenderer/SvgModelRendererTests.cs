@@ -41,7 +41,7 @@ public class SvgModelRendererTests
     private static Surface RenderLegacy(string svg, int width = 100, int height = 100)
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
-        return SvgCodec.Load(stream, width, height);
+        return SvgCodec.LoadWithElementWalkerForParityTests(stream, width, height, null, null);
     }
 
     /// <summary>Wraps a body in the standard 100 by 100 root.</summary>
@@ -409,7 +409,7 @@ public class SvgModelRendererTests
         // Act
         using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(direct)))
         {
-            using var legacy = SvgCodec.LoadWithFontFaces(stream, 100, 100, null, options(legacyHints));
+            using var legacy = SvgCodec.LoadWithElementWalkerForParityTests(stream, 100, 100, options(legacyHints), null);
         }
 
         using var model = SvgModelRenderer.Render(SvgReader.Read(direct), 100, 100, options(modelHints));
@@ -436,7 +436,7 @@ public class SvgModelRendererTests
         // Act
         using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg)))
         {
-            using var legacySurface = SvgCodec.LoadWithDiagnostics(stream, 100, 100, legacy);
+            using var legacySurface = SvgCodec.LoadWithElementWalkerForParityTests(stream, 100, 100, null, legacy);
         }
 
         using var modelSurface = SvgModelRenderer.Render(SvgReader.Read(svg), 100, 100, diagnostics: model);
@@ -473,9 +473,12 @@ public class SvgModelRendererTests
         Assert.Equal(0, SvgPathData.Empty.Work);
     }
 
-    /// <summary>Proves that a symbol met in place is drawn as a group and its transform-free children keep their place.</summary>
+    /// <summary>
+    ///     Proves that a symbol met in place draws nothing (SVG 2, Structure 5.5: it is drawn only through a <c>use</c>),
+    ///     where the element renderer drew it as a group.
+    /// </summary>
     [Fact]
-    public void SvgModelRenderer_Render_SymbolInPlace_IsDrawnAsAGroup()
+    public void SvgModelRenderer_Render_SymbolInPlace_IsNotDrawn()
     {
         // Arrange
         var svg = Std("<symbol><rect width=\"30\" height=\"30\" fill=\"red\"/></symbol>");
@@ -484,9 +487,9 @@ public class SvgModelRendererTests
         using var legacy = RenderLegacy(svg);
         using var model = RenderModel(svg);
 
-        // Assert: both paths draw it
+        // Assert: the element renderer drew it, the model renderer follows the specification
         Assert.Equal(Red, legacy[10, 10]);
-        Assert.Equal(Red, model[10, 10]);
+        Assert.Equal(Clear, model[10, 10]);
     }
 
     /// <summary>Proves that the composed transform of nested groups positions the shape in pixel space.</summary>

@@ -17,11 +17,12 @@ output can be proved lossless by comparing models. It replaces nothing in this s
 - **Nodes.** `SvgNode` (`Id`, `Class`, `Extras`) is the closed base; `SvgElement` adds `Style`, `Transform`
   (`Matrix3x2?`, one composed matrix) and `Space` (`xml:space`); `SvgContainer` adds `Children`. Sealed records:
   `SvgRoot` (the viewport: `Width`, `Height`, `ViewBox`, `AspectRatio`), `SvgGroup`, `SvgAnchor`, `SvgSwitch`,
-  `SvgDefs`, `SvgSymbol`, `SvgNestedSvg`, `SvgUse` (un-expanded, with an `SvgRef<SvgNode>`), the shapes `SvgRect`,
-  `SvgCircle`, `SvgEllipse`, `SvgLine`, `SvgPolyline`, `SvgPolygon`, `SvgPath` (`SvgPathData`), the text nodes
-  `SvgText`, `SvgTspan`, `SvgTextPath`, `SvgTextRun` (raw characters, white space untouched), `SvgImage`, the paint
-  servers `SvgLinearGradient`, `SvgRadialGradient` (with `SvgStop` children and an optional template reference) and
-  `SvgPattern`, `SvgClipPath`, `SvgMask`, `SvgMarker`, and the tombstone `SvgOpaqueElement`.
+  `SvgDefs`, `SvgSymbol` (with its `x`, `y`, `width`, `height`, `viewBox`, and `preserveAspectRatio`), `SvgNestedSvg`,
+  `SvgUse` (un-expanded, with an `SvgRef<SvgNode>`), the shapes `SvgRect`, `SvgCircle`, `SvgEllipse`, `SvgLine`,
+  `SvgPolyline`, `SvgPolygon`, `SvgPath` (`SvgPathData`), the text nodes `SvgText`, `SvgTspan`, `SvgTextPath`,
+  `SvgTextRun` (raw characters, white space untouched), `SvgImage`, the paint servers `SvgLinearGradient`,
+  `SvgRadialGradient` (with `SvgStop` children and an optional template reference) and `SvgPattern`, `SvgClipPath`,
+  `SvgMask`, `SvgMarker`, and the tombstone `SvgOpaqueElement`.
 - **Extras.** `SvgExtras` holds what is rare, behind one reference: the `title` and `desc` text, the conditional
   processing attributes, the raw position bindings, the producer `Tag`, and `Fault`, the deferred load error of the
   node (the renderer throws it only when it reaches the node).
@@ -41,8 +42,10 @@ output can be proved lossless by comparing models. It replaces nothing in this s
   scale and a written one (even `xMidYMid meet`) with the full fit.
 - **Document.** `SvgDocument` holds the `Root`, the `SvgDiagnostics` of its load (`SvgDiagnostic` code, message,
   element, line; at most 1,000, with a truncation flag and an independent `HasInvalidValue` flag that stays true when
-  the finding of a dropped value no longer fit), and an id index built once at construction (the first node of
-  an id wins). `Find` and `Resolve<T>` look nodes up; `Resolve<T>` returns `null` for a dangling or wrongly typed
+  the finding of a dropped value no longer fit), an id index built once at construction (the first node of
+  an id wins), and a parent index built on first use (`ParentOf`, matched by reference), which resolves a property
+  that inherits through the document tree for content reached by a reference. `Find` and `Resolve<T>` look nodes up;
+  `Resolve<T>` returns `null` for a dangling or wrongly typed
   reference.
 - **Keywords.** `SvgKeywords` maps every enumeration to its SVG spelling for the reader and the writer, so the two
   can never disagree.

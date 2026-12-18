@@ -55,9 +55,10 @@ sections:
               - id: CanvasNetSvg-Serialization-SvgReader-StyleResolution
                 title: >-
                   The SvgReader unit shall resolve the cascade of presentation attributes, style sheet rules, and
-                  inline style once per element into an interned style, keeping CSS-wide keywords as kinds, dropping
-                  an invalid value so that a lower tier applies, and mapping every modeled property to its typed
-                  home.
+                  inline style once per element into an interned style, keeping CSS-wide keywords as kinds (revert
+                  and revert-layer rolling back past the author origin, presentation attributes included),
+                  dropping an invalid value so that a lower tier applies, and mapping every modeled property to its
+                  typed home.
                 justification: |
                   Resolving at load makes a document self-contained and keeps selector matching out of rendering;
                   the invalid-value rule is the renderer's today.
@@ -65,6 +66,8 @@ sections:
                   - SvgReader_Read_EqualStyles_ShareOneInstance
                   - SvgReader_Read_PresentationProperties_EachAttributeHasATypedHome
                   - SvgReader_Read_CssWideKeywords_LoadAsKinds
+                  - SvgReader_Read_RevertKeywords_RollBackToTheUserAgentValue
+                  - SvgReader_Read_FontShorthandRevert_RevertsEveryLonghand
                   - SvgReader_Read_InvalidStyleValue_LowerTierApplies
 
               - id: CanvasNetSvg-Serialization-SvgReader-HardenedXml

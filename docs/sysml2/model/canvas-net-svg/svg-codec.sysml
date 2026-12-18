@@ -81,5 +81,8 @@ package CanvasNetSvg_SvgCodec {
         dependency usesDrawing from SvgCodec to CanvasNet_DrawingSubsystem::Drawing;
         dependency usesFonts from SvgCodec to CanvasNet_FontsSubsystem::Fonts;
         dependency usesImageSources from SvgCodec to CanvasNet_ImageSourcesSubsystem::ImageSources;
+        // Every load reads the document into the typed model and renders the model: the one render path
+        dependency usesSerialization from SvgCodec to CanvasNetSvg_SerializationSubsystem::SerializationSubsystem;
+        dependency usesModelRenderer from SvgCodec to CanvasNetSvg_ModelRendererSubsystem::ModelRendererSubsystem;
     }
 }

@@ -99,7 +99,9 @@ internal static class SvgValueFormatter
         paint switch
         {
             SvgPaintColor c => Color(c.Color),
-            SvgPaintReference r => "url(#" + r.Server.Id + ")" + (r.Fallback is null ? string.Empty : " " + Paint(r.Fallback)),
+            SvgPaintCurrentColor => "currentColor",
+            SvgPaintReference r => (r.ExternalUrl is { } url ? "url(" + url + ")" : "url(#" + r.Server.Id + ")") +
+                                   (r.Fallback is null ? string.Empty : " " + Paint(r.Fallback)),
             _ => "none",
         };
 

@@ -19,6 +19,13 @@ internal enum SvgValueKind
 
     /// <summary>An explicit value in <see cref="SvgValue{T}.Value"/>.</summary>
     Value,
+
+    /// <summary>
+    ///     The keyword <c>currentColor</c> (CSS Color 4), for the color-valued properties other than <c>fill</c> and
+    ///     <c>stroke</c>: it stands for the <c>color</c> of the element the property is used on, so it is resolved by the
+    ///     renderer, not by the reader.
+    /// </summary>
+    CurrentColor,
 }
 
 /// <summary>A specified (not computed) property value: unspecified, a CSS-wide keyword, or a value.</summary>
@@ -40,12 +47,12 @@ internal readonly record struct SvgValue<T>(SvgValueKind Kind, T? Value)
 
     /// <summary>Gets the <c>initial</c> keyword.</summary>
     public static SvgValue<T> Initial => new(SvgValueKind.Initial, default);
+
+    /// <summary>Gets the <c>currentColor</c> keyword.</summary>
+    public static SvgValue<T> CurrentColor => new(SvgValueKind.CurrentColor, default);
 }
 
 /// <summary>A <c>fill</c> or <c>stroke</c> paint.</summary>
-/// <remarks>
-///     <c>currentColor</c> is not modeled yet; it is added after pixel parity, so it parses as an invalid value.
-/// </remarks>
 internal abstract record SvgPaint
 {
     /// <summary>Prevents derivation outside the model, keeping the hierarchy closed.</summary>
@@ -61,14 +68,26 @@ internal sealed record SvgPaintNone : SvgPaint
     public static SvgPaintNone Instance { get; } = new();
 }
 
+/// <summary>The <c>currentColor</c> paint: the <c>color</c> of the element that is painted (CSS Color 4).</summary>
+internal sealed record SvgPaintCurrentColor : SvgPaint
+{
+    /// <summary>Gets the shared instance.</summary>
+    public static SvgPaintCurrentColor Instance { get; } = new();
+}
+
 /// <summary>A solid color paint.</summary>
 /// <param name="Color">The color, with alpha.</param>
 internal sealed record SvgPaintColor(Rgba32 Color) : SvgPaint;
 
 /// <summary>A reference to a paint server (gradient or pattern) with an optional fallback.</summary>
-/// <param name="Server">The referenced paint server.</param>
+/// <param name="Server">The referenced paint server; empty for a reference to another document.</param>
 /// <param name="Fallback">The fallback used when the reference does not resolve, or <see langword="null"/>.</param>
-internal sealed record SvgPaintReference(SvgRef<SvgPaintServer> Server, SvgPaint? Fallback) : SvgPaint;
+/// <param name="ExternalUrl">
+///     The text of a <c>url()</c> that names another document, which is never loaded: the reference does not resolve, so
+///     the fallback is used (SVG 2, Painting: an invalid reference uses the fallback). <see langword="null"/> for a
+///     reference to an element of this document.
+/// </param>
+internal sealed record SvgPaintReference(SvgRef<SvgPaintServer> Server, SvgPaint? Fallback, string? ExternalUrl = null) : SvgPaint;
 
 /// <summary>The rule that decides which areas are inside a shape.</summary>
 internal enum SvgFillRule
@@ -154,6 +173,22 @@ internal enum SvgOverflow
     Auto,
 }
 
+/// <summary>A <c>display</c> value, reduced to what decides whether an element is rendered.</summary>
+internal enum SvgDisplay
+{
+    /// <summary>Any value other than <c>none</c> and <c>contents</c>: the element is rendered.</summary>
+    Inline,
+
+    /// <summary>
+    ///     <c>contents</c>: the element makes no box of its own; a container is replaced by its contents, and any other
+    ///     element is not rendered (CSS Display 3, Appendix B).
+    /// </summary>
+    Contents,
+
+    /// <summary><c>none</c>: the element and its descendants are not rendered.</summary>
+    None,
+}
+
 /// <summary>An <c>image-rendering</c> value.</summary>
 internal enum SvgImageRendering
 {
@@ -171,6 +206,12 @@ internal enum SvgImageRendering
 
     /// <summary><c>pixelated</c>.</summary>
     Pixelated,
+
+    /// <summary><c>smooth</c> (CSS Images 3): smooth interpolation, as <c>auto</c> does here.</summary>
+    Smooth,
+
+    /// <summary><c>high-quality</c> (CSS Images 3): the best interpolation, as <c>optimizeQuality</c> does here.</summary>
+    HighQuality,
 }
 
 /// <summary>The kind of a <see cref="SvgFontWeight"/>.</summary>
@@ -203,8 +244,8 @@ internal readonly record struct SvgFontWeight(SvgFontWeightKind Kind, float Valu
 ///         and percentage resolution are computed by the renderer, not stored here.
 ///     </para>
 ///     <para>
-///         Properties not listed here (<c>display</c>, <c>visibility</c>, <c>currentColor</c>, <c>paint-order</c>,
-///         <c>color-interpolation-filters</c>) are added after pixel parity; the cascade ignores them today.
+///         Properties not listed here (<c>visibility</c>, <c>paint-order</c>, <c>color-interpolation-filters</c>) are
+///         not read yet; the cascade ignores them.
 ///     </para>
 ///     <para>
 ///         Instances are mutable only while the reader fills one in, through the <c>internal</c> setters; the
@@ -218,6 +259,12 @@ internal sealed record SvgStyle
     public static SvgStyle Empty { get; } = new();
 
     // ---- Paint ----
+
+    /// <summary>Gets the <c>color</c>, which <c>currentColor</c> stands for; it inherits.</summary>
+    public SvgValue<Rgba32> Color { get; internal set; }
+
+    /// <summary>Gets the <c>display</c>; it does not inherit.</summary>
+    public SvgValue<SvgDisplay> Display { get; internal set; }
 
     /// <summary>Gets the <c>fill</c> paint.</summary>
     public SvgValue<SvgPaint> Fill { get; internal set; }

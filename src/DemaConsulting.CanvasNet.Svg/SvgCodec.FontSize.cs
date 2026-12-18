@@ -118,7 +118,7 @@ public static partial class SvgCodec
     ///     <c>initial</c> and <c>medium</c> yield 16 regardless of the parent. A zero or negative
     ///     size is returned as-is: the text renderer draws nothing for it, as before.
     /// </remarks>
-    private static float? ParseFontSizeValue(string raw, RenderState parent, bool numberResultAllowed)
+    internal static float? ParseFontSizeValue(string raw, RenderState parent, bool numberResultAllowed)
     {
         var text = raw.Trim();
         if (text.Length == 0)
@@ -440,7 +440,7 @@ public static partial class SvgCodec
     ///     <see langword="false"/> for a unitless number (an angle has no legacy zero here), an
     ///     unknown unit, or an out-of-range or non-finite value.
     /// </returns>
-    private static bool TryParseObliqueAngle(string token, out double degrees)
+    internal static bool TryParseObliqueAngle(string token, out double degrees)
     {
         degrees = 0;
         var scan = 0;

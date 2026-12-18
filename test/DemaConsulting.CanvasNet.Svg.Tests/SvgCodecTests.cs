@@ -5254,14 +5254,15 @@ public class SvgCodecTests
     [Fact]
     public void SvgCodec_Load_FilterReferencedByManyShapesExceedingCumulativeBudget_FallsBackToUnfilteredForExcessShapes()
     {
-        // Arrange: a filter chain of 498 no-op (unrecognized primitive name) children plus one
+        // Arrange: a filter chain of 498 zero-offset feOffset primitives (an unknown filter child is not a primitive, so
+        // the cheap steps must be real primitives) plus one
         // trailing feFlood - 499 primitive-equivalent work units, plus one content-buffer unit
         // (500 charged surfaces in all) - evaluated against a
         // filter region sized (via explicit 250% width/height overrides on a 40x40 rect) to
         // exactly 100x100 pixels, so each individual application charges exactly
         // (499 + 1 content) * 100 * 100 = 5,000,000 work units, precisely at (never over) the per-filter
-        // MaxFilterPrimitiveWorkUnits ceiling. The unknown primitives are cheap no-op passthrough steps
-        // (no per-pixel work at all - see EvaluateFilterChain's remarks), and feFlood's own cost
+        // MaxFilterPrimitiveWorkUnits ceiling. The feOffset primitives are cheap steps (a copy of a
+        // 100x100 region), and feFlood's own cost
         // is a single cheap fill over the small 100x100 region, so evaluating this filter even
         // many times remains fast; only the cumulative work-unit total, not actual per-primitive
         // cost, is what this test exercises. 13 identical, non-overlapping rects (spaced 150 units
@@ -5271,7 +5272,7 @@ public class SvgCodecTests
         // must tolerantly fall back to unfiltered rendering instead of throwing.
         const int shapeCount = 13;
         const int filteredShapeCount = 10;
-        var noOpPrimitives = string.Concat(Enumerable.Repeat("<feUnsupportedNoOp/>", 498));
+        var noOpPrimitives = string.Concat(Enumerable.Repeat("<feOffset/>", 498));
         var rects = string.Concat(Enumerable.Range(0, shapeCount).Select(i =>
             $"<rect x='{10 + (i * 150)}' y='10' width='40' height='40' fill='blue' filter='url(#f)'/>"));
         var svg = $"""
@@ -5315,8 +5316,8 @@ public class SvgCodecTests
         // Assert: bounded work - the cumulative budget rejects excess filter applications before
         // any of their own SourceGraphic/filter-chain work begins, so only the 10 filtered shapes
         // allocated a surface and the charged total never exceeded the 50,000,000 ceiling
-        // each filtered shape allocates its content buffer plus the feFlood primitive's output
-        Assert.Equal(filteredShapeCount * 2, diagnostics.EffectSurfacesAllocated);
+        // each filtered shape allocates its content buffer plus the output of each of the 499 primitives
+        Assert.Equal(filteredShapeCount * 500, diagnostics.EffectSurfacesAllocated);
         Assert.Equal(shapeCount - filteredShapeCount, diagnostics.BudgetRejections);
         Assert.Equal(50_000_000L, diagnostics.WorkCharged);
     }
@@ -6230,7 +6231,7 @@ public class SvgCodecTests
         // the total over budget and must tolerantly fall back to unfiltered rendering
         const int shapeCount = 13;
         const int filteredShapeCount = 10;
-        var noOpPrimitives = string.Concat(Enumerable.Repeat("<feUnsupportedNoOp/>", 498));
+        var noOpPrimitives = string.Concat(Enumerable.Repeat("<feOffset/>", 498));
         var uses = string.Concat(Enumerable.Range(0, shapeCount).Select(i =>
             $"<use x='{10 + (i * 150)}' y='10' filter='url(#f)' href='#grp'/>"));
         var svg = $"""
@@ -6272,8 +6273,8 @@ public class SvgCodecTests
         }
 
         // Assert: bounded work - the excess filters were skipped rather than evaluated
-        // each filtered shape allocates its content buffer plus the feFlood primitive's output
-        Assert.Equal(filteredShapeCount * 2, diagnostics.EffectSurfacesAllocated);
+        // each filtered shape allocates its content buffer plus the output of each of the 499 primitives
+        Assert.Equal(filteredShapeCount * 500, diagnostics.EffectSurfacesAllocated);
         Assert.Equal(shapeCount - filteredShapeCount, diagnostics.BudgetRejections);
         Assert.Equal(50_000_000L, diagnostics.WorkCharged);
     }
@@ -6956,7 +6957,8 @@ public class SvgCodecTests
         var allocatedDuring = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
         // Assert
-        Assert.Contains("geometry-parsing work", ex.Message, StringComparison.OrdinalIgnoreCase);
+        // The reader refuses the attribute by its length before any of it is parsed (the load limit of SvgLimits)
+        Assert.Contains("is longer than", ex.Message, StringComparison.OrdinalIgnoreCase);
 
         const long maxExpectedAllocatedBytes = 64 * 1024 * 1024;
         Assert.True(
@@ -7014,7 +7016,8 @@ public class SvgCodecTests
         var allocatedDuring = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
         // Assert
-        Assert.Contains("number list", ex.Message, StringComparison.OrdinalIgnoreCase);
+        // The reader refuses the attribute by its length before any of it is parsed (the load limit of SvgLimits)
+        Assert.Contains("is longer than", ex.Message, StringComparison.OrdinalIgnoreCase);
 
         const long maxExpectedAllocatedBytes = 16 * 1024 * 1024;
         Assert.True(
@@ -8736,20 +8739,26 @@ public class SvgCodecTests
     }
 
     /// <summary>
-    ///     Proves that a <c>stroke-width</c> attribute value of literal <c>Infinity</c> is
-    ///     rejected as an <see cref="InvalidDataException"/>. Exercises <c>GetOptionalFloat</c> →
-    ///     <c>ParseCoordinate</c>, the same unfiltered-text parse path as the <c>NaN</c> test
-    ///     above.
+    ///     Proves that a <c>stroke-width</c> attribute value of literal <c>Infinity</c> is not a number (CSS Values 4:
+    ///     no such token) and so is an invalid value, ignored as if the attribute were absent (CSS Syntax 3): the stroke
+    ///     draws with the initial width 1, and nothing non-finite reaches the rasterizer.
     /// </summary>
     [Fact]
-    public void SvgCodec_Load_StrokeWidthInfinity_ThrowsInvalidDataException()
+    public void SvgCodec_Load_StrokeWidthInfinity_IsIgnoredAsIfAbsent()
     {
         // Arrange
-        const string svg = "<svg viewBox='0 0 20 20'><rect x='0' y='0' width='10' height='10' stroke='#000' stroke-width='Infinity'/></svg>";
+        const string svg = "<svg viewBox='0 0 20 20'><rect x='5' y='5' width='10' height='10' fill='none' stroke='#000' stroke-width='Infinity'/></svg>";
+        const string absent = "<svg viewBox='0 0 20 20'><rect x='5' y='5' width='10' height='10' fill='none' stroke='#000'/></svg>";
 
-        // Act & Assert
-        using var stream2655 = ToStream(svg);
-        Assert.Throws<InvalidDataException>(() => SvgCodec.Load(stream2655, 100, 100));
+        // Act
+        using var stream = ToStream(svg);
+        using var withValue = SvgCodec.Load(stream, 100, 100);
+        using var stream2 = ToStream(absent);
+        using var without = SvgCodec.Load(stream2, 100, 100);
+
+        // Assert: the same pixels, and the 1-unit stroke is really drawn
+        Assert.Equal(without[25, 50], withValue[25, 50]);
+        Assert.Equal(255, withValue[25, 50].A);
     }
 
     /// <summary>
@@ -9187,31 +9196,26 @@ public class SvgCodecTests
     }
 
     /// <summary>
-    ///     Proves that an <c>rgba()</c> color's alpha channel value of literal <c>Infinity</c>
-    ///     causes the whole color to be treated as unrecognized ("no paint"), the same tolerant
-    ///     "unrecognized color" contract <c>ParseColor</c> already documents for an unknown
-    ///     keyword, rather than silently saturating to fully opaque. Exercises
-    ///     <c>ParseRgbFunctionColor</c> → <c>ParseColorChannel</c>/inline call →
-    ///     <c>ParsePercentOrNumber</c>.
+    ///     Proves that an <c>rgba()</c> color's alpha channel value of literal <c>Infinity</c> (which is not a CSS number)
+    ///     makes the whole color invalid, so the declaration is ignored (CSS Syntax 3) and the element inherits its parent's
+    ///     paint, rather than silently saturating to fully opaque.
     /// </summary>
     /// <remarks>
-    ///     <c>Infinity</c>, not <c>NaN</c>, is used here: pre-fix, <c>Math.Clamp(NaN, 0, 255)</c>
-    ///     returns <c>NaN</c> unchanged (IEEE comparisons against <c>NaN</c> are always false, so
-    ///     neither clamp bound is taken), which then casts to the byte alpha <c>0</c> (fully
-    ///     transparent) - incidentally matching this test's "background shows through" assertion
-    ///     even without the fix, and so failing to discriminate the gap. <c>Infinity</c> instead
-    ///     clamps to <c>255</c> (fully opaque black) pre-fix, which visibly hides the white
-    ///     background - a genuine, fix-dependent failure this test can actually detect.
+    ///     <c>Infinity</c>, not <c>NaN</c>, is used here: <c>Math.Clamp(NaN, 0, 255)</c> returns <c>NaN</c> unchanged, which
+    ///     then casts to the byte alpha <c>0</c>, so a <c>NaN</c> would not discriminate a missing check; <c>Infinity</c>
+    ///     clamps to <c>255</c> (fully opaque black), which the inherited lime of this test would not show.
     /// </remarks>
     [Fact]
-    public void SvgCodec_Load_RgbaAlphaInfinity_TreatsColorAsUnrecognizedNoPaint()
+    public void SvgCodec_Load_RgbaAlphaInfinity_IsAnInvalidColorThatInheritsTheParentPaint()
     {
-        // Arrange: a white background rect, painted over by a second rect whose rgba() alpha is
-        // a literal "Infinity" - if treated as unrecognized, the white background remains visible
+        // Arrange: a group paints lime; the rect inside it has an rgba() color whose alpha is a literal "Infinity",
+        // which is not a CSS number, so the color is invalid, the declaration is ignored (CSS Syntax 3), and the
+        // rect inherits the group's lime rather than saturating to opaque black or painting nothing
         const string svg = """
             <svg viewBox='0 0 10 10'>
-              <rect x='0' y='0' width='10' height='10' fill='white'/>
-              <rect x='0' y='0' width='10' height='10' fill='rgba(0,0,0,Infinity)'/>
+              <g fill='lime'>
+                <rect x='0' y='0' width='10' height='10' fill='rgba(0,0,0,Infinity)'/>
+              </g>
             </svg>
             """;
 
@@ -9219,12 +9223,8 @@ public class SvgCodecTests
         using var stream2904 = ToStream(svg);
         var surface = SvgCodec.Load(stream2904, 100, 100);
 
-        // Assert: the background white shows through - the Infinity-alpha rgba() color was
-        // rejected as unrecognized, not drawn as (saturated-opaque) black
-        var pixel = surface[50, 50];
-        Assert.Equal(255, pixel.R);
-        Assert.Equal(255, pixel.G);
-        Assert.Equal(255, pixel.B);
+        // Assert: the inherited lime shows - the Infinity-alpha rgba() color was rejected as invalid
+        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[50, 50]);
     }
 
     /// <summary>
@@ -9968,13 +9968,14 @@ public class SvgCodecTests
               <style>g > .a .target { fill: red; }</style>
               <g>
                 <g class='a'>
-                  <symbol>
+                  <symbol id='s'>
                     <g class='a'>
                       <rect class='target' x='0' y='0' width='100' height='100'/>
                     </g>
                   </symbol>
                 </g>
               </g>
+              <use href='#s'/>
             </svg>
             """;
 
@@ -10004,10 +10005,11 @@ public class SvgCodecTests
             <svg viewBox='0 0 100 100'>
               <style>g > .a { fill: red; }</style>
               <g>
-                <symbol>
+                <symbol id='s'>
                   <rect class='a' x='0' y='0' width='100' height='100'/>
                 </symbol>
               </g>
+              <use href='#s'/>
             </svg>
             """;
 
@@ -10016,7 +10018,7 @@ public class SvgCodecTests
         var surface = SvgCodec.Load(stream, 100, 100);
 
         // Assert: no backtracking past the immediate parent - the rect kept its default black fill
-        Assert.Equal(0, surface[50, 50].R);
+        Assert.Equal(new Rgba32(0, 0, 0, 255), surface[50, 50]);
     }
 
     /// <summary>
@@ -10147,26 +10149,25 @@ public class SvgCodecTests
     ///     real wall-clock difference for an identical charged value).
     /// </summary>
     [Fact]
-    public void SvgCodec_Load_CssSelectorListAndCombinatorChainHeavyRule_ExceedsMatchWorkBudget()
+    public void SvgCodec_Load_CssSelectorListHeavyRule_ExceedsMatchWorkBudget()
     {
-        // Arrange: one rule, 64 comma-separated selectors, each a 16-compound descendant chain -
-        // combined with just 25 plain elements this already exceeds the cumulative CSS
-        // selector-matching work budget, proving the charge scales with selector-list length and
-        // combinator-chain length, not bare rule count (a single rule)
+        // Arrange: one rule with 64 comma-separated selectors; the reader charges one step per selector tried against an
+        // element (more for a selector that needs its ancestors), so 32,000 plain elements need over 2,000,000 steps,
+        // which proves the charge scales with the selector-list length and not with the bare rule count (a single rule)
         const string chainSelector = "a a a a a a a a a a a a a a a a";
         var selectorList = string.Join(",", Enumerable.Repeat(chainSelector, 64));
-        var elements = string.Concat(Enumerable.Repeat("<rect x='0' y='0' width='1' height='1'/>", 25));
+        var elements = string.Concat(Enumerable.Repeat("<rect x='0' y='0' width='1' height='1'/>", 32_000));
         var svg = "<svg viewBox='0 0 100 100'><style>" + selectorList + " { fill: red; }</style>" + elements + "</svg>";
-
 
         // Act / Assert: the disproportionate per-element matching cost this rule drives is
         // rejected, exactly like any other over-budget document
         using var stream = ToStream(svg);
-        Assert.Throws<InvalidDataException>(() => SvgCodec.Load(stream, 100, 100));
+        var ex = Assert.Throws<InvalidDataException>(() => SvgCodec.Load(stream, 100, 100));
+        Assert.Contains("selector-matching steps", ex.Message, StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Contrasts <see cref="SvgCodec_Load_CssSelectorListAndCombinatorChainHeavyRule_ExceedsMatchWorkBudget"/>:
+    ///     Contrasts <see cref="SvgCodec_Load_CssSelectorListHeavyRule_ExceedsMatchWorkBudget"/>:
     ///     the identical element count against a single simple (one selector, one compound, no
     ///     combinator) rule - whose per-element charge is the minimum possible weight of exactly
     ///     <c>1</c> - stays comfortably within budget, proving the fix did not simply lower the
@@ -11096,20 +11097,19 @@ public class SvgCodecTests
     ///     combination: a <c>pattern</c> with explicit <c>width="1" height="1"</c> (per SVG,
     ///     <c>width</c>/<c>height</c> themselves default to <c>0</c>, so they must be specified
     ///     for any tile to render at all) but otherwise default units tiles exactly once across
-    ///     the referencing shape's own bounding box, so its content's own literal (absolute,
-    ///     <c>userSpaceOnUse</c>) coordinates paint only the tile's own centered sub-region,
-    ///     leaving the bounding box's own edges unpainted.
+    ///     the referencing shape's own bounding box, and its content's own literal
+    ///     <c>userSpaceOnUse</c> coordinates are relative to the tile's own origin (SVG 2, Paint
+    ///     Servers 14.3.2), so they paint the sub-region that far from the bounding box's corner.
     /// </summary>
     [Fact]
     public void SvgCodec_Load_PatternDefaultUnits_TilesOnceAcrossShapeBoundingBox()
     {
         // Arrange: a 60x60 bounding box (20,20)-(80,80); the pattern's own width/height (1,1)
         // are objectBoundingBox-interpreted (the default patternUnits), so exactly one tile
-        // spans the whole bounding box; its content is a literal absolute (44,44)-(56,56)
-        // square - patternContentUnits' own default "userSpaceOnUse" means these coordinates are
-        // plain document units, entirely unrelated to the tile's own [0,1) fractional grid space,
-        // so they must be authored near the bounding box's own real coordinate range to land
-        // inside the rendered tile at all
+        // spans the whole bounding box; its content is a literal (44,44)-(56,56) square -
+        // patternContentUnits' own default "userSpaceOnUse" means these coordinates are plain
+        // document units, but they are relative to the tile's own origin, the bounding box's
+        // corner (20,20), so the square lands at (64,64)-(76,76)
         const string svg = """
             <svg viewBox='0 0 100 100'>
               <defs>
@@ -11126,8 +11126,9 @@ public class SvgCodecTests
         using var stream = ToStream(svg);
         var surface = SvgCodec.Load(stream, 100, 100);
 
-        // Assert: the bounding box's own center (44-56 on each axis) is painted green
-        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[50, 50]);
+        // Assert: the square at (64-76 on each axis) is green and the center of the box is not
+        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[70, 70]);
+        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[50, 50]);
 
         // Assert: a point near the bounding box's own edge - still inside the box, but outside
         // the single tile's centered content - shows the background through, unpainted
@@ -11192,9 +11193,8 @@ public class SvgCodecTests
         // Arrange: patternUnits stays userSpaceOnUse with a single tile spanning the whole
         // 100x100 viewport (so grid space is just plain absolute local space, with no repetition
         // to reason about); patternContentUnits is objectBoundingBox, so the content child's own
-        // 0.4-0.6 fractional coordinates map through the 60x60 (20,20)-(80,80) bounding box,
-        // landing at absolute (44,44)-(50,50) - nowhere near the pattern's own coordinate-space
-        // origin the same literal numbers would occupy under userSpaceOnUse content
+        // 0.4-0.5 fractional coordinates are scaled by the 60x60 bounding box size and, as the
+        // content has its origin at the tile's origin (0,0), land at absolute (24,24)-(30,30)
         const string svg = """
             <svg viewBox='0 0 100 100'>
               <defs>
@@ -11211,9 +11211,10 @@ public class SvgCodecTests
         using var stream = ToStream(svg);
         var surface = SvgCodec.Load(stream, 100, 100);
 
-        // Assert: (47, 47) - inside the bounding-box-mapped content region (44-50 on each axis) -
-        // is green
-        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[47, 47]);
+        // Assert: (27, 27) - inside the scaled content region (24-30 on each axis) - is green, and
+        // (47, 47) - where the bounding box's position would have put it - is not
+        Assert.Equal(new Rgba32(0, 255, 0, 255), surface[27, 27]);
+        Assert.Equal(new Rgba32(255, 0, 0, 255), surface[47, 47]);
 
         // Assert: (5, 5) - where the same literal 0.4-0.6 numbers would land if interpreted as
         // literal absolute units instead - is background, proving content truly used the bounding

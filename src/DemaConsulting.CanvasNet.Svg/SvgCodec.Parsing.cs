@@ -20,7 +20,7 @@ public static partial class SvgCodec
     /// <summary>
     ///     Parses <paramref name="stream"/> as XML and returns its validated <c>svg</c> root
     ///     element, including its full descendant tree. Used by <c>Load</c> only, which needs the
-    ///     complete document to render shape content - see <see cref="LoadRootElementForInfo"/>
+    ///     complete document to render shape content - see <c>SvgReader.ReadRoot</c>
     ///     for the bounded, header-only parse <c>GetInfo</c> uses instead.
     /// </summary>
     /// <param name="stream">The stream to parse.</param>
@@ -57,128 +57,12 @@ public static partial class SvgCodec
     }
 
     /// <summary>
-    ///     Parses <paramref name="stream"/>'s root <c>svg</c> start-tag and its own attributes using a forward-only
-    ///     <see cref="XmlReader"/> and, only when the root size can depend on the document's stylesheet (see
-    ///     <see cref="RootSizeDependsOnFont"/>), the rest of the document with the same reader. Used by <c>GetInfo</c>
-    ///     only, so that resolving the intrinsic size of a typical document (a <c>viewBox</c>, or a size in absolute
-    ///     units) costs time and memory proportional to the root start-tag alone - never the full document body,
-    ///     regardless of how large or deeply nested it is. The reader is still bounded by the same
-    ///     <see cref="MaxDocumentCharacters"/> character cap <c>LoadRootElement</c> applies, since even a parse that
-    ///     never reads past the root start-tag can still be forced to materialize an unbounded amount of data via a
-    ///     single oversized root-tag attribute value.
-    /// </summary>
-    /// <param name="stream">The stream to parse.</param>
-    /// <returns>
-    ///     The whole root element when its size is font-relative and the document is well-formed; otherwise a new,
-    ///     detached, childless <see cref="XElement"/> named <c>svg</c> carrying only the root element's own attributes
-    ///     (namespace-declaration attributes, <c>xmlns</c> and <c>xmlns:*</c>, are omitted, since none of this class's
-    ///     attribute lookups need them). A document whose body is malformed (or over the character cap) also gives the
-    ///     start-tag-only element, so <c>GetInfo</c> keeps its start-tag-only contract for such a document; its size
-    ///     then ignores the stylesheet.
-    /// </returns>
-    /// <exception cref="InvalidDataException">
-    ///     Thrown when <paramref name="stream"/> is not well-formed XML up to and including the
-    ///     root start-tag (the message names the line and column of the error, see
-    ///     <see cref="MalformedXml"/>), its root element is not named <c>svg</c>, or the root
-    ///     start-tag alone (including an oversized attribute value) exceeds
-    ///     <see cref="MaxDocumentCharacters"/>.
-    /// </exception>
-    private static XElement LoadRootElementForInfo(Stream stream)
-    {
-        try
-        {
-            // A plain XmlReader, bounded only by MaxCharactersInDocument, is forward-only and
-            // never buffers more than the current node, so advancing only as far as the root
-            // start-tag's attributes - and reading on only for a font-relative root size - guarantees
-            // the rest of a typical document body is never parsed or walked. The character cap is
-            // still required: the reader still advances character-by-character through a single
-            // root-tag attribute value, so an oversized attribute value alone could otherwise force
-            // this method to materialize an unbounded amount of data. SafeXml.CreateReader supplies
-            // that character cap and never processes a DOCTYPE declaration or resolves an external
-            // entity/DTD, hardening against XML External Entity (XXE) injection.
-            using var reader = SafeXml.CreateReader(stream, MaxDocumentCharacters);
-            if (reader.MoveToContent() != XmlNodeType.Element || reader.LocalName != "svg")
-            {
-                throw new InvalidDataException("The document's root element is not an <svg> element.");
-            }
-
-            var root = new XElement("svg");
-            if (reader.MoveToFirstAttribute())
-            {
-                do
-                {
-                    if (reader.LocalName == "xmlns" || reader.Prefix == "xmlns")
-                    {
-                        continue;
-                    }
-
-                    root.SetAttributeValue(reader.LocalName, reader.Value);
-                } while (reader.MoveToNextAttribute());
-            }
-
-            return RootSizeDependsOnFont(root) ? ReadWholeRootOrStartTag(reader, root) : root;
-        }
-        catch (XmlException ex)
-        {
-            throw MalformedXml(ex);
-        }
-    }
-
-    /// <summary>
-    ///     Reads the whole root element from a reader positioned on its attributes, for a root size that needs the
-    ///     document's stylesheet.
-    /// </summary>
-    /// <param name="reader">The reader, positioned on the root start-tag or one of its attributes.</param>
-    /// <param name="startTag">The start-tag-only root element, returned when the rest of the document is malformed.</param>
-    /// <returns>The whole root element, or <paramref name="startTag"/> when the body cannot be read.</returns>
-    private static XElement ReadWholeRootOrStartTag(XmlReader reader, XElement startTag)
-    {
-        try
-        {
-            reader.MoveToElement();
-            return XNode.ReadFrom(reader) as XElement ?? startTag;
-        }
-        catch (XmlException)
-        {
-            // A malformed body is Load's concern: GetInfo still sizes the root from its start tag (decision D4)
-            return startTag;
-        }
-    }
-
-    /// <summary>
-    ///     Determines whether the root size depends on the root's font size or line height, which a stylesheet rule
-    ///     may set: no <c>viewBox</c>, and a <c>width</c> or <c>height</c> in a font-relative unit (<c>em</c>,
-    ///     <c>ex</c>, <c>ch</c>, <c>rem</c>, <c>lh</c>, <c>rlh</c>, also inside a math function).
-    /// </summary>
-    /// <param name="startTag">The root element (its attributes are read).</param>
-    /// <returns>
-    ///     <see langword="true"/> when the <c>width</c> or <c>height</c> resolves differently against two different root
-    ///     fonts; <see langword="false"/> when a <c>viewBox</c> is present or neither does.
-    /// </returns>
-    private static bool RootSizeDependsOnFont(XElement startTag)
-    {
-        if (!string.IsNullOrWhiteSpace((string?)startTag.Attribute("viewBox")))
-        {
-            return false;
-        }
-
-        // Two root fonts that differ in size and line height: an absolute, percentage or viewport length resolves the
-        // same against both (or not at all), a font-relative one does not
-        var small = CreateRootFontProbe(10f);
-        var large = CreateRootFontProbe(20f);
-        var width = (string?)startTag.Attribute("width");
-        var height = (string?)startTag.Attribute("height");
-        return ProbesDiffer(ParseLength(width, small), ParseLength(width, large)) ||
-            ProbesDiffer(ParseLength(height, small), ParseLength(height, large));
-    }
-
-    /// <summary>
     ///     Builds a root-size state whose font size and line height are both <paramref name="size"/>, with no viewport,
-    ///     for <see cref="RootSizeDependsOnFont"/>.
+    ///     for <c>SvgModelRenderer.RootSizeDependsOnFont</c>.
     /// </summary>
     /// <param name="size">The font size and line height, in user units.</param>
     /// <returns>The probe state.</returns>
-    private static RenderState CreateRootFontProbe(float size)
+    internal static RenderState CreateRootFontProbe(float size)
     {
         var lineHeight = new LineHeightSpec(size, IsMultiplier: false);
         return RenderState.Initial with
@@ -199,8 +83,8 @@ public static partial class SvgCodec
     ///     naming where the reader found the first error.
     /// </summary>
     /// <remarks>
-    ///     Both <see cref="LoadRootElement"/> and <see cref="LoadRootElementForInfo"/> use
-    ///     this, so <c>Load</c> and <c>GetInfo</c> report the same message. The message names the
+    ///     <see cref="LoadRootElement"/> (the element walker's load, used by the parity tests only) uses
+    ///     this, and the reader's own copy reports the same message, so <c>Load</c> and <c>GetInfo</c> agree. The message names the
     ///     line and column of the error so a user can find the fault in a large drawing, and it says
     ///     that <c>--</c> is not allowed inside an XML comment when that is the error, since that
     ///     rule is easy to break and the reader's own message does not explain it. The hint is found

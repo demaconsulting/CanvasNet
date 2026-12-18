@@ -14,17 +14,17 @@ sections:
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-ViewportAndStructure
                 title: >-
                   The SvgModelRenderer unit shall fit the root viewBox, or the root size, or 300 by 150, onto the
-                  surface per preserveAspectRatio (meet letterboxing and slice cropping, all ten alignments), draw
-                  g, a, symbol, and defs content as SvgCodec does, draw the first acceptable child of a switch, draw
-                  a use of a symbol in the symbol's own fitted viewport, compose nested transforms, and reject a
-                  malformed root viewBox with an InvalidDataException.
+                  surface per preserveAspectRatio (meet letterboxing and slice cropping, all ten alignments), draw g, a,
+                  and defs content as SvgCodec does and a symbol only through a use (SVG 2), draw the first acceptable
+                  child of a switch, draw a use of a symbol in the symbol's own fitted viewport, compose nested
+                  transforms, and reject a malformed root viewBox with an InvalidDataException.
                 justification: |
                   Viewport, structure, and transforms position everything else; they must agree with the element
                   renderer before any shape can.
                 tests:
                   - SvgModelRenderer_Render_ViewBoxAspectRatio_MeetLetterboxesAndSliceCrops
                   - SvgModelRenderer_Render_UseOfSymbol_FitsTheSymbolViewBox
-                  - SvgModelRenderer_Render_SymbolInPlace_IsDrawnAsAGroup
+                  - SvgModelRenderer_Render_SymbolInPlace_IsNotDrawn
                   - SvgModelRenderer_Render_Switch_DrawsTheFirstAcceptableChild
                   - SvgModelRenderer_Render_SwitchSkipsDescriptiveAndConditionalUnknownChildren_LikeTheElementRenderer
                   - SvgModelRenderer_Render_NestedTransforms_PositionTheShape
@@ -257,7 +257,7 @@ sections:
                   - SvgModelRenderer_Render_FilterChain_NamedResultsAndSubregions_MatchTheElementRenderer
                   - SvgModelRenderer_Render_FilterOverTheWorkBudget_IsNotApplied
                   - SvgModelRenderer_Render_FilterPrimitiveOutOfRange_IsRejectedLikeTheElementRenderer
-                  - SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReported
+                  - SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReportedAndIgnoredAsTheSpecSays
 
               - id: CanvasNetSvg-ModelRenderer-SvgModelRenderer-PositionBindings
                 title: >-

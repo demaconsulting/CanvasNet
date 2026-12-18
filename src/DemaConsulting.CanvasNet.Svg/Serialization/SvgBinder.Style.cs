@@ -11,11 +11,11 @@ internal sealed partial class SvgBinder
     {
         "fill", "fill-opacity", "fill-rule", "stroke", "stroke-opacity", "clip-rule", "image-rendering",
         "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray",
-        "stroke-dashoffset", "font-family", "font-size", "font-weight", "font-style", "line-height",
+        "stroke-dashoffset", "font-family", "font-size", "font-weight", "font-style",
         "letter-spacing", "word-spacing", "text-anchor", "baseline-shift", "dominant-baseline",
         "alignment-baseline", "text-decoration", "writing-mode", "direction", "white-space", "opacity",
         "clip-path", "mask", "filter", "marker-start", "marker-mid", "marker-end", "overflow", "stop-color",
-        "stop-opacity", "flood-color", "flood-opacity", "lighting-color",
+        "stop-opacity", "flood-color", "flood-opacity", "lighting-color", "color", "display",
     };
 
     /// <summary>
@@ -74,7 +74,7 @@ internal sealed partial class SvgBinder
         _declarations.Clear();
 
         // The font shorthand attribute ranks below every other source of the font longhands it expands to
-        if (Attr(index, "font") is { } fontShorthand && SvgCodec.ExpandFontShorthand(fontShorthand) is { } fontLonghands)
+        if (Attr(index, "font") is { } fontShorthand && ExpandFont(fontShorthand) is { } fontLonghands)
         {
             _declarations.AddRange(fontLonghands);
         }
@@ -91,12 +91,6 @@ internal sealed partial class SvgBinder
         }
 
         var attributeCount = _declarations.Count;
-
-        // The element renderer reads line-height from style sheets and the style attribute only, not from an attribute
-        if (Attr(index, "line-height") is not null)
-        {
-            Diagnose("svg-line-height-attribute", "A line-height attribute is read as a presentation attribute.", index);
-        }
 
         if (!_css.IsEmpty)
         {
@@ -123,11 +117,13 @@ internal sealed partial class SvgBinder
             return SvgStyle.Empty;
         }
 
-        // Apply them to a fresh style, then share the canonical instance
+        // Apply them to a fresh style, then share the canonical instance. The declarations before attributeCount are
+        // presentation attributes, the rest are CSS (style sheet rules and the style attribute)
         var style = new SvgStyle();
-        foreach (var (name, value) in _declarations)
+        for (var i = 0; i < _declarations.Count; i++)
         {
-            if (ApplyProperty(style, name, value) == ApplyResult.Invalid)
+            var (name, value) = _declarations[i];
+            if (ApplyProperty(style, name, value, fromAttribute: i < attributeCount) == ApplyResult.Invalid)
             {
                 Invalid(index, name, value);
             }
@@ -161,7 +157,7 @@ internal sealed partial class SvgBinder
             {
                 expanded.Add(declaration);
             }
-            else if (SvgCodec.ExpandFontShorthand(declaration.Value) is { } longhands)
+            else if (ExpandFont(declaration.Value) is { } longhands)
             {
                 expanded.AddRange(longhands.Select(l => (l.Property, l.Value)));
             }
@@ -174,8 +170,13 @@ internal sealed partial class SvgBinder
     /// <param name="s">The style being filled in.</param>
     /// <param name="name">The property name, lower case.</param>
     /// <param name="text">The value text.</param>
+    /// <param name="fromAttribute">
+    ///     Whether the declaration is a presentation attribute rather than CSS (a style sheet rule or the <c>style</c>
+    ///     attribute): SVG 2 (Types, "Attribute syntax") lets a presentation attribute take a <c>&lt;number&gt;</c> where
+    ///     the CSS grammar allows a length only.
+    /// </param>
     /// <returns>Whether the property is known and its value valid.</returns>
-    private static ApplyResult ApplyProperty(SvgStyle s, string name, string text)
+    private static ApplyResult ApplyProperty(SvgStyle s, string name, string text, bool fromAttribute)
     {
         var v = text.Trim();
         switch (name)
@@ -223,13 +224,13 @@ internal sealed partial class SvgBinder
                 if (Parse<EquatableArray<string>>(v, true, TryParseFamilies) is { } ff) { s.FontFamily = ff; break; }
                 return ApplyResult.Invalid;
             case "font-size":
-                if (Parse<SvgLength>(v, true, TryParseFontSize) is { } fs) { s.FontSize = fs; break; }
+                if (Parse<SvgLength>(v, true, fromAttribute ? TryParseFontSize : TryParseCssFontSize) is { } fs) { s.FontSize = fs; break; }
                 return ApplyResult.Invalid;
             case "font-weight":
                 if (Parse<SvgFontWeight>(v, true, SvgValueParser.TryParseFontWeight) is { } fw) { s.FontWeight = fw; break; }
                 return ApplyResult.Invalid;
             case "font-style":
-                if (ParseKeyword(v, true, SvgKeywords.FontSlant) is { } fst) { s.FontStyle = fst; break; }
+                if (Parse<SvgFontSlant>(v, true, TryParseFontStyle) is { } fst) { s.FontStyle = fst; break; }
                 return ApplyResult.Invalid;
             case "line-height":
                 if (ParseNormalOr(v, true, SvgValueParser.TryParseLength) is { } lh) { s.LineHeight = lh; break; }
@@ -286,22 +287,31 @@ internal sealed partial class SvgBinder
                 if (ParseReference<SvgMarker>(v) is { } me) { s.MarkerEnd = me; break; }
                 return ApplyResult.Invalid;
             case "overflow":
+                // The user-agent style sheet gives overflow: hidden to a marker, a pattern, a symbol, an image, and a nested
+                // svg, so a revert takes the element's user-agent value, which the renderer finds for an unspecified one
+                if (IsRevert(v)) { s.Overflow = default; break; }
                 if (ParseKeyword(v, false, SvgKeywords.Overflow) is { } ov) { s.Overflow = ov; break; }
                 return ApplyResult.Invalid;
             case "stop-color":
-                if (Parse<Rgba32>(v, false, SvgValueParser.TryParseColor) is { } sc) { s.StopColor = sc; break; }
+                if (ParseColor(v, false, isColorProperty: false) is { } sc) { s.StopColor = sc; break; }
                 return ApplyResult.Invalid;
             case "stop-opacity":
                 if (Parse<float>(v, false, SvgValueParser.TryParseOpacity) is { } sto) { s.StopOpacity = sto; break; }
                 return ApplyResult.Invalid;
             case "flood-color":
-                if (Parse<Rgba32>(v, false, SvgValueParser.TryParseColor) is { } fc) { s.FloodColor = fc; break; }
+                if (ParseColor(v, false, isColorProperty: false) is { } fc) { s.FloodColor = fc; break; }
                 return ApplyResult.Invalid;
             case "flood-opacity":
                 if (Parse<float>(v, false, SvgValueParser.TryParseOpacity) is { } flo) { s.FloodOpacity = flo; break; }
                 return ApplyResult.Invalid;
             case "lighting-color":
-                if (Parse<Rgba32>(v, false, SvgValueParser.TryParseColor) is { } light) { s.LightingColor = light; break; }
+                if (ParseColor(v, false, isColorProperty: false) is { } light) { s.LightingColor = light; break; }
+                return ApplyResult.Invalid;
+            case "color":
+                if (ParseColor(v, true, isColorProperty: true) is { } color) { s.Color = color; break; }
+                return ApplyResult.Invalid;
+            case "display":
+                if (Parse<SvgDisplay>(v, false, TryParseDisplay) is { } display) { s.Display = display; break; }
                 return ApplyResult.Invalid;
             default:
                 return ApplyResult.Unknown;
@@ -315,7 +325,16 @@ internal sealed partial class SvgBinder
     /// <param name="text">The trimmed value.</param>
     /// <param name="inherited"><see langword="true"/> when the property is inherited, so <c>unset</c> means <c>inherit</c>.</param>
     /// <param name="value">The keyword as a value.</param>
-    /// <returns><see langword="true"/> when the text is <c>inherit</c>, <c>initial</c>, or <c>unset</c>.</returns>
+    /// <returns><see langword="true"/> when the text is <c>inherit</c>, <c>initial</c>, <c>unset</c>, <c>revert</c>, or <c>revert-layer</c>.</returns>
+    /// <remarks>
+    ///     <c>revert</c> rolls the cascade back to the origin below the author's, which is the user-agent style sheet
+    ///     (CSS Cascade 4, 7.3.2): the author origin includes the presentation attributes and every style sheet, so a
+    ///     lower declaration of the same element is discarded as well. The user-agent style sheet of SVG sets none of the
+    ///     properties the model carries except <c>overflow</c> and <c>display</c> (which <see cref="ApplyProperty"/>
+    ///     handles), so for the rest <c>revert</c> computes as <c>unset</c>. With no cascade layers in a style sheet,
+    ///     <c>revert-layer</c> rolls back to the same place (CSS Cascade 5, 6.4.2: the layer below the author's one is the
+    ///     user-agent origin).
+    /// </remarks>
     private static bool TryWide<T>(string text, bool inherited, out SvgValue<T> value)
     {
         value = default;
@@ -327,7 +346,7 @@ internal sealed partial class SvgBinder
         {
             value = SvgValue<T>.Initial;
         }
-        else if (text.Equals("unset", StringComparison.OrdinalIgnoreCase))
+        else if (IsUnsetOrRevert(text))
         {
             value = inherited ? SvgValue<T>.Inherit : SvgValue<T>.Initial;
         }
@@ -337,6 +356,31 @@ internal sealed partial class SvgBinder
         }
 
         return true;
+    }
+
+    /// <summary>Tells whether a value is <c>unset</c>, <c>revert</c>, or <c>revert-layer</c>, which all compute as <c>unset</c> here.</summary>
+    /// <param name="text">The trimmed value.</param>
+    /// <returns><see langword="true"/> for one of the three keywords.</returns>
+    private static bool IsUnsetOrRevert(string text) =>
+        text.Equals("unset", StringComparison.OrdinalIgnoreCase) ||
+        IsRevert(text);
+
+    /// <summary>Tells whether a value is <c>revert</c> or <c>revert-layer</c>.</summary>
+    /// <param name="text">The trimmed value.</param>
+    /// <returns><see langword="true"/> for one of the two keywords.</returns>
+    private static bool IsRevert(string text) =>
+        text.Equals("revert", StringComparison.OrdinalIgnoreCase) ||
+        text.Equals("revert-layer", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Expands a <c>font</c> shorthand, where <c>revert</c> reverts every longhand it stands for.</summary>
+    /// <param name="value">The shorthand value.</param>
+    /// <returns>The longhands, or <see langword="null"/> when the shorthand is invalid.</returns>
+    private static IReadOnlyList<(string Property, string Value)>? ExpandFont(string value)
+    {
+        var text = value.Trim();
+        return IsRevert(text)
+            ? [("font-style", text), ("font-weight", text), ("font-size", text), ("line-height", text), ("font-family", text)]
+            : SvgCodec.ExpandFontShorthand(value);
     }
 
     /// <summary>Parses a value with a parser, or a CSS-wide keyword.</summary>
@@ -353,6 +397,133 @@ internal sealed partial class SvgBinder
         }
 
         return parser(text, out var value) ? SvgValue<T>.Of(value) : null;
+    }
+
+    /// <summary>Parses a color-valued property: a color, <c>currentColor</c>, or a CSS-wide keyword.</summary>
+    /// <param name="text">The trimmed value.</param>
+    /// <param name="inherited">Whether the property is inherited.</param>
+    /// <param name="isColorProperty">
+    ///     <see langword="true"/> for the <c>color</c> property itself, where <c>currentColor</c> is <c>inherit</c> (CSS Color 4).
+    /// </param>
+    /// <returns>The specified value, or <see langword="null"/> when invalid.</returns>
+    private static SvgValue<Rgba32>? ParseColor(string text, bool inherited, bool isColorProperty)
+    {
+        if (TryWide<Rgba32>(text, inherited, out var wide))
+        {
+            return wide;
+        }
+
+        if (text.Equals("currentcolor", StringComparison.OrdinalIgnoreCase))
+        {
+            return isColorProperty ? SvgValue<Rgba32>.Inherit : SvgValue<Rgba32>.CurrentColor;
+        }
+
+        return SvgValueParser.TryParseColor(text, out var color) ? SvgValue<Rgba32>.Of(color) : null;
+    }
+
+    /// <summary>The <c>&lt;display-outside&gt;</c> keywords of CSS Display 3.</summary>
+    private static readonly HashSet<string> DisplayOutside = new(StringComparer.OrdinalIgnoreCase) { "block", "inline", "run-in" };
+
+    /// <summary>The <c>&lt;display-inside&gt;</c> keywords of CSS Display 3.</summary>
+    private static readonly HashSet<string> DisplayInside = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "flow", "flow-root", "table", "flex", "grid", "ruby",
+    };
+
+    /// <summary>The single keywords of CSS Display 3 other than <c>none</c> and <c>contents</c>: <c>&lt;display-internal&gt;</c> and <c>&lt;display-legacy&gt;</c>, and the ones that stand alone.</summary>
+    private static readonly HashSet<string> DisplayStandalone = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "table-row-group", "table-header-group", "table-footer-group", "table-row", "table-cell", "table-column-group",
+        "table-column", "table-caption", "ruby-base", "ruby-text", "ruby-base-container", "ruby-text-container",
+        "inline-block", "inline-table", "inline-flex", "inline-grid", "list-item",
+    };
+
+    /// <summary>
+    ///     Parses a <c>display</c> value by the grammar of CSS Display 3 (the one and the two-value syntax, and the
+    ///     <c>list-item</c> forms) down to what an SVG element does with it.
+    /// </summary>
+    /// <param name="text">The value.</param>
+    /// <param name="value">
+    ///     <see cref="SvgDisplay.None"/> for <c>none</c>, <see cref="SvgDisplay.Contents"/> for <c>contents</c>, otherwise
+    ///     <see cref="SvgDisplay.Inline"/>: any other valid value leaves an SVG element rendered.
+    /// </param>
+    /// <returns><see langword="true"/> for a valid <c>display</c> value.</returns>
+    /// <remarks>
+    ///     <c>[ &lt;display-outside&gt; || &lt;display-inside&gt; ] | &lt;display-listitem&gt; | &lt;display-internal&gt; |
+    ///     &lt;display-box&gt; | &lt;display-legacy&gt;</c>, where <c>&lt;display-listitem&gt;</c> is
+    ///     <c>&lt;display-outside&gt;? &amp;&amp; [ flow | flow-root ]? &amp;&amp; list-item</c>. Keywords match without regard to
+    ///     case; a value the grammar does not allow (<c>block block</c>, <c>table flex</c>, <c>none block</c>, an unknown
+    ///     keyword) is invalid and dropped, so a lower declaration applies.
+    /// </remarks>
+    private static bool TryParseDisplay(string text, out SvgDisplay value)
+    {
+        value = SvgDisplay.Inline;
+        var tokens = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        switch (tokens.Length)
+        {
+            case 1:
+                if (tokens[0].Equals("none", StringComparison.OrdinalIgnoreCase))
+                {
+                    value = SvgDisplay.None;
+                    return true;
+                }
+
+                if (tokens[0].Equals("contents", StringComparison.OrdinalIgnoreCase))
+                {
+                    value = SvgDisplay.Contents;
+                    return true;
+                }
+
+                return DisplayOutside.Contains(tokens[0]) || DisplayInside.Contains(tokens[0]) || DisplayStandalone.Contains(tokens[0]);
+
+            case 2 or 3:
+                return tokens.Any(token => token.Equals("list-item", StringComparison.OrdinalIgnoreCase))
+                    ? IsListItemDisplay(tokens)
+                    : tokens.Length == 2 && IsOutsideAndInside(tokens[0], tokens[1]);
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>Tells whether two keywords are one <c>&lt;display-outside&gt;</c> and one <c>&lt;display-inside&gt;</c>, in either order.</summary>
+    /// <param name="first">The first keyword.</param>
+    /// <param name="second">The second keyword.</param>
+    /// <returns><see langword="true"/> for a valid pair.</returns>
+    private static bool IsOutsideAndInside(string first, string second) =>
+        (DisplayOutside.Contains(first) && DisplayInside.Contains(second)) ||
+        (DisplayOutside.Contains(second) && DisplayInside.Contains(first));
+
+    /// <summary>
+    ///     Tells whether the keywords are a <c>&lt;display-listitem&gt;</c>: <c>list-item</c> once, with at most one
+    ///     <c>&lt;display-outside&gt;</c> and at most one of <c>flow</c> and <c>flow-root</c>.
+    /// </summary>
+    /// <param name="tokens">The two or three keywords, one of which is <c>list-item</c>.</param>
+    /// <returns><see langword="true"/> for a valid list item value.</returns>
+    private static bool IsListItemDisplay(string[] tokens)
+    {
+        int items = 0, outsides = 0, flows = 0;
+        foreach (var token in tokens)
+        {
+            if (token.Equals("list-item", StringComparison.OrdinalIgnoreCase))
+            {
+                items++;
+            }
+            else if (DisplayOutside.Contains(token))
+            {
+                outsides++;
+            }
+            else if (token.Equals("flow", StringComparison.OrdinalIgnoreCase) || token.Equals("flow-root", StringComparison.OrdinalIgnoreCase))
+            {
+                flows++;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        return items == 1 && outsides <= 1 && flows <= 1;
     }
 
     /// <summary>Parses a keyword property, or a CSS-wide keyword.</summary>
@@ -448,6 +619,40 @@ internal sealed partial class SvgBinder
     /// <returns><see langword="true"/> for a valid value.</returns>
     private static bool TryParseFontSize(string text, out SvgLength value) =>
         SvgValueParser.TryParseLengthOrKeyword(text, FontSizeKeywords, out value);
+
+    /// <summary>
+    ///     Parses a CSS-declared <c>font-size</c>: as <see cref="TryParseFontSize"/>, but a math expression must resolve to a
+    ///     length, because the CSS Fonts 4 grammar <c>&lt;length-percentage [0,inf]&gt;</c> has no <c>&lt;number&gt;</c>.
+    /// </summary>
+    /// <param name="text">The value.</param>
+    /// <param name="value">The length or symbolic keyword.</param>
+    /// <returns><see langword="true"/> for a valid value.</returns>
+    private static bool TryParseCssFontSize(string text, out SvgLength value) =>
+        TryParseFontSize(text, out value) &&
+        (value.Expression is null || Array.IndexOf(FontSizeKeywords, value.Expression) >= 0 ||
+         SvgCodec.ParseFontSizeValue(value.Expression, SvgCodec.RenderState.Initial, numberResultAllowed: false) is not null);
+
+    /// <summary>Parses <c>font-style</c>: <c>normal</c>, <c>italic</c>, or <c>oblique</c> with an optional angle.</summary>
+    /// <remarks>The angle (CSS Fonts 4, within -90deg to 90deg, in deg, grad, rad, or turn) is validated and dropped: oblique is drawn as italic.</remarks>
+    /// <param name="text">The value.</param>
+    /// <param name="value">The slant.</param>
+    /// <returns><see langword="true"/> for a valid value.</returns>
+    private static bool TryParseFontStyle(string text, out SvgFontSlant value)
+    {
+        value = default;
+        var parts = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        switch (parts.Length)
+        {
+            case 1:
+                return SvgKeywords.FontSlant.TryParse(parts[0], out value);
+            case 2 when parts[0].Equals("oblique", StringComparison.OrdinalIgnoreCase) &&
+                        SvgCodec.TryParseObliqueAngle(parts[1], out _):
+                value = SvgFontSlant.Oblique;
+                return true;
+            default:
+                return false;
+        }
+    }
 
     /// <summary>Parses <c>baseline-shift</c>: a length, a percentage, or a keyword.</summary>
     /// <param name="text">The value.</param>

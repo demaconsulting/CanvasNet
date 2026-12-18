@@ -163,6 +163,12 @@ internal sealed record SvgSymbol : SvgContainer
     /// <summary>Gets the <c>preserveAspectRatio</c>.</summary>
     public SvgAspectRatio AspectRatio { get; init; } = SvgAspectRatio.Default;
 
+    /// <summary>Gets the <c>x</c>, or <see langword="null"/>: the offset of the viewport an instance establishes (SVG 2).</summary>
+    public SvgLength? X { get; init; }
+
+    /// <summary>Gets the <c>y</c>, or <see langword="null"/>.</summary>
+    public SvgLength? Y { get; init; }
+
     /// <summary>Gets the <c>width</c>, or <see langword="null"/>.</summary>
     public SvgLength? Width { get; init; }
 
@@ -603,8 +609,8 @@ internal enum SvgOrientKind
 /// <param name="Kind">The kind.</param>
 /// <param name="Degrees">The angle in degrees when <paramref name="Kind"/> is <see cref="SvgOrientKind.Angle"/>.</param>
 /// <param name="HasUnit">
-///     Whether the angle was written with a unit (<c>deg</c>, <c>grad</c>, <c>rad</c>, or <c>turn</c>); the element renderer
-///     reads such an <c>orient</c> as an invalid number, which is the angle 0, and the model renderer follows it.
+///     Whether the angle was written with a unit (<c>deg</c>, <c>grad</c>, <c>rad</c>, or <c>turn</c>); the angle is
+///     already converted to degrees, and the flag lets the writer give the unit back.
 /// </param>
 internal readonly record struct SvgOrient(SvgOrientKind Kind, float Degrees, bool HasUnit = false);
 

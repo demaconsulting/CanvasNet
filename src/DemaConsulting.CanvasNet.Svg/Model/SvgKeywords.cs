@@ -33,7 +33,7 @@ internal static class SvgKeywords
 
     /// <summary>The <c>image-rendering</c> keywords.</summary>
     public static readonly Table<SvgImageRendering> ImageRendering =
-        new("auto", "optimizeSpeed", "optimizeQuality", "crisp-edges", "pixelated");
+        new("auto", "optimizeSpeed", "optimizeQuality", "crisp-edges", "pixelated", "smooth", "high-quality");
 
     /// <summary>The <c>spreadMethod</c> keywords.</summary>
     public static readonly Table<SvgSpread> Spread = new("pad", "reflect", "repeat");

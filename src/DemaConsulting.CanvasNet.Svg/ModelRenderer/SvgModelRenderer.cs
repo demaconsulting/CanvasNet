@@ -9,29 +9,29 @@ using static DemaConsulting.CanvasNet.Svg.SvgCodec;
 namespace DemaConsulting.CanvasNet.Svg.ModelRenderer;
 
 /// <summary>
-///     Renders a typed <see cref="SvgDocument"/> onto a <see cref="Surface"/> with the same semantics, and the same
-///     pixels, as <see cref="SvgCodec"/> renders the XML tree of the same document (issue #184, step 3).
+///     Renders a typed <see cref="SvgDocument"/> onto a <see cref="Surface"/>: the one SVG renderer of the library (issue
+///     #184). Every load of <see cref="SvgCodec"/> reads the document into the typed model and draws it here.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         This is the second part of the port of the element renderer to the typed model. It reuses the
-///         <see cref="SvgCodec"/> helpers that never needed an XML element (length resolution, the viewport fit, the
-///         shape outlines, the stroke outliner, the budgets, the marker placement, the tile and image sampling) so the
-///         pixel code exists once, and walks model nodes where the element renderer walks XML elements. It covers the root
-///         viewport and <c>viewBox</c> fit, <c>g</c>, <c>a</c>, <c>switch</c>, <c>symbol</c>, <c>defs</c>, and <c>use</c>,
-///         transforms, every basic shape and path data, fill and stroke with solid colors, linear and radial gradients, and
-///         <c>pattern</c> paints, dashes, caps, joins, miter limits, opacities, and fill rules, the effects pipeline of
-///         <c>clip-path</c> and <c>mask</c> on shapes, groups, and <c>use</c> (with the bounds pre-pass that sizes the
-///         offscreen buffers), markers, and <c>image</c> (raster data URIs and the host's resolver). A nested <c>svg</c> is
-///         not drawn, which is what the element renderer does with it. Everything else (text, filters, position bindings,
-///         font-relative lengths) is reported by <see cref="SvgModelFeatures"/> as not yet ported and is not drawn here.
+///         The renderer follows SVG 2 (SVG 1.1 where SVG 2 is silent), CSS Cascade 4, CSS Values 4, CSS Color 4, CSS Masking 1
+///         and Filter Effects 1, and what Chromium and Firefox do, wherever the retired element renderer differs; the
+///         differences are listed in the verification document of the Svg package. It reuses the <see cref="SvgCodec"/>
+///         helpers that never needed an XML element (length resolution, the viewport fit, the shape outlines, the stroke
+///         outliner, the budgets, the marker placement, the tile and image sampling), and walks model nodes. It covers the
+///         root viewport and <c>viewBox</c> fit, <c>g</c>, <c>a</c>, <c>switch</c>, <c>symbol</c>, <c>defs</c>, and
+///         <c>use</c>, transforms, <c>display</c>, every basic shape and path data, fill and stroke with colors,
+///         <c>currentColor</c>, linear and radial gradients, and <c>pattern</c> paints, dashes, caps, joins, miter limits,
+///         opacities, and fill rules, the effects pipeline of <c>clip-path</c>, <c>mask</c>, and <c>filter</c> (with the
+///         bounds pre-pass that sizes the offscreen buffers), markers, <c>image</c> (raster data URIs and the host's
+///         resolver), text, position bindings, and the hints and reports of <see cref="SvgLoadOptions"/>. A nested
+///         <c>svg</c> is not drawn.
 ///     </para>
 ///     <para>
-///         The renderer applies the render budgets of the element renderer (element depth and total elements, the
-///         <c>use</c> and <c>marker</c> depths, the geometry work, the cumulative effects work, and the cumulative bounds
-///         pre-pass work) and throws the same <see cref="InvalidDataException"/> types. A deferred fault the reader stored on
-///         a node is thrown when the walk reaches the node. Production code still loads through <see cref="SvgCodec"/>; this
-///         renderer is only used by tests until the port is complete.
+///         The renderer applies the render budgets (element depth and total elements, the <c>use</c> and <c>marker</c>
+///         depths, the geometry work, the cumulative effects work, and the cumulative bounds pre-pass work) and throws
+///         <see cref="InvalidDataException"/>. A deferred fault the reader stored on a node is thrown when the walk reaches
+///         the node.
 ///     </para>
 ///     <para>The class is stateless and thread-safe; every render uses its own context.</para>
 /// </remarks>
@@ -81,7 +81,7 @@ internal static partial class SvgModelRenderer
     /// <param name="options">The load options, or <see langword="null"/>.</param>
     /// <param name="diagnostics">The optional work-counter sink.</param>
     /// <param name="fonts">The optional registry of font faces.</param>
-    private static void RenderOnto(
+    internal static void RenderOnto(
         SvgDocument document,
         Surface surface,
         SvgLoadOptions? options,
@@ -116,6 +116,15 @@ internal static partial class SvgModelRenderer
         };
         var fontEnvironment = new FontEnvironment(fonts, options?.UseSystemFonts ?? true);
         var rootState = ApplyStyle(ModelState.Initial(basis, fontEnvironment), root, isRoot: true);
+
+        // display: none on the root removes the whole document from the rendering (SVG 2, Rendering Model 3.2.3), and so does
+        // display: contents, which computes to none for the root element (CSS Display 3, Appendix B): nothing is drawn, no
+        // position binding is resolved, and nothing below it is visited
+        if (root.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.None or SvgDisplay.Contents })
+        {
+            return;
+        }
+
         var context = new Context(document, surface, options, diagnostics);
         var scope = new Scope(0, 0, new GeometryWorkBudget());
         try
@@ -149,7 +158,7 @@ internal static partial class SvgModelRenderer
     /// <summary>Resolves the root's intrinsic origin and size: the <c>viewBox</c>, then <c>width</c> and <c>height</c>, then 300 by 150.</summary>
     /// <param name="root">The root element.</param>
     /// <returns>The origin and size in user units.</returns>
-    private static (Vector2 Origin, Vector2 Size) ResolveViewBoxOrSize(SvgRoot root)
+    internal static (Vector2 Origin, Vector2 Size) ResolveViewBoxOrSize(SvgRoot root)
     {
         if (root.ViewBox is { } viewBox)
         {
@@ -209,6 +218,27 @@ internal static partial class SvgModelRenderer
 
         return fontState with { LineHeight = lineHeight, RootLineHeight = lineHeight };
     }
+    /// <summary>
+    ///     Determines whether the root size depends on the root's font size or line height, which a style sheet rule may set:
+    ///     no <c>viewBox</c>, and a <c>width</c> or <c>height</c> that resolves differently against two root fonts.
+    /// </summary>
+    /// <param name="root">The root element (only its own attributes are read).</param>
+    /// <returns><see langword="true"/> when a style sheet could change the size; <see langword="false"/> when a <c>viewBox</c> is present or neither length is font-relative.</returns>
+    internal static bool RootSizeDependsOnFont(SvgRoot root)
+    {
+        if (root.ViewBox is not null || root.Extras?.Fault is not null)
+        {
+            return false;
+        }
+
+        // Two root fonts that differ in size and line height: an absolute, percentage or viewport length resolves the
+        // same against both (or not at all), a font-relative one does not
+        var small = CreateRootFontProbe(10f);
+        var large = CreateRootFontProbe(20f);
+        return ProbesDiffer(ResolveRootLength(root.Width, small), ResolveRootLength(root.Width, large)) ||
+            ProbesDiffer(ResolveRootLength(root.Height, small), ResolveRootLength(root.Height, large));
+    }
+
     /// <summary>Resolves a root <c>width</c> or <c>height</c> leniently: anything unusable counts as absent.</summary>
     /// <param name="length">The specified length, or <see langword="null"/>.</param>
     /// <param name="state">The root-size state.</param>
@@ -233,7 +263,12 @@ internal static partial class SvgModelRenderer
     ///     Whether the walk is inside content that never reports an arrowhead hint: a <c>symbol</c> met in place, or the
     ///     content of a <c>mask</c> or a <c>pattern</c>.
     /// </param>
-    private readonly record struct Scope(int UseDepth, int ElementDepth, GeometryWorkBudget WorkBudget, int MarkerDepth = 0, bool InExcludedContainer = false)
+    /// <param name="Symbol">
+    ///     The viewport of the <c>symbol</c> a <c>use</c> is instantiating, set for exactly the walk of that one node: a
+    ///     <c>symbol</c> is never drawn unless a <c>use</c> references it (SVG 2, Structure 5.5), so a symbol met with no
+    ///     instance draws nothing.
+    /// </param>
+    private readonly record struct Scope(int UseDepth, int ElementDepth, GeometryWorkBudget WorkBudget, int MarkerDepth = 0, bool InExcludedContainer = false, SymbolInstance? Symbol = null)
     {
         /// <summary>Gets this scope one element level deeper.</summary>
         /// <returns>The nested scope.</returns>
@@ -247,6 +282,12 @@ internal static partial class SvgModelRenderer
         /// <returns>The nested scope.</returns>
         public Scope NestedMarker() => this with { MarkerDepth = MarkerDepth + 1, ElementDepth = ElementDepth + 1 };
     }
+
+    /// <summary>The viewport a <c>use</c> of a <c>symbol</c> establishes for the symbol's content.</summary>
+    /// <param name="Width">The viewport width, in the user units of the <c>use</c>.</param>
+    /// <param name="Height">The viewport height, in the user units of the <c>use</c>.</param>
+    /// <param name="Fit">The transform from the symbol's <c>viewBox</c> space into the viewport, or the identity.</param>
+    private readonly record struct SymbolInstance(float Width, float Height, Matrix3x2 Fit);
 
     /// <summary>The per-render data shared by the whole walk.</summary>
     /// <remarks>
@@ -303,8 +344,14 @@ internal static partial class SvgModelRenderer
         /// <summary>Gets each pattern's content node, resolved once per pattern.</summary>
         public Dictionary<SvgPattern, SvgNode?> PatternContent => _shared.PatternContent;
 
-        /// <summary>Gets the painted bounds of each marker's content by marker and viewport size, computed once.</summary>
-        public Dictionary<(SvgMarker Marker, float ViewportWidth, float ViewportHeight), Rect> MarkerContentBounds => _shared.MarkerContentBounds;
+        /// <summary>Gets each gradient with the attributes it takes from its template chain, resolved once per gradient.</summary>
+        public Dictionary<SvgGradient, SvgGradient> GradientAttributes => _shared.GradientAttributes;
+
+        /// <summary>Gets each pattern with the attributes it takes from its template chain, resolved once per pattern.</summary>
+        public Dictionary<SvgPattern, SvgPattern> PatternAttributes => _shared.PatternAttributes;
+
+        /// <summary>Gets the painted bounds of each marker's or symbol's content by owner and viewport size, computed once.</summary>
+        public Dictionary<(SvgNode Owner, float ViewportWidth, float ViewportHeight), Rect> MarkerContentBounds => _shared.MarkerContentBounds;
 
         /// <summary>Gets the collector of the features that are not drawn, or <see langword="null"/> when no handler is set.</summary>
         public UnsupportedFeatureCollector? Unsupported => _shared.Unsupported;
@@ -410,8 +457,14 @@ internal static partial class SvgModelRenderer
         /// <summary>Gets the pattern content cache, keyed by reference.</summary>
         public Dictionary<SvgPattern, SvgNode?> PatternContent { get; } = new(ReferenceEqualityComparer.Instance);
 
-        /// <summary>Gets the marker content bounds cache, keyed by marker reference and viewport size.</summary>
-        public Dictionary<(SvgMarker Marker, float ViewportWidth, float ViewportHeight), Rect> MarkerContentBounds { get; } =
+        /// <summary>Gets the gradient attribute cache, keyed by reference.</summary>
+        public Dictionary<SvgGradient, SvgGradient> GradientAttributes { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Gets the pattern attribute cache, keyed by reference.</summary>
+        public Dictionary<SvgPattern, SvgPattern> PatternAttributes { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Gets the marker content bounds cache, keyed by the reference of the marker or symbol and the viewport size.</summary>
+        public Dictionary<(SvgNode Owner, float ViewportWidth, float ViewportHeight), Rect> MarkerContentBounds { get; } =
             new(new MarkerBoundsKeyComparer());
 
         /// <summary>Gets the shared effects work budget.</summary>
@@ -425,16 +478,52 @@ internal static partial class SvgModelRenderer
     }
 
     /// <summary>Compares marker bounds keys by the marker's identity: a model node is a value record that hashes its whole subtree.</summary>
-    private sealed class MarkerBoundsKeyComparer : IEqualityComparer<(SvgMarker Marker, float ViewportWidth, float ViewportHeight)>
+    private sealed class MarkerBoundsKeyComparer : IEqualityComparer<(SvgNode Owner, float ViewportWidth, float ViewportHeight)>
     {
         /// <inheritdoc/>
-        public bool Equals((SvgMarker Marker, float ViewportWidth, float ViewportHeight) x, (SvgMarker Marker, float ViewportWidth, float ViewportHeight) y) =>
-            ReferenceEquals(x.Marker, y.Marker) && x.ViewportWidth.CompareTo(y.ViewportWidth) == 0 && x.ViewportHeight.CompareTo(y.ViewportHeight) == 0;
+        public bool Equals((SvgNode Owner, float ViewportWidth, float ViewportHeight) x, (SvgNode Owner, float ViewportWidth, float ViewportHeight) y) =>
+            ReferenceEquals(x.Owner, y.Owner) && x.ViewportWidth.CompareTo(y.ViewportWidth) == 0 && x.ViewportHeight.CompareTo(y.ViewportHeight) == 0;
 
         /// <inheritdoc/>
-        public int GetHashCode((SvgMarker Marker, float ViewportWidth, float ViewportHeight) key) =>
-            HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(key.Marker), key.ViewportWidth, key.ViewportHeight);
+        public int GetHashCode((SvgNode Owner, float ViewportWidth, float ViewportHeight) key) =>
+            HashCode.Combine(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(key.Owner), key.ViewportWidth, key.ViewportHeight);
     }
+
+    /// <summary>
+    ///     Tells whether an element computes to <c>display: none</c>: it says so, or it says <c>contents</c> and is not a
+    ///     container that can be stripped from the formatting tree (CSS Display 3, Appendix B: for an SVG shape, text, image,
+    ///     or any other element that is not a renderable container, <c>contents</c> computes to <c>none</c>). The property does
+    ///     not apply to a <c>symbol</c>, whose instance always computes to <c>inline</c> (SVG 2, Structure 5.9).
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <returns><see langword="true"/> when the element and its subtree are not rendered.</returns>
+    private static bool ComputesToNone(SvgElement element) =>
+        element is not SvgSymbol &&
+        element.Style.Display is { Kind: SvgValueKind.Value, Value: var display } &&
+        (display == SvgDisplay.None || (display == SvgDisplay.Contents && !IsContainerThatCanBeUnboxed(element)));
+
+    /// <summary>Tells whether an element is one that <c>display: contents</c> strips from the formatting tree.</summary>
+    /// <param name="element">The element.</param>
+    /// <returns><see langword="true"/> for <c>g</c>, <c>a</c>, <c>switch</c>, and <c>use</c>.</returns>
+    private static bool IsContainerThatCanBeUnboxed(SvgElement element) => element is SvgGroup or SvgAnchor or SvgSwitch or SvgUse;
+
+    /// <summary>Tells whether an element is a container that says <c>display: contents</c>, so that its own box is not made.</summary>
+    /// <param name="element">The element.</param>
+    /// <returns><see langword="true"/> when the element is replaced by its contents.</returns>
+    private static bool IsUnboxed(SvgElement element) =>
+        IsContainerThatCanBeUnboxed(element) && element.Style.Display is { Kind: SvgValueKind.Value, Value: SvgDisplay.Contents };
+
+    /// <summary>
+    ///     Makes the copy of a container that stands for its contents: no transform, no effects (they live in the style), and
+    ///     for a <c>use</c> no position or size, which control the layout of the box that is not made.
+    /// </summary>
+    /// <param name="element">The container that says <c>display: contents</c>.</param>
+    /// <returns>The bare element, which only has its children or its reference.</returns>
+    private static SvgElement Unbox(SvgElement element) => element switch
+    {
+        SvgUse use => use with { Style = SvgStyle.Empty, Transform = null, X = default, Y = default, Width = null, Height = null },
+        _ => element with { Style = SvgStyle.Empty, Transform = null },
+    };
 
     /// <summary>Tells whether a node only defines content for reference and is never drawn in place.</summary>
     /// <param name="node">The node.</param>
@@ -491,12 +580,34 @@ internal static partial class SvgModelRenderer
         }
 
         var element = (SvgElement)node;
-        if (element.Extras?.Fault is { } fault)
+
+        // display: none removes the element and its whole subtree from the rendering tree (CSS Display 3; SVG 2, Rendering
+        // Model); it is not inherited, so only an element's own value counts, and the element a use instantiates is hidden
+        // as well because the display property has its normal effect on shadow elements (SVG 2, Rendering Model 3.2.4). A
+        // display of none on an ancestor of the referenced element never reaches here, since the walk starts at the target
+        // (a sprite sheet inside a hidden svg or defs still renders). The display property does not apply to a symbol, whose
+        // instance always computes to inline (SVG 2, Structure 5.9)
+        if (ComputesToNone(element))
+        {
+            return;
+        }
+
+        // display: contents on a container strips its own box: its children (or the instance of a use) are drawn in its place,
+        // with what they inherit from it but without its transform, position, opacity, clip, mask, or filter (CSS Display 3,
+        // Appendix B)
+        var unboxed = IsUnboxed(element);
+        if (!unboxed && element.Extras?.Fault is { } fault)
         {
             throw new InvalidDataException(fault);
         }
 
         var state = ApplyStyle(parentState, element);
+        if (unboxed)
+        {
+            state = state with { Opacity = parentState.Opacity };
+            element = Unbox(element);
+        }
+
         var transform = (element.Transform ?? Matrix3x2.Identity) * parentTransform;
 
         // A composed transform can overflow although every factor is finite; the subtree is then skipped
@@ -517,8 +628,12 @@ internal static partial class SvgModelRenderer
                 break;
 
             case SvgSymbol symbol:
-                // A symbol met in place is a plain group, but its shapes never report an arrowhead hint
-                RenderGroupElement(symbol, symbol.Children, state, transform, context, scope with { InExcludedContainer = true });
+                // A symbol is never drawn where it is written, only as the instance a use makes of it (SVG 2, Structure 5.5)
+                if (scope.Symbol is { } instance)
+                {
+                    RenderSymbolInstance(symbol, instance, state, transform, context, scope with { Symbol = null, InExcludedContainer = true });
+                }
+
                 break;
 
             case SvgSwitch switchElement:
@@ -668,35 +783,109 @@ internal static partial class SvgModelRenderer
             ResolveStrict(use.X, "x", state.Basis, PercentageAxis.Horizontal),
             ResolveStrict(use.Y, "y", state.Basis, PercentageAxis.Vertical));
 
-        // A symbol target establishes a new viewport fitted to its own viewBox
-        if (!TryResolveUseTarget(use, target, state, out var viewportFit, out var targetState))
+        // A symbol target establishes a new viewport at its own x and y, fitted to its own viewBox
+        if (!TryResolveUseTarget(use, target, state, out var symbolInstance, out var viewportOrigin, out var targetState))
         {
             return;
         }
 
-        var useTransform = viewportFit * Matrix3x2.CreateTranslation(offset) * transform;
+        var useTransform = Matrix3x2.CreateTranslation(offset + viewportOrigin) * transform;
+        var targetScope = scope.NestedUse() with { Symbol = symbolInstance };
 
         // A use that carries its own effects renders its target as one combined unit
         var effects = ResolveEffects(use, context, scope.MarkerDepth > 0);
         if (effects.IsEmpty)
         {
-            RenderNode(target, targetState, useTransform, context, scope.NestedUse());
+            RenderNode(target, targetState, useTransform, context, targetScope);
             return;
         }
 
-        RenderGroupWithEffects(effects, [target], targetState, useTransform, context, scope.NestedUse());
+        RenderGroupWithEffects(effects, [target], targetState, useTransform, context, targetScope);
+    }
+
+    /// <summary>
+    ///     Renders the instance a <c>use</c> makes of a <c>symbol</c>: the symbol's content in the viewport the <c>use</c>
+    ///     gives it, clipped to that viewport unless <c>overflow</c> says otherwise (SVG 2, Structure 5.5; the user-agent
+    ///     style sheet makes <c>overflow</c> <c>hidden</c> for a <c>symbol</c>).
+    /// </summary>
+    /// <param name="symbol">The symbol.</param>
+    /// <param name="instance">The viewport of the instance.</param>
+    /// <param name="state">The symbol's computed state.</param>
+    /// <param name="transform">The transform at the viewport's top left corner, before the <c>viewBox</c> fit.</param>
+    /// <param name="context">The render context.</param>
+    /// <param name="scope">The recursion depths and the budgets; the symbol's own instance is already consumed.</param>
+    private static void RenderSymbolInstance(SvgSymbol symbol, SymbolInstance instance, ModelState state, Matrix3x2 transform, Context context, Scope scope)
+    {
+        var contentTransform = instance.Fit * transform;
+        var viewport = new MarkerViewport(instance.Width, instance.Height, instance.Fit, transform);
+        var childScope = scope.Nested();
+        if (!MarkerClipsToViewport(symbol, context.Document) || SymbolContentFitsViewport(symbol, state, viewport, context, childScope))
+        {
+            RenderGroupElement(symbol, symbol.Children, state, contentTransform, context, scope);
+            return;
+        }
+
+        var plan = PlanMarkerClip(context.Surface, viewport, context.FilterBudget);
+        switch (plan.Kind)
+        {
+            case MarkerClipKind.Direct:
+                RenderGroupElement(symbol, symbol.Children, state, contentTransform, context, scope);
+                return;
+            case MarkerClipKind.Nothing:
+                return;
+        }
+
+        // The content is drawn into a layer that covers the viewport, which is then cut to the viewport and composited
+        var content = AllocateMarkerLayer(plan, context.FilterBudget);
+        RenderGroupElement(symbol, symbol.Children, state, contentTransform * plan.ToBuffer, context.WithSurface(content), scope);
+        FinishClippedMarker(content, plan, viewport, context.Surface, context.FilterBudget);
+    }
+
+    /// <summary>
+    ///     Tells whether the painted content of a symbol lies inside the viewport of an instance, so that clipping would
+    ///     change nothing. The bounds are measured once per symbol and viewport size, with the state of the first instance.
+    /// </summary>
+    /// <param name="symbol">The symbol.</param>
+    /// <param name="state">The symbol's computed state.</param>
+    /// <param name="viewport">The instance's viewport.</param>
+    /// <param name="context">The render context, which caches the bounds.</param>
+    /// <param name="childScope">The scope the content is visited with.</param>
+    /// <returns><see langword="true"/> when nothing paints outside the viewport.</returns>
+    private static bool SymbolContentFitsViewport(SvgSymbol symbol, ModelState state, MarkerViewport viewport, Context context, Scope childScope)
+    {
+        var key = ((SvgNode)symbol, viewport.Width, viewport.Height);
+        if (!context.MarkerContentBounds.TryGetValue(key, out var bounds))
+        {
+            bounds = ComputeChildrenLocalBounds(symbol.Children, state, context, childScope).Painted;
+            context.MarkerContentBounds[key] = bounds;
+        }
+
+        return MarkerBoundsFitViewport(bounds, viewport);
     }
 
     /// <summary>Resolves the nested viewport a <c>use</c> of a <c>symbol</c> establishes.</summary>
     /// <param name="use">The <c>use</c>.</param>
     /// <param name="target">The referenced node; only a <c>symbol</c> is special.</param>
     /// <param name="state">The computed state at the <c>use</c>.</param>
-    /// <param name="viewportFit">The transform fitting the symbol's <c>viewBox</c> into its box, or the identity.</param>
+    /// <param name="instance">The viewport of the instance, or <see langword="null"/> for any other target.</param>
+    /// <param name="origin">The <c>x</c> and <c>y</c> of the symbol, the viewport's offset from the <c>use</c>'s own offset.</param>
     /// <param name="targetState">The state with the symbol's viewport, or <paramref name="state"/> unchanged.</param>
     /// <returns><see langword="false"/> when the symbol's box is not positive and finite, or its fit overflows.</returns>
-    private static bool TryResolveUseTarget(SvgUse use, SvgNode target, ModelState state, out Matrix3x2 viewportFit, out ModelState targetState)
+    /// <remarks>
+    ///     The size of the viewport is the <c>width</c> and <c>height</c> of the <c>use</c> when it has them, otherwise those
+    ///     of the symbol, otherwise 100% (SVG 2, Structure 5.5); the position is the <c>x</c> and <c>y</c> of the symbol (SVG
+    ///     2) plus those of the <c>use</c>.
+    /// </remarks>
+    private static bool TryResolveUseTarget(
+        SvgUse use,
+        SvgNode target,
+        ModelState state,
+        out SymbolInstance? instance,
+        out Vector2 origin,
+        out ModelState targetState)
     {
-        viewportFit = Matrix3x2.Identity;
+        instance = null;
+        origin = Vector2.Zero;
         targetState = state;
         if (target is not SvgSymbol symbol)
         {
@@ -716,6 +905,7 @@ internal static partial class SvgModelRenderer
             return false;
         }
 
+        var viewportFit = Matrix3x2.Identity;
         if (symbol.ViewBox is { } viewBox)
         {
             viewportFit = ComputePreserveAspectRatioFit(
@@ -730,6 +920,15 @@ internal static partial class SvgModelRenderer
             }
         }
 
+        origin = new Vector2(
+            ResolveOptional(symbol.X, "x", basis, PercentageAxis.Horizontal) ?? 0f,
+            ResolveOptional(symbol.Y, "y", basis, PercentageAxis.Vertical) ?? 0f);
+        if (!float.IsFinite(origin.X) || !float.IsFinite(origin.Y))
+        {
+            return false;
+        }
+
+        instance = new SymbolInstance(width, height, viewportFit);
         targetState = state with { Basis = basis with { ViewportWidth = width, ViewportHeight = height } };
         return true;
     }

@@ -1,3 +1,4 @@
+using DemaConsulting.CanvasNet.Canvas;
 using DemaConsulting.CanvasNet.Fonts;
 
 namespace DemaConsulting.CanvasNet.Svg.Tests;
@@ -305,7 +306,7 @@ public class SvgFontSizeTests
         Assert.Equal(Bold, numericWeight, 1.0);
     }
 
-    /// <summary>Proves an invalid shorthand (no family, bad size, system-font keyword, CSS-wide revert) is dropped whole, leaving other sources in force.</summary>
+    /// <summary>Proves an invalid shorthand (no family, bad size, system-font keyword) is dropped whole, leaving other sources in force.</summary>
     /// <param name="style">The inline style holding the invalid shorthand.</param>
     [Theory]
     [InlineData("font: 12px")]
@@ -318,10 +319,19 @@ public class SvgFontSizeTests
     [InlineData("font: 12px/-5px TestFont")]
     [InlineData("font: 12px/-2 TestFont")]
     [InlineData("font: 12px/-10% TestFont")]
-    [InlineData("font: revert")]
     public void SvgCodec_Load_InvalidFontShorthand_IsDropped(string style) =>
         Assert.Equal(30.0, SvgLengthTestSupport.MeasureFontSizeOf(
             $"<text x='20' y='150' font-family='TestFont' font-size='30' style='{style}'>A</text>"), Tolerance);
+
+    /// <summary>
+    ///     Proves <c>font: revert</c> reverts every longhand of the shorthand (CSS Cascade 4, 7.3.2): the author's
+    ///     <c>font-size</c> attribute below it is discarded, and the user-agent value, which for an inherited property is the
+    ///     parent's, applies.
+    /// </summary>
+    [Fact]
+    public void SvgCodec_Load_FontShorthandRevert_RollsBackToTheInheritedSize() =>
+        Assert.Equal(20.0, SvgLengthTestSupport.MeasureFontSizeOf(
+            "<g font-size='20' font-family='TestFont'><text x='20' y='150' font-family='Other' font-size='30' style='font: revert'>A</text></g>"), Tolerance);
 
     /// <summary>
     ///     Proves the CSS-wide keywords work as the whole shorthand value: <c>inherit</c> takes the
@@ -784,23 +794,23 @@ public class SvgFontSizeTests
     }
 
     /// <summary>
-    ///     Proves only font declarations are filtered at parse time: an invalid value of any other
-    ///     property still masks a lower source exactly as before, so a stylesheet's <c>fill</c> does
-    ///     not show through an unparsable inline <c>fill</c>.
+    ///     Proves an invalid declaration of any property is dropped when it is parsed (CSS Syntax 3), not only a font
+    ///     declaration: the stylesheet's <c>fill</c> shows through an unparsable inline <c>fill</c>, as it does in a browser.
     /// </summary>
     [Fact]
-    public void SvgCodec_Load_InvalidNonFontDeclaration_StillMasksLowerSources()
+    public void SvgCodec_Load_InvalidNonFontDeclaration_IsDroppedSoLowerSourcesShowThrough()
     {
         // Arrange
         const string Shape = "<rect width='50' height='50' style='fill: not-a-paint'/>";
         const string Rule = "<style>rect { fill: red }</style>";
 
         // Act
-        var withRule = SvgLengthTestSupport.Render($"<svg viewBox='0 0 200 200'>{Rule}{Shape}</svg>", 200, 200);
-        var withoutRule = SvgLengthTestSupport.Render($"<svg viewBox='0 0 200 200'>{Shape}</svg>", 200, 200);
+        using var withRule = SvgLengthTestSupport.Render($"<svg viewBox='0 0 200 200'>{Rule}{Shape}</svg>", 200, 200);
+        using var withoutRule = SvgLengthTestSupport.Render($"<svg viewBox='0 0 200 200'>{Shape}</svg>", 200, 200);
 
-        // Assert
-        Assert.True(SvgLengthTestSupport.AreIdentical(withoutRule, withRule));
+        // Assert: the rule's red applies; with no rule the initial black does
+        Assert.Equal(new Rgba32(255, 0, 0, 255), withRule[25, 25]);
+        Assert.Equal(new Rgba32(0, 0, 0, 255), withoutRule[25, 25]);
     }
 
     /// <summary>

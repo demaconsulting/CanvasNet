@@ -99,6 +99,8 @@ internal sealed partial class SvgEmitter
                 {
                     ViewBox(sym.ViewBox);
                     AspectRatio(sym.AspectRatio, SvgAspectRatio.Default);
+                    Length("x", sym.X);
+                    Length("y", sym.Y);
                     Length("width", sym.Width);
                     Length("height", sym.Height);
                 });

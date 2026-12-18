@@ -481,7 +481,8 @@ public partial class SvgReaderTests
             ("font-size", "medium", s => s.FontSize.Value.Expression == "medium"),
             ("font-weight", "300", s => s.FontWeight.Value.Value.CompareTo(300f) == 0),
             ("font-style", "oblique", s => s.FontStyle.Value == SvgFontSlant.Oblique),
-            ("line-height", "1.5", s => s.LineHeight.Value == new SvgLength(1.5f)),
+            ("color", "#123456", s => s.Color.Value == new Rgba32(0x12, 0x34, 0x56, 255)),
+            ("display", "none", s => s.Display.Value == SvgDisplay.None),
             ("letter-spacing", "2px", s => s.LetterSpacing.Value == new SvgLength(2, SvgUnit.Px)),
             ("word-spacing", "normal", s => s.WordSpacing.Kind == SvgValueKind.Initial),
             ("text-anchor", "end", s => s.TextAnchor.Value == SvgTextAnchor.End),
@@ -532,6 +533,78 @@ public partial class SvgReaderTests
         Assert.Equal(SvgValueKind.Initial, style.Opacity.Kind);
         Assert.Equal(SvgValueKind.Inherit, style.Stroke.Kind);
         Assert.Equal(SvgValueKind.Initial, style.FontSize.Kind);
+    }
+
+    /// <summary>
+    ///     Proves <c>revert</c> and <c>revert-layer</c> roll the cascade back past the whole author origin (CSS Cascade 4,
+    ///     7.3.2; CSS Cascade 5, 6.4.2): a presentation attribute below them is discarded, and the user-agent value, which
+    ///     SVG gives none of these properties, is the inherited one for an inherited property and the initial one otherwise.
+    /// </summary>
+    [Fact]
+    public void SvgReader_Read_RevertKeywords_RollBackToTheUserAgentValue()
+    {
+        // Arrange / Act: the attributes are overridden by a declaration that reverts, in the case the keyword is written in
+        var style = ((SvgElement)SvgModelTestSupport.LoadBody(
+            "<g fill=\"red\" opacity=\"0.5\" stroke-linejoin=\"bevel\" overflow=\"visible\" display=\"none\" "
+            + "style=\"fill: REVERT; opacity: revert-layer; stroke-linejoin: revert; overflow: revert; display: revert\"/>").Root.Children[0]).Style;
+
+        // Assert: an inherited property inherits, a property that is not inherited takes its initial value, and overflow
+        // is left unspecified so that the element's user-agent value (hidden for a marker) applies
+        Assert.Equal(SvgValueKind.Inherit, style.Fill.Kind);
+        Assert.Equal(SvgValueKind.Initial, style.Opacity.Kind);
+        Assert.Equal(SvgValueKind.Inherit, style.StrokeLineJoin.Kind);
+        Assert.Equal(SvgValueKind.Unspecified, style.Overflow.Kind);
+        Assert.Equal(SvgValueKind.Initial, style.Display.Kind);
+    }
+
+    /// <summary>Proves <c>font: revert</c> reverts every longhand of the shorthand, the family included.</summary>
+    [Fact]
+    public void SvgReader_Read_FontShorthandRevert_RevertsEveryLonghand()
+    {
+        // Arrange / Act
+        var style = ((SvgElement)SvgModelTestSupport.LoadBody(
+            "<text font-size=\"40\" font-weight=\"bold\" font-family=\"serif\" style=\"font: revert\"/>").Root.Children[0]).Style;
+
+        // Assert: all are inherited properties, so all inherit
+        Assert.Equal(SvgValueKind.Inherit, style.FontSize.Kind);
+        Assert.Equal(SvgValueKind.Inherit, style.FontWeight.Kind);
+        Assert.Equal(SvgValueKind.Inherit, style.FontFamily.Kind);
+        Assert.Equal(SvgValueKind.Inherit, style.FontStyle.Kind);
+    }
+
+    /// <summary>Proves a <c>display</c> value is read by the grammar of CSS Display 3 and kept apart as none, contents, or inline through a write and a read.</summary>
+    [Fact]
+    public void SvgReader_Read_Display_KeepsNoneContentsAndInlineApart()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><g id=\"a\" display=\"none\"/><g id=\"b\" display=\"CONTENTS\"/>"
+            + "<g id=\"c\" display=\"block flow\"/><g id=\"d\" display=\"block block\"/></svg>");
+        var roundTrip = SvgReader.Read(SvgWriter.WriteToString(document));
+
+        // Assert: an invalid value leaves the style unspecified
+        Assert.Equal(SvgDisplay.None, ((SvgElement)roundTrip.Find("a")!).Style.Display.Value);
+        Assert.Equal(SvgDisplay.Contents, ((SvgElement)roundTrip.Find("b")!).Style.Display.Value);
+        Assert.Equal(SvgDisplay.Inline, ((SvgElement)roundTrip.Find("c")!).Style.Display.Value);
+        Assert.False(((SvgElement)roundTrip.Find("d")!).Style.Display.IsSpecified);
+        Assert.Equal(document, roundTrip);
+    }
+
+    /// <summary>Proves a symbol keeps its x and y (SVG 2) apart from the use's, through a write and a read.</summary>
+    [Fact]
+    public void SvgReader_Read_SymbolPosition_RoundTrips()
+    {
+        // Arrange / Act
+        var document = SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\"><symbol id=\"s\" x=\"3\" y=\"4%\" width=\"5\"/><symbol id=\"n\"/></svg>");
+        var roundTrip = SvgReader.Read(SvgWriter.WriteToString(document));
+        var symbol = (SvgSymbol)roundTrip.Find("s")!;
+
+        // Assert: the position survives, an omitted one stays omitted
+        Assert.Equal(document, roundTrip);
+        Assert.Equal(new SvgLength(3), symbol.X);
+        Assert.NotNull(symbol.Y);
+        Assert.Null(symbol.Height);
+        Assert.Null(((SvgSymbol)roundTrip.Find("n")!).X);
     }
 
     /// <summary>Proves that a marker keeps an omitted preserveAspectRatio apart from an explicit default one, through a write and a read.</summary>

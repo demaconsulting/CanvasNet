@@ -1474,12 +1474,13 @@ pre-existing `MaxElementDepth` guard with no new, pattern-specific depth constan
 buffer via `ComputePreserveAspectRatioFit` (verbatim reuse of the same helper already used for
 `<svg>`/`<symbol>`/`<marker>`), taking precedence over `patternContentUnits` when both are
 present; otherwise, `patternContentUnits` (default `userSpaceOnUse`) is resolved independently of
-`patternUnits` - a content coordinate is mapped through `ComputeObjectBoundingBoxMap` (for
-`objectBoundingBox`) or left as-is (for `userSpaceOnUse`) against the referencing element's own
-*whole* bounding box, then back through the tile placement transform's own inverse into the tile
-buffer's pixel space - so `patternContentUnits="objectBoundingBox"` always maps relative to the
-whole referencing shape, never re-normalized to an individual repeated tile's own smaller
-sub-range, exactly mirroring how `maskContentUnits` and `patternUnits` are each resolved as
+`patternUnits` - the content has its origin at the tile's own origin `(x, y)` (SVG 2, Paint Servers
+14.3.2), so a content coordinate is scaled by the size of the referencing element's own *whole* bounding box (for
+`objectBoundingBox`, `ComputeObjectBoundingBoxMap` without its translation) or left as-is (for `userSpaceOnUse`), then
+back through the scale of the tile placement transform's inverse into the tile buffer's pixel space - so
+`patternContentUnits="objectBoundingBox"` always scales by the whole referencing shape, never re-normalized to an
+individual repeated tile's own smaller sub-range, and neither the position of the box nor the `x` and `y` of the tile
+move the content relative to the tile, exactly mirroring how `maskContentUnits` and `patternUnits` are each resolved as
 genuinely independent attributes elsewhere in this codec. Third, `SampleTileIntoRegion` samples
 the rendered tile buffer into a region-sized destination, one destination pixel at a time: each
 pixel's own center is inverse-transformed back into grid space, wrapped (modulo) into the tile's

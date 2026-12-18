@@ -6,18 +6,20 @@ using DemaConsulting.CanvasNet.Canvas;
 namespace DemaConsulting.CanvasNet.Svg.Tests.ModelRenderer;
 
 /// <summary>
-///     Legacy golden baselines: a small set of documents rendered by <c>SvgCodec</c> (the element path) whose output
-///     hashes were recorded from the code before the helpers were refactored for the model renderer, so a change that
-///     alters both render paths identically (which the dual-path parity harness cannot see) is caught.
+///     Golden baselines: a small set of documents rendered through the public <c>SvgCodec</c> API (reader, typed model,
+///     model renderer) whose output hashes were recorded from the element renderer before it was retired from production,
+///     so the one renderer is held to the output it had, and a change that alters its output is caught.
 /// </summary>
 /// <remarks>
 ///     Each hash covers the raster size, every pixel byte, the code and count of every hint, and every report of what is not
-///     drawn. Each case also records the work counters of the render (work charged, budget rejections, effects surfaces and\n    ///     pixels allocated) as work:rejections:surfaces:pixels, recorded from <c>origin/main</c> (the pattern case from the review fix of the second part, which since then charges the tile and region surfaces of a pattern: 9638 units and no surface on <c>origin/main</c>), so that a refactor that changes the\n    ///     resource semantics of both paths identically is caught as well. The documents use no
-///     system font (the text of the last cases uses the bundled fonts), so the hashes do not depend on the machine. The documents of the second part of the
-///     port (patterns, clip paths and masks, markers, data URI images, and nested svg) were recorded from <c>origin/main</c>
-///     before the effects, marker, pattern, and image helpers were refactored to take plain values. When a hash differs
-///     after a deliberate change of the renderer's output, record the new value from the failure message and say why in
-///     the commit.
+///     drawn. Each case also records the work counters of the render (work charged, budget rejections, effects surfaces and
+///     pixels allocated) as work:rejections:surfaces:pixels, so that a change of the resource semantics is caught as well.
+///     The documents use no system font (the text of the last cases uses the bundled fonts), so the hashes do not depend on
+///     the machine. Every baseline document is outside every difference listed in the compliance table of the verification
+///     document (no <c>currentColor</c>, <c>display</c>, inheritance into referenced content, or any other case of the
+///     table), so the hashes did not change with the switch; a case that the compliance work changes gets a new hash only
+///     after its output was reviewed against the specifications, and the commit says why. When a hash differs after a
+///     deliberate change of the renderer's output, record the new value from the failure message.
 /// </remarks>
 public class SvgLegacyGoldenTests
 {
@@ -143,10 +145,9 @@ public class SvgLegacyGoldenTests
     }
 
     /// <summary>
-    ///     Proves that the element path still renders each baseline document to exactly the recorded output, which
-    ///     pins the shared helpers (length, stroke, shape, gradient, structure, and hint code) to their behavior before
-    ///     the model renderer was added; the filter and text cases were recorded from the code before the filter and text
-    ///     helpers were refactored.
+    ///     Proves that the renderer still draws each baseline document to exactly the recorded output, which pins the shared
+    ///     helpers (length, stroke, shape, gradient, structure, filter, text, and hint code) to the behavior they had before
+    ///     the element renderer was retired from production.
     /// </summary>
     /// <param name="name">The name of the baseline document.</param>
     [Theory]

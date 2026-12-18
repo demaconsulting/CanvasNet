@@ -28,7 +28,7 @@ subtree as a single unit - with `x`/`y`/`width`/`height` filter-region attribute
 `feOffset`/`feSpecularLighting`/`feTile`/`feTurbulence` primitive children), `clipPath` elements
 (referenced via the `clip-path` presentation attribute, hard-clipping to the union of the
 `clipPath` element's own rect/circle/ellipse/polyline/polygon/path/text children, honoring
-`clipPathUnits` and each child's own `clip-rule`), `mask` elements (referenced via the `mask`
+`clipPathUnits` and the `clip-rule` they inherit), `mask` elements (referenced via the `mask`
 presentation attribute, attenuating alpha by the referenced content's own computed luminance,
 honoring `maskUnits`/`x`/`y`/`width`/`height` and `maskContentUnits` as independent attributes) -
 `clip-path`/`mask` apply to the same per-shape/per-group targets `filter` does, and, when
@@ -69,8 +69,8 @@ descendant/child combinators) against elements, with standard CSS specificity/ca
 resolution and a 3-tier precedence (presentation attribute, then any matching stylesheet rule,
 then an inline `style="..."` attribute, which always wins). Well-formed but
 out-of-scope constructs (`animate`/SMIL,
-`foreignObject`, nested `svg`, and any remaining unrecognized filter primitive type)
-are skipped/passed through so the rest of the document still
+`foreignObject`, nested `svg`, and any element inside a `filter` that is not a filter primitive)
+are skipped/dropped so the rest of the document still
 renders (text that is skipped this way is reported, see *Unsupported Features* below); malformed/unparseable input
 throws `InvalidDataException`; for a document that is not well-formed XML the
 message names the line and column of the error (and says that `--` is not allowed inside an XML comment when that is
@@ -86,6 +86,69 @@ renders unfiltered rather than throwing; exceeding the document, depth or elemen
 `InvalidDataException`. The deterministic effect counters used to verify these budgets (work
 charged, charges rejected, effects surfaces and pixels allocated) are internal to the library and
 are not part of the public API.
+
+#### Standards and Compliance
+
+Every load reads the document into a typed model and draws it with one renderer; there is no second path and no
+private dialect. The renderer follows SVG 2 (SVG 1.1 where SVG 2 is silent), CSS Cascade 4, CSS Values 4, CSS Color 4,
+CSS Masking 1, Filter Effects 1, the URL Standard, and what Chromium and Firefox do. What that means in practice:
+
+- **`currentColor` and `color`**: `color` is an inherited property (attribute, `style`, or style sheet) and
+  `currentColor` is a valid `fill`, `stroke` (also as the fallback after a `url()`), `stop-color`, `flood-color` and
+  `lighting-color`. The keyword stands for the `color` of the element that is painted, so
+  `<g fill="currentColor" color="red"><rect color="blue"/></g>` draws a blue rectangle; a `use` instance takes the
+  `color` inherited through its `use`, and a gradient stop, a filter primitive, and the content of a marker, pattern,
+  mask, or clip path take the `color` of their own place in the document and not of the element that references them.
+  With no `color` anywhere the initial color is black. `color: currentColor` means `inherit`.
+- **`display`**: `display: none` (attribute, `style`, or style sheet) removes the element and everything below it from
+  the rendering; a descendant cannot undo it. Every other value renders the element. It has its normal effect on the
+  instance of a `use` (an element that says `display: none` is not drawn through a `use` either, and neither is a `use`
+  that says it or sits under an element that does), and on the children of a clip path, mask, marker, or pattern, but
+  `display: none` on a `symbol`, `clipPath`, `mask`, `marker`, `pattern`, gradient, or on any ancestor of an element
+  that a `use` references changes nothing: a sprite sheet inside `<svg style="display:none">`, a hidden `defs`, or a
+  hidden `g` is drawn through its `use` elements, as in a browser. `display: none` on the root `svg` renders nothing.
+  The value follows the grammar of CSS Display 3 (`block flow`, `table-row-group`, `inline list-item`, ...): any valid
+  value other than `none` and `contents` renders the element, so `display: none; display: table-row-group` shows it, and
+  an invalid value is dropped. `display: contents` on a `g`, `a`, `switch`, or `use` draws its contents in its place
+  without its own transform, position, opacity, clip path, mask, or filter; on the root, a shape, text, or an image it
+  means `none`.
+- **`revert`**: `revert` and `revert-layer` roll a property back past the whole author origin, so a presentation
+  attribute on the same element is discarded too; the SVG user-agent style sheet sets none of the properties read here
+  except `overflow` (`hidden` for a marker, pattern, symbol, image, and nested `svg`), so the result is the inherited
+  value for an inherited property and the initial value for the others.
+- **Paint server templates**: the stops of a gradient and the children of a pattern that are taken through `href` are
+  treated as children of the gradient or pattern that was referenced: they inherit `color`, `fill`,
+  `stop-color: inherit` and the like from it and from its ancestors, so `currentColor` in a template means the `color`
+  of the gradient that uses the template. The attributes the referenced element does not specify are taken from the
+  first template along the chain that does: `x1` to `y2`, `cx` to `fr`, `gradientUnits`, `gradientTransform`,
+  `spreadMethod`, and for a pattern `x`, `y`, `width`, `height`, `patternUnits`, `patternContentUnits`,
+  `patternTransform`, `viewBox`, and `preserveAspectRatio`; a linear and a radial gradient share only the units, the
+  transform, and the spread method, and a chain that loops ends where it closes.
+- **`symbol`**: a `symbol` is drawn only through a `use`, never where it is written. The `use` gives it a viewport at
+  the `x` and `y` of the `use` plus those of the symbol, with the `width` and `height` of the `use`, else of the symbol,
+  else 100%; the `viewBox` is fitted with the symbol's `preserveAspectRatio`, and the content is clipped to the viewport
+  unless `overflow` is `visible` or `auto`. A viewport with no width or height draws nothing.
+- **Invalid values are dropped**: a property value that does not parse (`fill="oops"`, `stroke-width="3furlong"`, an
+  invalid `rgba()`) is ignored as if it were not written, so the next source (a style sheet beneath an inline style) or
+  the inherited or initial value applies, as in a browser. A malformed geometry attribute of a shape (`width`, `d`,
+  `points`, `transform`, the root `viewBox`) is a fault of the document and throws `InvalidDataException` when the
+  renderer reaches the element, and a list of text positions (`x`, `dx`, ...) with a bad entry is ignored as a whole.
+- **Keywords are case-insensitive**: `fill-rule="EVENODD"`, `CALC(1PX + 1PX)`, `rx="AUTO"` and `display="NONE"` work.
+  CSS-wide `initial` gives the property's own initial value; `inherit`, `unset` follow CSS.
+- **Properties**: `clip-rule` is inherited (a `clip-rule` on a `clipPath` applies to its children); a marker `orient`
+  takes an angle in `deg`, `grad`, `rad` or `turn`; a marker with `overflow="inherit"` takes the computed `overflow` of
+  its parent; an `image` `href` is parsed as a URL (leading and trailing white space and control characters, and tabs
+  and newlines inside, are removed); a `url()` that names another document never resolves, so the fallback color is
+  painted; `font-style: oblique <angle>` and `image-rendering: smooth`/`high-quality` are accepted; `line-height` is not
+  a presentation attribute (only a style sheet or `style` sets it); a `pattern` takes content only from a `pattern`
+  named by its `href`; only the filter primitive elements are primitives of a `filter`.
+- **Content that is referenced**: a marker, pattern, mask, or clip path inherits its presentation from its own ancestors
+  in the document (for example the `fill` of the root `svg`), never from the shape that references it.
+
+Not read: `visibility`, `paint-order`, and nested `svg` viewports.
+A pattern's content has its origin at the tile's `(x, y)`: without a `viewBox`, `x` and `y` move the tile and its
+content together, and `patternContentUnits="objectBoundingBox"` scales the content by the size of the box and does not
+offset it by the position of the box.
 
 #### Lengths, Units, and font-size
 
@@ -204,9 +267,10 @@ only `0` may be bare). It accepts:
 - `larger` and `smaller`, which multiply and divide the parent's size by 1.2;
 - `inherit`, `initial` (16) and `unset`.
 
-The CSS-wide keywords `inherit`, `initial` and `unset` (and `revert`, which acts like `inherit`) work
+The CSS-wide keywords `inherit`, `initial`, `unset` and `revert` (and `revert-layer`) work
 the same way on `font-family`, `font-weight` and `font-style` (`initial` is the default family,
-weight `400` and `normal`), and used alone as the `font` value (`font: inherit`) they reset every
+weight `400` and `normal`; `revert` discards the attribute written below it and gives the inherited value, as `unset`
+does for these properties), and used alone as the `font` value (`font: inherit`, `font: revert`) they reset every
 font property - `font-family` included - not just the size. A quoted `"inherit"` is a family name, not
 a keyword. The `font-weight` and `font-style` keywords (`normal`, `bold`, `italic`, `oblique`) are
 accepted in any letter case in an attribute, a `style` attribute and a `style` element rule.

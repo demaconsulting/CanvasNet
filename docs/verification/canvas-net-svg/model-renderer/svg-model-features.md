@@ -5,10 +5,10 @@ This document describes the unit-level verification strategy for the `SvgModelFe
 #### Verification Approach
 
 `SvgModelFeaturesTests.cs` loads small inline documents with `SvgReader` and asserts the exact list of feature codes
-`SvgModelFeatures.FindPending` returns: one document per element family, per kind of reference, per difference of
-meaning, plus documents that must report nothing (ported features only, text, filters, position bindings, font-relative
-lengths, dangling references, the keyword `none`). Ordering, distinctness, the null argument, and a 98-level tree
-complete the unit.
+`SvgModelFeatures.FindPending` returns: one document per element family, per kind of reference, per compliance
+difference, plus documents that must report nothing (ported features only, text, filters, position bindings,
+font-relative lengths, dangling references, the keyword `none`). Ordering, distinctness, the null argument, and a
+98-level tree complete the unit.
 
 #### Test Environment
 
@@ -29,9 +29,9 @@ A unit test run passes when every scenario below passes on every target framewor
 `SvgModelFeatures_FindPending_TextFiltersAndSkippedContent_AreNotReported`,
 `SvgModelFeatures_FindPending_PositionBinding_IsNotReported`
 
-Asserts no finding for shapes, a gradient, a pattern, a clip path, a mask, a marker, an image, a nested svg, a symbol
-instance, a switch, units without a font, dangling references, and an unknown element without text; asserts no finding
-for text (also nested), for a `foreignObject` and an unknown element holding text, and for a position binding.
+Asserts no finding for shapes, a gradient, a pattern, a clip path, a mask, a marker, an image, a nested svg, a use of a
+group, a switch, units without a font, dangling references, and an unknown element without text; asserts no finding for
+text (also nested), for a `foreignObject` and an unknown element holding text, and for a position binding.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences: No Reference Is Reported
 
@@ -62,14 +62,26 @@ Asserts no finding for `em`, `rem`, `ex`, and `ch` with and without a font prope
 `SvgModelFeatures_FindPending_InvalidValueAfterDiagnosticsCap_StillReportsInvalidValues`,
 `SvgModelFeatures_FindPending_ManyOtherFindingsWithoutInvalidValue_ReportsNothing`
 
-Asserts `css-wide-keywords` for `inherit` and for `unset` on opacity, for a marker `overflow` and a `marker-end` that
-inherit, and for `initial` on `image-rendering`, `invalid-values` for `currentColor`, and nothing for `none`, `initial`
-on a reference, `initial` on a marker's `overflow`, `inherit` on the `overflow` of a group and a rectangle (only a
-marker reads it), and the markers' `none`. Asserts `differing-semantics` for the children a filter drops, a flood or
-lighting color set by a style sheet, a line-height attribute, and a fractional font-weight. Loads a document with more
-unknown elements than the findings cap keeps followed by one invalid value, asserts the report is truncated and holds no
-invalid-value finding, and asserts the flag and the `invalid-values` code are still present; a document with the same
-number of other findings and no invalid value reports nothing.
+Asserts `css-wide-keywords` for `inherit` and for `unset` on opacity, for a `marker-end` that inherits, and for
+`initial` on `image-rendering` and `text-anchor`, `invalid-values` for an unparsable paint, and nothing for `none`,
+`initial` on a reference, `initial` and `inherit` on the `overflow` of a marker (both renderers agree), `inherit` on the
+`overflow` of a group and a rectangle, and the markers' `none`. Asserts `differing-semantics` for the children a filter
+drops, a flood or lighting color set by a style sheet, and a fractional font-weight, and nothing for a line-height
+attribute. Loads a document with more unknown elements than the findings cap keeps followed by one invalid value,
+asserts the report is truncated and holds no invalid-value finding, and asserts the flag and the `invalid-values` code
+are still present; a document with the same number of other findings and no invalid value reports nothing.
+
+##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-ComplianceDifferences: Compliance Differences Have Their Own Codes
+
+**Test**: `SvgModelFeatures_FindPending_ComplianceDifferences_AreReportedUnderTheirOwnCode`
+
+Asserts one code per case of the compliance table and a neighbor that is no difference: `current-color` for a paint
+keyword, for the `color` property, for a fallback, and for a stop color; `display`; `content-inheritance` for a marker
+under a styled group and for a pattern with a style of its own, but not for a marker with a style of its own;
+`clip-rule-inheritance`; `orient-units` for `1rad` but not for `45`; `image-href-url` for a data URI with a leading
+space; `image-rendering-keywords`; `symbol-instance` for a `symbol`; and `template-attributes` for a gradient
+and a pattern whose template specifies an attribute, but not for a template that specifies none or for a cycle of
+templates with none.
 
 ##### CanvasNetSvg-ModelRenderer-SvgModelFeatures-Occurrences: A Finding Is Tied To Its Owner
 

@@ -107,7 +107,7 @@ public class ModelRendererTests(ITestOutputHelper output)
         const string Ns = "xmlns=\"http://www.w3.org/2000/svg\"";
         var visible = "<rect width=\"40\" height=\"40\" fill=\"red\"/><circle cx=\"70\" cy=\"40\" r=\"20\" fill=\"blue\" stroke=\"black\"/>";
         var keyword = $"<svg {Ns} width=\"128\" height=\"96\">{visible}<g><rect y=\"50\" width=\"9\" height=\"9\" fill=\"inherit\"/></g></svg>";
-        var unusedDefs = $"<svg {Ns} width=\"128\" height=\"96\">{visible}<defs><rect id=\"u\" width=\"5\" height=\"5\" fill=\"currentColor\"/></defs></svg>";
+        var unusedDefs = $"<svg {Ns} width=\"128\" height=\"96\">{visible}<defs><rect id=\"u\" width=\"5\" height=\"5\" fill=\"not-a-paint\"/></defs></svg>";
         var onRoot = $"<svg {Ns} width=\"128\" height=\"96\" fill=\"inherit\">{visible}</svg>";
 
         // Act

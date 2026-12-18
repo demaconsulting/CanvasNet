@@ -33,7 +33,7 @@ public class SvgModelRendererTextTests
         var legacyReports = new List<SvgUnsupportedFeature>();
         var modelReports = new List<SvgUnsupportedFeature>();
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
-        var legacy = SvgCodec.Load(stream, 160, 160, null, Options(legacyReports));
+        var legacy = SvgCodec.LoadWithElementWalkerForParityTests(stream, 160, 160, Options(legacyReports), null);
         var model = ModelRendererTestSupport.Render(svg, Options(modelReports), null, 160, 160);
         return (legacy, legacyReports, model, modelReports);
     }
@@ -162,7 +162,7 @@ public class SvgModelRendererTextTests
 
         // Act / Assert
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
-        Assert.Throws<InvalidDataException>(() => SvgCodec.Load(stream, 50, 50));
+        Assert.Throws<InvalidDataException>(() => SvgCodec.LoadWithElementWalkerForParityTests(stream, 50, 50, null, null));
         Assert.Throws<InvalidDataException>(() => ModelRendererTestSupport.Render(svg, null, null, 50, 50));
     }
 
@@ -223,14 +223,21 @@ public class SvgModelRendererTextTests
         Assert.Equal(binding, second.Root.Children[0].Extras!.Binding);
     }
 
-    /// <summary>Proves that the reader reports the values the element renderer reads from another source than the model does.</summary>
+    /// <summary>
+    ///     Proves that the reader reports a style-sheet flood color apart from a plain attribute, and that a
+    ///     <c>line-height</c> attribute is ignored: <c>line-height</c> is a CSS property but not a presentation attribute
+    ///     (SVG 2, Styling), so only a style sheet or the <c>style</c> attribute sets it.
+    /// </summary>
     [Fact]
-    public void SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReported()
+    public void SvgReader_Read_FilterColorStyleAndLineHeightAttribute_AreReportedAndIgnoredAsTheSpecSays()
     {
         // Arrange / Act
         var document = SvgReader.Read($"<svg {Ns} line-height='2'><filter id='f'><feFlood style='flood-color: red'/><feFlood flood-color='blue'/></filter></svg>");
+        var fromStyle = SvgReader.Read($"<svg {Ns} style='line-height: 2'/>");
 
-        // Assert: one finding for the line-height attribute, one for the style sheet color, none for the plain attribute
-        Assert.Equal(["svg-filter-color-style", "svg-line-height-attribute"], document.Diagnostics.Items.Select(i => i.Code).Order(StringComparer.Ordinal));
+        // Assert: one finding for the style sheet color, none for the plain attribute or for the line-height attribute
+        Assert.Equal(["svg-filter-color-style"], document.Diagnostics.Items.Select(i => i.Code));
+        Assert.False(document.Root.Style.LineHeight.IsSpecified);
+        Assert.True(fromStyle.Root.Style.LineHeight.IsSpecified);
     }
 }

@@ -199,13 +199,13 @@ internal enum SvgHrefKind
     External,
 }
 
-/// <summary>An <c>href</c> kept verbatim with its classification; the model never performs I/O.</summary>
-/// <param name="Raw">The attribute text without the surrounding white space, which is what the classification looks at.</param>
-/// <param name="Kind">The classification of <paramref name="Raw"/>.</param>
-/// <param name="Source">
-///     The attribute text exactly as written. A renderer that must treat leading or trailing white space as part of the
-///     value (as <c>SvgCodec</c> does when it decodes a data URI) reads this rather than <paramref name="Raw"/>.
+/// <summary>An <c>href</c> kept with its classification; the model never performs I/O.</summary>
+/// <param name="Raw">
+///     The attribute text as the URL Standard's parser sees it: leading and trailing C0 controls and spaces removed, and
+///     every tab and newline removed, which is what the classification looks at and what a data URI is decoded from.
 /// </param>
+/// <param name="Kind">The classification of <paramref name="Raw"/>.</param>
+/// <param name="Source">The attribute text exactly as written.</param>
 internal readonly record struct SvgHref(string Raw, SvgHrefKind Kind, string Source)
 {
     /// <summary>Classifies and wraps an <c>href</c> value.</summary>
@@ -213,7 +213,14 @@ internal readonly record struct SvgHref(string Raw, SvgHrefKind Kind, string Sou
     /// <returns>The href.</returns>
     public static SvgHref Parse(string raw)
     {
-        var trimmed = raw.Trim();
+        // URL Standard, "basic URL parser": strip leading and trailing C0 control or space, then remove all ASCII tab or
+        // newline, before anything else is looked at
+        var trimmed = raw.Trim(Enumerable.Range(0, 0x21).Select(c => (char)c).ToArray());
+        if (trimmed.AsSpan().IndexOfAny('\t', '\n', '\r') >= 0)
+        {
+            trimmed = string.Concat(trimmed.Where(c => c is not ('\t' or '\n' or '\r')));
+        }
+
         var kind = SvgHrefKind.External;
         if (trimmed.StartsWith('#'))
         {

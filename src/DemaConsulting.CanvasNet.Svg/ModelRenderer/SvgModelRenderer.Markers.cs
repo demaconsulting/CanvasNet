@@ -120,9 +120,9 @@ internal static partial class SvgModelRenderer
             return;
         }
 
-        var markerState = StartMarkerContent(marker, viewportState);
+        var markerState = StartMarkerContent(marker, viewportState, context);
         var childScope = scope.NestedMarker();
-        if (!MarkerClipsToViewport(marker) || MarkerContentFitsViewport(marker, markerState, viewport, context, childScope))
+        if (!MarkerClipsToViewport(marker, context.Document) || MarkerContentFitsViewport(marker, markerState, viewport, context, childScope))
         {
             RenderChildrenDirect(marker.Children, markerState, contentTransform, context, childScope);
             return;
@@ -131,13 +131,17 @@ internal static partial class SvgModelRenderer
         RenderMarkerClipped(marker, markerState, contentTransform, viewport, context, childScope);
     }
 
-    /// <summary>Starts the cascade of marker content: the initial values seeded by the marker itself, with the viewport of the shape.</summary>
+    /// <summary>
+    ///     Starts the cascade of marker content: the initial values, the styles of the marker's own ancestors and the marker
+    ///     itself on top, with the viewport of the shape.
+    /// </summary>
     /// <param name="marker">The marker.</param>
     /// <param name="viewportState">The shape's computed state.</param>
+    /// <param name="context">The render context.</param>
     /// <returns>The state of the marker content.</returns>
-    private static ModelState StartMarkerContent(SvgMarker marker, ModelState viewportState)
+    private static ModelState StartMarkerContent(SvgMarker marker, ModelState viewportState, Context context)
     {
-        var markerState = ApplyStyle(ModelState.InitialWithin(viewportState), marker);
+        var markerState = ApplyStyle(ContentState(viewportState, marker, context, includeOwner: false), marker);
 
         // A marker establishes no viewport of its own: percentages inside it still resolve against the shape's
         return markerState with
@@ -154,21 +158,36 @@ internal static partial class SvgModelRenderer
     ///     Tells whether a marker clips its content to its viewport: <c>overflow</c> is <c>hidden</c> by default for a marker
     ///     (the user-agent style sheet), and only <c>visible</c> and <c>auto</c> leave the content unclipped.
     /// </summary>
-    /// <param name="marker">The marker.</param>
+    /// <param name="marker">The marker, or the symbol whose instance is clipped to its viewport the same way.</param>
+    /// <param name="document">The document, which holds the element's ancestors.</param>
     /// <returns><see langword="true"/> when the content is clipped.</returns>
     /// <remarks>
-    ///     The keyword <c>initial</c> gives <c>visible</c>. <c>inherit</c> would need the parent of the marker, which the
-    ///     model does not keep, so <see cref="SvgModelFeatures"/> reports a document that uses it.
+    ///     <c>initial</c> gives <c>visible</c>, and <c>inherit</c> takes the computed value of the DOM parent (<c>visible</c>
+    ///     above the root), which for a parent that sets nothing is its user-agent value: <c>hidden</c> for a marker, a
+    ///     pattern, a symbol, an image, and a nested <c>svg</c> (SVG 2, user-agent style sheet), otherwise <c>visible</c>.
     /// </remarks>
-    private static bool MarkerClipsToViewport(SvgMarker marker)
+    private static bool MarkerClipsToViewport(SvgElement marker, SvgDocument document)
     {
-        var overflow = marker.Style.Overflow;
-        return overflow.Kind switch
+        SvgNode? current = marker;
+        while (current is not null)
         {
-            SvgValueKind.Value => overflow.Value is not (SvgOverflow.Visible or SvgOverflow.Auto),
-            SvgValueKind.Initial => false,
-            _ => true
-        };
+            var overflow = current is SvgElement element ? element.Style.Overflow : default;
+            switch (overflow.Kind)
+            {
+                case SvgValueKind.Value:
+                    return overflow.Value is not (SvgOverflow.Visible or SvgOverflow.Auto);
+                case SvgValueKind.Initial:
+                    return false;
+                case SvgValueKind.Inherit:
+                    current = document.ParentOf(current);
+                    break;
+                default:
+                    return current is SvgMarker or SvgPattern or SvgSymbol or SvgImage or SvgNestedSvg;
+            }
+        }
+
+        // inherit on the root takes the initial value
+        return false;
     }
 
     /// <summary>
@@ -212,13 +231,12 @@ internal static partial class SvgModelRenderer
             return false;
         }
 
-        // An absent orient is the fixed angle 0, not the tangent; only the keywords follow the vertex. An angle with a unit
-        // is read by the element renderer as an invalid number, which is also 0, so the model renderer reads it so too
+        // An absent orient is the fixed angle 0, not the tangent; only the keywords follow the vertex. A fixed angle is in
+        // degrees whatever unit it was written with (SVG 2, 11.6.2: <angle> accepts deg, grad, rad, and turn)
         var angleDegrees = marker.Orient switch
         {
             { Kind: SvgOrientKind.Auto } => placement.AngleDegrees,
             { Kind: SvgOrientKind.AutoStartReverse } => placement.IsStartVertex ? placement.AngleDegrees + 180f : placement.AngleDegrees,
-            { HasUnit: true } => 0f,
             { } fixedAngle => fixedAngle.Degrees,
             _ => 0f
         };
@@ -332,7 +350,7 @@ internal static partial class SvgModelRenderer
             return null;
         }
 
-        var markerState = StartMarkerContent(marker, viewportState);
+        var markerState = StartMarkerContent(marker, viewportState, context);
         var childScope = scope.NestedMarker();
         var bounds = Rect.Empty;
         foreach (var child in marker.Children)

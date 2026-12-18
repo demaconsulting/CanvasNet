@@ -31,7 +31,7 @@ public class SvgModelRendererFilterTests
         var legacyWork = new SvgCodec.RenderDiagnostics();
         var modelWork = new SvgCodec.RenderDiagnostics();
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
-        var legacy = SvgCodec.LoadWithDiagnostics(
+        var legacy = SvgCodec.LoadWithElementWalkerForParityTests(
             stream,
             128,
             128,
@@ -102,7 +102,7 @@ public class SvgModelRendererFilterTests
         var legacyWork = new SvgCodec.RenderDiagnostics();
         var modelWork = new SvgCodec.RenderDiagnostics();
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
-        using var legacy = SvgCodec.LoadWithDiagnostics(stream, 3000, 3000, new SvgLoadOptions(), legacyWork);
+        using var legacy = SvgCodec.LoadWithElementWalkerForParityTests(stream, 3000, 3000, new SvgLoadOptions(), legacyWork);
         using var model = ModelRendererTestSupport.Render(svg, null, modelWork, 3000, 3000);
 
         // Assert: both painted the plain rectangle and counted the same rejections
@@ -125,7 +125,7 @@ public class SvgModelRendererFilterTests
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
 
         // Act
-        var legacy = Assert.Throws<InvalidDataException>(() => SvgCodec.Load(stream, 64, 64));
+        var legacy = Assert.Throws<InvalidDataException>(() => SvgCodec.LoadWithElementWalkerForParityTests(stream, 64, 64, null, null));
         var model = Assert.Throws<InvalidDataException>(() => ModelRendererTestSupport.Render(svg, null, null, 64, 64));
 
         // Assert

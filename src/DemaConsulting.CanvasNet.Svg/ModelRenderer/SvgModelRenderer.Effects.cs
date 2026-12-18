@@ -334,7 +334,8 @@ internal static partial class SvgModelRenderer
     ///     As in the element renderer, only the <c>rect</c>, <c>circle</c>, <c>ellipse</c>, <c>polyline</c>, <c>polygon</c>,
     ///     <c>path</c>, and <c>text</c> children draw the clip, at most <see cref="MaxClipPathShapesPerClipPath"/> of them; a
     ///     <c>line</c>, a group, a <c>use</c>, and a clip of its own on a child have no effect. Each child establishes its
-    ///     cascade from the clip path itself, not from the referencing element, and clips with its own <c>clip-rule</c>.
+    ///     cascade from the clip path itself, not from the referencing element, and clips with its own <c>clip-rule</c>,
+    ///     which it inherits from the clip path.
     /// </remarks>
     private static void ApplyClipPath(SvgClipPath clipPath, EffectsTarget target, ModelState state, Context context, Scope scope)
     {
@@ -346,7 +347,7 @@ internal static partial class SvgModelRenderer
 
         context.FilterBudget.RecordSurfaceAllocated(content.Width, content.Height);
         var coverage = new Surface(content.Width, content.Height);
-        var clipBaseState = ApplyStyle(ModelState.InitialWithin(state), clipPath);
+        var clipBaseState = ApplyStyle(ContentState(state, clipPath, context, includeOwner: false), clipPath);
 
         var shapeCount = 0;
         foreach (var child in clipPath.Children)
@@ -356,8 +357,9 @@ internal static partial class SvgModelRenderer
                 break;
             }
 
-            // A node the reader keeps only as a tombstone has no style and draws nothing
-            if (child is not SvgElement element)
+            // A node the reader keeps only as a tombstone has no style and draws nothing; an element with display: none
+            // contributes no clip shape (CSS Masking 1: the clipping path is the union of the shapes that render)
+            if (child is not SvgElement element || ComputesToNone(element))
             {
                 continue;
             }
@@ -369,11 +371,9 @@ internal static partial class SvgModelRenderer
             }
 
             shapeCount++;
-            // clip-rule is inherited in CSS, but the element renderer reads only the child's own specified value (never the
-            // clip path's or an ancestor's), and the clip rule of an inherit keyword falls back to nonzero; the parity corpus
-            // pins this down, so the specified value is the one to use here
-            var clipRule = element.Style.ClipRule.Kind == SvgValueKind.Value ? ToFillRule(element.Style.ClipRule.Value) : FillRule.NonZero;
-            PathFiller.Fill(coverage, childPath.Transform(localToTemp), OpaqueWhite, clipRule);
+
+            // clip-rule is inherited (CSS Masking 1), so a child takes the rule of its clip path when it specifies none
+            PathFiller.Fill(coverage, childPath.Transform(localToTemp), OpaqueWhite, childState.ClipRule);
         }
 
         ApplyCoverageClip(content, coverage);
@@ -440,7 +440,7 @@ internal static partial class SvgModelRenderer
         context.FilterBudget.RecordSurfaceAllocated(content.Width, content.Height);
         var maskSource = new Surface(content.Width, content.Height);
         var maskContext = context.WithSurface(maskSource);
-        var maskState = ModelState.InitialWithin(state);
+        var maskState = ContentState(state, mask, context, includeOwner: true);
 
         // Mask content is never reported as a hand-drawn arrowhead
         var childScope = scope.Nested() with { InExcludedContainer = true };
@@ -609,12 +609,24 @@ internal static partial class SvgModelRenderer
         }
 
         var element = (SvgElement)node;
-        if (element.Extras?.Fault is { } fault)
+        if (ComputesToNone(element))
+        {
+            return null;
+        }
+
+        var unboxed = IsUnboxed(element);
+        if (!unboxed && element.Extras?.Fault is { } fault)
         {
             throw new InvalidDataException(fault);
         }
 
         var state = ApplyStyle(parentState, element);
+        if (unboxed)
+        {
+            state = state with { Opacity = parentState.Opacity };
+            element = Unbox(element);
+        }
+
         var transform = (element.Transform ?? Matrix3x2.Identity) * relativeTransform;
         if (!IsFiniteTransform(transform))
         {
@@ -623,8 +635,15 @@ internal static partial class SvgModelRenderer
 
         switch (element)
         {
-            case SvgGroup or SvgAnchor or SvgSymbol:
+            case SvgGroup or SvgAnchor:
                 return ComputeGroupBounds(element, ((SvgContainer)element).Children, state, transform, context, scope, ref totalElements);
+
+            case SvgSymbol symbol:
+                // Never drawn in place, so it measures nothing; an instance is measured with its viewBox fit and, as the
+                // viewport clip is only a refinement of the bounds, unclipped
+                return scope.Symbol is { } instance
+                    ? ComputeGroupBounds(symbol, symbol.Children, state, instance.Fit * transform, context, scope with { Symbol = null }, ref totalElements)
+                    : null;
 
             case SvgSwitch switchElement:
                 return SelectSwitchChild(switchElement) is { } chosen
@@ -914,16 +933,17 @@ internal static partial class SvgModelRenderer
         var offset = new Vector2(
             ResolveStrict(use.X, "x", state.Basis, PercentageAxis.Horizontal),
             ResolveStrict(use.Y, "y", state.Basis, PercentageAxis.Vertical));
-        if (!TryResolveUseTarget(use, target, state, out var viewportFit, out var targetState))
+        if (!TryResolveUseTarget(use, target, state, out var symbolInstance, out var viewportOrigin, out var targetState))
         {
             return null;
         }
 
         // A use that carries its own filter has its target measured in the target's own frame, as a filtered group does
-        var useTransform = viewportFit * Matrix3x2.CreateTranslation(offset) * transform;
+        var useTransform = Matrix3x2.CreateTranslation(offset + viewportOrigin) * transform;
         var ownFilter = ResolveOwnFilter(use, context, scope.MarkerDepth);
         var targetRelativeTransform = ownFilter == null ? useTransform : Matrix3x2.Identity;
-        var targetBounds = ComputeSubtreeLocalBounds(target, targetState, targetRelativeTransform, context, scope.NestedUse(), ref totalElements);
+        var targetBounds = ComputeSubtreeLocalBounds(
+            target, targetState, targetRelativeTransform, context, scope.NestedUse() with { Symbol = symbolInstance }, ref totalElements);
         if (targetBounds == null)
         {
             return null;

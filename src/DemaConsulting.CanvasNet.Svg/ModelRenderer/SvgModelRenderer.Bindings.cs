@@ -192,6 +192,13 @@ internal static partial class SvgModelRenderer
 
             var element = (SvgElement)node;
             var state = ApplyStyle(parentState, element);
+            if (IsUnboxed(element))
+            {
+                // A container that says display: contents is replaced by its contents, which keep the transform of its parent
+                state = state with { Opacity = parentState.Opacity };
+                element = Unbox(element);
+            }
+
             var transform = (element.Transform ?? Matrix3x2.Identity) * parentTransform;
             if (!IsFiniteTransform(transform))
             {
@@ -201,7 +208,7 @@ internal static partial class SvgModelRenderer
             layout[node] = new BindingLayout(state, transform);
             switch (element)
             {
-                case SvgGroup or SvgAnchor or SvgSymbol:
+                case SvgGroup or SvgAnchor:
                     foreach (var child in ((SvgContainer)element).Children.Reverse())
                     {
                         pending.Push((child, state, transform, depth + 1));

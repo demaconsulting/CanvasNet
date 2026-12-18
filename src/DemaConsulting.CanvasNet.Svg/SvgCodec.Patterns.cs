@@ -411,15 +411,17 @@ public static partial class SvgCodec
     ///     <c>viewBox</c> content box directly onto the tile buffer's own
     ///     <paramref name="tilePixelWidth"/> x <paramref name="tilePixelHeight"/> pixel viewport.
     ///     <para>
-    ///     Without a <c>viewBox</c>, <c>patternContentUnits</c> (default <c>userSpaceOnUse</c>) is
-    ///     resolved independently of <c>patternUnits</c>: a content child's own literal coordinate
-    ///     is first mapped via its own bounding-box map (<see cref="ComputeObjectBoundingBoxMap(Rect)"/>
-    ///     against the same <paramref name="referenceBounds"/>, for <c>objectBoundingBox</c>, or
-    ///     <see cref="Matrix3x2.Identity"/> for <c>userSpaceOnUse</c>) into the same "real local
-    ///     space" the tile's own placement occupies, then back through
-    ///     <paramref name="placementTransform"/>'s own inverse into grid space, then finally into
-    ///     the tile buffer's own pixel space via a plain translate-then-scale from the tile
-    ///     rectangle's own grid-space extent. This three-step composition is what allows
+    ///     Without a <c>viewBox</c> the content has its origin at the tile's own origin <c>(x, y)</c>
+    ///     (SVG 2, Paint Servers 14.3.2: "the new coordinate system has its origin at (x, y)"), so the
+    ///     <c>x</c> and <c>y</c> of the pattern, and the position of the bounding box, shift the tile and
+    ///     the content together and only the scales matter. <c>patternContentUnits</c> (default
+    ///     <c>userSpaceOnUse</c>) is resolved independently of <c>patternUnits</c>: a content child's own
+    ///     literal coordinate is scaled by the size of the bounding box for <c>objectBoundingBox</c>
+    ///     (<see cref="ComputeObjectBoundingBoxMap(Rect)"/> against the same
+    ///     <paramref name="referenceBounds"/>, without its translation), or not at all for
+    ///     <c>userSpaceOnUse</c>, then back through the scale of <paramref name="placementTransform"/>
+    ///     into grid space, then into the tile buffer's own pixel space via a plain scale from the
+    ///     tile rectangle's own grid-space extent. This composition is what allows
     ///     <c>patternUnits="userSpaceOnUse"</c> combined with <c>patternContentUnits="objectBoundingBox"</c>
     ///     (or vice versa) to each resolve correctly and independently, exactly as the specification
     ///     requires, rather than conflating the two attributes' own separate coordinate systems.
@@ -481,19 +483,21 @@ public static partial class SvgCodec
                 : null;
         }
 
-        if (!Matrix3x2.Invert(placementTransform, out var inversePlacementTransform))
+        // The content has its origin at the tile's own origin (x, y) (SVG 2, Paint Servers 14.3.2), so only the scales of the
+        // content units and of the tile units matter here, not where the bounding box or the tile lie
+        var placementScale = placementTransform with { M31 = 0f, M32 = 0f };
+        if (!Matrix3x2.Invert(placementScale, out var inversePlacementScale))
         {
             return null;
         }
 
         var contentUnitTransform = contentUnitsIsObjectBoundingBox
-            ? ComputeObjectBoundingBoxMap(referenceBounds)
+            ? ComputeObjectBoundingBoxMap(referenceBounds) with { M31 = 0f, M32 = 0f }
             : Matrix3x2.Identity;
 
-        var tileToBuffer = Matrix3x2.CreateTranslation(-tile.X, -tile.Y)
-            * Matrix3x2.CreateScale(tilePixelWidth / tile.Width, tilePixelHeight / tile.Height);
+        var tileToBuffer = Matrix3x2.CreateScale(tilePixelWidth / tile.Width, tilePixelHeight / tile.Height);
 
-        var contentRenderTransform = contentUnitTransform * inversePlacementTransform * tileToBuffer;
+        var contentRenderTransform = contentUnitTransform * inversePlacementScale * tileToBuffer;
         return IsFiniteTransform(contentRenderTransform)
             ? new ContentRenderSetup(contentRenderTransform, state.ViewportWidth, state.ViewportHeight)
             : null;

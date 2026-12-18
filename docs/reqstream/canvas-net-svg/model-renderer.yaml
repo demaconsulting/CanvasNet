@@ -11,12 +11,13 @@ sections:
         requirements:
           - id: CanvasNetSvg-ModelRenderer-PixelParity
             title: >-
-              The ModelRenderer subsystem shall render every document that it reports as fully ported to exactly the
-              same pixels, arrowhead hints, effects work counters, reports of what is not drawn, position-binding
-              reports, and image resolver requests as SvgCodec renders the same document.
+              The ModelRenderer subsystem shall render every document that the compliance table does not separate to
+              exactly the same pixels, arrowhead hints, effects work counters, reports of what is not drawn,
+              position-binding reports, and image resolver requests as the retired element renderer renders the same
+              document, so that the switch to the one renderer changes only what the table lists.
             justification: |
-              The renderer port must not change what any document looks like; comparing the two paths pixel for pixel
-              on every document the port claims to handle is the proof.
+              The switch must not change what any document looks like except where the element renderer was not
+              compliant; comparing the two paths pixel for pixel on every document outside the table is the proof.
             children:
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ShapesAndPaint
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-ViewportAndStructure
@@ -66,13 +67,13 @@ sections:
 
           - id: CanvasNetSvg-ModelRenderer-LegacyBaseline
             title: >-
-              The ModelRenderer subsystem shall keep the output of SvgCodec for a set of baseline documents (lengths,
-              strokes, shapes, gradients, structure, and hints) identical to the hashes and the render work counters
-              (work charged, budget rejections, effects surfaces and pixels) recorded before the shared helpers were
-              refactored.
+              The ModelRenderer subsystem shall keep the output of the public SvgCodec API for a set of baseline
+              documents (lengths, strokes, shapes, gradients, structure, hints, patterns, clip paths and masks, markers,
+              images, text, and filters) identical to the hashes and the render work counters (work charged, budget
+              rejections, effects surfaces and pixels) recorded from the element renderer before the switch.
             justification: |
               The parity harness compares the two paths with each other, so a change to a shared helper that alters
-              both identically is invisible to it; recorded hashes of the element path's output are not.
+              both identically is invisible to it; recorded hashes of the output are not.
             tests:
               - SvgCodec_LegacyBaseline_RendersTheRecordedOutput
 
@@ -95,20 +96,119 @@ sections:
 
           - id: CanvasNetSvg-ModelRenderer-FeatureGate
             title: >-
-              The ModelRenderer subsystem shall report the features of a document that it does not draw yet, so that
-              only fully ported documents are compared, shall keep the findings that are differences of meaning apart
-              from the missing renderer areas, and shall compare the rest of a document with such a difference with
-              the elements that own it removed, so that a local difference never excludes the whole document.
+              The ModelRenderer subsystem shall list, under one code each, the places where a document is rendered as
+              the specifications say and the element renderer does something else (the compliance table), so that the
+              parity harness compares every other document exactly, and shall compare the rest of a document with such a
+              difference with the elements that own it removed, so that a local difference never excludes the whole
+              document.
             justification: |
-              The gate is what makes "not yet ported" explicit and countable instead of silently drawing less.
+              The list is what makes each difference explicit, countable and tied to a conformance test instead of
+              silently drawing differently.
             children:
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-ElementFamilies
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-ResolvedReferences
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-PatternTemplateChain
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-FontRelativeLengths
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-DifferencesOfMeaning
+              - CanvasNetSvg-ModelRenderer-SvgModelFeatures-ComplianceDifferences
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-Occurrences
               - CanvasNetSvg-ModelRenderer-SvgModelFeatures-Report
             tests:
               - ModelRenderer_ParityCorpus_ReportsCoverageAndComparesEnough
               - ModelRenderer_ParityHarness_LocalDifferencesOfMeaning_DoNotHideTheRestOfTheDocument
+
+          - id: CanvasNetSvg-ModelRenderer-SpecCompliance
+            title: >-
+              The ModelRenderer subsystem shall render a document as SVG 2, CSS Cascade 4, CSS Values 4, CSS Color 4,
+              CSS Masking 1, Filter Effects 1 and the URL Standard say, where the retired element renderer did not:
+              currentColor and the inherited color property (also through a use, and from the own ancestors of a
+              gradient stop, a filter primitive, and marker content), display none (also on the root) and display
+              contents, read by the grammar of CSS Display 3 (with its normal effect on a use instance and on the
+              content of an effect element, and none from an ancestor of the referenced element or on a symbol), the
+              stops and children a paint server takes through href inheriting from the referencing paint server, the
+              coordinates, units, transform, spread method, tile, and viewBox of a gradient or pattern inherited from
+              its template when it does not specify them, a symbol drawn only through a use in a clipped viewport at its
+              own x and y, the content of a pattern having its origin at the tile origin, revert and revert-layer
+              rolling back past the author origin, the clip-rule inherited by the children of a clip path, a marker
+              orient in every angle unit, a marker overflow that inherits from its parent, an image href parsed as a
+              URL, a paint that names another document using its fallback, keywords and function names matched without
+              regard to case, the CSS-wide keyword initial giving the initial value, an invalid declaration dropped so
+              that a lower source applies, and the content of a marker, pattern, mask, or clip path inheriting from its
+              own ancestors.
+            justification: |
+              The goal is a compliant SVG renderer, not a private dialect; each case is checked against pixels that
+              follow from the specification, never against the output of the element renderer.
+            tests:
+              - Conformance_ClipRule_IsInheritedFromTheClipPath
+              - Conformance_MarkerOrient_AcceptsAngleUnits
+              - Conformance_ImageHref_IsStrippedPerTheUrlStandard
+              - Conformance_CurrentColor_IsTheColorOfThePaintedElement
+              - Conformance_CurrentColor_InAUseInstance_UsesTheColorInheritedThroughTheUse
+              - Conformance_CurrentColor_InReferencedContent_UsesTheContentsOwnAncestors
+              - Conformance_ColorProperty_CurrentColorInheritsAndInvalidIsIgnored
+              - Conformance_Display_NoneRemovesTheSubtree
+              - Conformance_Display_NoneOnAReferencedElementOrItsUse_DrawsNothing
+              - Conformance_Display_NoneOnAnAncestorOfTheTarget_StillDrawsThroughUse
+              - Conformance_Display_NoneOnASymbol_StillDrawsThroughUse
+              - Conformance_Display_NoneOnAnAncestorOfTheUse_DrawsNothing
+              - Conformance_Display_NoneOnAnEffectElementOrAncestor_DoesNotAlterTheEffect_ButHidesItsContent
+              - Conformance_Display_NoneOnAClipPathChild_ContributesNothing
+              - Conformance_Display_InvalidValueIsIgnored
+              - Conformance_Display_NoneOrContentsOnTheRoot_RendersNothing
+              - Conformance_Display_OtherValuesOnTheRoot_RenderTheDocument
+              - Conformance_Display_AnyValidValueOtherThanNoneIsValid
+              - Conformance_Display_AnInvalidValueIsDroppedAndTheLowerOneStays
+              - Conformance_Display_NoneThenAValidValueInOneBlock_ShowsTheElement
+              - Conformance_DisplayContents_OnAGroup_DrawsTheChildrenWithoutTheBox
+              - Conformance_DisplayContents_OnAnAnchorAndASwitch_DrawsTheContents
+              - Conformance_DisplayContents_OnAUse_DrawsTheInstanceWithoutItsBox
+              - Conformance_DisplayContents_OnAShapeOrAClipPathChild_ComputesToNone
+              - Conformance_PatternContent_ATemplateThatIsNotAPatternIsNoTemplate
+              - Conformance_GradientStopsThroughHref_InheritFromTheReferencingGradient
+              - Conformance_PatternChildrenThroughHref_InheritFromTheReferencingPattern
+              - Conformance_Symbol_IsNeverDrawnInPlace
+              - Conformance_Symbol_UseSizeOverridesTheSymbolsAndTheViewBoxFitsIt
+              - Conformance_Symbol_XAndYPlaceTheViewport
+              - Conformance_Symbol_PreserveAspectRatioAlignsTheViewBox
+              - Conformance_Symbol_OverflowClipsTheInstanceToItsViewport
+              - Conformance_Symbol_ZeroSizeDrawsNothing
+              - Conformance_GradientAttributes_AreInheritedThroughHref
+              - Conformance_GradientAttributes_TheNearestTemplateWinsAlongAChain
+              - Conformance_GradientAttributes_CrossKindsShareOnlyTheCommonOnes
+              - Conformance_GradientAttributes_ACycleIsCutShort
+              - Conformance_PatternAttributes_AreInheritedThroughHref
+              - Conformance_PatternAttributes_InheritedUnitsApplyToTheOwnTile
+              - Conformance_PatternAttributes_ACycleIsCutShort
+              - Conformance_PatternContentOrigin_IsTheTileOriginWithoutAViewBox
+              - Conformance_PatternContentOrigin_WithAViewBoxTheBoxIsFittedIntoTheMovedTile
+              - Conformance_PatternContentOrigin_ObjectBoundingBoxTileUnits
+              - Conformance_PatternContentOrigin_ObjectBoundingBoxContentUnits
+              - Conformance_PatternContentOrigin_PatternTransformMovesTheTileOriginToo
+              - Conformance_Revert_RollsBackToTheUserAgentValue
+              - Conformance_Revert_OverflowOfAMarker_IsTheUserAgentHidden
+              - SvgCodec_Load_FontShorthandRevert_RollsBackToTheInheritedSize
+              - Conformance_LineHeight_IsNotAPresentationAttribute
+              - Conformance_MarkerOverflowInherit_TakesTheParentsComputedValue
+              - Conformance_PaintServerInAnotherDocument_UsesTheFallbackAndOtherwiseNothing
+              - Conformance_Keywords_AreAsciiCaseInsensitive
+              - Conformance_Initial_GivesTheInitialValueOfTheProperty
+              - Conformance_ReferencedContent_InheritsFromItsOwnAncestors
+              - SvgCodec_Load_InvalidNonFontDeclaration_IsDroppedSoLowerSourcesShowThrough
+              - SvgCodec_Load_MalformedStrokeLength_IsIgnoredAsIfAbsent
+              - SvgCodec_Load_StrokeWidthInfinity_IsIgnoredAsIfAbsent
+              - SvgCodec_Load_RgbaAlphaInfinity_IsAnInvalidColorThatInheritsTheParentPaint
+              - SvgCodec_Load_TextPositionListMalformed_IsIgnoredAsAWhole
+
+          - id: CanvasNetSvg-ModelRenderer-SingleRenderPath
+            title: >-
+              The ModelRenderer subsystem shall be the only renderer that production code can reach: every public
+              SvgCodec load, the size query, the image source, and the code that rasterizes an SVG for the other
+              packages read the document into the typed model and render the model, and no method of the Svg assembly
+              other than the test-only entry point calls the element-tree walker.
+            justification: |
+              Two render paths would have to be kept compliant twice; the one path makes a compliance fix apply to
+              every entry point, and the guard makes a second path impossible to reintroduce by accident.
+            tests:
+              - SvgCodec_ElementWalker_IsNotReachableFromProductionCode
+              - SvgCodec_ElementWalkerGuard_FindsTheCallsOfAMethodThatIsKnownToCall
+              - Conformance_Display_NoneRemovesTheSubtree

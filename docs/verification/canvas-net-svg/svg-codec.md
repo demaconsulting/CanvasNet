@@ -23,6 +23,13 @@ synthetic or real `TrueTypeFont`) and assert on rasterized pixel colors/alpha at
 hand-computed positions, on `ImageInfo` field values, and on thrown exception types — never on
 "no exception thrown" alone, so every test can actually fail if the implementation is wrong.
 
+Every public load of `SvgCodec` reads the document into the typed model and renders it with the model renderer (the one
+render path), so these tests verify the reader and the model renderer through the public API. Where a test or this
+document names a private method of the retired element-tree walker (`ParseCoordinate`, `TryReadNumber`, and the like),
+it names the origin of the scenario; the behavior asserted is that of the single path, and the places where it follows
+the specifications and not the walker are listed in the compliance table of the *ModelRenderer Subsystem Verification
+Design*.
+
 Unit tests reside in `SvgCodecTests.cs`, `SvgFixtureTests.cs`, and `SvgDefaultFontTests.cs` (the
 default font resolution tests) within the `DemaConsulting.CanvasNet.Svg.Tests` project.
 
@@ -169,16 +176,16 @@ fill's alpha to a value distinguishably between fully transparent and fully opaq
 
 **Tests**: `SvgCodec_Load_FillSharedCssGrammar_ResolvesExtendedColorForms`,
 `SvgCodec_Load_FillRgbPercentHalfwayChannel_RoundsHalfAwayFromZero`,
-`SvgCodec_Load_RgbaAlphaInfinity_TreatsColorAsUnrecognizedNoPaint`
+`SvgCodec_Load_RgbaAlphaInfinity_IsAnInvalidColorThatInheritsTheParentPaint`
 
-Asserts, by sampling the interior pixel of a rect that covers the whole viewBox, that the forms the
-core `CssColor` grammar adds to the codec's original grammar resolve to the straight-alpha color CSS
-defines for them: `#0f08` (green with alpha `0x88`), `#00ff0080`, `hsl(120, 100%, 50%)`,
-`hsla(120 100% 50% / 50%)`, the space-and-slash `rgb(0 255 0 / 50%)`, and a mixed-case named color
-(`RebeccaPurple`); that `rgb(30%, 0, 0)` resolves the exact-half channel 76.5 to 77 (half away from
-zero, where the codec's former half-to-even rule gave 76); and that an `rgba()` color whose alpha is
-the non-finite text `Infinity` is unrecognized and paints nothing. The grammar itself is verified
-exhaustively by the `CssColor` unit tests in the core library.
+Asserts, by sampling the interior pixel of a rect that covers the whole viewBox, that the forms the core `CssColor`
+grammar adds to the codec's original grammar resolve to the straight-alpha color CSS defines for them: `#0f08` (green
+with alpha `0x88`), `#00ff0080`, `hsl(120, 100%, 50%)`, `hsla(120 100% 50% / 50%)`, the space-and-slash
+`rgb(0 255 0 / 50%)`, and a mixed-case named color (`RebeccaPurple`); that `rgb(30%, 0, 0)` resolves the exact-half
+channel 76.5 to 77 (half away from zero, where the codec's former half-to-even rule gave 76); and that an `rgba()` color
+whose alpha is the non-finite text `Infinity` is an invalid color (it is not a CSS number): the declaration is dropped
+(CSS Syntax 3), so the element inherits the paint of its parent group instead of saturating to opaque black. The grammar
+itself is verified exhaustively by the `CssColor` unit tests in the core library.
 
 #### CanvasNetSvg-SvgCodec-Gradients: Gradient Fill/Stroke Resolution
 
@@ -631,17 +638,18 @@ first glyph shows the red run over the blue one where they overlap and each run 
 
 **Tests** (`SvgTextLayoutTests.cs`): `SvgCodec_Load_TspanDxDy_ShiftsTheRunAndTheFollowingText`,
 `SvgCodec_Load_TspanAbsoluteXY_StartsANewChunk`, `SvgCodec_Load_TextPositionLists_PlaceEachCharacter`,
-`SvgCodec_Load_TextPositionListMalformed_XIsInvalidAndDxEnds`, `SvgCodec_Load_TspanBaselineShift_ShiftsOnlyItsRun`,
+`SvgCodec_Load_TextPositionListMalformed_IsIgnoredAsAWhole`, `SvgCodec_Load_TspanBaselineShift_ShiftsOnlyItsRun`,
 `SvgCodec_Load_LongPositionedText_Renders`; (`SvgPositionBindingTests.cs`):
 `SvgCodec_Binding_TextCoordinateList_IsUnsupported`
 
-Asserts that `dx="10" dy="20"` on a `tspan` moves its glyph and that the text after it stays on the new baseline; that
-a `tspan` with `x`/`y` starts a chunk at that position; that `x="10 50 100"` places the first three characters and the
-fourth follows the third, and `dx="0 5 5"` shifts the second and third; that an `x` list with a malformed entry is
-`InvalidDataException` while a malformed `dx` entry ends that list; that `baseline-shift` of 10, 50%, and `super` move
-only the `tspan` glyph up 10 px (half the synthetic font's ascent plus descent at 20 px), `sub` moves it down as -10
-does, and `baseline` changes nothing; that a text of 5000 characters with 5000 `x` entries renders; and that a text
-with an `x` list now draws (its position binding is still reported as unsupported).
+Asserts that `dx="10" dy="20"` on a `tspan` moves its glyph and that the text after it stays on the new baseline; that a
+`tspan` with `x`/`y` starts a chunk at that position; that `x="10 50 100"` places the first three characters and the
+fourth follows the third, and `dx="0 5 5"` shifts the second and third; that a position list (`x`, `dx`) with a
+malformed entry is ignored as a whole, as an invalid attribute value (as if the attribute were absent, SVG 2 error
+handling), where a malformed geometry attribute of a shape is an `InvalidDataException`; that `baseline-shift` of 10,
+50%, and `super` move only the `tspan` glyph up 10 px (half the synthetic font's ascent plus descent at 20 px), `sub`
+moves it down as -10 does, and `baseline` changes nothing; that a text of 5000 characters with 5000 `x` entries renders;
+and that a text with an `x` list now draws (its position binding is still reported as unsupported).
 
 #### CanvasNetSvg-SvgCodec-TextWhiteSpace: Browser White-Space Processing
 
@@ -1131,7 +1139,7 @@ of these as an `<img>` and draws the same pixels; for the viewport-unit roots it
 `SvgCodec_Load_InvalidFontSizeDeclaration_FallsThroughToNextSource`,
 `SvgCodec_Load_InvalidFontWeightStyleFamily_FallsThroughToNextSource`,
 `SvgCodec_Load_InvalidLineHeightDeclaration_FallsThroughToNextSource`,
-`SvgCodec_Load_InvalidNonFontDeclaration_StillMasksLowerSources`,
+`SvgCodec_Load_InvalidNonFontDeclaration_IsDroppedSoLowerSourcesShowThrough`,
 `SvgCodec_GetInfoAndLoad_RootInvalidInlineFontSize_FallsThroughToAttribute`,
 `SvgCodec_Load_FontShorthandDuplicateComponent_IsDropped`,
 `SvgCodec_Load_FontShorthandRepeatedNormal_IsAccepted`,
@@ -1159,23 +1167,21 @@ fixture `vega-px-font-size.svg` is asserted pixel-identical to the same document
 stripped, and its axis labels are asserted to be about 7 pixels high with the baseline at the
 anchor plus `0.71em`, which also fails if a dropped size fell back to 16.
 
-The fall-through tests assert that an invalid declaration is dropped so the next lower source
-applies instead of masking it: for `font-size`, nine cases under a parent of 40 (an invalid inline
-style over a valid attribute, an invalid inline style over a valid rule, an invalid rule over a
-valid attribute, `font-size: 20px; font-size: bad` in one block, an invalid `#id` rule over a valid
-type rule, an invalid attribute over a valid `font` attribute, an invalid `font` shorthand over a
-valid attribute, both invalid so the parent's 40 is inherited, and a CSS number-typed `calc()` that
-falls to the attribute where it is user units); for `font-weight`, `font-style` and `font-family`
-(`abc`, `tilted`, an out-of-range oblique angle and an empty quoted name fall to the lower source,
-while the valid `bolder` still masks a lower `bold`); for `line-height` (an invalid inline value lets
-the stylesheet's `20px` apply, measured as `2lh` = 40); that a non-font declaration (`fill`) is not
-filtered; and that the root `font-size` falls through in both `GetInfo` and `Load`. The shorthand
-tests assert that repeating a style, variant, weight or stretch component (nine forms, including
-`bold 700`, `italic oblique`, `oblique 10deg italic` and five components) drops the whole
-declaration, that `normal` fills free slots (four valid forms), that a unitless non-zero size
-(`0.5`, `bold 0.5`, `12`, `400 12`, `bold 12.5`) is invalid while a bare `0` is accepted (it masks
-the attribute and draws nothing). The backslash-newline test registers a `FooBar` face and asserts
-a quoted `"Foo\<newline>Bar"` joins the lines and selects it, while an unquoted one drops the
+The fall-through tests assert that an invalid declaration is dropped so the next lower source applies instead of masking
+it: for `font-size`, nine cases under a parent of 40 (an invalid inline style over a valid attribute, an invalid inline
+style over a valid rule, an invalid rule over a valid attribute, `font-size: 20px; font-size: bad` in one block, an
+invalid `#id` rule over a valid type rule, an invalid attribute over a valid `font` attribute, an invalid `font`
+shorthand over a valid attribute, both invalid so the parent's 40 is inherited, and a CSS number-typed `calc()` that
+falls to the attribute where it is user units); for `font-weight`, `font-style` and `font-family` (`abc`, `tilted`, an
+out-of-range oblique angle and an empty quoted name fall to the lower source, while the valid `bolder` still masks a
+lower `bold`); for `line-height` (an invalid inline value lets the stylesheet's `20px` apply, measured as `2lh` = 40);
+that an invalid declaration of any other property (`fill: not-a-paint`) is dropped the same way (CSS Syntax 3), so the
+stylesheet's `fill` shows through; and that the root `font-size` falls through in both `GetInfo` and `Load`. The
+shorthand tests assert that repeating a style, variant, weight or stretch component (nine forms, including `bold 700`,
+`italic oblique`, `oblique 10deg italic` and five components) drops the whole declaration, that `normal` fills free
+slots (four valid forms), that a unitless non-zero size (`0.5`, `bold 0.5`, `12`, `400 12`, `bold 12.5`) is invalid
+while a bare `0` is accepted (it masks the attribute and draws nothing). The backslash-newline test registers a `FooBar`
+face and asserts a quoted `"Foo\<newline>Bar"` joins the lines and selects it, while an unquoted one drops the
 declaration so the `font-family` attribute applies.
 
 `SvgCodec_Load_FontShorthandCssWideKeyword_AppliesToFontSize` asserts `font: inherit` takes the
@@ -1259,7 +1265,7 @@ default region; a number-typed `calc(0.5 + 0.25)` is accepted as a gradient's `x
 #### CanvasNetSvg-SvgCodec-LengthMalformedPolicy: Malformed Lengths by Class
 
 **Tests**: `SvgCodec_Load_MalformedGeometryLength_ThrowsInvalidDataException`,
-`SvgCodec_Load_MalformedStrokeLength_ThrowsInvalidDataException`,
+`SvgCodec_Load_MalformedStrokeLength_IsIgnoredAsIfAbsent`,
 `SvgCodec_Load_OverComplexMathExpression_ThrowsInvalidDataException`,
 `SvgCodec_Load_GradientCoordinateMalformed_FallsBackToDefault`,
 `SvgCodec_Load_MaskRegionWithUnits_ConvertsAndMalformedFallsBack`,
@@ -1287,7 +1293,10 @@ Class S: thirty malformed geometry values (unknown units, a space before the uni
 a dangling exponent, `NaN`/`Infinity`, an over-magnitude `1e6in`, mismatched or unbalanced
 `calc()` forms, division by zero, a product of lengths) are each asserted to throw exactly
 `InvalidDataException` (`Assert.Throws` rejects any other type, so a raw `FormatException` fails
-the test), and the same holds for `stroke-width`, `stroke-dashoffset` and `stroke-dasharray`.
+the test), and an invalid `stroke-width`, `stroke-dashoffset` or `stroke-dasharray` is not in this class: it is a
+property value, so it is ignored as if absent (CSS Syntax 3; SVG 2 error handling) and the stroke draws with the
+initial value (`SvgCodec_Load_MalformedStrokeLength_IsIgnoredAsIfAbsent` compares each with the same line without
+the attribute).
 Class T: a malformed gradient coordinate falls back to the default as if absent, a malformed
 mask-region value falls back to the default region, and a root size with an unknown unit or no
 basis counts as absent. Class F: a malformed `font-size` (attribute and inline style) is dropped
@@ -1368,85 +1377,71 @@ for `filter`'s own dedicated coverage - it is no longer an out-of-scope construc
 `SvgCodec_Load_FeCompositeOperatorArithmeticOutOfRangeResult_ClampsToValidByteRange`,
 `SvgCodec_Load_FeCompositeArithmeticWithDiffuseLighting_TracksSourceAlphaSilhouette`
 
-Asserts a bare `feFlood` primitive's flood color entirely replaces the referencing element's own
-content, filling the (default, bounding-box-relative) filter region including the area behind the
-element's own shape, since a lone `feFlood` never references `SourceGraphic`; asserts `feMerge`
-layers a `feFlood` result behind a `SourceGraphic` layer in document order, so the flood is visible
-outside the element's own bounds while the element's own fill remains visible on top at its own
-location; asserts a conventional `feFlood` → `feComposite(operator="out")` → `feGaussianBlur` →
-`feMerge` halo/glow recipe produces a genuinely softened (partially transparent, not hard-edged)
-flood color just outside the element's own edge - proving the blur actually ran - while the
-element's own fill remains fully opaque and unaffected at its center; asserts a genuinely
-unrecognized filter primitive name (`feBogusPrimitive`) is treated as a no-op passthrough of its own
-input rather than throwing or blanking the element's content; asserts the filter region's default
-computation expands the referencing element's own bounding box by exactly -10%/-10%/120%/120%,
-verified at pixels just inside and just outside each computed edge; asserts an explicit `filter`
-`x`/`y`/`width`/`height` overrides the default region computation; asserts
-`filterUnits="userSpaceOnUse"` reads the region as absolute user-space coordinates (a 0,0 30x30 region floods
-only that corner, not the rect at 40,40), resolves a percentage against the viewport (10%/10%/20%/20% of 200x100 is
-20,10 40x20) and an omitted attribute as its initial value of the viewport (the whole canvas), and applies on a
-stroked horizontal `line` because the region does not need the object bounding box - each matching Edge headless;
-asserts the region on a stroked `rect` is laid out on its fill geometry box, so the
-stroke outside that box is not flooded, and that a filter on a stroked horizontal `line` (an object
-bounding box with no height) draws nothing, as in Edge; and asserts `feOffset` shifts its input by
-`dx`/`dy` prior to compositing back onto the canvas. Primitive units and subregions: under the default
-`primitiveUnits="userSpaceOnUse"` a flood subregion `x="5" width="5"` (or `50%` of the viewport) on a 10-unit user space
-drawn at 20 pixels floods pixel columns 10 to 19; an `feOffset` with no subregion of a flood confined to x 2 to 8 is
-clipped to that span (the shifted flood shows from 6 to 8), and with `width="8"` alone its x still defaults to 2; under
-`primitiveUnits="objectBoundingBox"` an `feOffset` `dx="0.5"` shifts a 10-unit box by 5 units, a flood subregion
-`x="0.5" width="0.5"` (or `50%`) floods the right half of a 20x10 box, and `stdDeviation="0.1"` on a 40x10 box blurs 4
-units across but 1 unit down (the blur shows 6 units beside the box and not 6 units above it). Every expected pixel of
-these tests was checked against an Edge headless render of the same document.
-Two real fixture files corroborate this end to end:
-`SvgFixtures/label-halo.svg` mirrors the reported real-world bug (a `filter="url(#label-bg)"`
-white halo behind a line's own midpoint label, previously invisible while `filter` was ignored),
-and the large, real, third-party `SvgFixtures/InkscapeFilters.svg` (see
-`CanvasNetSvg-SvgCodec-UnsupportedConstructsIgnored`'s predecessor coverage of this same
-fixture) proves this genuinely-evaluated filter-chain support, including its own
-`feSpecularLighting`/`feDiffuseLighting`/arithmetic-mode `feComposite` chains (all fully
-implemented and separately covered by their own dedicated requirements below), holds at real-world
-scale and complexity, not only for small synthetic documents. `feComposite`'s `in`, `atop`, and `xor`
-Porter-Duff operators (`over`/`out` were already covered above) are each additionally verified
-deterministically and synthetically, against two full-region, semi-transparent `feFlood` inputs
-that isolate the operator's own per-pixel formula from any shape-geometry/filter-region overlap
-concern: `in` keeps the "in" input's own color weighted by the "in2" input's own alpha; `atop`
-blends both inputs' own colors weighted by (`in2`'s alpha, `1 - in`'s alpha); and `xor` keeps each
-input only where the other has no coverage - each asserting the exact expected pixel value the
-documented formula produces. `feOffset`'s own `dx`/`dy`-to-pixel conversion and
-`feComposite`'s own per-channel output are each additionally verified to round
-away-from-zero (matching `Surface.CompositeOverSpanCore`'s established convention), not the
-`MathF.Round` default of banker's/round-to-even rounding: a `dx` that scales to exactly 0.5
-pixels rounds up to a full 1-pixel shift, and an `xor` composite chosen to produce a computed
-channel value of exactly 126.5 rounds up to 127, not down to 126. Asserts a `rect` with
-`opacity="0.5"` and a filter whose entire chain is a single,
-fully-opaque `feFlood` renders the flood at approximately 50% alpha, not fully opaque - a
-regression test for a defect where `opacity` was applied while painting the pre-filter
-`SourceGraphic` (so the filter chain, and the final compositing step, both then operated on
-already-attenuated content with no further opacity ever applied) instead of being applied exactly
-once, afterward, to the filter's own final output, per SVG's "opacity applies to the filtered
-result as a whole" semantics. `feComposite`'s `arithmetic` operator - the one Porter-Duff-family
-operator defined by the spec to operate on premultiplied color values rather than straight ones -
-is verified against its own `k1*i1*i2 + k2*i1 + k3*i2 + k4` formula (applied identically to color
-and alpha), computed by hand: a plain color-formula test with non-trivial `k1`/`k2`/`k3` values and
-fully-opaque inputs; a second test isolating the alpha channel specifically (using only `k1` and
-`k3`, both non-zero, against two different flood opacities) to prove alpha is computed via the same
-formula rather than being hardcoded to `1` or silently dropped; and a third test verifying results
-outside `[0,1]` are clamped rather than wrapping or throwing. A fourth, regression test reproduces
-the exact structural pattern of `InkscapeFilters.svg`'s `filter50` (`feGaussianBlur` →
-`feDiffuseLighting` - whose output alpha is always fully opaque per spec, regardless of its input's
-own alpha - → `feComposite operator="arithmetic"` combining the always-opaque lighting result with
-itself, then again with `SourceGraphic`) against a simple circle: prior to this operator being
-implemented, the previously-unimplemented `arithmetic` case fell through to a no-op passthrough of
-its first input, so the always-opaque `feDiffuseLighting` alpha propagated unchanged through the
-entire chain, producing an opaque rectangular blob covering the whole filter region regardless of
-the source shape's own silhouette; with `arithmetic` correctly implemented, the final composite's
-alpha algebraically reduces (for `filter50`'s own `k1`/`k3` values) to `min(2 * sourceAlpha, 1)`,
-so the test asserts a point outside the circle's geometry (but inside the oversized filter region)
-renders fully transparent, while a point well inside the circle renders fully opaque - proving the
-fix restores the source shape's own silhouette rather than a filter-region-shaped blob. This same
-fix is additionally corroborated end to end by `SvgCodec_Load_InkscapeFiltersFixture_...`'s own
-hand-recomputed pixel expectations, since `InkscapeFilters.svg`'s `filter48` also relies on this
-operator.
+Asserts a bare `feFlood` primitive's flood color entirely replaces the referencing element's own content, filling the
+(default, bounding-box-relative) filter region including the area behind the element's own shape, since a lone `feFlood`
+never references `SourceGraphic`; asserts `feMerge` layers a `feFlood` result behind a `SourceGraphic` layer in document
+order, so the flood is visible outside the element's own bounds while the element's own fill remains visible on top at
+its own location; asserts a conventional `feFlood` → `feComposite(operator="out")` → `feGaussianBlur` → `feMerge`
+halo/glow recipe produces a genuinely softened (partially transparent, not hard-edged) flood color just outside the
+element's own edge - proving the blur actually ran - while the element's own fill remains fully opaque and unaffected at
+its center; asserts a genuinely unrecognized filter child (`feBogusPrimitive`) is not a filter primitive (Filter Effects
+1): the reader drops it, so it is neither thrown on nor does it blank the element's content; asserts the filter region's
+default computation expands the referencing element's own bounding box by exactly -10%/-10%/120%/120%, verified at
+pixels just inside and just outside each computed edge; asserts an explicit `filter` `x`/`y`/`width`/`height` overrides
+the default region computation; asserts `filterUnits="userSpaceOnUse"` reads the region as absolute user-space
+coordinates (a 0,0 30x30 region floods only that corner, not the rect at 40,40), resolves a percentage against the
+viewport (10%/10%/20%/20% of 200x100 is 20,10 40x20) and an omitted attribute as its initial value of the viewport (the
+whole canvas), and applies on a stroked horizontal `line` because the region does not need the object bounding box -
+each matching Edge headless; asserts the region on a stroked `rect` is laid out on its fill geometry box, so the stroke
+outside that box is not flooded, and that a filter on a stroked horizontal `line` (an object bounding box with no
+height) draws nothing, as in Edge; and asserts `feOffset` shifts its input by `dx`/`dy` prior to compositing back onto
+the canvas. Primitive units and subregions: under the default `primitiveUnits="userSpaceOnUse"` a flood subregion
+`x="5" width="5"` (or `50%` of the viewport) on a 10-unit user space drawn at 20 pixels floods pixel columns 10 to 19;
+an `feOffset` with no subregion of a flood confined to x 2 to 8 is clipped to that span (the shifted flood shows from 6
+to 8), and with `width="8"` alone its x still defaults to 2; under `primitiveUnits="objectBoundingBox"` an `feOffset`
+`dx="0.5"` shifts a 10-unit box by 5 units, a flood subregion `x="0.5" width="0.5"` (or `50%`) floods the right half of
+a 20x10 box, and `stdDeviation="0.1"` on a 40x10 box blurs 4 units across but 1 unit down (the blur shows 6 units beside
+the box and not 6 units above it). Every expected pixel of these tests was checked against an Edge headless render of
+the same document. Two real fixture files corroborate this end to end: `SvgFixtures/label-halo.svg` mirrors the reported
+real-world bug (a `filter="url(#label-bg)"` white halo behind a line's own midpoint label, previously invisible while
+`filter` was ignored), and the large, real, third-party `SvgFixtures/InkscapeFilters.svg` (see
+`CanvasNetSvg-SvgCodec-UnsupportedConstructsIgnored`'s predecessor coverage of this same fixture) proves this
+genuinely-evaluated filter-chain support, including its own `feSpecularLighting`/`feDiffuseLighting`/arithmetic-mode
+`feComposite` chains (all fully implemented and separately covered by their own dedicated requirements below), holds at
+real-world scale and complexity, not only for small synthetic documents. `feComposite`'s `in`, `atop`, and `xor`
+Porter-Duff operators (`over`/`out` were already covered above) are each additionally verified deterministically and
+synthetically, against two full-region, semi-transparent `feFlood` inputs that isolate the operator's own per-pixel
+formula from any shape-geometry/filter-region overlap concern: `in` keeps the "in" input's own color weighted by the
+"in2" input's own alpha; `atop` blends both inputs' own colors weighted by (`in2`'s alpha, `1 - in`'s alpha); and `xor`
+keeps each input only where the other has no coverage - each asserting the exact expected pixel value the documented
+formula produces. `feOffset`'s own `dx`/`dy`-to-pixel conversion and `feComposite`'s own per-channel output are each
+additionally verified to round away-from-zero (matching `Surface.CompositeOverSpanCore`'s established convention), not
+the `MathF.Round` default of banker's/round-to-even rounding: a `dx` that scales to exactly 0.5 pixels rounds up to a
+full 1-pixel shift, and an `xor` composite chosen to produce a computed channel value of exactly 126.5 rounds up to 127,
+not down to 126. Asserts a `rect` with `opacity="0.5"` and a filter whose entire chain is a single, fully-opaque
+`feFlood` renders the flood at approximately 50% alpha, not fully opaque - a regression test for a defect where
+`opacity` was applied while painting the pre-filter `SourceGraphic` (so the filter chain, and the final compositing
+step, both then operated on already-attenuated content with no further opacity ever applied) instead of being applied
+exactly once, afterward, to the filter's own final output, per SVG's "opacity applies to the filtered result as a whole"
+semantics. `feComposite`'s `arithmetic` operator - the one Porter-Duff-family operator defined by the spec to operate on
+premultiplied color values rather than straight ones - is verified against its own `k1*i1*i2 + k2*i1 + k3*i2 + k4`
+formula (applied identically to color and alpha), computed by hand: a plain color-formula test with non-trivial
+`k1`/`k2`/`k3` values and fully-opaque inputs; a second test isolating the alpha channel specifically (using only `k1`
+and `k3`, both non-zero, against two different flood opacities) to prove alpha is computed via the same formula rather
+than being hardcoded to `1` or silently dropped; and a third test verifying results outside `[0,1]` are clamped rather
+than wrapping or throwing. A fourth, regression test reproduces the exact structural pattern of `InkscapeFilters.svg`'s
+`filter50` (`feGaussianBlur` → `feDiffuseLighting` - whose output alpha is always fully opaque per spec, regardless of
+its input's own alpha - → `feComposite operator="arithmetic"` combining the always-opaque lighting result with itself,
+then again with `SourceGraphic`) against a simple circle: prior to this operator being implemented, the
+previously-unimplemented `arithmetic` case fell through to a no-op passthrough of its first input, so the always-opaque
+`feDiffuseLighting` alpha propagated unchanged through the entire chain, producing an opaque rectangular blob covering
+the whole filter region regardless of the source shape's own silhouette; with `arithmetic` correctly implemented, the
+final composite's alpha algebraically reduces (for `filter50`'s own `k1`/`k3` values) to `min(2 * sourceAlpha, 1)`, so
+the test asserts a point outside the circle's geometry (but inside the oversized filter region) renders fully
+transparent, while a point well inside the circle renders fully opaque - proving the fix restores the source shape's own
+silhouette rather than a filter-region-shaped blob. This same fix is additionally corroborated end to end by
+`SvgCodec_Load_InkscapeFiltersFixture_...`'s own hand-recomputed pixel expectations, since `InkscapeFilters.svg`'s
+`filter48` also relies on this operator.
 
 #### CanvasNetSvg-SvgCodec-FilterResourceSafety: Filter Dangling Reference and Resource-Bound Tolerance
 
@@ -2058,45 +2053,39 @@ an oversized offscreen buffer allocation.
 `SvgCodec_Load_ObjectBoundingBoxPatternOnHorizontalLine_PaintsNothingOrTheFallback`,
 `SvgCodec_Load_UserSpacePatternOnHorizontalLine_StillPaints`
 
-Asserts a `fill="url(#id)"` referencing a `pattern` with the default `patternUnits`
-(`objectBoundingBox`) and an explicit `width="1" height="1"` (per SVG, `width`/`height`
-themselves default to `0`, so a tile only ever renders once they are specified;
-`SvgCodec_Load_PatternWithoutWidthHeight_PaintsNothing` pins that an omitted `width`/`height`
-paints nothing in either units mode, SVG 2 "A value of zero disables rendering") tiles exactly
-once across the referencing shape's own bounding box, with the tile's own content - a literal
-absolute (`patternContentUnits`'s own default `userSpaceOnUse`) rect - painting only that single
-tile's own centered sub-region; asserts `patternUnits="userSpaceOnUse"` instead reads the tile's
-own `x`/`y`/`width`/`height` as literal, small user-space units, repeating the same tile many
-times across the whole plane, verified at a point inside one repeated tile's own content and a
-point (the bounding box's own center) that lands outside any tile's content; asserts
-`patternContentUnits="objectBoundingBox"` maps a content child's own literal coordinates through
-the referencing shape's own bounding box independently of whatever `patternUnits`/tile size is in
-effect, verified against a point where the same literal numbers would land if instead interpreted
-as absolute user-space units; asserts the fourth unit combination -
-`patternUnits="objectBoundingBox"` combined with `patternContentUnits="objectBoundingBox"` -
-composes correctly: because `patternContentUnits="objectBoundingBox"` always maps a content
-coordinate through the *whole* referencing shape's own bounding box (never re-normalized to a
-smaller repeated tile's own sub-division), the same rendered tile content genuinely repeats at
-each tile's own absolute position, verified at two repeated tiles' own content positions and a
-point between them that remains unpainted; asserts a `patternTransform="rotate(180)"` rotates the
-tiled content's own visible placement, verified against the un-rotated baseline position; asserts
-a `viewBox`/`preserveAspectRatio` pair on the `pattern` element itself fits its content into the
-tile buffer via the same `preserveAspectRatio` fitting logic already used for
-`<svg>`/`<symbol>`/`<marker>`, taking precedence over `patternContentUnits` when both are present;
-asserts a pattern referenced from a `stroke` attribute paints the stroke's own generated outline
-with tiled content, independent of the shape's own fill; asserts a shape with independent
-`fill="url(#a)"` and `stroke="url(#b)"` references renders each pattern into its own respective
-region without either interfering with the other; asserts `fill="url(#nonexistent)"` referencing
-a dangling id without a fallback color renders the shape unfilled (fully transparent, the same as a
-dangling gradient reference, see *PaintReferenceFallback*); asserts a `fill` reference without a fallback that resolves
-to a well-formed element which is
-not literally a `pattern` (a plain `rect`) is tolerated as a no-op, rendering unfilled, mirroring
-this codec's existing `clipPath`/`mask`/`filter`/marker wrong-element-type tolerance; asserts a
-`pattern` with a zero `width` or `height` renders the referencing shape unfilled without throwing,
-per SVG's own "a pattern with no positive tile area applies no paint" semantics; and asserts a
-`pattern`'s own content containing a nested `<g>` wrapping a `linearGradient`-filled shape renders
-correctly via the ordinary recursive `RenderElement` walk (not a bespoke, feature-limited content
-renderer), proving tile content may freely use this codec's other rendering features.
+Asserts a `fill="url(#id)"` referencing a `pattern` with the default `patternUnits` (`objectBoundingBox`) and an
+explicit `width="1" height="1"` (per SVG, `width`/`height` themselves default to `0`, so a tile only ever renders once
+they are specified; `SvgCodec_Load_PatternWithoutWidthHeight_PaintsNothing` pins that an omitted `width`/`height` paints
+nothing in either units mode, SVG 2 "A value of zero disables rendering") tiles exactly once across the referencing
+shape's own bounding box, with the tile's own content - a literal (`patternContentUnits`'s own default `userSpaceOnUse`)
+rect, relative to the tile's origin, the corner of the box - painting only that single tile's own sub-region that far
+from the corner; asserts `patternUnits="userSpaceOnUse"` instead reads the tile's own `x`/`y`/`width`/`height` as
+literal, small user-space units, repeating the same tile many times across the whole plane, verified at a point inside
+one repeated tile's own content and a point (the bounding box's own center) that lands outside any tile's content;
+asserts `patternContentUnits="objectBoundingBox"` maps a content child's own literal coordinates through the size of the
+referencing shape's own bounding box independently of whatever `patternUnits`/tile size is in effect, from the tile's
+origin, verified against a point where the same literal numbers would land if instead interpreted as absolute user-space
+units or placed at the corner of the box; asserts the fourth unit combination - `patternUnits="objectBoundingBox"`
+combined with `patternContentUnits="objectBoundingBox"` - composes correctly: because
+`patternContentUnits="objectBoundingBox"` always maps a content coordinate through the *whole* referencing shape's own
+bounding box (never re-normalized to a smaller repeated tile's own sub-division), the same rendered tile content
+genuinely repeats at each tile's own absolute position, verified at two repeated tiles' own content positions and a
+point between them that remains unpainted; asserts a `patternTransform="rotate(180)"` rotates the tiled content's own
+visible placement, verified against the un-rotated baseline position; asserts a `viewBox`/`preserveAspectRatio` pair on
+the `pattern` element itself fits its content into the tile buffer via the same `preserveAspectRatio` fitting logic
+already used for `<svg>`/`<symbol>`/`<marker>`, taking precedence over `patternContentUnits` when both are present;
+asserts a pattern referenced from a `stroke` attribute paints the stroke's own generated outline with tiled content,
+independent of the shape's own fill; asserts a shape with independent `fill="url(#a)"` and `stroke="url(#b)"` references
+renders each pattern into its own respective region without either interfering with the other; asserts
+`fill="url(#nonexistent)"` referencing a dangling id without a fallback color renders the shape unfilled (fully
+transparent, the same as a dangling gradient reference, see *PaintReferenceFallback*); asserts a `fill` reference
+without a fallback that resolves to a well-formed element which is not literally a `pattern` (a plain `rect`) is
+tolerated as a no-op, rendering unfilled, mirroring this codec's existing `clipPath`/`mask`/`filter`/marker
+wrong-element-type tolerance; asserts a `pattern` with a zero `width` or `height` renders the referencing shape unfilled
+without throwing, per SVG's own "a pattern with no positive tile area applies no paint" semantics; and asserts a
+`pattern`'s own content containing a nested `<g>` wrapping a `linearGradient`-filled shape renders correctly via the
+ordinary recursive `RenderElement` walk (not a bespoke, feature-limited content renderer), proving tile content may
+freely use this codec's other rendering features.
 
 `SvgCodec_Load_ObjectBoundingBoxPatternOnHorizontalLine_PaintsNothingOrTheFallback` asserts that a pattern in the
 default `objectBoundingBox` units stroked along a horizontal line (a bounding box with no height) is ignored, as in
@@ -2585,13 +2574,13 @@ start-tag-only size (`10em` x `5em` at the initial 16 is 160x80) instead of fail
 #### Non-Finite Numeric Attribute/Token Rejection or Tolerant Fallback
 
 **Tests**: `SvgCodec_Load_WidthAttributeNaN_ThrowsInvalidDataException`,
-`SvgCodec_Load_StrokeWidthInfinity_ThrowsInvalidDataException`,
+`SvgCodec_Load_StrokeWidthInfinity_IsIgnoredAsIfAbsent`,
 `SvgCodec_Load_PathDataNumberOverflowToInfinity_ThrowsInvalidDataException`,
 `SvgCodec_Load_PointsListNumberOverflowToInfinity_ThrowsInvalidDataException`,
 `SvgCodec_Load_NegativeScientificAndPercentageValues_RendersWithoutThrowing`,
 `SvgCodec_Load_GradientStopOffsetNaN_DoesNotThrowAndRenders`,
 `SvgCodec_Load_GradientX1Infinity_FallsBackToDefaultAndRenders`,
-`SvgCodec_Load_RgbaAlphaInfinity_TreatsColorAsUnrecognizedNoPaint`,
+`SvgCodec_Load_RgbaAlphaInfinity_IsAnInvalidColorThatInheritsTheParentPaint`,
 `SvgCodec_GetInfo_WidthHeightInfinity_FallsBackToDefaultSize`,
 `SvgCodec_GetInfo_WidthHeightScientificNotation_ResolvesToBareValue`,
 `SvgCodec_Load_GradientStopOffsetPercentage_RendersGradientCorrectly`
@@ -2618,7 +2607,9 @@ token flows through - not a single uniform "rejected everywhere" rule:
 All eleven tests above, together, confirm both failure modes reject the exact malformed input
 each is responsible for, while confirming legitimate finite values sharing similar syntax (a
 negative number, scientific notation, a percentage) still parse and render correctly in both
-code paths.
+code paths. (The two modes are named after the private parsers of the retired element-tree walker; the reader
+implements the same two modes for geometry attributes and, for a CSS property such as `stroke-width`, treats
+a non-finite value as an invalid declaration that is dropped, `SvgCodec_Load_StrokeWidthInfinity_IsIgnoredAsIfAbsent`.)
 
 A closely related but distinct case is a gradient radius (`r`/`fr`) that parses to a finite but
 **negative** value: `GetGradientCoordinateOrDefault`'s existing tolerant fallback above already

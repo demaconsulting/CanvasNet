@@ -7,6 +7,8 @@ using DemaConsulting.CanvasNet.Codecs;
 using DemaConsulting.CanvasNet.Drawing;
 using DemaConsulting.CanvasNet.Fonts;
 using DemaConsulting.CanvasNet.Geometry;
+using DemaConsulting.CanvasNet.Svg.ModelRenderer;
+using DemaConsulting.CanvasNet.Svg.Serialization;
 using Path = DemaConsulting.CanvasNet.Geometry.Path;
 
 namespace DemaConsulting.CanvasNet.Svg;
@@ -24,8 +26,19 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     a fundamentally different (and out of scope) problem from rasterizing an existing document.
 ///     </para>
 ///     <para>
-///     Parsing uses <see cref="System.Xml.Linq"/> (<see cref="XDocument"/>/<see cref="XElement"/>),
-///     an approved dependency-free BCL facility - no third-party XML or SVG package is referenced.
+///     Parsing reads the document with a hardened, budgeted XML reader into a typed in-memory model (see
+///     <c>SvgReader</c>) and renders that model: the one render path of the library. No third-party XML or SVG package is
+///     referenced, a DTD is never processed, and no external resource is ever resolved.
+///     </para>
+///     <para>
+///     <b>Standards.</b> The renderer follows SVG 2 (SVG 1.1 where SVG 2 is silent), CSS Cascade 4, CSS Values 4, CSS
+///     Color 4, CSS Masking 1, Filter Effects 1 and the URL Standard, and what Chromium and Firefox do, not a private
+///     dialect: for example <c>currentColor</c> and the inherited <c>color</c> property, <c>display: none</c>, an
+///     inherited <c>clip-rule</c>, a marker <c>orient</c> in any angle unit, keywords and function names matched without
+///     regard to case, an invalid declaration dropped so a lower source applies (CSS Syntax 3), and the content of a
+///     marker, pattern, mask, or clip path inheriting from its own ancestors. A malformed geometry attribute (a shape
+///     length, <c>d</c>, <c>points</c>, <c>transform</c>, the root <c>viewBox</c>) is still a fault of the document that
+///     fails the render with <see cref="InvalidDataException"/> instead of being guessed at.
 ///     </para>
 ///     <para>
 ///     <b>Supported subset.</b> Shapes <c>rect</c> (including rounded corners), <c>circle</c>,
@@ -272,21 +285,22 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     <c>smaller</c> (parent times or divided by 1.2) and <c>inherit</c>/<c>initial</c>/<c>unset</c>.
 ///     </para>
 ///     <para>
-///     <b>Malformed-length policy.</b> Three classes, chosen so that no raw exception ever escapes
-///     and so that existing strictness is unchanged. <i>Class S (strict)</i> - shape, text, use,
-///     image and marker geometry, <c>stroke-width</c>, <c>stroke-dashoffset</c> and each
-///     <c>stroke-dasharray</c> entry: a value that is not a number, a number with a known unit, a
+///     <b>Malformed-length policy.</b> Three classes, chosen so that no raw exception ever escapes.
+///     <i>Class S (strict)</i> - shape, text-container, use,
+///     image and marker geometry attributes (not CSS properties): a value that is not a number, a number with a known
+///     unit, a
 ///     percentage or a math function, that is a mixed-type math expression (a number combined
 ///     with a length or percentage), or that is non-finite or beyond the supported magnitude after
 ///     conversion, throws <see cref="InvalidDataException"/> (never a <see cref="FormatException"/>).
-///     <i>Class T (tolerant)</i> - root <c>width</c>/<c>height</c>, gradient and pattern coordinates
-///     and mask-region coordinates: an unparseable value is treated as absent and the
-///     usual default or fallback applies. <i>Class F (font and text offsets)</i> - <c>font-size</c>,
-///     <c>line-height</c>, the <c>font</c> shorthand and the text <c>dx</c>/<c>dy</c> offsets: an
+///     <i>Class T (tolerant)</i> - root <c>width</c>/<c>height</c>, gradient and pattern coordinates,
+///     mask-region coordinates and the lists of text positions (<c>x</c>, <c>y</c>, <c>dx</c>, <c>dy</c>): an
+///     unparseable value is treated as absent and the
+///     usual default or fallback applies. <i>Class F (properties)</i> - every CSS property, including
+///     <c>stroke-width</c>, <c>stroke-dashoffset</c>, <c>stroke-dasharray</c>, <c>font-size</c>,
+///     <c>line-height</c> and the <c>font</c> shorthand: an
 ///     invalid declaration (including a number-typed math result in a CSS-declared
-///     <c>font-size</c>) is ignored (the CSS invalid-declaration rule), so the value is inherited
-///     (or, for <c>dx</c>/<c>dy</c>, the list ends at the invalid entry). The <c>x</c>/<c>y</c>
-///     lists of <c>text</c> and <c>tspan</c> are geometry (class S), entry by entry.
+///     <c>font-size</c>) is ignored (the CSS invalid-declaration rule), so the next source applies or the value is
+///     inherited or initial.
 ///     </para>
 ///     <para>
 ///     <b>GetInfo fallback policy.</b> <see cref="GetInfo(Stream)"/> resolves an intrinsic size in
@@ -301,28 +315,26 @@ namespace DemaConsulting.CanvasNet.Svg;
 ///     since every rasterized pixel carries an alpha channel regardless of document content.
 ///     </para>
 ///     <para>
-///     <b>Error-handling policy.</b> Malformed or unparseable input - <see cref="XDocument.Load(Stream)"/>
-///     (used by <see cref="Load(Stream, int, int, IReadOnlyDictionary{string, TrueTypeFont}?)"/>,
-///     which parses the whole document) or the bounded <see cref="XmlReader"/> read used by
-///     <see cref="GetInfo(Stream)"/> (the root start-tag, and the body only for a font-relative root size)
-///     throwing <see cref="XmlException"/> up to the root start-tag, a
-///     non-<c>svg</c> root element, missing required path/shape data, invalid numeric syntax
-///     (including a non-finite <c>NaN</c>/<c>Infinity</c> value), a non-positive <c>viewBox</c>
-///     size, a malformed <c>transform</c> attribute, a gradient <c>href</c> cycle, or a combined
-///     total of path-data commands/points-list coordinates/text characters exceeding a fixed
-///     geometry-parsing work budget (independent of the total-rendered-element budget, bounding a
-///     single pathological element's own content) - is caught
-///     and re-thrown as <see cref="InvalidDataException"/> with a descriptive message. A dangling <c>url(#id)</c>
-///     paint reference (or one to an element that is not a paint server) paints the fallback color
-///     written after it, or nothing without one, and an unrecognized color keyword is treated as
-///     tolerant "no paint" (nothing is drawn for that fill/stroke), and a <c>text</c> element whose <c>font-family</c>
+///     <b>Error-handling policy.</b> Malformed or unparseable input - an XML error (read by the document
+///     reader for <see cref="Load(Stream, int, int, IReadOnlyDictionary{string, TrueTypeFont}?)"/>, and by
+///     the bounded header read of <see cref="GetInfo(Stream)"/>: the root start-tag, and the body only for a
+///     font-relative root size) up to the root start-tag, a
+///     non-<c>svg</c> root element, missing required path/shape data, invalid numeric syntax in a geometry
+///     attribute (including a non-finite <c>NaN</c>/<c>Infinity</c> value), a non-positive <c>viewBox</c>
+///     size, a malformed <c>transform</c> attribute, a gradient <c>href</c> cycle, or a load or render budget
+///     of the document (its size, element count or depth, attribute length, geometry work, style-sheet size or
+///     matching work, the render-time element and effects work) - is
+///     re-thrown as <see cref="InvalidDataException"/> with a descriptive message. An invalid value of a
+///     <i>property</i> (a paint, a color, an opacity, a stroke or font property, a list of text positions) is not an
+///     error: the declaration is dropped as CSS Syntax 3 says, so the next source or the inherited or initial value
+///     applies, as in a browser. A dangling <c>url(#id)</c>
+///     paint reference (or one to an element that is not a paint server, or to another document) paints the fallback color
+///     written after it, or nothing without one, and a <c>text</c> element whose <c>font-family</c>
 ///     no caller-registered font satisfies is not skipped but resolved to a default font (installed
-///     family, generic family, or bundled Liberation Sans) rather than throwing - both documented
-///     simplifications of an otherwise strict parser. An invalid
+///     family, generic family, or bundled Liberation Sans) rather than throwing. An invalid
 ///     <c>stroke-miterlimit</c> value (non-finite, or less than <c>1</c> - see
-///     <see cref="Drawing.StrokeStyle"/>'s documented contract) is a further, separate tolerant
-///     case: rather than throwing, it falls back to the inherited value, matching this class's
-///     existing tolerant handling of a malformed <c>stroke-dasharray</c>. A negative
+///     <see cref="Drawing.StrokeStyle"/>'s documented contract) is dropped like any invalid property value, falling back
+///     to the inherited value. A negative
 ///     <c>radialGradient</c> <c>r</c>/<c>fr</c> (below <see cref="Drawing.RadialGradient"/>'s
 ///     documented contract of "finite and greater than or equal to zero") is likewise tolerant:
 ///     it falls back to the same default used for an absent attribute, matching this class's
@@ -578,14 +590,45 @@ public static partial class SvgCodec
     {
         ArgumentNullException.ThrowIfNull(stream);
 
+        // The caller's size is validated before the document is read, as it always was
         var surface = new Surface(width, height);
 
         // Any exceptional exit (including a host image resolver's exception, which propagates with its own
         // type) must release the surface that was allocated above
         try
         {
+            // The one render path: the reader builds the typed model, the model renderer draws it
+            var document = SvgReader.Read(stream);
+            SvgModelRenderer.RenderOnto(document, surface, options, diagnostics, fonts);
+        }
+        catch
+        {
+            surface.Dispose();
+            throw;
+        }
+
+        return surface;
+    }
+
+    /// <summary>
+    ///     Test-only entry: renders a document through the retired element-tree walker, which exists solely so the
+    ///     parity harness can compare it with the model renderer; no production code may call it (a test guards that).
+    /// </summary>
+    /// <param name="stream">The stream to read the SVG document from.</param>
+    /// <param name="width">The width, in pixels, of the returned surface.</param>
+    /// <param name="height">The height, in pixels, of the returned surface.</param>
+    /// <param name="options">The optional load options.</param>
+    /// <param name="diagnostics">The optional work-counter sink.</param>
+    /// <returns>A new <see cref="Surface"/> containing the rasterized document.</returns>
+    internal static Surface LoadWithElementWalkerForParityTests(
+        Stream stream, int width, int height, SvgLoadOptions? options, RenderDiagnostics? diagnostics)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var surface = new Surface(width, height);
+        try
+        {
             var root = LoadRootElement(stream);
-            RenderRoot(root, surface, fonts, options, diagnostics);
+            RenderRoot(root, surface, fonts: null, options, diagnostics);
         }
         catch
         {
@@ -860,28 +903,26 @@ public static partial class SvgCodec
     {
         ArgumentNullException.ThrowIfNull(stream);
 
-        var root = LoadRootElementForInfo(stream);
-
-        try
+        // The header read: the root start-tag alone, plus the body only for a font-relative size, through the same
+        // reader and the same size resolution that Load uses
+        var root = SvgReader.ReadRoot(stream);
+        if (root.Extras?.Fault is { } fault)
         {
-            // The stylesheet is empty unless the root size is font-relative and the whole document was read
-            var (_, size) = ResolveViewBoxOrSize(root, BuildStylesheet(root));
+            throw new InvalidDataException(fault);
+        }
 
-            // Clamp each resolved dimension to a valid Int32 range in double precision *before*
-            // casting to int: int.MaxValue (2147483647) is not exactly representable as a float
-            // (it rounds up to 2147483648f), so clamping in float first would leave an
-            // out-of-range value that is undefined behavior to cast to int. int.MaxValue *is*
-            // exactly representable as a double, so clamp-then-cast here is well-defined for
-            // every possible resolved size, including a viewBox/width/height large enough to
-            // otherwise overflow Int32 on cast.
-            var width = (int)Math.Clamp((double)MathF.Round(size.X), 1d, int.MaxValue);
-            var height = (int)Math.Clamp((double)MathF.Round(size.Y), 1d, int.MaxValue);
-            return new ImageInfo(width, height, 4, true);
-        }
-        catch (FormatException ex)
-        {
-            throw new InvalidDataException("The SVG document contains invalid numeric data.", ex);
-        }
+        var (_, size) = SvgModelRenderer.ResolveViewBoxOrSize(root);
+
+        // Clamp each resolved dimension to a valid Int32 range in double precision *before*
+        // casting to int: int.MaxValue (2147483647) is not exactly representable as a float
+        // (it rounds up to 2147483648f), so clamping in float first would leave an
+        // out-of-range value that is undefined behavior to cast to int. int.MaxValue *is*
+        // exactly representable as a double, so clamp-then-cast here is well-defined for
+        // every possible resolved size, including a viewBox/width/height large enough to
+        // otherwise overflow Int32 on cast.
+        var width = (int)Math.Clamp((double)MathF.Round(size.X), 1d, int.MaxValue);
+        var height = (int)Math.Clamp((double)MathF.Round(size.Y), 1d, int.MaxValue);
+        return new ImageInfo(width, height, 4, true);
     }
 
     /// <summary>

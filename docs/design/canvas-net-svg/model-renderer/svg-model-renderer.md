@@ -3,25 +3,29 @@
 ![ModelRenderer Structure](CanvasNetSvgModelRendererView.svg)
 
 `SvgModelRenderer` is the first unit of the `ModelRenderer` subsystem: it renders a typed `SvgDocument` onto a
-`Surface` with the semantics and the pixels of `SvgCodec`, for every feature area of the element renderer.
+`Surface`, for every feature area of SVG that the library draws, and is the one renderer behind every `SvgCodec` load.
 
 #### Purpose
 
-Draw the model without an XML tree, so that a document a producer built (or the reader loaded) is rasterized
-directly, and keep the render semantics (units, budgets, tolerance of bad references, the order of painting) exactly
-those of the element renderer until the element renderer is retired.
+Draw the model without an XML tree, so that a document a producer built (or the reader loaded) is rasterized directly,
+following SVG 2, CSS Cascade 4, CSS Values 4, CSS Color 4, CSS Masking 1, Filter Effects 1, and the URL Standard (the
+places where the retired element renderer differed are the compliance table of the verification document), with the
+units, budgets, tolerance of bad references, and order of painting of the library.
 
 #### Data Model
 
-- **ModelState.** The computed presentation state that cascades down the walk: the typed `fill` and `stroke` paints,
-  `fill-opacity`, `stroke-opacity`, the accumulated `opacity` product, the fill rule, the stroke width, cap, join, miter
-  limit, dash array, and dash offset (lengths already in user units, resolved where they are declared), the inherited
-  `marker-start`, `marker-mid`, and `marker-end` references, whether `image-rendering` selects nearest-neighbor
-  sampling, the `RenderState` basis that length resolution reads (viewport, root viewport, the font and its metrics, the
-  line height, the text anchor, and the letter and word spacing), and the `FontEnvironment` that resolves the font of a
-  family, weight, and style. Opacity is multiplied down the tree and folded into each paint, as in the element renderer.
+- **ModelState.** The computed presentation state that cascades down the walk: the typed `fill` and `stroke` paints
+  (`currentColor` stays the keyword and is resolved against `Color` where it paints), `fill-opacity`, `stroke-opacity`,
+  the accumulated `opacity` product, the fill rule, the inherited clip rule, the inherited `color`, the stroke width,
+  cap, join, miter limit, dash array, and dash offset (lengths already in user units, resolved where they are declared),
+  the inherited `marker-start`, `marker-mid`, and `marker-end` references, whether `image-rendering` selects
+  nearest-neighbor sampling, the `RenderState` basis that length resolution reads (viewport, root viewport, the font and
+  its metrics, the line height, the text anchor, and the letter and word spacing), and the `FontEnvironment` that
+  resolves the font of a family, weight, and style. Opacity is multiplied down the tree and folded into each paint.
   `ModelState.InitialWithin` starts the fresh cascade of clip, mask, marker, and pattern content, keeping the viewport
-  and the root bases.
+  and the root bases, and `ContentState` then applies the styles of the content's own ancestors (and of a pattern's or a
+  mask's own element), found with `SvgDocument.ParentOf`; the same index resolves a marker's `overflow: inherit`, and
+  the `color` of a gradient stop and a filter primitive.
 - **Scope.** The `use` depth, the element depth, the `marker` depth, the shared `GeometryWorkBudget` (replaced by a
   scratch budget in the bounds pre-pass), and whether the walk is inside content that never reports a hint (a `symbol`
   met in place, a mask, or a pattern).
@@ -52,15 +56,19 @@ surface is disposed on any exception.
 ##### RenderNode(node, state, transform, context, scope)
 
 Checks the depth and total-element budgets, then draws by node type. A definition (`defs`, a paint server, `clipPath`,
-`mask`, `marker`, `filter`) and anything that is not an element draws nothing and never throws its deferred fault;
-any other node throws its deferred fault first. The node's style is applied to the state and its transform composed
-with the parent's; a composed transform that is not finite skips the subtree. `g`, `a`, and `symbol` draw their
-children one level deeper; `switch` draws its first child that is not a `foreignObject`, `title`, `desc`, or
-`metadata` (kept by the reader as opaque tombstones), not a definition, requires no extension, and does not require
+`mask`, `marker`, `filter`) and anything that is not an element draws nothing and never throws its deferred fault; any
+other node throws its deferred fault first, unless its own `display` is `none` (a `symbol` ignores `display`), in which
+case it and its subtree draw nothing (so does `display: contents` on anything but `g`, `a`, `switch`, and `use`, which
+are replaced by their contents without their transform, position, or effects: `IsUnboxed`/`Unbox`; and the root with
+either value draws nothing at all; also as the element a `use` instantiates, whose ancestors' `display` never reaches
+it, in the bounds pre-pass, and as a clip path child). The node's style is applied to the state and its transform
+composed with the parent's; a composed transform that is not finite skips the subtree. `g`, `a`, and `symbol` draw their
+children one level deeper; `switch` draws its first child that is not a `foreignObject`, `title`, `desc`, or `metadata`
+(kept by the reader as opaque tombstones), not a definition, requires no extension, and does not require
 `#Extensibility` (a tombstone keeps its conditional-processing attributes for this test, so an unknown element that
-requires an extension is skipped as it is by `SvgCodec`); `use` re-renders its target; a shape is built and painted.
-A `text` is laid out and painted as described under *Text*; the stops of a gradient draw nothing; an `image`, a shape,
-and the containers are drawn as described below. A skipped node that holds text (a nested `svg`, a `foreignObject`, an
+requires an extension is skipped as it is by `SvgCodec`); `use` re-renders its target; a shape is built and painted. A
+`text` is laid out and painted as described under *Text*; the stops of a gradient draw nothing; an `image`, a shape, and
+the containers are drawn as described below. A skipped node that holds text (a nested `svg`, a `foreignObject`, an
 unknown element), a subtree under a transform that is not finite, and a `switch` with no drawable child are reported as
 text that is not drawn.
 
@@ -77,9 +85,15 @@ dash array with a negative entry or only zeros is no dashing; a line join the el
 ##### RenderUse(use, state, transform, context, scope)
 
 Throws at 32 levels of `use`; a dangling or absent reference draws nothing; resolves `x` and `y`; for a `symbol`
-target resolves the viewport (the `use`'s size, else the symbol's, else the current viewport; not positive or not
-finite skips the instance), fits the symbol's `viewBox` with the symbol's `preserveAspectRatio`, and replaces the
-viewport of the state for the symbol's content; then renders the target one `use` level deeper.
+target resolves the viewport (`TryResolveUseTarget`): the size is the `use`'s, else the symbol's, else the current
+viewport (not positive or not finite skips the instance), the position is the `use`'s `x` and `y` plus the symbol's
+(SVG 2), the symbol's `viewBox` is fitted with its `preserveAspectRatio`, and the state's viewport is replaced for the
+symbol's content. The target is then rendered one `use` level deeper with the instance in the scope
+(`Scope.Symbol`): a `symbol` is drawn only when the scope carries its instance, so one met in place, or reached by a
+`use` of an ancestor, draws nothing (SVG 2, Structure 5.5), and `RenderSymbolInstance` draws its content under the
+`viewBox` fit and, unless `overflow` is `visible` or `auto` (the user-agent value is `hidden`; `MarkerClipsToViewport`
+resolves it), clips it to the viewport through the layer helpers of the marker clip, skipping the layer when the content
+bounds, measured once per symbol and viewport size, lie inside the viewport.
 
 ##### Shapes, paint, and stroke
 
@@ -93,9 +107,15 @@ paint is resolved (see *Patterns*).
 
 ##### Gradients
 
-A gradient builds from the referenced element alone (units, transform, spread, and coordinates are not inherited
-through the template chain); only the stops are, through the first gradient on the chain that has any (a cycle is an
-`InvalidDataException`; the result is cached). Offsets are clamped and made non-decreasing; stop alpha is scaled by the
+A gradient builds from its effective attributes (`ResolveGradientAttributes`): each of the units, the transform, the
+spread method, and the coordinates that the referenced gradient does not specify comes from the first gradient on its
+`href` chain that specifies it (a linear and a radial gradient share only the first three; a template that is not a
+gradient, or a gradient met twice, ends the chain; the result is cached). The stops are inherited through the first
+gradient on the chain that has any (a cycle is an
+`InvalidDataException`; the result is cached). The stops taken through the chain are children of the referenced
+gradient, the host of the shadow tree (SVG 2, Paint Servers 14.1.1), so their `currentColor` and `inherit` resolve from
+that gradient and its ancestors, not from the gradient they are written in (`ParseStops` passes the host to
+`ResolveColorProperty`). Offsets are clamped and made non-decreasing; stop alpha is scaled by the
 combined paint opacity; a gradient with no stops paints nothing; a coordinate that does not resolve falls back to the
 specification's percentage default.
 
@@ -134,7 +154,11 @@ without an effect, so the runs share one opacity.
 
 `RenderPatternFill` resolves the content node (the pattern itself when it has child elements, else the first node on its
 `href` chain that has; a title or description counts, a cycle is an `InvalidDataException`; cached per pattern),
-converts the outline being painted to a pixel region, reads the tile with the same percentage rules as a gradient,
+converts the outline being painted to a pixel region, resolves the effective attributes of the pattern
+(`ResolvePatternAttributes`: each of `x`, `y`, `width`, `height`, `patternUnits`, `patternContentUnits`,
+`patternTransform`, `viewBox`, and `preserveAspectRatio` that the referenced pattern does not specify comes from the
+first pattern on its `href` chain that specifies it; a template that is not a pattern, or a pattern met twice, ends the
+chain), reads the tile with the same percentage rules as a gradient,
 composes `patternTransform`, the units map, and the element transform (not finite or not invertible paints nothing),
 sizes the tile buffer, charges the tile buffer and two region buffers (the coverage and the sampled result) to the
 shared effects budget before allocating any of them and records each allocation, computes the content transform through

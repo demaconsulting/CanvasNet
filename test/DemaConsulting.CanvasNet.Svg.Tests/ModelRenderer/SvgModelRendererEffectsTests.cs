@@ -53,7 +53,7 @@ public class SvgModelRendererEffectsTests
     private static Surface RenderLegacy(string svg, SvgLoadOptions? options = null, SvgCodec.RenderDiagnostics? diagnostics = null, int width = 100, int height = 100)
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(svg));
-        return SvgCodec.LoadWithDiagnostics(stream, width, height, options ?? new SvgLoadOptions(), diagnostics ?? new SvgCodec.RenderDiagnostics());
+        return SvgCodec.LoadWithElementWalkerForParityTests(stream, width, height, options ?? new SvgLoadOptions(), diagnostics ?? new SvgCodec.RenderDiagnostics());
     }
 
     /// <summary>Proves that two paths reject a document with an <see cref="InvalidDataException"/>, and returns the model's message.</summary>

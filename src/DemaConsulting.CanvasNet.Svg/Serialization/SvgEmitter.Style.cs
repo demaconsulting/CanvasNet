@@ -16,6 +16,8 @@ internal sealed partial class SvgEmitter
         }
 
         // Paint
+        Property("color", s.Color, SvgValueFormatter.Color);
+        Property("display", s.Display, d => d switch { SvgDisplay.None => "none", SvgDisplay.Contents => "contents", _ => "inline" });
         Property("fill", s.Fill, SvgValueFormatter.Paint);
         Property("fill-opacity", s.FillOpacity, SvgValueFormatter.Number);
         Property("fill-rule", s.FillRule, SvgKeywords.FillRule.ToText);
@@ -37,7 +39,6 @@ internal sealed partial class SvgEmitter
         Property("font-size", s.FontSize, SvgValueFormatter.Length);
         Property("font-weight", s.FontWeight, SvgValueFormatter.FontWeight);
         Property("font-style", s.FontStyle, SvgKeywords.FontSlant.ToText);
-        Property("line-height", s.LineHeight, SvgValueFormatter.Length, "normal");
         Property("letter-spacing", s.LetterSpacing, SvgValueFormatter.Length, "normal");
         Property("word-spacing", s.WordSpacing, SvgValueFormatter.Length, "normal");
 
@@ -67,6 +68,18 @@ internal sealed partial class SvgEmitter
         Property("flood-color", s.FloodColor, SvgValueFormatter.Color);
         Property("flood-opacity", s.FloodOpacity, SvgValueFormatter.Number);
         Property("lighting-color", s.LightingColor, SvgValueFormatter.Color);
+
+        // line-height is a CSS property but not a presentation attribute (SVG 2, Styling), so it is written in style
+        if (s.LineHeight.IsSpecified)
+        {
+            var text = s.LineHeight.Kind switch
+            {
+                SvgValueKind.Inherit => "inherit",
+                SvgValueKind.Initial => "normal",
+                _ => SvgValueFormatter.Length(s.LineHeight.Value)
+            };
+            _xml.WriteAttributeString("style", "line-height:" + text);
+        }
     }
 
     /// <summary>Writes one property when it is specified.</summary>
@@ -87,6 +100,9 @@ internal sealed partial class SvgEmitter
                 break;
             case SvgValueKind.Value:
                 _xml.WriteAttributeString(name, format(value.Value!));
+                break;
+            case SvgValueKind.CurrentColor:
+                _xml.WriteAttributeString(name, "currentColor");
                 break;
             default:
                 break;

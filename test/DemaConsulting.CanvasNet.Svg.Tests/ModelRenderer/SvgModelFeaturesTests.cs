@@ -22,10 +22,10 @@ public class SvgModelFeaturesTests
     [Fact]
     public void SvgModelFeatures_FindPending_PortedFeaturesOnly_ReportsNothing()
     {
-        // Arrange / Act: shapes, paint, a gradient, a pattern, a use of a symbol, a switch, units without a font, effects
+        // Arrange / Act: shapes, paint, a gradient, a pattern, a use of a group, a switch, units without a font, effects
         // that resolve, markers, an image, a nested svg, and dangling references
         var found = Find(
-            "<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"red\"/></linearGradient><symbol id=\"s\"><rect width=\"1\" height=\"1\"/></symbol>"
+            "<defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"red\"/></linearGradient><g id=\"s\"><rect width=\"1\" height=\"1\"/></g>"
             + "<pattern id=\"p\" width=\"4\" height=\"4\"><rect width=\"2\" height=\"2\"/></pattern><clipPath id=\"c\"><rect width=\"5\" height=\"5\"/></clipPath>"
             + "<mask id=\"m\"><rect width=\"5\" height=\"5\" fill=\"white\"/></mask><marker id=\"k\"><path d=\"M0 0L1 1\"/></marker></defs>"
             + "<rect width=\"2em\" height=\"10mm\" fill=\"url(#g)\" stroke=\"url(#p)\" clip-path=\"url(#c)\" mask=\"url(#m)\" marker-end=\"url(#nothing)\"/>"
@@ -77,7 +77,7 @@ public class SvgModelFeaturesTests
     public void SvgModelFeatures_FindPending_UnrelatedFindings_DoNotFlagOtherNodes()
     {
         // Arrange / Act / Assert: an invalid value elsewhere is the only finding; the empty pattern chain is followed
-        Assert.Equal([SvgModelFeatures.InvalidValues], Find("<pattern id=\"a\" href=\"#b\"/><pattern id=\"b\"/><rect fill=\"currentColor\"/>"));
+        Assert.Equal([SvgModelFeatures.InvalidValues], Find("<pattern id=\"a\" href=\"#b\"/><pattern id=\"b\"/><rect fill=\"not-a-paint\"/>"));
 
         // A dropped element elsewhere does not flag it; one inside the pattern does, as the element renderer counts the dropped child
         Assert.Empty(Find("<pattern id=\"a\" href=\"#b\"/><pattern id=\"b\"/><metadata/>"));
@@ -86,7 +86,7 @@ public class SvgModelFeaturesTests
         // Each owner counts once, and a clean document counts none
         Assert.Equal(0, SvgModelFeatures.CountOccurrences(SvgReader.Read("<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"1\" height=\"1\"/></svg>")));
         Assert.Equal(3, SvgModelFeatures.CountOccurrences(SvgReader.Read(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"inherit\"/><rect stroke=\"initial\"/><rect fill=\"currentColor\"/></svg>")));
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"inherit\"/><rect stroke=\"initial\"/><rect fill=\"not-a-paint\"/></svg>")));
         Assert.Throws<ArgumentNullException>(() => SvgModelFeatures.CountOccurrences(null!));
     }
     /// <summary>Proves that font-relative lengths are ported: none is reported, with or without a font property.</summary>
@@ -107,13 +107,40 @@ public class SvgModelFeaturesTests
         // Arrange / Act / Assert
         Assert.Equal([SvgModelFeatures.CssWideKeywords], Find("<g fill=\"red\"><rect fill=\"inherit\"/></g>"));
         Assert.Equal([SvgModelFeatures.CssWideKeywords], Find("<rect opacity=\"unset\"/>"));
-        Assert.Equal([SvgModelFeatures.CssWideKeywords], Find("<marker id=\"k\" overflow=\"inherit\"/>"));
+        Assert.Empty(Find("<marker id=\"k\" overflow=\"inherit\"/>"));
         Assert.Equal([SvgModelFeatures.CssWideKeywords], Find("<path marker-end=\"inherit\"/>"));
         Assert.Equal([SvgModelFeatures.CssWideKeywords], Find("<image href=\"x.png\" image-rendering=\"initial\"/>"));
-        Assert.Equal([SvgModelFeatures.InvalidValues], Find("<rect fill=\"currentColor\"/>"));
+        Assert.Equal([SvgModelFeatures.CssWideKeywords], Find("<text text-anchor=\"initial\">a</text>"));
+        Assert.Equal([SvgModelFeatures.InvalidValues], Find("<rect fill=\"not-a-paint\"/>"));
         Assert.Empty(Find("<rect clip-path=\"none\" mask=\"initial\" marker-start=\"none\"/>"));
         Assert.Empty(Find("<marker id=\"k\" overflow=\"initial\"/>"));
         Assert.Empty(Find("<g overflow=\"inherit\"><rect overflow=\"inherit\" width=\"5\" height=\"5\"/></g>"));
+    }
+
+    /// <summary>Proves that each place where the model follows the specifications and the element renderer does not is reported under its own code.</summary>
+    [Fact]
+    public void SvgModelFeatures_FindPending_ComplianceDifferences_AreReportedUnderTheirOwnCode()
+    {
+        // Arrange / Act / Assert: one case per code of the compliance table, and a neighbor that is not a difference
+        Assert.Equal([SvgModelFeatures.CurrentColor], Find("<rect fill=\"currentColor\"/>"));
+        Assert.Equal([SvgModelFeatures.CurrentColor], Find("<rect color=\"red\"/>"));
+        Assert.Equal([SvgModelFeatures.CurrentColor], Find("<rect fill=\"url(#g) currentColor\"/>"));
+        Assert.Equal([SvgModelFeatures.CurrentColor], Find("<linearGradient id=\"g\"><stop stop-color=\"currentColor\"/></linearGradient>"));
+        Assert.Equal([SvgModelFeatures.Display], Find("<g display=\"none\"/>"));
+        Assert.Equal([SvgModelFeatures.ContentInheritance], Find("<g fill=\"red\"><marker id=\"k\"/></g>"));
+        Assert.Equal([SvgModelFeatures.ContentInheritance], Find("<pattern id=\"p\" fill=\"red\"/>"));
+        Assert.Empty(Find("<marker id=\"k\" fill=\"red\"/>"));
+        Assert.Equal([SvgModelFeatures.ClipRuleInheritance], Find("<clipPath id=\"c\" clip-rule=\"evenodd\"/>"));
+        Assert.Equal([SvgModelFeatures.OrientUnits], Find("<marker id=\"k\" orient=\"1rad\"/>"));
+        Assert.Empty(Find("<marker id=\"k\" orient=\"45\"/>"));
+        Assert.Equal([SvgModelFeatures.ImageHrefUrl], Find("<image href=\" data:image/png;base64,AAAA\"/>"));
+        Assert.Equal([SvgModelFeatures.ImageRenderingKeywords], Find("<image href=\"x.png\" image-rendering=\"high-quality\"/>"));
+        Assert.Equal([SvgModelFeatures.SymbolInstance], Find("<symbol id=\"s\"/>"));
+        Assert.Equal([SvgModelFeatures.TemplateAttributes], Find("<linearGradient id=\"t\" x2=\"0\"/><linearGradient id=\"g\" href=\"#t\"/>"));
+        Assert.Equal([SvgModelFeatures.TemplateAttributes], Find("<pattern id=\"t\" width=\"2\"/><pattern id=\"p\" href=\"#t\"/>"));
+        Assert.Empty(Find("<linearGradient id=\"t\"><stop/></linearGradient><linearGradient id=\"g\" href=\"#t\"/>"));
+        Assert.Empty(Find("<linearGradient id=\"a\" href=\"#b\"/><linearGradient id=\"b\" href=\"#a\"/>"));
+        Assert.All(SvgModelFeatures.ByDesign, feature => Assert.NotEmpty(feature));
     }
 
     /// <summary>Proves that a position binding is ported: it is not reported.</summary>
@@ -145,7 +172,7 @@ public class SvgModelFeaturesTests
     public void SvgModelFeatures_FindPending_Findings_AreDistinctAndSorted()
     {
         // Arrange / Act: two invalid values and a keyword
-        var found = Find("<rect fill=\"currentColor\"/><rect stroke=\"currentColor\" opacity=\"inherit\"/>");
+        var found = Find("<rect fill=\"not-a-paint\"/><rect stroke=\"not-a-paint\" opacity=\"inherit\"/>");
 
         // Assert
         Assert.Equal([SvgModelFeatures.CssWideKeywords, SvgModelFeatures.InvalidValues], found);
