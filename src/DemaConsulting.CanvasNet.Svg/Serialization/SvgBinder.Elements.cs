@@ -82,15 +82,19 @@ internal sealed partial class SvgBinder
             }
         }
 
+        var rootAspect = AspectRatioTolerant(0);
         var root = new SvgRoot
         {
             Width = LengthTolerant(0, "width"),
             Height = LengthTolerant(0, "height"),
             ViewBox = viewBox,
-            AspectRatio = AspectRatioTolerant(0) ?? SvgAspectRatio.Default,
+            AspectRatio = rootAspect ?? SvgAspectRatio.Default,
+            AspectRatioSpecified = rootAspect is not null,
             Children = BindChildren(0),
         };
-        return WithCommon(root, ReadCommon(0, ref fault, transform: false));
+
+        // The outermost svg takes a transform too (SVG 2, Coordinate Systems)
+        return WithCommon(root, ReadCommon(0, ref fault, transform: true));
     }
 
     /// <summary>Copies the shared data onto a freshly built element.</summary>

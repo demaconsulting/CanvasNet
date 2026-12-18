@@ -394,16 +394,23 @@ it does the other inherited ones, keeps the root's own values, and takes `inheri
 (36,000,000 pixels each) do not fit the budget of 64,000,000 together: the first is vector, the second gets the warning
 `svg-image-too-large` and stays a link.
 
-**SvgPictureSplicer_Splice_RootTransform_IsComposedIntoTheContentTransform**: a root built in code with the transform
-`translate(10 0)`, `rotate(90)`, `skewX(30) scale(0.5, 2)`, or `matrix(1 0 0 1 5 6)` (the reader does not read the
-`transform` of a root, as the renderer does not apply it, which the test also asserts) has a content transform of the
-viewBox into the viewport, the root transform, and the placement (scale 2 and translate 10,70 for the 100 by 50 picture
-in the 200 by 200 box at 10,20), with the box as the clip.
+**SvgPictureSplicer_Splice_RootTransform_IsComposedIntoTheContentTransform**: a picture whose root has the transform
+`translate(10 0)`, `rotate(90)`, `skewX(30) scale(0.5, 2)`, or `matrix(1 0 0 1 5 6)` (as the reader binds it) has a
+content transform of the viewBox into the viewport, the root transform, and the placement (scale 2 and translate 10,70
+for the 100 by 50 picture in the 200 by 200 box at 10,20), with the box as the clip.
+
+**SvgFlattener_Execute_RootTransformOfALinkedSvgFile_IsAppliedInTheCopy**: a linked file of 20 by 20 units whose root
+has `translate(5 2) scale(1.5)` is spliced as vector with the content transform of scale 3 and translate 10,4, and the
+copy drawn at 40 by 40 is pixel for pixel the file drawn alone at 40 by 40.
 
 **SvgPictureSplicer_Splice_DeferredAspect_UsesTheRootAspectOfThePicture**: an `image` aspect of `defer xMaxYMax slice`
 with a root `xMinYMin meet` is placed as `xMinYMin meet` (10,20, scale 2, clip 10,20,200,100); without a root aspect as
 `xMaxYMax slice` (-190,20, scale 4); a bare `defer` with a root `xMaxYMax meet` as that; and without `defer` the value
-of the `image` wins over the root's.
+of the `image` wins over the root's; a root that states the default (`xMidYMid meet`) counts as stating one.
+
+**SvgFlattener_Execute_DeferWithExplicitDefaultAspectOfTheFile_UsesTheFilesAspect**: a file that states `xMidYMid meet`
+is centered in its 40 by 20 box under an `image` of `defer xMinYMin meet` (translate 10,0), and a file that states none
+is placed by the `image` aspect (translate 0,20 for the second box).
 
 **SvgPictureSplicer_CheckSelfContained_ExternalReference_ThrowsSpliceException** and
 **SvgPictureSplicer_CheckSelfContained_InternalReferences_AreKept**: an `image` of an `https` URL, of a file, and of a
@@ -443,6 +450,10 @@ all of them, with the title, the description, and the resolved fill kept, one wa
 finding; with the strict option the same drawing is `unsupported-feature` and nothing is written. The `inkscape:` and
 `sodipodi:` attributes of the rectangle are two further warnings (`svg-dropped-attributes`, one for each namespace).
 
+**SvgFlattener_Execute_StrictLossInALinkedSvgFile_IsAnErrorNotAFallback**: a linked file that links a diagram (so that
+it would otherwise be kept as a PNG picture) and holds a `metadata` element, or an attribute the model does not use, is
+spliced as vector with a warning that has the file as its origin; with the strict option the same flatten is
+`unsupported-feature` naming the file and nothing is written.
 **SvgFlattener_Execute_AttributesTheModelDoesNotCarry_AreReportedPerNamespaceAndElement** and
 **SvgFlattener_Execute_AttributesTheModelDoesNotCarry_StrictIsAnError**: Inkscape attributes on the root, a group, a
 rectangle, and a path (one warning for the namespace with the count 5 and four names, on the line of the first), a

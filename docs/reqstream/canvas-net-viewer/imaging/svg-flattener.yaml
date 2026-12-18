@@ -92,9 +92,11 @@ sections:
           foreignObject, an element of another namespace such as the private elements of an editor) as a warning with
           its code and line, and the attributes it does not use on the elements it keeps as one warning for each
           namespace and each kind of element with the count, some names, and the first line (none for namespace
-          declarations and the version information of the root), and, for a file, the files that contain it as the
-          origin, shall not write it to the copy, and under the strict option shall fail with unsupported-feature
-          before anything is written.
+          declarations and the version information of the root), and the style sheet rules the reader cannot apply
+          (an at-rule such as a font face, a media query it cannot evaluate), and, for a file, the files that contain
+          it as the origin, shall not write it to the copy, and under the strict option shall fail with
+          unsupported-feature before anything is written, also when the loss is inside a linked SVG file that would
+          otherwise be kept as a PNG picture.
         justification: |
           The copy is written from the model, which keeps no content it cannot represent, so the user must be told what
           the copy lacks; a strict build must not ship a copy that silently lost something.
@@ -103,6 +105,7 @@ sections:
           - SvgFlattener_Execute_ContentTheModelDoesNotCarry_StrictIsAnError
           - SvgFlattener_Execute_AttributesTheModelDoesNotCarry_AreReportedPerNamespaceAndElement
           - SvgFlattener_Execute_AttributesTheModelDoesNotCarry_StrictIsAnError
+          - SvgFlattener_Execute_StrictLossInALinkedSvgFile_IsAnErrorNotAFallback
           - SvgFlattener_Execute_PlainSvgFile_SplicedOnlyWhenSelfContained
 
       - id: CanvasNetViewer-Imaging-SvgFlattener-Rebase
@@ -246,6 +249,8 @@ sections:
           fallbacks keep every drawing flattening as it did.
         tests:
           - SvgPictureSplicer_Splice_RootTransform_IsComposedIntoTheContentTransform
+          - SvgFlattener_Execute_RootTransformOfALinkedSvgFile_IsAppliedInTheCopy
+          - SvgFlattener_Execute_DeferWithExplicitDefaultAspectOfTheFile_UsesTheFilesAspect
           - SvgPictureSplicer_Splice_PictureWithClipId_DoesNotCollideWithTheClipPath
           - SvgFlattener_Execute_PrefixedImageWithOtherDefaultNamespace_IsSplicedIntoTheSvgNamespace
           - SvgFlattener_Execute_VectorPictures_AreChargedAgainstThePixelBudget

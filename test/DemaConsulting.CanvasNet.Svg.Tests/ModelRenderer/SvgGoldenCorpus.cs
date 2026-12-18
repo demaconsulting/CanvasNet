@@ -86,7 +86,7 @@ internal static class SvgGoldenCorpus
         yield return Doc("viewport-percent-size-ignored", Wrap("width=\"100%\" height=\"100%\"", "<rect width=\"200\" height=\"100\" fill=\"gold\"/>"));
         yield return Doc("viewport-view-box-offset", Wrap("viewBox=\"-10 -10 60 60\"", "<rect x=\"-5\" y=\"-5\" width=\"30\" height=\"30\" fill=\"orange\"/>"));
         yield return Doc("viewport-root-fill-inherited", Wrap("viewBox=\"0 0 100 100\" fill=\"seagreen\" stroke=\"black\" stroke-width=\"3\"", "<rect x=\"20\" y=\"20\" width=\"60\" height=\"60\"/>"));
-        yield return Doc("viewport-root-transform-ignored", Wrap("viewBox=\"0 0 100 100\" transform=\"translate(50 50)\"", "<rect width=\"40\" height=\"40\" fill=\"red\"/>"));
+        yield return Doc("viewport-root-transform-applied", Wrap("viewBox=\"0 0 100 100\" transform=\"translate(50 50)\"", "<rect width=\"40\" height=\"40\" fill=\"red\"/>"));
         yield return Doc("viewport-malformed-view-box-throws", Wrap("viewBox=\"0 0 100\"", "<rect width=\"10\" height=\"10\"/>"));
         yield return Doc("viewport-zero-view-box-throws", Wrap("viewBox=\"0 0 0 100\"", "<rect width=\"10\" height=\"10\"/>"));
         yield return Doc("viewport-empty-document", Std(string.Empty));

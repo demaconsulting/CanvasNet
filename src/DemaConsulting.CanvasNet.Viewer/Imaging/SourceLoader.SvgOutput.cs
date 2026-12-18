@@ -510,7 +510,7 @@ public static partial class SourceLoader
                 where = $"in namespace {group.Namespace}";
             }
 
-            notes.Add(new ImageDiagnostic("svg", "warning", "svg-dropped-attributes", OneLine($"dropped {count} {noun} {where} ({group.Names})"))
+            notes.Add(new ImageDiagnostic("svg", "warning", SvgDroppedAttributes.NoteCode, OneLine($"dropped {count} {noun} {where} ({group.Names})"))
             {
                 Location = group.Line > 0 ? new ImageDiagnosticLocation(file, group.Line, null, null) : null
             });

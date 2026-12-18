@@ -19,7 +19,8 @@ sections:
                   absolute commands, references, hrefs, titles, conditions, and position bindings, and keeping what the
                   model renderer needs: whether a marker's preserveAspectRatio was written, the length of the text of a
                   points list or path data, and, for an image, the defer keyword of its preserveAspectRatio and the line
-                  it was read from, and listing the attributes it did not use on the elements it kept, grouped by
+                  it was read from, for the root its transform and whether its preserveAspectRatio was stated (the
+                  default included), and listing the attributes it did not use on the elements it kept, grouped by
                   namespace and element name with a count, some names, and the first line.
                 justification: |
                   The model is only useful if every construct the renderer supports arrives in it typed, so that no
@@ -37,6 +38,8 @@ sections:
                   - SvgReader_Read_ImageAndBindings_KeepHrefClassAndRawBindings
                   - SvgReader_Read_ImageDeferAndLine_AreKeptAndWritten
                   - SvgReader_Read_AttributesTheModelDoesNotUse_AreListedByNamespaceAndElement
+                  - SvgReader_Read_RootTransform_IsBoundAndRoundTrips
+                  - SvgReader_Read_RootPreserveAspectRatio_KeepsWhetherItWasSpecified
                   - SvgReader_Read_PaintServersAndResources_LoadWithUnitsAndTemplates
                   - SvgReader_Read_ReferenceProperties_LoadAsTypedReferences
                   - SvgReader_Read_Filters_LoadEveryPrimitiveAsTypedRecord
@@ -63,7 +66,9 @@ sections:
                   and revert-layer rolling back past the author origin, presentation attributes included),
                   dropping an invalid value so that a lower tier applies, and mapping every modeled property to its
                   typed home, among them visibility, the list of paint-order (completed in the default order), and the
-                  transform of a nested svg.
+                  transform of a nested svg; evaluating the @media rules of the style sheets for the static rendering of
+                  an image (a light screen the size of the document) and reporting every other at-rule, and every media
+                  query it cannot evaluate, as a finding, so that no rule is skipped silently.
                 justification: |
                   Resolving at load makes a document self-contained and keeps selector matching out of rendering;
                   the invalid-value rule is the renderer's today.

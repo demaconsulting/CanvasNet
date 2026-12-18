@@ -28,8 +28,11 @@ sections:
                 title: >-
                   The SvgCssCascade unit shall match type, universal, class, id, compound, and list selectors with
                   the descendant and child combinators, shall drop a selector with an attribute test, a
-                  pseudo-class, or a sibling combinator without dropping the rest of its list, shall skip
-                  at-rules, comments, and style elements whose type is not CSS, shall take an important
+                  pseudo-class, or a sibling combinator without dropping the rest of its list, shall evaluate an
+                  @media rule for the static rendering of an image (a light screen the size of the document) and apply
+                  its rules when the query matches, shall skip every other at-rule and every media query it cannot
+                  evaluate and report each as a finding, shall skip comments and style elements whose type is not
+                  CSS, shall take an important
                   declaration with normal precedence, shall end a rule body at the brace that balances its opening
                   brace, and shall resume after a rule without its closing brace at the selector that stands
                   directly before the next opening brace, ending the style sheet when there is none.
@@ -40,6 +43,11 @@ sections:
                   - SvgCssCascade_Selectors_CombinatorsCompoundsAndLists_Match
                   - SvgCssCascade_Selectors_Unsupported_AreDroppedIndividually
                   - SvgCssCascade_Stylesheet_AtRulesCommentsImportantAndType
+                  - SvgReader_Read_MediaRule_IsEvaluatedForTheStaticRendering
+                  - SvgReader_Read_MediaRule_UsesTheSizeOfTheDocument
+                  - SvgReader_Read_NestedMediaRules_ApplyInSourceOrder
+                  - SvgReader_Read_MediaQueryThatIsNotEvaluated_IsReported
+                  - SvgReader_Read_AtRulesThatAreNotApplied_AreReportedOncePerKind
                   - SvgCssCascade_Stylesheet_UnterminatedRule_EndsSheet
                   - SvgCssCascade_Stylesheet_UnterminatedRule_ResumesAtNextSelector
                   - SvgCssCascade_Stylesheet_NestedBlock_EndsAtTheBalancingBrace

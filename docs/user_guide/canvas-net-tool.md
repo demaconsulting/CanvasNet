@@ -2000,8 +2000,10 @@ dropped element with a warning that names its line (an error with `--strict`): c
 model does not use on the elements it keeps (those of editors' namespaces, `data-*`, `role`, and the like) are reported
 too, as one warning for each namespace and each kind of element with the count, some names, and the first line; the
 `xmlns` declarations and the `version` of the root are not. A
-`style` element is resolved onto the elements it styles and not written, so the copy has none, and the link of an `a`
-element is not kept.
+`style` element is resolved onto the elements it styles and not written, so the copy has none (its `@media` rules are
+evaluated for a light screen the size of the drawing; `@font-face`, `@import`, and the other at-rules are reported
+as warnings, as is a media query that cannot be evaluated), and the link of an `a` element is not kept. The same holds
+for a linked SVG file that is spliced: with `--strict` what it loses fails the flatten.
 
 **Self-contained copies.** A drawing whose photos are linked by relative paths (`<image href="photos/front.png">`) shows
 them only next to those files. When the drawing is itself embedded as a `data:` URI (Pandoc does this for a picture of

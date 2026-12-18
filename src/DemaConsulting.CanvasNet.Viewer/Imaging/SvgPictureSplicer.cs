@@ -313,7 +313,7 @@ internal static partial class SvgPictureSplicer
         // Step 1: the viewBox into the viewport of the picture; step 2: the viewport into the box of the image element. A
         // preserveAspectRatio of "defer" on the image element yields to the one of the picture's root when it has one
         var first = Fit(vbW, vbH, viewportWidth, viewportHeight, root.AspectRatio);
-        var imageAspect = host.DeferAspect && root.AspectRatio != SvgAspectRatio.Default ? root.AspectRatio : host.AspectRatio;
+        var imageAspect = host.DeferAspect && root.AspectRatioSpecified ? root.AspectRatio : host.AspectRatio;
         var second = Fit(viewportWidth, viewportHeight, box.Width, box.Height, imageAspect);
 
         // The transform of the root (SVG 2) lies between the two: it transforms the viewport the viewBox was fitted into

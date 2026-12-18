@@ -1443,7 +1443,10 @@ reviews:
       - "docs/verification/canvas-net-svg/serialization/svg-css-cascade.md"      # unit verification
       - "docs/sysml2/model/canvas-net-svg/serialization/svg-css-cascade.sysml"   # unit model
       - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgCssCascade.cs"         # unit source
+      - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgCssMedia.cs"           # unit source (media queries)
+    - "src/DemaConsulting.CanvasNet.Svg/Serialization/SvgCssMedia.cs"           # unit source (media queries)
       - "test/DemaConsulting.CanvasNet.Svg.Tests/Serialization/SvgCssCascadeTests.cs"  # unit tests
+      - "test/DemaConsulting.CanvasNet.Svg.Tests/Serialization/SvgRootAndStyleRuleTests.cs"  # unit tests (media queries, at-rules, root)
 
   # CanvasNetSvg-Serialization-SvgWriter Review (one per unit)
   - id: CanvasNetSvg-Serialization-SvgWriter

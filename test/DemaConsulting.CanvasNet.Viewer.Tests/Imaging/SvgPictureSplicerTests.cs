@@ -598,9 +598,8 @@ public class SvgPictureSplicerTests
     }
 
     /// <summary>
-    ///     Test that the transform of the root of a picture (SVG 2) is composed between its viewBox and the placement when
-    ///     the model has one: the reader does not read the <c>transform</c> of a root, as the renderer does not apply it, so a
-    ///     root with a transform is one that was built in code.
+    ///     Test that the transform of the root of a picture (SVG 2), as the reader binds it, is composed between its viewBox
+    ///     and the placement.
     /// </summary>
     /// <param name="transform">The transform of the root.</param>
     [Theory]
@@ -611,10 +610,8 @@ public class SvgPictureSplicerTests
     public void SvgPictureSplicer_Splice_RootTransform_IsComposedIntoTheContentTransform(string transform)
     {
         // Arrange: the picture of 100 by 50 in the box 10,20,200,200 is scaled by 2 and moved to 10,70
-        var root = ((SvgGroup)SvgReader.Read($"<svg xmlns='{Svg}'><g transform='{transform}'/></svg>").Root.Children.Single()).Transform!.Value;
-        var read = Picture("viewBox='0 0 100 50'");
-        Assert.Null(Picture($"viewBox='0 0 100 50' transform='{transform}'").Root.Transform);
-        var picture = new SvgDocument(read.Root with { Transform = root });
+        var picture = Picture($"viewBox='0 0 100 50' transform='{transform}'");
+        var root = Assert.NotNull(picture.Root.Transform);
         var expected = root * Matrix3x2.CreateScale(2) * Matrix3x2.CreateTranslation(10, 70);
 
         // Act
@@ -633,8 +630,9 @@ public class SvgPictureSplicerTests
     }
 
     /// <summary>
-    ///     Test that a <c>defer</c> aspect ratio of the <c>image</c> yields to the aspect ratio of the root of the picture,
-    ///     and that without <c>defer</c> the one of the <c>image</c> applies.
+    ///     Test that a <c>defer</c> aspect ratio of the <c>image</c> yields to the aspect ratio of the root of the picture
+    ///     when the root states one, also the default <c>xMidYMid meet</c>, and that without <c>defer</c> the one of the
+    ///     <c>image</c> applies.
     /// </summary>
     /// <param name="imageAspect">The <c>preserveAspectRatio</c> of the <c>image</c>.</param>
     /// <param name="rootAspect">The attribute of the root, or an empty text.</param>
@@ -643,6 +641,7 @@ public class SvgPictureSplicerTests
     [InlineData("defer xMaxYMax slice", "preserveAspectRatio='xMinYMin meet'", new double[] { 10, 20, 2, 2, 10, 20, 200, 100 })]
     [InlineData("defer xMaxYMax slice", "", new double[] { -190, 20, 4, 4, 10, 20, 200, 200 })]
     [InlineData("defer", "preserveAspectRatio='xMaxYMax meet'", new double[] { 10, 120, 2, 2, 10, 120, 200, 100 })]
+    [InlineData("defer xMaxYMax slice", "preserveAspectRatio='xMidYMid meet'", new double[] { 10, 70, 2, 2, 10, 70, 200, 100 })]
     [InlineData("xMaxYMax slice", "preserveAspectRatio='xMinYMin meet'", new double[] { -190, 20, 4, 4, 10, 20, 200, 200 })]
     public void SvgPictureSplicer_Splice_DeferredAspect_UsesTheRootAspectOfThePicture(string imageAspect, string rootAspect, double[] expected)
     {

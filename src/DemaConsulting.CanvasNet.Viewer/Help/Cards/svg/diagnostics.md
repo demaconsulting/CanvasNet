@@ -68,6 +68,11 @@ see-also:
   over a limit of the drawing), so it was left as a link. The location gives its
   file, line and column; for a link of a nested SVG file the origin lists the
   files that contain it. Strict mode does not fail on it.
+- `svg-dropped-attributes`, `svg-unsupported-at-rule`,
+  `svg-unsupported-media-query`: Warning of flattening: the SVG model does not
+  carry something the drawing holds (attributes it did not use, listed once for
+  each namespace or element, a CSS @font-face, or a media query it cannot
+  evaluate). Strict mode fails on it, also for a linked SVG file.
 - Each of these reports carries the embedding file in its `Origin`; the message
   starts with the href as written.
 - The notes of an embedded model, chart, diagram, or SVG file are reported too,

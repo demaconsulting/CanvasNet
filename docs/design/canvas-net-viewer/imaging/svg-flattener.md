@@ -218,22 +218,22 @@ and a group that clips to it and holds the content group, which maps the picture
 the viewport (`width` and `height`, with the root `preserveAspectRatio`), then the viewport into the box (the
 `preserveAspectRatio` of the element, `xMidYMid meet` by default; when the element's value starts with `defer`
 (`SvgImage.DeferAspect`, which the reader and the writer keep because the aspect ratio value has no place for it), the
-`preserveAspectRatio` of the picture's own root applies when it is not the default, and the value after the keyword
-otherwise: a root that states the default explicitly is read as stating none). A `transform` on the root of the model of
-the picture lies between the two (SVG 2): the content's transform is the viewBox into the viewport, then the root
-transform, then the placement, and the picture is then clipped to the box only; the SVG reader does not read the
-`transform` of a root (as the renderer does not apply it), so it is only a root built in code that has one. The model of
-the picture is not changed (it is immutable); the children of its root, except the tombstones of what the model dropped,
-are rewritten as they are copied (**IdMapper**): every `id` is prefixed (`cnv{n}-`, with an `n` for which no id of the
-drawing starts with the prefix: the **Composer** collects the ids of the model of the drawing once, which the reader has
-decoded, so an id written with character references, `cnv&#49;-x`, counts as `cnv1-x`) and every reference to one is
-rewritten, all of them typed in the model: the `fill` and `stroke` paint servers, `clip-path`, `mask`, `filter`, and the
-markers of a style; the `href` of a `use`, a `textPath`, a gradient, a pattern, an `image`, and an `feImage` that names
-an element; and the `#id` of a position binding; two copies of one picture get two prefixes. The classes are prefixed
-too. The clip path the splice adds takes an id the picture does not use (`cnv1-clip`, else `cnv1-clip1`, and so on). The
-copy must stay a drawing the SVG reader accepts, so a splice that would make it deeper than `SvgLimits.MaxDepth` or give
-it more than `SvgLimits.MaxElements` is refused (`SpliceException`) and falls back like any other. The picture is
-charged to the pixel budget of the resolver as its placement size (`LoaderImageSource`), as a raster picture is.
+`preserveAspectRatio` of the picture's own root applies when the root states one (`SvgRoot.AspectRatioSpecified`, so a
+root that states the default explicitly counts), and the value after the keyword otherwise). A `transform` on the root
+of the model of the picture, as the reader binds it, lies between the two (SVG 2): the content's transform is the
+viewBox into the viewport, then the root transform, then the placement, and the picture is then clipped to the box only,
+so the copy draws the file as the renderer draws it alone. The model of the picture is not changed (it is immutable);
+the children of its root, except the tombstones of what the model dropped, are rewritten as they are copied
+(**IdMapper**): every `id` is prefixed (`cnv{n}-`, with an `n` for which no id of the drawing starts with the prefix:
+the **Composer** collects the ids of the model of the drawing once, which the reader has decoded, so an id written with
+character references, `cnv&#49;-x`, counts as `cnv1-x`) and every reference to one is rewritten, all of them typed in
+the model: the `fill` and `stroke` paint servers, `clip-path`, `mask`, `filter`, and the markers of a style; the `href`
+of a `use`, a `textPath`, a gradient, a pattern, an `image`, and an `feImage` that names an element; and the `#id` of a
+position binding; two copies of one picture get two prefixes. The classes are prefixed too. The clip path the splice
+adds takes an id the picture does not use (`cnv1-clip`, else `cnv1-clip1`, and so on). The copy must stay a drawing the
+SVG reader accepts, so a splice that would make it deeper than `SvgLimits.MaxDepth` or give it more than
+`SvgLimits.MaxElements` is refused (`SpliceException`) and falls back like any other. The picture is charged to the
+pixel budget of the resolver as its placement size (`LoaderImageSource`), as a raster picture is.
 
 **Nothing outside the document.** A spliced picture refers to nothing outside the drawing that holds it, so a reader of
 the copy loads nothing it was not shown. `SvgPictureSplicer.CheckSelfContained` refuses (with a `SpliceException` naming
@@ -270,13 +270,14 @@ are the resolver's.
 no folder, so every local link must be embedded; its own SVG files are spliced the same way, recursively), through a
 `NestedContext` that bounds the chain by the resolver's depth, a cycle, and its file count. `Run` reads it into the
 typed model, so what the model drops (`script`, event handlers, `foreignObject`) is reported as the notes of the file,
-each with the file as its origin (`SourceLoader.SvgModelNotes` with the severity `warning`); under `Strict` such a loss
-is a reason not to splice. The result of the flatten of the file is a model, spliced as it is. The notes the resolver
-gave while it drew the file are the drawing's; the flatten of the file adds the findings of the model and the fallbacks.
-When the file cannot be spliced (a cycle, a limit, a broken file, a size that needs a context, or a loss under `Strict`)
-today's embedding is kept: the composite is a PNG picture, a plain file a `data:` URI (which CanvasNet's own renderer
-does not draw), with the warning `svg-flatten-vector-fallback` unless the embedding reports the reason itself. Without
-`SelfContained` a plain SVG file is not replaced.
+each with the file as its origin (`SourceLoader.SvgFlattenNotes` with the severity `warning`); under `Strict` such a
+loss fails the flatten (`unsupported-feature` naming the file), as does any other `unsupported-feature` or
+`file-access-denied` error of the flatten of the file, instead of becoming a fallback. The result of the flatten of the
+file is a model, spliced as it is. The notes the resolver gave while it drew the file are the drawing's; the flatten of
+the file adds the findings of the model and the fallbacks. When the file cannot be spliced (a cycle, a limit, a broken
+file, or a size that needs a context) today's embedding is kept: the composite is a PNG picture, a plain file a `data:`
+URI (which CanvasNet's own renderer does not draw), with the warning `svg-flatten-vector-fallback` unless the embedding
+reports the reason itself. Without `SelfContained` a plain SVG file is not replaced.
 
 #### Self-Contained Copies
 

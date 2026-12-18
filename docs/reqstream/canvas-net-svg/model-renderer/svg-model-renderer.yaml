@@ -17,12 +17,14 @@ sections:
                   surface per preserveAspectRatio (meet letterboxing and slice cropping, all ten alignments), draw g, a,
                   and defs content and a symbol only through a use (SVG 2), draw the first acceptable
                   child of a switch, draw a use of a symbol in the symbol's own fitted viewport, compose nested
-                  transforms, and reject a malformed root viewBox with an InvalidDataException.
+                  transforms, apply the transform of the root to the viewport (SVG 2), and reject a malformed root
+                  viewBox with an InvalidDataException.
                 justification: |
                   Viewport, structure, and transforms position everything else; they must be right before any
                   shape can be.
                 tests:
                   - SvgModelRenderer_Render_ViewBoxAspectRatio_MeetLetterboxesAndSliceCrops
+                  - SvgCodec_Load_RootTransform_IsAppliedToTheViewport
                   - SvgModelRenderer_Render_UseOfSymbol_FitsTheSymbolViewBox
                   - SvgModelRenderer_Render_SymbolInPlace_IsNotDrawn
                   - SvgModelRenderer_Render_Switch_DrawsTheFirstAcceptableChild

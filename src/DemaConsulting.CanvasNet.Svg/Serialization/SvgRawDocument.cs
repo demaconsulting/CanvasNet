@@ -125,16 +125,16 @@ internal sealed class SvgRawDocument : ICssElementSource
     /// <inheritdoc/>
     public int GetParent(int element) => _nodes[element].Parent;
 
-    /// <summary>Enumerates the text of every style sheet: each SVG <c>style</c> element whose type is CSS.</summary>
+    /// <summary>Enumerates the text of every style sheet: each SVG <c>style</c> element whose type is CSS, with its line.</summary>
     /// <returns>The sheets in document order.</returns>
-    public IEnumerable<string> GetStyleSheets()
+    public IEnumerable<(string Text, int Line)> GetStyleSheets()
     {
         for (var i = 0; i < _nodes.Count; i++)
         {
             var node = _nodes[i];
             if (!node.IsText && !node.Foreign && node.Name == "style" && SvgCssCascade.IsStyleSheetType(GetAttribute(i, "type")))
             {
-                yield return GetText(i);
+                yield return (GetText(i), node.Line);
             }
         }
     }

@@ -140,6 +140,13 @@ internal sealed record SvgRoot : SvgContainer
 
     /// <summary>Gets the <c>preserveAspectRatio</c>.</summary>
     public SvgAspectRatio AspectRatio { get; init; } = SvgAspectRatio.Default;
+
+    /// <summary>
+    ///     Gets a value indicating whether the <c>preserveAspectRatio</c> was specified, so that one that states the default
+    ///     (<c>xMidYMid meet</c>) is told apart from none: an <c>image</c> that shows this document with a
+    ///     <c>preserveAspectRatio</c> of <c>defer</c> takes the aspect ratio of the document only when it states one.
+    /// </summary>
+    public bool AspectRatioSpecified { get; init; }
 }
 
 /// <summary>A <c>g</c> group.</summary>

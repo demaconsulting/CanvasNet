@@ -24,7 +24,11 @@ internal sealed record SvgDiagnostic(string Code, string Message, string? Elemen
 /// <param name="Count">The number of attributes.</param>
 /// <param name="Names">Some of the attribute names, separated by commas and ending with <c>...</c> when there are more.</param>
 /// <param name="Line">The 1-based source line of the first.</param>
-internal sealed record SvgDroppedAttributes(string? Namespace, string? Element, int Count, string Names, int Line);
+internal sealed record SvgDroppedAttributes(string? Namespace, string? Element, int Count, string Names, int Line)
+{
+    /// <summary>The code of the note that reports the group when a flatten rewrites the drawing.</summary>
+    public const string NoteCode = "svg-dropped-attributes";
+}
 
 /// <summary>The findings of one load.</summary>
 /// <param name="Items">The findings in document order, at most <see cref="MaxItems"/>.</param>

@@ -63,7 +63,7 @@ internal sealed partial class SvgEmitter
         Length("width", root.Width);
         Length("height", root.Height);
         ViewBox(root.ViewBox);
-        AspectRatio(root.AspectRatio, SvgAspectRatio.Default);
+        Attribute("preserveAspectRatio", root.AspectRatioSpecified || root.AspectRatio != SvgAspectRatio.Default ? SvgValueFormatter.AspectRatio(root.AspectRatio) : null);
         Tail(root);
         EndContainer(root, root.Children);
         _xml.WriteEndDocument();

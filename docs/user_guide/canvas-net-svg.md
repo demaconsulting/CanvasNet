@@ -8,73 +8,73 @@
 `DemaConsulting.CanvasNet.Svg`), which references the core `DemaConsulting.CanvasNet` package -
 see the Installation section of the project README.
 
-The `SvgCodec` static class decodes and rasterizes a common real-world subset of SVG documents
-into a `Surface` of caller-chosen pixel dimensions. `SvgCodec` is decode-only: there is no `Save`.
-It supports basic shapes (`rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `path`),
-grouping (`g`) with cascading presentation attributes, `transform` functions, linear/radial
-gradients (including `xlink:href`/`href` template inheritance), `use` references, `marker`
-elements (referenced via `marker-start`/`marker-mid`/`marker-end`, with `markerWidth`/
-`markerHeight`, `refX`/`refY`, `markerUnits`, `orient`, and an optional `viewBox`; as in SVG 2 and browsers, the
-`marker-end` of a closed path or a `polygon` is drawn at its first point, oriented by bisecting the closing and
-the first segment, and the marker content is clipped to its `markerWidth` by `markerHeight` viewport unless the
-marker sets `overflow="visible"` or `overflow="auto"`), `filter`
-elements (referenced via the `filter` presentation attribute on any directly renderable shape or
-`text` element, or on a `g`/`symbol` reference/`use` element - applied to the whole referenced
-subtree as a single unit - with `x`/`y`/`width`/`height` filter-region attributes, `filterUnits`, `primitiveUnits`
-(under `objectBoundingBox` lengths such as `stdDeviation` and `dx` are fractions of the box), primitive subregions
+The `SvgCodec` static class decodes and rasterizes a common real-world subset of SVG documents into a `Surface` of
+caller-chosen pixel dimensions. `SvgCodec` is decode-only: there is no `Save`. It supports basic shapes (`rect`,
+`circle`, `ellipse`, `line`, `polyline`, `polygon`, `path`), grouping (`g`) with cascading presentation attributes,
+`transform` functions, linear/radial gradients (including `xlink:href`/`href` template inheritance), `use` references,
+`marker` elements (referenced via `marker-start`/`marker-mid`/`marker-end`, with `markerWidth`/ `markerHeight`,
+`refX`/`refY`, `markerUnits`, `orient`, and an optional `viewBox`; as in SVG 2 and browsers, the `marker-end` of a
+closed path or a `polygon` is drawn at its first point, oriented by bisecting the closing and the first segment, and the
+marker content is clipped to its `markerWidth` by `markerHeight` viewport unless the marker sets `overflow="visible"` or
+`overflow="auto"`), `filter` elements (referenced via the `filter` presentation attribute on any directly renderable
+shape or `text` element, or on a `g`/`symbol` reference/`use` element - applied to the whole referenced subtree as a
+single unit - with `x`/`y`/`width`/`height` filter-region attributes, `filterUnits`, `primitiveUnits` (under
+`objectBoundingBox` lengths such as `stdDeviation` and `dx` are fractions of the box), primitive subregions
 (`x`/`y`/`width`/`height` on a primitive, an omitted one taken from the union of its inputs' subregions), and `feBlend`/
 `feColorMatrix`/`feComponentTransfer`/`feComposite`/`feConvolveMatrix`/`feDiffuseLighting`/
 `feDisplacementMap`/`feDropShadow`/`feFlood`/`feGaussianBlur`/`feImage`/`feMerge`/`feMorphology`/
-`feOffset`/`feSpecularLighting`/`feTile`/`feTurbulence` primitive children), `clipPath` elements
-(referenced via the `clip-path` presentation attribute, hard-clipping to the union of the
-`clipPath` element's own rect/circle/ellipse/polyline/polygon/path/text children, honoring
-`clipPathUnits` and the `clip-rule` they inherit), `mask` elements (referenced via the `mask`
-presentation attribute, attenuating alpha by the referenced content's own computed luminance,
-honoring `maskUnits`/`x`/`y`/`width`/`height` and `maskContentUnits` as independent attributes) -
-`clip-path`/`mask` apply to the same per-shape/per-group targets `filter` does, and, when
-combined with `filter` on the same element, are applied before that element's own filter chain
-runs - `pattern` elements (referenced from a shape/text element's own `fill`/`stroke` as a tiled
-paint server, honoring `patternUnits`/`patternContentUnits`, `patternTransform`, an optional
-`viewBox`/`preserveAspectRatio`, and `href`/`xlink:href` tile-content inheritance) - `image`
-elements (a base64-encoded `data:` URI in a supported raster format, decoded through that
-format's own existing codec and drawn into the element's own `x`/`y`/`width`/`height` placement
-rect; any other `href` only through the opt-in `SvgLoadOptions.ImageResolver` - see
-*Embedding External Images* below) - `image-rendering` on an `image` (attribute, `style` declaration or stylesheet
-rule, inherited
-from ancestors) selects the resampling filter: `pixelated`, `crisp-edges` and `optimizeSpeed` draw with
-hard nearest-pixel edges, any other recognized value (for example `auto` or `optimizeQuality`) smooths,
-and an unrecognized value is ignored so the inherited value applies - and best-effort,
-weight/style-aware `text` rendering - against a caller-supplied dictionary of per-family font faces
-(and, for a family you do not register, installed fonts and the bundled Liberation fonts - see
-*SvgCodec Default Fonts* below):
-either a single `TrueTypeFont` per family (the legacy shape), or a list of `SvgFontFace` values -
-each pairing a `TrueTypeFont` with the `font-weight`/`font-style` it represents - letting a caller
-register distinct bold/italic variants of a family and have `SvgCodec` pick the closest-matching
-face for each `text` element's own cascaded `font-weight`/`font-style`. The root
-`viewBox`/`width`/`height` are fit into the requested raster via the root `svg` element's own
-`preserveAspectRatio` attribute (`[defer] <align> [<meetOrSlice>]` - all 10 aligns and both
-`meet`/`slice`), defaulting to "xMidYMid meet" (equivalent to CSS `object-fit: contain`) when the
-attribute is absent - the centered-letterbox default every document without an
-explicit `preserveAspectRatio` attribute already rendered with. This same fit algorithm also
-applies to a `use` element referencing a `symbol` element with its own `viewBox`, and to a
-`marker` element's own explicit `preserveAspectRatio` attribute. Every SVG length - shape and text
-positions and sizes, `stroke-width`, `stroke-dasharray`, `stroke-dashoffset`, `font-size`, the
-root `width`/`height` and gradient/pattern/mask coordinates - accepts a CSS unit (`px`, `pt`, `in`,
-`mm`, `em`, `rem`, `vw`, ...), a percentage (resolved against the current viewport or, for
-`font-size`, the parent's `font-size`), or a `calc()`/`min()`/`max()`/`clamp()` expression; see
-*Lengths, Units, and font-size* below. `stroke-miterlimit` is the sole exception, since it is a
-unitless ratio rather than a length. A `style` element's text content is parsed as CSS, matching
-type/class/id/universal/compound selectors (including comma-separated lists and
-descendant/child combinators) against elements, with standard CSS specificity/cascade-order
-resolution and a 3-tier precedence (presentation attribute, then any matching stylesheet rule,
-then an inline `style="..."` attribute, which always wins). Well-formed but
-out-of-scope constructs (`animate`/SMIL,
-`foreignObject`, and any element inside a `filter` that is not a filter primitive)
-are skipped/dropped so the rest of the document still
-renders (text that is skipped this way is reported, see *Unsupported Features* below); malformed/unparseable input
-throws `InvalidDataException`; for a document that is not well-formed XML the
-message names the line and column of the error (and says that `--` is not allowed inside an XML comment when that is
-the cause).
+`feOffset`/`feSpecularLighting`/`feTile`/`feTurbulence` primitive children), `clipPath` elements (referenced via the
+`clip-path` presentation attribute, hard-clipping to the union of the `clipPath` element's own
+rect/circle/ellipse/polyline/polygon/path/text children, honoring `clipPathUnits` and the `clip-rule` they inherit),
+`mask` elements (referenced via the `mask` presentation attribute, attenuating alpha by the referenced content's own
+computed luminance, honoring `maskUnits`/`x`/`y`/`width`/`height` and `maskContentUnits` as independent attributes) -
+`clip-path`/`mask` apply to the same per-shape/per-group targets `filter` does, and, when combined with `filter` on the
+same element, are applied before that element's own filter chain runs - `pattern` elements (referenced from a shape/text
+element's own `fill`/`stroke` as a tiled paint server, honoring `patternUnits`/`patternContentUnits`,
+`patternTransform`, an optional `viewBox`/`preserveAspectRatio`, and `href`/`xlink:href` tile-content inheritance) -
+`image` elements (a base64-encoded `data:` URI in a supported raster format, decoded through that format's own existing
+codec and drawn into the element's own `x`/`y`/`width`/`height` placement rect; any other `href` only through the opt-in
+`SvgLoadOptions.ImageResolver` - see *Embedding External Images* below) - `image-rendering` on an `image` (attribute,
+`style` declaration or stylesheet rule, inherited from ancestors) selects the resampling filter: `pixelated`,
+`crisp-edges` and `optimizeSpeed` draw with hard nearest-pixel edges, any other recognized value (for example `auto` or
+`optimizeQuality`) smooths, and an unrecognized value is ignored so the inherited value applies - and best-effort,
+weight/style-aware `text` rendering - against a caller-supplied dictionary of per-family font faces (and, for a family
+you do not register, installed fonts and the bundled Liberation fonts - see *SvgCodec Default Fonts* below): either a
+single `TrueTypeFont` per family (the legacy shape), or a list of `SvgFontFace` values - each pairing a `TrueTypeFont`
+with the `font-weight`/`font-style` it represents - letting a caller register distinct bold/italic variants of a family
+and have `SvgCodec` pick the closest-matching face for each `text` element's own cascaded `font-weight`/`font-style`.
+The root `viewBox`/`width`/`height` are fit into the requested raster via the root `svg` element's own
+`preserveAspectRatio` attribute (`[defer] <align> [<meetOrSlice>]` - all 10 aligns and both `meet`/`slice`), defaulting
+to "xMidYMid meet" (equivalent to CSS `object-fit: contain`) when the attribute is absent - the centered-letterbox
+default every document without an explicit `preserveAspectRatio` attribute already rendered with. This same fit
+algorithm also applies to a `use` element referencing a `symbol` element with its own `viewBox`, and to a `marker`
+element's own explicit `preserveAspectRatio` attribute. Every SVG length - shape and text positions and sizes,
+`stroke-width`, `stroke-dasharray`, `stroke-dashoffset`, `font-size`, the root `width`/`height` and
+gradient/pattern/mask coordinates - accepts a CSS unit (`px`, `pt`, `in`, `mm`, `em`, `rem`, `vw`, ...), a percentage
+(resolved against the current viewport or, for `font-size`, the parent's `font-size`), or a
+`calc()`/`min()`/`max()`/`clamp()` expression; see *Lengths, Units, and font-size* below. `stroke-miterlimit` is the
+sole exception, since it is a unitless ratio rather than a length. A `style` element's text content is parsed as CSS,
+matching type/class/id/universal/compound selectors (including comma-separated lists and descendant/child combinators)
+against elements, with standard CSS specificity/cascade-order resolution and a 3-tier precedence (presentation
+attribute, then any matching stylesheet rule, then an inline `style="..."` attribute, which always wins). An `@media`
+rule is evaluated for the static rendering of an image: a light screen whose viewport is the size of the document (the
+`viewBox`, else an absolute `width` and `height`, else 300 by 150), so `all` and `screen` match and `print` does not,
+`width`, `height`, `aspect-ratio`, `orientation`, and `resolution` compare with that size and 1 dppx,
+`prefers-color-scheme` is `light`, `prefers-reduced-motion` and `prefers-contrast` are `no-preference`, and there is no
+hover, pointer, or script; a query that uses anything else (the range syntax `(width >= 600px)`, `or` between
+conditions, an unknown feature) counts as not matching and is reported as `svg-unsupported-media-query`. The other
+at-rules are skipped and reported as `svg-unsupported-at-rule` (once for each kind, with the line of the `style` element
+and how often it was met): `@font-face` (CanvasNet resolves fonts by family name itself, with the fonts of the
+`SvgLoadOptions` and the system, so a font face of a style sheet is not loaded), `@import` (nothing outside the document
+is read), `@supports`, `@keyframes`, and the like; `@charset` and `@namespace` are not reported. The reports are
+findings of the load: writing a drawing as SVG lists them as unsupported notes, and `canvasnet flatten` as warnings (an
+error with `--strict`). The `transform` of the outermost `svg` (SVG 2) maps its viewport: the viewBox into the viewport
+(which has the size of the viewBox), then the transform, then the viewport onto the picture, with the origin at the top
+left of the viewport. Well-formed but out-of-scope constructs (`animate`/SMIL, `foreignObject`, and any element inside a
+`filter` that is not a filter primitive) are skipped/dropped so the rest of the document still renders (text that is
+skipped this way is reported, see *Unsupported Features* below); malformed/unparseable input throws
+`InvalidDataException`; for a document that is not well-formed XML the message names the line and column of the error
+(and says that `--` is not allowed inside an XML comment when that is the cause).
 
 Rendering is bounded by fixed resource budgets so that hostile input cannot consume unbounded
 memory or CPU: a cap on document size (5,000,000 characters), element nesting depth (100) and
