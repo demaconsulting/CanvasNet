@@ -2078,8 +2078,8 @@ same.
 - **kept**: Everything else the SVG model carries, as standard SVG (style sheets resolved onto the elements), a byte
   order mark, raster pictures and SVG files that link only rasters and SVG files (unless the copy is self-contained),
   `data:` URIs (never followed), same-document `#` links, and network links.
-- **dropped**: Comments, formatting, `metadata`, `script`, `foreignObject`, and elements or attributes of other namespaces
-  (`inkscape:`) are not carried: a warning each (one per namespace or element kind for attributes), and an
+- **dropped**: Comments, formatting, `metadata`, `script`, `foreignObject`, and elements or attributes of other
+  namespaces (`inkscape:`) are not carried: a warning each (one per namespace or element kind for attributes), and an
   `unsupported-feature` error with `FlattenRequest.Strict`.
 - **size**: Each picture is drawn at the size of its placement in the drawing at its natural size (through the `viewBox`
   and every transform, as a render draws it), times the scale factor (`FlattenRequest.Scale`, 1 by default); the SVG

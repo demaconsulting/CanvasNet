@@ -40,8 +40,8 @@ does not represent, so the copy is the **standard SVG** of what the drawing says
 - Dropped, with a warning for each element (`svg-unsupported-element` for a `metadata`, a script, a `foreignObject`, or
   an animation; `svg-unknown-element` and `svg-foreign-namespace` for an element of another namespace such as the
   `sodipodi:namedview` of Inkscape), with its line, and an error under `FlattenRequest.Strict` (`unsupported-feature`,
-  before anything is written): the element. Also dropped, with one aggregated warning (`svg-dropped-attributes`) for each
-  namespace and for each kind of element, with the count, some names, and the line of the first, and the same error
+  before anything is written): the element. Also dropped, with one aggregated warning (`svg-dropped-attributes`) for
+  each namespace and for each kind of element, with the count, some names, and the line of the first, and the same error
   under `Strict`: the attributes the model does not use on the elements it keeps (the `inkscape:` and `sodipodi:`
   attributes of an editor, `data-*`, `role`, properties the model does not carry, and the `href` of an `a` element); the
   declarations `xmlns`, the version information of the root (`version`, `baseProfile`), and the attributes of a dropped
