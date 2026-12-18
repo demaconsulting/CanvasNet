@@ -201,8 +201,8 @@ sections:
               the fill, the stroke, and the markers of a shape are painted in that order, in each of the six, and the
               fill and the stroke of text are painted in it.
             justification: |
-              Painting a stroke under its fill is the commonest use (outlined text); the order of the markers must follow
-              from the same property, and the omitted keywords must complete the list as the specification says.
+              Painting a stroke under its fill is the commonest use (outlined text); the order of the markers must
+              follow from the same property, and the omitted keywords must complete the list as the specification says.
             children:
               - CanvasNetSvg-ModelRenderer-SvgModelRenderer-VisibilityAndPaintOrder
             tests:

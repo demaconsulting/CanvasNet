@@ -646,4 +646,7 @@ sections:
           - CanvasNetSvg-ModelRenderer-CorpusCoverage
           - CanvasNetSvg-ModelRenderer-ResourceSafety
           - CanvasNetSvg-ModelRenderer-SpecCompliance
+          - CanvasNetSvg-ModelRenderer-Visibility
+          - CanvasNetSvg-ModelRenderer-PaintOrder
+          - CanvasNetSvg-ModelRenderer-NestedSvg
           - CanvasNetSvg-ModelRenderer-SingleRenderPath
