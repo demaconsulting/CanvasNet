@@ -262,17 +262,20 @@ and `ArgumentException` respectively, before any parsing.
 `PdfDocument_Images_DoOperator_UndefinedXObjectName_IsTolerated`,
 `PdfDocument_Images_DoOperator_SelfReferencingFormXObject_IsSkipped`, `PdfDocument_Fonts_UndefinedFontName_IsTolerated`,
 `PdfDocument_Fonts_Type0_MissingDescendantFonts_IsTolerated`,
-`PdfDocument_Fonts_Type3_MalformedFontDictionary_IsTolerated`, and
-`PdfDocument_Filters_Ascii85Decode_MissingEodMarker_IsTolerated`
+`PdfDocument_Fonts_Type3_MalformedFontDictionary_IsTolerated`,
+`PdfDocument_Filters_Ascii85Decode_MissingEodMarker_IsTolerated`, and
+`PdfDocument_Render_ManyMalformedArrayOpeners_ReportsSyntaxIssueAndStillPaints`
 
 Each test renders a page containing one defect (a malformed operand list, a path operator before any `m`, text before
 any `Tf`, an undefined XObject or font, a composite font without descendants, a malformed Type 3 dictionary, a
-self-referencing form, an ASCII85 stream without its end marker) and asserts that `Render` returns without throwing;
-the helper `AssertToleratedAndBlank` also asserts a page whose only content is the defect renders blank, and the tests
-that pair the defect with valid content assert that content still paints. The fail-closed list is exhaustive (five
-cases, the scenarios that follow), so every defect not on it is tolerated, including an object the library's own readers
-cannot read (see `CanvasNetPdf-PdfDocument-UnreadableObjectSkipped`); the system-level lenient and fail-closed scenarios
-are in `../canvas-net-pdf.md`.
+self-referencing form, an ASCII85 stream without its end marker, 20,000 array openers that never close) and asserts that
+`Render` returns without throwing; the helper `AssertToleratedAndBlank` also asserts a page whose only content is the
+defect renders blank, and the tests that pair the defect with valid content assert that content still paints. The
+many-openers test also asserts that the syntax-error issue PdfKit reports when it stops attempting containers carries no
+limit code, so it is recorded in `ContentIssues` and is not a fail-closed limit. The fail-closed list is exhaustive
+(five cases, the scenarios that follow), so every defect not on it is tolerated, including an object the library's own
+readers cannot read (see `CanvasNetPdf-PdfDocument-UnreadableObjectSkipped`); the system-level lenient and fail-closed
+scenarios are in `../canvas-net-pdf.md`.
 
 #### CanvasNetPdf-PdfDocument-ResourceLimitFailure: A Spent Nesting or Decoded-Size Limit Throws
 
