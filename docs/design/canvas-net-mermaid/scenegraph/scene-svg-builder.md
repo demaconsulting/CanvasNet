@@ -118,9 +118,9 @@ outputs draw the same things), the font resolver and `TextRenderer.MeasureText` 
 subsystems (the advances of the runs), `PngCodec` of the core `Codecs` subsystem (the pictures), the report sink and the
 codes of the package, and, of the Svg package, the `SvgDocumentModel` unit (the document, `SvgRoot`, `SvgGroup`,
 `SvgDefs`, `SvgText`, `SvgTspan`, `SvgPath`, `SvgRect`, `SvgImage`, `SvgViewBox`, and `SvgLength`), the `SvgFilterModel`
-unit (`SvgFilter` and `SvgFeDropShadow`), and the `SvgStyleModel` unit (`SvgStyle` and `SvgStyleModel` unit (`SvgStyle`,
-shared through `SvgFactory.Share`), plus the core `Canvas` (`Rgba32`, `Surface`) and `Geometry` (`Path`) subsystems, all
-through the public API of the Svg package. `MermaidSvgPicture.ToSvgText` uses `SvgDocument.ToSvgString`.
+unit (`SvgFilter` and `SvgFeDropShadow`), and the `SvgStyleModel` unit (`SvgStyle`, shared through `SvgFactory.Share`),
+plus the core `Canvas` (`Rgba32`, `Surface`) and `Geometry` (`Path`) subsystems, all through the public API of the Svg
+package. `MermaidSvgPicture.ToSvgText` uses `SvgDocument.ToSvgString`.
 
 #### Callers
 

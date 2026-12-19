@@ -462,8 +462,9 @@ internal static partial class SvgModelRenderer
                 return 0f;
             }
 
-            if (!(state.Basis.FontSize > 0f) || !float.IsFinite(state.Basis.FontSize))
+            if (state.Basis.FontSize <= 0f || !float.IsFinite(state.Basis.FontSize))
             {
+                // NaN fails the finiteness test, so it returns here too: the same result as the original negated comparison
                 return 0f;
             }
 

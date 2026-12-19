@@ -188,7 +188,10 @@ public sealed record SvgStyle
 internal static class SvgSharedStyles
 {
     /// <summary>The most styles the cache holds.</summary>
-    private const int Capacity = 4_096;
+    internal const int Capacity = 4_096;
+
+    /// <summary>Serializes the admission of a new style, so that the capacity check and the insert are atomic.</summary>
+    private static readonly object Gate = new();
 
     /// <summary>The shared instances by value.</summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<SvgStyle, SvgStyle> Styles = new();
@@ -208,9 +211,27 @@ internal static class SvgSharedStyles
             return existing;
         }
 
-        // A full cache keeps what it has; the style is still correct, only not shared
-        return Styles.Count >= Capacity ? style : Styles.GetOrAdd(style, style);
+        // A full cache keeps what it has; the style is still correct, only not shared. The admission is under a lock so the
+        // count check and the insert are one step and concurrent callers can never push the cache past its capacity.
+        lock (Gate)
+        {
+            if (Styles.TryGetValue(style, out var raced))
+            {
+                return raced;
+            }
+
+            if (Styles.Count >= Capacity)
+            {
+                return style;
+            }
+
+            Styles[style] = style;
+            return style;
+        }
     }
+
+    /// <summary>Gets the number of styles the cache holds.</summary>
+    internal static int Count => Styles.Count;
 }
 
 /// <summary>

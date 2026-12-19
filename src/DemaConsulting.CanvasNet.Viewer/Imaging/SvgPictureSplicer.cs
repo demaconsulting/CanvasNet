@@ -102,18 +102,17 @@ internal static partial class SvgPictureSplicer
         var mapping = Map(root, box, host);
 
         // The content of the root, with its ids and references prefixed
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        var mapper = new IdMapper(idPrefix, ids, picture.Notes, notes);
+        var mapper = new IdMapper(idPrefix, picture.Notes, notes);
         var content = root.Children.Select(mapper.Rewrite).ToArray();
         if (root.Id is { Length: > 0 } rootId)
         {
-            ids.Add(idPrefix + rootId);
+            mapper.AddId(idPrefix + rootId);
         }
 
         // The id of the clip path is one the picture does not use
         var clipId = idPrefix + "clip";
         var suffix = 0;
-        while (ids.Contains(clipId))
+        while (mapper.HasId(clipId))
         {
             suffix++;
             clipId = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{idPrefix}clip{suffix}");

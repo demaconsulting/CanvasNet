@@ -27,9 +27,9 @@ internal static partial class SvgPictureSplicer
         private readonly string _prefix;
 
         /// <summary>
-        ///     Receives every id of the content, prefixed.
+        ///     Receives every id of the content, prefixed; owned by the mapper and never handed out.
         /// </summary>
-        private readonly HashSet<string> _ids;
+        private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
 
         /// <summary>
         ///     The side information of the picture's own document.
@@ -55,15 +55,32 @@ internal static partial class SvgPictureSplicer
         ///     Initializes a new instance of the <see cref="IdMapper"/> class.
         /// </summary>
         /// <param name="prefix">The prefix.</param>
-        /// <param name="ids">Receives every id of the content, prefixed.</param>
         /// <param name="source">The side information of the picture's own document.</param>
         /// <param name="target">Receives the side information of the rewritten nodes.</param>
-        public IdMapper(string prefix, HashSet<string> ids, SvgNotes source, SvgNotes target)
+        public IdMapper(string prefix, SvgNotes source, SvgNotes target)
         {
             _prefix = prefix;
-            _ids = ids;
             _source = source;
             _target = target;
+        }
+
+        /// <summary>
+        ///     Records an id of the content as used.
+        /// </summary>
+        /// <param name="id">The prefixed id.</param>
+        public void AddId(string id)
+        {
+            _ids.Add(id);
+        }
+
+        /// <summary>
+        ///     Tells whether an id is used by the content.
+        /// </summary>
+        /// <param name="id">The prefixed id.</param>
+        /// <returns><see langword="true"/> when the content uses the id.</returns>
+        public bool HasId(string id)
+        {
+            return _ids.Contains(id);
         }
 
         /// <summary>

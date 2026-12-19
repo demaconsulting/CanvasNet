@@ -80,7 +80,8 @@ facade over the same reader and the same renderer, so there is one render path.
 - **Style.** An element's `Style` is an `SvgStyle`, a flat immutable record of `SvgValue<T>` specified values; see
   *SvgStyleModel Unit Design*. A style is plain data: public construction takes `SvgStyle` values. `SvgStylePool` is
   internal; the sharing of equal styles happens inside `SvgFactory.Style` and `SvgFactory.Share(style)` (a bounded,
-  thread-safe, never-evicting cache of 4,096 distinct styles, after which a style is returned as given) and inside the
+  thread-safe, never-evicting cache of 4,096 distinct styles whose admission (the capacity check and the insert) is one
+  step under a lock, after which a style is returned as given) and inside the
   reader (a per-load pool). Sharing is an optimization: it never changes equality or meaning.
 - **References, ids, and hrefs.** A reference between nodes is an `SvgRef<T>` (a typed id, never a pointer, because
   cycles are legal input); `SvgDocument.Resolve<T>` returns the node, or `null` for a dangling reference or a node of

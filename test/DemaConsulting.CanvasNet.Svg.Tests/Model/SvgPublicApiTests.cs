@@ -301,7 +301,7 @@ public class SvgPublicApiTests
         var fromText = Assert.Throws<InvalidDataException>(() => SvgDocument.Parse(text, options));
         using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
         var fromStream = Assert.Throws<InvalidDataException>(() => SvgDocument.Load(stream, options));
-        var path = Path.Combine(Path.GetTempPath(), $"svg-budget-{Guid.NewGuid():N}.svg");
+        var path = Path.Join(Path.GetTempPath(), $"svg-budget-{Guid.NewGuid():N}.svg");
         File.WriteAllText(path, text);
         try
         {
@@ -333,6 +333,28 @@ public class SvgPublicApiTests
         using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text));
         var load = new SvgLoadOptions { ReadOptions = new SvgReadOptions { MaxElements = 2 } };
         Assert.Throws<InvalidDataException>(() => SvgCodec.LoadWithFontFaces(stream, 10, 10, null, load));
+    }
+
+    /// <summary>Proves that concurrent sharing of many distinct styles never grows the cache past its capacity.</summary>
+    [Fact]
+    public void SvgFactory_Share_ConcurrentDistinctStyles_NeverExceedTheCapacity()
+    {
+        // Arrange: far more distinct styles than the cache holds
+        var total = SvgSharedStyles.Capacity * 4;
+
+        // Act: many threads share distinct styles at once; each result is still an equal style
+        Parallel.For(
+            0,
+            total,
+            new ParallelOptions { MaxDegreeOfParallelism = 16 },
+            index =>
+            {
+                var style = SvgFactory.Style(opacity: 1.0 / (index + 2));
+                Assert.Equal(style, SvgFactory.Share(style));
+            });
+
+        // Assert: the bound holds however the calls interleaved
+        Assert.InRange(SvgSharedStyles.Count, 1, SvgSharedStyles.Capacity);
     }
 
     /// <summary>Proves that sharing a style returns one instance for equal styles and never changes a node.</summary>

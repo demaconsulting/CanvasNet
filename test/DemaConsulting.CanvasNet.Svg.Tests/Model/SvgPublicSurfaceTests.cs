@@ -112,5 +112,5 @@ public class SvgPublicSurfaceTests
     /// <param name="setter">The set accessor.</param>
     /// <returns><see langword="true"/> for an <c>init</c> accessor.</returns>
     private static bool IsInitOnly(MethodInfo setter) =>
-        setter.ReturnParameter.GetRequiredCustomModifiers().Any(modifier => modifier.FullName == "System.Runtime.CompilerServices.IsExternalInit");
+        setter.ReturnParameter.GetRequiredCustomModifiers().Any(modifier => modifier == typeof(System.Runtime.CompilerServices.IsExternalInit));
 }

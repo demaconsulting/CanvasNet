@@ -38,3 +38,4 @@ sections:
                   - SvgStylePool_Intern_EqualStyles_ShareOneInstance
                   - SvgStylePool_Intern_EmptyStyle_ReturnsEmptySingleton
                   - SvgFactory_Share_EqualStyles_ShareOneInstance
+                  - SvgFactory_Share_ConcurrentDistinctStyles_NeverExceedTheCapacity
