@@ -182,56 +182,86 @@ public sealed record SvgStyle
 }
 
 /// <summary>
-///     The bounded, thread-safe cache behind <see cref="SvgFactory.Share"/>.
+///     A bounded, thread-safe cache that gives equal styles one shared instance.
 /// </summary>
-/// <remarks>The cache never evicts and never grows past <see cref="Capacity"/> styles, so a hostile producer cannot grow it without bound.</remarks>
-internal static class SvgSharedStyles
+/// <remarks>
+///     The cache never evicts and never grows past its capacity, so a hostile producer cannot grow it without bound.
+///     When it is full, <see cref="Share"/> returns the given instance unshared: that is behavior, not an error, and
+///     equality and meaning are unaffected. The capacity is injectable so that a test can use a small private instance.
+/// </remarks>
+internal sealed class SvgStyleShareCache
 {
-    /// <summary>The most styles the cache holds.</summary>
-    internal const int Capacity = 4_096;
-
     /// <summary>Serializes the admission of a new style, so that the capacity check and the insert are atomic.</summary>
-    private static readonly object Gate = new();
+    private readonly object _gate = new();
 
     /// <summary>The shared instances by value.</summary>
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<SvgStyle, SvgStyle> Styles = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<SvgStyle, SvgStyle> _styles = new();
+
+    /// <summary>Initializes a new instance of the <see cref="SvgStyleShareCache"/> class.</summary>
+    /// <param name="capacity">The most styles the cache holds.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="capacity"/> is less than 1.</exception>
+    public SvgStyleShareCache(int capacity)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
+        Capacity = capacity;
+    }
+
+    /// <summary>Gets the most styles the cache holds.</summary>
+    public int Capacity { get; }
+
+    /// <summary>Gets the number of styles the cache holds.</summary>
+    public int Count => _styles.Count;
 
     /// <summary>Returns the shared instance equal to <paramref name="style"/>.</summary>
     /// <param name="style">The style.</param>
     /// <returns>The empty style, the shared instance, or <paramref name="style"/> when the cache is full.</returns>
-    public static SvgStyle Share(SvgStyle style)
+    public SvgStyle Share(SvgStyle style)
     {
         if (style.Equals(SvgStyle.Empty))
         {
             return SvgStyle.Empty;
         }
 
-        if (Styles.TryGetValue(style, out var existing))
+        if (_styles.TryGetValue(style, out var existing))
         {
             return existing;
         }
 
-        // A full cache keeps what it has; the style is still correct, only not shared. The admission is under a lock so the
-        // count check and the insert are one step and concurrent callers can never push the cache past its capacity.
-        lock (Gate)
+        // The admission is under a lock so the count check and the insert are one step and concurrent callers can
+        // never push the cache past its capacity; a full cache keeps what it has and returns the style unshared
+        lock (_gate)
         {
-            if (Styles.TryGetValue(style, out var raced))
+            if (_styles.TryGetValue(style, out var raced))
             {
                 return raced;
             }
 
-            if (Styles.Count >= Capacity)
+            if (_styles.Count >= Capacity)
             {
                 return style;
             }
 
-            Styles[style] = style;
+            _styles[style] = style;
             return style;
         }
     }
+}
 
-    /// <summary>Gets the number of styles the cache holds.</summary>
-    internal static int Count => Styles.Count;
+/// <summary>
+///     The process-wide cache behind <see cref="SvgFactory.Share"/>.
+/// </summary>
+internal static class SvgSharedStyles
+{
+    /// <summary>The most styles the process-wide cache holds.</summary>
+    internal const int Capacity = 4_096;
+
+    /// <summary>The one process-wide cache; tests never fill it, they use a private <see cref="SvgStyleShareCache"/>.</summary>
+    private static readonly SvgStyleShareCache Cache = new(Capacity);
+
+    /// <summary>Returns the shared instance equal to <paramref name="style"/>.</summary>
+    /// <param name="style">The style.</param>
+    /// <returns>The empty style, the shared instance, or <paramref name="style"/> when the cache is full.</returns>
+    public static SvgStyle Share(SvgStyle style) => Cache.Share(style);
 }
 
 /// <summary>

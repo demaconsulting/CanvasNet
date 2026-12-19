@@ -51,8 +51,12 @@ handful of style objects instead of 100,000.
   interns every element's style. It is internal so that public construction takes plain `SvgStyle` values and no
   caller has to carry a pool: the producers build documents of 100,000 marks that have a handful of distinct styles, and
   they share instances through `SvgFactory.Style` and `SvgFactory.Share(style)`, which use a bounded, thread-safe,
-  never-evicting process-wide cache (`SvgSharedStyles`, 4,096 distinct styles; beyond that a style is returned as
-  given). Sharing is only an optimization: equal styles are equal either way.
+  never-evicting process-wide cache (`SvgSharedStyles`, which holds one `SvgStyleShareCache` of 4,096 distinct styles).
+  The cache class carries the admission logic (the capacity check and the insert are one step under a lock, so
+  concurrent callers cannot exceed the capacity) and takes its capacity as a constructor argument, so tests exercise a
+  private small instance and never fill the process-wide one. When the process-wide cache is full, `Share` returns the
+  given instance unshared: that is behavior, not an error. Sharing is only an optimization: equal styles are equal
+  either way.
 - **SvgStyleBuilder.** Internal to the `Serialization` subsystem: the mutable twin of `SvgStyle` that the reader fills
   in while it resolves the cascade of one element and turns into an immutable `SvgStyle` once (`Build`), because a
   record's properties can only be set when it is created.

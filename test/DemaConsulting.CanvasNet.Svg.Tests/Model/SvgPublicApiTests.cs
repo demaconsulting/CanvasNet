@@ -335,43 +335,68 @@ public class SvgPublicApiTests
         Assert.Throws<InvalidDataException>(() => SvgCodec.LoadWithFontFaces(stream, 10, 10, null, load));
     }
 
-    /// <summary>Proves that concurrent sharing of many distinct styles never grows the cache past its capacity.</summary>
+    /// <summary>Proves that concurrent sharing of many distinct styles never grows a cache past its capacity (a private cache, never the global one).</summary>
     [Fact]
-    public void SvgFactory_Share_ConcurrentDistinctStyles_NeverExceedTheCapacity()
+    public void SvgStyleShareCache_Share_ConcurrentDistinctStyles_NeverExceedTheCapacity()
     {
-        // Arrange: far more distinct styles than the cache holds
-        var total = SvgSharedStyles.Capacity * 4;
+        // Arrange: a small private cache and far more distinct styles than it holds
+        var cache = new SvgStyleShareCache(64);
+        const int Total = 64 * 64;
 
         // Act: many threads share distinct styles at once; each result is still an equal style
         Parallel.For(
             0,
-            total,
+            Total,
             new ParallelOptions { MaxDegreeOfParallelism = 16 },
             index =>
             {
-                var style = SvgFactory.Style(opacity: 1.0 / (index + 2));
-                Assert.Equal(style, SvgFactory.Share(style));
+                var style = new SvgStyle { Opacity = SvgValue<float>.Of(1f / (index + 2)) };
+                Assert.Equal(style, cache.Share(style));
             });
 
-        // Assert: the bound holds however the calls interleaved
-        Assert.InRange(SvgSharedStyles.Count, 1, SvgSharedStyles.Capacity);
+        // Assert: the bound holds however the calls interleaved, and is reached because there were more styles than room
+        Assert.Equal(64, cache.Count);
     }
 
-    /// <summary>Proves that sharing a style returns one instance for equal styles and never changes a node.</summary>
+    /// <summary>Proves that a private cache shares equal styles, returns a style unshared when full, and rejects a bad capacity.</summary>
+    [Fact]
+    public void SvgStyleShareCache_Share_EqualStyles_ShareOneInstance_AndAFullCacheReturnsTheGivenStyle()
+    {
+        // Arrange
+        var cache = new SvgStyleShareCache(2);
+        var first = new SvgStyle { Fill = SvgPaint.FromColor(new Rgba32(1, 2, 3, 255)) };
+        var second = new SvgStyle { Fill = SvgPaint.FromColor(new Rgba32(1, 2, 3, 255)) };
+        var other = new SvgStyle { Fill = SvgPaint.FromColor(new Rgba32(4, 5, 6, 255)) };
+        var extra = new SvgStyle { Fill = SvgPaint.FromColor(new Rgba32(7, 8, 9, 255)) };
+
+        // Act
+        var a = cache.Share(first);
+        var b = cache.Share(second);
+        cache.Share(other);
+        var unshared = cache.Share(extra);
+
+        // Assert: equal styles share one instance, the empty style is the singleton, and a full cache returns the given style
+        Assert.Same(a, b);
+        Assert.Same(SvgStyle.Empty, cache.Share(new SvgStyle()));
+        Assert.Equal(2, cache.Count);
+        Assert.Same(extra, unshared);
+        Assert.Same(a, cache.Share(first));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SvgStyleShareCache(0));
+    }
+
+    /// <summary>Proves that the public sharing helper returns an equal style, whatever the fill level of the process-wide cache.</summary>
     [Fact]
     public void SvgFactory_Share_EqualStyles_ShareOneInstance()
     {
         // Arrange
         var first = new SvgStyle { Fill = SvgPaint.FromColor(new Rgba32(1, 2, 3, 255)) };
-        var second = new SvgStyle { Fill = SvgPaint.FromColor(new Rgba32(1, 2, 3, 255)) };
 
-        // Act
-        var a = SvgFactory.Share(first);
-        var b = SvgFactory.Share(second);
+        // Act: the instance returned may be the given one when the process-wide cache is full, so only equality is asserted
+        var shared = SvgFactory.Share(first);
 
         // Assert
-        Assert.Same(a, b);
-        Assert.Equal(first, a);
+        Assert.Equal(first, shared);
+        Assert.Same(shared, SvgFactory.Share(shared));
         Assert.Same(SvgStyle.Empty, SvgFactory.Share(new SvgStyle()));
         Assert.Throws<ArgumentNullException>(() => SvgFactory.Share(null!));
     }

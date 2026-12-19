@@ -55,6 +55,7 @@ public class SvgPublicSurfaceTests
     [InlineData("DemaConsulting.CanvasNet.Svg.Model.SvgList`1")]
     [InlineData("DemaConsulting.CanvasNet.Svg.Model.SvgStylePool")]
     [InlineData("DemaConsulting.CanvasNet.Svg.Model.SvgSharedStyles")]
+    [InlineData("DemaConsulting.CanvasNet.Svg.Model.SvgStyleShareCache")]
     [InlineData("DemaConsulting.CanvasNet.Svg.Serialization.SvgReadLimits")]
     [InlineData("DemaConsulting.CanvasNet.Svg.Serialization.SvgReader")]
     [InlineData("DemaConsulting.CanvasNet.Svg.Serialization.SvgWriter")]
