@@ -5535,6 +5535,39 @@ public class PdfDocumentTests
         Assert.Contains(document.ContentIssues, issue => issue.Kind == DemaConsulting.PdfKit.PdfContentIssueKind.OperandMismatch);
     }
 
+    /// <summary>
+    ///     Proves that content with more malformed arrays than PdfKit's content parser attempts (a stream of array
+    ///     openers that never close) is tolerated like any other malformed content, not treated as an exhausted
+    ///     limit: PdfKit stops attempting containers after a fixed number of failures and reads the rest as plain
+    ///     tokens, reports a syntax-error issue that carries no limit code, and the operators after the openers
+    ///     are still drawn, so the render neither throws nor loses the paint.
+    /// </summary>
+    [Fact]
+    public void PdfDocument_Render_ManyMalformedArrayOpeners_ReportsSyntaxIssueAndStillPaints()
+    {
+        // Arrange: far more unclosed array openers than the parser attempts, then a green square
+        var content = new string('[', 20_000) + " 0 1 0 rg 20 20 60 60 re f";
+        var bytes = BuildSinglePagePdf(100, 100, content);
+
+        // Act
+        using var stream = new MemoryStream(bytes);
+        using var document = PdfDocument.Open(stream);
+        using var surface = document.Render(0, 100, 100, Transparent);
+
+        // Assert: the paint after the openers is drawn, and PdfKit reports exactly one issue that it stopped
+        // attempting containers, a syntax issue that carries none of the three codes this unit fails closed on
+        Assert.Equal(new Canvas.Rgba32(0, 255, 0, 255), surface[50, 50]);
+        var stopped = Assert.Single(
+            document.ContentIssues,
+            issue => issue.Message.Contains("arrays or dictionaries are malformed", StringComparison.Ordinal));
+        Assert.Equal(DemaConsulting.PdfKit.PdfContentIssueKind.SyntaxError, stopped.Kind);
+        Assert.DoesNotContain(
+            document.ContentIssues,
+            issue => issue.Code is DemaConsulting.PdfKit.PdfErrorCodes.LimitExceeded
+                or DemaConsulting.PdfKit.PdfErrorCodes.LimitDecodedSize
+                or DemaConsulting.PdfKit.PdfErrorCodes.LimitNestingDepth);
+    }
+
     /// <summary>Proves that <c>cs</c> accepts the three device color-space names and resets the fill color to black.</summary>
     [Theory]
     [InlineData("DeviceGray")]

@@ -467,6 +467,7 @@ sections:
               - PdfDocument_Fonts_Type0_MissingDescendantFonts_IsTolerated
               - PdfDocument_Fonts_Type3_MalformedFontDictionary_IsTolerated
               - PdfDocument_Filters_Ascii85Decode_MissingEodMarker_IsTolerated
+              - PdfDocument_Render_ManyMalformedArrayOpeners_ReportsSyntaxIssueAndStillPaints
 
           - id: CanvasNetPdf-PdfDocument-ResourceLimitFailure
             title: >-

@@ -205,7 +205,9 @@ the adapter catches it at the object that needed the reader and skips that objec
 
 Each skip records a `RenderNote` (see above) and the rest of the page is drawn.
 
-**Tolerated (everything else).** Defects PdfKit tolerates — a lexical error or malformed operand list, an operator out
+**Tolerated (everything else).** Defects PdfKit tolerates — a lexical error or malformed operand list (also a stream
+with so many unclosed arrays or dictionaries that PdfKit stops attempting them and reads the rest as plain tokens: one
+syntax issue without a limit code, the rest of the page is drawn), an operator out
 of sequence, an unknown operator, an undefined font, XObject, shading, pattern or ExtGState name, a malformed or
 unusable font dictionary or encoding, a damaged or truncated filter stream, an unbalanced `Q`, a self-referencing Form
 XObject, glyph procedure or transparency group, a damaged cross-reference table, a cyclic or over-deep page tree below
